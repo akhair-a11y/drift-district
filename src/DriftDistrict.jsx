@@ -201,6 +201,10 @@ const CONTROLS = [
     [["jump"], "Handbrake drift. A hard brake into a fast corner kicks the back out too; stay on the throttle to hold the slide"],
     [["shift"], "Nitro. It refills as you drift (and slowly on its own)"],
     [["reset"], "Back onto the track if you get stuck"],
+    ["RMB", "Aim: locks onto the nearest opponent's tyre (with aim assist on); the camera pans with the mouse"],
+    ["RMB + LMB", "Shoot. A shot tyre goes flat: slower, less grip, pulls to one side, sparks off the rim"],
+    ["Pickups", "Blue NITRO fills the tank · purple OVERDRIVE = 6 s unlimited nitro · green REPAIR fixes tyres · yellow AMMO"],
+    ["Shortcuts", "Yellow signs: DIRT JUMPS (rough, kicker ramps) and RIVER JUMP (go fast or land in the water)"],
     [["quit"], "Leave the race (or LEAVE RACE in the pause menu)"],
   ]],
   ["World", [
@@ -620,6 +624,7 @@ export default function DriftDistrict() {
   const stamRef = useRef(null);
   const scopeRef = useRef(null);
   const raceHudRef = useRef(null), raceBigRef = useRef(null), raceResRef = useRef(null), mapRef = useRef(null), raceDashRef = useRef(null);
+  const raceCtlRef = useRef(null), raceLockRef = useRef(null);
   const [mapOn, setMapOn] = useState(false);
   const [wheel, setWheel] = useState(null);   // weapon wheel contents while TAB is held
   const [netInfo, setNetInfo] = useState({ state: "off", room: "", id: null, host: null, err: "", name: "", peers: [] });
@@ -4919,6 +4924,7 @@ export default function DriftDistrict() {
     function applyHit(h, dmg, dir, byPlayer) {
       if (h.kind === "ped") hitPed(h.obj, dmg, dir.x, dir.z, byPlayer);
       else if (h.kind === "player") playerHurt(dmg, h.point.x, h.point.z);
+      else if (h.kind === "veh" && h.obj.raceSkinOn && raceShot(h.obj, h.point)) { /* tyres / bodywork on the raceway */ }
       else if (h.kind === "veh") {
         damageVehicle(h.obj, dmg * 0.04, h.point.x, h.point.z);
         spawnP(h.point.x, h.point.y, h.point.z, rr2(-2, 2), rr2(1, 3), rr2(-2, 2), 0.08, 0.2, 0xffd07a);
@@ -4977,6 +4983,7 @@ export default function DriftDistrict() {
       return best;
     }
     function aimPoint(out) {
+      if (raceLock && car.racing && raceLock.v.raceSkin) return tyreWorld(raceLock.v, raceLock.k, out);
       if (pl.lock) return out.set(pl.lock.pos.x, pl.lock.pos.y + 1.15, pl.lock.pos.z);
       if (mouse.in || scoped) {
         if (scoped) _ndc.set(0, 0);
@@ -5451,6 +5458,10 @@ export default function DriftDistrict() {
           if (manual && mouse.in && pl.manualT <= 0 && !mouseLocked) { pl.manualT = 0.2; const m = findLock(true); if (m) pl.lock = m; }
           if ((wantFire || manual) && !pl.lock && pl.lockGone <= 0) pl.lock = findAuto(Math.min(w.range, 75), false, pl.threatOnly);
         }
+        if (session.mode === "drive" && car.racing) {
+          pl.lock = null;
+          raceLock = auto && (manual || wantFire) && canAct ? bestTyre() : null;
+        } else raceLock = null;
         if (wantFire || manual) pl.lockHold = 1.2;
         if (pl.lockHold <= 0) pl.lock = null;
         if (!auto) pl.lockHold = 0;
@@ -6072,7 +6083,8 @@ export default function DriftDistrict() {
     // test builds only (TEST_HOOKS=1 npm run build): lets automated tests inspect the game
     if (typeof __TEST_HOOKS__ !== "undefined" && __TEST_HOOKS__) {
       window.__dd = { net, traffic, getTod: () => tod, getRain: () => rainOn, player, car: () => car, session, isGuest,
-        law, peds, vehicles, remoteTargets, remoteVehs, hitPed, plHP: () => Math.round(pl.hp), plArmor: () => Math.round(pl.armor), setStars: (n) => { law.stars = n; law.heat = STAR_HEAT[n]; law.lastSeen = simNow; }, race: () => race, raceDef: () => RACE, trk: () => TRK, to: () => TO };
+        law, peds, vehicles, remoteTargets, remoteVehs, hitPed, plHP: () => Math.round(pl.hp), plArmor: () => Math.round(pl.armor), setStars: (n) => { law.stars = n; law.heat = STAR_HEAT[n]; law.lastSeen = simNow; }, race: () => race, raceDef: () => RACE, trk: () => TRK, to: () => TO,
+        raceShot: (v, pt) => raceShot(v, pt), tyreWorld: (v, k, o) => tyreWorld(v, k, o), remoteVehs };
     }
 
     /* =====================================================================
@@ -6249,6 +6261,13 @@ export default function DriftDistrict() {
         return;
       }
       if (m.k === "kill") { if (from) flash(`YOU TOOK DOWN ${from.name.toUpperCase()}`, "#9fe870", 2.4); return; }
+      if (m.k === "tyre") {
+        if (session.mode === "drive" && car.racing && car.raceSkin && m.w >= 0 && m.w < 4) {
+          punctureLocal(car, m.w); camShake = Math.max(camShake, 0.2);
+          flash(`${from ? from.name.toUpperCase() : "SOMEONE"} SHOT YOUR TYRE · GRAB A GREEN REPAIR`, "#ff6b5c", 2.2);
+        }
+        return;
+      }
       if (m.k === "carhit") { if (session.mode === "drive") damageVehicle(car, Math.min(60, m.d), car.pos.x, car.pos.z); return; }
       if (m.k === "cophit") {
         const p = peds[m.i];
@@ -6311,6 +6330,10 @@ export default function DriftDistrict() {
           x: r2(car.pos.x), y: r2(car.pos.y), z: r2(car.pos.z), h: r2(car.heading), vx: r2(car.vel.x), vz: r2(car.vel.z),
           b: car.tailMat.emissiveIntensity > 2 ? 1 : 0, hp: Math.round(car.health), wr: car.wreck ? 1 : 0,
         };
+        if (car.racing && car.rr) {
+          let tp = 0; if (car.raceSkin) car.raceSkin.userData.wheels.forEach((w, k) => { if (w.flat) tp |= 1 << k; });
+          Object.assign(m.v, { rs: 1, tp, pt: r2(car.rr.pitch), rl: r2(car.rr.roll), bo: car.boosting ? 1 : 0 });
+        }
       }
       netSend(m);
     }
@@ -6344,21 +6367,22 @@ export default function DriftDistrict() {
 
     /* =====================================================================
        STREET RACE — drive into RACE HQ (the garage across from Ayan Customs)
-       and stop on the chequered pad. Friends get 20 s to join, then every
-       racer is taken to the Drift District Raceway: a closed circuit far
-       outside the city with barriers, a tunnel, a bridge and grandstands.
-       Racing handling (gears, nitro, drifts), live positions, results and a
-       winner's lap of honour; then everyone is brought back to RACE HQ.
+       and stop on the chequered pad. Friends get 20 s to join (solo races
+       get three AI rivals), then every racer goes to the Drift District
+       Raceway: a circuit far outside the city with hills, banked corners,
+       crests, a tunnel, a bridge and two shortcuts (a dirt route with
+       jumps, and a jump over the river). Racing handling, race cars,
+       pickups (nitro, overdrive, repair, ammo), drive-by tyre shooting,
+       live positions, results, a winner's lap of honour, then home.
        ===================================================================== */
     const RHQ = { x0: 9, x1: 35, z0: -126, z1: -104, H: 6.5 };
-    const RACE = {
-      ring: { x: 25, z: -115 }, ringR: 4.2,
-      laps: 2, lobby: 20, sectors: 8,
-    };
-    let race = null, raceHint = "", raceCam = null, raceInviteSeen = "", raceBest = 0;
-    const rtNow = () => performance.now() / 1000;
+    const RACE = { ring: { x: 25, z: -115 }, ringR: 4.2, laps: 2, lobby: 20, sectors: 8, rivals: 3 };
+    let race = null, raceHint = "", raceCam = null, raceInviteSeen = "", raceBest = 0, raceLock = null;
+    let raceClock = 0, raceReal = 0;                 // real time, minus any pause (a solo game stops while the menu is open)
+    const rtNow = () => raceClock;
     const fmtT = (t) => { const m = Math.floor(t / 60), sx = t - m * 60; return m + ":" + (sx < 10 ? "0" : "") + sx.toFixed(2); };
     const ordinal = (n) => n + (n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th");
+    const wrapA = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
     function checkerTex(n, a, b) {
       const c = document.createElement("canvas"); c.width = c.height = 64;
       const g = c.getContext("2d"), q = 64 / n;
@@ -6396,10 +6420,10 @@ export default function DriftDistrict() {
         m.position.set(x, H / 2, z); m.castShadow = true; m.receiveShadow = true; scene.add(m);
         addCollider(x - w / 2, x + w / 2, z - d / 2, z + d / 2, H);
       };
-      wall(x1, (z0 + z1) / 2, 0.6, z1 - z0);              // back
-      wall((x0 + x1) / 2, z0, x1 - x0, 0.6);              // sides
+      wall(x1, (z0 + z1) / 2, 0.6, z1 - z0);
+      wall((x0 + x1) / 2, z0, x1 - x0, 0.6);
       wall((x0 + x1) / 2, z1, x1 - x0, 0.6);
-      wall(x0 + 0.3, z0 + 2.2, 0.6, 4.4);                 // door pillars: a 13 m wide opening onto the road
+      wall(x0 + 0.3, z0 + 2.2, 0.6, 4.4);
       wall(x0 + 0.3, z1 - 2.2, 0.6, 4.4);
       const lintel = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.4, z1 - z0), wallMat);
       lintel.position.set(x0 + 0.3, H - 0.7, (z0 + z1) / 2); scene.add(lintel);
@@ -6414,12 +6438,10 @@ export default function DriftDistrict() {
       strip(amber, (x0 + x1) / 2, 4.2, z0 + 0.35, x1 - x0 - 1, 0.1, 0.05);
       strip(amber, (x0 + x1) / 2, 4.2, z1 - 0.35, x1 - x0 - 1, 0.1, 0.05);
       for (const z of [-121, -115, -109]) strip(white, (x0 + x1) / 2 + 2, H - 0.06, z, 18, 0.06, 0.4);
-      // racing stripes on the floor leading to the pad
       for (const dz of [-1.2, 1.2]) {
         const l = new THREE.Mesh(new THREE.PlaneGeometry(14, 0.5).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffc23a, transparent: true, opacity: 0.7 }));
         l.position.set(x0 + 8, 0.045, RACE.ring.z + dz); scene.add(l);
       }
-      // sign over the door, facing the road
       const tx = canvasTex(1024, 192, (g) => {
         g.fillStyle = "#120f1a"; g.fillRect(0, 0, 1024, 192);
         for (let i = 0; i < 16; i++) { g.fillStyle = i % 2 ? "#eee" : "#111"; g.fillRect(i * 64, 0, 64, 14); g.fillRect(i * 64 + 32, 178, 32, 14); g.fillStyle = i % 2 ? "#111" : "#eee"; g.fillRect(i * 64 + 32, 0, 32, 14); }
@@ -6428,7 +6450,6 @@ export default function DriftDistrict() {
       });
       const sign = new THREE.Mesh(new THREE.PlaneGeometry(13, 2.4), new THREE.MeshBasicMaterial({ map: tx }));
       sign.position.set(x0 - 0.12, H + 1.5, (z0 + z1) / 2); sign.rotation.y = -Math.PI / 2; scene.add(sign);
-      // the start pad: a small chequered ring inside
       ringTex = checkerTex(4, "#ffffff", "#15151c"); ringTex.repeat.set(8, 1);
       ringWall = new THREE.Mesh(new THREE.CylinderGeometry(RACE.ringR, RACE.ringR, 1.3, 48, 1, true),
         new THREE.MeshBasicMaterial({ map: ringTex, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false, toneMapped: false }));
@@ -6441,15 +6462,128 @@ export default function DriftDistrict() {
       scene.add(ringWall, ringFloor, ringSign);
     }
 
+    /* ---------- race car body: a low, curvy supercar (worn by every car on the raceway) ---------- */
+    const RC = { W: 1.96, L: 4.55, wx: 0.86, wz: 1.42, wr: 0.36 };
+    const rcGeo = (() => {
+      const extr = (pts, depth, bevel) => {
+        const sh = new THREE.Shape();
+        pts.forEach(([z, y], k) => (k ? sh.lineTo(z, y) : sh.moveTo(z, y)));
+        const g = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3, curveSegments: 6 });
+        g.rotateY(-Math.PI / 2); g.translate(depth / 2, 0, 0);
+        return g;
+      };
+      const body = extr([[-2.2, 0.28], [2.1, 0.28], [2.24, 0.4], [2.18, 0.52], [1.6, 0.66], [0.75, 0.8], [0.25, 0.84], [-1.2, 0.86], [-2.05, 0.82], [-2.22, 0.66]], RC.W - 0.24, 0.12);
+      const glass = extr([[0.72, 0.78], [0.05, 1.14], [-0.75, 1.15], [-1.45, 0.86]], 1.36, 0.1);
+      const roof = extr([[0.12, 1.12], [-0.7, 1.14], [-0.7, 1.08], [0.18, 1.06]], 1.18, 0.06);
+      return { body, glass, roof };
+    })();
+    const rcMats = {
+      glass: new THREE.MeshStandardMaterial({ color: 0x0b0d14, metalness: 0.9, roughness: 0.08 }),
+      black: new THREE.MeshStandardMaterial({ color: 0x111114, metalness: 0.3, roughness: 0.55 }),
+      carbon: new THREE.MeshStandardMaterial({ color: 0x1c1d22, metalness: 0.6, roughness: 0.35 }),
+      tyre: new THREE.MeshStandardMaterial({ color: 0x141416, roughness: 0.92 }),
+      rim: new THREE.MeshStandardMaterial({ color: 0xc8ccd4, metalness: 1, roughness: 0.22 }),
+      head: neonMat(0xeaf6ff, 2.8), tail: neonMat(0xff1a2a, 2.4), white: new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.4 }),
+    };
+    const rcTyreG = new THREE.CylinderGeometry(RC.wr, RC.wr, 0.3, 20).rotateZ(Math.PI / 2);
+    const rcRimG = new THREE.CylinderGeometry(RC.wr * 0.68, RC.wr * 0.68, 0.32, 14).rotateZ(Math.PI / 2);
+    const rcSpokeG = new THREE.BoxGeometry(0.33, 0.05, RC.wr * 1.25);
+    function makeRaceSkin(col) {
+      const S = new THREE.Group();
+      const paint = new THREE.MeshStandardMaterial({ color: col, metalness: 0.55, roughness: 0.22, envMapIntensity: 1.2 });
+      const add = (geo, mat, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; S.add(m); return m; };
+      const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+      add(rcGeo.body, paint);
+      add(rcGeo.glass, rcMats.glass);
+      add(rcGeo.roof, paint);
+      // stripes, splitter, skirts, diffuser, wing, lights, exhausts
+      const stripeMat = new THREE.MeshStandardMaterial({ color: col === 0xf2f2f2 || col === 0xe6e6e3 ? 0x111111 : 0xf4f4f4, roughness: 0.35 });
+      for (const sx of [-0.22, 0.22]) { add(box(0.16, 0.02, 1.5), stripeMat, sx, 0.79, 1.3); add(box(0.16, 0.02, 0.8), stripeMat, sx, 1.215, -0.3); }
+      add(box(RC.W - 0.1, 0.06, 0.35), rcMats.carbon, 0, 0.24, 2.18);
+      for (const sx of [-1, 1]) add(box(0.1, 0.14, 2.3), rcMats.carbon, sx * (RC.W / 2 - 0.05), 0.33, -0.05);
+      add(box(RC.W - 0.3, 0.16, 0.4), rcMats.carbon, 0, 0.3, -2.2);
+      for (const sx of [-0.55, -0.2, 0.2, 0.55]) add(box(0.04, 0.16, 0.38), rcMats.black, sx, 0.3, -2.25);
+      add(box(RC.W - 0.15, 0.05, 0.42), rcMats.carbon, 0, 1.12, -2.0);
+      for (const sx of [-0.62, 0.62]) add(box(0.06, 0.3, 0.22), rcMats.carbon, sx, 0.97, -2.0);
+      for (const sx of [-0.62, 0.62]) { const h = add(box(0.46, 0.07, 0.08), rcMats.head, sx, 0.6, 2.06); h.rotation.y = sx > 0 ? -0.25 : 0.25; h.castShadow = false; }
+      add(box(RC.W - 0.4, 0.06, 0.05), rcMats.tail, 0, 0.73, -2.34).castShadow = false;
+      for (const sx of [-0.3, 0.3]) add(new THREE.CylinderGeometry(0.06, 0.06, 0.2, 10).rotateX(Math.PI / 2), rcMats.rim, sx, 0.33, -2.38);
+      const num = canvasTex(128, 128, (g) => { g.fillStyle = "#fff"; g.beginPath(); g.arc(64, 64, 58, 0, 7); g.fill(); g.fillStyle = "#111"; g.font = "900 78px 'Segoe UI', Arial"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(String(1 + ((col >>> 4) % 98)), 64, 70); });
+      for (const sx of [-1, 1]) { const d = add(new THREE.PlaneGeometry(0.55, 0.55), new THREE.MeshBasicMaterial({ map: num, transparent: true }), sx * (RC.W / 2 + 0.005), 0.58, -0.2); d.rotation.y = sx * Math.PI / 2; d.castShadow = false; }
+      // wheels: tyre + multi-spoke rim, spun and steered every frame
+      const wheels = [];
+      for (const [sx, sz] of [[RC.wx, RC.wz], [-RC.wx, RC.wz], [RC.wx, -RC.wz], [-RC.wx, -RC.wz]]) {
+        const g = new THREE.Group(); g.position.set(sx, RC.wr, sz);
+        const spin = new THREE.Group();
+        const t = new THREE.Mesh(rcTyreG, rcMats.tyre); t.castShadow = true;
+        spin.add(t, new THREE.Mesh(rcRimG, rcMats.rim));
+        for (let k = 0; k < 5; k++) { const sp = new THREE.Mesh(rcSpokeG, rcMats.rim); sp.rotation.x = (k / 5) * Math.PI; sp.position.x = sx > 0 ? 0.02 : -0.02; spin.add(sp); }
+        g.add(spin); S.add(g);
+        wheels.push({ g, spin, t, sx, front: sz > 0, flat: false });
+      }
+      S.userData = { paint, wheels, spin: 0 };
+      return S;
+    }
+    // put a car into (or out of) its race body; the hitbox becomes the race car's
+    function setRaceSkin(v, on) {
+      if (on && !v.raceSkin) {
+        v.raceSkin = makeRaceSkin(v.col != null ? v.col : 0xc0262c);
+        v.group.add(v.raceSkin);
+      }
+      if (!v.raceSkin) return;
+      if (on === !!v.raceSkinOn) return;
+      v.raceSkinOn = on;
+      if (on) {
+        v.rsHidden = [];
+        for (const c of v.group.children) if (c !== v.raceSkin && c.visible && !c.isLight && !(c.isObject3D && c.type === "Object3D")) { c.visible = false; v.rsHidden.push(c); }
+        v.rsDims = [v.halfW, v.halfL, v.bodyY, v.headZ];
+        v.halfW = RC.W / 2; v.halfL = RC.L / 2; v.bodyY = 0.3; v.headZ = RC.L / 2;
+      } else {
+        for (const c of v.rsHidden || []) c.visible = true;
+        v.rsHidden = null;
+        if (v.rsDims) [v.halfW, v.halfL, v.bodyY, v.headZ] = v.rsDims;
+        v.group.rotation.set(0, v.heading, 0);
+      }
+      v.raceSkin.visible = on;
+    }
+    function setFlats(v, mask) {
+      if (!v.raceSkin) return;
+      v.raceSkin.userData.wheels.forEach((w, k) => {
+        const f = !!(mask & (1 << k));
+        if (f === w.flat) return;
+        w.flat = f;
+        w.t.scale.set(1, f ? 0.72 : 1, f ? 0.72 : 1);
+        w.g.position.y = RC.wr - (f ? 0.1 : 0);
+      });
+    }
+    // spin + steer the race-body wheels; sparks off bare rims
+    function raceSkinTick(v, dt, speed, steerA) {
+      const U = v.raceSkin.userData;
+      U.spin += (speed / RC.wr) * dt;
+      for (const w of U.wheels) {
+        w.spin.rotation.x = U.spin;
+        w.g.rotation.y = w.front ? steerA * 1.3 : 0;
+        if (w.flat && speed > 6 && Math.random() < dt * 30) {
+          vLocalToWorld(v, w.sx, w.front ? RC.wz : -RC.wz, _rsp);
+          spawnP(_rsp.x, v.pos.y + 0.08, _rsp.z, -v.vel.x * 0.15 + rr2(-2, 2), rr2(0.5, 2.5), -v.vel.z * 0.15 + rr2(-2, 2), rr2(0.06, 0.12), 0.3, Math.random() < 0.7 ? 0xffc04a : 0xffffff, 1);
+        }
+      }
+    }
+    const _rsp = new THREE.Vector3();
+
     /* ---------- the raceway (built the first time anyone needs it) ---------- */
     const TO = { x: 0, z: 4400 };                    // far outside the city: nothing from town is visible from here
-    const TRACK_PTS = [[0, -420], [0, -100], [0, 160], [40, 265], [150, 315], [290, 300], [385, 245], [415, 165], [380, 105],
-      [300, 115], [225, 85], [195, 10], [240, -55], [215, -130], [255, -230], [290, -380], [250, -520], [150, -585], [45, -570], [0, -500]];
+    const MAIN_PTS = [[0, -330], [0, -60], [0, 95], [18, 140], [62, 158], [130, 160], [172, 196], [192, 270], [255, 318], [338, 312], [392, 262], [412, 192], [386, 132],
+      [330, 140], [284, 108], [250, 58], [276, 0], [240, -62], [256, -150], [284, -300], [262, -430], [190, -520], [100, -560], [28, -522], [0, -440]];
+    // shortcuts: [name, split near, via, merge near, half width, kind]
+    const BRANCH_DEFS = [
+      ["DIRT JUMPS", [300, 316], [[336, 262], [330, 205], [310, 160]], [284, 108], 6.5, "dirt"],
+      ["RIVER JUMP", [270, -395], [[200, -430], [120, -452], [50, -462]], [0, -400], 7, "jump"],
+    ];
     const RIVER = [[160, -1400], [120, -900], [100, -585], [104, -450], [110, -330]];
     const LAKE = { x: 110, z: -320, r: 72 };
-    const TW = 18, TH = TW / 2, KERB = 1.3, BARRIER = TH + KERB + 0.35;
-    const TRK = { built: false, N: 0, L: 0, px: null, pz: null, tx: null, tz: null, s: null, hash: new Map(), group: null,
-      bridge: [0, 0], tunnel: [0, 0], cpIdx: [], start: 0, bg: null, BGH: 900, lights: [] };
+    const KERB = 1.3;
+    const TRK = { built: false, paths: [], main: null, group: null, bridge: [0, 0], tunnel: [0, 0], cpIdx: [], bg: null, BGH: 900, lights: [], pickups: [], hAt: null, crowd: null };
     const onTrackPos = (x, z) => Math.abs(z - TO.z) < 1500 && Math.abs(x - TO.x) < 1500;
     function vnoise(x, z) {
       const xi = Math.floor(x), zi = Math.floor(z), xf = x - xi, zf = z - zi;
@@ -6459,28 +6593,6 @@ export default function DriftDistrict() {
       return (a + (b - a) * w) * 2 - 1;
     }
     function fbm(x, z) { let a = 0, amp = 1, f = 1; for (let o = 0; o < 5; o++) { a += vnoise(x * f, z * f) * amp; amp *= 0.5; f *= 2.03; } return a; }
-    const hashKey = (x, z) => (Math.floor(x / 30) + 500) * 2000 + (Math.floor(z / 30) + 500);
-    // nearest point on the centreline (local coords): sample index, signed lateral offset (+ = right), distance
-    function trackNearest(x, z, hint) {
-      let best = -1, bd = 1e18;
-      if (hint != null && hint >= 0) {
-        for (let k = -40; k <= 40; k++) {
-          const i = (hint + k + TRK.N) % TRK.N, dx = x - TRK.px[i], dz = z - TRK.pz[i], d = dx * dx + dz * dz;
-          if (d < bd) { bd = d; best = i; }
-        }
-      }
-      if (best < 0 || bd > 900) {
-        const cx = Math.floor(x / 30), cz = Math.floor(z / 30);
-        for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) {
-          const arr = TRK.hash.get((cx + a + 500) * 2000 + (cz + b + 500));
-          if (arr) for (const i of arr) { const dx = x - TRK.px[i], dz = z - TRK.pz[i], d = dx * dx + dz * dz; if (d < bd) { bd = d; best = i; } }
-        }
-        if (best < 0) for (let i = 0; i < TRK.N; i += 4) { const dx = x - TRK.px[i], dz = z - TRK.pz[i], d = dx * dx + dz * dz; if (d < bd) { bd = d; best = i; } }
-      }
-      const i = best, rx = TRK.tz[i], rz = -TRK.tx[i];
-      const lat = (x - TRK.px[i]) * rx + (z - TRK.pz[i]) * rz;
-      return { i, lat, d: Math.sqrt(bd), rx, rz };
-    }
     function riverDist(x, z) {
       let m = 1e9;
       for (let k = 0; k < RIVER.length - 1; k++) {
@@ -6491,6 +6603,46 @@ export default function DriftDistrict() {
       return Math.min(m, Math.max(0, Math.hypot(x - LAKE.x, z - LAKE.z) - LAKE.r + 22));
     }
     const inRange = (i, r) => (r[0] <= r[1] ? i >= r[0] && i <= r[1] : i >= r[0] || i <= r[1]);
+    // a path: centreline samples with tangents, elevation E and banking B (height = E + lat·B)
+    function makePath(pts, closed, half) {
+      const N = pts.length, P = { N, closed, half, bar: half + KERB + 0.35, px: new Float32Array(N), pz: new Float32Array(N), tx: new Float32Array(N), tz: new Float32Array(N),
+        s: new Float32Array(N), E: new Float32Array(N), B: new Float32Array(N), gap: new Uint8Array(N), hash: new Map(), L: 0, sMain: null };
+      for (let i = 0; i < N; i++) { P.px[i] = pts[i].x; P.pz[i] = pts[i].z; }
+      for (let i = 0; i < N; i++) {
+        if (i) P.s[i] = P.s[i - 1] + Math.hypot(P.px[i] - P.px[i - 1], P.pz[i] - P.pz[i - 1]);
+        const a = closed ? (i - 1 + N) % N : Math.max(0, i - 1), b = closed ? (i + 1) % N : Math.min(N - 1, i + 1);
+        const dx = P.px[b] - P.px[a], dz = P.pz[b] - P.pz[a], l = Math.hypot(dx, dz) || 1;
+        P.tx[i] = dx / l; P.tz[i] = dz / l;
+        const k = (Math.floor(P.px[i] / 30) + 500) * 2000 + (Math.floor(P.pz[i] / 30) + 500);
+        let arr = P.hash.get(k); if (!arr) P.hash.set(k, (arr = [])); arr.push(i);
+      }
+      P.L = P.s[N - 1] + (closed ? Math.hypot(P.px[0] - P.px[N - 1], P.pz[0] - P.pz[N - 1]) : 0);
+      return P;
+    }
+    // nearest centreline point on a path (local coords): index, signed lateral (+ = right vector), along-offset, distance
+    function nearestOn(P, x, z, hint) {
+      let best = -1, bd = 1e18;
+      if (hint != null && hint >= 0 && hint < P.N) {
+        for (let k = -40; k <= 40; k++) {
+          const i = P.closed ? (hint + k + P.N) % P.N : hint + k;
+          if (i < 0 || i >= P.N) continue;
+          const dx = x - P.px[i], dz = z - P.pz[i], d = dx * dx + dz * dz;
+          if (d < bd) { bd = d; best = i; }
+        }
+      }
+      if (best < 0 || bd > 900) {
+        const cx = Math.floor(x / 30), cz = Math.floor(z / 30);
+        for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) {
+          const arr = P.hash.get((cx + a + 500) * 2000 + (cz + b + 500));
+          if (arr) for (const i of arr) { const dx = x - P.px[i], dz = z - P.pz[i], d = dx * dx + dz * dz; if (d < bd) { bd = d; best = i; } }
+        }
+        if (best < 0) for (let i = 0; i < P.N; i += 4) { const dx = x - P.px[i], dz = z - P.pz[i], d = dx * dx + dz * dz; if (d < bd) { bd = d; best = i; } }
+      }
+      const i = best, rx = P.tz[i], rz = -P.tx[i];
+      const lat = (x - P.px[i]) * rx + (z - P.pz[i]) * rz, along = (x - P.px[i]) * P.tx[i] + (z - P.pz[i]) * P.tz[i];
+      return { i, lat, along, d: Math.sqrt(bd), rx, rz, P };
+    }
+    const pathY = (P, i, lat) => P.E[i] + lat * P.B[i];
     function buildTrack() {
       if (TRK.built) return;
       TRK.built = true;
@@ -6500,44 +6652,106 @@ export default function DriftDistrict() {
       G.visible = false;
       scene.add(G);
       TRK.group = G;
-      /* --- centreline --- */
-      const curve = new THREE.CatmullRomCurve3(TRACK_PTS.map(([x, z]) => new THREE.Vector3(x, 0, z)), true, "centripetal");
-      const L = curve.getLength(), N = Math.ceil(L / 3);
+      /* --- main loop: re-indexed so sample 0 is the start line --- */
+      const curve = new THREE.CatmullRomCurve3(MAIN_PTS.map(([x, z]) => new THREE.Vector3(x, 0, z)), true, "centripetal");
+      const N = Math.ceil(curve.getLength() / 3);
       let pts = curve.getSpacedPoints(N).slice(0, N);
-      // start line on the main straight: re-index so sample 0 sits on it
       let si = 0, sd = 1e9;
-      pts.forEach((p, i) => { const d = Math.hypot(p.x - 0, p.z + 250); if (d < sd) { sd = d; si = i; } });
+      pts.forEach((p, i) => { const d = Math.hypot(p.x, p.z + 200); if (d < sd) { sd = d; si = i; } });
       pts = pts.slice(si).concat(pts.slice(0, si));
-      TRK.N = N; TRK.L = L;
-      TRK.px = new Float32Array(N); TRK.pz = new Float32Array(N); TRK.tx = new Float32Array(N); TRK.tz = new Float32Array(N); TRK.s = new Float32Array(N);
-      for (let i = 0; i < N; i++) { TRK.px[i] = pts[i].x; TRK.pz[i] = pts[i].z; TRK.s[i] = (i * L) / N; }
-      for (let i = 0; i < N; i++) {
-        const a = (i - 1 + N) % N, b = (i + 1) % N, dx = TRK.px[b] - TRK.px[a], dz = TRK.pz[b] - TRK.pz[a], l = Math.hypot(dx, dz);
-        TRK.tx[i] = dx / l; TRK.tz[i] = dz / l;
-        const k = hashKey(TRK.px[i], TRK.pz[i]);
-        let arr = TRK.hash.get(k); if (!arr) TRK.hash.set(k, (arr = [])); arr.push(i);
+      const M = makePath(pts, true, 9);
+      TRK.main = M; TRK.paths = [M];
+      M.rad = new Float32Array(M.N);
+      for (let i = 0; i < M.N; i++) {
+        const a = (i - 4 + M.N) % M.N, c = (i + 4) % M.N;
+        const ax = M.px[a], az = M.pz[a], bx = M.px[i], bz = M.pz[i], cx = M.px[c], cz = M.pz[c];
+        const ab = Math.hypot(bx - ax, bz - az), bc = Math.hypot(cx - bx, cz - bz), ca = Math.hypot(ax - cx, az - cz);
+        const cr = Math.abs((bx - ax) * (cz - az) - (bz - az) * (cx - ax));
+        M.rad[i] = cr < 1e-6 ? 1e4 : (ab * bc * ca) / (2 * cr);
       }
-      // where the river crosses: a bridge; the long fast run down the east side: a tunnel through a hill
-      let bmin = N, bmax = -1;
-      for (let i = 0; i < N; i++) if (riverDist(TRK.px[i], TRK.pz[i]) < 34) { bmin = Math.min(bmin, i); bmax = Math.max(bmax, i); }
+      const nearMain = (x, z) => { let b = 0, bd = 1e9; for (let i = 0; i < M.N; i++) { const d = Math.hypot(M.px[i] - x, M.pz[i] - z); if (d < bd) { bd = d; b = i; } } return b; };
+      // bridge and tunnel on the main loop
+      let bmin = M.N, bmax = -1;
+      for (let i = 0; i < M.N; i++) if (riverDist(M.px[i], M.pz[i]) < 34) { bmin = Math.min(bmin, i); bmax = Math.max(bmax, i); }
       TRK.bridge = bmax >= 0 ? [bmin - 4, bmax + 4] : [-1, -2];
-      let tc = 0, tcd = 1e9;
-      for (let i = 0; i < N; i++) { const d = Math.hypot(TRK.px[i] - 268, TRK.pz[i] + 285); if (d < tcd) { tcd = d; tc = i; } }
-      TRK.tunnel = [tc - 26, tc + 26];
-      TRK.tunnelC = [TRK.px[tc], TRK.pz[tc]];
-      for (let k = 1; k <= RACE.sectors; k++) TRK.cpIdx.push(Math.round((k * N) / (RACE.sectors + 1)) % N);
-      TRK.cpIdx.push(0);   // finish line
-      const at = (i, lat, y, out) => out.set(TRK.px[i] + TRK.tz[i] * lat, y, TRK.pz[i] - TRK.tx[i] * lat);
+      const tc = nearMain(272, -225);
+      TRK.tunnel = [tc - 24, tc + 24];
+      TRK.tunnelC = [M.px[tc], M.pz[tc]];
+      // elevation: a big hill through the north sweepers, a dip into the hairpin, two sharp crests after the tunnel, an arched bridge
+      const bumps = [[nearMain(172, 230), 9, 26], [nearMain(330, 312), 5, 18], [nearMain(280, -345), 3.6, 5], [nearMain(270, -400), 3.2, 4.5], [Math.round((bmin + bmax) / 2), 2.5, 14], [nearMain(250, 30), 3, 14]];
+      for (let i = 0; i < M.N; i++) {
+        let e = 0;
+        for (const [c, h, w] of bumps) { let di = i - c; if (di > M.N / 2) di -= M.N; if (di < -M.N / 2) di += M.N; e += h * Math.exp(-(di * di) / (2 * w * w)); }
+        M.E[i] = e;
+      }
+      // banking: corners lean in (inner side lower), smoothed
+      const raw = new Float32Array(M.N);
+      for (let i = 0; i < M.N; i++) {
+        const a = (i - 6 + M.N) % M.N, b = (i + 6) % M.N;
+        const turn = M.tx[a] * M.tz[b] - M.tz[a] * M.tx[b];
+        raw[i] = THREE.MathUtils.clamp(turn * 0.16, -0.11, 0.11);
+      }
+      for (let i = 0; i < M.N; i++) { let s = 0; for (let k = -8; k <= 8; k++) s += raw[(i + k + M.N) % M.N]; M.B[i] = s / 17; }
+      for (let i = 0; i < M.N; i++) if (i < 40 || i > M.N - 50 || inRange(i, TRK.bridge) || inRange(i, TRK.tunnel)) M.B[i] *= 0.2;
+      /* --- shortcuts --- */
+      for (const [name, s0, via, s1, half, kind] of BRANCH_DEFS) {
+        const iS = nearMain(...s0), iM = nearMain(...s1);
+        const V3 = (x, z) => new THREE.Vector3(x, 0, z);
+        const ctrl = [V3(M.px[(iS - 6 + M.N) % M.N], M.pz[(iS - 6 + M.N) % M.N]), V3(M.px[iS], M.pz[iS]), ...via.map(([x, z]) => V3(x, z)), V3(M.px[iM], M.pz[iM]), V3(M.px[(iM + 6) % M.N], M.pz[(iM + 6) % M.N])];
+        const c = new THREE.CatmullRomCurve3(ctrl, false, "centripetal"), nb = Math.ceil(c.getLength() / 2), bp = c.getSpacedPoints(nb);
+        let a = 0, b = nb, da = 1e9, db = 1e9;
+        bp.forEach((p, k) => { const d1 = Math.hypot(p.x - M.px[iS], p.z - M.pz[iS]); if (d1 < da) { da = d1; a = k; } const d2 = Math.hypot(p.x - M.px[iM], p.z - M.pz[iM]); if (d2 < db) { db = d2; b = k; } });
+        const P = makePath(bp.slice(a, b + 1), false, half);
+        P.name = name; P.kind = kind; P.iS = iS; P.iM = iM;
+        const s0m = M.s[iS], s1m = M.s[iM] + (iM < iS ? M.L : 0);
+        P.sMain = new Float32Array(P.N);
+        for (let k = 0; k < P.N; k++) { const f = P.s[k] / P.L; P.sMain[k] = s0m + (s1m - s0m) * f; P.E[k] = M.E[iS] + (M.E[iM] - M.E[iS]) * f; }
+        if (kind === "dirt") {   // rolling dirt with kicker ramps
+          for (let k = 0; k < P.N; k++) {
+            const d = P.s[k], f = d / P.L, env = Math.sin(Math.PI * f);
+            P.E[k] += env * 4 * Math.sin(d / 22) ** 2;
+            for (const r0 of [0.3, 0.55, 0.78]) { const rs = r0 * P.L, u = d - rs; if (u > 0 && u < 10) P.E[k] += (u / 10) * 1.9; }
+          }
+        } else {   // up to a lip, nothing over the river, land on a ramp down
+          let g0 = -1, g1 = -1;
+          for (let k = 0; k < P.N; k++) if (riverDist(P.px[k], P.pz[k]) < 24) { if (g0 < 0) g0 = k; g1 = k; }
+          if (g0 > 0) {
+            g0 -= 1; g1 += 2;
+            for (let k = 0; k < P.N; k++) {
+              if (k >= g0 && k <= g1) { P.gap[k] = 1; continue; }
+              const before = (g0 - k) * 2, after = (k - g1) * 2;
+              if (k < g0 && before < 90) P.E[k] += 5.5 * (1 - before / 90) ** 1.5 + (before < 16 ? (16 - before) * 0.11 : 0);
+              if (k > g1 && after < 44) P.E[k] += 1.6 * (1 - after / 44);
+            }
+            P.lip = g0; P.land = g1;
+          }
+        }
+        TRK.paths.push(P);
+      }
+      // checkpoints (on the main loop, but never inside a section a shortcut skips)
+      const skipped = (i) => TRK.paths.slice(1).some((P) => inRange(i, [P.iS, P.iM]));
+      for (let k = 1; k <= RACE.sectors; k++) { let i = Math.round((k * M.N) / (RACE.sectors + 1)) % M.N; let g = 0; while (skipped(i) && g++ < 300) i = (i + 1) % M.N; TRK.cpIdx.push(i); }
+      TRK.cpIdx.sort((a, b) => a - b);
+      TRK.cpIdx.push(0);
       const V = new THREE.Vector3();
-      // ribbon along the track between lateral offsets a..b (at heights ya..yb); v runs along the length
-      function ribbon(a, b, ya, yb, vScale, mat, from = 0, to = N, colorFn) {
+      const at = (P, i, lat, y, out) => out.set(P.px[i] + P.tz[i] * lat, pathY(P, i, lat) + y, P.pz[i] - P.tx[i] * lat);
+      // is a point (local) inside some other path's corridor?
+      const insideOther = (P, x, z, pad = 0) => TRK.paths.some((Q) => {
+        if (Q === P) return false;
+        const q = nearestOn(Q, x, z);
+        if (!Q.closed && (q.i === 0 && q.along < 0 || q.i === Q.N - 1 && q.along > 0)) return false;
+        return Math.abs(q.lat) < Q.bar + pad && !Q.gap[q.i];
+      });
+      // ribbon along a path between lateral offsets a..b (heights follow the road); v runs along the length
+      function ribbon(P, a, b, ya, yb, vScale, mat, from, to, colorFn) {
         const pos = [], uv = [], idx = [], col = [];
         const n = to - from;
+        if (n < 1) return null;
         for (let k = 0; k <= n; k++) {
-          const i = (from + k) % N;
-          at(i, a, ya, V); pos.push(V.x, V.y, V.z);
-          at(i, b, yb, V); pos.push(V.x, V.y, V.z);
-          const v = (k * L) / N / vScale;
+          const i = P.closed ? (from + k + P.N) % P.N : from + k;
+          at(P, i, a, ya, V); pos.push(V.x, V.y, V.z);
+          at(P, i, b, yb, V); pos.push(V.x, V.y, V.z);
+          const v = P.s[i] / vScale + (P.closed && from + k >= P.N ? P.L / vScale : 0);
           uv.push(0, v, 1, v);
           if (colorFn) { const c = colorFn(i); col.push(c.r, c.g, c.b, c.r, c.g, c.b); }
           if (k < n) { const q = k * 2; idx.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); }
@@ -6551,117 +6765,165 @@ export default function DriftDistrict() {
         G.add(m);
         return m;
       }
-      /* --- road, kerbs, run-off, barriers --- */
+      // the index ranges of a path where a predicate holds (for gaps, junction openings)
+      const ranges = (P, ok) => {
+        const out = []; let st = -1;
+        const n = P.closed ? P.N + 1 : P.N;
+        for (let k = 0; k < n; k++) { const i = k % P.N; if (ok(i)) { if (st < 0) st = k; } else if (st >= 0) { out.push([st, k - 1]); st = -1; } }
+        if (st >= 0) out.push([st, n - 1]);
+        return out;
+      };
+      /* --- surfaces and walls --- */
       const roadTex = canvasTex(256, 512, (g, w, h) => {
         g.fillStyle = "#3a3b40"; g.fillRect(0, 0, w, h);
         for (let k = 0; k < 2600; k++) { const c = 50 + Math.random() * 30; g.fillStyle = `rgba(${c},${c},${c + 4},0.55)`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
-        g.fillStyle = "rgba(20,20,24,0.35)"; g.fillRect(w * 0.26, 0, w * 0.1, h); g.fillRect(w * 0.64, 0, w * 0.1, h);   // racing line wear
-        g.fillStyle = "#e8e8e2"; g.fillRect(6, 0, 7, h); g.fillRect(w - 13, 0, 7, h);
-        g.fillRect(w / 2 - 3, 0, 6, h * 0.45);
+        g.fillStyle = "rgba(20,20,24,0.35)"; g.fillRect(w * 0.26, 0, w * 0.1, h); g.fillRect(w * 0.64, 0, w * 0.1, h);
+        g.fillStyle = "#e8e8e2"; g.fillRect(6, 0, 7, h); g.fillRect(w - 13, 0, 7, h); g.fillRect(w / 2 - 3, 0, 6, h * 0.45);
       });
       roadTex.wrapT = THREE.RepeatWrapping;
-      ribbon(-TH, TH, 0.03, 0.03, 14, new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.82, metalness: 0.05 }));
+      const dirtTex = canvasTex(256, 256, (g, w, h) => {
+        g.fillStyle = "#7d6446"; g.fillRect(0, 0, w, h);
+        for (let k = 0; k < 3000; k++) { const c = Math.random(); g.fillStyle = c < 0.5 ? "rgba(60,44,28,0.5)" : "rgba(160,130,95,0.45)"; g.fillRect(Math.random() * w, Math.random() * h, 2 + Math.random() * 3, 2); }
+        g.fillStyle = "rgba(40,30,20,0.35)"; g.fillRect(w * 0.25, 0, w * 0.12, h); g.fillRect(w * 0.63, 0, w * 0.12, h);
+      });
+      dirtTex.wrapT = THREE.RepeatWrapping;
+      const roadMat = new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.82, metalness: 0.05, polygonOffset: true, polygonOffsetFactor: -1 });
+      const dirtMat = new THREE.MeshStandardMaterial({ map: dirtTex, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2 });
       const kerbTex = canvasTex(32, 64, (g) => { g.fillStyle = "#d62a2a"; g.fillRect(0, 0, 32, 32); g.fillStyle = "#f2f2f2"; g.fillRect(0, 32, 32, 32); });
       kerbTex.wrapT = THREE.RepeatWrapping;
       const kerbMat = new THREE.MeshStandardMaterial({ map: kerbTex, roughness: 0.6 });
-      ribbon(TH, TH + KERB, 0.04, 0.09, 4, kerbMat);
-      ribbon(-TH - KERB, -TH, 0.09, 0.04, 4, kerbMat);
       const runMat = new THREE.MeshStandardMaterial({ color: 0x5d5a52, roughness: 0.95 });
-      ribbon(TH + KERB, BARRIER, 0.05, 0.05, 10, runMat);
-      ribbon(-BARRIER, -TH - KERB, 0.05, 0.05, 10, runMat);
-      // concrete walls painted in red / white blocks, a steel rail on top
-      const cA = new THREE.Color(0xd8d4cc), cB = new THREE.Color(0xc0262c), cT = new THREE.Color(0x8a8f98);
-      const paint = (i) => (Math.floor(TRK.s[i] / 8) % 2 ? cA : cB);
+      const cA = new THREE.Color(0xd8d4cc), cB = new THREE.Color(0xc0262c), cT = new THREE.Color(0x8a8f98), cY = new THREE.Color(0xf2c12e), cK = new THREE.Color(0x222222);
       const wallMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 });
-      for (const sgn of [1, -1]) {
-        const b = BARRIER * sgn, o = (BARRIER + 0.55) * sgn;
-        const inner = ribbon(b, b, 0, 1.15, 8, wallMat, 0, N, paint);
-        const top = ribbon(b, o, 1.15, 1.15, 8, wallMat, 0, N, () => cT);
-        const outer = ribbon(o, o, 1.15, -3, 8, wallMat, 0, N, () => cA);
-        if (sgn < 0) for (const m of [inner, top, outer]) { m.geometry.index.array.reverse(); m.geometry.index.needsUpdate = true; m.geometry.computeVertexNormals(); }
-        inner.castShadow = true;
-        ribbon(b + 0.02 * sgn, b + 0.02 * sgn, 1.15, 1.5, 8, new THREE.MeshStandardMaterial({ color: 0xb9c0c8, metalness: 0.85, roughness: 0.3, side: THREE.DoubleSide }));
+      const railMat = new THREE.MeshStandardMaterial({ color: 0xb9c0c8, metalness: 0.85, roughness: 0.3, side: THREE.DoubleSide });
+      for (const P of TRK.paths) {
+        const H = P.half, B = P.bar, dirt = P.kind === "dirt";
+        const paint = dirt ? (i) => (Math.floor(P.s[i] / 6) % 2 ? cY : cK) : P === M ? (i) => (Math.floor(P.s[i] / 8) % 2 ? cA : cB) : (i) => (Math.floor(P.s[i] / 6) % 2 ? cY : cK);
+        for (const [f, t] of ranges(P, (i) => !P.gap[i])) {
+          ribbon(P, -H, H, 0.03 + (P === M ? 0 : 0.012), 0.03 + (P === M ? 0 : 0.012), 14, dirt ? dirtMat : roadMat, f, t);
+          if (!dirt) { ribbon(P, H, H + KERB, 0.04, 0.09, 4, kerbMat, f, t); ribbon(P, -H - KERB, -H, 0.09, 0.04, 4, kerbMat, f, t); }
+          ribbon(P, H + KERB, B, 0.05, 0.05, 10, dirt ? dirtMat : runMat, f, t);
+          ribbon(P, -B, -H - KERB, 0.05, 0.05, 10, dirt ? dirtMat : runMat, f, t);
+          // under an elevated road (the river-jump approach) the walls go all the way down
+          const deep = P.kind === "jump" ? -9 : -3;
+          for (const sgn of [1, -1]) {
+            const b = B * sgn, o = (B + 0.55) * sgn;
+            for (const [wf, wt] of ranges(P, (i) => !P.gap[i] && !insideOther(P, P.px[i] + P.tz[i] * b, P.pz[i] - P.tx[i] * b, 0.5)).filter(([a2, b2]) => a2 >= f && b2 <= t)) {
+              const inner = ribbon(P, b, b, 0, 1.15, 8, wallMat, wf, wt, paint);
+              const top = ribbon(P, b, o, 1.15, 1.15, 8, wallMat, wf, wt, () => cT);
+              const outer = ribbon(P, o, o, 1.15, deep, 8, wallMat, wf, wt, () => cA);
+              if (sgn < 0) for (const mm of [inner, top, outer]) if (mm) { mm.geometry.index.array.reverse(); mm.geometry.index.needsUpdate = true; mm.geometry.computeVertexNormals(); }
+              if (inner) inner.castShadow = true;
+              if (P === M) ribbon(P, b + 0.02 * sgn, b + 0.02 * sgn, 1.15, 1.5, 8, railMat, wf, wt);
+            }
+          }
+        }
+        if (P.kind === "jump" && P.lip) {   // the lip: hazard face down to the ground, and the landing ramp's front
+          const hz = checkerTex(8, "#f2c12e", "#151515");
+          for (const [i, back] of [[P.lip - 1, false], [P.land + 1, true]]) {
+            const w = B * 2 + 1.1, h = P.E[i] + 9;
+            const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: hz, side: THREE.DoubleSide, roughness: 0.6 }));
+            at(P, i, 0, -h / 2 + 0.02, V); m.position.copy(V); m.rotation.y = Math.atan2(P.tx[i], P.tz[i]) + (back ? Math.PI : 0); G.add(m);
+          }
+        }
       }
-      /* --- terrain: hills and mountains, cut flat along the track, a river, a lake --- */
+      // shortcut entry signs
+      for (const P of TRK.paths.slice(1)) {
+        const sp = textSprite([P.name, P.kind === "dirt" ? "shortcut · rough · jumps" : "shortcut · go fast or swim"], 10, 2.5, "#f2c12e");
+        const i = Math.min(P.N - 1, 14); at(P, i, 0, 6.5, V); sp.position.copy(V); G.add(sp);
+      }
+      /* --- terrain: hills and mountains, cut to the road along every path, a river, a lake --- */
       const TS = 2600, TSEG = 250, tcx = 200, tcz = -135;
       const tg = new THREE.PlaneGeometry(TS, TS, TSEG, TSEG).rotateX(-Math.PI / 2);
-      const tp = tg.attributes.position, tcol = new Float32Array(tp.count * 3);
-      const hgt = new Float32Array(tp.count);
-      const grass1 = new THREE.Color(0x4c7a37), grass2 = new THREE.Color(0x6b8f45), dirt = new THREE.Color(0x8b7a58),
+      const tp = tg.attributes.position, tcol = new Float32Array(tp.count * 3), hgt = new Float32Array(tp.count);
+      const grass1 = new THREE.Color(0x4c7a37), grass2 = new THREE.Color(0x6b8f45), dirtC = new THREE.Color(0x8b7a58),
         rock = new THREE.Color(0x77736c), snow = new THREE.Color(0xeef0f2), sand = new THREE.Color(0xc8b98c), tmpC = new THREE.Color();
-      const band = BARRIER + 2;
       for (let k = 0; k < tp.count; k++) {
         const x = tp.getX(k) + tcx, z = tp.getZ(k) + tcz;
         const r = Math.hypot(x - tcx, z - tcz);
         let h = fbm(x * 0.0045, z * 0.0045) * 26 + fbm(x * 0.0013 + 7.3, z * 0.0013 - 2.1) * 55 + 12;
-        h += THREE.MathUtils.smoothstep(r, 650, 1250) * (120 + fbm(x * 0.003, z * 0.003) * 90);   // mountains all round
-        h += 55 * Math.exp(-((x - TRK.tunnelC[0]) ** 2 + (z - TRK.tunnelC[1]) ** 2) / (95 * 95));   // the tunnel hill
+        h += THREE.MathUtils.smoothstep(r, 650, 1250) * (120 + fbm(x * 0.003, z * 0.003) * 90);
+        h += 55 * Math.exp(-((x - TRK.tunnelC[0]) ** 2 + (z - TRK.tunnelC[1]) ** 2) / (95 * 95));
         const rd = riverDist(x, z);
         if (rd < 70) h = THREE.MathUtils.lerp(-11, h, THREE.MathUtils.smoothstep(rd, 14, 70));
-        const q = trackNearest(x, z);
-        const tun = inRange(q.i, TRK.tunnel), bri = inRange(q.i, TRK.bridge);
-        const lvl = tun ? 9.6 : 0;
-        if (!bri || tun) {
-          if (q.d < band) h = tun ? 9.6 : -0.15;
-          else if (q.d < band + 40) h = THREE.MathUtils.lerp(lvl - 0.15, Math.max(h, tun ? 9.6 : h), THREE.MathUtils.smoothstep(q.d, band, band + 40));
-        } else if (q.d < band + 3) h = Math.min(h, -2);
+        let bestQ = null, bestD = 1e9;
+        for (const P of TRK.paths) {
+          const q = nearestOn(P, x, z);
+          if (!P.closed && (q.i === 0 && q.along < -2 || q.i === P.N - 1 && q.along > 2)) continue;
+          if (q.d < bestD) { bestD = q.d; bestQ = q; }
+        }
+        const q = bestQ, P = q.P, band = P.bar + 2;
+        const tun = P === M && inRange(q.i, TRK.tunnel), bri = P === M && inRange(q.i, TRK.bridge), gap = !!P.gap[q.i];
+        const lvl = (tun ? 9.6 : 0) + P.E[q.i] - 0.15;
+        if (gap) { if (q.d < band + 25) h = Math.min(h, THREE.MathUtils.lerp(-8, h, THREE.MathUtils.smoothstep(q.d, band, band + 25))); }
+        else if (bri) { if (q.d < band + 3) h = Math.min(h, -2); }
+        else if (q.d < band) h = P.kind === "jump" && P.E[q.i] > 1.5 ? Math.min(h, P.E[q.i] - 4) : lvl;
+        else if (q.d < band + 40) h = THREE.MathUtils.lerp(lvl, Math.max(h, tun ? lvl : h), THREE.MathUtils.smoothstep(q.d, band, band + 40));
         tp.setY(k, h); hgt[k] = h;
         const n2 = vnoise(x * 0.05, z * 0.05);
         if (h < -2.2) tmpC.copy(sand);
         else if (h > 150 + n2 * 20) tmpC.copy(snow);
         else if (h > 75 + n2 * 15) tmpC.copy(rock);
-        else if (q.d < band + 6) tmpC.copy(dirt);
+        else if (q.d < band + 6) tmpC.copy(dirtC);
         else tmpC.copy(grass1).lerp(grass2, 0.5 + 0.5 * n2);
         tcol[k * 3] = tmpC.r; tcol[k * 3 + 1] = tmpC.g; tcol[k * 3 + 2] = tmpC.b;
       }
       tg.setAttribute("color", new THREE.BufferAttribute(tcol, 3));
       tg.computeVertexNormals();
-      // steep faces read as rock
       const nrm = tg.attributes.normal;
       for (let k = 0; k < tp.count; k++) if (nrm.getY(k) < 0.72 && hgt[k] > 2) { tcol[k * 3] = rock.r; tcol[k * 3 + 1] = rock.g; tcol[k * 3 + 2] = rock.b; }
       const terrain = new THREE.Mesh(tg, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }));
       terrain.position.set(tcx, 0, tcz); terrain.receiveShadow = true; G.add(terrain);
-      const hAt = (x, z) => {   // bilinear height from the grid
+      const hAt = (x, z) => {
         const gx = ((x - tcx + TS / 2) / TS) * TSEG, gz = ((z - tcz + TS / 2) / TS) * TSEG;
         const ix = THREE.MathUtils.clamp(Math.floor(gx), 0, TSEG - 1), iz = THREE.MathUtils.clamp(Math.floor(gz), 0, TSEG - 1), fx = gx - ix, fz = gz - iz;
-        const H = (a, b) => hgt[b * (TSEG + 1) + a];
-        return (H(ix, iz) * (1 - fx) + H(ix + 1, iz) * fx) * (1 - fz) + (H(ix, iz + 1) * (1 - fx) + H(ix + 1, iz + 1) * fx) * fz;
+        const Hh = (a, b) => hgt[b * (TSEG + 1) + a];
+        return (Hh(ix, iz) * (1 - fx) + Hh(ix + 1, iz) * fx) * (1 - fz) + (Hh(ix, iz + 1) * (1 - fx) + Hh(ix + 1, iz + 1) * fx) * fz;
       };
+      TRK.hAt = hAt;
       const water = new THREE.Mesh(new THREE.PlaneGeometry(TS, TS).rotateX(-Math.PI / 2),
         new THREE.MeshStandardMaterial({ color: 0x2c6b86, roughness: 0.08, metalness: 0.35, transparent: true, opacity: 0.88 }));
       water.position.set(tcx, -4.2, tcz); G.add(water);
-      /* --- bridge: deck, girders, piers --- */
+      /* --- bridge --- */
       if (TRK.bridge[1] > TRK.bridge[0]) {
-        const [b0, b1] = TRK.bridge;
+        const [b0, b1] = TRK.bridge, B = M.bar;
         const deckMat = new THREE.MeshStandardMaterial({ color: 0x8d8a84, roughness: 0.8 });
-        ribbon(-BARRIER - 0.6, BARRIER + 0.6, -0.02, -0.02, 10, deckMat, b0, b1);
-        ribbon(BARRIER + 0.6, -BARRIER - 0.6, -1.6, -1.6, 10, deckMat, b0, b1);
-        ribbon(BARRIER + 0.6, BARRIER + 0.6, -0.02, -1.6, 10, deckMat, b0, b1);
-        ribbon(-BARRIER - 0.6, -BARRIER - 0.6, -1.6, -0.02, 10, deckMat, b0, b1);
-        const pierG = new THREE.BoxGeometry(2.2, 18, 2.2);
-        for (let i = b0 + 3; i < b1 - 2; i += 7)
-          for (const lat of [-7, 7]) { at(i, lat, -10.6, V); const p = new THREE.Mesh(pierG, deckMat); p.position.copy(V); p.castShadow = true; G.add(p); }
+        ribbon(M, -B - 0.6, B + 0.6, -0.02, -0.02, 10, deckMat, b0, b1);
+        ribbon(M, B + 0.6, -B - 0.6, -1.6, -1.6, 10, deckMat, b0, b1);
+        ribbon(M, B + 0.6, B + 0.6, -0.02, -1.6, 10, deckMat, b0, b1);
+        ribbon(M, -B - 0.6, -B - 0.6, -1.6, -0.02, 10, deckMat, b0, b1);
+        const pierG = new THREE.BoxGeometry(2.2, 20, 2.2);
+        for (let i = b0 + 3; i < b1 - 2; i += 7) for (const lat of [-7, 7]) { at(M, i, lat, -11.6, V); const p = new THREE.Mesh(pierG, deckMat); p.position.copy(V); p.castShadow = true; G.add(p); }
       }
-      /* --- tunnel: walls, roof, lights, portals --- */
+      /* --- the river-jump approach stands on pillars --- */
+      for (const P of TRK.paths) if (P.kind === "jump" && P.lip) {
+        const pm = new THREE.MeshStandardMaterial({ color: 0x6e6a63, roughness: 0.85 });
+        for (let k = 0; k < P.N; k += 6) {
+          if (P.gap[k] || P.E[k] < 1.5) continue;
+          for (const lat of [-P.half + 1, P.half - 1]) { const hh = P.E[k] + 9; at(P, k, lat, -hh / 2, V); const p = new THREE.Mesh(new THREE.BoxGeometry(1.2, hh, 1.2), pm); p.position.copy(V); G.add(p); }
+        }
+      }
+      /* --- tunnel --- */
       {
-        const a0 = TRK.tunnel[0] - 4, a1 = TRK.tunnel[1] + 4, tMat = new THREE.MeshStandardMaterial({ color: 0x55534f, roughness: 0.9, side: THREE.DoubleSide });
-        ribbon(BARRIER + 0.6, BARRIER + 0.6, 0, 8.8, 10, tMat, a0, a1);
-        ribbon(-BARRIER - 0.6, -BARRIER - 0.6, 0, 8.8, 10, tMat, a0, a1);
-        const roof = ribbon(-BARRIER - 0.6, BARRIER + 0.6, 8.8, 8.8, 10, tMat, a0, a1); roof.castShadow = true;
+        const a0 = TRK.tunnel[0] - 4, a1 = TRK.tunnel[1] + 4, B = M.bar, tMat = new THREE.MeshStandardMaterial({ color: 0x55534f, roughness: 0.9, side: THREE.DoubleSide });
+        ribbon(M, B + 0.6, B + 0.6, 0, 8.8, 10, tMat, a0, a1);
+        ribbon(M, -B - 0.6, -B - 0.6, 0, 8.8, 10, tMat, a0, a1);
+        const roof = ribbon(M, -B - 0.6, B + 0.6, 8.8, 8.8, 10, tMat, a0, a1); roof.castShadow = true;
         const lm = neonMat(0xffe7b0, 2.4);
-        for (let i = a0; i <= a1; i += 3) { at((i + N) % N, 0, 8.7, V); const l = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.1, 2.2), lm); l.position.copy(V); l.rotation.y = Math.atan2(TRK.tx[(i + N) % N], TRK.tz[(i + N) % N]); G.add(l); }
+        for (let i = a0; i <= a1; i += 3) { const j = (i + M.N) % M.N; at(M, j, 0, 8.7, V); const l = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.1, 2.2), lm); l.position.copy(V); l.rotation.y = Math.atan2(M.tx[j], M.tz[j]); G.add(l); }
         const portalMat = new THREE.MeshStandardMaterial({ color: 0x6e6a63, roughness: 0.85 });
-        for (const i of [(a0 + N) % N, (a1 + N) % N]) {
-          const hd = Math.atan2(TRK.tx[i], TRK.tz[i]);
-          for (const [lat, w, h, y] of [[BARRIER + 5.6, 10, 16, 8], [-BARRIER - 5.6, 10, 16, 8], [0, BARRIER * 2 + 1.4, 7, 12.3]]) {
+        for (const i of [(a0 + M.N) % M.N, (a1 + M.N) % M.N]) {
+          const hd = Math.atan2(M.tx[i], M.tz[i]);
+          for (const [lat, w, h, y] of [[B + 5.6, 10, 16, 8], [-B - 5.6, 10, 16, 8], [0, B * 2 + 1.4, 7, 12.3]]) {
             const p = new THREE.Mesh(new THREE.BoxGeometry(w, h, 2.4), portalMat);
-            at(i, lat, y, V); p.position.copy(V); p.rotation.y = hd; p.castShadow = true; G.add(p);
+            at(M, i, lat, y, V); p.position.copy(V); p.rotation.y = hd; p.castShadow = true; G.add(p);
           }
-          const stripe = new THREE.Mesh(new THREE.BoxGeometry(BARRIER * 2 + 1.2, 0.5, 2.5), new THREE.MeshStandardMaterial({ map: checkerTex(8, "#ffcc00", "#111111") }));
-          at(i, 0, 9.1, V); stripe.position.copy(V); stripe.rotation.y = hd; G.add(stripe);
+          const stripe = new THREE.Mesh(new THREE.BoxGeometry(B * 2 + 1.2, 0.5, 2.5), new THREE.MeshStandardMaterial({ map: checkerTex(8, "#ffcc00", "#111111") }));
+          at(M, i, 0, 9.1, V); stripe.position.copy(V); stripe.rotation.y = hd; G.add(stripe);
         }
       }
       /* --- trees & rocks --- */
+      const nearAnyRoad = (x, z, pad) => TRK.paths.some((P) => { const q = nearestOn(P, x, z); return q.d < P.bar + pad && !(!P.closed && (q.i === 0 && q.along < -2 || q.i === P.N - 1 && q.along > 2)); });
       const trunkG = new THREE.CylinderGeometry(0.22, 0.34, 2.6, 6).translate(0, 1.3, 0);
       const pineG = new THREE.ConeGeometry(1.9, 6.5, 7).translate(0, 5.4, 0);
       const bushG = new THREE.IcosahedronGeometry(2.3, 0).translate(0, 3.8, 0);
@@ -6676,10 +6938,8 @@ export default function DriftDistrict() {
         const x = tcx + (Math.random() - 0.5) * TS * 0.9, z = tcz + (Math.random() - 0.5) * TS * 0.9;
         const h = hAt(x, z);
         if (h < -2 || h > 110) continue;
-        const q = trackNearest(x, z);
-        if (q.d < BARRIER + 12) continue;
-        const near = Math.hypot(x - tcx, z - tcz) < 900;
-        if (!near && Math.random() < 0.6) continue;
+        if (nearAnyRoad(x, z, 12)) continue;
+        if (Math.hypot(x - tcx, z - tcz) > 900 && Math.random() < 0.6) continue;
         const sc = 0.8 + Math.random() * 0.8;
         Q.setFromAxisAngle(Y, Math.random() * 6.28); S3.set(sc, sc * (0.85 + Math.random() * 0.4), sc); P3.set(x, h - 0.2, z);
         M4.compose(P3, Q, S3);
@@ -6693,8 +6953,7 @@ export default function DriftDistrict() {
       let nr = 0;
       for (let k = 0; k < 3000 && nr < 500; k++) {
         const x = tcx + (Math.random() - 0.5) * TS * 0.8, z = tcz + (Math.random() - 0.5) * TS * 0.8, h = hAt(x, z);
-        if (h < -3) continue;
-        if (trackNearest(x, z).d < BARRIER + 6) continue;
+        if (h < -3 || nearAnyRoad(x, z, 6)) continue;
         const sc = 0.5 + Math.random() * 2.2;
         Q.setFromEuler(new THREE.Euler(Math.random() * 3, Math.random() * 3, 0)); S3.set(sc, sc * 0.7, sc * 1.1); P3.set(x, h, z);
         M4.compose(P3, Q, S3); rocks.setMatrixAt(nr++, M4);
@@ -6702,11 +6961,11 @@ export default function DriftDistrict() {
       rocks.count = nr; rocks.castShadow = true; G.add(rocks);
       /* --- start / finish: gantry, start lights, grandstands with a crowd --- */
       {
-        const i0 = 0, hd = Math.atan2(TRK.tx[i0], TRK.tz[i0]);
+        const i0 = 0, hd = Math.atan2(M.tx[i0], M.tz[i0]), B = M.bar;
         const steel = new THREE.MeshStandardMaterial({ color: 0x2b2e36, metalness: 0.7, roughness: 0.4 });
-        for (const lat of [-BARRIER - 1, BARRIER + 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.9, 9, 0.9), steel); at(i0, lat, 4.5, V); p.position.copy(V); p.castShadow = true; G.add(p); }
-        const truss = new THREE.Mesh(new THREE.BoxGeometry(BARRIER * 2 + 3, 1.6, 1.2), steel);
-        at(i0, 0, 8.6, V); truss.position.copy(V); truss.rotation.y = hd; truss.castShadow = true; G.add(truss);
+        for (const lat of [-B - 1, B + 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.9, 9, 0.9), steel); at(M, i0, lat, 4.5, V); p.position.copy(V); p.castShadow = true; G.add(p); }
+        const truss = new THREE.Mesh(new THREE.BoxGeometry(B * 2 + 3, 1.6, 1.2), steel);
+        at(M, i0, 0, 8.6, V); truss.position.copy(V); truss.rotation.y = hd; truss.castShadow = true; G.add(truss);
         const banTex = canvasTex(1024, 128, (g) => {
           g.fillStyle = "#111"; g.fillRect(0, 0, 1024, 128);
           for (let k = 0; k < 32; k++) for (let j = 0; j < 2; j++) { g.fillStyle = (k + j) % 2 ? "#fff" : "#111"; g.fillRect(k * 32, j * 16, 32, 16); g.fillRect(k * 32, 96 + j * 16, 32, 16); }
@@ -6714,113 +6973,170 @@ export default function DriftDistrict() {
           g.fillText("DRIFT DISTRICT RACEWAY", 512, 64);
         });
         for (const side of [1, -1]) {
-          const ban = new THREE.Mesh(new THREE.PlaneGeometry(BARRIER * 2 + 2.6, 1.5), new THREE.MeshBasicMaterial({ map: banTex, toneMapped: false }));
-          at(i0, 0, 8.6, V); ban.position.copy(V); ban.position.x -= TRK.tx[i0] * 0.62 * side; ban.position.z -= TRK.tz[i0] * 0.62 * side;
+          const ban = new THREE.Mesh(new THREE.PlaneGeometry(B * 2 + 2.6, 1.5), new THREE.MeshBasicMaterial({ map: banTex, toneMapped: false }));
+          at(M, i0, 0, 8.6, V); ban.position.copy(V); ban.position.x -= M.tx[i0] * 0.62 * side; ban.position.z -= M.tz[i0] * 0.62 * side;
           ban.rotation.y = hd + (side > 0 ? Math.PI : 0); G.add(ban);
         }
-        for (let k = 0; k < 5; k++) {   // start lights over the grid side
+        for (let k = 0; k < 5; k++) {
           const m = new THREE.MeshBasicMaterial({ color: 0x220606, toneMapped: false });
           const l = new THREE.Mesh(new THREE.CircleGeometry(0.42, 18), m);
-          at(i0, -3.2 + k * 1.6, 7.25, V); l.position.copy(V); l.position.x -= TRK.tx[i0] * 0.64; l.position.z -= TRK.tz[i0] * 0.64;
+          at(M, i0, -3.2 + k * 1.6, 7.25, V); l.position.copy(V); l.position.x -= M.tx[i0] * 0.64; l.position.z -= M.tz[i0] * 0.64;
           l.rotation.y = hd + Math.PI; G.add(l); TRK.lights.push(m);
         }
-        // grandstands both sides of the straight
         const standMat = new THREE.MeshStandardMaterial({ color: 0x9aa0aa, roughness: 0.6, side: THREE.DoubleSide }), roofMat = new THREE.MeshStandardMaterial({ color: 0xc0262c, roughness: 0.5, side: THREE.DoubleSide });
         const crowd = new THREE.InstancedMesh(new THREE.BoxGeometry(0.45, 0.8, 0.35), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 }), 3000);
         let nc = 0;
         const shirt = [0xff4f4f, 0x4fa3ff, 0xffd34d, 0xffffff, 0x2ee6d0, 0xff4fd8, 0x222222, 0x7ad77a];
         for (const side of [1, -1]) {
           for (let tier = 0; tier < 7; tier++) {
-            const lat = side * (BARRIER + 4 + tier * 1.7);
-            const l0 = side * (BARRIER + 3.15 + tier * 1.7), l1 = side * (BARRIER + 3.15 + (tier + 1) * 1.7), yT = 1 + tier * 1.0;
-            ribbon(Math.min(l0, l1), Math.max(l0, l1), yT, yT, 10, standMat, N - 42, N + 40);
-            ribbon(l0, l0, yT - 1, yT, 10, standMat, N - 42, N + 40);
-            for (let i = N - 40; i < N + 40; i += 2) {
-              const j = i % N, hd2 = Math.atan2(TRK.tx[j], TRK.tz[j]);
+            const l0 = side * (B + 3.15 + tier * 1.7), l1 = side * (B + 3.15 + (tier + 1) * 1.7), yT = 1 + tier * 1.0;
+            ribbon(M, Math.min(l0, l1), Math.max(l0, l1), yT, yT, 10, standMat, M.N - 42, M.N + 40);
+            ribbon(M, l0, l0, yT - 1, yT, 10, standMat, M.N - 42, M.N + 40);
+            const lat = side * (B + 4 + tier * 1.7);
+            for (let i = M.N - 40; i < M.N + 40; i += 2) {
+              const j = i % M.N, hd2 = Math.atan2(M.tx[j], M.tz[j]);
               for (let c = 0; c < 4 && nc < 3000; c++) {
                 if (Math.random() < 0.18) continue;
-                at(j, lat + (Math.random() - 0.5) * 0.6, 1 + tier * 1.0 + 0.4, V);
-                V.x += TRK.tx[j] * (c * 1.5 - 2.2); V.z += TRK.tz[j] * (c * 1.5 - 2.2);
+                at(M, j, lat + (Math.random() - 0.5) * 0.6, 1 + tier * 1.0 + 0.4, V);
+                V.x += M.tx[j] * (c * 1.5 - 2.2); V.z += M.tz[j] * (c * 1.5 - 2.2);
                 Q.setFromAxisAngle(Y, hd2 + (side > 0 ? -Math.PI / 2 : Math.PI / 2)); S3.set(1, 0.9 + Math.random() * 0.3, 1);
                 M4.compose(V, Q, S3); crowd.setMatrixAt(nc, M4); crowd.setColorAt(nc++, tmpC.setHex(shirt[(Math.random() * shirt.length) | 0]));
               }
             }
           }
-          const rf = ribbon(side * (BARRIER + 2), side * (BARRIER + 17), 11.5, 13.5, 10, roofMat, N - 42, N + 40);
-          rf.castShadow = true;
+          ribbon(M, side * (B + 2), side * (B + 17), 11.5, 13.5, 10, roofMat, M.N - 42, M.N + 40).castShadow = true;
         }
         crowd.count = nc; crowd.instanceColor.needsUpdate = true; G.add(crowd);
         TRK.crowd = crowd;
       }
-      /* --- trackside: light towers, billboards, hairpin chevrons, marker boards --- */
+      /* --- trackside: light towers, billboards, chevrons on tight corners --- */
       {
-        const pole = new THREE.MeshStandardMaterial({ color: 0x3a3d45, metalness: 0.6, roughness: 0.5 }), lamp = neonMat(0xfff1d0, 2.6);
-        for (let i = 0; i < N; i += 26) {
+        const pole = new THREE.MeshStandardMaterial({ color: 0x3a3d45, metalness: 0.6, roughness: 0.5 }), lamp = neonMat(0xfff1d0, 2.6), B = M.bar;
+        for (let i = 0; i < M.N; i += 26) {
           if (inRange(i, TRK.tunnel) || inRange(i, TRK.bridge)) continue;
           const side = (Math.floor(i / 26) % 2) ? 1 : -1;
-          const p = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.25, 12, 6), pole); at(i, side * (BARRIER + 1.6), 6, V); p.position.copy(V); G.add(p);
-          const l = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.25, 0.6), lamp); at(i, side * (BARRIER + 0.4), 12, V); l.position.copy(V); l.rotation.y = Math.atan2(TRK.tx[i], TRK.tz[i]); G.add(l);
+          if (insideOther(M, M.px[i] + M.tz[i] * side * (B + 1.6), M.pz[i] - M.tx[i] * side * (B + 1.6), 2)) continue;
+          const p = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.25, 12, 6), pole); at(M, i, side * (B + 1.6), 6, V); p.position.copy(V); G.add(p);
+          const l = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.25, 0.6), lamp); at(M, i, side * (B + 0.4), 12, V); l.position.copy(V); l.rotation.y = Math.atan2(M.tx[i], M.tz[i]); G.add(l);
         }
         const ads = [["AYAN CUSTOMS", "#2ee6d0", "#120f1a"], ["NITRO", "#ffffff", "#1f4f9a"], ["DRIFT DISTRICT", "#ffd34d", "#16171b"], ["RACE HQ", "#ffe2c2", "#8a1c2b"],
           ["SUNSET HEIGHTS", "#16171b", "#f2c12e"], ["THE DOCKS", "#ffffff", "#2c8a5a"], ["FULL THROTTLE", "#ff4fd8", "#120f1a"], ["SLIPSTREAM", "#16171b", "#e6e6e3"]];
         let ai = 0;
-        for (let i = 60; i < N; i += Math.floor(N / 10)) {
+        for (let i = 60; i < M.N; i += Math.floor(M.N / 10)) {
           if (inRange(i, TRK.tunnel) || inRange(i, TRK.bridge)) continue;
           const [t, fg, bg] = ads[ai++ % ads.length];
+          const side = ai % 2 ? 1 : -1;
+          if (insideOther(M, M.px[i] + M.tz[i] * side * (B + 3.5), M.pz[i] - M.tx[i] * side * (B + 3.5), 8)) continue;
           const tx = canvasTex(512, 128, (g) => { g.fillStyle = bg; g.fillRect(0, 0, 512, 128); g.font = "italic 900 62px 'Segoe UI', Arial, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = fg; g.fillText(t, 256, 66); });
-          const side = ai % 2 ? 1 : -1, hd = Math.atan2(TRK.tx[i], TRK.tz[i]);
           const b = new THREE.Mesh(new THREE.PlaneGeometry(16, 4), new THREE.MeshBasicMaterial({ map: tx, side: THREE.DoubleSide }));
-          at(i, side * (BARRIER + 3.5), 4.2, V); b.position.copy(V); b.rotation.y = Math.atan2(-side * TRK.tz[i], side * TRK.tx[i]);
+          at(M, i, side * (B + 3.5), 4.2, V); b.position.copy(V); b.rotation.y = Math.atan2(-side * M.tz[i], side * M.tx[i]);
           G.add(b);
-          for (const e of [-6, 6]) { const lg = new THREE.Mesh(new THREE.BoxGeometry(0.3, 4.4, 0.3), pole); lg.position.copy(V); lg.position.y = 1.1; lg.position.x += TRK.tx[i] * e; lg.position.z += TRK.tz[i] * e; G.add(lg); }
+          for (const e of [-6, 6]) { const lg = new THREE.Mesh(new THREE.BoxGeometry(0.3, 4.4, 0.3), pole); lg.position.copy(V); lg.position.y -= 3.1; lg.position.x += M.tx[i] * e; lg.position.z += M.tz[i] * e; G.add(lg); }
         }
-        // chevrons on the outside of tight corners, distance boards before them
         const chevTex = canvasTex(128, 128, (g) => { g.fillStyle = "#c0262c"; g.fillRect(0, 0, 128, 128); g.fillStyle = "#fff"; g.beginPath(); g.moveTo(30, 14); g.lineTo(78, 64); g.lineTo(30, 114); g.lineTo(54, 114); g.lineTo(102, 64); g.lineTo(54, 14); g.fill(); });
-        for (let i = 0; i < N; i += 2) {
-          const a = (i - 6 + N) % N, b = (i + 6) % N;
-          const turn = TRK.tx[a] * TRK.tz[b] - TRK.tz[a] * TRK.tx[b];   // + = turning left
-          if (Math.abs(turn) < 0.33 || i % 4) continue;
-          const side = turn > 0 ? 1 : -1;   // outside of the corner
-          const c = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.6), new THREE.MeshBasicMaterial({ map: chevTex, side: THREE.DoubleSide }));
-          at(i, side * (BARRIER - 0.05), 2.3, V); c.position.copy(V);
-          c.rotation.y = Math.atan2(-side * TRK.tz[i], side * TRK.tx[i]); c.scale.x = side;
+        const chevMat = new THREE.MeshBasicMaterial({ map: chevTex, side: THREE.DoubleSide });
+        for (let i = 0; i < M.N; i += 4) {
+          const a = (i - 6 + M.N) % M.N, b = (i + 6) % M.N;
+          const turn = M.tx[a] * M.tz[b] - M.tz[a] * M.tx[b];
+          if (Math.abs(turn) < 0.33) continue;
+          const side = turn > 0 ? 1 : -1;
+          if (insideOther(M, M.px[i] + M.tz[i] * side * B, M.pz[i] - M.tx[i] * side * B, 1)) continue;
+          const c = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.6), chevMat);
+          at(M, i, side * (B - 0.05), 2.3, V); c.position.copy(V);
+          c.rotation.y = Math.atan2(-side * M.tz[i], side * M.tx[i]); c.scale.x = side;
           G.add(c);
+        }
+      }
+      /* --- pickups on the road: nitro, overdrive, repair, ammo --- */
+      {
+        const KINDS = { N: [0x3aa0ff, "NITRO"], O: [0xb04aff, "OVERDRIVE"], R: [0x4adf6a, "REPAIR"], A: [0xffc23a, "AMMO"] };
+        const canG = new THREE.CylinderGeometry(0.42, 0.42, 1.2, 14), capG = new THREE.CylinderGeometry(0.2, 0.2, 0.3, 10), ringG = new THREE.TorusGeometry(1.05, 0.07, 6, 28);
+        const plan = [];
+        const seq = "NANRNONANRNO";
+        for (let k = 0; k < seq.length; k++) { let i = Math.round(((k + 0.5) / seq.length) * M.N) % M.N; if (i < 50) i += 60; plan.push([M, i, ((k % 3) - 1) * 4.2, seq[k]]); }
+        for (const P of TRK.paths.slice(1)) { plan.push([P, Math.round(P.N * 0.42), 0, "O"]); plan.push([P, Math.round(P.N * 0.2), -2.5, "N"]); }
+        for (const [P, i, lat, kind] of plan) {
+          if (P.gap[i]) continue;
+          const [col] = KINDS[kind];
+          const g = new THREE.Group();
+          const glow = neonMat(col, 1.8), body = new THREE.MeshStandardMaterial({ color: col, metalness: 0.6, roughness: 0.25, emissive: col, emissiveIntensity: 0.4 });
+          const can = new THREE.Mesh(canG, body); g.add(can);
+          const cap = new THREE.Mesh(capG, rcMats.rim); cap.position.y = 0.75; g.add(cap);
+          const ring = new THREE.Mesh(ringG, glow); ring.rotation.x = Math.PI / 2; ring.position.y = -0.85; g.add(ring);
+          at(P, i, lat, 1.4, V); g.position.copy(V);
+          G.add(g);
+          TRK.pickups.push({ g, kind, label: KINDS[kind][1], x: V.x, y: V.y, z: V.z, t: 0 });
         }
       }
       /* --- minimap of the circuit --- */
       {
-        const B = TRK.BGH, c = document.createElement("canvas"); c.width = c.height = B * 2;
+        const Bh = TRK.BGH, c = document.createElement("canvas"); c.width = c.height = Bh * 2;
         const g = c.getContext("2d");
-        g.fillStyle = "#2c3a2a"; g.fillRect(0, 0, B * 2, B * 2);
+        g.fillStyle = "#2c3a2a"; g.fillRect(0, 0, Bh * 2, Bh * 2);
         g.strokeStyle = "#2c6b86"; g.lineWidth = 34; g.lineCap = "round"; g.lineJoin = "round";
-        g.beginPath(); RIVER.forEach(([x, z], k) => (k ? g.lineTo(B - x, B - z) : g.moveTo(B - x, B - z))); g.stroke();
-        g.fillStyle = "#2c6b86"; g.beginPath(); g.arc(B - LAKE.x, B - LAKE.z, LAKE.r, 0, Math.PI * 2); g.fill();
-        const path = () => { g.beginPath(); for (let i = 0; i <= N; i++) { const j = i % N; i ? g.lineTo(B - TRK.px[j], B - TRK.pz[j]) : g.moveTo(B - TRK.px[j], B - TRK.pz[j]); } };
-        g.strokeStyle = "#d8d4cc"; g.lineWidth = TW + 6; path(); g.stroke();
-        g.strokeStyle = "#4a4b52"; g.lineWidth = TW; path(); g.stroke();
-        g.save(); g.translate(B - TRK.px[0], B - TRK.pz[0]); g.rotate(-Math.atan2(TRK.tx[0], TRK.tz[0]));
+        g.beginPath(); RIVER.forEach(([x, z], k) => (k ? g.lineTo(Bh - x, Bh - z) : g.moveTo(Bh - x, Bh - z))); g.stroke();
+        g.fillStyle = "#2c6b86"; g.beginPath(); g.arc(Bh - LAKE.x, Bh - LAKE.z, LAKE.r, 0, Math.PI * 2); g.fill();
+        for (const P of TRK.paths.slice(1).concat([M])) {
+          const path = () => { g.beginPath(); const n = P.closed ? P.N + 1 : P.N; for (let k = 0; k < n; k++) { const j = k % P.N; if (P.gap[j]) { g.moveTo(Bh - P.px[j], Bh - P.pz[j]); continue; } k ? g.lineTo(Bh - P.px[j], Bh - P.pz[j]) : g.moveTo(Bh - P.px[j], Bh - P.pz[j]); } };
+          g.strokeStyle = P === M ? "#d8d4cc" : "#f2c12e"; g.lineWidth = P.half * 2 + 6; path(); g.stroke();
+          g.strokeStyle = P.kind === "dirt" ? "#7d6446" : "#4a4b52"; g.lineWidth = P.half * 2; path(); g.stroke();
+        }
+        g.save(); g.translate(Bh - M.px[0], Bh - M.pz[0]); g.rotate(-Math.atan2(M.tx[0], M.tz[0]));
         for (let k = 0; k < 6; k++) { g.fillStyle = k % 2 ? "#111" : "#fff"; g.fillRect(-9 + k * 3, -2, 3, 4); }
         g.restore();
         TRK.bg = c;
       }
-      console.info(`[raceway] built in ${Math.round(performance.now() - t0)} ms · lap ${Math.round(L)} m`);
+      TRK.N = M.N; TRK.L = M.L;
+      console.info(`[raceway] built in ${Math.round(performance.now() - t0)} ms · lap ${Math.round(M.L)} m · ${TRK.paths.length - 1} shortcuts`);
     }
     const onTrack = () => TRK.built && (session.mode === "drive" ? onTrackPos(car.pos.x, car.pos.z) : onTrackPos(player.pos.x, player.pos.z));
+    // where a racing car is: the path it's on (sticky), lateral offset, ground height, distance round the lap (main-loop metres)
+    function raceLocate(v) {
+      const R = v.rr, x = v.pos.x - TO.x, z = v.pos.z - TO.z;
+      let best = null, bestEx = 1e9;
+      for (let k = 0; k < TRK.paths.length; k++) {
+        const P = TRK.paths[k];
+        const q = nearestOn(P, x, z, R.pk === k ? R.ti : (k === 0 ? R.ti0 : -1));
+        if (!P.closed && (q.i === 0 && q.along < -1 || q.i === P.N - 1 && q.along > 1)) continue;
+        const ex = Math.abs(q.lat) - (P.bar - (v.halfW || 1) - 0.15);
+        const score = ex + (R.pk === k ? -0.6 : 0) + (P.gap[q.i] ? 0 : 0);
+        q.k = k; q.ex = ex;
+        if (score < bestEx) { bestEx = score; best = q; }
+        if (k === 0) R.ti0 = q.i;
+      }
+      R.pk = best.k; R.ti = best.i;
+      const P = best.P;
+      // interpolate along the segment the car is actually on (never across into a jump gap)
+      let i = best.i, j, f;
+      const nxt = (k) => (P.closed ? (k + 1) % P.N : Math.min(P.N - 1, k + 1)), prv = (k) => (P.closed ? (k - 1 + P.N) % P.N : Math.max(0, k - 1));
+      if (best.along < 0 && (P.closed || i > 0) && !P.gap[prv(i)]) { j = i; i = prv(i); }
+      else j = nxt(i);
+      if (P.gap[j] && !P.gap[i]) j = i;
+      const ds = Math.max(0.5, Math.hypot(P.px[j] - P.px[i], P.pz[j] - P.pz[i]));
+      f = THREE.MathUtils.clamp(((v.pos.x - TO.x - P.px[i]) * P.tx[i] + (v.pos.z - TO.z - P.pz[i]) * P.tz[i]) / ds, 0, 1);
+      if (j === i) f = 0;
+      const e = P.E[i] + (P.E[j] - P.E[i]) * f;
+      best.ground = P.gap[best.i] ? Math.max(-4.2, TRK.hAt(x, z)) : e + best.lat * P.B[best.i];
+      best.slope = j === i ? 0 : (P.E[j] - P.E[i]) / ds;
+      const bi = best.i, bj = nxt(bi), bds = Math.max(0.5, Math.hypot(P.px[bj] - P.px[bi], P.pz[bj] - P.pz[bi]));
+      best.sEq = P === TRK.main ? P.s[bi] + best.along : P.sMain[bi] + best.along * (P.sMain[bj] - P.sMain[bi]) / bds;
+      return best;
+    }
     // checkpoint arches: the next one bright, the one after faint
     function makeArch(col, op) {
       const g = new THREE.Group();
       const m = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, toneMapped: false, depthWrite: false, side: THREE.DoubleSide });
-      const arc = new THREE.Mesh(new THREE.TorusGeometry(BARRIER + 0.4, 0.42, 8, 56, Math.PI), m);
-      const line = new THREE.Mesh(new THREE.PlaneGeometry(TW, 1.2), m); line.rotation.x = -Math.PI / 2; line.position.y = 0.1;
+      const arc = new THREE.Mesh(new THREE.TorusGeometry(9 + KERB + 0.8, 0.42, 8, 56, Math.PI), m);
+      const line = new THREE.Mesh(new THREE.PlaneGeometry(18, 1.2), m); line.rotation.x = -Math.PI / 2; line.position.y = 0.12;
       g.add(arc, line); g.visible = false;
       scene.add(g);
       return g;
     }
     const archNext = makeArch(0xffd34d, 0.85), archAfter = makeArch(0x7ad7ff, 0.3);
     function placeArch(a, k) {
-      const i = TRK.cpIdx[k % TRK.cpIdx.length];
-      a.position.set(TO.x + TRK.px[i], 0, TO.z + TRK.pz[i]);
-      a.rotation.y = Math.atan2(TRK.tx[i], TRK.tz[i]);
+      const M = TRK.main, i = TRK.cpIdx[k % TRK.cpIdx.length];
+      a.position.set(TO.x + M.px[i], M.E[i], TO.z + M.pz[i]);
+      a.rotation.y = Math.atan2(M.tx[i], M.tz[i]);
       a.visible = true;
     }
 
@@ -6829,29 +7145,33 @@ export default function DriftDistrict() {
       return session.mode === "drive" && !car.isHeli && overlayT <= 0 &&
         Math.hypot(car.pos.x - RACE.ring.x, car.pos.z - RACE.ring.z) < RACE.ringR + 1.2;
     }
-    function openLobbyNearby() {   // a race a friend opened that I can still join
+    function openLobbyNearby() {
       if (!online()) return null;
       for (const p of net.peers.values()) { const ro = p.st && p.st.ro; if (ro && ro[2] === 0) return { p, ro }; }
       return null;
     }
     function newRace(id, owner, laps) {
-      return { id, owner, laps, phase: "lobby", members: [], lobbyEnd: 0, goAt: 0, prog: 0, dist: 0, ti: -1, startT: 0, finishT: 0, lapT: 0,
-        firstFinT: 0, out: false, postT: 0, leftT: 0, rows: [], seen: {}, names: {}, wrongT: 0, resetT: 0, slot: 0 };
+      return { id, owner, laps, phase: "lobby", members: [], lobbyEnd: 0, goAt: 0, prog: 0, dist: 0, sPrev: 0, startT: 0, finishT: 0, lapT: 0,
+        firstFinT: 0, out: false, postT: 0, leftT: 0, rows: [], seen: {}, names: {}, wrongT: 0, resetT: 0, slot: 0, rivals: [], odT: 0 };
     }
+    const newRR = (ti) => ({ gear: 1, shiftT: 0, nitro: 0.4, rpm: 0, driftK: 0, ti, ti0: ti, pk: 0, wallT: 0, flats: 0, pitch: 0, roll: 0, od: 0 });
     // bring my car back from the raceway to RACE HQ
     function raceReturn(slot = 0) {
+      for (const r of race ? race.rivals : []) { const k = vehicles.indexOf(r.v); if (k >= 0) disposeVehicle(r.v); }
+      if (race) race.rivals = [];
       if (session.mode === "drive" && car.racing) {
         const v = car;
         v.racing = false; v.rr = null;
-        v.pos.set(RHQ.x0 + 7 + 6.5 * (slot % 3), 0, -121 + 6 * Math.floor(slot / 3) % 18);
-        v.heading = -Math.PI / 2; v.vel.set(0, 0, 0); v.vy = 0; v.steer = 0; v.airborne = false;
-        v.group.position.copy(v.pos); v.group.rotation.y = v.heading;
+        setRaceSkin(v, false); setFlats(v, 0);
+        v.pos.set(RHQ.x0 + 7 + 6.5 * (slot % 3), 0, -121 + (6 * Math.floor(slot / 3)) % 18);
+        v.heading = -Math.PI / 2; v.vel.set(0, 0, 0); v.vy = 0; v.steer = 0; v.airborne = false; v.lastGH = 0;
+        v.group.position.copy(v.pos); v.group.rotation.set(0, v.heading, 0);
         camYaw = v.heading; carCamOff = 0; blendStart = performance.now() / 1000;
         camState.pos.set(v.pos.x + 7, 3, v.pos.z); camState.look.copy(v.pos);
       }
-      for (const v of vehicles) if (v.racing && v !== car) v.racing = false;
       if (TRK.group) TRK.group.visible = false;
       archNext.visible = archAfter.visible = false;
+      raceLock = null;
     }
     function raceLeave(msg) {
       if (!race || race.phase === "post" || race.phase === "left") return;
@@ -6863,7 +7183,7 @@ export default function DriftDistrict() {
     function raceKey(action) {
       if (action === "quit") { raceLeave("YOU LEFT THE RACE"); return; }
       if (race) {
-        if (race.owner === myRaceId() && race.phase === "lobby") race.lobbyEnd = rtNow();   // everyone's in: go now
+        if (race.owner === myRaceId() && race.phase === "lobby") race.lobbyEnd = rtNow();
         return;
       }
       if (!inRing()) return;
@@ -6875,7 +7195,20 @@ export default function DriftDistrict() {
       race.lobbyEnd = rtNow() + (friends ? RACE.lobby : 0.3);
       if (friends) flash(`RACE OPEN · FRIENDS HAVE ${RACE.lobby} s TO JOIN`, "#ffd34d", 2.6);
     }
-    // off to the raceway: line up on the grid (2 wide) behind the start line
+    const gridSpot = (slot, out) => {
+      const M = TRK.main, i = (M.N - 3 - 3 * Math.floor(slot / 2)) % M.N, lat = slot % 2 ? 3.4 : -3.4;
+      out.i = i; out.x = TO.x + M.px[i] + M.tz[i] * lat; out.z = TO.z + M.pz[i] - M.tx[i] * lat; out.h = Math.atan2(M.tx[i], M.tz[i]);
+      return out;
+    };
+    function placeOnGrid(v, slot) {
+      const g = gridSpot(slot, {});
+      v.pos.set(g.x, 0, g.z); v.heading = g.h; v.vel.set(0, 0, 0); v.vy = 0; v.steer = 0; v.airborne = false; v.lastGH = 0;
+      v.group.position.copy(v.pos); v.group.rotation.set(0, v.heading, 0);
+      v.racing = true; v.rr = newRR(g.i);
+      setRaceSkin(v, true);
+      return g;
+    }
+    // off to the raceway: line up on the grid behind the start line
     function raceGrid() {
       const slot = race.members.indexOf(myRaceId());
       if (slot < 0 || session.mode !== "drive" || car.isHeli || car.wreck) {
@@ -6883,26 +7216,34 @@ export default function DriftDistrict() {
       }
       buildTrack();
       race.slot = slot;
-      const v = car, i = (TRK.N - 3 - 3 * Math.floor(slot / 2)) % TRK.N, lat = slot % 2 ? 3.4 : -3.4;
-      repairVehicle(v);
-      v.pos.set(TO.x + TRK.px[i] + TRK.tz[i] * lat, 0, TO.z + TRK.pz[i] - TRK.tx[i] * lat);
-      v.heading = Math.atan2(TRK.tx[i], TRK.tz[i]); v.vel.set(0, 0, 0); v.vy = 0; v.steer = 0; v.airborne = false; v.lastGH = 0;
-      v.group.position.copy(v.pos); v.group.rotation.y = v.heading;
-      v.racing = true; v.rr = { gear: 1, shiftT: 0, nitro: 0.4, rpm: 0, driftK: 0, ti: i, wallT: 0 };
-      race.ti = i; race.dist = TRK.s[i] - TRK.L;
+      repairVehicle(car);
+      const g = placeOnGrid(car, slot);
+      race.sPrev = TRK.main.s[g.i]; race.dist = TRK.main.s[g.i] - TRK.main.L;
       TRK.group.visible = true;
-      law.stars = 0; law.heat = 0; law.reports.length = 0;   // no police at the raceway
-      camYaw = v.heading; carCamOff = 0; blendStart = -10;
-      camState.pos.set(v.pos.x - Math.sin(v.heading) * 7, 2.6, v.pos.z - Math.cos(v.heading) * 7);
-      camState.look.set(v.pos.x + Math.sin(v.heading) * 4, 1, v.pos.z + Math.cos(v.heading) * 4);
+      law.stars = 0; law.heat = 0; law.reports.length = 0;
+      camYaw = car.heading; carCamOff = 0; blendStart = -10;
+      camState.pos.set(car.pos.x - Math.sin(car.heading) * 7, 2.6, car.pos.z - Math.cos(car.heading) * 7);
+      camState.look.set(car.pos.x + Math.sin(car.heading) * 4, 1, car.pos.z + Math.cos(car.heading) * 4);
+      for (const p of TRK.pickups) { p.t = 0; p.g.visible = true; }
+      // a gun ready for drive-bys (best automatic you own)
+      if (curW().melee) for (const id of ["smg", "rifle", "pistol", "revolver"]) if (pl.inv[id] && pl.inv[id].owned) { selectWeapon(WI[id]); break; }
+      // solo: three AI rivals fill the grid
+      if (race.members.length === 1) {
+        const names = ["VIPER", "NOVA", "RAZOR"], cols = [0xc0262c, 0xf2c12e, 0x2f6fd8];
+        const st = TTYPES.find((t) => t.name === "super") || TTYPES[0];
+        for (let k = 0; k < RACE.rivals; k++) {
+          const v = buildFromTraffic(st, cols[k]);
+          v.kind = "rival"; v.name = names[k];
+          placeOnGrid(v, k + 1);
+          v.rival = { name: names[k], skill: 0.86 + k * 0.035 + Math.random() * 0.03, lane: (k % 2 ? 2 : -2), laneT: 0, stuckT: 0, prog: 0, dist: TRK.main.s[v.rr.ti] - TRK.main.L, sPrev: TRK.main.s[v.rr.ti], fin: 0, inp: { f: false, b: false, hb: false, steer: 0, nitro: false } };
+          race.rivals.push({ v, id: "ai" + k, name: names[k] });
+        }
+      }
     }
     function raceRows() {
       const me = myRaceId(), rows = [];
       for (const id of race.members) {
-        if (id === me) {
-          rows.push({ id, name: (net.name || "YOU").toUpperCase(), me: true, prog: race.prog, dist: race.dist, fin: race.finishT, out: race.out });
-          continue;
-        }
+        if (id === me) { rows.push({ id, name: (net.name || "YOU").toUpperCase(), me: true, prog: race.prog, dist: race.dist, fin: race.finishT, out: race.out }); continue; }
         const p = net.peers.get(id);
         if (p) race.names[id] = p.name.toUpperCase();
         let rc = p && p.st && p.st.rc;
@@ -6910,6 +7251,7 @@ export default function DriftDistrict() {
         const fin = rc && rc[2] ? rc[2] / 1000 : 0;
         rows.push({ id, name: race.names[id] || "PLAYER", prog: rc ? rc[1] : 0, dist: rc ? rc[4] || 0 : -1e9, fin, out: !fin && (!p || (rc && rc[3] === 1)) });
       }
+      for (const r of race.rivals) rows.push({ id: r.id, name: r.name, ai: true, v: r.v, prog: r.v.rival.prog, dist: r.v.rival.dist, fin: r.v.rival.fin, out: false });
       rows.sort((a, b) => (a.out - b.out) || ((b.fin > 0) - (a.fin > 0)) || (a.fin && b.fin ? a.fin - b.fin : 0) || (b.dist - a.dist));
       return rows;
     }
@@ -6932,17 +7274,90 @@ export default function DriftDistrict() {
       for (let i = 0; i < n; i++)
         spawnP(x + rr2(-2, 2), y + rr2(0, 1.5), z + rr2(-2, 2), rr2(-4, 4), rr2(6, 13), rr2(-4, 4), rr2(0.12, 0.22), rr2(1.8, 3), C[(Math.random() * C.length) | 0], 1);
     }
-    // R during a race: back onto the racing line, facing the right way
-    function raceResetCar() {
-      if (!car.racing || !race || rtNow() - race.resetT < 1.5) return;
+    // back onto the racing line (R, or after a swim)
+    function raceResetVehicle(v) {
+      const M = TRK.main, q = nearestOn(M, v.pos.x - TO.x, v.pos.z - TO.z, v.rr.ti0);
+      const i = q.i;
+      v.pos.set(TO.x + M.px[i], M.E[i], TO.z + M.pz[i]);
+      v.heading = Math.atan2(M.tx[i], M.tz[i]); v.vel.set(0, 0, 0); v.vy = 0; v.airborne = false; v.lastGH = M.E[i];
+      v.group.position.copy(v.pos); v.group.rotation.set(0, v.heading, 0);
+      v.rr.pk = 0; v.rr.ti = i; v.rr.ti0 = i;
+      if (v === car) carCamOff = 0;
+    }
+    function raceResetCar(force) {
+      if (!car.racing || !race || (!force && rtNow() - race.resetT < 1.5)) return;
       race.resetT = rtNow();
-      const q = trackNearest(car.pos.x - TO.x, car.pos.z - TO.z, car.rr.ti), i = q.i;
-      car.pos.set(TO.x + TRK.px[i], 0, TO.z + TRK.pz[i]);
-      car.heading = Math.atan2(TRK.tx[i], TRK.tz[i]); car.vel.set(0, 0, 0); car.vy = 0; car.airborne = false;
-      car.group.position.copy(car.pos); car.group.rotation.y = car.heading;
-      carCamOff = 0;
+      raceResetVehicle(car);
+    }
+    // the lap distance of a racer moves on from where it was (wraps at the line)
+    function advanceDist(o, sEq) {
+      let ds = sEq - o.sPrev;
+      const L = TRK.main.L;
+      ds = ((ds % L) + L * 1.5) % L - L / 2;
+      o.sPrev = sEq; o.dist += ds;
+    }
+    /* ---------- AI rivals: follow the racing line, brake for corners, use nitro on straights ---------- */
+    function aiRaceInput(v, dt) {
+      const A = v.rival, I = A.inp, R = v.rr, M = TRK.main;
+      I.f = false; I.b = false; I.hb = false; I.nitro = false; I.steer = 0;
+      if (!race || race.phase !== "run" || A.fin) { I.b = true; return I; }
+      const sp = Math.max(0, v.vel.x * Math.sin(v.heading) + v.vel.z * Math.cos(v.heading));
+      const i0 = R.ti0;
+      A.laneT -= dt;
+      if (A.laneT <= 0) { A.laneT = rr2(2.5, 5); A.laneTgt = rr2(-4, 4); }
+      A.lane += ((A.laneTgt || 0) - A.lane) * Math.min(1, dt * 0.6);
+      // dodge the player's car straight ahead
+      if (car.racing) {
+        const dx = car.pos.x - v.pos.x, dz = car.pos.z - v.pos.z, ahead = dx * Math.sin(v.heading) + dz * Math.cos(v.heading);
+        const side = dx * Math.cos(v.heading) - dz * Math.sin(v.heading);
+        if (ahead > 0 && ahead < 14 && Math.abs(side) < 2.4) A.lane += (side > 0 ? -1 : 1) * dt * 6;
+      }
+      A.lane = THREE.MathUtils.clamp(A.lane, -5.5, 5.5);
+      const la = Math.round((7 + sp * 0.5) / 3), j = (i0 + la) % M.N;
+      const tx = TO.x + M.px[j] + M.tz[j] * A.lane, tz = TO.z + M.pz[j] - M.tx[j] * A.lane;
+      const want = Math.atan2(tx - v.pos.x, tz - v.pos.z);
+      I.steer = THREE.MathUtils.clamp(wrapA(want - v.heading) * 2.6, -1, 1);
+      // speed: the tightest corner coming up, with room to brake for it
+      let vmax = 85;
+      // keep it close: ease off when far ahead of you, push when far behind
+      const gapM = car.racing ? A.dist - race.dist : 0;
+      const band = gapM > 150 ? 0.93 : gapM < -150 ? 1.05 : 1;
+      const look = Math.min(80, Math.round((20 + sp * sp / 20) / 3));
+      for (let k = 2; k < look; k += 2) {
+        const c = (i0 + k) % M.N, r = M.rad[c];
+        const vl = Math.sqrt((19 + 0.06 * 30) * r) * A.skill * band * (1 - 0.1 * R.flats);
+        const vAllowed = Math.sqrt(vl * vl + 2 * 13 * k * 3);
+        if (vAllowed < vmax) vmax = vAllowed;
+      }
+      if (sp < vmax - 1) I.f = true; else if (sp > vmax + 2.5) I.b = true;
+      if (I.f && vmax > sp + 18 && R.nitro > 0.25 && Math.abs(I.steer) < 0.2) I.nitro = true;
+      // stuck against a wall: reset
+      A.stuckT = sp < 2.5 ? A.stuckT + dt : 0;
+      if (A.stuckT > 2.5) { raceResetVehicle(v); A.stuckT = 0; }
+      return I;
+    }
+    // pickups: drive through to collect; back after a while
+    function pickupTick(dt, t) {
+      if (!car.racing) return;
+      for (const p of TRK.pickups) {
+        if (!p.g.visible) { if (t > p.t) p.g.visible = true; continue; }
+        p.g.rotation.y += dt * 2.4; p.g.position.y = p.y + Math.sin(t * 3 + p.x) * 0.18;
+        if (Math.hypot(car.pos.x - TO.x - p.x, car.pos.z - TO.z - p.z) < 3 && Math.abs(car.pos.y - p.y) < 3.5) {
+          p.g.visible = false; p.t = t + 14;
+          const R = car.rr;
+          if (p.kind === "N") R.nitro = 1;
+          else if (p.kind === "O") { R.od = 6; R.nitro = Math.max(R.nitro, 0.5); }
+          else if (p.kind === "R") { R.flats = 0; setFlats(car, 0); }
+          else if (p.kind === "A") { for (const w of WEAPONS) { const inv = pl.inv[w.id]; if (inv && inv.owned && !w.melee) inv.res += w.mag * 3; } }
+          flash(p.label + (p.kind === "O" ? " · 6 s UNLIMITED NITRO" : p.kind === "R" ? " · TYRES FIXED" : p.kind === "A" ? " · +AMMO" : " · TANK FULL"), "#" + p.g.children[0].material.color.getHexString(), 1.6);
+          confetti(car.pos.x, car.pos.y + 1, car.pos.z, 8);
+        }
+      }
     }
     function raceUpdate(dt) {
+      const nowR = performance.now() / 1000, gapR = raceReal ? nowR - raceReal : dt;
+      raceReal = nowR;
+      raceClock += gapR > 1.5 ? dt : gapR;
       const t = rtNow(), me = myRaceId();
       const K = keyLabel((cfgRef.current.binds || DEFAULT_BINDS).race);
       raceHint = "";
@@ -6953,11 +7368,11 @@ export default function DriftDistrict() {
       archNext.visible = archAfter.visible = false;
       if (TRK.built) TRK.group.visible = onTrack();
       if (TRK.crowd && TRK.group.visible) TRK.crowd.position.y = racing && race.phase === "run" ? Math.abs(Math.sin(t * 7)) * 0.08 : 0;
-      // pre-build the raceway while someone's at RACE HQ (one short hitch, not at the start line)
       if (!TRK.built && session.mode === "drive" && Math.hypot(car.pos.x - RACE.ring.x, car.pos.z - RACE.ring.z) < 30) buildTrack();
+      raceCtl(racing ? (race.phase === "count" || (race.phase === "run" && t - race.startT < 7) ? 2 : 1) : 0);
       if (!race || race.phase === "left") {
-        if (race && t - race.leftT > 4) race = null;   // keep telling friends we quit for a moment
-        if (!race && session.mode === "drive" && car.racing) raceReturn(0);   // stranded at the raceway: home
+        if (race && t - race.leftT > 4) race = null;
+        if (!race && session.mode === "drive" && car.racing) raceReturn(0);
         const lob = openLobbyNearby();
         if (lob && raceInviteSeen !== lob.ro[0]) {
           raceInviteSeen = lob.ro[0];
@@ -6977,7 +7392,7 @@ export default function DriftDistrict() {
           const left = Math.max(0, race.lobbyEnd - t);
           if (inRing()) raceHint = `${K} — START NOW`;
           raceHud(`<b style="color:#ffd34d">RACE LOBBY</b> · ${race.members.length} racer${race.members.length > 1 ? "s" : ""} · starts in ${Math.ceil(left)}s`);
-          if (t >= race.lobbyEnd) { race.phase = "count"; race.goAt = t + 5; raceGrid(); }
+          if (t >= race.lobbyEnd) { race.phase = "count"; race.goAt = t + 6; raceGrid(); }
         } else {
           const p = net.peers.get(race.owner), ro = p && p.st && p.st.ro;
           if (!ro || ro[0] !== race.id) { flash("RACE CANCELLED", "#ff6b5c", 2); race = null; raceHud(""); return; }
@@ -6993,7 +7408,7 @@ export default function DriftDistrict() {
         const n = Math.ceil(race.goAt - t);
         raceBig(n > 3 ? "READY" : String(Math.max(1, n)), n > 3 ? "#ffffff" : "#ffd34d", n > 3 ? 80 : 150);
         TRK.lights.forEach((m, k) => m.color.setHex(n <= 3 && k < (4 - n) * 2 - 1 ? 0xff2020 : 0x220606));
-        raceHud(`<b style="color:#ffd34d">DRIFT DISTRICT RACEWAY</b> · ${race.laps} laps · ${(TRK.L / 1000).toFixed(1)} km`);
+        raceHud(`<b style="color:#ffd34d">DRIFT DISTRICT RACEWAY</b> · ${race.laps} laps · ${(TRK.L / 1000).toFixed(1)} km · 2 shortcuts`);
         if (t >= race.goAt) {
           race.phase = "run"; race.startT = race.goAt; race.lapT = race.goAt; raceBig("GO!", "#9fe870", 160); race.goShown = t;
           TRK.lights.forEach((m) => m.color.setHex(0x20ff40));
@@ -7001,48 +7416,56 @@ export default function DriftDistrict() {
       }
       if (race.phase === "run" || race.phase === "done") {
         if (race.goShown && t - race.goShown > 0.9) { raceBig(""); race.goShown = 0; TRK.lights.forEach((m) => m.color.setHex(0x220606)); }
+        pickupTick(dt, t);
+        const L = TRK.main.L, nCp = TRK.cpIdx.length, seg = L / nCp;
         if (race.phase === "run" && t >= race.startT && session.mode === "drive" && car.racing) {
-          // distance round the lap from the nearest centreline point
-          const q = trackNearest(car.pos.x - TO.x, car.pos.z - TO.z, race.ti);
-          let ds = TRK.s[q.i] - TRK.s[race.ti];
-          if (ds > TRK.L / 2) ds -= TRK.L; else if (ds < -TRK.L / 2) ds += TRK.L;
-          race.ti = q.i; race.dist += ds;
-          const seg = TRK.L / TRK.cpIdx.length;
+          const q = raceLocate(car);
+          advanceDist(race, q.sEq);
           while (race.dist >= (race.prog + 1) * seg - 1) {
             race.prog++;
-            const ci = TRK.cpIdx[(race.prog - 1) % TRK.cpIdx.length];
-            confetti(TO.x + TRK.px[ci], 0.5, TO.z + TRK.pz[ci], 8);
-            if (race.prog % TRK.cpIdx.length === 0) {
+            const ci = TRK.cpIdx[(race.prog - 1) % nCp];
+            confetti(TO.x + TRK.main.px[ci], TRK.main.E[ci] + 0.5, TO.z + TRK.main.pz[ci], 8);
+            if (race.prog % nCp === 0) {
               const lt = t - race.lapT; race.lapT = t;
-              if (race.prog >= race.laps * TRK.cpIdx.length) {
+              if (race.prog >= race.laps * nCp) {
                 race.finishT = t - race.startT; race.phase = "done"; race.finShown = t;
                 if (!raceBest || race.finishT < raceBest) raceBest = race.finishT;
                 break;
-              } else flash(`LAP ${Math.floor(race.prog / TRK.cpIdx.length)} · ${fmtT(lt)}${race.prog / TRK.cpIdx.length === race.laps - 1 ? " · FINAL LAP" : ""}`, "#ffd34d", 2);
+              } else flash(`LAP ${Math.floor(race.prog / nCp)} · ${fmtT(lt)}${race.prog / nCp === race.laps - 1 ? " · FINAL LAP" : ""}`, "#ffd34d", 2);
             }
           }
-          // wrong way?
-          const fdot = car.vel.x * TRK.tx[q.i] + car.vel.z * TRK.tz[q.i];
+          const P = q.P, fdot = car.vel.x * P.tx[q.i] + car.vel.z * P.tz[q.i];
           race.wrongT = fdot < -4 ? race.wrongT + dt : 0;
+          if (car.pos.y < -2.6) { for (let k = 0; k < 30; k++) spawnP(car.pos.x + rr2(-2, 2), -4, car.pos.z + rr2(-2, 2), rr2(-3, 3), rr2(4, 9), rr2(-3, 3), rr2(0.3, 0.6), 1, 0xd8f0ff, 1); flash("SPLASH! TOO SLOW FOR THE JUMP", "#7ad7ff", 2); raceResetCar(true); }
+        }
+        for (const r of race.rivals) {   // AI progress
+          const v = r.v, A = v.rival;
+          if (A.fin) continue;
+          const q = raceLocate(v);
+          advanceDist(A, q.sEq);
+          A.prog = Math.max(A.prog, Math.floor((A.dist + 1) / seg));
+          if (A.prog >= race.laps * nCp) A.fin = t - race.startT;
+          if (v.pos.y < -2.6) raceResetVehicle(v);
         }
         const rows = raceRows();
         race.rows = rows;
-        if (!race.firstFinT && rows.some((r) => r.fin > 0)) race.firstFinT = t;
-        const allIn = rows.every((r) => r.fin > 0 || r.out);
+        if (!race.firstFinT && rows.some((r) => r.fin > 0 && !r.ai)) race.firstFinT = t;
+        const humans = rows.filter((r) => !r.ai);
+        const allIn = humans.every((r) => r.fin > 0 || r.out);
         if (allIn || (race.firstFinT && t - race.firstFinT > 45)) { race.phase = "post"; race.postT = t; }
         else {
-          if (race.phase === "run") { placeArch(archNext, race.prog); if (race.prog + 1 < race.laps * TRK.cpIdx.length) placeArch(archAfter, race.prog + 1); }
+          if (race.phase === "run") { placeArch(archNext, race.prog); if (race.prog + 1 < race.laps * nCp) placeArch(archAfter, race.prog + 1); }
           const pos = rows.findIndex((r) => r.me) + 1;
           if (race.finShown) { if (t - race.finShown < 2.5) raceBig(`${ordinal(pos).toUpperCase()} · ${fmtT(race.finishT)}`, "#9fe870", 72); else { raceBig(""); race.finShown = 0; } }
           else if (race.wrongT > 1.2) raceBig("WRONG WAY", "#ff4f4f", 90);
           else if (!race.goShown) raceBig("");
-          const lap = Math.min(race.laps, Math.floor(race.prog / TRK.cpIdx.length) + 1);
+          const lap = Math.min(race.laps, Math.floor(race.prog / nCp) + 1);
           const el = race.phase === "run" ? Math.max(0, t - race.startT) : race.finishT;
           raceHud(
             `<div style="display:flex;gap:18px;align-items:baseline;justify-content:center">` +
             (rows.length > 1 ? `<div><span style="font-size:30px;font-weight:800;color:#ffd34d">${pos}</span><span style="opacity:.7">/${rows.length}</span></div>` : "") +
             `<div><span style="opacity:.6">LAP</span> <b>${lap}/${race.laps}</b></div>` +
-            `<div><span style="opacity:.6">CP</span> <b>${race.prog % TRK.cpIdx.length}/${TRK.cpIdx.length}</b></div>` +
+            `<div><span style="opacity:.6">CP</span> <b>${race.prog % nCp}/${nCp}</b></div>` +
             `<div style="font-family:ui-monospace,monospace;font-size:18px"><b>${fmtT(el)}</b></div></div>` +
             (race.phase === "done" ? `<div style="opacity:.75;margin-top:4px">Finished ${ordinal(pos)} · waiting for the others…</div>` : "") +
             (rows.length > 1 ? `<div style="margin-top:6px;font-size:11px;opacity:.8">` + rows.map((r, i) => `${i + 1}. ${r.me ? "<b>YOU</b>" : r.name}${r.fin ? " ✓" : r.out ? " ✕" : ""}`).join("&nbsp;&nbsp; ") + `</div>` : ""));
@@ -7051,7 +7474,7 @@ export default function DriftDistrict() {
       if (race.phase === "post") {
         const rows = race.rows, win = rows.find((r) => !r.out && r.fin > 0) || rows[0];
         if (!raceCam) {
-          raceCam = { id: win.id, ang: car.heading + Math.PI, t0: t };
+          raceCam = { id: win.id, ai: win.ai ? win.v : null, ang: car.heading + Math.PI, t0: t };
           const solo = rows.length === 1;
           raceBig(win && win.fin ? (win.me ? (solo ? "FINISH!" : "YOU WIN!") : `${win.name} WINS`) : "RACE OVER", "#ffd34d", 96);
           const res = raceResRef.current;
@@ -7059,38 +7482,60 @@ export default function DriftDistrict() {
             res.innerHTML = `<div style="font-size:12px;letter-spacing:3px;opacity:.6;margin-bottom:8px">STREET RACE · RESULTS</div>` +
               rows.map((r, i) => `<div style="display:flex;justify-content:space-between;gap:30px;padding:5px 0;${i === 0 ? "color:#ffd34d;font-weight:800" : ""}">` +
                 `<span>${r.out ? "DNF" : ordinal(i + 1)} &nbsp;${r.me ? "YOU" : r.name}</span><span style="font-family:ui-monospace,monospace">${r.fin ? fmtT(r.fin) : "—"}</span></div>`).join("") +
-              (solo && raceBest ? `<div style="margin-top:8px;opacity:.7">Best this session: ${fmtT(raceBest)}</div>` : "");
+              (raceBest ? `<div style="margin-top:8px;opacity:.7">Your best this session: ${fmtT(raceBest)}</div>` : "");
             res.style.display = "block";
           }
           raceHud("");
         }
         const wp = raceWinnerPos();
-        if (wp && Math.random() < dt * 14) confetti(wp.x + rr2(-3, 3), 1.5, wp.z + rr2(-3, 3), 14);
+        if (wp && Math.random() < dt * 14) confetti(wp.x + rr2(-3, 3), wp.y + 1.5, wp.z + rr2(-3, 3), 14);
         if (t - race.postT > 8) {
           const slot = race.slot;
+          raceReturn(slot);
           race = null; raceCam = null; raceBig("");
           if (raceResRef.current) raceResRef.current.style.display = "none";
-          raceReturn(slot);
           flash("BACK AT RACE HQ", "#9fe8ff", 1.8);
         }
       }
     }
-    const _rwp = new THREE.Vector3(), _rvd = new THREE.Vector3(), _rbk = new THREE.Vector3();
+    // the on-screen race controls card: big before the start, small while racing
+    let raceCtlMode = -1;
+    function raceCtl(mode) {
+      const el = raceCtlRef.current;
+      if (!el) return;
+      const B = cfgRef.current.binds || DEFAULT_BINDS, k = (id) => keyLabel(B[id]);
+      const key = mode + "|" + JSON.stringify(B);
+      if (key === el.dataset.k) return;
+      el.dataset.k = key; raceCtlMode = mode;
+      if (!mode) { el.style.display = "none"; return; }
+      const row = (a, b) => `<div style="display:flex;gap:10px;align-items:center;margin:${mode === 2 ? 4 : 2}px 0"><span class="ddk" style="min-width:${mode === 2 ? 74 : 58}px;text-align:center">${a}</span><span>${b}</span></div>`;
+      el.innerHTML = `<div style="font-size:${mode === 2 ? 12 : 10}px;letter-spacing:3px;opacity:.65;margin-bottom:6px">RACE CONTROLS</div>` +
+        row(k("fwd") + " / " + k("back"), "Throttle · brake") + row(k("left") + " / " + k("right"), "Steer") + row(k("jump"), "Handbrake drift") +
+        row(k("shift"), "Nitro (drift to refill)") + row("RMB", "Aim at tyres (camera pans)") + row("RMB + LMB", "Shoot") + row(k("reset"), "Back on track") +
+        row(k("camera"), "Camera") + row(k("quit"), "Leave race") +
+        (mode === 2 ? `<div style="margin-top:8px;font-size:11px;opacity:.7;line-height:1.5">Pickups: <b style="color:#3aa0ff">NITRO</b> · <b style="color:#b04aff">OVERDRIVE</b> (6 s unlimited) · <b style="color:#4adf6a">REPAIR</b> tyres · <b style="color:#ffc23a">AMMO</b><br>Yellow signs = shortcuts: dirt jumps, or a jump over the river</div>` : "");
+      el.style.display = "block";
+      el.style.fontSize = mode === 2 ? "13px" : "11px";
+      el.style.opacity = mode === 2 ? "1" : "0.82";
+    }
+    const _rwp = new THREE.Vector3(), _rvd = new THREE.Vector3(), _rbk = new THREE.Vector3(), _lkp = new THREE.Vector3();
     function raceWinnerPos() {
       if (!raceCam) return null;
+      if (raceCam.ai) return _rwp.copy(raceCam.ai.pos);
       if (raceCam.id === myRaceId()) return _rwp.copy(session.mode === "drive" ? car.pos : player.pos);
       const p = net.peers.get(raceCam.id);
       if (!p) return _rwp.copy(car.pos);
       const wp = p.st && p.st.m === "d" && p.veh ? _rwp.copy(p.veh.pos) : _rwp.set(p.x, p.y || 0, p.z);
-      return onTrackPos(wp.x, wp.z) ? wp : _rwp.copy(car.pos);   // they've already gone home: celebrate where you are
+      return onTrackPos(wp.x, wp.z) ? wp : _rwp.copy(car.pos);
     }
 
-    /* ---------- race handling: gears, nitro, drifts, barriers (only on the raceway) ---------- */
+    /* ---------- race handling: gears, nitro, drifts, barriers, banking (only on the raceway) ---------- */
     const GEAR_TOP = [0, 15, 26, 38, 51, 64, 79];
     const GEAR_ACC = [0, 10.5, 8.8, 7.2, 6.0, 5.0, 4.2];
     function raceLongitudinal(v, inp, vF, dt) {
-      const R = v.rr;
+      const R = v.rr, fl = R.flats;
       if (R.shiftT > 0) R.shiftT -= dt;
+      if (R.od > 0) R.od -= dt;
       const top = GEAR_TOP[R.gear], lo = GEAR_TOP[R.gear - 1];
       if (vF > top * 0.985 && R.gear < 6) { R.gear++; R.shiftT = 0.17; }
       else if (R.gear > 1 && vF < lo * 0.84) { R.gear--; R.shiftT = 0.08; }
@@ -7098,20 +7543,20 @@ export default function DriftDistrict() {
       R.rpm = THREE.MathUtils.clamp((Math.abs(vF) - gl) / (GEAR_TOP[g] - gl), 0.08, 1);
       const throttle = inp && inp.f;
       let a = 0;
-      const nitro = throttle && inp.nitro && R.nitro > 0.01 && vF > 2;
-      if (nitro) R.nitro = Math.max(0, R.nitro - 0.24 * dt);
+      const nitro = throttle && inp.nitro && (R.nitro > 0.01 || R.od > 0) && vF > 2;
+      if (nitro && R.od <= 0) R.nitro = Math.max(0, R.nitro - 0.24 * dt);
       R.nitro = Math.min(1, R.nitro + 0.012 * dt);
       v.boosting = nitro ? 1 : 0;
-      if (throttle && R.shiftT <= 0 && vF < GEAR_TOP[g] * 1.01) a += GEAR_ACC[g] * (0.8 + 0.3 * Math.sin(Math.PI * R.rpm));
-      if (nitro && vF < 79 * 1.12) a += 7.5;
+      const cap = 1 - 0.12 * fl;
+      if (throttle && R.shiftT <= 0 && vF < GEAR_TOP[g] * 1.01 * cap) a += GEAR_ACC[g] * (0.8 + 0.3 * Math.sin(Math.PI * R.rpm)) * (1 - 0.1 * fl);
+      if (nitro && vF < 79 * (R.od > 0 ? 1.22 : 1.12) * cap) a += R.od > 0 ? 9.5 : 7.5;
       if (!throttle && inp) a -= Math.sign(vF) * Math.min(1.8, Math.abs(vF) * 2);
       if (inp && inp.b) { if (vF > 0.5) a -= 17; else a -= 6 * Math.max(0, 1 + vF / 12); }
       if (inp && inp.hb) a -= vF * 0.22;
       if (!inp) a -= vF * 3;
-      a -= 0.00049 * vF * Math.abs(vF) + vF * 0.004;
+      a -= 0.00049 * vF * Math.abs(vF) + vF * (0.004 + 0.015 * fl);
       return a;
     }
-    // NFS-style: speed-sensitive lock, glued at speed, handbrake (or a hard brake into a corner) starts a drift you hold on the throttle
     function raceLateral(v, inp, vF, vR, dt) {
       const R = v.rr, sp = Math.abs(vF);
       const steerMax = 0.5 / (1 + sp / 21) + 0.05;
@@ -7119,51 +7564,132 @@ export default function DriftDistrict() {
       const slipA = Math.atan2(vR, Math.max(2, Math.abs(vF)));
       if (want) R.driftK = Math.min(1, R.driftK + dt * 4);
       else if (Math.abs(slipA) < 0.12 || !(inp && inp.f)) R.driftK = Math.max(0, R.driftK - dt * 2.4);
-      else R.driftK = Math.max(0, R.driftK - dt * 0.8);   // on the gas: the slide carries on a moment
-      // grip-limited turning: ~2 g, a little more with downforce at speed
-      const aLat = (19 + sp * 0.06) * (1 - 0.15 * wet);
+      else R.driftK = Math.max(0, R.driftK - dt * 0.8);
+      const aLat = (19 + sp * 0.06) * (1 - 0.15 * wet) * (1 - 0.13 * R.flats);
       let omega = (vF / 2.65) * Math.tan(v.steer * steerMax);
       const cap = aLat / Math.max(5, sp);
       omega = THREE.MathUtils.clamp(omega, -cap, cap);
       if (R.driftK > 0) {
-        // sliding: steering swings the tail (counter-steer straightens it), never past ~45°
         omega += v.steer * 1.15 * R.driftK;
         if (Math.abs(slipA) > 0.78 && Math.sign(omega) === -Math.sign(vR)) omega *= 0.15;
       }
-      // the body turns; the velocity stays where it was (in the new frame) and the tyres pull it round toward the nose
+      // a flat tyre drags its side
+      if (R.flats && v.raceSkin) { let pull = 0; for (const w of v.raceSkin.userData.wheels) if (w.flat) pull += w.sx > 0 ? 1 : -1; omega += pull * 0.13 * Math.min(1, sp / 20); }
+      if (v.airborne) omega *= 0.25;
       const d = omega * dt, cd = Math.cos(d), sd = Math.sin(d);
       let f1 = vF * cd + vR * sd, r1 = -vF * sd + vR * cd;
-      const grip = THREE.MathUtils.lerp(9 + sp * 0.05, 2.2, R.driftK) * (1 - 0.15 * wet);
+      const grip = v.airborne ? 0.3 : THREE.MathUtils.lerp(9 + sp * 0.05, 2.2, R.driftK) * (1 - 0.15 * wet) * (1 - 0.12 * R.flats);
       if (f1 > 1) {
         const spd = Math.hypot(f1, r1), beta = Math.atan2(r1, f1), b2 = beta * Math.exp(-grip * dt);
-        const scrub = 1 - Math.min(0.5, Math.abs(beta) * (R.driftK > 0.2 ? 0.22 : 0.6) * dt);   // drifts keep most of their speed
+        const scrub = 1 - Math.min(0.5, Math.abs(beta) * (R.driftK > 0.2 ? 0.22 : 0.6) * dt);
         f1 = spd * Math.cos(b2) * scrub; r1 = spd * Math.sin(b2) * scrub;
       } else r1 *= Math.exp(-12 * dt);
-      if (Math.abs(slipA) > 0.14 && sp > 14) R.nitro = Math.min(1, R.nitro + 0.2 * dt * Math.min(1, Math.abs(slipA) * 3));   // drifting fills the nitro
+      if (Math.abs(slipA) > 0.14 && sp > 14) R.nitro = Math.min(1, R.nitro + 0.2 * dt * Math.min(1, Math.abs(slipA) * 3));
       return { omega, vF: f1, vR: r1, steerA: v.steer * steerMax };
     }
+    // ground under a racing car (the road's elevation + banking, or the river below a jump)
+    function raceGround(v) {
+      const q = raceLocate(v);
+      v.rr.q = q;
+      const R = v.rr, hd = Math.atan2(q.P.tx[q.i], q.P.tz[q.i]), rel = Math.cos(v.heading - hd);
+      R.slopeT = Math.atan(q.slope * rel);
+      R.bankT = Math.atan(q.P.B[q.i]) * rel;
+      return q.ground;
+    }
     function raceBarrier(v) {
-      const R = v.rr;
-      const q = trackNearest(v.pos.x - TO.x, v.pos.z - TO.z, R.ti);
-      R.ti = q.i;
-      const lim = BARRIER - v.halfW - 0.15;
+      const R = v.rr, q = R.q || raceLocate(v);
+      if (q.P.gap[q.i]) return;                 // over the river: nothing to hit
+      const P = q.P, lim = P.bar - v.halfW - 0.15;
+      // inside another path's corridor (a junction)? then there's no wall here
       if (Math.abs(q.lat) <= lim) return;
+      for (const Q of TRK.paths) {
+        if (Q === P) continue;
+        const o = nearestOn(Q, v.pos.x - TO.x, v.pos.z - TO.z, -1);
+        if (!Q.closed && (o.i === 0 && o.along < -1 || o.i === Q.N - 1 && o.along > 1)) continue;
+        if (Math.abs(o.lat) <= Q.bar - v.halfW - 0.15 && !Q.gap[o.i]) return;
+      }
       const sg = Math.sign(q.lat), nx = q.rx * sg, nz = q.rz * sg, pen = Math.abs(q.lat) - lim;
       v.pos.x -= nx * pen; v.pos.z -= nz * pen;
       const vn = v.vel.x * nx + v.vel.z * nz;
       if (vn > 0) {
         v.vel.x -= nx * vn * 1.2; v.vel.z -= nz * vn * 1.2;
         v.vel.multiplyScalar(1 - Math.min(0.3, vn * 0.018));
-        // scrape: nose turns to follow the wall
-        const th = Math.atan2(TRK.tx[q.i], TRK.tz[q.i]);
-        let dh = th - v.heading; while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI;
+        const th = Math.atan2(P.tx[q.i], P.tz[q.i]);
+        const dh = wrapA(th - v.heading);
         if (Math.abs(dh) < 1.2) v.heading += dh * Math.min(1, vn * 0.05);
         if (v === car) camShake = Math.max(camShake, Math.min(0.3, vn * 0.015));
         for (let k = 0; k < Math.min(14, 3 + vn); k++)
-          spawnP(v.pos.x + nx * v.halfW, 0.5, v.pos.z + nz * v.halfW, v.vel.x * 0.4 + rr2(-3, 3), rr2(1, 4), v.vel.z * 0.4 + rr2(-3, 3), rr2(0.08, 0.16), 0.35, Math.random() < 0.6 ? 0xffc04a : 0xffffff, 1);
+          spawnP(v.pos.x + nx * v.halfW, v.pos.y + 0.5, v.pos.z + nz * v.halfW, v.vel.x * 0.4 + rr2(-3, 3), rr2(1, 4), v.vel.z * 0.4 + rr2(-3, 3), rr2(0.08, 0.16), 0.35, Math.random() < 0.6 ? 0xffc04a : 0xffffff, 1);
       } else if (v.vel.length() > 20 && Math.random() < 0.5) {
-        spawnP(v.pos.x + nx * v.halfW, 0.4, v.pos.z + nz * v.halfW, v.vel.x * 0.5, rr2(0.5, 2), v.vel.z * 0.5, 0.1, 0.25, 0xffc04a, 1);
+        spawnP(v.pos.x + nx * v.halfW, v.pos.y + 0.4, v.pos.z + nz * v.halfW, v.vel.x * 0.5, rr2(0.5, 2), v.vel.z * 0.5, 0.1, 0.25, 0xffc04a, 1);
       }
+    }
+    // pitch / roll the whole car with the road (and nose-down through the air)
+    function racePose(v, dt) {
+      const R = v.rr;
+      let pT = -(R.slopeT || 0), rT = R.bankT || 0;
+      if (v.airborne) { const sp = Math.max(5, v.vel.length()); pT = THREE.MathUtils.clamp(-Math.atan2(v.vy, sp) * 0.7, -0.5, 0.5); rT = R.roll * 0.98; }
+      R.pitch += (pT - R.pitch) * Math.min(1, (v.airborne ? 3 : 10) * dt);
+      R.roll += (rT - R.roll) * Math.min(1, 8 * dt);
+      v.group.rotation.set(R.pitch, v.heading, R.roll, "YXZ");
+    }
+
+    /* ---------- drive-by on the raceway: aim at tyres, puncture them ---------- */
+    const _tw = new THREE.Vector3(), _tys = new THREE.Vector3();
+    function tyreWorld(v, k, out) {
+      const w = v.raceSkin.userData.wheels[k];
+      vLocalToWorld(v, w.sx, w.front ? RC.wz : -RC.wz, out);
+      out.y = v.pos.y + RC.wr * 0.9;
+      return out;
+    }
+    function raceOpponents() {
+      const out = [];
+      for (const v of vehicles) if (v.rival && v.raceSkinOn) out.push(v);
+      for (const v of remoteVehs) if (v.raceSkinOn) out.push(v);
+      return out;
+    }
+    // lock onto the tyre nearest the crosshair (screen centre while the mouse is captured)
+    function bestTyre() {
+      const W = mount.clientWidth, H = mount.clientHeight, cx = mouse.in ? mouse.x : W / 2, cy = mouse.in ? mouse.y : H / 2;
+      let best = null, bs = Math.min(W, H) * 0.32;
+      for (const v of raceOpponents()) {
+        const d = v.pos.distanceTo(car.pos);
+        if (d > 75 || d < 2) continue;
+        for (let k = 0; k < 4; k++) {
+          if (v.raceSkin.userData.wheels[k].flat) continue;
+          tyreWorld(v, k, _tw);
+          _tys.copy(_tw).project(camera);
+          if (_tys.z > 1) continue;
+          const sx = (_tys.x * 0.5 + 0.5) * W, sy = (-_tys.y * 0.5 + 0.5) * H, score = Math.hypot(sx - cx, sy - cy) + d * 0.6;
+          if (score < bs) { bs = score; best = { v, k }; }
+        }
+      }
+      return best;
+    }
+    function punctureLocal(v, k) {
+      const w = v.raceSkin.userData.wheels[k];
+      if (w.flat) return;
+      v.rr.flats++;
+      let mask = 0; v.raceSkin.userData.wheels.forEach((x, j) => { if (x.flat || j === k) mask |= 1 << j; });
+      setFlats(v, mask);
+      tyreWorld(v, k, _tw);
+      for (let i = 0; i < 16; i++) spawnP(_tw.x, _tw.y, _tw.z, rr2(-3, 3), rr2(1, 4), rr2(-3, 3), rr2(0.25, 0.5), 0.9, i % 3 ? 0x2a2a2e : 0xd8d9de, 1);
+    }
+    // a shot landed on a race car: tyre (if it's near one) or bodywork
+    function raceShot(v, point) {
+      if (!v.raceSkin) return false;
+      let bk = -1, bd = 0.85;
+      for (let k = 0; k < 4; k++) { tyreWorld(v, k, _tw); const d = Math.hypot(point.x - _tw.x, point.z - _tw.z); if (d < bd && point.y < v.pos.y + 0.95) { bd = d; bk = k; } }
+      if (bk >= 0) {
+        if (v.rival) punctureLocal(v, bk);
+        else if (v.peerCar && !v.raceSkin.userData.wheels[bk].flat) { netDirect(v.peerId, { k: "tyre", w: bk }); tyreWorld(v, bk, _tw); for (let i = 0; i < 12; i++) spawnP(_tw.x, _tw.y, _tw.z, rr2(-3, 3), rr2(1, 4), rr2(-3, 3), rr2(0.25, 0.5), 0.9, i % 3 ? 0x2a2a2e : 0xd8d9de, 1); }
+        pl.hitMark = 0.2;
+        flash("TYRE HIT!", "#ffc23a", 0.8);
+      } else {
+        for (let i = 0; i < 5; i++) spawnP(point.x, point.y, point.z, rr2(-3, 3), rr2(1, 3), rr2(-3, 3), 0.08, 0.25, 0xffd07a, 1);
+        if (v.rival) v.vel.multiplyScalar(0.985);
+      }
+      return true;
     }
     const _shA = new THREE.Vector3(), _shB = new THREE.Vector3();
     function buildRemoteVehicle(d) {
@@ -7430,6 +7956,13 @@ export default function DriftDistrict() {
           p.vh += dh * k;
           v.pos.set(p.vx, p.vy, p.vz); v.heading = p.vh; v.vel.set(sv.vx, 0, sv.vz);
           v.group.position.copy(v.pos); v.group.rotation.y = v.heading;
+          if (!!sv.rs !== !!v.raceSkinOn) setRaceSkin(v, !!sv.rs);
+          if (v.raceSkinOn) {
+            setFlats(v, sv.tp || 0);
+            v.group.rotation.set(sv.pt || 0, v.heading, sv.rl || 0, "YXZ");
+            raceSkinTick(v, dt, Math.hypot(sv.vx, sv.vz), 0);
+            v.boosting = sv.bo ? 1 : 0;
+          }
           v.tailMat.emissiveIntensity = sv.wr ? 0 : sv.b ? 3.2 : 0.8;
           v.health = sv.hp; v.wreck = !!sv.wr;
           for (const w of v.wheels) if (w.t) w.t.rotation.x += (Math.hypot(sv.vx, sv.vz) / (v.wr || 0.38)) * dt;
@@ -7616,8 +8149,11 @@ export default function DriftDistrict() {
       };
       const racing = race && (race.phase === "count" || race.phase === "run" || race.phase === "done");
       if (atTrack) {
-        label("DRIFT DISTRICT RACEWAY", TO.x + TRK.px[0], TO.z + TRK.pz[0], "#ffd34d", 20);
-        if (racing) { const ci = TRK.cpIdx[race.prog % TRK.cpIdx.length]; dot(TO.x + TRK.px[ci], TO.z + TRK.pz[ci], 8, "#ffd34d", "#15151c"); label("NEXT", TO.x + TRK.px[ci], TO.z + TRK.pz[ci], "#ffd34d", -16); }
+        const Mm = TRK.main;
+        label("DRIFT DISTRICT RACEWAY", TO.x + Mm.px[0], TO.z + Mm.pz[0], "#ffd34d", 20);
+        for (const P of TRK.paths.slice(1)) label(P.name, TO.x + P.px[P.N >> 1], TO.z + P.pz[P.N >> 1], "#f2c12e", 0);
+        for (const r of race ? race.rivals : []) { dot(r.v.pos.x, r.v.pos.z, 5, "#ff9a3a", "#ffffff"); label(r.name, r.v.pos.x, r.v.pos.z, "#ffcf9a", -12); }
+        if (racing) { const ci = TRK.cpIdx[race.prog % TRK.cpIdx.length]; dot(TO.x + Mm.px[ci], TO.z + Mm.pz[ci], 8, "#ffd34d", "#15151c"); label("NEXT", TO.x + Mm.px[ci], TO.z + Mm.pz[ci], "#ffd34d", -16); }
       }
       // places
       dot(RACE.ring.x, RACE.ring.z, 7, "#ffffff", "#15151c"); label("RACE HQ", RACE.ring.x, RACE.ring.z, "#ffd34d");
@@ -7954,7 +8490,7 @@ export default function DriftDistrict() {
       v.pos.y += v.vy * dt;
 
       /* --- ground / ramps / air --- */
-      let gH = v.racing ? 0 : groundHeightAt(v.pos.x, v.pos.z);
+      let gH = v.racing ? raceGround(v) : groundHeightAt(v.pos.x, v.pos.z);
       if (gH - v.pos.y > 1.1) {      // tall side/back of a ramp acts as a wall
         v.pos.x = prevX; v.pos.z = prevZ;
         v.vel.multiplyScalar(-0.25);
@@ -7965,6 +8501,7 @@ export default function DriftDistrict() {
       if (v.pos.y <= gH + 0.02) {
         v.pos.y = gH;
         v.vy = (gH - v.lastGH) / dt;                // terrain-follow -> launch off lips
+        if (v.racing) v.vy = wasAir ? Math.min(0, v.vy) : Math.min(v.vy, 14);   // landing never catapults you
         if (v.vy < -3) v.vy = -3;
         v.airborne = false;
         if (wasAir && vyBefore < -6) {
@@ -8051,6 +8588,8 @@ export default function DriftDistrict() {
       /* --- presentation: body roll/pitch, wheels, brake lights --- */
       v.group.position.copy(v.pos);
       v.group.rotation.y = v.heading;
+      if (v.racing) racePose(v, dt);
+      if (v.raceSkinOn) raceSkinTick(v, dt, vF, steerAngle);
       let rollT, pitchT = THREE.MathUtils.clamp(-aF * 0.012, -0.06, 0.075);
       if (v.isBike) {
         // bikes lean into the turn by lateral g; feet down when stopped; wheelie on a hard launch
@@ -8104,6 +8643,7 @@ export default function DriftDistrict() {
         let inp = null;
         if (!v.wreck) {
           if (v === car && driving) inp = playerInp;
+          else if (v.rival && v.racing) inp = aiRaceInput(v, dt);
           else if (v.kind === "police" && v.ai && v.ai.active && v !== car) inp = policeInput(v, dt);
           else if ((v.kind === "ems" || v.kind === "fire") && v.ai && v.ai.active && v !== car) inp = serviceInput(v, dt);
         }
@@ -8402,7 +8942,7 @@ export default function DriftDistrict() {
       const fvel = onFoot ? player.vel : car.vel;
       // on foot the camera keeps its own yaw while you aim (no feedback spin), panning at screen edges
       const ml = mouseLook();
-      if (!onFoot && ml && performance.now() / 1000 - lastMouseLook > 1.3) {   // let go of the mouse: ease back behind the car
+      if (!onFoot && ml && performance.now() / 1000 - lastMouseLook > 1.3 && !(car.racing && mouse.r)) {   // let go of the mouse: ease back behind the car
         carCamOff *= Math.exp(-2.2 * dt);
         camPitch += (0.05 - camPitch) * Math.min(1, 1.5 * dt);
       }
@@ -8518,7 +9058,8 @@ export default function DriftDistrict() {
         dPos.copy(fpos).addScaledVector(bk, -(6.2 + sp * 0.03) * dk);
         dPos.y = fpos.y + (1.75 + sp * 0.006) * (0.85 + 0.15 * dk) + (ml ? camPitch * 5 : 0);
         dLook.copy(fpos).addScaledVector(bk, 5 + sp * 0.09); dLook.y = fpos.y + 0.95;
-        fovT = Math.min(96, 60 + sp * 0.3 + (car.boosting ? 9 : 0));
+        fovT = Math.min(96, 60 + sp * 0.3 + (car.boosting ? 9 : 0)) - (mouse.r ? 12 : 0);
+        if (mouse.r) { dPos.y -= 0.35; dLook.copy(fpos).addScaledVector(fwd, 30); dLook.y = fpos.y + 0.8; }
         posK = 9; lookK = 12;
       }
       if (raceCam) {   // lap of honour: slow orbit around the winner
@@ -8623,10 +9164,11 @@ export default function DriftDistrict() {
           g.fillStyle = "#ff4fd8"; g.strokeStyle = "#ffffff"; g.lineWidth = 1.5;
           g.beginPath(); g.arc(dx, dy, 4.2, 0, Math.PI * 2); g.fill(); g.stroke();
         }
+        for (const r of race ? race.rivals : []) { g.fillStyle = "#ff9a3a"; g.strokeStyle = "#fff"; g.lineWidth = 1.2 / mmZoom; g.beginPath(); g.arc((fpos.x - r.v.pos.x) * MS, (fpos.z - r.v.pos.z) * MS, 3.6 / mmZoom, 0, Math.PI * 2); g.fill(); g.stroke(); }
         // race: next checkpoint (pinned to the rim), or the start ring nearby
         {
           const ci = race && (race.phase === "run" || race.phase === "count") && TRK.built ? TRK.cpIdx[race.prog % TRK.cpIdx.length] : -1;
-          const tgt = ci >= 0 ? [TO.x + TRK.px[ci], TO.z + TRK.pz[ci]] : !race ? [RACE.ring.x, RACE.ring.z] : null;
+          const tgt = ci >= 0 ? [TO.x + TRK.main.px[ci], TO.z + TRK.main.pz[ci]] : !race ? [RACE.ring.x, RACE.ring.z] : null;
           if (tgt) {
             let dx = (fpos.x - tgt[0]) * MS, dy = (fpos.z - tgt[1]) * MS;
             const L = Math.hypot(dx, dy), R = (C - 9) / mmZoom;
@@ -8671,6 +9213,19 @@ export default function DriftDistrict() {
           q("nos").style.width = Math.round(R.nitro * 100) + "%";
           q("nos").style.opacity = car.boosting ? "1" : "0.75";
           q("noskey").textContent = keyLabel((cfgRef.current.binds || DEFAULT_BINDS).shift);
+          q("nostitle").textContent = R.od > 0 ? `OVERDRIVE ${R.od.toFixed(1)}s` : "NITRO";
+          q("nostitle").style.color = R.od > 0 ? "#d08bff" : "";
+          q("nos").style.background = R.od > 0 ? "linear-gradient(90deg,#b04aff,#f0c8ff)" : "linear-gradient(90deg,#4aa8ff,#c8ecff)";
+          if (R.od > 0) q("nos").style.width = "100%";
+          if (car.raceSkin) car.raceSkin.userData.wheels.forEach((w, k) => { q("t" + k).style.background = w.flat ? "#ff4f4f" : "#9fe870"; });
+        }
+        const lk = raceLockRef.current;
+        if (lk) {
+          if (on && raceLock && raceLock.v.raceSkin) {
+            tyreWorld(raceLock.v, raceLock.k, _lkp); _lkp.project(camera);
+            lk.style.display = _lkp.z < 1 ? "block" : "none";
+            lk.style.left = ((_lkp.x * 0.5 + 0.5) * mount.clientWidth) + "px"; lk.style.top = ((-_lkp.y * 0.5 + 0.5) * mount.clientHeight) + "px";
+          } else lk.style.display = "none";
         }
       }
       // context control hints (top-left), only rewritten when the situation changes
@@ -8682,7 +9237,7 @@ export default function DriftDistrict() {
           const K = (k, t) => `<span style="white-space:nowrap"><span class="ddk">${k}</span>${t}</span>`;
           const L = (id) => keyLabel(B[id]);
           hintRef.current.innerHTML =
-            hk === "r" ? [K(L("jump"), "drift"), K(L("shift"), "nitro"), K(L("camera"), "camera"), K(L("lookback"), "look back"), K(L("reset"), "reset"), K(L("quit"), "leave race")].join("")
+            hk === "r" ? [K(L("jump"), "drift"), K(L("shift"), "nitro"), K("RMB", "aim tyres"), K("RMB+LMB", "shoot"), K(L("reset"), "reset"), K(L("quit"), "leave race")].join("")
             : hk === "h" ? [K(L("fwd") + "/" + L("back"), "fly"), K(L("left") + "/" + L("right"), "turn"), K(L("jump"), "up"), K(L("shift"), "down"), K("LMB", "mouse fly"), K(L("enter"), "jump out")].join("")
             : hk === "d" || hk === "dn" ? [K(L("jump"), "drift"), hk === "dn" ? K(L("shift"), "nitro") : "", K("LMB", "mouse steer"), K(L("camera"), "camera"), K(L("lookback"), "look back"), K(L("enter"), "get out"), K(L("map"), "map")].join("")
             : hk === "fg" ? [K("LMB", "fire (auto-aim)"), K("RMB", "aim"), K(L("wheel"), "weapons"), K(L("enter"), "get in"), K(L("map"), "map")].join("")
@@ -8710,7 +9265,7 @@ export default function DriftDistrict() {
             _scr.set(pl.lock.pos.x, pl.lock.pos.y + 1.15, pl.lock.pos.z).project(camera);
             cx = (_scr.x * 0.5 + 0.5) * mount.clientWidth; cy = (-_scr.y * 0.5 + 0.5) * mount.clientHeight; show = gunUp;
           }
-          ch.style.display = show && !scoped && !raceCam && !(session.mode === "drive" && car.racing) ? "block" : "none";
+          ch.style.display = show && !scoped && !raceCam && (!(session.mode === "drive" && car.racing) || mouse.r) ? "block" : "none";
           ch.style.transform = `translate(${cx - 18}px, ${cy - 18}px) scale(${1 + pl.recoil * 0.8})`;
           ch.style.borderColor = pl.lock ? "#ff5a4a" : "rgba(255,255,255,0.85)";
           if (hitRef.current) { hitRef.current.style.opacity = pl.hitMark > 0 ? "1" : "0"; }
@@ -8901,6 +9456,13 @@ export default function DriftDistrict() {
         {MODES[mode].toUpperCase()}
       </div>
 
+      {/* race controls + tyre lock reticle */}
+      <div ref={raceCtlRef} className="keep" style={{ ...glassStyle, display: "none", position: "absolute", left: 16, top: 120, padding: "10px 14px", maxWidth: 300, zIndex: 4, pointerEvents: "none", transition: "opacity .4s" }} />
+      <div ref={raceLockRef} style={{ display: "none", position: "absolute", width: 34, height: 34, marginLeft: -17, marginTop: -17, pointerEvents: "none", zIndex: 5,
+        border: "2px solid #ff4f4f", borderRadius: 6, boxShadow: "0 0 12px rgba(255,79,79,0.7)" }}>
+        <div style={{ position: "absolute", left: "50%", top: "50%", width: 6, height: 6, margin: -3, borderRadius: 3, background: "#ff4f4f" }} />
+      </div>
+
       {/* racing dash: gear, revs, nitro */}
       <div ref={raceDashRef} className="keep" style={{ ...glassStyle, display: "none", position: "absolute", bottom: 108, right: 20, padding: "8px 14px", width: 190 }}>
         <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between" }}>
@@ -8910,9 +9472,13 @@ export default function DriftDistrict() {
         <div style={{ height: 6, borderRadius: 3, background: "rgba(255,255,255,0.12)", overflow: "hidden" }}>
           <div data-k="rpm" style={{ height: "100%", width: "20%", background: "linear-gradient(90deg,#9fe870,#ffd34d 70%,#ff4f4f)" }} />
         </div>
-        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10, letterSpacing: 2, opacity: 0.6, marginTop: 7 }}><span>NITRO</span><span data-k="noskey">SHIFT</span></div>
+        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10, letterSpacing: 2, opacity: 0.6, marginTop: 7 }}><span data-k="nostitle">NITRO</span><span data-k="noskey">SHIFT</span></div>
         <div style={{ height: 6, borderRadius: 3, background: "rgba(255,255,255,0.12)", overflow: "hidden", marginTop: 3 }}>
           <div data-k="nos" style={{ height: "100%", width: "40%", background: "linear-gradient(90deg,#4aa8ff,#c8ecff)" }} />
+        </div>
+        <div style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 7, fontSize: 10, letterSpacing: 2, opacity: 0.8 }}>
+          <span style={{ opacity: 0.75 }}>TYRES</span>
+          {[0, 1, 2, 3].map((k) => <span key={k} data-k={"t" + k} style={{ width: 12, height: 16, borderRadius: 3, background: "#9fe870", display: "inline-block" }} />)}
         </div>
       </div>
 
