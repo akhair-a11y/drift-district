@@ -107,6 +107,7 @@ const DEFAULT_CFG = {
   sens: 1,                     // mouse-look sensitivity
   driveMouse: "camera",        // driving / flying: mouse moves the camera (hold LMB to steer) or steers (hold LMB for camera)
   invertY: false,
+  binds: null,                 // custom keys (null = defaults)
 };
 const DEFAULT_LOOK = { skin: 0xd9a878, hair: 0x20242c, top: 0x002a5c, bot: 0x2b3a55, shoe: 0xe8e8ea, style: "short", shades: false, back: "UNIVERSITY\nOF TORONTO" };
 const LOOK_SWATCH = {
@@ -116,59 +117,154 @@ const LOOK_SWATCH = {
   bot: [0x2b3a55, 0x1d1d22, 0x3b3f4a, 0x6b5a45, 0xc9b28a, 0x7a2a2a, 0xe8e8ea],
   shoe: [0xe8e8ea, 0x1d1d22, 0xb03a2e, 0x2f6fd8, 0xe0a321, 0x6b4a2b],
 };
+// rebindable keys: [id, what it does, default key]
+const BIND_DEFS = [
+  ["fwd", "Forward · throttle", "KeyW"], ["back", "Back · brake / reverse", "KeyS"], ["left", "Left", "KeyA"], ["right", "Right", "KeyD"],
+  ["jump", "Dodge · handbrake · climb · parachute", "Space"], ["shift", "Sprint · nitro · descend", "ShiftLeft"],
+  ["enter", "Enter / exit vehicle · jump out", "KeyE"], ["attack", "Fire / punch", "KeyF"], ["cycle", "Next weapon", "KeyQ"],
+  ["wheel", "Weapon wheel (hold)", "Tab"], ["camera", "Camera view", "KeyV"], ["lookback", "Look behind (hold)", "KeyC"],
+  ["freecam", "Free camera", "F2"], ["map", "Full map", "KeyM"], ["reset", "Reset car", "KeyR"], ["time", "Fast-forward time (hold)", "KeyT"],
+  ["rain", "Toggle rain", "KeyY"], ["graphics", "Graphics mode", "KeyG"], ["race", "Start / join a street race", "Enter"], ["quit", "Leave the race", "Backspace"],
+];
+const BIND_LABEL = Object.fromEntries(BIND_DEFS.map(([id, d]) => [id, d]));
+const DEFAULT_BINDS = Object.fromEntries(BIND_DEFS.map(([id, , k]) => [id, k]));
+function keyLabel(code) {
+  if (!code) return "—";
+  if (code.startsWith("Key")) return code.slice(3);
+  if (code.startsWith("Digit")) return code.slice(5);
+  if (code.startsWith("Numpad")) return "NUM " + code.slice(6);
+  const M = { ShiftLeft: "SHIFT", ShiftRight: "R-SHIFT", ControlLeft: "CTRL", ControlRight: "R-CTRL", AltLeft: "ALT", AltRight: "R-ALT",
+    Space: "SPACE", Enter: "ENTER", Backspace: "BACKSPACE", Tab: "TAB", CapsLock: "CAPS", ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→",
+    BracketLeft: "[", BracketRight: "]", Semicolon: ";", Quote: "'", Comma: ",", Period: ".", Slash: "/", Backslash: "\\", Minus: "-", Equal: "=", Backquote: "`" };
+  return M[code] || code.toUpperCase();
+}
+// pressed key -> the default key the game logic listens for ("" = that key now does nothing)
+function buildRemap(binds) {
+  const map = new Map(), cur = new Set(Object.values(binds));
+  for (const [id, , def] of BIND_DEFS) { const k = binds[id] || def; if (k !== def) map.set(k, def); }
+  for (const [id, , def] of BIND_DEFS) if (!cur.has(def) && !map.has(def)) map.set(def, "");
+  if (binds.shift !== "ShiftLeft" && !cur.has("ShiftRight")) map.set("ShiftRight", "");
+  return map;
+}
+
+// the Controls tabs: rows are [keys, description]; keys as an array of bind ids are clickable to change
 const CONTROLS = [
   ["On foot", [
-    ["W A S D / arrows", "Walk · turn"],
-    ["E", "Get in a car · steal one from traffic"],
-    ["SHIFT (hold)", "Sprint (uses stamina: the yellow bar under your health)"],
-    ["SPACE", "Dodge (sidestep with a direction, back-step without)"],
+    [["fwd", "left", "back", "right"], "Walk · turn (arrow keys work too)"],
+    [["enter"], "Get in a car · steal one from traffic"],
+    [["shift"], "Sprint (hold; uses stamina: the yellow bar under your health)"],
+    [["jump"], "Dodge (sidestep with a direction, back-step without)"],
     ["Mouse", "Orbit the camera (click the game to capture the mouse, Esc releases it)"],
   ]],
-  ["Helicopter", [
-    ["E", "Board at a helipad (H on the map, east of where you start)"],
-    ["W / S", "Fly forward / back"],
-    ["A / D", "Turn"],
-    ["SPACE / SHIFT", "Climb / descend"],
-    ["LMB (hold) + mouse", "Fly with the mouse: left / right turns, forward / back pitches"],
-    ["E (in the air)", "Jump out, then SPACE to open your parachute (WASD steers)"],
-  ]],
   ["Fighting", [
-    ["LMB / F", "Fists: auto-targets the nearest opponent; keep pressing for jab → cross → hook → uppercut"],
+    ["LMB", "Fists: auto-targets the nearest opponent; keep pressing for jab → cross → hook → uppercut"],
     ["RMB (hold)", "Fists / bat: block (punches land on your guard and stagger them)"],
-    ["LMB / F", "Guns: fire with sticky auto-aim on the nearest threat"],
+    [["attack"], "Fire / punch (same as LMB)"],
+    ["LMB", "Guns: fire with sticky auto-aim on the nearest threat"],
     ["RMB (hold)", "Guns: aim at the person nearest your cursor"],
-    ["TAB (hold)", "Weapon wheel (time slows), release to equip"],
-    ["1 – 8 / Q / wheel", "Pick weapon directly / cycle / scroll"],
+    [["wheel"], "Weapon wheel (time slows), release to equip"],
+    [["cycle"], "Next weapon"],
+    ["1 – 8 / wheel", "Pick a weapon directly / scroll through them"],
     ["Online", "Other players can be shot, punched and rammed. Auto-aim only locks onto a player after they hit you"],
   ]],
   ["Driving", [
-    ["W / S", "Throttle · brake / reverse"],
-    ["A / D", "Steer left / right"],
-    ["SPACE", "Handbrake · drift"],
-    ["SHIFT", "Nitro (fit it at Ayan Customs)"],
-    ["E", "Get out (when slow)"],
+    [["fwd", "back"], "Throttle · brake / reverse"],
+    [["left", "right"], "Steer"],
+    [["jump"], "Handbrake · drift"],
+    [["shift"], "Nitro (fit it at Ayan Customs)"],
+    [["enter"], "Get out (when slow)"],
     ["Mouse", "Orbit the camera around the car (it settles back behind you)"],
     ["LMB (hold) + mouse", "Steer with the mouse (swap in Camera & HUD → Driving / flying mouse)"],
     ["RMB + LMB", "Drive-by: aim, then fire (with a gun out)"],
-    ["R", "Reset car onto the road"],
+    [["reset"], "Reset car onto the road"],
   ]],
-  ["World & camera", [
-    ["V", "Camera: near · medium · far · first person"],
-    ["C (hold)", "Look behind you"],
+  ["Helicopter", [
+    [["enter"], "Board at a helipad (H on the map, east of where you start)"],
+    [["fwd", "back"], "Fly forward / back"],
+    [["left", "right"], "Turn"],
+    [["jump", "shift"], "Climb / descend"],
+    ["LMB (hold) + mouse", "Fly with the mouse: left / right turns, forward / back pitches"],
+    [["enter"], "In the air: jump out, then the dodge key opens your parachute (move keys steer)"],
+  ]],
+  ["Camera", [
+    [["camera"], "Near · medium · far · first person"],
+    [["lookback"], "Look behind you (hold)"],
     ["RMB (sniper)", "Scope in; mouse wheel or [ / ] zooms"],
-    ["F2", "Free camera: WASD move, mouse (or LMB-drag) look, Q/E or wheel height, Z/C zoom, SHIFT fast"],
-    ["T (hold)", "Fast-forward time"],
-    ["Y", "Toggle rain"],
-    ["G", "Graphics: ULTRA / CLASSIC"],
-    ["ESC / P", "Pause · settings"],
+    [["freecam"], "Free camera: move keys fly, mouse (or LMB-drag) looks, Q/E or wheel height, Z/C zoom, SHIFT fast"],
+    [["map"], "Full city map (wheel zooms, drag pans)"],
   ]],
-  ["Places", [
+  ["Racing", [
+    ["Chequered ring", "Street race start, just up the road from spawn. Drive into it in any car"],
+    [["race"], "In the ring: open a race (friends online get 20 s to join) · press again to start now · join a friend's race"],
+    [["quit"], "Leave the race"],
+    ["Checkpoints", "Drive through each glowing arch in order; the next one shows on the minimap and the big map"],
+  ]],
+  ["World", [
+    [["time"], "Fast-forward time (hold)"],
+    [["rain"], "Toggle rain"],
+    [["graphics"], "Graphics: ULTRA / CLASSIC"],
+    ["ESC / P", "Pause · settings"],
     ["Teal square", "Ayan Customs (by spawn): paint, rims, neon, tuning, nitro, repair, storage"],
     ["Pink square", "Respray: drive in while wanted to lose the police"],
     ["Green / blue", "Health / armour pickups (glowing rings on sidewalks)"],
     ["Gold → purple", "Bat, pistol, revolver, SMG, rifle, shotgun, sniper pickups (one of each near spawn)"],
   ]],
 ];
+
+function ControlsPanel({ cfg, setCfg, head, btn, kbd }) {
+  const [sub, setSub] = useState(0);
+  const [listen, setListen] = useState(null);
+  const binds = cfg.binds || DEFAULT_BINDS;
+  useEffect(() => {
+    if (!listen) return;
+    const onKey = (e) => {
+      e.preventDefault(); e.stopImmediatePropagation();
+      if (e.code === "Escape") { setListen(null); return; }
+      if (e.code === "KeyP") return;   // reserved for pause
+      setCfg((c) => {
+        const b = { ...(c.binds || DEFAULT_BINDS) };
+        const old = b[listen];
+        for (const id in b) if (id !== listen && b[id] === e.code) b[id] = old;   // swap with whatever used it
+        b[listen] = e.code;
+        return { ...c, binds: b };
+      });
+      setListen(null);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [listen, setCfg]);
+  const chip = (id) => (
+    <span key={id} title={BIND_LABEL[id] + " — click, then press a key"} onClick={() => setListen(listen === id ? null : id)}
+      style={{ ...kbd, cursor: "pointer", marginRight: 4, display: "inline-block",
+        background: listen === id ? "linear-gradient(135deg,#ff4fd8,#7a5cff)" : binds[id] !== DEFAULT_BINDS[id] ? "rgba(255,79,216,0.22)" : kbd.background,
+        outline: listen === id ? "none" : "1px dashed rgba(255,255,255,0.28)", outlineOffset: 1 }}>
+      {listen === id ? "PRESS A KEY…" : keyLabel(binds[id])}
+    </span>
+  );
+  const [group, list] = CONTROLS[sub];
+  const changed = BIND_DEFS.some(([id, , d]) => binds[id] !== d);
+  return (
+    <div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 5, marginBottom: 12 }}>
+        {CONTROLS.map(([g], i) => (
+          <div key={g} style={mSeg(i === sub)} onClick={() => { setSub(i); setListen(null); }}>{g.toUpperCase()}</div>
+        ))}
+      </div>
+      <div style={{ ...head, marginTop: 2 }}>{group.toUpperCase()} · CLICK A KEY TO CHANGE IT</div>
+      {list.map(([k, d], i) => (
+        <div key={i} style={{ display: "flex", gap: 14, padding: "6px 0", borderBottom: "1px solid rgba(255,255,255,0.06)", fontSize: 13, alignItems: "center" }}>
+          <div style={{ width: 170, flexShrink: 0 }}>{Array.isArray(k) ? k.map(chip) : <span style={kbd}>{k}</span>}</div>
+          <div style={{ opacity: 0.85 }}>{d}</div>
+        </div>
+      ))}
+      <div style={{ display: "flex", gap: 10, alignItems: "center", marginTop: 14 }}>
+        <button style={{ ...btn(), width: "auto", padding: "8px 14px", fontSize: 10, opacity: changed ? 1 : 0.45 }}
+          onClick={() => { setListen(null); setCfg((c) => ({ ...c, binds: { ...DEFAULT_BINDS } })); }}>RESET ALL KEYS</button>
+        <div style={{ fontSize: 11, opacity: 0.5 }}>Esc cancels. Picking a key that's already used swaps the two. Settings are saved in this browser.</div>
+      </div>
+    </div>
+  );
+}
 
 const mSeg = (on) => ({
   padding: "6px 11px", borderRadius: 8, cursor: "pointer", fontSize: 11, fontWeight: 700, letterSpacing: 0.5, whiteSpace: "nowrap",
@@ -473,17 +569,7 @@ function SettingsMenu({ cfg, setCfg, tab, setTab, api, info, setInfo, onClose, g
             </MRow>
           </>}
 
-          {tab === "controls" && CONTROLS.map(([group, list]) => (
-            <div key={group}>
-              <div style={{ ...head, marginTop: group === "On foot" ? 4 : 16 }}>{group.toUpperCase()}</div>
-              {list.map(([k, d]) => (
-                <div key={k + d} style={{ display: "flex", gap: 14, padding: "6px 0", borderBottom: "1px solid rgba(255,255,255,0.06)", fontSize: 13 }}>
-                  <div style={{ width: 150, flexShrink: 0 }}><span style={kbd}>{k}</span></div>
-                  <div style={{ opacity: 0.85 }}>{d}</div>
-                </div>
-              ))}
-            </div>
-          ))}
+          {tab === "controls" && <ControlsPanel cfg={cfg} setCfg={setCfg} head={head} btn={btn} kbd={kbd} />}
         </div>
       </div>
     </div>
@@ -522,6 +608,8 @@ export default function DriftDistrict() {
   const hintRef = useRef(null);
   const stamRef = useRef(null);
   const scopeRef = useRef(null);
+  const raceHudRef = useRef(null), raceBigRef = useRef(null), raceResRef = useRef(null), mapRef = useRef(null);
+  const [mapOn, setMapOn] = useState(false);
   const [wheel, setWheel] = useState(null);   // weapon wheel contents while TAB is held
   const [netInfo, setNetInfo] = useState({ state: "off", room: "", id: null, host: null, err: "", name: "", peers: [] });
   const [playerName, setPlayerName] = useState(() => "Player" + Math.floor(10 + Math.random() * 90));
@@ -529,7 +617,11 @@ export default function DriftDistrict() {
   const [inviteOpen, setInviteOpen] = useState(true);
   const wheelSel = useRef(0);
   // settings live in React state; the game loop reads them through cfgRef every frame
-  const [cfg, setCfg] = useState(DEFAULT_CFG);
+  const [cfg, setCfg] = useState(() => {
+    try { const sv = JSON.parse(window.localStorage.getItem("dd_cfg") || "null"); if (sv && typeof sv === "object") return { ...DEFAULT_CFG, ...sv }; } catch (e) { /* no storage */ }
+    return DEFAULT_CFG;
+  });
+  useEffect(() => { try { window.localStorage.setItem("dd_cfg", JSON.stringify(cfg)); } catch (e) { /* no storage */ } }, [cfg]);
   const [look, setLook] = useState(DEFAULT_LOOK);
   const lookRef = useRef(look);
   lookRef.current = look;
@@ -1524,7 +1616,7 @@ export default function DriftDistrict() {
       super: { maxSpd: 90, engine: 12.5, brake: 12, grip: 9.8, hbGrip: 2.0, steer: 0.62, wb: 2.6, mass: 0.95, camD: 7.6, camH: 2.8, seatY: -0.05 },
       van: { maxSpd: 46, engine: 4.6, brake: 8.5, grip: 7.4, hbGrip: 2.6, steer: 0.52, wb: 3.2, mass: 1.6, camD: 9.4, camH: 3.8, seatY: 0.32 },
       bus: { maxSpd: 34, engine: 2.4, brake: 6.5, grip: 6.6, hbGrip: 3.2, steer: 0.68, wb: 6.4, mass: 4.5, camD: 17, camH: 6.5, seatY: 0.75 },
-      bike: { maxSpd: 75, engine: 11, brake: 10, grip: 10.5, hbGrip: 2.6, steer: 0.75, wb: 1.5, mass: 0.35, camD: 5.2, camH: 2.1, seatY: 0.42 },
+      bike: { maxSpd: 75, engine: 11, brake: 10, grip: 10.5, hbGrip: 2.6, steer: 0.34, wb: 1.5, mass: 0.35, camD: 5.2, camH: 2.1, seatY: 0.42 },
       ambulance: { maxSpd: 52, engine: 5.6, brake: 9, grip: 7.6, hbGrip: 2.6, steer: 0.54, wb: 3.3, mass: 1.8, camD: 9.6, camH: 3.9, seatY: 0.32 },
       firetruck: { maxSpd: 40, engine: 3.6, brake: 7, grip: 7.0, hbGrip: 3.0, steer: 0.66, wb: 5.2, mass: 3.6, camD: 14, camH: 5.6, seatY: 0.75 },
       heli: { maxSpd: 46, engine: 0, brake: 0, grip: 0, hbGrip: 0, steer: 0, wb: 3, mass: 2.2, camD: 13, camH: 4.6, seatY: 0.6 },
@@ -3517,8 +3609,8 @@ export default function DriftDistrict() {
        ===================================================================== */
     const law = { stars: 0, lastSeen: -99, seen: false, cd: {}, reports: [], spawnT: 0, sprayCD: 0, heat: 0 };
     // crimes build HEAT; stars only come once enough of it piles up (it cools off when you behave)
-    const HEAT = { jack: 16, hitped: 18, crash: 5, shots: 12, ramcop: 30, copkill: 75, copcar: 55 };
-    const STAR_HEAT = [0, 70, 160, 280, 430, 620];
+    const HEAT = { jack: 24, hitped: 28, crash: 6, shots: 22, ramcop: 40, copkill: 90, copcar: 65 };
+    const STAR_HEAT = [0, 40, 110, 210, 340, 500];
     function heatStars(h) { let s = 0; for (let k = 1; k < STAR_HEAT.length; k++) if (h >= STAR_HEAT[k]) s = k; return s; }
     function addHeat(h) {
       law.heat += h;
@@ -3542,14 +3634,15 @@ export default function DriftDistrict() {
     }
     function crime(kind, seenByCop) {
       if (overlayT > 0) return;
+      if (race && (race.phase === "count" || race.phase === "run")) return;   // street race: the police look the other way
       if (law.cd[kind] && simNow - law.cd[kind] < 3) return;   // one incident, one charge
       law.cd[kind] = simNow;
-      const watched = seenByCop || copsWatching(80);
+      const watched = seenByCop || copsWatching(110);
       let h = HEAT[kind] || 20;
       if (kind === "shots" && watched) h *= 2.5;                 // firing in front of the police
       if (kind === "ramcop" && watched) h *= 1.5;
       if (watched || law.stars > 0) addHeat(h);
-      else if (kind !== "crash") law.reports.push({ t: simNow + rr2(3, 6), h: h * 0.6 });   // a witness calls it in (if anyone saw)
+      else if (kind !== "crash") law.reports.push({ t: simNow + rr2(2, 4), h: h * 0.9 });   // a witness calls it in (if anyone saw)
     }
     // line of sight: does the segment cross any building-sized collider?
     function hasLOS(a, b) {
@@ -3910,9 +4003,9 @@ export default function DriftDistrict() {
     function updateLaw(dt) {
       // witness reports arrive a few seconds after the crime
       for (let i = law.reports.length - 1; i >= 0; i--)
-        if (simNow >= law.reports[i].t) { const r = law.reports.splice(i, 1)[0]; if (Math.random() < 0.7) addHeat(r.h); }
+        if (simNow >= law.reports[i].t) { const r = law.reports.splice(i, 1)[0]; if (Math.random() < 0.9) addHeat(r.h); }
       // heat cools off; while wanted it can't drop below your current stars (lose the cops to clear them)
-      law.heat = Math.max(STAR_HEAT[law.stars], law.heat - dt * (law.stars ? 2 : 4));
+      law.heat = Math.max(STAR_HEAT[law.stars], law.heat - dt * (law.stars ? 2 : 2.5));
       // keep the right number of units on you
       const units = vehicles.filter((v) => v.kind === "police" && v.ai && v.ai.active && !v.ai.deployed && !v.wreck);
       law.spawnT -= dt;
@@ -4091,7 +4184,6 @@ export default function DriftDistrict() {
         if (p.workT > 3.5) {
           const s = ai.subject;
           s.ko = false; s.revived = true; s.timer = 0;
-          flash("PATIENT REVIVED", "#9fe870", 1.4);
           finishJob(v, p);
         }
       } else {
@@ -5953,6 +6045,7 @@ export default function DriftDistrict() {
       setTod: (h) => { tod = h; envBakeT = 0; updateEnvironment(0); netEvent("tod", { v: h }); },
       setRain: (on) => { rainOn = on; wet = on ? 1 : 0; envBakeT = 0; updateEnvironment(0); netEvent("rain", { v: on }); },
       netJoin: (room, name) => netJoin(room, name),
+      closeMap: () => toggleMap(false),
       netLeave: () => netLeave(false),
       resetCar: () => resetCar(),
       releaseInputs: () => { for (const k in keys) keys[k] = false; mouse.l = mouse.r = false; timeFast = false; if (wheelOpen) closeWheel(); },
@@ -5964,7 +6057,7 @@ export default function DriftDistrict() {
     // test builds only (TEST_HOOKS=1 npm run build): lets automated tests inspect the game
     if (typeof __TEST_HOOKS__ !== "undefined" && __TEST_HOOKS__) {
       window.__dd = { net, traffic, getTod: () => tod, getRain: () => rainOn, player, car: () => car, session, isGuest,
-        law, peds, vehicles, remoteTargets, remoteVehs, hitPed, plHP: () => Math.round(pl.hp), plArmor: () => Math.round(pl.armor), setStars: (n) => { law.stars = n; law.heat = STAR_HEAT[n]; law.lastSeen = simNow; } };
+        law, peds, vehicles, remoteTargets, remoteVehs, hitPed, plHP: () => Math.round(pl.hp), plArmor: () => Math.round(pl.armor), setStars: (n) => { law.stars = n; law.heat = STAR_HEAT[n]; law.lastSeen = simNow; }, race: () => race, raceDef: () => RACE };
     }
 
     /* =====================================================================
@@ -6189,6 +6282,14 @@ export default function DriftDistrict() {
       if (cc.length) m.cc = cc;
       if (cp.length) m.cp = cp;
       if (netShots.length) { m.sh = netShots.slice(); netShots.length = 0; }
+      if (race) {
+        m.rc = [race.id, race.prog, race.finishT ? Math.round(race.finishT * 1000) : 0, race.out ? 1 : 0];
+        if (race.owner === myRaceId() && race.phase !== "post" && race.phase !== "left") {
+          const tt = rtNow();
+          m.ro = [race.id, race.laps, race.phase === "lobby" ? 0 : race.phase === "count" ? 1 : 2,
+            r2(race.phase === "lobby" ? race.lobbyEnd - tt : race.goAt - tt), race.members];
+        }
+      }
       if (session.mode !== "foot" || car !== ownCar || drive) {
         m.v = {
           k: car.kind, ty: car.type ? TTYPES.indexOf(car.type) : -1, c: car.col,
@@ -6224,6 +6325,285 @@ export default function DriftDistrict() {
           p.vx = m.v.x; p.vz = m.v.z; p.vh = m.v.h; p.vy = m.v.y;
         }
       }
+    }
+
+    /* =====================================================================
+       STREET RACE — drive into the chequered ring up the road from spawn.
+       Online friends get 20 s to join; grid, 3-2-1, checkpoints, laps,
+       live positions, results and a winner's lap of honour.
+       ===================================================================== */
+    const RACE = {
+      ring: { x: 0, z: -92 }, ringR: 7,
+      start: { x: 0, z: -60 },
+      cps: [[0, 46], [92, 46], [92, 138], [184, 138], [184, 0], [184, -138], [92, -138], [0, -138], [0, -60]],
+      laps: 2, cpR: 11, lobby: 20,
+    };
+    const NCP = RACE.cps.length;
+    let race = null, raceHint = "", raceCam = null, raceInviteSeen = "", raceBest = 0;
+    const rtNow = () => performance.now() / 1000;
+    const fmtT = (t) => { const m = Math.floor(t / 60), sx = t - m * 60; return m + ":" + (sx < 10 ? "0" : "") + sx.toFixed(2); };
+    const ordinal = (n) => n + (n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th");
+    const raceGroup = new THREE.Group();
+    scene.add(raceGroup);
+    function checkerTex(n, a, b) {
+      const c = document.createElement("canvas"); c.width = c.height = 64;
+      const g = c.getContext("2d"), q = 64 / n;
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { g.fillStyle = (i + j) % 2 ? a : b; g.fillRect(i * q, j * q, q, q); }
+      const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.encoding = THREE.sRGBEncoding;
+      return t;
+    }
+    function textSprite(lines, w, h, col) {
+      const c = document.createElement("canvas"); c.width = 512; c.height = 128;
+      const g = c.getContext("2d");
+      g.fillStyle = "rgba(14,12,30,0.72)";
+      g.beginPath(); g.roundRect ? g.roundRect(8, 8, 496, 112, 28) : g.rect(8, 8, 496, 112); g.fill();
+      g.textAlign = "center"; g.textBaseline = "middle";
+      g.fillStyle = col; g.font = "800 50px ui-sans-serif, system-ui, sans-serif"; g.fillText(lines[0], 256, lines[1] ? 50 : 64);
+      if (lines[1]) { g.fillStyle = "#ffffff"; g.font = "600 26px ui-sans-serif, system-ui, sans-serif"; g.fillText(lines[1], 256, 96); }
+      const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthWrite: false, transparent: true, toneMapped: false, fog: false }));
+      sp.scale.set(w, h, 1);
+      return sp;
+    }
+    // the start ring by spawn
+    const ringTex = checkerTex(4, "#ffffff", "#15151c"); ringTex.repeat.set(12, 1);
+    const ringWall = new THREE.Mesh(new THREE.CylinderGeometry(RACE.ringR, RACE.ringR, 2.4, 56, 1, true),
+      new THREE.MeshBasicMaterial({ map: ringTex, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false, toneMapped: false }));
+    ringWall.position.set(RACE.ring.x, 1.2, RACE.ring.z);
+    const ringFloor = new THREE.Mesh(new THREE.RingGeometry(RACE.ringR - 0.6, RACE.ringR, 56),
+      new THREE.MeshBasicMaterial({ color: 0xffd34d, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false, toneMapped: false }));
+    ringFloor.rotation.x = -Math.PI / 2; ringFloor.position.set(RACE.ring.x, 0.07, RACE.ring.z);
+    const ringSign = textSprite(["STREET RACE", "drive in · ENTER"], 9, 2.25, "#ffd34d");
+    ringSign.position.set(RACE.ring.x, 5.2, RACE.ring.z);
+    raceGroup.add(ringWall, ringFloor, ringSign);
+    // checkpoint arches: the next one bright, the one after it faint
+    function makeArch(col, op) {
+      const g = new THREE.Group();
+      const m = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, toneMapped: false, depthWrite: false, side: THREE.DoubleSide });
+      const arc = new THREE.Mesh(new THREE.TorusGeometry(6.2, 0.38, 8, 48, Math.PI), m);
+      const line = new THREE.Mesh(new THREE.PlaneGeometry(12.4, 1.1), m); line.rotation.x = -Math.PI / 2; line.position.y = 0.08;
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 70, 10, 1, true),
+        new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op * 0.35, toneMapped: false, depthWrite: false }));
+      beam.position.set(0, 35, 0);
+      g.add(arc, line, beam); g.visible = false; g.userData.m = m;
+      raceGroup.add(g);
+      return g;
+    }
+    const archNext = makeArch(0xffd34d, 0.9), archAfter = makeArch(0x7ad7ff, 0.35);
+    archAfter.scale.setScalar(0.8);
+    const finishTex = checkerTex(8, "#ffffff", "#111111");
+    const finishBanner = new THREE.Mesh(new THREE.PlaneGeometry(12.4, 1.4),
+      new THREE.MeshBasicMaterial({ map: finishTex, side: THREE.DoubleSide, toneMapped: false }));
+    finishBanner.position.set(RACE.start.x, 5.6, RACE.start.z);
+    finishBanner.visible = false; raceGroup.add(finishBanner);
+    function placeArch(a, k) {
+      const c = RACE.cps[k % NCP], pr = k % NCP === 0 ? [RACE.start.x, RACE.start.z] : RACE.cps[(k % NCP) - 1];
+      a.position.set(c[0], 0, c[1]);
+      a.rotation.y = Math.atan2(c[0] - pr[0], c[1] - pr[1]);
+      a.visible = true;
+    }
+
+    const myRaceId = () => net.id || "me";
+    function inRing() {
+      return session.mode === "drive" && !car.isHeli && overlayT <= 0 &&
+        Math.hypot(car.pos.x - RACE.ring.x, car.pos.z - RACE.ring.z) < RACE.ringR + 1;
+    }
+    function openLobbyNearby() {   // a race a friend opened that I can still join
+      if (!online()) return null;
+      for (const p of net.peers.values()) { const ro = p.st && p.st.ro; if (ro && ro[2] === 0) return { p, ro }; }
+      return null;
+    }
+    function newRace(id, owner, laps) {
+      return { id, owner, laps, phase: "lobby", members: [], lobbyEnd: 0, goAt: 0, prog: 0, startT: 0, finishT: 0, lapT: 0,
+        firstFinT: 0, out: false, postT: 0, leftT: 0, rows: [], seen: {}, names: {} };
+    }
+    function raceKey(action) {
+      if (action === "quit") {
+        if (race && race.phase !== "post" && race.phase !== "left") { race.out = true; race.phase = "left"; race.leftT = rtNow(); flash("YOU LEFT THE RACE", "#ffd38a", 1.8); }
+        return;
+      }
+      if (race) {
+        if (race.owner === myRaceId() && race.phase === "lobby") race.lobbyEnd = rtNow();   // everyone's in: go now
+        return;
+      }
+      if (!inRing()) return;
+      const lob = openLobbyNearby();
+      if (lob) { race = newRace(lob.ro[0], lob.p.id, lob.ro[1]); flash(`JOINED ${lob.p.name.toUpperCase()}'S RACE`, "#ffd34d", 2); return; }
+      race = newRace(Math.random().toString(36).slice(2, 8), myRaceId(), RACE.laps);
+      const friends = online() && net.peers.size > 0;
+      race.lobbyEnd = rtNow() + (friends ? RACE.lobby : 0.3);
+      if (friends) flash(`RACE OPEN · FRIENDS HAVE ${RACE.lobby} s TO JOIN`, "#ffd34d", 2.6);
+    }
+    // line up on the grid (2 wide) behind the start line
+    function raceGrid() {
+      const slot = race.members.indexOf(myRaceId());
+      if (slot < 0 || session.mode !== "drive" || car.isHeli || car.wreck) {
+        flash("YOU NEED A CAR TO RACE", "#ff6b5c", 2.2); race.out = true; race.phase = "left"; race.leftT = rtNow(); return;
+      }
+      const v = car;
+      repairVehicle(v);
+      v.pos.set(RACE.start.x + (slot % 2 ? 3 : -3), 0, RACE.start.z - 9 - 7.5 * Math.floor(slot / 2));
+      v.heading = 0; v.vel.set(0, 0, 0); v.vy = 0; v.steer = 0; v.airborne = false;
+      v.group.position.copy(v.pos); v.group.rotation.y = 0;
+      law.stars = 0; law.heat = 0; law.reports.length = 0;   // no police at a street race
+      camYaw = 0; carCamOff = 0;
+    }
+    function raceRows(t) {
+      const me = myRaceId(), rows = [];
+      for (const id of race.members) {
+        if (id === me) {
+          const fp = session.mode === "drive" ? car.pos : player.pos;
+          rows.push({ id, name: (net.name || "YOU").toUpperCase(), me: true, prog: race.prog, fin: race.finishT, out: race.out, x: fp.x, z: fp.z });
+          continue;
+        }
+        const p = net.peers.get(id);
+        if (p) race.names[id] = p.name.toUpperCase();
+        let rc = p && p.st && p.st.rc;
+        if (rc && rc[0] === race.id) race.seen[id] = rc; else rc = race.seen[id];
+        const x = p ? (p.st && p.st.m === "d" && p.veh ? p.veh.pos.x : p.x) : 0, z = p ? (p.st && p.st.m === "d" && p.veh ? p.veh.pos.z : p.z) : 0;
+        const fin = rc && rc[2] ? rc[2] / 1000 : 0;
+        rows.push({ id, name: race.names[id] || "PLAYER", prog: rc ? rc[1] : 0, fin, out: !fin && (!p || (rc && rc[3] === 1)), x, z });
+      }
+      const dNext = (r) => { const c = RACE.cps[r.prog % NCP]; return Math.hypot(r.x - c[0], r.z - c[1]); };
+      rows.sort((a, b) => (a.out - b.out) || ((b.fin > 0) - (a.fin > 0)) || (a.fin && b.fin ? a.fin - b.fin : 0) || (b.prog - a.prog) || (dNext(a) - dNext(b)));
+      return rows;
+    }
+    function raceHud(html) {
+      const el = raceHudRef.current;
+      if (!el) return;
+      if (html) { if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; } el.style.display = "block"; }
+      else el.style.display = "none";
+    }
+    function raceBig(text, col, size) {
+      const el = raceBigRef.current;
+      if (!el) return;
+      if (!text) { el.style.opacity = "0"; return; }
+      if (el.textContent !== text) { el.textContent = text; el.style.transform = "translate(-50%,-50%) scale(1.25)"; }
+      else el.style.transform = "translate(-50%,-50%) scale(1)";
+      el.style.color = col; el.style.fontSize = `min(${size || 120}px, ${Math.max(4, Math.floor(150 / Math.max(3, text.length)))}vw)`; el.style.opacity = "1";
+    }
+    function confetti(x, y, z, n) {
+      const C = [0xffd34d, 0xff4fd8, 0x7ad7ff, 0x9fe870, 0xffffff, 0xff6b5c];
+      for (let i = 0; i < n; i++)
+        spawnP(x + rr2(-2, 2), y + rr2(0, 1.5), z + rr2(-2, 2), rr2(-4, 4), rr2(6, 13), rr2(-4, 4), rr2(0.12, 0.22), rr2(1.8, 3), C[(Math.random() * C.length) | 0], 1);
+    }
+    function raceUpdate(dt) {
+      const t = rtNow(), me = myRaceId();
+      const K = keyLabel((cfgRef.current.binds || DEFAULT_BINDS).race);
+      raceHint = "";
+      const racing = race && (race.phase === "count" || race.phase === "run" || race.phase === "done");
+      ringWall.visible = ringFloor.visible = ringSign.visible = !racing && !raceCam;
+      ringTex.offset.x = (t * 0.25) % 1;
+      ringFloor.material.opacity = 0.6 + 0.3 * Math.sin(t * 4);
+      archNext.visible = archAfter.visible = false;
+      finishBanner.visible = racing;
+      if (!race || race.phase === "left") {
+        if (race && t - race.leftT > 4) race = null;   // keep telling friends we quit for a moment
+        const lob = openLobbyNearby();
+        if (lob && raceInviteSeen !== lob.ro[0]) {
+          raceInviteSeen = lob.ro[0];
+          flash(`${lob.p.name.toUpperCase()} OPENED A STREET RACE · DRIVE INTO THE CHEQUERED RING BY SPAWN`, "#ffd34d", 4);
+        }
+        if (inRing()) raceHint = lob ? `${K} — JOIN ${lob.p.name.toUpperCase()}'S RACE` : `${K} — START A STREET RACE (${RACE.laps} LAPS)`;
+        else if (session.mode === "foot" && Math.hypot(player.pos.x - RACE.ring.x, player.pos.z - RACE.ring.z) < RACE.ringR + 1) raceHint = "STREET RACE — DRIVE IN WITH A CAR";
+        raceHud(lob ? `<b style="color:#ffd34d">STREET RACE OPEN</b> · ${lob.p.name} · joins close in ${Math.max(0, Math.ceil(lob.ro[3]))}s` : "");
+        if (!race) raceBig("");
+        return;
+      }
+      const owner = race.owner === me;
+      if (race.phase === "lobby") {
+        if (owner) {
+          race.members = [me];
+          for (const p of net.peers.values()) { const rc = p.st && p.st.rc; if (rc && rc[0] === race.id && !rc[3]) race.members.push(p.id); }
+          const left = Math.max(0, race.lobbyEnd - t);
+          if (inRing()) raceHint = `${K} — START NOW`;
+          raceHud(`<b style="color:#ffd34d">RACE LOBBY</b> · ${race.members.length} racer${race.members.length > 1 ? "s" : ""} · starts in ${Math.ceil(left)}s`);
+          if (t >= race.lobbyEnd) { race.phase = "count"; race.goAt = t + 4; raceGrid(); }
+        } else {
+          const p = net.peers.get(race.owner), ro = p && p.st && p.st.ro;
+          if (!ro || ro[0] !== race.id) { flash("RACE CANCELLED", "#ff6b5c", 2); race = null; raceHud(""); return; }
+          raceHud(`<b style="color:#ffd34d">WAITING FOR ${p.name.toUpperCase()}</b> · starts in ${Math.max(0, Math.ceil(ro[3]))}s`);
+          if (ro[2] >= 1) {
+            if (ro[4].indexOf(me) < 0) { flash("THE RACE STARTED WITHOUT YOU", "#ffd38a", 2); race = null; raceHud(""); return; }
+            race.members = ro[4].slice(); race.phase = "count"; race.goAt = t + Math.max(0.5, ro[3]); raceGrid();
+          }
+        }
+        return;
+      }
+      if (race.phase === "count") {
+        const n = Math.ceil(race.goAt - t);
+        raceBig(n > 3 ? "READY" : String(Math.max(1, n)), n > 3 ? "#ffffff" : "#ffd34d", n > 3 ? 80 : 150);
+        if (t >= race.goAt) { race.phase = "run"; race.startT = race.goAt; race.lapT = race.goAt; raceBig("GO!", "#9fe870", 160); race.goShown = t; }
+      }
+      if (race.phase === "run" || race.phase === "done") {
+        if (race.goShown && t - race.goShown > 0.9) { raceBig(""); race.goShown = 0; }
+        if (race.phase === "run" && t >= race.startT) {
+          const c = RACE.cps[race.prog % NCP], fp = session.mode === "drive" ? car.pos : player.pos;
+          if (Math.hypot(fp.x - c[0], fp.z - c[1]) < RACE.cpR) {
+            race.prog++;
+            confetti(c[0], 0.5, c[1], 10);
+            if (race.prog % NCP === 0) {
+              const lt = t - race.lapT; race.lapT = t;
+              if (race.prog >= race.laps * NCP) {
+                race.finishT = t - race.startT; race.phase = "done";
+                if (!raceBest || race.finishT < raceBest) raceBest = race.finishT;
+                race.finShown = t;
+              } else flash(`LAP ${Math.floor(race.prog / NCP)} · ${fmtT(lt)}${race.prog / NCP === race.laps - 1 ? " · FINAL LAP" : ""}`, "#ffd34d", 2);
+            }
+          }
+        }
+        const rows = raceRows(t);
+        race.rows = rows;
+        if (!race.firstFinT && rows.some((r) => r.fin > 0)) race.firstFinT = t;
+        const allIn = rows.every((r) => r.fin > 0 || r.out);
+        if (allIn || (race.firstFinT && t - race.firstFinT > 45)) { race.phase = "post"; race.postT = t; }
+        else {
+          if (race.phase === "run") { placeArch(archNext, race.prog); if (race.prog + 1 < race.laps * NCP) placeArch(archAfter, race.prog + 1); }
+          const pos = rows.findIndex((r) => r.me) + 1;
+          if (race.finShown) { if (t - race.finShown < 2.5) raceBig(`${ordinal(pos).toUpperCase()} · ${fmtT(race.finishT)}`, "#9fe870", 72); else { raceBig(""); race.finShown = 0; } }
+          const lap = Math.min(race.laps, Math.floor(race.prog / NCP) + 1);
+          const el = race.phase === "run" ? Math.max(0, t - race.startT) : race.finishT;
+          raceHud(
+            `<div style="display:flex;gap:18px;align-items:baseline;justify-content:center">` +
+            (rows.length > 1 ? `<div><span style="font-size:30px;font-weight:800;color:#ffd34d">${pos}</span><span style="opacity:.7">/${rows.length}</span></div>` : "") +
+            `<div><span style="opacity:.6">LAP</span> <b>${lap}/${race.laps}</b></div>` +
+            `<div><span style="opacity:.6">CP</span> <b>${race.prog % NCP}/${NCP}</b></div>` +
+            `<div style="font-family:ui-monospace,monospace;font-size:18px"><b>${fmtT(el)}</b></div></div>` +
+            (race.phase === "done" ? `<div style="opacity:.75;margin-top:4px">Finished ${ordinal(pos)} · waiting for the others…</div>` : "") +
+            (rows.length > 1 ? `<div style="margin-top:6px;font-size:11px;opacity:.8">` + rows.map((r, i) => `${i + 1}. ${r.me ? "<b>YOU</b>" : r.name}${r.fin ? " ✓" : r.out ? " ✕" : ""}`).join("&nbsp;&nbsp; ") + `</div>` : ""));
+        }
+      }
+      if (race.phase === "post") {
+        const rows = race.rows, win = rows.find((r) => !r.out && r.fin > 0) || rows[0];
+        if (!raceCam) {
+          raceCam = { id: win.id, ang: car.heading + Math.PI, t0: t };
+          const solo = rows.length === 1;
+          raceBig(win && win.fin ? (win.me ? (solo ? "FINISH!" : "YOU WIN!") : `${win.name} WINS`) : "RACE OVER", "#ffd34d", 96);
+          const res = raceResRef.current;
+          if (res) {
+            res.innerHTML = `<div style="font-size:12px;letter-spacing:3px;opacity:.6;margin-bottom:8px">STREET RACE · RESULTS</div>` +
+              rows.map((r, i) => `<div style="display:flex;justify-content:space-between;gap:30px;padding:5px 0;${i === 0 ? "color:#ffd34d;font-weight:800" : ""}">` +
+                `<span>${r.out ? "DNF" : ordinal(i + 1)} &nbsp;${r.me ? "YOU" : r.name}</span><span style="font-family:ui-monospace,monospace">${r.fin ? fmtT(r.fin) : "—"}</span></div>`).join("") +
+              (solo && raceBest ? `<div style="margin-top:8px;opacity:.7">Best this session: ${fmtT(raceBest)}</div>` : "");
+            res.style.display = "block";
+          }
+          raceHud("");
+        }
+        const wp = raceWinnerPos();
+        if (wp && Math.random() < dt * 14) confetti(wp.x + rr2(-3, 3), 1.5, wp.z + rr2(-3, 3), 14);
+        if (t - race.postT > 8) {
+          race = null; raceCam = null; raceBig("");
+          if (raceResRef.current) raceResRef.current.style.display = "none";
+        }
+      }
+    }
+    const _rwp = new THREE.Vector3();
+    function raceWinnerPos() {
+      if (!raceCam) return null;
+      if (raceCam.id === myRaceId()) return _rwp.copy(session.mode === "drive" ? car.pos : player.pos);
+      const p = net.peers.get(raceCam.id);
+      if (!p) return _rwp.copy(car.pos);
+      return p.st && p.st.m === "d" && p.veh ? _rwp.copy(p.veh.pos) : _rwp.set(p.x, p.y || 0, p.z);
     }
     const _shA = new THREE.Vector3(), _shB = new THREE.Vector3();
     function buildRemoteVehicle(d) {
@@ -6616,13 +6996,110 @@ export default function DriftDistrict() {
       for (const b of buildings)
         g.fillRect((HALF - b.x - b.w / 2) * MS, (HALF - b.z - b.d / 2) * MS, b.w * MS, b.d * MS);
     }
-    let mmZoom = 1.5, zoneName = "", zoneHideAt = 0, zoneCheck = 0;
+    let mmZoom = 1.5, zoneName = "", zoneHideAt = 0, zoneCheck = 0, hintBinds = null;
+    /* ---------------- full city map (M): wheel zooms, drag pans ---------------- */
+    let mapOpen = false;
+    const mapView = { cx: 0, cz: 0, s: 1, drag: null };
+    function toggleMap(v) {
+      mapOpen = v === undefined ? !mapOpen : v;
+      setMapOn(mapOpen);
+      if (mapOpen) {
+        const fp = session.mode === "drive" ? car.pos : player.pos;
+        mapView.cx = fp.x * 0.5; mapView.cz = fp.z * 0.5;
+        const cv = mapRef.current;
+        mapView.s = cv ? Math.min(cv.clientWidth || 800, cv.clientHeight || 600) / (HALF * 2) * 0.92 : 1;
+        mapView.s0 = mapView.s;
+        if (document.pointerLockElement && document.exitPointerLock) { unlockQuiet = true; document.exitPointerLock(); }
+        for (const k in keys) keys[k] = false;
+      }
+    }
+    const mapCv = mapRef.current;
+    const onMapWheel = (e) => {
+      e.preventDefault(); e.stopPropagation();
+      const k = e.deltaY > 0 ? 1 / 1.2 : 1.2;
+      mapView.s = THREE.MathUtils.clamp(mapView.s * k, mapView.s0 * 0.8, mapView.s0 * 8);
+    };
+    const onMapDown = (e) => { e.stopPropagation(); mapView.drag = { x: e.clientX, y: e.clientY, cx: mapView.cx, cz: mapView.cz }; };
+    const onMapMove = (e) => {
+      if (!mapView.drag) return;
+      mapView.cx = mapView.drag.cx + (e.clientX - mapView.drag.x) / mapView.s;
+      mapView.cz = mapView.drag.cz + (e.clientY - mapView.drag.y) / mapView.s;
+    };
+    const onMapUp = () => { mapView.drag = null; };
+    if (mapCv) {
+      mapCv.addEventListener("wheel", onMapWheel, { passive: false });
+      mapCv.addEventListener("mousedown", onMapDown);
+      window.addEventListener("mousemove", onMapMove);
+      window.addEventListener("mouseup", onMapUp);
+    }
+    function drawBigMap() {
+      const cv = mapRef.current;
+      if (!cv) return;
+      const W = cv.clientWidth, H = cv.clientHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
+      if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+      const g = cv.getContext("2d"), S = mapView.s;
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      g.fillStyle = "#121119"; g.fillRect(0, 0, W, H);
+      const X = (x) => W / 2 + (mapView.cx - x) * S, Y = (z) => H / 2 + (mapView.cz - z) * S;   // same orientation as the minimap
+      g.imageSmoothingEnabled = true;
+      g.drawImage(mmBg, X(HALF), Y(HALF), (HALF * 2) * S, (HALF * 2) * S);
+      const dot = (x, z, r, col, ring) => { g.fillStyle = col; g.beginPath(); g.arc(X(x), Y(z), r, 0, Math.PI * 2); g.fill(); if (ring) { g.strokeStyle = ring; g.lineWidth = 1.5; g.stroke(); } };
+      const label = (txt, x, z, col, dy = -12) => {
+        g.font = "700 11px ui-sans-serif, system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+        g.lineWidth = 3; g.strokeStyle = "rgba(10,10,18,0.85)"; g.strokeText(txt, X(x), Y(z) + dy); g.fillStyle = col; g.fillText(txt, X(x), Y(z) + dy);
+      };
+      // race route
+      const racing = race && (race.phase === "count" || race.phase === "run" || race.phase === "done");
+      g.setLineDash([8, 6]); g.lineWidth = racing ? 3 : 2; g.strokeStyle = racing ? "rgba(255,211,77,0.9)" : "rgba(255,211,77,0.35)";
+      g.beginPath(); g.moveTo(X(RACE.start.x), Y(RACE.start.z));
+      for (const c of RACE.cps) g.lineTo(X(c[0]), Y(c[1]));
+      g.stroke(); g.setLineDash([]);
+      if (racing) { const c = RACE.cps[race.prog % NCP]; dot(c[0], c[1], 8, "#ffd34d", "#15151c"); label("NEXT", c[0], c[1], "#ffd34d", -16); }
+      // places
+      dot(RACE.ring.x, RACE.ring.z, 7, "#ffffff", "#15151c"); label("STREET RACE", RACE.ring.x, RACE.ring.z, "#ffd34d");
+      label("AYAN CUSTOMS", GARAGE.x, GARAGE.z, "#2ee6d0", 14);
+      label("RESPRAY", bcen(9), bcen(7), "#ff4fd8", 14);
+      label("HELIPADS", HELIPADS[0].x, (HELIPADS[0].z + HELIPADS[1].z) / 2, "#ffd38a", 18);
+      for (const pk of pickups) if (pk.g.visible) dot(pk.pos.x, pk.pos.z, 3, hexCss(pk.col));
+      for (const v of vehicles) {
+        if (v === car && session.mode === "drive") continue;
+        if (v.kind === "police") dot(v.pos.x, v.pos.z, 4, Math.sin(rtNow() * 13) > 0 ? "#ff3040" : "#3070ff");
+        else if (v === ownCar || v.stored) dot(v.pos.x, v.pos.z, 3.5, "#2ee6d0");
+        else if (v.isHeli) dot(v.pos.x, v.pos.z, 3.5, "#ffd38a");
+      }
+      for (const p of peds) if (p.cop && p.state === "cop") dot(p.pos.x, p.pos.z, 2.5, "#5aa0ff");
+      for (const p of net.peers.values()) {
+        if (!p.st) continue;
+        const px = p.st.m === "d" && p.veh ? p.veh.pos.x : p.x, pz = p.st.m === "d" && p.veh ? p.veh.pos.z : p.z;
+        dot(px, pz, 6, "#ff4fd8", "#ffffff"); label(p.name, px, pz, "#ffb8f0", -14);
+      }
+      // you
+      const fp = session.mode === "drive" ? car.pos : player.pos, hd = session.mode === "drive" ? car.heading : player.heading;
+      g.save(); g.translate(X(fp.x), Y(fp.z)); g.rotate(-hd);
+      g.fillStyle = "#ffffff"; g.strokeStyle = "rgba(0,0,0,0.7)"; g.lineWidth = 1.5;
+      g.beginPath(); g.moveTo(0, -11); g.lineTo(8, 8); g.lineTo(0, 4); g.lineTo(-8, 8); g.closePath(); g.fill(); g.stroke();
+      g.restore();
+      label("YOU", fp.x, fp.z, "#ffffff", 18);
+    }
 
-    const onKeyDown = (e) => {
+
+    let remapFor, remap = new Map();
+    const remapEv = (ev) => {
+      const b = cfgRef.current.binds;
+      if (b !== remapFor) { remapFor = b; remap = b ? buildRemap(b) : new Map(); }
+      const code = remap.has(ev.code) ? remap.get(ev.code) : ev.code;
+      if (!code) return null;
+      return { code, repeat: ev.repeat, target: ev.target, preventDefault: () => ev.preventDefault() };
+    };
+    const onKeyDown = (ev) => {
+      const e = remapEv(ev);
+      if (!e) return;
       if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;   // typing a name / code
       if (!startedFlag) { startedFlag = true; setStarted(true); }
       if (e.code === "F2" && !menuCtl.current.isOpen) { e.preventDefault(); if (!e.repeat) toggleFreeCam(); return; }
       if (freeCam.on && e.code !== "Escape" && e.code !== "KeyP") { freeCam.keys[e.code] = true; e.preventDefault(); return; }
+      if (mapOpen && (e.code === "Escape" || e.code === "KeyM")) { if (!e.repeat) toggleMap(false); e.preventDefault(); return; }
+      if (mapOpen) return;
       if (e.code === "Escape" || e.code === "KeyP") {
         if (e.repeat) return;
         if (menuCtl.current.isOpen) menuCtl.current.close();
@@ -6670,13 +7147,18 @@ export default function DriftDistrict() {
         case "ShiftLeft": case "ShiftRight": keys.nitro = true; break;
         case "KeyY": if (!e.repeat) { if (isGuest()) netEvent("rain", { v: !rainOn }); else rainOn = !rainOn; } break;
         case "KeyG": if (!e.repeat) toggleGraphics(); break;
-        case "KeyR": if (!e.repeat) resetCar(); break;
+        case "KeyR": if (!e.repeat && !(race && (race.phase === "count" || race.phase === "run"))) resetCar(); break;
+        case "Enter": if (!e.repeat) raceKey("race"); break;
+        case "Backspace": if (!e.repeat) raceKey("quit"); e.preventDefault(); break;
+        case "KeyM": if (!e.repeat) toggleMap(); break;
         default: return;
       }
       if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code))
         e.preventDefault();
     };
-    const onKeyUp = (e) => {
+    const onKeyUp = (ev) => {
+      const e = remapEv(ev);
+      if (!e) return;
       if (freeCam.on) freeCam.keys[e.code] = false;
       switch (e.code) {
         case "KeyC": lookBack = false; break;
@@ -6742,7 +7224,7 @@ export default function DriftDistrict() {
       mouseLocked = document.pointerLockElement === mount;
       if (was && !mouseLocked) {
         mouse.l = false; mouse.r = false;
-        if (!unlockQuiet && !menuOpenRef.current && !wheelOpen) menuCtl.current.open();   // Esc while playing = pause menu
+        if (!unlockQuiet && !menuOpenRef.current && !wheelOpen && !mapOpen) menuCtl.current.open();   // Esc while playing = pause menu
       }
       unlockQuiet = false;
     };
@@ -6832,7 +7314,7 @@ export default function DriftDistrict() {
     function simVehicle(v, dt, inp) {
       const sp = v.spec;
       const steerTarget = inp ? inp.steer : 0;
-      const rate = steerTarget === 0 ? 6.5 : 5.0;
+      const rate = (steerTarget === 0 ? 6.5 : 5.0) * (v.isBike ? 0.6 : 1);   // bars turn gently, no twitch
       v.steer += THREE.MathUtils.clamp(steerTarget - v.steer, -rate * dt, rate * dt);
       if (!inp && !v.airborne && v.vel.lengthSq() < 1e-4) {
         v.vel.set(0, 0, 0);
@@ -6878,7 +7360,7 @@ export default function DriftDistrict() {
       vF += aF * dt;
 
       /* --- steering / yaw (bicycle-ish, speed-scaled) --- */
-      const steerFactor = 1 / (1 + Math.pow(speed / 24, 1.6));
+      const steerFactor = 1 / (1 + Math.pow(speed / (v.isBike ? 18 : 24), 1.6));   // bikes calm right down at speed
       const steerAngle = v.steer * sp.steer * steerFactor;
       let omega = (vF / sp.wb) * Math.tan(steerAngle);
       if (hb) omega *= 1.45;                        // kick the rear out
@@ -7019,7 +7501,7 @@ export default function DriftDistrict() {
     }
 
     function step(dt, now) {
-      if (menuOpenRef.current && !online()) return;   // paused in the settings menu (online the city keeps going)
+      if ((menuOpenRef.current || mapOpen) && !online()) return;   // paused in the settings menu / map (online the city keeps going)
       if (wheelOpen && !online()) dt *= 0.25;          // weapon wheel: slow motion while you pick (solo only)
       now += netClockOff;                               // online guests share the host's clock (traffic lights match)
       if (hitStop > 0) { hitStop -= dt; dt *= 0.2; }   // a beat of impact on a clean hit
@@ -7037,6 +7519,10 @@ export default function DriftDistrict() {
       playerInp.steer = THREE.MathUtils.clamp((keys.l ? 1 : 0) - (keys.r ? 1 : 0) - mouseSteer, -1, 1);
       playerInp.mthr = -mousePitchIn;
       playerInp.nitro = keys.nitro;
+      if (race && race.phase === "count" && session.mode === "drive") {   // on the grid: brakes on till GO
+        playerInp.f = false; playerInp.b = false; playerInp.steer = 0; playerInp.nitro = false;
+        car.vel.set(0, 0, 0);
+      }
       let drifting = false;
       for (const v of vehicles) {
         let inp = null;
@@ -7261,16 +7747,18 @@ export default function DriftDistrict() {
         }
       }
       if (promptRef.current) {
+        const B = cfgRef.current.binds || DEFAULT_BINDS, kE = keyLabel(B.enter);
         let txt = "";
-        if (overlayT > 0) txt = "";
+        if (overlayT > 0 || raceCam) txt = "";
+        else if (session.mode === "foot" && player.air && !player.air.chute && !player.air.noChute) txt = keyLabel(B.jump) + " — OPEN PARACHUTE";
+        else if (raceHint) txt = raceHint;
         else if (session.mode === "foot") {
-          if (nearestVehicle(2.8)) txt = "E — GET IN";
-          else if (nearestTraffic(2.6)) txt = "E — STEAL CAR";
-        } else if (session.mode === "foot" && player.air && !player.air.chute && !player.air.noChute) txt = "SPACE — OPEN PARACHUTE";
-        else if (session.mode === "drive" && car.isHeli && car.airborne) txt = car.health <= 0 ? "ON FIRE — E TO JUMP!" : "E — JUMP OUT (PARACHUTE)";
+          if (nearestVehicle(2.8)) txt = kE + " — GET IN";
+          else if (nearestTraffic(2.6)) txt = kE + " — STEAL CAR";
+        } else if (session.mode === "drive" && car.isHeli && car.airborne) txt = car.health <= 0 ? `ON FIRE — ${kE} TO JUMP!` : kE + " — JUMP OUT (PARACHUTE)";
         else if (session.mode === "drive") {
-          if (!car.wreck && car.health <= 0) txt = "ENGINE ON FIRE — E TO BAIL OUT!";
-          else if (car.vel.length() < 3.5) txt = "E — GET OUT";
+          if (!car.wreck && car.health <= 0) txt = `ENGINE ON FIRE — ${kE} TO BAIL OUT!`;
+          else if (car.vel.length() < 3.5) txt = kE + " — GET OUT";
         }
         promptRef.current.style.opacity = txt ? "1" : "0";
         if (txt) promptRef.current.textContent = txt;
@@ -7287,6 +7775,7 @@ export default function DriftDistrict() {
       updateChute(dt);
       updateHelipads(dt);
       netTick(dt, now);
+      raceUpdate(dt);
       // a hard knock throws you off your bike
       for (const v of vehicles) {
         if (!v.bail) continue;
@@ -7446,6 +7935,13 @@ export default function DriftDistrict() {
         dLook.copy(fpos); dLook.y += 0.7;
         fovT = 46; posK = 3; lookK = 5;
       }
+      if (raceCam) {   // lap of honour: slow orbit around the winner
+        const wp = raceWinnerPos();
+        raceCam.ang += dt * 0.55;
+        dPos.set(wp.x + Math.sin(raceCam.ang) * 8.5, wp.y + 3.2, wp.z + Math.cos(raceCam.ang) * 8.5);
+        dLook.set(wp.x, wp.y + 1, wp.z);
+        fovT = 52; posK = 3.5; lookK = 6;
+      }
       // smooth blend on mode switch: stiffness ramps up over ~0.9s
       const bs = THREE.MathUtils.clamp(
         (performance.now() / 1000 - blendStart) / 0.9, 0, 1
@@ -7455,10 +7951,10 @@ export default function DriftDistrict() {
       const kL = THREE.MathUtils.lerp(3.0, lookK, ease);
       camState.pos.lerp(dPos, 1 - Math.exp(-kP * dt));
       camState.look.lerp(dLook, 1 - Math.exp(-kL * dt));
-      if (session.mode !== "garage" && (lookBack !== lookBackWas || scoped || modeIdx === 1)) { camState.pos.copy(dPos); camState.look.copy(dLook); }   // look-back flips instantly
+      if (session.mode !== "garage" && !raceCam && (lookBack !== lookBackWas || scoped || modeIdx === 1)) { camState.pos.copy(dPos); camState.look.copy(dLook); }   // look-back flips instantly
       lookBackWas = lookBack;
       if (camState.pos.y < 0.5) camState.pos.y = 0.5;
-      if (session.mode !== "garage" && modeIdx !== 1 && !scoped) {
+      if (session.mode !== "garage" && modeIdx !== 1 && !scoped && !raceCam) {
         const hx = fpos.x, hy = fpos.y + 1.5, hz = fpos.z;
         for (let t = 0.12; t <= 1.0001; t += 0.08) {
           const x = hx + (camState.pos.x - hx) * t, y = hy + (camState.pos.y - hy) * t, z = hz + (camState.pos.z - hz) * t;
@@ -7483,7 +7979,7 @@ export default function DriftDistrict() {
       camera.fov = scoped ? camState.fov : camState.fov + cfgRef.current.fov;
       camera.updateProjectionMatrix();
       // first person / scope: hide your own head (and your whole body behind the scope)
-      player.rig.headG.visible = !(onFoot && (modeIdx === 1 || scoped));
+      player.rig.headG.visible = !(onFoot && (modeIdx === 1 || scoped) && !raceCam);
       player.rig.hips.visible = !(onFoot && scoped);
       if (scopeRef.current) scopeRef.current.style.display = scoped ? "block" : "none";
       if (freeCam.on) updateFreeCam(dt);
@@ -7540,6 +8036,20 @@ export default function DriftDistrict() {
           g.fillStyle = "#ff4fd8"; g.strokeStyle = "#ffffff"; g.lineWidth = 1.5;
           g.beginPath(); g.arc(dx, dy, 4.2, 0, Math.PI * 2); g.fill(); g.stroke();
         }
+        // race: next checkpoint (pinned to the rim), or the start ring nearby
+        {
+          const tgt = race && (race.phase === "run" || race.phase === "count") ? RACE.cps[race.prog % NCP] : !race ? [RACE.ring.x, RACE.ring.z] : null;
+          if (tgt) {
+            let dx = (fpos.x - tgt[0]) * MS, dy = (fpos.z - tgt[1]) * MS;
+            const L = Math.hypot(dx, dy), R = (C - 9) / mmZoom;
+            if (race || L < R) {
+              if (L > R) { dx *= R / L; dy *= R / L; }
+              g.fillStyle = race ? "#ffd34d" : "#ffffff"; g.strokeStyle = "#15151c"; g.lineWidth = 1.5 / mmZoom;
+              g.beginPath(); g.arc(dx, dy, 5 / mmZoom, 0, Math.PI * 2); g.fill(); g.stroke();
+              if (!race) { g.fillStyle = "#15151c"; g.fillRect(dx - 2 / mmZoom, dy - 2 / mmZoom, 2 / mmZoom, 2 / mmZoom); g.fillRect(dx, dy, 2 / mmZoom, 2 / mmZoom); }
+            }
+          }
+        }
         g.restore();
         // you-are-here arrow
         g.fillStyle = "#ffffff";
@@ -7565,14 +8075,16 @@ export default function DriftDistrict() {
       // context control hints (top-left), only rewritten when the situation changes
       if (hintRef.current) {
         const hk = session.mode === "drive" ? (car.isHeli ? "h" : car.mods && car.mods.nitro ? "dn" : "d") : session.mode === "foot" ? (curW().melee ? "f" : "fg") : "x";
-        if (hintRef.current.dataset.k !== hk) {
-          hintRef.current.dataset.k = hk;
+        const B = cfgRef.current.binds || DEFAULT_BINDS;
+        if (hintRef.current.dataset.k !== hk || hintBinds !== B) {
+          hintRef.current.dataset.k = hk; hintBinds = B;
           const K = (k, t) => `<span style="white-space:nowrap"><span class="ddk">${k}</span>${t}</span>`;
+          const L = (id) => keyLabel(B[id]);
           hintRef.current.innerHTML =
-            hk === "h" ? [K("W/S", "fly"), K("A/D", "turn"), K("SPACE", "up"), K("SHIFT", "down"), K("LMB", "mouse fly"), K("E", "jump out")].join("")
-            : hk === "d" || hk === "dn" ? [K("SPACE", "drift"), hk === "dn" ? K("SHIFT", "nitro") : "", K("LMB", "mouse steer"), K("V", "camera"), K("C", "look back"), K("E", "get out")].join("")
-            : hk === "fg" ? [K("LMB", "fire (auto-aim)"), K("RMB", "aim"), K("TAB", "weapons"), K("E", "get in")].join("")
-            : hk === "f" ? [K("SHIFT", "sprint"), K("LMB", "combo"), K("RMB", "block"), K("SPACE", "dodge"), K("TAB", "weapons"), K("V", "camera")].join("")
+            hk === "h" ? [K(L("fwd") + "/" + L("back"), "fly"), K(L("left") + "/" + L("right"), "turn"), K(L("jump"), "up"), K(L("shift"), "down"), K("LMB", "mouse fly"), K(L("enter"), "jump out")].join("")
+            : hk === "d" || hk === "dn" ? [K(L("jump"), "drift"), hk === "dn" ? K(L("shift"), "nitro") : "", K("LMB", "mouse steer"), K(L("camera"), "camera"), K(L("lookback"), "look back"), K(L("enter"), "get out"), K(L("map"), "map")].join("")
+            : hk === "fg" ? [K("LMB", "fire (auto-aim)"), K("RMB", "aim"), K(L("wheel"), "weapons"), K(L("enter"), "get in"), K(L("map"), "map")].join("")
+            : hk === "f" ? [K(L("shift"), "sprint"), K("LMB", "combo"), K("RMB", "block"), K(L("jump"), "dodge"), K(L("wheel"), "weapons"), K(L("camera"), "camera"), K(L("map"), "map")].join("")
             : "";
         }
       }
@@ -7596,7 +8108,7 @@ export default function DriftDistrict() {
             _scr.set(pl.lock.pos.x, pl.lock.pos.y + 1.15, pl.lock.pos.z).project(camera);
             cx = (_scr.x * 0.5 + 0.5) * mount.clientWidth; cy = (-_scr.y * 0.5 + 0.5) * mount.clientHeight; show = gunUp;
           }
-          ch.style.display = show && !scoped ? "block" : "none";
+          ch.style.display = show && !scoped && !raceCam ? "block" : "none";
           ch.style.transform = `translate(${cx - 18}px, ${cy - 18}px) scale(${1 + pl.recoil * 0.8})`;
           ch.style.borderColor = pl.lock ? "#ff5a4a" : "rgba(255,255,255,0.85)";
           if (hitRef.current) { hitRef.current.style.opacity = pl.hitMark > 0 ? "1" : "0"; }
@@ -7647,6 +8159,7 @@ export default function DriftDistrict() {
       const dt = Math.min(clock.getDelta(), 0.05);
       if (typeof __TEST_HOOKS__ !== "undefined" && __TEST_HOOKS__ && window.__ddSub) { for (let q = 0; q < window.__ddSub; q++) step(1 / 30, clock.elapsedTime); } else
       if (dt > 0) step(dt, clock.elapsedTime);
+      if (mapOpen) drawBigMap();
       renderFrame(dt);
     };
     loop();
@@ -7667,6 +8180,9 @@ export default function DriftDistrict() {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("resize", onResize);
+      if (mapCv) { mapCv.removeEventListener("wheel", onMapWheel); mapCv.removeEventListener("mousedown", onMapDown); }
+      window.removeEventListener("mousemove", onMapMove);
+      window.removeEventListener("mouseup", onMapUp);
       mount.removeEventListener("mousemove", onMouseMove);
       mount.removeEventListener("mousedown", onMouseDown);
       window.removeEventListener("mouseup", onMouseUp);
@@ -7948,6 +8464,29 @@ export default function DriftDistrict() {
       {garageUI && garageUI.open && (
         <GarageMenu ui={garageUI} api={garageApi} glass={glassStyle} kbd={kbd} />
       )}
+
+      {/* street race: live standings, countdown, results */}
+      <div ref={raceHudRef} className="keep" style={{ ...glassStyle, display: "none", position: "absolute", top: 58, left: "50%", transform: "translateX(-50%)",
+        padding: "8px 18px", fontSize: 13, letterSpacing: 0.5, textAlign: "center", zIndex: 4, minWidth: 220, pointerEvents: "none" }} />
+      <div ref={raceBigRef} style={{ position: "absolute", left: "50%", top: "38%", transform: "translate(-50%,-50%)", fontWeight: 900, fontSize: 120,
+        letterSpacing: 4, opacity: 0, transition: "opacity .25s, transform .35s", pointerEvents: "none", zIndex: 6, whiteSpace: "nowrap",
+        textShadow: "0 4px 30px rgba(0,0,0,0.6), 0 0 40px rgba(255,211,77,0.35)" }} />
+      <div ref={raceResRef} className="keep" style={{ ...glassStyle, display: "none", position: "absolute", left: "50%", top: "56%", transform: "translateX(-50%)",
+        padding: "14px 22px", fontSize: 14, minWidth: 260, zIndex: 6, pointerEvents: "none" }} />
+
+      {/* full map */}
+      <div style={{ position: "absolute", inset: 0, zIndex: 8, display: mapOn ? "block" : "none", background: "#121119" }}>
+        <canvas ref={mapRef} style={{ width: "100%", height: "100%", display: "block", cursor: "grab" }} />
+        <div className="keep" style={{ ...glassStyle, position: "absolute", top: 14, left: "50%", transform: "translateX(-50%)", padding: "8px 16px", fontSize: 12, fontWeight: 700, letterSpacing: 1.5 }}>
+          CITY MAP · wheel zooms · drag to pan · <span style={kbd}>M</span> / <span style={kbd}>ESC</span> close
+        </div>
+        <div className="keep" style={{ ...glassStyle, position: "absolute", bottom: 14, left: 14, padding: "8px 12px", fontSize: 11, lineHeight: 1.7 }}>
+          <div><span style={{ color: "#ffffff" }}>▲</span> You &nbsp; <span style={{ color: "#ff4fd8" }}>●</span> Friends &nbsp; <span style={{ color: "#2ee6d0" }}>●</span> Your cars</div>
+          <div><span style={{ color: "#ff3040" }}>●</span> Police &nbsp; <span style={{ color: "#ffd34d" }}>- -</span> Race route &nbsp; <span style={{ color: "#9fe870" }}>●</span> Pickups</div>
+        </div>
+        <div className="keep" style={{ ...glassStyle, position: "absolute", top: 14, right: 14, padding: "8px 14px", fontSize: 11, fontWeight: 700, letterSpacing: 1, cursor: "pointer" }}
+          onClick={() => gameApi.current && gameApi.current.closeMap()}>CLOSE</div>
+      </div>
 
       {/* sniper scope */}
       <div ref={scopeRef} style={{ position: "absolute", inset: 0, pointerEvents: "none", display: "none", zIndex: 5,
