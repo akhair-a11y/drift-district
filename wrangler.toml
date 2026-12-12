@@ -1,6 +1,7 @@
 name = "drift-district"
 main = "worker/index.js"
 compatibility_date = "2025-09-01"
+account_id = "e4dcf8fd2a09d5d2c0391e2420cf82f4"
 
 # the built game (vite build -> dist/) is served as static files
 [assets]
