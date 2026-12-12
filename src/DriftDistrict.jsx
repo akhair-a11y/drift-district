@@ -32,7 +32,7 @@
 import React, { useRef, useEffect, useState } from "react";
 import * as THREE from "three";
 
-const MODES = ["Chase", "Hood", "Cinematic"];
+const MODES = ["Near", "Medium", "Far", "First person"];
 const PAINTS = [0x17c3b2, 0xb81d24, 0x1f4f9a, 0xe6e6e3, 0x16171b, 0xf2c12e, 0x2c8a5a, 0x6a2a8a, 0xd8641e, 0x8fa6b8, 0xff4fd8, 0x7cff3a];
 const RIMS = [0xb9bdc6, 0x1a1a1e, 0xd4a537, 0x2ee6d0, 0xc81e1e];
 const NEONS = [null, 0xff3fd2, 0x2ee6d0, 0x3a7bff, 0x7cff3a, 0xffb020];
@@ -105,6 +105,8 @@ const DEFAULT_CFG = {
   autoAim: true,               // lock onto targets when you fire / swing
   mouseCam: true,              // click the game to capture the mouse and look around with it
   sens: 1,                     // mouse-look sensitivity
+  driveMouse: "camera",        // driving / flying: mouse moves the camera (hold LMB to steer) or steers (hold LMB for camera)
+  invertY: false,
 };
 const DEFAULT_LOOK = { skin: 0xd9a878, hair: 0x20242c, top: 0x002a5c, bot: 0x2b3a55, shoe: 0xe8e8ea, style: "short", shades: false, back: "UNIVERSITY\nOF TORONTO" };
 const LOOK_SWATCH = {
@@ -120,13 +122,14 @@ const CONTROLS = [
     ["E", "Get in a car · steal one from traffic"],
     ["SHIFT (hold)", "Sprint (uses stamina: the yellow bar under your health)"],
     ["SPACE", "Dodge (sidestep with a direction, back-step without)"],
-    ["Mouse", "Look around (click the game to capture the mouse, Esc releases it; toggle in Camera & HUD)"],
+    ["Mouse", "Orbit the camera (click the game to capture the mouse, Esc releases it)"],
   ]],
   ["Helicopter", [
     ["E", "Board at a helipad (H on the map, east of where you start)"],
     ["W / S", "Fly forward / back"],
     ["A / D", "Turn"],
     ["SPACE / SHIFT", "Climb / descend"],
+    ["LMB (hold) + mouse", "Fly with the mouse: left / right turns, forward / back pitches"],
     ["E (in the air)", "Jump out, then SPACE to open your parachute (WASD steers)"],
   ]],
   ["Fighting", [
@@ -144,11 +147,16 @@ const CONTROLS = [
     ["SPACE", "Handbrake · drift"],
     ["SHIFT", "Nitro (fit it at Ayan Customs)"],
     ["E", "Get out (when slow)"],
-    ["LMB", "Drive-by (with a gun out)"],
+    ["Mouse", "Orbit the camera around the car (it settles back behind you)"],
+    ["LMB (hold) + mouse", "Steer with the mouse (swap in Camera & HUD → Driving / flying mouse)"],
+    ["RMB + LMB", "Drive-by: aim, then fire (with a gun out)"],
     ["R", "Reset car onto the road"],
   ]],
   ["World & camera", [
-    ["C", "Camera: chase · hood · cinematic"],
+    ["V", "Camera: near · medium · far · first person"],
+    ["C (hold)", "Look behind you"],
+    ["RMB (sniper)", "Scope in; mouse wheel or [ / ] zooms"],
+    ["F2", "Free camera: WASD move, mouse (or LMB-drag) look, Q/E or wheel height, Z/C zoom, SHIFT fast"],
     ["T (hold)", "Fast-forward time"],
     ["Y", "Toggle rain"],
     ["G", "Graphics: ULTRA / CLASSIC"],
@@ -422,6 +430,10 @@ function SettingsMenu({ cfg, setCfg, tab, setTab, api, info, setInfo, onClose, g
             <div style={{ ...head, marginTop: 4 }}>AIM & MOUSE</div>
             <MToggle c={c} k="autoAim" title="Auto-aim" hint="Guns lock onto the nearest threat, fists home in. Off = free aim at the crosshair" />
             <MToggle c={c} k="mouseCam" title="Mouse look" hint="Click the game to capture the mouse, move it to look around. Esc releases it" />
+            <MSeg c={c} k="driveMouse" title="Driving / flying mouse" dim={!cfg.mouseCam}
+              hint={cfg.driveMouse === "camera" ? "Mouse moves the camera; hold LMB to steer with it" : "Mouse steers; hold LMB to look around"}
+              opts={[["camera", "CAMERA"], ["vehicle", "VEHICLE"]]} />
+            <MToggle c={c} k="invertY" title="Invert mouse Y" dim={!cfg.mouseCam} />
             <MRow title="Mouse sensitivity" hint={cfg.sens.toFixed(1) + "×"} dim={!cfg.mouseCam}>
               <input type="range" min={0.3} max={2.5} step={0.1} value={cfg.sens} onChange={(e) => set("sens", +e.target.value)}
                 style={{ width: 180, accentColor: "#ff4fd8" }} />
@@ -494,7 +506,8 @@ export default function DriftDistrict() {
   const msgRef = useRef(null);
   const bigRef = useRef(null);
   const fadeRef = useRef(null);
-  const [mode, setMode] = useState(0);
+  const [mode, setMode] = useState(1);
+  const [freeCamOn, setFreeCamOn] = useState(false);
   const [started, setStarted] = useState(false);
   const [garageUI, setGarageUI] = useState(null);
   const garageApi = useRef(null);
@@ -508,6 +521,7 @@ export default function DriftDistrict() {
   const nitroWrapRef = useRef(null);
   const hintRef = useRef(null);
   const stamRef = useRef(null);
+  const scopeRef = useRef(null);
   const [wheel, setWheel] = useState(null);   // weapon wheel contents while TAB is held
   const [netInfo, setNetInfo] = useState({ state: "off", room: "", id: null, host: null, err: "", name: "", peers: [] });
   const [playerName, setPlayerName] = useState(() => "Player" + Math.floor(10 + Math.random() * 90));
@@ -4471,6 +4485,41 @@ export default function DriftDistrict() {
     // mouse-look camera (click the game to capture the mouse; Esc releases it)
     let camPitch = 0.05, carCamOff = 0, lastMouseLook = -9, mouseLocked = false, unlockQuiet = false, wheelVec = { x: 0, y: 0 };
     const mouseLook = () => mouseLocked && cfgRef.current.mouseCam;
+    // GTA-style camera: V cycles distance / first person, hold C to look back, LMB steers with the mouse,
+    // sniper scope zooms with the wheel, F2 free camera
+    let camDist = 1, lookBack = false, lookBackWas = false, mouseSteer = 0, mousePitchIn = 0, lastSteerT = -9, scoped = false, scopeFov = 22;
+    const freeCam = { on: false, pos: new THREE.Vector3(), yaw: 0, pitch: 0, fov: 60, keys: {} };
+    const _fcD = new THREE.Vector3();
+    function toggleFreeCam() {
+      freeCam.on = !freeCam.on;
+      if (freeCam.on) {
+        freeCam.pos.copy(camera.position);
+        camera.getWorldDirection(_fcD);
+        freeCam.yaw = Math.atan2(_fcD.x, _fcD.z); freeCam.pitch = Math.asin(THREE.MathUtils.clamp(-_fcD.y, -1, 1));
+        freeCam.fov = Math.max(45, camera.fov); freeCam.keys = {};
+        for (const k in keys) keys[k] = false;
+        mouse.l = false; mouse.r = false;
+      }
+      setFreeCamOn(freeCam.on);
+    }
+    function updateFreeCam(dt) {
+      const K = freeCam.keys, sp = (K.ShiftLeft || K.ShiftRight ? 32 : 10) * dt;
+      const cp = Math.cos(freeCam.pitch);
+      _fcD.set(Math.sin(freeCam.yaw) * cp, -Math.sin(freeCam.pitch), Math.cos(freeCam.yaw) * cp);
+      const rx = -Math.cos(freeCam.yaw), rz = Math.sin(freeCam.yaw);
+      const f = (K.KeyW ? 1 : 0) - (K.KeyS ? 1 : 0), r = (K.KeyD ? 1 : 0) - (K.KeyA ? 1 : 0), u = (K.KeyE ? 1 : 0) - (K.KeyQ ? 1 : 0);
+      freeCam.pos.addScaledVector(_fcD, f * sp);
+      freeCam.pos.x += -rx * r * sp; freeCam.pos.z += -rz * r * sp;
+      freeCam.pos.y = Math.max(0.3, freeCam.pos.y + u * sp);
+      if (K.KeyZ) freeCam.fov = Math.max(12, freeCam.fov - 40 * dt);   // zoom in
+      if (K.KeyC) freeCam.fov = Math.min(95, freeCam.fov + 40 * dt);   // zoom out
+      camState.pos.copy(freeCam.pos);
+      camState.look.copy(freeCam.pos).add(_fcD);
+      camera.position.copy(freeCam.pos);
+      camera.lookAt(camState.look);
+      skyDome.position.copy(camera.position);
+      camera.fov = freeCam.fov; camera.updateProjectionMatrix();
+    }
     const curW = () => WEAPONS[pl.wi];
     // starting kit: bat, pistol, SMG, rifle and shotgun with plenty of ammo (revolver + sniper are out in the city)
     const START_AMMO = { pistol: 120, smg: 210, rifle: 180, shotgun: 36 };
@@ -4823,8 +4872,9 @@ export default function DriftDistrict() {
     }
     function aimPoint(out) {
       if (pl.lock) return out.set(pl.lock.pos.x, pl.lock.pos.y + 1.15, pl.lock.pos.z);
-      if (mouse.in) {
-        _ndc.set((mouse.x / mount.clientWidth) * 2 - 1, -(mouse.y / mount.clientHeight) * 2 + 1);
+      if (mouse.in || scoped) {
+        if (scoped) _ndc.set(0, 0);
+        else _ndc.set((mouse.x / mount.clientWidth) * 2 - 1, -(mouse.y / mount.clientHeight) * 2 + 1);
         raycaster.setFromCamera(_ndc, camera);
         const h = rayHit(raycaster.ray.origin, raycaster.ray.direction, 140, "player", session.mode !== "foot" ? car : null);
         if (h.kind === "player") return out.copy(raycaster.ray.origin).addScaledVector(raycaster.ray.direction, 60);
@@ -5280,7 +5330,7 @@ export default function DriftDistrict() {
       } else {
         pl.atk = null; pl.block = false;
         // sticky auto-aim: fire (LMB / F) locks the best target and holds it; RMB picks the one under the cursor
-        const wantFire = canAct && (mouse.l || keys.atk), manual = canAct && mouse.r;
+        const wantFire = canAct && (onFoot ? mouse.l : mouse.l && mouse.r) || (canAct && keys.atk), manual = canAct && mouse.r;
         if (wantFire && !pl.fireWas) pl.threatOnly = false;   // a fresh trigger pull may pick anyone ahead
         pl.fireWas = wantFire;
         if (pl.lock) {
@@ -5305,6 +5355,8 @@ export default function DriftDistrict() {
           if (!w.auto) { mouse.l = false; if (keys.atk) pl.cool = Math.max(pl.cool, 0.3); }
         }
       }
+      scoped = onFoot && w.id === "sniper" && mouse.r && canAct && pl.reloadT <= 0;
+      if (scoped) pl.lock = null;   // through the scope it's all you
       // show the right weapon in your hand
       gunModels.forEach((g, i) => { if (g) g.visible = i === pl.wi && onFoot; });
     }
@@ -6569,6 +6621,8 @@ export default function DriftDistrict() {
     const onKeyDown = (e) => {
       if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;   // typing a name / code
       if (!startedFlag) { startedFlag = true; setStarted(true); }
+      if (e.code === "F2" && !menuCtl.current.isOpen) { e.preventDefault(); if (!e.repeat) toggleFreeCam(); return; }
+      if (freeCam.on && e.code !== "Escape" && e.code !== "KeyP") { freeCam.keys[e.code] = true; e.preventDefault(); return; }
       if (e.code === "Escape" || e.code === "KeyP") {
         if (e.repeat) return;
         if (menuCtl.current.isOpen) menuCtl.current.close();
@@ -6584,13 +6638,17 @@ export default function DriftDistrict() {
         case "KeyA": case "ArrowLeft": keys.l = true; break;
         case "KeyD": case "ArrowRight": keys.r = true; break;
         case "Space": keys.hb = true; break;
-        case "KeyC":
+        case "KeyC": lookBack = true; break;
+        case "KeyV":
           if (!e.repeat) {
-            modeIdx = (modeIdx + 1) % 3;
+            camDist = (camDist + 1) % 4;
+            modeIdx = camDist === 3 ? 1 : 0;
             blendStart = performance.now() / 1000;
-            setMode(modeIdx);
+            setMode(camDist);
           }
           break;
+        case "BracketLeft": if (scoped) scopeFov = Math.max(5, scopeFov / 1.2); break;
+        case "BracketRight": if (scoped) scopeFov = Math.min(35, scopeFov * 1.2); break;
         case "KeyE":
           if (!e.repeat) {
             if (session.mode === "foot") {
@@ -6619,7 +6677,9 @@ export default function DriftDistrict() {
         e.preventDefault();
     };
     const onKeyUp = (e) => {
+      if (freeCam.on) freeCam.keys[e.code] = false;
       switch (e.code) {
+        case "KeyC": lookBack = false; break;
         case "KeyW": case "ArrowUp": keys.f = false; break;
         case "KeyS": case "ArrowDown": keys.b = false; break;
         case "KeyA": case "ArrowLeft": keys.l = false; break;
@@ -6650,11 +6710,28 @@ export default function DriftDistrict() {
           return;
         }
         if (!cfgRef.current.mouseCam || menuOpenRef.current) return;
-        const k = 0.0023 * cfgRef.current.sens;
+        const C = cfgRef.current, inv = C.invertY ? -1 : 1;
+        const k = 0.0023 * C.sens * (scoped ? scopeFov / 55 : 1);
+        if (freeCam.on) {
+          freeCam.yaw -= e.movementX * k; freeCam.pitch = THREE.MathUtils.clamp(freeCam.pitch + e.movementY * k * inv, -1.5, 1.5);
+          return;
+        }
+        if (session.mode === "drive" && !mouse.r && ((C.driveMouse === "vehicle") !== !!mouse.l)) {   // mouse steering
+          mouseSteer = THREE.MathUtils.clamp(mouseSteer + e.movementX * k * 1.6, -1, 1);
+          if (car.isHeli) mousePitchIn = THREE.MathUtils.clamp(mousePitchIn + e.movementY * k * 1.4 * inv, -1, 1);
+          lastSteerT = performance.now() / 1000;
+          return;
+        }
         if (session.mode === "foot") camYaw -= e.movementX * k;
         else carCamOff -= e.movementX * k;
-        camPitch = THREE.MathUtils.clamp(camPitch + e.movementY * k * 0.8, -0.4, 0.85);
+        const fp = camDist === 3 || scoped;
+        camPitch = THREE.MathUtils.clamp(camPitch + e.movementY * k * 0.8 * inv, fp ? -1.2 : -0.4, fp ? 1.2 : 0.85);
         lastMouseLook = performance.now() / 1000;
+        return;
+      }
+      if (freeCam.on && (e.buttons & 1)) {   // no captured mouse: drag with the left button to look around
+        const k = 0.003 * cfgRef.current.sens;
+        freeCam.yaw -= e.movementX * k; freeCam.pitch = THREE.MathUtils.clamp(freeCam.pitch + e.movementY * k, -1.5, 1.5);
         return;
       }
       const r = mount.getBoundingClientRect();
@@ -6675,15 +6752,18 @@ export default function DriftDistrict() {
       if (!startedFlag) { startedFlag = true; setStarted(true); }
       if (menuOpenRef.current) return;
       if (cfgRef.current.mouseCam && !mouseLocked && mount.requestPointerLock) { try { mount.requestPointerLock(); } catch (er) { /* not allowed here */ } }
+      if (freeCam.on) return;   // free camera: the mouse only looks
       if (e.button === 0) mouse.l = true;
       if (e.button === 2) mouse.r = true;
     };
     const onMouseUp = (e) => { if (e.button === 0) mouse.l = false; if (e.button === 2) mouse.r = false; };
     const onMouseLeave = () => { if (mouseLocked) return; mouse.in = false; mouse.l = false; mouse.r = false; };
     const onCtx = (e) => e.preventDefault();
-    const onWheel = (e) => {   // scroll to change weapon
+    const onWheel = (e) => {   // scroll: weapon / scope zoom / free-cam height
       if (menuOpenRef.current || wheelOpen) return;
       e.preventDefault();
+      if (freeCam.on) { freeCam.pos.y = Math.max(0.3, freeCam.pos.y - e.deltaY * 0.01); return; }
+      if (scoped) { scopeFov = THREE.MathUtils.clamp(scopeFov * (e.deltaY > 0 ? 1.15 : 1 / 1.15), 5, 35); return; }
       cycleWeapon(e.deltaY > 0 ? 1 : -1);
     };
     mount.addEventListener("wheel", onWheel, { passive: false });
@@ -6710,7 +6790,7 @@ export default function DriftDistrict() {
       const sp = v.spool, lift = sp > 0.6;
       const fx = Math.sin(v.heading), fz = Math.cos(v.heading);
       let thr = 0, yaw = 0, climb = 0;
-      if (pilot) { thr = (inp.f ? 1 : 0) - (inp.b ? 1 : 0); yaw = inp.steer; climb = (inp.hb ? 1 : 0) - (inp.nitro ? 1 : 0); }
+      if (pilot) { thr = THREE.MathUtils.clamp((inp.f ? 1 : 0) - (inp.b ? 1 : 0) + (inp.mthr || 0), -1, 1); yaw = inp.steer; climb = (inp.hb ? 1 : 0) - (inp.nitro ? 1 : 0); }
       let g = landHeightAt(v.pos.x, v.pos.z, v.pos.y);
       const grounded = v.pos.y <= g + 0.05;
       if (lift && (!grounded || climb > 0)) v.heading += yaw * 1.55 * dt;
@@ -6952,7 +7032,10 @@ export default function DriftDistrict() {
       updateEnvironment(dt);
       const driving = session.mode === "drive" && overlayT <= 0;
       playerInp.f = keys.f; playerInp.b = keys.b; playerInp.hb = keys.hb;
-      playerInp.steer = (keys.l ? 1 : 0) - (keys.r ? 1 : 0);
+      if (session.mode !== "drive") { mouseSteer = 0; mousePitchIn = 0; }
+      else if (!(mouseLocked && !mouse.r && (cfgRef.current.driveMouse === "vehicle") !== !!mouse.l)) { mouseSteer *= Math.exp(-5 * dt); mousePitchIn *= Math.exp(-4 * dt); }   // let go: wheel recentres
+      playerInp.steer = THREE.MathUtils.clamp((keys.l ? 1 : 0) - (keys.r ? 1 : 0) - mouseSteer, -1, 1);
+      playerInp.mthr = -mousePitchIn;
       playerInp.nitro = keys.nitro;
       let drifting = false;
       for (const v of vehicles) {
@@ -7021,7 +7104,7 @@ export default function DriftDistrict() {
         updateAir(dt);
       } else if (session.mode === "foot" && overlayT <= 0) {
         // player: camera-relative movement (GTA style)
-        const cyaw = Math.atan2(player.pos.x - camState.pos.x, player.pos.z - camState.pos.z);
+        const cyaw = lookBack || camDist === 3 || freeCam.on ? camYaw : Math.atan2(player.pos.x - camState.pos.x, player.pos.z - camState.pos.z);
         const ix = (keys.r ? 1 : 0) - (keys.l ? 1 : 0);
         const iz = (keys.f ? 1 : 0) - (keys.b ? 1 : 0);
         cV.set(0, 0, 0);
@@ -7277,7 +7360,7 @@ export default function DriftDistrict() {
           camYaw += dy * Math.min(1, 6 * dt);
         }
       }
-      const fhead = onFoot ? camYaw : car.heading + carCamOff;
+      const fhead = (onFoot ? camYaw : car.heading + carCamOff) + (lookBack ? Math.PI : 0);
       fwd.set(Math.sin(fhead), 0, Math.cos(fhead));
       const speed01 = THREE.MathUtils.clamp(fvel.length() / 40, 0, 1);
       const fxK = cfgRef.current.speedFx ? 1 : 0;
@@ -7295,9 +7378,10 @@ export default function DriftDistrict() {
         const ft = !onFoot ? null : pl.lock ? pl.lock.pos : pl.atk && pl.atk.target ? pl.atk.target.pos : pl.faceTgt ? pl.faceTgt.pos : null;
         const near = ft ? THREE.MathUtils.clamp(1 - (Math.hypot(ft.x - fpos.x, ft.z - fpos.z) - 1.5) / 6, 0, 1) : 0;   // close fights get a wider angle
         const sh = (0.9 + 0.6 * near) * cc;
-        dPos.copy(fpos).addScaledVector(back, onFoot ? -4.6 + (1.1 - 0.4 * near) * cc : -car.spec.camD);
+        const dk = [0.68, 1, 1.42][Math.min(2, camDist)];   // V: near / medium / far
+        dPos.copy(fpos).addScaledVector(back, onFoot ? (-4.6 + (1.1 - 0.4 * near) * cc) * dk : -car.spec.camD * dk);
         dPos.x += -fwd.z * sh; dPos.z += fwd.x * sh;
-        dPos.y = fpos.y + (onFoot ? 2.2 - 0.3 * cc : car.spec.camH);
+        dPos.y = fpos.y + (onFoot ? (2.2 - 0.3 * cc) * (0.72 + 0.28 * dk) : car.spec.camH * (0.78 + 0.22 * dk));
         dLook.copy(fpos).addScaledVector(fwd, onFoot ? 1.6 + 2.4 * cc : 3.2);
         if (ft && near > 0) {   // frame both of you: aim between you and your opponent
           const k = near * cc * 0.8;
@@ -7307,11 +7391,12 @@ export default function DriftDistrict() {
         dLook.y = fpos.y + (onFoot ? 1.35 - 0.1 * cc : 1.1);
         fovT = onFoot ? 55 + (pl.sprint ? 6 * fxK : 0) : 60 + fxK * (9 * speed01 + (car.boosting ? 11 : 0));
         posK = 4.2; lookK = 9;
-      } else if (modeIdx === 1) {
-        dPos.copy(fpos).addScaledVector(fwd, onFoot ? 0.12 : car.doors[0].hingeZ - 0.4);
-        dPos.y = fpos.y + (onFoot ? 1.6 : car.spec.seatY + 1.32);
-        dLook.copy(fpos).addScaledVector(fwd, 14);
-        dLook.y = fpos.y + (onFoot ? 1.45 : 1.0);
+      } else if (modeIdx === 1) {   // first person: look where the mouse points (up / down too)
+        dPos.copy(fpos).addScaledVector(fwd, onFoot ? 0.16 : car.doors[0].hingeZ - 0.4);
+        dPos.y = fpos.y + (onFoot ? 1.64 : car.spec.seatY + 1.32);
+        const pc = ml ? camPitch : 0.05;
+        dLook.copy(dPos).addScaledVector(fwd, 14 * Math.cos(pc));
+        dLook.y = dPos.y - Math.sin(pc) * 14 - (onFoot ? 0 : 0.3);
         fovT = onFoot ? 68 : 72 + fxK * 10 * speed01;
         posK = 17; lookK = 17;
       } else {
@@ -7328,7 +7413,13 @@ export default function DriftDistrict() {
         posK = 2.4; lookK = 5;
       }
       if (onFoot && pl.recoilCam > 0.002) { dLook.y += pl.recoilCam; dLook.x += -fwd.z * pl.recoilSide; dLook.z += fwd.x * pl.recoilSide; }
-      if (onFoot && mouse.r && !curW().melee && overlayT <= 0) {   // over-the-shoulder aim
+      if (scoped) {   // sniper scope: eye to the glass, zoomed, a little natural sway
+        const pc = ml ? camPitch : 0.02;
+        dPos.copy(fpos).addScaledVector(fwd, 0.25); dPos.y = fpos.y + 1.6;
+        dLook.copy(dPos).addScaledVector(fwd, 40 * Math.cos(pc)); dLook.y = dPos.y - Math.sin(pc) * 40;
+        dLook.x += Math.sin(simNow * 0.9) * 0.05; dLook.y += Math.sin(simNow * 1.3) * 0.04;
+        fovT = scopeFov; posK = 30; lookK = 30;
+      } else if (onFoot && mouse.r && !curW().melee && overlayT <= 0 && modeIdx !== 1) {   // over-the-shoulder aim
         dPos.copy(fpos).addScaledVector(fwd, -3.0);
         dPos.x += -Math.cos(fhead) * 0.85; dPos.z += Math.sin(fhead) * 0.85;
         dPos.y = fpos.y + 1.8;
@@ -7343,8 +7434,8 @@ export default function DriftDistrict() {
         dLook.copy(fpos).addScaledVector(fwd, 3); dLook.y = fpos.y + (ch ? 1.6 : 0.4);
         fovT = 62; posK = 6; lookK = 10;
       }
-      if (ml && modeIdx === 0 && session.mode !== "garage") {   // mouse pitch: raise / lower the camera around you
-        const dist = onFoot ? 4.2 : car.spec.camD;
+      if (ml && modeIdx === 0 && session.mode !== "garage" && !scoped) {   // mouse pitch: raise / lower the camera around you
+        const dist = (onFoot ? 4.2 : car.spec.camD) * [0.68, 1, 1.42][Math.min(2, camDist)];
         dPos.y += camPitch * dist * 0.9;
         dLook.y += camPitch < 0 ? -camPitch * 5 : -camPitch * 0.6;
         posK = Math.max(posK, onFoot ? 11 : 6.5); lookK = Math.max(lookK, 16);
@@ -7364,8 +7455,10 @@ export default function DriftDistrict() {
       const kL = THREE.MathUtils.lerp(3.0, lookK, ease);
       camState.pos.lerp(dPos, 1 - Math.exp(-kP * dt));
       camState.look.lerp(dLook, 1 - Math.exp(-kL * dt));
+      if (session.mode !== "garage" && (lookBack !== lookBackWas || scoped || modeIdx === 1)) { camState.pos.copy(dPos); camState.look.copy(dLook); }   // look-back flips instantly
+      lookBackWas = lookBack;
       if (camState.pos.y < 0.5) camState.pos.y = 0.5;
-      if (session.mode !== "garage" && modeIdx !== 1) {
+      if (session.mode !== "garage" && modeIdx !== 1 && !scoped) {
         const hx = fpos.x, hy = fpos.y + 1.5, hz = fpos.z;
         for (let t = 0.12; t <= 1.0001; t += 0.08) {
           const x = hx + (camState.pos.x - hx) * t, y = hy + (camState.pos.y - hy) * t, z = hz + (camState.pos.z - hz) * t;
@@ -7387,8 +7480,13 @@ export default function DriftDistrict() {
       camera.lookAt(camState.look);
       skyDome.position.copy(camera.position);
       mountains.position.set(camera.position.x, 0, camera.position.z);
-      camera.fov = camState.fov + cfgRef.current.fov;
+      camera.fov = scoped ? camState.fov : camState.fov + cfgRef.current.fov;
       camera.updateProjectionMatrix();
+      // first person / scope: hide your own head (and your whole body behind the scope)
+      player.rig.headG.visible = !(onFoot && (modeIdx === 1 || scoped));
+      player.rig.hips.visible = !(onFoot && scoped);
+      if (scopeRef.current) scopeRef.current.style.display = scoped ? "block" : "none";
+      if (freeCam.on) updateFreeCam(dt);
 
       /* --- HUD (direct DOM, no React re-render) --- */
       const mm = minimapRef.current;
@@ -7471,10 +7569,10 @@ export default function DriftDistrict() {
           hintRef.current.dataset.k = hk;
           const K = (k, t) => `<span style="white-space:nowrap"><span class="ddk">${k}</span>${t}</span>`;
           hintRef.current.innerHTML =
-            hk === "h" ? [K("W/S", "fly"), K("A/D", "turn"), K("SPACE", "up"), K("SHIFT", "down"), K("E", "jump out")].join("")
-            : hk === "d" || hk === "dn" ? [K("SPACE", "drift"), hk === "dn" ? K("SHIFT", "nitro") : "", K("E", "get out"), K("C", "camera")].join("")
+            hk === "h" ? [K("W/S", "fly"), K("A/D", "turn"), K("SPACE", "up"), K("SHIFT", "down"), K("LMB", "mouse fly"), K("E", "jump out")].join("")
+            : hk === "d" || hk === "dn" ? [K("SPACE", "drift"), hk === "dn" ? K("SHIFT", "nitro") : "", K("LMB", "mouse steer"), K("V", "camera"), K("C", "look back"), K("E", "get out")].join("")
             : hk === "fg" ? [K("LMB", "fire (auto-aim)"), K("RMB", "aim"), K("TAB", "weapons"), K("E", "get in")].join("")
-            : hk === "f" ? [K("SHIFT", "sprint"), K("LMB", "combo"), K("RMB", "block"), K("SPACE", "dodge"), K("TAB", "weapons")].join("")
+            : hk === "f" ? [K("SHIFT", "sprint"), K("LMB", "combo"), K("RMB", "block"), K("SPACE", "dodge"), K("TAB", "weapons"), K("V", "camera")].join("")
             : "";
         }
       }
@@ -7498,7 +7596,7 @@ export default function DriftDistrict() {
             _scr.set(pl.lock.pos.x, pl.lock.pos.y + 1.15, pl.lock.pos.z).project(camera);
             cx = (_scr.x * 0.5 + 0.5) * mount.clientWidth; cy = (-_scr.y * 0.5 + 0.5) * mount.clientHeight; show = gunUp;
           }
-          ch.style.display = show ? "block" : "none";
+          ch.style.display = show && !scoped ? "block" : "none";
           ch.style.transform = `translate(${cx - 18}px, ${cy - 18}px) scale(${1 + pl.recoil * 0.8})`;
           ch.style.borderColor = pl.lock ? "#ff5a4a" : "rgba(255,255,255,0.85)";
           if (hitRef.current) { hitRef.current.style.opacity = pl.hitMark > 0 ? "1" : "0"; }
@@ -7849,6 +7947,26 @@ export default function DriftDistrict() {
       {/* AYAN CUSTOMS menu */}
       {garageUI && garageUI.open && (
         <GarageMenu ui={garageUI} api={garageApi} glass={glassStyle} kbd={kbd} />
+      )}
+
+      {/* sniper scope */}
+      <div ref={scopeRef} style={{ position: "absolute", inset: 0, pointerEvents: "none", display: "none", zIndex: 5,
+        background: "radial-gradient(circle at 50% 50%, rgba(0,0,0,0) 0, rgba(0,0,0,0) 33vmin, rgba(0,0,0,0.96) 33.4vmin)" }}>
+        <div style={{ position: "absolute", left: "50%", top: "50%", width: "66vmin", height: 1, transform: "translate(-50%,-50%)", background: "rgba(0,0,0,0.85)" }} />
+        <div style={{ position: "absolute", left: "50%", top: "50%", width: 1, height: "66vmin", transform: "translate(-50%,-50%)", background: "rgba(0,0,0,0.85)" }} />
+        <div style={{ position: "absolute", left: "50%", top: "50%", width: 6, height: 6, borderRadius: 3, transform: "translate(-50%,-50%)", background: "#ff3b30" }} />
+        <div style={{ position: "absolute", left: "50%", top: "50%", width: "66vmin", height: "66vmin", borderRadius: "50%", transform: "translate(-50%,-50%)",
+          boxShadow: "inset 0 0 6vmin rgba(0,0,0,0.75)", border: "2px solid rgba(0,0,0,0.9)" }} />
+        <div style={{ position: "absolute", left: "50%", bottom: "8%", transform: "translateX(-50%)", color: "rgba(255,255,255,0.75)", fontSize: 12, letterSpacing: 2 }}>
+          WHEEL / [ ] ZOOM
+        </div>
+      </div>
+
+      {freeCamOn && (
+        <div className="keep" style={{ ...glassStyle, position: "absolute", top: 14, left: "50%", transform: "translateX(-50%)", padding: "8px 16px",
+          fontSize: 12, fontWeight: 700, letterSpacing: 1.5, zIndex: 6 }}>
+          FREE CAMERA · WASD move · mouse / LMB-drag look · Q/E or wheel height · Z/C zoom · SHIFT fast · <span style={kbd}>F2</span> exit
+        </div>
       )}
 
       {/* weapon wheel */}
