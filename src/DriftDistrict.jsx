@@ -12,6 +12,8 @@
   ✓ Combat 2: elbows + boxing stance, auto-targeted combos, block/dodge, NPC brawlers that circle and telegraph; sticky gun auto-aim;
     8 weapons (bat, revolver, rifle, sniper...), weapon wheel + loadout; tougher cars, lighter smoke, easier police escapes
   ✓ Online rooms (up to 8): invite links, friends with name tags, host-run shared clock / weather / lights / traffic, host hand-over
+  ✓ Mouse-look camera + auto-aim toggle, character customisation, helicopters + parachutes, heat-based wanted level,
+    calmer police, tougher cars, bigger starting kit; online: friends' police are shared and fightable, gunfire visible
   ✓ Pause menu (Esc): graphics/camera/HUD/world settings + full controls; slim context hints on screen
   ✓ ULTRA graphics: HDR + MSAA, bloom, god rays, lens flare, motion blur, SSAO, live cube reflections, ACES grade (G toggles)
   NEXT (step by step)
@@ -100,12 +102,31 @@ const DEFAULT_CFG = {
   units: "kmh",                // kmh | mph
   timeFlow: 1,                 // 0 frozen, 0.5 slow, 1 normal, 3 fast
   minimap: true, clock: true, camChip: true, hints: true,
+  autoAim: true,               // lock onto targets when you fire / swing
+  mouseCam: true,              // click the game to capture the mouse and look around with it
+  sens: 1,                     // mouse-look sensitivity
+};
+const DEFAULT_LOOK = { skin: 0xd9a878, hair: 0x20242c, top: 0x002a5c, bot: 0x2b3a55, shoe: 0xe8e8ea, style: "short", shades: false, back: "UNIVERSITY\nOF TORONTO" };
+const LOOK_SWATCH = {
+  skin: [0xf3d2b3, 0xe8bc96, 0xd9a878, 0xc68e62, 0x8d5a3b, 0x5c3a24],
+  hair: [0x0d0d0f, 0x20242c, 0x5a3a22, 0xb88a4a, 0xe3c27a, 0xb03a2e, 0x8a8f99, 0x2f6fd8],
+  top: [0x002a5c, 0xffffff, 0x1d1d22, 0x8a1c2b, 0x1f6f4a, 0xe0a321, 0x6a3fb5, 0xd94f2b, 0x2f8fd8, 0xff4fd8],
+  bot: [0x2b3a55, 0x1d1d22, 0x3b3f4a, 0x6b5a45, 0xc9b28a, 0x7a2a2a, 0xe8e8ea],
+  shoe: [0xe8e8ea, 0x1d1d22, 0xb03a2e, 0x2f6fd8, 0xe0a321, 0x6b4a2b],
 };
 const CONTROLS = [
   ["On foot", [
     ["W A S D / arrows", "Walk · turn"],
     ["E", "Get in a car · steal one from traffic"],
     ["SPACE", "Dodge (sidestep with a direction, back-step without)"],
+    ["Mouse", "Look around (click the game to capture the mouse, Esc releases it; toggle in Camera & HUD)"],
+  ]],
+  ["Helicopter", [
+    ["E", "Board at a helipad (H on the map, east of where you start)"],
+    ["W / S", "Fly forward / back"],
+    ["A / D", "Turn"],
+    ["SPACE / SHIFT", "Climb / descend"],
+    ["E (in the air)", "Jump out, then SPACE to open your parachute (WASD steers)"],
   ]],
   ["Fighting", [
     ["LMB / F", "Fists: auto-targets the nearest opponent; keep pressing for jab → cross → hook → uppercut"],
@@ -284,10 +305,47 @@ function OnlinePanel({ net, api, name, setName, head, btn }) {
   );
 }
 
-function SettingsMenu({ cfg, setCfg, tab, setTab, api, info, setInfo, onClose, glass, kbd, net, name, setName }) {
+function CharacterPanel({ look, setLook, head, btn }) {
+  const set = (k, v) => setLook((l) => ({ ...l, [k]: v }));
+  const sw = (hex, on) => ({
+    width: 28, height: 28, borderRadius: 8, cursor: "pointer", background: hexCss(hex),
+    border: on ? "2px solid #fff" : "1px solid rgba(255,255,255,0.25)", boxShadow: on ? "0 0 10px rgba(255,255,255,0.5)" : "none",
+  });
+  const row = (k, label) => (
+    <>
+      <div style={head}>{label}</div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 7, marginTop: 8 }}>
+        {LOOK_SWATCH[k].map((h) => <div key={h} style={sw(h, look[k] === h)} onClick={() => set(k, h)} />)}
+      </div>
+    </>
+  );
+  return (
+    <>
+      {row("skin", "SKIN TONE")}
+      {row("hair", "HAIR COLOUR")}
+      <div style={head}>HAIR STYLE</div>
+      <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
+        {[["short", "SHORT"], ["long", "LONG"], ["bald", "SHAVED"]].map(([v, t]) => <div key={v} style={mSeg(look.style === v)} onClick={() => set("style", v)}>{t}</div>)}
+        <div style={{ ...mSeg(look.shades), marginLeft: 10 }} onClick={() => set("shades", !look.shades)}>SUNGLASSES</div>
+      </div>
+      {row("top", "SHIRT")}
+      {row("bot", "PANTS")}
+      {row("shoe", "SHOES")}
+      <div style={head}>PRINT ON YOUR BACK (2 LINES MAX)</div>
+      <textarea value={look.back} rows={2} maxLength={29} onChange={(e) => set("back", e.target.value.toUpperCase().split("\n").slice(0, 2).join("\n"))}
+        style={{ ...inputStyle, width: 240, marginTop: 8, resize: "none", letterSpacing: 1, lineHeight: 1.4 }} />
+      <div>
+        <button style={{ ...btn(), marginTop: 14 }} onClick={() => setLook({ ...DEFAULT_LOOK })}>RESET LOOK</button>
+      </div>
+      <div style={{ fontSize: 11.5, opacity: 0.55, marginTop: 10 }}>Friends online see your look too.</div>
+    </>
+  );
+}
+
+function SettingsMenu({ cfg, setCfg, tab, setTab, api, info, setInfo, onClose, glass, kbd, net, name, setName, look, setLook }) {
   const set = (k, v) => setCfg((c) => ({ ...c, [k]: v }));
   const ultra = cfg.quality === "ultra";
-  const tabs = [["online", "Online"], ["loadout", "Loadout"], ["graphics", "Graphics"], ["display", "Camera & HUD"], ["world", "World"], ["controls", "Controls"]];
+  const tabs = [["online", "Online"], ["character", "Character"], ["loadout", "Loadout"], ["graphics", "Graphics"], ["display", "Camera & HUD"], ["world", "World"], ["controls", "Controls"]];
   const c = { cfg, set };
   const seg = mSeg;
   const head = { fontSize: 10, letterSpacing: 2.5, opacity: 0.55, fontWeight: 700, marginTop: 16, marginBottom: 2 };
@@ -297,9 +355,12 @@ function SettingsMenu({ cfg, setCfg, tab, setTab, api, info, setInfo, onClose, g
 
   return (
     <div onMouseDown={(e) => e.target === e.currentTarget && onClose()}
-      style={{ position: "absolute", inset: 0, background: "rgba(8,6,20,0.45)", backdropFilter: "blur(3px)", WebkitBackdropFilter: "blur(3px)",
-        display: "flex", alignItems: "center", justifyContent: "center", animation: "fadeIn 0.25s ease", zIndex: 20 }}>
-      <div style={{ ...glass, pointerEvents: "auto", background: "rgba(18,16,38,0.78)", width: "min(760px, 94vw)", height: "min(560px, 88vh)",
+      style={{ position: "absolute", inset: 0,
+        background: tab === "character" ? "linear-gradient(90deg, rgba(8,6,20,0.55) 0%, rgba(8,6,20,0.15) 55%, rgba(8,6,20,0) 100%)" : "rgba(8,6,20,0.45)",
+        backdropFilter: tab === "character" ? "none" : "blur(3px)", WebkitBackdropFilter: tab === "character" ? "none" : "blur(3px)",
+        display: "flex", alignItems: "center", justifyContent: tab === "character" ? "flex-start" : "center", paddingLeft: tab === "character" ? "3vw" : 0,
+        animation: "fadeIn 0.25s ease", zIndex: 20 }}>
+      <div style={{ ...glass, pointerEvents: "auto", background: "rgba(18,16,38,0.78)", width: tab === "character" ? "min(600px, 94vw)" : "min(760px, 94vw)", height: "min(560px, 88vh)",
         display: "flex", overflow: "hidden", boxShadow: "0 24px 70px rgba(0,0,0,0.55), 0 0 40px rgba(122,92,255,0.15)" }}>
         {/* tab rail */}
         <div style={{ width: 178, flexShrink: 0, padding: "20px 12px", borderRight: "1px solid rgba(255,255,255,0.08)",
@@ -321,6 +382,7 @@ function SettingsMenu({ cfg, setCfg, tab, setTab, api, info, setInfo, onClose, g
         {/* content */}
         <div style={{ flex: 1, overflowY: "auto", padding: "16px 22px 20px" }}>
           {tab === "online" && <OnlinePanel net={net} api={api} name={name} setName={setName} head={head} btn={btn} />}
+          {tab === "character" && <CharacterPanel look={look} setLook={setLook} head={head} btn={btn} />}
           {tab === "loadout" && <>
             <div style={{ ...head, marginTop: 4 }}>WEAPONS · CLICK TO EQUIP</div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 8, marginTop: 8 }}>
@@ -355,7 +417,14 @@ function SettingsMenu({ cfg, setCfg, tab, setTab, api, info, setInfo, onClose, g
           </>}
 
           {tab === "display" && <>
-            <div style={{ ...head, marginTop: 4 }}>CAMERA</div>
+            <div style={{ ...head, marginTop: 4 }}>AIM & MOUSE</div>
+            <MToggle c={c} k="autoAim" title="Auto-aim" hint="Guns lock onto the nearest threat, fists home in. Off = free aim at the crosshair" />
+            <MToggle c={c} k="mouseCam" title="Mouse look" hint="Click the game to capture the mouse, move it to look around. Esc releases it" />
+            <MRow title="Mouse sensitivity" hint={cfg.sens.toFixed(1) + "×"} dim={!cfg.mouseCam}>
+              <input type="range" min={0.3} max={2.5} step={0.1} value={cfg.sens} onChange={(e) => set("sens", +e.target.value)}
+                style={{ width: 180, accentColor: "#ff4fd8" }} />
+            </MRow>
+            <div style={head}>CAMERA</div>
             <MRow title="Field of view" hint={(cfg.fov > 0 ? "+" : "") + cfg.fov + "° from default"}>
               <input type="range" min={-10} max={20} step={1} value={cfg.fov} onChange={(e) => set("fov", +e.target.value)}
                 style={{ width: 180, accentColor: "#ff4fd8" }} />
@@ -444,16 +513,21 @@ export default function DriftDistrict() {
   const wheelSel = useRef(0);
   // settings live in React state; the game loop reads them through cfgRef every frame
   const [cfg, setCfg] = useState(DEFAULT_CFG);
+  const [look, setLook] = useState(DEFAULT_LOOK);
+  const lookRef = useRef(look);
+  lookRef.current = look;
+  const menuTabRef = useRef(null);
   const cfgRef = useRef(cfg);
   cfgRef.current = cfg;
   const [menu, setMenu] = useState(null);          // null = playing, else the open tab
   const menuOpenRef = useRef(false);
   menuOpenRef.current = !!menu;
+  menuTabRef.current = menu;
   const lastTab = useRef("loadout");
   const [info, setInfo] = useState({ tod: 18, rain: false, ultraOk: true, items: [], cur: 0 });
   const gameApi = useRef(null);
   const openMenu = () => {
-    if (gameApi.current) { gameApi.current.releaseInputs(); setInfo(gameApi.current.state()); }
+    if (gameApi.current) { gameApi.current.releaseInputs(); gameApi.current.unlockMouse(); setInfo(gameApi.current.state()); }
     setMenu(lastTab.current);
   };
   const closeMenu = () => setMenu(null);
@@ -490,6 +564,10 @@ export default function DriftDistrict() {
     const online = () => net.state === "on";
     const isGuest = () => online() && net.host !== net.id;
     const fastNow = () => (isGuest() ? guestFast : timeFast || [...hostFastReq.values()].some(Boolean));
+    const remoteTargets = [];   // friends' police officers you can fight (proxies, rebuilt every frame)
+    const remoteVehs = [];      // friends' cars + police cars (bullets stop on them)
+    const netShots = [];        // tracers fired here since the last update, for friends to draw
+    let netCopId = 0;
 
     const scene = new THREE.Scene();
     scene.fog = new THREE.Fog(0x8a5f78, 130, 540);
@@ -869,6 +947,14 @@ export default function DriftDistrict() {
         const lz = dx * r.sin + dz * r.cos;
         if (Math.abs(lx) <= r.w / 2 && lz >= 0 && lz <= r.l) g = Math.max(g, (lz / r.l) * r.h);
       }
+      return g;
+    }
+
+    // highest roof (or ramp) under a point that isn't above you: rooftops are walkable and landable
+    function landHeightAt(x, z, y) {
+      let g = groundHeightAt(x, z);
+      for (const c of nearColliders(x, z, 0.4))
+        if (x >= c.x0 && x <= c.x1 && z >= c.z0 && z <= c.z1 && c.h <= y + 0.6 && c.h > g) g = c.h;
       return g;
     }
 
@@ -1424,6 +1510,7 @@ export default function DriftDistrict() {
       bike: { maxSpd: 75, engine: 11, brake: 10, grip: 10.5, hbGrip: 2.6, steer: 0.75, wb: 1.5, mass: 0.35, camD: 5.2, camH: 2.1, seatY: 0.42 },
       ambulance: { maxSpd: 52, engine: 5.6, brake: 9, grip: 7.6, hbGrip: 2.6, steer: 0.54, wb: 3.3, mass: 1.8, camD: 9.6, camH: 3.9, seatY: 0.32 },
       firetruck: { maxSpd: 40, engine: 3.6, brake: 7, grip: 7.0, hbGrip: 3.0, steer: 0.66, wb: 5.2, mass: 3.6, camD: 14, camH: 5.6, seatY: 0.75 },
+      heli: { maxSpd: 46, engine: 0, brake: 0, grip: 0, hbGrip: 0, steer: 0, wb: 3, mass: 2.2, camD: 13, camH: 4.6, seatY: 0.6 },
       police: { maxSpd: 60, engine: 7.6, brake: 11, grip: 9.2, hbGrip: 2.3, steer: 0.6, wb: 2.7, mass: 1.15, camD: 7.8, camH: 3.0, seatY: 0.05 },
     };
     const vehicles = [];
@@ -1528,6 +1615,43 @@ export default function DriftDistrict() {
       addLamps(v, 0.6, 2.11, -2.11);
       addWheels(v, 0.88, 1.35, 0.38);
       v.owned = true;
+      return v;
+    }
+    // ---- helicopter: same vehicle object as a car (door, seat, damage), its own flight model
+    function buildHeli(col) {
+      const v = newVehicle("heli", HANDLING.heli, col);
+      v.name = "Helicopter"; v.isHeli = true;
+      v.halfW = 1.05; v.halfL = 2.4; v.bodyY = 1.0; v.headZ = 2.4; v.half = 1.7; v.rad = 1.2;
+      v.paint.metalness = 0.55; v.paint.roughness = 0.3;
+      vBox(v, 2.0, 1.45, 3.3, v.paint, 0, 1.28, 0.15, true);          // cabin
+      vBox(v, 1.85, 1.05, 1.1, glassMat, 0, 1.42, 2.1);              // nose glass
+      vBox(v, 1.7, 0.5, 0.6, v.paint, 0, 0.82, 2.1, true);           // chin
+      vBox(v, 1.4, 0.45, 1.6, v.paint, 0, 2.15, -0.2, true);         // engine cowl
+      vBox(v, 0.36, 0.36, 4.6, v.paint, 0, 1.6, -3.7);               // tail boom
+      vBox(v, 0.1, 1.15, 0.75, v.paint, 0, 2.15, -5.85);             // tail fin
+      vBox(v, 1.6, 0.08, 0.5, v.paint, 0, 1.6, -5.0);                // stabiliser
+      for (const sx of [-1, 1]) {
+        vBox(v, 0.12, 0.1, 3.7, darkTrim, sx * 0.98, 0.08, 0.25);    // skids
+        for (const sz of [-0.8, 1.2]) vBox(v, 0.08, 0.6, 0.08, darkTrim, sx * 0.92, 0.4, sz);
+      }
+      vBox(v, 0.16, 0.45, 0.16, darkTrim, 0, 2.55, 0.1);             // mast
+      const bladeMat = new THREE.MeshStandardMaterial({ color: 0x1a1c22, metalness: 0.4, roughness: 0.5 });
+      v.extraMats = [bladeMat];
+      v.rotor = new THREE.Group(); v.rotor.position.set(0, 2.8, 0.1);
+      for (const a of [0, Math.PI / 2]) {
+        const g = new THREE.BoxGeometry(9.6, 0.05, 0.32); v.geoms.push(g);
+        const b = new THREE.Mesh(g, bladeMat); b.rotation.y = a; b.castShadow = true; v.rotor.add(b);
+      }
+      v.body.add(v.rotor);
+      v.tailRotor = new THREE.Group(); v.tailRotor.position.set(0.12, 2.2, -5.9);
+      for (const a of [0, Math.PI / 2]) {
+        const g = new THREE.BoxGeometry(0.05, 1.3, 0.14); v.geoms.push(g);
+        const b = new THREE.Mesh(g, bladeMat); b.rotation.x = a; v.tailRotor.add(b);
+      }
+      v.body.add(v.tailRotor);
+      addDoor(v, 1, 1.35, 1.25, 1.15, 1.3, false);
+      v.seatX = 0.42;
+      v.spool = 0; v.pitch = 0; v.roll = 0;
       return v;
     }
     const TYPE_NAMES = { sedan: "Sedan", suv: "SUV", truck: "Box Truck", taxi: "Taxi", super: "Supercar", van: "Van", bus: "City Bus", bike: "Motorcycle" };
@@ -1699,6 +1823,24 @@ export default function DriftDistrict() {
     }
     const ownCar = buildOwnCar();
     let car = ownCar;
+    // helipads in the slalom yard, a short walk east of where you start
+    const HELIPADS = [{ x: 104, z: -122, h: 0, col: 0x1b2a4a }, { x: 104, z: -108, h: 0, col: 0xc8161c }];
+    {
+      const c = document.createElement("canvas"); c.width = c.height = 256;
+      const g = c.getContext("2d");
+      g.fillStyle = "rgba(20,22,30,0.85)"; g.beginPath(); g.arc(128, 128, 124, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = "#ffd38a"; g.lineWidth = 10; g.beginPath(); g.arc(128, 128, 108, 0, Math.PI * 2); g.stroke();
+      g.fillStyle = "#ffffff"; g.font = "bold 150px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("H", 128, 136);
+      const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
+      const padMat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+      for (const pad of HELIPADS) {
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(9, 9).rotateX(-Math.PI / 2), padMat);
+        m.position.set(pad.x, 0.03, pad.z); m.receiveShadow = true; scene.add(m);
+        pad.v = buildHeli(pad.col);
+        pad.v.pos.set(pad.x, 0, pad.z); pad.v.heading = pad.h;
+        pad.v.group.position.copy(pad.v.pos); pad.v.group.rotation.y = pad.h;
+      }
+    }
     attachHeadlights(car);
 
     /* ---------------- people: player ---------------- */
@@ -1732,12 +1874,13 @@ export default function DriftDistrict() {
       const torso = new THREE.Mesh(new THREE.BoxGeometry(tw, 0.52, 0.21), mTop);
       torso.position.y = 0.3;
       hips.add(torso);
+      let label = null;
       if (cfg.backLabel) {   // printed on the back of the shirt / dress
-        const lab = makeBackLabel(cfg.backLabel, tw * 0.94, 0.24,
+        label = makeBackLabel(cfg.backLabel, tw * 0.94, 0.24,
           cfg.backFont || 40, cfg.labelColor || "#ffffff");
-        lab.position.set(0, 0.3, -0.108);
-        lab.rotation.y = Math.PI;
-        hips.add(lab);
+        label.position.set(0, 0.3, -0.108);
+        label.rotation.y = Math.PI;
+        hips.add(label);
       }
       const pelvis = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.2, 0.22), mBot);
       pelvis.position.y = -0.05;
@@ -1751,17 +1894,16 @@ export default function DriftDistrict() {
         new THREE.SphereGeometry(0.15, 10, 8, 0, Math.PI * 2, 0, 1.6), mHair);
       cap.position.y = 0.02;
       headG.add(cap);
-      if (cfg.hairLen) {   // long hair down the back
-        const mane = new THREE.Mesh(new THREE.BoxGeometry(0.21, cfg.hairLen, 0.1), mHair);
-        mane.position.set(0, 0.08 - cfg.hairLen / 2, -0.13);
-        headG.add(mane);
-      }
-      if (cfg.shades) {
-        const sh = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.05, 0.05), darkTrim);
-        sh.position.set(0, 0.03, 0.12);
-        headG.add(sh);
-      }
-      const rig = { g, hips, headG };
+      const hairLen = cfg.hairLen || 0.34;   // long hair down the back (hidden unless chosen)
+      const mane = new THREE.Mesh(new THREE.BoxGeometry(0.21, hairLen, 0.1), mHair);
+      mane.position.set(0, 0.08 - hairLen / 2, -0.13);
+      mane.visible = !!cfg.hairLen;
+      headG.add(mane);
+      const shades = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.05, 0.05), darkTrim);
+      shades.position.set(0, 0.03, 0.12);
+      shades.visible = !!cfg.shades;
+      headG.add(shades);
+      const rig = { g, hips, headG, tw, label, mane, shades, cap, mats: { skin: mSkin, hair: mHair, top: mTop, bot: mBot, shoe: mShoe } };
       for (const s of [-1, 1]) {
         // two-segment arm: shoulder -> elbow -> hand, so guards and punches can bend and extend
         const arm = new THREE.Group();
@@ -1813,6 +1955,29 @@ export default function DriftDistrict() {
       backLabel: ["UNIVERSITY", "OF TORONTO"], backFont: 33,   // varsity merch
     });
     const chars = [player];
+    // character customisation (from the menu): colours, hair, shades, the print on your back
+    function applyLook(rig, L) {
+      if (!L) return;
+      rig.mats.skin.color.setHex(L.skin); rig.mats.hair.color.setHex(L.hair);
+      rig.mats.top.color.setHex(L.top); rig.mats.bot.color.setHex(L.bot); rig.mats.shoe.color.setHex(L.shoe);
+      rig.cap.visible = L.style !== "bald";
+      rig.mane.visible = L.style === "long";
+      rig.shades.visible = !!L.shades;
+      const text = String(L.back || "").toUpperCase().slice(0, 30);
+      if (text !== rig.backText) {
+        rig.backText = text;
+        if (rig.label) { rig.hips.remove(rig.label); rig.label.geometry.dispose(); if (rig.label.material.map) rig.label.material.map.dispose(); rig.label.material.dispose(); rig.label = null; }
+        const lines = text.split("\n").map((t) => t.trim().slice(0, 14)).filter(Boolean).slice(0, 2);
+        if (lines.length) {
+          rig.label = makeBackLabel(lines, rig.tw * 0.94, 0.24, lines.length > 1 ? 33 : 40, "#ffffff");
+          rig.label.position.set(0, 0.3, -0.108);
+          rig.label.rotation.y = Math.PI;
+          rig.hips.add(rig.label);
+        }
+      }
+    }
+    player.rig.backText = "UNIVERSITY\nOF TORONTO";
+    let appliedLook = null;
     const session = { mode: "foot" }; // foot | enter | drive | exit
 
     const cV = new THREE.Vector3(), cV2 = new THREE.Vector3();
@@ -1831,12 +1996,12 @@ export default function DriftDistrict() {
     function pushWorld(ch, r) {
       ch.pos.x = THREE.MathUtils.clamp(ch.pos.x, -WALL, WALL);
       ch.pos.z = THREE.MathUtils.clamp(ch.pos.z, -WALL, WALL);
-      for (const c of nearColliders(ch.pos.x, ch.pos.z, 2)) circlePush(ch.pos, null, c, r, 0);
+      for (const c of nearColliders(ch.pos.x, ch.pos.z, 2)) if (c.h > ch.pos.y + 0.4) circlePush(ch.pos, null, c, r, 0);   // skip what you're standing on
     }
     function pushFromVehicles(ch) {
       for (const v of vehicles) {
         const dx = ch.pos.x - v.pos.x, dz = ch.pos.z - v.pos.z;
-        if (Math.abs(dx) > 7 || Math.abs(dz) > 7) continue;
+        if (Math.abs(dx) > 7 || Math.abs(dz) > 7 || Math.abs(v.pos.y - ch.pos.y) > 1.6) continue;
         const c = Math.cos(v.heading), s = Math.sin(v.heading);
         let lx = dx * c - dz * s, lz = dx * s + dz * c;
         const HX = v.halfW + 0.37, HZ = v.halfL + 0.4;
@@ -1872,6 +2037,7 @@ export default function DriftDistrict() {
       let best = null, bd = maxD;
       for (const v of vehicles) {
         if (v.wreck || (v.kind === "police" && v.ai && v.ai.active && !v.ai.deployed)) continue;
+        if (Math.abs(v.pos.y - player.pos.y) > 1.6) continue;   // a helicopter hovering overhead isn't in reach
         if ((v.kind === "ems" || v.kind === "fire") && v.ai && v.ai.active && v.ai.phase !== "work") continue;
         const d = boxDist(player.pos.x, player.pos.z, v.pos.x, v.pos.z, v.heading, v.halfW, v.halfL);
         if (d < bd) { bd = d; best = v; }
@@ -1941,7 +2107,7 @@ export default function DriftDistrict() {
           ch.animSpeed = sp;
         }
         pushFromVehicles(ch);             // hard guarantee: no clipping
-        ch.pos.y = groundHeightAt(ch.pos.x, ch.pos.z);
+        ch.pos.y = landHeightAt(ch.pos.x, ch.pos.z, ch.pos.y);
       } else if (sq.phase === "open") {   // arm out, pull the handle
         ch.animSpeed = 0;
         ch.reach = Math.min(1, ch.reach + dt * 5);
@@ -1993,7 +2159,7 @@ export default function DriftDistrict() {
           ch.lean = 0; ch.reach = 0;
           ch.pos.copy(ch.rig.g.position);
           pushFromVehicles(ch);
-          ch.pos.y = groundHeightAt(ch.pos.x, ch.pos.z);
+          ch.pos.y = landHeightAt(ch.pos.x, ch.pos.z, v.pos.y + 0.5);
           ch.heading = v.heading;
           ch.vel.set(0, 0, 0);
           d.target = 0;
@@ -2118,6 +2284,7 @@ export default function DriftDistrict() {
       if (car !== ownCar) { car = ownCar; attachHeadlights(car); }
       for (const v of vehicles.slice()) {
         if (v === ownCar || v.stored) continue;
+        if (v.isHeli) { heliToPad(v); continue; }   // helicopters go home to their pads
         if (v.victim) { v.victim.state = "init"; v.victim = null; }
         if (trafficReady && v.kind === "jacked" && !v.wreck) returnToTraffic(v); else disposeVehicle(v);
       }
@@ -2463,7 +2630,7 @@ export default function DriftDistrict() {
       // your vehicles (driven or parked) vs traffic
       for (const v of vehicles)
         for (const t of traffic) {
-          if (t.mode === "off") continue;
+          if (t.mode === "off" || v.pos.y > 2.5) continue;
           if (Math.abs(t.pos.x - v.pos.x) > 8 || Math.abs(t.pos.z - v.pos.z) > 8) continue;
           const h = pairHit(v.pos.x, v.pos.z, v.heading, v.half, t.pos.x, t.pos.z, t.heading, t.type.half, v.rad, t.type.rad);
           if (!h) continue;
@@ -2892,7 +3059,7 @@ export default function DriftDistrict() {
         }
       }
       // vehicles vs peds
-      for (const v of vehicles) vehicleVsPeds(v.pos.x, v.pos.z, v.heading, v.halfW, v.halfL, v.vel, v);
+      for (const v of vehicles) if (v.pos.y < 1.5) vehicleVsPeds(v.pos.x, v.pos.z, v.heading, v.halfW, v.halfL, v.vel, v);
       for (const t of traffic)
         if (t.mode !== "off" && t.speed > 0.5)
           vehicleVsPeds(t.pos.x, t.pos.z, t.heading, t.type.body[0] / 2, t.type.body[2] / 2, t.vel);
@@ -3136,7 +3303,7 @@ export default function DriftDistrict() {
        ===================================================================== */
     const WRECK_COL = new THREE.Color(0x161616);
     let camShake = 0, simNow = 0;
-    const crashDmg = (s, ratio = 1) => Math.pow(Math.max(0, s - 4), 1.25) * 0.82 * ratio;   // ~40% for a 110 km/h wall hit
+    const crashDmg = (s, ratio = 1) => Math.pow(Math.max(0, s - 5), 1.2) * 0.42 * ratio;   // ~17% for a 110 km/h wall hit
     const massRatio = (mOther, mSelf) => 0.4 + 0.6 * THREE.MathUtils.clamp(mOther / mSelf, 0.3, 3);
     function dentVehicle(v, lx, lz, amount) {
       const depth = Math.min(0.3, amount * 0.0055);
@@ -3163,6 +3330,7 @@ export default function DriftDistrict() {
       }
     }
     function damageVehicle(v, amount, wx, wz) {
+      if (v.remote) { if (v.netId && v.peerId && amount > 0.3) netDirect(v.peerId, { k: "copcar", n: v.netId, d: Math.round(amount * 10) / 10 }); return; }
       if (amount <= 0.5 || v.wreck) return;
       const c = Math.cos(v.heading), s = Math.sin(v.heading);
       const dx = wx - v.pos.x, dz = wz - v.pos.z;
@@ -3196,7 +3364,7 @@ export default function DriftDistrict() {
       if (v.wreck) v.burnT += dt;
       else if (v.health <= 0) {
         v.burnT += dt;
-        if (v.burnT > 10) { explodeVehicle(v); return; }   // 10 s to bail out once it's burning
+        if (v.burnT > 15) { explodeVehicle(v); return; }   // 15 s to bail out once it's burning
       }
       if (v.health > 40 && !v.wreck) return;
       if (v.wreck && v.burnT > 60) return;
@@ -3306,7 +3474,16 @@ export default function DriftDistrict() {
        WANTED LEVEL — crimes seen by cops (or reported by witnesses) earn
        stars. Break line of sight long enough and the heat dies down.
        ===================================================================== */
-    const law = { stars: 0, lastSeen: -99, seen: false, cd: {}, reports: [], spawnT: 0, sprayCD: 0 };
+    const law = { stars: 0, lastSeen: -99, seen: false, cd: {}, reports: [], spawnT: 0, sprayCD: 0, heat: 0 };
+    // crimes build HEAT; stars only come once enough of it piles up (it cools off when you behave)
+    const HEAT = { jack: 16, hitped: 18, crash: 5, shots: 12, ramcop: 30, copkill: 75, copcar: 55 };
+    const STAR_HEAT = [0, 70, 160, 280, 430, 620];
+    function heatStars(h) { let s = 0; for (let k = 1; k < STAR_HEAT.length; k++) if (h >= STAR_HEAT[k]) s = k; return s; }
+    function addHeat(h) {
+      law.heat += h;
+      const want = heatStars(law.heat);
+      if (want > law.stars) addStars(want - law.stars);
+    }
     const STAR_COPS = [0, 1, 2, 3, 5, 6];
     function copsWatching(r) {
       for (const v of vehicles)
@@ -3318,24 +3495,20 @@ export default function DriftDistrict() {
     function addStars(k, why) {
       const before = law.stars;
       law.stars = Math.min(5, law.stars + k);
+      law.heat = Math.max(law.heat, STAR_HEAT[law.stars]);
       law.lastSeen = simNow;
       if (law.stars > before) flash("WANTED", "#ff6b5c", 1.6);
     }
-    function crime(kind) {
+    function crime(kind, seenByCop) {
       if (overlayT > 0) return;
       if (law.cd[kind] && simNow - law.cd[kind] < 3) return;   // one incident, one charge
       law.cd[kind] = simNow;
-      const seen = law.stars > 0 || copsWatching(80);
-      if (kind === "jack" || kind === "hitped") {
-        if (seen) addStars(1);
-        else if (Math.random() < (kind === "jack" ? 0.4 : 0.5)) law.reports.push(simNow + rr2(3, 6)); // a witness calls it in
-      } else if (kind === "crash") { if (seen) addStars(1); }
-      else if (kind === "shots") {   // gunfire: cops who hear it come in hot
-        if (copsWatching(70)) { if (law.stars < 2) addStars(2 - law.stars); }
-        else if (law.stars === 0 && Math.random() < 0.3) law.reports.push(simNow + rr2(3, 6));
-      }
-      else if (kind === "copcar") addStars(2);
-      else addStars(1);   // ramming or destroying a police car
+      const watched = seenByCop || copsWatching(80);
+      let h = HEAT[kind] || 20;
+      if (kind === "shots" && watched) h *= 2.5;                 // firing in front of the police
+      if (kind === "ramcop" && watched) h *= 1.5;
+      if (watched || law.stars > 0) addHeat(h);
+      else if (kind !== "crash") law.reports.push({ t: simNow + rr2(3, 6), h: h * 0.6 });   // a witness calls it in (if anyone saw)
     }
     // line of sight: does the segment cross any building-sized collider?
     function hasLOS(a, b) {
@@ -3482,7 +3655,7 @@ export default function DriftDistrict() {
         vLocalToWorld(v, d.side * (v.halfW + 0.9), d.hingeZ - 0.45, best.pos);
         best.pos.y = 0;
         best.cop = true; best.state = "cop"; best.bustT = 0; best.tilt = 0; best.lift = 0;
-        best.hp = 130; best.armed = true; best.ko = false; best.cool = rr2(0.5, 1.2);
+        best.hp = 110; best.armed = true; best.ko = false; best.cool = rr2(1.2, 2.2); best.copT = 0; best.angry = false;
         best.heading = v.heading;
         best.walkSpd = 1.4;
         const col = (m, i, hex) => m.setColorAt(i, _wc.setHex(hex));
@@ -3501,7 +3674,9 @@ export default function DriftDistrict() {
       else vLocalToWorld(car, car.doors[0].side * (car.halfW + 0.7), car.doors[0].hingeZ - 0.45, cV);
       const dx = cV.x - p.pos.x, dz = cV.z - p.pos.z, d = Math.hypot(dx, dz);
       // two stars and up: close to firing range and open fire (cuff you if you're on the floor)
-      const shooting = law.stars >= 2 && !(onFoot && player.down > 0 && d < 4);
+      p.copT = (p.copT || 0) + dt;
+      // they shout and close in first; guns come out at 3 stars, or once you've attacked an officer
+      const shooting = (law.stars >= 3 || p.angry) && p.copT > 3.5 && !(onFoot && player.down > 0 && d < 4);
       let spd;
       if (shooting) {
         spd = d > 13 ? 5.1 : 0;
@@ -3514,7 +3689,7 @@ export default function DriftDistrict() {
         }
         turnToward(p, dx, dz, 12, dt);
       }
-      const canCuff = onFoot ? player.vel.length() < 4.5 : car.vel.length() < 1.2 && session.mode === "drive";
+      const canCuff = onFoot ? player.vel.length() < 4.5 && !player.air : car.vel.length() < 1.2 && session.mode === "drive" && !(car.isHeli && car.airborne);
       if (!shooting && d < 1.4 && canCuff) {
         p.bustT += dt;
         if (p.bustT > 1.1) busted();
@@ -3676,12 +3851,12 @@ export default function DriftDistrict() {
       clearPolice();
       repairVehicle(ownCar);
       pl.hp = 100; pl.armor = 0; pl.flash = 0; pl.lock = null; pl.reloadT = 0;
-      if (lastFate === "busted") {   // the police keep your weapons, you walk out with a pistol
-        for (const w of WEAPONS) if (w.id !== "fists" && w.id !== "pistol") { pl.inv[w.id].owned = false; pl.inv[w.id].mag = 0; pl.inv[w.id].res = 0; }
-        pl.inv.pistol.res = Math.max(24, Math.min(pl.inv.pistol.res, 36));
+      // you always walk out with at least the starting kit
+      for (const w of WEAPONS) if (START_AMMO[w.id] !== undefined || w.id === "bat") {
+        const inv = pl.inv[w.id];
+        inv.owned = true;
+        if (START_AMMO[w.id] && inv.mag + inv.res < START_AMMO[w.id] / 2) { inv.mag = w.mag; inv.res = Math.round(START_AMMO[w.id] / 2); }
       }
-      pl.inv.pistol.owned = true;
-      if (pl.inv.pistol.mag + pl.inv.pistol.res < 12) { pl.inv.pistol.mag = 12; pl.inv.pistol.res = 24; }
       if (!pl.inv[curW().id].owned) pl.wi = WI.pistol;
       pl.atk = null; pl.block = false; pl.react = 0; pl.kbx = pl.kbz = 0; pl.dodgeT = 0;
       for (const p of peds) if (p.state === "fight") rejoinWalk(p);
@@ -3694,7 +3869,9 @@ export default function DriftDistrict() {
     function updateLaw(dt) {
       // witness reports arrive a few seconds after the crime
       for (let i = law.reports.length - 1; i >= 0; i--)
-        if (simNow >= law.reports[i]) { law.reports.splice(i, 1); if (law.stars === 0) addStars(1); }
+        if (simNow >= law.reports[i].t) { const r = law.reports.splice(i, 1)[0]; if (Math.random() < 0.7) addHeat(r.h); }
+      // heat cools off; while wanted it can't drop below your current stars (lose the cops to clear them)
+      law.heat = Math.max(STAR_HEAT[law.stars], law.heat - dt * (law.stars ? 2 : 4));
       // keep the right number of units on you
       const units = vehicles.filter((v) => v.kind === "police" && v.ai && v.ai.active && !v.ai.deployed && !v.wreck);
       law.spawnT -= dt;
@@ -3723,7 +3900,7 @@ export default function DriftDistrict() {
         if (law.seen) { law.lastSeen = simNow; law.hideMsg = false; }
         else if (!law.hideMsg && simNow - law.lastSeen > 1.5) { law.hideMsg = true; flash("OUT OF SIGHT — STAY HIDDEN", "#ffd38a", 1.6); }
         if (!law.seen && simNow - law.lastSeen > 5 + law.stars * 2.5) {
-          law.stars = 0;
+          law.stars = 0; law.heat = 0;
           flash("EVADED", "#9fe870", 2);
         }
       }
@@ -3958,6 +4135,135 @@ export default function DriftDistrict() {
       for (let i = 0; i < 4; i++)
         spawnP(player.pos.x + rr2(-0.4, 0.4), 0.15, player.pos.z + rr2(-0.4, 0.4), rr2(-1.2, 1.2), rr2(0.2, 0.8), rr2(-1.2, 1.2), rr2(0.12, 0.24), 0.5, 0xb9a184);
     }
+    // a helicopter that got wrecked or abandoned far away comes back to its pad
+    function updateHelipads(dt) {
+      for (const pad of HELIPADS) {
+        const v = pad.v;
+        if (v === car && session.mode !== "foot") continue;
+        const away = Math.hypot(v.pos.x - pad.x, v.pos.z - pad.z) > 25;
+        const youFar = Math.hypot(player.pos.x - v.pos.x, player.pos.z - v.pos.z) > 90 && Math.hypot(player.pos.x - pad.x, player.pos.z - pad.z) > 70;
+        if ((v.wreck && v.burnT > 20) || (away && youFar && !v.airborne)) heliToPad(v);
+      }
+    }
+    function heliToPad(v) {
+      const pad = HELIPADS.find((o) => o.v === v);
+      if (!pad) return;
+      repairVehicle(v);
+      v.pos.set(pad.x, 0, pad.z); v.vel.set(0, 0, 0); v.vy = 0; v.heading = pad.h; v.spool = 0; v.airborne = false;
+      v.pitch = 0; v.roll = 0; v.body.rotation.set(0, 0, 0);
+      v.group.position.copy(v.pos); v.group.rotation.y = v.heading;
+      if (car === v && session.mode === "foot") { car = ownCar; attachHeadlights(ownCar); }
+    }
+    function heliBail() {
+      const v = car;
+      scene.attach(player.rig.g);
+      player.attached = false; player.seat = 0; player.lean = 0; player.reach = 0;
+      player.seq = { phase: "idle", t: 0 };
+      session.mode = "foot";
+      vLocalToWorld(v, v.doors[0].side * (v.halfW + 0.9), v.doors[0].hingeZ - 0.4, player.pos);
+      player.pos.y = v.pos.y + 0.6;
+      player.heading = v.heading; player.tilt = 0; player.vel.set(0, 0, 0);
+      player.air = { vx: v.vel.x * 0.8, vz: v.vel.z * 0.8, vy: Math.min(v.vy, 0) + 1.5, chute: false, t: 0, hbPrev: true, openT: 0 };
+      v.doors[0].target = 0;
+      flash("SPACE — OPEN PARACHUTE", "#9fe8ff", 2.4);
+    }
+    // parachute canopy (shared look for you and friends)
+    function makeChute(col) {
+      const g = new THREE.Group();
+      const m = new THREE.MeshStandardMaterial({ color: col, roughness: 0.65, side: THREE.DoubleSide });
+      const canopy = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2.6), m);
+      canopy.scale.set(3.4, 1.15, 2.4); canopy.position.y = 3.6; canopy.castShadow = true;
+      g.add(canopy);
+      const stripe = new THREE.Mesh(new THREE.SphereGeometry(1.01, 18, 8, -0.35, 0.7, 0, Math.PI / 2.6),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.65, side: THREE.DoubleSide }));
+      stripe.scale.copy(canopy.scale); stripe.position.copy(canopy.position);
+      g.add(stripe);
+      const lineMat = new THREE.MeshBasicMaterial({ color: 0x222226 });
+      for (const [x, z] of [[-2.9, -0.9], [2.9, -0.9], [-2.9, 0.9], [2.9, 0.9]]) {
+        const a = new THREE.Vector3(x, 3.55, z), b = new THREE.Vector3(Math.sign(x) * 0.2, 1.55, 0);
+        const L = a.distanceTo(b);
+        const ln = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, L, 4), lineMat);
+        ln.position.copy(a).add(b).multiplyScalar(0.5);
+        ln.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), a.clone().sub(b).normalize());
+        g.add(ln);
+      }
+      g.visible = false;
+      scene.add(g);
+      return g;
+    }
+    const myChute = makeChute(0xff4fd8);
+    let chuteFold = 0;
+    function updateAir(dt) {
+      const a = player.air;
+      a.t += dt;
+      const cyaw = Math.atan2(player.pos.x - camState.pos.x, player.pos.z - camState.pos.z);
+      const ix = (keys.r ? 1 : 0) - (keys.l ? 1 : 0), iz = (keys.f ? 1 : 0) - (keys.b ? 1 : 0);
+      let dx = 0, dz = 0;
+      if (ix || iz) {
+        const c = Math.cos(cyaw), sn = Math.sin(cyaw);
+        dx = sn * iz - c * ix; dz = c * iz + sn * ix;
+        const L = Math.hypot(dx, dz); dx /= L; dz /= L;
+        let dh = Math.atan2(dx, dz) - player.heading;
+        while (dh > Math.PI) dh -= Math.PI * 2;
+        while (dh < -Math.PI) dh += Math.PI * 2;
+        player.heading += dh * Math.min(1, (a.chute ? 2.5 : 4) * dt);
+      }
+      const above = player.pos.y - landHeightAt(player.pos.x, player.pos.z, player.pos.y);
+      // SPACE pulls the cord (it also opens by itself if you leave it late)
+      if (!a.chute && !a.noChute && ((keys.hb && !a.hbPrev) || (above < 28 && a.t > 0.8 && a.vy < -10))) {
+        a.chute = true; a.openT = 0; myChute.visible = true; chuteFold = 0;
+      }
+      a.hbPrev = keys.hb;
+      if (a.chute) {
+        a.openT += dt;
+        a.vy += (-4.2 - a.vy) * Math.min(1, 2.8 * dt);
+        const fx = Math.sin(player.heading) * 3.5, fz = Math.cos(player.heading) * 3.5;   // the canopy glides forward
+        a.vx += (dx * 6 + fx - a.vx) * Math.min(1, 1.4 * dt);
+        a.vz += (dz * 6 + fz - a.vz) * Math.min(1, 1.4 * dt);
+      } else {
+        a.vy = Math.max(-50, a.vy - 9.8 * dt);
+        a.vx += (dx * 10 - a.vx) * Math.min(1, 0.7 * dt);
+        a.vz += (dz * 10 - a.vz) * Math.min(1, 0.7 * dt);
+      }
+      player.pos.x += a.vx * dt; player.pos.z += a.vz * dt; player.pos.y += a.vy * dt;
+      for (const c of nearColliders(player.pos.x, player.pos.z, 1)) if (c.h > player.pos.y + 0.3) circlePush(player.pos, null, c, 0.35, 0);
+      player.pos.x = THREE.MathUtils.clamp(player.pos.x, -WALL, WALL);
+      player.pos.z = THREE.MathUtils.clamp(player.pos.z, -WALL, WALL);
+      player.vel.set(a.vx, 0, a.vz);
+      player.animSpeed = 0;
+      player.tilt += ((a.chute || a.t < 0.35 ? 0 : 1.05) - player.tilt) * Math.min(1, 4 * dt);   // belly-down in freefall
+      const g = landHeightAt(player.pos.x, player.pos.z, player.pos.y);
+      if (player.pos.y <= g) {
+        const impact = -a.vy;
+        player.pos.y = g; player.air = null; player.tilt = 0;
+        if (a.chute) chuteFold = 0.001;
+        if (impact > 13) knockPlayer(a.vx, a.vz, impact * 1.05, 2.2);   // no parachute from height hurts (or worse)
+      }
+    }
+    function poseAir(ch) {
+      const r = ch.rig, a = player.air;
+      const setA = (arm, fore, x, z, e) => { arm.rotation.set(x, 0, z); fore.rotation.set(e, 0, 0); };
+      if (a.chute) {   // hands up on the toggles, legs hanging
+        setA(r.armL, r.foreL, -2.6, -0.35, -0.7); setA(r.armR, r.foreR, -2.6, 0.35, -0.7);
+        r.legL.rotation.x = 0.12; r.legR.rotation.x = -0.05;
+      } else {        // spread out, belly to the ground
+        setA(r.armL, r.foreL, -0.35, -1.3, -0.5); setA(r.armR, r.foreR, -0.35, 1.3, -0.5);
+        r.legL.rotation.x = 0.3; r.legR.rotation.x = 0.3;
+      }
+    }
+    function updateChute(dt) {
+      if (player.air && player.air.chute) {
+        const k = Math.min(1, player.air.openT / 0.5);
+        myChute.scale.set(0.2 + 0.8 * k, 0.4 + 0.6 * k, 0.2 + 0.8 * k);
+        myChute.position.copy(player.pos);
+        myChute.rotation.set(0, player.heading, 0);
+      } else if (chuteFold > 0) {   // collapses after you land
+        chuteFold += dt;
+        myChute.position.y -= dt * 1.6;
+        myChute.scale.y = Math.max(0.05, 1 - chuteFold);
+        if (chuteFold > 1.4) { chuteFold = 0; myChute.visible = false; }
+      } else myChute.visible = false;
+    }
     function bailOff(v) {
       if (session.mode !== "drive" || car !== v) return;
       scene.attach(player.rig.g);
@@ -4126,7 +4432,7 @@ export default function DriftDistrict() {
     const pl = {
       hp: 100, armor: 0, hurtT: 9, flash: 0, wi: WI.pistol, cool: 0, reloadT: 0, aimT: 0, recoil: 0,
       // you start with fists and a loaded pistol in hand
-      inv: Object.fromEntries(WEAPONS.map((w) => [w.id, { owned: w.id === "fists" || w.id === "pistol", mag: w.id === "pistol" ? 12 : 0, res: w.id === "pistol" ? 60 : 0 }])),
+      inv: Object.fromEntries(WEAPONS.map((w) => [w.id, { owned: w.id !== "revolver" && w.id !== "sniper", mag: 0, res: 0 }])),
       lock: null, lockHold: 0, lockGone: 0, manualT: 0, hitMark: 0,
       atk: null, atkId: 0, combo: 0, comboT: 0, queued: false, block: false, guardT: 0,
       dodgeT: 0, dodgeCD: 0, dvx: 0, dvz: 0, hbPrev: false,
@@ -4134,7 +4440,13 @@ export default function DriftDistrict() {
     };
     const mouse = { x: 0, y: 0, l: false, r: false, in: false };
     let camYaw = 0, hitStop = 0, lastBrawlAtk = -9, combatCam = 0;
+    // mouse-look camera (click the game to capture the mouse; Esc releases it)
+    let camPitch = 0.05, carCamOff = 0, lastMouseLook = -9, mouseLocked = false, unlockQuiet = false, wheelVec = { x: 0, y: 0 };
+    const mouseLook = () => mouseLocked && cfgRef.current.mouseCam;
     const curW = () => WEAPONS[pl.wi];
+    // starting kit: bat, pistol, SMG, rifle and shotgun with plenty of ammo (revolver + sniper are out in the city)
+    const START_AMMO = { pistol: 120, smg: 210, rifle: 180, shotgun: 36 };
+    for (const w of WEAPONS) if (START_AMMO[w.id]) { pl.inv[w.id].mag = w.mag; pl.inv[w.id].res = START_AMMO[w.id]; }
 
     // ---- weapon models (built along the forearm: barrel toward local -y, top of the gun toward +z)
     const gunMat = new THREE.MeshStandardMaterial({ color: 0x1b1d22, metalness: 0.7, roughness: 0.35 });
@@ -4186,7 +4498,9 @@ export default function DriftDistrict() {
     scene.add(trLines);
     const trLife = new Float32Array(TRACERS);
     let trHead = 0;
-    function addTracer(a, b) {
+    function addTracer(a, b, fromNet) {
+      if (!fromNet && online() && netShots.length < 60)
+        netShots.push(Math.round(a.x * 10) / 10, Math.round(a.y * 10) / 10, Math.round(a.z * 10) / 10, Math.round(b.x * 10) / 10, Math.round(b.y * 10) / 10, Math.round(b.z * 10) / 10);
       const k = trHead; trHead = (trHead + 1) % TRACERS;
       // only the leading third of the path, like a real streak
       trPos.set([a.x + (b.x - a.x) * 0.55, a.y + (b.y - a.y) * 0.55, a.z + (b.z - a.z) * 0.55, b.x, b.y, b.z], k * 6);
@@ -4260,10 +4574,15 @@ export default function DriftDistrict() {
         const t = personHit(o, d, player.pos, player.down > 0);
         if (t < best) { best = t; kind = "player"; obj = player; }
       }
-      for (const v of vehicles) {
+      for (const v of remoteVehs.length ? vehicles.concat(remoteVehs) : vehicles) {
         if (v === skipVeh) continue;
-        const t = rayBox(o, d, v.pos.x, v.pos.z, v.heading, v.halfW, v.pos.y, v.pos.y + v.bodyY + (v.isBike ? 0.5 : 0.95), v.halfL);
+        const t = rayBox(o, d, v.pos.x, v.pos.z, v.heading, v.halfW, v.pos.y, v.pos.y + v.bodyY + (v.isBike ? 0.5 : v.isHeli ? 1.6 : 0.95), v.halfL);
         if (t < best) { best = t; kind = "veh"; obj = v; }
+      }
+      for (const p of remoteTargets) {
+        if (Math.abs(p.pos.x - o.x) > maxD || Math.abs(p.pos.z - o.z) > maxD) continue;
+        const t = personHit(o, d, p.pos, p.state === "down");
+        if (t < best) { best = t; kind = "ped"; obj = p; }
       }
       for (const tr of traffic) {
         if (tr.mode === "off") continue;
@@ -4307,12 +4626,18 @@ export default function DriftDistrict() {
     // ---- reactions
     function provoke(p) {
       if (p.seat > 0 || p.worker || p.state === "down" || p.state === "getup") return;
-      if (p.cop) { if (law.stars > 0) p.state = "cop"; return; }
+      if (p.cop) { p.angry = true; if (law.stars > 0) p.state = "cop"; return; }
       p.mad = 12;
       if (p.fighter) { if (p.state !== "fight") { p.state = "fight"; p.fightT = 0; p.fs = "approach"; } }
       else scarePed(p, p.pos.x - player.pos.x, p.pos.z - player.pos.z, rr2(4, 7));
     }
     function hitPed(p, dmg, dx, dz, byPlayer) {
+      if (p.remote) {   // one of a friend's officers: their game takes the hit
+        netDirect(p.peer.id, { k: "cophit", i: p.idx, d: Math.round(dmg), dx: Math.round(dx * 100) / 100, dz: Math.round(dz * 100) / 100 });
+        for (let i = 0; i < 3; i++) spawnP(p.pos.x, 1.2, p.pos.z, dx * 2 + rr2(-1, 1), rr2(0.5, 1.8), dz * 2 + rr2(-1, 1), rr2(0.08, 0.16), 0.35, 0x7a1414);
+        if (byPlayer) crime("ramcop", true);   // you attacked an officer right in front of them
+        return;
+      }
       if (p.state === "down" && p.ko) return;
       p.hp -= dmg;
       p.flinch = 0.25;
@@ -4332,7 +4657,7 @@ export default function DriftDistrict() {
       if (h.kind === "ped") hitPed(h.obj, dmg, dir.x, dir.z, byPlayer);
       else if (h.kind === "player") playerHurt(dmg, h.point.x, h.point.z);
       else if (h.kind === "veh") {
-        damageVehicle(h.obj, dmg * 0.08, h.point.x, h.point.z);
+        damageVehicle(h.obj, dmg * 0.04, h.point.x, h.point.z);
         spawnP(h.point.x, h.point.y, h.point.z, rr2(-2, 2), rr2(1, 3), rr2(-2, 2), 0.08, 0.2, 0xffd07a);
         if (byPlayer && h.obj.kind === "police") crime("ramcop");
       } else if (h.kind === "traffic") {
@@ -4362,6 +4687,7 @@ export default function DriftDistrict() {
     function targetables() {
       const out = [];
       for (const p of peds) if (p.seat === 0 && !(p.state === "down" && p.ko)) out.push({ pos: p.pos, ped: p });
+      for (const p of remoteTargets) if (p.state !== "down") out.push({ pos: p.pos, ped: p });
       return out;
     }
     // lock-on: the target nearest the cursor on screen (or nearest ahead for keyboard play)
@@ -4413,7 +4739,7 @@ export default function DriftDistrict() {
       } else { camera.getWorldDirection(_cf); _cf.y = 0; _cf.normalize(); }
       const minCos = melee ? 0.15 : onFoot ? 0.5 : 0.05;
       let best = null, bs = 1e9;
-      for (const p of peds) {
+      for (const p of remoteTargets.length ? peds.concat(remoteTargets) : peds) {
         if (!canTarget(p)) continue;
         const dx = p.pos.x - from.x, dz = p.pos.z - from.z, d = Math.hypot(dx, dz);
         if (d > range || d < 0.3) continue;
@@ -4432,10 +4758,16 @@ export default function DriftDistrict() {
       const w = curW();
       const kind = w.id === "bat" ? "bat" : COMBO[pl.comboT > 0 ? pl.combo % COMBO.length : 0];
       pl.combo = pl.comboT > 0 ? pl.combo + 1 : 1;
-      pl.atk = { kind, t: 0, done: false, target: findAuto(4.5, true), id: ++pl.atkId };
+      pl.atk = { kind, t: 0, done: false, target: cfgRef.current.autoAim ? findAuto(4.5, true) : null, id: ++pl.atkId };
       pl.queued = false; pl.guardT = 5; pl.block = false;
     }
     function meleeHit(p, a, dx, dz) {
+      if (p.remote) {
+        netDirect(p.peer.id, { k: "cophit", i: p.idx, d: a.dmg, dx: Math.round(dx * 100) / 100, dz: Math.round(dz * 100) / 100, kb: a.kb, kn: a.knock, r: a.react });
+        pl.hitMark = 0.15; hitStop = 0.05; camShake = Math.max(camShake, 0.05);
+        crime("ramcop", true);
+        return;
+      }
       // facing you with a high guard: the punch lands on the gloves
       const fx = Math.sin(p.heading), fz = Math.cos(p.heading);
       const blocked = p.fs === "block" && -(dx * fx + dz * fz) > 0.4;
@@ -4477,6 +4809,7 @@ export default function DriftDistrict() {
       };
       if (pl.atk.target) tryP(pl.atk.target.ped);
       if (!victim) for (const p of peds) tryP(p);
+      if (!victim) for (const p of remoteTargets) tryP(p);
       if (!victim) return;
       const dx = victim.pos.x - player.pos.x, dz = victim.pos.z - player.pos.z, d = Math.hypot(dx, dz) || 1;
       meleeHit(victim, a, dx / d, dz / d);
@@ -4586,7 +4919,7 @@ export default function DriftDistrict() {
       addTracer(_o, h.point);
       if (h.kind === "player") playerHurt(dmg, p.pos.x, p.pos.z);
       else if (h.kind === "veh" && h.obj === car && session.mode !== "foot") {
-        damageVehicle(car, dmg * 0.15, h.point.x, h.point.z);
+        damageVehicle(car, dmg * 0.07, h.point.x, h.point.z);
         if (!car.isBike) playerHurt(dmg * 0.12, p.pos.x, p.pos.z);     // glass and doors stop most of it
         else playerHurt(dmg * 0.8, p.pos.x, p.pos.z);                   // nothing between you and them on a bike
       } else applyHit(h, dmg, _d, false);
@@ -4667,10 +5000,10 @@ export default function DriftDistrict() {
     function copShoot(p, d, dt) {
       p.cool = (p.cool || 0) - dt;
       const tgt = session.mode === "foot" ? player.pos : car.pos;
-      if (p.cool <= 0 && d < 40 && hasLOS(p.pos, tgt)) {
-        p.cool = rr2(0.9, 1.5);
+      if (p.cool <= 0 && d < 35 && hasLOS(p.pos, tgt)) {
+        p.cool = rr2(1.4, 2.3);
         const mv = session.mode === "foot" ? player.vel.length() : car.vel.length();
-        npcFire(p, 6, THREE.MathUtils.clamp(0.48 - d * 0.01 - mv * 0.035, 0.08, 0.5));   // moving targets are hard to hit
+        npcFire(p, 4, THREE.MathUtils.clamp(0.32 - d * 0.009 - mv * 0.04, 0.05, 0.32));   // moving targets are hard to hit
         p.shootT = 0.4;
       }
     }
@@ -4765,7 +5098,7 @@ export default function DriftDistrict() {
     function openWheel() {
       if (wheelOpen || overlayT > 0 || !(session.mode === "foot" || session.mode === "drive")) return;
       wheelOpen = true; mouse.l = false; keys.atk = false;
-      wheelSel.current = pl.wi;
+      wheelSel.current = pl.wi; wheelVec.x = 0; wheelVec.y = 0;
       setWheel(wheelState());
     }
     function closeWheel(pick) {
@@ -4808,7 +5141,7 @@ export default function DriftDistrict() {
         pl.dodgeT = 0.38; pl.dodgeCD = 0.7; pl.atk = null; pl.guardT = Math.max(pl.guardT, 2);
       }
       pl.hbPrev = keys.hb;
-      const canAct = overlayT <= 0 && !wheelOpen && (onFoot ? player.down <= 0 && pl.dodgeT <= 0.1 : session.mode === "drive" && !w.melee);
+      const canAct = overlayT <= 0 && !wheelOpen && (onFoot ? player.down <= 0 && pl.dodgeT <= 0.1 && !player.air : session.mode === "drive" && !w.melee && !car.isHeli);
       // stay in a fighting stance while someone is squaring up to you
       if (onFoot && w.melee) for (const p of peds)
         if (p.state === "fight" && !p.armed && Math.abs(p.pos.x - player.pos.x) < 6 && Math.abs(p.pos.z - player.pos.z) < 6) { pl.guardT = Math.max(pl.guardT, 1); break; }
@@ -4828,10 +5161,15 @@ export default function DriftDistrict() {
           if (!canTarget(lp) || Math.hypot(lp.pos.x - from.x, lp.pos.z - from.z) > w.range * 1.2) { pl.lock = null; pl.lockGone = 0.22; pl.threatOnly = true; }
         }
         pl.lockGone -= dt; pl.manualT -= dt; pl.lockHold -= dt;
-        if (manual && mouse.in && pl.manualT <= 0) { pl.manualT = 0.2; const m = findLock(true); if (m) pl.lock = m; }
-        if ((wantFire || manual) && !pl.lock && pl.lockGone <= 0) pl.lock = findAuto(Math.min(w.range, 75), false, pl.threatOnly);
+        const auto = cfgRef.current.autoAim;
+        if (!auto) pl.lock = null;   // free aim: bullets go where the crosshair points
+        else {
+          if (manual && mouse.in && pl.manualT <= 0 && !mouseLocked) { pl.manualT = 0.2; const m = findLock(true); if (m) pl.lock = m; }
+          if ((wantFire || manual) && !pl.lock && pl.lockGone <= 0) pl.lock = findAuto(Math.min(w.range, 75), false, pl.threatOnly);
+        }
         if (wantFire || manual) pl.lockHold = 1.2;
         if (pl.lockHold <= 0) pl.lock = null;
+        if (!auto) pl.lockHold = 0;
         if (onFoot && (wantFire || manual || pl.lock)) pl.aimT = 0.6;
         if (wantFire && pl.cool <= 0) {
           pl.cool = 1 / w.rate;
@@ -5170,6 +5508,24 @@ export default function DriftDistrict() {
 
     const _vp = new THREE.Matrix4(), _prevVP = new THREE.Matrix4(), _sunP = new THREE.Vector3(), _camF = new THREE.Vector3();
     let havePrev = false, gfxTime = 0;
+    // character tab: swing the camera round to show you off (front, then the print on your back)
+    let previewT = 0;
+    const blockedAt = (x, z, y) => nearColliders(x, z, 0.5).some((c) => x > c.x0 - 0.3 && x < c.x1 + 0.3 && z > c.z0 - 0.3 && z < c.z1 + 0.3 && c.h > y);
+    function previewCam(dt) {
+      previewT += dt;
+      const a = player.heading + Math.sin(previewT * 0.45) * 2.4;
+      const sx = Math.sin(a), sz = Math.cos(a);
+      let dist = 3.4;   // pull in if a wall is in the way
+      for (let d = 0.6; d <= 3.4; d += 0.2) if (blockedAt(player.pos.x + sx * d, player.pos.z + sz * d, player.pos.y + 1.4)) { dist = Math.max(1.3, d - 0.4); break; }
+      _camF.set(player.pos.x + sx * dist, player.pos.y + 1.45, player.pos.z + sz * dist);
+      camState.pos.lerp(_camF, 1 - Math.exp(-4 * dt));
+      // aim a little to the side so you stand in the open half of the screen, beside the menu
+      const rx = -sz, rz = sx;
+      camState.look.set(player.pos.x + rx * dist * 0.42, player.pos.y + 1.05, player.pos.z + rz * dist * 0.42);
+      camera.position.copy(camState.pos);
+      camera.lookAt(camState.look);
+      camera.fov = 45; camera.updateProjectionMatrix();
+    }
     let shadowMode = "normal";
     function applyShadows(m) {
       if (m === shadowMode) return;
@@ -5185,6 +5541,9 @@ export default function DriftDistrict() {
       gfxTime += dt;
       // settings from the pause menu
       const S = cfgRef.current;
+      if (!S.mouseCam && mouseLocked) { unlockQuiet = true; document.exitPointerLock(); }
+      if (lookRef.current !== appliedLook) { appliedLook = lookRef.current; applyLook(player.rig, appliedLook); }
+      if (menuTabRef.current === "character" && session.mode === "foot") previewCam(dt);
       const wantUltra = S.quality === "ultra" && gfx.supported;
       if (wantUltra !== gfx.ultra) setUltra(wantUltra);
       applyShadows(S.shadows);
@@ -5340,12 +5699,14 @@ export default function DriftDistrict() {
       resetCar: () => resetCar(),
       releaseInputs: () => { for (const k in keys) keys[k] = false; mouse.l = mouse.r = false; timeFast = false; if (wheelOpen) closeWheel(); },
       selectWeapon: (i) => selectWeapon(i),
+      unlockMouse: () => { if (mouseLocked) { unlockQuiet = true; document.exitPointerLock(); } },
       closeWheel: (i) => closeWheel(i),
     };
     if (!gfx.supported) setCfg((c) => ({ ...c, quality: "classic" }));
     // test builds only (TEST_HOOKS=1 npm run build): lets automated tests inspect the game
     if (typeof __TEST_HOOKS__ !== "undefined" && __TEST_HOOKS__) {
-      window.__dd = { net, traffic, getTod: () => tod, getRain: () => rainOn, player, car: () => car, session, isGuest };
+      window.__dd = { net, traffic, getTod: () => tod, getRain: () => rainOn, player, car: () => car, session, isGuest,
+        law, peds, vehicles, remoteTargets, remoteVehs, hitPed, setStars: (n) => { law.stars = n; law.heat = STAR_HEAT[n]; law.lastSeen = simNow; } };
     }
 
     /* =====================================================================
@@ -5358,6 +5719,7 @@ export default function DriftDistrict() {
        ===================================================================== */
     function netSend(o) { if (net.ws && net.ws.readyState === 1) net.ws.send(JSON.stringify(o)); }
     function netEvent(k, o = {}) { if (isGuest()) netSend({ t: "e", k, ...o }); }
+    function netDirect(to, o) { if (online()) netSend({ t: "d", to, ...o }); }
     function netUI() {
       setNetInfo({
         state: net.state, room: net.room, id: net.id, host: net.host, err: net.err, name: net.name,
@@ -5396,6 +5758,7 @@ export default function DriftDistrict() {
       net.peers.set(id, {
         id, name, rig, gun, gunIdx: -1, tag: makeNameTag(name), st: null, rt: 0,
         x: 0, y: 0, z: 0, h: 0, walkT: 0, veh: null, vehKey: "", vx: 0, vz: 0, vh: 0, vy: 0, seen: false,
+        copCars: new Map(), copPeds: new Map(), chute: null,
       });
     }
     function disposeGroup(g) {
@@ -5409,6 +5772,9 @@ export default function DriftDistrict() {
       disposeGroup(p.rig.g);
       scene.remove(p.tag); p.tag.material.map.dispose(); p.tag.material.dispose();
       if (p.veh) disposeVehicle(p.veh);
+      for (const c of p.copCars.values()) disposeVehicle(c.v);
+      for (const c of p.copPeds.values()) disposeGroup(c.rig.g);
+      if (p.chute) disposeGroup(p.chute);
       net.peers.delete(id);
     }
     function clearPeers() { for (const id of [...net.peers.keys()]) removePeer(id); }
@@ -5472,6 +5838,7 @@ export default function DriftDistrict() {
         case "s": peerState(m); break;
         case "w": if (isGuest() && m.f === net.host) applyWorld(m); break;
         case "e": if (!isGuest()) hostEvent(m); break;
+        case "d": directMsg(m); break;
         default: break;
       }
     }
@@ -5490,6 +5857,23 @@ export default function DriftDistrict() {
       if (!quiet && online()) flash("YOU'RE NOW HOSTING THE CITY", "#9fe8ff", 2);
     }
 
+    // ---- a friend hit one of MY officers / police cars
+    function directMsg(m) {
+      if (m.k === "cophit") {
+        const p = peds[m.i];
+        if (!p || !p.cop || p.seat > 0) return;
+        const wasAngry = p.angry;
+        if (m.kb) {   // a punch / bat
+          p.hp -= m.d; p.react = 0.42; p.reactKind = m.r || "head"; p.kbx = m.dx * m.kb; p.kbz = m.dz * m.kb;
+          if (p.hp <= 0) { knockPed(p, m.dx * 6, m.dz * 6, 14); p.ko = true; p.koT = 0; }
+          else if (Math.random() < (m.kn || 0)) knockPed(p, m.dx * m.kb * 1.5, m.dz * m.kb * 1.5, 7);
+        } else hitPed(p, m.d, m.dx, m.dz, false);
+        p.angry = wasAngry;   // they don't blame you for your friend
+      } else if (m.k === "copcar") {
+        const v = vehicles.find((o) => o.netId === m.n);
+        if (v) damageVehicle(v, m.d, v.pos.x, v.pos.z);
+      }
+    }
     // ---- my state -> everyone
     const r2 = (v) => Math.round(v * 100) / 100;
     function sendState() {
@@ -5499,7 +5883,28 @@ export default function DriftDistrict() {
         p: [r2(player.pos.x), r2(player.pos.y), r2(player.pos.z)], h: r2(player.heading), sp: r2(player.animSpeed),
         w: pl.wi, a: !curW().melee && pl.aimT > 0 ? 1 : 0, g: curW().melee && (pl.guardT > 0 || pl.block) ? 1 : 0,
         bl: pl.block ? 1 : 0, ak: pl.atk ? pl.atk.kind : 0, at: pl.atk ? r2(pl.atk.t) : 0, tl: r2(player.tilt || 0),
+        ai: player.air ? (player.air.chute ? 2 : 1) : 0,
       };
+      // my look every couple of seconds (and whenever it changes)
+      net.lookT = (net.lookT || 0) - 1 / 12;
+      const L = lookRef.current;
+      if (net.lookT <= 0 || L !== net.lookSent) {
+        net.lookT = 2; net.lookSent = L;
+        m.lk = [L.skin, L.hair, L.top, L.bot, L.shoe, L.style, L.shades ? 1 : 0, L.back];
+      }
+      // my police: friends see them and can fight them
+      const cc = [], cp = [];
+      for (const v of vehicles) {
+        if (v.kind !== "police" || v.remote || v === car || !v.ai) continue;
+        if (!v.netId) v.netId = ++netCopId;
+        cc.push([v.netId, r2(v.pos.x), r2(v.pos.z), r2(v.heading), r2(v.vel.x), r2(v.vel.z), law.stars > 0 && v.ai.active ? 1 : 0, v.wreck ? 1 : 0]);
+      }
+      for (const p of peds)
+        if (p.cop && p.seat === 0 && cp.length < 14 && (p.state === "cop" || p.state === "down" || p.state === "getup"))
+          cp.push([p.idx, r2(p.pos.x), r2(p.pos.z), r2(p.heading), r2(p.animSpeed), p.shootT > 0 || law.stars >= 3 || p.angry ? 1 : 0, p.state === "down" ? 1 : 0]);
+      if (cc.length) m.cc = cc;
+      if (cp.length) m.cp = cp;
+      if (netShots.length) { m.sh = netShots.slice(); netShots.length = 0; }
       if (session.mode !== "foot" || car !== ownCar || drive) {
         m.v = {
           k: car.kind, ty: car.type ? TTYPES.indexOf(car.type) : -1, c: car.col,
@@ -5514,6 +5919,17 @@ export default function DriftDistrict() {
       if (!p) return;
       const first = !p.st;
       p.st = m; p.rt = performance.now() / 1000;
+      if (m.sh) for (let i = 0; i + 5 < m.sh.length; i += 6) {   // their gunfire
+        _shA.set(m.sh[i], m.sh[i + 1], m.sh[i + 2]); _shB.set(m.sh[i + 3], m.sh[i + 4], m.sh[i + 5]);
+        addTracer(_shA, _shB, true); muzzleFlash(_shA, false);
+      }
+      if (m.lk) {
+        const key = m.lk.join("|");
+        if (key !== p.lkKey) {
+          p.lkKey = key;
+          applyLook(p.rig, { skin: m.lk[0], hair: m.lk[1], top: m.lk[2], bot: m.lk[3], shoe: m.lk[4], style: m.lk[5], shades: !!m.lk[6], back: m.lk[7] });
+        }
+      }
       if (first) { p.x = m.p[0]; p.y = m.p[1]; p.z = m.p[2]; p.h = m.h; }
       if (m.v) {
         const key = `${m.v.k}:${m.v.ty}:${m.v.c}`;
@@ -5524,9 +5940,11 @@ export default function DriftDistrict() {
         }
       }
     }
+    const _shA = new THREE.Vector3(), _shB = new THREE.Vector3();
     function buildRemoteVehicle(d) {
       let v;
       if (d.k === "own") v = buildOwnCar();
+      else if (d.k === "heli") v = buildHeli(d.c);
       else if (d.k === "police") v = buildPolice();
       else if (d.k === "ems" || d.k === "fire") v = buildEmergency(d.k);
       else v = buildFromTraffic(TTYPES[d.ty] || TTYPES[0], d.c);
@@ -5630,7 +6048,7 @@ export default function DriftDistrict() {
       // your car vs their traffic: you bounce off, they get told about it
       for (const v of vehicles)
         for (const t of traffic) {
-          if (t.mode === "off" || Math.abs(t.pos.x - v.pos.x) > 8 || Math.abs(t.pos.z - v.pos.z) > 8) continue;
+          if (t.mode === "off" || v.pos.y > 2.5 || Math.abs(t.pos.x - v.pos.x) > 8 || Math.abs(t.pos.z - v.pos.z) > 8) continue;
           const h = pairHit(v.pos.x, v.pos.z, v.heading, v.half, t.pos.x, t.pos.z, t.heading, t.type.half, v.rad, t.type.rad);
           if (!h) continue;
           const relN = (v.vel.x - t.vel.x) * h.nx + (v.vel.z - t.vel.z) * h.nz;
@@ -5680,7 +6098,89 @@ export default function DriftDistrict() {
 
     // ---- per frame: draw the other players, send mine
     const _peerA = [0, 0, 0, 0];
+    // bumping into a friend's (or their police) car: you bounce, people get knocked
+    function remoteVehContact(v, moving) {
+      if (session.mode === "drive" && !car.wreck && Math.abs(car.pos.x - v.pos.x) < 9 && Math.abs(car.pos.z - v.pos.z) < 9 && Math.abs(car.pos.y - v.pos.y) < 2) {
+        const h = pairHit(car.pos.x, car.pos.z, car.heading, car.half, v.pos.x, v.pos.z, v.heading, v.half, car.rad, v.rad);
+        if (h) {
+          const relN = (car.vel.x - v.vel.x) * h.nx + (car.vel.z - v.vel.z) * h.nz;
+          car.pos.x += h.nx * h.pen; car.pos.z += h.nz * h.pen;
+          if (relN < 0) {
+            car.vel.x -= relN * h.nx * 1.2; car.vel.z -= relN * h.nz * 1.2;
+            if (-relN > 3) damageVehicle(car, crashDmg(-relN) * 0.6, h.cx, h.cz);
+          }
+        }
+      }
+      if (moving && v.pos.y < 1.5 && v.vel.length() > 1) vehicleVsPeds(v.pos.x, v.pos.z, v.heading, v.halfW, v.halfL, v.vel, v);
+      if (moving && session.mode === "foot" && player.down <= 0 && v.vel.length() > 5 && Math.abs(v.pos.y - player.pos.y) < 1.5 &&
+        boxDist(player.pos.x, player.pos.z, v.pos.x, v.pos.z, v.heading, v.halfW, v.halfL) < 0.35) knockPlayer(v.vel.x, v.vel.z, v.vel.length());
+    }
+    const _seen = new Set();
+    function updateRemoteCops(p, s, dt, age, k) {
+      // police cars
+      _seen.clear();
+      for (const c of s.cc || []) {
+        const [id, x, z, h, vx, vz, on, wr] = c;
+        _seen.add(id);
+        let e = p.copCars.get(id);
+        if (!e) {
+          const v = buildRemoteVehicle({ k: "police" });
+          v.netId = id; v.peerId = p.id;
+          e = { v, x, z, h }; p.copCars.set(id, e);
+        }
+        const v = e.v, tx = x + vx * age, tz = z + vz * age;
+        if (Math.hypot(tx - e.x, tz - e.z) > 15) { e.x = tx; e.z = tz; e.h = h; }
+        e.x += (tx - e.x) * k; e.z += (tz - e.z) * k;
+        let dh = h - e.h;
+        while (dh > Math.PI) dh -= Math.PI * 2;
+        while (dh < -Math.PI) dh += Math.PI * 2;
+        e.h += dh * k;
+        v.pos.set(e.x, 0, e.z); v.heading = e.h; v.vel.set(vx, 0, vz); v.wreck = !!wr;
+        v.group.position.copy(v.pos); v.group.rotation.y = v.heading;
+        const ph = Math.sin(simNow * 13 + id) > 0;
+        if (v.lbR) v.lbR.color.setHex(0xff2030).multiplyScalar(on && ph ? 3.2 : 0.35);
+        if (v.lbB) v.lbB.color.setHex(0x2060ff).multiplyScalar(on && !ph ? 3.2 : 0.35);
+        for (const w of v.wheels) if (w.t) w.t.rotation.x += (Math.hypot(vx, vz) / (v.wr || 0.38)) * dt;
+        remoteVehs.push(v);
+        remoteVehContact(v, true);
+      }
+      for (const [id, e] of p.copCars) if (!_seen.has(id)) { disposeVehicle(e.v); p.copCars.delete(id); }
+      // officers on foot
+      _seen.clear();
+      for (const c of s.cp || []) {
+        const [i, x, z, h, sp, aim, down] = c;
+        _seen.add(i);
+        let e = p.copPeds.get(i);
+        if (!e) {
+          const rig = makeHuman({ skin: [0xd9a878, 0x8d5a3b, 0xe8bc96, 0x5c3a24][i % 4], hair: 0x111522, top: COP_LOOK.top, bottom: COP_LOOK.bot, shoe: 0x111111 });
+          const gun = buildWeapon(WEAPONS[WI.pistol], gunMat, woodMat); gun.position.y = -0.25; rig.foreL.add(gun);
+          e = { rig, gun, x, z, h, walkT: 0, tilt: 0, proxy: { pos: new THREE.Vector3(x, 0, z), seat: 0, state: "cop", cop: true, remote: true, peer: p, idx: i, ko: false, heading: h, mad: 0 } };
+          p.copPeds.set(i, e);
+        }
+        if (Math.hypot(x - e.x, z - e.z) > 6) { e.x = x; e.z = z; }
+        const vx = Math.sin(h) * sp, vz = Math.cos(h) * sp;
+        e.x += (x + vx * age - e.x) * k; e.z += (z + vz * age - e.z) * k;
+        let dh = h - e.h;
+        while (dh > Math.PI) dh -= Math.PI * 2;
+        while (dh < -Math.PI) dh += Math.PI * 2;
+        e.h += dh * k;
+        e.tilt += ((down ? -Math.PI / 2 : 0) - e.tilt) * Math.min(1, 8 * dt);
+        const r = e.rig;
+        r.g.position.set(e.x, down ? 0.13 : 0, e.z); r.g.rotation.set(e.tilt, e.h, 0, "YXZ");
+        e.walkT += sp * 3.1 * dt;
+        const amp = Math.min(sp / 4.6, 1) * 0.62, sw = Math.sin(e.walkT);
+        r.legL.rotation.x = sw * amp; r.legR.rotation.x = -sw * amp;
+        r.hips.position.y = 0.94 + Math.abs(Math.cos(e.walkT)) * 0.05 * amp;
+        if (aim && !down) { r.armL.rotation.set(-1.52, 0, 0.25); r.foreL.rotation.set(0, 0, 0); r.armR.rotation.set(-1.4, 0, -0.42); r.foreR.rotation.set(-0.12, 0, 0); }
+        else { r.armL.rotation.set(-sw * amp * 0.75 - (down ? 2.4 : 0), 0, 0.05); r.armR.rotation.set(sw * amp * 0.75 - (down ? 2.4 : 0), 0, -0.05); r.foreL.rotation.set(-0.25, 0, 0); r.foreR.rotation.set(-0.25, 0, 0); }
+        e.gun.visible = !!aim && !down;
+        e.proxy.pos.set(e.x, 0, e.z); e.proxy.heading = e.h; e.proxy.state = down ? "down" : "cop";
+        remoteTargets.push(e.proxy);
+      }
+      for (const [i, e] of p.copPeds) if (!_seen.has(i)) { disposeGroup(e.rig.g); p.copPeds.delete(i); }
+    }
     function netTick(dt, now) {
+      remoteTargets.length = 0; remoteVehs.length = 0;
       if (!online()) return;
       const myNow = performance.now() / 1000;
       for (const p of net.peers.values()) {
@@ -5704,21 +6204,12 @@ export default function DriftDistrict() {
           v.tailMat.emissiveIntensity = sv.wr ? 0 : sv.b ? 3.2 : 0.8;
           v.health = sv.hp; v.wreck = !!sv.wr;
           for (const w of v.wheels) if (w.t) w.t.rotation.x += (Math.hypot(sv.vx, sv.vz) / (v.wr || 0.38)) * dt;
-          // bumping into them: you get pushed, people get knocked
-          if (session.mode === "drive" && !car.wreck && Math.abs(car.pos.x - v.pos.x) < 9 && Math.abs(car.pos.z - v.pos.z) < 9) {
-            const h = pairHit(car.pos.x, car.pos.z, car.heading, car.half, v.pos.x, v.pos.z, v.heading, v.half, car.rad, v.rad);
-            if (h) {
-              const relN = (car.vel.x - v.vel.x) * h.nx + (car.vel.z - v.vel.z) * h.nz;
-              car.pos.x += h.nx * h.pen; car.pos.z += h.nz * h.pen;
-              if (relN < 0) {
-                car.vel.x -= relN * h.nx * 1.2; car.vel.z -= relN * h.nz * 1.2;
-                if (-relN > 3) damageVehicle(car, crashDmg(-relN) * 0.6, h.cx, h.cz);
-              }
-            }
+          if (v.isHeli) {   // rotors turn while they're flying (and wind down once parked)
+            v.spool = THREE.MathUtils.clamp((v.spool || 0) + (driving ? 0.5 : -0.25) * dt, 0, 1);
+            v.rotor.rotation.y += v.spool * 30 * dt; v.tailRotor.rotation.x += v.spool * 42 * dt;
           }
-          if (driving && v.vel.length() > 1) vehicleVsPeds(v.pos.x, v.pos.z, v.heading, v.halfW, v.halfL, v.vel, v);
-          if (driving && session.mode === "foot" && player.down <= 0 && v.vel.length() > 5 &&
-            boxDist(player.pos.x, player.pos.z, v.pos.x, v.pos.z, v.heading, v.halfW, v.halfL) < 0.35) knockPlayer(v.vel.x, v.vel.z, v.vel.length());
+          remoteVehs.push(v);
+          remoteVehContact(v, driving);
           vehicleFx(v, dt);
         }
         // them on foot
@@ -5733,12 +6224,21 @@ export default function DriftDistrict() {
           while (dh < -Math.PI) dh += Math.PI * 2;
           p.h += dh * k;
           posePeer(p, s, dt, age);
+          if (s.ai) {   // skydiving / parachuting
+            if (s.ai === 1) { r.g.rotation.set(1.05, p.h, 0, "YXZ"); r.armL.rotation.set(-0.35, 0, -1.3); r.armR.rotation.set(-0.35, 0, 1.3); }
+            else { r.armL.rotation.set(-2.6, 0, -0.35); r.armR.rotation.set(-2.6, 0, 0.35); r.foreL.rotation.set(-0.7, 0, 0); r.foreR.rotation.set(-0.7, 0, 0); }
+          }
           // shoulder to shoulder: don't walk through each other
           if (session.mode === "foot") {
             const dx = player.pos.x - p.x, dz = player.pos.z - p.z, d = Math.hypot(dx, dz);
             if (d < 0.6 && d > 1e-4) { player.pos.x = p.x + (dx / d) * 0.6; player.pos.z = p.z + (dz / d) * 0.6; }
           }
         }
+        if (s.ai === 2 && r.g.visible) {
+          if (!p.chute) p.chute = makeChute(0x2ee6d0);
+          p.chute.visible = true; p.chute.position.set(p.x, p.y, p.z); p.chute.rotation.set(0, p.h, 0);
+        } else if (p.chute) p.chute.visible = false;
+        updateRemoteCops(p, s, dt, age, k);
         // name tag over their head (or their car)
         if (driving && p.veh) p.tag.position.set(p.veh.pos.x, p.veh.pos.y + p.veh.bodyY + 1.9, p.veh.pos.z);
         else p.tag.position.set(p.x, p.y + 2.35, p.z);
@@ -5809,6 +6309,11 @@ export default function DriftDistrict() {
       g.fillRect((HALF - bcen(9) - 5) * MS, (HALF - bcen(7) - 5) * MS, 10 * MS, 10 * MS);
       g.fillStyle = "#2ee6d0";
       g.fillRect((HALF - (-18) - 5) * MS, (HALF - (-115) - 5) * MS, 10 * MS, 10 * MS);
+      g.font = "bold 13px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+      for (const pad of HELIPADS) {
+        g.fillStyle = "#ffd38a"; g.beginPath(); g.arc((HALF - pad.x) * MS, (HALF - pad.z) * MS, 6, 0, Math.PI * 2); g.fill();
+        g.fillStyle = "#191430"; g.fillText("H", (HALF - pad.x) * MS, (HALF - pad.z) * MS + 1);
+      }
       g.fillStyle = "rgba(20,20,32,0.55)";
       for (const b of buildings)
         g.fillRect((HALF - b.x - b.w / 2) * MS, (HALF - b.z - b.d / 2) * MS, b.w * MS, b.d * MS);
@@ -5847,7 +6352,8 @@ export default function DriftDistrict() {
               const t = v ? null : nearestTraffic(2.6);
               if (v) startEnter(v);
               else if (t) startJack(t);
-            } else if (session.mode === "drive" && overlayT <= 0 && car.vel.length() < (car.health <= 0 ? 14 : 3.5)) startExit();
+            } else if (session.mode === "drive" && overlayT <= 0 && car.isHeli && car.pos.y - landHeightAt(car.pos.x, car.pos.z, car.pos.y) > 2.5) heliBail();
+            else if (session.mode === "drive" && overlayT <= 0 && car.vel.length() < (car.health <= 0 ? 14 : 3.5)) startExit();
           }
           break;
         case "KeyT": if (!e.repeat) { timeFast = true; netEvent("fast", { v: true }); } break;
@@ -5884,17 +6390,50 @@ export default function DriftDistrict() {
     window.addEventListener("keyup", onKeyUp);
     // mouse: aim with the cursor, LMB fire / punch, RMB lock-on + over-the-shoulder
     const onMouseMove = (e) => {
+      if (mouseLocked) {   // captured mouse: movement turns the camera, the crosshair stays centred
+        mouse.x = mount.clientWidth / 2; mouse.y = mount.clientHeight * 0.44; mouse.in = true;
+        if (wheelOpen) {   // steering the weapon wheel without a cursor
+          wheelVec.x += e.movementX; wheelVec.y += e.movementY;
+          const L = Math.hypot(wheelVec.x, wheelVec.y);
+          if (L > 160) { wheelVec.x *= 160 / L; wheelVec.y *= 160 / L; }
+          if (L > 35) {
+            let a = Math.atan2(wheelVec.x, -wheelVec.y); if (a < 0) a += Math.PI * 2;
+            const i = Math.round(a / ((Math.PI * 2) / WEAPONS.length)) % WEAPONS.length;
+            if (pl.inv[WEAPONS[i].id].owned && wheelSel.current !== i) { wheelSel.current = i; setWheel((w) => (w ? { ...w, hi: i } : w)); }
+          }
+          return;
+        }
+        if (!cfgRef.current.mouseCam || menuOpenRef.current) return;
+        const k = 0.0023 * cfgRef.current.sens;
+        if (session.mode === "foot") camYaw -= e.movementX * k;
+        else carCamOff -= e.movementX * k;
+        camPitch = THREE.MathUtils.clamp(camPitch + e.movementY * k * 0.8, -0.4, 0.85);
+        lastMouseLook = performance.now() / 1000;
+        return;
+      }
       const r = mount.getBoundingClientRect();
       mouse.x = e.clientX - r.left; mouse.y = e.clientY - r.top; mouse.in = true;
     };
+    const onLockChange = () => {
+      const was = mouseLocked;
+      mouseLocked = document.pointerLockElement === mount;
+      if (was && !mouseLocked) {
+        mouse.l = false; mouse.r = false;
+        if (!unlockQuiet && !menuOpenRef.current && !wheelOpen) menuCtl.current.open();   // Esc while playing = pause menu
+      }
+      unlockQuiet = false;
+    };
+    document.addEventListener("pointerlockchange", onLockChange);
+
     const onMouseDown = (e) => {
       if (!startedFlag) { startedFlag = true; setStarted(true); }
       if (menuOpenRef.current) return;
+      if (cfgRef.current.mouseCam && !mouseLocked && mount.requestPointerLock) { try { mount.requestPointerLock(); } catch (er) { /* not allowed here */ } }
       if (e.button === 0) mouse.l = true;
       if (e.button === 2) mouse.r = true;
     };
     const onMouseUp = (e) => { if (e.button === 0) mouse.l = false; if (e.button === 2) mouse.r = false; };
-    const onMouseLeave = () => { mouse.in = false; mouse.l = false; mouse.r = false; };
+    const onMouseLeave = () => { if (mouseLocked) return; mouse.in = false; mouse.l = false; mouse.r = false; };
     const onCtx = (e) => e.preventDefault();
     const onWheel = (e) => {   // scroll to change weapon
       if (menuOpenRef.current || wheelOpen) return;
@@ -5919,6 +6458,51 @@ export default function DriftDistrict() {
 
     // one vehicle's physics + presentation. `inp` is the player's keys, the police AI,
     // or null (nobody driving: brakes on, still collides so traffic can shunt it).
+    function simHeli(v, dt, inp) {
+      const pilot = !!inp && !v.wreck && v.health > 0;
+      v.spool = THREE.MathUtils.clamp(v.spool + (pilot ? 0.5 : -0.22) * dt, 0, 1);
+      const sp = v.spool, lift = sp > 0.6;
+      const fx = Math.sin(v.heading), fz = Math.cos(v.heading);
+      let thr = 0, yaw = 0, climb = 0;
+      if (pilot) { thr = (inp.f ? 1 : 0) - (inp.b ? 1 : 0); yaw = inp.steer; climb = (inp.hb ? 1 : 0) - (inp.nitro ? 1 : 0); }
+      let g = landHeightAt(v.pos.x, v.pos.z, v.pos.y);
+      const grounded = v.pos.y <= g + 0.05;
+      if (lift && (!grounded || climb > 0)) v.heading += yaw * 1.55 * dt;
+      if (!grounded) {
+        v.vel.x += fx * thr * 15 * dt; v.vel.z += fz * thr * 15 * dt;
+        const drag = Math.exp(-0.55 * dt); v.vel.x *= drag; v.vel.z *= drag;
+        const hs = Math.hypot(v.vel.x, v.vel.z);
+        if (hs > v.spec.maxSpd) { v.vel.x *= v.spec.maxSpd / hs; v.vel.z *= v.spec.maxSpd / hs; }
+      } else { const f = Math.exp(-5 * dt); v.vel.x *= f; v.vel.z *= f; }
+      if (lift) v.vy += ((climb > 0 ? 9 : climb < 0 ? -8 : 0) - v.vy) * Math.min(1, 2.2 * dt);
+      else v.vy -= 9.8 * (1 - sp * 0.8) * dt;            // no pilot / dying engine: it sinks, the rotor slows the fall
+      v.vy = THREE.MathUtils.clamp(v.vy, -32, 12);
+      if (v.pos.y > 170 && v.vy > 0) v.vy = 0;             // service ceiling
+      v.pos.x += v.vel.x * dt; v.pos.z += v.vel.z * dt; v.pos.y += v.vy * dt;
+      v.pos.x = THREE.MathUtils.clamp(v.pos.x, -HALF - 150, HALF + 150);
+      v.pos.z = THREE.MathUtils.clamp(v.pos.z, -HALF - 150, HALF + 150);
+      for (const c of nearColliders(v.pos.x, v.pos.z, 4)) {   // buildings: below the roofline you hit the walls
+        if (v.pos.y > c.h - 0.3) continue;
+        const hit = circlePush(v.pos, v.vel, c, 2.4, 0.3);
+        if (hit > 3) damageVehicle(v, (hit - 3) * 2.5, v.pos.x - _cnx * 2.4, v.pos.z - _cnz * 2.4);
+      }
+      g = landHeightAt(v.pos.x, v.pos.z, v.pos.y);
+      if (v.pos.y <= g) {
+        if (v.vy < -7) damageVehicle(v, (-v.vy - 7) * 5, v.pos.x, v.pos.z);   // a hard landing
+        v.pos.y = g; v.vy = Math.max(0, v.vy);
+      }
+      v.airborne = v.pos.y > g + 0.3;
+      const pitchT = v.airborne ? thr * 0.2 : 0, rollT = v.airborne ? yaw * -0.18 : 0;
+      v.pitch += (pitchT - v.pitch) * Math.min(1, 3 * dt);
+      v.roll += (rollT - v.roll) * Math.min(1, 3 * dt);
+      v.group.position.copy(v.pos); v.group.rotation.y = v.heading;
+      v.body.rotation.set(v.pitch, 0, v.roll);
+      v.rotor.rotation.y += sp * 30 * dt;
+      v.tailRotor.rotation.x += sp * 42 * dt;
+      if (sp > 0.5 && v.pos.y - g < 10 && Math.random() < dt * 25)   // rotor wash kicks up dust
+        spawnP(v.pos.x + rr2(-4, 4), g + 0.2, v.pos.z + rr2(-4, 4), rr2(-3, 3), rr2(0.2, 1), rr2(-3, 3), rr2(0.25, 0.5), 0.8, 0xb9a184, 0.6);
+      return false;
+    }
     function simVehicle(v, dt, inp) {
       const sp = v.spec;
       const steerTarget = inp ? inp.steer : 0;
@@ -6132,7 +6716,7 @@ export default function DriftDistrict() {
           else if (v.kind === "police" && v.ai && v.ai.active && v !== car) inp = policeInput(v, dt);
           else if ((v.kind === "ems" || v.kind === "fire") && v.ai && v.ai.active && v !== car) inp = serviceInput(v, dt);
         }
-        const dr = simVehicle(v, dt, inp);
+        const dr = v.isHeli ? simHeli(v, dt, inp) : simVehicle(v, dt, inp);
         if (v === car) drifting = dr;
         vehicleFx(v, dt);
       }
@@ -6140,7 +6724,7 @@ export default function DriftDistrict() {
       for (let a = 0; a < vehicles.length; a++)
         for (let b = a + 1; b < vehicles.length; b++) {
           const A = vehicles[a], B = vehicles[b];
-          if (Math.abs(A.pos.x - B.pos.x) > 8 || Math.abs(A.pos.z - B.pos.z) > 8) continue;
+          if (Math.abs(A.pos.x - B.pos.x) > 8 || Math.abs(A.pos.z - B.pos.z) > 8 || Math.abs(A.pos.y - B.pos.y) > 2) continue;
           const h = pairHit(A.pos.x, A.pos.z, A.heading, A.half, B.pos.x, B.pos.z, B.heading, B.half, A.rad, B.rad);
           if (!h) continue;
           const ma = A.spec.mass, mb = B.spec.mass;
@@ -6187,6 +6771,8 @@ export default function DriftDistrict() {
         player.animSpeed = 0; player.vel.set(0, 0, 0);
         pushWorld(player, 0.35);
         if (player.down <= 0) { player.down = 0; player.tilt = 0; }
+      } else if (session.mode === "foot" && player.air && overlayT <= 0) {
+        updateAir(dt);
       } else if (session.mode === "foot" && overlayT <= 0) {
         // player: camera-relative movement (GTA style)
         const cyaw = Math.atan2(player.pos.x - camState.pos.x, player.pos.z - camState.pos.z);
@@ -6209,8 +6795,10 @@ export default function DriftDistrict() {
             while (dh < -Math.PI) dh += Math.PI * 2;
             player.heading += dh * Math.min(1, 12 * dt);
           }
-          const gP = groundHeightAt(player.pos.x, player.pos.z);
+          const gP = landHeightAt(player.pos.x, player.pos.z, player.pos.y);
           if (gP - player.pos.y > 0.9) { player.pos.x = pX; player.pos.z = pZ; }
+          else if (player.pos.y - gP > 1.0)   // walked off a roof
+            player.air = { vx: player.vel.x, vz: player.vel.z, vy: 0, chute: false, t: 0.4, hbPrev: true, openT: 0, noChute: player.pos.y - gP < 25 };
           else player.pos.y = gP;
         }
         player.animSpeed = psp;
@@ -6223,7 +6811,7 @@ export default function DriftDistrict() {
         }
         // squared up with fists: keep facing the nearest brawler while blocking or between swings
         pl.lockFace = false; pl.faceTgt = null;
-        if (curW().melee && (pl.block || pl.guardT > 0) && !pl.atk) {
+        if (curW().melee && cfgRef.current.autoAim && (pl.block || pl.guardT > 0) && !pl.atk) {
           const t = findAuto(4, true);
           if (t && isThreat(t.ped)) {
             pl.lockFace = true; pl.faceTgt = t;
@@ -6281,7 +6869,8 @@ export default function DriftDistrict() {
         ch.rig.armL.rotation.y = 0; ch.rig.armR.rotation.y = 0;
         ch.rig.armL.rotation.z = 0.05; ch.rig.armR.rotation.z = -0.05;
         ch.rig.hips.rotation.y = 0; ch.rig.headG.rotation.y = 0; ch.rig.headG.rotation.z = 0;
-        if (ch === player && !ch.attached && !ch.tilt) posePlayer(ch);
+        if (ch === player && !ch.attached && !ch.tilt && !player.air) posePlayer(ch);
+        if (ch === player && player.air) poseAir(ch);
       }
       function posePlayer(ch) {
         const r = ch.rig, w = curW();
@@ -6327,7 +6916,9 @@ export default function DriftDistrict() {
         else if (session.mode === "foot") {
           if (nearestVehicle(2.8)) txt = "E — GET IN";
           else if (nearestTraffic(2.6)) txt = "E — STEAL CAR";
-        } else if (session.mode === "drive") {
+        } else if (session.mode === "foot" && player.air && !player.air.chute && !player.air.noChute) txt = "SPACE — OPEN PARACHUTE";
+        else if (session.mode === "drive" && car.isHeli && car.airborne) txt = car.health <= 0 ? "ON FIRE — E TO JUMP!" : "E — JUMP OUT (PARACHUTE)";
+        else if (session.mode === "drive") {
           if (!car.wreck && car.health <= 0) txt = "ENGINE ON FIRE — E TO BAIL OUT!";
           else if (car.vel.length() < 3.5) txt = "E — GET OUT";
         }
@@ -6343,6 +6934,8 @@ export default function DriftDistrict() {
       updateServices(dt);
       updateGarage(dt);
       updateCombat(dt);
+      updateChute(dt);
+      updateHelipads(dt);
       netTick(dt, now);
       // a hard knock throws you off your bike
       for (const v of vehicles) {
@@ -6354,7 +6947,7 @@ export default function DriftDistrict() {
       // get hit by anything moving fast while on foot and you go down
       if (session.mode === "foot" && player.down <= 0)
         for (const v of vehicles) {
-          if (v.vel.length() < 5) continue;
+          if (v.vel.length() < 5 || Math.abs(v.pos.y - player.pos.y) > 1.5) continue;
           if (boxDist(player.pos.x, player.pos.z, v.pos.x, v.pos.z, v.heading, v.halfW, v.halfL) < 0.35)
             knockPlayer(v.vel.x, v.vel.z, v.vel.length());
         }
@@ -6394,7 +6987,15 @@ export default function DriftDistrict() {
       const fpos = onFoot ? player.pos : car.pos;
       const fvel = onFoot ? player.vel : car.vel;
       // on foot the camera keeps its own yaw while you aim (no feedback spin), panning at screen edges
-      if (onFoot) {
+      const ml = mouseLook();
+      if (!onFoot && ml && performance.now() / 1000 - lastMouseLook > 1.3) {   // let go of the mouse: ease back behind the car
+        carCamOff *= Math.exp(-2.2 * dt);
+        camPitch += (0.05 - camPitch) * Math.min(1, 1.5 * dt);
+      }
+      while (carCamOff > Math.PI) carCamOff -= Math.PI * 2;
+      while (carCamOff < -Math.PI) carCamOff += Math.PI * 2;
+      if (!onFoot) { if (!ml) carCamOff = 0; camYaw = car.heading + carCamOff; }
+      if (onFoot && !ml) {
         if (pl.lock || pl.atk || pl.lockFace) {   // locked on: swing the camera round behind you, toward the target
           let dy = player.heading - camYaw;
           while (dy > Math.PI) dy -= Math.PI * 2;
@@ -6410,7 +7011,7 @@ export default function DriftDistrict() {
           camYaw += dy * Math.min(1, 6 * dt);
         }
       }
-      const fhead = onFoot ? camYaw : car.heading;
+      const fhead = onFoot ? camYaw : car.heading + carCamOff;
       fwd.set(Math.sin(fhead), 0, Math.cos(fhead));
       const speed01 = THREE.MathUtils.clamp(fvel.length() / 40, 0, 1);
       const fxK = cfgRef.current.speedFx ? 1 : 0;
@@ -6467,6 +7068,19 @@ export default function DriftDistrict() {
         dLook.copy(fpos).addScaledVector(fwd, 12); dLook.y = fpos.y + 1.45;
         dLook.x += -Math.cos(fhead) * 0.85; dLook.z += Math.sin(fhead) * 0.85;
         fovT = 50; posK = 12; lookK = 14;
+      }
+      if (onFoot && player.air && modeIdx === 0) {   // skydiving: pull back and up so the canopy doesn't fill the screen
+        const ch = player.air.chute;
+        dPos.copy(fpos).addScaledVector(fwd, ch ? -9 : -6.5);
+        dPos.y = fpos.y + (ch ? 5.2 : 3.2);
+        dLook.copy(fpos).addScaledVector(fwd, 3); dLook.y = fpos.y + (ch ? 1.6 : 0.4);
+        fovT = 62; posK = 6; lookK = 10;
+      }
+      if (ml && modeIdx === 0 && session.mode !== "garage") {   // mouse pitch: raise / lower the camera around you
+        const dist = onFoot ? 4.2 : car.spec.camD;
+        dPos.y += camPitch * dist * 0.9;
+        dLook.y += camPitch < 0 ? -camPitch * 5 : -camPitch * 0.6;
+        posK = Math.max(posK, onFoot ? 11 : 6.5); lookK = Math.max(lookK, 16);
       }
       if (session.mode === "garage") {   // showroom turntable while you shop
         orbitAng += dt * 0.3;
@@ -6574,12 +7188,13 @@ export default function DriftDistrict() {
         speedRef.current.textContent = Math.round(fvel.length() * (cfgRef.current.units === "mph" ? 2.23694 : 3.6));
       // context control hints (top-left), only rewritten when the situation changes
       if (hintRef.current) {
-        const hk = session.mode === "drive" ? (car.mods && car.mods.nitro ? "dn" : "d") : session.mode === "foot" ? (curW().melee ? "f" : "fg") : "x";
+        const hk = session.mode === "drive" ? (car.isHeli ? "h" : car.mods && car.mods.nitro ? "dn" : "d") : session.mode === "foot" ? (curW().melee ? "f" : "fg") : "x";
         if (hintRef.current.dataset.k !== hk) {
           hintRef.current.dataset.k = hk;
           const K = (k, t) => `<span style="white-space:nowrap"><span class="ddk">${k}</span>${t}</span>`;
           hintRef.current.innerHTML =
-            hk === "d" || hk === "dn" ? [K("SPACE", "drift"), hk === "dn" ? K("SHIFT", "nitro") : "", K("E", "get out"), K("C", "camera")].join("")
+            hk === "h" ? [K("W/S", "fly"), K("A/D", "turn"), K("SPACE", "up"), K("SHIFT", "down"), K("E", "jump out")].join("")
+            : hk === "d" || hk === "dn" ? [K("SPACE", "drift"), hk === "dn" ? K("SHIFT", "nitro") : "", K("E", "get out"), K("C", "camera")].join("")
             : hk === "fg" ? [K("LMB", "fire (auto-aim)"), K("RMB", "aim"), K("TAB", "weapons"), K("E", "get in")].join("")
             : hk === "f" ? [K("LMB", "combo"), K("RMB", "block"), K("SPACE", "dodge"), K("TAB", "weapons")].join("")
             : "";
@@ -6597,7 +7212,7 @@ export default function DriftDistrict() {
       }
       {
         const w = curW();
-        const gunUp = !w.melee && overlayT <= 0 && (session.mode === "foot" || session.mode === "drive");
+        const gunUp = !w.melee && overlayT <= 0 && ((session.mode === "foot" && !player.air) || (session.mode === "drive" && !car.isHeli));
         if (crossRef.current) {
           const ch = crossRef.current;
           let cx = mouse.x, cy = mouse.y, show = gunUp && mouse.in;
@@ -6677,6 +7292,8 @@ export default function DriftDistrict() {
       mount.removeEventListener("mouseleave", onMouseLeave);
       mount.removeEventListener("contextmenu", onCtx);
       mount.removeEventListener("wheel", onWheel);
+      document.removeEventListener("pointerlockchange", onLockChange);
+      if (document.pointerLockElement) document.exitPointerLock();
       envRT.dispose();
       pmrem.dispose();
       for (const t of [sceneRT, ...down, ...up, raysRT, ldrRT, aoRT, ...(cubes || [])]) if (t) t.dispose();
@@ -6955,7 +7572,7 @@ export default function DriftDistrict() {
       {menu && (
         <SettingsMenu cfg={cfg} setCfg={setCfg} tab={menu} setTab={(t) => { lastTab.current = t; setMenu(t); }}
           api={gameApi} info={info} setInfo={setInfo} onClose={closeMenu} glass={glassStyle} kbd={kbd}
-          net={netInfo} name={playerName} setName={setPlayerName} />
+          net={netInfo} name={playerName} setName={setPlayerName} look={look} setLook={setLook} />
       )}
 
       {/* invited via a room link: pick a name and jump in */}

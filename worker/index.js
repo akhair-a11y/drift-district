@@ -10,6 +10,7 @@
     client -> server  { t: "s", ... }  my player state   -> relayed to everyone else
                       { t: "w", ... }  world snapshot     -> relayed (accepted from the host only)
                       { t: "e", ... }  event for the host -> sent to the host only
+                      { t: "d", to }   direct message     -> sent to that one player
     server -> client  { t: "hello", id, host, peers }   on join
                       { t: "join", id, name } / { t: "leave", id, host }
   Relayed messages get the sender's id added as `f`.
@@ -76,6 +77,9 @@ export class Room {
     else if (m.t === "e") {
       const host = this.hostId();
       const target = this.players().find((p) => p.id === host);
+      if (target && target.ws !== ws) try { target.ws.send(JSON.stringify(m)); } catch { /* gone */ }
+    } else if (m.t === "d") {   // direct message to one player (e.g. "you hit one of your officers")
+      const target = this.players().find((p) => p.id === m.to);
       if (target && target.ws !== ws) try { target.ws.send(JSON.stringify(m)); } catch { /* gone */ }
     } else if (m.t === "ping") ws.send(JSON.stringify({ t: "pong", c: m.c }));
   }
