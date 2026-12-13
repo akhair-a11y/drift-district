@@ -5,7 +5,7 @@
   and an init() run in order at start-up. ARCHITECTURE.md maps every file.
 */
 import React, { useRef, useEffect, useState } from "react";
-import { MODES, PAINTS, RIMS, NEONS, hexCss, DEFAULT_CFG, DEFAULT_LOOK, LOOK_SWATCH, BIND_DEFS, weaponIcon, BIND_LABEL, DEFAULT_BINDS, keyLabel, buildRemap, CONTROLS, CODE_CHARS, newRoomCode, inviteLink, cleanName, inputStyle } from "./config.js";
+import { migrateCfg, MODES, PAINTS, RIMS, NEONS, hexCss, DEFAULT_CFG, DEFAULT_LOOK, LOOK_SWATCH, BIND_DEFS, weaponIcon, BIND_LABEL, DEFAULT_BINDS, keyLabel, buildRemap, CONTROLS, CODE_CHARS, newRoomCode, inviteLink, cleanName, inputStyle } from "./config.js";
 import { ui } from "./game/ctx.js";
 import { init as init00 } from "./game/00-scene.js";
 import { init as init01 } from "./game/01-city-layout.js";
@@ -52,6 +52,7 @@ import { GarageMenu } from "./ui/GarageMenu.jsx";
 import { WeaponWheel } from "./ui/WeaponWheel.jsx";
 import { CharacterPanel } from "./ui/CharacterPanel.jsx";
 import { SettingsMenu } from "./ui/SettingsMenu.jsx";
+import { RadioHud } from "./ui/RadioHud.jsx";
 
 export default function DriftDistrict() {
   const mountRef = useRef(null);
@@ -101,7 +102,7 @@ export default function DriftDistrict() {
     try {
       const sv = JSON.parse(window.localStorage.getItem("dd_cfg") || "null");
       if (sv && typeof sv === "object") {
-        if (!sv.ver || sv.ver < 2) { sv.autoAim = false; sv.ver = 2; }   // new default: free aim
+        migrateCfg(sv);                                                  // older saved settings (config.js)
         delete sv.timeFlow;                                              // the clock always starts running
         return { ...DEFAULT_CFG, ...sv };
       }
@@ -259,6 +260,9 @@ export default function DriftDistrict() {
           {[0, 1, 2, 3].map((k) => <span key={k} data-k={"t" + k} style={{ width: 12, height: 16, borderRadius: 3, background: "#9fe870", display: "inline-block" }} />)}
         </div>
       </div>
+
+      {/* car radio: station and song (stage 18.2) */}
+      <RadioHud cfg={cfg} glassStyle={glassStyle} />
 
       {/* speedometer */}
       <div style={{ ...glassStyle, position: "absolute", bottom: 20, right: 20, padding: "12px 20px 14px", textAlign: "right" }}>

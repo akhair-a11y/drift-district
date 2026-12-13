@@ -234,21 +234,27 @@ function stationList() { return STATIONS; }
 export function audioInfo() {
   const c = cfg(), st = STATIONS[((c.station | 0) % STATIONS.length + STATIONS.length) % STATIONS.length];
   const p = music && music.cur;
-  return { ready: !!A, station: st.name, genre: st.genre, playing: p ? p.station.name : null, title: p ? p.title : null, chase: !!(p && p.chase), stations: stationList() };
+  return { ready: !!A, station: st.name, genre: st.genre, radioOff: !!c.radioOff, playing: p ? p.station.name : null, title: p ? p.title : null, chase: !!(p && p.chase), stations: stationList() };
 }
+// N steps through the stations and then RADIO OFF (SHIFT + N backwards), like a car radio
 export function nextStation(dir = 1, announce = true) {
-  const c = cfg(), n = STATIONS.length, i = ((((c.station | 0) + dir) % n) + n) % n;
-  if (ui.setCfg) ui.setCfg((o) => ({ ...o, station: i }));
-  if (ui.cfgRef) ui.cfgRef.current = { ...ui.cfgRef.current, station: i };
+  const c = cfg(), n = STATIONS.length, at = c.radioOff ? n : (((c.station | 0) % n) + n) % n;
+  const k = (((at + dir) % (n + 1)) + n + 1) % (n + 1), off = k === n, i = off ? (((c.station | 0) % n) + n) % n : k;
+  if (ui.setCfg) ui.setCfg((o) => ({ ...o, station: i, radioOff: off }));
+  if (ui.cfgRef) ui.cfgRef.current = { ...ui.cfgRef.current, station: i, radioOff: off };
   if (A) oneShot(A.bus.ui, (A2, out, t) => S.sting(A2, out, t, "radio"), null, 0, 0);
-  if (announce) { music.announce = true; }
-  return i;
+  if (announce) {
+    if (off) { E.selfMsg = "RADIO OFF"; flash(E.selfMsg, "#ffd38a", 1.6); }
+    else music.announce = true;
+  }
+  return off ? -1 : i;
 }
 export function nextSong() { if (music && music.cur) music.skip = true; }
 function wantMusic() {
   const c = cfg(), mode = c.musicMode || "always";
   if (mode === "off") return null;
   if (music.chaseOn && c.chaseMusic !== false) return CHASE;
+  if (c.radioOff) return null;
   if (mode === "vehicle" && session.mode !== "drive") return null;
   return STATIONS[(((c.station | 0) % STATIONS.length) + STATIONS.length) % STATIONS.length];
 }

@@ -35,16 +35,22 @@ export function AudioPanel({ cfg, setCfg, head }) {
     <MRow title="Now playing" hint={info.title ? `${info.playing} · ${info.title}` : "Nothing"}>
       <div style={mSeg(false)} onClick={() => nextSong()}>NEXT SONG</div>
     </MRow>
-    <div style={{ fontSize: 11, opacity: 0.5, margin: "10px 0 6px" }}>Stations · in game press N for the next one (SHIFT + N: previous). Every song is composed by the game, so they never run out.</div>
+    <div style={{ fontSize: 11, opacity: 0.5, margin: "10px 0 6px" }}>Stations · in game press N for the next one, past the last one to turn the radio off (SHIFT + N: previous). Every song is composed by the game, so they never run out.</div>
     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 8 }}>
       {STATIONS.map((s, i) => (
-        <div key={s.id} onClick={() => set("station", i)} style={{ padding: "10px 12px", borderRadius: 10, cursor: "pointer",
-          background: st === i ? "linear-gradient(135deg,rgba(255,79,216,0.35),rgba(122,92,255,0.35))" : "rgba(255,255,255,0.06)",
-          border: st === i ? "1px solid rgba(255,140,230,0.8)" : "1px solid rgba(255,255,255,0.12)" }}>
+        <div key={s.id} onClick={() => setCfg((o) => ({ ...o, station: i, radioOff: false }))} style={{ padding: "10px 12px", borderRadius: 10, cursor: "pointer",
+          background: st === i && !cfg.radioOff ? "linear-gradient(135deg,rgba(255,79,216,0.35),rgba(122,92,255,0.35))" : "rgba(255,255,255,0.06)",
+          border: st === i && !cfg.radioOff ? "1px solid rgba(255,140,230,0.8)" : "1px solid rgba(255,255,255,0.12)" }}>
           <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 0.8 }}>{s.name}</div>
           <div style={{ fontSize: 11, opacity: 0.6, marginTop: 2 }}>{s.genre}</div>
         </div>
       ))}
+      <div onClick={() => set("radioOff", true)} style={{ padding: "10px 12px", borderRadius: 10, cursor: "pointer",
+        background: cfg.radioOff ? "linear-gradient(135deg,rgba(255,79,216,0.35),rgba(122,92,255,0.35))" : "rgba(255,255,255,0.06)",
+        border: cfg.radioOff ? "1px solid rgba(255,140,230,0.8)" : "1px solid rgba(255,255,255,0.12)" }}>
+        <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 0.8 }}>RADIO OFF</div>
+        <div style={{ fontSize: 11, opacity: 0.6, marginTop: 2 }}>Chase music still plays if it's on</div>
+      </div>
     </div>
 
     <div style={head}>OTHER</div>

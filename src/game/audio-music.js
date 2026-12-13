@@ -1,4 +1,4 @@
-// The soundtrack: six original radio stations whose songs are composed on the fly (seeded, so a song
+// The soundtrack: original radio stations whose songs are composed on the fly (seeded, so a song
 // always sounds the same for the same seed) and played with Web Audio synths. No recordings and no
 // copyrighted music: every chord, beat and melody comes from the rules below.
 // A "player" plays one song of one station into the music bus; the sound manager (37-audio.js) makes
@@ -110,12 +110,27 @@ const COMPOSERS = {
         ? [["chase", 16, "kick snare ghost hat bass pad arp"], ["chase2", 16, "kick snare ghost hat bass lead arp"], ["tension", 8, "hat bass pad arp"], ["chase3", 16, "kick snare ghost hat bass pad lead arp"]]
         : [["intro", 8, "pad hat"], ["drop", 16, "kick snare ghost hat bass pad"], ["break", 8, "pad lead"], ["drop", 16, "kick snare ghost hat bass lead"], ["outro", 4, "pad"]]) };
   },
+  // rock-inspired: driving drums with a crash on the ones, picked bass in eighths, distorted power chords
+  // (root + fifth + octave), palm-muted chugs in the verses, a singing lead guitar in the choruses
+  rock(seed) {
+    const r = rng(seed);
+    const prog = pick(r, [[0, 5, 3, 4], [0, 3, 4, 3], [0, 6, 5, 4], [0, 4, 5, 3], [5, 3, 0, 4]]);
+    return { bpm: Math.round(128 + r() * 24), swing: 0.5, root: 40 + Math.floor(r() * 5), scale: pick(r, [SCALE.minor, SCALE.dorian, SCALE.major]), prog, chordSize: 3,
+      kick: P(pick(r, ["x.....x.x.......", "x.......x.x.....", "x.....x...x....."])), snare: P("....x.......x..."), hat: P("x.x.x.x.x.x.x.x."), crash: true,
+      bass: "pick", chords: "guitar", chugPat: P(pick(r, ["x.x.x.x.x.x.x.x.", "xxx.xxx.xxx.xx.x", "x.xxx.xxx.xxx.x."])), arp: false, lead: "guitar", pump: 0, rev: 0.2, lp: 20000,
+      motif: motif(r, 32, 0.32, 7), leadOct: 2,
+      ...arrangement(r, [["intro", 4, "gtr crash"], ["verse", 8, "kick snare hat bass chug"], ["chorus", 8, "kick snare hat bass gtr lead crash"], ["verse", 8, "kick snare hat bass chug"],
+        ["bridge", 4, "kick snare bass gtr"], ["chorus", 8, "kick snare hat bass gtr lead crash"], ["outro", 4, "gtr crash"]]) };
+  },
 };
 export const STATIONS = [
-  { id: "neon", name: "NEON AVENUE FM", genre: "Synthwave", comp: "synthwave" },
+  // the owner's three stations first (stage 18.2), then the four from stage 7. cfg.station is an index into
+  // this list; DriftDistrict.jsx moves saved indexes from the old order (cfg ver 3)
+  { id: "neon", name: "DRIFT FM", genre: "Electronic & synthwave", comp: "synthwave" },
+  { id: "block", name: "DISTRICT BEATS", genre: "Hip-hop instrumentals", comp: "trap" },
+  { id: "over", name: "OVERDRIVE RADIO", genre: "Rock", comp: "rock" },
   { id: "tide", name: "LOW TIDE RADIO", genre: "Lo-fi beats", comp: "lofi" },
   { id: "pulse", name: "PULSE 124", genre: "House", comp: "house" },
-  { id: "block", name: "BLOCK 808", genre: "Hip-hop beats", comp: "trap" },
   { id: "after", name: "AFTERHOURS", genre: "Ambient chill", comp: "ambient" },
   { id: "red", name: "REDLINE", genre: "Drum & bass", comp: "dnb" },
 ];
@@ -168,6 +183,11 @@ const I = {
       sh.curve = SAT; o.frequency.setValueAtTime(f * 1.5, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.05);
       adsr(g.gain, t, 0.7 * v, 0.004, dur, 0.75, t + dur, 0.25);
       o.connect(sh); sh.connect(g); o.start(t); o.stop(t + dur + 0.4);
+    } else if (kind === "pick") {   // picked electric bass: a rounded saw with a bright pick attack
+      const b = lp(c, 700, 0.9), o = osc(c, "sawtooth", f), s = osc(c, "sine", f);
+      b.frequency.setValueAtTime(1800, t); b.frequency.setTargetAtTime(600, t, 0.04);
+      adsr(g.gain, t, 0.34 * v, 0.003, dur, 0.8, t + dur * 0.85, 0.05);
+      o.connect(b); b.connect(g); s.connect(g); o.start(t); s.start(t); o.stop(t + dur + 0.2); s.stop(t + dur + 0.2);
     } else if (kind === "reese") {
       const b = lp(c, 620, 1.2);
       for (const det of [-14, 14]) { const o = osc(c, "sawtooth", f, det); o.connect(b); o.start(t); o.stop(t + dur + 0.3); }
@@ -221,6 +241,18 @@ const I = {
     adsr(g.gain, t, 0.075 * v, 0.02, 0.2, 0.8, t + dur, 0.18);
     b.connect(g); g.connect(out);
   },
+  // a distorted guitar: two detuned saws per note through an overdrive, then a cabinet-like band
+  // (no fizz above ~4.5 kHz, no mud below ~90 Hz). mute = a short palm-muted chug
+  guitar(A, out, t, ms, dur, v, mute) {
+    const c = A.ctx, sh = c.createWaveShaper(), pre = g0(c, 2.2), cab = lp(c, mute ? 1800 : 4200, 0.9), hp = c.createBiquadFilter(), g = g0(c);
+    sh.curve = DRIVE; hp.type = "highpass"; hp.frequency.value = 90; hp.Q.value = 0.7;
+    const len = mute ? Math.min(dur, 0.16) : dur;
+    for (const m of ms) for (const det of [-7, 7]) { const o = osc(c, "sawtooth", mtof(m), det); o.connect(pre); o.start(t); o.stop(t + len + 0.4); }
+    pre.connect(sh); sh.connect(hp); hp.connect(cab);
+    adsr(g.gain, t, (mute ? 0.09 : 0.075) * v, 0.004, mute ? 0.08 : 0.6, mute ? 0 : 0.75, t + len, mute ? 0.05 : 0.25);
+    cab.connect(g); g.connect(out);
+  },
+  crash(A, out, t, v) { hit(A, out, t, "highpass", 5200, 1.1, 0.16 * v, 0.6); hit(A, out, t, "bandpass", 3400, 0.5, 0.06 * v, 0.7); },
   bell(A, out, t, m, dur, v) {
     const c = A.ctx, f = mtof(m), g = g0(c), o = osc(c, "sine", f), mod = osc(c, "sine", f * 3.01), mg = g0(c, f * 0.9);
     mod.connect(mg); mg.connect(o.frequency);
@@ -229,6 +261,7 @@ const I = {
     o.connect(g); g.connect(out); o.start(t); mod.start(t); o.stop(t + dur + 2); mod.stop(t + dur + 2);
   },
 };
+const DRIVE = (() => { const n = 512, a = new Float32Array(n); for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 2 - 1; a[i] = Math.tanh(4 * x) / Math.tanh(4); } return a; })();
 const SAT = (() => { const n = 256, a = new Float32Array(n); for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 2 - 1; a[i] = Math.tanh(2.2 * x) / Math.tanh(2.2); } return a; })();
 let crackleBuf = null;
 function crackle(ctx) {
@@ -290,6 +323,7 @@ function playStep(A, pl, bar, st, t, sd, drums, pump) {
     if (S.rolls && st % 4 === 3 && ((bar * 7 + st) % 5 === 0)) for (let k = 1; k < 3; k++) I.hat(A, drums, t + (sd * k) / 3, 0.5);
   }
   if (L.has("hat2") && S.hat2 && S.hat2[st]) I.hat(A, drums, t, S.hat2[st] * 0.8, false);
+  if (L.has("crash") && S.crash && st === 0 && (barIn === 0 || barIn % 4 === 0)) I.crash(A, drums, t, barIn === 0 ? 1 : 0.6);
   // ---- bass
   if (L.has("bass")) {
     const b = ch[0] - 12;
@@ -299,11 +333,18 @@ function playStep(A, pl, bar, st, t, sd, drums, pump) {
     else if (S.bass === "808" && S.kick[st]) I.bass(A, pump, t, b - (bar % 4 === 3 && st > 8 ? 2 : 0), sd * 5, "808", 1);
     else if (S.bass === "reese" && (st === 0 || st === 10)) I.bass(A, pump, t, b - 12 + 12, sd * (st === 0 ? 10 : 6), "reese", 1);
     else if (S.bass === "sub" && st === 0) I.bass(A, pump, t, b - 12, sd * 16, "sub", 1);
+    else if (S.bass === "pick" && st % 2 === 0) I.bass(A, pump, t, b, sd * 1.8, "pick", st % 4 === 0 ? 1 : 0.8);
   }
   // ---- chords
   if (st === 0 && L.has("pad")) I.pad(A, pump, t, ch, sd * 16 * (S.half ? 1 : 1), 1, S.chords === "pad" && S.lp < 5000 ? 900 : 1500);
   if (L.has("keys") && S.chords === "keys" && (st === 0 || (st === 7 && bar % 2) || (st === 10 && !(bar % 2)))) I.keys(A, pump, t, ch.map((x) => x + 12), sd * (st === 0 ? 6 : 3), st === 0 ? 1 : 0.7);
   if (L.has("stab") && S.stabPat && S.stabPat[st]) I.stab(A, pump, t, ch.map((x) => x + 12), 1);
+  // power chords: root, fifth, octave (a fifth stays a fifth in any scale here: degree +4)
+  if (S.chords === "guitar") {
+    const pr = [ch[0], root + deg(S.scale, chordDeg + 4), ch[0] + 12];
+    if (L.has("gtr") && (st === 0 || st === 6 || st === 10)) I.guitar(A, pump, t, pr, sd * (st === 0 ? 6 : 4), st === 0 ? 1 : 0.8, false);
+    if (L.has("chug") && S.chugPat[st]) I.guitar(A, pump, t, pr.slice(0, 2), sd, S.chugPat[st], true);
+  }
   // ---- arpeggio: up through the chord, two octaves
   if (L.has("arp") && S.arp && st % 1 === 0) {
     const seq = [0, 1, 2, 3, 2, 1];
@@ -315,7 +356,8 @@ function playStep(A, pl, bar, st, t, sd, drums, pump) {
     const n = S.motif[(bar % 2) * 16 + st];
     if (n) {
       const m = root + deg(S.scale, chordDeg + n.d) + 12 * (S.leadOct + (barIn >= sec.bars / 2 && sec.bars >= 8 && S.lead !== "bell" ? 0 : 0));
-      I[S.lead](A, pump, t, m, sd * n.len, 1);
+      if (S.lead === "guitar") I.guitar(A, pump, t, [m], sd * n.len, 0.7, false);
+      else I[S.lead](A, pump, t, m, sd * n.len, 1);
     }
   }
 }
