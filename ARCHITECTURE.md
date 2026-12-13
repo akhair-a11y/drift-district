@@ -104,6 +104,8 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+### Dec 13, 2026 (follow-up: helicopter doors on both sides)
+- **Get into a helicopter from either side, like a car**: `buildHeli` now has a door on each side (pilot's on the left, co-pilot's on the right, both dressed by `dressHeliDoor`, handle mirrored per side). `entryDoor` picks the nearer one for helicopters too; from the co-pilot's side you sit down and slide across to the pilot's seat (`doorSeat` mirrors the seat for that door). Getting out stays by the pilot's door, as in cars. Online sync needs no change (doors and the enter animation aren't synced). `check:bail` now runs the passenger-side entry on the helicopter too.
 ### Dec 13, 2026 (stage 12 part 5: motorcycles)
 - **New motorbike look** (`bikePanels` + the "bike" kit in `heavy-detail.js`): round tank and tapered tail (both still dent), a nose fairing with running-light strips and a tinted screen, an engine with cooling fins and a radiator, twin-spar frame, swingarm and shock, rider and pillion seats, exhaust headers and a silencer, clip-on bars, mirrors, footpegs, indicators, tail light bar, dash screen. Bike-sized lamps.
 - Traffic bikes use the same panels and kit (`HEAVY.bike` in `07-traffic.js`, with a `glass` part). Helicopters keep their stage 3 model.
