@@ -40,9 +40,26 @@ THE PHANTOM, THE VIPER and THE SURGEON).
      `f.top`, 1.25x damage).
    - `check:wrestle` sections 13 to 16: extras, a friend match run here (fake socket, fake peer), a mirrored match
      replaying the recorded snapshots, and watching a friend's match.
-   - Not done / limits: the NPCs don't climb turnbuckles themselves; the friend's kick-out bar is drawn from snapshots,
-     so it moves in small steps (the green zone is a bit wider for them to make up for the delay); only one match in the
-     ring at a time.
+   - Not done / limits: the NPCs don't climb turnbuckles themselves; only one match in the ring at a time.
+4. **Online fix (Dec 13, after his "the fight with an online player is really glitchy", "the player is far from me
+   and no actions going on", on two devices).** Restore point: the main commit before it (72cbbeb).
+   - The big one: `glide()` compared the drawn spot with the new hips, so once its slide offset passed ~0.9 m the
+     offset's own decay counted as a new jump and the body stayed drawn up to 2.5 m away for the rest of the match.
+     It now measures jumps against last frame's hips (`f.lhx/f.lhz`), threshold grows with the frame time, offset
+     capped at 1.6 m. (This also affected NPC matches, rarely.)
+   - Friend matches step on real time on both games (`stepArena`, `m.wall`; never less than the frame's dt), so a
+     slow computer stays in step. `catchUp()` steps a hidden tab when news arrives.
+   - The friend's own wrestler is predicted on their game (`ownStep`, `f.pred`): walking, punches and kicks start at
+     once (~17 ms at 60 fps instead of 200-300 ms); the snapshot corrects it. The host follows the friend's own position
+     (`wi.p` -> `m.bpos`, `followFriend`). The other wrestler is extrapolated from timed snapshots (`coast`, `m.rtt`).
+   - Quick presses are buffered (`takeRemoteIn`, `m.redge`), the kick-out press is kept (`m.rkp`) and judged with the
+     delay; the friend's kick-out bar runs locally; the host waits the round trip before the 3 on a friend
+     (`stepPin` `waitFriend`); the reversal window grows by the round trip.
+   - `WR_NET = 2`: ask/go/start carry `v`; two different game versions refuse with "BOTH RELOAD THE PAGE".
+   - Test: `npm run check:wrnet` (not in check:all; ~70 s, real time). It runs `worker/index.js`'s `Room` in Node,
+     starts two real game clients (`scripts/wrestle-net-client.mjs`) with lag/jitter/stalls injected, fights a scripted
+     match and compares both screens. Env: `LAT`, `JIT`, `SECS`, `FPS_HOST`, `FPS_FRIEND`, `DUMP=file.json`.
+     Passed at 70+50 ms, 160+140 ms, and 12 fps on either or both sides.
 
 ## How to test
-`npm run check:wrestle` (about 4 minutes). Scratch scripts used while tuning poses lived in `scripts/tmp/` (not committed).
+`npm run check:wrestle` (about 4 minutes), `npm run check:wrnet` for two real online clients (about 70 s). Scratch scripts used while tuning poses lived in `scripts/tmp/` (not committed).
