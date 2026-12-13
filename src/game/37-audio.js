@@ -17,6 +17,7 @@ import { car, vehicles } from "./04-vehicles.js";
 import { player, session } from "./05-player.js";
 import { traffic } from "./07-traffic.js";
 import { law } from "./11-wanted.js";
+import { race, rtNow } from "./26-race-core.js";
 import { helis } from "./13-police-heli-hq.js";
 import { flash, lastFate, overlayT } from "./14-law-loop.js";
 import { curW, pl } from "./18-combat-core.js";
@@ -91,6 +92,12 @@ function build() {
     const out = gain(0, B.veh), bp = filter("bandpass", 1100, 5, out), bp2 = filter("bandpass", 380, 1, out);
     loopNoise("white", bp); loopNoise("pink", gain(0.5, bp2));
     V.skid = { out, bp };
+  }
+  // your horn: two sawtooth notes a third apart through a nasal band-pass (held while the key is down)
+  {
+    const out = gain(0, B.veh), lp = filter("lowpass", 3200, 0.7, out), bp = filter("bandpass", 1200, 0.9, lp);
+    const o1 = oscN("sawtooth", 415, gain(0.5, bp)), o2 = oscN("sawtooth", 523, gain(0.5, bp));
+    V.horn = { out, o1, o2, kind: "" };
   }
   // helicopters: chopped noise (blade slap) + turbine whine; one for the nearest heli you can fly, one for the police heli
   const rotor = () => {
@@ -172,7 +179,7 @@ function pruneShots() {
 const lastT = {};
 function oneShot(bus, recipe, x, y, z, opts = {}) {
   if (!A || A.ctx.state === "closed") return false;
-  const { ref = 8, max = 160, vol: v = 1, gap = 0, key = null, args = [] } = opts;
+  const { ref = 8, max = 160, vol: v = 1, gap = 0, key = null, args = [], tag = null } = opts;
   const t = A.ctx.currentTime;
   if (key && gap && t - (lastT[key] ?? -9) < gap) return false;
   pruneShots();
@@ -185,6 +192,7 @@ function oneShot(bus, recipe, x, y, z, opts = {}) {
   if (pn.pan) pn.pan.value = at.pan;
   const dur = recipe(A, out, t + 0.005, ...args, at.far) || 1;
   stats.played++;
+  const tg = tag || key || recipe.name || "?"; stats.by[tg] = (stats.by[tg] || 0) + 1;
   shots.push([t + dur + 0.6, [out, pn, lp]]);
   return true;
 }
@@ -209,6 +217,15 @@ export function sfxRing(kind, x, y, z) {
   const bus = A && (kind === "cheer" || kind === "bell" || kind === "bell3" ? A.bus.sfx : A.bus.sfx);
   oneShot(bus, (A2, out, t, k) => S.ring(A2, out, t, k), x, y, z, { ref: kind === "cheer" || kind.startsWith("bell") ? 14 : 7, max: 120, key: "ring" + kind, gap: 0.05, args: [kind] });
 }
+// stage 18.1: bullet impacts (h.kind from rayHit), dry fire, race and activity stings
+const IMPACT = { wall: "wall", ground: "ground", veh: "metal", traffic: "metal", pheli: "metal", heli: "metal" };
+export function sfxImpact(kind, p) {
+  const k = IMPACT[kind];
+  if (!k || !p || !A) return;
+  oneShot(A.bus.sfx, (A2, out, t, kk, far) => S.impact(A2, out, t, kk, far), p.x, p.y, p.z, { ref: 3, max: 70, vol: 0.7, key: "imp", gap: 0.02, args: [k], tag: "impact:" + k });
+}
+export function sfxDryFire() { if (A) oneShot(A.bus.sfx, S.dryFire, null, 0, 0, { key: "dry", gap: 0.22 }); }
+export function sfxSting(kind) { if (A) oneShot(A.bus.ui, (A2, out, t, k) => S.sting(A2, out, t, k), null, 0, 0, { args: [kind], key: "st" + kind, gap: 0.3 }); }
 export function uiBeep(kind) { if (A) oneShot(A.bus.ui, (A2, out, t, k) => S.uiSound(A2, out, t, k), null, 0, 0, { args: [kind], key: "ui" + kind, gap: 0.03 }); }
 
 // ---------------- the soundtrack ----------------
@@ -248,7 +265,7 @@ function updateMusic(dt) {
     const p = makePlayer(A, A.bus.music, A.bus.musicRev, want, songN[want.id] * 7919 + want.id.length * 131, want === CHASE);
     p.fade(0.85, cur ? 1.5 : 2.5);
     music.cur = p;
-    if (music.announce) { music.announce = false; flash(want.name + " · " + p.title, "#ffd38a", 2.4); }
+    if (music.announce) { music.announce = false; E.selfMsg = want.name + " · " + p.title; flash(E.selfMsg, "#ffd38a", 2.4); }
   }
   // quieter in menus and on the WASTED / BUSTED screen
   const duck = (ui.menuOpenRef && ui.menuOpenRef.current) || overlayT > 0 ? 0.55 : 1;
@@ -442,6 +459,8 @@ function pollEvents(dt) {
     if (k !== E.walkK) oneShot(B.sfx, (A2, out, t, run, wt) => S.footstep(A2, out, t, run, wt), player.pos.x, player.pos.y, player.pos.z, { ref: 4, max: 40, args: [player.animSpeed > 4.5, rainOn ? wet ?? 1 : 0] });
     E.walkK = k;
   } else E.walkK = Math.floor((player.walkT || 0) / Math.PI);
+  // jumping (not falls or bail-outs: only a jump you made)
+  if (player.air && !E.wasAir && player.air.jump && player.air.vy > 3 && mode === "foot") oneShot(B.sfx, S.jump, player.pos.x, player.pos.y + 1, player.pos.z, { ref: 4, max: 30, tag: "jump" });
   // landing from a jump or fall
   if (player.air) E.airVy = player.air.vy || 0;
   else if (E.wasAir && mode === "foot") oneShot(B.sfx, (A2, out, t, h) => S.bodyThud(A2, out, t, h), player.pos.x, player.pos.y, player.pos.z, { ref: 4, max: 50, args: [clamp(-E.airVy / 15)] });
@@ -477,6 +496,62 @@ function pollEvents(dt) {
     if (pl.atk && pl.atk.id !== E.atkId) { E.atkId = pl.atk.id; oneShot(B.sfx, (A2, out, t, h) => S.swing(A2, out, t, h), player.pos.x, player.pos.y + 1, player.pos.z, { ref: 3, max: 30, args: [pl.atk.kind === "upper" || pl.atk.kind === "bat"] }); }
   }
 }
+// stage 18.1: horn, traffic honks, air brakes, thunder, race countdown and finish, on-screen messages
+function pollMore(dt) {
+  const B = A.bus;
+  // your horn
+  const H = voices.horn, drive = session.mode === "drive" && car && !car.isHeli && !car.wreck && overlayT <= 0;
+  const hk = drive ? voices.engine.cls : "";
+  if (hk && hk !== H.kind) { H.kind = hk; const [f1, f2] = S.hornNotes(hk); H.o1.frequency.value = f1; H.o2.frequency.value = f2; }
+  set(H.out.gain, drive && E.horn ? 0.3 : 0, 0.012);
+  // traffic that has been stuck behind something for a moment honks now and then
+  E.honkT -= dt;
+  if ((E.scanT -= dt) <= 0) {
+    E.scanT = 0.25;
+    for (const t of traffic || []) {
+      if (t.mode !== "ai") { t._honk = 0; continue; }
+      const w = t.waitT || 0;
+      if (w > 1.6 && !t._honk) {
+        t._honk = 1;
+        const d = Math.hypot(t.pos.x - L.x, t.pos.z - L.z);
+        if (d < 45 && E.honkT <= 0 && Math.random() < 0.55) {
+          E.honkT = 2.5;
+          const kind = t.type && /bus|truck|fire/i.test(t.type.name || "") ? "diesel" : "car";
+          oneShot(B.veh, (A2, out, tt, k, n) => S.horn(A2, out, tt, k, n), t.pos.x, 1, t.pos.z, { ref: 8, max: 90, args: [kind, Math.random() < 0.4 ? 2 : 1], tag: "honk" });
+        }
+      } else if (w < 0.2) t._honk = 0;
+    }
+  }
+  // a truck or bus coming to a stop lets its air brakes go
+  if (drive && voices.engine.cls === "diesel") {
+    const spd = car.vel.length();
+    if (E.brakeSpd > 4 && spd < 1.2 && playerInp.b) oneShot(B.veh, S.airBrake, car.pos.x, car.pos.y + 0.5, car.pos.z, { ref: 6, max: 60, key: "air", gap: 3 });
+    if (spd > 4) E.brakeSpd = spd; else if (spd < 1.2) E.brakeSpd = 0;
+  } else E.brakeSpd = 0;
+  // thunder in the rain, every half a minute or so, from a random side and distance
+  if (rainOn) {
+    if ((E.thunderT -= dt) <= 0) {
+      E.thunderT = 20 + Math.random() * 40;
+      const a = Math.random() * Math.PI * 2, r = 120 + Math.random() * 600;
+      oneShot(B.env, (A2, out, t, far) => S.thunder(A2, out, t, far), L.x + Math.sin(a) * r, 60, L.z + Math.cos(a) * r, { ref: 400, max: 2000, vol: 1.1, tag: "thunder" });
+    }
+  } else E.thunderT = 8 + Math.random() * 12;
+  // race: a beep on each count, a higher one on GO, a fanfare at the finish
+  const rp = race ? race.phase : null;
+  if (rp === "count" || rp === "run") {
+    const left = race.goAt != null && rtNow ? Math.ceil(race.goAt - rtNow()) : 9;
+    if (rp === "count" && left >= 1 && left <= 3 && left !== E.count) { E.count = left; uiBeep("count"); }
+    if (rp === "run" && E.racePhase === "count") uiBeep("go");
+  } else E.count = 0;
+  if (E.racePhase === "run" && (rp === "done" || rp === "post")) sfxSting(race.finishT ? "finish" : "lose");   // finished, or the race closed before you got there
+  E.racePhase = rp;
+  // a soft chime when an on-screen message appears (not for the radio's own station name)
+  const el = ui.msgRef && ui.msgRef.current, txt = el ? el.textContent : "";
+  if (txt !== E.msg) {
+    if (txt && el.style.opacity === "1" && txt !== E.selfMsg && !(rp === "count" || rp === "run")) oneShot(B.ui, (A2, out, t) => S.uiSound(A2, out, t, "notify"), null, 0, 0, { key: "notify", gap: 0.8 });
+    E.msg = txt;
+  }
+}
 export function updateAudio(dt) {
   if (!A || A.ctx.state === "closed") return;
   if (hiddenMute()) { if (A.ctx.state === "running") A.ctx.suspend(); return; }
@@ -495,6 +570,7 @@ export function updateAudio(dt) {
   set(A.bus.muffle.frequency, overlayT > 0 ? 700 : 20000, overlayT > 0 ? 0.15 : 0.5);
   if (!paused) {
     pollEvents(dt);
+    pollMore(dt);
     updateEngine(dt);
     updateRotors();
     updateSirens(now, dt);
@@ -509,9 +585,10 @@ export function updateAudio(dt) {
 function isTyping(t) { return t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable); }
 export function init() {
   A = null; voices = null; shots = [];
-  E = { mode: "foot", stars: 0, overlay: 0, reload: 0, wi: null, atkId: 0, walkK: 0, wasAir: false, airVy: 0, slams: 0, menu: false, map: false, unlocked: false };
+  E = { mode: "foot", stars: 0, overlay: 0, reload: 0, wi: null, atkId: 0, walkK: 0, wasAir: false, airVy: 0, slams: 0, menu: false, map: false, unlocked: false,
+    horn: false, honkT: 0, scanT: 0, brakeSpd: 0, thunderT: 12, count: 0, racePhase: null, msg: "", selfMsg: "" };
   music = { cur: null, chaseOn: false, calm: 0, skip: false, announce: false, duck: 1 };
-  stats = { played: 0, dropped: 0, frames: 0 };
+  stats = { played: 0, dropped: 0, frames: 0, by: {} };
   if (typeof window === "undefined" || !window.addEventListener) return;
   const unlock = () => { if (unlockAudio()) E.unlocked = true; };
   on(window, "pointerdown", (e) => {
@@ -526,10 +603,13 @@ export function init() {
   on(window, "keydown", (e) => {
     unlock();
     if (e.repeat || isTyping(e.target) || (ui.menuOpenRef && ui.menuOpenRef.current)) return;
-    const code = (remapEv ? remapEv(e) : e).code;
+    const code = ((remapEv ? remapEv(e) : e) || {}).code;
     if (code === "KeyN") nextStation(e.shiftKey ? -1 : 1);
+    if (code === "KeyH") E.horn = true;
   }, true);
-  if (typeof document !== "undefined" && document.addEventListener) on(document, "visibilitychange", () => { if (A && !hiddenMute() && E.unlocked) A.ctx.resume(); });
+  on(window, "keyup", (e) => { const code = ((remapEv ? remapEv(e) : e) || {}).code; if (code === "KeyH") E.horn = false; }, true);
+  on(window, "blur", () => { E.horn = false; });
+  if (typeof document !== "undefined" && document.addEventListener) on(document, "visibilitychange", () => { E.horn = false; if (A && !hiddenMute() && E.unlocked) A.ctx.resume(); });
 }
 export function stopAudio() {
   for (const [t, ev, fn, opt] of listeners) t.removeEventListener(ev, fn, opt);
@@ -543,10 +623,10 @@ export function audioDebug() {
   if (!A) return null;
   const g = (n) => n.gain.value, V = voices;
   return {
-    live: shots.length, stats: { ...stats }, master: g(A.bus.master), world: g(A.bus.world), music: g(A.bus.music), muffle: A.bus.muffle.frequency.value,
+    live: shots.length, stats: { ...stats, by: { ...stats.by } }, master: g(A.bus.master), world: g(A.bus.world), music: g(A.bus.music), muffle: A.bus.muffle.frequency.value,
     engine: g(V.engine.out), engineHz: V.engine.f, engineKind: V.engine.cls, gear: V.engine.gear, skid: g(V.skid.out),
     rotorA: g(V.rotorA.out), rotorB: g(V.rotorB.out), sirens: V.sirens.map((s) => g(s.out)), sirenKinds: V.sirens.map((s) => (s.v ? s.v.kind || "car" : null)), sirenGone: V.sirens.map((s) => !!s.v && !vehicles.includes(s.v) && !(remoteVehs || []).includes(s.v)), ai: V.ai.map((s) => g(s.out)),
-    rain: g(V.rain.out), wind: g(V.wind.out), traffic: g(V.traffic.out),
+    rain: g(V.rain.out), wind: g(V.wind.out), traffic: g(V.traffic.out), horn: g(V.horn.out), hornHz: V.horn.o1.frequency.value,
     song: music.cur ? { station: music.cur.station.id, title: music.cur.title, bar: music.cur.bar, chase: music.cur.chase } : null,
   };
 }

@@ -51,7 +51,7 @@ export const BIND_DEFS = [
   ["enter", "Enter / exit vehicle · jump out", "KeyE"], ["attack", "Fire / punch", "KeyF"], ["cycle", "Next weapon", "KeyQ"],
   ["wheel", "Weapon wheel (hold)", "Tab"], ["camera", "Camera view", "KeyV"], ["lookback", "Look behind (hold)", "KeyC"],
   ["freecam", "Free camera", "F2"], ["map", "Full map", "KeyM"], ["reset", "Reload (racing: back on track)", "KeyR"], ["time", "Fast-forward time (hold)", "KeyT"],
-  ["rain", "Toggle rain", "KeyY"], ["radio", "Next radio station (SHIFT: previous)", "KeyN"], ["graphics", "Graphics mode", "KeyG"], ["race", "Start / join a street race", "Enter"], ["quit", "Leave the race", "Backspace"],
+  ["rain", "Toggle rain", "KeyY"], ["radio", "Next radio station (SHIFT: previous)", "KeyN"], ["horn", "Horn (hold, in a car)", "KeyH"], ["graphics", "Graphics mode", "KeyG"], ["race", "Start / join a street race", "Enter"], ["quit", "Leave the race", "Backspace"],
 ];
 // little white silhouettes for the weapon HUD (64×26)
 export function weaponIcon(id) {
@@ -86,7 +86,7 @@ export function keyLabel(code) {
 }
 // pressed key -> the default key the game logic listens for ("" = that key now does nothing)
 export function buildRemap(binds) {
-  const map = new Map(), cur = new Set(Object.values(binds));
+  const map = new Map(), cur = new Set(BIND_DEFS.map(([id, , def]) => binds[id] || def));   // keys added after you saved yours keep their default
   for (const [id, , def] of BIND_DEFS) { const k = binds[id] || def; if (k !== def) map.set(k, def); }
   for (const [id, , def] of BIND_DEFS) if (!cur.has(def) && !map.has(def)) map.set(def, "");
   if (binds.shift !== "ShiftLeft" && !cur.has("ShiftRight")) map.set("ShiftRight", "");
@@ -126,6 +126,7 @@ export const CONTROLS = [
     ["RMB + LMB", "Drive-by: aim, then fire (with a gun out)"],
     [["reset"], "Reload your gun"],
     [["radio"], "Next radio station (SHIFT + it: previous). Volumes and stations: Settings → Audio"],
+    [["horn"], "Horn (hold)"],
   ]],
   ["Helicopter", [
     [["enter"], "Board at a helipad (H on the map, east of where you start)"],

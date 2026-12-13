@@ -15,7 +15,7 @@ import { knockPlayer } from "./16-onfoot-falls.js";
 import { WEAPONS, WI, _aimPt, _d, _o, addTracer, aimPoint, applyHit, buildWeapon, bulletHole, canTarget, curW, ejectCasing, findAuto, godOn, hw, lastBrawlAtk, mouse, muzzleFlash, pl, playerHurt, provoke, rayHit, set_hitStop, set_lastBrawlAtk, shotsHeard } from "./18-combat-core.js";
 import { netDirect } from "./23-online.js";
 import { riding } from "./25-passengers.js";
-import { sfxPunch } from "./37-audio.js";
+import { sfxDryFire, sfxImpact, sfxPunch } from "./37-audio.js";
 
 // state owned by this file
 export let pickups;
@@ -151,7 +151,7 @@ export function playerFire() {
   const w = curW(), inv = pl.inv[w.id];
   if (godOn()) inv.mag = w.mag + 1;   // never empty, never reloads
   if (pl.reloadT > 0) return;
-  if (inv.mag <= 0) { if (inv.res > 0) pl.reloadT = w.reload; return; }
+  if (inv.mag <= 0) { if (inv.res > 0) pl.reloadT = w.reload; else sfxDryFire(); return; }
   inv.mag--;
   const onFoot = session.mode === "foot";
   aimPoint(_aimPt);
@@ -199,6 +199,7 @@ export function playerFire() {
     addTracer(_o, h.point);
     applyHit(h, w.dmg, _d, true);
     if (h.kind === "wall" || h.kind === "ground") bulletHole(h, _d);
+    if (k === 0) sfxImpact(h.kind, h.point);
     if (h.kind === "ped" || h.kind === "veh" || h.kind === "traffic" || h.kind === "pheli") pl.hitMark = 0.12;
   }
   shotsHeard(_o.x, _o.z, true);
@@ -216,6 +217,7 @@ export function npcFire(p, dmg, accuracy) {
   muzzleFlash(_o, false);
   addTracer(_o, h.point);
   if (h.kind === "wall" || h.kind === "ground") bulletHole(h, _d);
+  sfxImpact(h.kind, h.point);
   if (h.kind === "player") playerHurt(dmg, p.pos.x, p.pos.z);
   else if (h.kind === "veh" && h.obj === car && session.mode !== "foot") {
     damageVehicle(car, dmg * 0.07, h.point.x, h.point.z);

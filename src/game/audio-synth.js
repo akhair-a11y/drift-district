@@ -199,6 +199,15 @@ export function sting(A, out, t, kind) {
     [523.3, 659.3, 784].forEach((f, i) => tone(A, out, t + i * 0.09, { f, type: "triangle", peak: 0.16, len: 0.35 }));
     return 0.8;
   }
+  if (kind === "finish") {   // finishing a race or activity: a short bright fanfare
+    [523.3, 659.3, 784, 1046.5].forEach((f, i) => tone(A, out, t + i * 0.1, { f, type: "triangle", peak: 0.15, len: i === 3 ? 0.9 : 0.25 }));
+    [523.3, 659.3, 784].forEach((f) => tone(A, out, t + 0.4, { f, type: "sine", peak: 0.06, len: 1.0, atk: 0.03 }));
+    return 1.6;
+  }
+  if (kind === "lose") {     // finished, but not first
+    [659.3, 587.3, 523.3].forEach((f, i) => tone(A, out, t + i * 0.14, { f, type: "triangle", peak: 0.13, len: 0.35 }));
+    return 1.0;
+  }
   if (kind === "radio") {   // tuning between stations
     burst(A, out, t, { type: "bandpass", f: rnd(800, 2400), f2: rnd(600, 3000), q: 2, peak: 0.25, len: 0.28, atk: 0.02 });
     return 0.45;
@@ -256,5 +265,78 @@ export function uiSound(A, out, t, kind) {
   }
   if (kind === "map") { burst(A, out, t, { kind: "pink", type: "bandpass", f: 1200, f2: 3000, q: 0.8, peak: 0.18, len: 0.18, atk: 0.04 }); return 0.3; }
   if (kind === "switch") { burst(A, out, t, { type: "bandpass", f: 2400, q: 5, peak: 0.3, len: 0.03 }); return 0.1; }
+  // race start lights: a beep per count, a higher longer one on GO
+  if (kind === "count") { tone(A, out, t, { f: 880, type: "triangle", peak: 0.22, len: 0.22 }); return 0.4; }
+  if (kind === "go") { tone(A, out, t, { f: 1760, type: "triangle", peak: 0.24, len: 0.6 }); tone(A, out, t, { f: 880, type: "sine", peak: 0.12, len: 0.6 }); return 0.9; }
+  // a soft two-note chime for on-screen messages
+  if (kind === "notify") { tone(A, out, t, { f: 987.8, type: "sine", peak: 0.07, len: 0.16 }); tone(A, out, t + 0.08, { f: 1318.5, type: "sine", peak: 0.06, len: 0.3 }); return 0.5; }
   return 0;
+}
+
+// ---------- stage 18.1: the gaps ----------
+// pulling the trigger on an empty gun
+export function dryFire(A, out, t) {
+  burst(A, out, t, { type: "bandpass", f: 3400, q: 6, peak: 0.35, len: 0.018 });
+  tone(A, out, t + 0.004, { f: 2100, type: "square", peak: 0.03, len: 0.02 });
+  return 0.1;
+}
+// where a bullet lands: chips off concrete (now and then a ricochet whine), a ping on metal, a thud in dirt
+export function impact(A, out, t, kind = "wall", far = 0) {
+  if (kind === "metal") {
+    burst(A, out, t, { type: "highpass", f: 2500, peak: 0.35, len: 0.03 });
+    tone(A, out, t, { f: rnd(1700, 2100), type: "triangle", peak: 0.07, len: 0.22 });
+    tone(A, out, t, { f: rnd(2600, 3100), type: "sine", peak: 0.04, len: 0.16 });
+    return 0.4;
+  }
+  if (kind === "ground") { burst(A, out, t, { kind: "pink", type: "lowpass", f: 900, peak: 0.35, len: 0.06 }); return 0.15; }
+  burst(A, out, t, { type: "bandpass", f: rnd(1800, 2800), q: 1.2, peak: 0.4, len: 0.05 });
+  if (Math.random() < 0.3 && far < 0.5) tone(A, out, t + 0.01, { f: rnd(2800, 3600), f2: rnd(1300, 1800), type: "sine", peak: 0.035, len: 0.3, glide: 0.3 });
+  return 0.4;
+}
+// a jump: cloth whoosh and a shoe scuff
+export function jump(A, out, t) {
+  burst(A, out, t, { kind: "pink", type: "bandpass", f: 500, f2: 1500, q: 0.8, peak: 0.16, len: 0.16, atk: 0.03 });
+  burst(A, out, t, { type: "bandpass", f: 2200, q: 1.5, peak: 0.12, len: 0.03 });
+  return 0.3;
+}
+// thunder: a crack when close, then a long rolling rumble with a few swells
+export function thunder(A, out, t, far = 0.5) {
+  const near = 1 - far;
+  if (near > 0.45) burst(A, out, t, { type: "highpass", f: 900, peak: 0.5 * near, len: 0.25 });
+  const s = noiseSrc(A, "brown"), lp = filt(A, "lowpass", 380 * (0.6 + near), 0.6), g = gainN(A);
+  lp.frequency.setTargetAtTime(90, t + 0.3, 1.4);
+  const len = rnd(4, 6.5), p = g.gain;
+  p.setValueAtTime(0.0001, t);
+  p.linearRampToValueAtTime(0.9, t + 0.08 + far * 0.4);
+  let at = t + 0.5;
+  for (let i = 0; i < 3; i++) { p.setTargetAtTime(rnd(0.25, 0.6), at, 0.25); at += rnd(0.5, 1.2); }
+  p.setTargetAtTime(0.0001, at, len / 5);
+  s.connect(lp); lp.connect(g); g.connect(out);
+  s.start(t, Math.random()); s.stop(at + len);
+  return at + len - t;
+}
+// a heavy vehicle's air brakes letting go
+export function airBrake(A, out, t) {
+  burst(A, out, t, { type: "highpass", f: 2800, peak: 0.28, len: 0.7, atk: 0.015 });
+  return 1.0;
+}
+// a traffic car's horn: two notes a third apart through a nasal filter
+const HORN = { car: [415, 523], sports: [466, 587], super: [494, 622], suv: [370, 466], van: [349, 440], diesel: [233, 294], bike: [587, 740] };
+export function hornNotes(kind) { return HORN[kind] || HORN.car; }
+export function horn(A, out, t, kind = "car", taps = 1) {
+  const [f1, f2] = hornNotes(kind), bp = filt(A, "bandpass", 1200, 0.9), lp = filt(A, "lowpass", 3200);
+  bp.connect(lp); lp.connect(out);
+  let at = t;
+  for (let i = 0; i < taps; i++) {
+    const len = taps > 1 ? 0.16 : rnd(0.35, 0.6);
+    for (const f of [f1, f2]) {
+      const o = A.ctx.createOscillator(), g = gainN(A);
+      o.type = "sawtooth"; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(0.12, at + 0.015);
+      g.gain.setValueAtTime(0.12, at + len); g.gain.linearRampToValueAtTime(0.0001, at + len + 0.04);
+      o.connect(g); g.connect(bp); o.start(at); o.stop(at + len + 0.06);
+    }
+    at += len + 0.1;
+  }
+  return at - t + 0.1;
 }

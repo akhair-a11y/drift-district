@@ -33,6 +33,7 @@ jobs:
       - run: npm run check:cars
       - run: npm run check:waypoint
       - run: npm run check:audio
+      - run: npm run check:sounds
       - run: npm run check:chase
       - run: npm run check:look
       - run: npm run check:wrestle

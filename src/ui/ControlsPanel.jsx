@@ -5,7 +5,7 @@ import { mSeg } from "./menuParts.jsx";
 export function ControlsPanel({ cfg, setCfg, head, btn, kbd }) {
   const [sub, setSub] = useState(0);
   const [listen, setListen] = useState(null);
-  const binds = cfg.binds || DEFAULT_BINDS;
+  const binds = { ...DEFAULT_BINDS, ...(cfg.binds || {}) };
   useEffect(() => {
     if (!listen) return;
     const onKey = (e) => {
