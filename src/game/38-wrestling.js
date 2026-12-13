@@ -452,7 +452,7 @@ function stepFighter(f, I, dt) {
         f.x += I.mx * v * dt; f.z += I.mz * v * dt;
         f.walk = 1; f.run = running ? 1 : 0; f.wt += dt * (running ? 13 : 9);
         f.lastRun = running ? 0.25 : Math.max(0, (f.lastRun || 0) - dt);
-        if (running && !(f.reb > 0.3)) ropeBounce(f, I);
+        if (running && !f.ai && !(f.reb > 0.3)) ropeBounce(f, I);   // (people only: the AI plans its own runs)
       } else f.lastRun = Math.max(0, (f.lastRun || 0) - dt);
       // face the opponent (or where you're running)
       const want = running ? Math.atan2(I.mx, I.mz) : Math.atan2(o.x - f.x, o.z - f.z);

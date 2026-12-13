@@ -46,9 +46,14 @@ step(30);
 /* ---- 2. walk in from the street, through the gate and up the steps ---- */
 {
   put(A.cx, 0, A.cz - 21, 0);
-  // a car parked across the gate path would stop the walk (and turn E into "steal car"): move any out of the way
-  for (const v of m["04"].vehicles) if (Math.abs(v.pos.x - A.cx) < 5 && v.pos.z > A.cz - 25 && v.pos.z < A.cz) { v.pos.x += 60; if (v.group) v.group.position.copy(v.pos); }
-  walk(0, 4.5);
+  // a car parked across the gate path, or one passing in the street, can stop or knock you over: clear the way, and try
+  // the walk again if something still got in the way (the path itself is what's tested)
+  for (let k = 0; k < 3; k++) {
+    for (const v of m["04"].vehicles) if (Math.abs(v.pos.x - A.cx) < 5 && v.pos.z > A.cz - 25 && v.pos.z < A.cz) { v.pos.x += 60; if (v.group) v.group.position.copy(v.pos); }
+    put(A.cx, 0, A.cz - 21, 0);
+    walk(0, 4.5);
+    if (Math.abs(local().y - RING.floor) < 0.05) break;
+  }
   const l = local();
   if (Math.abs(l.y - RING.floor) > 0.05) fail(`didn't reach the apron by the steps (y ${l.y.toFixed(2)}, z ${l.z.toFixed(2)})`);
   else if (l.z > -RING.rope + 0.05 || l.z < -RING.apron) fail(`stopped in the wrong place on the apron (z ${l.z.toFixed(2)})`);
@@ -272,8 +277,11 @@ const freeze = () => { const b = M().b; b.ai.think = 99; b.ai.plan = "wait"; b.a
   if (kicks < 5) fail(`a healthy NPC only kicked out ${kicks} of 12 pins`);
   const money0 = WR.wallet;
   challenge(1, "surgeon"); freeze(); face(1.0);
-  M().b.st = "down"; M().b.down = 9; M().b.hp = 3;
-  press2("KeyX"); step(1); until(() => M().phase !== "pin", 4);
+  for (let k = 0; k < 4; k++) {   // a beaten NPC still has a 3% chance to kick out: try again if it does
+    face(1.0); M().b.st = "down"; M().b.down = 9; M().b.hp = 3;
+    press2("KeyX"); step(1); until(() => M().phase !== "pin", 4);
+    if (M().phase === "end") break;
+  }
   if (M().phase !== "end" || M().winner !== "a") fail(`pinning a beaten NPC didn't win (${M().phase} ${M().winner})`);
   if (M().count !== 3) fail(`the count reached ${M().count}`);
   if (WR.wallet - money0 !== WR.PRIZE.win) fail(`winning paid ${WR.wallet - money0}`);
