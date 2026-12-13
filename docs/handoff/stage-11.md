@@ -56,8 +56,7 @@ Each part went live alone: branch, `checks.yml`, rebase on `main`, fast-forward 
    Known, left alone: a back seat that doesn't fit (own car, supercar) takes 2-3 s to rule out, which only happens
    when a friend asks for a ride online (`rideSeats` in `25-passengers.js`). A cap on the search in `seat-fit.js`
    would fix it, but changes check:fit results, so it needs its own careful pass.
-2. **Glitchy building walls (his screenshot: Sunset Heights modern house): fixed on branch `fix-building-walls`**
-   (merged when checks pass). Cause: z-fighting, faces drawn in the same place. `box()` in city-kit.js read `faces`/`sides`
+2. **Glitchy building walls (his screenshot: Sunset Heights modern house): fixed, live Dec 13** (commit 9008d14). Cause: z-fighting, faces drawn in the same place. `box()` in city-kit.js read `faces`/`sides`
    as world directions while designs meant the lot's front/back, so turned lots drew walls over glass. Now local.
    Plus many coplanar overlaps in city-designs.js (see ARCHITECTURE changelog). `check:city` now scans the whole city
    and every design turned 4 ways (`scripts/city-overlaps.mjs`). Not done: ground flats stacked 0.5-1 cm apart.
