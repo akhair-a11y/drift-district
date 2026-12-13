@@ -337,18 +337,25 @@ export function netTick(dt, now) {
         }
       }
       if (!p.proxy) p.proxy = { pos: new THREE.Vector3(), seat: 0, state: "pvp", remote: true, pvp: true, peer: p, idx: -1, ko: false, heading: 0, mad: 0 };
-      if (!s.ai) {
+      if (!s.ai || s.ai === 3) {   // (14.8: a friend mid-jump can be hit too)
         const hostile = (p.hitMeT || -99) > myNow - 15;
         const pr = p.proxy;
         pr.pos.set(p.x, p.y, p.z); pr.heading = p.h; pr.mad = hostile ? 1 : 0;
         pr.state = Math.abs(s.tl || 0) > 0.5 ? "down" : hostile ? "fight" : "pvp";
         remoteTargets.push(pr);
       }
-      if (s.ai) {   // skydiving / parachuting
+      if (s.ai && s.ai !== 3) {   // skydiving / parachuting (3, a hop, is drawn standing below)
         if (s.ai === 1) {   // freefall: their body angle (belly, tracking or head-down) turned about the hips
           const tl = s.tl || 1.35, dv = s.dv || [0, 0, 0];
           r.g.position.set(p.x, p.y, p.z); r.g.rotation.set(tl, p.h, 0, "YXZ"); hipPivot(r, tl, p.h);
           airLimbs(r, dv[0], dv[1], dv[2]);
+          // stage 14.8: shooting in freefall: the gun arm reaches out to the aim, the rest keeps flying
+          const wq = WEAPONS[s.w] || WEAPONS[0];
+          if (s.a && s.ay != null && p.gun.children[0] && !wq.melee) {
+            const yaw = clampArc(s.ay), h = p.h + yaw, cp = Math.cos(s.ap || 0);
+            _pAim.set(p.x + Math.sin(h) * 30 * cp, p.y + 1.42 + Math.sin(s.ap || 0) * 30, p.z + Math.cos(h) * 30 * cp);
+            oneHandAim(r, p.gun, wq, _pAim, 0, 1);
+          }
         }
         else {
           r.armL.rotation.set(-2.6, 0, -0.35); r.armR.rotation.set(-2.6, 0, 0.35); r.foreL.rotation.set(-0.7, 0, 0); r.foreR.rotation.set(-0.7, 0, 0);
@@ -450,7 +457,7 @@ export function posePeer(p, s, dt, age) {
   const gm = p.gun.children[0], hw = s.a && gm && !s.tl && !s.tb && !s.rl ? 1 : 0;
   p.holdW = (p.holdW || 0) + (hw - (p.holdW || 0)) * Math.min(1, dt * 14);
   if (p.holdW > 0.01 && gm) {
-    _pAim.set(p.x + Math.sin(p.h) * 30, p.y + 1.3, p.z + Math.cos(p.h) * 30);
+    _pAim.set(p.x + Math.sin(p.h) * 30, p.y + 1.3 + (s.ai === 3 ? Math.sin(s.ap || 0) * 30 : 0), p.z + Math.cos(p.h) * 30);   // 14.8: aiming up or down mid-jump
     aimGunHand(r, p.gun, w, _pAim, 0, p.holdW);
     protract(r, w.long ? p.holdW : 0);
     supportHand(r, gripPoint(gm, w.id, _pGrip), p.holdW);

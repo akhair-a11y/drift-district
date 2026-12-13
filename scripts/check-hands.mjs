@@ -5,7 +5,7 @@
 //  3. the pack: none on the ground; on your back (behind the torso, not in it) once a parachute is ready; flatter with
 //     the handle gone once the canopy is out; gone a little after you land;
 //  4. under the canopy: a two-handed gun is swapped for your best one-handed gun (and comes back when you land); a
-//     two-handed one can't be picked or cycled to; the canopy has to be fully open first; no shooting in freefall;
+//     two-handed one can't be picked or cycled to; the canopy has to be fully open first (freefall shooting is check:airgun, stage 14.8);
 //  5. shooting one-handed under the canopy: shots go off at targets to the side and below, the barrel on the aim, the
 //     other hand stays up on its toggle, the canopy keeps its heading, recoil is harder than two hands; not behind you;
 //  6. online: my snapshots carry the pack and the arm's aim; a friend's pack shows and their gun arm points where they aim;
@@ -176,9 +176,7 @@ function canopyShot(yawDeg, below, label, o = {}) {
   if (behind.shots > 0) fail(`shot at a target behind you through your own canopy (${behind.shots})`);
   const early = canopyShot(0, 12, "ahead, canopy still opening", { openFrames: 4, frames: 20 });
   if (early.shots > 0) fail("shot before the canopy had opened");
-  const ff = canopyShot(0, 12, "ahead, in freefall", { freefall: true, frames: 30 });
-  if (ff.shots > 0) fail("shot in freefall");
-  console.log(`not behind you (${behind.shots} shots), not while it opens (${early.shots}), not in freefall (${ff.shots})`);
+  console.log(`not behind you (${behind.shots} shots), not while it opens (${early.shots})`);
   cp.lock = null;
 }
 

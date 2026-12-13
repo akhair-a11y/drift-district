@@ -154,8 +154,10 @@ export function updateAir(dt) {
   player.vel.set(a.vx, 0, a.vz);
   player.animSpeed = 0;
   // body pitch: 0 upright, ~1.35 flat on your belly, ~1.85 tracking (head low), ~2.85 head-down
-  const tiltT = a.chute || a.t < 0.35 || a.jump ? 0 : mix(mix(1.35, 1.2, a.flare), mix(2.85, 1.85, a.track), a.dive);
-  player.tilt += (tiltT - player.tilt) * Math.min(1, 4 * dt);   // the body turns about the hips (poseAir)
+  // stage 14.8: aiming in a jump or a drop keeps you upright (a quick straighten if you'd started to tip)
+  const tiltT = a.chute || a.t < 0.35 || a.jump || a.aim ? 0 : mix(mix(1.35, 1.2, a.flare), mix(2.85, 1.85, a.track), a.dive);
+  player.tilt += (tiltT - player.tilt) * Math.min(1, (a.aim ? 12 : 4) * dt);   // the body turns about the hips (poseAir)
+  if (a.aim && Math.abs(player.tilt) < 0.03) player.tilt = 0;
   // the lowest point of the body below the point you're tracked at, so a dive meets the ground head first
   const low = airLow(player.tilt);
   // (ground looked up from where this frame's fall started, so a fast fall can't pass through a thin floor such as a garage deck)

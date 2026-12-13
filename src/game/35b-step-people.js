@@ -25,7 +25,7 @@ import { FRONT_SHIFT, GETUP, poseFlail, poseGetup } from "./falls.js";
 import { findLedge, poseClimb, startClimb, updateClimb } from "./climb.js";
 import { camShake, set_camShake } from "./10-damage-explosions.js";
 import { moveYaw } from "./move-yaw.js";
-import { aimYaw, canopyGun, canopyTurn, clampArc, handling, isOneHanded } from "./handed.js";
+import { airHop, aimYaw, canopyTurn, carry, clampArc, handling, isOneHanded, skyGun } from "./handed.js";
 
 // stage 14.1: the player's gait (planted feet, leg IK), turn rate for on-the-spot shuffles, the landing dip
 const GAIT = { p: 0, k: 0, walkT: 0, ve: 0, prevH: 0, turn: 0 };
@@ -104,12 +104,21 @@ export function stepPeople(dt, now) {
       const L = into ? findLedge(player.pos, player.heading, hs, true) : null;
       if (L && L.D < 0.5 && L.H > 0.3 && L.H < 2.05) { player.air = null; startClimb(player, L, hs); }
     }
-    // stage 14.6: aiming a one-handed gun under the canopy: the aim point is where the arm goes; the canopy flies on
-    if (player.air && canopyGun(player.air) && pl.aimT > 0 && isOneHanded(curW())) {
+    // stage 14.6: aiming a one-handed gun skydiving (14.8: freefall too): the aim point is where the arm goes; you fly on
+    // stage 14.8: aiming in a jump or a drop: you stay upright and turn to the aim, as on the ground
+    const hopAim = !!player.air && airHop(player.air) && pl.aimT > 0 && !curW().melee;
+    if (player.air) player.air.aim = hopAim;
+    if (player.air && (hopAim || (skyGun(player.air) && pl.aimT > 0 && isOneHanded(curW())))) {
       aimPoint(_aimPt);
       (pl.aimAt ||= new THREE.Vector3()).copy(_aimPt);
       pl.aimPitch = Math.atan2(_aimPt.y - (player.pos.y + 1.42), Math.max(1, Math.hypot(_aimPt.x - player.pos.x, _aimPt.z - player.pos.z)));
-      pl.aimYaw = aimYaw(player.pos, player.heading, _aimPt);
+      pl.aimYaw = hopAim ? 0 : aimYaw(player.pos, player.heading, _aimPt);
+      if (hopAim) {
+        let dh = Math.atan2(_aimPt.x - player.pos.x, _aimPt.z - player.pos.z) - player.heading;
+        while (dh > Math.PI) dh -= Math.PI * 2;
+        while (dh < -Math.PI) dh += Math.PI * 2;
+        player.heading += dh * Math.min(1, 16 * dt);
+      }
     } else pl.aimYaw = 0;
     if (player.air) updateAir(dt);
     if (!player.air && !player.tumble && player.down <= 0) landDip(-vy0);   // a plain landing: knees take it
@@ -134,7 +143,8 @@ export function stepPeople(dt, now) {
       // SHIFT sprints (stamina permitting); not while aiming, blocking or mid-punch
       pl.sprint = keys.nitro && pl.stam > 0.02 && !pl.block && !pl.atk && pl.aimT <= 0 && !(pl.stamOut > 0);
       // stage 14.6: two-handed guns are heavier to run with and slower to walk with while aiming
-      const hd = handling(curW()), base = (pl.sprint ? (godOn() ? 13.05 : 8.7) * hd.sprint : 5.3 * (pl.aimT > 0 ? hd.aimWalk : 1)) * landLag();
+      // stage 14.8: and heavier weapons slow you a tiny bit, walking or running
+      const hd = handling(curW()), base = (pl.sprint ? (godOn() ? 13.05 : 8.7) * hd.sprint : 5.3 * (pl.aimT > 0 ? hd.aimWalk : 1)) * carry(curW()) * landLag();
       cV.set(sy * iz - cy * ix, 0, cy * iz + sy * ix).normalize().multiplyScalar(base * (pl.block ? 0.35 : pl.atk ? 0.3 : pl.guardT > 0 && curW().melee && !pl.sprint ? 0.75 : 1));
     } else pl.sprint = false;
     // quick to start, quicker to stop, a hard brake when you turn back, a softer build into a sprint
@@ -338,7 +348,7 @@ export function stepPeople(dt, now) {
   // stage 14.6: one-handed under the canopy: the shoulders turn toward the aim (handed.js canopyTurn), the gun arm reaches
   // the rest of the way; the arm only swings round so far (aim behind you and it stops at the edge)
   function canopyAim(r, w, at, yaw, kick, wt) {
-    const lim = clampArc(yaw), turn = canopyTurn(lim) * wt;
+    const lim = clampArc(yaw), turn = player.air && player.air.chute ? canopyTurn(lim) * wt : 0;   // lying on the air in freefall the shoulders don't twist
     r.hips.rotation.y += turn; r.headG.rotation.y += Math.max(-0.6, Math.min(0.6, (lim - turn) * 0.5)) * wt;
     if (lim !== yaw) {   // past the edge: point at the edge instead
       const h = player.heading + lim, d = Math.hypot(at.x - player.pos.x, at.z - player.pos.z);
@@ -349,10 +359,11 @@ export function stepPeople(dt, now) {
   // stage 14.3: the wrist puts the barrel on the aim point and the other hand goes onto the grip / foregrip (gun-hold.js)
   function holdGun(ch, dt, mode) {
     const r = ch.rig, w = curW(), model = gunModels[pl.wi];
-    const ok = session.mode === "foot" && !w.melee && model && model.visible && gunGroup.visible && !player.down && !player.tumble && !player.air && !player.climb && !ch.attached && !ch.tilt;
-    // stage 14.6: under the canopy the gun hand aims on its own; the other hand stays on its toggle
-    const canopy = session.mode === "foot" && !!model && model.visible && gunGroup.visible && canopyGun(player.air) && isOneHanded(w) && !ch.attached;
-    const aimOn = (ok && mode === "aim") || (canopy && pl.aimT > 0 && !!pl.aimAt), carryOn = ok && w.long && (mode === "free" + w.id) && ch.animSpeed < 6.5;
+    // stage 14.8: a jump or a drop holds the gun as on the ground (both hands)
+    const ok = session.mode === "foot" && !w.melee && model && model.visible && gunGroup.visible && !player.down && !player.tumble && (!player.air || airHop(player.air)) && !player.climb && !ch.attached && (!ch.tilt || !!player.air);
+    // stage 14.6: under the canopy (14.8: and in freefall) the gun hand aims on its own; the other hand flies
+    const canopy = session.mode === "foot" && !!model && model.visible && gunGroup.visible && skyGun(player.air) && isOneHanded(w) && !ch.attached;
+    const aimOn = (ok && (mode === "aim" || (!!player.air && pl.aimT > 0 && !!pl.aimAt))) || (canopy && pl.aimT > 0 && !!pl.aimAt), carryOn = ok && w.long && (mode === "free" + w.id) && ch.animSpeed < 6.5;
     HOLD.aim += ((aimOn ? 1 : 0) - HOLD.aim) * Math.min(1, dt * handling(w).aimIn);   // one-handed guns come up quicker
     if (canopy) {
       if (HOLD.aim > 0.01 && pl.aimAt) canopyAim(r, w, pl.aimAt, pl.aimYaw || 0, pl.recoil, HOLD.aim);
