@@ -24,6 +24,7 @@ import { STANCE, posePlayerStance, sprintStand, stanceDrop, stanceLow, stanceSpe
 import { GRIP, aimGunHand, gripPoint, protract, supportHand } from "./gun-hold.js";
 import { FRONT_SHIFT, GETUP, poseFlail, poseGetup } from "./falls.js";
 import { applyAttackBody, applySway, newSway, stepSway } from "./melee-feel.js";
+import { findLedge, poseClimb, startClimb, updateClimb } from "./climb.js";
 import { camShake, set_camShake } from "./10-damage-explosions.js";
 
 // stage 14.1: the player's gait (planted feet, leg IK), turn rate for on-the-spot shuffles, the landing dip
@@ -60,6 +61,10 @@ export function stepPeople(dt, now) {
   } else if (session.mode === "exit") {
     chars.forEach((ch) => updateSeq(ch, dt));
     if (chars.every((ch) => ch.seq.phase === "idle")) session.mode = "foot";
+  } else if (session.mode === "foot" && player.climb) {
+    // stage 14.5: climbing (climb.js moves the body along the path); no aiming with your hands on a wall
+    if (updateClimb(player, dt)) { pushWorld(player, 0.35); landDip(player.vel.lengthSq() > 0 ? 3 : 1.5); }
+    player.animSpeed = 0; pl.aimT = 0; pl.onObj = null;
   } else if (session.mode === "foot" && player.tumble) {
     updateTumble(dt);                   // bailed out of something fast: rolling along the road
     player.animSpeed = 0; player.vel.set(0, 0, 0);
@@ -100,7 +105,14 @@ export function stepPeople(dt, now) {
     updateRide(dt);
   } else if (session.mode === "foot" && player.air && overlayT <= 0) {
     const vy0 = player.air.vy;
-    updateAir(dt);
+    // stage 14.5: a jump that meets a ledge within reach catches it and climbs on
+    const A = player.air;
+    if (A.jump && A.t > 0.08 && overlayT <= 0) {
+      const hs = Math.hypot(A.vx, A.vz), into = keys.f || hs > 1;
+      const L = into ? findLedge(player.pos, player.heading, hs, true) : null;
+      if (L && L.D < 0.5 && L.H > 0.3 && L.H < 2.05) { player.air = null; startClimb(player, L, hs); }
+    }
+    if (player.air) updateAir(dt);
     if (!player.air && !player.tumble && player.down <= 0) landDip(-vy0);   // a plain landing: knees take it
   } else if (session.mode === "foot" && overlayT <= 0) {
     // riding on a car roof: move (and turn) with it
@@ -250,7 +262,7 @@ export function stepPeople(dt, now) {
     }
     let gaitOn = false;
     ch.rig.legL.rotation.z = 0; ch.rig.legR.rotation.z = 0; ch.rig.legL.rotation.y = 0; ch.rig.legR.rotation.y = 0;
-    if (ch === player && session.mode === "foot" && !ch.attached && !ch.tilt && !player.air && !player.tumble && player.down <= 0 && ch.seat < 0.01) {
+    if (ch === player && session.mode === "foot" && !ch.attached && !ch.tilt && !player.air && !player.tumble && !player.climb && player.down <= 0 && ch.seat < 0.01) {
       // planted feet: the stance foot stays put while the body passes over it (gait.js)
       let dh = player.heading - GAIT.prevH;
       while (dh > Math.PI) dh -= Math.PI * 2;
@@ -268,7 +280,8 @@ export function stepPeople(dt, now) {
       gaitOn = true;
     } else GAIT.prevH = player.heading;
     const getting = ch === player && session.mode === "foot" && player.down > 0 && player.getup != null;
-    if (ch === player && !ch.attached && !ch.tilt && !player.air && !getting) { posePlayer(ch); idleLife(ch); landBrace(ch); }
+    const climbing = ch === player && session.mode === "foot" && !!player.climb;
+    if (ch === player && !ch.attached && !ch.tilt && !player.air && !getting && !climbing) { posePlayer(ch); idleLife(ch); landBrace(ch); }
     if (gaitOn) {   // leaning the upper body (sprint, guard, aiming) mustn't drag the planted feet with it
       ch.rig.legL.rotation.x -= ch.rig.hips.rotation.x; ch.rig.legR.rotation.x -= ch.rig.hips.rotation.x;
     }
@@ -276,6 +289,7 @@ export function stepPeople(dt, now) {
     if (ch === player && player.air) poseAir(ch);
     if (ch === player && player.tumble) poseTumble(ch);
     if (getting) poseGetup(ch.rig, player.getup, player.getupBack);
+    if (climbing) poseClimb(ch.rig, player.climb.L.kind, player.climb.u || 0, player.climb.zW ?? player.climb.L.D, player.climb.yT ?? player.climb.L.H, dt, player.climb.L.depth);
     else if (ch === player && session.mode === "foot" && player.down > GETUP && !player.tumble && player.downDur) {
       const k = (player.downDur - player.down) / 0.55;   // knocked off your feet: arms fly, knees give, then sprawl
       if (k < 1) poseFlail(ch.rig, k, simNow, 1 - Math.min(1, Math.abs(ch.tilt) / 1.5));   // gone once you hit the ground
@@ -306,7 +320,7 @@ export function stepPeople(dt, now) {
   function blendPose(ch, dt) {
     const r = ch.rig;
     if (!r.shinL) return;
-    const mode = ch.attached ? "seat" : player.tumble ? "tumble" : player.air ? (player.air.chute ? "chute" : player.air.jump ? "jump" : "fall") :
+    const mode = ch.attached ? "seat" : player.climb ? "climb" : player.tumble ? "tumble" : player.air ? (player.air.chute ? "chute" : player.air.jump ? "jump" : "fall") :
       pl.dodgeT > 0 ? "dodge" : pl.reloadT > 0 ? "reload" : pl.aimT > 0 ? "aim" : pl.block ? "block" : pl.atk || pl.guardT > 0 ? "guard" : "free" + curW().id;
     if (BLEND.rig !== r) { BLEND.rig = r; BLEND.joints = [r.armL, r.armR, r.foreL, r.foreR, r.legL, r.legR, r.shinL, r.shinR, r.hips, r.headG]; BLEND.mode = mode; BLEND.t = 1; BLEND.last.length = 0; }
     const J = BLEND.joints;
@@ -332,7 +346,7 @@ export function stepPeople(dt, now) {
   // stage 14.3: the wrist puts the barrel on the aim point and the other hand goes onto the grip / foregrip (gun-hold.js)
   function holdGun(ch, dt, mode) {
     const r = ch.rig, w = curW(), model = gunModels[pl.wi];
-    const ok = session.mode === "foot" && !w.melee && model && model.visible && gunGroup.visible && !player.down && !player.tumble && !player.air && !ch.attached && !ch.tilt;
+    const ok = session.mode === "foot" && !w.melee && model && model.visible && gunGroup.visible && !player.down && !player.tumble && !player.air && !player.climb && !ch.attached && !ch.tilt;
     // P2: crouched or prone, a gun is held at the low ready (barrel forward and down) instead of hanging or carried across
     const lowOn = ok && mode === "free" + w.id && STANCE.c > 0.3;
     const aimOn = ok && mode === "aim", carryOn = ok && w.long && (mode === "free" + w.id) && ch.animSpeed < 6.5 && !lowOn;

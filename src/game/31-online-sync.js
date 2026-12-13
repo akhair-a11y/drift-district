@@ -19,6 +19,7 @@ import { crime } from "./11-wanted.js";
 import { COP_LOOK, buildPolice } from "./12-police.js";
 import { airLimbs, hipPivot, hitByVehicle, makeChute, tumbleLift, tumbleQuat } from "./16-onfoot-falls.js";
 import { paintChute } from "./chute-model.js";
+import { poseClimbPeer } from "./climb.js";
 import { WEAPONS, WI, buildWeapon, gunMat, woodMat } from "./18-combat-core.js";
 import { disposeGroup, netEvent, netSend, r2, sendState } from "./23-online.js";
 import { riding, seatWorld } from "./25-passengers.js";
@@ -463,6 +464,8 @@ export function posePeer(p, s, dt, age) {
     protract(r, w.long ? p.holdW : 0);
     supportHand(r, gripPoint(gm, w.id, _pGrip), p.holdW);
   } else { p.gun.quaternion.identity(); protract(r, 0); }
+  // stage 14.5: a friend climbing (their position comes over the network; the body replays the climb locally)
+  if (s.cl && !s.tl && !s.tb) poseClimbPeer(p, r, s.cl, dt, age || 0); else p.climb = null;
 }
 
 export function init() {
