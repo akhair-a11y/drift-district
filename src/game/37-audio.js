@@ -23,6 +23,7 @@ import { flash, lastFate, overlayT } from "./14-law-loop.js";
 import { curW, pl } from "./18-combat-core.js";
 import { mapOpen, remapEv } from "./32-maps.js";
 import { playerInp } from "./34-vehicle-physics.js";
+import { gb, resetGearbox } from "./gearbox.js";
 import * as S from "./audio-synth.js";
 import { CHASE, STATIONS, makePlayer } from "./audio-music.js";
 
@@ -308,7 +309,6 @@ function engineWave(c, P) {
   }
   return c.createPeriodicWave(re, im);
 }
-const TOPS = [0, 0.2, 0.36, 0.54, 0.74, 1.0, 1.4];
 function engineKind(v) {
   if (v.isBike) return "bike";
   const s = v.baseSpec || v.spec || {};
@@ -328,25 +328,9 @@ function updateEngine(dt) {
     V.cls = kind; V.a.setPeriodicWave(A.waves[kind]); V.b.setPeriodicWave(A.waves[kind]);
     V.body.frequency.value = P.bodyF; V.body.gain.value = P.bodyG;
   }
-  const vF = v.vel.x * fx + v.vel.z * fz, frac = Math.abs(vF) / Math.max(1, v.spec.maxSpd);
-  const thr = on && (playerInp.f || (playerInp.b && vF < 0.5) || (playerInp.mthr || 0) > 0.2) ? 1 : 0;
-  // a simple automatic gearbox, so the revs climb, shift and drop like a real car
-  let g = V.gear;
-  const lo = g > 1 ? TOPS[g - 1] * 0.62 : 0;
-  let target = clamp((frac - lo) / (TOPS[g] - lo));
-  if (target > 0.96 && g < 5 && thr) { g++; V.shiftT = 0.14; }
-  else if (g > 1 && frac < TOPS[g - 1] * 0.7) g--;
-  V.gear = g;
-  if (thr && frac < 0.05) target = Math.max(target, 0.32);              // revving from a stop
-  if (v.airborne && thr) target = 0.92;                                    // wheels in the air
-  if (Math.abs(v.vel.x * Math.cos(v.heading) - v.vel.z * fx) > 4 && thr) target = Math.min(0.97, target + 0.12);   // wheelspin in a slide
-  // revs: rise a little slower than they fall, and drop quickly to the new gear on a shift
-  const shifting = V.shiftT > 0;
-  if (shifting) V.shiftT -= dt;
-  const k = shifting ? 14 : target > V.rpm ? (thr ? 4.5 : 2.5) : 3;
-  V.rpm += (target - V.rpm) * Math.min(1, dt * k);
-  // during a shift the throttle is lifted for a moment: quieter and darker, then it comes back in
-  V.cut += ((shifting ? 1 : 0) - V.cut) * Math.min(1, dt * (shifting ? 30 : 9));
+  // revs and gear come from the shared gearbox (gearbox.js), so the HUD's gear and the sound agree
+  const thr = on && gb.thr ? 1 : 0, vF = v.vel.x * fx + v.vel.z * fz;
+  V.gear = gb.gear; V.rpm = gb.rpm; V.shiftT = gb.shiftT; V.cut = gb.cut;
   const r = 0.06 + 0.94 * V.rpm, f = P.f0 + (P.f1 - P.f0) * r, boost = v.boosting ? 1 : 0;
   const load = (thr ? 1 : 0.2) * (1 - 0.7 * V.cut);
   V.f = f;
@@ -484,7 +468,7 @@ function pollEvents(dt) {
     if (!bike && mode === "enter") oneShot(B.veh, (A2, out, t) => S.door(A2, out, t, false), ax, ay, az, { ref: 4, max: 40 });
     if (!bike && (mode === "drive" && E.mode === "enter" || mode === "foot" && E.mode === "exit")) oneShot(B.veh, (A2, out, t) => S.door(A2, out, t, true), ax, ay, az, { ref: 4, max: 40 });
     if (!bike && mode === "exit") oneShot(B.veh, (A2, out, t) => S.door(A2, out, t, false), ax, ay, az, { ref: 4, max: 40 });
-    if (mode === "drive" && !car.isHeli && E.mode !== "drive") { oneShot(B.veh, S.starter, ax, ay, az, { ref: 5, max: 40 }); voices.engine.rpm = 0.3; voices.engine.gear = 1; }
+    if (mode === "drive" && !car.isHeli && E.mode !== "drive") { oneShot(B.veh, S.starter, ax, ay, az, { ref: 5, max: 40 }); resetGearbox(); }
   }
   E.mode = mode;
   // stars and evading

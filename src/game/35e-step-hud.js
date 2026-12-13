@@ -20,6 +20,7 @@ import { tyreWorld } from "./30-race-tyres.js";
 import { MS, hintBinds, mmBg, mmZoom, set_hintBinds, set_mmZoom, set_zoneCheck, set_zoneHideAt, set_zoneName, zoneCheck, zoneHideAt, zoneName } from "./32-maps.js";
 import { fwd } from "./34-vehicle-physics.js";
 import { drawWaypointMini, drawWaypointTag, updateWaypoint } from "./waypoint.js";
+import { starsHtml, stepHudDom, weaponHtml } from "./hud-dom.js";
 
 export function stepHud(dt, now, drifting, view) {
   const { onFoot, fpos, fvel, fhead, speed01 } = view;
@@ -168,10 +169,10 @@ export function stepHud(dt, now, drifting, view) {
     const key = s + (law.seen ? "s" : "u");
     if (ui.starsRef.current.dataset.k !== key) {
       ui.starsRef.current.dataset.k = key;
-      ui.starsRef.current.textContent = "★".repeat(s) + "☆".repeat(5 - s);
+      ui.starsRef.current.innerHTML = starsHtml(s);   // stage 18.3: drawn stars, hidden while you're clean
       ui.starsRef.current.style.animation = s > 0 && !law.seen ? "starBlink 0.7s steps(2) infinite" : "none";
     }
-    ui.starsRef.current.style.opacity = s > 0 ? "1" : "0.25";
+    ui.starsRef.current.style.opacity = s > 0 ? "1" : "0";
   }
   {
     const w = curW();
@@ -210,21 +211,20 @@ export function stepHud(dt, now, drifting, view) {
     if (ui.wIconRef.current && hG) {
       if (ui.wIconRef.current.dataset.k !== hG.id) {
         ui.wIconRef.current.dataset.k = hG.id;
-        ui.wIconRef.current.innerHTML = `<svg width="64" height="26" viewBox="0 0 64 26" style="flex-shrink:0">${weaponIcon(hG.id)}</svg>` +
-          `<div style="text-align:right;line-height:1.1"><div style="font-size:10px;letter-spacing:1.5px;opacity:.75">${hG.name}</div>` +
-          `<div style="font-family:ui-monospace,monospace;font-size:15px;font-weight:800;color:#fff">∞</div></div>`;
+        ui.wIconRef.current.innerHTML = weaponHtml(weaponIcon(hG.id), hG.name, "inf");
       }
-      ui.wIconRef.current.style.display = ui.cfgRef.current.minimap ? "flex" : "none";
+      ui.wIconRef.current.style.display = ui.cfgRef.current.minimap && overlayT <= 0 ? "flex" : "none";
     } else if (ui.wIconRef.current) {
       const inv = pl.inv[w.id];
       const key = w.id + "|" + (w.melee ? "" : pl.reloadT > 0 ? "R" : inv.mag + "/" + inv.res);
       if (ui.wIconRef.current.dataset.k !== key) {
         ui.wIconRef.current.dataset.k = key;
-        ui.wIconRef.current.innerHTML = `<svg width="64" height="26" viewBox="0 0 64 26" style="flex-shrink:0">${weaponIcon(w.id)}</svg>` +
-          `<div style="text-align:right;line-height:1.1"><div style="font-size:10px;letter-spacing:1.5px;opacity:.75">${w.name}</div>` +
-          (w.melee ? "" : `<div style="font-family:ui-monospace,monospace;font-size:15px;font-weight:800;color:${inv.mag ? "#fff" : "#ff6b5c"}">${pl.reloadT > 0 ? "RELOAD" : inv.mag + '<span style="opacity:.5;font-size:12px"> / ' + inv.res + "</span>"}</div>`) + `</div>`;
+        ui.wIconRef.current.innerHTML = weaponHtml(weaponIcon(w.id), w.name, w.melee ? null : { mag: inv.mag, res: inv.res, reloading: pl.reloadT > 0, fill: inv.mag / w.mag, lowMag: inv.mag <= Math.ceil(w.mag * 0.25) });
       }
-      ui.wIconRef.current.style.display = ui.cfgRef.current.minimap ? "flex" : "none";
+      // stage 18.3: the weapon card shows on foot, or in a car with a gun up for drive-bys; fists in a car hide it
+      const wOn = session.mode === "foot" || (session.mode === "drive" && !w.melee && !car.isHeli);
+      ui.wIconRef.current.style.display = ui.cfgRef.current.minimap && wOn && overlayT <= 0 ? "flex" : "none";
+      if (pl.reloadT > 0 && !w.melee) { const rl = ui.wIconRef.current.querySelector('[data-k="rl"]'); if (rl) rl.style.width = Math.round(100 * (1 - pl.reloadT / w.reload)) + "%"; }
     }
     if (ui.weapRef.current) {
       const inv = pl.inv[w.id];
@@ -262,5 +262,6 @@ export function stepHud(dt, now, drifting, view) {
     ui.airRef.current.style.opacity = car.airborne ? "1" : "0";
   if (ui.vignetteRef.current)
     ui.vignetteRef.current.style.opacity = (0.2 + 0.5 * speed01 * speed01 * (ui.cfgRef.current.speedFx ? 1 : 0)).toFixed(2);
+  stepHudDom(dt, view);   // stage 18.3: gear, revs, vitals rows, key-cap prompts, minimap N (hud-dom.js)
   if (carSwap) { set_car(carSwap); set_carSwap(null); }
 }

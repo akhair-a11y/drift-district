@@ -7,7 +7,7 @@ Owner's doc items 10 to 13, done in four parts, each on its own branch, each mer
 | 18.1 | Sound gaps (item 10) | live (see below) |
 | 18.2 | Radio: Drift FM, District Beats, Overdrive Radio (item 11) | live (see below) |
 | mix | Engine bass, vehicle sound 30% by default, softer footsteps (his ask, Dec 13) | live (see below) |
-| 18.3 | HUD redesign (item 12) | next |
+| 18.3 | HUD redesign (item 12) | built on s18-3-hud, merges after 18.2 |
 | 18.4 | GPS to named places (item 13) | not started |
 
 ## 18.1 sound gaps
@@ -62,6 +62,7 @@ Listen for (can't be heard in the cloud sessions): horn tone per car, honk volum
 Test: `npm run check:radio`: station names, order and genres, guitars in every rock song, the N cycle with RADIO OFF,
 chase music with the radio off, Settings turning it back on, music volume levels, saved stations keeping their
 station after the reorder, nothing radio-related in the online code.
+
 ## Sound mix fixes (his ask after 18.2)
 - Engines have more bass, every class: your engine goes through a low-shelf boost (+8 dB at 190 Hz) and has a
   clean sine on the firing note under the engine tone (`voices.engine.bass`, `.sub` in `37-audio.js`); passing cars
@@ -73,3 +74,38 @@ station after the reorder, nothing radio-related in the online code.
 
 Test: `npm run check:mix` (`scripts/check-mix.mjs`).
 
+
+## 18.3 HUD redesign
+One look for every HUD piece: `src/ui/hudTheme.js` (glass panel, fonts, colours, small-caps label, key-cap CSS) and
+`src/ui/HudParts.jsx` (icons, labelled meter rows). The menus use the same glass (`glassStyle` in `DriftDistrict.jsx`
+is now `glass` from the theme). Game-side pieces are built in `src/game/hud-dom.js`; `35e-step-hud.js` calls
+`stepHudDom(dt, view)` once at the end of each frame and uses its HTML builders for the stars and the weapon card.
+- Top right is one stack (camera chip, clock, wanted stars, weapon card) instead of fixed offsets.
+- Wanted stars are drawn SVG stars in a pill (filled = your level), hidden while you're clean, blinking while unseen as before.
+- Weapon card: icon, name, magazine / reserve (amber at a quarter mag or less, red when empty), a magazine bar that
+  turns into a reload bar. Shows on foot, or in a car with a gun up (drive-bys); fists in a car hide it. Helicopter guns show ∞.
+- Bottom right is one stack: radio (stage 18.2), race dash, speed cluster. The speed cluster shows while driving and
+  while falling or parachuting, and hides on foot. It has the gear (R when rolling backwards, ALT in a helicopter), a
+  rev bar, vehicle health and nitro rows (rows take no room when hidden).
+- Gear: `src/game/gearbox.js` is the automatic gearbox that used to live inside the engine sound. The HUD steps it
+  every frame and the engine sound reads it, so the gear you see is the gear you hear. Race cars keep their own
+  gearbox (race dash).
+- Bottom left: minimap with an N on the rim that turns with the map, then a vitals panel: health with its number,
+  armour row only when you have armour, stamina row only on foot while it's spent.
+- Prompts: the game still writes plain text to `promptRef` (35b, the wrestling arena and `check:wrestle` read it);
+  `promptViewRef` shows it as key caps and labels ("E — GET IN" becomes a key cap E and GET IN). Text is escaped.
+- Centre messages get a soft dark backing so they read on bright skies.
+- The radio label (18.2) now shows for 6 s when you get in, change station or a new song starts, then fades.
+- The wasted / busted screen hides the speed cluster and the weapon card.
+- Every existing HUD setting still works (minimap, clock, camera chip, hints, units, speed effects, radio on HUD).
+  `weapRef` stays as a hidden element for old code.
+
+Shared files touched: `37-audio.js` (engine reads the shared gearbox; same maths as before), `35e-step-hud.js`
+(import, stars, weapon card HTML and display rule, one `stepHudDom` call; lane 14.4 also edits this file at the
+hint list and the hit marker, which merge cleanly).
+
+Test: `npm run check:hud` (`scripts/check-hud.mjs`): on foot vs driving, stars, vitals rows, weapon card ammo / low /
+empty / reload, key-cap prompts (and escaping), gear climbing and R, HUD gear equals the engine sound's gear every
+frame, weapon card rules in a car, wasted screen, helicopter altitude, minimap N on the rim and turning, and a server
+render of the React HUD through Vite. Step time measured headless while driving in rain: 0.83 to 0.98 ms per frame,
+the same as before (0.87 to 0.89); the browser's own drawing cost can't be measured here.
