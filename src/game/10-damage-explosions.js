@@ -17,6 +17,7 @@ import { knockPlayer } from "./16-onfoot-falls.js";
 import { _rh, hitPed, playerHurt, rayHit } from "./18-combat-core.js";
 import { netDirect, netEvent } from "./23-online.js";
 import { sfxBoom, sfxCrash, sfxRocket } from "./37-audio.js";
+import { afterBoom, updateChain } from "./chain-boom.js";
 
 // state owned by this file
 export let WRECK_COL, camShake, simNow, crashDmg, massRatio, _sx, _sy, _sc;
@@ -249,6 +250,7 @@ export function rocketNear(r) {
 export function updateRockets(dt) {
   boomT = Math.max(0, boomT - dt); boomLight.intensity = boomT * 22;
   updateBoomFx(dt);
+  updateChain(dt);   // chain reactions waiting to go off (chain-boom.js)
   for (let i = rockets.length - 1; i >= 0; i--) {
     const r = rockets[i];
     r.life -= dt;
@@ -383,6 +385,8 @@ export function explodeAt(x, z, power, src, byPlayer, y = 0.8) {
     const dx = player.pos.x - x, dz = player.pos.z - z, d = Math.hypot(dx, dz);
     if (d < 10) { playerHurt(130 * (1 - d / 10), x, z); knockPlayer((dx / (d || 1)) * 12, (dz / (d || 1)) * 12, 12); }
   }
+  // explodable things nearby go off one after another; friends online get this blast too (chain-boom.js)
+  afterBoom(x, y, z, power, src, byPlayer || (src && simNow - (src.blameT ?? -99) < 15));
 }
 export function explodeVehicle(v) {
   v.wreck = true; v.health = 0; v.burnT = 0;

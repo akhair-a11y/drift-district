@@ -8,6 +8,7 @@ import { applyLook, makeHuman, player, session } from "./05-player.js";
 import { TTYPES, traffic } from "./07-traffic.js";
 import { ATK, knockPed, peds } from "./08-peds.js";
 import { camShake, damageVehicle, explodeVehicle, set_camShake } from "./10-damage-explosions.js";
+import { peerBooms, takeBooms } from "./chain-boom.js";
 import { law } from "./11-wanted.js";
 import { flash, overlayT } from "./14-law-loop.js";
 import { knockPlayer } from "./16-onfoot-falls.js";
@@ -258,6 +259,7 @@ export function sendState() {
   if (cc.length) m.cc = cc;
   if (cp.length) m.cp = cp;
   if (netShots.length) { m.sh = netShots.slice(); netShots.length = 0; }
+  const bm = takeBooms(); if (bm) m.bm = bm;   // my explosions (chain-boom.js)
   if (riding) m.rd = [riding.id, riding.seat];
   const wr = wrState(); if (wr) m.wr = wr;   // my wrestling match, for friends watching
   if (race) {
@@ -290,6 +292,7 @@ export function peerState(m) {
     _shA.set(m.sh[i], m.sh[i + 1], m.sh[i + 2]); _shB.set(m.sh[i + 3], m.sh[i + 4], m.sh[i + 5]);
     addTracer(_shA, _shB, true); muzzleFlash(_shA, false);
   }
+  if (m.bm) peerBooms(m.bm);   // their explosions
   if (m.lk) {
     const key = m.lk.join("|");
     if (key !== p.lkKey) {

@@ -7,7 +7,7 @@ import { addCollider, lastCollider } from "./01-city-layout.js";
 import { box, cbox, flat, sign, gable, cyl, disc, slab, worldRect, toWorld, SIGN_ID } from "./city-kit.js";
 import { addDeck } from "./decks.js";
 import * as RT from "./rooftops.js";
-import { addProp } from "./street-props.js";
+import { addHazard, addProp } from "./street-props.js";
 const wpt = (x, z) => toWorld(x, z);
 export { SIGN_ID };
 export const SIGN_ID_OF = (name) => SIGN_ID[name];
@@ -576,7 +576,7 @@ export function gasStation() {
   for (const x of [-5, 5]) for (const z of [1.5, 6.5]) { box("trim", x - 0.25, 0, z - 0.25, x + 0.25, 5.2, z + 0.25, 0xd8d6d0, { top: false }); solid(x - 0.25, z - 0.25, x + 0.25, z + 0.25, 5.2, false); }
   for (const x of [-5, 5]) { // pump islands
     box("trim", x - 0.7, 0, 0.8, x + 0.7, 0.25, 7.2, 0xc8c4bc); solid(x - 0.7, 0.8, x + 0.7, 7.2, 0.25, false);
-    for (const z of [2.6, 5.4]) { box("trim", x - 0.4, 0.25, z - 0.3, x + 0.4, 2.1, z + 0.3, 0xe8e6e2); box("trim", x - 0.42, 1.6, z - 0.32, x + 0.42, 2.12, z + 0.32, 0xb3261e); box("dglass", x - 0.3, 1.0, z - 0.33, x + 0.3, 1.45, z - 0.3, 0x204060, { top: false }); solid(x - 0.4, z - 0.3, x + 0.4, z + 0.3, 2.1, false); }
+    for (const z of [2.6, 5.4]) { box("trim", x - 0.4, 0.25, z - 0.3, x + 0.4, 2.1, z + 0.3, 0xe8e6e2); box("trim", x - 0.42, 1.6, z - 0.32, x + 0.42, 2.12, z + 0.32, 0xb3261e); box("dglass", x - 0.3, 1.0, z - 0.33, x + 0.3, 1.45, z - 0.3, 0x204060, { top: false }); solid(x - 0.4, z - 0.3, x + 0.4, z + 0.3, 2.1, false); hazardAt("pump", x, z, 0.25); }
   }
   solid(-9, -1, 9, 9, 6.2, false);
   // kiosk shop at the back
@@ -631,10 +631,13 @@ export function construction() {
   }
   for (let k = 0; k < 7; k++) cone(-3.2 + k * 1.05, S - 1.0);
   for (const x of [-6.5, 6.5]) barrier(x, S - 1.4, true);
+  for (const [x, z] of [[10.8, 6], [11.6, 6.4], [11, 7.05], [-6.2, 8.4]]) propAt("barrel", x, z, x * 1.7);   // explosive barrels
 }
 // cones, barriers, bins, news boxes and sign posts are street objects that tip and slide when hit (street-props.js,
 // stage 19.3): they're registered there (world spot and turn) and drawn as instanced meshes, not into the city mesh
 function propAt(kind, x, z, turn, col) { const w = RT.worldPoint(x, z, 0, turn); addProp(kind, w.x, w.z, w.h, col); }
+// gas pumps blow up in a blast or under fire (chain-boom.js, priority edit P3); registered by their spot only
+function hazardAt(kind, x, z, y) { const w = RT.worldPoint(x, z, 0, 0); addHazard(kind, w.x, w.z, y); }
 export function cone(x, z) { propAt("cone", x, z, 0); }
 export function barrier(x, z, alongX) { propAt("barrier", x, z, alongX ? 0 : Math.PI / 2); }
 // mansion: a big house with wings, columned porch, circular drive and fountain, pool, hedges, gate
@@ -710,6 +713,7 @@ export function freightYard(cols) {
     box("dmetal", x - 0.05, 8, -0.05, x + 0.05, 12.4, 0.05, 0x30333a, { top: false });
   }
   for (const [x, z] of [[-6.8, -1.5], [6.8, -1.5]]) { cyl("metal", x, 0, z, 0.25, 16, 0x8a8f96, 6); box("glow", x - 1, 16, z - 0.3, x + 1, 16.5, z + 0.3, 0xfff2d0); }
+  for (const [x, z] of [[-4, 11.6], [-3.2, 11.9], [-3.7, 12.6], [5, 11.8], [5.7, 12.4]]) propAt("barrel", x, z, x * 1.7);   // explosive barrels
 }
 // an existing park block: a loop path with four ways in from the sidewalk, benches along it, lamp posts (no walls)
 export function parkPaths() {

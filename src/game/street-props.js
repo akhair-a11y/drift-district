@@ -26,7 +26,12 @@ export const KINDS = {
   bin:     { r: 0.32, k: 0.85, hop: 0.14, spin: 5,   tip: 2.5, fric: 6.5, lift: 0.28, drag: 0.01,  snd: 2.5 },
   news:    { r: 0.34, k: 0.9,  hop: 0.1,  spin: 4,   tip: 4,   fric: 5.5, lift: 0.24, drag: 0.012, snd: 2.5 },
   barrier: { r: 0.95, k: 0.75, hop: 0.05, spin: 2.5, tip: 6,   fric: 7.0, lift: 0.25, drag: 0.03,  snd: 3.5 },
+  // explosive barrels (priority edit P3, chain-boom.js): knock about like a bin; a blast or bullets set them off
+  barrel:  { r: 0.33, k: 0.8,  hop: 0.12, spin: 4,   tip: 3,   fric: 6.0, lift: 0.3,  drag: 0.015, snd: 2.5 },
 };
+// fixed things that blow up but don't move (gas pumps), for chain-boom.js: { kind, x, z, y }
+export const HAZARDS = [];
+export function addHazard(kind, x, z, y = 0) { const h = { kind, x, z, y, off: 0, hits: 0, burn: 0 }; HAZARDS.push(h); return h; }
 export const PROPS = [];           // every street object (for tests): { kind, bx, bz, byaw, x, y, z, yaw, ... }
 const grid = new Map(), moving = [];
 const key = (x, z) => Math.floor(x / CELL) * 10007 + Math.floor(z / CELL);
@@ -35,7 +40,7 @@ export const propStats = { hits: 0, resets: 0, frozen: 0 };
 
 export function clearProps(scene) {
   for (const k in meshes) if (scene) scene.remove(meshes[k]);
-  meshes = {}; PROPS.length = 0; grid.clear(); moving.length = 0; built = false;
+  meshes = {}; PROPS.length = 0; HAZARDS.length = 0; grid.clear(); moving.length = 0; built = false;
   propStats.hits = propStats.resets = propStats.frozen = 0;
 }
 // register one (world position, world yaw); col: plate colour for signs, body colour for news boxes
@@ -73,6 +78,8 @@ function shapes() {
     sign: [[C(0.04, 0.04, 2.6, 0, 4), rgb(0x8a8f96)], [B(0.5, 0.6, 0.04, 0, 2.2, -0.05), W]],
     news: [[B(0.5, 0.95, 0.45, 0, 0.475, 0), W], [B(0.4, 0.3, 0.02, 0, 0.7, 0.235), rgb(0x404850)]],
     barrier: [[B(2.0, 0.8, 0.5, 0, 0.4, 0), rgb(0xe8e4dc)], [B(2.06, 0.2, 0.56, 0, 0.55, 0), rgb(0xd8341e)]],
+    barrel: [[C(0.3, 0.3, 0.92, 0, 10), rgb(0xb3261e)], [C(0.315, 0.315, 0.05, 0.28, 10), rgb(0x5a1410)], [C(0.315, 0.315, 0.05, 0.62, 10), rgb(0x5a1410)],
+      [C(0.305, 0.305, 0.12, 0.4, 10), rgb(0xf2c12e)], [C(0.26, 0.26, 0.03, 0.92, 10), rgb(0x3a1210)]],
   };
 }
 // build the instanced meshes once the city has registered its objects (02-city-build.js, after the city meshes)
@@ -103,6 +110,7 @@ const Y = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0);
 // pose: turned by yaw, then tipped over towards tiltDir by tilt (0 upright .. PI/2 on its side)
 function place(p) {
   if (!p.mesh) return;
+  if (p.gone) { _m.makeScale(0, 0, 0); p.mesh.setMatrixAt(p.i, _m); p.mesh.instanceMatrix.needsUpdate = true; return; }
   _q.setFromAxisAngle(Y, p.tiltDir);
   _q2.setFromAxisAngle(X, p.tilt); _q.multiply(_q2);
   _q2.setFromAxisAngle(Y, p.yaw - p.tiltDir); _q.multiply(_q2);
@@ -116,7 +124,7 @@ function place(p) {
 // give p a push from a hitter moving at (vx, vz) and centred at (hx, hz)
 export function knockProp(p, vx, vz, hx, hz, onFoot = false) {
   const s = Math.hypot(vx, vz);
-  if (s < 0.5 || p.cool > 0) return false;
+  if (s < 0.5 || p.cool > 0 || p.gone) return false;
   let rx = p.x - hx, rz = p.z - hz; const rl = Math.hypot(rx, rz) || 1; rx /= rl; rz /= rl;
   let dx = (vx / s) * 0.7 + rx * 0.3, dz = (vz / s) * 0.7 + rz * 0.3; const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
   const K = p.K, out = onFoot ? Math.max(1.2, s * 1.15) : s * K.k * (0.85 + Math.random() * 0.3);
@@ -217,4 +225,10 @@ export function updateProps(dt) {
 export function movingProps() { return moving.length; }
 // tests: every object back home and still; move one object's home spot
 export function resetAllProps() { moving.length = 0; for (const p of PROPS) if (p.state) home(p); }
+// a blown-up barrel vanishes (gone) and comes back home later (chain-boom.js)
+export function setPropGone(p, gone) {
+  const i = moving.indexOf(p); if (i >= 0) moving.splice(i, 1);
+  p.gone = gone;
+  if (gone) { p.state = 0; place(p); } else home(p);
+}
 export function moveProp(p, x, z) { p.bx = p.x = x; p.bz = p.z = z; p.y = 0; bucket(p); place(p); }

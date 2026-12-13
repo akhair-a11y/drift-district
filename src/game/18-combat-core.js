@@ -19,6 +19,7 @@ import { race, raceLock } from "./26-race-core.js";
 import { TO, onTrackPos } from "./27-race-track.js";
 import { raceShot, tyreWorld } from "./30-race-tyres.js";
 import { sfxShot } from "./37-audio.js";
+import { shotHazards } from "./chain-boom.js";
 
 // state owned by this file
 export let WEAPONS, WI, pl, mouse, camYaw, hitStop, lastBrawlAtk, combatCam;
@@ -55,7 +56,16 @@ export function set_mousePitchIn(v) { return (mousePitchIn = v); }
 export function set_lastSteerT(v) { return (lastSteerT = v); }
 export function set_scoped(v) { return (scoped = v); }
 export function set_scopeFov(v) { return (scopeFov = v); }
-export function set_god(v) { return (god = v); }
+// turning iamgod on also hands you every weapon, loaded (they stay yours after you turn it off, like a pickup)
+export function set_god(v) { if (v && !god) unlockAllWeapons(); return (god = v); }
+export function unlockAllWeapons() {
+  for (const w of WEAPONS) {
+    const inv = pl.inv[w.id];
+    if (!inv) continue;
+    inv.owned = true;
+    if (!w.melee && w.mag) { inv.mag = Math.max(inv.mag, w.mag); inv.res = Math.max(inv.res, w.mag * 4); }
+  }
+}
 export function set_cheatBuf(v) { return (cheatBuf = v); }
 export function set_wheelHeli(v) { return (wheelHeli = v); }
 
@@ -144,6 +154,7 @@ export function buildWeapon(w, mat, wood) {
   return g;
 }
 export function addTracer(a, b, fromNet) {
+  if (!fromNet) shotHazards(a, b);   // explosive barrels and gas pumps on the bullet's path (chain-boom.js)
   if (!fromNet && online() && netShots.length < 60)
     netShots.push(Math.round(a.x * 10) / 10, Math.round(a.y * 10) / 10, Math.round(a.z * 10) / 10, Math.round(b.x * 10) / 10, Math.round(b.y * 10) / 10, Math.round(b.z * 10) / 10);
   const k = trHead; trHead = (trHead + 1) % TRACERS;
