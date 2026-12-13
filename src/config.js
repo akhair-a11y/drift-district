@@ -144,7 +144,7 @@ export const CONTROLS = [
     [["lookback"], "Look behind you (hold)"],
     ["RMB (sniper)", "Scope in; mouse wheel or [ / ] zooms"],
     [["freecam"], "Free camera: move keys fly, mouse (or LMB-drag) looks, Q/E or wheel height, Z/C zoom, SHIFT fast"],
-    [["map"], "Full city map (wheel zooms, drag pans)"],
+    [["map"], "Full city map (wheel zooms, drag pans). Click a spot to set a waypoint: the minimap shows the route along the roads. Click it again or right-click to remove it"],
   ]],
   ["Racing", [
     ["RACE HQ", "The red-lit garage across the road from Ayan Autos. Drive in and stop on the chequered pad"],

@@ -19,10 +19,13 @@ import { _lkp } from "./28-race-flow.js";
 import { tyreWorld } from "./30-race-tyres.js";
 import { MS, hintBinds, mmBg, mmZoom, set_hintBinds, set_mmZoom, set_zoneCheck, set_zoneHideAt, set_zoneName, zoneCheck, zoneHideAt, zoneName } from "./32-maps.js";
 import { fwd } from "./34-vehicle-physics.js";
+import { drawWaypointMini, drawWaypointTag, updateWaypoint } from "./waypoint.js";
 
 export function stepHud(dt, now, drifting, view) {
   const { onFoot, fpos, fvel, fhead, speed01 } = view;
   /* --- HUD (direct DOM, no React re-render) --- */
+  updateWaypoint(dt, fpos);
+  const racing = race && (race.phase === "count" || race.phase === "run");   // a race has its own guide
   const mm = ui.minimapRef.current;
   if (mm) {
     const g = mm.getContext("2d");
@@ -75,6 +78,7 @@ export function stepHud(dt, now, drifting, view) {
       g.fillStyle = "#ff4fd8"; g.strokeStyle = "#ffffff"; g.lineWidth = 1.5;
       g.beginPath(); g.arc(dx, dy, 4.2, 0, Math.PI * 2); g.fill(); g.stroke();
     }
+    if (!racing) drawWaypointMini(g, fpos.x, fpos.z, MS, mmZoom, (C - 9) / mmZoom);
     for (const r of race ? race.rivals : []) { g.fillStyle = "#ff9a3a"; g.strokeStyle = "#fff"; g.lineWidth = 1.2 / mmZoom; g.beginPath(); g.arc((fpos.x - r.v.pos.x) * MS, (fpos.z - r.v.pos.z) * MS, 3.6 / mmZoom, 0, Math.PI * 2); g.fill(); g.stroke(); }
     // race: next checkpoint (pinned to the rim), or the start ring nearby
     {
@@ -97,6 +101,7 @@ export function stepHud(dt, now, drifting, view) {
     g.strokeStyle = "rgba(0,0,0,0.6)"; g.lineWidth = 1.5;
     g.beginPath(); g.moveTo(C, C - 8); g.lineTo(C + 6, C + 6); g.lineTo(C, C + 3); g.lineTo(C - 6, C + 6);
     g.closePath(); g.fill(); g.stroke();
+    if (!racing) drawWaypointTag(g, W);
   }
   set_zoneCheck(zoneCheck - (dt));
   if (zoneCheck <= 0) {

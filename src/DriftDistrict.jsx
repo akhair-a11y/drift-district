@@ -459,11 +459,11 @@ export default function DriftDistrict() {
       <div style={{ position: "absolute", inset: 0, zIndex: 8, display: mapOn ? "block" : "none", background: "#121119" }}>
         <canvas ref={mapRef} style={{ width: "100%", height: "100%", display: "block", cursor: "grab" }} />
         <div className="keep" style={{ ...glassStyle, position: "absolute", top: 14, left: "50%", transform: "translateX(-50%)", padding: "8px 16px", fontSize: 12, fontWeight: 700, letterSpacing: 1.5 }}>
-          CITY MAP · wheel zooms · drag to pan · <span style={kbd}>M</span> / <span style={kbd}>ESC</span> close
+          CITY MAP · click to set a waypoint · click it or right-click to remove · wheel zooms · drag to pan · <span style={kbd}>M</span> / <span style={kbd}>ESC</span> close
         </div>
         <div className="keep" style={{ ...glassStyle, position: "absolute", bottom: 14, left: 14, padding: "8px 12px", fontSize: 11, lineHeight: 1.7 }}>
           <div><span style={{ color: "#ffffff" }}>▲</span> You &nbsp; <span style={{ color: "#ff4fd8" }}>●</span> Friends &nbsp; <span style={{ color: "#2ee6d0" }}>●</span> Your cars</div>
-          <div><span style={{ color: "#ff3040" }}>●</span> Police &nbsp; <span style={{ color: "#ffd34d" }}>- -</span> Race route &nbsp; <span style={{ color: "#9fe870" }}>●</span> Pickups</div>
+          <div><span style={{ color: "#ff3040" }}>●</span> Police &nbsp; <span style={{ color: "#ffd34d" }}>- -</span> Race route &nbsp; <span style={{ color: "#9fe870" }}>●</span> Pickups &nbsp; <span style={{ color: "#b36bff" }}>━</span> Waypoint route</div>
         </div>
         <div className="keep" style={{ ...glassStyle, position: "absolute", top: 14, right: 14, padding: "8px 14px", fontSize: 11, fontWeight: 700, letterSpacing: 1, cursor: "pointer" }}
           onClick={() => gameApi.current && gameApi.current.closeMap()}>CLOSE</div>

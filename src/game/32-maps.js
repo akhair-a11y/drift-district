@@ -15,11 +15,12 @@ import { pickups } from "./19-melee-npc.js";
 import { RACE, race, rtNow } from "./26-race-core.js";
 import { TO, TRK } from "./27-race-track.js";
 import { onTrack } from "./28-race-flow.js";
+import { clearWaypoint, drawWaypointBig, hitsWaypoint, setWaypoint } from "./waypoint.js";
 
 // state owned by this file
 export let MS, mmBg, mmZoom, zoneName, zoneHideAt, zoneCheck, hintBinds, lastShiftT;
 export let mapOpen, mapView, mapCv, onMapWheel, onMapDown, onMapMove, onMapUp, remapFor;
-export let remap, remapEv;
+export let remap, remapEv, onMapCtx;
 // setters for other files
 export function set_mmZoom(v) { return (mmZoom = v); }
 export function set_zoneName(v) { return (zoneName = v); }
@@ -41,6 +42,19 @@ export function toggleMap(v) {
     if (document.pointerLockElement && document.exitPointerLock) { set_unlockQuiet(true); document.exitPointerLock(); }
     for (const k in keys) keys[k] = false;
   }
+}
+// full-map screen <-> world (same orientation as the minimap: +x and +z point left and up)
+function mapXY(cv) {
+  const W = cv.clientWidth, H = cv.clientHeight, S = mapView.s;
+  return { X: (x) => W / 2 + (mapView.cx - x) * S, Y: (z) => H / 2 + (mapView.cz - z) * S, S, W, H };
+}
+// click on the map: set a waypoint there, or remove it when you click its pin (right click also removes it)
+export function mapClick(mx, my, button = 0) {
+  const cv = ui.mapRef.current;
+  if (!cv) return;
+  const { X, Y, S, W, H } = mapXY(cv);
+  if (button === 2 || hitsWaypoint(X, Y, mx, my)) { clearWaypoint(); return; }
+  setWaypoint(mapView.cx - (mx - W / 2) / S, mapView.cz - (my - H / 2) / S);
 }
 export function drawBigMap() {
   const cv = ui.mapRef.current;
@@ -91,6 +105,7 @@ export function drawBigMap() {
   }
   // you
   const fp = session.mode === "drive" ? car.pos : player.pos, hd = session.mode === "drive" ? car.heading : player.heading;
+  drawWaypointBig(g, X, Y, fp.x, fp.z);
   g.save(); g.translate(X(fp.x), Y(fp.z)); g.rotate(-hd);
   g.fillStyle = "#ffffff"; g.strokeStyle = "rgba(0,0,0,0.7)"; g.lineWidth = 1.5;
   g.beginPath(); g.moveTo(0, -11); g.lineTo(8, 8); g.lineTo(0, 4); g.lineTo(-8, 8); g.closePath(); g.fill(); g.stroke();
@@ -137,16 +152,28 @@ export function init() {
     const k = e.deltaY > 0 ? 1 / 1.2 : 1.2;
     mapView.s = THREE.MathUtils.clamp(mapView.s * k, mapView.s0 * 0.8, mapView.s0 * 8);
   };
-  onMapDown = (e) => { e.stopPropagation(); mapView.drag = { x: e.clientX, y: e.clientY, cx: mapView.cx, cz: mapView.cz }; };
+  onMapDown = (e) => {
+    e.stopPropagation();
+    if (e.button === 2) { e.preventDefault(); const r = mapCv.getBoundingClientRect(); mapClick(e.clientX - r.left, e.clientY - r.top, 2); return; }
+    mapView.drag = { x: e.clientX, y: e.clientY, cx: mapView.cx, cz: mapView.cz, moved: 0 };
+  };
   onMapMove = (e) => {
     if (!mapView.drag) return;
+    mapView.drag.moved = Math.max(mapView.drag.moved, Math.hypot(e.clientX - mapView.drag.x, e.clientY - mapView.drag.y));
     mapView.cx = mapView.drag.cx + (e.clientX - mapView.drag.x) / mapView.s;
     mapView.cz = mapView.drag.cz + (e.clientY - mapView.drag.y) / mapView.s;
   };
-  onMapUp = () => { mapView.drag = null; };
+  onMapUp = (e) => {
+    const d = mapView.drag;
+    mapView.drag = null;
+    // a click (not a drag) marks a waypoint there
+    if (d && d.moved < 5 && e && mapCv && mapOpen) { const r = mapCv.getBoundingClientRect(); mapClick(e.clientX - r.left, e.clientY - r.top, 0); }
+  };
+  onMapCtx = (e) => e.preventDefault();
   if (mapCv) {
     mapCv.addEventListener("wheel", onMapWheel, { passive: false });
     mapCv.addEventListener("mousedown", onMapDown);
+    mapCv.addEventListener("contextmenu", onMapCtx);
     window.addEventListener("mousemove", onMapMove);
     window.addEventListener("mouseup", onMapUp);
   }

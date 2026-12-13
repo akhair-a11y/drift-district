@@ -29,6 +29,7 @@ jobs:
       - run: npm run check:heli
       - run: npm run check:cops
       - run: npm run check:cars
+      - run: npm run check:waypoint
       - run: npm run build
       - name: Deploy to Cloudflare
         run: npx wrangler deploy
