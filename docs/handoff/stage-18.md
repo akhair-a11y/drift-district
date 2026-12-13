@@ -7,7 +7,7 @@ Owner's doc items 10 to 13, done in four parts, each on its own branch, each mer
 | 18.1 | Sound gaps (item 10) | live (see below) |
 | 18.2 | Radio: Drift FM, District Beats, Overdrive Radio (item 11) | live (see below) |
 | mix | Engine bass, vehicle sound 30% by default, softer footsteps (his ask, Dec 13) | live (see below) |
-| 18.3 | HUD redesign (item 12) | built on s18-3-hud, merges after 18.2 |
+| 18.3 | HUD redesign (item 12) | live (see below) |
 | 18.4 | GPS to named places (item 13) | not started |
 
 ## 18.1 sound gaps

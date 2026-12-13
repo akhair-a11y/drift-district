@@ -114,6 +114,10 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+### Dec 13, 2026 (stage 18.3: HUD redesign)
+- Last good `main` before this: `96453c9`.
+- **One HUD look** (`ui/hudTheme.js`, `ui/HudParts.jsx`, game side `game/hud-dom.js`): drawn wanted stars, a weapon card with magazine / reserve and a reload bar, a speed cluster with the gear (from the shared automatic gearbox in `game/gearbox.js`, so the gear you see is the gear you hear), a rev bar, vehicle health and nitro, a vitals panel under the minimap (health number, armour and stamina only when they matter), key-cap prompts, a minimap N that turns with the map. Corners adapt: driving shows the speed cluster, on foot shows the weapon card, the wasted screen hides both. Every HUD setting still works. Gate: `check:hud`. Details: `docs/handoff/stage-18.md`.
+
 ### Dec 13, 2026 (sound mix: engine bass, vehicle volume, footsteps)
 - Last good `main` before this: `210349a` (18.2 radio and this went live in one push).
 - **Engines have more bass** (every class): a low-shelf boost and a clean sine on the firing note for your engine, a low-shelf boost for passing cars. **Vehicle sound starts at 30%**; old saves on the old 85% default move to it, chosen volumes are kept (cfg `ver` 4). **Footsteps are soft**: a low heel thud and muffled scuffs instead of a bright click. Gate: `check:mix`. Details: `docs/handoff/stage-18.md`.
