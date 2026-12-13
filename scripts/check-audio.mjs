@@ -139,7 +139,10 @@ guard("sirens", () => {
   console.log(`3 stars, 25 s: ${cops} police cars, siren level up to ${sir.toFixed(2)}`);
   if (cops && sir < 0.02) fail("police cars came but no siren was heard");
   L.clearPolice(); calm(); run(1.5, calm);
-  if (D().sirens.some((x) => x > 0.01)) fail("sirens still going after the police were gone");
+  // an ambulance or fire truck answering a call may still be out with its siren on; police ones must be gone
+  const dd = D(), loud = dd.sirens.map((x, i) => [x, dd.sirenKinds[i], dd.sirenGone[i]]).filter(([x]) => x > 0.01);
+  console.log(`after the police left: sirens ${JSON.stringify(loud)}`);
+  if (loud.some(([, k, gone]) => k === "police" || gone)) fail("police sirens still going after the police were gone");
 });
 /* 5. helicopters */
 guard("helicopters", () => {
