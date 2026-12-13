@@ -108,8 +108,8 @@ export function headShape(x, y, z, f) {
 function sheet(r, nu, nv, map, f, opts = {}) {
   const pos = [];
   const P = (u, v) => {
-    const [az, th] = map(u, v), s = Math.sin(th);
-    let x = r * s * Math.sin(az), y = r * Math.cos(th), z = r * s * Math.cos(az);
+    const [az, th] = map(u, v), s = Math.sin(th), rr = r + (opts.rad ? opts.rad(az, th, u, v) : 0);
+    let x = rr * s * Math.sin(az), y = rr * Math.cos(th), z = rr * s * Math.cos(az);
     if (opts.ys) y *= opts.ys;
     [x, y, z] = headShape(x, y, z, f);
     if (opts.dy) y += opts.dy;
@@ -400,52 +400,155 @@ const HAIRCUT = {
   pony: [0.152, 1.0, 1.5, 1.85], bun: [0.152, 1.0, 1.5, 1.75], braids: [0.152, 1.0, 1.5, 1.8],
   curly: [0.153, 1.05, 1.55, 1.85], spiky: [0.15, 1.08, 1.5, 1.8], mohawk: [0.1445, 1.1, 1.5, 1.8], afro: null, bald: null,
 };
-export function hairGeo(style, f) {
-  return keep(`hair${style}${f}`, () => {
+// Without a hat the hair is the stylised cartoon cut: chunky locks that swirl out of the crown, a little extra volume on
+// top, a fringe cut into points that never reaches the brows, pointed ends at the sides and the back, and a painted
+// shine band (vertex colours). Under a hat (hatted) it's the plain close cut, so every hat still fits over it.
+const tri = (x) => { const q = x - Math.floor(x); return 1 - Math.abs(q * 2 - 1); };   // 0..1..0 every unit
+function lockCap(cut, f, o = {}) {
+  const [r, eF, eS, eB] = cut, N = o.locks ?? 20, tw = o.twist ?? 0.9, vol = o.vol ?? 0.0055, crown = o.crown ?? 0.006;
+  // the edge: notches cut up into the fringe at the front, pointed locks hanging a little at the sides and back
+  const edgeT = (az) => {
+    const w = sstep(0.25, 0.7, Math.cos(az)), k = tri(az / (Math.PI * 2) * N + 0.5);
+    return edge(az, eF, eS, eB) - w * (o.fringe ?? 0.07) * (1 - k) + (1 - w) * (o.tips ?? 0.075) * k;
+  };
+  return sheet(r, 60, 13, (u, v) => { const az = -Math.PI + u * Math.PI * 2; return [az, v * edgeT(az)]; }, f, {
+    rad: (az, th, u, v) => {
+      const flow = az + tw * v + (o.part ?? 0) * (1 - v);            // locks curve round from the crown
+      const ridge = Math.abs(Math.cos(flow * N / 2)) ** 0.7;         // a rounded lock with a groove each side
+      return vol + crown * (1 - v) ** 2 + 0.0055 * ridge * sstep(0.12, 0.45, v) * (1 - 0.35 * v);
+    },
+  });
+}
+// a lock: a tapered, slightly flattened teardrop from a to b (cartoon spike, pony tip, mohawk fin)
+function lockSpike(a, b, r0, flat = 0.75, bend = null, seg = 8) {
+  const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), L = A.distanceTo(B);
+  const g = new THREE.CylinderGeometry(0, 1, 1, seg, 6, false);   // tip at the top
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const t = p.getY(i) + 0.5, w = r0 * Math.sin(Math.min(1, (1 - t) * 1.15) * Math.PI / 2) ** 0.8 * (t > 0.999 ? 0 : 1);
+    const x = p.getX(i), z = p.getZ(i), d = Math.hypot(x, z) || 1;
+    let X = (x / d) * w, Z = (z / d) * w * flat, Y = t * L;
+    if (bend) { X += bend[0] * t * t * L; Z += bend[1] * t * t * L; }   // curls over at the tip
+    p.setXYZ(i, X, Y, Z);
+  }
+  const dir = B.clone().sub(A).normalize();
+  g.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir))).translate(...a);
+  g.computeVertexNormals();
+  return g;
+}
+// painted shading: a bright shine band across the upper head broken into strokes, darker grooves and darker roots
+function paintHair(g, shine = true) {
+  const p = g.attributes.position, n = g.attributes.normal, c = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i) - 0.01, z = p.getZ(i), L = Math.hypot(x, y, z) || 1;
+    const facing = (n.getX(i) * x + n.getY(i) * y + n.getZ(i) * z) / L;          // grooves turn away from the centre
+    let v = 0.72 + 0.28 * Math.max(0, facing) ** 1.5;
+    if (shine) {
+      const el = y / L, az = Math.atan2(x, z);
+      const band = Math.exp(-(((el - 0.62) / 0.11) ** 2)) * (0.55 + 0.45 * Math.cos(az * 9 + el * 6));
+      v += 0.42 * band * Math.max(0, facing);
+    }
+    v *= 1 - 0.22 * sstep(-0.02, -0.16, y);                                         // roots and ends a shade deeper
+    c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = v;
+  }
+  g.setAttribute("color", new THREE.BufferAttribute(c, 3));
+  return g;
+}
+export function hairGeo(style, f, hatted = false) {
+  return keep(`hair${style}${f}${hatted ? "h" : ""}`, () => {
     const parts = [];
     const cut = HAIRCUT[style];
-    if (cut) parts.push(capSheet(cut[0], cut[1], cut[2], cut[3], f));
-    const ball = (r, x, y, z, sx = 1, sy = 1, sz = 1) => outwardFrom(new THREE.SphereGeometry(r, 9, 6).scale(sx, sy, sz).translate(x, y, z), [x, y, z]);
+    const ball = (r, x, y, z, sx = 1, sy = 1, sz = 1, sw = 9, sh = 6) => outwardFrom(new THREE.SphereGeometry(r, sw, sh).scale(sx, sy, sz).translate(x, y, z), [x, y, z]);
+    const toon = !hatted;
+    if (cut) parts.push(toon ? lockCap(cut, f, LOCKS[style] || {}) : capSheet(cut[0], cut[1], cut[2], cut[3], f));
     if (style === "long" || style === "wavy") {   // hair down the back, a curved sheet from the crown to below the shoulders
       const len = 0.4, wavy = style === "wavy";
-      const g = new THREE.CylinderGeometry(0.15, 0.125, len, 16, 8, true, Math.PI - 0.95, 1.9);
+      const g = new THREE.CylinderGeometry(0.15, 0.125, len, toon ? 36 : 16, 8, true, Math.PI - 0.95, 1.9);
       const p = g.attributes.position;
       for (let i = 0; i < p.count; i++) {
         const y = p.getY(i), t = (len / 2 - y) / len;
-        let x = p.getX(i), z = p.getZ(i);
+        let x = p.getX(i), z = p.getZ(i), yy = y;
         if (wavy) { const w = 1 + 0.06 * Math.sin(t * 14 + x * 30); x *= w; z *= w; }
-        p.setXYZ(i, x * (f ? 0.92 : 0.95), y, z * 0.92);
+        if (toon) {
+          const a = Math.atan2(x, z), lk = Math.abs(Math.cos(a * 18)) ** 0.7;
+          const w = 1 + 0.035 * lk * t; x *= w; z *= w;                 // locks down the back
+          if (t > 0.99) yy += 0.06 * (1 - tri(a / Math.PI * 9));          // ends cut into points (never longer than before)
+        }
+        p.setXYZ(i, x * (f ? 0.92 : 0.95), yy, z * 0.92);
       }
       g.translate(0, 0.0 - len / 2, -0.02);   // starts below any hat's edge, under the hair cap
       parts.push(outward(g, 80, 0, -0.02));
     }
-    if (style === "bob") parts.push(capSheet(0.162, 0.9, 1.25, 1.4, f, { dy: 0.004 }));   // a fuller crown
-    if (style === "sidepart") { const g = ball(0.09, 0.05, 0.115, 0.02, 1.1, 0.42, 1.3); g.rotateZ(-0.25).translate(0, 0.012, 0); parts.push(g); }   // swept-over top
-    if (style === "pony") { const g = outwardFrom(new THREE.SphereGeometry(1, 10, 8).scale(0.036, 0.1, 0.034).rotateX(0.35).translate(0, -0.14, -0.165), [0, -0.14, -0.165]); parts.push(g, ball(0.03, 0, -0.06, -0.14)); }
-    if (style === "bun") parts.push(ball(0.062, 0, 0.12, -0.115));
-    if (style === "braids") for (const s of [-1, 1]) for (let k = 0; k < 7; k++) parts.push(ball(0.024, s * (0.075 + k * 0.004), -0.02 - k * 0.038, -0.125 + k * 0.004, 1, 1.15, 1));
+    if (style === "bob") parts.push(toon ? lockCap([0.162, 0.9, 1.25, 1.4], f, { locks: 22, tips: 0.02, fringe: 0.05, vol: 0.004, crown: 0.005 }) : capSheet(0.162, 0.9, 1.25, 1.4, f, { dy: 0.004 }));   // a fuller crown
+    if (style === "sidepart") {   // swept-over top
+      if (toon) {
+        const g = ball(0.09, 0.05, 0.115, 0.02, 1.15, 0.45, 1.32, 16, 10); g.rotateZ(-0.25).translate(0, 0.014, 0); parts.push(g);
+        parts.push(lockSpike([0.07, 0.15, 0.07], [0.135, 0.125, 0.105], 0.03, 0.6, [0.0, -0.35]));   // the swoop over the front
+      } else { const g = ball(0.09, 0.05, 0.115, 0.02, 1.1, 0.42, 1.3); g.rotateZ(-0.25).translate(0, 0.012, 0); parts.push(g); }
+    }
+    if (style === "pony") {
+      if (toon) {   // a tie, then a thick tail that swings out and curls to a point
+        parts.push(ball(0.032, 0, -0.06, -0.142, 1, 1, 1, 12, 8));
+        parts.push(lockSpike([0, -0.05, -0.15], [0, -0.25, -0.2], 0.045, 0.85, [0, 0.25], 12));
+      } else { const g = outwardFrom(new THREE.SphereGeometry(1, 10, 8).scale(0.036, 0.1, 0.034).rotateX(0.35).translate(0, -0.14, -0.165), [0, -0.14, -0.165]); parts.push(g, ball(0.03, 0, -0.06, -0.14)); }
+    }
+    if (style === "bun") {
+      parts.push(ball(0.062, 0, 0.12, -0.115, 1, 1, 1, toon ? 16 : 9, toon ? 12 : 6));
+      if (toon) for (let k = 0; k < 3; k++) { const g = new THREE.TorusGeometry(0.05 - k * 0.012, 0.009, 6, 18).rotateX(0.9).translate(0, 0.128 + k * 0.012, -0.112 + k * 0.006); parts.push(outwardFrom(g, [0, 0.13, -0.11])); }   // the twist
+    }
+    if (style === "braids") for (const s of [-1, 1]) for (let k = 0; k < 7; k++) {
+      if (toon) { const g = ball(0.024, s * (0.075 + k * 0.004 + (k % 2 ? 0.006 : -0.006)), -0.02 - k * 0.038, -0.125 + k * 0.004, 1.05, 1.2, 0.95, 12, 8); g.rotateZ(0); parts.push(g); }
+      else parts.push(ball(0.024, s * (0.075 + k * 0.004), -0.02 - k * 0.038, -0.125 + k * 0.004, 1, 1.15, 1));
+    }
+    if (toon && style === "braids") for (const s of [-1, 1]) parts.push(lockSpike([s * 0.1, -0.275, -0.1], [s * 0.104, -0.33, -0.095], 0.018, 0.9));   // tufts below the ties
     if (style === "curly") {   // a crown of curls on top of the cap, none over the forehead
-      for (let k = 0; k < 16; k++) {
-        const az = (k / 16) * Math.PI * 2, th = 0.45 + 0.4 * ((k * 7) % 3) / 2;
+      const K = toon ? 22 : 16;
+      for (let k = 0; k < K; k++) {
+        const az = (k / K) * Math.PI * 2, th = 0.45 + 0.4 * ((k * 7) % 3) / 2;
         if (Math.cos(az) > 0.6 && th > 0.7) continue;
         const [x, y, z] = headShape(0.15 * Math.sin(th) * Math.sin(az), 0.15 * Math.cos(th), 0.15 * Math.sin(th) * Math.cos(az), f);
-        parts.push(ball(0.042, x, y, z));
+        parts.push(toon ? ball(0.038 + 0.008 * ((k * 5) % 3) / 2, x, y, z, 1, 1, 1, 12, 9) : ball(0.042, x, y, z));
       }
-      parts.push(ball(0.05, 0, 0.15, -0.01));
+      parts.push(ball(0.05, 0, 0.15, -0.01, 1, 1, 1, toon ? 14 : 9, toon ? 10 : 6));
     }
-    if (style === "spiky") for (let k = 0; k < 11; k++) {   // spikes pointing out of the crown
-      const az = (k / 11) * Math.PI * 2, th = k === 0 ? 0 : 0.6;
+    if (style === "spiky") for (let k = 0; k < (toon ? 13 : 11); k++) {   // spikes pointing out of the crown
+      const K = toon ? 13 : 11, az = (k / K) * Math.PI * 2, th = k === 0 ? 0 : 0.6;
       const [x, y, z] = headShape(0.15 * Math.sin(th) * Math.sin(az), 0.15 * Math.cos(th), 0.15 * Math.sin(th) * Math.cos(az), f);
-      const c = new THREE.ConeGeometry(0.03, 0.075, 6).translate(0, 0.03, 0);
       const d = new THREE.Vector3(x, y + 0.03, z).normalize();
-      c.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d))).translate(x, y, z);
-      parts.push(outwardFrom(c, [x, y - 0.02, z]));
+      if (toon) {   // thicker, sharper spikes that sweep back a little, like a cartoon hero's
+        const e = d.clone().multiplyScalar(0.082).add(new THREE.Vector3(0, 0.004, -0.018));
+        parts.push(outwardFrom(lockSpike([x - d.x * 0.03, y - d.y * 0.03, z - d.z * 0.03], [x + e.x, y + e.y, z + e.z], 0.034, 0.8, null, 7), [x, y - 0.02, z]));
+      } else {
+        const c = new THREE.ConeGeometry(0.03, 0.075, 6).translate(0, 0.03, 0);
+        c.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d))).translate(x, y, z);
+        parts.push(outwardFrom(c, [x, y - 0.02, z]));
+      }
     }
-    if (style === "mohawk") parts.push(outwardFrom(new THREE.SphereGeometry(1, 12, 10).scale(0.024, 0.085, 0.15).translate(0, 0.13, -0.01), [0, 0.13, -0.01]));
-    if (style === "afro") parts.push(sheet(0.2, 28, 14, (u, v) => { const az = -Math.PI + u * Math.PI * 2; return [az, v * edge(az, 1.45, 1.95, 2.15)]; }, false, { dy: 0.0 }).translate(0, 0.07, -0.03));
-    return parts.length ? merge(parts) : null;
+    if (style === "mohawk") {
+      if (toon) {   // a fin of five swept points, no taller than the old crest
+        for (let k = 0; k < 5; k++) {
+          const z0 = 0.1 - k * 0.055, y0 = 0.1 + 0.02 * Math.cos((k - 2) * 0.6);
+          parts.push(outwardFrom(lockSpike([0, y0 - 0.02, z0], [0, y0 + 0.092 - Math.abs(k - 2) * 0.012, z0 - 0.05], 0.03, 0.42, null, 8), [0, y0, z0]));
+        }
+        parts.push(outwardFrom(new THREE.SphereGeometry(1, 14, 10).scale(0.022, 0.05, 0.15).translate(0, 0.13, -0.01), [0, 0.13, -0.01]));
+      } else parts.push(outwardFrom(new THREE.SphereGeometry(1, 12, 10).scale(0.024, 0.085, 0.15).translate(0, 0.13, -0.01), [0, 0.13, -0.01]));
+    }
+    if (style === "afro") parts.push(sheet(0.2, toon ? 48 : 28, toon ? 20 : 14, (u, v) => { const az = -Math.PI + u * Math.PI * 2; return [az, v * edge(az, 1.45, 1.95, 2.15)]; }, false, {
+      dy: 0.0,
+      // cloud-like puffs: dips between them, never bigger than the old afro
+      rad: toon ? (az, th) => -0.014 * (1 - (Math.abs(Math.sin(az * 4.5)) * Math.abs(Math.sin(th * 5.5))) ** 0.5) : null,
+    }).translate(0, 0.07, -0.03));
+    return parts.length ? paintHair(merge(parts), toon) : null;
   });
 }
+// how each style's locks lie (count, swirl, side part, fringe notches, hanging tips, volume)
+const LOCKS = {
+  short: { locks: 20, tips: 0.06 }, buzz: { locks: 30, tips: 0.02, fringe: 0.03, vol: 0.002, crown: 0.002 },
+  sidepart: { locks: 18, twist: 1.3, part: 0.6, tips: 0.05 }, long: { locks: 22, tips: 0.05 }, wavy: { locks: 18, twist: 1.6, tips: 0.06 },
+  bob: { locks: 22, tips: 0.04 }, pony: { locks: 18, twist: 0.4, tips: 0.03, fringe: 0.08 }, bun: { locks: 18, twist: 0.3, tips: 0.03 },
+  braids: { locks: 16, twist: 0.2, tips: 0.03 }, curly: { locks: 14, twist: 2.2, tips: 0.07 }, spiky: { locks: 14, tips: 0.08, fringe: 0.09 },
+  mohawk: { locks: 30, tips: 0.02, fringe: 0.03, vol: 0.002, crown: 0.002 },
+};
 // hair that would burst through a hat is swapped for a cropped cut under it
 export const HIDES_UNDER_HAT = { afro: "short", curly: "short", spiky: "short", mohawk: "buzz", bun: "short", sidepart: "short" };
 

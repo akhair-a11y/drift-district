@@ -155,6 +155,19 @@ for (const gender of BUILDS) for (const style of STYLES) for (const hat of HATS)
   chk(P_.head, P_.hat, "the head pokes through the hat");
 }
 console.log(`fit: ${pairs} part pairs checked`);
+// cartoon hair: every style without a hat is the detailed stylised cut with painted shading; under a hat the plain cut
+for (const gender of BUILDS) for (const style of STYLES) {
+  const f = gender === "f", toon = HM.hairGeo(style, f, false), plain = HM.hairGeo(style, f, true);
+  if (!toon) continue;
+  if (!toon.attributes.color) fail(`hair-col ${style}`, `${style} hair has no painted shading (it would draw black)`);
+  if (plain && !plain.attributes.color) fail(`hair-col-h ${style}`, `${style} hair under a hat has no shading colours (it would draw black)`);
+  if (plain && toon.attributes.position.count < plain.attributes.position.count * 1.5) fail(`hair-detail ${style}`, `${style} hair isn't more detailed than the plain cut`);
+  const c = toon.attributes.color.array; let lo = 9, hi = 0;
+  for (let i = 0; i < c.length; i += 3) { lo = Math.min(lo, c[i]); hi = Math.max(hi, c[i]); }
+  if (!(hi - lo > 0.3) || lo < 0.3) fail(`hair-shine ${style}`, `${style} hair's shading is flat or too dark (${lo.toFixed(2)} to ${hi.toFixed(2)})`);
+  if (toon.attributes.position.count > 40000) fail(`hair-heavy ${style}`, `${style} hair is too heavy (${toon.attributes.position.count} points)`);
+}
+
 
 // ---- 3. old saved looks ----
 try { P.applyLook(rig, { skin: 0xd9a878, hair: 0x20242c, top: 0x002a5c, bot: 0x2b3a55, shoe: 0xe8e8ea, style: "afro", shades: false, back: "OLD", facial: "beard", eyes: 0x3b2a1a, hat: "cap", hatCol: 0x1d1d22 }); }

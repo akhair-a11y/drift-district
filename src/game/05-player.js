@@ -43,7 +43,7 @@ export function makeHuman(cfg) {
   const DS = THREE.DoubleSide;
   const mats = {
     // matte skin, fabric that doesn't shine, a little sheen on hair, leather-ish jacket and shoes, plastic buttons
-    skin: M(cfg.skin, { roughness: 0.74 }), hair: M(cfg.hair, { roughness: 0.46, side: DS }), top: M(cfg.top, { roughness: 0.93, side: DS }),
+    skin: M(cfg.skin, { roughness: 0.74 }), hair: M(cfg.hair, { roughness: 0.46, side: DS }), hairV: M(cfg.hair, { roughness: 0.4, side: DS, vertexColors: true }), top: M(cfg.top, { roughness: 0.93, side: DS }),
     jacket: M(cfg.jacket ?? 0x1d1d22, { roughness: 0.58, side: DS }), bot: M(cfg.bottom, { roughness: 0.95, side: DS }),
     shoe: M(cfg.shoe, { roughness: 0.55 }), sole: M(0xeeeeea, { roughness: 0.9 }), button: M(0xeceae4, { roughness: 0.35 }),
     eye: M(0x3b2a1a, { roughness: 0.25 }), white: M(0xf4f1ea, { roughness: 0.35 }), lip: M(0x9a5048, { roughness: 0.5 }), lash: M(0x121214, { roughness: 0.6 }),
@@ -84,7 +84,7 @@ export function makeHuman(cfg) {
   P.lips = mesh(headG, null, mats.lip, 0, false);
   const face = {};
   for (const k of ["stubble", "beard", "goatee", "mustache"]) face[k] = mesh(headG, null, k === "stubble" ? mats.stub : mats.hair, 0, false);
-  P.hair = mesh(headG, null, mats.hair);
+  P.hair = mesh(headG, null, mats.hairV);   // the hair itself has painted shading (vertex colours); brows and beards don't
   P.hat = mesh(headG, null, mats.hat);
   P.shades = mesh(headG, HM.shadesGeo(false), mats.lens, 0, false);
   const rig = { g, hips, headG, tw, label, P, face, shades: P.shades, mats };
@@ -155,7 +155,7 @@ export function applyLook(rig, L, keepLabel = false) {
   const m = rig.mats, P = rig.P;
   if (!P) return;
   const f = L.gender === "f", B = HM.BUILD[f ? "f" : "m"];
-  m.skin.color.setHex(L.skin); m.hair.color.setHex(L.hair); m.top.color.setHex(L.top); m.bot.color.setHex(L.bot); m.shoe.color.setHex(L.shoe);
+  m.skin.color.setHex(L.skin); m.hair.color.setHex(L.hair); if (m.hairV) m.hairV.color.setHex(L.hair); m.top.color.setHex(L.top); m.bot.color.setHex(L.bot); m.shoe.color.setHex(L.shoe);
   m.jacket.color.setHex(L.jacket ?? 0x1d1d22);
   m.lip.color.copy(_lipC.setHex(L.skin)).lerp(_lipT, f ? 0.55 : 0.4);
   m.eye.color.setHex(L.eyes ?? 0x3b2a1a); m.stub.color.setHex(L.hair); m.hat.color.setHex(L.hatCol ?? 0x1d1d22);
@@ -198,7 +198,7 @@ export function applyLook(rig, L, keepLabel = false) {
   let st = HM.HAIR_STYLES.includes(L.style) ? L.style : "short";
   const hat = HM.HATS.includes(L.hat) ? L.hat : "none";
   if (hat !== "none" && HM.HIDES_UNDER_HAT[st] && (hat !== "headband" || st === "sidepart")) st = HM.HIDES_UNDER_HAT[st];   // a headband only flattens the swept top
-  const hg = HM.hairGeo(st, f);
+  const hg = HM.hairGeo(st, f, hat !== "none");
   P.hair.visible = !!hg; if (hg) P.hair.geometry = hg;
   const big = hat === "headband" && (st === "afro" || st === "curly");
   const hgeo = hat === "none" ? null : HM.hatGeo(hat, f, big);
