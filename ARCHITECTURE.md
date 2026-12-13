@@ -58,9 +58,9 @@ its `import` lines list exactly what it uses from other files, and its `export l
 | `23-online.js` | 308 | rooms, websocket, peers, name tags, host hand-over, direct messages (PvP, kills) | netSend, netEvent, netDirect, netUI, hashId, makeNameTag, addPeer, disposeGroup, removePeer … |
 | `24-parked.js` | 60 | real parked cars near you | parkedShow, updateParked |
 | `25-passengers.js` | 114 | riding in a friend's car/heli | seatLocal, seatWorld, friendRideNear, askRide, myRiders, rideRequest, startRide, endRide, updateRide |
-| `26-race-core.js` | 229 | race settings (laps), Race HQ garage, race car body | checkerTex, canvasTex, textSprite, makeRaceSkin, setRaceSkin, setFlats, raceSkinTick |
+| `26-race-core.js` | 229 | race settings (laps), Race HQ garage; racing in your own car: `setRaceSkin` keeps the car's body and tracks its own wheels (`v.raceSkin.userData.wheels`, 2 on bikes), `setFlats` squashes a punctured wheel | checkerTex, canvasTex, textSprite, setRaceSkin, setFlats, raceSkinTick |
 | `27-race-track.js` | 576 | raceway layout (MAIN_PTS), shortcuts, terrain, river, tunnel, bridge, grandstands, pickups, minimap | vnoise, fbm, riverDist, makePath, nearestOn, buildTrack |
-| `28-race-flow.js` | 472 | locating cars on the track, lobby, grid, countdown, laps/results, AI rivals | raceLocate, makeArch, placeArch, inRing, openLobbyNearby, newRace, raceReturn, raceLeave, raceKey … |
+| `28-race-flow.js` | 472 | locating cars on the track, lobby, grid, countdown, laps/results, AI rivals (VIPER is the ace: higher skill, later braking, keener nitro) | raceLocate, makeArch, placeArch, inRing, openLobbyNearby, newRace, raceReturn, raceLeave, raceKey … |
 | `29-race-physics.js` | 121 | race handling: gears, nitro, steering/drift (raceLateral), barriers, banking | raceLongitudinal, raceLateral, raceGround, raceBarrier, racePose |
 | `30-race-tyres.js` | 74 | shooting tyres in races | tyreWorld, raceOpponents, bestTyre, punctureLocal, raceShot |
 | `31-online-sync.js` | 411 | world snapshots host->guests, guest events, peer interpolation, remote cars | buildRemoteVehicle, sendWorld, applyWorld, simClockBase, guestTraffic, hostEvent, netAnchors, remoteVehContact, updateRemoteCops … |
@@ -170,6 +170,7 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 - **Stop lines** before every crossing, on the approach lane (`stopLines`). Parking bay markings were skipped: the curb cars are placed at random, so bays would not line up.
 - Performance with all three parts: 371 to 671 draw calls per view (was 333 to 624 before stage 11), about 970k to 1050k triangles in view (was 856k to 891k), shadow triangles about the same as part 1, same step time. City: 54 merged meshes, about 200k triangles.
 - **Dec 13: online wrestling fix.** The other wrestler could stay drawn up to 2.5 m away for the rest of a match (`glide` re-added its own slide). Friend matches now run on real time on both games, the friend's own moves start at once (predicted, corrected by the host), kick-outs are judged with the network delay, and two game versions can't start a match together. New `check:wrnet`: two real clients over the room server with lag. Restore point: 72cbbeb.
+- **Dec 13, batch 2 part 1: race in your own car.** No more swapped-in race body: you (and friends online) race the car, bike or truck you drove into RACE HQ, with its own size as the hitbox, and get it back unchanged. Tyre shooting and flats work on each vehicle's own wheels. AI rivals are stronger, and VIPER is noticeably quicker than the other two. New `check:race` (also in deploy). Restore point: the main commit before it.
 - `check:city` now tests the pedestrian band exactly (low curb furniture outside it is allowed). `check:wrestle` no longer requires hidden buildings on the arena block, since the city builds nothing there.
 
 ### Dec 13, 2026 (stage 11: city, part 1 of 3: buildings)

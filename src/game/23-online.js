@@ -198,7 +198,7 @@ export function directMsg(m) {
   if (m.k === "ride") { if (from) rideRequest(from); return; }
   if (m.k === "seat") { if (from) startRide(from, m.s); return; }
   if (m.k === "tyre") {
-    if (session.mode === "drive" && car.racing && car.raceSkin && m.w >= 0 && m.w < 4) {
+    if (session.mode === "drive" && car.racing && car.raceSkin && m.w >= 0 && m.w < car.raceSkin.userData.wheels.length) {
       punctureLocal(car, m.w); set_camShake(Math.max(camShake, 0.2));
       flash(`${from ? from.name.toUpperCase() : "SOMEONE"} SHOT YOUR TYRE · GRAB A GREEN REPAIR`, "#ff6b5c", 2.2);
     }

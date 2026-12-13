@@ -1,4 +1,4 @@
-// race settings (laps), Race HQ garage, race car body
+// race settings (laps), Race HQ garage, race bookkeeping on each car (flats)
 import * as THREE from "three";
 import { scene } from "./00-scene.js";
 import { addCollider } from "./01-city-layout.js";
@@ -8,8 +8,7 @@ import { rr2 } from "./07-traffic.js";
 // state owned by this file
 export let RHQ, RACE, race, raceHint, raceCam, raceInviteSeen, raceBest, raceLock;
 export let raceClock, raceReal, rtNow, fmtT, ordinal, wrapA, neonMat, ringWall;
-export let ringFloor, ringSign, ringTex, RC, rcGeo, rcMats, rcTyreG, rcRimG;
-export let rcSpokeG, _rsp;
+export let ringFloor, ringSign, ringTex, RC, rcMats, _rsp;
 // setters for other files
 export function set_race(v) { return (race = v); }
 export function set_raceHint(v) { return (raceHint = v); }
@@ -45,63 +44,20 @@ export function textSprite(lines, w, h, col) {
   sp.scale.set(w, h, 1);
   return sp;
 }
-export function makeRaceSkin(col) {
-  const S = new THREE.Group();
-  const paint = new THREE.MeshStandardMaterial({ color: col, metalness: 0.55, roughness: 0.22, envMapIntensity: 1.2 });
-  const add = (geo, mat, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; S.add(m); return m; };
-  const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-  add(rcGeo.body, paint);
-  add(rcGeo.glass, rcMats.glass);
-  add(rcGeo.roof, paint);
-  // stripes, splitter, skirts, diffuser, wing, lights, exhausts
-  const stripeMat = new THREE.MeshStandardMaterial({ color: col === 0xf2f2f2 || col === 0xe6e6e3 ? 0x111111 : 0xf4f4f4, roughness: 0.35 });
-  for (const sx of [-0.22, 0.22]) { add(box(0.16, 0.02, 1.5), stripeMat, sx, 0.79, 1.3); add(box(0.16, 0.02, 0.8), stripeMat, sx, 1.215, -0.3); }
-  add(box(RC.W - 0.1, 0.06, 0.35), rcMats.carbon, 0, 0.24, 2.18);
-  for (const sx of [-1, 1]) add(box(0.1, 0.14, 2.3), rcMats.carbon, sx * (RC.W / 2 - 0.05), 0.33, -0.05);
-  add(box(RC.W - 0.3, 0.16, 0.4), rcMats.carbon, 0, 0.3, -2.2);
-  for (const sx of [-0.55, -0.2, 0.2, 0.55]) add(box(0.04, 0.16, 0.38), rcMats.black, sx, 0.3, -2.25);
-  add(box(RC.W - 0.15, 0.05, 0.42), rcMats.carbon, 0, 1.12, -2.0);
-  for (const sx of [-0.62, 0.62]) add(box(0.06, 0.3, 0.22), rcMats.carbon, sx, 0.97, -2.0);
-  for (const sx of [-0.62, 0.62]) { const h = add(box(0.46, 0.07, 0.08), rcMats.head, sx, 0.6, 2.06); h.rotation.y = sx > 0 ? -0.25 : 0.25; h.castShadow = false; }
-  add(box(RC.W - 0.4, 0.06, 0.05), rcMats.tail, 0, 0.73, -2.34).castShadow = false;
-  for (const sx of [-0.3, 0.3]) add(new THREE.CylinderGeometry(0.06, 0.06, 0.2, 10).rotateX(Math.PI / 2), rcMats.rim, sx, 0.33, -2.38);
-  const num = canvasTex(128, 128, (g) => { g.fillStyle = "#fff"; g.beginPath(); g.arc(64, 64, 58, 0, 7); g.fill(); g.fillStyle = "#111"; g.font = "900 78px 'Segoe UI', Arial"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(String(1 + ((col >>> 4) % 98)), 64, 70); });
-  for (const sx of [-1, 1]) { const d = add(new THREE.PlaneGeometry(0.55, 0.55), new THREE.MeshBasicMaterial({ map: num, transparent: true }), sx * (RC.W / 2 + 0.005), 0.58, -0.2); d.rotation.y = sx * Math.PI / 2; d.castShadow = false; }
-  // wheels: tyre + multi-spoke rim, spun and steered every frame
-  const wheels = [];
-  for (const [sx, sz] of [[RC.wx, RC.wz], [-RC.wx, RC.wz], [RC.wx, -RC.wz], [-RC.wx, -RC.wz]]) {
-    const g = new THREE.Group(); g.position.set(sx, RC.wr, sz);
-    const spin = new THREE.Group();
-    const t = new THREE.Mesh(rcTyreG, rcMats.tyre); t.castShadow = true;
-    spin.add(t, new THREE.Mesh(rcRimG, rcMats.rim));
-    for (let k = 0; k < 5; k++) { const sp = new THREE.Mesh(rcSpokeG, rcMats.rim); sp.rotation.x = (k / 5) * Math.PI; sp.position.x = sx > 0 ? 0.02 : -0.02; spin.add(sp); }
-    g.add(spin); S.add(g);
-    wheels.push({ g, spin, t, sx, front: sz > 0, flat: false });
-  }
-  S.userData = { paint, wheels, spin: 0 };
-  return S;
-}
-// put a car into (or out of) its race body; the hitbox becomes the race car's
+// Racing keeps every car's own body (since batch 2: you race the car you drove in with). The "race skin" is now just the
+// race bookkeeping on the car's own wheels: which tyres are flat (shot out), where each wheel sits, rim sparks.
+// v.raceSkin.userData.wheels[k] = { g, t, sx, sz, front, flat, y0, s0 } — one entry per wheel of the car (2 on bikes).
 export function setRaceSkin(v, on) {
   if (on && !v.raceSkin) {
-    v.raceSkin = makeRaceSkin(v.col != null ? v.col : 0xc0262c);
-    v.group.add(v.raceSkin);
+    v.raceSkin = new THREE.Group();
+    v.raceSkin.visible = false;
+    const wheels = (v.wheels || []).map((w) => ({ g: w.g, t: w.t, sx: w.g.position.x, sz: w.g.position.z, front: w.front, flat: false, y0: w.g.position.y, s0: w.t.scale.clone() }));
+    v.raceSkin.userData = { wheels, spin: 0 };
   }
   if (!v.raceSkin) return;
   if (on === !!v.raceSkinOn) return;
   v.raceSkinOn = on;
-  if (on) {
-    v.rsHidden = [];
-    for (const c of v.group.children) if (c !== v.raceSkin && c.visible && !c.isLight && !(c.isObject3D && c.type === "Object3D")) { c.visible = false; v.rsHidden.push(c); }
-    v.rsDims = [v.halfW, v.halfL, v.bodyY, v.headZ];
-    v.halfW = RC.W / 2; v.halfL = RC.L / 2; v.bodyY = 0.3; v.headZ = RC.L / 2;
-  } else {
-    for (const c of v.rsHidden || []) c.visible = true;
-    v.rsHidden = null;
-    if (v.rsDims) [v.halfW, v.halfL, v.bodyY, v.headZ] = v.rsDims;
-    v.group.rotation.set(0, v.heading, 0);
-  }
-  v.raceSkin.visible = on;
+  if (!on) { setFlats(v, 0); v.group.rotation.set(0, v.heading, 0); }
 }
 export function setFlats(v, mask) {
   if (!v.raceSkin) return;
@@ -109,19 +65,16 @@ export function setFlats(v, mask) {
     const f = !!(mask & (1 << k));
     if (f === w.flat) return;
     w.flat = f;
-    w.t.scale.set(1, f ? 0.72 : 1, f ? 0.72 : 1);
-    w.g.position.y = RC.wr - (f ? 0.1 : 0);
+    w.t.scale.set(w.s0.x, w.s0.y * (f ? 0.72 : 1), w.s0.z * (f ? 0.72 : 1));
+    w.g.position.y = w.y0 - (f ? (v.wr || 0.36) * 0.28 : 0);
   });
 }
-// spin + steer the race-body wheels; sparks off bare rims
+// sparks off bare rims (the car's own wheels spin and steer in its physics)
 export function raceSkinTick(v, dt, speed, steerA) {
   const U = v.raceSkin.userData;
-  U.spin += (speed / RC.wr) * dt;
   for (const w of U.wheels) {
-    w.spin.rotation.x = U.spin;
-    w.g.rotation.y = w.front ? steerA * 1.3 : 0;
     if (w.flat && speed > 6 && Math.random() < dt * 30) {
-      vLocalToWorld(v, w.sx, w.front ? RC.wz : -RC.wz, _rsp);
+      vLocalToWorld(v, w.sx, w.sz, _rsp);
       spawnP(_rsp.x, v.pos.y + 0.08, _rsp.z, -v.vel.x * 0.15 + rr2(-2, 2), rr2(0.5, 2.5), -v.vel.z * 0.15 + rr2(-2, 2), rr2(0.06, 0.12), 0.3, Math.random() < 0.7 ? 0xffc04a : 0xffffff, 1);
     }
   }
@@ -199,21 +152,8 @@ export function init() {
     ringSign.position.set(RACE.ring.x, 3.6, RACE.ring.z);
     scene.add(ringWall, ringFloor, ringSign);
   }
-  /* ---------- race car body: a low, curvy supercar (worn by every car on the raceway) ---------- */
+  /* ---------- race materials (track props) ---------- */
   RC = { W: 1.96, L: 4.55, wx: 0.86, wz: 1.42, wr: 0.36 };
-  rcGeo = (() => {
-    const extr = (pts, depth, bevel) => {
-      const sh = new THREE.Shape();
-      pts.forEach(([z, y], k) => (k ? sh.lineTo(z, y) : sh.moveTo(z, y)));
-      const g = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3, curveSegments: 6 });
-      g.rotateY(-Math.PI / 2); g.translate(depth / 2, 0, 0);
-      return g;
-    };
-    const body = extr([[-2.2, 0.28], [2.1, 0.28], [2.24, 0.4], [2.18, 0.52], [1.6, 0.66], [0.75, 0.8], [0.25, 0.84], [-1.2, 0.86], [-2.05, 0.82], [-2.22, 0.66]], RC.W - 0.24, 0.12);
-    const glass = extr([[0.72, 0.78], [0.05, 1.14], [-0.75, 1.15], [-1.45, 0.86]], 1.36, 0.1);
-    const roof = extr([[0.12, 1.12], [-0.7, 1.14], [-0.7, 1.08], [0.18, 1.06]], 1.18, 0.06);
-    return { body, glass, roof };
-  })();
   rcMats = {
     glass: new THREE.MeshStandardMaterial({ color: 0x0b0d14, metalness: 0.9, roughness: 0.08 }),
     black: new THREE.MeshStandardMaterial({ color: 0x111114, metalness: 0.3, roughness: 0.55 }),
@@ -222,8 +162,5 @@ export function init() {
     rim: new THREE.MeshStandardMaterial({ color: 0xc8ccd4, metalness: 1, roughness: 0.22 }),
     head: neonMat(0xeaf6ff, 2.8), tail: neonMat(0xff1a2a, 2.4), white: new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.4 }),
   };
-  rcTyreG = new THREE.CylinderGeometry(RC.wr, RC.wr, 0.3, 20).rotateZ(Math.PI / 2);
-  rcRimG = new THREE.CylinderGeometry(RC.wr * 0.68, RC.wr * 0.68, 0.32, 14).rotateZ(Math.PI / 2);
-  rcSpokeG = new THREE.BoxGeometry(0.33, 0.05, RC.wr * 1.25);
   _rsp = new THREE.Vector3();
 }

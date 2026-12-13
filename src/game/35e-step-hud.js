@@ -133,7 +133,7 @@ export function stepHud(dt, now, drifting, view) {
       q("nostitle").style.color = R.od > 0 ? "#d08bff" : "";
       q("nos").style.background = R.od > 0 ? "linear-gradient(90deg,#b04aff,#f0c8ff)" : "linear-gradient(90deg,#4aa8ff,#c8ecff)";
       if (R.od > 0) q("nos").style.width = "100%";
-      if (car.raceSkin) car.raceSkin.userData.wheels.forEach((w, k) => { q("t" + k).style.background = w.flat ? "#ff4f4f" : "#9fe870"; });
+      if (car.raceSkin) { const W = car.raceSkin.userData.wheels; for (let k = 0; k < 4; k++) { const e = q("t" + k); if (!e) continue; e.style.display = k < W.length ? "inline-block" : "none"; if (W[k]) e.style.background = W[k].flat ? "#ff4f4f" : "#9fe870"; } }
     }
     const lk = ui.raceLockRef.current;
     if (lk) {

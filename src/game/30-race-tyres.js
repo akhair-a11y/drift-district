@@ -7,15 +7,15 @@ import { rr2 } from "./07-traffic.js";
 import { flash } from "./14-law-loop.js";
 import { mouse, pl } from "./18-combat-core.js";
 import { netDirect } from "./23-online.js";
-import { RC, setFlats } from "./26-race-core.js";
+import { setFlats } from "./26-race-core.js";
 
 // state owned by this file
 export let _tw, _tys;
 
 export function tyreWorld(v, k, out) {
   const w = v.raceSkin.userData.wheels[k];
-  vLocalToWorld(v, w.sx, w.front ? RC.wz : -RC.wz, out);
-  out.y = v.pos.y + RC.wr * 0.9;
+  vLocalToWorld(v, w.sx, w.sz, out);
+  out.y = v.pos.y + (v.wr || 0.36) * 0.9;
   return out;
 }
 export function raceOpponents() {
@@ -31,7 +31,7 @@ export function bestTyre() {
   for (const v of raceOpponents()) {
     const d = v.pos.distanceTo(car.pos);
     if (d > 75 || d < 2) continue;
-    for (let k = 0; k < 4; k++) {
+    for (let k = 0; k < v.raceSkin.userData.wheels.length; k++) {
       if (v.raceSkin.userData.wheels[k].flat) continue;
       tyreWorld(v, k, _tw);
       _tys.copy(_tw).project(camera);
@@ -55,7 +55,7 @@ export function punctureLocal(v, k) {
 export function raceShot(v, point) {
   if (!v.raceSkin) return false;
   let bk = -1, bd = 0.85;
-  for (let k = 0; k < 4; k++) { tyreWorld(v, k, _tw); const d = Math.hypot(point.x - _tw.x, point.z - _tw.z); if (d < bd && point.y < v.pos.y + 0.95) { bd = d; bk = k; } }
+  for (let k = 0; k < v.raceSkin.userData.wheels.length; k++) { tyreWorld(v, k, _tw); const d = Math.hypot(point.x - _tw.x, point.z - _tw.z); if (d < bd && point.y < v.pos.y + (v.wr || 0.36) * 2 + 0.25) { bd = d; bk = k; } }
   if (bk >= 0) {
     if (v.rival) punctureLocal(v, bk);
     else if (v.peerCar && !v.raceSkin.userData.wheels[bk].flat) { netDirect(v.peerId, { k: "tyre", w: bk }); tyreWorld(v, bk, _tw); for (let i = 0; i < 12; i++) spawnP(_tw.x, _tw.y, _tw.z, rr2(-3, 3), rr2(1, 4), rr2(-3, 3), rr2(0.25, 0.5), 0.9, i % 3 ? 0x2a2a2e : 0xd8d9de, 1); }

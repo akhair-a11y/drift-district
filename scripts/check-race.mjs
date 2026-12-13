@@ -1,0 +1,117 @@
+// Street race checks (headless, real game code), batch 2:
+//  you race in the car you drove into RACE HQ (its own body stays on, its own size is the hitbox, no swapped-in race car),
+//  and get it back unchanged afterwards; bikes and big vehicles work too; tyre shooting works on each car's own wheels;
+//  the AI rivals race in their own cars, VIPER is the ace (noticeably quicker than the other two), all three lap the
+//  circuit without getting stuck.
+// Exit code 1 on any failure.   npm run check:race
+import { bootGame } from "./headless.mjs";
+
+const m = await bootGame();
+const S = m["35"], P = m["05"], K = m["06"], V = m["04"], T = m["07"], W = m["11"], LL = m["14"], C = m["18"];
+const RC = m["26"], TR = m["27"], RF = m["28"], TY = m["30"];
+let t = 0, bad = 0;
+// the race clock follows real time; here it follows the simulated time instead, so the test runs as fast as it can
+const realNow = performance.now.bind(performance);
+performance.now = () => 1e6 + t * 1000;
+const fail = (msg) => { bad++; console.log("FAIL " + msg); };
+const ok = (msg) => console.log("ok   " + msg);
+const step = (n = 1) => { for (let i = 0; i < n; i++) { t += 1 / 60; S.step(1 / 60, t); C.pl.hp = 100; W.law.stars = 0; W.law.heat = 0; LL.clearPolice(); } };
+step(20);
+
+const shown = (v) => { let n = 0; v.group.traverse((o) => { if (o.isMesh && o.visible) { let p = o, vis = true; while (p && p !== v.group) { if (!p.visible) vis = false; p = p.parent; } if (vis) n++; } }); return n; };
+const dims = (v) => [v.halfW, v.halfL, v.bodyY, v.headZ].map((x) => +x.toFixed(3)).join(",");
+// drive a vehicle onto the Race HQ pad and start a solo race (real flow: pad → key → lobby → grid → countdown)
+function startRace(v) {
+  V.set_car(v); P.session.mode = "drive";
+  if (V.vehicles.indexOf(v) < 0) V.vehicles.push(v);
+  v.pos.set(RC.RACE.ring.x, 0, RC.RACE.ring.z); v.vel.set(0, 0, 0); v.heading = -Math.PI / 2; v.group.position.copy(v.pos);
+  step(5);
+  if (!RF.inRing()) { fail("the car on the Race HQ pad isn't in the start ring"); return false; }
+  RF.raceKey("start");
+  for (let k = 0; k < 120 && !(RC.race && RC.race.phase === "count"); k++) step();
+  if (!RC.race || RC.race.phase !== "count") { fail("the race never reached the countdown"); return false; }
+  return true;
+}
+function leave() { RF.raceLeave(""); step(10); for (let k = 0; k < 400 && RC.race; k++) step(); }
+
+/* ---- 1. you race the car you came in with ---- */
+const TT = T.TTYPES;
+for (const name of ["sedan", "super", "bike", "truck"]) {
+  const ty = TT.find((x) => x.name === name);
+  if (!ty) { fail(`no ${name} type`); continue; }
+  const v = V.buildFromTraffic(ty, 0x3a7bd5);
+  const meshes0 = shown(v), dims0 = dims(v), kids0 = v.group.children.length;
+  if (!startRace(v)) continue;
+  const n = shown(v);
+  if (!V.car.racing || V.car !== v) fail(`${name}: you aren't racing in your own ${name}`);
+  else if (n !== meshes0) fail(`${name}: its body changed on the grid (${meshes0} parts shown before, ${n} now)`);
+  else if (dims(v) !== dims0) fail(`${name}: its size changed on the grid (${dims0} → ${dims(v)})`);
+  else if (v.group.children.length > kids0 + 1) fail(`${name}: something was added to the car's body on the grid`);
+  else if (!v.raceSkin || v.raceSkin.userData.wheels.length !== v.wheels.length) fail(`${name}: the race doesn't track this car's own ${v.wheels.length} wheels`);
+  else ok(`${name}: races in its own body (${n} parts, hitbox ${dims0}), ${v.wheels.length} wheels tracked`);
+  // a shot tyre goes flat on the car's own wheel, and comes back after the race
+  const w0 = v.raceSkin.userData.wheels[0], sy = w0.t.scale.y;
+  TY.punctureLocal(v, 0);
+  if (!w0.flat || !(w0.t.scale.y < sy * 0.9)) fail(`${name}: a punctured tyre didn't go flat`);
+  leave();
+  if (V.car !== v || P.session.mode !== "drive") fail(`${name}: you weren't back in your own ${name} after the race`);
+  else if (v.racing || v.raceSkinOn) fail(`${name}: still in race mode after leaving`);
+  else if (shown(v) !== meshes0 || dims(v) !== dims0) fail(`${name}: the car came back changed (${shown(v)} parts, ${dims(v)})`);
+  else if (w0.flat || Math.abs(w0.t.scale.y - sy) > 1e-6) fail(`${name}: the flat tyre stayed flat after the race`);
+  else ok(`${name}: back at Race HQ unchanged, tyres fixed`);
+}
+
+/* ---- 2. tyre shooting finds the rivals' own wheels ---- */
+{
+  const v = V.buildFromTraffic(TT.find((x) => x.name === "sedan"), 0xffffff);
+  if (startRace(v)) {
+    const riv = RC.race.rivals;
+    if (riv.length !== 3) fail(`solo race has ${riv.length} AI rivals, not 3`);
+    const r = riv[0] && riv[0].v;
+    if (r) {
+      if (!r.raceSkinOn || shown(r) < 10) fail("an AI rival isn't showing its own car body");
+      const p = TY.tyreWorld(r, 2, new (await import("three")).Vector3());
+      const hit = TY.raceShot(r, p);
+      if (!hit || !r.raceSkin.userData.wheels[2].flat) fail("a shot at a rival's own rear tyre didn't puncture it");
+      else ok("a shot at a rival's own tyre punctures it");
+      const q = TY.tyreWorld(r, 0, p.clone()); q.y += 1.4;   // a roof shot is bodywork, not a tyre
+      const before = r.raceSkin.userData.wheels.filter((w) => w.flat).length;
+      TY.raceShot(r, q);
+      if (r.raceSkin.userData.wheels.filter((w) => w.flat).length !== before) fail("a shot at the roof punctured a tyre");
+    }
+    leave();
+  }
+}
+
+/* ---- 3. the AI: VIPER is the ace, all three race properly ---- */
+{
+  const v = V.buildFromTraffic(TT.find((x) => x.name === "sedan"), 0x888888);
+  let laps = 0;
+  const A = { VIPER: [], NOVA: [], RAZOR: [] };
+  for (let run = 0; run < 2; run++) {
+    if (!startRace(v)) break;
+    const riv = RC.race.rivals.map((r) => r.v);
+    const ace = riv.find((x) => x.rival.ace);
+    if (!ace || ace.rival.name !== "VIPER") { fail("VIPER isn't marked as the ace"); break; }
+    if (!riv.every((x) => x === ace || x.rival.skill < ace.rival.skill - 0.02)) fail("the ace isn't clearly better than the other two");
+    // hold your own car off the racing pace, but keep the AI from easing off for you (it races its own race)
+    v.racing = false;
+    const L = TR.TRK.main.L, start = riv.map((x) => x.rival.dist);
+    for (let s = 0; s < 60 * 75; s++) step();   // 75 s of racing
+    riv.forEach((x, k) => A[x.rival.name].push((x.rival.dist - start[k]) / L));
+    v.racing = true;
+    leave();
+    laps++;
+  }
+  if (laps) {
+    const avg = (a) => a.reduce((p, q) => p + q, 0) / a.length;
+    const [va, vn, vr] = [avg(A.VIPER), avg(A.NOVA), avg(A.RAZOR)];
+    const line = `laps in 75 s: VIPER ${va.toFixed(2)}, NOVA ${vn.toFixed(2)}, RAZOR ${vr.toFixed(2)}`;
+    if (Math.min(vn, vr) < 0.35) fail(`an AI rival barely moved (${line})`);
+    else if (!(va > Math.max(vn, vr) * 1.02)) fail(`VIPER isn't the quickest (${line})`);
+    else ok(line);
+  }
+}
+
+console.log(bad ? `${bad} problem(s)` : "race checks passed");
+process.exit(bad ? 1 : 0);

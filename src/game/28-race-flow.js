@@ -164,7 +164,9 @@ export function raceGrid() {
       const v = buildFromTraffic(st, cols[k]);
       v.kind = "rival"; v.name = names[k];
       placeOnGrid(v, k + 1);
-      v.rival = { name: names[k], skill: 0.86 + k * 0.035 + Math.random() * 0.03, lane: (k % 2 ? 2 : -2), laneT: 0, stuckT: 0, prog: 0, dist: TRK.main.s[v.rr.ti] - TRK.main.L, sPrev: TRK.main.s[v.rr.ti], fin: 0, inp: { f: false, b: false, hb: false, steer: 0, nitro: false } };
+      // VIPER is the ace (close to the grip limit, late braking, keen on nitro); the other two are a touch behind it
+      const ace = k === 0;
+      v.rival = { name: names[k], ace, skill: ace ? 0.985 + Math.random() * 0.01 : 0.925 + k * 0.012 + Math.random() * 0.015, lane: (k % 2 ? 2 : -2), laneT: 0, stuckT: 0, prog: 0, dist: TRK.main.s[v.rr.ti] - TRK.main.L, sPrev: TRK.main.s[v.rr.ti], fin: 0, inp: { f: false, b: false, hb: false, steer: 0, nitro: false } };
       race.rivals.push({ v, id: "ai" + k, name: names[k] });
     }
   }
@@ -250,16 +252,17 @@ export function aiRaceInput(v, dt) {
   let vmax = 85;
   // keep it close: ease off when far ahead of you, push when far behind
   const gapM = car.racing ? A.dist - race.dist : 0;
-  const band = gapM > 150 ? 0.93 : gapM < -150 ? 1.05 : 1;
+  const band = gapM > 150 ? (A.ace ? 0.975 : 0.94) : gapM < -150 ? 1.05 : 1;
+  const brake = A.ace ? 15 : 13.5;   // how hard it trusts itself to brake for the next corner
   const look = Math.min(80, Math.round((20 + sp * sp / 20) / 3));
   for (let k = 2; k < look; k += 2) {
     const c = (i0 + k) % M.N, r = M.rad[c];
     const vl = Math.sqrt((25 + 0.12 * 30) * r) * A.skill * band * (1 - 0.1 * R.flats);
-    const vAllowed = Math.sqrt(vl * vl + 2 * 13 * k * 3);
+    const vAllowed = Math.sqrt(vl * vl + 2 * brake * k * 3);
     if (vAllowed < vmax) vmax = vAllowed;
   }
   if (sp < vmax - 1) I.f = true; else if (sp > vmax + 2.5) I.b = true;
-  if (I.f && vmax > sp + 18 && R.nitro > 0.25 && Math.abs(I.steer) < 0.2) I.nitro = true;
+  if (I.f && vmax > sp + (A.ace ? 10 : 15) && R.nitro > (A.ace ? 0.1 : 0.2) && Math.abs(I.steer) < (A.ace ? 0.3 : 0.22)) I.nitro = true;
   // stuck against a wall: reset
   A.stuckT = sp < 2.5 ? A.stuckT + dt : 0;
   if (A.stuckT > 2.5) { raceResetVehicle(v); A.stuckT = 0; }
