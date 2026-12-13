@@ -1,6 +1,6 @@
 // End-to-end fit check: the real player character gets into every car through the real door
 // animation, wearing each of the biggest looks (afro, mohawk, long hair, cap, beanie), and every
-// vertex of the seated body must end up inside the car. Exit code 1 if anything pokes out.
+// vertex of the seated body must end up inside the car (the helicopter too). Exit code 1 if anything pokes out.
 // Slower than check-seat-fit.mjs (about 20 s).   npm run check:rig
 import { bootGame } from "./headless.mjs";
 
@@ -16,7 +16,7 @@ const run = (sec) => { for (let i = 0; i < Math.round(sec * 60); i++) { t += 1 /
 run(0.5);
 const looks = [["afro", "none"], ["mohawk", "none"], ["long", "none"], ["short", "cap"], ["short", "beanie"]];
 const cars = [["Ayan GT", () => V.ownCar], ["Police Cruiser", () => m["12"].buildPolice()], ["Ambulance", () => V.buildEmergency("ems")],
-  ["Fire Truck", () => V.buildEmergency("fire")], ...T.TTYPES.map((ty) => [ty.name, () => V.buildFromTraffic(ty, 0x888888)])];
+  ["Fire Truck", () => V.buildEmergency("fire")], ["Helicopter", () => V.buildHeli(0x2c8a5a)], ...T.TTYPES.map((ty) => [ty.name, () => V.buildFromTraffic(ty, 0x888888)])];
 const wp = new THREE.Vector3(), inv = new THREE.Matrix4();
 let bad = 0, n = 0;
 const t0 = Date.now();

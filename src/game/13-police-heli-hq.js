@@ -9,6 +9,7 @@ import { focusPos } from "./07-traffic.js";
 import { simNow } from "./10-damage-explosions.js";
 import { law } from "./11-wanted.js";
 import { whiteDoorMat } from "./12-police.js";
+import { buildHeliModel, heliRotorFx } from "./heli-model.js";
 
 // state owned by this file
 export let heli, _down, _hq, RESPRAY, PD, SPRAY_COLS;
@@ -46,7 +47,7 @@ export function updateHeli(dt) {
   heli.group.rotation.set(Math.min(0.3, hs * 0.012), heli.yaw, 0, "YXZ");
   heli.rotor.rotation.y += dt * 38;
   heli.tail.rotation.x += dt * 40;
-  heli.blink.visible = Math.sin(heli.t * 6) > 0.4;
+  heliRotorFx(heli.parts, 1, heli.t);
   // searchlight locked onto you
   heli.spotTgt.position.copy(focusPos);
   heli.spot.position.copy(heli.pos).y -= 1;
@@ -72,24 +73,13 @@ export function init() {
   heli = { on: false, leaving: false, pos: new THREE.Vector3(0, 60, -400), vel: new THREE.Vector3(), yaw: 0, t: 0 };
   {
     const g = new THREE.Group();
-    const navy = new THREE.MeshStandardMaterial({ color: 0x1b2a4a, metalness: 0.5, roughness: 0.4 });
-    const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
-    add(new THREE.BoxGeometry(1.8, 1.6, 3.8), navy, 0, 0, 0);
-    add(new THREE.BoxGeometry(1.6, 1.0, 1.2), glassMat, 0, 0.15, 1.9);
-    add(new THREE.BoxGeometry(1.84, 0.25, 3.0), whiteDoorMat, 0, -0.35, 0);
-    add(new THREE.BoxGeometry(0.35, 0.35, 4.2), navy, 0, 0.3, -3.8);
-    add(new THREE.BoxGeometry(0.1, 1.1, 0.7), navy, 0, 0.8, -5.7);
-    for (const x of [-0.8, 0.8]) add(new THREE.BoxGeometry(0.1, 0.1, 3.4), darkTrim, x, -1.1, 0);
-    heli.rotor = new THREE.Group();
-    heli.rotor.position.y = 1.0;
-    for (const r of [0, Math.PI / 2]) {
-      const b = new THREE.Mesh(new THREE.BoxGeometry(10, 0.05, 0.32), darkTrim);
-      b.rotation.y = r;
-      heli.rotor.add(b);
-    }
-    g.add(heli.rotor);
-    heli.tail = add(new THREE.BoxGeometry(0.06, 1.6, 0.2), darkTrim, 0.2, 0.3, -5.7);
-    heli.blink = add(new THREE.SphereGeometry(0.12, 6, 5), new THREE.MeshBasicMaterial({ color: 0xff2a2a }), 0, -0.85, 0);
+    // same airframe as the flyable helicopters, in police navy with a white stripe and a searchlight pod
+    const navy = new THREE.MeshPhysicalMaterial({ color: 0x1b2a4a, metalness: 0.5, roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.1 });
+    const airframe = new THREE.Group(); airframe.position.y = -1.15; g.add(airframe);
+    const parts = buildHeliModel(airframe, { paint: navy, glass: glassMat, accent: whiteDoorMat });
+    heli.parts = parts; heli.rotor = parts.rotor; heli.tail = parts.tailRotor;
+    const pod = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 8), darkTrim); pod.position.set(0.55, 0.62, 2.0); airframe.add(pod);
+    const lens = new THREE.Mesh(new THREE.CircleGeometry(0.15, 12), new THREE.MeshBasicMaterial({ color: 0xe8f0ff })); lens.position.set(0.55, 0.5, 2.15); lens.rotation.x = Math.PI / 2 - 0.6; airframe.add(lens);
     heli.group = g;
     g.visible = false;
     scene.add(g);

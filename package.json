@@ -12,7 +12,8 @@
     "check:rig": "node scripts/check-seated-rig.mjs",
     "check:bail": "node scripts/check-bailout.mjs",
     "check:dive": "node scripts/check-dive.mjs",
-    "check:law": "node scripts/check-wanted.mjs"
+    "check:law": "node scripts/check-wanted.mjs",
+    "check:heli": "node scripts/check-heli.mjs"
   },
   "dependencies": {
     "react": "19.3.1",

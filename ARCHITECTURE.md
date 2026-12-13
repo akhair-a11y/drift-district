@@ -73,6 +73,7 @@ its `import` lines list exactly what it uses from other files, and its `export l
 | `35d-step-camera.js` | 209 | per-frame cameras: chase, aim-down-sights, race, helicopter, free cam | stepCamera |
 | `35e-step-hud.js` | 248 | per-frame HUD: speedo, crosshair, weapon icon, health, prompts, minimap, zone names | stepHud |
 | `36-main-loop.js` | 66 | animation loop + cleanup |  |
+| `heli-model.js` | — | the helicopter look shared by player, friends' and police helis: smooth lofted fuselage with real glass and accent stripe, inner cabin lining, cockpit (seats, panel, stick), drooped rotor blades with motion blur, tail rotor, skids, lights and a flashing beacon; parts merged per material to keep draw calls low | buildHeliModel, dressHeliDoor, heliRotorFx |
 | `seat-fit.js` | — | fits every seat so whoever sits there stays fully inside the vehicle (recline, lower, slide, leg angle), cached per design | FIT, seatFit, doorSeat, seatPokesOut, pointsOutside |
 
 Files `35a`–`35e` have no `init()`: they are the parts of the per-frame `step()` in `35-step.js`.
@@ -83,10 +84,15 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 - Seats are not placed by hand. `doorSeat(v, door)` (driver) and `seatLocal(v, k)` in `25-passengers.js` (passengers) go through `seat-fit.js`, which tests the seated person against the vehicle's real meshes and reclines, lowers or slides the seat, and picks a leg angle, until everything is inside. Renderers apply the result (`seatRec`, `seatLeg`) in `35b-step-people.js`, `08-peds.js` and `31-online-sync.js`.
 - The probes in `seat-fit.js` cover every hair style, hat, beard and the shades from `makeHuman` (`05-player.js`). **If you add a bigger look, add its shape to `PROBES`.** If you change the seated pose (arm, leg or head angles), change `seat-fit.js` to match.
 - A back seat nobody can fit in is simply not offered (`rideSeats`). Driver seats must always fit.
-- **Before pushing a new or changed vehicle, character look or seated pose, run `npm run check:fit`, `npm run check:rig`, `npm run check:bail`, `npm run check:dive` and `npm run check:law`.** (`check:bail` also covers bailing out at speed and the passenger-side slide; `check:dive` covers skydiving speeds, the auto parachute and landings.) All of them run before every deploy, and a failure stops the deploy. `check:fit` tests every seat of every vehicle with the probes; `check:rig` puts the real character in every car through the door animation with each big look and checks every vertex. If one fails, make the cabin bigger (roof height, floor, wheel tubs), don't hide the check.
+- **Before pushing a new or changed vehicle, character look or seated pose, run `npm run check:fit`, `npm run check:rig`, `npm run check:bail`, `npm run check:dive`, `npm run check:law` and `npm run check:heli`.** (`check:bail` also covers bailing out at speed and the passenger-side slide; `check:dive` covers skydiving speeds, the auto parachute and landings.) All of them run before every deploy, and a failure stops the deploy. `check:fit` tests every seat of every vehicle with the probes; `check:rig` puts the real character in every car through the door animation with each big look and checks every vertex. If one fails, make the cabin bigger (roof height, floor, wheel tubs), don't hide the check.
 - `scripts/headless.mjs` boots the real game modules in Node (stub DOM + WebGL), for checks like these.
 
 ## Changelog
+
+### Dec 13, 2026 (stage 3: helicopter)
+- **New helicopter look** (`heli-model.js`, used by `04-vehicles.js`, `13-police-heli-hq.js`, `34-vehicle-physics.js`, `31-online-sync.js`): a smooth modelled fuselage with a wraparound canopy, rear windows and a colour stripe, a tail boom with fin, stabiliser and endplates, skids on cross tubes, engine cowling with exhaust, a full cockpit (seats, rear bench, instrument panel with a screen, cyclic stick), a framed door with a window, drooped four-blade main rotor with tips and a tail rotor. Blades blur into a soft disc as the rotor spools up, and a red beacon flashes while it runs. The police helicopter uses the same model in navy and white with a searchlight pod. All three seats still fit (`check:fit`, `check:rig` now include the helicopter).
+- Budget: about 10,600 triangles and 31 draw calls per helicopter (parts merged per material).
+- New check `npm run check:heli` (also a deploy gate): the cabin is a closed shell, triangle and draw-call budget, rotor blur and a short flight, dents and repair, dispose and rebuild, and the police helicopter's parts.
 
 ### Dec 13, 2026 (cheat wanted-level fix)
 - **Wanted level with the cheat on is now harder, not easier** (this replaces the earlier "stars melt away" change below, which was the opposite of what was asked). With the cheat on, stars never fade or clear: losing the police, waiting it out and the respray shop all leave them in place. Crimes count in full. Dying or getting busted still resets them, and turning the cheat off brings normal fading back. (`11-wanted.js`, `14-law-loop.js`)
@@ -114,5 +120,5 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Workflow
 
-- `npm run dev` / `npm run build`. Push to `main` deploys to Cloudflare (after `check:fit`, `check:rig`, `check:bail`, `check:dive` and `check:law` pass).
+- `npm run dev` / `npm run build`. Push to `main` deploys to Cloudflare (after `check:fit`, `check:rig`, `check:bail`, `check:dive`, `check:law` and `check:heli` pass).
 - Find where something lives: `grep -n "export function NAME\|export let.*\bNAME\b" src/game/*.js`.

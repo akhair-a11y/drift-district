@@ -8,6 +8,7 @@ import { boxDist, makeHuman, player, session, vehTop } from "./05-player.js";
 import { TTYPES, evalT, focusPos, pairHit, startRoad, startTurn, toFree, traffic } from "./07-traffic.js";
 import { ATK, BLOCK_L, BLOCK_R, GUARD_L, GUARD_R, attackPose, attackTwist, vehicleVsPeds } from "./08-peds.js";
 import { paintTraffic } from "./09-carjack.js";
+import { heliRotorFx } from "./heli-model.js";
 import { crashDmg, damageTraffic, damageVehicle, killRider, massRatio, simNow, tintTraffic, trafficFx, vehicleFx } from "./10-damage-explosions.js";
 import { crime } from "./11-wanted.js";
 import { COP_LOOK, buildPolice } from "./12-police.js";
@@ -297,6 +298,7 @@ export function netTick(dt, now) {
       if (v.isHeli) {   // rotors turn while they're flying (and wind down once parked)
         v.spool = THREE.MathUtils.clamp((v.spool || 0) + (driving ? 0.5 : -0.25) * dt, 0, 1);
         v.rotor.rotation.y += v.spool * 30 * dt; v.tailRotor.rotation.x += v.spool * 42 * dt;
+        if (v.heliParts) heliRotorFx(v.heliParts, v.spool, simNow);
       }
       remoteVehs.push(v);
       remoteVehContact(v, driving);

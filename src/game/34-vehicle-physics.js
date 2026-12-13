@@ -8,7 +8,8 @@ import { car } from "./04-vehicles.js";
 import { spawnP } from "./05-player.js";
 import { dropSkid } from "./06-skids-input.js";
 import { rr2 } from "./07-traffic.js";
-import { crashDmg, damageVehicle } from "./10-damage-explosions.js";
+import { crashDmg, damageVehicle, simNow } from "./10-damage-explosions.js";
+import { heliRotorFx } from "./heli-model.js";
 import { raceSkinTick } from "./26-race-core.js";
 import { raceBarrier, raceGround, raceLateral, raceLongitudinal, racePose } from "./29-race-physics.js";
 
@@ -64,6 +65,7 @@ export function simHeli(v, dt, inp) {
   v.body.rotation.set(v.pitch, 0, v.roll);
   v.rotor.rotation.y += sp * 30 * dt;
   v.tailRotor.rotation.x += sp * 42 * dt;
+  if (v.heliParts) heliRotorFx(v.heliParts, sp, simNow);   // blades blur into a disc at speed, beacons flash
   if (sp > 0.5 && v.pos.y - g < 10 && Math.random() < dt * 25)   // rotor wash kicks up dust
     spawnP(v.pos.x + rr2(-4, 4), g + 0.2, v.pos.z + rr2(-4, 4), rr2(-3, 3), rr2(0.2, 1), rr2(-3, 3), rr2(0.25, 0.5), 0.8, 0xb9a184, 0.6);
   return false;

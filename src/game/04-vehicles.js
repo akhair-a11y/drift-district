@@ -4,6 +4,7 @@ import { scene } from "./00-scene.js";
 import { BLOCK, addCollider, bcen } from "./01-city-layout.js";
 import { poolTex } from "./03-time-weather.js";
 import { TTYPES } from "./07-traffic.js";
+import { buildHeliModel, dressHeliDoor } from "./heli-model.js";
 
 // state owned by this file
 export let darkTrim, glassMat, boxMat, reflectList, signMat, headLampMat, tyreMat, hubMat;
@@ -221,36 +222,16 @@ export function buildHeli(col) {
   v.name = "Helicopter"; v.isHeli = true;
   v.halfW = 1.05; v.halfL = 2.4; v.bodyY = 1.0; v.headZ = 2.4; v.half = 1.7; v.rad = 1.2;
   v.paint.metalness = 0.55; v.paint.roughness = 0.3;
-  vBox(v, 2.0, 0.7, 3.3, v.paint, 0, 0.905, 0.15, true);          // lower cabin tub
-  vBox(v, 2.0, 0.76, 1.3, v.paint, 0, 1.63, -0.85, true);         // rear upper cabin
-  vBox(v, 1.98, 0.76, 2.0, glassMat, 0, 1.63, 0.8);              // glazed front: you can see who's flying
-  vBox(v, 2.02, 0.08, 3.3, v.paint, 0, 2.05, 0.15);              // roof
-  vBox(v, 1.85, 1.05, 1.1, glassMat, 0, 1.42, 2.1);              // nose glass
-  vBox(v, 1.7, 0.5, 0.6, v.paint, 0, 0.82, 2.1, true);           // chin
-  vBox(v, 1.4, 0.45, 1.6, v.paint, 0, 2.15, -0.2, true);         // engine cowl
-  vBox(v, 0.36, 0.36, 4.6, v.paint, 0, 1.6, -3.7);               // tail boom
-  vBox(v, 0.1, 1.15, 0.75, v.paint, 0, 2.15, -5.85);             // tail fin
-  vBox(v, 1.6, 0.08, 0.5, v.paint, 0, 1.6, -5.0);                // stabiliser
-  for (const sx of [-1, 1]) {
-    vBox(v, 0.12, 0.1, 3.7, darkTrim, sx * 0.98, 0.08, 0.25);    // skids
-    for (const sz of [-0.8, 1.2]) vBox(v, 0.08, 0.6, 0.08, darkTrim, sx * 0.92, 0.4, sz);
-  }
-  vBox(v, 0.16, 0.45, 0.16, darkTrim, 0, 2.55, 0.1);             // mast
-  const bladeMat = new THREE.MeshStandardMaterial({ color: 0x1a1c22, metalness: 0.4, roughness: 0.5 });
-  v.extraMats = [bladeMat];
-  v.rotor = new THREE.Group(); v.rotor.position.set(0, 2.8, 0.1);
-  for (const a of [0, Math.PI / 2]) {
-    const g = new THREE.BoxGeometry(9.6, 0.05, 0.32); v.geoms.push(g);
-    const b = new THREE.Mesh(g, bladeMat); b.rotation.y = a; b.castShadow = true; v.rotor.add(b);
-  }
-  v.body.add(v.rotor);
-  v.tailRotor = new THREE.Group(); v.tailRotor.position.set(0.12, 2.2, -5.9);
-  for (const a of [0, Math.PI / 2]) {
-    const g = new THREE.BoxGeometry(0.05, 1.3, 0.14); v.geoms.push(g);
-    const b = new THREE.Mesh(g, bladeMat); b.rotation.x = a; v.tailRotor.add(b);
-  }
-  v.body.add(v.tailRotor);
-  addDoor(v, 1, 1.35, 1.25, 1.15, 1.3, false);
+  const parts = buildHeliModel(v.body, {
+    paint: v.paint, glass: glassMat, lamp: headLampMat,
+    hullGeo: (geo) => { v.geoms.push(geo); if (!v.dents.length) v.dents.push({ mesh: null, geo, orig: geo.attributes.position.array.slice() }); },
+  });
+  v.dents[0].mesh = parts.hull;
+  v.heliParts = parts; v.rotor = parts.rotor; v.tailRotor = parts.tailRotor;
+  v.extraMats = parts.mats;
+  v.lamps.push(parts.landLight);
+  addDoor(v, 1, 1.35, 1.25, 0.9, 1.43, false);
+  dressHeliDoor(v.doors[0], v.paint, glassMat);
   v.seatX = 0.42;
   v.spool = 0; v.pitch = 0; v.roll = 0;
   return v;
