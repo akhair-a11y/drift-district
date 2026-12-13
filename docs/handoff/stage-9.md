@@ -1,4 +1,4 @@
-# Stage 9: wrestling minigame (DD Arena)
+# Stage 9: wrestling minigame (DD Arena): done, all parts live
 
 The owner's spec is the "WRESTLING MINIGAME" part of his update list; the summary is in `ARCHITECTURE.md` (stage 9 entries)
 and in the headers of `src/game/38-wrestling.js` and `scripts/check-wrestling.mjs`. He asked for it to go live in parts.
@@ -23,7 +23,8 @@ THE PHANTOM, THE VIPER and THE SURGEON).
      (`sfxRing`: bell, slam, count, whiff, cheer, rope).
    - `check:wrestle` sections 6 to 12 test every control, every grapple and finisher, pins, 16 AI-vs-AI matches
      (nothing through the canvas or the ropes, every match ends) and the restore after a match.
-3. **Online friends and ring extras (9.8): built, on branch `stage-9-part3`, going through checks.** All in
+3. **Online friends and ring extras (9.8): live.** Commit 7f47c4c (deployed together with stage 12 part 1, 9fdd0a0;
+   restore point before it: e0b2796). All in
    `38-wrestling.js` (the "online" section) plus small hooks:
    - Friend matches: both in the ring, `E` by the friend sends `{k:"wr",a:"ask"}`; they press `E` to accept (`a:"go"`
      with their style); the challenger's game runs the match (`startFriendMatch`, `b.peer` = friend id) and sends
@@ -42,7 +43,6 @@ THE PHANTOM, THE VIPER and THE SURGEON).
    - Not done / limits: the NPCs don't climb turnbuckles themselves; the friend's kick-out bar is drawn from snapshots,
      so it moves in small steps (the green zone is a bit wider for them to make up for the delay); only one match in the
      ring at a time.
-   - When it's live: mark stage 9 done here, in `HANDOFF.md` and in the roadmap.
 
 ## How to test
 `npm run check:wrestle` (about 4 minutes). Scratch scripts used while tuning poses lived in `scripts/tmp/` (not committed).

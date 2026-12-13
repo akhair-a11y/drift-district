@@ -48,7 +48,7 @@ npm run build
 | 6 | Human-looking players, male/female, more clothes | live |
 | 7 | Soundtrack and audio settings | live |
 | 8 | Map waypoints | live |
-| 9 | Wrestling minigame (DD Arena) | parts 1 (arena) and 2 (NPC matches) live; part 3 (friends online, ring extras) on branch `stage-9-part3`: see `docs/handoff/stage-9.md` |
+| 9 | Wrestling minigame (DD Arena) | done, all 3 parts live (arena, NPC matches, friends online + ring extras): see `docs/handoff/stage-9.md` |
 | 10 | Police fixes (helicopters, evade bug, second station) | live |
 | 11 | City visual overhaul | in progress in another session: see `docs/handoff/stage-11.md` when present |
 | 12 | Vehicle visual pass 2 | not started: see `docs/handoff/stage-12.md` when present |
