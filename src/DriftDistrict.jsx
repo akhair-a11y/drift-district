@@ -1684,6 +1684,81 @@ export default function DriftDistrict() {
     const hubMat = new THREE.MeshStandardMaterial({ color: 0xb9bdc6, metalness: 0.8, roughness: 0.35 });
     const vWheelGeo = new THREE.CylinderGeometry(1, 1, 0.3, 14).rotateZ(Math.PI / 2);
     const vHubGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.32, 8).rotateZ(Math.PI / 2);
+    /* ---- car bodies: a curved side profile (wheel arches, bonnet, boot) extruded across the car with
+       rounded edges, a raked glasshouse, a painted roof and dark trim (bumpers, grille, mirrors, skirts).
+       Shared by traffic (instanced) and every drivable car, so a stolen car looks identical. ---- */
+    function mergeGeos(list) {   // tiny merge for non-indexed geometries (position + normal)
+      const parts = list.map((g) => (g.index ? g.toNonIndexed() : g));
+      let n = 0; for (const g of parts) n += g.attributes.position.count;
+      const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3);
+      let o = 0;
+      for (const g of parts) { pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3); o += g.attributes.position.count; }
+      const m = new THREE.BufferGeometry();
+      m.setAttribute("position", new THREE.BufferAttribute(pos, 3)); m.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
+      return m;
+    }
+    function extrudeSide(pts, width, bevel) {   // pts are [z, y]; centred across x
+      const sh = new THREE.Shape();
+      pts.forEach(([z, y], k) => (k ? sh.lineTo(z, y) : sh.moveTo(z, y)));
+      sh.closePath();
+      const depth = Math.max(0.05, width - 2 * bevel);
+      const g = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3, curveSegments: 4 });
+      g.rotateY(-Math.PI / 2); g.translate(depth / 2, 0, 0);
+      g.computeVertexNormals();
+      return g;
+    }
+    // d = { body:[w,h,l,y], up:[w,h,l,y,z], wr, wz, oneBox, rake, rear }
+    function carShape(key, d) {
+      const C = carShape.cache || (carShape.cache = {});
+      if (C[key]) return C[key];
+      const b = d.body, u = d.up, bev = 0.07;
+      const L = b[2] / 2 - bev, W = b[0];
+      const yS = b[3] - b[1] / 2 + 0.03 + bev, yb = b[3] + b[1] / 2 - bev;
+      const zf = u[4] + u[2] / 2, zr = u[4] - u[2] / 2, yr = u[3] + u[1] / 2;
+      const wz = d.wz, wr = d.wr, ar = wr + 0.08;
+      const arch = (cz) => {   // a semicircle-ish cut over the wheel, from rear edge to front edge
+        const out = [], dy = Math.max(-ar * 0.9, Math.min(ar * 0.9, yS - wr)), a0 = Math.asin(dy / ar);
+        for (let k = 0; k <= 12; k++) { const a = Math.PI - a0 - (k / 12) * (Math.PI - 2 * a0); out.push([cz + Math.cos(a) * ar, wr + Math.sin(a) * ar]); }
+        return out;
+      };
+      const rake = (yr - yb) * (d.rake ?? 1.2), rear = (yr - yb) * (d.rear ?? 0.8);
+      let pts;
+      if (d.oneBox) {   // van: short bonnet, windscreen straight up into a long roof
+        pts = [[-L + 0.06, yS], ...arch(-wz), ...arch(wz), [L - 0.05, yS], [L, yS + 0.14], [L + 0.01, yb - 0.18], [L - 0.1, yb - 0.02], [zf + 0.1, yb + 0.06],
+          [zf - rake, yr - 0.08], [zf - rake - 0.3, yr], [-L + 0.15, yr], [-L, yr - 0.12], [-L - 0.01, yS + 0.14]];
+      } else {
+        pts = [[-L + 0.06, yS], ...arch(-wz), ...arch(wz), [L - 0.05, yS], [L, yS + 0.1], [L + 0.01, yb - 0.12], [L - 0.08, yb - 0.03], [L - 0.5, yb + 0.03],
+          [zf + 0.08, yb + 0.07], [zr - 0.04, yb + 0.07], [-L + 0.32, yb + 0.04], [-L + 0.03, yb - 0.05], [-L - 0.01, yb - 0.14], [-L + 0.01, yS + 0.1]];
+      }
+      const body = extrudeSide(pts, W, bev);
+      let glass = null, roof = null;
+      if (!d.oneBox) {
+        const gw = u[0];
+        glass = extrudeSide([[zf + 0.14, yb + 0.06], [zf - rake, yr - 0.05], [zr + rear, yr - 0.05], [zr - 0.08, yb + 0.06]], gw, 0.05);
+        roof = extrudeSide([[zf - rake + 0.05, yr - 0.05], [zr + rear - 0.03, yr - 0.05], [zr + rear + 0.03, yr - 0.005], [zf - rake + 0.02, yr - 0.005]], gw + 0.03, 0.03);
+      } else {   // van windscreen as a tinted slab along the front pillar line
+        glass = extrudeSide([[zf + 0.06, yb + 0.12], [zf - rake + 0.04, yr - 0.14], [zf - rake - 0.02, yr - 0.14], [zf + 0.0, yb + 0.12]], W - 0.2, 0.03);
+      }
+      const bx = (w, h, dd, x, y, z) => new THREE.BoxGeometry(w, h, dd).translate(x, y, z);
+      const trimParts = [
+        bx(W * 0.98, 0.12, 0.1, 0, yS + 0.06, L + bev - 0.02),             // front bumper lip
+        bx(W * 0.42, 0.1, 0.04, 0, (yS + yb) / 2 - 0.03, L + bev + 0.005),  // grille
+        bx(W * 0.98, 0.12, 0.1, 0, yS + 0.06, -L - bev + 0.02),            // rear bumper
+        bx(W * 0.4, 0.08, 0.03, 0, yS + 0.2, -L - bev - 0.005),            // plate recess
+      ];
+      for (const sx of [-1, 1]) {
+        trimParts.push(bx(0.04, 0.08, Math.max(0.2, 2 * (wz - ar) - 0.1), sx * (W / 2 + 0.005), yS + 0.03 - bev, 0));   // side skirt
+        if (!d.noMirror) trimParts.push(bx(0.2, 0.11, 0.1, sx * (W / 2 + 0.08), yb + 0.13, zf - 0.02));         // mirrors
+      }
+      const trim = mergeGeos(trimParts);
+      return (C[key] = { body, glass, roof, trim, yS, yb, zf, zr, wz, ar, W, L: L + bev, lampY: (yS + 0.1 + yb - 0.12) / 2 });
+    }
+    // rims with spokes (unit radius 0.5 like the tyre geometry it sits in)
+    const rimGeo = mergeGeos([
+      new THREE.CylinderGeometry(0.33, 0.33, 1.04, 16).rotateZ(Math.PI / 2),
+      ...[0, 1, 2, 3, 4].map((k) => new THREE.BoxGeometry(1.08, 0.07, 0.58).rotateX((k / 5) * Math.PI)),
+      new THREE.CylinderGeometry(0.1, 0.1, 1.1, 10).rotateZ(Math.PI / 2),
+    ]);
     const handleGeo = new THREE.BoxGeometry(0.03, 0.05, 0.2);
     const headGeoV = new THREE.BoxGeometry(0.34, 0.14, 0.06);
     const tailGeoV = new THREE.BoxGeometry(0.4, 0.12, 0.06);
@@ -1789,21 +1864,21 @@ export default function DriftDistrict() {
         const t = new THREE.Mesh(vWheelGeo, tyreMat);
         t.scale.set(width, r, r);
         t.castShadow = true;
-        const h = new THREE.Mesh(vHubGeo, v.hubMat);
-        h.scale.set(width, r, r);
+        const h = new THREE.Mesh(rimGeo, v.hubMat);
+        h.scale.set(width * 0.3, r * 2, r * 2);
         g.add(t, h);
         (onBody ? v.body : v.group).add(g);
         v.wheels.push({ g, t, h, front });
       }
       v.wr = r;
     }
-    function addLamps(v, y, zf, zr, sx = 0.62) {
+    function addLamps(v, y, zf, zr, sx = 0.62, slim = false) {
       for (const x of sx === 0 ? [0] : [-sx, sx]) {
-        const hl = new THREE.Mesh(headGeoV, headLampMat);
+        const hl = new THREE.Mesh(slim ? slimHeadGeo : headGeoV, headLampMat);
         hl.position.set(x, y, zf);
         v.body.add(hl);
         v.lamps.push(hl);
-        const tl = new THREE.Mesh(tailGeoV, v.tailMat);
+        const tl = new THREE.Mesh(slim ? slimTailGeo : tailGeoV, v.tailMat);
         tl.position.set(x, y + 0.02, zr);
         v.body.add(tl);
       }
@@ -1812,17 +1887,17 @@ export default function DriftDistrict() {
     function buildOwnCar() {
       const v = newVehicle("own", HANDLING.sports, 0x17c3b2);
       v.name = "Ayan GT";
-      v.paint.metalness = 0.75; v.paint.roughness = 0.26;
-      vBox(v, 1.9, 0.5, 4.2, v.paint, 0, 0.55, 0, true);
-      vBox(v, 1.7, 0.28, 0.9, v.paint, 0, 0.44, 2.0, true);
-      vBox(v, 1.55, 0.5, 1.9, glassMat, 0, 1.0, -0.25);
-      vBox(v, 1.95, 0.22, 3.6, darkTrim, 0, 0.28, 0);
-      vBox(v, 1.7, 0.07, 0.45, darkTrim, 0, 0.95, -2.0);
+      v.paint.metalness = 0.75; v.paint.roughness = 0.24;
+      const shp = carShape("gt", { body: [1.9, 0.5, 4.2, 0.55], up: [1.52, 0.44, 1.85, 0.99, -0.3], wr: 0.38, wz: 1.35, rake: 1.7, rear: 1.4 });
+      shapedBody(v, shp);
+      vBox(v, 1.7, 0.05, 0.38, darkTrim, 0, 0.98, -1.95);                           // ducktail spoiler
+      for (const sx of [-0.62, 0.62]) vBox(v, 0.05, 0.16, 0.2, darkTrim, sx, 0.9, -1.95);
+      const span = 2 * (shp.wz - shp.ar) - 0.08, dl = span / 2 - 0.02, top = shp.yb + 0.04, bot = shp.yS + 0.02;
       for (const side of [1, -1]) {
-        addDoor(v, side, 0.95, 0.9, 0.44, 0.55, true);
-        addDoor(v, side, 0.05, 0.9, 0.44, 0.55, false);
+        addDoor(v, side, span / 2, dl, top - bot, (top + bot) / 2, true);
+        addDoor(v, side, -0.02, dl, top - bot, (top + bot) / 2, false);
       }
-      addLamps(v, 0.6, 2.11, -2.11);
+      addLamps(v, shp.lampY, shp.L + 0.01, -shp.L - 0.01, 0.6, true);
       addWheels(v, 0.88, 1.35, 0.38);
       v.owned = true;
       return v;
@@ -1874,9 +1949,12 @@ export default function DriftDistrict() {
       v.halfW = b[0] / 2; v.halfL = b[2] / 2; v.bodyY = b[3]; v.headZ = b[2] / 2; v.half = type.half;
       v.rad = b[0] / 2 + 0.03;
       if (type.bike) { buildBike(v); return v; }
-      vBox(v, b[0], b[1], b[2], v.paint, 0, b[3], 0, true);
-      vBox(v, u[0], u[1], u[2], type.upPaint ? v.paint : type.box ? boxMat : glassMat, 0, u[3], u[4], !!type.upPaint);
-      if (!type.upPaint && !type.box && !type.bike) vBox(v, u[0] * 0.97, 0.05, u[2] * 0.8, v.paint, 0, u[3] + u[1] / 2 + 0.02, u[4] - u[2] * 0.04, true);   // roof over the see-through cabin
+      const shp = SHAPED[type.name] ? (type.shape || (TTYPES.find((t) => t.name === SHAPED[type.name]) || {}).shape || null) : null;
+      if (shp) shapedBody(v, shp);
+      else {
+        vBox(v, b[0], b[1], b[2], v.paint, 0, b[3], 0, true);
+        vBox(v, u[0], u[1], u[2], type.upPaint ? v.paint : type.box ? boxMat : glassMat, 0, u[3], u[4], !!type.upPaint);
+      }
       if (type.glass) for (const g of type.glass) vBox(v, g[0], g[1], g[2], glassMat, 0, g[3], g[4]);
       if (type.box) vBox(v, TRUCK_CAB[0], TRUCK_CAB[1], TRUCK_CAB[2], v.paint, 0, TRUCK_CAB[3], TRUCK_CAB[4], true);
       if (type.taxi) vBox(v, 0.6, 0.22, 0.3, signMat, 0, u[3] + u[1] / 2 + 0.12, u[4]).castShadow = false;
@@ -1884,6 +1962,12 @@ export default function DriftDistrict() {
         for (const side of [1, -1]) addDoor(v, side, b[2] / 2 - 0.35, 1.0, 1.9, 1.35, false);
       } else if (type.name === "van") {
         for (const side of [1, -1]) addDoor(v, side, u[4] + u[2] / 2 + 0.05, 0.92, 1.4, b[3] + 0.38, false);
+      } else if (shp) {   // doors fit between the wheel arches
+        const span = 2 * (shp.wz - shp.ar) - 0.08, dl = span / 2 - 0.02, top = shp.yb + 0.04, bot = shp.yS + 0.02;
+        for (const side of [1, -1]) {
+          addDoor(v, side, span / 2, dl, top - bot, (top + bot) / 2, false);
+          addDoor(v, side, -0.02, dl, top - bot, (top + bot) / 2, false);
+        }
       } else {
         const dh = type.box ? 1.0 : b[1] * 0.9, dy = type.box ? b[3] + 0.32 : b[3];
         const zf = type.box ? TRUCK_CAB[4] + TRUCK_CAB[2] / 2 - 0.02 : u[4] + u[2] / 2 + 0.1;
@@ -1892,9 +1976,24 @@ export default function DriftDistrict() {
           if (!type.box) addDoor(v, side, zf - 0.95, 0.9, dh, dy, false);
         }
       }
-      addLamps(v, b[3] + 0.06, b[2] / 2 + 0.02, -b[2] / 2 - 0.02, type.lampX ?? 0.62);
+      if (shp) addLamps(v, shp.lampY, shp.L + 0.01, -shp.L - 0.01, type.lampX ?? 0.6, true);
+      else addLamps(v, b[3] + 0.06, b[2] / 2 + 0.02, -b[2] / 2 - 0.02, type.lampX ?? 0.62);
       addWheels(v, type.wx ?? b[0] / 2 - 0.06, type.wz ?? b[2] / 2 - 0.85, type.wr);
       return v;
+    }
+    const shapeGlassMat = new THREE.MeshStandardMaterial({ color: 0x0a111d, metalness: 0.9, roughness: 0.05, envMapIntensity: 1.4, transparent: true, opacity: 0.86, depthWrite: false });
+    const slimHeadGeo = new THREE.BoxGeometry(0.42, 0.08, 0.04), slimTailGeo = new THREE.BoxGeometry(0.46, 0.08, 0.04);
+    const SHAPED = { sedan: "sedan", taxi: "sedan", suv: "suv", super: "super", van: "van" };
+    function shapedBody(v, shp) {
+      const geo = shp.body.clone();                 // its own copy so crashes can dent it
+      v.geoms.push(geo);
+      const m = new THREE.Mesh(geo, v.paint); m.castShadow = true; m.receiveShadow = true;
+      v.body.add(m);
+      v.dents.push({ mesh: m, geo, orig: geo.attributes.position.array.slice() });
+      if (shp.glass) { const gm = new THREE.Mesh(shp.glass, shapeGlassMat); gm.castShadow = true; gm.renderOrder = 2; v.body.add(gm); }
+      if (shp.roof) { const rf = new THREE.Mesh(shp.roof, v.paint); rf.castShadow = true; v.body.add(rf); }
+      const tm = new THREE.Mesh(shp.trim, darkTrim); tm.castShadow = true; v.body.add(tm);
+      v.shaped = true;
     }
     // motorcycle: frame, tank, seat, forks, bars — wheels ride on the leaning body
     const chromeMat = new THREE.MeshStandardMaterial({ color: 0xd8dce4, metalness: 1, roughness: 0.18 });
@@ -2639,7 +2738,7 @@ export default function DriftDistrict() {
       { name: "super", body: [1.98, 0.42, 4.45, 0.5], up: [1.5, 0.36, 1.75, 0.89, -0.4], wr: 0.36, half: 1.25, mass: 0.95, weight: 0.05,
         cols: [0xd81b1b, 0xffc400, 0xff6a00, 0x7cff3a, 0xf4f4f4, 0x1a1a1a, 0x00b4ff, 0xff3fd2] },
       { name: "van", body: [1.96, 0.85, 4.9, 0.72], up: [1.92, 0.95, 3.7, 1.62, -0.55], upPaint: true, wr: 0.4, half: 1.45, mass: 1.6, weight: 0.1,
-        glass: [[1.97, 0.42, 3.3, 1.78, -0.45], [1.7, 0.5, 0.05, 1.75, 1.32]] },
+        glass: [[1.97, 0.42, 2.85, 1.74, -0.72]] },
       { name: "bus", body: [2.5, 0.95, 11, 0.78], up: [2.5, 1.75, 11, 2.13, 0], upPaint: true, wr: 0.5, half: 4.6, mass: 4.5, weight: 0.05,
         glass: [[2.53, 0.75, 9.4, 2.25, -0.4], [2.3, 0.95, 0.05, 2.1, 5.51]], cols: [0xf2b531, 0xd9452b, 0x2a7bd4, 0xeaeaea], lampX: 0.95, wz: 3.6 },
       { name: "bike", body: [0.34, 0.42, 1.95, 0.62], up: [0.44, 0.62, 0.32, 1.3, -0.12], wr: 0.34, half: 0.7, mass: 0.35, weight: 0.13,
@@ -2655,6 +2754,8 @@ export default function DriftDistrict() {
     }
     const TRAFFIC = 24;
     const traffic = [];
+    const tWinMatS = new THREE.MeshStandardMaterial({ color: 0x0a111d, metalness: 0.85, roughness: 0.05, transparent: true, opacity: 0.84, depthWrite: false, envMapIntensity: 1.3 });
+    const tGlassMatV = new THREE.MeshStandardMaterial({ color: 0x10151f, metalness: 0.85, roughness: 0.12, envMapIntensity: 1.1 });
     const tBody = new THREE.InstancedMesh(unitBox, new THREE.MeshStandardMaterial({
       color: 0xffffff, metalness: 0.6, roughness: 0.3, envMapIntensity: 0.9,
     }), TRAFFIC);
@@ -2676,6 +2777,20 @@ export default function DriftDistrict() {
       depthWrite: false, side: THREE.DoubleSide,
     }), TRAFFIC);                                                            // night headlight beams
     const SEE_THRU = { sedan: 1, suv: 1, taxi: 1, super: 1 };
+    // shaped bodies for the common types (one instanced set per shape; index = traffic slot)
+    const tPaintMat = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.62, roughness: 0.26, envMapIntensity: 1.0 });
+    const tTrimMat = new THREE.MeshStandardMaterial({ color: 0x15171d, metalness: 0.4, roughness: 0.5 });
+    const TSHAPE = {};
+    for (const key of ["sedan", "suv", "super", "van"]) {
+      const ty = TTYPES.find((t) => t.name === key);
+      const shp = carShape(key, { ...ty, wz: ty.wz ?? ty.body[2] / 2 - 0.85, oneBox: key === "van", rake: key === "super" ? 2.0 : key === "suv" ? 0.9 : key === "van" ? 0.5 : 1.25, rear: key === "suv" ? 0.25 : key === "super" ? 1.3 : 0.8 });
+      ty.shape = shp;
+      const mk = (geo, mat, colored) => { if (!geo) return null; const m = new THREE.InstancedMesh(geo, mat, TRAFFIC); m.frustumCulled = false; m.castShadow = true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); if (colored) m.setColorAt(0, _wc.setHex(0xffffff)); scene.add(m); return m; };
+      TSHAPE[key] = { body: mk(shp.body, tPaintMat, true), roof: mk(shp.roof, tPaintMat, true), glass: mk(shp.glass, key === "van" ? tGlassMatV : tWinMatS, false), trim: mk(shp.trim, tTrimMat, false) };
+    }
+    const shapeKey = (ty) => (ty.taxi ? "sedan" : TSHAPE[ty.name] ? ty.name : null);
+    const tRim = new THREE.InstancedMesh(rimGeo, new THREE.MeshStandardMaterial({ color: 0xc4c8d0, metalness: 0.9, roughness: 0.28 }), TRAFFIC * 4);
+    tRim.frustumCulled = false; tRim.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(tRim);
     const tWin = new THREE.InstancedMesh(unitBox, new THREE.MeshStandardMaterial({
       color: 0x0d1a26, metalness: 0.6, roughness: 0.06, transparent: true, opacity: 0.34, depthWrite: false, envMapIntensity: 1.2,
     }), TRAFFIC);
@@ -3001,8 +3116,9 @@ export default function DriftDistrict() {
         const k = t.idx;
         if (t.mode === "off") {
           _tm.makeScale(0, 0, 0);
-          for (const [m, n] of [[tBody, 1], [tUp, 1], [tSign, 1], [tCab, 1], [tBeam, 1], [tHelm, 1], [tGlass, 3], [tWheel, 4], [tHead, 2], [tTail, 2], [tWin, 1], [tRoof, 1], [tDrv, 1], [tDHd, 1]])
+          for (const [m, n] of [[tBody, 1], [tUp, 1], [tSign, 1], [tCab, 1], [tBeam, 1], [tHelm, 1], [tGlass, 3], [tWheel, 4], [tRim, 4], [tHead, 2], [tTail, 2], [tWin, 1], [tRoof, 1], [tDrv, 1], [tDHd, 1]])
             for (let q = 0; q < n; q++) m.setMatrixAt(k * n + q, _tm);
+          for (const key in TSHAPE) for (const part of ["body", "roof", "glass", "trim"]) if (TSHAPE[key][part]) TSHAPE[key][part].setMatrixAt(k, _tm);
           continue;
         }
         const ty = t.type, b = ty.body, u = ty.up;
@@ -3014,18 +3130,24 @@ export default function DriftDistrict() {
         _tp.set(t.pos.x, 0, t.pos.z);
         _tq.setFromEuler(_te.set(t.brake && t.speed > 1 ? 0.025 : 0, t.heading, t.tilt, "YXZ"));
         _tm.compose(_tp, _tq, ONE);
-        tPart(tBody, k, 0, b[3], 0, 0, 0, b[0], b[1], b[2]);
+        const sk = shapeKey(ty);
+        for (const key in TSHAPE) for (const part of ["body", "roof", "glass", "trim"]) {
+          const m = TSHAPE[key][part];
+          if (m) tPart(m, k, 0, key === sk ? 0 : -9, 0, 0, 0, key === sk ? 1 : 0, key === sk ? 1 : 0, key === sk ? 1 : 0);
+        }
+        if (sk) tPart(tBody, k, 0, -9, 0, 0, 0, 0, 0, 0);
+        else tPart(tBody, k, 0, b[3], 0, 0, 0, b[0], b[1], b[2]);
         const see = SEE_THRU[ty.name];
         if (see) {   // see-through cabin, painted roof, someone at the wheel (left seat)
           tPart(tUp, k, 0, -9, 0, 0, 0, 0, 0, 0);
-          tPart(tWin, k, 0, u[3], u[4], 0, 0, u[0], u[1], u[2]);
-          tPart(tRoof, k, 0, u[3] + u[1] / 2 + 0.02, u[4] - u[2] * 0.04, 0, 0, u[0] * 0.97, 0.05, u[2] * 0.8);
+          tPart(tWin, k, 0, -9, 0, 0, 0, 0, 0, 0);     // the shaped glasshouse + roof take over
+          tPart(tRoof, k, 0, -9, 0, 0, 0, 0, 0, 0);
           const sy = b[3] + b[1] / 2, dx = u[0] * 0.24, dz = u[4] + u[2] * 0.08, dead = t.driverDead;
-          const hy = Math.min(sy + 0.56, u[3] + u[1] / 2 - 0.19);   // head clear of the roof
+          const hy = Math.min(sy + 0.56, u[3] + u[1] / 2 - (ty.name === "super" ? 0.27 : 0.19));   // head clear of the roof
           tPart(tDrv, k, dx, hy - 0.36, dz - (dead ? 0.05 : 0), dead ? 0.55 : 0, 0, 0.4, 0.46, 0.28);
           tPart(tDHd, k, dx + (dead ? 0.05 : 0), dead ? hy - 0.16 : hy, dz + (dead ? 0.2 : -0.02), 0, 0, 0.21, 0.25, 0.23);
         } else {
-          if (ty.bike && t.riderGone) tPart(tUp, k, 0, -9, 0, 0, 0, 0, 0, 0);
+          if ((ty.bike && t.riderGone) || sk) tPart(tUp, k, 0, -9, 0, 0, 0, 0, 0, 0);
           else tPart(tUp, k, 0, u[3], u[4], 0, 0, u[0], u[1], u[2]);
           for (const m of [tWin, tRoof, tDrv, tDHd]) tPart(m, k, 0, -9, 0, 0, 0, 0, 0, 0);
         }
@@ -3047,8 +3169,8 @@ export default function DriftDistrict() {
         let w = 0;
         for (const sx of [-1, 1])
           for (const sz of [-1, 1]) {
-            if (ty.bike && sx > 0) tPart(tWheel, k * 4 + w++, 0, -9, 0, 0, 0, 0, 0, 0);
-            else tPart(tWheel, k * 4 + w++, sx * wx, ty.wr, sz * wz, t.wheel, 0, ww, ty.wr * 2, ty.wr * 2);
+            if (ty.bike && sx > 0) { tPart(tRim, k * 4 + w, 0, -9, 0, 0, 0, 0, 0, 0); tPart(tWheel, k * 4 + w++, 0, -9, 0, 0, 0, 0, 0, 0); }
+            else { tPart(tRim, k * 4 + w, sx * wx, ty.wr, sz * wz, t.wheel, 0, ww * 1.04, ty.wr * 2, ty.wr * 2); tPart(tWheel, k * 4 + w++, sx * wx, ty.wr, sz * wz, t.wheel, 0, ww, ty.wr * 2, ty.wr * 2); }
           }
         const lx = ty.lampX ?? 0.6;
         for (let q = 0; q < 2; q++) {
@@ -3058,12 +3180,19 @@ export default function DriftDistrict() {
             tPart(tTail, k * 2 + q, 0, -9, 0, 0, 0, 0, 0, 0);
             continue;
           }
-          tPart(tHead, k * 2 + q, sx, b[3] + (ty.bike ? 0.3 : 0.06), b[2] / 2 + 0.012, 0, 0, 1, 1, 1);
-          tPart(tTail, k * 2 + q, sx, b[3] + (ty.bike ? 0.2 : 0.08), -b[2] / 2 - 0.012, 0, Math.PI, 1, 1, 1);
+          const sh = ty.taxi ? TTYPES[0].shape : ty.shape;
+          if (sh) {   // slim lamps set into the shaped nose and tail
+            tPart(tHead, k * 2 + q, sx, sh.lampY, sh.L + 0.012, 0, 0, 1.15, 0.6, 1);
+            tPart(tTail, k * 2 + q, sx, sh.lampY, -sh.L - 0.012, 0, Math.PI, 1.15, 0.65, 1);
+          } else {
+            tPart(tHead, k * 2 + q, sx, b[3] + (ty.bike ? 0.3 : 0.06), b[2] / 2 + 0.012, 0, 0, 1, 1, 1);
+            tPart(tTail, k * 2 + q, sx, b[3] + (ty.bike ? 0.2 : 0.08), -b[2] / 2 - 0.012, 0, Math.PI, 1, 1, 1);
+          }
           tTail.setColorAt(k * 2 + q, t.brake ? TAIL_ON : TAIL_OFF);
         }
       }
-      for (const im of [tBody, tUp, tWheel, tHead, tTail, tSign, tCab, tBeam, tGlass, tHelm, tWin, tRoof, tDrv, tDHd]) im.instanceMatrix.needsUpdate = true;
+      for (const im of [tBody, tUp, tWheel, tRim, tHead, tTail, tSign, tCab, tBeam, tGlass, tHelm, tWin, tRoof, tDrv, tDHd]) im.instanceMatrix.needsUpdate = true;
+      for (const key in TSHAPE) for (const part of ["body", "roof", "glass", "trim"]) if (TSHAPE[key][part]) TSHAPE[key][part].instanceMatrix.needsUpdate = true;
       if (tTail.instanceColor) tTail.instanceColor.needsUpdate = true;
       tHead.material.color.setScalar(1 + 2.2 * lightsOn);   // headlights flare at night
       tBeam.material.opacity = 0.09 * lightsOn;
@@ -3540,12 +3669,21 @@ export default function DriftDistrict() {
        twin, its driver (a real pedestrian from the crowd) is seated
        inside, brakes, and gets hauled out when you open the door.
        ===================================================================== */
+    function shapeColor(t, c) {
+      for (const key in TSHAPE) for (const part of ["body", "roof"]) {
+        const m = TSHAPE[key][part];
+        if (!m) continue;
+        m.setColorAt(t.idx, c);
+        if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      }
+    }
     function paintTraffic(t) {
       tBody.setColorAt(t.idx, _wc.setHex(t.col));
       tCab.setColorAt(t.idx, _wc.setHex(t.col));
       tUp.setColorAt(t.idx, _wc.setHex(t.type.upPaint ? t.col : t.type.bike ? (t.col2 || 0x1a1a1f) : t.type.box ? 0xe8e6e0 : 0x121722));
       tHelm.setColorAt(t.idx, _wc.setHex(t.col3 || 0xe8e8e8));
       tRoof.setColorAt(t.idx, _wc.setHex(t.col));
+      shapeColor(t, _wc.setHex(t.col));
       tDrv.setColorAt(t.idx, _wc.setHex([0xc23b3b, 0x2f5fa8, 0xe8e2d6, 0x2e2f36, 0x3d7a4f, 0xd9a03a, 0x7a4fa8][t.idx % 7]));
       tDHd.setColorAt(t.idx, _wc.setHex([0xf1c8a4, 0xe0ac7e, 0xc68642, 0x8d5524, 0x5c3a1e][t.idx % 5]));
       for (const m of [tBody, tCab, tUp, tHelm, tRoof, tDrv, tDHd]) if (m.instanceColor) m.instanceColor.needsUpdate = true;
@@ -3784,6 +3922,7 @@ export default function DriftDistrict() {
     function tintTraffic(t) {   // damage darkens the paint; a wreck is burnt black all over
       const w = t.wreck, k = Math.max(0.4, 1 - (t.dmg || 0) / 230);
       const c = w ? WRECK_COL : _wc.setHex(t.col).multiplyScalar(k);
+      shapeColor(t, c);
       tBody.setColorAt(t.idx, c); tCab.setColorAt(t.idx, c);
       if (SEE_THRU[t.type.name]) tRoof.setColorAt(t.idx, c);
       if (t.type.upPaint) tUp.setColorAt(t.idx, c);
