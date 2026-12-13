@@ -155,7 +155,8 @@ export function updateAir(dt) {
   player.tilt += (tiltT - player.tilt) * Math.min(1, 4 * dt);   // the body turns about the hips (poseAir)
   // the lowest point of the body below the point you're tracked at, so a dive meets the ground head first
   const low = airLow(player.tilt);
-  const g = Math.max(landHeightAt(player.pos.x, player.pos.z, player.pos.y), a.vy <= 0 ? vehicleTopAt(player.pos.x, player.pos.z, player.pos.y) : -1e9);
+  // (ground looked up from where this frame's fall started, so a fast fall can't pass through a thin floor such as a garage deck)
+  const g = Math.max(landHeightAt(player.pos.x, player.pos.z, player.pos.y - Math.min(0, a.vy) * dt), a.vy <= 0 ? vehicleTopAt(player.pos.x, player.pos.z, player.pos.y) : -1e9);
   if (player.pos.y + low <= g) {
     const impact = -a.vy, hs = Math.hypot(a.vx, a.vz);
     player.pos.y = g; player.air = null; player.tilt = 0;

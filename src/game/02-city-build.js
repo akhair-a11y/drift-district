@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { rnd, rr, scene } from "./00-scene.js";
 import { kitInit, kitFinish } from "./city-kit.js";
 import { clearDecks, deckAt } from "./decks.js";
+import { clearLifts } from "./lifts.js";
 import { fillBlock, parkBlock, resetCityRng, stopLines } from "./city-districts.js";
 import { BLOCK, HALF, N, ROAD, _wc, _wm, addBox, addBuilding, addCollider, addTree, bMesh, bcen, ghostBlock, buildings, bx0, canopyMesh, lastCollider, nB, nRoof, nTree, nearColliders, nearCross, roadPos, roofMesh, set_nRoof, special, trunkMesh, unitBox, zoneOf } from "./01-city-layout.js";
 
@@ -72,7 +73,7 @@ export function init() {
   /* ---------------- ramps (wedges + analytic ground height) ---------------- */
   // ramp: entry edge at (x,z), rises toward local +z (rotated by yaw)
   ramps = [];
-  clearDecks();
+  clearDecks(); clearLifts();
   rampMat = new THREE.MeshStandardMaterial({
     color: 0x8d8274, roughness: 0.85, side: THREE.DoubleSide,
   });

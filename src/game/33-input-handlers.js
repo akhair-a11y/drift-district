@@ -7,7 +7,7 @@ import { rainOn, set_rainOn, set_timeFast } from "./03-time-weather.js";
 import { car } from "./04-vehicles.js";
 import { nearestVehicle, player, session, startEnter, startExit } from "./05-player.js";
 import { arenaKey, arenaKeyUp } from "./38-wrestling.js";
-import { keys, set_blendStart, set_modeIdx, set_startedFlag, startedFlag } from "./06-skids-input.js";
+import { camState, keys, set_blendStart, set_modeIdx, set_startedFlag, startedFlag } from "./06-skids-input.js";
 import { nearestTraffic, startJack } from "./09-carjack.js";
 import { flash, overlayT, reloadGun } from "./14-law-loop.js";
 import { heliBail, jumpOut } from "./16-onfoot-falls.js";
@@ -18,6 +18,7 @@ import { toggleGraphics } from "./21-graphics.js";
 import { netEvent } from "./23-online.js";
 import { askRide, endRide, friendRideNear, riding } from "./25-passengers.js";
 import { raceKey, raceResetCar } from "./28-race-flow.js";
+import { nearLift, useLift } from "./lifts.js";
 import { lastShiftT, mapOpen, remapEv, set_lastShiftT, toggleMap } from "./32-maps.js";
 
 // state owned by this file
@@ -71,6 +72,7 @@ export function init() {
         if (!e.repeat && riding) { endRide(false); break; }
         if (!e.repeat && session.mode === "foot") { const fr = friendRideNear(); if (fr) { askRide(fr); break; } }
         if (!e.repeat && nearStyleRing()) { openStyle(); break; }
+        if (!e.repeat) { const lf = nearLift(player, session); if (lf) { useLift(lf, player, camState); break; } }   // rooftop lifts
         if (!e.repeat) {
           if (session.mode === "foot" && player.down > 0) { /* still on the ground: get up first */ }
           else if (session.mode === "foot") {

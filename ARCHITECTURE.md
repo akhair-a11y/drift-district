@@ -34,6 +34,8 @@ its `import` lines list exactly what it uses from other files, and its `export l
 |---|---|---|---|
 | `00-scene.js` | 143 | renderer, scene, seeded random, sky dome, sun/moon lights | rebakeEnv |
 | `01-city-layout.js` | 268 | city grid constants (blocks, roads), districts/special blocks (zoneOf), colliders + spatial hash, ground, sidewalks, road paint, instanced pools | zoneOf, addCollider, nearColliders, circlePush, addBox, addBuilding, ghostBlock, addTree |
+| `lifts.js` | — | rooftop lifts (pairs of points, E at one takes you to the other), plus the registries of jump ledges and rooftop helipads; no imports | LIFTS, LEDGES, PADS, addLift, clearLifts, nearLift, useLift, liftPrompt |
+| `rooftops.js` | — | pieces for roofs you can walk on (stage 19.2): roof floor, rails with height-ranged colliders, lift booth and call post, helipad, rooftop units, masts, dishes, benches, planters, tables, string lights, decking, jump ledge | roofFloor, roofRail, jumpLedge, liftBooth, liftPost, linkLift, helipad, roofUnit, mast, dish, roofBench, roofPlanter, umbrellaTable, stringLights, decking |
 | `decks.js` | — | floors above the ground (garage levels, ramps, later roofs): addDeck, deckAt (highest floor at or just below a height), ceilingAt (underside of the floor above); used by groundHeightAt when it is given a height | DECKS, addDeck, clearDecks, deckAt, ceilingAt, surfaceY |
 | `02-city-build.js` | 375 | ramps, buildings per district (district blocks come from `city-districts.js`), curbside parked props, lit windows, streetlights, traffic signals, boundary wall | wedgeGeo, addRamp, groundHeightAt, landHeightAt, lightState, updateSignals |
 | `03-time-weather.js` | 222 | time of day clock, sky colours, sun/moon, rain, night length, shadow light | sunDirAt, skyMix, updateRain, clampLight, updateEnvironment |
@@ -110,6 +112,9 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 - `scripts/headless.mjs` boots the real game modules in Node (stub DOM + WebGL), for checks like these.
 
 ## Changelog
+
+### Dec 13, 2026 (stage 19.2: rooftops you can reach)
+- **Five rooftops with lifts**: the garage roof, a terrace on Hotel Altair, helipads on two Downtown glass towers (7,7 and 7,8), rooftop units and seating on a third (7,5). E at the call post by the front door rides up; E at the roof booth rides down. Rails stop you walking off; a striped jump ledge through a gap in the rail lets you jump and parachute. Helicopters land on the rooftop pads. New `lifts.js`, `rooftops.js`; `ROOFS` in `city-districts.js`; decks got `under` (solid depth); falls look up the ground from where the frame's fall started. Gate `check:roofs`. Details: `docs/handoff/stage-19.md`.
 
 ### Dec 13, 2026 (stage 19.1: drivable parking garage)
 - Last good `main` before this: `6dcc29d`.
@@ -318,5 +323,5 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Workflow
 
-- `npm run dev` / `npm run build`. Work goes on a branch first: pushing any branch except `main` runs every check and the build (`.github/workflows/checks.yml`) without deploying. Merge to `main` only when that passes; push to `main` deploys to Cloudflare (after `check:fit`, `check:rig`, `check:bail`, `check:dive`, `check:law`, `check:heli`, `check:cops`, `check:cars`, `check:waypoint`, `check:audio`, `check:chase`, `check:look`, `check:wrestle` and `check:city`, `check:garage`, `check:entry` pass). Before a big change, note the last good `main` commit in the changelog so it can be restored (`git revert` or reset to it).
+- `npm run dev` / `npm run build`. Work goes on a branch first: pushing any branch except `main` runs every check and the build (`.github/workflows/checks.yml`) without deploying. Merge to `main` only when that passes; push to `main` deploys to Cloudflare (after `check:fit`, `check:rig`, `check:bail`, `check:dive`, `check:law`, `check:heli`, `check:cops`, `check:cars`, `check:waypoint`, `check:audio`, `check:chase`, `check:look`, `check:wrestle` and `check:city`, `check:garage`, `check:roofs`, `check:entry` pass). Before a big change, note the last good `main` commit in the changelog so it can be restored (`git revert` or reset to it).
 - Find where something lives: `grep -n "export function NAME\|export let.*\bNAME\b" src/game/*.js`.

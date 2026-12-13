@@ -17,6 +17,7 @@ import { arenaPrompt, stepHold } from "./38-wrestling.js";
 import { _aimPt, aimPoint, camDist, camYaw, curW, findAuto, freeCam, godOn, gunGroup, gunModels, isThreat, lookBack, pl } from "./18-combat-core.js";
 import { friendRideNear, riding, updateRide } from "./25-passengers.js";
 import { raceCam, raceHint } from "./26-race-core.js";
+import { liftPrompt, nearLift } from "./lifts.js";
 import { TO } from "./27-race-track.js";
 import { gaitAdvance, poseGait } from "./gait.js";
 import { GRIP, aimGunHand, gripPoint, protract, supportHand } from "./gun-hold.js";
@@ -448,6 +449,7 @@ export function stepPeople(dt, now) {
     else if (riding) txt = "";
     else if (session.mode === "foot" && friendRideNear()) txt = `${kE} — RIDE WITH ${friendRideNear().name.toUpperCase()}`;
     else if (nearStyleRing()) txt = kE + " — CHANGE YOUR LOOK";
+    else if (nearLift(player, session)) txt = liftPrompt(nearLift(player, session), kE);
     else if (session.mode === "foot" && arenaPrompt("C")) txt = arenaPrompt("C");
     else if (session.mode === "foot") {
       if (nearestVehicle(2.8)) txt = kE + " — GET IN";

@@ -5,6 +5,8 @@
 // deckAt(x, z, y) is the highest surface you can stand on from height y (at most STEP above you): it feeds
 // groundHeightAt / landHeightAt in 02-city-build.js, so cars, people and helicopters all use it.
 // ceilingAt(x, z, y) is the underside of the lowest deck above you (the camera stays under it).
+// under: how deep the solid under a deck goes (a garage slab is SLAB thick; a roof deck sits on a whole building).
+// Anything inside that solid is put back on the surface, so a fast fall onto a roof can't pass through it.
 export const DECKS = [];
 const GRID = 12, grid = new Map(), key = (gx, gz) => gx * 10007 + gz;
 export const STEP = 0.6;     // you step up at most this much onto a deck (ramps rise less than that per frame)
@@ -14,9 +16,9 @@ export function clearDecks() { DECKS.length = 0; grid.clear(); }
 
 // x0 < x1, z0 < z1 (world). Ramp: alongX says which axis it climbs along; from = the coordinate where the
 // surface is ya (it reaches yb at the other end).
-export function addDeck(x0, z0, x1, z1, ya, yb = ya, alongX = false, from = alongX ? x0 : z0) {
+export function addDeck(x0, z0, x1, z1, ya, yb = ya, alongX = false, from = alongX ? x0 : z0, under = SLAB) {
   const to = alongX ? (from === x0 ? x1 : x0) : (from === z0 ? z1 : z0);
-  const d = { x0, z0, x1, z1, ya, yb, alongX, from, to, top: Math.max(ya, yb), low: Math.min(ya, yb) };
+  const d = { x0, z0, x1, z1, ya, yb, alongX, from, to, top: Math.max(ya, yb), low: Math.min(ya, yb), reach: Math.max(STEP, under), under };
   DECKS.push(d);
   for (let gx = Math.floor(x0 / GRID); gx <= Math.floor(x1 / GRID); gx++)
     for (let gz = Math.floor(z0 / GRID); gz <= Math.floor(z1 / GRID); gz++) {
@@ -35,15 +37,15 @@ export function surfaceY(d, x, z) {
 const near = (x, z) => grid.get(key(Math.floor(x / GRID), Math.floor(z / GRID)));
 const inside = (d, x, z) => x >= d.x0 && x <= d.x1 && z >= d.z0 && z <= d.z1;
 
-// highest deck surface at (x, z) that is no more than STEP above y; -Infinity if none
+// highest deck surface at (x, z) that is no more than STEP above y (or y is inside the solid under it); -Infinity if none
 export function deckAt(x, z, y) {
   const list = near(x, z);
   if (!list) return -Infinity;
   let g = -Infinity;
   for (const d of list) {
-    if (d.low > y + STEP || !inside(d, x, z)) continue;
+    if (d.low > y + d.reach || !inside(d, x, z)) continue;
     const s = surfaceY(d, x, z);
-    if (s <= y + STEP && s > g) g = s;
+    if (s <= y + d.reach && s > g) g = s;
   }
   return g;
 }
@@ -53,9 +55,9 @@ export function ceilingAt(x, z, y) {
   if (!list) return Infinity;
   let c = Infinity;
   for (const d of list) {
-    if (d.top < y + STEP || !inside(d, x, z)) continue;
+    if (d.top < y + d.reach || !inside(d, x, z)) continue;
     const s = surfaceY(d, x, z);
-    if (s > y + STEP && s - SLAB < c) c = s - SLAB;
+    if (s > y + d.reach && s - d.under < c) c = s - d.under;
   }
   return c;
 }

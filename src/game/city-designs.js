@@ -6,6 +6,7 @@
 import { addCollider, lastCollider } from "./01-city-layout.js";
 import { box, cbox, flat, sign, gable, cyl, disc, slab, worldRect, toWorld, SIGN_ID } from "./city-kit.js";
 import { addDeck } from "./decks.js";
+import * as RT from "./rooftops.js";
 const wpt = (x, z) => toWorld(x, z);
 export { SIGN_ID };
 export const SIGN_ID_OF = (name) => SIGN_ID[name];
@@ -172,8 +173,33 @@ export function glassTower(lot, o = {}) {
   box("glow", -ux - 0.05, H - 2.2, uz - 0.02, ux + 0.05, H - 1.9, uz + 0.08, 0x9fd8ff, { top: false });
   box("glow", -ux - 0.05, H - 2.2, -uz - 0.08, ux + 0.05, H - 1.9, -uz + 0.02, 0x9fd8ff, { top: false });
   box("trim", -ux, H, -uz, ux, H + 3, uz, 0xb8c4cc);
-  if (R() < 0.6) cyl("metal", 0, H + 3, 0, 0.3, rr(10, 20), 0xc0c6cc, 6, true, 0.06);
+  const roof = o.roof ?? lot.roof;   // stage 19.2: a roof you can reach ("helipad" or "mech")
+  const ant = R() < 0.6, antH = ant ? rr(10, 20) : 0;   // (drawn either way, so the rest of the city comes out the same)
+  if (ant && roof !== "helipad") cyl("metal", 0, H + 3, 0, 0.3, antH, 0xc0c6cc, 6, true, 0.06);
   if (o.sign != null) sign("sign", o.sign, 0, top1 - 3.5, pz + 0.05, Math.min(2 * (px - c) - 1, 12), 1.5);
+  if (roof) glassRoof(roof, ux, uz, H + 3, pz, ant && roof !== "helipad");
+}
+// a glass tower's roof you can reach: floor, rail, lift booth tied to a call point at the front door, and either a
+// helipad (with a beacon mast) or rooftop units, dishes and a seating corner (round the antenna, if it has one)
+function glassRoof(kind, ux, uz, y, pz, ant) {
+  RT.roofFloor(-ux, -uz, ux, uz, y, 3.2);
+  const lc = kind === "mech" ? 0.6 : 0;   // a jump ledge off the front edge, through a gap in the rail
+  RT.roofRail(-ux + 0.15, -uz + 0.15, ux - 0.15, uz - 0.15, y, false, { side: "n", c: lc, w: 1.6 });
+  RT.jumpLedge("n", lc, uz, y, pz - uz + 1.2);   // long enough to clear the tier below
+  const bs = ux < 6 ? 1.8 : 2.2, by = kind === "mech" ? -bs / 2 : -uz + 0.45;
+  const door = RT.liftBooth(-ux + 0.45, by, -ux + 0.45 + bs, by + bs, y, "e");
+  RT.liftPost(2.2, pz + 0.45);
+  RT.linkLift({ x: 0, z: pz + 0.75, h: 0 }, door, y, kind + " tower");
+  if (ant) RT.roofCol(-0.35, -0.35, 0.35, 0.35, y, y + 12);
+  if (kind === "helipad") {
+    RT.helipad(0.3, 0.3, y, Math.min(4.8, Math.min(ux, uz) - 1.8));
+    RT.mast(ux - 0.9, uz - 0.9, y, ux < 6 ? 3.5 : 6);
+  } else {
+    for (const x of [3.2, 6.2]) for (const z of [-uz + 2.1, uz - 2.1]) if (x + 1.2 < ux - 0.6) RT.roofUnit(x, z, y, 2, 1.6, 1.3);
+    for (const z of [-uz + 1.3, uz - 1.3]) if (ux > 8.4) RT.dish(ux - 1.1, z, y);
+    RT.roofBench(-4.2, -uz + 1.2, y, 1); RT.roofBench(-4.2, uz - 1.2, y, -1);
+    RT.roofPlanter(-1.8, -uz + 1.2, y, 0.8, 0.8); RT.roofPlanter(-1.8, uz - 1.2, y, 0.8, 0.8);
+  }
 }
 
 /* ---------------- 3. apartment block with balconies ---------------- */
@@ -408,6 +434,27 @@ export function hotel(lot, o = {}) {
   sign("sign", sid, 0, H + 1.4, tz1 - 1.05, 11.4, 2.6);
   sign("sign", sid, 0, H + 1.4, tz1 - 1.35, 11.4, 2.6, -1);
   if (o.lobbySign !== false) sign("sign", sid, 0, 5.4, pz - 1.45, 8, 1.0);
+  if (o.roof === "terrace") hotelTerrace(tx0 - 0.2, tz0 - 0.2, tx1 + 0.2, tz1 + 0.2, H + 1.2, pz, tz1);
+}
+// stage 19.2: a roof terrace on a hotel (Hotel Altair): decking, benches, umbrella tables, planters, string
+// lights and a glass rail, with a lift booth tied to a call point at the lobby doors
+function hotelTerrace(x0, z0, x1, z1, y, pz, tz1) {
+  RT.roofFloor(x0, z0, x1, z1, y, 1.5);
+  const lz = (z0 + tz1 - 1.6) / 2;   // a jump ledge off the east end, through a gap in the rail
+  RT.roofRail(x0 + 0.15, z0 + 0.15, x1 - 0.15, z1 - 0.15, y, true, { side: "e", c: lz, w: 1.6 });
+  RT.jumpLedge("e", lz, x1, y);
+  RT.roofCol(-6, tz1 - 1.3, 6, tz1 - 1.1, y, y + 3);   // the rooftop name's frame
+  const door = RT.liftBooth(x0 + 0.45, z0 + 0.45, x0 + 2.65, z0 + 2.65, y, "e");
+  RT.liftPost(5.8, pz - 1.15);
+  RT.linkLift({ x: 0, z: pz - 0.8, h: 0 }, door, y, "hotel");
+  const dz1 = tz1 - 1.6;
+  RT.decking(x0 + 4.4, z0 + 0.45, x1 - 0.5, dz1, y);
+  for (const x of [-6, -1, 4, 8.5]) RT.roofBench(x, z0 + 0.8, y, 1);
+  const cols = [0xd8341e, 0xf2efe6, 0x2a6ab0];
+  [-5, 0, 5].forEach((x, k) => RT.umbrellaTable(x, (z0 + dz1) / 2 + 0.4, y, cols[k]));
+  RT.roofPlanter(x1 - 1.6, z0 + 1.0, y, 0.8, 0.8); RT.roofPlanter(x1 - 1.6, dz1 - 0.5, y, 0.8, 0.8);
+  RT.roofPlanter(x0 + 4.0, dz1 - 0.5, y, 0.8, 0.8);
+  RT.stringLights(x0 + 4.8, x1 - 0.7, dz1 - 0.15, y);
 }
 
 /* ---------------- 11. parking garage ---------------- */
@@ -845,4 +892,8 @@ export function driveGarage() {
   for (const [w, y] of [[0.3, 0.15], [1.2, -0.05], [0.8, -0.15], [0.4, -0.25]]) box("dtrim", -11.2 - w / 2, LV + 0.3 + y, S + 0.04, -11.2 + w / 2, LV + 0.3 + y + (w === 0.3 ? 0.45 : 0.1), S + 0.065, 0xffffff, { faces: "n", top: false });
   box("dtrim", 11.2 - 1.3, LV + 0.2, S + 0.04, 11.2 + 1.3, LV + 0.45, S + 0.065, 0xffffff, { faces: "n", top: false });
   sign("sign", SIGN_ID.PARKING, 0, 2 * LV + 0.05, S + 0.03, 7, 0.9);
+  // stage 19.2: a lift from the street to the roof deck (booth in the roof's back-east corner)
+  const door = RT.liftBooth(11.9, -14.1, 14.1, -11.9, TOP, "w");
+  RT.liftPost(1.6, S + 0.45);
+  RT.linkLift({ x: 0, z: S + 0.9, h: 0 }, door, TOP, "garage");
 }

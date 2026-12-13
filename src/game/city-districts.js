@@ -38,7 +38,7 @@ const SHOP_ID = () => D.SIGN_ID_OF(pick(SHOPS));
 // or fixed lots; label = name on the full map
 export const LANDMARKS = {
   "7,6": { label: "CENTRAL PLAZA", r: 0, build: () => D.plaza(addTree) },
-  "6,7": { label: "HOTEL ALTAIR", lots: () => [[0, 7.5, INNER, 13.5, 0, (lot) => D.hotel(lot, { h: 58 })], [0, -7.5, INNER, 13.5, 2, (lot) => D.bank(lot)]] },
+  "6,7": { label: "HOTEL ALTAIR", lots: () => [[0, 7.5, INNER, 13.5, 0, (lot) => D.hotel(lot, { h: 58, roof: "terrace" })], [0, -7.5, INNER, 13.5, 2, (lot) => D.bank(lot)]] },
   "5,8": { label: "PARKING", r: 0, build: () => D.driveGarage() },   // drivable garage (stage 19.1)
   "8,6": { label: "CONSTRUCTION SITE", r: 1, build: () => D.construction() },
   "4,7": { label: "SUNDOWN MALL", r: 2, build: () => D.mall() },
@@ -79,10 +79,15 @@ export function stopLines(roadPos, N, ROAD) {
   }
 }
 
+// stage 19.2: Downtown towers whose roofs you can reach by lift (block: [lot number, kind]); the design reads
+// lot.roof (glass towers do helipad and mech roofs). check:roofs fails if one of these stops being a glass tower.
+const ROOFS = { "7,7": [0, "helipad"], "7,8": [0, "helipad"], "7,5": [0, "mech"] };
 export function fillBlock(zone, cx, cz, buildings, key = "") {
   D.designCtx(crnd, zone, buildings);
   setChunkAt(cx, cz);
-  const place = (L, fn) => { frame(cx + L[0], cz + L[1], L[4]); fn({ w: L[2], d: L[3] }); };
+  const roofAt = ROOFS[key];   // stage 19.2: which lot of this block gets a roof you can reach
+  let lotN = 0;
+  const place = (L, fn) => { frame(cx + L[0], cz + L[1], L[4]); const roof = roofAt && roofAt[0] === lotN++ ? roofAt[1] : null; fn({ w: L[2], d: L[3], roof }); };
   const lm = LANDMARKS[key];
   if (lm) {
     if (lm.build) { frame(cx, cz, lm.r); lm.build(); }

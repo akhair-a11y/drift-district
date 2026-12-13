@@ -39,5 +39,29 @@ Parts, in order: 19.1 drivable garage, 19.2 accessible rooftops (about 5), 19.3 
 - Not tested: real FPS on a device, and how it looks (the cloud browser can't draw the game). Not driven in a check: bikes,
   trucks and buses (same physics path as cars).
 
-## 19.2 accessible rooftops: not started
+## 19.2 accessible rooftops: done
+- Five roofs you can reach by lift: the drivable garage (block 5,8, roof deck), Hotel Altair (6,7, roof terrace), the
+  tallest glass tower (7,7, helipad, ~108 m), a glass tower on 7,8 (helipad, ~69 m) and one on 7,5 (rooftop units,
+  dishes, seating, ~64 m). Which Downtown lots get a roof: `ROOFS` in `city-districts.js` (block -> [lot number, kind]);
+  the lot gets `lot.roof` and `glassTower` builds it. The hotel's is `roof: "terrace"` on the landmark.
+- Lifts (`src/game/lifts.js`, no imports): each is a pair of points, a call post by the front door and a booth on the roof.
+  On foot, E at one takes you to the other (prompt "E — LIFT TO THE ROOF" / "LIFT DOWN TO THE STREET"); the camera moves
+  with you. Hooked in `33-input-handlers.js` (E) and `35b-step-people.js` (prompt), one line each.
+- Roof pieces (`src/game/rooftops.js`): roof floor (a deck with `under`, see below), rail with colliders that only span
+  the roof's height, lift booth and doors, call post, helipad (registered in `PADS`), rooftop units, masts with beacons,
+  dishes, benches, planters, umbrella tables, string lights, decking, and a **jump ledge**: a striped platform through a
+  gap in the rail (registered in `LEDGES`). There is no jump on foot, so the ledge is how you leave a roof to parachute.
+  On glass towers it is long enough to clear the tier below. Nothing in rooftops.js draws random numbers.
+- Decks got `under` (how deep the solid under a deck goes; roofs 1.5 to 3.2 m, garage slabs 0.3 m). Inside that you are
+  put back on top, so a fast fall onto a roof can't end inside it.
+- Falls (`16-onfoot-falls.js`, one line, shared with the player lane): the ground under a falling player is looked up from
+  where that frame's fall started, so a fast fall can't pass through a thin floor (a garage deck).
+- Gate: `npm run check:roofs` (`scripts/check-roofs.mjs`): for every lift (at least 5, and the 4 kinds by name): lift up
+  lands you on the roof floor with the camera, walking the roof 8 ways you only leave by the jump ledge, off the ledge you
+  fall, open the parachute and land, a 55 m/s fall lands on the roof floor, the lift down puts you in the street; a
+  helicopter descending onto each rooftop helipad rests on the pad. A mutation run (rail colliders removed) made it fail.
+  `check:city` also builds the helipad roof, rooftop-units roof and hotel terrace on their own, four ways.
+- Headless measure (`perf:city`): same draw calls in every view as 19.1; about 3k more triangles (0.3%); 51 more colliders.
+  Real FPS not measured.
+- Not tested: how it looks (no screenshots here), and peds or police on roofs (they don't go there).
 ## 19.3 street objects: not started

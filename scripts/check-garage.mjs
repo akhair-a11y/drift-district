@@ -134,7 +134,7 @@ P.session.mode = "foot";
 const pl = P.player;
 C18.set_camDist(3);
 const walk = (x, z, y, head, sec) => { const [X, Z] = W(x, z); pl.pos.set(X, y, Z); pl.vel.set(0, 0, 0); pl.air = null; C18.set_camYaw(head); for (let k = 0; k < sec * 60; k++) { calm(); keys.f = true; C18.set_camYaw(head); step(); } keys.f = false; };
-walk(-11.2, 11, 0, Math.PI, 4.5);
+walk(-11.2, 11, 0, Math.PI, 6.5);   // 6.5 s: since stage 14.1 you turn and get going more gradually
 const pz = pl.pos.z - cz;
 if (pz > -8.5 || Math.abs(pl.pos.y - LV) > 0.05) fail(`walking up the first ramp: ended at z ${pz.toFixed(1)}, y ${pl.pos.y.toFixed(2)} (expected level 1 past the top)`);
 console.log(`on foot: walked up the first ramp to y ${pl.pos.y.toFixed(2)}`);

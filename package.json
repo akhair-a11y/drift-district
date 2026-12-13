@@ -25,6 +25,7 @@
     "check:wrnet": "node scripts/check-wrestle-net.mjs",
     "check:city": "node scripts/check-city.mjs",
     "check:garage": "node scripts/check-garage.mjs",
+    "check:roofs": "node scripts/check-roofs.mjs",
     "check:entry": "node scripts/check-entry.mjs",
     "check:glass": "node scripts/check-glass.mjs",
     "check:lock": "node scripts/check-lock.mjs",
@@ -35,7 +36,7 @@
     "check:shoot": "node scripts/check-shooting.mjs",
     "check:falls": "node scripts/check-falls.mjs",
     "perf:city": "node scripts/city-perf.mjs",
-    "check:all": "npm run check:fit && npm run check:rig && npm run check:bail && npm run check:dive && npm run check:law && npm run check:heli && npm run check:cops && npm run check:cars && npm run check:waypoint && npm run check:audio && npm run check:sounds && npm run check:chase && npm run check:look && npm run check:wrestle && npm run check:city && npm run check:garage && npm run check:entry && npm run check:lock && npm run check:interiors && npm run check:glass && npm run check:race && npm run check:move && npm run check:melee && npm run check:shoot && npm run check:falls"
+    "check:all": "npm run check:fit && npm run check:rig && npm run check:bail && npm run check:dive && npm run check:law && npm run check:heli && npm run check:cops && npm run check:cars && npm run check:waypoint && npm run check:audio && npm run check:sounds && npm run check:chase && npm run check:look && npm run check:wrestle && npm run check:city && npm run check:garage && npm run check:roofs && npm run check:entry && npm run check:lock && npm run check:interiors && npm run check:glass && npm run check:race && npm run check:move && npm run check:melee && npm run check:shoot && npm run check:falls"
   },
   "dependencies": {
     "react": "19.3.1",
