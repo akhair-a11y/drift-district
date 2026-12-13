@@ -52,16 +52,13 @@ for (const c of L.colliders) {
   // local inset from each block edge
   const lx0 = c.x0 - X0, lx1 = X0 + BLOCK - c.x1, lz0 = c.z0 - Z0, lz1 = Z0 + BLOCK - c.z1;
   if (Math.min(lx0, lx1, lz0, lz1) < -0.01) { fail(`collider pokes out of its block onto the road: ${where}`); continue; }
-  // the ped loop runs INS inside every edge; a collider may not cross that band
-  const crosses = (lo, hi, e0, e1) => {   // collider spans [lo,hi] along the axis perpendicular to edges e0/e1 insets
-    return (lo < INS + BAND && hi > INS - BAND);
-  };
-  const inX = (v0, v1) => crosses(v0, v1);
+  // the ped loop runs INS inside every edge: no wall may reach into the band INS +- BAND along any edge
+  // (low curb furniture between the road and the band is fine)
+  const inX = c.z1 > Z0 + INS - BAND && c.z0 < Z0 + BLOCK - INS + BAND, inZ = c.x1 > X0 + INS - BAND && c.x0 < X0 + BLOCK - INS + BAND;
+  const reach = (near, far) => near < INS + BAND && far > INS - BAND;   // insets of the collider's two faces from this edge
   const bandHit =
-    (lx0 < INS + BAND && c.z1 > Z0 + INS - BAND && c.z0 < Z0 + BLOCK - INS + BAND) ||
-    (lx1 < INS + BAND && c.z1 > Z0 + INS - BAND && c.z0 < Z0 + BLOCK - INS + BAND) ||
-    (lz0 < INS + BAND && c.x1 > X0 + INS - BAND && c.x0 < X0 + BLOCK - INS + BAND) ||
-    (lz1 < INS + BAND && c.x1 > X0 + INS - BAND && c.x0 < X0 + BLOCK - INS + BAND);
+    (inX && reach(lx0, c.x1 - X0)) || (inX && reach(lx1, X0 + BLOCK - c.x0)) ||
+    (inZ && reach(lz0, c.z1 - Z0)) || (inZ && reach(lz1, Z0 + BLOCK - c.z0));
   if (bandHit && c.h > 0.3) fail(`collider sits on the sidewalk the peds walk: ${where} (h ${c.h.toFixed(1)})`);
   tallest = Math.max(tallest, c.h);
   if (c.h > 125) fail(`building taller than 125 m: ${where} (${c.h.toFixed(0)} m)`);

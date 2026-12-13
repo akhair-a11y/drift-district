@@ -573,7 +573,7 @@ export function construction() {
   for (let k = 0; k < 7; k++) cone(-3.2 + k * 1.05, S - 1.0);
   for (const x of [-6.5, 6.5]) barrier(x, S - 1.4, true);
 }
-export function cone(x, z) { cyl("dtrim", x, 0.06, z, 0.22, 0.7, 0xe8641e, 8, true, 0.03); box("dtrim", x - 0.25, 0, z - 0.25, x + 0.25, 0.06, z + 0.25, 0x1a1a1a, { top: true }); box("dtrim", x - 0.14, 0.36, z - 0.14, x + 0.14, 0.46, z + 0.14, 0xf2f2f2, { top: false }); }
+export function cone(x, z) { cyl("dtrim", x, 0.06, z, 0.22, 0.7, 0xe8641e, 6, true, 0.03); box("dtrim", x - 0.25, 0, z - 0.25, x + 0.25, 0.06, z + 0.25, 0x1a1a1a, { top: true }); box("dtrim", x - 0.14, 0.36, z - 0.14, x + 0.14, 0.46, z + 0.14, 0xf2f2f2, { top: false }); }
 export function barrier(x, z, alongX) {
   const [w, d] = alongX ? [2.0, 0.5] : [0.5, 2.0];
   box("dtrim", x - w / 2, 0, z - d / 2, x + w / 2, 0.8, z + d / 2, 0xe8e4dc);
@@ -663,4 +663,56 @@ export function parkPaths() {
   const m = (a + b) / 2;
   for (const [x, z, ax] of [[-6, a - 0.5, true], [6, a - 0.5, true], [-6, -a + 0.5, true], [6, -a + 0.5, true], [a - 0.5, -6, false], [-a + 0.5, 6, false]]) bench(x, z, ax);
   for (const [x, z] of [[m, m], [-m, m], [m, -m], [-m, -m]]) { cyl("dmetal", x, 0, z, 0.07, 3.6, 0x2a2d33, 6); box("glow", x - 0.18, 3.6, z - 0.18, x + 0.18, 3.85, z + 0.18, 0xfff0c8); }
+}
+
+/* ---------------- street details: the curb strip between the road and the sidewalk loop ----------------
+   drawn in an edge frame: origin at the middle of a block edge, +z out to the road, x along the edge.
+   Everything sits between z -1.05 and -0.1 (the pedestrians walk 1.5 m in) and within 11 m of the middle,
+   clear of the corner lamps and traffic signals. Only shelters, planters and barriers get (low) walls. */
+function curbLamp(x) {
+  cyl("dmetal", x, 0, -0.35, 0.08, 5.6, 0x2c2f3a, 4, false);
+  box("dmetal", x - 0.05, 5.45, -0.35, x + 0.05, 5.55, 0.9, 0x2c2f3a);
+  box("glow", x - 0.22, 5.3, 0.55, x + 0.22, 5.45, 1.05, 0xffe2b0, { bottom: true });
+}
+function shelter(x) {
+  const x0 = x - 1.7, x1 = x + 1.7;
+  box("dglass", x0, 0.15, -1.02, x1, 2.3, -0.96, 0x9ab8c8);
+  for (const px of [x0, x1]) box("dmetal", px - 0.05, 0, -1.05, px + 0.05, 2.45, -0.95, 0x3a3e46);
+  box("dmetal", x0 - 0.1, 2.45, -1.1, x1 + 0.1, 2.6, -0.1, 0x3a3e46);
+  box("dglass", x1 - 0.04, 0.3, -0.95, x1, 2.2, -0.25, 0x9ab8c8, { top: false });
+  box("dtrim", x - 1.2, 0.42, -0.95, x + 1.2, 0.5, -0.6, COL.wood);
+  sign("dsign", 100 + Math.floor(R() * 4), x + 0.2, 1.05, -0.93, 2.6, 0.92);   // poster on the back glass
+  solid(x0, -1.05, x1, -0.94, 2.45, false);
+}
+function bin(x) { cyl("dtrim", x, 0, -0.55, 0.27, 0.9, 0x2a4a3a, 6, false); cyl("dmetal", x, 0.9, -0.55, 0.3, 0.06, 0x1e2a24, 6); }
+function hydrant(x) {
+  cyl("dtrim", x, 0, -0.5, 0.14, 0.55, 0xc8281e, 6, false); cyl("dtrim", x, 0.55, -0.5, 0.17, 0.08, 0xc8281e, 6, false); cyl("dtrim", x, 0.63, -0.5, 0.1, 0.1, 0xc8281e, 6, true, 0.03);
+  box("dtrim", x - 0.24, 0.3, -0.56, x + 0.24, 0.42, -0.44, 0xc8281e);
+}
+function planter(x) {
+  box("trim", x - 0.85, 0, -0.95, x + 0.85, 0.55, -0.25, 0x8a8278); flat("dground", x - 0.75, -0.85, x + 0.75, -0.35, 0.54, 0x4a3a2a);
+  for (const s of [-0.45, 0.05, 0.5]) cbox("dtrim", x + s, 0.54, -0.6, 0.45, 0.4, 0.45, pick([0x3c6a30, 0x46783a, 0x5a8a3a]), {});
+  solid(x - 0.85, -0.95, x + 0.85, -0.25, 0.55, false);
+}
+function mailbox(x) { box("dtrim", x - 0.25, 0.25, -0.72, x + 0.25, 1.05, -0.28, 0x2a4a8a);  for (const s of [-0.2, 0.2]) box("dmetal", x + s - 0.03, 0, -0.65, x + s + 0.03, 0.25, -0.35, 0x30333a); }
+function newsBox(x) { box("dtrim", x - 0.25, 0, -0.75, x + 0.25, 0.95, -0.3, pick([0xd8341e, 0x2a7bd4, 0xf2c12e])); box("dglass", x - 0.2, 0.55, -0.29, x + 0.2, 0.85, -0.28, 0x304050, { top: false }); }
+function signPost(x, col) { cyl("dmetal", x, 0, -0.3, 0.04, 2.6, 0x8a8f96, 4, false); box("dtrim", x - 0.25, 1.9, -0.33, x + 0.25, 2.5, -0.29, col ?? pick([0xd8341e, 0x2a7bd4, 0xf2f2f2])); }
+function bikeRack(x) { for (const s of [-0.6, 0, 0.6]) { box("dmetal", x + s - 0.03, 0, -0.85, x + s + 0.03, 0.8, -0.8, 0x8a8f96); box("dmetal", x + s - 0.03, 0, -0.35, x + s + 0.03, 0.8, -0.3, 0x8a8f96); box("dmetal", x + s - 0.03, 0.8, -0.85, x + s + 0.03, 0.86, -0.3, 0x8a8f96); } }
+export function curbEdge(kind) {
+  const busy = kind === "downtown" || kind === "midtown";
+  if (kind !== "suburb" && kind !== "park") curbLamp(0);
+  const slots = [-9.5, -6.5, -3.5, 3.5, 6.5, 9.5];
+  const used = new Set();
+  if (busy && R() < 0.22) { const s = R() < 0.5 ? -5 : 5; shelter(s); used.add(s < 0 ? -6.5 : 6.5); used.add(s < 0 ? -3.5 : 3.5); }
+  for (const x of slots) {
+    if (used.has(x)) continue;
+    const u = R();
+    if (kind === "construction") { if (u < 0.5) cone(x, -0.55); else if (u < 0.8) barrier(x, -0.6, true); continue; }
+    if (kind === "industrial") { if (u < 0.12) hydrant(x); else if (u < 0.3) cone(x, -0.55); else if (u < 0.4) signPost(x); continue; }
+    if (kind === "suburb") { if (u < 0.1) hydrant(x); else if (u < 0.2) signPost(x); continue; }
+    if (kind === "landmark") { if (u < 0.25) bin(x); else if (u < 0.35) hydrant(x); continue; }
+    if (kind === "park") { if (u < 0.3) bin(x); continue; }
+    if (u < 0.16) bin(x); else if (u < 0.28) hydrant(x); else if (u < 0.42) planter(x); else if (u < 0.52) bench(x, -0.6, true);
+    else if (u < 0.6) mailbox(x); else if (u < 0.67) newsBox(x); else if (u < 0.75) signPost(x); else if (u < 0.8) bikeRack(x);
+  }
 }

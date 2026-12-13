@@ -228,6 +228,9 @@ export function kitInit(half) {
     sign: { mat: MAT.sign, shadow: false, uvRaw: true, noRecv: true }, glow: { alias: "sign", fixedUV: [0.5, 8 / 1024] },
     // small details share the main meshes (fewer draw calls beat skipping a few triangles far away)
     dtrim: { alias: "solid", surf: [0.82, 0.04, 0] }, dmetal: { alias: "solid", surf: [0.4, 0.65, 0] }, dglass: { alias: "solid", surf: [0.08, 0.6, 1] }, dsign: { alias: "sign" }, dground: { alias: "ground" },
+    // street furniture: same material, its own mesh per chunk that casts no shadow and hides far away
+    street: { mat: MAT.solid, shadow: false, surf: true, detail: true },
+    strim: { alias: "street", surf: [0.82, 0.04, 0] }, smetal: { alias: "street", surf: [0.4, 0.65, 0] }, sglass: { alias: "street", surf: [0.08, 0.6, 1] },
   });
 }
 
@@ -269,6 +272,10 @@ function bin(layer) {
 const LD = (l) => (LAYERS[l] && LAYERS[l].alias ? LAYERS[LAYERS[l].alias] : LAYERS[l]);
 const needUV = (l) => !!(LAYERS[l].uv || LD(l).uv || LD(l).uvRaw);
 const hexRGB = (hex) => { _c.setHex(hex); return [_c.r, _c.g, _c.b]; };
+// while drawing street furniture, solid layers go to the street mesh instead (streetMode(true) ... streetMode(false))
+const STREET = { trim: "strim", dtrim: "strim", metal: "smetal", dmetal: "smetal", glass: "sglass", dglass: "sglass", solid: "strim" };
+let RED = null;
+export function streetMode(on) { RED = on ? STREET : null; }
 // a quad from 4 world points (counter-clockwise seen from the front) with a world normal
 // true when p0,p1,p2 wind counter-clockwise seen from the side the normal n points to
 function facesN(p, n) {
@@ -277,6 +284,7 @@ function facesN(p, n) {
   return (uy * vz - uz * vy) * n[0] + (uz * vx - ux * vz) * n[1] + (ux * vy - uy * vx) * n[2] >= 0;
 }
 function quadW(layer, p, n, rgb, uv) {
+  if (RED && RED[layer]) layer = RED[layer];
   if (!facesN(p, n) || !facesN([p[0], p[2], p[3]], n)) {   // wound the wrong way for its normal: flip it (keeps the uv on its corner)
     p = [p[0], p[3], p[2], p[1]];
     if (uv) uv = [uv[0], uv[1], uv[6], uv[7], uv[4], uv[5], uv[2], uv[3]];
@@ -292,6 +300,7 @@ function quadW(layer, p, n, rgb, uv) {
   b.I.push(base, base + 1, base + 2, base, base + 2, base + 3);
 }
 function triW(layer, p, n, rgb, uv) {
+  if (RED && RED[layer]) layer = RED[layer];
   if (!facesN(p, n)) { p = [p[0], p[2], p[1]]; if (uv) uv = [uv[0], uv[1], uv[4], uv[5], uv[2], uv[3]]; }
   if (LAYERS[layer].fixedUV) { const [a, b] = LAYERS[layer].fixedUV; uv = [a, b, a, b, a, b]; }
   if (!uv && needUV(layer)) uv = [0, 0, 0, 0, 0, 0];

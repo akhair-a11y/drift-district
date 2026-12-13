@@ -4,7 +4,7 @@
 //  Sunset Heights: houses on their own lots (lawns, driveways, garages, fences), some modern houses.
 //  The Docks: warehouses with loading docks, container yards, trailers.
 // A block (34 m) is cut into 1, 2 or 4 lots inside a 3 m border, so the sidewalk loop stays clear.
-import { frame, noFrame, setChunkAt } from "./city-kit.js";
+import { flat, frame, noFrame, setChunkAt, streetMode } from "./city-kit.js";
 import { addTree } from "./01-city-layout.js";
 import * as D from "./city-designs.js";
 
@@ -55,7 +55,28 @@ export function parkBlock(cx, cz, buildings) {
   setChunkAt(cx, cz);
   frame(cx, cz, 0);
   D.parkPaths();
+  curbs("park", cx, cz);
+}
+
+// street details on the four curb strips of a block (city-designs.js curbEdge)
+function curbs(kind, cx, cz) {
+  streetMode(true);
+  [[0, 17], [17, 0], [0, -17], [-17, 0]].forEach(([ex, ez], r) => { frame(cx + ex, cz + ez, r); D.curbEdge(kind); });
+  streetMode(false);
   noFrame();
+}
+
+// a stop line on the right-hand approach lane before every intersection's crossing
+export function stopLines(roadPos, N, ROAD) {
+  const d0 = ROAD / 2 + 3.2;
+  for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) {
+    const x = roadPos[i], z = roadPos[j];
+    setChunkAt(x, z);
+    if (j > 0) flat("paint", x - ROAD / 2 + 0.4, z - d0 - 0.45, x - 0.3, z - d0, 0.034, 0xf2f2f2);       // northbound (from -z): right is -x
+    if (j < N) flat("paint", x + 0.3, z + d0, x + ROAD / 2 - 0.4, z + d0 + 0.45, 0.034, 0xf2f2f2);       // southbound: right is +x
+    if (i > 0) flat("paint", x - d0 - 0.45, z + 0.3, x - d0, z + ROAD / 2 - 0.4, 0.034, 0xf2f2f2);       // eastbound (from -x): right is +z
+    if (i < N) flat("paint", x + d0, z - ROAD / 2 + 0.4, x + d0 + 0.45, z - 0.3, 0.034, 0xf2f2f2);       // westbound: right is -z
+  }
 }
 
 export function fillBlock(zone, cx, cz, buildings, key = "") {
@@ -66,7 +87,7 @@ export function fillBlock(zone, cx, cz, buildings, key = "") {
   if (lm) {
     if (lm.build) { frame(cx, cz, lm.r); lm.build(); }
     else for (const L of lm.lots()) { frame(cx + L[0], cz + L[1], L[4]); L[5]({ w: L[2], d: L[3] }); }
-    noFrame();
+    curbs(key === "8,6" ? "construction" : "landmark", cx, cz);
     return;
   }
   if (zone === "downtown") {
@@ -115,7 +136,7 @@ export function fillBlock(zone, cx, cz, buildings, key = "") {
     place(L2[0], (lot) => D.warehouse(lot, { h: rr(8, 13) }));
     place(L2[1], (lot) => (crnd() < 0.5 ? D.warehouse(lot, { h: rr(7, 11), trailers: 2 }) : containerYard(lot)));
   }
-  noFrame();
+  curbs(zone, cx, cz);
 }
 const CONTAINERS = [0xb5442f, 0x2f6fb5, 0xd18c2c, 0x3f8a5a, 0x8a8f96, 0x6a3a7a];
 function containerYard(lot) {

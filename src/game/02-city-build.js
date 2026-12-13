@@ -2,8 +2,8 @@
 import * as THREE from "three";
 import { rnd, rr, scene } from "./00-scene.js";
 import { kitInit, kitFinish } from "./city-kit.js";
-import { fillBlock, parkBlock, resetCityRng } from "./city-districts.js";
-import { BLOCK, HALF, N, _wc, _wm, addBox, addBuilding, addCollider, addTree, bMesh, bcen, ghostBlock, buildings, bx0, canopyMesh, lastCollider, nB, nRoof, nTree, nearColliders, nearCross, roadPos, roofMesh, set_nRoof, special, trunkMesh, unitBox, zoneOf } from "./01-city-layout.js";
+import { fillBlock, parkBlock, resetCityRng, stopLines } from "./city-districts.js";
+import { BLOCK, HALF, N, ROAD, _wc, _wm, addBox, addBuilding, addCollider, addTree, bMesh, bcen, ghostBlock, buildings, bx0, canopyMesh, lastCollider, nB, nRoof, nTree, nearColliders, nearCross, roadPos, roofMesh, set_nRoof, special, trunkMesh, unitBox, zoneOf } from "./01-city-layout.js";
 
 // state owned by this file
 export let ramps, rampMat, PAL, ROOFS, CONTAINERS, pick, props, beacon;
@@ -207,6 +207,7 @@ export function init() {
     if (im.instanceColor) im.instanceColor.needsUpdate = true;
   }
   scene.add(bMesh, roofMesh, trunkMesh, canopyMesh);
+  stopLines(roadPos, N, ROAD);   // stop lines before every crossing (city-districts.js)
   kitFinish(scene);   // merged city meshes, one per material per chunk
   /* ---------------- lit windows (downtown gets priority) ---------------- */
   wGeo = new THREE.PlaneGeometry(0.95, 1.15);
