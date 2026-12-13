@@ -6,9 +6,9 @@ on its own.
 
 | Part | Room | State |
 | --- | --- | --- |
-| 1 | Ayan Autos | in progress |
-| 2 | Race HQ | not started |
-| 3 | FEEL BLONDE | not started |
+| 1 | Ayan Autos | done, merging (branch `interiors-1-ayan`) |
+| 2 | Race HQ | built and previewed on branch `interiors-2-race`, merges after part 1 |
+| 3 | FEEL BLONDE | built and previewed on branch `interiors-3-blonde`, merges after part 2 |
 
 ## How it's built
 - `src/game/interior-kit.js`: room builder. Pieces (boxes, cylinders, planes, tori) are merged into one mesh per
