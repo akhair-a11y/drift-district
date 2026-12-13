@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "vite build",
     "serve": "npm run build && wrangler dev",
-    "deploy": "npm run build && wrangler deploy"
+    "deploy": "npm run build && wrangler deploy",
+    "check:fit": "node scripts/check-seat-fit.mjs",
+    "check:rig": "node scripts/check-seated-rig.mjs"
   },
   "dependencies": {
     "react": "19.3.1",

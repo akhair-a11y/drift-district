@@ -95,6 +95,10 @@ export function carShape(key, d) {
     trimParts.push(bx(0.05, 0.09, Math.max(0.2, 2 * (wz - ar) - 0.1), sx * (W / 2 + 0.008), yS - bev + 0.04, 0));   // side skirts
     if (!d.noMirror) trimParts.push(bx(0.2, 0.11, 0.12, sx * (W / 2 + 0.09), yb + 0.14, zf - 0.04), bx(0.1, 0.04, 0.05, sx * (W / 2 + 0.02), yb + 0.12, zf - 0.04));   // mirrors on stalks
   }
+  // floor pan under the cabin, between the wheel arches (keeps a low-seated driver inside the car)
+  trimParts.push(bx(W - 0.34, yS - bev - 0.12 + 0.04, Math.max(0.3, 2 * (wz - ar) - 0.16), 0, (yS - bev + 0.04 + 0.12) / 2, 0));
+  // wheel tubs: the arch is only cut where the tyres are; inboard of them it's closed (feet stay in the footwell)
+  for (const cz of [-wz, wz]) trimParts.push(bx(W - 0.48, wr + ar - (yS - bev) + 0.02, 2 * ar, 0, (wr + ar + yS - bev) / 2, cz));
   if (d.rails) for (const sx of [-1, 1]) trimParts.push(bx(0.05, 0.05, Math.abs(zf - rake - (zr + rear)) * 0.9, sx * (u[0] / 2 - 0.12), yr + 0.04, (zf - rake + zr + rear) / 2));
   const trim = mergeGeos(trimParts);
   // brightwork: belt-line strips, grille surround, exhaust tips
@@ -260,6 +264,7 @@ export function buildFromTraffic(type, col) {
   v.halfW = b[0] / 2; v.halfL = b[2] / 2; v.bodyY = b[3]; v.headZ = b[2] / 2; v.half = type.half;
   v.rad = b[0] / 2 + 0.03;
   if (type.bike) { buildBike(v); return v; }
+  if (type.name === "super") v.twoSeater = true;   // no back seat: one passenger at most
   const shp = SHAPED[type.name] ? (type.shape || (TTYPES.find((t) => t.name === SHAPED[type.name]) || {}).shape || null) : null;
   if (shp) shapedBody(v, shp);
   else {
@@ -350,7 +355,7 @@ export function buildEmergency(role) {
     vBox(v, 2.0, 1.3, 3.6, v.paint, 0, 1.82, -0.85, true);      // patient box
     vBox(v, 2.03, 0.22, 3.62, redMat, 0, 1.45, -0.85);          // red stripe
     vBox(v, 1.8, 0.55, 0.05, glassMat, 0, 1.55, 1.0);            // windshield
-    vBox(v, 1.84, 0.45, 0.9, glassMat, 0, 1.52, 1.45);           // cab glass
+    vBox(v, 1.84, 0.6, 0.9, glassMat, 0, 1.445, 1.45);          // cab glass (down to the body: no gap)
     zf = 1.98; dy = 1.15; dh = 1.2;
   } else {
     vBox(v, 2.45, 1.55, 2.3, v.paint, 0, 2.12, 2.85, true);     // crew cab

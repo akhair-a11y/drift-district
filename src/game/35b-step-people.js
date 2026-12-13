@@ -154,7 +154,9 @@ export function stepPeople(dt, now) {
     const sw = Math.sin(ch.walkT);
     // seated pose depends on the vehicle (astride a bike: knees bent, hands on the bars)
     const pose = ch.attached && ch.veh && ch.veh.pose;
-    const pLeg = pose ? pose.leg : 1.5, pa = pose ? pose.arm : 0.7, ph = pose ? pose.hipY : 0.42, pn = pose ? pose.lean : 0;
+    // in a car the seat may be reclined (seat-fit.js) so the head stays under the roof; legs, arms and head keep their angle
+    const rec = pose ? 0 : ch.seatRec || 0;
+    const pLeg = (pose ? pose.leg : ch.seatLeg ?? 1.5) - rec, pa = (pose ? pose.arm : 0.7) - rec, ph = pose ? pose.hipY : 0.42, pn = pose ? pose.lean : -rec;
     const sprawl = ch.tilt ? -ch.tilt / 1.57 : 0;
     ch.rig.legL.rotation.x = sw * amp - pLeg * ch.seat;
     ch.rig.legR.rotation.x = -sw * amp - pLeg * ch.seat;
@@ -162,7 +164,7 @@ export function stepPeople(dt, now) {
     ch.rig.armR.rotation.x =
       sw * amp * 0.75 - pa * ch.seat - 1.15 * ch.reach - sprawl * 2.4; // reaching for the handle
     ch.rig.hips.rotation.x = ch.lean + pn * ch.seat;      // bend through the frame
-    ch.rig.headG.rotation.x = ch.lean * 0.7;              // duck the head
+    ch.rig.headG.rotation.x = ch.lean * 0.7 + rec * 0.7 * ch.seat;   // duck the head; eyes forward when reclined
     ch.rig.hips.position.y =
       THREE.MathUtils.lerp(0.94, ph, ch.seat) +
       Math.abs(Math.cos(ch.walkT)) * 0.05 * amp;

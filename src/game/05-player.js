@@ -1,5 +1,6 @@
 // character rig (faces, hair, hats), look editor apply, pushing/collisions, door enter/exit sequences, roofs you stand on
 import * as THREE from "three";
+import { doorSeat } from "./seat-fit.js";
 import { camera, gfxFlags, scene } from "./00-scene.js";
 import { WALL, circlePush, nearColliders } from "./01-city-layout.js";
 import { landHeightAt } from "./02-city-build.js";
@@ -39,6 +40,7 @@ export function makeHuman(cfg) {
   const mBot = new THREE.MeshStandardMaterial({ color: cfg.bottom, roughness: 0.7 });
   const mShoe = new THREE.MeshStandardMaterial({ color: cfg.shoe, roughness: 0.4, metalness: 0.25 });
   const g = new THREE.Group();
+  g.userData.isRig = true;   // seat fitting ignores people
   const hips = new THREE.Group();
   hips.position.y = 0.94;
   g.add(hips);
@@ -364,7 +366,9 @@ export function updateSeq(ch, dt) {
     const arc = Math.sin(Math.PI * e);
     ch.reach = Math.max(0, ch.reach - dt * 4);
     ch.lean = arc * 0.55;              // bend forward through the frame
-    cV.set(v.seatX ?? d.side * 0.42, v.spec.seatY, d.hingeZ - 0.52);
+    const st = doorSeat(v, ch.door);     // fitted so nobody pokes out of the car
+    cV.set(st.x, st.y, st.z);
+    ch.seatRec = st.rec; ch.seatLeg = st.leg ?? 1.5;
     ch.rig.g.position.lerpVectors(sq.p0, cV, e);
     ch.rig.g.position.y -= arc * 0.16; // crouch dip mid-entry
     ch.rig.g.quaternion.copy(sq.q0).slerp(seatQ, e);

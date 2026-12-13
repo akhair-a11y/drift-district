@@ -1,5 +1,6 @@
 // pedestrians (instanced), walking, crossing, fighting poses
 import * as THREE from "three";
+import { doorSeat } from "./seat-fit.js";
 import { scene } from "./00-scene.js";
 import { BLOCK, N, WALL, _wc, bcen, blockIdx, bx0, circlePush, nearColliders, unitBox } from "./01-city-layout.js";
 import { lightState } from "./02-city-build.js";
@@ -144,7 +145,9 @@ export function updatePeds(dt, now) {
       const v = p.veh;
       if (!v || vehicles.indexOf(v) < 0) { p.state = "init"; p.seat = 0; p.veh = null; continue; }
       const d = v.doors[0];
-      let lx = v.seatX ?? d.side * 0.42, lz = d.hingeZ - 0.52, y = v.pos.y + v.spec.seatY;
+      const st = doorSeat(v, 0);
+      let lx = st.x, lz = st.z, y = v.pos.y + st.y;
+      p.seatRec = st.rec; p.seatLeg = st.leg ?? 1.5;
       if (p.state === "pulled") {
         p.timer = Math.min(1, p.timer + dt / 0.55);
         const e = p.timer * p.timer * (3 - 2 * p.timer);
@@ -349,12 +352,13 @@ export function renderPeds(dt) {
     const tw = p.tw, i = p.idx;
     const brawl = p.state === "fight" && !p.armed && !down && p.seat === 0;
     const aiming = !down && (p.shootT > 0 || (p.armed && p.state === "fight") || (p.cop && p.state === "cop" && law.stars >= 2));
-    let lean = p.lean, twist = 0, headX = 0, headY = 0;
+    const rec = (p.seatRec || 0) * p.seat;   // reclined seat in a low car (seat-fit.js)
+    let lean = p.lean - rec, twist = 0, headX = rec * 0.7, headY = 0;
     let hipY = THREE.MathUtils.lerp(0.94, 0.42, p.seat) + Math.abs(Math.cos(p.walkT)) * 0.05 * amp;
     // arms: walk swing with a natural elbow bend (more when running)
     const eb = -0.22 - (p.animSpeed > 3 ? 0.9 : 0) - p.seat * 0.5;
-    _aL[0] = -sw * amp * 0.8 - sprawl * 2.6 - p.seat * 0.7; _aL[1] = 0; _aL[2] = 0.06 + sprawl * 0.4; _aL[3] = eb;
-    _aR[0] = sw * amp * 0.8 - sprawl * 2.6 - p.seat * 0.7; _aR[1] = 0; _aR[2] = -0.06 - sprawl * 0.4; _aR[3] = eb;
+    _aL[0] = -sw * amp * 0.8 - sprawl * 2.6 - p.seat * 0.7 + rec; _aL[1] = 0; _aL[2] = 0.06 + sprawl * 0.4; _aL[3] = eb;
+    _aR[0] = sw * amp * 0.8 - sprawl * 2.6 - p.seat * 0.7 + rec; _aR[1] = 0; _aR[2] = -0.06 - sprawl * 0.4; _aR[3] = eb;
     if (down && p.pos.y > 0.04) {   // mid-fall: arms thrown up, flailing
       const f = Math.sin(simNow * 17 + i) * 0.5;
       _aL[0] = -2.5 + f; _aL[2] = -0.5; _aR[0] = -2.5 - f; _aR[2] = 0.5; _aL[3] = _aR[3] = -0.5;
@@ -392,7 +396,8 @@ export function renderPeds(dt) {
     }
     _pv.set(p.pos.x, p.pos.y + p.lift, p.pos.z);
     _pq.setFromEuler(_pe.set(p.tilt, p.heading, 0, "YXZ"));
-    _pS.set(p.scale, p.scale, p.scale);
+    const sc = p.seat > 0 ? Math.min(p.scale, 1) : p.scale;   // seats are fitted for a full-size adult: tall folks shrink a touch to fit
+    _pS.set(sc, sc, sc);
     _pr.compose(_pv, _pq, _pS);
     _pq.setFromEuler(_pe.set(lean, twist, 0));
     _pv.set(0, hipY, 0);
@@ -409,7 +414,7 @@ export function renderPeds(dt) {
     } else pdGun.setMatrixAt(i, zeroM);
     pedArm(i, 1, hips, 1, tw, _aR);
     for (let s2 = 0; s2 < 2; s2++) {
-      let leg = (s2 ? -sw : sw) * amp - sprawl * 0.15 - p.seat * 1.5;
+      let leg = (s2 ? -sw : sw) * amp - sprawl * 0.15 - p.seat * (p.seatLeg ?? 1.5) + rec;
       if (brawl && p.animSpeed < 1.5) leg += s2 ? -0.22 : 0.28;   // lead foot forward
       pedPart(pdLeg, i * 2 + s2, hips, (s2 ? 1 : -1) * 0.12, -0.05, 0, leg - (brawl ? 0.06 : 0), -0.44, 0.15, 0.88, 0.15);
     }

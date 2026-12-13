@@ -320,8 +320,9 @@ export function netTick(dt, now) {
           seatWorld(hv, s.rd[1], _seatW);
           p.x = _seatW.x; p.y = _seatW.y; p.z = _seatW.z; p.h = hv.heading;
           r.g.position.set(p.x, p.y, p.z); r.g.rotation.set(0, p.h, 0);
-          r.legL.rotation.x = -1.5; r.legR.rotation.x = -1.5; r.hips.position.y = 0.42;
-          r.armL.rotation.x = -0.5; r.armR.rotation.x = -0.5;
+          const rec = _seatW.rec || 0;   // reclined seat (seat-fit.js)
+          const lg = _seatW.leg ?? 1.5; r.legL.rotation.x = -lg + rec; r.legR.rotation.x = -lg + rec; r.hips.position.y = 0.42; r.hips.rotation.x = -rec;
+          r.armL.rotation.x = -0.5 + rec; r.armR.rotation.x = -0.5 + rec; r.headG.rotation.x = rec * 0.7;
         }
       }
       if (!p.proxy) p.proxy = { pos: new THREE.Vector3(), seat: 0, state: "pvp", remote: true, pvp: true, peer: p, idx: -1, ko: false, heading: 0, mad: 0 };

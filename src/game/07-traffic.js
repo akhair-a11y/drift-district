@@ -341,8 +341,7 @@ export function renderTraffic(dt) {
       tPart(tUp, k, 0, -9, 0, 0, 0, 0, 0, 0);
       tPart(tWin, k, 0, -9, 0, 0, 0, 0, 0, 0);     // the shaped glasshouse + roof take over
       tPart(tRoof, k, 0, -9, 0, 0, 0, 0, 0, 0);
-      const sy = b[3] + b[1] / 2, dx = u[0] * 0.24, dz = u[4] + u[2] * 0.08, dead = t.driverDead;
-      const hy = Math.min(sy + 0.56, u[3] + u[1] / 2 - (ty.name === "super" ? 0.27 : 0.19));   // head clear of the roof
+      const { dx, dz, hy } = driverSpot(ty), dead = t.driverDead;
       tPart(tDrv, k, dx, hy - 0.36, dz - (dead ? 0.05 : 0), dead ? 0.55 : 0, 0, 0.4, 0.46, 0.28);
       tPart(tDHd, k, dx + (dead ? 0.05 : 0), dead ? hy - 0.16 : hy, dz + (dead ? 0.2 : -0.02), 0, 0, 0.21, 0.25, 0.23);
     } else {
@@ -398,6 +397,11 @@ export function renderTraffic(dt) {
   tBeam.visible = lightsOn > 0.02;
 }
 
+// where a traffic car's driver sits (head centre height hy); scripts/check-seat-fit.mjs checks it stays inside
+export function driverSpot(ty) {
+  const b = ty.body, u = ty.up, sy = b[3] + b[1] / 2;
+  return { dx: u[0] * 0.24, dz: u[4] + u[2] * 0.08, hy: Math.min(sy + 0.56, u[3] + u[1] / 2 - (ty.name === "super" ? 0.27 : 0.19)) };   // head clear of the roof
+}
 export function init() {
   /* =====================================================================
      TRAFFIC — instanced cars on the road grid, lanes + bezier turns,

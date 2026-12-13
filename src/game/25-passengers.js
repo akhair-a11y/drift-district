@@ -10,21 +10,35 @@ import { flash } from "./14-law-loop.js";
 import { pl } from "./18-combat-core.js";
 import { netDirect } from "./23-online.js";
 
+import { doorSeat, seatFit } from "./seat-fit.js";
+
 // state owned by this file
 export let riding, rideAsk, carSwap, rideSeats, _seat, pendingSeats;
 // setters for other files
 export function set_carSwap(v) { return (carSwap = v); }
 
-export function seatLocal(v, k, out) {
-  if (v.isBike) return out.set(0, (v.spec.seatY || 0.42) + 0.05, -0.45);
-  if (v.isHeli) return out.set(k === 0 ? -0.42 : 0.42, v.spec.seatY || 0.6, k === 0 ? 0.55 : -0.7);
+// nominal spot of passenger seat k (vehicle body frame) and how far forward it may slide
+function seatArgs(v, k, raw) {
+  if (v.isHeli) return [k === 0 ? -0.42 : 0.42, v.spec.seatY || 0.6, k === 0 ? 0.55 : -0.7, Infinity];
   const sx = Math.abs(v.seatX ?? 0.42) || 0.42, hz = (v.doors && v.doors[0] ? v.doors[0].hingeZ : 0.6) - 0.52;
-  return out.set(k === 0 ? -sx : k === 1 ? sx : -sx, v.spec.seatY || 0.05, k === 0 ? hz : hz - 0.95);
+  return [k === 0 ? -sx : k === 1 ? sx : -sx, v.spec.seatY || 0.05, k === 0 ? hz : hz - 0.95,
+    k > 0 && !raw ? doorSeat(v, 0).z - 0.5 : Infinity];   // the back row stays behind the front row
+}
+// passenger seat k (0 = front, 1-2 = back), fitted so nobody pokes out (raw = the unfitted spot); out.rec = recline, out.leg = leg angle
+export function seatLocal(v, k, out, raw) {
+  out.rec = 0; out.leg = 1.5;
+  if (v.isBike) return out.set(0, (v.spec.seatY || 0.42) + 0.05, -0.45);
+  const [x, y, z, maxZ] = seatArgs(v, k, raw);
+  if (raw) return out.set(x, y, z);
+  const f = seatFit(v, x, y, z, maxZ);
+  out.rec = f.rec; out.leg = f.leg ?? 1.5; out.legsOut = f.legsOut || 0;
+  return out.set(f.x, f.y, f.z);
 }
 export function seatWorld(v, k, out) {
   seatLocal(v, k, _seat);
   vLocalToWorld(v, _seat.x, _seat.z, out);
   out.y = v.pos.y + _seat.y;
+  out.rec = _seat.rec; out.leg = _seat.leg;
   return out;
 }
 // a friend's vehicle you could ride in (they're driving it)
@@ -98,6 +112,7 @@ export function updateRide(dt) {
   if (riding.lost > 0.8 || !online()) { endRide(false); return; }
   if (!ok) return;
   seatWorld(v, riding.seat, player.pos);
+  player.seatRec = _seat.rec || 0; player.seatLeg = _seat.leg ?? 1.5;
   player.heading = v.heading; player.vel.copy(v.vel); player.animSpeed = 0; player.seat = 1;
 }
 
@@ -108,7 +123,12 @@ export function init() {
      seat; E again gets out (in the air you jump and pull the cord).
      ===================================================================== */
   riding = null, rideAsk = 0, carSwap = null;
-  rideSeats = (v) => (v.isHeli ? 2 : v.isBike ? 1 : 3);
+  rideSeats = (v) => {   // passenger seats on offer: a supercar has no back seat, and a seat nobody fits in isn't offered
+    if (v._rideSeats != null) return v._rideSeats;
+    let n = v.isHeli ? 2 : v.isBike ? 1 : v.twoSeater ? 1 : 3;
+    while (n > 1 && !v.isBike && !seatFit(v, ...seatArgs(v, n - 1)).ok) n--;
+    return (v._rideSeats = n);
+  };
   _seat = new THREE.Vector3();
   pendingSeats = [];
 }

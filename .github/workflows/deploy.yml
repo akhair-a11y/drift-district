@@ -20,6 +20,9 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm install --no-audit --no-fund
+      # nobody may poke out of any vehicle (head through the roof, feet through the floor...): see ARCHITECTURE.md
+      - run: npm run check:fit
+      - run: npm run check:rig
       - run: npm run build
       - name: Deploy to Cloudflare
         run: npx wrangler deploy
