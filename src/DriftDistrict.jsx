@@ -146,6 +146,8 @@ function weaponIcon(id) {
     case "rifle": return r(12, 7, 38, 7, 2) + r(50, 9, 12, 3) + r(24, 13, 6, 10) + r(34, 13, 5, 6) + `<path d="M2 8h11v8H4z" ${f}/>`;
     case "shotgun": return r(18, 8, 44, 5, 2) + r(26, 13, 20, 4) + `<path d="M2 9h17v6l-12 5H2z" ${f}/>`;
     case "sniper": return r(14, 9, 48, 4, 2) + r(22, 3, 18, 5, 2) + r(24, 13, 5, 9) + `<path d="M2 9h13v7l-10 4H2z" ${f}/>`;
+    case "hminigun": return r(8, 5, 40, 4, 2) + r(8, 11, 44, 4, 2) + r(8, 17, 40, 4, 2) + r(2, 3, 10, 20, 3) + r(52, 10, 6, 6, 2);
+    case "hmissile": return `<path d="M6 10h40l12 3-12 3H6z" ${f}/>` + `<path d="M8 10l-6-6h8l6 6zM8 16l-6 6h8l6-6z" ${f}/>` + r(26, 7, 8, 3) + r(26, 16, 8, 3);
     case "rpg": return r(6, 9, 46, 8, 3) + `<path d="M52 7l10 6-10 6z" ${f}/>` + r(20, 16, 5, 8) + r(32, 16, 4, 6) + r(24, 4, 8, 5);
     default: return "";
   }
@@ -209,7 +211,9 @@ const CONTROLS = [
     [["fwd", "back"], "Fly forward / back"],
     [["left", "right"], "Turn"],
     [["jump", "shift"], "Climb / descend"],
-    ["LMB (hold) + mouse", "Fly with the mouse: left / right turns, forward / back pitches"],
+    ["LMB / F", "Fire the helicopter weapon: MINIGUN or HOMING MISSILES (TAB, Q, wheel or 1 / 2 to switch)"],
+    ["Missiles", "Hold the crosshair on a car or person: orange ring = locking, red = locked, then fire"],
+    ["Mouse flying", "Settings → mouse steers the vehicle: the mouse turns and pitches the helicopter"],
     [["enter"], "In the air: jump out, then the dodge key opens your parachute (move keys steer)"],
   ]],
   ["Camera", [
@@ -362,7 +366,7 @@ function WeaponWheel({ data, sel, onPick }) {
               transform: on ? "scale(1.08)" : "none", transition: "transform 0.1s, background 0.1s" }}>
               <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: 0.6, textAlign: "center", lineHeight: 1.1 }}>{w.name}</div>
               <div style={{ fontSize: 10, opacity: 0.75, fontFamily: "ui-monospace, Menlo, monospace" }}>
-                {!w.owned ? "—" : w.melee ? "melee" : `${w.mag}/${w.res}`}
+                {!w.owned ? "—" : w.txt ? w.txt : w.melee ? "melee" : `${w.mag}/${w.res}`}
               </div>
             </div>
           );
@@ -665,7 +669,7 @@ export default function DriftDistrict() {
   const crossRef = useRef(null);
   const hitRef = useRef(null);
   const weapRef = useRef(null);
-  const hpRef = useRef(null);
+  const hpRef = useRef(null), godRef = useRef(null);
   const armRef = useRef(null);
   const hurtRef = useRef(null);
   const nitroWrapRef = useRef(null);
@@ -1573,7 +1577,7 @@ export default function DriftDistrict() {
       d.copy(_lqLast);
     }
     function updateEnvironment(dt) {
-      const flow = isGuest() && performance.now() / 1000 - (net.worldT || 0) < 3 ? (net.hostFlow ?? 1) : cfgRef.current.timeFlow;
+      const flow = isGuest() && performance.now() / 1000 - (net.worldRx || 0) < 3 ? (net.hostFlow ?? 1) : cfgRef.current.timeFlow;
       tod = (tod + dt * (fastNow() ? 0.75 : flow / 40)) % 24;   // 1 game hour = 40 s at normal flow
       wet += ((rainOn ? 1 : 0) - wet) * Math.min(1, dt * 0.35);
       sunDirAt(tod, SUN_DIR);
@@ -3760,7 +3764,7 @@ export default function DriftDistrict() {
     const rocketG = new THREE.CylinderGeometry(0.11, 0.11, 1.0, 10).rotateX(Math.PI / 2), rocketM = new THREE.MeshStandardMaterial({ color: 0x6b6f3a, metalness: 0.4, roughness: 0.5 });
     const rocketTip = new THREE.ConeGeometry(0.11, 0.3, 10).rotateX(Math.PI / 2);
     const rocketFire = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffa040).multiplyScalar(4) });
-    function fireRocket(o, d, skip) {
+    function fireRocket(o, d, skip, tgt, speed) {
       const m = new THREE.Group();
       m.add(new THREE.Mesh(rocketG, rocketM));
       const tipM = new THREE.Mesh(rocketTip, rocketM); tipM.position.z = 0.65; m.add(tipM);
@@ -3768,20 +3772,31 @@ export default function DriftDistrict() {
       const glow = new THREE.PointLight(0xff9a40, 2.5, 14, 2); glow.position.z = -0.8; m.add(glow);
       m.position.copy(o); m.lookAt(o.x + d.x, o.y + d.y, o.z + d.z);
       scene.add(m);
-      rockets.push({ m, pos: o.clone(), vel: d.clone().multiplyScalar(46), life: 5, skip });
+      rockets.push({ m, pos: o.clone(), vel: d.clone().multiplyScalar(speed || 46), life: tgt ? 6 : 5, skip, tgt });
     }
     const _rkD = new THREE.Vector3();
     function updateRockets(dt) {
       for (let i = rockets.length - 1; i >= 0; i--) {
         const r = rockets[i];
         r.life -= dt;
+        if (r.tgt) {   // homing: turn toward the target, go off right next to it
+          const tp = r.tgt();
+          if (!tp) r.tgt = null;
+          else {
+            const sp = r.vel.length();
+            _rkD.subVectors(tp, r.pos);
+            const dd = _rkD.length();
+            if (dd < 2.2) { r.life = 0; r.pos.copy(tp); }
+            else { _rkD.multiplyScalar(sp / dd); r.vel.lerp(_rkD, Math.min(1, dt * (dd < 25 ? 9 : 4))).setLength(sp); }
+          }
+        }
         const step = r.vel.length() * dt;
         _rkD.copy(r.vel).normalize();
         const h = rayHit(r.pos, _rkD, step + 0.3, "player", r.skip);
         let boom = r.life <= 0 || r.pos.y < 0.15;
         if (h.kind) { r.pos.copy(h.point); boom = true; }
         else r.pos.addScaledVector(r.vel, dt);
-        r.vel.y -= 1.2 * dt;
+        if (!r.tgt) r.vel.y -= 1.2 * dt;
         r.m.position.copy(r.pos); r.m.lookAt(r.pos.x + r.vel.x, r.pos.y + r.vel.y, r.pos.z + r.vel.z);
         for (let q = 0; q < 2; q++)
           spawnP(r.pos.x - _rkD.x * (0.7 + q * step * 0.5), r.pos.y - _rkD.y * (0.7 + q * step * 0.5), r.pos.z - _rkD.z * (0.7 + q * step * 0.5), rr2(-0.5, 0.5), rr2(0.3, 1), rr2(-0.5, 0.5), rr2(0.35, 0.7), 1.4, q === 0 && Math.random() < 0.5 ? 0xffb060 : 0xc8c8cc, 1);
@@ -4233,7 +4248,7 @@ export default function DriftDistrict() {
     }
     function reloadGun() {
       const w = curW();
-      if (w.melee || pl.reloadT > 0) return;
+      if (w.melee || pl.reloadT > 0 || god) return;
       const inv = pl.inv[w.id];
       if (inv.mag < w.mag && inv.res > 0) { pl.reloadT = w.reload; pl.cool = Math.max(pl.cool, 0.1); }
     }
@@ -4881,6 +4896,11 @@ export default function DriftDistrict() {
       camera.fov = freeCam.fov; camera.updateProjectionMatrix();
     }
     const curW = () => WEAPONS[pl.wi];
+    let god = false, cheatBuf = "";
+    // helicopter pilot weapons (picked from the wheel like any other)
+    const HELI_W = [{ id: "hminigun", name: "MINIGUN" }, { id: "hmissile", name: "HOMING MISSILES" }];
+    const hw = { sel: 0, cool: 0, spin: 0, cand: null, candY: 0, lockT: 0, lock: null, lockY: 0, side: 1 };
+    let wheelHeli = false;
     // starting kit: bat, pistol, SMG, rifle and shotgun with plenty of ammo (revolver + sniper are out in the city)
     const START_AMMO = { pistol: 120, smg: 210, rifle: 180, shotgun: 36, rpg: 24 };
     for (const w of WEAPONS) if (START_AMMO[w.id]) { pl.inv[w.id].mag = w.mag; pl.inv[w.id].res = START_AMMO[w.id]; }
@@ -5139,6 +5159,7 @@ export default function DriftDistrict() {
     function playerHurt(amt, fx, fz) {
       if (session.mode === "drive" && car.racing) return;
       if (overlayT > 0 || amt <= 0) return;
+      if (god) amt /= 3;
       const absorbed = Math.min(pl.armor, amt * 0.65);
       pl.armor -= absorbed;
       pl.hp -= amt - absorbed;
@@ -5184,6 +5205,7 @@ export default function DriftDistrict() {
       }
     }
     function applyHit(h, dmg, dir, byPlayer) {
+      if (byPlayer && god) dmg *= 2;
       if (h.kind === "ped" && h.obj.state !== "down" && h.point.y - h.obj.pos.y > 1.53) {   // headshot
         for (let i = 0; i < 10; i++) spawnP(h.point.x, h.point.y, h.point.z, dir.x * 3 + rr2(-1.5, 1.5), rr2(0.5, 2.5), dir.z * 3 + rr2(-1.5, 1.5), rr2(0.08, 0.18), 0.5, 0x8a1010);
         if (byPlayer) { flash("HEADSHOT", "#ff6b5c", 0.8); pl.hitMark = 0.25; }
@@ -5302,6 +5324,7 @@ export default function DriftDistrict() {
       pl.queued = false; pl.guardT = 5; pl.block = false;
     }
     function meleeHit(p, a, dx, dz) {
+      if (god) a = { ...a, dmg: a.dmg * 2 };
       if (p.remote && p.pvp) {
         netDirect(p.peer.id, { k: "pvp", d: a.dmg, dx: Math.round(dx * 100) / 100, dz: Math.round(dz * 100) / 100, kb: a.kb, kn: a.knock, r: a.react });
         pl.hitMark = 0.15; hitStop = 0.06; camShake = Math.max(camShake, 0.05);
@@ -5418,6 +5441,7 @@ export default function DriftDistrict() {
     }
     function playerFire() {
       const w = curW(), inv = pl.inv[w.id];
+      if (god) inv.mag = w.mag + 1;   // never empty, never reloads
       if (pl.reloadT > 0) return;
       if (inv.mag <= 0) { if (inv.res > 0) pl.reloadT = w.reload; return; }
       inv.mag--;
@@ -5639,13 +5663,16 @@ export default function DriftDistrict() {
         flash(msg, hexCss(pk.col), 1.3);
       }
     }
+    const heliGun = () => session.mode === "drive" && car.isHeli && !riding && overlayT <= 0 && !car.wreck;
     function selectWeapon(i) {
+      if (heliGun()) { if (i >= 0 && i < HELI_W.length && i !== hw.sel) { hw.sel = i; hw.cool = 0.25; hw.lock = hw.cand = null; hw.lockT = 0; } return; }
       if (i < 0 || i >= WEAPONS.length || !pl.inv[WEAPONS[i].id].owned || i === pl.wi) return;
       pl.wi = i; pl.reloadT = 0; pl.cool = 0.2; pl.atk = null; pl.lock = null;
       const inv = pl.inv[WEAPONS[i].id];
       if (!WEAPONS[i].melee && inv.mag <= 0 && inv.res > 0) pl.reloadT = WEAPONS[i].reload;
     }
     function cycleWeapon(dir = 1) {
+      if (heliGun()) { selectWeapon((hw.sel + 1) % HELI_W.length); return; }
       for (let k = 1; k <= WEAPONS.length; k++) {
         const i = (pl.wi + dir * k + WEAPONS.length * 2) % WEAPONS.length;
         if (pl.inv[WEAPONS[i].id].owned) { selectWeapon(i); return; }
@@ -5653,14 +5680,17 @@ export default function DriftDistrict() {
     }
     // ---- weapon wheel (hold TAB): time slows while you pick
     let wheelOpen = false;
-    const wheelState = () => ({
+    const wheelState = () => heliGun() ? ({
+      items: HELI_W.map((w) => ({ name: w.name, owned: true, txt: "∞" })), cur: hw.sel,
+    }) : ({
       items: WEAPONS.map((w) => ({ name: w.name, owned: pl.inv[w.id].owned, mag: pl.inv[w.id].mag, res: pl.inv[w.id].res, melee: !!w.melee })),
       cur: pl.wi,
     });
     function openWheel() {
       if (wheelOpen || overlayT > 0 || !(session.mode === "foot" || session.mode === "drive")) return;
       wheelOpen = true; mouse.l = false; keys.atk = false;
-      wheelSel.current = pl.wi; wheelVec.x = 0; wheelVec.y = 0;
+      wheelHeli = heliGun();
+      wheelSel.current = wheelHeli ? hw.sel : pl.wi; wheelVec.x = 0; wheelVec.y = 0;
       setWheel(wheelState());
     }
     function closeWheel(pick) {
@@ -5669,6 +5699,78 @@ export default function DriftDistrict() {
       const i = pick != null ? pick : wheelSel.current;
       if (i != null) selectWeapon(i);
       setWheel(null);
+    }
+    // ---- helicopter weapons: a nose minigun and homing missiles off the side pylons
+    const _hgP = new THREE.Vector3(), _hgN = new THREE.Vector2();
+    function heliAim(out) {
+      _hgN.set((mouse.x / mount.clientWidth) * 2 - 1, -(mouse.y / mount.clientHeight) * 2 + 1);
+      raycaster.setFromCamera(_hgN, camera);
+      return out.copy(rayHit(raycaster.ray.origin, raycaster.ray.direction, 320, "player", car).point);
+    }
+    function heliScan() {   // the target nearest the crosshair, in front of you and in range
+      let best = null, bestY = 0, bs = 0.2;
+      const ax = (mouse.x / mount.clientWidth) * 2 - 1, ay = -(mouse.y / mount.clientHeight) * 2 + 1;
+      const look = (o, yOff) => {
+        const pos = o.pos;
+        const dx = pos.x - car.pos.x, dz = pos.z - car.pos.z;
+        if (Math.abs(dx) > 260 || Math.abs(dz) > 260 || dx * dx + dz * dz < 36) return;
+        _hgP.set(pos.x, pos.y + yOff, pos.z).project(camera);
+        if (_hgP.z > 1 || _hgP.z < -1) return;
+        const sc = Math.hypot(_hgP.x - ax, _hgP.y - ay);
+        if (sc < bs) { bs = sc; best = o; bestY = yOff; }
+      };
+      for (const t of traffic) if (t.mode !== "off" && !t.wreck) look(t, 0.8);
+      for (const v of vehicles) if (v !== car && !v.wreck && v.group.visible) look(v, 0.9);
+      for (const v of remoteVehs) if (!v.wreck) look(v, 0.9);
+      for (const p of peds) if (canTarget(p)) look(p, 1);
+      for (const p of remoteTargets) look(p, 1);
+      hw.candY = bestY;
+      return best;
+    }
+    function updateHeliGuns(dt) {
+      hw.cool -= dt;
+      if (!heliGun()) { hw.spin = Math.max(0, hw.spin - dt * 2); hw.lock = hw.cand = null; hw.lockT = 0; return; }
+      const want = !wheelOpen && (mouse.l || keys.atk);
+      if (hw.sel === 0) {   // minigun: spins up, then a stream of rounds
+        hw.lock = hw.cand = null;
+        hw.spin = want ? Math.min(1, hw.spin + dt * 3) : Math.max(0, hw.spin - dt * 1.5);
+        if (want && hw.spin > 0.3 && hw.cool <= 0) {
+          hw.cool = 1 / (9 + 9 * hw.spin);
+          vLocalToWorld(car, 0, car.halfL * 0.62, _o); _o.y = car.pos.y + car.bodyY + 0.2;
+          heliAim(_aimPt);
+          _d.subVectors(_aimPt, _o).normalize();
+          _d.x += rr2(-0.016, 0.016); _d.y += rr2(-0.01, 0.01); _d.z += rr2(-0.016, 0.016); _d.normalize();
+          const h = rayHit(_o, _d, 320, "player", car);
+          addTracer(_o, h.point);
+          const k = h.kind;
+          applyHit(h, 16, _d, true);
+          if (k === "wall" || k === "ground") bulletHole(_rh, _d);
+          if (k === "ped" || k === "veh" || k === "traffic") pl.hitMark = 0.1;
+          muzzleFlash(_o, false);
+          pl.recoil = 0.25; camShake = Math.max(camShake, 0.05);
+          shotsHeard(_o.x, _o.z, true);
+        }
+        return;
+      }
+      // homing missiles: hold the crosshair over something for a moment to lock it
+      hw.spin = 0;
+      const c = mouse.in ? heliScan() : null;
+      if (c && c === hw.cand) hw.lockT += dt; else { hw.cand = c; hw.lockT = 0; }
+      hw.lock = hw.lockT > 0.45 ? c : null; hw.lockY = hw.candY;
+      if (want && hw.cool <= 0) {
+        hw.cool = 0.85; hw.side = -hw.side;
+        vLocalToWorld(car, hw.side * 1.3, 0.5, _o); _o.y = car.pos.y + car.bodyY + 0.1;
+        let tg = null;
+        if (hw.lock) {
+          const o = hw.lock, y = hw.lockY;
+          tg = () => (o.wreck || o.mode === "off" || o.ko || o.state === "down" ? null : _hgP.set(o.pos.x, o.pos.y + y, o.pos.z));
+          _aimPt.set(o.pos.x, o.pos.y + y, o.pos.z);
+        } else heliAim(_aimPt);
+        _d.subVectors(_aimPt, _o).normalize();
+        fireRocket(_o, _d, car, tg, 60);
+        shotsHeard(_o.x, _o.z, true);
+        camShake = Math.max(camShake, 0.12);
+      }
     }
     // ---- per-frame combat
     function updateCombat(dt) {
@@ -5685,6 +5787,7 @@ export default function DriftDistrict() {
       if (pl.sprint && player.animSpeed > 3) { pl.stam = Math.max(0, pl.stam - dt / 7); pl.stamT = 0.9; if (pl.stam <= 0) pl.stamOut = 1.6; }
       else { pl.stamT -= dt; if (pl.stamT <= 0) pl.stam = Math.min(1, pl.stam + dt / 4.5); }
       pl.stamOut = Math.max(0, (pl.stamOut || 0) - dt);
+      if (god) { pl.stam = 1; pl.stamOut = 0; pl.reloadT = 0; if (!w.melee) pl.inv[w.id].mag = w.mag; }
       pl.recoilCam *= Math.exp(-9 * dt);
       pl.hurtT += dt;
       if (pl.hurtT > 5 && pl.hp < 50 && pl.hp > 0) pl.hp = Math.min(50, pl.hp + 2 * dt);   // walk it off, up to half
@@ -5758,6 +5861,7 @@ export default function DriftDistrict() {
       if (scoped) pl.lock = null;   // through the scope it's all you
       // show the right weapon in your hand
       gunModels.forEach((g, i) => { if (g) g.visible = i === pl.wi && onFoot; });
+      updateHeliGuns(dt);
       if (gunModels[WI.rpg]) gunModels[WI.rpg].userData.warhead.visible = pl.inv.rpg.mag > 0 && pl.reloadT <= 0;
     }
 
@@ -6358,7 +6462,7 @@ export default function DriftDistrict() {
       respawn: () => { if (race) raceLeave(); if (player.air) { player.air = null; myChute.visible = false; } overlayT = 0; respawnPlayer(); flash("RESPAWNED · WANTED LEVEL CLEARED", "#9fe8ff", 2); },
       netLeave: () => netLeave(false),
       resetCar: () => resetCar(),
-      releaseInputs: () => { for (const k in keys) keys[k] = false; mouse.l = mouse.r = false; timeFast = false; if (wheelOpen) closeWheel(); },
+      releaseInputs: () => { for (const k in keys) keys[k] = false; mouse.l = mouse.r = false; if (timeFast) netEvent("fast", { v: false }); timeFast = false; if (wheelOpen) closeWheel(); },
       selectWeapon: (i) => selectWeapon(i),
       unlockMouse: () => { if (mouseLocked) { unlockQuiet = true; document.exitPointerLock(); } },
       closeWheel: (i) => closeWheel(i),
@@ -6492,7 +6596,7 @@ export default function DriftDistrict() {
           hostFastReq.delete(m.id);
           removePeer(m.id);
           net.host = m.host;
-          if (wasGuest && !isGuest()) becomeHost(false);
+          if (wasGuest && !isGuest()) { net.worldT = 0; hostFastReq.clear(); becomeHost(false); }
           netUI();
           break;
         }
@@ -6511,7 +6615,7 @@ export default function DriftDistrict() {
     }
     // the host left (or we went offline): carry on running the world from where it was
     function becomeHost(quiet) {
-      netClockOff = 0;
+      if (quiet) netClockOff = 0;          // taking over mid-session: keep the shared clock running smoothly
       for (const t of traffic) {
         if (t.mode === "ai") { t.cruise = Math.max(9, t.speed || 12); t.waitT = 0; }
         t.sCorr = 0;
@@ -8167,7 +8271,7 @@ export default function DriftDistrict() {
     // ---- guest: apply the host's world
     function applyWorld(m) {
       const myNow = performance.now() / 1000;
-      net.worldT = myNow; net.hostFlow = m.fl ?? 1;
+      net.worldRx = myNow; net.hostFlow = m.fl ?? 1;
       const off = m.ck - simClockBase(myNow);
       netClockOff = Math.abs(off - netClockOff) > 1.5 ? off : netClockOff + (off - netClockOff) * 0.2;
       let d = m.tod - tod;
@@ -8653,6 +8757,10 @@ export default function DriftDistrict() {
       return { code, repeat: ev.repeat, target: ev.target, preventDefault: () => ev.preventDefault() };
     };
     const onKeyDown = (ev) => {
+      if (menuCtl.current.isOpen && ev.key && ev.key.length === 1 && !(ev.target && (ev.target.tagName === "INPUT" || ev.target.tagName === "TEXTAREA"))) {
+        cheatBuf = (cheatBuf + ev.key.toLowerCase()).slice(-6);
+        if (cheatBuf === "iamgod") { cheatBuf = ""; god = !god; }
+      }
       const e = remapEv(ev);
       if (!e) return;
       if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;   // typing a name / code
@@ -8752,8 +8860,9 @@ export default function DriftDistrict() {
           if (L > 90) { wheelVec.x *= 90 / L; wheelVec.y *= 90 / L; }
           if (L > 14) {
             let a = Math.atan2(wheelVec.x, -wheelVec.y); if (a < 0) a += Math.PI * 2;
-            const i = Math.round(a / ((Math.PI * 2) / WEAPONS.length)) % WEAPONS.length;
-            if (pl.inv[WEAPONS[i].id].owned && wheelSel.current !== i) { wheelSel.current = i; setWheel((w) => (w ? { ...w, hi: i } : w)); }
+            const n = wheelHeli ? HELI_W.length : WEAPONS.length;
+            const i = Math.round(a / ((Math.PI * 2) / n)) % n;
+            if ((wheelHeli || pl.inv[WEAPONS[i].id].owned) && wheelSel.current !== i) { wheelSel.current = i; setWheel((w) => (w ? { ...w, hi: i } : w)); }
           }
           return;
         }
@@ -8765,7 +8874,7 @@ export default function DriftDistrict() {
           freeCam.yaw -= e.movementX * k; freeCam.pitch = THREE.MathUtils.clamp(freeCam.pitch + e.movementY * k * inv, -1.5, 1.5);
           return;
         }
-        if (session.mode === "drive" && !mouse.r && ((C.driveMouse === "vehicle") !== !!mouse.l)) {   // mouse steering
+        if (session.mode === "drive" && !mouse.r && ((C.driveMouse === "vehicle") !== (!!mouse.l && !heliGun()))) {   // mouse steering
           mouseSteer = THREE.MathUtils.clamp(mouseSteer + e.movementX * k * 1.6 * (C.steerSens ?? 1), -1, 1);
           if (car.isHeli) mousePitchIn = THREE.MathUtils.clamp(mousePitchIn + e.movementY * k * 1.4 * inv, -1, 1);
           lastSteerT = performance.now() / 1000;
@@ -9092,6 +9201,7 @@ export default function DriftDistrict() {
     function step(dt, now) {
       if (carSwap) { car = carSwap; carSwap = null; }
       if ((menuOpenRef.current || mapOpen) && !online()) return;   // paused in the settings menu / map (online the city keeps going)
+      const realDt = dt;                                 // the shared clock never slows for local effects
       if (wheelOpen && !online()) dt *= 0.25;          // weapon wheel: slow motion while you pick (solo only)
       now += netClockOff;                               // online guests share the host's clock (traffic lights match)
       if (hitStop > 0) { hitStop -= dt; dt *= 0.2; }   // a beat of impact on a clean hit
@@ -9101,7 +9211,7 @@ export default function DriftDistrict() {
         if (overlayT <= 0) respawnPlayer();
         dt *= 0.35;
       }
-      updateEnvironment(dt);
+      updateEnvironment(online() ? realDt : dt);
       const driving = session.mode === "drive" && overlayT <= 0;
       playerInp.f = keys.f; playerInp.b = keys.b; playerInp.hb = keys.hb;
       if (session.mode !== "drive") { mouseSteer = 0; mousePitchIn = 0; }
@@ -9192,7 +9302,7 @@ export default function DriftDistrict() {
           const cy = Math.cos(cyaw), sy = Math.sin(cyaw);
           // SHIFT sprints (stamina permitting); not while aiming, blocking or mid-punch
           pl.sprint = keys.nitro && pl.stam > 0.02 && !pl.block && !pl.atk && pl.aimT <= 0 && !(pl.stamOut > 0);
-          const base = pl.sprint ? 8.7 : 5.3;
+          const base = pl.sprint ? (god ? 17.4 : 8.7) : 5.3;
           cV.set(sy * iz - cy * ix, 0, cy * iz + sy * ix).normalize().multiplyScalar(base * (pl.block ? 0.35 : pl.atk ? 0.3 : pl.guardT > 0 && curW().melee && !pl.sprint ? 0.75 : 1));
         } else pl.sprint = false;
         player.vel.lerp(cV, 1 - Math.exp(-9 * dt));
@@ -9738,7 +9848,7 @@ export default function DriftDistrict() {
           const L = (id) => keyLabel(B[id]);
           hintRef.current.innerHTML =
             hk === "r" ? [K(L("jump"), "drift"), K(L("shift"), "nitro"), K("RMB", "aim tyres"), K("RMB+LMB", "shoot"), K(L("reset"), "reset"), K(L("quit"), "leave race")].join("")
-            : hk === "h" ? [K(L("fwd") + "/" + L("back"), "fly"), K(L("left") + "/" + L("right"), "turn"), K(L("jump"), "up"), K(L("shift"), "down"), K("LMB", "mouse fly"), K(L("enter"), "jump out")].join("")
+            : hk === "h" ? [K(L("fwd") + "/" + L("back"), "fly"), K(L("left") + "/" + L("right"), "turn"), K(L("jump"), "up"), K(L("shift"), "down"), K("LMB", "fire"), K("TAB", "weapons"), K(L("enter"), "jump out")].join("")
             : hk === "d" || hk === "dn" ? [K(L("jump"), "drift"), hk === "dn" ? K(L("shift"), "nitro") : "", K("LMB", "mouse steer"), K(L("camera"), "camera"), K(L("lookback"), "look back"), K(L("enter"), "get out"), K(L("map"), "map")].join("")
             : hk === "fg" ? [K("LMB", cfgRef.current.autoAim ? "fire (auto-aim)" : "fire"), K("RMB", "aim"), K(L("reset"), "reload"), K(L("jump"), "jump"), K(L("wheel"), "weapons"), K(L("enter"), "get in"), K(L("map"), "map")].join("")
             : hk === "f" ? [K(L("shift"), "sprint"), K("LMB", "combo"), K("RMB", "block"), K(L("jump"), "jump"), K(L("shift") + "×2", "dash"), K(L("wheel"), "weapons"), K(L("camera"), "camera"), K(L("map"), "map")].join("")
@@ -9757,7 +9867,8 @@ export default function DriftDistrict() {
       }
       {
         const w = curW();
-        const gunUp = !w.melee && overlayT <= 0 && ((session.mode === "foot" && !player.air) || (session.mode === "drive" && !car.isHeli));
+        const hG = heliGun() ? HELI_W[hw.sel] : null;
+        const gunUp = !!hG || (!w.melee && overlayT <= 0 && ((session.mode === "foot" && !player.air) || (session.mode === "drive" && !car.isHeli)));
         if (crossRef.current) {
           const ch = crossRef.current;
           let cx = mouse.x, cy = mouse.y, show = gunUp && mouse.in;
@@ -9765,13 +9876,27 @@ export default function DriftDistrict() {
             _scr.set(pl.lock.pos.x, pl.lock.pos.y + 1.15, pl.lock.pos.z).project(camera);
             cx = (_scr.x * 0.5 + 0.5) * mount.clientWidth; cy = (-_scr.y * 0.5 + 0.5) * mount.clientHeight; show = gunUp;
           }
+          let col = pl.lock ? "#ff5a4a" : "rgba(255,255,255,0.85)";
+          if (hG && hw.cand && hw.sel === 1) {   // missile lock: the ring jumps onto the target
+            _scr.set(hw.cand.pos.x, hw.cand.pos.y + hw.candY, hw.cand.pos.z).project(camera);
+            cx = (_scr.x * 0.5 + 0.5) * mount.clientWidth; cy = (-_scr.y * 0.5 + 0.5) * mount.clientHeight;
+            col = hw.lock ? "#ff3b30" : "#ffb340";
+          }
           ch.style.display = show && !scoped && !raceCam ? "block" : "none";
-          ch.style.transform = `translate(${cx - 18}px, ${cy - 18}px) scale(${1 + pl.recoil * 0.8})`;
-          ch.style.borderColor = pl.lock ? "#ff5a4a" : "rgba(255,255,255,0.85)";
+          ch.style.transform = `translate(${cx - 18}px, ${cy - 18}px) scale(${hG && hw.sel === 1 ? (hw.lock ? 1.25 : 1.6 - hw.lockT) : 1 + pl.recoil * 0.8})`;
+          ch.style.borderColor = col;
           if (hitRef.current) { hitRef.current.style.opacity = pl.hitMark > 0 ? "1" : "0"; }
         }
         mount.style.cursor = gunUp ? "none" : "default";
-        if (wIconRef.current) {
+        if (wIconRef.current && hG) {
+          if (wIconRef.current.dataset.k !== hG.id) {
+            wIconRef.current.dataset.k = hG.id;
+            wIconRef.current.innerHTML = `<svg width="64" height="26" viewBox="0 0 64 26" style="flex-shrink:0">${weaponIcon(hG.id)}</svg>` +
+              `<div style="text-align:right;line-height:1.1"><div style="font-size:10px;letter-spacing:1.5px;opacity:.75">${hG.name}</div>` +
+              `<div style="font-family:ui-monospace,monospace;font-size:15px;font-weight:800;color:#fff">∞</div></div>`;
+          }
+          wIconRef.current.style.display = cfgRef.current.minimap ? "flex" : "none";
+        } else if (wIconRef.current) {
           const inv = pl.inv[w.id];
           const key = w.id + "|" + (w.melee ? "" : pl.reloadT > 0 ? "R" : inv.mag + "/" + inv.res);
           if (wIconRef.current.dataset.k !== key) {
@@ -9784,10 +9909,11 @@ export default function DriftDistrict() {
         }
         if (weapRef.current) {
           const inv = pl.inv[w.id];
-          const txt = w.melee ? w.name : pl.reloadT > 0 ? `${w.name} · RELOADING` : `${w.name}  ${inv.mag} / ${inv.res}`;
+          const txt = hG ? hG.name : w.melee ? w.name : pl.reloadT > 0 ? `${w.name} · RELOADING` : `${w.name}  ${inv.mag} / ${inv.res}`;
           if (weapRef.current.dataset.t !== txt) { weapRef.current.dataset.t = txt; weapRef.current.textContent = txt; }
         }
         if (hpRef.current) hpRef.current.style.width = Math.max(0, pl.hp) + "%";
+        if (godRef.current) godRef.current.style.display = god ? "block" : "none";
         if (hpRef.current) hpRef.current.style.background = pl.hp > 40 ? "linear-gradient(90deg,#3fbf5f,#7be08a)" : "linear-gradient(90deg,#c0342a,#ff6a5a)";
         if (armRef.current) armRef.current.style.width = pl.armor + "%";
         if (stamRef.current) {
@@ -10108,6 +10234,8 @@ export default function DriftDistrict() {
       {/* health + armour under the minimap, weapon beside it */}
       <div style={{ display: cfg.minimap ? "block" : "none" }}>
       <div style={{ position: "absolute", left: 22, bottom: 14, width: 182, pointerEvents: "none" }}>
+        <div ref={godRef} style={{ display: "none", position: "absolute", right: 0, top: -11, width: 6, height: 6, borderRadius: "50%",
+          background: "#ffd54a", boxShadow: "0 0 6px #ffd54a", animation: "fadeIn 0.4s ease" }} />
         <div style={{ height: 6, borderRadius: 3, background: "rgba(255,255,255,0.14)", overflow: "hidden" }}>
           <div ref={hpRef} style={{ height: "100%", width: "100%", background: "#7be08a", transition: "width 0.2s" }} />
         </div>
