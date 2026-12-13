@@ -51,11 +51,11 @@ npm run build
 | 9 | Wrestling minigame (DD Arena) | done, all 3 parts live (arena, NPC matches, friends online + ring extras) plus the Dec 13 online fix (`check:wrnet`): see `docs/handoff/stage-9.md` |
 | 10 | Police fixes (helicopters, evade bug, second station) | live |
 | 11 | City visual overhaul | live (3 parts) plus the car-entry freeze and glitchy-walls fixes: see `docs/handoff/stage-11.md` |
-| 12 | Vehicle visual pass 2 | not started: see `docs/handoff/stage-12.md` when present |
+| 12 | Vehicle visual pass 2 | in progress in another session: see `docs/handoff/stage-12.md` |
 | 14 | Player and combat polish (movement, melee, shooting feel, falls) | all four parts live (movement, melee, shooting feel, falls): see `docs/handoff/stage-14.md` |
 | 18 | Audio and interface (sound gaps, radio, HUD, GPS) | 18.1 sound gaps live; 18.2 radio next: see `docs/handoff/stage-18.md` |
 | 19 | Environment: drivable garage, rooftops, street objects | 19.1 garage, 19.2 rooftops and 19.3 street objects live (stage 19 complete; all three went live in one push): see `docs/handoff/stage-19.md` |
-| B2 | Batch 2: race in your own car + stronger rivals, parachute, hair | part 1 live, parts 2-3 next: see `docs/handoff/batch2.md` |
+| B2 | Batch 2: race in your own car + stronger rivals, parachute, hair | all 3 parts live (hair changes `human-model.js` / `05-player.js` visually only): see `docs/handoff/batch2.md` |
 
 Details of what each live stage did are in the `ARCHITECTURE.md` changelog.
 

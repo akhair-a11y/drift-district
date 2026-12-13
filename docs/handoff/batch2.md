@@ -19,7 +19,7 @@ slightly exaggerated cartoon hair and character looks. (The HQ interiors are a s
      body, hitbox and wheel tracking stay the same, punctures, the restore at RACE HQ, shooting a rival's tyre, and
      that VIPER leads after 75 s of laps (rubber band off). The race clock follows real time, so the check makes
      `performance.now` follow the simulated time.
-2. **Parachute: live with this commit.** New `chute-model.js` (`16-onfoot-falls.js` re-exports `makeChute`):
+2. **Parachute: live** (commit ab2ae24, restore point 0bd619e). New `chute-model.js` (`16-onfoot-falls.js` re-exports `makeChute`):
    - A ram-air wing: 9 cells across a 5.3 m arc over the jumper, airfoil top and bottom skins that puff out between
      the ribs, open cell mouths at the front, rib walls inside, darker seams along each rib, a ripstop weave texture
      (`CanvasTexture`), four rows of lines (A to D) with cascades down to the risers, brake lines to the toggles and a
@@ -31,4 +31,17 @@ slightly exaggerated cartoon hair and character looks. (The HQ interiors are a s
    - The wing fills on opening: length first, then the span spreads out over 0.8 s (`updateChute`).
    - `check:dive` section 6: triangle budget, clearance over the head, span, lines, seams, a different scheme every
      jump with real colour changes, the online state carrying the scheme, and a friend's canopy taking it.
-3. **Hair and character looks: after that.** `human-model.js` / `applyLook`; `check:fit`, `check:rig`, `check:look`.
+3. **Cartoon hair: live with this commit** (restore point ab2ae24). Visual only.
+   - **Shared character files touched (stage 14 lane, player/combat, builds on these):** `human-model.js` (new
+     `lockCap`, `lockSpike`, `tri`, `paintHair`, `LOCKS`; `sheet()` takes an optional `opts.rad(az, th, u, v)` radial
+     offset) and `05-player.js` (new hair material `mats.hairV` with `vertexColors`, `P.hair` uses it, `applyLook`
+     sets its colour, `hairGeo(style, f, hatted)`). No joints, rig parts, animation, seat pose or hitboxes changed.
+   - `hairGeo(style, f, hatted)`: with no hat, the toon cut: chunky swirling lock ridges over a fuller cap, a fringe
+     notched into pointed locks, pointed ends at the sides and back, plus per style extras (swept spikes, a 5-spike
+     mohawk fin, a puffier afro that never grows past the old radius, twisted bun, curling ponytail lock, braid
+     tufts, 22 curls). Under a hat the plain old cut is used, so every hat and the seat-fit probes still fit.
+   - `paintHair` bakes the cartoon shading into vertex colours: darker grooves between locks and at the roots, a
+     bright shine band. Brows and beards keep `mats.hair`.
+   - Budget: 1.5k to 5.7k triangles per head (curly is the biggest); geometries are shared between players.
+   - `check:look` now also checks the toon hair: colour attribute present, more detail than the plain cut, real
+     shading range, under 40,000 points. `check:fit` and `check:rig` cover the shapes in seats.
