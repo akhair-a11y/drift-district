@@ -1,6 +1,8 @@
 // ramps, buildings per district, curbside parked props, lit windows, streetlights, traffic signals, boundary wall
 import * as THREE from "three";
 import { rnd, rr, scene } from "./00-scene.js";
+import { kitInit, kitFinish } from "./city-kit.js";
+import { fillBlock, resetCityRng } from "./city-districts.js";
 import { BLOCK, HALF, N, _wc, _wm, addBox, addBuilding, addCollider, addTree, bMesh, bcen, ghostBlock, buildings, bx0, canopyMesh, lastCollider, nB, nRoof, nTree, nearColliders, nearCross, roadPos, roofMesh, set_nRoof, special, trunkMesh, unitBox, zoneOf } from "./01-city-layout.js";
 
 // state owned by this file
@@ -92,23 +94,23 @@ export function init() {
     ring.position.set(cx, 0.04, cz);
     scene.add(ring);
   };
+  kitInit(HALF);
+  resetCityRng();
   for (let bi = 0; bi < N; bi++)
     for (let bj = 0; bj < N; bj++) {
-      const zone0 = zoneOf(bi, bj), zone = zone0 === "arena" ? "midtown" : zone0;   // the arena block is generated as midtown, then cleared (ghostBlock)
+      const zone = zoneOf(bi, bj);   // the arena block ("arena", 38-wrestling.js) matches no branch below, so nothing is built there
       const x0 = bx0(bi), z0 = bx0(bj), cx = bcen(bi), cz = bcen(bj);
       const quads = (fn) => {
         for (let qx = 0; qx < 2; qx++)
           for (let qz = 0; qz < 2; qz++)
             fn(x0 + qx * 17 + 8.5 + rr(-0.5, 0.5), z0 + qz * 17 + 8.5 + rr(-0.5, 0.5));
       };
-      if (zone === "downtown") {
-        if (rnd() < 0.28) {
-          addBuilding(cx, cz, rr(20, 26), rr(20, 26), rr(60, 115), pick(PAL.downtown), zone);
-        } else quads((x, z) => {
-          if (rnd() < 0.08) return;
-          addBuilding(x, z, rr(8, 10.5), rr(8, 10.5),
-            rnd() < 0.5 ? rr(35, 80) : rr(18, 40), pick(PAL.downtown), zone);
-        });
+      if (zone === "downtown" || zone === "midtown" || zone === "suburb" || zone === "industrial") {
+        fillBlock(zone, cx, cz, buildings);   // city-districts.js: lots + building designs
+        if (zone === "suburb") {   // street trees on the mid-edges
+          addTree(x0 + 17, z0 + 0.8); addTree(x0 + 17, z0 + BLOCK - 0.8);
+          addTree(x0 + 0.8, z0 + 17); addTree(x0 + BLOCK - 0.8, z0 + 17);
+        }
       } else if (zone === "spire") {
         // landmark tower with antenna + blinking beacon
         addBuilding(cx, cz, 18, 18, 150, 0x3e5170, zone);
@@ -121,37 +123,6 @@ export function init() {
           new THREE.MeshBasicMaterial({ color: 0xff2a2a, fog: false }));
         beacon.position.set(cx, 199, cz);
         scene.add(beacon);
-      } else if (zone === "midtown") {
-        quads((x, z) => {
-          if (rnd() < 0.15) return;
-          addBuilding(x, z, rr(7, 10.5), rr(7, 10.5),
-            rnd() < 0.12 ? rr(26, 45) : rr(8, 22), pick(PAL.midtown), zone);
-        });
-      } else if (zone === "suburb") {
-        quads((x, z) => {
-          if (rnd() < 0.1) return;
-          const w = rr(7, 9.5), d = rr(7, 9.5), h = rr(3.6, 6.2);
-          addBuilding(x, z, w, d, h, pick(PAL.suburb), zone);
-          if (nRoof < 500) {
-            _wm.makeScale(w, rr(2, 3.2), d);
-            _wm.setPosition(x, h, z);
-            roofMesh.setMatrixAt(nRoof, _wm);
-            roofMesh.setColorAt(nRoof, _wc.setHex(pick(ROOFS)));
-            set_nRoof(nRoof + 1);
-          }
-        });
-        // street trees on the mid-edges
-        addTree(x0 + 17, z0 + 3); addTree(x0 + 17, z0 + BLOCK - 3);
-        addTree(x0 + 3, z0 + 17); addTree(x0 + BLOCK - 3, z0 + 17);
-      } else if (zone === "industrial") {
-        const w = rr(22, 28), d = rr(16, 20), h = rr(8, 13);
-        addBuilding(cx + rr(-1, 1), z0 + 3 + d / 2, w, d, h, pick(PAL.industrial), zone);
-        for (let c = 0; c < 4; c++) {
-          const x = x0 + 7 + c * 6.6, z = z0 + 28;
-          if (rnd() < 0.2) continue;
-          addBox(x, 0, z, 6, 2.6, 2.4, pick(CONTAINERS));
-          if (rnd() < 0.5) addBox(x, 2.6, z, 6, 2.6, 2.4, pick(CONTAINERS), false);
-        }
       } else if (zone === "park") {
         const pond = new THREE.Mesh(
           new THREE.CircleGeometry(rr(4.5, 6.5), 28).rotateX(-Math.PI / 2),
@@ -235,6 +206,7 @@ export function init() {
     if (im.instanceColor) im.instanceColor.needsUpdate = true;
   }
   scene.add(bMesh, roofMesh, trunkMesh, canopyMesh);
+  kitFinish(scene);   // merged city meshes, one per material per chunk
   /* ---------------- lit windows (downtown gets priority) ---------------- */
   wGeo = new THREE.PlaneGeometry(0.95, 1.15);
   wMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
@@ -251,7 +223,7 @@ export function init() {
     let i = 0;
     buildings.sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z));
     outer: for (const b of buildings) {
-      if (b.zone === "industrial") continue;
+      if (b.zone === "industrial" || b.kit) continue;   // kit buildings light their own windows
       const prob = b.zone === "suburb" ? 0.3 : b.zone === "midtown" ? 0.13 : 0.15;
       const faces = [
         { rot: 0, nx: 0, nz: 1, span: b.w, off: b.d / 2 },

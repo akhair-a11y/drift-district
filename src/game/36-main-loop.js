@@ -5,6 +5,7 @@ import { aoBlurMat, aoMat, aoRT, aoRT2, compositeMat, cubes, down, downMat, fsQu
 import { drawBigMap, mapCv, mapOpen, onMapDown, onMapMove, onMapUp, onMapWheel } from "./32-maps.js";
 import { onCtx, onKeyDown, onKeyUp, onLockChange, onMouseDown, onMouseLeave, onMouseMove, onMouseUp, onWheel } from "./33-input-handlers.js";
 import { step } from "./35-step.js";
+import { updateCity } from "./city-kit.js";
 import { stopAudio, updateAudio } from "./37-audio.js";
 
 // state owned by this file
@@ -20,6 +21,7 @@ export function init() {
     if (typeof __TEST_HOOKS__ !== "undefined" && __TEST_HOOKS__ && window.__ddSub) { for (let q = 0; q < window.__ddSub; q++) step(1 / 30, clock.elapsedTime); } else
     if (dt > 0) step(dt, clock.elapsedTime);
     if (mapOpen) drawBigMap();
+    updateCity(camera, scene.fog ? scene.fog.far : 1e9);   // hide far detail / chunks past the fog
     renderFrame(dt);
     updateAudio(dt);
   };

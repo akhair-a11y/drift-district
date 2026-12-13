@@ -35,7 +35,7 @@ step(30);
   const x0 = L.bx0(WR.ARENA_BLOCK[0]), z0 = L.bx0(WR.ARENA_BLOCK[1]);
   const inBlock = (b) => b.x >= x0 && b.x <= x0 + L.BLOCK && b.z >= z0 && b.z <= z0 + L.BLOCK;
   const ghosts = L.buildings.filter((b) => b.ghost);
-  if (!ghosts.length) fail("no buildings were cleared for the arena");
+  // (since stage 11 the city builds nothing on the arena block, so there may be nothing to hide; the checks below still hold)
   if (ghosts.some((b) => !inBlock(b))) fail("a building outside the arena block was hidden");
   if (L.buildings.some((b) => inBlock(b) && !b.ghost)) fail("a generated building still stands inside the arena block");
   if (ghosts.some((b) => b.col && !b.col.off)) fail("a hidden building still blocks movement");

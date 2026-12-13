@@ -1,0 +1,100 @@
+// Fills each ordinary city block with buildings from city-designs.js, by district:
+//  Downtown: office towers, glass towers, hotels, apartment and shop podiums.
+//  Midtown: shop fronts, cafes and restaurants, convenience stores, apartments, low offices, parking garages.
+//  Sunset Heights: houses on their own lots (lawns, driveways, garages, fences), some modern houses.
+//  The Docks: warehouses with loading docks, container yards, trailers.
+// A block (34 m) is cut into 1, 2 or 4 lots inside a 3 m border, so the sidewalk loop stays clear.
+import { frame, noFrame, setChunkAt } from "./city-kit.js";
+import * as D from "./city-designs.js";
+
+const INSET = 3, INNER = 34 - 2 * INSET;   // 28 m of buildable block
+// city random numbers: its own seed, so the city is the same for every player
+let s = 20261213;
+export const crnd = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
+export function resetCityRng() { s = 20261213; }
+const rr = (a, b) => a + crnd() * (b - a);
+const pick = (a) => a[Math.floor(crnd() * a.length)];
+const SHOPS = ["ARCADE", "IRON GYM", "NOODLE BAR", "SLICE PIZZA", "TACO STOP", "DINER", "LAUNDRY", "PHARMACY", "24/7 MART", "CAFE NINE", "STARLIGHT CINEMA"];
+
+// lots: [local centre x, z from the block centre, w, d, r (quarter turns: 0 faces +z, 1 +x, 2 -z, 3 -x)]
+function lots(kind) {
+  const h = INNER / 4 + 0.25, q = (INNER - 1) / 2;   // quad centre offset 7.25, quad size 13.5
+  if (kind === 1) return [[0, 0, INNER - 4, INNER - 4, Math.floor(crnd() * 4)]];
+  if (kind === 2) {
+    const alongX = crnd() < 0.5;   // halves facing the +z / -z streets, or +x / -x
+    return alongX ? [[0, h + 0.25, INNER, q, 0], [0, -h - 0.25, INNER, q, 2]] : [[h + 0.25, 0, INNER, q, 1], [-h - 0.25, 0, INNER, q, 3]];
+  }
+  const out = [];
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const faceX = crnd() < 0.5;
+    out.push([sx * (h + 0.25), sz * (h + 0.25), q, q, faceX ? (sx > 0 ? 1 : 3) : (sz > 0 ? 0 : 2)]);
+  }
+  return out;
+}
+const SHOP_ID = () => D.SIGN_ID_OF(pick(SHOPS));
+
+export function fillBlock(zone, cx, cz, buildings) {
+  D.designCtx(crnd, zone, buildings);
+  setChunkAt(cx, cz);
+  const place = (L, fn) => { frame(cx + L[0], cz + L[1], L[4]); fn({ w: L[2], d: L[3] }); };
+  if (zone === "downtown") {
+    const u = crnd();
+    if (u < 0.25) place(lots(1)[0], (lot) => (crnd() < 0.5 ? D.glassTower(lot, { h: rr(75, 118) }) : D.officeTower(lot, { h: rr(70, 115), sign: crnd() < 0.4 ? D.SIGN_ID_OF("MERIDIAN OFFICES") : null })));
+    else if (u < 0.55) for (const L of lots(2)) place(L, (lot) => {
+      const v = crnd();
+      if (v < 0.35) D.officeTower(lot, { h: rr(30, 85) });
+      else if (v < 0.6) D.glassTower(lot, { h: rr(45, 95) });
+      else if (v < 0.75) D.hotel(lot, { h: rr(40, 70) });
+      else if (v < 0.9) D.apartment(lot, { floors: Math.round(rr(7, 12)), shop: SHOP_ID() });
+      else D.storefront(lot, { floors: 3, sign: SHOP_ID() });
+    });
+    else for (const L of lots(4)) place(L, (lot) => {
+      const v = crnd();
+      if (v < 0.06) return;
+      if (v < 0.45) D.officeTower(lot, { h: crnd() < 0.5 ? rr(35, 80) : rr(18, 40) });
+      else if (v < 0.62) D.glassTower(lot, { h: rr(40, 85) });
+      else if (v < 0.82) D.storefront(lot, { floors: Math.round(rr(3, 5)), sign: SHOP_ID() });
+      else D.apartment(lot, { floors: Math.round(rr(6, 11)), shop: crnd() < 0.5 ? SHOP_ID() : null });
+    });
+  } else if (zone === "midtown") {
+    if (crnd() < 0.2) for (const L of lots(2)) place(L, (lot) => {
+      const v = crnd();
+      if (v < 0.3) D.parkingGarage(lot);
+      else if (v < 0.65) D.apartment(lot, { shop: crnd() < 0.6 ? SHOP_ID() : null });
+      else D.storefront(lot, { sign: SHOP_ID() });
+    });
+    else for (const L of lots(4)) place(L, (lot) => {
+      const v = crnd();
+      if (v < 0.06) return;
+      if (v < 0.42) D.storefront(lot, { sign: SHOP_ID() });
+      else if (v < 0.56) D.cafe(lot);
+      else if (v < 0.64) D.convenience(lot);
+      else if (v < 0.88) D.apartment(lot, { shop: crnd() < 0.4 ? SHOP_ID() : null });
+      else D.officeTower(lot, { h: rr(16, 32) });
+    });
+  } else if (zone === "suburb") {
+    for (const L of lots(4)) place(L, (lot) => {
+      const v = crnd();
+      if (v < 0.04) return;
+      if (v < 0.8) D.house(lot); else D.modernHouse(lot);
+    });
+  } else if (zone === "industrial") {
+    const L2 = lots(2);
+    place(L2[0], (lot) => D.warehouse(lot, { h: rr(8, 13) }));
+    place(L2[1], (lot) => (crnd() < 0.5 ? D.warehouse(lot, { h: rr(7, 11), trailers: 2 }) : containerYard(lot)));
+  }
+  noFrame();
+}
+const CONTAINERS = [0xb5442f, 0x2f6fb5, 0xd18c2c, 0x3f8a5a, 0x8a8f96, 0x6a3a7a];
+function containerYard(lot) {
+  const { w, d } = lot;
+  for (let r = 0; r < 2; r++) for (let k = 0; k < 4; k++) {
+    if (crnd() < 0.2) continue;
+    const x = -w / 2 + 3.6 + k * 6.6, z = -d / 2 + 2 + r * 3.2;
+    const n = 1 + Math.floor(crnd() * 3);
+    let rect;
+    for (let l = 0; l < n; l++) rect = D.container(x, l * 2.6, z, true, pick(CONTAINERS));
+    D.solid(rect[0], rect[1], rect[2], rect[3], rect[4], false);
+  }
+  D.trailer(-w / 2 + 7, d / 2 - 3, true);
+}

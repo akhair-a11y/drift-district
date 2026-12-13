@@ -36,6 +36,7 @@ jobs:
       - run: npm run check:chase
       - run: npm run check:look
       - run: npm run check:wrestle
+      - run: npm run check:city
       - run: npm run build
       - name: Deploy to Cloudflare
         run: npx wrangler deploy

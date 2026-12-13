@@ -4,6 +4,7 @@ import { ui } from "./ctx.js";
 import { SUN_DIR, camera, fastNow, gfxFlags, hemi, isGuest, net, rebakeEnv, renderer, rr, scene, skyMat, sun } from "./00-scene.js";
 import { _wm, asphalt, mountains, sideMat } from "./01-city-layout.js";
 import { beacon, headMesh, lampPts, wMat } from "./02-city-build.js";
+import { cityLights } from "./city-kit.js";
 import { car, coneMat, headLampMat, headRig } from "./04-vehicles.js";
 import { session, spawnP } from "./05-player.js";
 
@@ -115,6 +116,7 @@ export function updateEnvironment(dt) {
 
   // city lights
   wMat.color.setScalar(THREE.MathUtils.lerp(0.35, gfxFlags.hdr ? 2.1 : 1.75, Math.max(nightF, lightsOn * 0.6)));
+  cityLights(Math.max(nightF, lightsOn * 0.6), gfxFlags.hdr);
   headMesh.material.color.setHex(0xffcf8a).multiplyScalar(THREE.MathUtils.lerp(0.5, 2.6, lightsOn) * (gfxFlags.hdr ? 1 + 0.5 * lightsOn : 1));
   headLampMat.color.setHex(0xfff1c9).multiplyScalar(gfxFlags.hdr ? 1 + 3 * lightsOn : 1);   // headlights bloom at night
   if (beacon) beacon.material.color.setHex(0xff2a2a).multiplyScalar(gfxFlags.hdr ? 4 : 1);
