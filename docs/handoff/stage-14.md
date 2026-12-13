@@ -16,6 +16,12 @@ point for all of stage 14); each part is still its own pair of commits (code, th
 3. **14.3 shooting feel** (`stage-14.3-shooting`, gate `check:shoot`)
 4. **14.4 falls and impact reactions** (`stage-14.4-falls`, gate `check:falls`)
 
+Added Dec 13 on Abdallah's asks (went live together in one push on top of `ae4f36b`, the restore point for these):
+5. **14.5 climbing and vaulting** (`stage-14.5-climb`, gate `check:climb`)
+6. **14.6 one- and two-handed weapons, parachute pack, canopy shooting** (`stage-14.6-hands`, gate `check:hands`)
+7. **14.7 sniper scope fix** (P1, `stage-14.7-p1`, gate `check:scope`)
+8. **14.8 shooting while jumping and falling, heavier weapons slow you** (P1, `stage-14.8-airgun`, gate `check:airgun`)
+
 ## 14.1 movement: what changed
 - `src/game/gait.js` (new): planted-feet gait. `gaitAdvance` keeps a phase per character (cadence = speed / (2 × stride)),
   a duty factor (how long each foot is down) and a smoothed "stepping" factor (shuffles when turning on the spot);
@@ -102,3 +108,72 @@ point for all of stage 14); each part is still its own pair of commits (code, th
   hard landings, fall damage, rolling drop, parachute landing; never stuck; no NaN.
 - Per-frame cost (headless): walking 0.527 ms before, 0.525 ms after; knocked down and getting up 0.470 ms before,
   0.452 ms after (no new meshes).
+
+## 14.5 climbing and vaulting: what changed
+- New `climb.js`. Press jump facing a wall or ledge and you climb it if its top is 0.45 to 2.4 m up, at least
+  0.7 m wide and 0.6 m deep (or a thin wall you can vault), with room to stand on top and nothing taller just behind
+  the edge. Anything else is an ordinary jump. You square up to the wall first (angled approaches work).
+- By height: up to 1.0 m a quick **step-up**; up to 1.6 m a **mantle** (hands on, hips up, knee on the edge, stand);
+  up to 2.4 m a **jump and grab** (catch the edge, hang, pull up, mantle). Running (over 3.2 m/s) at a thin waist-high
+  wall is a **vault**: hand on top, legs swing over, land running. Jumping into a wall catches the edge in the air.
+- The body follows a ledge-relative path (`pathKeys`, timed by `climbDur`) and never passes through the wall
+  (`pushOut` keeps knees and soles outside it); leg joints are rate-limited so nothing snaps between frames.
+- Online: `23-online.js` sends `cl` (kind, progress, distances); `31-online-sync.js` draws it with `poseClimbPeer`.
+- Shared files touched (small): `35b-step-people.js` (climb branch, air catch, blend mode `climb`), `20-weapons.js`
+  (jump checks for a ledge first), `16-onfoot-falls.js` (a knockdown cancels a climb), `23-online.js`, `31-online-sync.js`.
+- `check:climb`: every climb kind and height, too low or too high stays a jump, vault keeps you running, air catch,
+  poles and walled-in ledges aren't climbed, no clipping, hands on the edge, no joint jumps, a friend's climb replays.
+
+## 14.6 one- and two-handed weapons, parachute pack: what changed
+- New `handed.js` (built to be reused, e.g. for drive-bys: `handsOf`, `isOneHanded`, `HANDLING`, `handling`,
+  `ONE_HAND`, `bestOneHanded`). Pistol, revolver and SMG are one-handed: they come up faster, swap faster and let you
+  walk nearly at full pace while aiming. Rifle, shotgun, sniper, rocket launcher and bat are two-handed: slower to
+  raise and swap, slower to walk with while aiming, steadier.
+- New `chute-pack.js`: a parachute bag on your back while you have a parachute (and a folded empty one after it's
+  used); friends see it (`pk` in the online state). `player.chutePack = true` keeps one on you on the ground, for modes
+  like a battle royale that hand parachutes out.
+- Under an open canopy you steer with one hand and shoot with the other: only one-handed guns, a two-handed one is
+  swapped for your best one-handed gun when the canopy opens and handed back when you land. Firing one-handed kicks
+  harder and spreads wider (`ONE_HAND`); you can aim in an arc to your front and sides (`CANOPY.arcR/arcL`), and the
+  body turns into the shot. `gun-hold.js` `oneHandAim` holds the gun at arm's length.
+- Shared files touched (small): `16`, `19`, `20`, `23-online`, `31-online-sync`, `35b`, `35e`, `gun-hold.js`.
+- `check:hands`: one- vs two-handed handling numbers, swap on canopy open and back on landing, can't pick a two-handed
+  gun under the canopy, canopy shots fire from the gun hand inside the arc, pack shows and folds, friends see both.
+
+## 14.7 sniper scope fix (P1)
+- In the scope, W/A/S/D went the wrong way: on foot, "forward" was taken from the camera's position, and the scope
+  camera sits in front of you, so forward pointed backwards. New `move-yaw.js` `moveYaw()` uses the aim direction when
+  scoped (also in first person, look-back and free camera). Used by `35b`, the dash in `20-weapons.js` and air control in `16`.
+- `check:scope`: W/A/S/D in the scope go forward/back/left/right, also after turning; third person unchanged.
+- Also fixed a random failure in `check:shoot` ("bigger guns don't flash bigger"): it now compares each gun's own
+  flash size, not the randomised drawn one.
+
+## 14.8 shooting while jumping and falling, heavier weapons slow you (P1)
+- `handed.js` `AIR`, `airHop`, `skydive`, `freefallGun`, `skyGun`, `airFire`. Any gun fires during a jump or a short
+  drop off something (wider spread and more kick, `AIR`); the body stays upright and turns to the aim. In a skydive
+  (freefall before the canopy) only one-handed guns, after 0.5 s; two-handed ones are swapped as under the canopy.
+  No punching in the air.
+- Heavier weapons slow walking and running a tiny bit (`WEIGHT`/`carry`): pistol 100%, SMG 98.5%, rifle and shotgun
+  97%, sniper 96%, rocket launcher 94%.
+- Online: a friend shooting mid-jump is sent as `ai: 3` and drawn standing with the gun up, and can be hit.
+- `check:airgun`: jump and drop shooting (shots, barrel on target, support hand, upright), freefall pistol only after
+  the delay, rifle swapped and back on landing, walking pace by weapon, friends mid-jump drawn standing and hittable.
+
+## Living with crouch and prone (P2, `stance.js`)
+- SPACE while crouched or prone stands you up first (no climb or jump that press); dash needs standing. A climb or a
+  jump holds the gun as on the ground, the low ready only when standing on the ground crouched. Walking pace multiplies
+  both: weapon handling and weight (`handling`, `carry`) and the stance (`stanceSpeed`). Friends' aim point uses both
+  the stance height and the mid-jump pitch (`31-online-sync.js`).
+
+## Per-frame cost (headless, full world, best of 3, two rounds)
+- `main` before: walking 0.67 to 0.74 ms, under a canopy 0.59 to 0.65 ms.
+- After 14.5 to 14.8: walking 0.64 ms, under a canopy 0.63 to 0.73 ms. Within noise; about 0.6 ms of a 16.7 ms
+  frame, so FPS is unchanged.
+
+## Melee overhaul (P1): for the lane that took it over
+- The melee overhaul went live from the original thread (`melee-feel.js`, `check:meleefx`). A separate version built
+  here first (branch `stage-14.9-melee`, gate `check:brawl`: stumbles with windmilling arms, a pendulum fall that
+  speeds up, bounces once and flops the arms) is not merged and is superseded; it may have ideas worth taking.
+- Things 14.2's melee relies on: `check:melee` fails if stepping in moves you more than about 1 m, so don't lunge while
+  locked on; the stun-lock shake-off (`poiseT`) breaks if a lunge pushes you into the person; held or mashed buttons
+  must not out-pace the animations.

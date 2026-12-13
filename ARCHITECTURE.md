@@ -76,9 +76,13 @@ its `import` lines list exactly what it uses from other files, and its `export l
 | `35-step.js` | 20 | per-frame step: runs the parts below in order | step |
 | `35a-step-drive.js` | 92 | per-frame start: pause, slow-mo, environment, your driving input, vehicle physics for every car | stepDrive |
 | `gait.js` | 82 | planted-feet gait for the player and friends: phase, duty factor, two-bone leg IK, arm swing (stage 14.1) | gaitParams, gaitAdvance, poseGait |
+| `climb.js` | 222 | climbing and vaulting: finding a ledge, the step-up / vault / mantle / grab paths, friends' climbs (stage 14.5) | CLIMB, findLedge, startClimb, updateClimb, poseClimb, climbNet, poseClimbPeer |
+| `chute-pack.js` | 104 | the parachute bag on your back (packed, or folded after use) (stage 14.6) | setPack |
 | `falls.js` | 104 | getting up from your back or front, arms flailing while knocked over (stage 14.4) | GETUP, FRONT_SHIFT, poseGetup, poseFlail |
 | `stance.js` | — | crouch (C), prone (SHIFT + C) and the body lean on foot (priority edit P2): stance state and easing, speeds, prone room / wall push, spring-damper lean, the stance pose for the player and friends (shoes turned flat), stance hitbox spheres and head test, camera / aim heights | STANCE, toggleStance, standUp, stanceLow, stanceSpeed, stanceDrop, stanceAimY, stepStance, stepLean, poseStance, posePlayerStance, stanceHit, stanceHead |
 | `gun-hold.js` | 103 | how a gun is held: arm IK for the gun hand and the support hand, wrist aim, grips per gun (stage 14.3) | GRIP, HAND, wristAim, reachArm, gripPoint, aimGunHand, protract, supportHand |
+| `handed.js` | 65 | one- and two-handed weapons, canopy and in-air shooting rules, weapon weight (stages 14.6, 14.8) | HANDS, handsOf, isOneHanded, HANDLING, handling, WEIGHT, carry, ONE_HAND, CANOPY, AIR, airHop, skydive, skyGun, airFire, bestOneHanded |
+| `move-yaw.js` | 11 | which way W points on foot (aim direction in the scope, camera direction otherwise) (stage 14.7) | moveYaw |
 | `35b-step-people.js` | 259 | per-frame people: on-foot movement, jumps/falls, riding roofs, doors, poses | stepPeople |
 | `35c-step-world.js` | 80 | per-frame world: traffic, pedestrians, police, services, combat, races, online | stepWorld |
 | `35d-step-camera.js` | 209 | per-frame cameras: chase, aim-down-sights, race, helicopter, free cam | stepCamera |
@@ -116,6 +120,14 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 - `scripts/headless.mjs` boots the real game modules in Node (stub DOM + WebGL), for checks like these.
 
 ## Changelog
+
+### Dec 13, 2026 (stage 14.5 to 14.8: climbing, weapon hands, sniper scope fix, shooting in the air)
+- Last good `main` before this: `ae4f36b`.
+- **Climbing** (14.5): jump at a wall or ledge 0.45 to 2.4 m high to step up, mantle, or jump-grab and pull up; run at a thin waist-high wall to vault it. New `climb.js`, gate `check:climb`.
+- **One- and two-handed weapons, parachute pack** (14.6): one-handed guns are quicker to raise, swap and walk with; two-handed ones are steadier. A parachute bag on your back. Under a canopy you steer with one hand and shoot one-handed guns with the other (two-handed ones swapped out and back). New `handed.js`, `chute-pack.js`, gate `check:hands`.
+- **Sniper scope** (14.7): W/A/S/D no longer flip in the scope. New `move-yaw.js`, gate `check:scope`.
+- **Shooting while jumping and falling, heavier guns slow you** (14.8): any gun in a jump or short drop, one-handed guns in freefall; heavier weapons cost a little walking speed. Gate `check:airgun`.
+- Details: `docs/handoff/stage-14.md`.
 
 ### Dec 13, 2026 (priority edit P2: crouch, prone, body lean)
 - **C crouches, SHIFT + C lies prone** on foot (C is still look behind in a vehicle). Slower, no sprint or dash, SPACE stands you up; the camera, the hitbox, the bullet's start, where NPCs aim and the online state follow the stance; guns at the low ready, aiming works in every stance; no lying down into walls. **Body lean**: spring-damper lean into starts, back on stops, banking into turns. New `stance.js` with small hooks in 18, 19, 20, 23, 31, 33, 35b, 35d, 35e and `config.js`. Gate `check:stance`. Details: `docs/handoff/stance.md`. Last good main before this: `6b2191c`.

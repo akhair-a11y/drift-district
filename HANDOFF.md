@@ -53,7 +53,7 @@ npm run build
 | 10 | Police fixes (helicopters, evade bug, second station) | live |
 | 11 | City visual overhaul | live (3 parts) plus the car-entry freeze and glitchy-walls fixes: see `docs/handoff/stage-11.md` |
 | 12 | Vehicle visual pass 2 | in progress in another session: see `docs/handoff/stage-12.md` |
-| 14 | Player and combat polish (movement, melee, shooting feel, falls) | all four parts live (movement, melee, shooting feel, falls): see `docs/handoff/stage-14.md` |
+| 14 | Player and combat polish (movement, melee, shooting feel, falls, climbing, weapon hands, air shooting) | 14.1 to 14.8 live; melee overhaul by the original thread, see `docs/handoff/stage-14.md` |
 | 19 | Environment: drivable garage, rooftops, street objects | 19.1 garage, 19.2 rooftops and 19.3 street objects live (stage 19 complete; all three went live in one push): see `docs/handoff/stage-19.md` |
 | B2 | Batch 2: race in your own car + stronger rivals, parachute, hair | all 3 parts live (hair changes `human-model.js` / `05-player.js` visually only): see `docs/handoff/batch2.md` |
 | P1 melee | GTA-style melee overhaul (exaggerated swings, knockback, launches, springy reactions, online) | live: see `docs/handoff/p1-melee.md` |
