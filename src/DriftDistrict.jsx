@@ -1477,7 +1477,7 @@ export default function DriftDistrict() {
        fog, every light in the city and the reflections. Rain wets the
        roads (reflective, less grip) and fills the air with streaks.
        ===================================================================== */
-    let tod = 18.3;                    // hours 0..24 (starts at golden hour)
+    let tod = 18.3, todErr = 0;                    // hours 0..24 (starts at golden hour)
     let timeFast = false;
     let rainOn = false, wet = 0, lightsOn = 0, nightF = 0;
     const SET = new THREE.Vector3(-0.62, 0, -0.72).normalize();   // where the sun sets
@@ -1578,7 +1578,12 @@ export default function DriftDistrict() {
     }
     function updateEnvironment(dt) {
       const flow = isGuest() && performance.now() / 1000 - (net.worldRx || 0) < 3 ? (net.hostFlow ?? 1) : cfgRef.current.timeFlow;
-      tod = (tod + dt * (fastNow() ? 0.75 : flow / 40)) % 24;   // 1 game hour = 40 s at normal flow
+      let adv = dt * (fastNow() ? 0.75 : flow / 40);   // 1 game hour = 40 s at normal flow
+      if (todErr) {   // online guest: ease toward the host's clock without ever stepping back (no shadow jitter)
+        const c = THREE.MathUtils.clamp(todErr * Math.min(1, dt * 0.8), -adv * 0.8, adv * 2 + dt * 0.0004);
+        adv += c; todErr -= c;
+      }
+      tod = (tod + adv + 24) % 24;
       wet += ((rainOn ? 1 : 0) - wet) * Math.min(1, dt * 0.35);
       sunDirAt(tod, SUN_DIR);
       moonDir.copy(SUN_DIR).negate();
@@ -2977,8 +2982,9 @@ export default function DriftDistrict() {
           tPart(tWin, k, 0, u[3], u[4], 0, 0, u[0], u[1], u[2]);
           tPart(tRoof, k, 0, u[3] + u[1] / 2 + 0.02, u[4] - u[2] * 0.04, 0, 0, u[0] * 0.97, 0.05, u[2] * 0.8);
           const sy = b[3] + b[1] / 2, dx = u[0] * 0.24, dz = u[4] + u[2] * 0.08, dead = t.driverDead;
-          tPart(tDrv, k, dx, sy + 0.18, dz - (dead ? 0.05 : 0), dead ? 0.55 : 0, 0, 0.4, 0.5, 0.28);
-          tPart(tDHd, k, dx + (dead ? 0.05 : 0), sy + (dead ? 0.42 : 0.56), dz + (dead ? 0.2 : -0.02), 0, 0, 0.22, 0.26, 0.24);
+          const hy = Math.min(sy + 0.56, u[3] + u[1] / 2 - 0.19);   // head clear of the roof
+          tPart(tDrv, k, dx, hy - 0.36, dz - (dead ? 0.05 : 0), dead ? 0.55 : 0, 0, 0.4, 0.46, 0.28);
+          tPart(tDHd, k, dx + (dead ? 0.05 : 0), dead ? hy - 0.16 : hy, dz + (dead ? 0.2 : -0.02), 0, 0, 0.21, 0.25, 0.23);
         } else {
           if (ty.bike && t.riderGone) tPart(tUp, k, 0, -9, 0, 0, 0, 0, 0, 0);
           else tPart(tUp, k, 0, u[3], u[4], 0, 0, u[0], u[1], u[2]);
@@ -3558,7 +3564,7 @@ export default function DriftDistrict() {
         paintTraffic(slot);
         if (v.wreck) {
           slot.wreck = true; slot.dmg = 100; slot.burnT = 30;
-          tBody.setColorAt(slot.idx, WRECK_COL); tCab.setColorAt(slot.idx, WRECK_COL);
+          tintTraffic(slot);
         } else damageTraffic(slot, 100 - v.health);
       }
       disposeVehicle(v);
@@ -3573,8 +3579,12 @@ export default function DriftDistrict() {
       v.group.rotation.y = v.heading;
       t.mode = "off";                  // the instanced twin disappears the same frame
       if (isGuest()) { netEvent("tj", { i: t.idx }); net.ignore.set(t.idx, performance.now() / 1000 + 3); }
-      const p = grabVictimPed();
-      if (p) { p.state = "seated"; p.veh = v; p.seat = 1; p.timer = 0; v.victim = p; }
+      if (t.riderGone || t.driverDead) {   // nobody at the wheel any more: just get on / in
+        if (t.driverDead && !t.type.bike) dumpBody(t);
+      } else {
+        const p = grabVictimPed();
+        if (p) { p.state = "seated"; p.veh = v; p.seat = 1; p.timer = 0; v.victim = p; }
+      }
       // keep at most a few stolen cars lying around
       const stolen = vehicles.filter((o) => o.kind === "jacked" && o !== v && !o.stored)
         .sort((a, b) => a.lastUsed - b.lastUsed);
@@ -3712,6 +3722,15 @@ export default function DriftDistrict() {
       if (byPlayer) crime("hitped");
     }
     // the rider comes off: a pedestrian body thrown from the bike, which falls over
+    function dumpBody(t) {   // the dead driver ends up on the road by the door
+      let p = null, far = 0;
+      for (const q of peds) { if (q.seat || q.cop || q.worker || q.state === "fight") continue; const d = q.pos.distanceTo(focusPos); if (d > far) { far = d; p = q; } }
+      if (!p) return;
+      const c = Math.cos(t.heading), sn = Math.sin(t.heading), sx = (t.type.body[0] / 2 + 0.7);
+      p.pos.set(t.pos.x + c * sx, 0.4, t.pos.z - sn * sx); p.heading = t.heading;
+      knockPed(p, c * 1.5, -sn * 1.5, 2);
+      p.hp = 0; p.ko = true; p.koT = 0;
+    }
     function killRider(t, dir) {
       t.riderGone = true; toFree(t);
       t.vel.x *= 0.8; t.vel.z *= 0.8;
@@ -3723,15 +3742,24 @@ export default function DriftDistrict() {
       knockPed(p, Math.sin(t.heading) * sp + dir.x * 3, Math.cos(t.heading) * sp + dir.z * 3, sp + 4);
       p.hp = 0; p.ko = true; p.koT = 0;
     }
+    function tintTraffic(t) {   // damage darkens the paint; a wreck is burnt black all over
+      const w = t.wreck, k = Math.max(0.4, 1 - (t.dmg || 0) / 230);
+      const c = w ? WRECK_COL : _wc.setHex(t.col).multiplyScalar(k);
+      tBody.setColorAt(t.idx, c); tCab.setColorAt(t.idx, c);
+      if (SEE_THRU[t.type.name]) tRoof.setColorAt(t.idx, c);
+      if (t.type.upPaint) tUp.setColorAt(t.idx, c);
+      for (const m of [tBody, tCab, tRoof, tUp]) if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    }
     function damageTraffic(t, amt) {
       if (t.wreck || amt <= 0.5) return;
-      if (isGuest()) { netEvent("td", { i: t.idx, a: Math.round(amt * 10) / 10 }); return; }   // the host owns traffic
+      if (isGuest()) {   // the host owns traffic; a rocket still blackens it here straight away
+        netEvent("td", { i: t.idx, a: Math.round(amt * 10) / 10 });
+        if (amt >= 250) { t.wreck = true; t.predT = performance.now() / 1000; t.dmg = 400; tintTraffic(t); }
+        return;
+      }
       t.dmg = (t.dmg || 0) + amt;
-      const k = Math.max(0.4, 1 - t.dmg / 230);
-      tBody.setColorAt(t.idx, _wc.setHex(t.col).multiplyScalar(k));
-      tCab.setColorAt(t.idx, _wc);
-      if (tBody.instanceColor) tBody.instanceColor.needsUpdate = true;
-      if (tCab.instanceColor) tCab.instanceColor.needsUpdate = true;
+      if (amt >= 250) { t.wreck = true; t.burnT = 0.001; tintTraffic(t); toFree(t); return; }   // a rocket: burnt out on the spot
+      tintTraffic(t);
       if (t.dmg >= 150 && !t.burnT) t.burnT = amt >= 250 ? 8.01 : 0.001;   // a rocket: it goes up straight away
     }
     function trafficFx(t, dt) {
@@ -3740,9 +3768,7 @@ export default function DriftDistrict() {
         t.burnT += dt;
         if (t.burnT > 8) {
           t.wreck = true; t.burnT = 0.001;
-          tBody.setColorAt(t.idx, WRECK_COL); tCab.setColorAt(t.idx, WRECK_COL);
-          if (tBody.instanceColor) tBody.instanceColor.needsUpdate = true;
-          if (tCab.instanceColor) tCab.instanceColor.needsUpdate = true;
+          tintTraffic(t);
           toFree(t);
           explodeAt(t.pos.x, t.pos.z, 1, null);
           return;
@@ -3764,18 +3790,52 @@ export default function DriftDistrict() {
     const rocketG = new THREE.CylinderGeometry(0.11, 0.11, 1.0, 10).rotateX(Math.PI / 2), rocketM = new THREE.MeshStandardMaterial({ color: 0x6b6f3a, metalness: 0.4, roughness: 0.5 });
     const rocketTip = new THREE.ConeGeometry(0.11, 0.3, 10).rotateX(Math.PI / 2);
     const rocketFire = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffa040).multiplyScalar(4) });
-    function fireRocket(o, d, skip, tgt, speed) {
+    const rocketFlameG = new THREE.SphereGeometry(0.2, 10, 8);
+    // lights live in the scene from the start (at zero): adding one mid-game recompiles every shader = a hitch
+    const rocketLights = [0, 1, 2].map(() => { const L = new THREE.PointLight(0xff9a40, 0, 14, 2); scene.add(L); return L; });
+    const boomLight = new THREE.PointLight(0xffa050, 0, 40, 2); scene.add(boomLight);
+    let boomT = 0;
+    // a hidden copy rides inside the player so its materials are ready before the first shot
+    const rocketWarm = new THREE.Group();
+    rocketWarm.add(new THREE.Mesh(rocketG, rocketM), new THREE.Mesh(rocketFlameG, rocketFire));
+    rocketWarm.scale.setScalar(0.001);
+    player.rig.hips.add(rocketWarm);
+    let warmFrames = 5;   // every gun model drawn once at load, so pulling one out never stutters
+    function fireRocket(o, d, skip, tgt, speed, turn) {
       const m = new THREE.Group();
       m.add(new THREE.Mesh(rocketG, rocketM));
       const tipM = new THREE.Mesh(rocketTip, rocketM); tipM.position.z = 0.65; m.add(tipM);
-      const f = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), rocketFire); f.position.z = -0.6; f.scale.set(1, 1, 2.2); m.add(f);
-      const glow = new THREE.PointLight(0xff9a40, 2.5, 14, 2); glow.position.z = -0.8; m.add(glow);
+      const f = new THREE.Mesh(rocketFlameG, rocketFire); f.position.z = -0.6; f.scale.set(1, 1, 2.2); m.add(f);
       m.position.copy(o); m.lookAt(o.x + d.x, o.y + d.y, o.z + d.z);
       scene.add(m);
-      rockets.push({ m, pos: o.clone(), vel: d.clone().multiplyScalar(speed || 46), life: tgt ? 6 : 5, skip, tgt });
+      const light = rocketLights.find((L) => !L.userData.busy) || null;
+      if (light) { light.userData.busy = true; light.intensity = 2.5; light.position.copy(o); }
+      rockets.push({ m, pos: o.clone(), vel: d.clone().multiplyScalar(speed || 62), life: 5, skip, tgt, turn: turn || 4, light });
     }
-    const _rkD = new THREE.Vector3();
+    // anything solid within a metre or so of the rocket sets it off (moving cars included)
+    function rocketNear(r) {
+      const P = r.pos;
+      for (const t of traffic) {
+        if (t.mode === "off") continue;
+        const dx = P.x - t.pos.x, dz = P.z - t.pos.z;
+        if (Math.abs(dx) > 8 || Math.abs(dz) > 8) continue;
+        const c = Math.cos(t.heading), sn = Math.sin(t.heading), lx = dx * c - dz * sn, lz = dx * sn + dz * c;
+        const b = t.type.body, top = Math.max(b[3] + b[1] / 2, t.type.up[3] + t.type.up[1] / 2);
+        if (Math.abs(lx) < b[0] / 2 + 0.7 && Math.abs(lz) < b[2] / 2 + 0.7 && P.y < top + 0.7) { _rh.kind = "traffic"; _rh.obj = t; return true; }
+      }
+      for (const v of remoteVehs.length ? vehicles.concat(remoteVehs) : vehicles) {
+        if (v === r.skip || v.wreck || !v.group.visible) continue;
+        const dx = P.x - v.pos.x, dz = P.z - v.pos.z;
+        if (Math.abs(dx) > 8 || Math.abs(dz) > 8) continue;
+        const c = Math.cos(v.heading), sn = Math.sin(v.heading), lx = dx * c - dz * sn, lz = dx * sn + dz * c;
+        if (Math.abs(lx) < v.halfW + 0.7 && Math.abs(lz) < v.halfL + 0.7 && P.y > v.pos.y - 0.5 && P.y < v.pos.y + v.bodyY + (v.isHeli ? 2.3 : 1.7)) { _rh.kind = "veh"; _rh.obj = v; return true; }
+      }
+      return false;
+    }
+    const _rkD = new THREE.Vector3(), _rkT = new THREE.Vector3();
+    let aimObj = null;
     function updateRockets(dt) {
+      boomT = Math.max(0, boomT - dt); boomLight.intensity = boomT * 14;
       for (let i = rockets.length - 1; i >= 0; i--) {
         const r = rockets[i];
         r.life -= dt;
@@ -3787,21 +3847,24 @@ export default function DriftDistrict() {
             _rkD.subVectors(tp, r.pos);
             const dd = _rkD.length();
             if (dd < 2.2) { r.life = 0; r.pos.copy(tp); }
-            else { _rkD.multiplyScalar(sp / dd); r.vel.lerp(_rkD, Math.min(1, dt * (dd < 25 ? 9 : 4))).setLength(sp); }
+            else { _rkD.multiplyScalar(sp / dd); r.vel.lerp(_rkD, Math.min(1, dt * r.turn * (dd < 25 ? 2.2 : 1))).setLength(sp); }
           }
         }
         const step = r.vel.length() * dt;
         _rkD.copy(r.vel).normalize();
-        const h = rayHit(r.pos, _rkD, step + 0.3, "player", r.skip);
+        let h = rayHit(r.pos, _rkD, step + 0.3, "player", r.skip);
         let boom = r.life <= 0 || r.pos.y < 0.15;
         if (h.kind) { r.pos.copy(h.point); boom = true; }
-        else r.pos.addScaledVector(r.vel, dt);
+        else { r.pos.addScaledVector(r.vel, dt); if (rocketNear(r)) { h = _rh; boom = true; } }
+        if (r.light) r.light.position.copy(r.pos);
         if (!r.tgt) r.vel.y -= 1.2 * dt;
         r.m.position.copy(r.pos); r.m.lookAt(r.pos.x + r.vel.x, r.pos.y + r.vel.y, r.pos.z + r.vel.z);
         for (let q = 0; q < 2; q++)
           spawnP(r.pos.x - _rkD.x * (0.7 + q * step * 0.5), r.pos.y - _rkD.y * (0.7 + q * step * 0.5), r.pos.z - _rkD.z * (0.7 + q * step * 0.5), rr2(-0.5, 0.5), rr2(0.3, 1), rr2(-0.5, 0.5), rr2(0.35, 0.7), 1.4, q === 0 && Math.random() < 0.5 ? 0xffb060 : 0xc8c8cc, 1);
         if (boom) {
           scene.remove(r.m); rockets.splice(i, 1);
+          if (r.light) { r.light.intensity = 0; r.light.userData.busy = false; }
+          boomLight.position.set(r.pos.x, r.pos.y + 1.5, r.pos.z); boomT = 0.45;
           if (h.kind === "veh" && h.obj) blowUp(h.obj);
           if (h.kind === "traffic" && h.obj) damageTraffic(h.obj, 400);
           if (h.kind === "ped" && h.obj) hitPed(h.obj, 300, _rkD.x, _rkD.z, true);
@@ -4248,7 +4311,7 @@ export default function DriftDistrict() {
     }
     function reloadGun() {
       const w = curW();
-      if (w.melee || pl.reloadT > 0 || god) return;
+      if (w.melee || pl.reloadT > 0 || godOn()) return;
       const inv = pl.inv[w.id];
       if (inv.mag < w.mag && inv.res > 0) { pl.reloadT = w.reload; pl.cool = Math.max(pl.cool, 0.1); }
     }
@@ -4897,6 +4960,7 @@ export default function DriftDistrict() {
     }
     const curW = () => WEAPONS[pl.wi];
     let god = false, cheatBuf = "";
+    const godOn = () => god && !(race && race.phase !== "left") && !(session.mode === "drive" && car.racing);
     // helicopter pilot weapons (picked from the wheel like any other)
     const HELI_W = [{ id: "hminigun", name: "MINIGUN" }, { id: "hmissile", name: "HOMING MISSILES" }];
     const hw = { sel: 0, cool: 0, spin: 0, cand: null, candY: 0, lockT: 0, lock: null, lockY: 0, side: 1 };
@@ -5159,7 +5223,7 @@ export default function DriftDistrict() {
     function playerHurt(amt, fx, fz) {
       if (session.mode === "drive" && car.racing) return;
       if (overlayT > 0 || amt <= 0) return;
-      if (god) amt /= 3;
+      if (godOn()) amt /= 3;
       const absorbed = Math.min(pl.armor, amt * 0.65);
       pl.armor -= absorbed;
       pl.hp -= amt - absorbed;
@@ -5205,7 +5269,7 @@ export default function DriftDistrict() {
       }
     }
     function applyHit(h, dmg, dir, byPlayer) {
-      if (byPlayer && god) dmg *= 2;
+      if (byPlayer && godOn()) dmg *= 2;
       if (h.kind === "ped" && h.obj.state !== "down" && h.point.y - h.obj.pos.y > 1.53) {   // headshot
         for (let i = 0; i < 10; i++) spawnP(h.point.x, h.point.y, h.point.z, dir.x * 3 + rr2(-1.5, 1.5), rr2(0.5, 2.5), dir.z * 3 + rr2(-1.5, 1.5), rr2(0.08, 0.18), 0.5, 0x8a1010);
         if (byPlayer) { flash("HEADSHOT", "#ff6b5c", 0.8); pl.hitMark = 0.25; }
@@ -5273,6 +5337,7 @@ export default function DriftDistrict() {
       return best;
     }
     function aimPoint(out) {
+      aimObj = null;
       if (raceLock && car.racing && raceLock.v.raceSkin) return tyreWorld(raceLock.v, raceLock.k, out);
       if (pl.lock) return out.set(pl.lock.pos.x, pl.lock.pos.y + 1.15, pl.lock.pos.z);
       if (mouse.in || scoped) {
@@ -5281,6 +5346,7 @@ export default function DriftDistrict() {
         raycaster.setFromCamera(_ndc, camera);
         const h = rayHit(raycaster.ray.origin, raycaster.ray.direction, 140, "player", riding ? (net.peers.get(riding.id) || {}).veh : session.mode !== "foot" ? car : null);
         if (h.kind === "player") return out.copy(raycaster.ray.origin).addScaledVector(raycaster.ray.direction, 60);
+        if (h.kind === "traffic" || h.kind === "veh") aimObj = h.obj;
         return out.copy(h.point);
       }
       const from = session.mode === "foot" ? player.pos : car.pos;
@@ -5324,7 +5390,7 @@ export default function DriftDistrict() {
       pl.queued = false; pl.guardT = 5; pl.block = false;
     }
     function meleeHit(p, a, dx, dz) {
-      if (god) a = { ...a, dmg: a.dmg * 2 };
+      if (godOn()) a = { ...a, dmg: a.dmg * 2 };
       if (p.remote && p.pvp) {
         netDirect(p.peer.id, { k: "pvp", d: a.dmg, dx: Math.round(dx * 100) / 100, dz: Math.round(dz * 100) / 100, kb: a.kb, kn: a.knock, r: a.react });
         pl.hitMark = 0.15; hitStop = 0.06; camShake = Math.max(camShake, 0.05);
@@ -5441,7 +5507,7 @@ export default function DriftDistrict() {
     }
     function playerFire() {
       const w = curW(), inv = pl.inv[w.id];
-      if (god) inv.mag = w.mag + 1;   // never empty, never reloads
+      if (godOn()) inv.mag = w.mag + 1;   // never empty, never reloads
       if (pl.reloadT > 0) return;
       if (inv.mag <= 0) { if (inv.res > 0) pl.reloadT = w.reload; return; }
       inv.mag--;
@@ -5472,7 +5538,12 @@ export default function DriftDistrict() {
       }
       if (w.rocket) {   // a real projectile: flies, trails smoke, blows up on whatever it hits
         _d.subVectors(_aimPt, _o).normalize();
-        fireRocket(_o, _d, riding ? (net.peers.get(riding.id) || {}).veh : onFoot ? null : car);
+        let tg = null;
+        if (aimObj && !aimObj.wreck) {   // you aimed at a car: the rocket leads it
+          const o = aimObj;
+          tg = () => (o.wreck || o.mode === "off" ? null : _rkT.set(o.pos.x, (o.pos.y || 0) + 0.7, o.pos.z));
+        }
+        fireRocket(_o, _d, riding ? (net.peers.get(riding.id) || {}).veh : onFoot ? null : car, tg, 62, 3);
         addTracer(_o, _aimPt);
         shotsHeard(_o.x, _o.z, true);
         if (inv.mag <= 0 && inv.res > 0) pl.reloadT = w.reload;
@@ -5767,7 +5838,7 @@ export default function DriftDistrict() {
           _aimPt.set(o.pos.x, o.pos.y + y, o.pos.z);
         } else heliAim(_aimPt);
         _d.subVectors(_aimPt, _o).normalize();
-        fireRocket(_o, _d, car, tg, 60);
+        fireRocket(_o, _d, car, tg, 64, 4);
         shotsHeard(_o.x, _o.z, true);
         camShake = Math.max(camShake, 0.12);
       }
@@ -5787,7 +5858,7 @@ export default function DriftDistrict() {
       if (pl.sprint && player.animSpeed > 3) { pl.stam = Math.max(0, pl.stam - dt / 7); pl.stamT = 0.9; if (pl.stam <= 0) pl.stamOut = 1.6; }
       else { pl.stamT -= dt; if (pl.stamT <= 0) pl.stam = Math.min(1, pl.stam + dt / 4.5); }
       pl.stamOut = Math.max(0, (pl.stamOut || 0) - dt);
-      if (god) { pl.stam = 1; pl.stamOut = 0; pl.reloadT = 0; if (!w.melee) pl.inv[w.id].mag = w.mag; }
+      if (godOn()) { pl.stam = 1; pl.stamOut = 0; pl.reloadT = 0; if (!w.melee) pl.inv[w.id].mag = w.mag; }
       pl.recoilCam *= Math.exp(-9 * dt);
       pl.hurtT += dt;
       if (pl.hurtT > 5 && pl.hp < 50 && pl.hp > 0) pl.hp = Math.min(50, pl.hp + 2 * dt);   // walk it off, up to half
@@ -5860,7 +5931,8 @@ export default function DriftDistrict() {
       scoped = onFoot && w.id === "sniper" && mouse.r && canAct && pl.reloadT <= 0;
       if (scoped) pl.lock = null;   // through the scope it's all you
       // show the right weapon in your hand
-      gunModels.forEach((g, i) => { if (g) g.visible = i === pl.wi && onFoot; });
+      gunModels.forEach((g, i) => { if (g) g.visible = (i === pl.wi && onFoot) || warmFrames > 0; });
+      if (warmFrames > 0) warmFrames--;
       updateHeliGuns(dt);
       if (gunModels[WI.rpg]) gunModels[WI.rpg].userData.warhead.visible = pl.inv.rpg.mag > 0 && pl.reloadT <= 0;
     }
@@ -8277,7 +8349,7 @@ export default function DriftDistrict() {
       let d = m.tod - tod;
       if (d > 12) d -= 24;
       if (d < -12) d += 24;
-      tod = Math.abs(d) > 0.3 ? m.tod : (tod + d * 0.35 + 24) % 24;
+      if (Math.abs(d) > 0.3) { tod = m.tod; todErr = 0; } else todErr = d;
       if (!!m.r !== rainOn) rainOn = !!m.r;
       guestFast = !!m.f;
       const seen = new Set();
@@ -8293,13 +8365,10 @@ export default function DriftDistrict() {
           t.type = type; t.col = col; t.col2 = c2; t.col3 = c3;
           paintTraffic(t);
         }
-        if ((dmg || 0) !== (t.dmg || 0) || !!wr !== !!t.wreck) {
+        const held = !wr && t.wreck && t.predT && myNow - t.predT < 2;   // our rocket got there before the host heard
+        if (!held && ((dmg || 0) !== (t.dmg || 0) || !!wr !== !!t.wreck)) {
           t.dmg = dmg; t.wreck = !!wr;
-          const k = Math.max(0.4, 1 - dmg / 230);
-          tBody.setColorAt(t.idx, t.wreck ? WRECK_COL : _wc.setHex(t.col).multiplyScalar(k));
-          tCab.setColorAt(t.idx, t.wreck ? WRECK_COL : _wc);
-          if (tBody.instanceColor) tBody.instanceColor.needsUpdate = true;
-          if (tCab.instanceColor) tCab.instanceColor.needsUpdate = true;
+          tintTraffic(t);
         }
         t.burnT = burn; t.brake = !!br; t.speed = spd;
         t.driverDead = !!((occ || 0) & 1); t.riderGone = !!((occ || 0) & 2);
@@ -9302,7 +9371,7 @@ export default function DriftDistrict() {
           const cy = Math.cos(cyaw), sy = Math.sin(cyaw);
           // SHIFT sprints (stamina permitting); not while aiming, blocking or mid-punch
           pl.sprint = keys.nitro && pl.stam > 0.02 && !pl.block && !pl.atk && pl.aimT <= 0 && !(pl.stamOut > 0);
-          const base = pl.sprint ? (god ? 17.4 : 8.7) : 5.3;
+          const base = pl.sprint ? (godOn() ? 17.4 : 8.7) : 5.3;
           cV.set(sy * iz - cy * ix, 0, cy * iz + sy * ix).normalize().multiplyScalar(base * (pl.block ? 0.35 : pl.atk ? 0.3 : pl.guardT > 0 && curW().melee && !pl.sprint ? 0.75 : 1));
         } else pl.sprint = false;
         player.vel.lerp(cV, 1 - Math.exp(-9 * dt));
@@ -9913,7 +9982,7 @@ export default function DriftDistrict() {
           if (weapRef.current.dataset.t !== txt) { weapRef.current.dataset.t = txt; weapRef.current.textContent = txt; }
         }
         if (hpRef.current) hpRef.current.style.width = Math.max(0, pl.hp) + "%";
-        if (godRef.current) godRef.current.style.display = god ? "block" : "none";
+        if (godRef.current) godRef.current.style.display = godOn() ? "block" : "none";
         if (hpRef.current) hpRef.current.style.background = pl.hp > 40 ? "linear-gradient(90deg,#3fbf5f,#7be08a)" : "linear-gradient(90deg,#c0342a,#ff6a5a)";
         if (armRef.current) armRef.current.style.width = pl.armor + "%";
         if (stamRef.current) {
@@ -10246,7 +10315,7 @@ export default function DriftDistrict() {
           <div ref={stamRef} style={{ height: "100%", width: "100%" }} />
         </div>
       </div>
-      <div ref={weapRef} style={{ ...glassStyle, position: "absolute", left: 216, bottom: 18, padding: "8px 14px",
+      <div ref={weapRef} style={{ display: "none", position: "absolute", left: 216, bottom: 18, padding: "8px 14px",
         fontSize: 13, fontWeight: 800, letterSpacing: 1.5, fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", color: "#ffe9c9" }}>
         FISTS
       </div>
