@@ -82,12 +82,28 @@ export function addBox(x, y0, z, w, h, d, col, collide = true) {
   if (collide) addCollider(x - w / 2, x + w / 2, z - d / 2, z + d / 2, y0 + h);
 }
 export function addBuilding(x, z, w, d, h, col, zone) {
+  const i0 = nB;
   addBox(x, 0, z, w, h, d, col);
-  buildings.push({ x, z, w, d, h, zone });
+  const b = { x, z, w, d, h, zone, i0, col: lastCollider };
+  buildings.push(b);
   // rooftop clutter on taller stuff
   if (h > 14 && rnd() < 0.7)
     addBox(x + rr(-w / 4, w / 4), h, z + rr(-d / 4, d / 4),
       rr(1.5, 3.5), rr(1, 2.6), rr(1.5, 3.5), 0x6c6f78, false);
+  b.i1 = nB;
+}
+// clear a block that a landmark replaces (the arena): its generated buildings are hidden and lose their walls,
+// but they were still generated, so the seeded random sequence (and every other block of the city) stays the same
+export function ghostBlock(bi, bj) {
+  const x0 = bx0(bi), z0 = bx0(bj);
+  _wm.makeScale(0, 0, 0);
+  for (const b of buildings) {
+    if (b.ghost || b.x < x0 || b.x > x0 + BLOCK || b.z < z0 || b.z > z0 + BLOCK) continue;
+    b.ghost = true;
+    for (let i = b.i0; i < b.i1; i++) bMesh.setMatrixAt(i, _wm);
+    if (b.col) b.col.off = true;
+  }
+  bMesh.instanceMatrix.needsUpdate = true;
 }
 export function addTree(x, z, s = 1) {
   if (nTree >= 1100) return;
@@ -121,11 +137,12 @@ export function init() {
     "4,9": "donut", "9,4": "slalom", "3,3": "stunt", "6,6": "spire", "9,7": "respray", "8,8": "police", "2,4": "precinct", "6,4": "garage", "6,3": "style", "7,4": "racehq", "1,2": "heli", "12,7": "heli", "8,12": "heli", "2,9": "heli", "5,1": "heli", "13,10": "heli", "10,13": "heli", "0,5": "heli",
     "6,9": "park", "7,9": "park", "6,10": "park", "7,10": "park",
     "11,11": "park", "2,11": "park", "10,7": "park", "1,6": "park",
+    "4,6": "arena",
   };
   ZONE_NAMES = {
     downtown: "DOWNTOWN", spire: "DOWNTOWN", midtown: "MIDTOWN",
     suburb: "SUNSET HEIGHTS", industrial: "THE DOCKS", park: "PARKSIDE",
-    donut: "DONUT PLAZA", slalom: "SLALOM YARD", stunt: "STUNT PARK", respray: "RESPRAY", police: "POLICE HQ", precinct: "SUNSET PRECINCT", garage: "AYAN AUTOS", style: "FEEL BLONDE", racehq: "RACE HQ", heli: "HELIPORT",
+    donut: "DONUT PLAZA", slalom: "SLALOM YARD", stunt: "STUNT PARK", respray: "RESPRAY", police: "POLICE HQ", precinct: "SUNSET PRECINCT", garage: "AYAN AUTOS", style: "FEEL BLONDE", racehq: "RACE HQ", heli: "HELIPORT", arena: "DD ARENA",
   };
   blockIdx = (v) =>
     THREE.MathUtils.clamp(Math.floor((v - roadPos[0]) / CELL), 0, N - 1);

@@ -6,6 +6,7 @@ import { landHeightAt } from "./02-city-build.js";
 import { rainOn, set_rainOn, set_timeFast } from "./03-time-weather.js";
 import { car } from "./04-vehicles.js";
 import { nearestVehicle, player, session, startEnter, startExit } from "./05-player.js";
+import { arenaKey } from "./38-wrestling.js";
 import { keys, set_blendStart, set_modeIdx, set_startedFlag, startedFlag } from "./06-skids-input.js";
 import { nearestTraffic, startJack } from "./09-carjack.js";
 import { flash, overlayT, reloadGun } from "./14-law-loop.js";
@@ -48,6 +49,7 @@ export function init() {
       return;
     }
     if (ui.menuCtl.current.isOpen) return;
+    if (session.mode === "foot" && !e.repeat && arenaKey(e.code, keys)) { e.preventDefault(); return; }   // C by the ring: climb in / out
     switch (e.code) {
       case "KeyW": case "ArrowUp": keys.f = true; break;
       case "KeyS": case "ArrowDown": keys.b = true; break;

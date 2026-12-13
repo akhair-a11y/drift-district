@@ -13,6 +13,7 @@ import { simNow } from "./10-damage-explosions.js";
 import { overlayT } from "./14-law-loop.js";
 import { poseAir, poseTumble, updateAir, updateTumble } from "./16-onfoot-falls.js";
 import { nearStyleRing } from "./17-garage-style.js";
+import { arenaPrompt, stepHold } from "./38-wrestling.js";
 import { _aimPt, aimPoint, camDist, camYaw, curW, findAuto, freeCam, godOn, isThreat, lookBack, pl } from "./18-combat-core.js";
 import { friendRideNear, riding, updateRide } from "./25-passengers.js";
 import { raceCam, raceHint } from "./26-race-core.js";
@@ -47,6 +48,8 @@ export function stepPeople(dt, now) {
     player.animSpeed = 0; player.vel.set(0, 0, 0);
     pushWorld(player, 0.35);
     if (player.down <= 0) { player.down = 0; player.tilt = 0; player.lieSign = 1; }
+  } else if (session.mode === "foot" && stepHold(dt)) {
+    // scripted ring move (climbing through the ropes)
   } else if (session.mode === "foot" && riding) {
     updateRide(dt);
   } else if (session.mode === "foot" && player.air && overlayT <= 0) {
@@ -291,6 +294,7 @@ export function stepPeople(dt, now) {
     else if (riding) txt = "";
     else if (session.mode === "foot" && friendRideNear()) txt = `${kE} — RIDE WITH ${friendRideNear().name.toUpperCase()}`;
     else if (nearStyleRing()) txt = kE + " — CHANGE YOUR LOOK";
+    else if (session.mode === "foot" && arenaPrompt("C")) txt = arenaPrompt("C");
     else if (session.mode === "foot") {
       if (nearestVehicle(2.8)) txt = kE + " — GET IN";
       else if (nearestTraffic(2.6)) txt = kE + " — STEAL CAR";

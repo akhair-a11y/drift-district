@@ -125,7 +125,7 @@ export function init() {
     const g = mmBg.getContext("2d");
     g.fillStyle = "#3a3d4f"; g.fillRect(0, 0, mmBg.width, mmBg.height);
     const MMC = { style: "#7a4f8a", police: "#3a4f8a", precinct: "#3a4f8a", park: "#4f7a45", donut: "#8a7560", slalom: "#8a7560", stunt: "#8f6f55",
-      industrial: "#5d5f66", suburb: "#6e7280", downtown: "#5d6275", midtown: "#646a7e", spire: "#5d6275" };
+      industrial: "#5d5f66", suburb: "#6e7280", arena: "#8a3a44", downtown: "#5d6275", midtown: "#646a7e", spire: "#5d6275" };
     for (let bi = 0; bi < N; bi++)
       for (let bj = 0; bj < N; bj++) {
         g.fillStyle = MMC[zoneOf(bi, bj)] || "#646a7e";
@@ -142,7 +142,7 @@ export function init() {
     }
     g.fillStyle = "rgba(20,20,32,0.55)";
     for (const b of buildings)
-      g.fillRect((HALF - b.x - b.w / 2) * MS, (HALF - b.z - b.d / 2) * MS, b.w * MS, b.d * MS);
+      if (!b.ghost) g.fillRect((HALF - b.x - b.w / 2) * MS, (HALF - b.z - b.d / 2) * MS, b.w * MS, b.d * MS);
   }
   mmZoom = 1.5, zoneName = "", zoneHideAt = 0, zoneCheck = 0, hintBinds = null, lastShiftT = -9;
   /* ---------------- full city map (M): wheel zooms, drag pans ---------------- */

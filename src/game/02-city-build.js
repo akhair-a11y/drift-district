@@ -1,7 +1,7 @@
 // ramps, buildings per district, curbside parked props, lit windows, streetlights, traffic signals, boundary wall
 import * as THREE from "three";
 import { rnd, rr, scene } from "./00-scene.js";
-import { BLOCK, HALF, N, _wc, _wm, addBox, addBuilding, addCollider, addTree, bMesh, bcen, buildings, bx0, canopyMesh, lastCollider, nB, nRoof, nTree, nearColliders, nearCross, roadPos, roofMesh, set_nRoof, trunkMesh, unitBox, zoneOf } from "./01-city-layout.js";
+import { BLOCK, HALF, N, _wc, _wm, addBox, addBuilding, addCollider, addTree, bMesh, bcen, ghostBlock, buildings, bx0, canopyMesh, lastCollider, nB, nRoof, nTree, nearColliders, nearCross, roadPos, roofMesh, set_nRoof, special, trunkMesh, unitBox, zoneOf } from "./01-city-layout.js";
 
 // state owned by this file
 export let ramps, rampMat, PAL, ROOFS, CONTAINERS, pick, props, beacon;
@@ -94,7 +94,7 @@ export function init() {
   };
   for (let bi = 0; bi < N; bi++)
     for (let bj = 0; bj < N; bj++) {
-      const zone = zoneOf(bi, bj);
+      const zone0 = zoneOf(bi, bj), zone = zone0 === "arena" ? "midtown" : zone0;   // the arena block is generated as midtown, then cleared (ghostBlock)
       const x0 = bx0(bi), z0 = bx0(bj), cx = bcen(bi), cz = bcen(bj);
       const quads = (fn) => {
         for (let qx = 0; qx < 2; qx++)
@@ -180,6 +180,7 @@ export function init() {
         addRamp(cx - 14, cz, Math.PI / 2, 5, 1.3, 6);
       }
     }
+  for (const k in special) if (special[k] === "arena") { const [ai, aj] = k.split(",").map(Number); ghostBlock(ai, aj); }   // the arena (38-wrestling.js) stands here
   /* ---------------- parked cars along the curbs ---------------- */
   carCols = [0x7c8896, 0x54606e, 0x8c6a5a, 0x5a6e5f, 0x6e5a72, 0x9aa0a8, 0xd8d8d4, 0x1c1d22];
   for (let k = 0; k < 380; k++) {
@@ -263,6 +264,7 @@ export function init() {
         for (let row = 2.1; row < b.h - 1.4; row += 2.6) {
           for (let col = 0; col < cols; col++) {
             if (rnd() > prob) continue;
+            if (b.ghost) { rnd(); rr(0.7, 1.15); continue; }   // a cleared building: same random draws, no window
             const along = -f.span / 2 + 1.2 + col * 1.8;
             p.set(b.x + f.nx * (f.off + 0.06) + (f.nz !== 0 ? along : 0), row,
               b.z + f.nz * (f.off + 0.06) + (f.nx !== 0 ? along : 0));

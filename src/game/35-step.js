@@ -4,6 +4,7 @@ import { stepPeople } from "./35b-step-people.js";
 import { stepWorld } from "./35c-step-world.js";
 import { stepCamera } from "./35d-step-camera.js";
 import { stepHud } from "./35e-step-hud.js";
+import { stepArena } from "./38-wrestling.js";
 
 export function step(dt0, now0) {
   const s = stepDrive(dt0, now0);
@@ -11,6 +12,7 @@ export function step(dt0, now0) {
   const { dt, now } = s;
   stepPeople(dt, now);
   stepWorld(dt, now);
+  stepArena(dt);
   const view = stepCamera(dt, now);
   stepHud(dt, now, s.drifting, view);
 }
