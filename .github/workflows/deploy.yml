@@ -4,8 +4,8 @@ name: Deploy
 on:
   push:
     branches: [main]
-    # notes only (handoff guide, docs, architecture map, readme): nothing to redeploy
-    paths-ignore: ["HANDOFF.md", "docs/**", "ARCHITECTURE.md", "README.md"]
+    # notes only (handoff guide, docs, architecture map, readme, any .md): nothing to redeploy
+    paths-ignore: ["**.md", "docs/**"]
   workflow_dispatch:
 
 concurrency:
@@ -21,6 +21,10 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-node22-${{ hashFiles('package-lock.json') }}
       - run: npm install --no-audit --no-fund
       # nobody may poke out of any vehicle (head through the roof, feet through the floor...): see ARCHITECTURE.md
       - run: npm run check:fit

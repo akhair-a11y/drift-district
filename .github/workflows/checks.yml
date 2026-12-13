@@ -5,7 +5,14 @@ name: Checks
 on:
   push:
     branches-ignore: [main]
+    # notes only (handoff guide, docs, architecture map, readme): nothing to check
+    paths-ignore: ["**.md", "docs/**"]
   workflow_dispatch:
+
+# a newer push to the same branch cancels the older run (only the newest code matters)
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   checks:
@@ -16,6 +23,10 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-node22-${{ hashFiles('package-lock.json') }}
       - run: npm install --no-audit --no-fund
       - run: npm run check:all
       - run: npm run build
