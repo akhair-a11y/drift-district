@@ -309,6 +309,25 @@ export const LEG = {
   }),
   sole: () => keep("sole", () => outward(boxy(new THREE.CylinderGeometry(1, 1, 0.026, 18, 1), 0.06, 0.124, 4).translate(0, -0.873, 0.05), 50, 0, 0.05)),
 };
+// the knee joint: legs bend at KNEE_Y (leg space). A leg part is cut there into a thigh piece (stays in the leg group)
+// and a shin piece (moved into shin space, the shin group hangs at KNEE_Y); a ball the size of the leg fills the knee
+export const KNEE_Y = -0.43;
+export function splitLeg(name) {
+  return keep(`${name}Split`, () => {
+    const g = LEG[name](), P = g.attributes.position.array, N = g.attributes.normal.array;
+    const top = [[], []], low = [[], []];
+    for (let f = 0; f < P.length; f += 9) {
+      const cy = (P[f + 1] + P[f + 4] + P[f + 7]) / 3, dst = cy > KNEE_Y ? top : low, dy = cy > KNEE_Y ? 0 : -KNEE_Y;
+      for (let k = 0; k < 9; k++) { dst[0].push(P[f + k] + (k % 3 === 1 ? dy : 0)); dst[1].push(N[f + k]); }
+    }
+    const mk = ([p, n]) => { const o = new THREE.BufferGeometry(); o.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); o.setAttribute("normal", new THREE.Float32BufferAttribute(n, 3)); return o; };
+    return { top: mk(top), low: mk(low) };
+  });
+}
+export const KNEE_R = { skin: 0.051, pants: 0.0665, joggers: 0.0685 };
+export function kneeGeo(kind) { return keep(`knee${kind}`, () => new THREE.SphereGeometry(KNEE_R[kind], 12, 8)); }
+export function shoeShin(kind) { return keep(`${kind}Shin`, () => LEG[kind]().clone().translate(0, -KNEE_Y, 0)); }
+
 export function earGeo(f) {
   return keep(`ears${f}`, () => {
     const e = [];

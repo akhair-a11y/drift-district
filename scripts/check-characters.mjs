@@ -117,7 +117,7 @@ function onSurface(part, shell, centre, lo, hi) {
 const axisOf = (grp) => { const c = grp.getWorldPosition(new THREE.Vector3()); return c; };
 let pairs = 0;
 // clothes: every build x top x bottoms x shoes, standing straight (limbs hang along their axes)
-for (const g of [rig.armL, rig.armR, rig.foreL, rig.foreR, rig.legL, rig.legR, rig.headG, rig.hips]) g.rotation.set(0, 0, 0);
+for (const g of [rig.armL, rig.armR, rig.foreL, rig.foreR, rig.legL, rig.legR, rig.shinL, rig.shinR, rig.headG, rig.hips]) g.rotation.set(0, 0, 0);
 for (const gender of BUILDS) for (const topType of TOPS) for (const botType of BOTS) for (const shoeType of SHOES) {
   P.applyLook(rig, { ...base, gender, style: "short", hat: "none", facial: "none", topType, botType, shoeType });
   rig.g.updateMatrixWorld(true);
@@ -139,8 +139,9 @@ for (const gender of BUILDS) for (const topType of TOPS) for (const botType of B
   for (const [Lp, leg] of [[rig.legPartsL, rig.legL], [rig.legPartsR, rig.legR]]) {
     const lc = axisOf(leg);
     chk(Lp.skin, Lp.shorts, lc, true, "the leg through the shorts");
-    chk(Lp.skin, Lp.joggers, lc, true, "the leg through the joggers");
-    chk(Lp.shoe, Lp.pants, lc, true, "the boot through the pant leg");
+    chk(Lp.skinLow, Lp.joggersLow, lc, true, "the shin through the joggers");
+    chk(Lp.skinLow, Lp.knee, lc, true, "the knee through the joggers' knee");
+    chk(Lp.shoe, Lp.pantsLow, lc, true, "the shoe through the pant leg");
   }
 }
 // hair and hats: every build x hair style x hat

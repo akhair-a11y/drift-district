@@ -5,7 +5,7 @@ import { ui } from "./ctx.js";
 import { camera } from "./00-scene.js";
 import { landHeightAt } from "./02-city-build.js";
 import { car, vehicles } from "./04-vehicles.js";
-import { cV, chars, nearestVehicle, player, pushFromVehicles, pushWorld, session, standOn, updateSeq, vehicleTopAt } from "./05-player.js";
+import { bendKnees, cV, chars, nearestVehicle, player, pushFromVehicles, pushWorld, session, standOn, updateSeq, vehicleTopAt } from "./05-player.js";
 import { camState, keys } from "./06-skids-input.js";
 import { ATK, BLOCK_L, BLOCK_R, GUARD_L, GUARD_R, _aL, _aR, attackPose, attackTwist, easeIO, lerp4 } from "./08-peds.js";
 import { nearestTraffic } from "./09-carjack.js";
@@ -18,6 +18,7 @@ import { friendRideNear, riding, updateRide } from "./25-passengers.js";
 import { raceCam, raceHint } from "./26-race-core.js";
 import { TO } from "./27-race-track.js";
 
+const BLEND = { rig: null, joints: null, mode: "", t: 1, from: [], last: [], fromY: 0.94, lastY: 0.94 };
 export function stepPeople(dt, now) {
   /* --- people + doors --- */
   if (session.mode !== "foot" || player.air || player.down > 0 || riding) pl.onObj = null;
@@ -166,6 +167,7 @@ export function stepPeople(dt, now) {
     ch.rig.armL.rotation.x = -sw * amp * 0.75 - pa * ch.seat - sprawl * 2.4;
     ch.rig.armR.rotation.x =
       sw * amp * 0.75 - pa * ch.seat - 1.15 * ch.reach - sprawl * 2.4; // reaching for the handle
+    bendKnees(ch.rig, ch.walkT, amp, ch.attached || ch.seat > 0.01 || !!ch.tilt || (ch === player && !!(player.air || player.tumble)));
     ch.rig.hips.rotation.x = ch.lean + pn * ch.seat;      // bend through the frame
     ch.rig.headG.rotation.x = ch.lean * 0.7 + rec * 0.7 * ch.seat;   // duck the head; eyes forward when reclined
     ch.rig.hips.position.y =
@@ -176,10 +178,50 @@ export function stepPeople(dt, now) {
     ch.rig.foreL.rotation.set(ebase, 0, 0); ch.rig.foreR.rotation.set(ebase, 0, 0);
     ch.rig.armL.rotation.y = 0; ch.rig.armR.rotation.y = 0;
     ch.rig.armL.rotation.z = 0.05; ch.rig.armR.rotation.z = -0.05;
-    ch.rig.hips.rotation.y = 0; ch.rig.headG.rotation.y = 0; ch.rig.headG.rotation.z = 0;
-    if (ch === player && !ch.attached && !ch.tilt && !player.air) posePlayer(ch);
+    ch.rig.hips.rotation.y = 0; ch.rig.hips.rotation.z = 0; ch.rig.headG.rotation.y = 0; ch.rig.headG.rotation.z = 0;
+    ch.rig.legL.rotation.z = 0; ch.rig.legR.rotation.z = 0;
+    if (ch === player && !ch.attached && !ch.tilt && !player.air) { posePlayer(ch); idleLife(ch); }
     if (ch === player && player.air) poseAir(ch);
     if (ch === player && player.tumble) poseTumble(ch);
+    if (ch === player) blendPose(ch, dt);
+  }
+  // standing still: slow breathing, the weight shifting from foot to foot, a glance around now and then
+  function idleLife(ch) {
+    const w = curW(), busy = pl.aimT > 0 || pl.reloadT > 0 || pl.atk || pl.block || pl.guardT > 0 || pl.dodgeT > 0;
+    const still = 1 - Math.min(1, ch.animSpeed / 0.8);
+    if (still <= 0 || busy) return;
+    const r = ch.rig, br = Math.sin(simNow * 1.65), sh = Math.sin(simNow * 0.42);
+    r.hips.position.y += br * 0.0035 * still;
+    r.hips.rotation.z += sh * 0.03 * still; r.legL.rotation.z -= sh * 0.03 * still; r.legR.rotation.z -= sh * 0.03 * still;   // hips sway, feet stay put
+    r.headG.rotation.y += Math.sin(simNow * 0.29) * Math.sin(simNow * 0.11) * 0.28 * still;
+    r.headG.rotation.z -= sh * 0.02 * still;
+    if (w.melee) { r.armL.rotation.z += (0.03 + br * 0.012) * still; r.armR.rotation.z -= (0.03 + br * 0.012) * still; }
+  }
+  // smooth changes between poses (raising a gun, a guard, reloading, a jump, a landing): for 0.2 s the limbs blend
+  // from where they were to the new pose instead of snapping. Walk cycles, recoil and punches inside a pose stay crisp.
+  function blendPose(ch, dt) {
+    const r = ch.rig;
+    if (!r.shinL) return;
+    const mode = ch.attached ? "seat" : player.tumble ? "tumble" : player.air ? (player.air.chute ? "chute" : player.air.jump ? "jump" : "fall") :
+      pl.dodgeT > 0 ? "dodge" : pl.reloadT > 0 ? "reload" : pl.aimT > 0 ? "aim" : pl.block ? "block" : pl.atk || pl.guardT > 0 ? "guard" : "free" + curW().id;
+    if (BLEND.rig !== r) { BLEND.rig = r; BLEND.joints = [r.armL, r.armR, r.foreL, r.foreR, r.legL, r.legR, r.shinL, r.shinR, r.hips, r.headG]; BLEND.mode = mode; BLEND.t = 1; BLEND.last.length = 0; }
+    const J = BLEND.joints;
+    if (mode !== BLEND.mode) {
+      if (BLEND.mode !== "seat" && mode !== "seat" && BLEND.last.length) { BLEND.from = BLEND.last.slice(); BLEND.fromY = BLEND.lastY; BLEND.t = 0; }
+      BLEND.mode = mode;
+    }
+    if (BLEND.t < 1 && mode !== "seat") {
+      BLEND.t = Math.min(1, BLEND.t + dt / 0.2);
+      const k = easeIO(BLEND.t), F = BLEND.from;
+      for (let i = 0; i < J.length; i++) {
+        const o = J[i].rotation;
+        o.x = F[i * 3] + (o.x - F[i * 3]) * k; o.y = F[i * 3 + 1] + (o.y - F[i * 3 + 1]) * k; o.z = F[i * 3 + 2] + (o.z - F[i * 3 + 2]) * k;
+      }
+      r.hips.position.y = BLEND.fromY + (r.hips.position.y - BLEND.fromY) * k;
+    }
+    const L = BLEND.last; L.length = 0;
+    for (const j of J) L.push(j.rotation.x, j.rotation.y, j.rotation.z);
+    BLEND.lastY = r.hips.position.y;
   }
   function posePlayer(ch) {
     const r = ch.rig, w = curW();

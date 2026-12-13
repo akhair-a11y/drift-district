@@ -4,7 +4,7 @@ import { ui } from "./ctx.js";
 import { camera, fastNow, hostFastReq, isGuest, net, netClockOff, online, remoteTargets, remoteVehs, set_guestFast, set_netClockOff } from "./00-scene.js";
 import { rainOn, set_envBakeT, set_rainOn, set_tod, set_todErr, tod } from "./03-time-weather.js";
 import { buildEmergency, buildFromTraffic, buildHeli, buildOwnCar, car, disposeVehicle, vehicles } from "./04-vehicles.js";
-import { boxDist, makeHuman, player, session, vehTop } from "./05-player.js";
+import { bendKnees, boxDist, makeHuman, player, session, vehTop } from "./05-player.js";
 import { TTYPES, evalT, focusPos, pairHit, startRoad, startTurn, toFree, traffic } from "./07-traffic.js";
 import { ATK, BLOCK_L, BLOCK_R, GUARD_L, GUARD_R, attackPose, attackTwist, vehicleVsPeds } from "./08-peds.js";
 import { paintTraffic } from "./09-carjack.js";
@@ -253,7 +253,7 @@ export function updateRemoteCops(p, s, dt, age, k) {
     r.g.position.set(e.x, down ? 0.13 : 0, e.z); r.g.rotation.set(e.tilt, e.h, 0, "YXZ");
     e.walkT += sp * 3.1 * dt;
     const amp = Math.min(sp / 4.6, 1) * 0.62, sw = Math.sin(e.walkT);
-    r.legL.rotation.x = sw * amp; r.legR.rotation.x = -sw * amp;
+    r.legL.rotation.x = sw * amp; r.legR.rotation.x = -sw * amp; bendKnees(r, e.walkT, amp, down);
     r.hips.position.y = 0.94 + Math.abs(Math.cos(e.walkT)) * 0.05 * amp;
     if (aim && !down) { r.armL.rotation.set(-1.52, 0, 0.25); r.foreL.rotation.set(0, 0, 0); r.armR.rotation.set(-1.4, 0, -0.42); r.foreR.rotation.set(-0.12, 0, 0); }
     else { r.armL.rotation.set(-sw * amp * 0.75 - (down ? 2.4 : 0), 0, 0.05); r.armR.rotation.set(sw * amp * 0.75 - (down ? 2.4 : 0), 0, -0.05); r.foreL.rotation.set(-0.25, 0, 0); r.foreR.rotation.set(-0.25, 0, 0); }
@@ -323,6 +323,7 @@ export function netTick(dt, now) {
           p.x = _seatW.x; p.y = _seatW.y; p.z = _seatW.z; p.h = hv.heading;
           r.g.position.set(p.x, p.y, p.z); r.g.rotation.set(0, p.h, 0);
           const rec = _seatW.rec || 0;   // reclined seat (seat-fit.js)
+          bendKnees(r, 0, 0, true);
           const lg = _seatW.leg ?? 1.5; r.legL.rotation.x = -lg + rec; r.legR.rotation.x = -lg + rec; r.hips.position.y = 0.42; r.hips.rotation.x = -rec;
           r.armL.rotation.x = -0.5 + rec; r.armR.rotation.x = -0.5 + rec; r.headG.rotation.x = rec * 0.7;
         }
@@ -376,7 +377,7 @@ export function posePeer(p, s, dt, age) {
   r.g.rotation.set(s.tl || 0, p.h, 0, "YXZ");
   p.walkT += s.sp * 3.1 * dt;
   const amp = Math.min(s.sp / 4.6, 1) * 0.62, sw = Math.sin(p.walkT);
-  r.legL.rotation.x = sw * amp; r.legR.rotation.x = -sw * amp;
+  r.legL.rotation.x = sw * amp; r.legR.rotation.x = -sw * amp; bendKnees(r, p.walkT, amp, !!s.tl);
   r.hips.position.y = 0.94 + Math.abs(Math.cos(p.walkT)) * 0.05 * amp;
   r.hips.rotation.set(0, 0, 0); r.headG.rotation.set(0, 0, 0);
   const eb = -0.22 - (s.sp > 4.5 ? 0.75 : 0);
@@ -408,6 +409,7 @@ export function posePeer(p, s, dt, age) {
     r.g.position.y += tumbleLift(phi);
     setA(r.armL, r.foreL, [-2.15, 0, -0.55, -1.9]); setA(r.armR, r.foreR, [-2.15, 0, 0.55, -1.9]);
     r.legL.rotation.x = -0.75; r.legR.rotation.x = -0.55; r.hips.rotation.x = 0.25; r.headG.rotation.x = 0.45;
+    r.shinL.rotation.x = 1.1; r.shinR.rotation.x = 0.9;   // tucked
   }
   // the weapon in their hand
   if (p.gunIdx !== s.w) {

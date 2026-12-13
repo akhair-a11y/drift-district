@@ -183,6 +183,7 @@ export function airLimbs(r, dive, track, flare) {
   const ax = mix(belX, dvX, dive), az = mix(belZ, dvZ, dive), ae = mix(belE, -0.05, dive);
   setA(r.armL, r.foreL, ax, -az, ae); setA(r.armR, r.foreR, ax, az, ae);
   r.legL.rotation.x = mix(mix(0.3, 0.55, flare), 0.02, dive); r.legR.rotation.x = mix(mix(0.3, 0.55, flare), -0.02, dive);
+  if (r.shinL) { const kb = mix(mix(0.85, 0.6, flare), 0.08, dive); r.shinL.rotation.x = kb; r.shinR.rotation.x = kb * 0.9; }   // belly to earth: knees bent, legs straight in a dive
   r.headG.rotation.x = mix(-0.25, -0.75, dive);   // looking where you're going
 }
 // turn a rig about its hips instead of its feet (for the freefall tilt)
@@ -198,9 +199,11 @@ export function poseAir(ch) {
   if (a.jump) {   // a hop: knees up, arms out for balance
     setA(r.armL, r.foreL, -0.9, -0.35, -0.6); setA(r.armR, r.foreR, -0.9, 0.35, -0.6);
     r.legL.rotation.x = -0.75; r.legR.rotation.x = 0.35;
+    if (r.shinL) { r.shinL.rotation.x = 1.05; r.shinR.rotation.x = 0.55; }
   } else if (a.chute) {   // hands up on the toggles, legs hanging
     setA(r.armL, r.foreL, -2.6, -0.35, -0.7); setA(r.armR, r.foreR, -2.6, 0.35, -0.7);
     r.legL.rotation.x = 0.12; r.legR.rotation.x = -0.05;
+    if (r.shinL) { r.shinL.rotation.x = 0.22; r.shinR.rotation.x = 0.12; }
   } else airLimbs(r, a.dive || 0, a.track || 0, a.flare || 0);
   if (player.tilt && !a.jump) {   // undo the generic lift and turn about the hips
     r.g.position.copy(player.pos);
@@ -378,6 +381,7 @@ export function poseTumble(ch) {
   r.foreL.rotation.set(foreX, 0, 0); r.foreR.rotation.set(foreX, 0, 0);
   r.legL.rotation.x = mix(mix(0.25, -0.75 + fl * 0.3, roll), -0.12, sk);
   r.legR.rotation.x = mix(mix(-0.1, -0.55 - fl * 0.3, roll), 0.08, sk);
+  if (r.shinL) { r.shinL.rotation.x = mix(mix(0.2, 1.25, roll), 0.12, sk); r.shinR.rotation.x = mix(mix(0.1, 1.05, roll), 0.06, sk); }   // knees tucked through the roll
   r.hips.rotation.x = mix(0.25 * roll, 0, sk); r.hips.position.y = 0.94;
   r.headG.rotation.x = mix(0.45 * roll, 0, sk);
 }

@@ -109,11 +109,18 @@ export function makeHuman(cfg) {
     const leg = new THREE.Group();
     leg.position.set(s * 0.13, -0.05, 0);
     hips.add(leg);
+    const shin = new THREE.Group();   // the knee: the shin swings back from here when walking and running
+    shin.position.y = HM.KNEE_Y;
+    leg.add(shin);
     rig[s < 0 ? "legL" : "legR"] = leg;
+    rig[s < 0 ? "shinL" : "shinR"] = shin;
+    const sk = HM.splitLeg("skin"), pa = HM.splitLeg("pants"), jo = HM.splitLeg("joggers");
     rig[s < 0 ? "legPartsL" : "legPartsR"] = {
-      skin: mesh(leg, HM.LEG.skin(), mats.skin), pants: mesh(leg, HM.LEG.pants(), mats.bot), shorts: mesh(leg, HM.LEG.shorts(), mats.bot),
-      joggers: mesh(leg, HM.LEG.joggers(), mats.bot),
-      shoe: mesh(leg, HM.LEG.sneaker(), mats.shoe), sole: mesh(leg, HM.LEG.sole(), mats.sole),
+      skin: mesh(leg, sk.top, mats.skin), skinLow: mesh(shin, sk.low, mats.skin),
+      pants: mesh(leg, pa.top, mats.bot), pantsLow: mesh(shin, pa.low, mats.bot),
+      joggers: mesh(leg, jo.top, mats.bot), joggersLow: mesh(shin, jo.low, mats.bot),
+      shorts: mesh(leg, HM.LEG.shorts(), mats.bot), knee: mesh(shin, HM.kneeGeo("pants"), mats.bot),
+      shoe: mesh(shin, HM.shoeShin("sneaker"), mats.shoe), sole: mesh(shin, HM.shoeShin("sole"), mats.sole),
     };
   }
   scene.add(g);
@@ -132,6 +139,14 @@ export function makeChar(cfg) {
   };
 }
 // character customisation (from the menu): build, clothes, colours, hair, face, hat, shades, the print on your back
+// knees: a person's knees flex most while the leg swings forward, more at a run; a little give when standing
+export function bendKnees(r, walkT, amp, still = false) {
+  if (!r.shinL) return;
+  if (still) { r.shinL.rotation.x = r.shinR.rotation.x = 0; return; }
+  const c = Math.cos(walkT);
+  r.shinL.rotation.x = 0.05 + amp * (0.3 + 1.35 * Math.max(0, -c));
+  r.shinR.rotation.x = 0.05 + amp * (0.3 + 1.35 * Math.max(0, c));
+}
 export const TOP_TYPES = ["tee", "polo", "shirt", "long", "tank", "hoodie", "jacket"];
 export const BOT_TYPES = ["pants", "joggers", "shorts"];   // "pants" are the jeans
 const _lipC = new THREE.Color(), _lipT = new THREE.Color(0x8a3a34);
@@ -173,9 +188,10 @@ export function applyLook(rig, L, keepLabel = false) {
   const bt = BOT_TYPES.includes(L.botType) ? L.botType : "pants", shorts = bt === "shorts", boots = L.shoeType === "boots";
   P.backPockets.visible = bt === "pants"; P.backPockets.geometry = HM.backPocketsGeo(f);
   for (const Lp of [rig.legPartsL, rig.legPartsR]) {
-    Lp.shorts.visible = shorts; Lp.pants.visible = bt === "pants"; Lp.joggers.visible = bt === "joggers";
-    Lp.skin.visible = bt !== "pants";   // joggers stop above the shoe: the ankle shows
-    Lp.shoe.geometry = boots ? HM.LEG.boot() : HM.LEG.sneaker();
+    Lp.shorts.visible = shorts; Lp.pants.visible = Lp.pantsLow.visible = bt === "pants"; Lp.joggers.visible = Lp.joggersLow.visible = bt === "joggers";
+    Lp.skin.visible = shorts; Lp.skinLow.visible = bt !== "pants";   // joggers stop above the shoe: the ankle shows
+    Lp.knee.geometry = HM.kneeGeo(shorts ? "skin" : bt); Lp.knee.material = shorts ? m.skin : m.bot;
+    Lp.shoe.geometry = HM.shoeShin(boots ? "boot" : "sneaker");
   }
   m.sole.color.setHex(boots ? 0x26231f : 0xeeeeea);
   // hair: under a cap, beanie or beret, big styles give way to a cropped cut
