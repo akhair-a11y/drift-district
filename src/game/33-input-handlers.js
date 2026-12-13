@@ -190,9 +190,10 @@ export function init() {
     if (freeCam.on) return;   // free camera: the mouse only looks
     if (e.button === 0) mouse.l = true;
     if (e.button === 2) mouse.r = true;
+    if (e.button === 1) { mouse.m = true; e.preventDefault(); }   // middle button: kick (fists)
   };
-  onMouseUp = (e) => { if (e.button === 0) mouse.l = false; if (e.button === 2) mouse.r = false; };
-  onMouseLeave = () => { if (mouseLocked) return; mouse.in = false; mouse.l = false; mouse.r = false; };
+  onMouseUp = (e) => { if (e.button === 0) mouse.l = false; if (e.button === 2) mouse.r = false; if (e.button === 1) mouse.m = false; };
+  onMouseLeave = () => { if (mouseLocked) return; mouse.in = false; mouse.l = false; mouse.r = false; mouse.m = false; };
   onCtx = (e) => e.preventDefault();
   onWheel = (e) => {   // scroll: weapon / scope zoom / free-cam height
     if (ui.menuOpenRef.current || wheelOpen) return;

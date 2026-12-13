@@ -44,6 +44,7 @@ jobs:
       - run: npm run check:glass
       - run: npm run check:race
       - run: npm run check:move
+      - run: npm run check:melee
       - run: npm run build
       - name: Deploy to Cloudflare
         run: npx wrangler deploy

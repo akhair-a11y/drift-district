@@ -159,7 +159,7 @@ export function stepHud(dt, now, drifting, view) {
         : hk === "fg" ? [K("LMB", ui.cfgRef.current.autoAim ? "fire (auto-aim)" : "fire"), K("RMB", "aim"), K(L("reset"), "reload"), K(L("jump"), "jump"), K(L("wheel"), "weapons"), K(L("enter"), "get in"), K(L("map"), "map")].join("")
         : hk === "a" ? [K(L("shift"), "dive"), K(L("shift") + "+" + L("fwd"), "track"), K(L("back"), "slow"), K(L("left") + "/" + L("right"), "steer"), K(L("jump"), "parachute")].join("")
         : hk === "c" ? [K(L("fwd") + "/" + L("left") + "/" + L("right"), "steer"), K(L("jump"), "cut away")].join("")
-        : hk === "f" ? [K(L("shift"), "sprint"), K("LMB", "combo"), K("RMB", "block"), K(L("jump"), "jump"), K(L("shift") + "×2", "dash"), K(L("wheel"), "weapons"), K(L("camera"), "camera"), K(L("map"), "map")].join("")
+        : hk === "f" ? [K(L("shift"), "sprint"), K("LMB", "combo"), K("RMB+LMB", "heavy"), K(L("attack"), "kick"), K("RMB", "block"), K(L("jump"), "jump"), K(L("shift") + "×2", "dash"), K(L("wheel"), "weapons"), K(L("camera"), "camera"), K(L("map"), "map")].join("")
         : "";
     }
   }

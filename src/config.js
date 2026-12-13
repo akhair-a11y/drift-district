@@ -48,7 +48,7 @@ export const LOOK_SWATCH = {
 export const BIND_DEFS = [
   ["fwd", "Forward · throttle", "KeyW"], ["back", "Back · brake / reverse", "KeyS"], ["left", "Left", "KeyA"], ["right", "Right", "KeyD"],
   ["jump", "Dodge · handbrake · climb · parachute", "Space"], ["shift", "Sprint · nitro · descend", "ShiftLeft"],
-  ["enter", "Enter / exit vehicle · jump out", "KeyE"], ["attack", "Fire / punch", "KeyF"], ["cycle", "Next weapon", "KeyQ"],
+  ["enter", "Enter / exit vehicle · jump out", "KeyE"], ["attack", "Fire · kick (fists) · bat swing", "KeyF"], ["cycle", "Next weapon", "KeyQ"],
   ["wheel", "Weapon wheel (hold)", "Tab"], ["camera", "Camera view", "KeyV"], ["lookback", "Look behind (hold)", "KeyC"],
   ["freecam", "Free camera", "F2"], ["map", "Full map", "KeyM"], ["reset", "Reload (racing: back on track)", "KeyR"], ["time", "Fast-forward time (hold)", "KeyT"],
   ["rain", "Toggle rain", "KeyY"], ["radio", "Next radio station (SHIFT: previous)", "KeyN"], ["horn", "Horn (hold, in a car)", "KeyH"], ["graphics", "Graphics mode", "KeyG"], ["race", "Start / join a street race", "Enter"], ["quit", "Leave the race", "Backspace"],
@@ -105,9 +105,11 @@ export const CONTROLS = [
     ["Mouse", "Orbit the camera (click the game to capture the mouse, Esc releases it)"],
   ]],
   ["Fighting", [
-    ["LMB", "Fists: auto-targets the nearest opponent; keep pressing for jab → cross → hook → uppercut"],
+    ["LMB", "Fists: keep pressing for jab → cross → hook → uppercut (auto-aim on: steps in to the nearest opponent)"],
+    ["RMB + LMB", "Fists: heavy punch out of your guard (breaks a raised guard, leaves you open a moment)"],
+    [["attack"], "Fists: kick (middle mouse button too); kick again quickly for a roundhouse that breaks a guard"],
     ["RMB (hold)", "Fists / bat: block (punches land on your guard and stagger them)"],
-    [["attack"], "Fire / punch (same as LMB)"],
+    [["attack"], "Guns: fire (same as LMB) · bat: swing"],
     ["LMB", "Guns: fire with sticky auto-aim on the nearest threat"],
     ["RMB (hold)", "Guns: aim at the person nearest your cursor"],
     [["wheel"], "Weapon wheel (time slows), release to equip"],

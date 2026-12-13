@@ -263,6 +263,19 @@ export function stepPeople(dt, now) {
     for (const j of J) L.push(j.rotation.x, j.rotation.y, j.rotation.z);
     BLEND.lastY = r.hips.position.y;
   }
+  // stage 14.2 kicks: the kicking leg chambers (knee up), snaps out at impact and comes back down; the standing knee gives a little
+  function kickPose(r, a, t) {
+    const up = Math.min(1, t / (a.at * 0.55)), back = Math.min(1, Math.max(0, (t - a.at - (a.dur - a.at) * 0.3) / ((a.dur - a.at) * 0.7)));
+    const w = easeIO(up) * (1 - easeIO(back));
+    const e = easeIO(Math.min(1, Math.max(0, (t - a.at * 0.45) / (a.at * 0.55))));
+    const L = a.leg, lx = L.wind[0] + (L.hit[0] - L.wind[0]) * e, lz = L.wind[1] + (L.hit[1] - L.wind[1]) * e, ks = L.wind[2] + (L.hit[2] - L.wind[2]) * e;
+    r.legR.rotation.x += (lx - r.legR.rotation.x) * w; r.legR.rotation.z += (lz - r.legR.rotation.z) * w;
+    r.shinR.rotation.x += (ks - r.shinR.rotation.x) * w;
+    r.shinL.rotation.x = Math.max(r.shinL.rotation.x, 0.28 * w); r.legL.rotation.x += 0.12 * w;
+    r.hips.rotation.x -= (L.hit[1] ? 0.08 : 0.16) * w;          // lean back to balance
+    if (L.hit[1]) r.hips.rotation.z -= 0.28 * w;                // a roundhouse tips the body away from the kick
+    r.hips.position.y -= 0.03 * w;
+  }
   function posePlayer(ch) {
     const r = ch.rig, w = curW();
     const setA = (arm, fore, a) => { arm.rotation.set(a[0], a[1], a[2]); fore.rotation.x = a[3]; };
@@ -309,12 +322,14 @@ export function stepPeople(dt, now) {
         r.hips.rotation.y = attackTwist(a, pl.atk.t);
         if (pl.atk.kind === "upper") { const u = Math.sin(Math.min(1, pl.atk.t / a.dur) * Math.PI); r.hips.position.y += 0.08 * u - 0.05; r.hips.rotation.x -= 0.15 * u; }
         if (pl.atk.kind === "bat") r.armR.rotation.set(r.armL.rotation.x * 0.6, 0, -0.4);   // both hands on the handle-ish
+        if (a.heavy) { const u = Math.sin(Math.min(1, pl.atk.t / a.dur) * Math.PI); r.hips.rotation.x += 0.16 * u; r.hips.position.y -= 0.04 * u; }   // put the body into it
+        if (a.leg) kickPose(r, a, pl.atk.t);
       }
       r.legL.rotation.x += 0.25; r.legR.rotation.x -= 0.2;   // staggered stance
     }
     if (pl.sprint && ch.animSpeed > 6.5) r.hips.rotation.x += 0.2;   // lean into the sprint
-    if (pl.react > 0) {   // got hit: head snaps, body rocks
-      const k = Math.sin((pl.react / 0.42) * Math.PI * 0.5);
+    if (pl.react > 0) {   // got hit: head snaps, body rocks (a jab less, a big shot more)
+      const k = Math.sin((Math.min(pl.react, 0.42) / 0.42) * Math.PI * 0.5) * (pl.reactAmp || 1);
       if (pl.reactKind === "hook") { r.headG.rotation.y = pl.reactSide * 0.7 * k; r.hips.rotation.y += pl.reactSide * 0.3 * k; }
       else if (pl.reactKind === "upper") { r.headG.rotation.x -= 0.85 * k; r.hips.rotation.x -= 0.4 * k; }
       else if (pl.reactKind === "body") { r.hips.rotation.x += 0.45 * k; }

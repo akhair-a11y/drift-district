@@ -22,12 +22,23 @@ export let pickups;
 
 /* ---- melee: auto-targeted combos (jab, cross, hook, uppercut) or bat swings.
    You turn to and step into the nearest opponent; RMB blocks, SPACE dodges. */
-export function startMelee() {
+export function startMelee(type = "punch") {
   const w = curW();
-  const kind = w.id === "bat" ? "bat" : COMBO[pl.comboT > 0 ? pl.combo % COMBO.length : 0];
-  pl.combo = pl.comboT > 0 ? pl.combo + 1 : 1;
+  let kind;
+  if (w.id === "bat") kind = "bat";
+  else if (type === "heavy") kind = "heavy";
+  else if (type === "kick") kind = pl.kickT > 0 && pl.lastKick === "kick" ? "round" : "kick";   // a second kick in time: the roundhouse
+  else kind = COMBO[pl.comboT > 0 ? pl.combo % COMBO.length : 0];
+  if (kind === "kick" || kind === "round") pl.lastKick = kind;
+  else pl.combo = pl.comboT > 0 ? pl.combo + 1 : 1;
   pl.atk = { kind, t: 0, done: false, target: ui.cfgRef.current.autoAim ? findAuto(4.5, true) : null, id: ++pl.atkId };
   pl.queued = false; pl.guardT = 5; pl.block = false;
+}
+// stage 14.2: impact puff where a strong hit lands
+function impactPuff(p, dx, dz, big) {
+  const x = p.pos.x - dx * 0.25, z = p.pos.z - dz * 0.25, y = (p.pos.y || 0) + (big ? 1.25 : 1.4);
+  for (let i = 0; i < (big ? 7 : 4); i++)
+    spawnP(x + rr2(-0.1, 0.1), y + rr2(-0.15, 0.15), z + rr2(-0.1, 0.1), -dx * rr2(0.5, 2) + rr2(-1, 1), rr2(0.2, 1.4), -dz * rr2(0.5, 2) + rr2(-1, 1), rr2(0.05, 0.11), 0.28, 0xf1e6d2, 0.55);
 }
 export function meleeHit(p, a, dx, dz) {
   if (p.pos) sfxPunch(p.pos.x, (p.pos.y || 0) + 1.2, p.pos.z, a.dmg >= 20, !!a.wide);
@@ -45,8 +56,12 @@ export function meleeHit(p, a, dx, dz) {
   }
   // facing you with a high guard: the punch lands on the gloves
   const fx = Math.sin(p.heading), fz = Math.cos(p.heading);
-  const blocked = p.fs === "block" && -(dx * fx + dz * fz) > 0.4;
+  let blocked = p.fs === "block" && -(dx * fx + dz * fz) > 0.4;
   pl.hitMark = 0.15;
+  if (blocked && a.breaks) {   // a heavy punch or a roundhouse smashes through the guard
+    blocked = false; a = { ...a, dmg: a.dmg * 0.45, knock: 0 };
+    setFs(p, "stagger", 0.75); p.guardBroke = simNow;
+  }
   if (blocked) {
     p.kbx = dx * 0.9; p.kbz = dz * 0.9;
     set_hitStop(0.03); set_camShake(Math.max(camShake, 0.03));
@@ -54,32 +69,42 @@ export function meleeHit(p, a, dx, dz) {
     return;
   }
   p.hp -= a.dmg;
-  p.react = 0.42; p.reactKind = a.react; p.reactSide = a.side ? -1 : 1;
-  p.kbx = dx * a.kb; p.kbz = dz * a.kb;
+  // no stun-lock: after a run of hits in quick succession they shake it off for a moment (still take damage)
+  if (simNow - (p.chainT0 ?? -9) > 2.2) { p.chainN = 0; p.chainT0 = simNow; }
+  p.chainN = (p.chainN || 0) + 1;
+  const tough = (p.poiseT || 0) > simNow;
+  if (!tough && p.chainN >= 4) { p.poiseT = simNow + 1.3; p.chainN = 0; }
+  p.react = tough ? 0.18 : 0.42; p.reactKind = a.react; p.reactSide = a.side ? -1 : 1;
+  p.reactAmp = tough ? 0.45 : a.heavy ? 1.45 : a.dmg < 14 ? 0.75 : 1;   // a jab nods the head, a heavy blow rocks the body
+  p.kbx = dx * a.kb * (tough ? 0.3 : 1); p.kbz = dz * a.kb * (tough ? 0.3 : 1);
   p.flinch = 0;
   if (a.dmg > 15) spawnP(p.pos.x, 1.55, p.pos.z, dx * 1.5, rr2(0.3, 1), dz * 1.5, 0.06, 0.3, 0x7a1414);
-  set_hitStop(0.055 + (a.knock > 0.3 ? 0.035 : 0));
-  set_camShake(Math.max(camShake, 0.04 + a.kb * 0.012));
+  if (a.heavy || a.kick) impactPuff(p, dx, dz, !!a.heavy);
+  set_hitStop(0.055 + (a.knock > 0.3 ? 0.035 : 0) + (a.heavy ? 0.03 : 0));
+  set_camShake(Math.max(camShake, 0.04 + a.kb * 0.012 + (a.heavy ? 0.05 : 0)));
   if (p.hp <= 0) {
     knockPed(p, dx * 6, dz * 6, 14); p.ko = true; p.koT = 0;
     crime(p.cop ? "copkill" : "hitped");
     return;
   }
   crime(p.cop ? "ramcop" : "hitped");
-  if (Math.random() < a.knock) knockPed(p, dx * a.kb * 1.5, dz * a.kb * 1.5, 7);   // floored, gets back up
+  if (!tough && Math.random() < a.knock) { knockPed(p, dx * a.kb * 1.5, dz * a.kb * 1.5, 7); p.chainN = 0; }   // floored, gets back up
   else {
-    if (p.state === "fight" && !p.armed) { p.fs = "stagger"; p.fsT = p.fsDur = 0.45; }   // interrupts their swing
+    // interrupts their swing: a light hit briefly, a heavy one longer; once they've shaken it off they keep swinging
+    if (p.state === "fight" && !p.armed && !tough && p.fs !== "stagger") setFs(p, "stagger", a.heavy ? 0.7 : a.dmg < 14 ? 0.3 : 0.45);
+    else if (tough && p.state === "fight" && !p.armed && p.fs === "stagger") setFs(p, "circle", 0.05);
     provoke(p);
   }
 }
 export function resolveMelee(a) {
   const fx = Math.sin(player.heading), fz = Math.cos(player.heading);
-  const minCos = a.wide ? -0.15 : 0.25;
+  const minCos = a.wide ? -0.15 : a.arc ?? 0.45;
   let victim = null, bd = 1e9;
   const tryP = (p) => {
     if (!canTarget(p) && !(p.state === "getup")) return;
     const dx = p.pos.x - player.pos.x, dz = p.pos.z - player.pos.z, d = Math.hypot(dx, dz);
-    if (d > a.reach + 0.4 || (dx * fx + dz * fz) / (d || 1) < minCos) return;
+    // fist (or foot) has to actually reach them: centre to centre, a body's width each side, no long-range punches
+    if (d > a.reach + 0.12 || (dx * fx + dz * fz) / (d || 1) < minCos || Math.abs((p.pos.y || 0) - player.pos.y) > 1.1) return;
     if (d < bd) { bd = d; victim = p; }
   };
   if (pl.atk.target) tryP(pl.atk.target.ped);
@@ -95,11 +120,20 @@ export function resolveMelee(a) {
   }
 }
 export function updateMelee(dt, canAct) {
-  const press = canAct && (mouse.l || keys.atk);
+  const fists = curW().id === "fists";
+  // fists: LMB punches (jab, cross, hook, uppercut), RMB + LMB a heavy punch out of the guard, F (or the middle button) kicks
+  const punch = canAct && (mouse.l || (!fists && keys.atk)), kick = canAct && fists && (keys.atk || mouse.m);
+  const punchEdge = punch && !pl.punchWas, kickEdge = kick && !pl.kickWas;
+  pl.punchWas = punch; pl.kickWas = kick;
+  pl.kickT = (pl.kickT || 0) - dt;
   pl.block = canAct && mouse.r && !pl.atk;
   if (pl.block) pl.guardT = 3;
   if (!pl.atk) {
-    if (press && pl.cool <= 0) startMelee();
+    if (pl.cool > 0) return;
+    if (fists && punchEdge && mouse.r) startMelee("heavy");
+    else if (kickEdge) startMelee("kick");
+    else if (punch && !mouse.r && (punchEdge || pl.cool <= -0.2)) startMelee();   // held: keeps punching, a beat slower than tapping
+    else if (punch && !mouse.r) return;
     return;
   }
   const at = pl.atk, a = ATK[at.kind];
@@ -114,17 +148,22 @@ export function updateMelee(dt, canAct) {
     player.heading += dh * Math.min(1, 18 * dt);
     const want = d - (a.reach - 0.3);
     if (want > 0 && d < 4.6) {
-      const step = Math.min(want, 6.5 * dt);
+      const step = Math.min(want, (a.heavy ? 7.5 : 6.5) * dt);
       player.pos.x += (dx / d) * step; player.pos.z += (dz / d) * step;
     }
   }
   if (!at.done && at.t >= a.at) { at.done = true; resolveMelee(a); }
-  if (press && at.t > a.at * 0.7) pl.queued = true;      // buffer the next punch: hold to keep the combo going
+  // buffer the next move: a fresh press late in this one (no endless buffering from a held button)
+  if (punchEdge && at.t > a.at * 0.5) pl.queued = mouse.r && fists ? "heavy" : "punch";
+  if (kickEdge && at.t > a.at * 0.5) pl.queued = "kick";
   if (at.t >= a.dur) {
     pl.atk = null;
-    pl.comboT = at.kind === "upper" ? 0 : 0.6;        // the uppercut ends a combo
-    pl.cool = at.kind === "upper" || at.kind === "bat" ? 0.18 : 0;
-    if (pl.queued && canAct && pl.cool <= 0) startMelee();
+    if (at.kind === "kick" || at.kind === "round") { pl.kickT = at.kind === "kick" ? 0.55 : 0; pl.comboT = 0; }
+    else pl.comboT = at.kind === "upper" || at.kind === "heavy" ? 0 : 0.6;        // the uppercut ends a combo
+    // recovery: finishers, heavy punches and the roundhouse leave you open for a moment
+    pl.cool = at.kind === "upper" || at.kind === "heavy" || at.kind === "round" ? 0.42 : at.kind === "bat" ? 0.18 : 0;
+    if (pl.queued && canAct && pl.cool <= 0) startMelee(pl.queued === true ? "punch" : pl.queued);
+    pl.queued = false;
   }
 }
 // an NPC's punch arriving: dodge it, block it, or take it
@@ -141,7 +180,12 @@ export function npcStrike(p, d, ux, uz) {
     return;
   }
   playerHurt(a.dmg * 0.55, p.pos.x, p.pos.z);
-  pl.react = 0.42; pl.reactKind = a.react; pl.reactSide = a.side ? 1 : -1;
+  // no stun-lock for you either: a third hit in quick succession and you shake it off for a second
+  if (simNow - (pl.chainT0 ?? -9) > 1.8) { pl.chainN = 0; pl.chainT0 = simNow; }
+  pl.chainN = (pl.chainN || 0) + 1;
+  if ((pl.poiseT || 0) > simNow) { pl.react = Math.max(pl.react, 0.15); pl.reactKind = a.react; pl.reactAmp = 0.4; set_camShake(Math.max(camShake, 0.03)); return; }
+  if (pl.chainN >= 3) { pl.poiseT = simNow + 1.1; pl.chainN = 0; }
+  pl.react = 0.42; pl.reactKind = a.react; pl.reactSide = a.side ? 1 : -1; pl.reactAmp = a.dmg < 14 ? 0.75 : 1;
   pl.kbx = ux * a.kb * 0.8; pl.kbz = uz * a.kb * 0.8;
   if (pl.atk && pl.atk.t < ATK[pl.atk.kind].at * 0.8) pl.atk = null;  // a clean hit interrupts your wind-up
   set_camShake(Math.max(camShake, 0.07)); set_hitStop(0.04);
@@ -336,6 +380,16 @@ const _lofO = new THREE.Vector3(), _lofD = new THREE.Vector3();
 // side offset, forward offset (m) to try when an officer's shot is blocked
 const PEEK = [[3, 0], [-3, 0], [5, 0], [-5, 0], [3, -2], [-3, -2], [8, 0], [-8, 0]];
 export function init() {
+  // ---- stage 14.2: heavy punch (RMB + LMB out of the guard), front kick and roundhouse (F / middle button).
+  // Arms stay in the guard for kicks (online friends see the guard); `leg` is the kicking leg [thigh x, thigh z, knee] at wind-up and impact.
+  Object.assign(ATK, {
+    heavy: { side: 1, wind: [-0.05, 0, -0.45, -2.45], hit: [-1.56, 0, -0.08, -0.04], tw: [0.6, -0.65], dur: 0.66, at: 0.3, dmg: 30, reach: 1.3, kb: 5.2, knock: 0.45, react: "head", heavy: true, breaks: true },
+    kick: { side: 1, wind: [-0.55, 0, -0.35, -2.1], hit: [-0.55, 0, -0.35, -2.1], tw: [0.1, -0.05], dur: 0.58, at: 0.24, dmg: 17, reach: 1.55, kb: 4.2, knock: 0.12, react: "body", kick: true,
+      leg: { wind: [-1.25, 0, 1.75], hit: [-1.5, 0, 0.08] } },
+    round: { side: 1, wind: [-0.6, 0, -0.5, -2.1], hit: [-0.6, 0, -0.5, -2.1], tw: [0.4, -0.95], dur: 0.72, at: 0.32, dmg: 24, reach: 1.5, kb: 4.6, knock: 0.35, react: "hook", kick: true, breaks: true, arc: 0.05,
+      leg: { wind: [-0.7, 0.9, 1.7], hit: [-1.05, 1.15, 0.12] } },
+  });
+  ATK.hook.arc = 0.2;
   // ---- pickups around the city (respawn after a while)
   pickups = [];
   {

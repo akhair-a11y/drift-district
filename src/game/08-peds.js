@@ -388,7 +388,7 @@ export function renderPeds(dt) {
     }
     // hit reactions: the head snaps with the punch, the body rocks
     if (p.react > 0 && !down) {
-      const r = p.react / 0.42, rs = Math.sin(r * Math.PI * 0.5);
+      const r = Math.min(1, p.react / 0.42), rs = Math.sin(r * Math.PI * 0.5) * (p.reactAmp || 1);
       if (p.reactKind === "hook") { headY = p.reactSide * 0.75 * rs; twist += p.reactSide * 0.35 * rs; lean -= 0.12 * rs; }
       else if (p.reactKind === "upper") { headX = -0.9 * rs; lean -= 0.45 * rs; hipY += 0.04 * rs; }
       else if (p.reactKind === "body") { lean += 0.5 * rs; headX = 0.25 * rs; hipY -= 0.05 * rs; }
