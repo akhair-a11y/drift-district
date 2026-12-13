@@ -33,6 +33,7 @@ export let gunModels, TRACERS, trPos, trGeo, trMat, trLines, trLife, trHead;
 export let flashGeo, flashes, flHead, CAS, casMesh, cas, casHead, _cq;
 export let _cm, _cs, HOLES, holeTex, holeMesh, holeHead, _hn, _hz;
 export let _hp, muzzleLight, muzzleT, _rh, raycaster, _ndc, _aimPt, _o;
+let _fy;
 export let _d, _scr, _cf, isThreat, canTarget;
 // setters for other files
 export function set_camYaw(v) { return (camYaw = v); }
@@ -150,12 +151,13 @@ export function addTracer(a, b, fromNet) {
   trPos.set([a.x + (b.x - a.x) * 0.55, a.y + (b.y - a.y) * 0.55, a.z + (b.z - a.z) * 0.55, b.x, b.y, b.z], k * 6);
   trLife[k] = 0.07;
 }
-export function ejectCasing(x, y, z, rx, rz, big) {
-  const c = cas[casHead]; casHead = (casHead + 1) % CAS;
+// big: a shotgun shell; mag: a dropped magazine (stage 14.3), which falls rather than flies and stays a little longer
+export function ejectCasing(x, y, z, rx, rz, big, mag) {
+  const i = casHead, c = cas[casHead]; casHead = (casHead + 1) % CAS;
   c.p.set(x, y, z);
-  c.v.set(rx * rr2(1.6, 2.6) + rr2(-0.4, 0.4), rr2(1.8, 3), rz * rr2(1.6, 2.6) + rr2(-0.4, 0.4));
-  c.w.set(rr2(-20, 20), rr2(-20, 20), rr2(-20, 20)); c.life = 3.5; c.s = big ? 2.2 : 1;
-  casMesh.setColorAt(casHead, _c.setHex(big ? 0xb3261e : 0xd9a63a));
+  if (mag) { c.v.set(rx * 0.3, -0.2, rz * 0.3); c.w.set(rr2(-3, 3), rr2(-1, 1), rr2(-3, 3)); c.life = 6; c.s = 4.2; }
+  else { c.v.set(rx * rr2(1.6, 2.6) + rr2(-0.4, 0.4), rr2(1.8, 3), rz * rr2(1.6, 2.6) + rr2(-0.4, 0.4)); c.w.set(rr2(-20, 20), rr2(-20, 20), rr2(-20, 20)); c.life = 3.5; c.s = big ? 2.2 : 1; }
+  casMesh.setColorAt(i, _c.setHex(mag ? 0x24262b : big ? 0xb3261e : 0xd9a63a));
   if (casMesh.instanceColor) casMesh.instanceColor.needsUpdate = true;
 }
 export function updateCasings(dt) {
@@ -193,11 +195,17 @@ export function bulletHole(h, d) {
   holeHead = (holeHead + 1) % HOLES;
   holeMesh.instanceMatrix.needsUpdate = true;
 }
-export function muzzleFlash(p, big, kind) {
+// dir: which way the shot went (the flash shoots out along it); size: how big a gun it is (stage 14.3)
+export function muzzleFlash(p, big, kind, dir, size) {
   sfxShot(p, kind || (big ? "shotgun" : "pistol"));
-  muzzleLight.position.copy(p); muzzleLight.intensity = big ? 5 : 3.2; muzzleT = 0.05;
+  const sz = size || (big ? 1.6 : 1);
+  muzzleLight.position.copy(p); muzzleLight.intensity = 2.4 + sz * 1.6; muzzleT = 0.05;
   const m = flashes[flHead]; flHead = (flHead + 1) % flashes.length;
-  m.position.copy(p); m.scale.setScalar(big ? 1.6 : 1); m.visible = true; m.userData.t = 0.05;
+  m.position.copy(p); m.visible = true; m.userData.t = m.userData.t0 = 0.035 + sz * 0.012; m.userData.s = sz * rr2(0.85, 1.15);
+  m.scale.setScalar(m.userData.s);
+  const cone = m.children[0];
+  if (dir) { m.quaternion.setFromUnitVectors(_fy, dir); m.rotateY(rr2(0, Math.PI)); cone.visible = true; cone.scale.set(1, rr2(0.8, 1.3), 1); }
+  else cone.visible = false;
 }
 export function updateFx(dt) {
   for (let k = 0; k < TRACERS; k++) {
@@ -206,7 +214,11 @@ export function updateFx(dt) {
     if (trLife[k] <= 0) trPos.fill(0, k * 6, k * 6 + 6);
   }
   trGeo.attributes.position.needsUpdate = true;
-  for (const m of flashes) if (m.visible) { m.userData.t -= dt; if (m.userData.t <= 0) m.visible = false; }
+  for (const m of flashes) if (m.visible) {
+    m.userData.t -= dt;
+    if (m.userData.t <= 0) m.visible = false;
+    else m.scale.setScalar(m.userData.s * (0.55 + 0.45 * m.userData.t / m.userData.t0));   // blooms out, then shrinks away
+  }
   muzzleT -= dt; if (muzzleT <= 0) muzzleLight.intensity = 0;
   updateCasings(dt);
 }
@@ -357,19 +369,31 @@ export function applyHit(h, dmg, dir, byPlayer) {
   else if (h.kind === "veh" && h.obj.raceSkinOn && raceShot(h.obj, h.point)) { /* tyres / bodywork on the raceway */ }
   else if (h.kind === "veh") {
     damageVehicle(h.obj, dmg * 0.04, h.point.x, h.point.z, byPlayer);
-    spawnP(h.point.x, h.point.y, h.point.z, rr2(-2, 2), rr2(1, 3), rr2(-2, 2), 0.08, 0.2, 0xffd07a);
     if (byPlayer && h.obj.kind === "police") crime("ramcop");
   } else if (h.kind === "pheli") {
     damagePoliceHeli(h.obj, dmg, byPlayer, h.point.x, h.point.y, h.point.z);
   } else if (h.kind === "traffic") {
     trafficOccupantHit(h.obj, h.point, dir, byPlayer);
     damageTraffic(h.obj, dmg * 0.1);
-    spawnP(h.point.x, h.point.y, h.point.z, rr2(-2, 2), rr2(1, 3), rr2(-2, 2), 0.08, 0.2, 0xffd07a);
-  } else if (h.kind === "wall" || h.kind === "ground") {
-    for (let i = 0; i < 3; i++)
-      spawnP(h.point.x - dir.x * 0.1, h.point.y, h.point.z - dir.z * 0.1, -dir.x * 2 + rr2(-1, 1), rr2(0.5, 2), -dir.z * 2 + rr2(-1, 1),
-        rr2(0.08, 0.18), 0.4, i ? 0xb8b2a8 : 0xffc06a);
-  }
+  } else if (h.kind === "wall" || h.kind === "ground") impactFx(h, dir, dmg);
+  if (h.kind === "veh" || h.kind === "traffic") metalFx(h, dir, dmg);
+}
+// stage 14.3 bullet impacts: a dust puff off concrete and asphalt (kicked back toward the shooter), a couple of quick
+// sparks; metal throws a spray of bright sparks. Bigger rounds kick up more. All from the shared particle pool.
+export function impactFx(h, dir, dmg = 20) {
+  const P = h.point, big = dmg >= 60 ? 2 : dmg >= 25 ? 1.4 : 1, gr = h.kind === "ground";
+  const bx = -dir.x, bz = -dir.z;   // back out of the surface, toward where the shot came from
+  const n = 2 + Math.round(big);
+  for (let i = 0; i < n; i++)   // dust
+    spawnP(P.x + bx * 0.06, P.y + 0.03, P.z + bz * 0.06, bx * rr2(0.6, 1.6) + rr2(-0.5, 0.5), rr2(gr ? 0.9 : 0.3, gr ? 1.8 : 1.1), bz * rr2(0.6, 1.6) + rr2(-0.5, 0.5),
+      rr2(0.1, 0.2) * big, rr2(0.45, 0.7), gr ? 0x8f8a80 : 0xb8b2a8, 0.8);
+  for (let i = 0; i < 2; i++)   // sparks / chips
+    spawnP(P.x + bx * 0.04, P.y + 0.02, P.z + bz * 0.04, bx * rr2(2.5, 5) + rr2(-1.5, 1.5), rr2(1, 3.5), bz * rr2(2.5, 5) + rr2(-1.5, 1.5), rr2(0.03, 0.05), rr2(0.12, 0.22), i ? 0xffc06a : 0x5a5650);
+}
+export function metalFx(h, dir, dmg = 20) {
+  const P = h.point, n = dmg >= 60 ? 6 : dmg >= 25 ? 5 : 4;
+  for (let i = 0; i < n; i++)
+    spawnP(P.x - dir.x * 0.05, P.y, P.z - dir.z * 0.05, -dir.x * rr2(1, 4) + rr2(-2.5, 2.5), rr2(0.8, 3.5), -dir.z * rr2(1, 4) + rr2(-2.5, 2.5), rr2(0.03, 0.06), rr2(0.12, 0.28), 0xffd07a);
 }
 // gunfire makes the street scatter; a few hard cases join in
 export function shotsHeard(x, z, byPlayer) {
@@ -459,13 +483,13 @@ export function init() {
   WEAPONS = [
     { id: "fists", name: "FISTS", melee: true },
     { id: "bat", name: "BASEBALL BAT", melee: true },
-    { id: "pistol", name: "PISTOL", dmg: 34, rate: 3.4, mag: 12, spread: 0.012, range: 75, pellets: 1, auto: false, reload: 1.3, kick: 0.28, shake: 0.05 },
-    { id: "revolver", name: "REVOLVER", dmg: 72, rate: 1.5, mag: 6, spread: 0.007, range: 90, pellets: 1, auto: false, reload: 2.2, kick: 0.6, shake: 0.12 },
-    { id: "smg", name: "SMG", dmg: 17, rate: 11, mag: 30, spread: 0.032, range: 60, pellets: 1, auto: true, reload: 1.8, kick: 0.15, shake: 0.03 },
-    { id: "rifle", name: "ASSAULT RIFLE", dmg: 27, rate: 8.5, mag: 30, spread: 0.014, range: 120, pellets: 1, auto: true, reload: 2.1, kick: 0.2, shake: 0.045, long: true },
-    { id: "shotgun", name: "SHOTGUN", dmg: 13, rate: 1.1, mag: 6, spread: 0.085, range: 30, pellets: 8, auto: false, reload: 2.4, kick: 0.5, shake: 0.18, long: true },
-    { id: "sniper", name: "SNIPER RIFLE", dmg: 130, rate: 0.75, mag: 5, spread: 0.0015, range: 240, pellets: 1, auto: false, reload: 2.8, kick: 0.8, shake: 0.2, long: true },
-    { id: "rpg", name: "ROCKET LAUNCHER", dmg: 0, rate: 0.9, mag: 1, spread: 0.002, range: 220, pellets: 1, auto: false, reload: 2.2, kick: 1.3, shake: 0.45, long: true, rocket: true },
+    { id: "pistol", name: "PISTOL", dmg: 34, rate: 3.4, mag: 12, spread: 0.012, range: 75, pellets: 1, auto: false, reload: 1.3, kick: 0.28, shake: 0.05, rec: 14, flip: 0.5, climb: 1, flash: 0.9 },
+    { id: "revolver", name: "REVOLVER", dmg: 72, rate: 1.5, mag: 6, spread: 0.007, range: 90, pellets: 1, auto: false, reload: 2.2, kick: 0.6, shake: 0.12, rec: 8, flip: 0.45, climb: 1, flash: 1.35 },
+    { id: "smg", name: "SMG", dmg: 17, rate: 11, mag: 30, spread: 0.032, range: 60, pellets: 1, auto: true, reload: 1.8, kick: 0.15, shake: 0.03, rec: 17, flip: 0.35, climb: 0.11, flash: 0.75 },
+    { id: "rifle", name: "ASSAULT RIFLE", dmg: 27, rate: 8.5, mag: 30, spread: 0.014, range: 120, pellets: 1, auto: true, reload: 2.1, kick: 0.2, shake: 0.045, long: true, rec: 14, flip: 0.3, climb: 0.15, flash: 1 },
+    { id: "shotgun", name: "SHOTGUN", dmg: 13, rate: 1.1, mag: 6, spread: 0.085, range: 30, pellets: 8, auto: false, reload: 2.4, kick: 0.5, shake: 0.18, long: true, rec: 7, flip: 0.45, climb: 1, flash: 1.7, pump: true },
+    { id: "sniper", name: "SNIPER RIFLE", dmg: 130, rate: 0.75, mag: 5, spread: 0.0015, range: 240, pellets: 1, auto: false, reload: 2.8, kick: 0.8, shake: 0.2, long: true, rec: 6, flip: 0.24, climb: 1, flash: 1.6, pump: true },
+    { id: "rpg", name: "ROCKET LAUNCHER", dmg: 0, rate: 0.9, mag: 1, spread: 0.002, range: 220, pellets: 1, auto: false, reload: 2.2, kick: 1.3, shake: 0.45, long: true, rocket: true, rec: 5, flip: 0.12, climb: 1, flash: 2 },
   ];
   WI = Object.fromEntries(WEAPONS.map((w, i) => [w.id, i]));
   pl = {
@@ -529,8 +553,14 @@ export function init() {
   trHead = 0;
   flashGeo = new THREE.SphereGeometry(0.16, 8, 6);
   flashes = [];
+  // a forward tongue of flame (stage 14.3): two crossed flat cones out along the shot
+  const tongue = new THREE.ConeGeometry(0.075, 0.5, 4, 1, true); tongue.translate(0, 0.25, 0);
+  _fy = new THREE.Vector3(0, 1, 0);
   for (let i = 0; i < 10; i++) {
-    const m = new THREE.Mesh(flashGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2.2, 0.9), transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending }));
+    const fm = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2.2, 0.9), transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending });
+    const m = new THREE.Mesh(flashGeo, fm);
+    const c = new THREE.Mesh(tongue, new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 1.6, 0.5), transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+    m.add(c);
     m.visible = false; m.userData.t = 0;
     scene.add(m);
     flashes.push(m);

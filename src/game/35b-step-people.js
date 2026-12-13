@@ -14,17 +14,20 @@ import { overlayT } from "./14-law-loop.js";
 import { poseAir, poseTumble, updateAir, updateTumble } from "./16-onfoot-falls.js";
 import { nearStyleRing } from "./17-garage-style.js";
 import { arenaPrompt, stepHold } from "./38-wrestling.js";
-import { _aimPt, aimPoint, camDist, camYaw, curW, findAuto, freeCam, godOn, isThreat, lookBack, pl } from "./18-combat-core.js";
+import { _aimPt, aimPoint, camDist, camYaw, curW, findAuto, freeCam, godOn, gunGroup, gunModels, isThreat, lookBack, pl } from "./18-combat-core.js";
 import { friendRideNear, riding, updateRide } from "./25-passengers.js";
 import { raceCam, raceHint } from "./26-race-core.js";
 import { TO } from "./27-race-track.js";
 import { gaitAdvance, poseGait } from "./gait.js";
+import { GRIP, aimGunHand, gripPoint, protract, supportHand } from "./gun-hold.js";
 
 // stage 14.1: the player's gait (planted feet, leg IK), turn rate for on-the-spot shuffles, the landing dip
 const GAIT = { p: 0, k: 0, walkT: 0, ve: 0, prevH: 0, turn: 0 };
 const LAND = { t: 9, amt: 0 };
 export function landDip(impact) { LAND.amt = Math.min(0.17, Math.max(0.025, impact * 0.012)); LAND.t = 0; }
 export const gaitState = GAIT;
+const HOLD = { aim: 0, carry: 0, rel: 0 }, _rp = new THREE.Vector3(), _ra = new THREE.Vector3(), _rb = new THREE.Vector3(), _gp = new THREE.Vector3(), _qId = new THREE.Quaternion();
+export const holdState = HOLD;
 const BLEND = { rig: null, joints: null, mode: "", t: 1, from: [], last: [], fromY: 0.94, lastY: 0.94 };
 export function stepPeople(dt, now) {
   /* --- people + doors --- */
@@ -132,6 +135,7 @@ export function stepPeople(dt, now) {
     }
     if (pl.aimT > 0) {   // turn to the aim point
       aimPoint(_aimPt);
+      (pl.aimAt ||= new THREE.Vector3()).copy(_aimPt);
       pl.aimPitch = Math.atan2(_aimPt.y - (player.pos.y + 1.42), Math.max(1, Math.hypot(_aimPt.x - player.pos.x, _aimPt.z - player.pos.z)));
       let dh = Math.atan2(_aimPt.x - player.pos.x, _aimPt.z - player.pos.z) - player.heading;
       while (dh > Math.PI) dh -= Math.PI * 2;
@@ -259,9 +263,66 @@ export function stepPeople(dt, now) {
       }
       if (!BLEND.keepY) r.hips.position.y = BLEND.fromY + (r.hips.position.y - BLEND.fromY) * k;
     }
+    holdGun(ch, dt, mode);
     const L = BLEND.last; L.length = 0;
     for (const j of J) L.push(j.rotation.x, j.rotation.y, j.rotation.z);
     BLEND.lastY = r.hips.position.y;
+  }
+  // stage 14.3: the wrist puts the barrel on the aim point and the other hand goes onto the grip / foregrip (gun-hold.js)
+  function holdGun(ch, dt, mode) {
+    const r = ch.rig, w = curW(), model = gunModels[pl.wi];
+    const ok = session.mode === "foot" && !w.melee && model && model.visible && gunGroup.visible && !player.down && !player.tumble && !player.air && !ch.attached && !ch.tilt;
+    const aimOn = ok && mode === "aim", carryOn = ok && w.long && (mode === "free" + w.id) && ch.animSpeed < 6.5;
+    HOLD.aim += ((aimOn ? 1 : 0) - HOLD.aim) * Math.min(1, dt * 14);
+    HOLD.carry += ((carryOn ? 1 : 0) - HOLD.carry) * Math.min(1, dt * 10);
+    if (HOLD.aim > 0.01 && ok && pl.aimAt) aimGunHand(r, gunGroup, w, pl.aimAt, pl.recoil, HOLD.aim);
+    else gunGroup.quaternion.slerp(_qId, Math.min(1, dt * 12));
+    protract(r, w.long && ok ? HOLD.aim : 0);
+    const relOn = ok && mode === "reload";
+    HOLD.rel += ((relOn ? 1 : 0) - HOLD.rel) * Math.min(1, dt * 12);
+    const sw = Math.max(HOLD.aim, HOLD.carry), rw = HOLD.rel;
+    if ((sw > 0.01 || rw > 0.01) && ok) {
+      gripPoint(model, w.id, _gp);
+      // pump / bolt after a shot: the hand racks the action back and forward
+      if (w.pump && pl.ejectT > 0 && HOLD.aim > 0.5) {
+        const u = Math.sin((1 - pl.ejectT / 0.32) * Math.PI);
+        if (w.id === "shotgun") { const g = GRIP.shotgun; model.localToWorld(_rp.set(g[0], g[1] + 0.09, g[2])); _gp.lerp(_rp, u); }
+        else { model.localToWorld(_rp.set(0.03, 0.12, 0.05)); _gp.lerp(_rp, u); }
+      }
+      if (rw > 0.01) { reloadTarget(r, model, w, _rp); _gp.lerp(_rp, rw); }
+      supportHand(r, _gp, Math.max(sw, rw));
+    }
+  }
+  // stage 14.3 reloads: the free hand works the gun (a point along a short path in gun / hip space)
+  //  mag guns: pull the empty out, to the belt, the new one in, slap it home, rack the slide / bolt
+  //  shotgun: belt to loading port, a shell at a time, then a pump; revolver: knock the cylinder, speed-loader in, close
+  function reloadTarget(r, model, w, out) {
+    const k = Math.min(1, Math.max(0, 1 - pl.reloadT / (pl.reloadLen || w.reload)));
+    const belt = (v) => r.hips.localToWorld(v.set(0.17, 0.02, 0.13));
+    const gun = (v, x, y, z) => model.localToWorld(v.set(x, y, z));
+    const seg = (pts, k) => {   // pts: [[t, fn], ...]
+      for (let i = 1; i < pts.length; i++) if (k <= pts[i][0]) {
+        const u = easeIO((k - pts[i - 1][0]) / Math.max(1e-4, pts[i][0] - pts[i - 1][0]));
+        pts[i - 1][1](_ra); pts[i][1](_rb); return out.copy(_ra).lerp(_rb, u);
+      }
+      pts[pts.length - 1][1](out); return out;
+    };
+    model.updateWorldMatrix(true, false); r.hips.updateWorldMatrix(true, false);
+    const G = (v) => gripPoint(model, w.id, v);
+    if (w.id === "shotgun") {
+      const port = (v) => gun(v, 0, -0.02, -0.06), fg = (v) => gun(v, 0, -0.08, -0.02);
+      const P = [[0, G]];
+      for (let i = 0; i < 4; i++) P.push([0.04 + i * 0.2, belt], [0.14 + i * 0.2, port]);
+      P.push([0.88, fg], [0.94, (v) => gun(v, 0, 0.01, -0.02)], [1, G]);
+      return seg(P, k);
+    }
+    if (w.id === "revolver") return seg([[0, G], [0.12, (v) => gun(v, -0.03, -0.04, 0.03)], [0.22, (v) => gun(v, -0.03, -0.05, 0.03)], [0.45, belt],
+      [0.72, (v) => gun(v, -0.05, -0.04, 0.03)], [0.85, (v) => gun(v, -0.02, -0.04, 0.03)], [1, G]], k);
+    if (w.id === "rpg") return seg([[0, G], [0.3, belt], [0.55, (v) => gun(v, 0, 0.27, 0.12)], [0.7, (v) => gun(v, 0, 0.2, 0.12)], [1, G]], k);
+    const well = w.id === "pistol" ? [0, 0.02, -0.13] : [0, -0.06, -0.12];
+    const W = (v) => gun(v, well[0], well[1], well[2]), W2 = (v) => gun(v, well[0], well[1], well[2] - 0.06);
+    const rack = w.id === "pistol" ? [0, -0.02, 0.07] : [0.04, 0.06, 0.06], R0 = (v) => gun(v, rack[0], rack[1], rack[2]), R1 = (v) => gun(v, rack[0], rack[1] + 0.08, rack[2]);
+    return seg([[0, G], [0.1, W], [0.18, W2], [0.38, belt], [0.6, W2], [0.66, W], [0.7, W2], [0.78, R0], [0.86, R1], [0.9, R0], [1, G]], k);
   }
   // stage 14.2 kicks: the kicking leg chambers (knee up), snaps out at impact and comes back down; the standing knee gives a little
   function kickPose(r, a, t) {

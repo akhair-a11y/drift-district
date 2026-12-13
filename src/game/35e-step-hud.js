@@ -200,7 +200,11 @@ export function stepHud(dt, now, drifting, view) {
       ch.style.transform = `translate(${cx - 18}px, ${cy - 18}px) scale(${sc})`;
       ch.style.borderColor = col;
       ch.style.background = fill;
-      if (ui.hitRef.current) { ui.hitRef.current.style.opacity = pl.hitMark > 0 ? "1" : "0"; }
+      if (ui.hitRef.current) {   // white X on a hit, a bigger red one when it takes them down (stage 14.3)
+        const hs = ui.hitRef.current.style, kill = pl.hitKill > 0;
+        hs.opacity = pl.hitMark > 0 ? "1" : "0";
+        if (pl.hitKillShown !== kill) { pl.hitKillShown = kill; hs.transform = kill ? "scale(1.45)" : "scale(1)"; hs.filter = kill ? "none" : "grayscale(1) brightness(2.6)"; }
+      }
     }
     mount.style.cursor = gunUp ? "none" : "default";
     if (ui.wIconRef.current && hG) {

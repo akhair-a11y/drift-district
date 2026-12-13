@@ -12,7 +12,7 @@ import { _rkT, camShake, damageVehicle, fireRocket, set_camShake, simNow } from 
 import { crime, hasLOS } from "./11-wanted.js";
 import { overlayT } from "./14-law-loop.js";
 import { knockPlayer } from "./16-onfoot-falls.js";
-import { WEAPONS, WI, _aimPt, _d, _o, addTracer, aimPoint, applyHit, buildWeapon, bulletHole, canTarget, curW, ejectCasing, findAuto, godOn, hw, lastBrawlAtk, mouse, muzzleFlash, pl, playerHurt, provoke, rayHit, set_hitStop, set_lastBrawlAtk, shotsHeard } from "./18-combat-core.js";
+import { WEAPONS, WI, _aimPt, _d, _o, addTracer, aimPoint, applyHit, buildWeapon, bulletHole, canTarget, curW, ejectCasing, findAuto, godOn, gunGroup, gunModels, hw, lastBrawlAtk, mouse, muzzleFlash, pl, playerHurt, provoke, rayHit, set_hitStop, set_lastBrawlAtk, shotsHeard } from "./18-combat-core.js";
 import { netDirect } from "./23-online.js";
 import { riding } from "./25-passengers.js";
 import { sfxDryFire, sfxImpact, sfxPunch } from "./37-audio.js";
@@ -212,15 +212,20 @@ export function playerFire() {
     vLocalToWorld(car, side * (car.halfW + 0.35), car.isBike ? 0.2 : 0.4, _o);
     _o.y = car.pos.y + car.bodyY + (car.isBike ? 0.75 : 0.75);
   }
-  muzzleFlash(_o, w.id === "shotgun" || w.id === "sniper" || w.id === "revolver", w.rocket ? "rocket" : w.id);
+  // stage 14.3: the flash, the tracer's start and the brass come from the gun you can see (the bullet still leaves from
+  // the chest-high point above, so what it can hit is unchanged); the flame shoots out along the shot
+  _fd.subVectors(_aimPt, _o).normalize();
+  const gm = onFoot && gunModels[pl.wi];
+  _fo.copy(_o);
+  if (gm && gm.visible && gunGroup.visible) { gm.userData.muzzle.getWorldPosition(_mz); if (_mz.distanceTo(_o) < 0.8) _fo.copy(_mz); }
+  muzzleFlash(_fo, w.id === "shotgun" || w.id === "sniper" || w.id === "revolver", w.rocket ? "rocket" : w.id, _fd, w.flash);
   pl.recoil = w.kick;
   if (onFoot) {
     set_camShake(Math.max(camShake, w.shake * 0.5));
-    pl.recoilCam += w.kick * 0.55; pl.recoilSide = rr2(-1, 1) * w.kick * 0.25;   // the view kicks up a little
-    if (w.id !== "revolver") {   // brass out of the ejection port (the revolver keeps its own)
-      const rx = Math.cos(player.heading), rz = -Math.sin(player.heading);
-      ejectCasing(_o.x - Math.sin(player.heading) * 0.35, _o.y + 0.05, _o.z - Math.cos(player.heading) * 0.35, rx, rz, w.id === "shotgun");
-    }
+    // the view kicks up a little; full-autos climb, but only so far (keeps a held trigger controllable)
+    pl.recoilCam = Math.min(w.climb ?? 1, pl.recoilCam + w.kick * 0.55); pl.recoilSide = rr2(-1, 1) * w.kick * 0.25;
+    if (w.pump) pl.ejectT = 0.32;   // pump / bolt: the shell comes out when the action is worked
+    else if (w.id !== "revolver") ejectBrass(false);   // brass out of the ejection port (the revolver keeps its own)
   }
   if (w.rocket) {   // a real projectile: flies, trails smoke, blows up on whatever it hits
     _d.subVectors(_aimPt, _o).normalize();
@@ -240,14 +245,27 @@ export function playerFire() {
     _d.x += rr2(-w.spread, w.spread); _d.y += rr2(-w.spread, w.spread) * 0.6; _d.z += rr2(-w.spread, w.spread);
     _d.normalize();
     const h = rayHit(_o, _d, w.range, "player", riding ? (net.peers.get(riding.id) || {}).veh : onFoot ? null : car);
-    addTracer(_o, h.point);
+    addTracer(k ? _o : _fo, h.point);
+    const wasUp = h.kind === "ped" && !h.obj.ko && h.obj.state !== "down";
     applyHit(h, w.dmg, _d, true);
     if (h.kind === "wall" || h.kind === "ground") bulletHole(h, _d);
     if (k === 0) sfxImpact(h.kind, h.point);
-    if (h.kind === "ped" || h.kind === "veh" || h.kind === "traffic" || h.kind === "pheli") pl.hitMark = 0.12;
+    if (h.kind === "ped" || h.kind === "veh" || h.kind === "traffic" || h.kind === "pheli") pl.hitMark = Math.max(pl.hitMark, 0.12);
+    if (wasUp && (h.obj.ko || h.obj.hp <= 0)) { pl.hitMark = 0.3; pl.hitKill = 0.35; }   // took them down: the marker flashes red
   }
   shotsHeard(_o.x, _o.z, true);
   if (inv.mag <= 0 && inv.res > 0) pl.reloadT = w.reload;
+}
+// a spent case out of the ejection port, to the gun's right (stage 14.3: from the gun you can see)
+const _fd = new THREE.Vector3(), _fo = new THREE.Vector3(), _mz = new THREE.Vector3();
+export function ejectBrass(mag) {
+  const w = curW(), gm = gunModels[pl.wi], h = player.heading;
+  const rx = Math.cos(h), rz = -Math.sin(h);
+  if (gm && gm.visible && gunGroup.visible) {
+    gm.updateWorldMatrix(true, false);
+    gm.localToWorld(_mz.set(0, mag ? -0.02 : 0.02, mag ? -0.1 : 0.06));
+    ejectCasing(_mz.x, _mz.y, _mz.z, mag ? 0 : -rx, mag ? 0 : -rz, w.id === "shotgun", mag);
+  } else ejectCasing(player.pos.x - Math.sin(h) * 0.2 - rx * 0.2, player.pos.y + 1.35, player.pos.z - Math.cos(h) * 0.2 - rz * 0.2, -rx, -rz, w.id === "shotgun", mag);
 }
 // ---- an NPC (armed civilian or cop) firing at you
 export function npcFire(p, dmg, accuracy) {

@@ -12,7 +12,7 @@ import { camShake, fireRocket, set_camShake, set_warmFrames, simNow, warmFrames 
 import { liveHelis } from "./13-police-heli-hq.js";
 import { flash, overlayT } from "./14-law-loop.js";
 import { HELI_W, LOCK, WEAPONS, WI, _aimPt, _d, _o, _rh, addTracer, applyHit, bulletHole, canTarget, curW, findAuto, findLock, godOn, gunModels, hw, mouse, mouseLocked, muzzleFlash, pl, rayHit, raycaster, scoped, set_scoped, set_wheelHeli, shotsHeard, updateFx, wheelHeli, wheelVec } from "./18-combat-core.js";
-import { pickups, playerFire, updateMelee } from "./19-melee-npc.js";
+import { ejectBrass, pickups, playerFire, updateMelee } from "./19-melee-npc.js";
 import { riding } from "./25-passengers.js";
 import { set_raceLock } from "./26-race-core.js";
 import { bestTyre } from "./30-race-tyres.js";
@@ -179,7 +179,16 @@ export function updateCombat(dt) {
   const w = curW();
   const onFoot = session.mode === "foot";
   pl.cool -= dt; pl.aimT = Math.max(0, pl.aimT - dt); pl.comboT -= dt; pl.guardT -= dt;
-  pl.recoil *= Math.exp(-12 * dt); pl.hitMark = Math.max(0, pl.hitMark - dt);
+  pl.recoil *= Math.exp(-(w.rec || 12) * dt); pl.hitMark = Math.max(0, pl.hitMark - dt); pl.hitKill = Math.max(0, (pl.hitKill || 0) - dt);   // heavy guns settle slower
+  if (pl.ejectT > 0) { pl.ejectT -= dt; if (pl.ejectT <= 0 && !w.melee && onFoot) ejectBrass(false); }   // pump / bolt worked
+  // a reload starting: the empty mag drops out (the revolver dumps its cylinder) (stage 14.3)
+  const reloading = pl.reloadT > 0 && !w.melee;
+  if (reloading && !pl.reloadWas && onFoot) {
+    pl.reloadLen = pl.reloadT;
+    if (w.id === "revolver") for (let i = 0; i < 6; i++) ejectBrass(false);
+    else if (w.id !== "shotgun" && w.id !== "rpg") ejectBrass(true);
+  }
+  pl.reloadWas = reloading;
   pl.flash *= Math.exp(-2.2 * dt);
   pl.react = Math.max(0, pl.react - dt);
   pl.dodgeT = Math.max(0, pl.dodgeT - dt); pl.dodgeCD -= dt;

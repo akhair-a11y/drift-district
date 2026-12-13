@@ -5,6 +5,8 @@ import { camera, fastNow, hostFastReq, isGuest, net, netClockOff, online, remote
 import { rainOn, set_envBakeT, set_rainOn, set_tod, set_todErr, tod } from "./03-time-weather.js";
 import { buildEmergency, buildFromTraffic, buildHeli, buildOwnCar, car, disposeVehicle, vehicles } from "./04-vehicles.js";
 import { gaitAdvance, poseGait } from "./gait.js";
+import { aimGunHand, gripPoint, protract, supportHand } from "./gun-hold.js";
+const _pAim = new THREE.Vector3(), _pGrip = new THREE.Vector3();
 import { bendKnees, boxDist, makeHuman, player, session, vehTop } from "./05-player.js";
 import { inMatch, wrestlePeer } from "./38-wrestling.js";
 import { TTYPES, evalT, focusPos, pairHit, startRoad, startTurn, toFree, traffic } from "./07-traffic.js";
@@ -429,6 +431,15 @@ export function posePeer(p, s, dt, age) {
     for (const c of [...p.gun.children]) { p.gun.remove(c); c.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
     if (w.id !== "fists") p.gun.add(buildWeapon(w, gunMat, woodMat));
   }
+  // stage 14.3: a friend aiming holds the gun the way you do (barrel on the line they face, other hand on the grip)
+  const gm = p.gun.children[0], hw = s.a && gm && !s.tl && !s.tb && !s.rl ? 1 : 0;
+  p.holdW = (p.holdW || 0) + (hw - (p.holdW || 0)) * Math.min(1, dt * 14);
+  if (p.holdW > 0.01 && gm) {
+    _pAim.set(p.x + Math.sin(p.h) * 30, p.y + 1.3, p.z + Math.cos(p.h) * 30);
+    aimGunHand(r, p.gun, w, _pAim, 0, p.holdW);
+    protract(r, w.long ? p.holdW : 0);
+    supportHand(r, gripPoint(gm, w.id, _pGrip), p.holdW);
+  } else { p.gun.quaternion.identity(); protract(r, 0); }
 }
 
 export function init() {
