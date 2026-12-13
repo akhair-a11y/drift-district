@@ -39,7 +39,7 @@ const SHOP_ID = () => D.SIGN_ID_OF(pick(SHOPS));
 export const LANDMARKS = {
   "7,6": { label: "CENTRAL PLAZA", r: 0, build: () => D.plaza(addTree) },
   "6,7": { label: "HOTEL ALTAIR", lots: () => [[0, 7.5, INNER, 13.5, 0, (lot) => D.hotel(lot, { h: 58 })], [0, -7.5, INNER, 13.5, 2, (lot) => D.bank(lot)]] },
-  "5,8": { lots: () => [[7.5, 0, INNER, 13.5, 1, (lot) => D.parkingGarage(lot, { levels: 5 })], [-7.5, 0, INNER, 13.5, 3, (lot) => D.apartment(lot, { floors: 9, shop: D.SIGN_ID_OF("CAFE NINE") })]] },
+  "5,8": { label: "PARKING", r: 0, build: () => D.driveGarage() },   // drivable garage (stage 19.1)
   "8,6": { label: "CONSTRUCTION SITE", r: 1, build: () => D.construction() },
   "4,7": { label: "SUNDOWN MALL", r: 2, build: () => D.mall() },
   "5,4": { label: "AUTO MALL", r: 1, build: () => D.dealership() },

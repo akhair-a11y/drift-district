@@ -5,6 +5,7 @@
 // Colliders: one box per solid volume (rooftops stay walkable: a setback roof is its own collider height).
 import { addCollider, lastCollider } from "./01-city-layout.js";
 import { box, cbox, flat, sign, gable, cyl, disc, slab, worldRect, toWorld, SIGN_ID } from "./city-kit.js";
+import { addDeck } from "./decks.js";
 const wpt = (x, z) => toWorld(x, z);
 export { SIGN_ID };
 export const SIGN_ID_OF = (name) => SIGN_ID[name];
@@ -725,4 +726,123 @@ export function curbEdge(kind) {
     if (u < 0.16) bin(x); else if (u < 0.28) hydrant(x); else if (u < 0.42) planter(x); else if (u < 0.52) bench(x, -0.6, true);
     else if (u < 0.6) mailbox(x); else if (u < 0.67) newsBox(x); else if (u < 0.75) signPost(x); else if (u < 0.8) bikeRack(x);
   }
+}
+
+/* ---------------- drivable parking garage (stage 19.1): whole block, front = +z ----------------
+   Ground floor, levels 1 and 2, and a roof deck, 3.2 m apart. Three ramps climb in a zig-zag:
+   west strip 0 -> 1 (going back), east strip 1 -> 2 (going forward), west strip 2 -> roof (going back,
+   right above the first). Enter by the west opening in the front, leave by the east one (under the east ramp).
+   Floors and ramps are decks (decks.js), so cars, people and helicopters stand on them; rails, walls,
+   columns and parked cars are colliders that only span their own level (y0..h), so the floors above and
+   below stay open. */
+export const GARAGE = { LV: 3.2, levels: 3 };
+export function driveGarage() {
+  const S = LS, I = S - 0.3, LV = GARAGE.LV, TOP = 3 * LV, RZ = 8, WX = 8.1, W0 = WX - 0.15, W1 = WX + 0.15;
+  const conc = 0xb4b0a8, deckC = 0x8e8c88, rail = 0xc8c4bc, lvlCol = [0x2a6ab0, 0x2c8a5a, 0xd07a1e, 0xb8342c];
+  const toW = (x, z) => toWorld(x, z);
+  // physics: a deck from a local rect; a ramp rises from ya at local z = za to yb at the other end
+  const deckL = (x0, z0, x1, z1, ya, yb = ya, za = z0) => {
+    const [X0, Z0, X1, Z1] = worldRect(x0, z0, x1, z1);
+    if (ya === yb) return addDeck(X0, Z0, X1, Z1, ya);
+    const [sx, sz] = toW((x0 + x1) / 2, za), [ex, ez] = toW((x0 + x1) / 2, za === z0 ? z1 : z0);
+    const alongX = Math.abs(ex - sx) > Math.abs(ez - sz);
+    addDeck(X0, Z0, X1, Z1, ya, yb, alongX, alongX ? sx : sz);
+  };
+  const col = (x0, z0, x1, z1, y0, h) => {
+    const [X0, Z0, X1, Z1] = worldRect(x0, z0, x1, z1);
+    addCollider(X0, X1, Z0, Z1, h, Math.max(0.001, y0));
+    lastCollider.city = true;
+  };
+  const wall = (x0, z0, x1, z1, y0, y1, c = conc, o = {}) => { box("trim", x0, y0, z0, x1, y1, z1, c, { bottom: y0 > 0.01, ...o }); col(x0, z0, x1, z1, y0, y1); };
+  { const [X0, Z0, X1, Z1] = worldRect(-S, -S, S, S); BL.push({ x: (X0 + X1) / 2, z: (Z0 + Z1) / 2, w: X1 - X0, d: Z1 - Z0, h: TOP, zone: ZONE, kit: true }); }
+
+  // ground: asphalt apron in front, floor inside
+  flat("ground", -S, -S, S, S, 0.035, 0x4a4c52);
+  // floors (deck slabs): front band, back band, middle; the roof also covers the east strip
+  for (let L = 1; L <= 3; L++) {
+    const y = L * LV, pieces = [[-I, RZ, I, I], [-I, -I, I, -RZ], [-W0, -RZ, W0, RZ]];
+    if (L === 3) pieces.push([W1, -RZ, I, RZ]);
+    for (const [a, b, c, d] of pieces) { box("trim", a, y - 0.3, b, c, y, d, deckC, { bottom: true, topCol: deckC }); deckL(a, b, c, d, y); }
+  }
+  // ramps: 8 sloped planks each, following the deck's smoothstep profile
+  const ramp = (x0, x1, za, zb, ya, yb) => {
+    deckL(x0, Math.min(za, zb), x1, Math.max(za, zb), ya, yb, za);
+    const n = 8, sm = (t) => t * t * (3 - 2 * t);
+    for (let k = 0; k < n; k++) {
+      const t0 = k / n, t1 = (k + 1) / n;
+      slab("trim", (x0 + x1) / 2, ya + (yb - ya) * sm(t0), za + (zb - za) * t0, (x0 + x1) / 2, ya + (yb - ya) * sm(t1), za + (zb - za) * t1, x1 - x0, 0.3, deckC);
+    }
+  };
+  ramp(-I, -W1, RZ, -RZ, 0, LV);            // west: ground -> level 1
+  ramp(W1, I, -RZ, RZ, LV, 2 * LV);         // east: level 1 -> level 2
+  ramp(-I, -W1, RZ, -RZ, 2 * LV, TOP);      // west: level 2 -> roof (right over the first)
+
+  // shear walls between the ramps and the middle (full height, a level stripe on each floor)
+  for (const s of [-1, 1]) {
+    const [a, b] = s < 0 ? [-W1, -W0] : [W0, W1];
+    wall(a, -RZ, b, RZ, 0, TOP + 1.0, conc, { top: true });
+    for (let L = 0; L <= 3; L++) for (const f of [a - 0.02, b]) box("dtrim", f, L * LV + 0.55, -RZ + 0.4, f + 0.02, L * LV + 0.85, RZ - 0.4, lvlCol[L], { top: false, faces: f < a ? "w" : "e" });
+  }
+  // outer walls: ground wall, then a parapet band per level that also hides the slab edge
+  for (let L = 0; L <= 3; L++) {
+    const y0 = L === 0 ? 0 : L * LV - 0.3, y1 = L * LV + 1.0;
+    wall(-S, -S, S, -I, y0, y1);                          // back
+    wall(-S, -I, -I, I, y0, y1); wall(I, -I, S, I, y0, y1);   // sides
+    if (L === 0) wall(-W1, I, W1, S, 0, 1.0);             // front, between the openings
+    else wall(-S, I, S, S, y0, y1);
+  }
+  // the open slots between the bands: nobody drives or walks off the side (inside the walls)
+  for (let L = 0; L < 3; L++) {
+    const y0 = L * LV + 1.0, y1 = (L + 1) * LV - 0.3;
+    col(-S, -S, S, -I, y0, y1); col(-S, -I, -I, I, y0, y1); col(I, -I, S, I, y0, y1);
+    col(L === 0 ? -W1 : -S, I, L === 0 ? W1 : S, S, y0, y1);
+  }
+  // corner and edge columns between the bands
+  for (let L = 0; L < 3; L++) {
+    const y0 = L * LV + 1.0, y1 = (L + 1) * LV - 0.3;
+    for (const x of [-S + 0.25, -7.3, 0, 7.3, S - 0.25]) for (const z of [-S + 0.25, S - 0.25]) if (!(L === 0 && z > 0 && Math.abs(x) > W0)) box("trim", x - 0.25, y0, z - 0.25, x + 0.25, y1, z + 0.25, conc, { top: false, bottom: false });
+    for (const z of [-7.3, 0, 7.3]) for (const x of [-S + 0.25, S - 0.25]) box("trim", x - 0.25, y0, z - 0.25, x + 0.25, y1, z + 0.25, conc, { top: false, bottom: false });
+  }
+  // inner columns at the aisle edges
+  for (let L = 0; L < 3; L++) for (const x of [-2.9, 2.9]) for (const z of [-RZ, 0, RZ]) {
+    const y0 = L * LV, y1 = (L + 1) * LV - 0.3;
+    box("trim", x - 0.25, y0, z - 0.25, x + 0.25, y1, z + 0.25, conc, { top: false, bottom: false });
+    col(x - 0.25, z - 0.25, x + 0.25, z + 0.25, y0, y1);
+  }
+  // rails where a floor ends over a ramp (on the floor's edge, one level each)
+  const railAt = (x0, x1, zEdge, inward, y) => { const [z0, z1] = inward > 0 ? [zEdge, zEdge + 0.3] : [zEdge - 0.3, zEdge]; wall(x0, z0, x1, z1, y, y + 1.0, rail, { top: true }); box("dtrim", x0 + 0.05, y + 0.45, inward > 0 ? z0 - 0.02 : z1, x1 - 0.05, y + 0.6, inward > 0 ? z0 : z1 + 0.02, 0xe0b030, { top: false, faces: inward > 0 ? "s" : "n" }); };
+  railAt(-I, -W1, -RZ, -1, 0.01);           // ground, west: don't drive under the high end of the first ramp
+  railAt(-I, -W1, RZ, 1, LV);               // level 1 front, west and east
+  railAt(W1, I, RZ, 1, LV);
+  railAt(W1, I, -RZ, -1, 2 * LV);           // level 2 back, east and west
+  railAt(-I, -W1, -RZ, -1, 2 * LV);
+  railAt(-I, -W1, RZ, 1, TOP);              // roof front, west
+  // painted bays (two rows across the middle on every floor), aisle line, lights under every deck
+  for (let L = 0; L <= 3; L++) {
+    const y = L * LV + (L === 0 ? 0.045 : 0.012);
+    for (const s of [-1, 1]) {
+      for (let k = 0; k <= 6; k++) { const z = -7.8 + k * 2.6; flat("paint", s > 0 ? 3.2 : -W0 + 0.1, z - 0.06, s > 0 ? W0 - 0.1 : -3.2, z + 0.06, y, 0xf2efe6); }
+      flat("paint", s > 0 ? 3.1 : -3.3, -7.8, s > 0 ? 3.3 : -3.1, 7.8, y, 0xf2efe6);
+    }
+    for (let k = -3; k <= 3; k++) flat("paint", -0.07, k * 2.4 - 0.7, 0.07, k * 2.4 + 0.7, y, 0xe0b030);
+    if (L < 3) {
+      const yc = (L + 1) * LV - 0.32;
+      for (const x of [-5.4, 0, 5.4]) for (const z of [-11, -5.2, 0, 5.2, 11]) box("glow", x - 0.6, yc - 0.04, z - 0.15, x + 0.6, yc, z + 0.15, 0xfff4dc, { top: false, faces: "", bottom: true });
+      for (const z of [-5.2, 0, 5.2]) for (const x of [-11.2, 11.2]) if (!(x < 0 && L !== 0) && !(x > 0 && L === 2)) box("glow", x - 0.6, yc - 0.04, z - 0.15, x + 0.6, yc, z + 0.15, 0xfff4dc, { top: false, faces: "", bottom: true });
+    }
+  }
+  // parked cars in some bays (solid, on their own level)
+  const cols = [0x7c8896, 0x54606e, 0x8c6a5a, 0xd8d8d4, 0x1c1d22, 0x8a2a2a, 0x2a4a7a, 0xd0b030];
+  for (let L = 0; L <= 3; L++) for (const s of [-1, 1]) for (let k = 0; k < 6; k++) {
+    if (R() > (L === 3 ? 0.3 : 0.4)) continue;
+    const x = s * 5.45, z = -6.5 + k * 2.6, y = L * LV;
+    lotCar(x, z, true, pick(cols), "dtrim", y);
+    col(x - 2.15, z - 0.93, x + 2.15, z + 0.93, y + 0.01, y + 1.5);
+  }
+  // entrance (green, arrow pointing in) and exit (red, no-entry bar) panels over the openings, PARKING sign
+  const panel = (x, c) => { box("dtrim", x - 2.4, LV - 0.25, S, x + 2.4, LV + 0.85, S + 0.04, c, { faces: "n", top: false }); };
+  panel(-11.2, 0x1f8a3a); panel(11.2, 0xb8261e);
+  for (const [w, y] of [[0.3, 0.15], [1.2, -0.05], [0.8, -0.15], [0.4, -0.25]]) box("dtrim", -11.2 - w / 2, LV + 0.3 + y, S + 0.04, -11.2 + w / 2, LV + 0.3 + y + (w === 0.3 ? 0.45 : 0.1), S + 0.065, 0xffffff, { faces: "n", top: false });
+  box("dtrim", 11.2 - 1.3, LV + 0.2, S + 0.04, 11.2 + 1.3, LV + 0.45, S + 0.065, 0xffffff, { faces: "n", top: false });
+  sign("sign", SIGN_ID.PARKING, 0, 2 * LV + 0.05, S + 0.03, 7, 0.9);
 }

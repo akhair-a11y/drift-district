@@ -152,11 +152,11 @@ export function simVehicle(v, dt, inp) {
   v.pos.y += v.vy * dt;
 
   /* --- ground / ramps / air --- */
-  let gH = v.racing ? raceGround(v) : groundHeightAt(v.pos.x, v.pos.z);
+  let gH = v.racing ? raceGround(v) : groundHeightAt(v.pos.x, v.pos.z, v.pos.y);
   if (gH - v.pos.y > 1.1) {      // tall side/back of a ramp acts as a wall
     v.pos.x = prevX; v.pos.z = prevZ;
     v.vel.multiplyScalar(-0.25);
-    gH = groundHeightAt(v.pos.x, v.pos.z);
+    gH = groundHeightAt(v.pos.x, v.pos.z, v.pos.y);
   }
   const wasAir = v.airborne;
   const vyBefore = v.vy;
@@ -191,6 +191,7 @@ export function simVehicle(v, dt, inp) {
   for (const o of off > 0.05 ? [0, off, -off] : [0]) {
     _cp.set(v.pos.x + fwd.x * o, 0, v.pos.z + fwd.z * o);
     for (const c of nearColliders(_cp.x, _cp.z, R + 1)) {
+      if (c.y0 && (v.pos.y + 1.6 < c.y0 || v.pos.y > c.h - 0.15)) continue;   // a rail on another garage level
       const hitV = circlePush(_cp, v.vel, c, R, 0.35);
       if (hitV > 0) {
         v.vel.multiplyScalar(0.86);

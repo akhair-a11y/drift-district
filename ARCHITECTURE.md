@@ -34,6 +34,7 @@ its `import` lines list exactly what it uses from other files, and its `export l
 |---|---|---|---|
 | `00-scene.js` | 143 | renderer, scene, seeded random, sky dome, sun/moon lights | rebakeEnv |
 | `01-city-layout.js` | 268 | city grid constants (blocks, roads), districts/special blocks (zoneOf), colliders + spatial hash, ground, sidewalks, road paint, instanced pools | zoneOf, addCollider, nearColliders, circlePush, addBox, addBuilding, ghostBlock, addTree |
+| `decks.js` | — | floors above the ground (garage levels, ramps, later roofs): addDeck, deckAt (highest floor at or just below a height), ceilingAt (underside of the floor above); used by groundHeightAt when it is given a height | DECKS, addDeck, clearDecks, deckAt, ceilingAt, surfaceY |
 | `02-city-build.js` | 375 | ramps, buildings per district (district blocks come from `city-districts.js`), curbside parked props, lit windows, streetlights, traffic signals, boundary wall | wedgeGeo, addRamp, groundHeightAt, landHeightAt, lightState, updateSignals |
 | `03-time-weather.js` | 222 | time of day clock, sky colours, sun/moon, rain, night length, shadow light | sunDirAt, skyMix, updateRain, clampLight, updateEnvironment |
 | `04-vehicles.js` | 569 | handling table, vehicle builder, car body kit (shapes, paint, rims, plates), own car, helicopter, motorbike, emergency vehicles, headlights | mergeGeos, roundShape, extrudeSide, carShape, newVehicle, vBox, addDoor, addWheels, addLamps … |
@@ -109,6 +110,10 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 - `scripts/headless.mjs` boots the real game modules in Node (stub DOM + WebGL), for checks like these.
 
 ## Changelog
+
+### Dec 13, 2026 (stage 19.1: drivable parking garage)
+- Last good `main` before this: `6dcc29d`.
+- **Drivable garage on block 5,8** (`driveGarage` in `city-designs.js`): ground floor, two levels and a roof deck joined by three ramps, marked bays, columns, rails, ceiling lights, entrance and exit signs, parked cars. Floors are decks (`decks.js`); `groundHeightAt(x, z, y)` takes an optional height and returns the deck you are on. Colliders can have a height range (`addCollider(..., h, y0)`): vehicles, player, falls, peds and camera skip ones on another level. The camera stays under the ceiling. Gate `check:garage`. Details: `docs/handoff/stage-19.md`.
 
 ### Dec 13, 2026 (stage 14.4: falls and impact reactions)
 - Last good `main` before this: `2e0d969` (14.1 to 14.4 went live in one push).
@@ -313,5 +318,5 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Workflow
 
-- `npm run dev` / `npm run build`. Work goes on a branch first: pushing any branch except `main` runs every check and the build (`.github/workflows/checks.yml`) without deploying. Merge to `main` only when that passes; push to `main` deploys to Cloudflare (after `check:fit`, `check:rig`, `check:bail`, `check:dive`, `check:law`, `check:heli`, `check:cops`, `check:cars`, `check:waypoint`, `check:audio`, `check:chase`, `check:look`, `check:wrestle` and `check:city`, `check:entry` pass). Before a big change, note the last good `main` commit in the changelog so it can be restored (`git revert` or reset to it).
+- `npm run dev` / `npm run build`. Work goes on a branch first: pushing any branch except `main` runs every check and the build (`.github/workflows/checks.yml`) without deploying. Merge to `main` only when that passes; push to `main` deploys to Cloudflare (after `check:fit`, `check:rig`, `check:bail`, `check:dive`, `check:law`, `check:heli`, `check:cops`, `check:cars`, `check:waypoint`, `check:audio`, `check:chase`, `check:look`, `check:wrestle` and `check:city`, `check:garage`, `check:entry` pass). Before a big change, note the last good `main` commit in the changelog so it can be restored (`git revert` or reset to it).
 - Find where something lives: `grep -n "export function NAME\|export let.*\bNAME\b" src/game/*.js`.

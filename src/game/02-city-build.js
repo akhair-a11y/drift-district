@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { rnd, rr, scene } from "./00-scene.js";
 import { kitInit, kitFinish } from "./city-kit.js";
+import { clearDecks, deckAt } from "./decks.js";
 import { fillBlock, parkBlock, resetCityRng, stopLines } from "./city-districts.js";
 import { BLOCK, HALF, N, ROAD, _wc, _wm, addBox, addBuilding, addCollider, addTree, bMesh, bcen, ghostBlock, buildings, bx0, canopyMesh, lastCollider, nB, nRoof, nTree, nearColliders, nearCross, roadPos, roofMesh, set_nRoof, special, trunkMesh, unitBox, zoneOf } from "./01-city-layout.js";
 
@@ -30,8 +31,9 @@ export function addRamp(x, z, yaw, w, h, l) {
   scene.add(mesh);
   ramps.push({ x, z, yaw, w, h, l, cos: Math.cos(yaw), sin: Math.sin(yaw) });
 }
-export function groundHeightAt(x, z) {
-  let g = 0;
+// y (optional): your height, so decks above the ground (garage levels and ramps, decks.js) count too
+export function groundHeightAt(x, z, y) {
+  let g = y === undefined ? 0 : Math.max(0, deckAt(x, z, y));
   for (const r of ramps) {
     const dx = x - r.x, dz = z - r.z;
     if (dx * dx + dz * dz > 400) continue;
@@ -43,7 +45,7 @@ export function groundHeightAt(x, z) {
 }
 // highest roof (or ramp) under a point that isn't above you: rooftops are walkable and landable
 export function landHeightAt(x, z, y) {
-  let g = groundHeightAt(x, z);
+  let g = groundHeightAt(x, z, y);
   for (const c of nearColliders(x, z, 0.4))
     if (x >= c.x0 && x <= c.x1 && z >= c.z0 && z <= c.z1 && c.h <= y + 0.6 && c.h > g) g = c.h;
   return g;
@@ -70,6 +72,7 @@ export function init() {
   /* ---------------- ramps (wedges + analytic ground height) ---------------- */
   // ramp: entry edge at (x,z), rises toward local +z (rotated by yaw)
   ramps = [];
+  clearDecks();
   rampMat = new THREE.MeshStandardMaterial({
     color: 0x8d8274, roughness: 0.85, side: THREE.DoubleSide,
   });

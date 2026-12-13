@@ -22,8 +22,9 @@ export function zoneOf(bi, bj) {
   if (dc <= 3.5) return "midtown";
   return "suburb";
 }
-export function addCollider(x0, x1, z0, z1, h = 60) {
-  const c = { x0, x1, z0, z1, h, _s: 0 };
+// y0 > 0: the collider only spans y0..h (a rail on an upper garage level); 0 = from the ground up, as always
+export function addCollider(x0, x1, z0, z1, h = 60, y0 = 0) {
+  const c = { x0, x1, z0, z1, h, y0, _s: 0 };
   colliders.push(c);
   lastCollider = c;
   for (let gx = Math.floor(x0 / GRID); gx <= Math.floor(x1 / GRID); gx++)

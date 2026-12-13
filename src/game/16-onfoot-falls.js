@@ -144,7 +144,7 @@ export function updateAir(dt) {
     }
   }
   player.pos.x += a.vx * dt; player.pos.z += a.vz * dt; player.pos.y += a.vy * dt;
-  for (const c of nearColliders(player.pos.x, player.pos.z, 1)) if (c.h > player.pos.y + 0.3) circlePush(player.pos, null, c, 0.35, 0);
+  for (const c of nearColliders(player.pos.x, player.pos.z, 1)) if (c.h > player.pos.y + 0.3 && !(c.y0 > player.pos.y + 1.7)) circlePush(player.pos, null, c, 0.35, 0);
   if (a.jump) pushFromVehicles(player);
   player.pos.x = THREE.MathUtils.clamp(player.pos.x, -WALL, WALL);
   player.pos.z = THREE.MathUtils.clamp(player.pos.z, -WALL, WALL);

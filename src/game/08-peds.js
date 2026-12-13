@@ -269,7 +269,7 @@ export function updatePeds(dt, now) {
     p.react = Math.max(0, (p.react || 0) - dt);
     if (p.state !== "down") {
       p.pos.y = 0;
-      for (const c of nearColliders(p.pos.x, p.pos.z, 1.5)) circlePush(p.pos, null, c, 0.3, 0);
+      for (const c of nearColliders(p.pos.x, p.pos.z, 1.5)) if (!(c.y0 > 1.7)) circlePush(p.pos, null, c, 0.3, 0);
       p.pos.x = THREE.MathUtils.clamp(p.pos.x, -WALL, WALL);
       p.pos.z = THREE.MathUtils.clamp(p.pos.z, -WALL, WALL);
     }

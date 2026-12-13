@@ -1,0 +1,61 @@
+// Decks: drivable and walkable floors above the ground, such as the parking garage's levels and ramps.
+// A deck is an axis-aligned world rectangle whose surface is flat (ya === yb) or a ramp that climbs from ya at
+// one end to yb at the other along x or z. Ramps ease in and out (smoothstep), so a car rolls on and off them
+// without being thrown into the air at the top.
+// deckAt(x, z, y) is the highest surface you can stand on from height y (at most STEP above you): it feeds
+// groundHeightAt / landHeightAt in 02-city-build.js, so cars, people and helicopters all use it.
+// ceilingAt(x, z, y) is the underside of the lowest deck above you (the camera stays under it).
+export const DECKS = [];
+const GRID = 12, grid = new Map(), key = (gx, gz) => gx * 10007 + gz;
+export const STEP = 0.6;     // you step up at most this much onto a deck (ramps rise less than that per frame)
+export const SLAB = 0.3;     // deck thickness: the ceiling is this far under the surface of the deck above
+
+export function clearDecks() { DECKS.length = 0; grid.clear(); }
+
+// x0 < x1, z0 < z1 (world). Ramp: alongX says which axis it climbs along; from = the coordinate where the
+// surface is ya (it reaches yb at the other end).
+export function addDeck(x0, z0, x1, z1, ya, yb = ya, alongX = false, from = alongX ? x0 : z0) {
+  const to = alongX ? (from === x0 ? x1 : x0) : (from === z0 ? z1 : z0);
+  const d = { x0, z0, x1, z1, ya, yb, alongX, from, to, top: Math.max(ya, yb), low: Math.min(ya, yb) };
+  DECKS.push(d);
+  for (let gx = Math.floor(x0 / GRID); gx <= Math.floor(x1 / GRID); gx++)
+    for (let gz = Math.floor(z0 / GRID); gz <= Math.floor(z1 / GRID); gz++) {
+      const k = key(gx, gz);
+      if (!grid.has(k)) grid.set(k, []);
+      grid.get(k).push(d);
+    }
+  return d;
+}
+export function surfaceY(d, x, z) {
+  if (d.ya === d.yb) return d.ya;
+  let t = ((d.alongX ? x : z) - d.from) / (d.to - d.from);
+  t = t < 0 ? 0 : t > 1 ? 1 : t;
+  return d.ya + (d.yb - d.ya) * t * t * (3 - 2 * t);
+}
+const near = (x, z) => grid.get(key(Math.floor(x / GRID), Math.floor(z / GRID)));
+const inside = (d, x, z) => x >= d.x0 && x <= d.x1 && z >= d.z0 && z <= d.z1;
+
+// highest deck surface at (x, z) that is no more than STEP above y; -Infinity if none
+export function deckAt(x, z, y) {
+  const list = near(x, z);
+  if (!list) return -Infinity;
+  let g = -Infinity;
+  for (const d of list) {
+    if (d.low > y + STEP || !inside(d, x, z)) continue;
+    const s = surfaceY(d, x, z);
+    if (s <= y + STEP && s > g) g = s;
+  }
+  return g;
+}
+// underside of the lowest deck that is above y + STEP at (x, z); Infinity if open sky
+export function ceilingAt(x, z, y) {
+  const list = near(x, z);
+  if (!list) return Infinity;
+  let c = Infinity;
+  for (const d of list) {
+    if (d.top < y + STEP || !inside(d, x, z)) continue;
+    const s = surfaceY(d, x, z);
+    if (s > y + STEP && s - SLAB < c) c = s - SLAB;
+  }
+  return c;
+}

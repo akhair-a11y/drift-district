@@ -241,7 +241,7 @@ export function boxDist(px, pz, x, z, h, hw, hl) {
 export function pushWorld(ch, r) {
   ch.pos.x = THREE.MathUtils.clamp(ch.pos.x, -WALL, WALL);
   ch.pos.z = THREE.MathUtils.clamp(ch.pos.z, -WALL, WALL);
-  for (const c of nearColliders(ch.pos.x, ch.pos.z, 2)) if (c.h > ch.pos.y + 0.4) circlePush(ch.pos, null, c, r, 0);   // skip what you're standing on
+  for (const c of nearColliders(ch.pos.x, ch.pos.z, 2)) if (c.h > ch.pos.y + 0.4 && !(c.y0 > ch.pos.y + 1.7)) circlePush(ch.pos, null, c, r, 0);   // skip what you're standing on
 }
 export function vehTop(v) {   // roof height above the vehicle's base
   if (v.topH == null) {

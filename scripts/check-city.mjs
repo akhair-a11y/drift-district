@@ -94,7 +94,7 @@ for (const [what, opt] of [["coplanar faces", { tol: 0.004 }], ["walls under 1.2
     ["glass tower", () => D.glassTower(lot1, { h: 100 })], ["apartment", () => D.apartment(lot2, { floors: 7, shop: 1 })],
     ["storefront", () => D.storefront(lot2, { floors: 3, sign: 1 })], ["cafe", () => D.cafe(lot4)], ["convenience", () => D.convenience(lot4)],
     ["house", () => D.house(lot4)], ["modern house", () => D.modernHouse(lot4)], ["warehouse", () => D.warehouse(lot2, { h: 10, trailers: 2 })],
-    ["hotel", () => D.hotel(lot2, { h: 50 })], ["parking garage", () => D.parkingGarage(lot2)], ["bank", () => D.bank(lot2)],
+    ["hotel", () => D.hotel(lot2, { h: 50 })], ["parking garage", () => D.parkingGarage(lot2)], ["drivable garage", () => D.driveGarage()], ["bank", () => D.bank(lot2)],
     ["plaza", () => D.plaza(tree)], ["dealership", () => D.dealership()], ["mall", () => D.mall()], ["gas station", () => D.gasStation()],
     ["construction", () => D.construction()], ["mansion", () => D.mansion(tree)], ["courts park", () => D.courtsPark(tree)],
     ["freight yard", () => D.freightYard([0xb5442f, 0x2f6fb5])], ["park paths", () => D.parkPaths()],

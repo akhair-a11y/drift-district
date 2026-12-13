@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { ui } from "./ctx.js";
 import { camera, mount, net, skyDome } from "./00-scene.js";
 import { mountains, nearColliders } from "./01-city-layout.js";
+import { ceilingAt } from "./decks.js";
 import { car, set_car } from "./04-vehicles.js";
 import { player, session } from "./05-player.js";
 import { blendStart, camState, modeIdx, orbitAng, set_orbitAng } from "./06-skids-input.js";
@@ -187,12 +188,15 @@ export function stepCamera(dt, now) {
     const hx = fpos.x, hy = fpos.y + 1.5, hz = fpos.z;
     for (let t = 0.12; t <= 1.0001; t += 0.08) {
       const x = hx + (camState.pos.x - hx) * t, y = hy + (camState.pos.y - hy) * t, z = hz + (camState.pos.z - hz) * t;
-      if (nearColliders(x, z, 0.4).some((c) => x > c.x0 - 0.25 && x < c.x1 + 0.25 && z > c.z0 - 0.25 && z < c.z1 + 0.25 && c.h > y && c.h > 2)) {
+      if (nearColliders(x, z, 0.4).some((c) => x > c.x0 - 0.25 && x < c.x1 + 0.25 && z > c.z0 - 0.25 && z < c.z1 + 0.25 && c.h > y && c.h > 2 && !(c.y0 > y))) {
         const k = Math.max(0.08, t - 0.1);
         camState.pos.set(hx + (camState.pos.x - hx) * k, hy + (camState.pos.y - hy) * k, hz + (camState.pos.z - hz) * k);
         break;
       }
     }
+    // under a garage deck: the camera stays below the ceiling over you and over itself
+    const ceil = Math.min(ceilingAt(fpos.x, fpos.z, fpos.y), ceilingAt(camState.pos.x, camState.pos.z, fpos.y));
+    if (camState.pos.y > ceil - 0.3) camState.pos.y = Math.max(fpos.y + 0.6, ceil - 0.3);
   }
   camState.fov += (fovT - camState.fov) * (1 - Math.exp(-6 * dt));
   camera.position.copy(camState.pos);
