@@ -7,6 +7,7 @@ import { landHeightAt } from "./02-city-build.js";
 import { car } from "./04-vehicles.js";
 import { session } from "./05-player.js";
 import { flash } from "./14-law-loop.js";
+import { groundDecal } from "./ground-order.js";
 
 export const WP_COL = "#b36bff";   // route + marker colour (friends are pink, races gold)
 const TURN = 14;          // metres a turn "costs": prefer routes with fewer turns
@@ -192,7 +193,7 @@ function updateBeacon(x, z) {
     const g = new THREE.Group();
     const col = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 70, 16, 1, true), mat);
     col.position.y = 35;
-    const ring = new THREE.Mesh(new THREE.RingGeometry(2.2, 3, 32).rotateX(-Math.PI / 2), mat.clone());
+    const ring = new THREE.Mesh(new THREE.RingGeometry(2.2, 3, 32).rotateX(-Math.PI / 2), groundDecal(mat.clone(), 0.06));
     ring.position.y = 0.06;
     g.add(col, ring); g.userData = { col, ring };
     WP.beacon = g; scene.add(g);

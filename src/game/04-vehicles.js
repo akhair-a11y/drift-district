@@ -8,6 +8,7 @@ import { poolTex } from "./03-time-weather.js";
 import { TTYPES } from "./07-traffic.js";
 import { buildHeliModel, dressHeliDoor } from "./heli-model.js";
 import { bodyDetails, bodyForm, cabinGeo, creaseNormals, densify, glassForm, sculpt } from "./car-detail.js";
+import { groundDecal } from "./ground-order.js";
 
 // state owned by this file
 export let darkTrim, glassMat, boxMat, reflectList, signMat, headLampMat, tyreMat, hubMat;
@@ -603,7 +604,7 @@ export function init() {
   blobTex = (() => { const c = document.createElement("canvas"); c.width = 64; c.height = 128; const g = c.getContext("2d");
     for (let y = 0; y < 128; y++) for (let x = 0; x < 64; x++) { const dx = (x - 31.5) / 32, dy = (y - 63.5) / 64, r = Math.max(Math.abs(dx) ** 3 + Math.abs(dy) ** 3, 0); const a = Math.max(0, 1 - r) ** 1.6; g.fillStyle = `rgba(0,0,0,${a.toFixed(3)})`; g.fillRect(x, y, 1, 1); }
     return new THREE.CanvasTexture(c); })();
-  blobMat = new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, opacity: 0.62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+  blobMat = new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, opacity: 0.62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -8 });
   // a real tyre: rounded sidewalls (lathed), unit radius 1 / width 0.3 like the old cylinder
   tyreLathe = (R, Wd) => { const pr = [[0.6, -0.5], [0.86, -0.52], [0.95, -0.46], [1, -0.3], [1, 0.3], [0.95, 0.46], [0.86, 0.52], [0.6, 0.5]].map(([r, y]) => new THREE.Vector2(r * R, y * Wd)); return new THREE.LatheGeometry(pr, 28).rotateZ(Math.PI / 2); };
   // rims (unit radius 0.5 like the tyre, axle along x, width 1 = tyre width): a barrel with a bright lip, five
@@ -712,7 +713,7 @@ export function init() {
   HELIPADS = [{ x: 104, z: -122, h: 0, col: 0x1b2a4a }, { x: 104, z: -108, h: 0, col: 0xc8161c }];
   {   // heliports: a concrete apron with a pad and a little control tower
     const HCOLS = [0x2c8a5a, 0xf2c12e, 0x2a7bd4, 0x6a2a8a, 0xd8641e, 0xe6e6e3, 0x16171b, 0xb81d24];
-    const apron = new THREE.MeshStandardMaterial({ color: 0x6f6d68, roughness: 0.9 }), towerM = new THREE.MeshStandardMaterial({ color: 0xd8d4cc, roughness: 0.7 });
+    const apron = groundDecal(new THREE.MeshStandardMaterial({ color: 0x6f6d68, roughness: 0.9 }), 0.02), towerM = new THREE.MeshStandardMaterial({ color: 0xd8d4cc, roughness: 0.7 });
     const towerG = new THREE.MeshStandardMaterial({ color: 0x15202c, metalness: 0.6, roughness: 0.15 });
     let k = 0;
     for (const key of ["1,2", "12,7", "8,12", "2,9", "5,1", "13,10", "10,13", "0,5"]) {
@@ -732,7 +733,7 @@ export function init() {
     g.strokeStyle = "#ffd38a"; g.lineWidth = 10; g.beginPath(); g.arc(128, 128, 108, 0, Math.PI * 2); g.stroke();
     g.fillStyle = "#ffffff"; g.font = "bold 150px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("H", 128, 136);
     const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
-    const padMat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+    const padMat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -8 });
     for (const pad of HELIPADS) {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(9, 9).rotateX(-Math.PI / 2), padMat);
       m.position.set(pad.x, 0.03, pad.z); m.receiveShadow = true; scene.add(m);

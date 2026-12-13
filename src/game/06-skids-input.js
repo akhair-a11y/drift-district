@@ -7,6 +7,7 @@ import { returnToTraffic } from "./09-carjack.js";
 import { repairVehicle } from "./10-damage-explosions.js";
 import { heliToPad } from "./16-onfoot-falls.js";
 import { GARAGE } from "./17-garage-style.js";
+import { groundDecal } from "./ground-order.js";
 
 // state owned by this file
 export let SKID, skGeo, skMat, skMesh, skHead, _e, _skP, keys;
@@ -69,6 +70,7 @@ export function init() {
   skMat = new THREE.MeshBasicMaterial({
     color: 0x101218, transparent: true, opacity: 0.5, depthWrite: false,
   });
+  groundDecal(skMat, 0.03);   // marks lie 3 cm up: drawn above the road under them (no flicker)
   skMesh = new THREE.InstancedMesh(skGeo, skMat, SKID);
   skMesh.frustumCulled = false;
   skMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);

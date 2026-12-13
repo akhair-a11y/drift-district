@@ -11,6 +11,7 @@ import { law } from "./11-wanted.js";
 import { flash } from "./14-law-loop.js";
 import { mouse, set_unlockQuiet } from "./18-combat-core.js";
 import { buildAyanInterior, buildBlondeInterior } from "./interiors.js";
+import { groundDecal } from "./ground-order.js";
 
 // state owned by this file
 export let GARAGE, garage, STYLE, inStyle, nearStyleRing, styleOpen, PAINTS, RIMS;
@@ -99,12 +100,12 @@ export function init() {
     sign.rotation.y = Math.PI / 2;
     scene.add(sign);
     const ring = new THREE.Mesh(new THREE.RingGeometry(3.0, 3.5, 40).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: 0x2ee6d0, transparent: true, opacity: 0.8 }));
+      groundDecal(new THREE.MeshBasicMaterial({ color: 0x2ee6d0, transparent: true, opacity: 0.8 }), 0.06));
     ring.position.set(GARAGE.x, 0.06, GARAGE.z);
     scene.add(ring);
     GARAGE.ring = ring;
     // storage bays with painted lines
-    const lineMat = new THREE.MeshBasicMaterial({ color: 0xe9e2cf, transparent: true, opacity: 0.7 });
+    const lineMat = groundDecal(new THREE.MeshBasicMaterial({ color: 0xe9e2cf, transparent: true, opacity: 0.7 }), 0.04);
     for (let k = 0; k <= 4; k++) {
       const l = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 0.15).rotateX(-Math.PI / 2), lineMat);
       l.position.set(-35, 0.04, -129.5 + k * 7);
@@ -130,7 +131,7 @@ export function init() {
     const railX = W / 2 - 1.1, rails = [-1, 1].map((sx) => ({ x: X + sx * railX, z0: Z - (D - 4) / 2, z1: Z + (D - 4) / 2 }));
     buildBlondeInterior(scene, addCollider, { x0: X - W / 2, x1: X + W / 2, z0: Z - D / 2, z1: Z + D / 2, H, t: 0.2, rx: X, rz: Z - 1, door, rails });
     // the changing spot
-    const ring = new THREE.Mesh(new THREE.RingGeometry(1.3, 1.6, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xe7a8ff, transparent: true, opacity: 0.85 }));
+    const ring = new THREE.Mesh(new THREE.RingGeometry(1.3, 1.6, 40).rotateX(-Math.PI / 2), groundDecal(new THREE.MeshBasicMaterial({ color: 0xe7a8ff, transparent: true, opacity: 0.85 }), 0.05));
     ring.position.set(X, 0.05, Z - 1); scene.add(ring); STYLE.ring = ring; STYLE.rz = Z - 1;
     // sign over the doorway
     const cv = document.createElement("canvas"); cv.width = 1024; cv.height = 192;

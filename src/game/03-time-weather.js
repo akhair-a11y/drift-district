@@ -7,6 +7,7 @@ import { beacon, headMesh, lampPts, wMat } from "./02-city-build.js";
 import { cityLights } from "./city-kit.js";
 import { car, coneMat, headLampMat, headRig } from "./04-vehicles.js";
 import { session, spawnP } from "./05-player.js";
+import { groundDecal } from "./ground-order.js";
 
 // state owned by this file
 export let tod, todErr, timeFast, rainOn, wet, lightsOn, nightF, SET;
@@ -198,6 +199,7 @@ export function init() {
   poolMat = new THREE.MeshBasicMaterial({
     map: poolTex, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false,
   });
+  groundDecal(poolMat, 0.045);   // lies 0.045 m up: drawn above the ground layers under it (no flicker)
   poolMesh = new THREE.InstancedMesh(
     new THREE.PlaneGeometry(13, 13).rotateX(-Math.PI / 2), poolMat, lampPts.length);
   lampPts.forEach(([x, z], i) => { _wm.makeTranslation(x, 0.045, z); poolMesh.setMatrixAt(i, _wm); });

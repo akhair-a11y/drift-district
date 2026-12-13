@@ -13,6 +13,7 @@ import { flash, overlayT } from "./14-law-loop.js";
 import { rayBox } from "./18-combat-core.js";
 import { npcFire } from "./19-melee-npc.js";
 import { buildHeliModel, heliRotorFx } from "./heli-model.js";
+import { groundDecal } from "./ground-order.js";
 
 // state owned by this file
 export let heli, helis, heliStartT, heliNextT, _down, _hq, RESPRAY, PD, PRECINCT, STATIONS, SPRAY_COLS;
@@ -251,9 +252,9 @@ export function buildStation(PD, BW = 30) {   // a station block: building with 
     PD.lamps.push({ m, c });
   }
   // lot: dark asphalt, parking lines, a flag
-  const lot = new THREE.Mesh(new THREE.PlaneGeometry(BLOCK, 18).rotateX(-Math.PI / 2), std(0x2a2c33, 0.9));
+  const lot = new THREE.Mesh(new THREE.PlaneGeometry(BLOCK, 18).rotateX(-Math.PI / 2), groundDecal(std(0x2a2c33, 0.9), 0.025));
   lot.position.set(X, 0.025, PD.front + 9); lot.receiveShadow = true; scene.add(lot);
-  const lineM = new THREE.MeshBasicMaterial({ color: 0xdfe2e8 });
+  const lineM = groundDecal(new THREE.MeshBasicMaterial({ color: 0xdfe2e8 }), 0.035);
   for (let i = 0; i < 9; i++) for (const zz of [PD.front + 13]) put(new THREE.PlaneGeometry(0.12, 4.6).rotateX(-Math.PI / 2), lineM, X - 16 + i * 4, 0.035, zz, false);
   put(new THREE.CylinderGeometry(0.08, 0.1, 12, 8), std(0xcfd3db, 0.3, 0.8), X + 15.5, 6, PD.front + 2);
   addCollider(X + 15.3, X + 15.7, PD.front + 1.8, PD.front + 2.2, 12);
@@ -340,7 +341,7 @@ export function init() {
       scene.add(sign);
     }
     const ring = new THREE.Mesh(new THREE.RingGeometry(3.6, 4.2, 40).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: 0xff4fd8, transparent: true, opacity: 0.75 }));
+      groundDecal(new THREE.MeshBasicMaterial({ color: 0xff4fd8, transparent: true, opacity: 0.75 }), 0.05));
     ring.position.set(RESPRAY.x, 0.05, RESPRAY.z);
     scene.add(ring);
     RESPRAY.ring = ring;

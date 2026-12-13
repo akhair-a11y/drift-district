@@ -9,6 +9,7 @@
 // Shapes are added in world metres with an optional local frame (origin + quarter turn), so a design can be
 // written facing one street and turned to face any other.
 import * as THREE from "three";
+import { groundBias } from "./ground-order.js";
 
 export let cityMeshes = [];           // every merged mesh (for tests and stats)
 export let cityStats = null;
@@ -203,6 +204,13 @@ function surfMaterial() {
   m.customProgramCacheKey = () => "city-surf";
   return m;
 }
+/* ---- ground flicker fix: layered ground draws in order of height, at any distance ----
+   Lot floors, paths, yards, pools and markings are flats a few millimetres apart (0.035, 0.04, 0.045 ... m). Far away
+   the depth buffer can't tell 5 mm apart, so from up high they flickered through each other. Here every ground-level
+   flat (below GB_TOP) is drawn nearer the camera by a fixed number of depth steps per 5 mm of height, so the higher
+   one always wins, the same at 5 m or 500 m (like polygonOffset, but per height). The shift is a few depth steps:
+   well under a millimetre up close. check:flicker checks the order with groundBiasUnits. */
+export { GB_BASE, GB_STEP, GB_UNITS, GB_TOP, groundBiasUnits } from "./ground-order.js";
 // name -> { mat, shadow, detail, uv }
 let LAYERS = {};
 export function kitInit(half) {
@@ -214,8 +222,8 @@ export function kitInit(half) {
     // one material for every untextured solid: trim, metal and glass differ per vertex (the "surf" attribute:
     // roughness, metalness, night glow), so they draw in one call per chunk
     solid: surfMaterial(),
-    ground: new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.97, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
-    paint: new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, transparent: true, opacity: 0.8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+    ground: groundBias(new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.97, metalness: 0, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -4 })),
+    paint: groundBias(new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, transparent: true, opacity: 0.8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 })),
     sign: new THREE.MeshBasicMaterial({ color: 0xffffff, map: signAtlas(), vertexColors: true }),   // signs + lamps
   };
   LAYERS = {};

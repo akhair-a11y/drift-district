@@ -158,10 +158,19 @@ export function init() {
   // circle-vs-AABB pushout; returns closing speed into the wall (0 if none)
   _cnx = 0, _cnz = 0;
   /* ---------------- ground: dusty outskirts + asphalt city ---------------- */
-  ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(2600, 2600).rotateX(-Math.PI / 2),
-    new THREE.MeshStandardMaterial({ color: 0x6a5853, roughness: 1 })
-  );
+  // the outskirts ground is a ring round the city: under the city it would lie 5 mm below the asphalt, and from up
+  // high (helicopter, skydive, rooftops) the two flickered through each other. Ground layers inside the city draw
+  // in a fixed order with polygonOffset (asphalt, then sidewalks, then the city's lot floors, then paint), so they
+  // never tie in the depth buffer at any distance; check:flicker keeps it that way.
+  {
+    const sh = new THREE.Shape([new THREE.Vector2(-1300, -1300), new THREE.Vector2(1300, -1300), new THREE.Vector2(1300, 1300), new THREE.Vector2(-1300, 1300)]);
+    sh.holes.push(new THREE.Path([new THREE.Vector2(-HALF, -HALF), new THREE.Vector2(-HALF, HALF), new THREE.Vector2(HALF, HALF), new THREE.Vector2(HALF, -HALF)]));
+    ground = new THREE.Mesh(
+      new THREE.ShapeGeometry(sh).rotateX(-Math.PI / 2),
+      new THREE.MeshStandardMaterial({ color: 0x6a5853, roughness: 1 })
+    );
+    ground.userData.groundLayer = "outskirts";
+  }
   ground.receiveShadow = true;
   scene.add(ground);
   asphalt = new THREE.Mesh(
@@ -169,6 +178,7 @@ export function init() {
     new THREE.MeshStandardMaterial({ color: 0x3b3e50, roughness: 1 })
   );
   asphalt.position.y = 0.005;
+  asphalt.userData.groundLayer = "asphalt";
   asphalt.receiveShadow = true;
   scene.add(asphalt);
   // distant mountain silhouettes (follow the camera so they read as horizon)
@@ -194,10 +204,11 @@ export function init() {
     industrial: 0x55575c, suburb: 0x6a6d74, spire: 0x6d6f7c, respray: 0x5d5a66, garage: 0x55525e,
   };
   sideGeo = new THREE.PlaneGeometry(BLOCK, BLOCK).rotateX(-Math.PI / 2);
-  sideMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 });
+  sideMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
   sideMesh = new THREE.InstancedMesh(sideGeo, sideMat, N * N);
   sideMesh.receiveShadow = true;
   sideMesh.frustumCulled = false;
+  sideMesh.userData.groundLayer = "sidewalk";
   {
     const m = new THREE.Matrix4();
     const c = new THREE.Color();
@@ -215,13 +226,15 @@ export function init() {
   scene.add(sideMesh);
   /* ---------------- road paint: lane dashes + zebra crossings ---------------- */
   nearCross = (v, pad) => roadPos.some((r) => Math.abs(v - r) < ROAD / 2 + pad);
-  paintMat = new THREE.MeshBasicMaterial({ color: 0xe9e2cf, transparent: true, opacity: 0.75 });
+  paintMat = new THREE.MeshBasicMaterial({ color: 0xe9e2cf, transparent: true, opacity: 0.75, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
   dashGeo = new THREE.PlaneGeometry(0.35, 2.6).rotateX(-Math.PI / 2);
   dashMesh = new THREE.InstancedMesh(dashGeo, paintMat, 4800);
   dashMesh.frustumCulled = false;
+  dashMesh.userData.groundLayer = "road paint";
   zebraGeo = new THREE.PlaneGeometry(0.55, 2.6).rotateX(-Math.PI / 2);
   zebraMesh = new THREE.InstancedMesh(zebraGeo, paintMat, 8400);
   zebraMesh.frustumCulled = false;
+  zebraMesh.userData.groundLayer = "road paint";
   {
     const m = new THREE.Matrix4();
     const qz = new THREE.Quaternion();

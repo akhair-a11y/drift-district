@@ -5,6 +5,7 @@ import { addCollider } from "./01-city-layout.js";
 import { spawnP, vLocalToWorld } from "./05-player.js";
 import { rr2 } from "./07-traffic.js";
 import { buildRaceInterior } from "./interiors.js";
+import { groundDecal } from "./ground-order.js";
 
 // state owned by this file
 export let RHQ, RACE, race, raceHint, raceCam, raceInviteSeen, raceBest, raceLock;
@@ -136,7 +137,7 @@ export function init() {
       new THREE.MeshBasicMaterial({ map: ringTex, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false, toneMapped: false }));
     ringWall.position.set(RACE.ring.x, 0.65, RACE.ring.z);
     ringFloor = new THREE.Mesh(new THREE.RingGeometry(RACE.ringR - 0.45, RACE.ringR, 48),
-      new THREE.MeshBasicMaterial({ color: 0xffd34d, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false, toneMapped: false }));
+      groundDecal(new THREE.MeshBasicMaterial({ color: 0xffd34d, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false, toneMapped: false }), 0.06));
     ringFloor.rotation.x = -Math.PI / 2; ringFloor.position.set(RACE.ring.x, 0.06, RACE.ring.z);
     ringSign = textSprite(["STREET RACE", "stop on the pad · ENTER"], 7, 1.75, "#ffd34d");
     ringSign.position.set(RACE.ring.x, 3.6, RACE.ring.z);

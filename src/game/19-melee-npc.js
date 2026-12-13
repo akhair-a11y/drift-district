@@ -19,6 +19,7 @@ import { riding } from "./25-passengers.js";
 import { sfxDryFire, sfxImpact, sfxPunch } from "./37-audio.js";
 import { STANCE, stanceAimY, stanceDrop } from "./stance.js";
 import { AIR, ONE_HAND, airHop, skydive } from "./handed.js";
+import { groundDecal } from "./ground-order.js";
 
 // state owned by this file
 export let pickups;
@@ -490,7 +491,7 @@ export function init() {
         g.add(m);
       }
       const ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.62, 28).rotateX(-Math.PI / 2),
-        new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false }));
+        groundDecal(new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false }), 0.1));
       ring.position.y = -0.85;
       g.add(ring);
       g.position.set(p.x, 0.95, p.z);

@@ -5,6 +5,7 @@
 // the shop camera's orbit clear; check:interiors proves it.
 import * as THREE from "three";
 import { cnv, toTex, grain, rrect, pool, hexPath, std, glow, indoor, M, makeRoom, tyreGeo, toolCabinet, palette, palUV } from "./interior-kit.js";
+import { groundDecal } from "./ground-order.js";
 
 const TAU = Math.PI * 2;
 
@@ -23,6 +24,7 @@ function paintedFloor(room, x0, x1, z0, z1, px, draw, lit, o = {}) {
     roughness: o.rough ?? 0.22, metalness: o.metal ?? 0.2, envMapIntensity: o.env ?? 0.45,
   });
   mat.name = "int-floor-" + room.name;
+  groundDecal(mat, 0.04);   // the floor lies 4 cm up: drawn above the ground layers under it (no flicker)
   room.flat(mat, w, d, (x0 + x1) / 2, 0.04, (z0 + z1) / 2, false, 0, "floor");
 }
 // soft dark edge along a wall (fake ambient occlusion) in floor canvas space

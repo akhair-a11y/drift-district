@@ -7,6 +7,7 @@ import { clearProps, buildProps } from "./street-props.js";
 import { clearLifts } from "./lifts.js";
 import { fillBlock, parkBlock, resetCityRng, stopLines } from "./city-districts.js";
 import { BLOCK, HALF, N, ROAD, _wc, _wm, addBox, addBuilding, addCollider, addTree, bMesh, bcen, ghostBlock, buildings, bx0, canopyMesh, lastCollider, nB, nRoof, nTree, nearColliders, nearCross, roadPos, roofMesh, set_nRoof, special, trunkMesh, unitBox, zoneOf } from "./01-city-layout.js";
+import { groundDecal } from "./ground-order.js";
 
 // state owned by this file
 export let ramps, rampMat, PAL, ROOFS, CONTAINERS, pick, props, beacon;
@@ -94,7 +95,7 @@ export function init() {
   plazaRing = (cx, cz) => {
     const ring = new THREE.Mesh(
       new THREE.RingGeometry(6.2, 6.8, 48).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: 0xe0b264, transparent: true, opacity: 0.5 })
+      groundDecal(new THREE.MeshBasicMaterial({ color: 0xe0b264, transparent: true, opacity: 0.5 }), 0.04)
     );
     ring.position.set(cx, 0.04, cz);
     scene.add(ring);
@@ -131,7 +132,7 @@ export function init() {
       } else if (zone === "park") {
         const pond = new THREE.Mesh(
           new THREE.CircleGeometry(rr(4.5, 6.5), 28).rotateX(-Math.PI / 2),
-          new THREE.MeshStandardMaterial({ color: 0x3d6f8f, roughness: 0.1, metalness: 0.4 }));
+          groundDecal(new THREE.MeshStandardMaterial({ color: 0x3d6f8f, roughness: 0.1, metalness: 0.4 }), 0.035));
         pond.position.set(cx + rr(-3, 3), 0.035, cz + rr(-3, 3));
         scene.add(pond);
         for (let t = 0; t < 16; t++) {

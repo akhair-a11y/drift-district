@@ -4,6 +4,7 @@ import { ui } from "./ctx.js";
 import { camera, mount, net, skyDome } from "./00-scene.js";
 import { mountains, nearColliders } from "./01-city-layout.js";
 import { ceilingAt } from "./decks.js";
+import { updateNear } from "./cam-near.js";
 import { car, set_car } from "./04-vehicles.js";
 import { player, session, vehTop } from "./05-player.js";
 import { blendStart, camState, modeIdx, orbitAng, set_orbitAng } from "./06-skids-input.js";
@@ -297,6 +298,8 @@ export function stepCamera(dt, now) {
   skyDome.position.copy(camera.position);
   mountains.position.set(camera.position.x, 0, camera.position.z);
   camera.fov = scoped ? camState.fov : camState.fov + ui.cfgRef.current.fov;
+  // near plane rises with height (and stays short near anything close), so the ground doesn't flicker from up high (cam-near.js)
+  updateNear(camera, camera.position, fpos, modeIdx === 1 || scoped || freeCam.on, dt);
   camera.updateProjectionMatrix();
   // first person / scope: hide your own head (and your whole body behind the scope)
   player.rig.headG.visible = !(fpSeat || (onFoot && (modeIdx === 1 || scoped) && !raceCam));
