@@ -65,14 +65,10 @@ export function updateLaw(dt) {
   // witness reports arrive a few seconds after the crime
   for (let i = law.reports.length - 1; i >= 0; i--)
     if (simNow >= law.reports[i].t) { const r = law.reports.splice(i, 1)[0]; if (Math.random() < REPORT_CHANCE) addHeat(r.h); }
+  // with the cheat on, the game gets harder: once you're wanted the stars never fade or clear (dying or getting busted still resets them)
   const god = godOn();
-  if (god && law.stars > 0) {   // with the code on, stars melt away: one every 2.5 s even in a chase, all gone 2 s after you're out of sight
-    law.godT = (law.godT || 0) + dt;
-    if (law.godT > 2.5) { law.godT = 0; law.stars--; law.heat = STAR_HEAT[law.stars]; if (!law.stars) law.reports.length = 0; }
-    if (!law.godSeen && simNow - law.godLastSeen > 2) { law.stars = 0; law.heat = 0; law.reports.length = 0; }
-  } else law.godT = 0;
   // heat cools off; while wanted it can't drop below your current stars (lose the cops to clear them)
-  law.heat = Math.max(STAR_HEAT[law.stars], law.heat - dt * (god ? 12 : law.stars ? 2 : 1.5));
+  law.heat = Math.max(STAR_HEAT[law.stars], law.heat - dt * (law.stars ? 2 : 1.5));
   // keep the right number of units on you
   const units = vehicles.filter((v) => v.kind === "police" && v.ai && v.ai.active && !v.ai.deployed && !v.wreck);
   law.spawnT -= dt;
@@ -97,12 +93,10 @@ export function updateLaw(dt) {
   if (law.stars > 0) {
     for (const v of units) if (v.ai.los && v.pos.distanceTo(focusPos) < 72) { law.seen = true; break; }
     if (!law.seen) for (const p of peds) if (p.cop && p.state === "cop" && p.pos.distanceTo(focusPos) < 30) { law.seen = true; break; }
-    law.godSeen = law.seen;   // with the code on, the helicopter alone can't keep you wanted
-    if (law.godSeen) law.godLastSeen = simNow;
     if (heli.on && !heli.leaving && heli.pos.distanceTo(focusPos) < 110) law.seen = true;
     if (law.seen) { law.lastSeen = simNow; law.hideMsg = false; }
-    else if (!law.hideMsg && simNow - law.lastSeen > 1.5) { law.hideMsg = true; flash("OUT OF SIGHT — STAY HIDDEN", "#ffd38a", 1.6); }
-    if (!law.seen && simNow - law.lastSeen > 5 + law.stars * 2.5) {
+    else if (!god && !law.hideMsg && simNow - law.lastSeen > 1.5) { law.hideMsg = true; flash("OUT OF SIGHT — STAY HIDDEN", "#ffd38a", 1.6); }
+    if (!god && !law.seen && simNow - law.lastSeen > 5 + law.stars * 2.5) {
       law.stars = 0; law.heat = 0;
       flash("EVADED", "#9fe870", 2);
     }
@@ -120,13 +114,13 @@ export function updateLaw(dt) {
       let col = SPRAY_COLS[Math.floor(Math.random() * SPRAY_COLS.length)];
       if (col === car.col) col = SPRAY_COLS[(SPRAY_COLS.indexOf(col) + 1) % SPRAY_COLS.length];
       repairVehicle(car, car === ownCar ? car.col : col);   // your own car keeps its teal
-      law.stars = 0; law.reports.length = 0;
+      if (!god) { law.stars = 0; law.reports.length = 0; }   // cheat on: a respray doesn't shake them
       law.sprayCD = 10;
       if (ui.fadeRef.current) {
         ui.fadeRef.current.style.transition = "none"; ui.fadeRef.current.style.opacity = "1";
         requestAnimationFrame(() => { if (ui.fadeRef.current) { ui.fadeRef.current.style.transition = "opacity 0.9s"; ui.fadeRef.current.style.opacity = "0"; } });
       }
-      flash("RESPRAYED · REPAIRED · HEAT GONE", "#ff8be6", 2.4);
+      flash(god && law.stars ? "RESPRAYED · REPAIRED" : "RESPRAYED · REPAIRED · HEAT GONE", "#ff8be6", 2.4);
     }
   }
   if (ui.msgRef.current && simNow > msgHideAt) ui.msgRef.current.style.opacity = "0";

@@ -83,10 +83,14 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 - Seats are not placed by hand. `doorSeat(v, door)` (driver) and `seatLocal(v, k)` in `25-passengers.js` (passengers) go through `seat-fit.js`, which tests the seated person against the vehicle's real meshes and reclines, lowers or slides the seat, and picks a leg angle, until everything is inside. Renderers apply the result (`seatRec`, `seatLeg`) in `35b-step-people.js`, `08-peds.js` and `31-online-sync.js`.
 - The probes in `seat-fit.js` cover every hair style, hat, beard and the shades from `makeHuman` (`05-player.js`). **If you add a bigger look, add its shape to `PROBES`.** If you change the seated pose (arm, leg or head angles), change `seat-fit.js` to match.
 - A back seat nobody can fit in is simply not offered (`rideSeats`). Driver seats must always fit.
-- **Before pushing a new or changed vehicle, character look or seated pose, run `npm run check:fit`, `npm run check:rig`, `npm run check:bail` and `npm run check:dive`.** (`check:bail` also covers bailing out at speed and the passenger-side slide; `check:dive` covers skydiving speeds, the auto parachute and landings.) All of them run before every deploy, and a failure stops the deploy. `check:fit` tests every seat of every vehicle with the probes; `check:rig` puts the real character in every car through the door animation with each big look and checks every vertex. If one fails, make the cabin bigger (roof height, floor, wheel tubs), don't hide the check.
+- **Before pushing a new or changed vehicle, character look or seated pose, run `npm run check:fit`, `npm run check:rig`, `npm run check:bail`, `npm run check:dive` and `npm run check:law`.** (`check:bail` also covers bailing out at speed and the passenger-side slide; `check:dive` covers skydiving speeds, the auto parachute and landings.) All of them run before every deploy, and a failure stops the deploy. `check:fit` tests every seat of every vehicle with the probes; `check:rig` puts the real character in every car through the door animation with each big look and checks every vertex. If one fails, make the cabin bigger (roof height, floor, wheel tubs), don't hide the check.
 - `scripts/headless.mjs` boots the real game modules in Node (stub DOM + WebGL), for checks like these.
 
 ## Changelog
+
+### Dec 13, 2026 (cheat wanted-level fix)
+- **Wanted level with the cheat on is now harder, not easier** (this replaces the earlier "stars melt away" change below, which was the opposite of what was asked). With the cheat on, stars never fade or clear: losing the police, waiting it out and the respray shop all leave them in place. Crimes count in full. Dying or getting busted still resets them, and turning the cheat off brings normal fading back. (`11-wanted.js`, `14-law-loop.js`)
+- New check `npm run check:law` (also a deploy gate): stars stay for 60 s out of sight with the cheat on, dying resets them, and they clear normally with the cheat off.
 
 ### Dec 13, 2026 (stage 2: skydiving and diving)
 - **Freefall is real physics now**: gravity against air drag that depends on how you hold your body, so you speed up and settle at a terminal speed. Belly to earth ~187 km/h; hold back to flare out (~144 km/h); hold SHIFT to dive head-down (~300 km/h); SHIFT + forward to track, a head-low dive where your body flies forward like a wing (about 180 km/h down and 180 km/h forward, roughly a 1:1 glide). Left/right steer on your belly and turn you while tracking. The body turns about the hips with matching arms and legs (spread, swept back, tight). (`16-onfoot-falls.js` updateAir / poseAir / airLimbs / hipPivot)
@@ -102,7 +106,7 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 - New check `npm run check:bail` (also a deploy gate): bails at 30 to 140 km/h, a bail straight into a wall, a bike crash, and getting in from the passenger side of every car with three big hair styles, checking every body vertex stays inside the car on every frame of the slide. `check:rig` no longer fails at random (police could arrive mid-test after a cruiser entry).
 
 ### Dec 13, 2026
-- **Wanted level with the cheat on**: stars now melt away, one every 2.5 s even in a chase, and all of them 2 s after the police lose sight of you (the helicopter alone doesn't count). Crimes add only 30% heat while it's on. (`11-wanted.js`, `14-law-loop.js`)
+- **Wanted level with the cheat on** (replaced, see the cheat wanted-level fix above): stars now melt away, one every 2.5 s even in a chase, and all of them 2 s after the police lose sight of you (the helicopter alone doesn't count). Crimes add only 30% heat while it's on. (`11-wanted.js`, `14-law-loop.js`)
 - **Police more lenient without the cheat**: one star now takes about 3 crimes in front of the police or 5 to 7 unseen (`STAR_HEAT[1]` 30 → 60; witness reports 70% likely, 4 to 8 s later; unwanted heat cools at 1.5/s). The first unit takes 7 s to roll out (`DISPATCH_DELAY`), and units arrive every 4 to 8 s (was 2.5 to 5).
 - **Style studio renamed FEEL BLONDE** everywhere it's shown (menu, city sign, map, zone name).
 - **Stronger brakes**: more braking force, no lurch into reverse when the car stops, and the tyres scrub off sideways slide while braking. From 54 km/h the GT stops in about 5 m (was 9 m). Race brakes stronger too. (`34-vehicle-physics.js`, `29-race-physics.js`)
@@ -110,5 +114,5 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Workflow
 
-- `npm run dev` / `npm run build`. Push to `main` deploys to Cloudflare (after `check:fit`, `check:rig`, `check:bail` and `check:dive` pass).
+- `npm run dev` / `npm run build`. Push to `main` deploys to Cloudflare (after `check:fit`, `check:rig`, `check:bail`, `check:dive` and `check:law` pass).
 - Find where something lives: `grep -n "export function NAME\|export let.*\bNAME\b" src/game/*.js`.
