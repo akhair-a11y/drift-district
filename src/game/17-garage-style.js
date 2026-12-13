@@ -10,7 +10,7 @@ import { repairVehicle, simNow } from "./10-damage-explosions.js";
 import { law } from "./11-wanted.js";
 import { flash } from "./14-law-loop.js";
 import { mouse, set_unlockQuiet } from "./18-combat-core.js";
-import { buildAyanInterior } from "./interiors.js";
+import { buildAyanInterior, buildBlondeInterior } from "./interiors.js";
 
 // state owned by this file
 export let GARAGE, garage, STYLE, inStyle, nearStyleRing, styleOpen, PAINTS, RIMS;
@@ -126,21 +126,9 @@ export function init() {
     wall(X - W / 2 + seg / 2, Z + D / 2, seg, 0.4, accent); wall(X + W / 2 - seg / 2, Z + D / 2, seg, 0.4, accent);
     const lintel = new THREE.Mesh(new THREE.BoxGeometry(door + 0.2, 1.1, 0.45), accent); lintel.position.set(X, H - 0.55, Z + D / 2); scene.add(lintel);
     const roof = new THREE.Mesh(new THREE.BoxGeometry(W + 0.6, 0.35, D + 0.6), accent); roof.position.set(X, H + 0.17, Z); roof.castShadow = true; scene.add(roof);
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.4, D - 0.4).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xd9cfc2, roughness: 0.3, metalness: 0.1 }));
-    floor.position.set(X, 0.035, Z); floor.receiveShadow = true; scene.add(floor);
-    // mirrors, clothes rails, a bench, soft ceiling lights
-    const mirror = new THREE.MeshStandardMaterial({ color: 0xcfe0ee, metalness: 1, roughness: 0.04, envMapIntensity: 1.5 });
-    for (const sx of [-4.5, 0, 4.5]) { const m = new THREE.Mesh(new THREE.BoxGeometry(2.4, 3, 0.06), mirror); m.position.set(X + sx, 1.9, Z - D / 2 + 0.25); scene.add(m); }
-    const railM = new THREE.MeshStandardMaterial({ color: 0xc8ccd4, metalness: 0.9, roughness: 0.25 });
-    const cloth = [0xc23b3b, 0x2f5fa8, 0xe8e2d6, 0x2e2f36, 0x3d7a4f, 0xd9a03a, 0x7a4fa8, 0xff4fd8];
-    for (const sx of [-1, 1]) {
-      const rx = X + sx * (W / 2 - 1.1);
-      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, D - 4, 8).rotateX(Math.PI / 2), railM); bar.position.set(rx, 1.75, Z); scene.add(bar);
-      for (let k = 0; k < 9; k++) { const c = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.9, 0.12), new THREE.MeshStandardMaterial({ color: cloth[(k + (sx > 0 ? 3 : 0)) % cloth.length], roughness: 0.9 })); c.position.set(rx, 1.25, Z - (D - 5) / 2 + k * ((D - 5) / 8)); scene.add(c); }
-      addCollider(rx - 0.35, rx + 0.35, Z - (D - 4) / 2, Z + (D - 4) / 2, 2);
-    }
-    const lamp = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xfff2e6).multiplyScalar(1.7) });
-    for (const sz of [-3, 0, 3]) { const l = new THREE.Mesh(new THREE.BoxGeometry(6, 0.06, 0.5), lamp); l.position.set(X, H - 0.05, Z + sz); scene.add(l); }
+    // floor, wall finishes, halo lights, styling stations, clothes rails, shelves and mannequins: interiors.js
+    const railX = W / 2 - 1.1, rails = [-1, 1].map((sx) => ({ x: X + sx * railX, z0: Z - (D - 4) / 2, z1: Z + (D - 4) / 2 }));
+    buildBlondeInterior(scene, addCollider, { x0: X - W / 2, x1: X + W / 2, z0: Z - D / 2, z1: Z + D / 2, H, t: 0.2, rx: X, rz: Z - 1, door, rails });
     // the changing spot
     const ring = new THREE.Mesh(new THREE.RingGeometry(1.3, 1.6, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xe7a8ff, transparent: true, opacity: 0.85 }));
     ring.position.set(X, 0.05, Z - 1); scene.add(ring); STYLE.ring = ring; STYLE.rz = Z - 1;

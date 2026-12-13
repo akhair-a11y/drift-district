@@ -76,6 +76,27 @@ export const M = {
   leatherBlack: () => std("leatherBlack", { color: 0x1b1a1e, roughness: 0.55 }),
 };
 
+// one material for many colours: a strip texture of swatches; pieces pick a swatch through their UVs (palUV)
+export function palette(key, cols, o = {}) {
+  const k = "pal-" + key;
+  if (!MAT.has(k)) {
+    const [c, g] = cnv(cols.length * 4, 4);
+    cols.forEach((h, i) => { g.fillStyle = "#" + h.toString(16).padStart(6, "0"); g.fillRect(i * 4, 0, 4, 4); });
+    const t = toTex(c); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
+    const m = indoor(new THREE.MeshStandardMaterial({ map: t, roughness: 0.85, envMapIntensity: ENV, ...o }), o.indoor ?? INDOOR);
+    m.name = "int-" + k; m.userData.n = cols.length; MAT.set(k, m);
+  }
+  return MAT.get(k);
+}
+export function palUV(g, mat, i) {
+  const n = mat.userData.n, u = (i % n + 0.5) / n;
+  let ng = g.index ? g.toNonIndexed() : g;
+  const uv = new Float32Array(ng.attributes.position.count * 2);
+  for (let k = 0; k < uv.length; k += 2) { uv[k] = u; uv[k + 1] = 0.5; }
+  ng.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  return ng;
+}
+
 /* ---------------- room builder ---------------- */
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(1, 1, 1), _p = new THREE.Vector3();
 export function makeRoom(name, bounds) {

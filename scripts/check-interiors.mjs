@@ -21,7 +21,7 @@ const SPECS = {
   blonde: { meshes: 32, tris: 40000 },
 };
 const rooms = Object.fromEntries(K.INTERIORS.map((r) => [r.name, r]));
-for (const name of ["ayan", "race"]) if (!rooms[name]) fail(`room ${name} was not built`);
+for (const name of ["ayan", "race", "blonde"]) if (!rooms[name]) fail(`room ${name} was not built`);
 
 /* ---- 1. geometry + budget ---- */
 for (const r of K.INTERIORS) {
@@ -97,7 +97,7 @@ if (rooms.race) {
 if (rooms.blonde) {
   const S = G.STYLE;
   clear("blonde", [
-    { name: "doorway path", x0: S.x - 2.4, x1: S.x + 2.4, z0: S.rz, z1: S.z1, y: 2.6 },
+    { name: "doorway path", x0: S.x - 2.0, x1: S.x + 2.0, z0: S.rz, z1: S.z1, y: 2.6 },
     { name: "360 preview orbit", x: S.x, z: S.rz, r: 4.3, y: 3.0 },
   ]);
 }

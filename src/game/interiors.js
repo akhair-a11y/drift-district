@@ -4,7 +4,7 @@
 // so each room is about a dozen merged meshes. Every room keeps its drive-in path, its ring and (for the garage)
 // the shop camera's orbit clear; check:interiors proves it.
 import * as THREE from "three";
-import { cnv, toTex, grain, rrect, pool, hexPath, std, glow, indoor, M, makeRoom, tyreGeo, toolCabinet } from "./interior-kit.js";
+import { cnv, toTex, grain, rrect, pool, hexPath, std, glow, indoor, M, makeRoom, tyreGeo, toolCabinet, palette, palUV } from "./interior-kit.js";
 
 const TAU = Math.PI * 2;
 
@@ -669,6 +669,234 @@ export function buildRaceInterior(scene, addCollider, o) {
     room.panel(cans, 0.78, 1.8, fx, 1.05, fz - 0.37, Math.PI, 0, "fridge");
     room.box(M.chrome(), 0.03, 0.8, 0.04, fx + 0.34, 1.1, fz - 0.4, 0, "fridge");
     addCollider(fx - 0.45, fx + 0.45, fz - 0.42, wz, 2.0);
+  }
+  return room.finish(scene);
+}
+
+/* =========================================================================================
+   FEEL BLONDE: a luxe, futuristic salon-boutique. White marble floor with a gold-ringed changing spot,
+   fluted panels under blush plaster, halo pendants, a neon brand arch, two styling stations with ring-light
+   mirrors and salon chairs, chrome rails of clothes, wig heads and folded stacks on lit shelves, mannequins,
+   a reception podium, a lounge pouf and plants.
+   ========================================================================================= */
+export function buildBlondeInterior(scene, addCollider, o) {
+  const { x0, x1, z0, z1, H, t, rx, rz, door, rails } = o;
+  const ix0 = x0 + t, ix1 = x1 - t, iz0 = z0 + t, iz1 = z1 - t;
+  const fw = ix1 - ix0, fd = iz1 - iz0, xc = (ix0 + ix1) / 2, zc = (iz0 + iz1) / 2;
+  const room = makeRoom("blonde", { x0: ix0, x1: ix1, z0: iz0, z1: iz1, H });
+  const LIL = 0xe7a8ff, PINK = 0xff7ad9;
+  const lil = glow(LIL, 2.0), pink = glow(PINK, 2.2), warm = glow(0xfff0dc, 2.0), soft = glow(0xfff3ea, 1.25);
+  const gold = std("gold", { color: 0xd4a537, metalness: 1, roughness: 0.25, envMapIntensity: 0.9 });
+  const halos = [[xc - 5, zc + 0.5], [xc + 5, zc + 0.5]];
+
+  /* ---- floor: white marble tiles, gold inlay rings around the changing spot ---- */
+  paintedFloor(room, ix0, ix1, iz0, iz1, 1024, (g, X, Z, p, W, Hh) => {
+    g.fillStyle = "#ece8e3"; g.fillRect(0, 0, W, Hh);
+    // marble veins: long soft wandering strokes
+    const R = (k) => Math.sin(k * 12.9898) * 0.5 + 0.5;
+    for (let k = 0; k < 22; k++) {
+      let x = R(k) * W, y = R(k + 50) * Hh, a = 0.6 + (R(k + 99) - 0.5) * 0.8;      // veins run mostly one way, like a cut slab
+      g.strokeStyle = `rgba(${128 + (k % 3) * 18},${122 + (k % 3) * 16},${132 + (k % 3) * 14},${0.07 + R(k + 7) * 0.12})`;
+      g.lineWidth = 0.5 + R(k + 3) * 1.6; g.beginPath(); g.moveTo(x, y);
+      for (let s = 0; s < 70; s++) { a += (R(k * 70 + s) - 0.5) * 0.22; x += Math.cos(a) * 14; y += Math.sin(a) * 14; g.lineTo(x, y); }
+      g.stroke();
+    }
+    grain(g, W, Hh, 5, 41);
+    for (const [lx, lz] of halos) pool(g, X(lx), Z(lz), 3.4 * p, "rgba(255,236,214,A)", 0.16);
+    pool(g, X(rx), Z(rz), 2.6 * p, "rgba(255,206,236,A)", 0.18);
+    // tile joints
+    g.strokeStyle = "rgba(150,140,140,0.35)"; g.lineWidth = 1.5;
+    for (let x = ix0 + 1.2; x < ix1; x += 1.2) { g.beginPath(); g.moveTo(X(x), 0); g.lineTo(X(x), Hh); g.stroke(); }
+    for (let z = iz0 + 1.2; z < iz1; z += 1.2) { g.beginPath(); g.moveTo(0, Z(z)); g.lineTo(W, Z(z)); g.stroke(); }
+    // changing spot: pale disc + gold rings
+    const cx = X(rx), cz = Z(rz);
+    g.fillStyle = "rgba(246,214,236,0.85)"; g.beginPath(); g.arc(cx, cz, 2.0 * p, 0, TAU); g.fill();
+    g.strokeStyle = "#c9a04a"; g.lineWidth = 0.06 * p; g.beginPath(); g.arc(cx, cz, 2.0 * p, 0, TAU); g.stroke();
+    g.lineWidth = 0.03 * p; g.beginPath(); g.arc(cx, cz, 2.6 * p, 0, TAU); g.stroke();
+    // entry runner from the door
+    g.fillStyle = "rgba(226,170,200,0.35)"; g.fillRect(X(rx - door / 2 + 0.4), Z(rz + 2.8), (door - 0.8) * p, Z(iz1) - Z(rz + 2.8));
+    g.strokeStyle = "#c9a04a"; g.lineWidth = 0.03 * p; g.strokeRect(X(rx - door / 2 + 0.4), Z(rz + 2.8), (door - 0.8) * p, Z(iz1) - Z(rz + 2.8));
+    // soft shadows
+    aoEdge(g, 0, 0, W, Hh, "x", 0.7 * p, 0.25); aoEdge(g, W, 0, W, Hh, "x", -0.7 * p, 0.25);
+    aoEdge(g, 0, 0, W, Hh, "z", 0.7 * p, 0.25); aoEdge(g, 0, Hh, W, Hh, "z", -0.7 * p, 0.25);
+    for (const r of rails) aoBox(g, X(r.x - 0.45), Z(r.z0), X(r.x + 0.45), Z(r.z1), 0.3 * p, 0.2);
+  }, (g, X, Z, p) => {
+    for (const [lx, lz] of halos) pool(g, X(lx), Z(lz), 3.2 * p, "rgba(255,236,214,A)", 0.35);
+    g.strokeStyle = "rgba(255,170,230,0.9)"; g.lineWidth = Math.max(1, 0.05 * p); g.beginPath(); g.arc(X(rx), Z(rz), 2.6 * p, 0, TAU); g.stroke();
+    pool(g, X(rx), Z(rz), 2.2 * p, "rgba(255,190,235,A)", 0.3);
+  }, { ei: 0.4, rough: 0.14, metal: 0.05, env: 0.6, base: "#5a5552" });
+
+  /* ---- walls: fluted panels under blush plaster, gold trim, lilac cove light ---- */
+  const fluted = (() => {
+    const S = 256, [c, g] = cnv(S, S), n = 8, w = S / n;
+    for (let k = 0; k < n; k++) {
+      const gr = g.createLinearGradient(k * w, 0, (k + 1) * w, 0);
+      gr.addColorStop(0, "#d9d3d8"); gr.addColorStop(0.3, "#f7f4f6"); gr.addColorStop(0.7, "#efeaee"); gr.addColorStop(1, "#cfc8ce");
+      g.fillStyle = gr; g.fillRect(k * w, 0, w, S);
+    }
+    const m = indoor(new THREE.MeshStandardMaterial({ map: toTex(c, { repeat: true }), roughness: 0.45, envMapIntensity: 0.4 }), 0.22);
+    m.name = "int-wall-fluted"; return m;
+  })();
+  const plaster = claddingMat("blonde", 3, 3, "#f0dde9", "#e7d2e0", "rgba(0,0,0,0)", (g, S) => {
+    for (let k = 0; k < 50; k++) pool(g, (Math.sin(k * 5.3) * 0.5 + 0.5) * S, (Math.sin(k * 2.9) * 0.5 + 0.5) * S, 30 + (k % 5) * 10, "rgba(255,255,255,A)", 0.06);
+  });
+  plaster.roughness = 0.8; plaster.metalness = 0; plaster.emissive.setScalar(0.24);
+  const LB = 1.2, UH = H - 0.06 - LB, dl = rx - door / 2, dr = rx + door / 2;
+  const wallRun = (w, x, z, ry) => {
+    room.panel(fluted, w, LB, x, LB / 2, z, ry, 0.6, "clad");
+    room.panel(plaster, w, UH, x, LB + UH / 2, z, ry, 3, "clad");
+  };
+  wallRun(fw, xc, iz0 + 0.01, 0);
+  wallRun(fd, ix0 + 0.01, zc, Math.PI / 2);
+  wallRun(fd, ix1 - 0.01, zc, -Math.PI / 2);
+  wallRun(dl - ix0, (ix0 + dl) / 2, iz1 - 0.01, Math.PI);
+  wallRun(ix1 - dr, (dr + ix1) / 2, iz1 - 0.01, Math.PI);
+  room.box(gold, fw, 0.04, 0.03, xc, LB, iz0 + 0.03, 0, "trim");
+  room.box(gold, 0.03, 0.04, fd, ix0 + 0.03, LB, zc, 0, "trim");
+  room.box(gold, 0.03, 0.04, fd, ix1 - 0.03, LB, zc, 0, "trim");
+  room.box(gold, dl - ix0, 0.04, 0.03, (ix0 + dl) / 2, LB, iz1 - 0.03, 0, "trim");
+  room.box(gold, ix1 - dr, 0.04, 0.03, (dr + ix1) / 2, LB, iz1 - 0.03, 0, "trim");
+  for (const y of [H - 0.3]) {
+    room.box(lil, fw - 0.2, 0.025, 0.02, xc, y, iz0 + 0.05, 0, "light");
+    room.box(lil, 0.02, 0.025, fd - 0.2, ix0 + 0.05, y, zc, 0, "light");
+    room.box(lil, 0.02, 0.025, fd - 0.2, ix1 - 0.05, y, zc, 0, "light");
+  }
+  // doorway: gold frame and a pink glow line under the lintel
+  room.box(gold, door + 0.1, 0.06, 0.06, rx, H - 1.16, iz1 - 0.03, 0, "trim");
+  for (const x of [dl - 0.03, dr + 0.03]) room.box(gold, 0.06, H - 1.19, 0.06, x, (H - 1.19) / 2, iz1 - 0.03, 0, "trim");
+  room.box(pink, door - 0.2, 0.02, 0.02, rx, H - 1.2, iz1 - 0.04, 0, "light");
+
+  /* ---- ceiling: soft white, two halo pendants, a big pink halo over the changing spot ---- */
+  room.flat(std("ceilWhite", { color: 0xf3eef2, roughness: 0.9, emissive: 0x4a464a }), fw, fd, xc, H - 0.015, zc, true, 0, "ceiling");
+  for (const [hx, hz] of halos) {
+    room.torus(gold, 0.85, 0.045, hx, H - 1.0, hz, Math.PI / 2, 48, "ceiling-light");
+    room.torus(warm, 0.8, 0.03, hx, H - 1.03, hz, Math.PI / 2, 48, "ceiling-light");
+    for (let k = 0; k < 3; k++) { const a = k / 3 * TAU; room.cyl(gold, 0.008, 0.008, 0.98, hx + Math.cos(a) * 0.85, H - 0.5, hz + Math.sin(a) * 0.85, 6, "ceiling-light"); }
+  }
+  room.torus(gold, 1.95, 0.05, rx, H - 0.7, rz, Math.PI / 2, 64, "ceiling-light");
+  room.torus(pink, 1.88, 0.03, rx, H - 0.73, rz, Math.PI / 2, 64, "ceiling-light");
+  for (let k = 0; k < 4; k++) { const a = Math.PI / 4 + k * Math.PI / 2; room.cyl(gold, 0.008, 0.008, 0.68, rx + Math.cos(a) * 1.95, H - 0.35, rz + Math.sin(a) * 1.95, 6, "ceiling-light"); }
+
+  /* ---- back wall: neon brand arch between two styling stations ---- */
+  const arch = screenMat("blonde-arch", 512, 384, (g, W, Hh) => {
+    const bg = g.createLinearGradient(0, 0, 0, Hh); bg.addColorStop(0, "#2a1230"); bg.addColorStop(1, "#160a1c");
+    g.fillStyle = bg; g.fillRect(0, 0, W, Hh);
+    g.strokeStyle = "#ffb3f0"; g.lineWidth = 7; g.shadowColor = "#ff4fd8"; g.shadowBlur = 22;
+    g.beginPath(); g.moveTo(96, Hh - 20); g.lineTo(96, 190); g.arc(W / 2, 190, W / 2 - 96, Math.PI, 0); g.lineTo(W - 96, Hh - 20); g.stroke();
+    g.font = "italic 900 58px 'Segoe UI', Arial, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#fbe8ff";
+    g.fillText("FEEL", W / 2, 186); g.fillText("BLONDE", W / 2, 246);
+    g.shadowBlur = 0; g.font = "600 18px 'Segoe UI', Arial, sans-serif"; g.fillStyle = "#e7a8ff"; g.fillText("HAIR · STYLE · LOOKS", W / 2, 300);
+  }, 1.2);
+  room.box(gold, 4.1, 3.2, 0.06, rx, 2.25, iz0 + 0.04, 0, "brand");
+  room.panel(arch, 4.0, 3.0, rx, 2.25, iz0 + 0.08, 0, 0, "brand");
+  const leather = std("blushLeather", { color: 0xe9b7cf, roughness: 0.42, envMapIntensity: 0.5 });
+  const prod = palette("products", [0xff7ad9, 0xffffff, 0xd4a537, 0x2a2a30, 0xb48cff, 0x7fe9dc, 0xf6d2ff, 0xc23b3b]);
+  for (const sx of [-1, 1]) {
+    const mx = rx + sx * 5.5, wz = iz0 + 0.04;
+    // ring-light mirror
+    room.cyl(M.chrome(), 0.62, 0.62, 0.03, mx, 1.95, wz + 0.04, 40, "station", Math.PI / 2);
+    room.torus(warm, 0.66, 0.035, mx, 1.95, wz + 0.07, 0, 48, "station");
+    room.torus(gold, 0.7, 0.025, mx, 1.95, wz + 0.05, 0, 48, "station");
+    // vanity shelf with products
+    room.block(M.white(), 1.5, 0.05, 0.42, mx, 0.86, wz + 0.21, 0, "station");
+    room.block(gold, 0.04, 0.86, 0.04, mx - 0.7, 0, wz + 0.38, 0, "station");
+    room.block(gold, 0.04, 0.86, 0.04, mx + 0.7, 0, wz + 0.38, 0, "station");
+    for (let k = 0; k < 6; k++) {
+      const px = mx - 0.6 + k * 0.24, h = 0.12 + (k % 3) * 0.05;
+      room.geo(prod, palUV(new THREE.CylinderGeometry(0.035, 0.04, h, 10), prod, k + (sx > 0 ? 3 : 0)), px, 0.885 + h / 2, wz + 0.22, 0, "station");
+      room.geo(prod, palUV(new THREE.CylinderGeometry(0.015, 0.02, 0.04, 8), prod, 3), px, 0.885 + h + 0.02, wz + 0.22, 0, "station");
+    }
+    // salon chair facing the mirror (its back to the room)
+    const cz = wz + 1.25;
+    room.cyl(M.chrome(), 0.32, 0.34, 0.04, mx, 0.02, cz, 24, "chair");
+    room.cyl(M.chrome(), 0.06, 0.07, 0.42, mx, 0.25, cz, 12, "chair");
+    room.block(leather, 0.6, 0.14, 0.58, mx, 0.46, cz, 0, "chair");
+    room.put(leather, new THREE.BoxGeometry(0.58, 0.68, 0.12), mx, 0.92, cz + 0.3, 0.12, 0, 0, "chair");
+    for (const s of [-1, 1]) { room.block(leather, 0.08, 0.06, 0.45, mx + s * 0.33, 0.68, cz + 0.02, 0, "chair"); room.block(M.chrome(), 0.03, 0.12, 0.03, mx + s * 0.33, 0.56, cz + 0.1, 0, "chair"); }
+    room.block(M.chrome(), 0.4, 0.03, 0.12, mx, 0.18, cz - 0.42, 0, "chair");
+    addCollider(mx - 0.75, mx + 0.75, iz0, cz + 0.45, 1.3);
+  }
+
+  /* ---- side walls: chrome rails of clothes, lit shelves with wig heads (west) and folded stacks (east) ---- */
+  const cloth = palette("cloth", [0xc23b3b, 0x2f5fa8, 0xe8e2d6, 0x2e2f36, 0x3d7a4f, 0xd9a03a, 0x7a4fa8, 0xff4fd8, 0xf2efe9, 0x8fa6b8]);
+  for (const [ri, r] of rails.entries()) {
+    const wx = r.x < xc ? ix0 : ix1, s = r.x < xc ? 1 : -1, L = r.z1 - r.z0, zm = (r.z0 + r.z1) / 2;
+    room.cyl(M.chrome(), 0.022, 0.022, L, r.x, 1.82, zm, 10, "rail", Math.PI / 2);
+    for (const z of [r.z0 + 0.05, r.z1 - 0.05]) { room.block(M.chrome(), 0.04, 1.82, 0.04, r.x, 0, z, 0, "rail"); room.block(M.chrome(), 0.5, 0.03, 0.04, r.x, 0, z, 0, "rail"); }
+    const n = Math.floor((L - 0.5) / 0.3);
+    for (let k = 0; k < n; k++) {
+      const z = r.z0 + 0.35 + k * 0.3, ci = (k * 3 + ri * 5) % 10, kind = k % 3;
+      room.put(M.chrome(), new THREE.TorusGeometry(0.035, 0.006, 4, 10, Math.PI * 1.4), r.x, 1.85, z, 0, Math.PI / 2, 0, "garment");
+      room.box(M.brushed(), 0.42, 0.015, 0.015, r.x, 1.76, z, 0, "garment");
+      const len = kind === 2 ? 0.9 : 0.66, wid = kind === 1 ? 0.5 : 0.44;
+      room.geo(cloth, palUV(new THREE.BoxGeometry(wid, len, 0.05), cloth, ci), r.x, 1.74 - len / 2, z, 0, "garment");
+      if (kind !== 2) for (const sx of [-1, 1]) room.put(cloth, palUV(new THREE.BoxGeometry(0.14, 0.24, 0.045), cloth, ci), r.x + sx * (wid / 2 + 0.03), 1.6, z, 0, 0, sx * 0.25, "garment");
+    }
+    addCollider(r.x - 0.35, r.x + 0.35, r.z0, r.z1, 2);
+    // shelves above the rail with a lit back panel
+    room.panel(soft, L - 0.4, 1.2, wx + s * 0.02, 2.95, zm, s > 0 ? Math.PI / 2 : -Math.PI / 2, 0, "shelf");
+    for (const y of [2.4, 3.2]) room.block(M.white(), 0.34, 0.04, L - 0.4, wx + s * 0.19, y, zm, 0, "shelf");
+    if (s > 0) {
+      // wig heads: the hair colours of the studio
+      const skin = std("mannequinSkin", { color: 0xe9dfd8, roughness: 0.5 });
+      const hair = palette("hair", [0xf3d27a, 0xf4ecd8, 0xff8ad8, 0x1d1a1c, 0x8a3b1e, 0xb48cff, 0xe7c48f, 0x5a3a26]);
+      for (const [row, y] of [[0, 2.44], [1, 3.24]]) {
+        for (let k = 0; k < 5; k++) {
+          const z = r.z0 + 1.0 + k * ((L - 2) / 4), hx = wx + 0.19, i = k + row * 3;
+          room.cyl(skin, 0.035, 0.05, 0.12, hx, y + 0.06, z, 10, "wig");
+          room.put(skin, new THREE.SphereGeometry(0.1, 14, 10).scale(0.85, 1.12, 0.9), hx, y + 0.24, z, 0, 0, 0, "wig");
+          const hg = palUV(new THREE.SphereGeometry(0.118, 14, 10, 0, TAU, 0, 1.75).scale(0.95, 1.0 + (i % 3) * 0.12, 1.0), hair, i);
+          room.geo(hair, hg, hx - 0.012, y + 0.27, z, 0, "wig");
+          if (i % 2 === 0) room.geo(hair, palUV(new THREE.BoxGeometry(0.1, 0.22 + (i % 3) * 0.06, 0.2), hair, i), hx - 0.06, y + 0.13, z, 0, "wig");
+        }
+      }
+    } else {
+      // folded stacks
+      for (const y of [2.44, 3.24]) for (let k = 0; k < 7; k++) {
+        const z = r.z0 + 0.7 + k * ((L - 1.4) / 6), n2 = 3 + (k % 3);
+        for (let j = 0; j < n2; j++) room.geo(cloth, palUV(new THREE.BoxGeometry(0.28, 0.055, 0.34), cloth, (k * 2 + j + (y > 3 ? 5 : 0)) % 10), wx - 0.19, y + 0.03 + j * 0.06, z, (j % 2) * 0.05, "stack");
+      }
+    }
+    room.box(lil, 0.02, 0.02, L - 0.5, wx + s * 0.35, 2.38, zm, 0, "light");
+  }
+
+  /* ---- mannequins on lit plinths ---- */
+  const body = std("mannequin", { color: 0xf1ece8, roughness: 0.35, envMapIntensity: 0.6 });
+  for (const [k, mx] of [rx - 4.8, rx + 4.8].entries()) {
+    const mz = rz + 3.8;
+    room.cyl(M.white(), 0.45, 0.48, 0.14, mx, 0.07, mz, 32, "mannequin");
+    room.torus(pink, 0.475, 0.012, mx, 0.07, mz, Math.PI / 2, 40, "mannequin");
+    for (const sx of [-1, 1]) room.cyl(body, 0.065, 0.05, 0.85, mx + sx * 0.1, 0.57, mz, 12, "mannequin");
+    room.geo(cloth, palUV(new THREE.CylinderGeometry(0.2, 0.17, 0.3, 16), cloth, 3), mx, 1.09, mz, 0, "mannequin");
+    room.geo(cloth, palUV(new THREE.CylinderGeometry(0.22, 0.2, 0.62, 18), cloth, k ? 7 : 1), mx, 1.48, mz, 0, "mannequin");
+    room.geo(cloth, palUV(new THREE.SphereGeometry(0.22, 16, 8, 0, TAU, 0, Math.PI / 2).scale(1.2, 0.45, 0.8), cloth, k ? 7 : 1), mx, 1.78, mz, 0, "mannequin");
+    for (const sx of [-1, 1]) room.put(cloth, palUV(new THREE.CylinderGeometry(0.055, 0.045, 0.62, 10), cloth, k ? 7 : 1), mx + sx * 0.3, 1.5, mz, 0, 0, sx * 0.12, "mannequin");
+    room.cyl(body, 0.045, 0.05, 0.12, mx, 1.86, mz, 10, "mannequin");
+    room.put(body, new THREE.SphereGeometry(0.11, 16, 12).scale(0.85, 1.15, 0.95), mx, 2.02, mz, 0, 0, 0, "mannequin");
+    room.cyl(M.chrome(), 0.02, 0.02, 0.15, mx, 0.2, mz, 6, "mannequin");
+    addCollider(mx - 0.5, mx + 0.5, mz - 0.5, mz + 0.5, 1.9);
+  }
+
+  /* ---- front corners: reception podium (east), lounge pouf and plant (west) ---- */
+  {
+    const fz = iz1 - 0.75;
+    const px = ix1 - 1.6;
+    room.cyl(M.white(), 0.55, 0.6, 1.0, px, 0.5, fz, 32, "podium");
+    room.torus(gold, 0.58, 0.02, px, 1.0, fz, Math.PI / 2, 40, "podium");
+    room.torus(pink, 0.6, 0.012, px, 0.12, fz, Math.PI / 2, 40, "podium");
+    room.cyl(M.white(), 0.6, 0.6, 0.04, px, 1.02, fz, 32, "podium");
+    room.put(M.satinBlack(), new THREE.BoxGeometry(0.32, 0.02, 0.22), px, 1.1, fz, -0.35, 0, 0, "podium");
+    addCollider(px - 0.65, px + 0.65, fz - 0.65, iz1, 1.1);
+    const ox = ix0 + 1.3;
+    room.cyl(leather, 0.42, 0.42, 0.38, ox, 0.19, fz, 28, "pouf");
+    room.torus(leather, 0.4, 0.05, ox, 0.38, fz, Math.PI / 2, 28, "pouf");
+    addCollider(ox - 0.45, ox + 0.45, fz - 0.45, fz + 0.45, 0.45);
+    const leaf = std("leaf", { color: 0x2f6b3a, roughness: 0.7 });
+    for (const [lx2, lz2] of [[ix0 + 0.45, fz + 0.2], [ix1 - 0.45, iz0 + 0.45], [ix0 + 0.45, iz0 + 0.45]]) {
+      room.cyl(M.white(), 0.24, 0.18, 0.55, lx2, 0.275, lz2, 18, "plant");
+      for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; room.put(leaf, new THREE.SphereGeometry(0.2, 8, 6).scale(1, 1.4, 1), lx2 + Math.cos(a) * 0.12, 0.9 + (k % 3) * 0.2, lz2 + Math.sin(a) * 0.12, 0, 0, 0, "plant"); }
+      addCollider(lx2 - 0.28, lx2 + 0.28, lz2 - 0.28, lz2 + 0.28, 1.3);
+    }
   }
   return room.finish(scene);
 }
