@@ -44,8 +44,8 @@ function shopFront(x0, x1, z, h, o = {}) {
   for (let k = 0; k <= bays; k++) { const x = x0 + 0.3 + (k / bays) * (x1 - x0 - 0.6); box("dtrim", x - 0.06, 0.3, z - 0.12, x + 0.06, h - 0.9, z, 0x2a2d33, { top: false }); }
   const dx = o.door ?? (x0 + x1) / 2;
   box("dtrim", dx - 0.65, 0, z - 0.2, dx + 0.65, 2.3, z - 0.02, 0x1d2026, { top: false });          // door
-  box("trim", x0, 0, z - 0.3, x1, 0.3, z, 0x77736c, { top: false });                                  // kick plate
-  box("trim", x0, h - 0.9, z - 0.3, x1, h, z + 0.12, sc);                                             // sign band
+  box("trim", x0 + 0.03, 0, z - 0.3, x1 - 0.03, 0.3, z + 0.02, 0x77736c, { top: false });            // kick plate
+  box("trim", x0 + 0.03, h - 0.9, z - 0.28, x1 - 0.03, h + 0.03, z + 0.1, sc);                          // sign band (2 cm behind the pilasters' face, 3 cm above the roof)
   if (o.sign != null) sign(o.signLayer || "dsign", o.sign, (x0 + x1) / 2, h - 0.82, z + 0.14, Math.min(x1 - x0 - 0.6, 7.5), 0.66);
   if (o.awning) {
     const ac = o.awning;
@@ -65,11 +65,15 @@ function parapet(x0, z0, x1, z1, y, h = 0.9, col = COL.trim, t = 0.3) {
   box("trim", x0, y, z0, x1, y + h, z0 + t, col); box("trim", x0, y, z1 - t, x1, y + h, z1, col);
   box("trim", x0, y, z0 + t, x0 + t, y + h, z1 - t, col, { faces: "ew" }); box("trim", x1 - t, y, z0 + t, x1, y + h, z1 - t, col, { faces: "ew" });
 }
-function roofStuff(x0, z0, x1, z1, y, n = 2) {
+// rooftop units; one that would touch the box in avoid ([x0, z0, x1, z1], e.g. a penthouse) is left out
+// (its random numbers are still drawn, so the rest of the city comes out the same)
+function roofStuff(x0, z0, x1, z1, y, n = 2, avoid = null) {
   for (let k = 0; k < n; k++) {
     const w = rr(1.6, 3.4), d = rr(1.4, 3), x = rr(x0 + w / 2 + 0.6, x1 - w / 2 - 0.6), z = rr(z0 + d / 2 + 0.6, z1 - d / 2 - 0.6);
-    if (R() < 0.3) cyl("metal", x, y, z, Math.min(w, d) / 2.2, rr(1.5, 2.6), 0x8a8f96, 8);
-    else cbox("trim", x, y, z, w, rr(0.8, 2), d, pick([0x9aa0a8, 0x7a7f88, 0xb8bcc2]));
+    const tank = R() < 0.3, h = tank ? rr(1.5, 2.6) : rr(0.8, 2), col = tank ? 0 : pick([0x9aa0a8, 0x7a7f88, 0xb8bcc2]);
+    if (avoid && x + w / 2 > avoid[0] - 0.1 && x - w / 2 < avoid[2] + 0.1 && z + d / 2 > avoid[1] - 0.1 && z - d / 2 < avoid[3] + 0.1) continue;
+    if (tank) cyl("metal", x, y, z, Math.min(w, d) / 2.2, h, 0x8a8f96, 8);
+    else cbox("trim", x, y, z, w, h, d, col);
   }
 }
 function door(x, z, col = 0x5a3a28, w = 1.1, h = 2.2) { box("dtrim", x - w / 2, 0, z - 0.05, x + w / 2, h, z + 0.05, col, { top: false }); }
@@ -84,12 +88,12 @@ function tableSet(x, z, umbrella) {
   if (umbrella) { cyl("dmetal", x, 0.74, z, 0.03, 1.5, 0x30333a, 4, false); cyl("dtrim", x, 2.0, z, 1.3, 0.35, umbrella, 8, true, 0.05); }
 }
 // a parked car as two boxes (body + cabin), for lots and the dealership
-export function lotCar(x, z, alongX, col, layer = "dtrim") {
+export function lotCar(x, z, alongX, col, layer = "dtrim", y = 0) {   // y: the deck it stands on
   const L = 4.3, W = 1.85;
-  if (alongX) { box(layer, x - L / 2, 0.25, z - W / 2, x + L / 2, 0.95, z + W / 2, col); box("dglass", x - 1.1, 0.95, z - W / 2 + 0.12, x + 0.9, 1.5, z + W / 2 - 0.12, 0x1c2330); }
-  else { box(layer, x - W / 2, 0.25, z - L / 2, x + W / 2, 0.95, z + L / 2, col); box("dglass", x - W / 2 + 0.12, 0.95, z - 1.1, x + W / 2 - 0.12, 1.5, z + 0.9, 0x1c2330); }
+  if (alongX) { box(layer, x - L / 2, y + 0.25, z - W / 2, x + L / 2, y + 0.95, z + W / 2, col); box("dglass", x - 1.1, y + 0.95, z - W / 2 + 0.12, x + 0.9, y + 1.5, z + W / 2 - 0.12, 0x1c2330); }
+  else { box(layer, x - W / 2, y + 0.25, z - L / 2, x + W / 2, y + 0.95, z + L / 2, col); box("dglass", x - W / 2 + 0.12, y + 0.95, z - 1.1, x + W / 2 - 0.12, y + 1.5, z + 0.9, 0x1c2330); }
   for (const [a, b] of alongX ? [[-1.35, -0.92], [1.35, -0.92], [-1.35, 0.92], [1.35, 0.92]] : [[-0.92, -1.35], [0.92, -1.35], [-0.92, 1.35], [0.92, 1.35]])
-    cbox("dtrim", x + a, 0, z + b, alongX ? 0.62 : 0.22, 0.62, alongX ? 0.22 : 0.62, 0x15161a, { top: false });
+    cbox("dtrim", x + a, y, z + b, alongX ? 0.62 : 0.22, 0.62, alongX ? 0.22 : 0.62, 0x15161a, { top: false });
 }
 // painted parking bays: n bays of width bw along x from x0, depth dd, front line at z (facing +z)
 function parkingBays(x0, z, n, bw = 2.6, dd = 5.2, dir = 1) {
@@ -105,7 +109,7 @@ export function officeTower(lot, o = {}) {
   box("shop", -px, 4.6, -pz, px, pod, pz, stone, { vo: 4.6, uo });
   box("trim", -px, 0, -pz, px, 4.6, pz - 0.6, stone, { top: false });
   glassBox(-px + 0.6, 0.2, pz - 0.6, px - 0.6, 4.4, pz - 0.45, 0x2c3c50);
-  for (let k = 0; k <= 6; k++) { const x = -px + 0.6 + (k / 6) * (2 * px - 1.2); box("dtrim", x - 0.08, 0.2, pz - 0.6, x + 0.08, 4.4, pz - 0.35, 0x3a3e46, { top: false }); }
+  for (let k = 0; k <= 6; k++) { const x = -px + 0.6 + (k / 6) * (2 * px - 1.2); box("dtrim", x - 0.08, 0.2, pz - 0.58, x + 0.08, 4.4, pz - 0.35, 0x3a3e46, { top: false }); }
   box("trim", -px, 4.4, pz - 0.6, px, 4.6, pz, stone, { top: false, faces: "nsew" });
   box("trim", -2.6, 3.2, pz - 0.2, 2.6, 3.5, pz + 1.0, 0x3a3e46);                                    // canopy
   if (o.sign != null) sign("sign", o.sign, 0, 5.1, pz + 0.02, Math.min(2 * px - 2, 9), 1.1);
@@ -119,7 +123,8 @@ export function officeTower(lot, o = {}) {
     const top = t === tiers ? H : y + (H - y) * (t === 0 ? rr(0.5, 0.7) : rr(0.55, 0.75));
     if (notch && t === 0) {   // notched corners: a cross of two boxes (the overlap is hidden inside)
       box("office", -sx, y, -sz + notch, sx, top, sz - notch, tint, { vo: pod, uo });
-      box("office", -sx + notch, y, -sz, sx - notch, top, sz, tint, { vo: pod, uo });
+      box("office", -sx + notch, y, -sz, sx - notch, top, sz, tint, { vo: pod, uo, top: false });   // one roof: no doubled faces
+      for (const s of [-1, 1]) flat("trim", -sx + notch, s > 0 ? sz - notch : -sz, sx - notch, s > 0 ? sz : -sz + notch, top, tint);
       solid(-sx, -sz + notch, sx, sz - notch, top); solid(-sx + notch, -sz, sx - notch, sz, top);
     } else {
       box("office", -sx, y, -sz, sx, top, sz, tint, { vo: pod, uo });
@@ -134,11 +139,11 @@ export function officeTower(lot, o = {}) {
   const [cx, cz, ct] = tops[tops.length - 1];
   parapet(-cx, -cz, cx, cz, ct, 1.0, 0xc8ccd2);
   // crown: mechanical penthouse, maybe an antenna or a lit top band
-  const mw = Math.min(cx, 5), md = Math.min(cz, 4);
+  const mw = Math.min(cx - 0.6, 5), md = Math.min(cz - 0.6, 4);   // kept inside the parapet (its wall would overlap)
   box("trim", -mw, ct, -md, mw, ct + rr(3, 5), md, 0x9aa0a8);
   if (R() < 0.45 && H > 60) cyl("metal", 0, ct + 4, 0, 0.25, rr(8, 16), 0xa8aeb6, 6, true, 0.08);
   if (R() < 0.5) box("glow", -cx + 0.2, ct - 0.4, cz - 0.05, cx - 0.2, ct - 0.25, cz + 0.2, 0x9fd8ff, { top: false, faces: "n" });
-  roofStuff(-cx, -cz, cx, cz, ct, 1);
+  roofStuff(-cx, -cz, cx, cz, ct, 1, [-mw, -md, mw, md]);
 }
 
 /* ---------------- 2. glass tower: slender, chamfered, lit crown ---------------- */
@@ -155,7 +160,8 @@ export function glassTower(lot, o = {}) {
   const c = Math.min(px, pz) * rr(0.2, 0.3);    // chamfer (as a cross of two boxes)
   const top1 = H * rr(0.7, 0.82);
   box("office", -px, 8.2, -pz + c, px, top1, pz - c, tint, { vo: 8.2, uo, topCol: 0x5a6470 });
-  box("office", -px + c, 8.2, -pz, px - c, top1, pz, tint, { vo: 8.2, uo, topCol: 0x5a6470 });
+  box("office", -px + c, 8.2, -pz, px - c, top1, pz, tint, { vo: 8.2, uo, top: false });   // one roof: no doubled faces
+  for (const s of [-1, 1]) flat("trim", -px + c, s > 0 ? pz - c : -pz, px - c, s > 0 ? pz : -pz + c, top1, 0x5a6470);
   solid(-px, -pz + c, px, pz - c, top1); solid(-px + c, -pz, px - c, pz, top1);
   // upper tier
   const ux = px * 0.72, uz = pz * 0.72;
@@ -176,13 +182,13 @@ export function apartment(lot, o = {}) {
   const px = w / 2 - 0.4, pz = d / 2 - 1.4, uo = rr(0, 30);
   const H = 3.6 + floors * fh;
   // ground floor: lobby + shop or plain
-  box("trim", -px, 0, -pz, px, 3.6, pz, pick(COL.stone), { top: false });
+  box("trim", -px, 0, -pz, px, 3.6, o.shop != null ? pz - 0.3 : pz, pick(COL.stone), { top: false });
   if (o.shop != null) shopFront(-px + 0.4, px - 0.4, pz, 3.6, { sign: o.shop, awning: pick(COL.paint), stripes: R() < 0.5 });
   else { door(0, pz + 0.02, 0x2a2d33, 1.6, 2.6); box("dtrim", -1.4, 2.7, pz, 1.4, 2.9, pz + 1.1, 0x3a3e46); }
   box("apt", -px, 3.6, -pz, px, H, pz, col, { vo: 3.6, uo });
   solid(-px, -pz, px, pz, H);
   parapet(-px, -pz, px, pz, H, 0.9, COL.trim, 0.25);
-  box("trim", -px - 0.1, 3.4, -pz - 0.1, px + 0.1, 3.6, pz + 0.1, COL.trim, { top: false });
+  box("trim", -px - 0.12, 3.4, -pz - 0.12, px + 0.12, 3.6, pz + 0.12, COL.trim, { top: false, bottom: true });
   // balconies on the front and back faces: slab + glass rail, in pairs of bays
   const bays = Math.max(1, Math.floor((2 * px) / 6));
   for (let f = 1; f < floors; f++) {
@@ -217,7 +223,7 @@ export function storefront(lot, o = {}) {
   // cornice + parapet, pilasters at the corners
   box("trim", -px - 0.2, H - 0.6, -pz - 0.2, px + 0.2, H - 0.2, pz + 0.2, 0xd8d0c0, { top: false });
   parapet(-px, -pz, px, pz, H, 0.7, col, 0.3);
-  for (const sx of [-1, 1]) box("trim", sx * px - 0.35, 0, pz - 0.35, sx * px + 0.35, H - 0.6, pz + 0.12, 0xd0c8b8, { top: false });
+  for (const sx of [-1, 1]) box("trim", sx * px - 0.4, 0, pz - 0.35, sx * px + 0.4, H - 0.6, pz + 0.12, 0xd0c8b8, { top: false });
   if (R() < 0.35 && o.billboard !== false) billboard(0, H + 0.7, -pz + 1, Math.min(2 * px - 1, 9));
   else roofStuff(-px, -pz, px, pz, H, 1);
 }
@@ -249,7 +255,7 @@ export function convenience(lot, o = {}) {
   const { w, d } = lot, px = w / 2 - 0.3, front = d / 2 - 2.5, back = -d / 2 + 0.4, H = 4.6;
   box("trim", -px, 0, back, px, H, front - 0.3, pick([0xe8e4dc, 0xd8d4cc, 0xc8ccd0]));
   shopFront(-px, px, front, H, { sign: o.sign ?? SIGN_ID["24/7 MART"], signCol: 0x0e5a2c, signLayer: "sign" });
-  box("trim", -px, H - 0.25, front - 0.3, px, H, front + 1.8, 0x0e5a2c);                       // canopy
+  box("trim", -px - 0.02, H - 0.25, front - 0.3, px + 0.02, H + 0.06, front + 1.8, 0x0e5a2c);   // canopy
   box("glow", -px + 0.4, H - 0.3, front + 0.2, px - 0.4, H - 0.25, front + 1.5, 0xf6f2e4, { top: false, faces: "", bottom: true });
   solid(-px, back, px, front, H);
   // ice chest, bins, posters
@@ -264,11 +270,12 @@ export function house(lot, o = {}) {
   const two = R() < 0.4, wall = pick(COL.house), roof = pick(COL.roof), trimC = 0xf6f2ea;
   const hw = rr(3.4, 4.2), hd = rr(3.6, 4.4), hz = rr(-1.4, -0.4);       // house half sizes, centre z
   const gx = R() < 0.5 ? -1 : 1;                                           // garage side
-  const hx = -gx * rr(0.6, 1.4), H = two ? 5.8 : 3.1;
+  const hx = -gx * Math.max(rr(0.6, 1.4), hw + 3.95 - w / 2), H = two ? 5.8 : 3.1;   // shifted so garage and mailbox stay on the lot
   // lawn over the whole lot, driveway, path
   flat("dground", -w / 2 + 0.2, -d / 2 + 0.2, w / 2 - 0.2, d / 2 - 0.2, 0.035, pick([COL.grass, COL.grass2, 0x58803c]));
   const garX = hx + gx * (hw + 1.7);
-  flat("dground", garX - 1.6, hz + hd - 0.2, garX + 1.6, d / 2, 0.045, 0x8a8780);
+  const gw = 1.6, gz0 = hz - hd + 1.2, gz1 = Math.min(hz + hd - 0.2, d / 2 - 5.0);   // garage front set back so a car fits in front
+  flat("dground", garX - 1.6, gz1, garX + 1.6, d / 2, 0.045, 0x8a8780);
   flat("dground", hx - 0.6, hz + hd + 1.6, hx + 0.6, d / 2, 0.045, 0xa8a49a);
   // house body
   box("house", hx - hw, 0, hz - hd, hx + hw, H, hz + hd, wall, { vo: 0.2, uo: rr(0, 20), top: false });
@@ -283,7 +290,6 @@ export function house(lot, o = {}) {
     slab("trim", hx, 2.95, hz + hd, hx, 2.6, hz + hd + 1.8, 4.4, 0.08, roof);
   }
   // attached garage with a door
-  const gw = 1.6, gz0 = hz - hd + 1.2, gz1 = hz + hd - 0.2;
   box("house", garX - gw - 0.1, 0, gz0, garX + gw + 0.1, 2.9, gz1, wall, { vo: 0.2, top: "trim", topCol: 0x6a6a68 });
   box("trim", garX - 1.35, 0, gz1, garX + 1.35, 2.3, gz1 + 0.06, 0xe8e6e0, { top: false });
   for (let k = 1; k < 4; k++) box("dtrim", garX - 1.35, k * 0.57, gz1 + 0.06, garX + 1.35, k * 0.57 + 0.04, gz1 + 0.08, 0xc8c6c0, { top: false });
@@ -294,7 +300,7 @@ export function house(lot, o = {}) {
   const back = -d / 2 + 0.3;
   if (R() < 0.5) {
     box("dtrim", -w / 2 + 0.2, 0, back, w / 2 - 0.2, 1.2, back + 0.08, 0xe8e4dc);
-    box("dtrim", -gx * (w / 2 - 0.28), 0, back, -gx * (w / 2 - 0.2), 1.2, d / 2 - 2.5, 0xe8e4dc);
+    box("dtrim", -gx * (w / 2 - 0.28), 0, back + 0.08, -gx * (w / 2 - 0.2), 1.2, d / 2 - 2.5, 0xe8e4dc);
     solid(-w / 2 + 0.2, back, w / 2 - 0.2, back + 0.08, 1.2, false);
   } else {
     box("dtrim", -w / 2 + 0.2, 0, back, w / 2 - 0.2, 1.4, back + 0.8, COL.hedge);
@@ -304,7 +310,9 @@ export function house(lot, o = {}) {
   box("dtrim", garX + gx * 2.1 - 0.15, 1.0, d / 2 - 0.8, garX + gx * 2.1 + 0.15, 1.3, d / 2 - 0.32, pick([0x2a2d33, 0x8a2a2a, 0x2a4a6a]));
   for (let k = 0; k < 3; k++) if (R() < 0.7) shrub(hx - hw + 0.8 + k * (hw - 0.8), hz + hd + 0.9 + (R() < 0.3 ? 2.2 : 0), rr(0.7, 1.1));
   // a car in the driveway sometimes
-  if (R() < 0.35) lotCar(garX, d / 2 - 3.2, false, pick([0x7c8896, 0x8c2a2a, 0x2a3a5a, 0xd8d8d4, 0x1c1d22]));
+  if (R() < 0.35) {   // parked in front of the garage door, never through it
+    lotCar(garX, Math.max(d / 2 - 2.6, gz1 + 2.4), false, pick([0x7c8896, 0x8c2a2a, 0x2a3a5a, 0xd8d8d4, 0x1c1d22]));
+  }
 }
 
 /* ---------------- 8. modern luxury house: stacked boxes, glass, pool ---------------- */
@@ -313,12 +321,12 @@ export function modernHouse(lot, o = {}) {
   flat("dground", -w / 2 + 0.2, -d / 2 + 0.2, w / 2 - 0.2, d / 2 - 0.2, 0.035, pick([COL.grass, COL.grass2]));
   const ax0 = -w / 2 + 1, ax1 = w / 2 - 1, z0 = -d / 2 + 1.2, z1 = d / 2 - 4.6;
   // ground box: glass walls front, solid back
-  box("house", ax0, 0, z0, ax0 + (ax1 - ax0) * 0.62, 3.2, z1, wall, { top: false, faces: "sew" });
+  box("house", ax0, 0, z0, ax0 + (ax1 - ax0) * 0.62, 3.2, z1, wall, { top: "trim", topCol: 0x4a4c50, faces: "sew" });
   glassBox(ax0 + 0.2, 0.1, z1 - 0.12, ax0 + (ax1 - ax0) * 0.62 - 0.2, 3.0, z1, 0x2c3a4a);
   box("trim", ax0, 3.0, z0, ax0 + (ax1 - ax0) * 0.62, 3.2, z1, wall, { top: false, faces: "n" });
   // upper box cantilevered the other way, wood band
   const ux0 = ax0 + (ax1 - ax0) * 0.3;
-  box("house", ux0, 3.2, z0 + 0.6, ax1, 6.2, z1 + 1.0, wall, { vo: 3.4, top: "trim", topCol: 0x4a4c50 });
+  box("house", ux0, 3.2, z0 + 0.6, ax1, 6.2, z1 + 1.0, wall, { vo: 3.4, top: "trim", topCol: 0x4a4c50, bottom: true });
   box("trim", ux0 - 0.05, 3.2, z1 + 0.98, ax1 + 0.05, 3.6, z1 + 1.06, wood, { top: false });
   glassBox(ux0 + 1, 3.8, z1 + 1.0, ax1 - 1, 5.8, z1 + 1.1, 0x26323e);
   box("trim", ax0 + (ax1 - ax0) * 0.62, 0, z0 + 0.6, ax1, 3.2, z1 - 3, wood);                    // wood-clad garage block
@@ -341,8 +349,11 @@ export function warehouse(lot, o = {}) {
   solid(-px, z0, px, z1, H);
   // loading docks: dark roll-up doors, bumpers, a dock apron
   const n = Math.max(2, Math.floor((2 * px) / 5));
+  const ax = R() < 0.5 ? -1 : 1;   // the office annex's end (no loading door behind it)
+  const ax0 = ax > 0 ? px - 6 : -px, ax1 = ax > 0 ? px : -px + 6;
   for (let k = 0; k < n; k++) {
     const x = -px + (k + 0.5) * ((2 * px) / n);
+    if (x + 1.6 > ax0 && x - 1.6 < ax1) continue;
     box("trim", x - 1.6, 1.1, z1, x + 1.6, 4.4, z1 + 0.06, k % 3 === 2 ? 0x8a4a2a : 0x5a6068, { top: false });
     for (let s = 1; s < 6; s++) box("dtrim", x - 1.6, 1.1 + s * 0.55, z1 + 0.06, x + 1.6, 1.13 + s * 0.55, z1 + 0.09, 0x3a3e44, { top: false });
     box("dtrim", x - 1.5, 0.9, z1 + 0.06, x - 1.2, 1.3, z1 + 0.3, 0x1a1a1a); box("dtrim", x + 1.2, 0.9, z1 + 0.06, x + 1.5, 1.3, z1 + 0.3, 0x1a1a1a);
@@ -351,9 +362,8 @@ export function warehouse(lot, o = {}) {
   box("trim", -px, 0, z1, px, 1.1, z1 + 2.2, 0x8a8a84);
   solid(-px, z1, px, z1 + 2.2, 1.1, false);
   flat("dground", -px, z1 + 2.2, px, d / 2 - 0.3, 0.04, 0x4a4c50);
-  // office annex on one end
-  const ax = R() < 0.5 ? -1 : 1;
-  box("apt", ax > 0 ? px - 6 : -px, 0, z1 - 0.01, ax > 0 ? px : -px + 6, 6.2, z1 + 0.01, 0xd8d4cc, { top: false, faces: "n", vo: 0.2 });
+  // office annex on one end, 3 cm proud of the warehouse wall (any closer flickers from far away)
+  box("apt", ax0, 0, z1 - 0.01, ax1, 6.2, z1 + 0.03, 0xd8d4cc, { top: false, faces: "n", vo: 0.2 });
   // trailers parked along the yard, clear of the apron (only when the yard is deep enough to hold them)
   const nt = Math.min(o.trailers ?? Math.floor(rr(0, 3)), Math.floor((2 * px) / 13));
   if (o.trailers !== false && d / 2 - 0.3 - (z1 + 2.4) >= 2.6) for (let k = 0; k < nt; k++) trailer(-px + 6.3 + k * 13, z1 + 2.4 + 1.3, true);
@@ -380,7 +390,7 @@ export function hotel(lot, o = {}) {
   box("shop", -px, 5, -pz, px, pod, pz - 1.5, pick(COL.stone), { vo: 5 });
   box("trim", -px, 0, -pz, px, 5, pz - 2.5, pick(COL.stone), { top: false });
   glassBox(-px + 1, 0.2, pz - 2.6, px - 1, 4.8, pz - 2.45, 0x3a3020);
-  box("trim", -px, 4.8, pz - 2.6, px, 5, pz - 1.5, 0xc8c0b0, { top: false });
+  box("trim", -px, 4.8, pz - 2.5, px, 5, pz - 1.5, 0xc8c0b0, { top: false, bottom: true });
   box("trim", -5, 4.2, pz - 2.5, 5, 4.7, pz + 0.6, 0x2a2420);
   box("glow", -4.6, 4.15, pz - 2.2, 4.6, 4.2, pz + 0.3, 0xffe2b0, { top: false, faces: "", bottom: true });
   for (const sx of [-4.4, 4.4]) cyl("trim", sx, 0, pz - 0.1, 0.3, 4.2, 0xe8e0d0, 10, false);
@@ -389,7 +399,7 @@ export function hotel(lot, o = {}) {
   const tx0 = -px + 1.5, tx1 = px - 1.5, tz0 = -pz + 2, tz1 = pz - 4;
   box("apt", tx0, pod, tz0, tx1, H, tz1, col, { vo: pod });
   solid(tx0, tz0, tx1, tz1, H);
-  for (const x of [tx0 + 0.4, 0, tx1 - 0.4]) box("trim", x - 0.35, pod, tz1, x + 0.35, H + 1.2, tz1 + 0.4, 0xf0ece4);
+  for (const x of [tx0 + 0.4, 0, tx1 - 0.4]) box("trim", x - 0.35, pod, tz1, x + 0.35, H + 1.25, tz1 + 0.4, 0xf0ece4);
   box("trim", tx0 - 0.2, H, tz0 - 0.2, tx1 + 0.2, H + 1.2, tz1 + 0.2, 0xf0ece4);
   // rooftop name, lit at night, on the front and back
   const sid = o.sign ?? SIGN_ID["HOTEL ALTAIR"];
@@ -407,17 +417,17 @@ export function parkingGarage(lot, o = {}) {
   flat("dground", -px, -pz, px, pz, 0.04, 0x55575c);
   for (let l = 1; l <= levels; l++) {
     const y = l * lh;
-    box("trim", -px, y - 0.35, -pz, px, y, pz, conc, { bottom: true, top: l === levels ? "trim" : false });
-    // parapet band with a painted stripe
-    for (const [a, b, c, e] of [[-px, pz - 0.25, px, pz], [-px, -pz, px, -pz + 0.25], [-px, -pz, -px + 0.25, pz], [px - 0.25, -pz, px, pz]]) box("trim", a, y, b, c, y + 1.0, e, conc, { top: true });
+    box("trim", -px, y - 0.35, -pz, px, y, pz, conc, { bottom: true });   // deck (its floor shows through the open sides)
+    // parapet band with a painted stripe (side bands fit between the front and back ones: no doubled corners)
+    for (const [a, b, c, e] of [[-px, pz - 0.25, px, pz], [-px, -pz, px, -pz + 0.25], [-px, -pz + 0.25, -px + 0.25, pz - 0.25], [px - 0.25, -pz + 0.25, px, pz - 0.25]]) box("trim", a, y, b, c, y + 1.0, e, conc, { top: true });
     box("dtrim", -px - 0.02, y + 0.55, pz, px + 0.02, y + 0.75, pz + 0.02, pick([0xe0b030, 0x2a6ab0, 0xc04030]), { top: false, faces: "n" });
     // cars on the deck
-    for (let k = 0; k < 6; k++) if (R() < 0.45) lotCar(-px + 2.5 + k * ((2 * px - 5) / 5), R() < 0.5 ? pz - 3.2 : -pz + 3.2, false, pick([0x7c8896, 0x54606e, 0x8c6a5a, 0xd8d8d4, 0x1c1d22, 0x8a2a2a]));
+    for (let k = 0; k < 6; k++) if (R() < 0.45) lotCar(-px + 2.5 + k * ((2 * px - 5) / 5), R() < 0.5 ? pz - 3.2 : -pz + 3.2, false, pick([0x7c8896, 0x54606e, 0x8c6a5a, 0xd8d8d4, 0x1c1d22, 0x8a2a2a]), "dtrim", y);
   }
   // columns
-  for (let i = 0; i <= 4; i++) for (const zz of [-pz + 0.3, 0, pz - 0.3]) { const x = -px + 0.3 + (i / 4) * (2 * px - 0.6); box("trim", x - 0.3, 0, zz - 0.3, x + 0.3, H, zz + 0.3, conc, { top: false }); }
+  for (let i = 0; i <= 4; i++) for (const zz of [-pz + 0.35, 0, pz - 0.35]) { const x = -px + 0.35 + (i / 4) * (2 * px - 0.7); box("trim", x - 0.25, 0, zz - 0.25, x + 0.25, H, zz + 0.25, conc, { top: false }); }
   // stair core with the sign
-  box("trim", px - 3.2, 0, -pz, px, H + 2.4, -pz + 3.2, 0x8a8f96);
+  box("trim", px - 3.2, 0, -pz - 0.05, px + 0.05, H + 2.4, -pz + 3.2, 0x8a8f96);   // 5 cm proud of the deck edges
   sign("sign", SIGN_ID.PARKING, 0, H + 0.2, pz + 0.04, Math.min(2 * px - 2, 7), 0.9);
   // the whole volume is solid (you can't drive in), the roof deck is walkable
   solid(-px, -pz, px, pz, H);
@@ -429,10 +439,10 @@ export function bank(lot, o = {}) {
   const { w, d } = lot, stone = 0xe2dccd, px = w / 2 - 0.5, front = d / 2 - 2.2, back = -d / 2 + 0.4, H = 12;
   // steps + plinth
   for (let s = 0; s < 3; s++) box("trim", -px + s * 0.1, s * 0.35, front - 0.2, px - s * 0.1, (s + 1) * 0.35, front + 1.6 - s * 0.5, stone);
-  box("shop", -px, 1.05, back, px, H, front - 2.6, stone, { vo: 1.2 });
+  box("shop", -px, 1.05, back, px, H - 0.2, front - 2.6, stone, { vo: 1.2, top: false });   // the roof box caps it
   // portico: columns, entablature, pediment
   for (let k = 0; k < 6; k++) cyl("trim", -px + 1.2 + (k / 5) * (2 * px - 2.4), 1.05, front - 0.9, 0.45, H - 2.6, 0xf2ece0, 12, false, 0.38);
-  box("trim", -px, H - 1.55, front - 2.7, px, H, front + 0.1, stone);
+  box("trim", -px - 0.05, H - 1.55, front - 2.7, px + 0.05, H, front + 0.1, stone);
   gable("trim", -px, front - 2.7, px, front + 0.1, H, 2.2, 0xd8d0c0, true, 0.2);
   box("trim", -px, H - 0.2, back, px, H + 0.6, front - 2.6, 0xd2cbbb);
   door(0, front - 2.58, 0x3a2a1a, 2.4, 4.2);
@@ -447,7 +457,7 @@ export function plaza(addTree) {
   const S = B / 2 - 0.2;
   flat("ground", -S, -S, S, S, 0.035, 0xb8ada0);
   for (let i = -6; i <= 6; i++) { flat("dground", i * 2.6 - 0.08, -S, i * 2.6 + 0.08, S, 0.04, 0x9a9084); flat("dground", -S, i * 2.6 - 0.08, S, i * 2.6 + 0.08, 0.04, 0x9a9084); }
-  disc("ground", 0, 0.042, 0, 10.5, 0xc8bcae, 32);
+  disc("ground", 0, 0.048, 0, 10.5, 0xc8bcae, 32);
   // fountain
   cyl("trim", 0, 0, 0, 5.6, 0.7, 0xd8d0c4, 24, false); disc("dground", 0, 0.62, 0, 5.3, 0x3a8aa8, 24);
   cyl("trim", 0, 0, 0, 1.0, 1.6, 0xd8d0c4, 12); cyl("trim", 0, 1.6, 0, 2.4, 0.3, 0xd8d0c4, 16);
@@ -496,7 +506,7 @@ export function mall() {
   glassBox(-5, 0, z1, 5, H + 3, z1 + 2.5, 0x324660);
   box("trim", -5.3, H + 3, z1 - 0.2, 5.3, H + 3.5, z1 + 2.8, 0xe8e0d4);
   solid(-5, z1, 5, z1 + 2.5, H + 3);
-  box("trim", -S + 0.3, 3.6, z1, S - 0.3, 4.2, z1 + 1.8, 0x3a1640);
+  box("trim", -S + 0.33, 3.6, z1 - 0.02, S - 0.33, 4.2, z1 + 1.8, 0x3a1640);
   sign("sign", SIGN_ID["SUNDOWN MALL"], 0, H - 2.6, z1 + 2.52, 12, 1.6);
   sign("dsign", SIGN_ID["PHARMACY"], -11, 4.25, z1 + 0.02, 5.6, 0.7); sign("dsign", SIGN_ID["STARLIGHT CINEMA"], 11, 4.25, z1 + 0.02, 6.2, 0.7);
   glassBox(-S + 1, 0.2, z1 - 0.02, -6, 3.5, z1 + 0.02, 0x3a4a5a); glassBox(6, 0.2, z1 - 0.02, S - 1, 3.5, z1 + 0.02, 0x3a4a5a);
@@ -517,11 +527,11 @@ export function gasStation() {
   for (const x of [-5, 5]) for (const z of [1.5, 6.5]) { box("trim", x - 0.25, 0, z - 0.25, x + 0.25, 5.2, z + 0.25, 0xd8d6d0, { top: false }); solid(x - 0.25, z - 0.25, x + 0.25, z + 0.25, 5.2, false); }
   for (const x of [-5, 5]) { // pump islands
     box("trim", x - 0.7, 0, 0.8, x + 0.7, 0.25, 7.2, 0xc8c4bc); solid(x - 0.7, 0.8, x + 0.7, 7.2, 0.25, false);
-    for (const z of [2.6, 5.4]) { box("trim", x - 0.4, 0.25, z - 0.3, x + 0.4, 2.1, z + 0.3, 0xe8e6e2); box("trim", x - 0.42, 1.6, z - 0.32, x + 0.42, 2.1, z + 0.32, 0xb3261e); box("dglass", x - 0.3, 1.0, z - 0.33, x + 0.3, 1.45, z - 0.3, 0x204060, { top: false }); solid(x - 0.4, z - 0.3, x + 0.4, z + 0.3, 2.1, false); }
+    for (const z of [2.6, 5.4]) { box("trim", x - 0.4, 0.25, z - 0.3, x + 0.4, 2.1, z + 0.3, 0xe8e6e2); box("trim", x - 0.42, 1.6, z - 0.32, x + 0.42, 2.12, z + 0.32, 0xb3261e); box("dglass", x - 0.3, 1.0, z - 0.33, x + 0.3, 1.45, z - 0.3, 0x204060, { top: false }); solid(x - 0.4, z - 0.3, x + 0.4, z + 0.3, 2.1, false); }
   }
   solid(-9, -1, 9, 9, 6.2, false);
   // kiosk shop at the back
-  box("trim", -8, 0, -S + 0.5, 8, 4.4, -6, 0xe8e4dc);
+  box("trim", -8, 0, -S + 0.5, 8, 4.4, -6.3, 0xe8e4dc);   // the shop front sits in the last 0.3 m
   shopFront(-8, 8, -6, 4.4, { sign: SIGN_ID["FUEL  24H"], signCol: 0xb3261e, signLayer: "sign" });
   solid(-8, -S + 0.5, 8, -6, 4.4);
   // price pole by the street corner
@@ -556,7 +566,7 @@ export function construction() {
   box("glass", mx + 1.3, mh, mz - 0.8, mx + 2.6, mh + 2, mz + 0.8, 0x304050);
   box("metal", mx - 30, mh + 2.2, mz - 0.5, mx + 1.3, mh + 3.2, mz + 0.5, 0xf2c12e);
   box("metal", mx + 1.3, mh + 2.2, mz - 0.5, mx + 9, mh + 3.0, mz + 0.5, 0xf2c12e);
-  box("trim", mx + 6, mh + 0.8, mz - 1, mx + 9, mh + 3.0, mz + 1, 0x8a8f96);
+  box("trim", mx + 6, mh + 0.8, mz - 1, mx + 9.05, mh + 3.05, mz + 1, 0x8a8f96);
   box("metal", mx - 0.3, mh + 3.2, mz - 0.3, mx + 0.3, mh + 9, mz + 0.3, 0xf2c12e);
   box("dmetal", mx - 22.04, mh - 12, mz - 0.04, mx - 21.96, mh + 2.2, mz + 0.04, 0x30333a, { top: false });
   box("dmetal", mx - 22.4, mh - 13, mz - 0.4, mx - 21.6, mh - 12, mz + 0.4, 0xf2c12e);
@@ -567,7 +577,7 @@ export function construction() {
   for (let k = 0; k < 4; k++) box("trim", -4 + k * 1.2, 0, 9, -3.2 + k * 1.2, 0.6, 12, 0x8a6a4a);
   box("trim", 3, 0, 9, 7, 1.0, 11.5, 0x9a9890);
   const fenceH = 2.2;
-  for (const [a, b, c, e] of [[-S + 0.2, -S + 0.2, S - 0.2, -S + 0.35], [-S + 0.2, -S + 0.2, -S + 0.35, S - 0.2], [S - 0.35, -S + 0.2, S - 0.2, S - 0.2], [-S + 0.2, S - 0.35, -4, S - 0.2], [4, S - 0.35, S - 0.2, S - 0.2]]) {
+  for (const [a, b, c, e] of [[-S + 0.2, -S + 0.2, S - 0.2, -S + 0.35], [-S + 0.2, -S + 0.35, -S + 0.35, S - 0.35], [S - 0.35, -S + 0.35, S - 0.2, S - 0.35], [-S + 0.2, S - 0.35, -4, S - 0.2], [4, S - 0.35, S - 0.2, S - 0.2]]) {
     box("trim", a, 0, b, c, fenceH, e, 0x2a5a8a); solid(a, b, c, e, fenceH, false);
   }
   for (let k = 0; k < 7; k++) cone(-3.2 + k * 1.05, S - 1.0);
@@ -577,7 +587,7 @@ export function cone(x, z) { cyl("dtrim", x, 0.06, z, 0.22, 0.7, 0xe8641e, 6, tr
 export function barrier(x, z, alongX) {
   const [w, d] = alongX ? [2.0, 0.5] : [0.5, 2.0];
   box("dtrim", x - w / 2, 0, z - d / 2, x + w / 2, 0.8, z + d / 2, 0xe8e4dc);
-  box("dtrim", x - w / 2 - 0.01, 0.45, z - d / 2 - 0.01, x + w / 2 + 0.01, 0.65, z + d / 2 + 0.01, 0xd8341e, { top: false });
+  box("dtrim", x - w / 2 - 0.03, 0.45, z - d / 2 - 0.03, x + w / 2 + 0.03, 0.65, z + d / 2 + 0.03, 0xd8341e, { top: false });
   solid(x - w / 2, z - d / 2, x + w / 2, z + d / 2, 0.8, false);
 }
 // mansion: a big house with wings, columned porch, circular drive and fountain, pool, hedges, gate
@@ -601,14 +611,14 @@ export function mansion(addTree) {
   // pool behind
   flat("dground", -6, -S + 0.3, 6, -11.6, 0.045, 0xe0d8c8); flat("dground", -4.5, -S + 0.9, 4.5, -12.2, 0.055, 0x3aa6c8);
   // hedges and gate along the street, trees
-  for (const s of [-1, 1]) { box("dtrim", s > 0 ? 2.6 : -S + 0.3, 0, S - 1.2, s > 0 ? S - 0.3 : -2.6, 1.6, S - 0.3, COL.hedge); solid(s > 0 ? 2.6 : -S + 0.3, S - 1.2, s > 0 ? S - 0.3 : -2.6, S - 0.3, 1.6, false); box("trim", s * 2.6 - 0.4, 0, S - 1.3, s * 2.6 + 0.4, 2.4, S - 0.3, 0xd8d0c0); }
+  for (const s of [-1, 1]) { box("dtrim", s > 0 ? 2.6 : -S + 0.3, 0, S - 1.2, s > 0 ? S - 0.3 : -2.6, 1.6, S - 0.3, COL.hedge); solid(s > 0 ? 2.6 : -S + 0.3, S - 1.2, s > 0 ? S - 0.3 : -2.6, S - 0.3, 1.6, false); box("trim", s * 2.6 - 0.4, 0, S - 1.3, s * 2.6 + 0.4, 2.4, S - 0.25, 0xd8d0c0); }
   for (const [x, z] of [[-12.5, 5], [12.5, 5], [-12.5, 10.5], [12.5, 10.5], [-12.5, -12.5], [12.5, -12.5]]) addTree(...wpt(x, z), 1.3);
 }
 // a park block with paths, a basketball court, a playground and benches
 export function courtsPark(addTree) {
   const S = LS;
   flat("ground", -S, -S, S, S, 0.035, 0x4f7a3a);
-  flat("dground", -B / 2 + 1, -1, B / 2 - 1, 1, 0.042, 0xc8bca8); flat("dground", -1, -B / 2 + 1, 1, B / 2 - 1, 0.042, 0xc8bca8);
+  flat("dground", -B / 2 + 1, -1, B / 2 - 1, 1, 0.042, 0xc8bca8); for (const s of [-1, 1]) flat("dground", -1, s > 0 ? 1 : -B / 2 + 1, 1, s > 0 ? B / 2 - 1 : -1, 0.042, 0xc8bca8);
   // basketball court (north-west quarter)
   const cx0 = -S + 1.2, cx1 = -2, cz0 = 2.2, cz1 = S - 1.2;
   flat("ground", cx0, cz0, cx1, cz1, 0.045, 0x2a6a8a); flat("dground", cx0 + 0.8, cz0 + 0.8, cx1 - 0.8, cz1 - 0.8, 0.05, 0xc0603a);
@@ -618,7 +628,7 @@ export function courtsPark(addTree) {
     cyl("dmetal", x, 0, (cz0 + cz1) / 2, 0.1, 3.4, 0x3a3e46, 6); box("dtrim", x + s * 0.05, 2.9, (cz0 + cz1) / 2 - 0.9, x + s * 0.12, 3.95, (cz0 + cz1) / 2 + 0.9, 0xf2f2f2);
     cyl("dmetal", x + s * 0.45, 3.05, (cz0 + cz1) / 2, 0.24, 0.04, 0xd8641e, 10, false);
   }
-  for (const [a, b, c, e] of [[cx0, cz0, cx1, cz0 + 0.05], [cx0, cz1 - 0.05, cx1, cz1], [cx0, cz0, cx0 + 0.05, cz1], [cx1 - 0.05, cz0, cx1, cz1]]) { box("dmetal", a, 0, b, c, 3, e, 0x3a5a3a, { top: false }); }
+  for (const [a, b, c, e] of [[cx0, cz0, cx1, cz0 + 0.05], [cx0, cz1 - 0.05, cx1, cz1], [cx0, cz0 + 0.05, cx0 + 0.05, cz1 - 0.05], [cx1 - 0.05, cz0 + 0.05, cx1, cz1 - 0.05]]) { box("dmetal", a, 0, b, c, 3, e, 0x3a5a3a, { top: false }); }
   // playground (south-east): slide, swings, sandbox
   flat("dground", 2.5, -S + 1.5, S - 1.5, -2.5, 0.045, 0xd8c08a);
   box("trim", 5, 0, -11, 7, 2.2, -9, 0xd8341e); slab("trim", 7, 2.2, -10, 11, 0.2, -10, 0.9, 0.1, 0xf2c12e);
@@ -676,7 +686,7 @@ function curbLamp(x) {
 }
 function shelter(x) {
   const x0 = x - 1.7, x1 = x + 1.7;
-  box("dglass", x0, 0.15, -1.02, x1, 2.3, -0.96, 0x9ab8c8);
+  box("dglass", x0 + 0.05, 0.15, -1.02, x1 - 0.05, 2.3, -0.96, 0x9ab8c8);
   for (const px of [x0, x1]) box("dmetal", px - 0.05, 0, -1.05, px + 0.05, 2.45, -0.95, 0x3a3e46);
   box("dmetal", x0 - 0.1, 2.45, -1.1, x1 + 0.1, 2.6, -0.1, 0x3a3e46);
   box("dglass", x1 - 0.04, 0.3, -0.95, x1, 2.2, -0.25, 0x9ab8c8, { top: false });

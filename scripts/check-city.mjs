@@ -1,7 +1,8 @@
 // City build (headless, real game code):
 //  every city face points outward (winding matches its normal), geometry attributes line up, city colliders stay
 //  inside their block (off the roads, off the sidewalk loop the peds walk), nothing city-built sits on a special
-//  block, buildings stay under the height cap, and the merged city stays inside its mesh/triangle budget.
+//  block, buildings stay under the height cap, the merged city stays inside its mesh/triangle budget, and no two
+//  faces z-fight (same plane, same way, overlapping: the speckled walls), in the city and in every design turned 4 ways.
 // Exit code 1 on any failure.   npm run check:city
 import { bootGame } from "./headless.mjs";
 
@@ -75,5 +76,38 @@ for (let i = 0; i < L.N; i++) for (let j = 0; j < L.N; j++) {
   if (["downtown", "midtown", "industrial"].includes(z) && !per.get(i + "," + j)) { empty++; fail(`${z} block ${i},${j} has no buildings`); }
 }
 
+// ---- faces that z-fight (the speckled, streaky walls): two faces facing the same way in the same plane ----
+// Whole city: exactly coplanar (0.4 cm) anywhere, and walls closer than 1.2 cm (they flicker from a distance).
+const { findOverlaps, describe } = await import("./city-overlaps.mjs");
+for (const [what, opt] of [["coplanar faces", { tol: 0.004 }], ["walls under 1.2 cm apart", { tol: 0.012, only: (ax) => ax !== 1 }]]) {
+  const hits = findOverlaps(K.cityMeshes, opt).sort((a, b) => b.area - a.area);
+  for (const h of hits.slice(0, 5)) fail(`${what}: ${describe(h)}`);
+  console.log(`z-fighting, ${what}: ${hits.length}`);
+}
+// Each building design on its own, turned all four ways (a lot can face any street), so a design that only
+// breaks when turned is caught even if the city happens not to place it that way.
+{
+  const D = await import("../src/game/city-designs.js");
+  const lot1 = { w: 27, d: 27 }, lot2 = { w: 27, d: 13.5 }, lot4 = { w: 13.5, d: 13.5 }, tree = () => {};
+  const designs = [
+    ["office tower", () => D.officeTower(lot1, { h: 90 })], ["short office", () => D.officeTower(lot2, { h: 16 })],
+    ["glass tower", () => D.glassTower(lot1, { h: 100 })], ["apartment", () => D.apartment(lot2, { floors: 7, shop: 1 })],
+    ["storefront", () => D.storefront(lot2, { floors: 3, sign: 1 })], ["cafe", () => D.cafe(lot4)], ["convenience", () => D.convenience(lot4)],
+    ["house", () => D.house(lot4)], ["modern house", () => D.modernHouse(lot4)], ["warehouse", () => D.warehouse(lot2, { h: 10, trailers: 2 })],
+    ["hotel", () => D.hotel(lot2, { h: 50 })], ["parking garage", () => D.parkingGarage(lot2)], ["bank", () => D.bank(lot2)],
+    ["plaza", () => D.plaza(tree)], ["dealership", () => D.dealership()], ["mall", () => D.mall()], ["gas station", () => D.gasStation()],
+    ["construction", () => D.construction()], ["mansion", () => D.mansion(tree)], ["courts park", () => D.courtsPark(tree)],
+    ["freight yard", () => D.freightYard([0xb5442f, 0x2f6fb5])], ["park paths", () => D.parkPaths()],
+  ];
+  let seed = 1; const rng = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  let checked = 0;
+  for (const [name, build] of designs) for (let r = 0; r < 4; r++) for (const s0 of [1000, 1097]) {
+    seed = s0; K.kitInit(400); K.frame(0, 0, r); D.designCtx(rng, "downtown", []);
+    build(); K.kitFinish({ add() {} }); checked++;
+    const hits = findOverlaps(K.cityMeshes, { tol: 0.004 }).concat(findOverlaps(K.cityMeshes, { tol: 0.012, only: (ax) => ax !== 1 }));
+    if (hits.length) fail(`${name} turned ${r * 90} deg: ${hits.length} z-fighting face pairs, e.g. ${describe(hits.sort((a, b) => b.area - a.area)[0])}`);
+  }
+  console.log(`designs: ${checked} builds checked for z-fighting faces`);
+}
 console.log(bad ? `city: ${bad} problem(s)` : "city: all good");
 process.exit(bad ? 1 : 0);

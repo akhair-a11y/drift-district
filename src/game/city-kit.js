@@ -323,13 +323,18 @@ function facUV(layer, along0, along1, y0, y1, uo, vo) {
 }
 
 /* ---------------- shapes ---------------- */
-// axis-aligned box in local coords. o: { top: layer for the roof face, bottom: bool, uo, vo, faces: "nsew" subset,
-// topCol, sides: per-side layer override { n, s, e, w } }
+// axis-aligned box in local coords. o: { top: layer for the roof face, bottom: bool, uo, vo, faces: "nsew" subset
+// (local: n = front), topCol, sides: per-side layer override { n, s, e, w } (local) }
+// faces and sides are named in the local frame (n = local +z, the front; e = local +x) and turned to world here,
+// so a design that leaves out its front wall leaves it out whichever way the lot faces
+const LDIR = { n: [0, 1], s: [0, -1], e: [1, 0], w: [-1, 0] };
+function worldSide(k) { const [a, b] = tn(LDIR[k][0], LDIR[k][1]); return a > 0.5 ? "e" : a < -0.5 ? "w" : b > 0.5 ? "n" : "s"; }
 export function box(layer, x0, y0, z0, x1, y1, z1, col, o = {}) {
   const [X0, Z0, X1, Z1] = worldRect(x0, z0, x1, z1);
   const rgb = hexRGB(col), uo = o.uo || 0, vo = o.vo || 0;
-  const faces = o.faces || "nsew";
-  const L = (k) => (o.sides && o.sides[k]) || layer;
+  const faces = [...(o.faces ?? "nsew")].map(worldSide).join("");
+  const sides = o.sides ? Object.fromEntries(Object.entries(o.sides).map(([k, v]) => [worldSide(k), v])) : null;
+  const L = (k) => (sides && sides[k]) || layer;
   // +x (east), -x (west), +z (north), -z (south) in world
   if (faces.includes("e")) quadW(L("e"), [[X1, y0, Z1], [X1, y0, Z0], [X1, y1, Z0], [X1, y1, Z1]], [1, 0, 0], rgb, facUV(L("e"), -Z1, -Z0, y0, y1, uo + X1, vo));
   if (faces.includes("w")) quadW(L("w"), [[X0, y0, Z0], [X0, y0, Z1], [X0, y1, Z1], [X0, y1, Z0]], [-1, 0, 0], rgb, facUV(L("w"), Z0, Z1, y0, y1, uo + X0, vo));
