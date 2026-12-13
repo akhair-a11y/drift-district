@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { ui } from "./ctx.js";
 import { hostFastReq, isGuest, net, netCopId, netShots, online, scene, set_netClockOff, set_netCopId } from "./00-scene.js";
-import { car, darkTrim, disposeVehicle, glassMat, headLampMat, ownCar, vehicles } from "./04-vehicles.js";
+import { car, darkTrim, disposeVehicle, glassMat, headLampMat, lampGlowMat, ownCar, shapeGlassMat, vehicles } from "./04-vehicles.js";
 import { applyLook, makeHuman, player, session } from "./05-player.js";
 import { TTYPES, traffic } from "./07-traffic.js";
 import { ATK, knockPed, peds } from "./08-peds.js";
@@ -72,8 +72,11 @@ export function addPeer(id, name) {
 }
 export function disposeGroup(g) {
   scene.remove(g);
-  const shared = new Set([headLampMat, glassMat, gunMat, woodMat, darkTrim]);
-  g.traverse((o) => { if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); if (o.material && !shared.has(o.material)) o.material.dispose(); });
+  const shared = new Set([headLampMat, glassMat, gunMat, woodMat, darkTrim, shapeGlassMat, lampGlowMat]);
+  g.traverse((o) => {
+    if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose();
+    for (const m of Array.isArray(o.material) ? o.material : o.material ? [o.material] : []) if (!shared.has(m)) m.dispose();   // car glasshouse: [glass, paint]
+  });
 }
 export function removePeer(id) {
   const p = net.peers.get(id);

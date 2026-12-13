@@ -102,6 +102,12 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+### Dec 13, 2026 (stage 12 part 1: car bodies, glass, lights)
+- **Cleaner car bodies** (`carShape` in `04-vehicles.js`): the hood and boot rise smoothly over the wheel arches, so the inner wheel tubs no longer show through as black rectangles; painted rocker panels cover the floor pan under the doors; the painted roof sits flush on the glasshouse. Drivable cars draw glass and roof as one closed mesh with two materials (`shp.shell`), which the seat fit needs.
+- **Tinted see-through glass**, matte plastic trim and matte rubber tyres. **Lamps**: running-light strip and two projectors in each headlamp, a lit ring in each tail lamp, and a rear light bar (`shp.glow`, `lampGlowMat`, brighter at night).
+- `scripts/shot.mjs` renders vehicles to PNG on the CPU for visual checks (not a deploy gate). Handoff notes for this stage: `docs/handoff/stage-12.md`.
+- Restore point: `main` at `7f47c4c` (before stage 12).
+
 ### Dec 13, 2026 (stage 11: city, parts 2 and 3: landmarks and street details)
 - **Landmarks** (`LANDMARKS` in `city-districts.js`, designs in `city-designs.js`): Central Plaza with a two-tier fountain, planters, benches and a kiosk (7,6); Hotel Altair and the District Trust bank (6,7); a parking garage (5,8); a construction site with a half-built frame and a tower crane (8,6); Sundown Mall with its parking lot (4,7); the Auto Mall dealership (5,4); a gas station (9,5); a courts park with a basketball court and a playground (8,9); a mansion with a circular drive and pool (1,12); a freight yard with gantry cranes (12,1). Each stays 2.4 m inside its block so the sidewalk stays clear, and each is labelled on the full map (`32-maps.js`). The doc's "small sports arena" is the stage 9 DD Arena.
 - Existing parks get a loop path with four ways in, benches and lamp posts (`parkPaths`).

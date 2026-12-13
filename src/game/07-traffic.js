@@ -4,7 +4,7 @@ import { isGuest, scene } from "./00-scene.js";
 import { N, ROAD, WALL, _wc, circlePush, nearColliders, roadPos, unitBox } from "./01-city-layout.js";
 import { lightState } from "./02-city-build.js";
 import { lightsOn, wet } from "./03-time-weather.js";
-import { TRUCK_CAB, blobMat, car, carShape, chromeMat2, coneGeo, plateMat, rimGeo, tyreLathe, vehicles } from "./04-vehicles.js";
+import { TRUCK_CAB, blobMat, car, carShape, chromeMat2, coneGeo, lampGlowMat, plateMat, rimGeo, tyreLathe, vehicles } from "./04-vehicles.js";
 import { player, session, spawnP } from "./05-player.js";
 import { camState } from "./06-skids-input.js";
 import { peds } from "./08-peds.js";
@@ -401,6 +401,7 @@ export function renderTraffic(dt) {
   }
   if (tTail.instanceColor) tTail.instanceColor.needsUpdate = true;
   tHead.material.color.setScalar(1 + 2.2 * lightsOn);   // headlights flare at night
+  lampGlowMat.color.setScalar(0.75 + 0.7 * lightsOn);   // tail-lamp lenses and light bars glow brighter after dark
   tBeam.material.opacity = 0.09 * lightsOn;
   tBeam.visible = lightsOn > 0.02;
 }
@@ -446,7 +447,7 @@ export function init() {
   HELMETS = [0xe8e8e8, 0xd81b1b, 0x1a1a1a, 0xffc400, 0x2a7bd4, 0x7cff3a];
   TRAFFIC = 24;
   traffic = [];
-  tWinMatS = new THREE.MeshStandardMaterial({ color: 0x0a111d, metalness: 0.85, roughness: 0.05, transparent: true, opacity: 0.84, depthWrite: false, envMapIntensity: 1.3 });
+  tWinMatS = new THREE.MeshStandardMaterial({ color: 0x16202b, metalness: 0.5, roughness: 0.04, transparent: true, opacity: 0.72, depthWrite: false, envMapIntensity: 1.5 });
   tGlassMatV = new THREE.MeshStandardMaterial({ color: 0x10151f, metalness: 0.85, roughness: 0.12, envMapIntensity: 1.1 });
   tBody = new THREE.InstancedMesh(unitBox, new THREE.MeshStandardMaterial({
     color: 0xffffff, metalness: 0.6, roughness: 0.3, envMapIntensity: 0.9,
@@ -474,7 +475,7 @@ export function init() {
   SEE_THRU = { sedan: 1, suv: 1, taxi: 1, super: 1 };
   // shaped bodies for the common types (one instanced set per shape; index = traffic slot)
   tPaintMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, metalness: 0.55, roughness: 0.34, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.1 });
-  tTrimMat = new THREE.MeshStandardMaterial({ color: 0x15171d, metalness: 0.4, roughness: 0.5 });
+  tTrimMat = new THREE.MeshStandardMaterial({ color: 0x17191f, metalness: 0, roughness: 0.62 });
   TSHAPE = {};
   for (const key of ["sedan", "suv", "super", "van"]) {
     const ty = TTYPES.find((t) => t.name === key);
@@ -482,10 +483,11 @@ export function init() {
     ty.shape = shp;
     const mk = (geo, mat, colored) => { if (!geo) return null; const m = new THREE.InstancedMesh(geo, mat, TRAFFIC); m.frustumCulled = false; m.castShadow = true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); if (colored) m.setColorAt(0, _wc.setHex(0xffffff)); scene.add(m); return m; };
     TSHAPE[key] = { body: mk(shp.body, tPaintMat, true), roof: mk(shp.roof, tPaintMat, true), glass: mk(shp.glass, key === "van" ? tGlassMatV : tWinMatS, false), trim: mk(shp.trim, tTrimMat, false),
-      chrome: mk(shp.chrome, chromeMat2, false), plate: mk(shp.plate, plateMat, false), blob: mk(shp.blob, blobMat, false) };
+      chrome: mk(shp.chrome, chromeMat2, false), plate: mk(shp.plate, plateMat, false), blob: mk(shp.blob, blobMat, false), glow: mk(shp.glow, lampGlowMat, false) };
+    if (TSHAPE[key].glow) TSHAPE[key].glow.castShadow = false;
     TSHAPE[key].blob.castShadow = false; TSHAPE[key].plate.castShadow = false; TSHAPE[key].blob.renderOrder = 1;
   }
-  TPARTS = ["body", "roof", "glass", "trim", "chrome", "plate", "blob"];
+  TPARTS = ["body", "roof", "glass", "trim", "chrome", "plate", "blob", "glow"];
   shapeKey = (ty) => (ty.taxi ? "sedan" : TSHAPE[ty.name] ? ty.name : null);
   tRim = new THREE.InstancedMesh(rimGeo, new THREE.MeshStandardMaterial({ color: 0xc4c8d0, metalness: 0.9, roughness: 0.28 }), TRAFFIC * 4);
   tRim.frustumCulled = false;

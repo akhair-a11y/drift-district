@@ -13,7 +13,7 @@ export let vWheelGeo, vHubGeo, plateTex, plateMat, chromeMat2, blobTex, blobMat,
 export let rimGeo, handleGeo, headGeoV, tailGeoV, TRUCK_CAB, decCan, dctx, decTex;
 export let decMat, decGeo, HANDLING, vehicles, trafficReady, tyreGeoV, TYPE_NAMES, shapeGlassMat;
 export let cabinMat, slimHeadGeo, slimTailGeo, SHAPED, chromeMat, coneGeo, coneMat, headRig, ownCar;
-export let car, HELIPADS;
+export let car, HELIPADS, lampGlowMat;
 // setters for other files
 export function set_trafficReady(v) { return (trafficReady = v); }
 export function set_car(v) { return (car = v); }
@@ -54,6 +54,27 @@ export function extrudeSide(pts, width, bevel, round = 0) {   // pts are [z, y];
   g.computeVertexNormals();
   return g;
 }
+// merge [geometry, [r,g,b]] pairs into one geometry with a colour per vertex (for MeshBasicMaterial vertexColors)
+export function colorMerge(list) {
+  const g = mergeGeos(list.map((e) => e[0])), n = g.attributes.position.count, col = new Float32Array(n * 3);
+  let o = 0;
+  for (const [geo, c] of list) { const k = (geo.index ? geo.index.count : geo.attributes.position.count); for (let i = 0; i < k; i++, o++) col.set(c, o * 3); }
+  g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  return g;
+}
+// split a non-indexed geometry in two by face: pick(faceNormal, faceCentre) true goes to the first part
+export function splitFaces(geo, pick) {
+  const p = geo.attributes.position.array, nr = geo.attributes.normal.array, A = [[], []], B = [[], []];
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), cen = new THREE.Vector3();
+  for (let i = 0; i < p.length; i += 9) {
+    a.fromArray(p, i); b.fromArray(p, i + 3); c.fromArray(p, i + 6);
+    n.set(nr[i] + nr[i + 3] + nr[i + 6], nr[i + 1] + nr[i + 4] + nr[i + 7], nr[i + 2] + nr[i + 5] + nr[i + 8]).normalize();
+    cen.copy(a).add(b).add(c).divideScalar(3);
+    const T = pick(n, cen) ? A : B;
+    for (let k = 0; k < 9; k++) { T[0].push(p[i + k]); T[1].push(nr[i + k]); }
+  }
+  return [A, B].map(([P, N]) => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(N, 3)); return g; });
+}
 // d = { body:[w,h,l,y], up:[w,h,l,y,z], wr, wz, oneBox, rake, rear }
 export function carShape(key, d) {
   const C = carShape.cache || (carShape.cache = {});
@@ -65,7 +86,7 @@ export function carShape(key, d) {
   const wz = d.wz, wr = d.wr, ar = wr + 0.085;
   const arch = (cz) => {   // a lipped cut over the wheel, rear edge to front edge (kept sharp)
     const out = [], dy = Math.max(-ar * 0.9, Math.min(ar * 0.9, yS - wr)), a0 = Math.asin(dy / ar);
-    for (let k = 0; k <= 16; k++) { const a = Math.PI - a0 - (k / 16) * (Math.PI - 2 * a0); out.push([cz + Math.cos(a) * ar, wr + Math.sin(a) * ar, true]); }
+    for (let k = 0; k <= 16; k++) { const a = Math.PI - a0 - (k / 16) * (Math.PI - 2 * a0); out.push([cz + Math.cos(a) * ar, wr + Math.sin(a) * ar, true, 1]); }
     return out;
   };
   const rake = (yr - yb) * (d.rake ?? 1.2), rear = (yr - yb) * (d.rear ?? 0.8);
@@ -77,16 +98,32 @@ export function carShape(key, d) {
     pts = [[-L + 0.06, yS, true], ...arch(-wz), ...arch(wz), [L - 0.06, yS], [L + 0.01, yS + 0.12], [L + 0.02, yb - 0.14], [L - 0.14, yb - 0.02], [L - 0.62, yb + 0.04],
       [zf + 0.1, yb + 0.08], [zr - 0.05, yb + 0.08], [-L + 0.36, yb + 0.05], [-L + 0.04, yb - 0.04], [-L - 0.01, yb - 0.14], [-L + 0.01, yS + 0.1]];
   }
-  const body = extrudeSide(densify(pts), W, bev, 0.16);
+  // the bonnet and boot lid rise over the wheel arches (a fender line), so the arch cut never reaches the top
+  // surface and the wheel tubs inside stay hidden under the panels
+  const archTop = wr + ar, clr = 0.075;
+  const lift = (q) => {
+    if (q[3] || q[1] < yS + 0.22 || (q[0] < zf + 0.05 && q[0] > zr - 0.12)) return q;   // not under the glasshouse
+    const dz = Math.min(Math.abs(q[0] - wz), Math.abs(q[0] + wz));
+    const up = archTop + clr - q[1];
+    if (up <= 0) return q;
+    const f = Math.exp(-((Math.max(0, dz - ar * 0.45) / (ar * 0.6)) ** 2));
+    return [q[0], q[1] + up * f, q[2]];
+  };
+  let body = extrudeSide(densify(pts).map(lift), W, bev, 0.16);
+  if (!d.oneBox) {   // painted rocker panels between the arches, down over the dark floor pan (no black slab under the doors)
+    const rl = Math.max(0.3, 2 * (wz - ar) - 0.1), rLo = 0.2, rHi = yS + 0.04;
+    body = mergeGeos([body, ...[-1, 1].map((sx) => new THREE.BoxGeometry(0.07, rHi - rLo, rl, 1, 2, 6).translate(sx * (W / 2 - 0.06), (rHi + rLo) / 2, 0))]);
+  }
   const gw = d.oneBox ? W - 0.2 : u[0];
   const S = { yS, yb, yr, zf, zr, wz, ar, wr, W, L: L + bev, lampY: (yS + 0.12 + yb - 0.14) / 2, rake, rear, gw, oneBox: !!d.oneBox };
   const form = bodyForm(S), gform = glassForm(S, d.lean ?? 0.11);
   sculpt(body, form);
   let glass = null, roof = null;
   if (!d.oneBox) {
-    glass = extrudeSide([[zf + 0.16, yb + 0.07], [zf - rake, yr - 0.05], [zr + rear, yr - 0.05], [zr - 0.1, yb + 0.07]], gw, 0.06, 0.12);
-    roof = extrudeSide([[zf - rake + 0.06, yr - 0.05], [zr + rear - 0.04, yr - 0.05], [zr + rear + 0.04, yr - 0.002], [zf - rake + 0.02, yr - 0.002]], gw + 0.03, 0.035, 0.05);
-    sculpt(glass, gform); sculpt(roof, gform);
+    // one glasshouse up to the roof line; its top faces become the painted roof, so the roof is flush with the glass
+    // (no separate lid sitting on top) and the cabin keeps the same headroom
+    glass = extrudeSide(densify([[zf + 0.16, yb + 0.07], [zf - rake, yr - 0.002], [zr + rear, yr - 0.002], [zr - 0.1, yb + 0.07]], 0.2), gw, 0.06, 0.12);
+    sculpt(glass, gform);
   } else {
     glass = extrudeSide([[zf + 0.06, yb + 0.12], [zf - rake + 0.04, yr - 0.14], [zf - rake - 0.02, yr - 0.14], [zf + 0.0, yb + 0.12]], W - 0.2, 0.03);
     sculpt(glass, form);
@@ -117,13 +154,20 @@ export function carShape(key, d) {
   if (!d.oneBox) for (const sx of [-1, 1]) beltParts.push(bx(0.02, 0.025, Math.abs(zf - zr) + 0.2, sx * (u[0] / 2 + 0.005), yb + 0.08, (zf + zr) / 2));
   const chrome = mergeGeos([sculpt(mergeGeos(chromeParts), form), ...(beltParts.length ? [sculpt(mergeGeos(beltParts), gform)] : [])]);
   creaseNormals(chrome, 40);
-  creaseNormals(body); if (glass) creaseNormals(glass); if (roof) creaseNormals(roof);
+  creaseNormals(body); if (glass) creaseNormals(glass);
+  if (glass && !d.oneBox) [roof, glass] = splitFaces(glass, (n, c) => n.y > 0.62 && c.y > yr - 0.16);
   // number plates (front and back)
   const plate = mergeGeos([new THREE.PlaneGeometry(0.52, 0.12).translate(0, yS + 0.17, Lo + 0.016), new THREE.PlaneGeometry(0.52, 0.12).rotateY(Math.PI).translate(0, yS + 0.24, -Lo - 0.016)]);
   { const uv = []; for (let q = 0; q < 2; q++) uv.push(0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1, 1); plate.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); }
+  // lamp glass that is lit by itself (vertex coloured, one draw call): tail-lamp lens bodies and a full-width
+  // light bar across the boot between them. The bright lamp signatures on top are the per-car lamp meshes.
+  const lx = d.lampX ?? 0.6, glowParts = [];
+  for (const sx of [-1, 1]) glowParts.push([bx(0.5, 0.115, 0.012, sx * lx, S.lampY + 0.02, -Lo - 0.002), [0.32, 0.015, 0.03]]);
+  if (!d.oneBox) glowParts.push([bx(Math.max(0.1, 2 * lx - 0.5), 0.028, 0.012, 0, S.lampY + 0.02, -Lo - 0.006), [0.85, 0.05, 0.06]]);
+  const glow = colorMerge(glowParts);
   // soft contact shadow under the car
   const blob = new THREE.PlaneGeometry(W + 0.7, b[2] + 0.8).rotateX(-Math.PI / 2).translate(0, 0.045, 0);
-  return (C[key] = { body, glass, roof, trim, chrome, plate, blob, yS, yb, yr, zf, zr, wz, ar, wr, W, L: Lo, lampY: S.lampY, rake, rear, gw, form, oneBox: !!d.oneBox, cabin: d.oneBox ? null : cabinGeo(S) });
+  return (C[key] = { body, glass, roof, trim, chrome, plate, blob, glow, yS, yb, yr, zf, zr, wz, ar, wr, W, L: Lo, lampY: S.lampY, rake, rear, gw, form, oneBox: !!d.oneBox, cabin: d.oneBox ? null : cabinGeo(S) });
 }
 export function newVehicle(kind, spec, col) {
   const v = {
@@ -300,10 +344,17 @@ export function shapedBody(v, shp) {
   const m = new THREE.Mesh(geo, v.paint); m.castShadow = true; m.receiveShadow = true;
   v.body.add(m);
   v.dents.push({ mesh: m, geo, orig: geo.attributes.position.array.slice() });
-  if (shp.glass) { const gm = new THREE.Mesh(shp.glass, shapeGlassMat); gm.castShadow = true; gm.renderOrder = 2; v.body.add(gm); }
-  if (shp.roof) { const rf = new THREE.Mesh(shp.roof, v.paint); rf.castShadow = true; v.body.add(rf); }
+  if (shp.glass && shp.roof) {   // glasshouse and painted roof as one closed mesh (two materials), so the seat fit sees a sealed cabin top
+    if (!shp.shell) {
+      shp.shell = mergeGeos([shp.glass, shp.roof]);
+      const ng = shp.glass.attributes.position.count;
+      shp.shell.addGroup(0, ng, 0); shp.shell.addGroup(ng, shp.roof.attributes.position.count, 1);
+    }
+    const gm = new THREE.Mesh(shp.shell, [shapeGlassMat, v.paint]); gm.castShadow = true; gm.renderOrder = 2; v.body.add(gm);
+  } else if (shp.glass) { const gm = new THREE.Mesh(shp.glass, shapeGlassMat); gm.castShadow = true; gm.renderOrder = 2; v.body.add(gm); }
   const tm = new THREE.Mesh(shp.trim, darkTrim); tm.castShadow = true; v.body.add(tm);
   v.body.add(new THREE.Mesh(shp.chrome, chromeMat2), new THREE.Mesh(shp.plate, plateMat));
+  if (shp.glow) v.body.add(new THREE.Mesh(shp.glow, lampGlowMat));
   const bl = new THREE.Mesh(shp.blob, blobMat); bl.renderOrder = 1; v.group.add(bl); v.blob = bl;
   v.shaped = true;
   v.form = shp.form;
@@ -435,7 +486,7 @@ export function init() {
      its own model, hinged doors, handling and physics state; `car`
      points at whichever one you're using.
      ===================================================================== */
-  darkTrim = new THREE.MeshStandardMaterial({ color: 0x14161e, metalness: 0.4, roughness: 0.5 });
+  darkTrim = new THREE.MeshStandardMaterial({ color: 0x17191f, metalness: 0, roughness: 0.62 });   // matte plastic
   glassMat = new THREE.MeshStandardMaterial({
     color: 0x0e1420, metalness: 0.9, roughness: 0.12, envMapIntensity: 1.2, transparent: true, opacity: 0.42, depthWrite: false,
   });
@@ -444,7 +495,7 @@ export function init() {
  // per-vehicle materials that pick up the live reflection cube
   signMat = new THREE.MeshBasicMaterial({ color: 0xffe9a0 });
   headLampMat = new THREE.MeshBasicMaterial({ color: 0xfff1c9 });
-  tyreMat = new THREE.MeshStandardMaterial({ color: 0x15161a, roughness: 0.9 });
+  tyreMat = new THREE.MeshStandardMaterial({ color: 0x18191c, metalness: 0, roughness: 0.95 });   // matte rubber
   hubMat = new THREE.MeshStandardMaterial({ color: 0xb9bdc6, metalness: 0.8, roughness: 0.35 });
   vWheelGeo = new THREE.CylinderGeometry(1, 1, 0.3, 14).rotateZ(Math.PI / 2);
  // (replaced by the lathed tyre below)
@@ -515,10 +566,15 @@ export function init() {
   trafficReady = false;
   tyreGeoV = null;
   TYPE_NAMES = { sedan: "Sedan", suv: "SUV", truck: "Box Truck", taxi: "Taxi", super: "Supercar", van: "Van", bus: "City Bus", bike: "Motorcycle" };
-  shapeGlassMat = new THREE.MeshStandardMaterial({ color: 0x0a111d, metalness: 0.9, roughness: 0.05, envMapIntensity: 1.4, transparent: true, opacity: 0.86, depthWrite: false });
+  shapeGlassMat = new THREE.MeshStandardMaterial({ color: 0x16202b, metalness: 0.5, roughness: 0.04, envMapIntensity: 1.5, transparent: true, opacity: 0.72, depthWrite: false });   // smoky tint you can see the cabin through
   // lamp lenses: rounded, bevelled shapes instead of flat slabs
   const lens = (w, h, r) => { const sh = new THREE.Shape(), x = w / 2, y = h / 2; sh.moveTo(-x + r, -y); sh.lineTo(x - r, -y); sh.quadraticCurveTo(x, -y, x, -y + r); sh.lineTo(x, y - r); sh.quadraticCurveTo(x, y, x - r, y); sh.lineTo(-x + r, y); sh.quadraticCurveTo(-x, y, -x, y - r); sh.lineTo(-x, -y + r); sh.quadraticCurveTo(-x, -y, -x + r, -y); return new THREE.ExtrudeGeometry(sh, { depth: 0.02, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.01, bevelSegments: 2, curveSegments: 4 }).translate(0, 0, -0.02); };
-  slimHeadGeo = lens(0.42, 0.09, 0.035), slimTailGeo = lens(0.46, 0.09, 0.03);
+  // headlamp signature: a running-light strip along the top of the lamp and two projector lenses under it
+  // (over the chrome reflector in the housing); tail lamp signature: a lit ring round a darker red lens
+  const disc = (x, y, r) => new THREE.CylinderGeometry(r, r, 0.022, 16).rotateX(Math.PI / 2).translate(x, y, -0.005);
+  slimHeadGeo = mergeGeos([lens(0.44, 0.024, 0.011).translate(0, 0.034, 0), disc(-0.1, -0.014, 0.036), disc(0.1, -0.014, 0.036), lens(0.1, 0.018, 0.008).translate(0.17, -0.016, 0)]);
+  slimTailGeo = mergeGeos([lens(0.46, 0.022, 0.01).translate(0, 0.044, 0), lens(0.46, 0.022, 0.01).translate(0, -0.044, 0), lens(0.022, 0.11, 0.01).translate(-0.219, 0, 0), lens(0.022, 0.11, 0.01).translate(0.219, 0, 0), lens(0.12, 0.03, 0.012)]);
+  lampGlowMat = new THREE.MeshBasicMaterial({ vertexColors: true });
   cabinMat = new THREE.MeshStandardMaterial({ color: 0x1b1d22, roughness: 0.75, metalness: 0.1 });
   SHAPED = { sedan: "sedan", taxi: "sedan", suv: "suv", super: "super", van: "van" };
   // motorcycle: frame, tank, seat, forks, bars — wheels ride on the leaning body

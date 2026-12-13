@@ -1,0 +1,33 @@
+# Stage 12 handoff: second vehicle visual pass
+
+Owner: the stage 12 thread. If it runs out, a fresh Claude can pick this up from here.
+
+## What stage 12 is
+The second vehicle visual pass, from Abdallah's "Vehicle Visual Improvements" doc and the vehicle part of his
+"Practical Game Improvement Update" doc. In short:
+- Every class: sports cars and the Ayan GT, sedans and taxis, SUVs, vans, buses and trucks, motorcycles, police and emergency, helicopters.
+- Tinted see-through glass (not black), integrated lights, recessed rims with brake discs and calipers, simple interiors.
+- Materials: glossy paint, matte rubber, metal, matte plastic. No odd black rectangular panels. Smoother bodies, each class keeps its look.
+- Cosmetic only: no physics, networking or damage changes. Nobody may poke out of any vehicle (`check:fit`, `check:rig`, `check:cars`).
+- Keep performance close to now. Original designs only: no real brands, logos or copied cars, no Claude/Anthropic branding.
+- Simplify or skip anything that costs too much effort or performance (he doesn't want his Claude Duet usage wasted).
+
+## Parts
+1. **Cars**: body clean-up, glass, lights, materials. *(see status below)*
+2. Rims, brake discs, calipers. Calipers go on the wheel's steering group `g` (from `addWheels`), not on the spinning rim `h`.
+3. Interiors (seats, wheel, dash, console, door panels), kept `userData.noFit` like the existing `cabin` mesh.
+4. Bus, truck, ambulance, fire truck. Traffic truck/bus are unit-box instanced meshes in `07-traffic.js`; they need shaped instanced parts like `TSHAPE`.
+5. Motorcycles and helicopters.
+
+## Status
+- Part 1: on branch `stage12-part1-cars` (see git log for state). Done in it:
+  - `carShape` (04-vehicles.js): hood and boot lifted over the wheel arches (`lift`), painted rocker panels, glasshouse up to the roof line, roof split from the glass top (`splitFaces`).
+  - Drivable cars draw glass + roof as ONE mesh with two materials (`shp.shell`, `[shapeGlassMat, v.paint]`). Keep it one closed mesh: the seat-fit check uses ray parity per mesh, and an open roof lets heads "poke out".
+  - Lamps: headlamp = running-light strip + 2 projector discs; tail lamp = lit ring. Static lit lens/light bar is `shp.glow` with `lampGlowMat` (vertex colours), brightened at night in `renderTraffic`.
+  - Glass `0x16202b`, opacity 0.72; trim and tyres matte.
+  - `disposeGroup` in 23-online.js handles material arrays.
+
+## Tools
+- `node scripts/shot.mjs sedan gt super --out DIR [--night]` renders vehicle sheets on the CPU (the cloud browser can't draw WebGL; headless Chromium installs are blocked here, don't retry).
+- Before merging: `npm run check:all` (about 15 min), then push the branch (checks.yml), rebase on main, merge, and confirm the deploy run and the live site.
+- Police checks (`check:cops`, `check:chase`) fail by chance about 1 run in 12: re-run once before treating it as real.
