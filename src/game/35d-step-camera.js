@@ -97,8 +97,8 @@ export function stepCamera(dt, now) {
   const fpSeat = modeIdx === 1 && !onFoot && !carSwap && !car.isBike && !car.isHeli && player.attached && player.veh === car && player.seat > 0.9;
   fpHide(fpSeat);
   // in the seat the roof, pillars and your own shoulders are close: a nearer near plane, so none of them is cut open
+  // (applied below by updateNear: that's the near plane up close; up high it rises so the ground doesn't flicker)
   const nearT = fpSeat ? FP_NEAR : 0.1;
-  if (camera.near !== nearT) { camera.near = nearT; camera.updateProjectionMatrix(); }
   const fhead = (onFoot ? camYaw : car.heading + carCamOff) + (lookBack ? Math.PI : 0);
   fwd.set(Math.sin(fhead), 0, Math.cos(fhead));
   const speed01 = THREE.MathUtils.clamp(fvel.length() / 40, 0, 1);
@@ -299,7 +299,7 @@ export function stepCamera(dt, now) {
   mountains.position.set(camera.position.x, 0, camera.position.z);
   camera.fov = scoped ? camState.fov : camState.fov + ui.cfgRef.current.fov;
   // near plane rises with height (and stays short near anything close), so the ground doesn't flicker from up high (cam-near.js)
-  updateNear(camera, camera.position, fpos, modeIdx === 1 || scoped || freeCam.on, dt);
+  updateNear(camera, camera.position, fpos, modeIdx === 1 || scoped || freeCam.on, dt, nearT);
   camera.updateProjectionMatrix();
   // first person / scope: hide your own head (and your whole body behind the scope)
   player.rig.headG.visible = !(fpSeat || (onFoot && (modeIdx === 1 || scoped) && !raceCam));

@@ -37,9 +37,11 @@ export function nearTarget(p, s, close = false) {
   if (remoteTargets) for (const t of remoteTargets) if (t.pos) near(t.pos, 1.5);
   return Math.max(NEAR_MIN, n);
 }
-// per frame: snap down at once (so nothing close is ever cut), ease up
-export function updateNear(camera, p, s, close, dt) {
-  const t = nearTarget(p, s, close);
+// per frame: snap down at once (so nothing close is ever cut), ease up. `base` is the near plane up close (0.1 m,
+// or less in the driver's seat in first person, from 35d-step-camera.js); the near plane never goes below it
+// except that, and first person, the scope and the free camera keep exactly `base`.
+export function updateNear(camera, p, s, close, dt, base = NEAR_MIN) {
+  const t = close ? base : Math.max(base, nearTarget(p, s, false));
   camera.near = t < camera.near ? t : camera.near + (t - camera.near) * Math.min(1, 3 * dt);
   return camera.near;
 }

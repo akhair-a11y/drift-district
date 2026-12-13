@@ -28,7 +28,9 @@ Owner's report: "when you go up helicopter, the roads and ground glitchy, its li
 3. `cam-near.js` (new), called once per frame in `35d-step-camera.js`: the near plane rises 5 cm per metre of
    height (0.1 m to 4 m), never past 0.3 × the distance to what the camera follows, 0.45 × the distance to any
    collider, vehicle, friend's vehicle or friend online. First person, the scope and the free camera keep 0.1 m.
-   It drops at once and rises gently. Depth step at 300 m: 0.13 cm in a helicopter at 80 m and up, 0.25 cm
+   It drops at once and rises gently. Stage 13's first-person driver's seat near plane (`FP_NEAR`, 0.05 m) is passed
+   in as the base: `nearT` in `35d-step-camera.js` is the near plane up close, and `updateNear` applies it (stage 13
+   used to set `camera.near` every frame itself, which kept it at 0.1 m up high). Depth step at 300 m: 0.13 cm in a helicopter at 80 m and up, 0.25 cm
    skydiving, 0.35 cm on the 108 m roof (was 5.36 cm everywhere).
 
 Shared core files touched (small): `35d-step-camera.js` (one call), `01-city-layout.js`, `city-kit.js`, `04-vehicles.js`.
