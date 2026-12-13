@@ -18,7 +18,13 @@ import { _aimPt, aimPoint, camDist, camYaw, curW, findAuto, freeCam, godOn, isTh
 import { friendRideNear, riding, updateRide } from "./25-passengers.js";
 import { raceCam, raceHint } from "./26-race-core.js";
 import { TO } from "./27-race-track.js";
+import { gaitAdvance, poseGait } from "./gait.js";
 
+// stage 14.1: the player's gait (planted feet, leg IK), turn rate for on-the-spot shuffles, the landing dip
+const GAIT = { p: 0, k: 0, walkT: 0, ve: 0, prevH: 0, turn: 0 };
+const LAND = { t: 9, amt: 0 };
+export function landDip(impact) { LAND.amt = Math.min(0.17, Math.max(0.025, impact * 0.012)); LAND.t = 0; }
+export const gaitState = GAIT;
 const BLEND = { rig: null, joints: null, mode: "", t: 1, from: [], last: [], fromY: 0.94, lastY: 0.94 };
 export function stepPeople(dt, now) {
   /* --- people + doors --- */
@@ -53,7 +59,9 @@ export function stepPeople(dt, now) {
   } else if (session.mode === "foot" && riding) {
     updateRide(dt);
   } else if (session.mode === "foot" && player.air && overlayT <= 0) {
+    const vy0 = player.air.vy;
     updateAir(dt);
+    if (!player.air && !player.tumble && player.down <= 0) landDip(-vy0);   // a plain landing: knees take it
   } else if (session.mode === "foot" && overlayT <= 0) {
     // riding on a car roof: move (and turn) with it
     if (pl.onObj) {
@@ -77,7 +85,12 @@ export function stepPeople(dt, now) {
       const base = pl.sprint ? (godOn() ? 13.05 : 8.7) : 5.3;
       cV.set(sy * iz - cy * ix, 0, cy * iz + sy * ix).normalize().multiplyScalar(base * (pl.block ? 0.35 : pl.atk ? 0.3 : pl.guardT > 0 && curW().melee && !pl.sprint ? 0.75 : 1));
     } else pl.sprint = false;
-    player.vel.lerp(cV, 1 - Math.exp(-9 * dt));
+    // quick to start, quicker to stop, a hard brake when you turn back, a softer build into a sprint
+    {
+      const vl = player.vel.length(), tl = cV.length();
+      const rate = tl < 0.01 ? 13 : player.vel.dot(cV) < 0 ? 15 : tl > 6 && vl > 4 ? 5.5 : 10;
+      player.vel.lerp(cV, 1 - Math.exp(-rate * dt));
+    }
     const psp = player.vel.length();
     if (psp > 0.15) {
       const pX = player.pos.x, pZ = player.pos.z;
@@ -87,7 +100,9 @@ export function stepPeople(dt, now) {
         let dh = tgtH - player.heading;
         while (dh > Math.PI) dh -= Math.PI * 2;
         while (dh < -Math.PI) dh += Math.PI * 2;
-        player.heading += dh * Math.min(1, 12 * dt);
+        // turn toward where you're going, but at a body's pace: quick when slow, wider at a sprint
+        const maxR = THREE.MathUtils.lerp(16, 7.5, Math.min(1, psp / 8.7)) * dt;
+        player.heading += THREE.MathUtils.clamp(dh * Math.min(1, 14 * dt), -maxR, maxR);
       }
       const gP = Math.max(landHeightAt(player.pos.x, player.pos.z, player.pos.y), vehicleTopAt(player.pos.x, player.pos.z, player.pos.y));
       if (gP - player.pos.y > 0.9) { player.pos.x = pX; player.pos.z = pZ; }
@@ -182,8 +197,29 @@ export function stepPeople(dt, now) {
     ch.rig.armL.rotation.y = 0; ch.rig.armR.rotation.y = 0;
     ch.rig.armL.rotation.z = 0.05; ch.rig.armR.rotation.z = -0.05;
     ch.rig.hips.rotation.y = 0; ch.rig.hips.rotation.z = 0; ch.rig.headG.rotation.y = 0; ch.rig.headG.rotation.z = 0;
-    ch.rig.legL.rotation.z = 0; ch.rig.legR.rotation.z = 0;
+    let gaitOn = false;
+    ch.rig.legL.rotation.z = 0; ch.rig.legR.rotation.z = 0; ch.rig.legL.rotation.y = 0; ch.rig.legR.rotation.y = 0;
+    if (ch === player && session.mode === "foot" && !ch.attached && !ch.tilt && !player.air && !player.tumble && player.down <= 0 && ch.seat < 0.01) {
+      // planted feet: the stance foot stays put while the body passes over it (gait.js)
+      let dh = player.heading - GAIT.prevH;
+      while (dh > Math.PI) dh -= Math.PI * 2;
+      while (dh < -Math.PI) dh += Math.PI * 2;
+      GAIT.prevH = player.heading;
+      GAIT.turn += ((dt > 0 ? dh / dt : 0) - GAIT.turn) * Math.min(1, 12 * dt);
+      const hh = player.heading, vx = player.vel.x, vz = player.vel.z;
+      const lx = vx * Math.cos(hh) - vz * Math.sin(hh), lz = vx * Math.sin(hh) + vz * Math.cos(hh);
+      const v = Math.hypot(lx, lz);
+      const g = gaitAdvance(GAIT, ch.animSpeed, dt, GAIT.turn);
+      ch.walkT = GAIT.walkT;
+      LAND.t += dt;
+      const dip = LAND.t < 0.07 ? LAND.amt * (LAND.t / 0.07) : LAND.amt * Math.exp(-(LAND.t - 0.07) * 8.5);
+      ch.rig.hips.position.y = poseGait(ch.rig, GAIT, g, v > 0.05 ? lx : 0, v > 0.05 ? lz : 1, v, dip);
+      gaitOn = true;
+    } else GAIT.prevH = player.heading;
     if (ch === player && !ch.attached && !ch.tilt && !player.air) { posePlayer(ch); idleLife(ch); }
+    if (gaitOn) {   // leaning the upper body (sprint, guard, aiming) mustn't drag the planted feet with it
+      ch.rig.legL.rotation.x -= ch.rig.hips.rotation.x; ch.rig.legR.rotation.x -= ch.rig.hips.rotation.x;
+    }
     if (ch === player && player.air) poseAir(ch);
     if (ch === player && player.tumble) poseTumble(ch);
     if (ch === player) blendPose(ch, dt);
@@ -211,6 +247,7 @@ export function stepPeople(dt, now) {
     const J = BLEND.joints;
     if (mode !== BLEND.mode) {
       if (BLEND.mode !== "seat" && mode !== "seat" && BLEND.last.length) { BLEND.from = BLEND.last.slice(); BLEND.fromY = BLEND.lastY; BLEND.t = 0; }
+      BLEND.keepY = BLEND.mode === "jump" || BLEND.mode === "fall";   // landing: the knees' dip shows at once
       BLEND.mode = mode;
     }
     if (BLEND.t < 1 && mode !== "seat") {
@@ -220,7 +257,7 @@ export function stepPeople(dt, now) {
         const o = J[i].rotation;
         o.x = F[i * 3] + (o.x - F[i * 3]) * k; o.y = F[i * 3 + 1] + (o.y - F[i * 3 + 1]) * k; o.z = F[i * 3 + 2] + (o.z - F[i * 3 + 2]) * k;
       }
-      r.hips.position.y = BLEND.fromY + (r.hips.position.y - BLEND.fromY) * k;
+      if (!BLEND.keepY) r.hips.position.y = BLEND.fromY + (r.hips.position.y - BLEND.fromY) * k;
     }
     const L = BLEND.last; L.length = 0;
     for (const j of J) L.push(j.rotation.x, j.rotation.y, j.rotation.z);

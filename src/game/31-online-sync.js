@@ -4,6 +4,7 @@ import { ui } from "./ctx.js";
 import { camera, fastNow, hostFastReq, isGuest, net, netClockOff, online, remoteTargets, remoteVehs, set_guestFast, set_netClockOff } from "./00-scene.js";
 import { rainOn, set_envBakeT, set_rainOn, set_tod, set_todErr, tod } from "./03-time-weather.js";
 import { buildEmergency, buildFromTraffic, buildHeli, buildOwnCar, car, disposeVehicle, vehicles } from "./04-vehicles.js";
+import { gaitAdvance, poseGait } from "./gait.js";
 import { bendKnees, boxDist, makeHuman, player, session, vehTop } from "./05-player.js";
 import { inMatch, wrestlePeer } from "./38-wrestling.js";
 import { TTYPES, evalT, focusPos, pairHit, startRoad, startTurn, toFree, traffic } from "./07-traffic.js";
@@ -387,6 +388,14 @@ export function posePeer(p, s, dt, age) {
   const setA = (arm, fore, a) => { arm.rotation.set(a[0], a[1], a[2]); fore.rotation.set(a[3], 0, 0); };
   setA(r.armL, r.foreL, [-sw * amp * 0.75, 0, 0.05, eb]);
   setA(r.armR, r.foreR, [sw * amp * 0.75, 0, -0.05, eb]);
+  // stage 14.1: friends walk and run with planted feet too (gait.js); lying down / tumbling keeps the old swing
+  r.legL.rotation.z = r.legR.rotation.z = 0;
+  if (!s.tl) {
+    if (!p.gait) p.gait = { p: 0, k: 0, walkT: p.walkT, ve: 0 };
+    const g = gaitAdvance(p.gait, s.sp, dt);
+    p.walkT = p.gait.walkT;
+    r.hips.position.y = poseGait(r, p.gait, g, 0, s.sp, s.sp);
+  }
   const w = WEAPONS[s.w] || WEAPONS[0];
   if (s.a) {
     setA(r.armL, r.foreL, [-1.52, 0, 0.25, 0]);
