@@ -2260,10 +2260,49 @@ export default function DriftDistrict() {
       ch.pos.z = THREE.MathUtils.clamp(ch.pos.z, -WALL, WALL);
       for (const c of nearColliders(ch.pos.x, ch.pos.z, 2)) if (c.h > ch.pos.y + 0.4) circlePush(ch.pos, null, c, r, 0);   // skip what you're standing on
     }
+    const _vb = new THREE.Box3();
+    function vehTop(v) {   // roof height above the vehicle's base
+      if (v.topH == null) {
+        if (v.type && v.type.up) v.topH = Math.max(v.type.body[3] + v.type.body[1] / 2, v.type.up[3] + v.type.up[1] / 2) + (v.bodyY || 0) * 0;
+        else { v.group.updateMatrixWorld(true); _vb.setFromObject(v.body || v.group); v.topH = THREE.MathUtils.clamp(_vb.max.y - v.group.position.y, 0.8, 3.5); }
+      }
+      return v.topH;
+    }
+    let standOn = null;
+    // the highest car roof / bonnet under (x, z) you could be standing on (traffic too); remembers which one
+    function vehicleTopAt(x, z, y) {
+      let g = -1e9; standOn = null;
+      for (const v of vehicles) {
+        if (v.isHeli || v.isBike || !v.group.visible || (v === car && session.mode !== "foot")) continue;
+        const dx = x - v.pos.x, dz = z - v.pos.z;
+        if (Math.abs(dx) > 7 || Math.abs(dz) > 7) continue;
+        const c = Math.cos(v.heading), s = Math.sin(v.heading), lx = dx * c - dz * s, lz = dx * s + dz * c;
+        if (Math.abs(lx) > v.halfW || Math.abs(lz) > v.halfL) continue;
+        let h = v.pos.y + vehTop(v);
+        if (v.type && v.type.up) {   // bonnet and boot sit lower than the roof
+          const b = v.type.body, u = v.type.up;
+          h = v.pos.y + ((Math.abs(lz - u[4]) < u[2] / 2 && Math.abs(lx) < u[0] / 2) ? u[3] + u[1] / 2 : b[3] + b[1] / 2);
+        }
+        if (h <= y + 0.6 && h > g) { g = h; standOn = v; }
+      }
+      for (const t of traffic) {
+        if (t.mode === "off" || t.type.bike) continue;
+        const dx = x - t.pos.x, dz = z - t.pos.z;
+        if (Math.abs(dx) > 7 || Math.abs(dz) > 7) continue;
+        const c = Math.cos(t.heading), s = Math.sin(t.heading), lx = dx * c - dz * s, lz = dx * s + dz * c;
+        const b = t.type.body, u = t.type.up;
+        if (Math.abs(lx) > b[0] / 2 || Math.abs(lz) > b[2] / 2) continue;
+        const h = (Math.abs(lz - u[4]) < u[2] / 2 && Math.abs(lx) < u[0] / 2) ? u[3] + u[1] / 2 : b[3] + b[1] / 2;
+        if (h <= y + 0.6 && h > g) { g = h; standOn = t; }
+      }
+      return g;
+    }
+    const tTop = (t) => Math.max(t.type.body[3] + t.type.body[1] / 2, t.type.up[3] + t.type.up[1] / 2);
     function pushFromVehicles(ch) {
       for (const v of vehicles) {
         const dx = ch.pos.x - v.pos.x, dz = ch.pos.z - v.pos.z;
         if (Math.abs(dx) > 7 || Math.abs(dz) > 7 || Math.abs(v.pos.y - ch.pos.y) > 1.6) continue;
+        if (ch === player && !v.isHeli && !v.isBike && ch.pos.y > v.pos.y + vehTop(v) - 0.45) continue;   // up on top of it
         const c = Math.cos(v.heading), s = Math.sin(v.heading);
         let lx = dx * c - dz * s, lz = dx * s + dz * c;
         const HX = v.halfW + 0.37, HZ = v.halfL + 0.4;
@@ -4699,12 +4738,13 @@ export default function DriftDistrict() {
       }
       player.pos.x += a.vx * dt; player.pos.z += a.vz * dt; player.pos.y += a.vy * dt;
       for (const c of nearColliders(player.pos.x, player.pos.z, 1)) if (c.h > player.pos.y + 0.3) circlePush(player.pos, null, c, 0.35, 0);
+      if (a.jump) pushFromVehicles(player);
       player.pos.x = THREE.MathUtils.clamp(player.pos.x, -WALL, WALL);
       player.pos.z = THREE.MathUtils.clamp(player.pos.z, -WALL, WALL);
       player.vel.set(a.vx, 0, a.vz);
       player.animSpeed = 0;
       player.tilt += ((a.chute || a.t < 0.35 || a.jump ? 0 : 1.05) - player.tilt) * Math.min(1, 4 * dt);   // belly-down in freefall
-      const g = landHeightAt(player.pos.x, player.pos.z, player.pos.y);
+      const g = Math.max(landHeightAt(player.pos.x, player.pos.z, player.pos.y), a.vy <= 0 ? vehicleTopAt(player.pos.x, player.pos.z, player.pos.y) : -1e9);
       if (player.pos.y <= g) {
         const impact = -a.vy;
         player.pos.y = g; player.air = null; player.tilt = 0;
@@ -4738,6 +4778,29 @@ export default function DriftDistrict() {
         myChute.scale.y = Math.max(0.05, 1 - chuteFold);
         if (chuteFold > 1.4) { chuteFold = 0; myChute.visible = false; }
       } else myChute.visible = false;
+    }
+    function jumpOut() {
+      const v = car, sp = v.vel.length();
+      scene.attach(player.rig.g);
+      player.attached = false; player.seat = 0; player.lean = 0; player.reach = 0;
+      player.seq = { phase: "idle", t: 0 };
+      session.mode = "foot";
+      const d = v.doors && v.doors[0], side = d ? d.side : -1;
+      vLocalToWorld(v, side * (v.halfW + (v.isBike ? 0.4 : 0.5)), d ? d.hingeZ - 0.45 : 0, player.pos);
+      player.pos.y = v.pos.y + 0.35;
+      if (d) d.target = 1;   // the door swings open as you go
+      if (v.isBike) v.fallen = true;
+      // you leave with the car's momentum plus a push away from the door, then tumble along the road
+      const c = Math.cos(v.heading), s = Math.sin(v.heading), ox = c * side, oz = -s * side;
+      const vx = v.vel.x * 0.9 + ox * 2.6, vz = v.vel.z * 0.9 + oz * 2.6;
+      playerHurt(Math.max(0, sp - 7) * 1.25, player.pos.x - vx, player.pos.z - vz);
+      player.down = 1.5 + Math.min(1.6, sp * 0.045);
+      player.dvel.set(vx, 2.2 + sp * 0.05, vz);
+      player.heading = Math.atan2(vx, vz);
+      player.tilt = 0; player.vel.set(0, 0, 0); pl.onObj = null;
+      for (let i = 0; i < 6; i++)
+        spawnP(player.pos.x + rr2(-0.4, 0.4), 0.15, player.pos.z + rr2(-0.4, 0.4), vx * 0.2 + rr2(-1, 1), rr2(0.2, 0.9), vz * 0.2 + rr2(-1, 1), rr2(0.14, 0.26), 0.6, 0xb9a184);
+      camShake = Math.max(camShake, 0.25);
     }
     function bailOff(v) {
       if (session.mode !== "drive" || car !== v) return;
@@ -5872,7 +5935,9 @@ export default function DriftDistrict() {
       }
       // SPACE on foot: jump (keeps your run-up)
       if (onFoot && keys.hb && !pl.hbPrev && player.down <= 0 && overlayT <= 0 && !player.air && pl.dodgeT <= 0 && !riding) {
-        player.air = { vx: player.vel.x, vz: player.vel.z, vy: 5.2, chute: false, t: 0, hbPrev: true, openT: 0, noChute: true, jump: true };
+        const ov = pl.onObj && pl.onObj.vel ? pl.onObj.vel : null;
+        player.air = { vx: player.vel.x + (ov ? ov.x : 0), vz: player.vel.z + (ov ? ov.z : 0), vy: 6.3, chute: false, t: 0, hbPrev: true, openT: 0, noChute: true, jump: true };
+        pl.onObj = null;
         player.pos.y += 0.05;
       }
       // double-tap SHIFT: dash (a quick burst in the way you're moving) that slips punches
@@ -8491,6 +8556,7 @@ export default function DriftDistrict() {
       }
       if (moving && v.pos.y < 1.5 && v.vel.length() > 1) vehicleVsPeds(v.pos.x, v.pos.z, v.heading, v.halfW, v.halfL, v.vel, v);
       if (moving && session.mode === "foot" && !riding && player.down <= 0 && v.vel.length() > 5 && Math.abs(v.pos.y - player.pos.y) < 1.5 &&
+        player.pos.y < v.pos.y + vehTop(v) - 0.45 &&
         boxDist(player.pos.x, player.pos.z, v.pos.x, v.pos.z, v.heading, v.halfW, v.halfL) < 0.35) knockPlayer(v.vel.x, v.vel.z, v.vel.length());
     }
     const _seen = new Set();
@@ -8876,6 +8942,7 @@ export default function DriftDistrict() {
             } else if (session.mode === "drive" && car.racing) flash("BACKSPACE (OR THE MENU) LEAVES THE RACE", "#ffd38a", 1.6);
             else if (session.mode === "drive" && overlayT <= 0 && car.isHeli && car.pos.y - landHeightAt(car.pos.x, car.pos.z, car.pos.y) > 2.5) heliBail();
             else if (session.mode === "drive" && overlayT <= 0 && car.vel.length() < (car.health <= 0 ? 14 : 3.5)) startExit();
+            else if (session.mode === "drive" && overlayT <= 0 && !car.isHeli) jumpOut();
           }
           break;
         case "KeyT": if (!e.repeat) { timeFast = true; netEvent("fast", { v: true }); } break;
@@ -9337,6 +9404,7 @@ export default function DriftDistrict() {
       updateParts(dt);
 
       /* --- people + doors --- */
+      if (session.mode !== "foot" || player.air || player.down > 0 || riding) pl.onObj = null;
       if (session.mode === "enter") {
         chars.forEach((ch) => updateSeq(ch, dt));
         if (chars.every((ch) => ch.seq.phase === "seated")) session.mode = "drive";
@@ -9348,9 +9416,11 @@ export default function DriftDistrict() {
         player.down -= dt;
         player.dvel.y -= 22 * dt;
         player.pos.addScaledVector(player.dvel, dt);
-        if (player.pos.y <= 0) {
-          player.pos.y = 0; player.dvel.y = 0;
-          player.dvel.x *= Math.exp(-6 * dt); player.dvel.z *= Math.exp(-6 * dt);
+        const gD = Math.max(0, landHeightAt(player.pos.x, player.pos.z, player.pos.y), player.dvel.y <= 0 ? vehicleTopAt(player.pos.x, player.pos.z, player.pos.y) : 0);
+        if (player.pos.y <= gD) {
+          player.pos.y = gD; player.dvel.y = 0;
+          const fr = Math.hypot(player.dvel.x, player.dvel.z) > 6 ? 2.2 : 6;   // fast: you roll and slide a long way
+          player.dvel.x *= Math.exp(-fr * dt); player.dvel.z *= Math.exp(-fr * dt);
         }
         const lying = player.down > 0.8 && player.down < 2.6;
         player.tilt += ((lying ? -Math.PI / 2 : 0) - player.tilt) * Math.min(1, (lying ? 10 : 5) * dt);
@@ -9362,6 +9432,16 @@ export default function DriftDistrict() {
       } else if (session.mode === "foot" && player.air && overlayT <= 0) {
         updateAir(dt);
       } else if (session.mode === "foot" && overlayT <= 0) {
+        // riding on a car roof: move (and turn) with it
+        if (pl.onObj) {
+          const o = pl.onObj;
+          let dh = o.heading - pl.onH;
+          while (dh > Math.PI) dh -= Math.PI * 2;
+          while (dh < -Math.PI) dh += Math.PI * 2;
+          const rx = player.pos.x - pl.onX, rz = player.pos.z - pl.onZ, cc = Math.cos(dh), ss = Math.sin(dh);
+          player.pos.x = o.pos.x + rx * cc + rz * ss; player.pos.z = o.pos.z - rx * ss + rz * cc;
+          player.heading += dh;
+        }
         // player: camera-relative movement (GTA style)
         const cyaw = lookBack || camDist === 3 || freeCam.on ? camYaw : Math.atan2(player.pos.x - camState.pos.x, player.pos.z - camState.pos.z);
         const ix = (keys.r ? 1 : 0) - (keys.l ? 1 : 0);
@@ -9386,7 +9466,7 @@ export default function DriftDistrict() {
             while (dh < -Math.PI) dh += Math.PI * 2;
             player.heading += dh * Math.min(1, 12 * dt);
           }
-          const gP = landHeightAt(player.pos.x, player.pos.z, player.pos.y);
+          const gP = Math.max(landHeightAt(player.pos.x, player.pos.z, player.pos.y), vehicleTopAt(player.pos.x, player.pos.z, player.pos.y));
           if (gP - player.pos.y > 0.9) { player.pos.x = pX; player.pos.z = pZ; }
           else if (player.pos.y - gP > 1.0)   // walked off a roof
             player.air = { vx: player.vel.x, vz: player.vel.z, vy: 0, chute: false, t: 0.4, hbPrev: true, openT: 0, noChute: player.pos.y - gP < 25 };
@@ -9422,6 +9502,21 @@ export default function DriftDistrict() {
         }
         pushWorld(player, 0.35);
         pushFromVehicles(player);
+        // still on something? a car that drives out from under you drops you off
+        {
+          const gL = landHeightAt(player.pos.x, player.pos.z, player.pos.y), gV = vehicleTopAt(player.pos.x, player.pos.z, player.pos.y);
+          if (gV > gL && gV > player.pos.y - 0.5) {
+            player.pos.y = gV;
+            const o = standOn; pl.onObj = o; pl.onX = o.pos.x; pl.onZ = o.pos.z; pl.onH = o.heading;
+          } else {
+            const was = pl.onObj;
+            pl.onObj = null;
+            if (player.pos.y - gL > 0.45 && !player.air) {
+              const cv = was && was.vel ? was.vel : null;
+              player.air = { vx: player.vel.x + (cv ? cv.x * 0.6 : 0), vz: player.vel.z + (cv ? cv.z * 0.6 : 0), vy: 0, chute: false, t: 0.4, hbPrev: true, openT: 0, noChute: true, jump: true };
+            }
+          }
+        }
       } else if (session.mode === "foot") player.animSpeed = 0;
       // door hinges ease toward their targets; a battered door hangs loose and flaps
       for (const v of vehicles)
@@ -9570,7 +9665,7 @@ export default function DriftDistrict() {
       // get hit by anything moving fast while on foot and you go down
       if (session.mode === "foot" && player.down <= 0 && !riding)
         for (const v of vehicles) {
-          if (v.vel.length() < 5 || Math.abs(v.pos.y - player.pos.y) > 1.5) continue;
+          if (v.vel.length() < 5 || Math.abs(v.pos.y - player.pos.y) > 1.5 || player.pos.y > v.pos.y + (v.isHeli || v.isBike ? 9 : vehTop(v)) - 0.45) continue;
           if (boxDist(player.pos.x, player.pos.z, v.pos.x, v.pos.z, v.heading, v.halfW, v.halfL) < 0.35)
             knockPlayer(v.vel.x, v.vel.z, v.vel.length());
         }
@@ -9578,7 +9673,8 @@ export default function DriftDistrict() {
         for (const t of traffic) {
           if (t.mode === "off") continue;
           const dx = player.pos.x - t.pos.x, dz = player.pos.z - t.pos.z;
-          if (Math.abs(dx) > 4 || Math.abs(dz) > 4) continue;
+          if (Math.abs(dx) > 7 || Math.abs(dz) > 7) continue;
+          if (player.pos.y > tTop(t) - 0.45 && !t.type.bike) continue;   // on the roof (or clearing it)
           const c = Math.cos(t.heading), s = Math.sin(t.heading);
           let lx = dx * c - dz * s, lz = dx * s + dz * c;
           const hw = t.type.body[0] / 2 + 0.35, hl = t.type.body[2] / 2 + 0.35;
