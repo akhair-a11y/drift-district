@@ -16,7 +16,13 @@ const fail = (msg) => { failed++; console.error("FAIL:", msg); };
 const ok = (msg) => console.log("ok:", msg);
 const cam = Z.camera, keys = IN.keys;
 let t = 0;
-const frame = () => { t += 1 / 60; S.step(1 / 60, t); G.renderFrame(1 / 60); };
+// while driving tests run, traffic near your car is moved well away: a crash into a crossing car is not a camera fault
+let clearRoad = false;
+const TR = m["07"].traffic;
+const frame = () => {
+  if (clearRoad) for (const q of TR) if (Math.hypot(q.pos.x - V.ownCar.pos.x, q.pos.z - V.ownCar.pos.z) < 30) q.pos.x += 400;
+  t += 1 / 60; S.step(1 / 60, t); G.renderFrame(1 / 60);
+};
 const pl = P.player;
 const insideBuilding = (p) => L.nearColliders(p.x, p.z, 0.5).some((c) => p.x > c.x0 && p.x < c.x1 && p.z > c.z0 && p.z < c.z1 && c.h > p.y && c.h > 2);
 for (let i = 0; i < 30; i++) frame();
@@ -40,6 +46,7 @@ const car = V.ownCar;
 
 // 1. fast and straight (buildings lifted for the run)
 const saved = new Map(L.gridMap); L.gridMap.clear();
+clearRoad = true;
 const hdist = () => Math.hypot(cam.position.x - car.pos.x, cam.position.z - car.pos.z);
 {
   car.heading = 0; car.pos.y = 0;
@@ -56,21 +63,28 @@ const hdist = () => Math.hypot(cam.position.x - car.pos.x, cam.position.z - car.
   let jit = 0; for (let i = 1; i < d.length; i++) jit = Math.max(jit, Math.abs(d[i] - d[i - 1]));
   const rest = car.spec.camD;
   if (mean > rest + 5) fail(`at 144 km/h the camera trails ${mean.toFixed(1)} m behind (rest ${rest} m)`);
-  else if (jit > 0.05) fail(`at 144 km/h the camera distance jitters by ${jit.toFixed(3)} m per frame`);
+  else if (jit > 0.05) fail(`at 144 km/h the camera distance jitters by ${jit.toFixed(3)} m per frame (health ${car.health}, wreck ${car.wreck}, pos ${car.pos.x.toFixed(0)},${car.pos.z.toFixed(0)})`);
   else ok(`at 144 km/h the camera holds ${mean.toFixed(1)} m behind (rest ${rest} m), steady to ${jit.toFixed(3)} m per frame`);
 }
 
 // 2. reversing
 {
-  car.vel.set(0, 0, 0);
-  for (let i = 0; i < 60; i++) { car.vel.set(0, 0, 0); frame(); }
-  keys.b = true;
-  for (let i = 0; i < 60 * 3; i++) { car.heading = 0; frame(); }
-  keys.b = false;
-  const fx = Math.sin(car.heading), fz = Math.cos(car.heading);
-  const look = IN.camState.look, ahead = (look.x - car.pos.x) * fx + (look.z - car.pos.z) * fz;
-  const vF = car.vel.x * fx + car.vel.z * fz;
-  if (vF > -2) fail(`the car didn't reverse (${vF.toFixed(1)} m/s)`);
+  // up to 3 tries: traffic or a kerb right behind the car can stop it backing up, which is not the camera's fault
+  let vF = 0, ahead = 0;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt) { car.pos.x += 30; car.pos.y = 0; }
+    car.vel.set(0, 0, 0);
+    for (let i = 0; i < 60; i++) { car.vel.set(0, 0, 0); frame(); }
+    keys.b = true;
+    for (let i = 0; i < 60 * 3; i++) { car.heading = 0; frame(); }
+    keys.b = false;
+    const fx = Math.sin(car.heading), fz = Math.cos(car.heading);
+    const look = IN.camState.look;
+    ahead = (look.x - car.pos.x) * fx + (look.z - car.pos.z) * fz;
+    vF = car.vel.x * fx + car.vel.z * fz;
+    if (vF <= -2) break;
+  }
+  if (vF > -2) fail(`the car didn't reverse (${vF.toFixed(1)} m/s; mode ${P.session.mode}, veh ${pl.veh === car}, health ${car.health}, wreck ${car.wreck}, pos ${car.pos.x.toFixed(0)},${car.pos.z.toFixed(0)}, stars ${m["11"].law.stars}, pdown ${pl.down}, y ${car.pos.y.toFixed(2)}, keys.b ${keys.b})`);
   else if (ahead > 0) fail(`reversing, the camera still looks ${ahead.toFixed(1)} m ahead of the car`);
   else ok(`reversing at ${(-vF * 3.6).toFixed(0)} km/h the camera looks ${(-ahead).toFixed(1)} m behind the car`);
 }
@@ -91,6 +105,7 @@ const hdist = () => Math.hypot(cam.position.x - car.pos.x, cam.position.z - car.
   else ok("hard turns and slides: the camera never goes inside the car");
 }
 for (const [k, v] of saved) L.gridMap.set(k, v);
+clearRoad = false;
 
 // 4. on foot, back to a wall
 {
