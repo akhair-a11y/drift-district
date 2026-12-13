@@ -123,6 +123,10 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+### Dec 13, 2026 (stage 18.4: GPS)
+- Last good `main` before this: `69e94cd` (the last main that passed its deploy checks before this).
+- **GPS on top of the stage 8 waypoint** (`game/gps.js`, `ui/GpsPanel.jsx`): the full map has a list of named places (your car, Race HQ, Ayan Autos, Feel Blonde, Respray, DD Arena, police, helipads, the parking garage, every rooftop lift, city landmarks); picking one routes you there by road. A strip over the minimap shows the next turn ("Left in 120 m"), the place and the distance left; in a helicopter the arrow points straight at it. Arriving says "ARRIVED · <place>" and clears it; CLEAR ROUTE, the pin or right-click clear it. Routes are still planned only when set or when you leave them. Local to each player. Gate: `check:gps`. Details: `docs/handoff/stage-18.md`.
+
 ### Dec 13, 2026 (fix: ground flickering from the helicopter)
 - **Roads and ground no longer flicker from up high** (helicopter, skydive, tall roofs; online the same, since friends use the same scene and materials). Cause: the ground layers lie 0.5 to 2 cm apart (asphalt 0.005, sidewalks 0.02, road paint 0.03, lot floors, paths and markings 0.035 to 0.06), the 2600 m outskirts ground lay 5 mm under the whole city, and the camera's near plane was fixed at 0.1 m, so far away the depth buffer's step (5 cm at 300 m) was coarser than the gaps. Fix: the outskirts ground is a ring with a hole where the city is (`01-city-layout.js`); every ground-level flat is drawn in order of height by polygonOffset or a per-height shader bias (`ground-order.js`: asphalt < sidewalks < kit ground < paint and decals), applied to the city kit, sidewalks, road paint, skid marks, lamp light pools, heliport aprons, police HQ lot, garage and respray rings, pickup rings, race and waypoint rings, interior floors, car shadows; and the near plane rises with height (`cam-near.js`, one call in `35d-step-camera.js`), 15 to 40 times finer depth up high. Gate `check:flicker`. Details: `docs/handoff/flicker.md`.
 

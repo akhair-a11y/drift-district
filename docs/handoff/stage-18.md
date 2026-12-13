@@ -8,7 +8,7 @@ Owner's doc items 10 to 13, done in four parts, each on its own branch, each mer
 | 18.2 | Radio: Drift FM, District Beats, Overdrive Radio (item 11) | live (see below) |
 | mix | Engine bass, vehicle sound 30% by default, softer footsteps (his ask, Dec 13) | live (see below) |
 | 18.3 | HUD redesign (item 12) | live (see below) |
-| 18.4 | GPS to named places (item 13) | built on s18-4-gps, merges after 18.3 |
+| 18.4 | GPS to named places (item 13) | live (see below) |
 
 ## 18.1 sound gaps
 Everything the existing sound system (stage 7, `37-audio.js` + `audio-synth.js` + `audio-music.js`) didn't cover yet:
