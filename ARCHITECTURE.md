@@ -48,7 +48,7 @@ its `import` lines list exactly what it uses from other files, and its `export l
 | `13-police-heli-hq.js` | 340 | police helicopters (3+ stars, door gunner, can be shot down), respray garage, police stations (HQ and Sunset Precinct) | updateHeli, damagePoliceHeli, rayPoliceHeli, heliNear, heliSees, liveHelis, buildStation, updatePD |
 | `14-law-loop.js` | 136 | busted/wasted, per-frame law update (evading, respray, cheat star fade) | flash, bigText, wasted, busted, clearPolice, reloadGun, respawnPlayer, updateLaw |
 | `15-services.js` | 212 | ambulance + fire truck AI | spawnService, serviceInput, crewPed, firePos, extinguish, updateWorker, finishJob, updateServices |
-| `16-onfoot-falls.js` | 348 | knockdowns, jump out of moving cars (dive + roll along the road), helicopter bail, skydiving (belly / flare / track / head-down dive with air drag), parachute, fall damage, bike bail-offs | knockPlayer, updateHelipads, heliToPad, heliBail, makeChute, updateAir, poseAir, airLimbs, hipPivot, airLow, updateChute, jumpOut, startTumble, updateTumble, poseTumble, tumbleQuat, tumbleLift … |
+| `16-onfoot-falls.js` | 348 | knockdowns, jump out of moving cars (dive + roll along the road), helicopter bail, skydiving (belly / flare / track / head-down dive with air drag), parachute, fall damage, bike bail-offs | knockPlayer, hitByVehicle, staggerPlayer, updateHelipads, heliToPad, heliBail, makeChute, updateAir, poseAir, airLimbs, hipPivot, airLow, updateChute, jumpOut, startTumble, updateTumble, poseTumble, tumbleQuat, tumbleLift … |
 | `chute-model.js` | — | the parachute: a nine-cell ram-air wing (airfoil skins, ribs, seams, weave, lines, slider) and its colour schemes, one picked per jump | CHUTE_SCHEMES, makeChute, paintChute, pickScheme |
 | `17-garage-style.js` | 208 | Ayan Autos garage, FEEL BLONDE style studio (character looks, no PvP), free camera, cheats (iamgod, buzzer) | openStyle, closeStyle, garageState, openGarage, closeGarage, updateGarage |
 | `18-combat-core.js` | 565 | weapons table, player state, tracers/muzzle flash, ray hits, applyHit, auto-target | toggleFreeCam, updateFreeCam, buzzer, buildWeapon, addTracer, ejectCasing, updateCasings, bulletHole, muzzleFlash … |
@@ -71,6 +71,7 @@ its `import` lines list exactly what it uses from other files, and its `export l
 | `35-step.js` | 20 | per-frame step: runs the parts below in order | step |
 | `35a-step-drive.js` | 92 | per-frame start: pause, slow-mo, environment, your driving input, vehicle physics for every car | stepDrive |
 | `gait.js` | 82 | planted-feet gait for the player and friends: phase, duty factor, two-bone leg IK, arm swing (stage 14.1) | gaitParams, gaitAdvance, poseGait |
+| `falls.js` | 104 | getting up from your back or front, arms flailing while knocked over (stage 14.4) | GETUP, FRONT_SHIFT, poseGetup, poseFlail |
 | `gun-hold.js` | 103 | how a gun is held: arm IK for the gun hand and the support hand, wrist aim, grips per gun (stage 14.3) | GRIP, HAND, wristAim, reachArm, gripPoint, aimGunHand, protract, supportHand |
 | `35b-step-people.js` | 259 | per-frame people: on-foot movement, jumps/falls, riding roofs, doors, poses | stepPeople |
 | `35c-step-world.js` | 80 | per-frame world: traffic, pedestrians, police, services, combat, races, online | stepWorld |
@@ -109,16 +110,20 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+### Dec 13, 2026 (stage 14.4: falls and impact reactions)
+- Last good `main` before this: `2e0d969` (14.1 to 14.4 went live in one push).
+- **Falls look like falls**: you get back up for real (sit up and rise from your back; push up, hands and knees, step through from your front) instead of tipping up like a plank, arms fly up as you go over, and nothing sinks into the road. Cars hit in three sizes: a nudge staggers you, a slower car knocks you down, a fast one throws you into a roll. A drop of a few metres is a heavy landing (deep crouch, arms out, slower for a moment, no damage); a big drop still hurts and crumples you or rolls you. New `falls.js`. Details: `docs/handoff/stage-14.md`. Gate: `check:falls`.
+
 ### Dec 13, 2026 (stage 14.3: shooting feel)
-- Last good `main` before this: `36d2f39`.
+- Last good `main` before this: `2e0d969` (14.1 to 14.4 went live in one push).
 - **Shooting feels right**: both hands are on the gun and the barrel points where you aim (it was about 14° off). Each gun kicks and flips its own way (the revolver and shotgun hardest, held full-auto climbs only so far), the flash comes out of the muzzle along the shot, brass flies out to the right, pump guns eject when pumped, mags drop, reloads are done by hand, bullets kick up dust on the street and sparks off cars, and kills get their own marker. Friends hold guns the same way. New `gun-hold.js`. Details: `docs/handoff/stage-14.md`. Gate: `check:shoot`.
 
 ### Dec 13, 2026 (stage 14.2: hand-to-hand fighting)
-- Last good `main` before this: `2b0bce7`.
+- Last good `main` before this: `2e0d969` (14.1 to 14.4 went live in one push).
 - **Fighting has more to it**: hold RMB and click for a heavy punch that breaks a block; F (or the middle mouse button) kicks, a second kick in time is a roundhouse. Punches only land at arm's length and in front of you. Hits show how hard they were, nobody gets stun-locked (after a few quick hits the one being hit shakes it off for a second), and mashing the button is slower than timing it. Details: `docs/handoff/stage-14.md`. Gate: `check:melee`.
 
 ### Dec 13, 2026 (stage 14.1: natural on-foot movement)
-- Last good `main` before this: `ab2ae24`.
+- Last good `main` before this: `2e0d969` (14.1 to 14.4 went live in one push).
 - **Feet stay planted**: new `gait.js` (two-bone leg IK on a phase-driven gait with a duty factor) replaces the swinging-leg walk for you and for friends online; strafing and backing up while aiming plant the feet too. Starts and stops ease in and out the same at any frame rate, turns are capped and eased, a jump or drop lands with a knee dip. Details: `docs/handoff/stage-14.md`. Gate: `check:move`.
 
 ### Dec 13, 2026 (stage 18.1: sound gaps)

@@ -8,11 +8,13 @@ impact reactions. Build on what's there (stage 6 characters, stage 9 wrestling),
 ragdoll, no bullet simulation. Keep dash, sprint, weapons, ammo, headshots, aim assist, sniper scope, drive-by,
 fall damage, parachuting and multiplayer damage working. NPCs can stay simple. Original game only.
 
-## Parts (each on its own branch, own check gate, merged one at a time)
+## Parts (each on its own branch and own check gate)
+Main kept moving under the four parts, so they went live together in one push on top of `2e0d969` (the restore
+point for all of stage 14); each part is still its own pair of commits (code, then docs) on `main`.
 1. **14.1 movement** (`stage-14.1-movement`, gate `check:move`)
 2. **14.2 melee** (`stage-14.2-melee`, gate `check:melee`)
 3. **14.3 shooting feel** (`stage-14.3-shooting`, gate `check:shoot`)
-4. **14.4 falls and impact reactions** (gate to come)
+4. **14.4 falls and impact reactions** (`stage-14.4-falls`, gate `check:falls`)
 
 ## 14.1 movement: what changed
 - `src/game/gait.js` (new): planted-feet gait. `gaitAdvance` keeps a phase per character (cadence = speed / (2 × stride)),
@@ -73,3 +75,30 @@ fall damage, parachuting and multiplayer damage working. NPCs can stay simple. O
   shot, brass to the right and landing, pump shells, revolver cases, mag drop, reload hand reaches the belt, dust and
   holes on the street, sparks on cars, body/head damage and markers, scope, drive-by, no NaN.
 - Per-frame cost (headless, walking with aiming, full world): 0.553 ms before, 0.569 ms after (noise level).
+
+## 14.4 falls and impact reactions: what changed
+- `src/game/falls.js` (new): `poseGetup(rig, u, back)` lays the body out over the feet from lying (u 0) to standing
+  (u 1). From your back: sit up on the hands, tuck the feet in, rise through a crouch. From your front: push up,
+  hands and knees, step one foot through, stand (the feet end 0.27 m ahead, `FRONT_SHIFT`). Hips placed and turned,
+  feet on the ground with the leg IK from `gait.js`, hands with `reachArm` from `gun-hold.js`; the first frame matches
+  the old lying pose exactly. `poseFlail` throws the arms up and buckles the knees while you go over. `GETUP` = 1.1 s.
+- `35b-step-people.js`: the knocked-down branch keeps the tilted rig while falling and lying, then for the last 1.1 s
+  stands the rig upright and runs `poseGetup` (`player.getup`, `player.getupBack`). Face-down sprawl keeps the arms
+  flat past the head (they used to go into the road). Heavy landings (`landDip`, `landState`): 5.5+ m/s down gives a
+  deeper crouch, arms out, a small camera shake and 0.55 s of slower feet; no damage.
+- `16-onfoot-falls.js`: `hitByVehicle(vx, vz, speed)`: 11+ m/s throws you into the existing tumble (roll along the
+  road), 5 to 11 knocks you down, 1.5 to 5 is `staggerPlayer` (a flinch and a push, no fall). A big straight-down
+  drop now crumples you onto your front; with speed across the ground it still rolls. Fall damage numbers unchanged.
+  `knockPlayer` no longer turns you to face north when the hit has no direction.
+- Small edits in shared files: `35c-step-world.js` (vehicle and traffic hits call `hitByVehicle` / `staggerPlayer`),
+  `31-online-sync.js` (friends' cars call `hitByVehicle`, small), `23-online.js` (during a get-up friends get an eased
+  tilt so they see you rise instead of a snap; they still draw the simpler plank get-up), `20-weapons.js` (stagger
+  timer).
+- NPCs keep their simpler knockdown (allowed by the doc).
+- `check:falls` (scripts/check-falls.mjs): knocked down by a car (back) and a crumpling drop (front): feet, knees,
+  hands and head never more than 3.5 cm into the ground while lying or getting up, something always on the ground,
+  no part jumps more than 15 cm in a frame while getting up or just after, arms fly up going over, standing straight
+  and able to walk at the end; nudge only staggers; fast car throws you into a roll and you get up; hop / heavy /
+  hard landings, fall damage, rolling drop, parachute landing; never stuck; no NaN.
+- Per-frame cost (headless): walking 0.527 ms before, 0.525 ms after; knocked down and getting up 0.470 ms before,
+  0.452 ms after (no new meshes).
