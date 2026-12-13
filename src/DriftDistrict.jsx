@@ -1578,7 +1578,8 @@ export default function DriftDistrict() {
     }
     function updateEnvironment(dt) {
       const flow = isGuest() && performance.now() / 1000 - (net.worldRx || 0) < 3 ? (net.hostFlow ?? 1) : cfgRef.current.timeFlow;
-      let adv = dt * (fastNow() ? 0.75 : flow / 40);   // 1 game hour = 40 s at normal flow
+      const nightK = 1 + 0.43 * (1 - smooth(-0.12, 0.02, SUN_DIR.y));   // night lasts half as long as the day
+      let adv = dt * (fastNow() ? 0.75 : (flow / 40) * nightK);   // 1 game hour = 40 s at normal flow (by day)
       if (todErr) {   // online guest: ease toward the host's clock without ever stepping back (no shadow jitter)
         const c = THREE.MathUtils.clamp(todErr * Math.min(1, dt * 0.8), -adv * 0.8, adv * 2 + dt * 0.0004);
         adv += c; todErr -= c;
@@ -1908,7 +1909,10 @@ export default function DriftDistrict() {
       v.name = "Helicopter"; v.isHeli = true;
       v.halfW = 1.05; v.halfL = 2.4; v.bodyY = 1.0; v.headZ = 2.4; v.half = 1.7; v.rad = 1.2;
       v.paint.metalness = 0.55; v.paint.roughness = 0.3;
-      vBox(v, 2.0, 1.45, 3.3, v.paint, 0, 1.28, 0.15, true);          // cabin
+      vBox(v, 2.0, 0.7, 3.3, v.paint, 0, 0.905, 0.15, true);          // lower cabin tub
+      vBox(v, 2.0, 0.76, 1.3, v.paint, 0, 1.63, -0.85, true);         // rear upper cabin
+      vBox(v, 1.98, 0.76, 2.0, glassMat, 0, 1.63, 0.8);              // glazed front: you can see who's flying
+      vBox(v, 2.02, 0.08, 3.3, v.paint, 0, 2.05, 0.15);              // roof
       vBox(v, 1.85, 1.05, 1.1, glassMat, 0, 1.42, 2.1);              // nose glass
       vBox(v, 1.7, 0.5, 0.6, v.paint, 0, 0.82, 2.1, true);           // chin
       vBox(v, 1.4, 0.45, 1.6, v.paint, 0, 2.15, -0.2, true);         // engine cowl
@@ -4116,14 +4120,14 @@ export default function DriftDistrict() {
     const law = { stars: 0, lastSeen: -99, seen: false, cd: {}, reports: [], spawnT: 0, sprayCD: 0, heat: 0 };
     // crimes build HEAT; stars only come once enough of it piles up (it cools off when you behave)
     const HEAT = { jack: 24, hitped: 28, crash: 6, shots: 22, ramcop: 40, copkill: 90, copcar: 65 };
-    const STAR_HEAT = [0, 40, 110, 210, 340, 500];
+    const STAR_HEAT = [0, 30, 90, 180, 300, 450];
     function heatStars(h) { let s = 0; for (let k = 1; k < STAR_HEAT.length; k++) if (h >= STAR_HEAT[k]) s = k; return s; }
     function addHeat(h) {
       law.heat += h;
       const want = heatStars(law.heat);
       if (want > law.stars) addStars(want - law.stars);
     }
-    const STAR_COPS = [0, 1, 1, 2, 3, 4];
+    const STAR_COPS = [0, 1, 2, 2, 3, 4];
     function copsWatching(r) {
       for (const v of vehicles)
         if (v.kind === "police" && v.ai && v.ai.active && !v.wreck &&
@@ -4137,6 +4141,7 @@ export default function DriftDistrict() {
       law.heat = Math.max(law.heat, STAR_HEAT[law.stars]);
       law.lastSeen = simNow;
       if (law.stars > before) flash("WANTED", "#ff6b5c", 1.6);
+      if (before === 0 && law.stars > 0) law.spawnT = 0;   // the first unit rolls out straight away
     }
     function crime(kind, seenByCop) {
       if (overlayT > 0) return;
@@ -4266,7 +4271,7 @@ export default function DriftDistrict() {
       if (spd < 1.0) ai.stuckT += dt; else ai.stuckT = Math.max(0, ai.stuckT - dt * 2);
       if (ai.stuckT > 1.6) { ai.revT = 1.2; ai.revSteer = Math.sign(e) || 1; ai.stuckT = 0; ai.wp = null; }
       _pin.steer = THREE.MathUtils.clamp(e * 2.4, -1, 1);
-      let tgtSpd = direct ? (dist < 14 ? Math.max(tv.length() + 3, 7) : 33) : 25;
+      let tgtSpd = direct ? (dist < 14 ? Math.max(tv.length() + 3, 7) : 33) : dist > 120 ? 34 : 27;   // flat out across town
       tgtSpd *= 1 - Math.min(0.75, Math.abs(e) / 1.6);
       const stopD = law.stars >= 2 ? 14 : 6;
       if (onFoot && dist < stopD + 10) tgtSpd = Math.min(tgtSpd, Math.max(0, dist - stopD) * 0.9);   // pull up near you
@@ -4580,13 +4585,18 @@ export default function DriftDistrict() {
       // witness reports arrive a few seconds after the crime
       for (let i = law.reports.length - 1; i >= 0; i--)
         if (simNow >= law.reports[i].t) { const r = law.reports.splice(i, 1)[0]; if (Math.random() < 0.9) addHeat(r.h); }
+      if (godOn() && law.stars > 0) {   // with the code on, stars bleed away (one every 12 s; gone the moment you're out of sight)
+        law.godT = (law.godT || 0) + dt;
+        if (law.godT > 12) { law.godT = 0; law.stars--; law.heat = STAR_HEAT[law.stars]; }
+        if (!law.seen && simNow - law.lastSeen > 2) { law.stars = 0; law.heat = 0; }
+      } else law.godT = 0;
       // heat cools off; while wanted it can't drop below your current stars (lose the cops to clear them)
       law.heat = Math.max(STAR_HEAT[law.stars], law.heat - dt * (law.stars ? 2 : 2.5));
       // keep the right number of units on you
       const units = vehicles.filter((v) => v.kind === "police" && v.ai && v.ai.active && !v.ai.deployed && !v.wreck);
       law.spawnT -= dt;
       const allUnits = vehicles.filter((v) => v.kind === "police" && !v.wreck && v !== car).length;
-      if (law.stars > 0 && units.length < STAR_COPS[law.stars] && allUnits < STAR_COPS[law.stars] + 1 && law.spawnT <= 0) { law.spawnT = 7 - law.stars * 0.6; spawnPolice(); }
+      if (law.stars > 0 && units.length < STAR_COPS[law.stars] && allUnits < STAR_COPS[law.stars] + 1 && law.spawnT <= 0) { law.spawnT = Math.max(2.5, 5 - law.stars * 0.5); spawnPolice(); }
       for (const v of vehicles.slice()) {
         if (v.kind !== "police" || v === car) continue;
         const d = Math.hypot(v.pos.x - focusPos.x, v.pos.z - focusPos.z);
@@ -4836,9 +4846,9 @@ export default function DriftDistrict() {
     }
 
     /* ---------------- player knockdown + bike bail-offs ---------------- */
-    function knockPlayer(vx, vz, spd, dur = 2.4) {
+    function knockPlayer(vx, vz, spd, dur = 2.4, hurt) {
       if (session.mode !== "foot" || player.down > 0 || overlayT > 0) return;
-      playerHurt(Math.max(0, spd - 3) * 2.2, player.pos.x - vx, player.pos.z - vz);
+      playerHurt(hurt != null ? hurt : Math.max(0, spd - 3) * 2.2, player.pos.x - vx, player.pos.z - vz);
       player.down = dur;
       player.dvel.set(vx * 0.6, 2 + spd * 0.1, vz * 0.6);
       player.heading = Math.atan2(-vx, -vz);
@@ -4923,6 +4933,9 @@ export default function DriftDistrict() {
       if (a.jump && above > 25) { a.noChute = false; a.jump = false; }
       if (!a.chute && !a.noChute && ((keys.hb && !a.hbPrev) || (above < 28 && a.t > 0.8 && a.vy < -10))) {
         a.chute = true; a.openT = 0; myChute.visible = true; chuteFold = 0;
+      } else if (a.chute && a.openT > 0.4 && keys.hb && !a.hbPrev) {   // cut away: no second canopy, gravity takes over
+        a.chute = false; a.noChute = true; a.cut = true; myChute.visible = false; chuteFold = 0;
+        flash("PARACHUTE CUT", "#ffb08a", 1.2);
       }
       a.hbPrev = keys.hb;
       if (a.chute) {
@@ -4952,7 +4965,7 @@ export default function DriftDistrict() {
         const impact = -a.vy;
         player.pos.y = g; player.air = null; player.tilt = 0;
         if (a.chute) chuteFold = 0.001;
-        if (impact > 13) knockPlayer(a.vx, a.vz, impact * 1.05, 2.2);   // no parachute from height hurts (or worse)
+        if (impact > 11) knockPlayer(a.vx, a.vz, impact * 1.05, 2.2, Math.pow(impact - 10, 1.3) * 1.9);   // the higher the drop the harder you land: ~80 m+ is fatal
       }
     }
     function poseAir(ch) {
@@ -5227,6 +5240,25 @@ export default function DriftDistrict() {
     const curW = () => WEAPONS[pl.wi];
     let god = false, cheatBuf = "";
     const godOn = () => god && !(race && race.phase !== "left") && !(session.mode === "drive" && car.racing);
+    const buzzed = [];
+    function buzzer() {
+      if ((race && race.phase !== "left") || session.mode !== "foot" || onTrackPos(player.pos.x - TO.x, player.pos.z - TO.z)) return;
+      const v = buildHeli([0x1d2a44, 0x8a1d1d, 0x2b2b30, 0xe6e6e3][buzzed.length % 4]);
+      // first open patch (rotor clear of walls, poles and cars): ahead, then the sides, then behind
+      const clear = (x, z) => !nearColliders(x, z, 6).some((c) => c.h > player.pos.y + 0.4 && x > c.x0 - 5 && x < c.x1 + 5 && z > c.z0 - 5 && z < c.z1 + 5) &&
+        !vehicles.some((o) => Math.hypot(o.pos.x - x, o.pos.z - z) < 5) && !traffic.some((t) => t.mode !== "off" && Math.hypot(t.pos.x - x, t.pos.z - z) < 4);
+      let x = player.pos.x + Math.sin(player.heading) * 8, z = player.pos.z + Math.cos(player.heading) * 8;
+      search: for (const dist of [8, 11, 14, 18])
+        for (const da of [0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, Math.PI]) {
+          const a = player.heading + da, cx = player.pos.x + Math.sin(a) * dist, cz = player.pos.z + Math.cos(a) * dist;
+          if (clear(cx, cz)) { x = cx; z = cz; break search; }
+        }
+      v.pos.set(x, landHeightAt(x, z, player.pos.y + 1), z); v.heading = player.heading;
+      v.group.position.copy(v.pos); v.group.rotation.y = v.heading;
+      v.buzz = true;
+      buzzed.push(v);
+      while (buzzed.length > 2) { const o = buzzed.shift(); if (o !== car || session.mode === "foot") disposeVehicle(o); }
+    }
     // helicopter pilot weapons (picked from the wheel like any other)
     const HELI_W = [{ id: "hminigun", name: "MINIGUN" }, { id: "hmissile", name: "HOMING MISSILES" }];
     const hw = { sel: 0, cool: 0, spin: 0, cand: null, candY: 0, lockT: 0, lock: null, lockY: 0, side: 1 };
@@ -7253,7 +7285,7 @@ export default function DriftDistrict() {
        live positions, results, a winner's lap of honour, then home.
        ===================================================================== */
     const RHQ = { x0: 9, x1: 35, z0: -126, z1: -104, H: 6.5 };
-    const RACE = { ring: { x: 25, z: -115 }, ringR: 4.2, laps: 2, lobby: 20, sectors: 8, rivals: 3 };
+    const RACE = { ring: { x: 25, z: -115 }, ringR: 4.2, laps: 3, lobby: 20, sectors: 8, rivals: 3 };
     let race = null, raceHint = "", raceCam = null, raceInviteSeen = "", raceBest = 0, raceLock = null;
     let raceClock = 0, raceReal = 0;                 // real time, minus any pause (a solo game stops while the menu is open)
     const rtNow = () => raceClock;
@@ -9123,6 +9155,7 @@ export default function DriftDistrict() {
       if (menuCtl.current.isOpen && ev.key && ev.key.length === 1 && !(ev.target && (ev.target.tagName === "INPUT" || ev.target.tagName === "TEXTAREA"))) {
         cheatBuf = (cheatBuf + ev.key.toLowerCase()).slice(-6);
         if (cheatBuf === "iamgod") { cheatBuf = ""; god = !god; }
+        if (cheatBuf.endsWith("buzzer")) { cheatBuf = ""; buzzer(); }
       }
       const e = remapEv(ev);
       if (!e) return;
@@ -9679,7 +9712,7 @@ export default function DriftDistrict() {
           const cy = Math.cos(cyaw), sy = Math.sin(cyaw);
           // SHIFT sprints (stamina permitting); not while aiming, blocking or mid-punch
           pl.sprint = keys.nitro && pl.stam > 0.02 && !pl.block && !pl.atk && pl.aimT <= 0 && !(pl.stamOut > 0);
-          const base = pl.sprint ? (godOn() ? 17.4 : 8.7) : 5.3;
+          const base = pl.sprint ? (godOn() ? 13.05 : 8.7) : 5.3;
           cV.set(sy * iz - cy * ix, 0, cy * iz + sy * ix).normalize().multiplyScalar(base * (pl.block ? 0.35 : pl.atk ? 0.3 : pl.guardT > 0 && curW().melee && !pl.sprint ? 0.75 : 1));
         } else pl.sprint = false;
         player.vel.lerp(cV, 1 - Math.exp(-9 * dt));
@@ -9850,6 +9883,7 @@ export default function DriftDistrict() {
         let txt = "";
         if (overlayT > 0 || raceCam) txt = "";
         else if (session.mode === "foot" && player.air && !player.air.chute && !player.air.noChute) txt = keyLabel(B.jump) + " — OPEN PARACHUTE";
+        else if (session.mode === "foot" && player.air && player.air.chute && player.air.openT > 0.4) txt = keyLabel(B.jump) + " — CUT PARACHUTE";
         else if (raceHint) txt = raceHint;
         else if (riding) txt = "";
         else if (session.mode === "foot" && friendRideNear()) txt = `${kE} — RIDE WITH ${friendRideNear().name.toUpperCase()}`;
