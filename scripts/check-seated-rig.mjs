@@ -18,7 +18,7 @@ run(0.5);
 const looks = [["afro", "none"], ["mohawk", "none"], ["long", "none"], ["short", "cap"], ["short", "beanie"],
   ["wavy", "none", { gender: "f", topType: "jacket", shoeType: "boots" }], ["bob", "beret", { gender: "f", topType: "hoodie" }],
   ["braids", "none", { gender: "f", botType: "shorts" }], ["afro", "headband", { topType: "jacket", facial: "beard", shades: true }],
-  ["pony", "cap", { topType: "hoodie", shoeType: "boots" }]];
+  ["pony", "cap", { topType: "hoodie", shoeType: "boots" }], ["sidepart", "none", { topType: "shirt", botType: "joggers" }]];
 const cars = [["Ayan GT", () => V.ownCar], ["Police Cruiser", () => m["12"].buildPolice()], ["Ambulance", () => V.buildEmergency("ems")],
   ["Fire Truck", () => V.buildEmergency("fire")], ["Helicopter", () => V.buildHeli(0x2c8a5a)], ...T.TTYPES.map((ty) => [ty.name, () => V.buildFromTraffic(ty, 0x888888)])];
 const wp = new THREE.Vector3(), inv = new THREE.Matrix4();

@@ -41,13 +41,13 @@ export function CharacterPanel({ look, setLook, head, btn }) {
       {(look.hat || "none") !== "none" && row("hatCol", "HAT COLOUR")}
       <div style={head}>TOP</div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
-        {[["tee", "T-SHIRT"], ["long", "LONG SLEEVE"], ["tank", "TANK TOP"], ["hoodie", "HOODIE"], ["jacket", "JACKET OVER TEE"]].map(([v, t]) => <div key={v} style={mSeg((look.topType || "tee") === v)} onClick={() => set("topType", v)}>{t}</div>)}
+        {[["tee", "T-SHIRT"], ["polo", "POLO"], ["shirt", "BUTTON SHIRT"], ["long", "LONG SLEEVE"], ["tank", "TANK TOP"], ["hoodie", "HOODIE"], ["jacket", "JACKET OVER TEE"]].map(([v, t]) => <div key={v} style={mSeg((look.topType || "tee") === v)} onClick={() => set("topType", v)}>{t}</div>)}
       </div>
       {row("top", (look.topType || "tee") === "jacket" ? "T-SHIRT UNDER THE JACKET" : (look.topType || "tee") === "hoodie" ? "HOODIE COLOUR" : "SHIRT COLOUR")}
       {(look.topType || "tee") === "jacket" && row("jacket", "JACKET COLOUR")}
       <div style={head}>BOTTOMS</div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
-        {[["pants", "PANTS"], ["shorts", "SHORTS"]].map(([v, t]) => <div key={v} style={mSeg((look.botType || "pants") === v)} onClick={() => set("botType", v)}>{t}</div>)}
+        {[["pants", "JEANS"], ["joggers", "JOGGERS"], ["shorts", "SHORTS"]].map(([v, t]) => <div key={v} style={mSeg((look.botType || "pants") === v)} onClick={() => set("botType", v)}>{t}</div>)}
       </div>
       {row("bot", "BOTTOMS COLOUR")}
       <div style={head}>SHOES</div>

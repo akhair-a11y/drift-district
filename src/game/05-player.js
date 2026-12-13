@@ -18,32 +18,36 @@ export let GLOW_HEX;
 export function set_appliedLook(v) { return (appliedLook = v); }
 
 /* ---------------- people: player ---------------- */
-export function makeBackLabel(lines, w, h, fontPx, color) {
+export function makeBackLabel(lines, w, h, fontPx, color, bend) {   // bend(x, y): how far each point of the print sits back, so it lies on a curved shirt
   const cv = document.createElement("canvas");
-  cv.width = 256; cv.height = 128;
+  cv.width = Math.max(64, Math.round((128 * w) / h / 4) * 4); cv.height = 128;   // square pixels: letters keep their shape on any width
   const c2 = cv.getContext("2d");
   c2.textAlign = "center"; c2.textBaseline = "middle";
   c2.font = `900 ${fontPx}px Arial, sans-serif`;
+  const widest = Math.max(...lines.map((ln) => c2.measureText(ln).width || 0));
+  if (widest > cv.width * 0.94) { fontPx = Math.floor((fontPx * cv.width * 0.94) / widest); c2.font = `900 ${fontPx}px Arial, sans-serif`; }   // shrink to fit, never stretch
   c2.fillStyle = color;
   const lh = fontPx * 1.15;
   lines.forEach((ln, i) =>
-    c2.fillText(ln, 128, 64 + (i - (lines.length - 1) / 2) * lh));
+    c2.fillText(ln, cv.width / 2, 64 + (i - (lines.length - 1) / 2) * lh));
   const tx = new THREE.CanvasTexture(cv);
   tx.encoding = THREE.sRGBEncoding;
   tx.anisotropy = 4;
-  return new THREE.Mesh(new THREE.PlaneGeometry(w, h),
-    new THREE.MeshBasicMaterial({ map: tx, transparent: true }));
+  const geo = new THREE.PlaneGeometry(w, h, bend ? 16 : 1, bend ? 4 : 1);
+  if (bend) { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, bend(p.getX(i), p.getY(i))); }
+  return new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tx, transparent: true }));
 }
 export function makeHuman(cfg) {
   // shapes come from human-model.js (shared by every character); materials are this character's own colours
   const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, ...o });
   const DS = THREE.DoubleSide;
   const mats = {
-    skin: M(cfg.skin, { roughness: 0.62 }), hair: M(cfg.hair, { roughness: 0.55, side: DS }), top: M(cfg.top, { roughness: 0.82, side: DS }),
-    jacket: M(cfg.jacket ?? 0x1d1d22, { roughness: 0.5, side: DS }), bot: M(cfg.bottom, { roughness: 0.8, side: DS }),
-    shoe: M(cfg.shoe, { roughness: 0.45, metalness: 0.1 }), sole: M(0xeeeeea, { roughness: 0.85 }),
+    // matte skin, fabric that doesn't shine, a little sheen on hair, leather-ish jacket and shoes, plastic buttons
+    skin: M(cfg.skin, { roughness: 0.74 }), hair: M(cfg.hair, { roughness: 0.46, side: DS }), top: M(cfg.top, { roughness: 0.93, side: DS }),
+    jacket: M(cfg.jacket ?? 0x1d1d22, { roughness: 0.58, side: DS }), bot: M(cfg.bottom, { roughness: 0.95, side: DS }),
+    shoe: M(cfg.shoe, { roughness: 0.55 }), sole: M(0xeeeeea, { roughness: 0.9 }), button: M(0xeceae4, { roughness: 0.35 }),
     eye: M(0x3b2a1a, { roughness: 0.25 }), white: M(0xf4f1ea, { roughness: 0.35 }), lip: M(0x9a5048, { roughness: 0.5 }), lash: M(0x121214, { roughness: 0.6 }),
-    stub: M(cfg.hair, { roughness: 0.9, transparent: true, opacity: 0.35, depthWrite: false }), hat: M(0x1d1d22, { roughness: 0.7, side: DS }),
+    stub: M(cfg.hair, { roughness: 0.9, transparent: true, opacity: 0.35, depthWrite: false }), hat: M(0x1d1d22, { roughness: 0.88, side: DS }),
     lens: M(0x0b0c10, { roughness: 0.12, metalness: 0.6 }),
   };
   const g = new THREE.Group();
@@ -59,16 +63,14 @@ export function makeHuman(cfg) {
   P.teeCollar = mesh(hips, HM.teeCollarGeo(false), mats.top, 0.3, false);
   P.hood = mesh(hips, HM.hoodGeo(), mats.top, 0.3);
   P.pocket = mesh(hips, HM.pocketGeo(false), mats.top, 0.3, false);
+  P.shirtCollar = mesh(hips, null, mats.top, 0.3, false);
+  P.placket = mesh(hips, null, mats.top, 0.3, false);
+  P.buttons = mesh(hips, null, mats.button, 0.3, false);
   P.pelvis = mesh(hips, HM.pelvisGeo(false), mats.bot, -0.05);
+  P.backPockets = mesh(hips, HM.backPocketsGeo(false), mats.bot, -0.05, false);
   P.neck = mesh(hips, HM.neckGeo(), mats.skin, 0.51);
   const tw = HM.BUILD.m.tw;
   let label = null;
-  if (cfg.backLabel) {   // printed on the back of the shirt / dress
-    label = makeBackLabel(cfg.backLabel, tw * 0.94, 0.24, cfg.backFont || 40, cfg.labelColor || "#ffffff");
-    label.position.set(0, 0.3, -0.112);
-    label.rotation.y = Math.PI;
-    hips.add(label);
-  }
   const headG = new THREE.Group();
   headG.position.y = 0.7;
   hips.add(headG);
@@ -110,13 +112,14 @@ export function makeHuman(cfg) {
     rig[s < 0 ? "legL" : "legR"] = leg;
     rig[s < 0 ? "legPartsL" : "legPartsR"] = {
       skin: mesh(leg, HM.LEG.skin(), mats.skin), pants: mesh(leg, HM.LEG.pants(), mats.bot), shorts: mesh(leg, HM.LEG.shorts(), mats.bot),
+      joggers: mesh(leg, HM.LEG.joggers(), mats.bot),
       shoe: mesh(leg, HM.LEG.sneaker(), mats.shoe), sole: mesh(leg, HM.LEG.sole(), mats.sole),
     };
   }
   scene.add(g);
   applyLook(rig, { skin: cfg.skin, hair: cfg.hair, top: cfg.top, bot: cfg.bottom, shoe: cfg.shoe, style: cfg.style || (cfg.hairLen ? "long" : "short"),
     gender: cfg.gender || "m", topType: cfg.topType || "tee", botType: cfg.botType || "pants", shoeType: cfg.shoeType || "sneakers", jacket: cfg.jacket,
-    facial: "none", hat: "none", shades: !!cfg.shades, back: cfg.backLabel ? cfg.backLabel.join("\n") : "" }, true);
+    facial: "none", hat: "none", shades: !!cfg.shades, back: cfg.backLabel ? cfg.backLabel.join("\n") : "" });   // the print is built here, curved to the shirt
   return rig;
 }
 export function makeChar(cfg) {
@@ -129,7 +132,8 @@ export function makeChar(cfg) {
   };
 }
 // character customisation (from the menu): build, clothes, colours, hair, face, hat, shades, the print on your back
-export const TOP_TYPES = ["tee", "long", "tank", "hoodie", "jacket"];
+export const TOP_TYPES = ["tee", "polo", "shirt", "long", "tank", "hoodie", "jacket"];
+export const BOT_TYPES = ["pants", "joggers", "shorts"];   // "pants" are the jeans
 const _lipC = new THREE.Color(), _lipT = new THREE.Color(0x8a3a34);
 export function applyLook(rig, L, keepLabel = false) {
   if (!L) return;
@@ -148,23 +152,29 @@ export function applyLook(rig, L, keepLabel = false) {
   P.jacket.geometry = HM.jacketGeo(f); P.collar.geometry = HM.collarGeo(f); P.teeCollar.geometry = HM.teeCollarGeo(f); P.pocket.geometry = HM.pocketGeo(f);
   P.shades.geometry = HM.shadesGeo(f);
   rig.armL.position.x = -B.armX; rig.armR.position.x = B.armX;
-  // top: tee (short sleeves), long sleeve, tank (bare arms), hoodie, open jacket over a tee
+  // top: tee and polo (short sleeves), button shirt and long sleeve, tank (bare arms), hoodie, open jacket over a tee
   const tt = HM_TOPS.includes(L.topType) ? L.topType : "tee";
-  const longS = tt === "long" || tt === "hoodie" || tt === "jacket", sleeveMat = tt === "jacket" ? m.jacket : m.top;
+  const longS = tt === "long" || tt === "shirt" || tt === "hoodie" || tt === "jacket", sleeveMat = tt === "jacket" ? m.jacket : m.top;
   P.jacket.visible = P.collar.visible = tt === "jacket";
   P.hood.visible = P.pocket.visible = tt === "hoodie";
   P.teeCollar.visible = tt === "tee" || tt === "tank" || tt === "jacket";
+  const btn = tt === "polo" || tt === "shirt";
+  P.shirtCollar.visible = P.placket.visible = P.buttons.visible = btn;
+  if (btn) { const pk = HM.placketGeo(tt, f); P.shirtCollar.geometry = HM.shirtCollarGeo(tt, f); P.placket.geometry = pk.strip; P.buttons.geometry = pk.buttons; }
   for (const A of [rig.partsL, rig.partsR]) {
     A.deltoid.material = tt === "tank" ? m.skin : sleeveMat;
-    A.sleeveShort.visible = tt === "tee";
-    A.sleeveLong.visible = A.elbowSleeve.visible = A.sleeveFore.visible = A.cuff.visible = longS;
+    A.sleeveShort.visible = tt === "tee" || tt === "polo";
+    A.sleeveLong.visible = A.elbowSleeve.visible = A.sleeveFore.visible = longS;
+    A.cuff.visible = longS && tt !== "hoodie";   // a hoodie's sleeve runs to the wrist with no band
     A.upper.visible = A.elbow.visible = A.fore.visible = !longS;
     A.sleeveLong.material = A.elbowSleeve.material = A.sleeveFore.material = A.cuff.material = sleeveMat;
   }
   // bottoms and shoes
-  const shorts = L.botType === "shorts", boots = L.shoeType === "boots";
+  const bt = BOT_TYPES.includes(L.botType) ? L.botType : "pants", shorts = bt === "shorts", boots = L.shoeType === "boots";
+  P.backPockets.visible = bt === "pants"; P.backPockets.geometry = HM.backPocketsGeo(f);
   for (const Lp of [rig.legPartsL, rig.legPartsR]) {
-    Lp.skin.visible = Lp.shorts.visible = shorts; Lp.pants.visible = !shorts;
+    Lp.shorts.visible = shorts; Lp.pants.visible = bt === "pants"; Lp.joggers.visible = bt === "joggers";
+    Lp.skin.visible = bt !== "pants";   // joggers stop above the shoe: the ankle shows
     Lp.shoe.geometry = boots ? HM.LEG.boot() : HM.LEG.sneaker();
   }
   m.sole.color.setHex(boots ? 0x26231f : 0xeeeeea);
@@ -185,19 +195,20 @@ export function applyLook(rig, L, keepLabel = false) {
   P.shades.visible = !!L.shades;
   // the print on the back follows the shirt's width
   const text = String(L.back || "").toUpperCase().slice(0, 30);
-  if (keepLabel) { rig.backText = text; rig.labelTw = B.tw; }
-  if (text !== rig.backText || rig.labelTw !== B.tw) {
-    rig.backText = text; rig.labelTw = B.tw; rig.tw = B.tw;
+  const lkey = `${B.tw}${f}${tt === "jacket"}`;
+  if (text !== rig.backText || rig.labelKey !== lkey) {
+    rig.backText = text; rig.labelKey = lkey; rig.labelTw = B.tw; rig.tw = B.tw;
     if (rig.label) { rig.hips.remove(rig.label); rig.label.geometry.dispose(); if (rig.label.material.map) rig.label.material.map.dispose(); rig.label.material.dispose(); rig.label = null; }
     const lines = text.split("\n").map((t) => t.trim().slice(0, 14)).filter(Boolean).slice(0, 2);
     if (lines.length) {
-      rig.label = makeBackLabel(lines, B.tw * 0.94, 0.24, lines.length > 1 ? 33 : 40, "#ffffff");
-      rig.label.position.set(0, 0.3, f ? -0.108 : -0.112);
+      const jk = tt === "jacket", z0 = jk ? (f ? -0.118 : -0.124) : (f ? -0.108 : -0.112);
+      // the print is turned to face back, so its own x and z are mirrored: lie it 4 mm off the curved back
+      rig.label = makeBackLabel(lines, B.tw * (f ? 0.7 : 0.82), 0.24, lines.length > 1 ? 33 : 40, "#ffffff", (x, y) => z0 - (HM.torsoZ(f, -x, y, true, jk) - 0.004));
+      rig.label.position.set(0, 0.3, z0);
       rig.label.rotation.y = Math.PI;
       rig.hips.add(rig.label);
     }
   }
-  if (rig.label) rig.label.position.z = tt === "jacket" ? (f ? -0.118 : -0.124) : (f ? -0.108 : -0.112);
 }
 const HM_TOPS = TOP_TYPES;
 export function vLocalToWorld(v, lx, lz, out) {

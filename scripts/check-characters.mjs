@@ -3,7 +3,7 @@
 //     sunglasses over them) and the nose are the first thing seen from the front and from either side; the mouth
 //     too where the facial hair leaves it open
 //  2. nothing pokes through: head and ears stay under the hair, hair stays under the hat, the body stays under
-//     the clothes (torso and belt under an open jacket, arms under sleeves, legs under shorts and pants, boots
+//     the clothes (torso and belt under an open jacket, arms under sleeves, legs under shorts and joggers, shoes
 //     under pant legs), for every build x top x bottoms x shoes and every build x hair style x hat
 //  3. the panel offers exactly the options the model knows, and an old saved look (from before builds and
 //     clothes existed) still loads
@@ -19,7 +19,7 @@ let bad = 0;
 const fails = new Map();
 const fail = (key, msg) => { bad++; if (!fails.has(key)) fails.set(key, msg); };
 const rig = P.makeHuman({ skin: 0xd9a878, hair: 0x20242c, top: 0x002a5c, bottom: 0x2b3a55, shoe: 0xe8e8ea });
-const base = { skin: 0xd9a878, hair: 0x20242c, top: 0x002a5c, bot: 0x2b3a55, shoe: 0xe8e8ea, eyes: 0x3b2a1a, hatCol: 0x1d1d22, back: "" };
+const base = { skin: 0xd9a878, hair: 0x20242c, top: 0x002a5c, bot: 0x2b3a55, shoe: 0xe8e8ea, eyes: 0x3b2a1a, hatCol: 0x1d1d22, back: "UNIVERSITY\nOF TORONTO" };
 const ray = new THREE.Raycaster();
 const vis = (o) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
 const meshes = (root) => { const out = []; root.traverse((o) => { if (o.isMesh && o.geometry && o.geometry.attributes.position && o.geometry.attributes.position.count && vis(o)) out.push(o); }); return out; };
@@ -35,7 +35,7 @@ const same = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
 if (!same(STYLES, HM.HAIR_STYLES)) fail("panel-style", `the panel's hair styles (${STYLES}) don't match the model's (${HM.HAIR_STYLES})`);
 if (!same(HATS, HM.HATS)) fail("panel-hat", `the panel's hats (${HATS}) don't match the model's (${HM.HATS})`);
 if (!same(TOPS, P.TOP_TYPES)) fail("panel-top", `the panel's tops (${TOPS}) don't match the model's (${P.TOP_TYPES})`);
-if (!same(BOTS, ["pants", "shorts"]) || !same(SHOES, ["sneakers", "boots"]) || !same(BUILDS, ["m", "f"]) || FACIAL.length !== 6) fail("panel-other", `the panel's builds, bottoms, shoes or facial hair options changed (${BUILDS} / ${BOTS} / ${SHOES} / ${FACIAL}): update this check`);
+if (!same(BOTS, P.BOT_TYPES) || !same(SHOES, ["sneakers", "boots"]) || !same(BUILDS, ["m", "f"]) || FACIAL.length !== 6) fail("panel-other", `the panel's builds, bottoms, shoes or facial hair options changed (${BUILDS} / ${BOTS} / ${SHOES} / ${FACIAL}): update this check`);
 
 const headG = rig.headG;
 const firstHit = (from, dir) => {
@@ -95,6 +95,25 @@ function under(inner, shell, centre, axis, tol = 0.002) {   // returns how many 
   return out;
 }
 const W = (o) => o.getWorldPosition(new THREE.Vector3());
+// trim and prints lie on the garment: every vertex sits between lo and hi outside the shell it's sewn on
+function onSurface(part, shell, centre, lo, hi) {
+  if (!vis(part) || !vis(shell)) return 0;
+  part.updateMatrixWorld(true); shell.updateMatrixWorld(true);
+  const pa = part.geometry.attributes.position;
+  let off = 0;
+  for (let i = 0; i < pa.count; i++) {
+    _v.fromBufferAttribute(pa, i).applyMatrix4(part.matrixWorld);
+    _c.copy(centre); _c.y = _v.y; _c.x += 1.3e-4;
+    _d.subVectors(_v, _c); const L = _d.length(); _d.divideScalar(L);
+    ray.set(_c, _d); ray.far = 2;
+    const h = ray.intersectObject(shell, false);
+    if (!h.length) { off++; continue; }
+    const gap = L - h[h.length - 1].distance;
+    if (gap < lo || gap > hi) off++;
+  }
+  return off;
+}
+
 const axisOf = (grp) => { const c = grp.getWorldPosition(new THREE.Vector3()); return c; };
 let pairs = 0;
 // clothes: every build x top x bottoms x shoes, standing straight (limbs hang along their axes)
@@ -107,6 +126,11 @@ for (const gender of BUILDS) for (const topType of TOPS) for (const botType of B
   const chk = (inner, shell, c, axis, what) => { pairs++; const n = under(inner, shell, c, axis); if (n) fail(`${tag} ${what}`, `${tag}: ${what} pokes through (${n} points)`); };
   chk(P_.torso, P_.jacket, hipC, true, "the shirt through the jacket");
   chk(P_.pelvis, P_.jacket, hipC, true, "the belt line through the jacket");
+  const sewn = (part, shell, lo, hi, what) => { pairs++; const n = onSurface(part, shell, hipC, lo, hi); if (n) fail(`${tag} ${what}`, `${tag}: ${what} (${n} points)`); };
+  sewn(P_.placket, P_.torso, 0, 0.006, "the button strip floats off or sinks into the shirt");
+  sewn(P_.buttons, P_.torso, 0, 0.009, "a button floats off or sinks into the shirt");
+  if (rig.label) sewn(rig.label, topType === "jacket" ? P_.jacket : P_.torso, 0.0005, 0.009, "the back print floats off or sinks into the shirt");
+  sewn(P_.backPockets, P_.pelvis, 0, 0.009, "a back pocket floats off or sinks into the jeans");
   for (const [A, arm, fore] of [[rig.partsL, rig.armL, rig.foreL], [rig.partsR, rig.armR, rig.foreR]]) {
     const ac = axisOf(arm), fc = axisOf(fore);
     for (const k of ["upper", "deltoid"]) for (const sl of ["sleeveShort", "sleeveLong"]) chk(A[k], A[sl], ac, true, `the arm through the ${sl === "sleeveShort" ? "short" : "long"} sleeve`);
@@ -115,6 +139,7 @@ for (const gender of BUILDS) for (const topType of TOPS) for (const botType of B
   for (const [Lp, leg] of [[rig.legPartsL, rig.legL], [rig.legPartsR, rig.legR]]) {
     const lc = axisOf(leg);
     chk(Lp.skin, Lp.shorts, lc, true, "the leg through the shorts");
+    chk(Lp.skin, Lp.joggers, lc, true, "the leg through the joggers");
     chk(Lp.shoe, Lp.pants, lc, true, "the boot through the pant leg");
   }
 }

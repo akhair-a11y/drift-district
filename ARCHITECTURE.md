@@ -96,14 +96,16 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
-### Dec 13, 2026 (stage 6 part 1: real-looking players)
+### Dec 13, 2026 (stage 6 parts 1 and 2: real-looking players and clothes)
 - **Players are no longer blocky** (`human-model.js`, used by `makeHuman` in `05-player.js`): rounded, tapered body parts on the same joints (so every animation, gun attachment and seat pose still works), a shaped head with a jaw, chin, ears, eyes with lids, brows, nose and lips, and facial hair that follows the jaw. Pedestrians, police and drivers keep their old simple instanced models on purpose (performance).
-- **Style Studio (FEEL BLONDE)** gains: BODY (male / female builds), TOP (t-shirt, long sleeve, tank top, hoodie, jacket over a tee, with a jacket colour), BOTTOMS (pants, shorts), SHOES (sneakers, boots), five new hair styles (side part, long wavy, bob, braids, curly) and two hats (beret, headband). Old saved looks still load; new fields go in the online look array at indices 12 to 16 (older clients see defaults).
+- **Style Studio (FEEL BLONDE)** gains: BODY (male / female builds), TOP (t-shirt, polo, button shirt, long sleeve, tank top, hoodie, jacket over a tee, with a jacket colour), BOTTOMS (jeans, joggers, shorts), SHOES (sneakers, boots), five new hair styles (side part, long wavy, bob, braids, curly) and two hats (beret, headband). Old saved looks still load; new fields go in the online look array at indices 12 to 16 (older clients see defaults).
 - Hair that a hat would burst (afro, curly, spiky, mohawk, bun, side part) is swapped for a cropped cut under a cap, beanie or beret; a headband grows to fit an afro or curls. Long hair, ponytails and braids start below every hat's edge.
 - The back print (UNIVERSITY OF TORONTO) moves with the build and sits on the jacket when one is worn.
 - New check `npm run check:look` (also a deploy gate): every panel option exists in the model; for every build x hair x hat x facial hair x shades, both eyes, the nose and the mouth are the first thing seen from the front and both sides (fixes the beanie over the eyes); and nothing pokes through: head under hair, hair and head under hats, torso and belt under the jacket, arms under sleeves, legs under shorts, shoes under pant legs, for every combination. `check:rig` now also seats the female build in a jacket, hoodie and boots, wavy hair, a bob with a beret, braids, an afro with a headband and a pony under a cap.
 - Cost: about 8k triangles and 33 draw calls per player (geometry shared between players).
-- Not done yet (stage 6 parts 2 and 3): polo, formal shirt, jeans and joggers, material pass, posture and animation smoothing, weapon grips.
+- **Part 2 (same day):** POLO (folded collar, two-button placket) and BUTTON SHIRT (collar with points, full placket with six buttons, cuffs) tops; bottoms are now JEANS (back pockets on the seat), JOGGERS (tapered, elastic ankle cuffs, the ankle shows) and SHORTS. Materials are matte: skin, fabric and denim don't shine, hair has a slight sheen, the jacket and shoes look like leather, buttons are plastic. The back print is curved onto the real shirt or jacket surface (4 mm off it, found by casting rays at the mesh), sized to the build, and drawn with square pixels so letters never stretch (long names shrink to fit). Trim, buttons, pockets and the print are laid on with `torsoZ` / `laidPatch` in `human-model.js`. `check:look` also checks that the placket, buttons, back pockets and the print sit on the garment (neither floating nor sunk in).
+- `check:bail` and `check:rig` sample every 3rd / 2nd vertex of the detailed body (points are about 1 cm apart), so the deploy checks stay a few minutes long.
+- Not done yet (stage 6 part 3): posture and animation smoothing, weapon grips.
 
 ### Dec 13, 2026 (stage 10: police fixes)
 - Last good `main` before this: `61a7790` (stage 7).

@@ -195,8 +195,69 @@ export function pocketGeo(f) {   // hoodie pocket + drawstrings
     return merge([pk, s1, s2]);
   });
 }
+// where the torso's (or the open jacket's) surface is: z at (x, y) in torso space, in front or behind
+// the real (faceted) surface: a ray straight in from the front or the back onto the mesh itself, so trim lies exactly on it
+const _rc = new THREE.Raycaster(), _ro = new THREE.Vector3(), _rd = new THREE.Vector3(), _probe = new Map();
+function meshZ(geo, x, y, back) {
+  let m = _probe.get(geo);
+  if (!m) { m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })); _probe.set(geo, m); }
+  _rc.set(_ro.set(x, y, back ? -1 : 1), _rd.set(0, 0, back ? 1 : -1));
+  const h = _rc.intersectObject(m, false);
+  return h.length ? h[0].point.z : 0;
+}
+export function torsoZ(f, x, y, back = false, jacket = false) {
+  return meshZ(jacket ? jacketGeo(f) : torsoGeo(f), x, y, back);
+}
+const PELVIS = [[0, -0.16], [0.55, -0.16], [0.85, -0.12], [0.97, -0.06], [1.0, 0.0], [0.96, 0.05], [0.9, 0.065], [0, 0.065]];
+// a flat patch (w x h, centred at cx, cy) laid onto a surface: zAt(x, y) gives the surface depth, the patch sits off above it
+function laidPatch(w, h, cx, cy, zAt, off, nx = 6, ny = 6, back = false) {
+  const g = new THREE.PlaneGeometry(w, h, nx, ny);
+  if (back) g.rotateY(Math.PI);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i) + cx, y = p.getY(i) + cy; p.setXYZ(i, x, y, zAt(x, y) + (back ? -off : off)); }
+  g.computeVertexNormals();
+  return g;
+}
+// polo: a soft collar folded down round the neck, open at the front, and a short button placket
+// shirt: a standing collar with points, a full button placket and cuffs (the cuffs are ARM.cuff)
+export function shirtCollarGeo(kind, f) {
+  return keep(`scollar${kind}${f}`, () => {
+    const a = f ? 0.083 : 0.087;
+    const prof = kind === "polo" ? [[1.0, 0.242], [1.06, 0.262], [1.2, 0.268], [1.3, 0.254]] : [[1.0, 0.244], [1.02, 0.282], [1.1, 0.287], [1.2, 0.27]];
+    const g = boxy(lathe(prof, 20, 0.3, Math.PI * 2 - 0.6), a, 0.062);
+    const parts = [outward(g, 60)];
+    for (const sx of [-1, 1]) {   // collar points lying on the chest either side of the opening
+      const x = sx * 0.034, y = kind === "polo" ? 0.238 : 0.25, z = torsoZ(f, x, y) + 0.004;
+      const pt = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(sx * 0.012, y + 0.028, z - 0.012), new THREE.Vector3(sx * 0.055, y + 0.02, z - 0.01), new THREE.Vector3(x, y - 0.03, z)]);
+      pt.computeVertexNormals();
+      parts.push(outwardFrom(pt, [0, y, 0], 80));
+    }
+    return merge(parts);
+  });
+}
+export function placketGeo(kind, f) {   // the button strip down the front, and its buttons (returned separately)
+  return keep(`placket${kind}${f}`, () => {
+    const yTop = 0.23, yBot = kind === "polo" ? 0.12 : -0.25, n = kind === "polo" ? 2 : 6;
+    const strip = [], btn = [];
+    const steps = Math.max(2, Math.round((yTop - yBot) / 0.015));
+    strip.push(laidPatch(0.026, yTop - yBot, 0, (yTop + yBot) / 2, (x, y) => torsoZ(f, x, y), 0.0018, 2, steps));
+    for (let k = 0; k < n; k++) {
+      const y = yTop - 0.022 - (k * (yTop - yBot - 0.04)) / Math.max(1, n - 1);
+      btn.push(outwardFrom(new THREE.SphereGeometry(0.0065, 6, 4).scale(1, 1, 0.45).translate(0, y, torsoZ(f, 0, y) + 0.0045), [0, y, torsoZ(f, 0, y)]));
+    }
+    return { strip: merge(strip), buttons: merge(btn) };
+  });
+}
+// jeans: back pockets on the seat; joggers: elastic cuffs at the ankle (the legs are LEG.joggers)
+export function backPocketsGeo(f) {
+  return keep(`bpockets${f}`, () => {
+    const parts = [];
+    for (const sx of [-1, 1]) parts.push(laidPatch(0.07, 0.075, sx * 0.068, -0.055, (x, y) => meshZ(pelvisGeo(f), x, y, true), 0.0022, 5, 5, true));
+    return merge(parts);
+  });
+}
 export function pelvisGeo(f) {
-  return keep(`pelvis${f}`, () => outward(boxy(lathe([[0, -0.16], [0.55, -0.16], [0.85, -0.12], [0.97, -0.06], [1.0, 0.0], [0.96, 0.05], [0.9, 0.065], [0, 0.065]], 18), f ? 0.218 : 0.22, 0.11), 60));
+  return keep(`pelvis${f}`, () => outward(boxy(lathe(PELVIS, 18), f ? 0.218 : 0.22, 0.11), 60));
 }
 export function neckGeo() { return keep("neck", () => limb(0.16, -0.03, 0.05, 0.056, [], 10)); }   // hips-relative: 0.53 .. 0.67
 
@@ -226,6 +287,10 @@ export const LEG = {
     const g = tube(0.035, -0.79, 0.086, 0.072, [[-0.12, 0.09], [-0.3, 0.078], [-0.43, 0.066], [-0.55, 0.068], [-0.66, 0.066]], 14);
     return g;
   }),
+  joggers: () => keep("legJoggers", () => merge([
+    tube(0.035, -0.715, 0.088, 0.05, [[-0.12, 0.092], [-0.3, 0.08], [-0.43, 0.068], [-0.55, 0.066], [-0.66, 0.058]], 14),
+    tube(-0.705, -0.765, 0.056, 0.054, [[-0.735, 0.057]], 14),
+  ])),
   shorts: () => keep("legShorts", () => tube(0.035, -0.37, 0.088, 0.078, [[-0.12, 0.092], [-0.28, 0.082]], 14)),
   sneaker: () => keep("sneaker", () => {
     const up = new THREE.SphereGeometry(1, 16, 10);
