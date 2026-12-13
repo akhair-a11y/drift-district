@@ -216,6 +216,19 @@ export function addDoor(v, side, hingeZ, len, h, y, decal) {
   panel.position.set(0, 0, -len / 2);
   panel.castShadow = true;
   pivot.add(panel);
+  {   // door card on the inside: a trim panel with an armrest and a pull (one mesh, visual only)
+    const cg = mergeGeos([new THREE.BoxGeometry(0.02, h * 0.7, len * 0.86, 1, 4, 4).translate(-side * 0.032, -h * 0.05, -len / 2),
+      new THREE.BoxGeometry(0.07, 0.045, len * 0.45).translate(-side * 0.07, -h * 0.02, -len * 0.55),
+      new THREE.BoxGeometry(0.03, 0.03, 0.16).translate(-side * 0.05, h * 0.16, -len * 0.72)]);
+    if (v.form) {
+      const p = cg.attributes.position.array;
+      for (let i = 0; i < p.length; i += 3) p[i] += side * v.halfW * (v.form(y + p[i + 1], hingeZ + p[i + 2]) - 1);
+    }
+    v.geoms.push(cg);
+    const card = new THREE.Mesh(cg, cabinMat);
+    card.userData.noFit = true;
+    pivot.add(card);
+  }
   const handle = new THREE.Mesh(handleGeo, darkTrim);
   handle.position.set(side * (0.045 + (v.form ? v.halfW * (v.form(y + h * 0.28, hingeZ - len * 0.84) - 1) : 0)), h * 0.28, -len * 0.84);
   pivot.add(handle);

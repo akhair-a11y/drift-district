@@ -18,7 +18,7 @@ export let riding, rideAsk, carSwap, rideSeats, _seat, pendingSeats;
 export function set_carSwap(v) { return (carSwap = v); }
 
 // nominal spot of passenger seat k (vehicle body frame) and how far forward it may slide
-function seatArgs(v, k, raw) {
+export function seatArgs(v, k, raw) {
   if (v.isHeli) return [k === 0 ? -0.42 : 0.42, v.spec.seatY || 0.6, k === 0 ? 0.55 : -0.7, Infinity];
   const sx = Math.abs(v.seatX ?? 0.42) || 0.42, hz = (v.doors && v.doors[0] ? v.doors[0].hingeZ : 0.6) - 0.52;
   return [k === 0 ? -sx : k === 1 ? sx : -sx, v.spec.seatY || 0.05, k === 0 ? hz : hz - 0.95,

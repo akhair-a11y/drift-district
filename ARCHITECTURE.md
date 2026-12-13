@@ -99,9 +99,16 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 - The probes in `seat-fit.js` cover every hair style, hat, beard and the shades from `human-model.js`. **If you add a bigger look, add its shape to `PROBES`.** If you change the seated pose (arm, leg or head angles), change `seat-fit.js` to match.
 - A back seat nobody can fit in is simply not offered (`rideSeats`). Driver seats must always fit.
 - **Before pushing a new or changed vehicle, character look or seated pose, run `npm run check:fit`, `npm run check:rig`, `npm run check:bail`, `npm run check:dive`, `npm run check:law`, `npm run check:heli`, `npm run check:cops`, `npm run check:cars`, `npm run check:waypoint`, `npm run check:audio`, `npm run check:chase`, `npm run check:look`, `npm run check:wrestle`, `npm run check:city` and `npm run check:entry` (or all at once: `npm run check:all`).** (`check:bail` also covers bailing out at speed and the passenger-side slide; `check:dive` covers skydiving speeds, the auto parachute and landings.) All of them run before every deploy, and a failure stops the deploy. `check:fit` tests every seat of every vehicle with the probes; `check:rig` puts the real character in every car through the door animation with each big look and checks every vertex. If one fails, make the cabin bigger (roof height, floor, wheel tubs), don't hide the check.
+- Car interiors (`interior.js`) are visual only and placed from the seat fits; keep them inside the body (`check:fit` tests them).
 - `scripts/headless.mjs` boots the real game modules in Node (stub DOM + WebGL), for checks like these.
 
 ## Changelog
+
+### Dec 13, 2026 (stage 12 part 3: interiors)
+- **Seats and a steering wheel** (`interior.js`): each seat has a cushion, bolsters, a backrest with a stitch line and a headrest, placed and reclined where `seat-fit.js` put the person (so a reclined or lowered seat matches who sits in it). Seats appear once their fit is known: the driver's when somebody first drives that type, a front passenger mirrors the driver, back seats sit at their nominal spot until fitted. No fitting happens just for furniture, so it never stalls a frame. One draw call per car, `userData.noFit`. `stepInteriors()` (called from `35-step.js`) furnishes three cars a frame from cached fits only.
+- **Door cards** (`addDoor`): a trim panel with an armrest and a pull inside every door.
+- `check:fit` now also tests that the seats and wheel stay inside every car, both before and after the back seats are fitted (`furnish(v, true)` lists the pieces that stick out). Door cards sit between the door skin and the body and only show with the door open, so they aren't tested.
+- The ambulance gets no back seats (they'd be behind its box wall). Back seats have no cushion (hidden below the door line).
 
 ### Dec 13, 2026 (stage 12 part 2: rims and brakes)
 - **New rims** (`rimGeo` in `04-vehicles.js`, shared by drivable cars and traffic): five twin spokes set back from each face, a bright lip, hub and lug nuts, and a dark brake disc behind the spokes. Vertex coloured, so the garage rim colour still tints it. About 744 triangles.

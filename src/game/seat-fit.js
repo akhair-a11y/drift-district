@@ -185,6 +185,13 @@ export function seatFit(v, x, y, z, maxZ = Infinity) {
   cache.set(key, f);
   return f;
 }
+// the fitted seat only if it has been worked out already (no fitting here, so it costs nothing); null otherwise
+export function seatFitPeek(v, x, y, z, maxZ = Infinity) {
+  const ax = Math.abs(x), key = `${v.fitKey || v.name || v.kind}|${ax.toFixed(2)}|${y.toFixed(2)}|${z.toFixed(2)}|${maxZ.toFixed(2)}`;
+  const f = cache.get(key);
+  if (!f || x >= 0) return f || null;
+  return f.mirror || (f.mirror = { ...f, x });
+}
 // nominal seat points (before fitting) for a vehicle's doors and passenger seats
 export function doorSeat(v, door) {
   const d = v.doors[door] || v.doors[0];

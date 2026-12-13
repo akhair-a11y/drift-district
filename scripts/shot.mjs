@@ -49,6 +49,8 @@ function collect(root, tris) {
     let vis = true; for (let p = o; p; p = p.parent) if (!p.visible) vis = false;
     if (!vis) return;
     const g = o.geometry; if (!g || !g.attributes.position) return;
+    if (process.env.NOPAINT && !Array.isArray(o.material) && o.material.clearcoat > 0) return;   // cutaway: no painted panels
+    if (process.env.NOGLASS && (Array.isArray(o.material) || (o.material.transparent && o.material.opacity > 0.4 && o.material.opacity < 0.95))) return;   // cutaway: no glasshouse
     const mats = Array.isArray(o.material) ? o.material : [o.material];
     const count = o.isInstancedMesh ? o.count : 1;
     for (let k = 0; k < count; k++) {
@@ -201,6 +203,10 @@ for (const name of names) {
   const v = makers[name]();
   v.pos.set(0, 0, 0); v.heading = 0; v.group.position.set(0, 0, 0); v.group.rotation.set(0, 0, 0);
   if (v.lights) v.lights(night);
+  if (!v.isBike && !v.isHeli && v.doors && v.doors.length && !process.env.NOSEATS) {   // fit the seats as the game would once people sit in them, then furnish
+    const SF = await import("../src/game/seat-fit.js"), I = await import("../src/game/interior.js");
+    SF.doorSeat(v, 0); m["25"].rideSeats(v); I.furnish(v);
+  }
   let tris = []; collect(v.group, tris);
   if (!night) tris = tris.filter((t) => !t.m.add);
   const bb = new THREE.Box3();

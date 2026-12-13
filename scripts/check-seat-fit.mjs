@@ -34,6 +34,23 @@ for (const [name, make] of designs) {
     else if (verbose) console.log(`ok   ${name} ${seat}${before ? ` (unfitted: ${before} out)` : ""}: recline ${f.rec}, legs ${f.leg}, lower ${(-(f.y - y)).toFixed(2)}, back ${(z - f.z).toFixed(2)}`);
   }
 }
+// interiors (interior.js): seats and steering wheel are visual only, but they must stay inside the car too, both
+// before anyone has sat in the back (seats at their nominal spots) and once every seat has been fitted.
+// (Door cards sit between the closed door skin and the body and only show when a door opens, so they aren't tested.)
+{
+  const { furnish } = await import("../src/game/interior.js");
+  for (const [name, make] of designs) {
+    const v = make();
+    if (v.isBike || v.isHeli) continue;
+    seatFit(v, v.seatX ?? v.doors[0].side * 0.42, v.spec.seatY, v.doors[0].hingeZ - 0.52);
+    for (const stage of ["nominal", "fitted"]) {
+      if (stage === "fitted") { const n = m["25"].rideSeats(v); for (let k = 0; k < n; k++) seatLocal(v, k, new THREE.Vector3()); }
+      furnish(v, true);
+      if (v.interiorOut.length) { bad++; console.log(`FAIL ${name} interior (${stage} seats): ${v.interiorOut.join(" ")} stick out of the body`); }
+      else if (verbose) console.log(`ok   ${name}: interior inside (${stage} seats)`);
+    }
+  }
+}
 // traffic drivers (drawn by 07-traffic.js in see-through cars): head and body must sit inside too
 for (const ty of T.TTYPES) {
   if (!T.SEE_THRU[ty.name]) continue;
