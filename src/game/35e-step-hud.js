@@ -9,7 +9,7 @@ import { traffic } from "./07-traffic.js";
 import { peds } from "./08-peds.js";
 import { law } from "./11-wanted.js";
 import { overlayT } from "./14-law-loop.js";
-import { HELI_W, _scr, curW, godOn, hw, mouse, pl, scoped } from "./18-combat-core.js";
+import { HELI_W, LOCK, _scr, curW, godOn, hw, mouse, pl, scoped } from "./18-combat-core.js";
 import { pickups } from "./19-melee-npc.js";
 import { heliGun } from "./20-weapons.js";
 import { carSwap, set_carSwap } from "./25-passengers.js";
@@ -184,15 +184,22 @@ export function stepHud(dt, now, drifting, view) {
         _scr.set(pl.lock.pos.x, pl.lock.pos.y + 1.15, pl.lock.pos.z).project(camera);
         cx = (_scr.x * 0.5 + 0.5) * mount.clientWidth; cy = (-_scr.y * 0.5 + 0.5) * mount.clientHeight; show = gunUp;
       }
-      let col = pl.lock ? "#ff5a4a" : "rgba(255,255,255,0.85)";
-      if (hG && hw.cand && hw.sel === 1) {   // missile lock: the ring jumps onto the target
-        _scr.set(hw.cand.pos.x, hw.cand.pos.y + hw.candY, hw.cand.pos.z).project(camera);
-        cx = (_scr.x * 0.5 + 0.5) * mount.clientWidth; cy = (-_scr.y * 0.5 + 0.5) * mount.clientHeight;
-        col = hw.lock ? "#ff3b30" : "#ffb340";
+      let col = pl.lock ? "#ff5a4a" : "rgba(255,255,255,0.85)", sc = 1 + pl.recoil * 0.8, fill = "transparent", st = "";
+      const msl = hG ? hw.sel === 1 : !!w.rocket;   // missiles or rocket launcher: the ring is the lock window
+      if (msl) {
+        const win = (LOCK.win * mount.clientHeight) / 16;   // ring scale that matches the lock window (ring radius 16px)
+        if (hw.cand) {   // the ring jumps onto the target: yellow while it locks (shrinking), red once locked
+          _scr.set(hw.cand.pos.x, hw.cand.pos.y + hw.candY, hw.cand.pos.z).project(camera);
+          cx = (_scr.x * 0.5 + 0.5) * mount.clientWidth; cy = (-_scr.y * 0.5 + 0.5) * mount.clientHeight;
+          if (hw.lock) { col = "#ff3b30"; fill = "rgba(255,59,48,0.22)"; sc = 1; st = "lock"; }
+          else { col = "#ffd60a"; sc = 1 + (win - 1) * Math.max(0, 1 - hw.lockT / LOCK.time); st = "acq"; }
+        } else { col = "rgba(255,255,255,0.7)"; sc = win; st = "none"; }   // no target: the size of the window
       }
+      ch.dataset.lock = st;
       ch.style.display = show && !scoped && !raceCam ? "block" : "none";
-      ch.style.transform = `translate(${cx - 18}px, ${cy - 18}px) scale(${hG && hw.sel === 1 ? (hw.lock ? 1.25 : 1.6 - hw.lockT) : 1 + pl.recoil * 0.8})`;
+      ch.style.transform = `translate(${cx - 18}px, ${cy - 18}px) scale(${sc})`;
       ch.style.borderColor = col;
+      ch.style.background = fill;
       if (ui.hitRef.current) { ui.hitRef.current.style.opacity = pl.hitMark > 0 ? "1" : "0"; }
     }
     mount.style.cursor = gunUp ? "none" : "default";

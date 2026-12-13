@@ -8,11 +8,11 @@ import { player, session, spawnP, vLocalToWorld } from "./05-player.js";
 import { keys } from "./06-skids-input.js";
 import { rr2 } from "./07-traffic.js";
 import { ATK, COMBO, cornerPos, knockPed, peds, rejoinWalk, scarePed, turnToward } from "./08-peds.js";
-import { _rkT, aimObj, camShake, damageVehicle, fireRocket, set_camShake, simNow } from "./10-damage-explosions.js";
+import { _rkT, camShake, damageVehicle, fireRocket, set_camShake, simNow } from "./10-damage-explosions.js";
 import { crime, hasLOS } from "./11-wanted.js";
 import { overlayT } from "./14-law-loop.js";
 import { knockPlayer } from "./16-onfoot-falls.js";
-import { WEAPONS, WI, _aimPt, _d, _o, addTracer, aimPoint, applyHit, buildWeapon, bulletHole, canTarget, curW, ejectCasing, findAuto, godOn, lastBrawlAtk, mouse, muzzleFlash, pl, playerHurt, provoke, rayHit, set_hitStop, set_lastBrawlAtk, shotsHeard } from "./18-combat-core.js";
+import { WEAPONS, WI, _aimPt, _d, _o, addTracer, aimPoint, applyHit, buildWeapon, bulletHole, canTarget, curW, ejectCasing, findAuto, godOn, hw, lastBrawlAtk, mouse, muzzleFlash, pl, playerHurt, provoke, rayHit, set_hitStop, set_lastBrawlAtk, shotsHeard } from "./18-combat-core.js";
 import { netDirect } from "./23-online.js";
 import { riding } from "./25-passengers.js";
 import { sfxPunch } from "./37-audio.js";
@@ -181,9 +181,9 @@ export function playerFire() {
   if (w.rocket) {   // a real projectile: flies, trails smoke, blows up on whatever it hits
     _d.subVectors(_aimPt, _o).normalize();
     let tg = null;
-    if (aimObj && !aimObj.wreck) {   // you aimed at a car: the rocket leads it
-      const o = aimObj;
-      tg = () => (o.wreck || o.mode === "off" ? null : _rkT.set(o.pos.x, (o.pos.y || 0) + 0.7, o.pos.z));
+    if (hw.lock) {   // homes only on a target you held in the lock window long enough (ring turns red); otherwise it flies straight
+      const o = hw.lock, y = hw.lockY;
+      tg = () => (o.wreck || o.mode === "off" || o.ko || o.state === "down" || o.dead ? null : _rkT.set(o.pos.x, (o.pos.y || 0) + y, o.pos.z));
     }
     fireRocket(_o, _d, riding ? (net.peers.get(riding.id) || {}).veh : onFoot ? null : car, tg, 62, 3);
     addTracer(_o, _aimPt);

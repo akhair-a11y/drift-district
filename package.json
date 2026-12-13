@@ -23,8 +23,9 @@
     "check:wrestle": "node scripts/check-wrestling.mjs",
     "check:city": "node scripts/check-city.mjs",
     "check:entry": "node scripts/check-entry.mjs",
+    "check:lock": "node scripts/check-lock.mjs",
     "perf:city": "node scripts/city-perf.mjs",
-    "check:all": "npm run check:fit && npm run check:rig && npm run check:bail && npm run check:dive && npm run check:law && npm run check:heli && npm run check:cops && npm run check:cars && npm run check:waypoint && npm run check:audio && npm run check:chase && npm run check:look && npm run check:wrestle && npm run check:city && npm run check:entry"
+    "check:all": "npm run check:fit && npm run check:rig && npm run check:bail && npm run check:dive && npm run check:law && npm run check:heli && npm run check:cops && npm run check:cars && npm run check:waypoint && npm run check:audio && npm run check:chase && npm run check:look && npm run check:wrestle && npm run check:city && npm run check:entry && npm run check:lock"
   },
   "dependencies": {
     "react": "19.3.1",

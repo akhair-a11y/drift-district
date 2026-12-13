@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { hexCss } from "../config.js";
 import { ui } from "./ctx.js";
-import { camera, mount, remoteTargets, remoteVehs } from "./00-scene.js";
+import { camera, mount, net, remoteTargets, remoteVehs } from "./00-scene.js";
 import { car, vehicles } from "./04-vehicles.js";
 import { player, session, vLocalToWorld } from "./05-player.js";
 import { camState, keys } from "./06-skids-input.js";
@@ -11,7 +11,7 @@ import { peds } from "./08-peds.js";
 import { camShake, fireRocket, set_camShake, set_warmFrames, simNow, warmFrames } from "./10-damage-explosions.js";
 import { liveHelis } from "./13-police-heli-hq.js";
 import { flash, overlayT } from "./14-law-loop.js";
-import { HELI_W, WEAPONS, WI, _aimPt, _d, _o, _rh, addTracer, applyHit, bulletHole, canTarget, curW, findAuto, findLock, godOn, gunModels, hw, mouse, mouseLocked, muzzleFlash, pl, rayHit, raycaster, scoped, set_scoped, set_wheelHeli, shotsHeard, updateFx, wheelHeli, wheelVec } from "./18-combat-core.js";
+import { HELI_W, LOCK, WEAPONS, WI, _aimPt, _d, _o, _rh, addTracer, applyHit, bulletHole, canTarget, curW, findAuto, findLock, godOn, gunModels, hw, mouse, mouseLocked, muzzleFlash, pl, rayHit, raycaster, scoped, set_scoped, set_wheelHeli, shotsHeard, updateFx, wheelHeli, wheelVec } from "./18-combat-core.js";
 import { pickups, playerFire, updateMelee } from "./19-melee-npc.js";
 import { riding } from "./25-passengers.js";
 import { set_raceLock } from "./26-race-core.js";
@@ -76,33 +76,64 @@ export function heliAim(out) {
   raycaster.setFromCamera(_hgN, camera);
   return out.copy(rayHit(raycaster.ray.origin, raycaster.ray.direction, 320, "player", car).point);
 }
-export function heliScan() {   // the target nearest the crosshair, in front of you and in range
-  let best = null, bestY = 0, bs = 0.2;
-  const ax = (mouse.x / mount.clientWidth) * 2 - 1, ay = -(mouse.y / mount.clientHeight) * 2 + 1;
+// ---- missile lock (helicopter missiles and the rocket launcher)
+// Only a target held inside a small window round the crosshair, in range and in clear view, can lock: hold it there
+// for LOCK.time (ring turns yellow, then red when locked). Fire without a lock and the rocket flies straight.
+let _scanY = 0;
+const _lo = new THREE.Vector3(), _ld = new THREE.Vector3();
+export function lockScan(from, skipVeh, minR, maxR) {
+  const W = mount.clientWidth || 1, H = mount.clientHeight || 1;
+  let best = null, bestY = 0, bs = LOCK.win * H;
   const look = (o, yOff) => {
     const pos = o.pos;
-    const dx = pos.x - car.pos.x, dz = pos.z - car.pos.z;
-    if (Math.abs(dx) > 260 || Math.abs(dz) > 260 || dx * dx + dz * dz < 36) return;
+    const dx = pos.x - from.x, dy = pos.y + yOff - from.y, dz = pos.z - from.z;
+    if (Math.abs(dx) > maxR || Math.abs(dz) > maxR) return;
+    const d2 = dx * dx + dy * dy + dz * dz;
+    if (d2 < minR * minR || d2 > maxR * maxR) return;
     _hgP.set(pos.x, pos.y + yOff, pos.z).project(camera);
     if (_hgP.z > 1 || _hgP.z < -1) return;
-    const sc = Math.hypot(_hgP.x - ax, _hgP.y - ay);
+    const sc = Math.hypot((_hgP.x * 0.5 + 0.5) * W - mouse.x, (-_hgP.y * 0.5 + 0.5) * H - mouse.y);
     if (sc < bs) { bs = sc; best = o; bestY = yOff; }
   };
   for (const t of traffic) if (t.mode !== "off" && !t.wreck) look(t, 0.8);
-  for (const v of vehicles) if (v !== car && !v.wreck && v.group.visible) look(v, 0.9);
-  for (const v of remoteVehs) if (!v.wreck) look(v, 0.9);
+  for (const v of vehicles) if (v !== car && v !== skipVeh && !v.wreck && v.group.visible) look(v, 0.9);
+  for (const v of remoteVehs) if (v !== skipVeh && !v.wreck) look(v, 0.9);
   for (const p of peds) if (canTarget(p)) look(p, 1);
-  for (const p of remoteTargets) look(p, 1);
+  for (const p of remoteTargets) if (p.state !== "down") look(p, 1);
   for (const h of liveHelis()) look(h, 0);
-  hw.candY = bestY;
+  // in clear view: no building or the ground between you and it
+  if (best) {
+    _ld.set(best.pos.x - from.x, best.pos.y + bestY - from.y, best.pos.z - from.z);
+    const L = _ld.length(); _ld.divideScalar(L || 1);
+    const h = rayHit(_lo.copy(from), _ld, L, "player", skipVeh || null);
+    if ((h.kind === "wall" || h.kind === "ground") && h.t < L - 1.5) best = null;
+  }
+  _scanY = bestY;
   return best;
+}
+const gone = (o) => !o || o.wreck || o.mode === "off" || o.ko || o.state === "down" || o.dead;
+export function updateLock(dt, on, from, skipVeh, minR, maxR) {
+  if (!on || !mouse.in) { hw.cand = hw.lock = null; hw.lockT = 0; hw.lost = 0; return; }
+  if (gone(hw.cand)) { hw.cand = null; hw.lockT = 0; hw.lost = 0; }
+  const c = lockScan(from, skipVeh, minR, maxR);
+  if (c && c === hw.cand) { hw.lockT += dt; hw.lost = 0; hw.candY = _scanY; }
+  else if (!c && hw.cand && hw.lost < LOCK.grace) hw.lost += dt;   // slipped out of the window for a moment
+  else { hw.cand = c; hw.candY = _scanY; hw.lockT = 0; hw.lost = 0; }
+  hw.lock = hw.cand && hw.lockT >= LOCK.time && hw.lost === 0 ? hw.cand : null;
+  hw.lockY = hw.candY;
+}
+// where a rocket launcher's shot starts (for the lock's range and line of sight)
+const _rf = new THREE.Vector3();
+function rpgFrom() {
+  if (session.mode === "foot" || riding) return _rf.set(player.pos.x, player.pos.y + 1.42, player.pos.z);
+  return _rf.set(car.pos.x, car.pos.y + car.bodyY + 0.75, car.pos.z);
 }
 export function updateHeliGuns(dt) {
   hw.cool -= dt;
-  if (!heliGun()) { hw.spin = Math.max(0, hw.spin - dt * 2); hw.lock = hw.cand = null; hw.lockT = 0; return; }
+  if (!heliGun()) { hw.spin = Math.max(0, hw.spin - dt * 2); return; }   // (the rocket launcher keeps its own lock)
   const want = !wheelOpen && (mouse.l || keys.atk);
   if (hw.sel === 0) {   // minigun: spins up, then a stream of rounds
-    hw.lock = hw.cand = null;
+    updateLock(dt, false);
     hw.spin = want ? Math.min(1, hw.spin + dt * 3) : Math.max(0, hw.spin - dt * 1.5);
     if (want && hw.spin > 0.3 && hw.cool <= 0) {
       hw.cool = 1 / (9 + 9 * hw.spin);
@@ -122,11 +153,10 @@ export function updateHeliGuns(dt) {
     }
     return;
   }
-  // homing missiles: hold the crosshair over something for a moment to lock it
+  // homing missiles: hold a target inside the small window round the crosshair to lock it (updateLock)
   hw.spin = 0;
-  const c = mouse.in ? heliScan() : null;
-  if (c && c === hw.cand) hw.lockT += dt; else { hw.cand = c; hw.lockT = 0; }
-  hw.lock = hw.lockT > 0.45 ? c : null; hw.lockY = hw.candY;
+  vLocalToWorld(car, 0, 0.5, _o); _o.y = car.pos.y + car.bodyY + 0.1;
+  updateLock(dt, true, _o, car, 8, 200);
   if (want && hw.cool <= 0) {
     hw.cool = 0.85; hw.side = -hw.side;
     vLocalToWorld(car, hw.side * 1.3, 0.5, _o); _o.y = car.pos.y + car.bodyY + 0.1;
@@ -194,6 +224,8 @@ export function updateCombat(dt) {
   if (onFoot && w.melee) for (const p of peds)
     if (p.state === "fight" && !p.armed && Math.abs(p.pos.x - player.pos.x) < 6 && Math.abs(p.pos.z - player.pos.z) < 6) { pl.guardT = Math.max(pl.guardT, 1); break; }
 
+  // rocket launcher: lock on by holding a target in the window round the crosshair
+  if (!heliGun()) updateLock(dt, !!w.rocket && canAct && !scoped, rpgFrom(), riding ? (net.peers.get(riding.id) || {}).veh : onFoot ? null : car, 8, 180);
   if (w.melee) {
     pl.lock = null;
     if (onFoot) updateMelee(dt, canAct); else { pl.atk = null; pl.block = false; }
@@ -210,7 +242,7 @@ export function updateCombat(dt) {
     }
     pl.lockGone -= dt; pl.manualT -= dt; pl.lockHold -= dt;
     const auto = ui.cfgRef.current.autoAim;
-    if (!auto) pl.lock = null;   // free aim: bullets go where the crosshair points
+    if (!auto || w.rocket) pl.lock = null;   // free aim: bullets go where the crosshair points (rockets have the missile lock instead)
     else {
       if (manual && mouse.in && pl.manualT <= 0 && !mouseLocked) { pl.manualT = 0.2; const m = findLock(true); if (m) pl.lock = m; }
       if ((wantFire || manual) && !pl.lock && pl.lockGone <= 0) pl.lock = findAuto(Math.min(w.range, 75), false, pl.threatOnly);

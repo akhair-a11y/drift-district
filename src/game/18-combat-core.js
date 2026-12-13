@@ -25,6 +25,9 @@ export let WEAPONS, WI, pl, mouse, camYaw, hitStop, lastBrawlAtk, combatCam;
 export let camPitch, carCamOff, lastMouseLook, mouseLocked, unlockQuiet, wheelVec, mouseLook, adsWas;
 export let adsSince, _orb, camDist, lookBack, lookBackWas, mouseSteer, mousePitchIn, lastSteerT;
 export let scoped, scopeFov, freeCam, _fcD, curW, god, cheatBuf, godOn;
+// missile lock (helicopter missiles and the rocket launcher): window = radius round the crosshair as a share of the
+// screen height, time = seconds held inside it before it locks, grace = how long it may slip out without resetting
+export const LOCK = { win: 0.05, time: 0.6, grace: 0.15 };
 export let buzzed, HELI_W, hw, wheelHeli, START_AMMO, gunMat, woodMat, gunGroup;
 export let gunModels, TRACERS, trPos, trGeo, trMat, trLines, trLife, trHead;
 export let flashGeo, flashes, flHead, CAS, casMesh, cas, casHead, _cq;
@@ -493,7 +496,7 @@ export function init() {
   buzzed = [];
   // helicopter pilot weapons (picked from the wheel like any other)
   HELI_W = [{ id: "hminigun", name: "MINIGUN" }, { id: "hmissile", name: "HOMING MISSILES" }];
-  hw = { sel: 0, cool: 0, spin: 0, cand: null, candY: 0, lockT: 0, lock: null, lockY: 0, side: 1 };
+  hw = { sel: 0, cool: 0, spin: 0, cand: null, candY: 0, lockT: 0, lock: null, lockY: 0, lost: 0, side: 1 };   // cand/lock: the missile lock, shared by both launchers
   wheelHeli = false;
   // starting kit: bat, pistol, SMG, rifle and shotgun with plenty of ammo (revolver + sniper are out in the city)
   START_AMMO = { pistol: 120, smg: 210, rifle: 180, shotgun: 36, rpg: 24 };
