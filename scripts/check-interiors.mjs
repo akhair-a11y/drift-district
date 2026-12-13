@@ -21,7 +21,7 @@ const SPECS = {
   blonde: { meshes: 32, tris: 40000 },
 };
 const rooms = Object.fromEntries(K.INTERIORS.map((r) => [r.name, r]));
-for (const name of Object.keys(SPECS)) if (!rooms[name] && SPECS[name].required !== false && name === "ayan") fail(`room ${name} was not built`);
+for (const name of ["ayan", "race"]) if (!rooms[name]) fail(`room ${name} was not built`);
 
 /* ---- 1. geometry + budget ---- */
 for (const r of K.INTERIORS) {
@@ -85,11 +85,13 @@ function clear(room, zones) {
 }
 if (rooms.race) {
   const { x0 } = RC.RHQ, R = RC.RACE;
-  const spots = [0, 1, 2, 3].map((s) => ({ name: `parking spot ${s + 1}`, x0: x0 + 7 + 6.5 * (s % 3) - 2.8, x1: x0 + 7 + 6.5 * (s % 3) + 2.8, z0: -121 + (6 * Math.floor(s / 3)) % 18 - 1.6, z1: -121 + (6 * Math.floor(s / 3)) % 18 + 1.6, y: 2.2 }));
+  const spots = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((s) => ({ name: `parking spot ${s + 1}`, x0: x0 + 7 + 6.5 * (s % 3) - 2.8, x1: x0 + 7 + 6.5 * (s % 3) + 2.8, z0: -121 + (6 * Math.floor(s / 3)) % 18 - 1.6, z1: -121 + (6 * Math.floor(s / 3)) % 18 + 1.6, y: 2.2 }));
+  // spots 4 and 5 share the pad (cars just come back onto it); the other seven must stay open floor
+  const open = spots.filter((z) => Math.hypot((z.x0 + z.x1) / 2 - R.ring.x, (z.z0 + z.z1) / 2 - R.ring.z) > R.ringR + 1);
   clear("race", [
     { name: "doorway path", x0: x0, x1: R.ring.x, z0: R.ring.z - 4.4, z1: R.ring.z + 4.4, y: 4.8 },
     { name: "start pad", x: R.ring.x, z: R.ring.z, r: R.ringR + 1.2, y: 4.8 },
-    ...spots,
+    ...open,
   ]);
 }
 if (rooms.blonde) {

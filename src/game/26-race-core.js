@@ -4,6 +4,7 @@ import { scene } from "./00-scene.js";
 import { addCollider } from "./01-city-layout.js";
 import { spawnP, vLocalToWorld } from "./05-player.js";
 import { rr2 } from "./07-traffic.js";
+import { buildRaceInterior } from "./interiors.js";
 
 // state owned by this file
 export let RHQ, RACE, race, raceHint, raceCam, raceInviteSeen, raceBest, raceLock;
@@ -120,19 +121,8 @@ export function init() {
     lintel.position.set(x0 + 0.3, H - 0.7, (z0 + z1) / 2); scene.add(lintel);
     const roof = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0 + 0.8, 0.4, z1 - z0 + 0.8), wallMat);
     roof.position.set((x0 + x1) / 2, H + 0.2, (z0 + z1) / 2); roof.castShadow = true; scene.add(roof);
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2),
-      new THREE.MeshStandardMaterial({ color: 0x24222b, roughness: 0.3, metalness: 0.4 }));
-    floor.position.set((x0 + x1) / 2, 0.035, (z0 + z1) / 2); floor.receiveShadow = true; scene.add(floor);
-    const strip = (mat, x, y, z, w, h, d) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); scene.add(m); };
-    const red = neonMat(0xff2a3a), amber = neonMat(0xffc23a), white = neonMat(0xfff4e0, 1.8);
-    strip(red, x1 - 0.35, 4.2, (z0 + z1) / 2, 0.05, 0.1, z1 - z0 - 1);
-    strip(amber, (x0 + x1) / 2, 4.2, z0 + 0.35, x1 - x0 - 1, 0.1, 0.05);
-    strip(amber, (x0 + x1) / 2, 4.2, z1 - 0.35, x1 - x0 - 1, 0.1, 0.05);
-    for (const z of [-121, -115, -109]) strip(white, (x0 + x1) / 2 + 2, H - 0.06, z, 18, 0.06, 0.4);
-    for (const dz of [-1.2, 1.2]) {
-      const l = new THREE.Mesh(new THREE.PlaneGeometry(14, 0.5).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffc23a, transparent: true, opacity: 0.7 }));
-      l.position.set(x0 + 8, 0.045, RACE.ring.z + dz); scene.add(l);
-    }
+    // floor, wall cladding, light trusses, video wall and furniture: interiors.js
+    buildRaceInterior(scene, addCollider, { x0, x1, z0, z1, H, t: 0.3, rx: RACE.ring.x, rz: RACE.ring.z, rr: RACE.ringR, laps: RACE.laps, sectors: RACE.sectors });
     const tx = canvasTex(1024, 192, (g) => {
       g.fillStyle = "#120f1a"; g.fillRect(0, 0, 1024, 192);
       for (let i = 0; i < 16; i++) { g.fillStyle = i % 2 ? "#eee" : "#111"; g.fillRect(i * 64, 0, 64, 14); g.fillRect(i * 64 + 32, 178, 32, 14); g.fillStyle = i % 2 ? "#111" : "#eee"; g.fillRect(i * 64 + 32, 0, 32, 14); }
