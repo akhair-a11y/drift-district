@@ -25,7 +25,7 @@ npm run check:all    # every game check, headless (real game code, no browser), 
 npm run build
 ```
 - The checks run the real game modules in Node through `scripts/headless.mjs` (`bootGame()` loads every `src/game/NN-*.js`). There are no screenshots: a browser that can draw the 3D game can't run in the cloud sessions, so test with headless checks.
-- Each stage added its own check (`check:fit`, `check:rig`, `check:bail`, `check:dive`, `check:law`, `check:heli`, `check:cops`, `check:cars`, `check:waypoint`, `check:audio`, `check:chase`, `check:look`, `check:wrestle`, `check:city`, `check:entry`). Add a check for new features and add it to `check:all` and to `deploy.yml`.
+- Each stage added its own check (`check:fit`, `check:rig`, `check:bail`, `check:dive`, `check:law`, `check:heli`, `check:cops`, `check:cars`, `check:waypoint`, `check:audio`, `check:chase`, `check:look`, `check:wrestle`, `check:city`, `check:entry`, `check:lock`). Add a check for new features and add it to `check:all` and to `deploy.yml`.
 - Known flaky checks: `check:cops` ("officers never hit you", "officer didn't back off") and `check:chase` (door gunner) fail by chance about 1 run in 12. Re-run the failed job (Actions page, or `gh api -X POST repos/akhair-a11y/drift-district/actions/runs/<id>/rerun-failed-jobs`); don't change the test.
 - Scratch scripts that import `three` must live inside the repo (e.g. `scripts/tmp/`); never commit them.
 
@@ -56,5 +56,5 @@ npm run build
 Details of what each live stage did are in the `ARCHITECTURE.md` changelog.
 
 ## Follow-up fixes after the stages
-- Helicopters: get in from either door and slide across from the co-pilot's side (live; restore point before it: the previous `main` commit, see the deploy run).
-
+- Helicopters: get in from either door and slide across from the co-pilot's side (live; restore point before it: `6b376ed`).
+- Missile lock: helicopter missiles and the rocket launcher only home after you hold a target in a small window round the crosshair for 0.6 s (ring yellow, then red); otherwise they fly straight. Tuning is `LOCK` in `18-combat-core.js`; `check:lock` tests it (live; restore point before it: `afedb8c`).
