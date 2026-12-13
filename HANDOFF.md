@@ -52,7 +52,7 @@ npm run build
 | 10 | Police fixes (helicopters, evade bug, second station) | live |
 | 11 | City visual overhaul | in progress in another session: see `docs/handoff/stage-11.md` when present |
 | 12 | Vehicle visual pass 2 | not started: see `docs/handoff/stage-12.md` when present |
-| 14 | Player and combat polish (movement, melee, shooting feel, falls) | 14.1 movement live; 14.2 melee, 14.3 shooting, 14.4 falls next: see `docs/handoff/stage-14.md` |
+| 14 | Player and combat polish (movement, melee, shooting feel, falls) | 14.1 movement and 14.2 melee live; 14.3 shooting, 14.4 falls next: see `docs/handoff/stage-14.md` |
 | 18 | Audio and interface (sound gaps, radio, HUD, GPS) | 18.1 sound gaps live; 18.2 radio next: see `docs/handoff/stage-18.md` |
 | B2 | Batch 2: race in your own car + stronger rivals, parachute, hair | parts 1-2 live, part 3 (hair) next: see `docs/handoff/batch2.md` |
 

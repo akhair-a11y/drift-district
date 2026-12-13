@@ -32,3 +32,21 @@ fall damage, parachuting and multiplayer damage working. NPCs can stay simple. O
   a friend walking), start/stop times, the same distance at 30/60/144 fps, turn rates, jump airtime and landing dip,
   running on after a landing, dash distance, no NaN. Old code: the lowest foot drifted 124% of body speed.
 - Per-frame cost (headless, walking, full world): 0.601 ms before, 0.552 ms after (noise; no new meshes).
+
+## 14.2 melee: what changed
+- `19-melee-npc.js`: new moves in the `ATK` table: **heavy punch** (hold RMB guard + LMB; slower, 30 damage, breaks a
+  block and staggers), **front kick** (F or the middle mouse button) and a **roundhouse** (a second kick in time; breaks
+  a block). `startMelee(type)` picks the move; kicks keep the arms in the guard so friends see the guard. Reach and arc
+  are tighter (centre to centre plus a body width, no long-range punches; hooks wider, jabs narrower). How hard a hit
+  was shows in the reaction (`reactAmp`: a jab nods the head, a heavy blow rocks the body), with a small impact puff,
+  hit-stop and camera shake. **No stun-lock**: after a run of quick hits (4 on an NPC, 3 on you) the one being hit
+  shakes it off for about a second (`poiseT`), still taking damage. **No spam**: a held button punches a beat slower
+  than tapping, the next move buffers only from a fresh press late in the current one, finishers and heavies leave
+  you open for 0.42 s.
+- `35b-step-people.js`: kick leg poses (chamber, snap, recover) and the heavy punch lean.
+- Small edits in shared files: `08-peds.js` (NPC reactions use `reactAmp`), `33-input-handlers.js` (middle mouse =
+  `mouse.m`), `config.js` (kick and heavy punch in the key labels and controls help), `35e-step-hud.js` (the F hint).
+- `check:melee` (scripts/check-melee.mjs): reach and arc limits (stepping in never teleports you), combo order,
+  held or mashed buttons can't out-pace the animations, heavy punch breaks a guard (a jab doesn't), kicks and the
+  roundhouse (the foot really comes up), stun-lock shaken off both ways, bat, a friend's kick pose, no NaN.
+- Per-frame cost (headless, walking, full world): 0.528 ms before, 0.553 ms after (noise; no new meshes).

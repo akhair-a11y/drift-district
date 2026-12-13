@@ -108,6 +108,10 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+### Dec 13, 2026 (stage 14.2: hand-to-hand fighting)
+- Last good `main` before this: `2b0bce7`.
+- **Fighting has more to it**: hold RMB and click for a heavy punch that breaks a block; F (or the middle mouse button) kicks, a second kick in time is a roundhouse. Punches only land at arm's length and in front of you. Hits show how hard they were, nobody gets stun-locked (after a few quick hits the one being hit shakes it off for a second), and mashing the button is slower than timing it. Details: `docs/handoff/stage-14.md`. Gate: `check:melee`.
+
 ### Dec 13, 2026 (stage 14.1: natural on-foot movement)
 - Last good `main` before this: `ab2ae24`.
 - **Feet stay planted**: new `gait.js` (two-bone leg IK on a phase-driven gait with a duty factor) replaces the swinging-leg walk for you and for friends online; strafing and backing up while aiming plant the feet too. Starts and stops ease in and out the same at any frame rate, turns are capped and eased, a jump or drop lands with a knee dip. Details: `docs/handoff/stage-14.md`. Gate: `check:move`.
