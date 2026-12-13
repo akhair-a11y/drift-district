@@ -107,6 +107,12 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+### Dec 13, 2026 (stage 18.1: sound gaps)
+- Last good `main` before this: `ab2ae24`.
+- **Horn** on H (new bind `horn`; pitched per vehicle kind, `HORN` in `audio-synth.js`), **traffic honks** when an AI car is held up 1.6 s within 45 m (once per hold-up), **bullet impacts** (wall / ground / metal, `sfxImpact` called from `19-melee-npc.js`), **dry-fire click** (`sfxDryFire`), **jump** whoosh, **thunder** in the rain, **air brakes** on buses and trucks, **race countdown** beeps, GO and finish fanfare (read from `race` in `26-race-core.js`), a **message chime** for new on-screen messages (not the radio name, not during races). All in `37-audio.js` (`pollMore`) and `audio-synth.js`.
+- `config.js`: `buildRemap` now gives keys added after you saved custom keys their default (before, they were switched off).
+- `check:sounds` (`scripts/check-sounds.mjs`); the Web Audio stand-in is now shared in `scripts/fake-audio.mjs`. Horn is not sent online yet. Details: `docs/handoff/stage-18.md`.
+
 ### Dec 13, 2026 (interiors part 2: Race HQ)
 - Last good `main` before this: `93dc434`.
 - **Race HQ fitted out** (`buildRaceInterior` in `interiors.js`, called from `26-race-core.js`; the old floor, strips and lane lines are gone): concrete floor with kerb bands, chequered start strip, pit-lane lines and numbered pit boxes on the return parking spots, launch pad with speed lines under the ring; carbon-fibre and concrete walls with light lines and banners; light trusses and a halo over the pad; a timing video wall over a pit desk with monitors; tyre stacks, tool cabinets, charge column, spare wing, sim rig, trophy cabinet, helmets, lounge and drinks fridge. About 28 draw calls and 24k triangles.

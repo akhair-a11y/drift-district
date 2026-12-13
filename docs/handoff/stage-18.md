@@ -32,6 +32,10 @@ Shared files touched (small): `19-melee-npc.js` (3 calls, import), `config.js` (
 `buildRemap` now treats binds added after you saved yours as their defaults; before, a new key was disabled for
 anyone with saved custom keys), `ui/ControlsPanel.jsx` (shows the default for such keys).
 
+Merge note for lane 14.3 (shooting): its branch changes the `pl.hitMark` line right under the new
+`if (k === 0) sfxImpact(h.kind, h.point);` line in `playerFire`, so git reports a conflict there. Keep both: the
+`sfxImpact` line, then 14.3's two lines.
+
 Test: `npm run check:sounds` (`scripts/check-sounds.mjs`): horn on/off/blur/get out, bus horn pitch, air brakes, honks
 (only the stuck car, once per hold-up, none from far), impacts, dry fire, jump vs ledge, thunder only in rain, race
 countdown 3-2-1-GO and finish, message chime vs radio, no leftover sounds or loops. The Web Audio stand-in both sound
