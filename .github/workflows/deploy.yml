@@ -61,6 +61,7 @@ jobs:
       - run: npm run check:drive
       - run: npm run check:camera
       - run: npm run check:anim
+      - run: npm run check:cockpit
       - run: npm run build
       - name: Deploy to Cloudflare
         run: npx wrangler deploy

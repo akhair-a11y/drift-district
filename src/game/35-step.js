@@ -15,7 +15,7 @@ export function step(dt0, now0) {
   stepPeople(dt, now);
   stepWorld(dt, now);
   updateProps(dt);                      // street objects knocked about (stage 19.3)
-  stepInteriors();
+  stepInteriors(dt);
   stepArena(dt, now);
   const view = stepCamera(dt, now);
   stepHud(dt, now, s.drifting, view);

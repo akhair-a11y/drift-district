@@ -115,6 +115,9 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+### Dec 13, 2026 (stage 13 part 4: first-person driving)
+- First person in the driver's seat views from your own eyes (`fpEye`), hides your head, neck and hood and a boxy cab's window backings (`v.winBacks`), and uses a 0.05 near plane there. Your own car gets a turning steering wheel and live speed and rev needles (`cockpit`, `stepCockpit`, `fpSetup` in `interior.js`); other cars keep a static wheel plus binnacle. `npm run check:cockpit`: eye position, nothing cut by the near plane in any look direction, a clear view through the windscreen, dials in sight, wheel turning the right way, needles reading speed, everything inside the car, and all of it undone in third person.
+
 ### Dec 13, 2026 (stage 13 parts 1-3: driving feel, chase camera, vehicle animation)
 - Last good `main` before this: `69e94cd`.
 - Player car only, never in races: smoother throttle and brake, handbrake slides, yaw cap (`34-vehicle-physics.js`). Spring body roll, pitch and heave replace the old lerp for non-racing, non-bike vehicles; visual only (`v.body` pose and `v.susY`, wheels and colliders untouched).

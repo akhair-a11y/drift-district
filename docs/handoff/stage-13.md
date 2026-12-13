@@ -23,10 +23,22 @@ Phase 1 of Abdallah's "Drift District — Gameplay, Physics and Vehicle Improvem
 3. **Vehicle animation**: spring body roll, pitch and heave for non-racing cars (bikes keep the old lean), landing
    and kerb kicks (`v.susY`, `v.rollV`, `v.pitchV`); doors swing with a spring and a small bounce (`stepDoor` in
    `35b-step-people.js`); bike riders lean their hips and head with the bike. Check: `npm run check:anim`.
-4. **First-person driving**: eye level, dashboard, turning wheel, gauges, look around, no clipping, own head hidden.
-   *(not started)*
+4. **First-person driving** (V until first person, in the driver's seat of any car; bikes and the helicopter keep
+   the old simple view): the view starts at your own eyes (`fpEye` in `35d-step-camera.js`, from your head's
+   frame, so it follows the seat, recline and body lean); your head, neck and hood are hidden, and so are a boxy
+   cab's dark window backings (`v.winBacks`, they would block the view from inside); the near plane drops to
+   `FP_NEAR` 0.05 in the seat. Mouse look works as before. In your own car the steering wheel turns with the
+   steering and a binnacle with speed and rev needles sits behind it (`cockpit`/`stepCockpit` in `interior.js`;
+   other cars keep a static wheel and binnacle in their merged interior, checked by `check:fit`). Shaped cars are
+   solid up to the belt line, so `fpSetup` (once per car, about 50 ms) lifts your eyes clear of it, sits you up in a
+   tall cab until you see through the windscreen, brings the wheel and dials up so their top shows, keeps them
+   inside the car, and raises the dials if the rim hides them. Check: `npm run check:cockpit` (11 cars).
 
 ## Status
-- Parts 1-3 on branch `stage13-drive` (built on the window fix branch `fix-window-glass`). Measured cost of the
-  new body spring: about 5 µs per car per step (CPU, headless). GPU FPS can't be measured in this sandbox.
-- Next: merge parts 1-3 once checks pass, then part 4, then report and stop.
+- Parts 1-4 on branch `stage13-drive`, on top of the window fix (775b5df on main). Measured cost: body spring
+  about 5 µs per car per step, cockpit about 7 µs per step, first-person setup about 50 ms once per car (CPU,
+  headless). GPU FPS can't be measured in this sandbox.
+- Shared core files touched (small changes): `34-vehicle-physics.js` (player only, not racing), `35d-step-camera.js`,
+  `35b-step-people.js` (door spring, bike lean), `35-step.js` (passes dt to `stepInteriors`), `04-vehicles.js`
+  (`v.winBacks` list only).
+- Next: merge once checks pass, report, and stop. Stages 14 and 15 wait for his go.

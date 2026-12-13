@@ -245,6 +245,7 @@ export function vBox(v, w, h, d, mat, x, y, z, dent) {
     const bg = new THREE.BoxGeometry(Math.max(0.01, w - 0.01), Math.max(0.01, h - 0.008), Math.max(0.01, d - 0.01));
     v.geoms.push(bg);
     const bk = new THREE.Mesh(bg, cabinMat); bk.position.set(x, y, z); bk.userData.noFit = true; v.body.add(bk);
+    (v.winBacks || (v.winBacks = [])).push(bk);   // hidden in first person, so the driver can see out
   }
   return m;
 }
@@ -288,6 +289,7 @@ export function addDoor(v, side, hingeZ, len, h, y, decal) {
       const gl = new THREE.Mesh(new THREE.BoxGeometry(0.008, y1 - y0, z1 - z0), glassMat); gl.position.set(side * 0.038, wy, wz); gl.userData.noFit = true; gl.renderOrder = 2;
       v.geoms.push(bk.geometry, gl.geometry);
       pivot.add(bk, gl);
+      (v.winBacks || (v.winBacks = [])).push(bk);
     }
   }
   const handle = new THREE.Mesh(handleGeo, darkTrim);

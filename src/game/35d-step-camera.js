@@ -14,11 +14,43 @@ import { carSwap, riding, set_carSwap } from "./25-passengers.js";
 import { raceCam } from "./26-race-core.js";
 import { _rbk, _rvd, raceWinnerPos } from "./28-race-flow.js";
 import { wrestleCam } from "./38-wrestling.js";
+import { fpSetup } from "./interior.js";
 import { fwd, tmpV, tmpV2 } from "./34-vehicle-physics.js";
 
 // stage 13.2: what the chase camera follows (to carry it along), its wall pull-in and its reversing view
 const follow = { key: null, x: 0, y: 0, z: 0, occ: 1, rev: 0 };
 const _cam = new THREE.Vector3();
+// your eyes in your head's own frame (the head mesh is hidden in first person, so this sits inside it)
+export const EYE = new THREE.Vector3(0, 0.03, 0.1);
+export const FP_NEAR = 0.05;
+const _up = new THREE.Vector3(), _inv = new THREE.Matrix4();
+export function fpEye(out) {
+  const h = player.rig.headG;
+  h.updateWorldMatrix(true, false);
+  out.copy(EYE).applyMatrix4(h.matrixWorld);
+  if (car.cockpit && player.veh === car) {   // lifted clear of the belt line where the seat sits low (worked out once per car)
+    let dy = car.cockpit.eyeDy;
+    if (dy === null) { car.body.updateWorldMatrix(true, false); dy = fpSetup(car, _up.copy(out).applyMatrix4(_inv.copy(car.body.matrixWorld).invert()), player.rig.g); }
+    if (dy) out.addScaledVector(_up.set(0, 1, 0).transformDirection(car.body.matrixWorld), dy);
+  }
+  return out;
+}
+// first person in the driver's seat: your head, neck and hood are hidden, and so are the dark backings behind
+// a boxy cab's windows (they make the windows read as glass from outside, but would block your view from inside)
+let fpHid = null, hoodWas = false;
+function fpHide(on) {
+  const P = player.rig.P;
+  if (on && fpHid !== car) {
+    if (fpHid) fpHide(false);
+    fpHid = car; hoodWas = P.hood.visible;
+    P.neck.visible = false; P.hood.visible = false;
+    for (const b of car.winBacks || []) b.visible = false;
+  } else if (!on && fpHid) {
+    P.neck.visible = true; P.hood.visible = hoodWas;
+    for (const b of fpHid.winBacks || []) b.visible = true;
+    fpHid = null;
+  }
+}
 const approach = (x, t, rate, dt) => (x < t ? Math.min(t, x + rate * dt) : Math.max(t, x - rate * dt));
 export function stepCamera(dt, now) {
   /* --- key light follows you for tight shadows --- */
@@ -56,6 +88,13 @@ export function stepCamera(dt, now) {
       set_camYaw(camYaw + (dy * Math.min(1, 6 * dt)));
     }
   }
+  // first person in the driver's seat (not as a passenger in a friend's car, not on a bike or in a helicopter):
+  // the view starts at your own eyes and your own head is hidden, so you never see the inside of it
+  const fpSeat = modeIdx === 1 && !onFoot && !carSwap && !car.isBike && !car.isHeli && player.attached && player.veh === car && player.seat > 0.9;
+  fpHide(fpSeat);
+  // in the seat the roof, pillars and your own shoulders are close: a nearer near plane, so none of them is cut open
+  const nearT = fpSeat ? FP_NEAR : 0.1;
+  if (camera.near !== nearT) { camera.near = nearT; camera.updateProjectionMatrix(); }
   const fhead = (onFoot ? camYaw : car.heading + carCamOff) + (lookBack ? Math.PI : 0);
   fwd.set(Math.sin(fhead), 0, Math.cos(fhead));
   const speed01 = THREE.MathUtils.clamp(fvel.length() / 40, 0, 1);
@@ -101,11 +140,16 @@ export function stepCamera(dt, now) {
       dLook.lerp(_cam.copy(fpos).addScaledVector(fwd, -6), 0.75 * r); dLook.y = fpos.y + 1.1 - 0.4 * r;
     }
   } else if (modeIdx === 1) {   // first person: look where the mouse points (up / down too)
-    dPos.copy(fpos).addScaledVector(fwd, onFoot ? 0.16 : car.doors[0].hingeZ - 0.4);
-    dPos.y = fpos.y + (onFoot ? 1.64 : car.spec.seatY + 1.32);
-    const pc = ml ? camPitch : 0.05;
+    if (fpSeat) {   // stage 13.4: from your own eyes in the seat (so it follows the seat, the recline and the body's lean)
+      fpEye(dPos);
+    } else {
+      dPos.copy(fpos).addScaledVector(_cam.set(Math.sin(car.heading), 0, Math.cos(car.heading)), onFoot ? 0 : car.doors[0].hingeZ - 0.4);
+      if (onFoot) dPos.addScaledVector(fwd, 0.16);
+      dPos.y = fpos.y + (onFoot ? 1.64 : car.spec.seatY + 1.32);
+    }
+    const pc = ml ? camPitch : fpSeat ? 0.1 : 0.05;
     dLook.copy(dPos).addScaledVector(fwd, 14 * Math.cos(pc));
-    dLook.y = dPos.y - Math.sin(pc) * 14 - (onFoot ? 0 : 0.3);
+    dLook.y = dPos.y - Math.sin(pc) * 14 - (onFoot || fpSeat ? 0 : 0.3);
     fovT = onFoot ? 68 : 72 + fxK * 10 * speed01;
     posK = 17; lookK = 17;
   } else {
@@ -247,7 +291,7 @@ export function stepCamera(dt, now) {
   camera.fov = scoped ? camState.fov : camState.fov + ui.cfgRef.current.fov;
   camera.updateProjectionMatrix();
   // first person / scope: hide your own head (and your whole body behind the scope)
-  player.rig.headG.visible = !(onFoot && (modeIdx === 1 || scoped) && !raceCam);
+  player.rig.headG.visible = !(fpSeat || (onFoot && (modeIdx === 1 || scoped) && !raceCam));
   player.rig.hips.visible = !(onFoot && scoped);
   if (ui.scopeRef.current) ui.scopeRef.current.style.display = scoped ? "block" : "none";
   if (freeCam.on) updateFreeCam(dt);
