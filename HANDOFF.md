@@ -1,0 +1,56 @@
+# Handoff guide
+
+Read this first if you are picking up work on Drift District (for example from a regular Claude chat). It says how
+to work on the game safely, what state every stage is in, and where the detailed notes for unfinished stages are.
+It is kept up to date with every merge; anything that no longer matters is removed.
+
+## The project
+- Repo: `akhair-a11y/drift-district` (private). Live game: https://drift-district.akhair.workers.dev
+- React + three.js r128 + Vite, served by a Cloudflare Worker (`worker/index.js`, rooms as Durable Objects).
+- Code map: `ARCHITECTURE.md` (every module in `src/game/`, what it owns, and a changelog per stage). Read it before editing.
+- Always `git pull` first: several sessions edit this repo.
+
+## Rules (from the owner, apply to every change)
+- Keep the game original: no real brands, no names, logos, maps or characters from other games (no GTA, no WWE).
+- No Claude or Anthropic branding anywhere in the game.
+- Don't break driving, shooting, police, customization, online play or the hidden `iamgod` cheat (with it on, wanted stars never go away).
+- Stay light: 3 to 4 friends play in the browser. No big libraries; keep draw calls and triangles close to now.
+- If a feature is too hard or too costly, simplify or skip it and say so in the changelog.
+
+## Setup and testing
+```bash
+npm install
+npm run dev          # quick dev server (no online rooms)
+npm run check:all    # every game check, headless (real game code, no browser), 10-15 min
+npm run build
+```
+- The checks run the real game modules in Node through `scripts/headless.mjs` (`bootGame()` loads every `src/game/NN-*.js`). There are no screenshots: a browser that can draw the 3D game can't run in the cloud sessions, so test with headless checks.
+- Each stage added its own check (`check:fit`, `check:rig`, `check:bail`, `check:dive`, `check:law`, `check:heli`, `check:cops`, `check:cars`, `check:waypoint`, `check:audio`, `check:chase`, `check:look`, `check:wrestle`). Add a check for new features and add it to `check:all` and to `deploy.yml`.
+- Known flaky checks: `check:cops` ("officers never hit you", "officer didn't back off") and `check:chase` (door gunner) fail by chance about 1 run in 12. Re-run the failed job (Actions page, or `gh api -X POST repos/akhair-a11y/drift-district/actions/runs/<id>/rerun-failed-jobs`); don't change the test.
+- Scratch scripts that import `three` must live inside the repo (e.g. `scripts/tmp/`); never commit them.
+
+## Branch, merge, deploy
+1. Work on a branch (`stage-N...`). Pushing a branch runs `.github/workflows/checks.yml` (all checks + build), no deploy.
+2. When it passes, rebase on the latest `main` if it moved and fast-forward `main` to it.
+3. Pushing `main` deploys (`deploy.yml` re-runs every check, then builds and deploys). A failing check stops the deploy, so the live game keeps the last good version.
+4. Note the previous `main` commit as the restore point (tag pushes are refused). To roll back, push that commit to `main`.
+5. Changes that only touch `HANDOFF.md`, `docs/`, `ARCHITECTURE.md` or `README.md` don't redeploy.
+6. Push work in progress to its branch often, so nothing exists only in one session.
+
+## State of every stage (roadmap from the owner's update list)
+| Stage | What | State |
+| --- | --- | --- |
+| 1 | Bailing out of moving cars, entering from either side | live |
+| 2 | Skydiving and diving | live |
+| 3 | Helicopter graphics | live |
+| 4 | Cops keep their distance | live |
+| 5 | Detailed cars (truck, bus, ambulance, fire truck, bikes left for stage 12) | live |
+| 6 | Human-looking players, male/female, more clothes | live |
+| 7 | Soundtrack and audio settings | live |
+| 8 | Map waypoints | live |
+| 9 | Wrestling minigame (DD Arena) | in progress, in parts: see `docs/handoff/stage-9.md` |
+| 10 | Police fixes (helicopters, evade bug, second station) | live |
+| 11 | City visual overhaul | in progress in another session: see `docs/handoff/stage-11.md` when present |
+| 12 | Vehicle visual pass 2 | not started: see `docs/handoff/stage-12.md` when present |
+
+Details of what each live stage did are in the `ARCHITECTURE.md` changelog.

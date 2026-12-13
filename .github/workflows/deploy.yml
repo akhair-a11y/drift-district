@@ -4,6 +4,8 @@ name: Deploy
 on:
   push:
     branches: [main]
+    # notes only (handoff guide, docs, architecture map, readme): nothing to redeploy
+    paths-ignore: ["HANDOFF.md", "docs/**", "ARCHITECTURE.md", "README.md"]
   workflow_dispatch:
 
 concurrency:
