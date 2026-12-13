@@ -5,7 +5,7 @@ than the others, a better and more realistic parachute with a different color ea
 slightly exaggerated cartoon hair and character looks. (The HQ interiors are a separate helper's job:
 `docs/handoff/interiors.md`.) Split into three parts, each deployed on its own.
 
-1. **Race in your own car + stronger rivals: live with this commit.**
+1. **Race in your own car + stronger rivals: live** (commit 93dc434, restore point 775b5df).
    - `26-race-core.js`: the dedicated race body (`makeRaceSkin`, `rcGeo`...) is gone. `setRaceSkin(v, on)` keeps the
      vehicle's own body and builds an invisible `v.raceSkin` group whose `userData.wheels` point at `v.wheels`
      (`{g, t, sx, sz, front, flat, y0, s0}`). `setFlats` squashes a flat wheel's tyre and drops it a little;
@@ -19,5 +19,16 @@ slightly exaggerated cartoon hair and character looks. (The HQ interiors are a s
      body, hitbox and wheel tracking stay the same, punctures, the restore at RACE HQ, shooting a rival's tyre, and
      that VIPER leads after 75 s of laps (rubber band off). The race clock follows real time, so the check makes
      `performance.now` follow the simulated time.
-2. **Parachute: next.** `makeChute` (also used by `31-online-sync` for friends); must keep `check:dive` passing.
+2. **Parachute: live with this commit.** New `chute-model.js` (`16-onfoot-falls.js` re-exports `makeChute`):
+   - A ram-air wing: 9 cells across a 5.3 m arc over the jumper, airfoil top and bottom skins that puff out between
+     the ribs, open cell mouths at the front, rib walls inside, darker seams along each rib, a ripstop weave texture
+     (`CanvasTexture`), four rows of lines (A to D) with cascades down to the risers, brake lines to the toggles and a
+     slider. About 2,600 triangles; one canopy per jumper, only drawn while it's out.
+   - Colour schemes: `CHUTE_SCHEMES` (10: main, second, trim, pattern: alternating cells, centre band, coloured tips,
+     fade, chevron). `pickScheme()` never repeats the last one; `paintChute(g, i)` recolours the vertex colours.
+     Opening picks one (`player.air.cs`); `sendState` sends it as `cs` while the chute is out and friends' canopies
+     (`31-online-sync`) are painted with it (old games without `cs` show scheme 3).
+   - The wing fills on opening: length first, then the span spreads out over 0.8 s (`updateChute`).
+   - `check:dive` section 6: triangle budget, clearance over the head, span, lines, seams, a different scheme every
+     jump with real colour changes, the online state carrying the scheme, and a friend's canopy taking it.
 3. **Hair and character looks: after that.** `human-model.js` / `applyLook`; `check:fit`, `check:rig`, `check:look`.

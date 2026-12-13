@@ -52,7 +52,7 @@ npm run build
 | 10 | Police fixes (helicopters, evade bug, second station) | live |
 | 11 | City visual overhaul | in progress in another session: see `docs/handoff/stage-11.md` when present |
 | 12 | Vehicle visual pass 2 | not started: see `docs/handoff/stage-12.md` when present |
-| B2 | Batch 2: race in your own car + stronger rivals, parachute, hair | part 1 live, parts 2-3 next: see `docs/handoff/batch2.md` |
+| B2 | Batch 2: race in your own car + stronger rivals, parachute, hair | parts 1-2 live, part 3 (hair) next: see `docs/handoff/batch2.md` |
 
 Details of what each live stage did are in the `ARCHITECTURE.md` changelog.
 

@@ -14,6 +14,7 @@ import { crashDmg, damageTraffic, damageVehicle, killRider, massRatio, simNow, t
 import { crime } from "./11-wanted.js";
 import { COP_LOOK, buildPolice } from "./12-police.js";
 import { airLimbs, hipPivot, knockPlayer, makeChute, tumbleLift, tumbleQuat } from "./16-onfoot-falls.js";
+import { paintChute } from "./chute-model.js";
 import { WEAPONS, WI, buildWeapon, gunMat, woodMat } from "./18-combat-core.js";
 import { disposeGroup, netEvent, netSend, r2, sendState } from "./23-online.js";
 import { riding, seatWorld } from "./25-passengers.js";
@@ -352,7 +353,8 @@ export function netTick(dt, now) {
       }
     }
     if (s.ai === 2 && r.g.visible) {
-      if (!p.chute) p.chute = makeChute(0x2ee6d0);
+      if (!p.chute) p.chute = makeChute(s.cs ?? 3);
+      paintChute(p.chute, s.cs ?? 3);
       p.chute.visible = true; p.chute.position.set(p.x, p.y, p.z); p.chute.rotation.set(0, p.h, 0);
     } else if (p.chute) p.chute.visible = false;
     updateRemoteCops(p, s, dt, age, k);

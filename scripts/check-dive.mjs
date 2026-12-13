@@ -4,7 +4,9 @@
 //  2. the auto parachute still saves you from a full-speed dive;
 //  3. landing while moving rolls you along the ground (no NaN, back on your feet), a straight drop knocks you down;
 //  4. the body never sinks into the ground before the landing registers (head-first dives included);
-//  5. a normal on-foot hop is unchanged (no dive pose).
+//  5. a normal on-foot hop is unchanged (no dive pose);
+//  6. the parachute is a full ram-air wing (cells, ribs, lines, slider) over your head, light enough, a different colour
+//     scheme each jump, and friends see the same scheme.
 // Exit code 1 on any failure.   npm run check:dive
 import { bootGame } from "./headless.mjs";
 
@@ -96,6 +98,60 @@ K.nitro = true; let maxTilt = 0;
 for (let i = 0; i < 90 && pl.air; i++) { step(); maxTilt = Math.max(maxTilt, Math.abs(pl.tilt)); }
 keysOff();
 if (maxTilt > 0.05) fail(`a hop tilted the body (${maxTilt.toFixed(2)})`);
+
+/* ---- 6. the parachute itself ---- */
+{
+  const CM = await import("../src/game/chute-model.js");
+  const ch = F.myChute, wing = ch.userData.wing, g = wing.geometry, pa = g.attributes.position, ca = g.attributes.color;
+  const tris = g.index.count / 3;
+  if (tris < 1500) fail(`the canopy is too plain (${tris} triangles)`);
+  if (tris > 4000) fail(`the canopy is too heavy (${tris} triangles)`);
+  let minY = 1e9, maxX = 0, finite = true;
+  for (let i = 0; i < pa.count; i++) {
+    const x = pa.getX(i), y = pa.getY(i), z = pa.getZ(i);
+    if (!isFinite(x + y + z)) finite = false;
+    minY = Math.min(minY, y); maxX = Math.max(maxX, Math.abs(x));
+  }
+  if (!finite) fail("canopy has broken points");
+  if (minY < 3.2) fail(`the canopy hangs down to ${minY.toFixed(2)} m, too close to your head`);
+  if (maxX < 2.2) fail(`the canopy is only ${(maxX * 2).toFixed(1)} m across`);
+  const lines = ch.children.find((o) => o.isLineSegments);
+  if (!lines || lines.geometry.attributes.position.count < 120) fail("the parachute is missing its lines");
+  // seams: the rib columns are darker than the middle of their cells
+  let seamDark = 0, seamN = 0;
+  const info = wing.userData.info;
+  for (let v = 0; v < info.length / 4; v++) if (info[v * 4 + 3] === 0 && info[v * 4 + 2] < 0.8) { seamN++; seamDark++; }
+  if (!seamN) fail("no seams along the ribs");
+  // a different colour scheme each jump, and the canopy really changes colour
+  const seen = new Set(); let prev = -1, repeat = 0, colChange = 0;
+  for (let j = 0; j < 12; j++) {
+    drop(400); K.hb = true; step(); K.hb = false; step();
+    if (!pl.air || !pl.air.chute) { fail("the parachute didn't open on the key"); break; }
+    const sc = pl.air.cs;
+    if (sc === prev) repeat++;
+    if (ch.userData.scheme !== sc) fail(`the canopy shows scheme ${ch.userData.scheme}, not ${sc}`);
+    const c0 = [ca.getX(0), ca.getY(0), ca.getZ(0)].join();
+    if (prev >= 0 && CM.CHUTE_SCHEMES[prev][0] !== CM.CHUTE_SCHEMES[sc][0] && c0 !== (ch.userData.lastC0 || "")) colChange++;
+    ch.userData.lastC0 = c0;
+    seen.add(sc); prev = sc;
+  }
+  if (repeat) fail(`the same colours came up twice in a row ${repeat} times`);
+  if (seen.size < 5) fail(`only ${seen.size} colour schemes in 12 jumps`);
+  if (!colChange) fail("the canopy's colours didn't change between jumps");
+  // friends: my state carries the scheme, and their canopy uses it
+  const O = m["23"], net = m["00"].net;
+  let sent = null;
+  try {
+    const st = (() => { const msgs = []; const ws = net.ws; net.ws = { readyState: 1, send: (x) => msgs.push(JSON.parse(x)) }; try { O.sendState(); } finally { net.ws = ws; } return msgs.find((q) => q.t === "s"); })();
+    sent = st;
+  } catch (e) { sent = null; }
+  if (!sent) fail("couldn't read my online state");
+  else if (sent.cs !== pl.air.cs) fail(`the online state doesn't carry the parachute colours (${sent.cs} vs ${pl.air.cs})`);
+  const other = CM.makeChute(0); CM.paintChute(other, pl.air.cs);
+  if (other.userData.scheme !== pl.air.cs) fail("a friend's parachute doesn't take their colours");
+  console.log(`parachute: ${tris} triangles, ${(maxX * 2).toFixed(1)} m span, ${lines ? lines.geometry.attributes.position.count / 2 : 0} line pieces, ${seen.size} schemes in 12 jumps`);
+  pl.air = null; keysOff();
+}
 
 console.log(bad ? `${bad} problem(s)` : "dive checks passed");
 process.exit(bad ? 1 : 0);

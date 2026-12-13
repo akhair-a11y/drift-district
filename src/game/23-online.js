@@ -234,6 +234,7 @@ export function sendState() {
     dv: player.air && !player.air.chute ? [r2(player.air.dive || 0), r2(player.air.track || 0), r2(player.air.flare || 0)] : 0,
     rk: pl.react > 0.05 ? pl.reactKind : 0, sp2: pl.sprint ? 1 : 0, rl: pl.reloadT > 0 ? 1 : 0,
   };
+  if (player.air && player.air.chute) m.cs = player.air.cs | 0;   // the parachute's colours
   // my look every couple of seconds (and whenever it changes)
   net.lookT = (net.lookT || 0) - 1 / 12;
   const L = ui.lookRef.current;

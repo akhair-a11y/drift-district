@@ -12,6 +12,7 @@ import { rr2 } from "./07-traffic.js";
 import { camShake, repairVehicle, set_camShake } from "./10-damage-explosions.js";
 import { flash, overlayT } from "./14-law-loop.js";
 import { pl, playerHurt } from "./18-combat-core.js";
+import { makeChute, paintChute, pickScheme } from "./chute-model.js";
 
 // state owned by this file
 export let myChute, chuteFold;
@@ -59,30 +60,8 @@ export function heliBail() {
   const B = ui.cfgRef.current.binds || DEFAULT_BINDS;
   flash(`${keyLabel(B.shift)} DIVE · ${keyLabel(B.jump)} PARACHUTE`, "#9fe8ff", 2.6);
 }
-// parachute canopy (shared look for you and friends)
-export function makeChute(col) {
-  const g = new THREE.Group();
-  const m = new THREE.MeshStandardMaterial({ color: col, roughness: 0.65, side: THREE.DoubleSide });
-  const canopy = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2.6), m);
-  canopy.scale.set(3.4, 1.15, 2.4); canopy.position.y = 3.6; canopy.castShadow = true;
-  g.add(canopy);
-  const stripe = new THREE.Mesh(new THREE.SphereGeometry(1.01, 18, 8, -0.35, 0.7, 0, Math.PI / 2.6),
-    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.65, side: THREE.DoubleSide }));
-  stripe.scale.copy(canopy.scale); stripe.position.copy(canopy.position);
-  g.add(stripe);
-  const lineMat = new THREE.MeshBasicMaterial({ color: 0x222226 });
-  for (const [x, z] of [[-2.9, -0.9], [2.9, -0.9], [-2.9, 0.9], [2.9, 0.9]]) {
-    const a = new THREE.Vector3(x, 3.55, z), b = new THREE.Vector3(Math.sign(x) * 0.2, 1.55, 0);
-    const L = a.distanceTo(b);
-    const ln = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, L, 4), lineMat);
-    ln.position.copy(a).add(b).multiplyScalar(0.5);
-    ln.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), a.clone().sub(b).normalize());
-    g.add(ln);
-  }
-  g.visible = false;
-  scene.add(g);
-  return g;
-}
+// parachute canopy (shared look for you and friends): chute-model.js
+export { makeChute } from "./chute-model.js";
 export function updateAir(dt) {
   const a = player.air;
   a.t += dt;
@@ -102,7 +81,7 @@ export function updateAir(dt) {
   // SPACE pulls the cord (it also opens by itself if you leave it late)
   if (a.jump && above > 25) { a.noChute = false; a.jump = false; }
   if (!a.chute && !a.noChute && ((keys.hb && !a.hbPrev) || (above < Math.max(28, 8 - a.vy * 0.75) && a.t > 0.8 && a.vy < -10))) {   // auto-open leaves room to slow from any speed
-    a.chute = true; a.openT = 0; myChute.visible = true; chuteFold = 0;
+    a.chute = true; a.openT = 0; a.cs = pickScheme(); paintChute(myChute, a.cs); myChute.visible = true; chuteFold = 0;
   } else if (a.chute && a.openT > 0.4 && keys.hb && !a.hbPrev) {   // cut away: no second canopy, gravity takes over
     a.chute = false; a.noChute = true; a.cut = true; myChute.visible = false; chuteFold = 0;
     flash("PARACHUTE CUT", "#ffb08a", 1.2);
@@ -213,8 +192,9 @@ export function poseAir(ch) {
 }
 export function updateChute(dt) {
   if (player.air && player.air.chute) {
-    const k = Math.min(1, player.air.openT / 0.5);
-    myChute.scale.set(0.2 + 0.8 * k, 0.4 + 0.6 * k, 0.2 + 0.8 * k);
+    // the wing fills from the middle out: it snaps long first, then spreads to its full span
+    const k = Math.min(1, player.air.openT / 0.5), ks = Math.min(1, player.air.openT / 0.8);
+    myChute.scale.set(0.25 + 0.75 * ks * ks * (3 - 2 * ks), 0.45 + 0.55 * k, 0.5 + 0.5 * k);
     myChute.position.copy(player.pos);
     myChute.rotation.set(0, player.heading, 0);
   } else if (chuteFold > 0) {   // collapses after you land
@@ -406,6 +386,6 @@ export function bailOff(v) {
 }
 
 export function init() {
-  myChute = makeChute(0xff4fd8);
+  myChute = makeChute(0);
   chuteFold = 0;
 }
