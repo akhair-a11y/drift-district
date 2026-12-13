@@ -39,6 +39,7 @@ jobs:
       - run: npm run check:city
       - run: npm run check:entry
       - run: npm run check:lock
+      - run: npm run check:interiors
       - run: npm run build
       - name: Deploy to Cloudflare
         run: npx wrangler deploy

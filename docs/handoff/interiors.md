@@ -1,0 +1,40 @@
+# Interiors upgrade (Ayan Autos, Race HQ, FEEL BLONDE)
+
+Owner's ask (Dec 13): make the interiors of Ayan HQ (the Ayan Autos garage), Race HQ and the FEEL BLONDE store
+much nicer: futuristic and far more realistic. Done in three parts, one room per part, each merged and deployed
+on its own.
+
+| Part | Room | State |
+| --- | --- | --- |
+| 1 | Ayan Autos | in progress |
+| 2 | Race HQ | not started |
+| 3 | FEEL BLONDE | not started |
+
+## How it's built
+- `src/game/interior-kit.js`: room builder. Pieces (boxes, cylinders, planes, tori) are merged into one mesh per
+  material per room, with UVs kept so textured panels work. Every piece's box is kept in `room.pieces` for the
+  check. Shared materials (`M.chrome()`, `M.gunmetal()` …), HDR glow materials (`glow(hex, k)`) and an
+  "indoor light" emissive term so rooms under a roof (in the sun's shadow) and at night still look lit.
+  No real lights are added: they would slow every material in the city.
+- `src/game/interiors.js`: one builder per room (`buildAyanInterior`, …). Floors are canvas-painted in world
+  metres with baked light pools under the lamps, soft dark edges along walls and furniture, and an emissive map
+  for the pools and LED inlays.
+- The shells stay where they were: walls, roof, door sign and the gameplay rings in `17-garage-style.js`
+  (Ayan Autos, FEEL BLONDE) and `26-race-core.js` (Race HQ). Those files only call the builders.
+- `npm run check:interiors` (`scripts/check-interiors.mjs`): budgets, everything inside the walls, and the
+  gameplay spaces kept clear of furniture and colliders (Ayan: drive-in path from the door + the shop camera's
+  orbit, radius 8 around the ring; Race HQ: doorway, start pad, the 4 parking spots cars return to after a race;
+  FEEL BLONDE: doorway + the 360 preview orbit around the changing spot). It also drives a car onto the Ayan
+  ring and checks the shop still opens. It's in `check:all` and `deploy.yml`.
+
+## Ayan Autos (part 1)
+Graphite panel walls with LED light slots, hexagon LED ceiling over the bay, epoxy floor with a turntable
+graphic under the ring and chevrons in from the door, a diagnostics video wall (car line art, dyno curves, tune
+bars), red tool-cabinet runs with pegboard tool walls, a tyre rack, a workbench with a scan monitor and parts,
+a nitro fill column, wall-mounted rims over a paint sample board, a lounge sofa and a reception counter.
+About 23 draw calls and 9k triangles when it's in view.
+
+## Testing without a GPU
+The cloud browser can't draw the game. For a look at a room, a scratch renderer was used outside the repo:
+dump the room meshes + canvas textures with a real canvas (`@napi-rs/canvas`, installed outside the repo) and
+rasterise them in Python. It's a rough preview only (no bloom, simple lighting); nothing of it is committed.

@@ -10,6 +10,7 @@ import { repairVehicle, simNow } from "./10-damage-explosions.js";
 import { law } from "./11-wanted.js";
 import { flash } from "./14-law-loop.js";
 import { mouse, set_unlockQuiet } from "./18-combat-core.js";
+import { buildAyanInterior } from "./interiors.js";
 
 // state owned by this file
 export let GARAGE, garage, STYLE, inStyle, nearStyleRing, styleOpen, PAINTS, RIMS;
@@ -61,6 +62,7 @@ export function init() {
      AYAN AUTOS — drive in to repaint, change rims, add neon, tune the
      engine/brakes, fit nitro, repair, or store the car.
      ===================================================================== */
+  PAINTS = [0x17c3b2, 0xb81d24, 0x1f4f9a, 0xe6e6e3, 0x16171b, 0xf2c12e, 0x2c8a5a, 0x6a2a8a, 0xd8641e, 0x8fa6b8, 0xff4fd8, 0x7cff3a];
   GARAGE = { x: -18, z: -115, slots: [[-35, -126], [-35, -119], [-35, -112], [-35, -105]] };
   {
     const gx0 = -29, gx1 = -9, gz0 = -125, gz1 = -105, H = 4.8;
@@ -79,20 +81,8 @@ export function init() {
     roof.position.set((gx0 + gx1) / 2, H + 0.17, (gz0 + gz1) / 2);
     roof.castShadow = true;
     scene.add(roof);
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(gx1 - gx0, gz1 - gz0).rotateX(-Math.PI / 2),
-      new THREE.MeshStandardMaterial({ color: 0x3a3742, roughness: 0.35, metalness: 0.3 }));
-    floor.position.set((gx0 + gx1) / 2, 0.03, (gz0 + gz1) / 2);
-    floor.receiveShadow = true;
-    scene.add(floor);
-    // neon trim + ceiling light strips
-    const neonA = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff3fd2).multiplyScalar(2.2) });
-    const neonB = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x2ee6d0).multiplyScalar(2.2) });
-    const strip = (mat, x, y, z, w, h, d) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); scene.add(m); };
-    strip(neonA, gx0 + 0.3, 3.6, (gz0 + gz1) / 2, 0.05, 0.08, gz1 - gz0 - 1);
-    strip(neonB, (gx0 + gx1) / 2, 3.6, gz0 + 0.3, gx1 - gx0 - 1, 0.08, 0.05);
-    strip(neonB, (gx0 + gx1) / 2, 3.6, gz1 - 0.3, gx1 - gx0 - 1, 0.08, 0.05);
-    const lightMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xfff4e0).multiplyScalar(1.8) });
-    for (const z of [-121, -115, -109]) strip(lightMat, -19, H - 0.05, z, 14, 0.06, 0.4);
+    // floor, wall cladding, ceiling lights, screens and furniture: interiors.js
+    buildAyanInterior(scene, addCollider, { x0: gx0, x1: gx1, z0: gz0, z1: gz1, H, t: 0.25, rx: GARAGE.x, rz: GARAGE.z, paints: PAINTS });
     // sign over the door
     const cv = document.createElement("canvas");
     cv.width = 1024; cv.height = 192;
@@ -169,7 +159,6 @@ export function init() {
   nearStyleRing = () => session.mode === "foot" && !player.air && Math.hypot(player.pos.x - STYLE.x, player.pos.z - STYLE.rz) < 1.8;
   styleOpen = false;
   ui.styleApi.current = { close: closeStyle };
-  PAINTS = [0x17c3b2, 0xb81d24, 0x1f4f9a, 0xe6e6e3, 0x16171b, 0xf2c12e, 0x2c8a5a, 0x6a2a8a, 0xd8641e, 0x8fa6b8, 0xff4fd8, 0x7cff3a];
   RIMS = [0xb9bdc6, 0x1a1a1e, 0xd4a537, 0x2ee6d0, 0xc81e1e];
   NEONS = [null, 0xff3fd2, 0x2ee6d0, 0x3a7bff, 0x7cff3a, 0xffb020];
   ui.garageApi.current = {
