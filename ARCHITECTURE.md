@@ -106,6 +106,9 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+### Dec 13, 2026 (follow-up: cheat at 0 stars)
+- **With the cheat on, wanted only goes up, from 0 too** (`crime` in `11-wanted.js`, `updateLaw` in `14-law-loop.js`): at 0 stars an unseen crime used to wait for a witness, who called it in only 70% of the time a few seconds later, while the heat cooled off, so with the cheat on the stars looked frozen. Now, with the cheat on, every crime (not a plain crash) is charged at once, the first one earns a star straight away, and the heat never cools, so stars only ever go up. Dying or getting busted still resets them. `check:law` now starts at 0 with the cheat on (each kind of crime raises a star, a steady run of crimes climbs to 4 stars and never drops) and fails on the old code.
+
 ### Dec 13, 2026 (interiors part 1: Ayan Autos)
 - Last good `main` before this: `38d8575`.
 - **Ayan Autos fitted out** (`interiors.js`, `interior-kit.js`, called from `17-garage-style.js`): graphite panel walls with LED light slots and a steel kick plate, a hexagon LED ceiling over the bay, a glossy epoxy floor with a turntable graphic under the ring, a dashed service bay, chevrons in from the door and a drain grate, a diagnostics video wall (car line art, dyno curves, tune bars) over a low console, red tool-cabinet runs with pegboard tool walls, a tyre rack, a workbench with a scan monitor and parts, a nitro fill column, three rims over a paint sample board, a lounge sofa with a glass table and plant, and a reception counter with stools. No real lights: light pools are painted into the floor and glow parts bloom on ULTRA. About 23 draw calls and 9k triangles when in view.

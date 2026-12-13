@@ -13,7 +13,7 @@ It is kept up to date with every merge; anything that no longer matters is remov
 ## Rules (from the owner, apply to every change)
 - Keep the game original: no real brands, no names, logos, maps or characters from other games (no GTA, no WWE).
 - No Claude or Anthropic branding anywhere in the game.
-- Don't break driving, shooting, police, customization, online play or the hidden `iamgod` cheat (with it on, wanted stars never go away).
+- Don't break driving, shooting, police, customization, online play or the hidden `iamgod` cheat (with it on, wanted stars never go away, and crimes raise them from 0 too: they only go up).
 - Stay light: 3 to 4 friends play in the browser. No big libraries; keep draw calls and triangles close to now.
 - If a feature is too hard or too costly, simplify or skip it and say so in the changelog.
 
@@ -59,3 +59,4 @@ Details of what each live stage did are in the `ARCHITECTURE.md` changelog.
 - Helicopters: get in from either door and slide across from the co-pilot's side (live; restore point before it: `6b376ed`).
 - Missile lock: helicopter missiles and the rocket launcher only home after you hold a target in a small window round the crosshair for 0.6 s (ring yellow, then red); otherwise they fly straight. Tuning is `LOCK` in `18-combat-core.js`; `check:lock` tests it (live; restore point before it: `afedb8c`).
 - Interiors upgrade (Ayan Autos, Race HQ, FEEL BLONDE), owner's ask from Dec 13: see `docs/handoff/interiors.md` for state and notes.
+- Cheat at 0 stars: with `iamgod` on, every crime is charged at once and stars only go up (`check:law` covers it; live; restore point before it: `8b0230b`).
