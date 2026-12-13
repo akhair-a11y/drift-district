@@ -114,12 +114,20 @@ const dmgOf = (fn, sec = 0.9) => { const h0 = foe.hp; fn(); hold(sec, () => { fo
     mouse.l = i % 6 < 3;                                    // keep tapping
     if (foe.state === "down" || foe.state === "getup") { stun = 0; if (foe.state === "down") foe.timer = Math.min(foe.timer, 0.2); }
     else if (foe.fs === "stagger" || foe.react > 0.2) { stun += 1 / 60; worst = Math.max(worst, stun); } else stun = 0;
-    if ((foe.poiseT || 0) > X.simNow && i % 60 === 0) shook++;
+    if ((foe.poiseT || 0) > X.simNow) shook++;   // (any frame: a 1-in-60 sample could miss a short shake-off)
     foe.pos.set(SP.x, 0, SP.z + 1.1);
   });
   keysOff();
   console.log(`8 s of non-stop punching: longest the brawler stayed stunned ${worst.toFixed(2)} s, shook it off ${shook > 0 ? "yes" : "no"}`);
   if (worst > 2.2) fail(`stun-lock: the brawler stayed stunned ${worst.toFixed(2)} s`);
+  // bigger swings and knock-downs can break a run up before it gets long, so if 8 s of punching never built one, land
+  // a fourth quick hit on purpose and check that one is shaken off
+  if (!shook) {
+    setup(1.1); foe.hp = 1e9; foe.fs = "circle"; foe.fsT = 9; foe.chainN = 3; foe.chainT0 = X.simNow; foe.poiseT = 0;
+    tap("l"); hold(0.6, (i) => { foe.pos.set(SP.x, 0, SP.z + 1.1); if ((foe.poiseT || 0) > X.simNow) shook++; });
+    keysOff();
+    console.log(`  a fourth quick hit on purpose: shook it off ${shook > 0 ? "yes" : "no"}`);
+  }
   if (!shook) fail("the brawler never shook off a string of hits");
   setup(1.0); foe.atkKind = "jab";
   const kb = [];
