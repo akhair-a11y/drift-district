@@ -48,7 +48,7 @@ its `import` lines list exactly what it uses from other files, and its `export l
 | `14-law-loop.js` | 136 | busted/wasted, per-frame law update (evading, respray, cheat star fade) | flash, bigText, wasted, busted, clearPolice, reloadGun, respawnPlayer, updateLaw |
 | `15-services.js` | 212 | ambulance + fire truck AI | spawnService, serviceInput, crewPed, firePos, extinguish, updateWorker, finishJob, updateServices |
 | `16-onfoot-falls.js` | 206 | knockdowns, jump out of moving cars, helicopter bail, parachute, fall damage, bike bail-offs | knockPlayer, updateHelipads, heliToPad, heliBail, makeChute, updateAir, poseAir, updateChute, jumpOut … |
-| `17-garage-style.js` | 208 | Ayan Autos garage, Style Studio (character looks, no PvP), free camera, cheats (iamgod, buzzer) | openStyle, closeStyle, garageState, openGarage, closeGarage, updateGarage |
+| `17-garage-style.js` | 208 | Ayan Autos garage, FEEL BLONDE style studio (character looks, no PvP), free camera, cheats (iamgod, buzzer) | openStyle, closeStyle, garageState, openGarage, closeGarage, updateGarage |
 | `18-combat-core.js` | 565 | weapons table, player state, tracers/muzzle flash, ray hits, applyHit, auto-target | toggleFreeCam, updateFreeCam, buzzer, buildWeapon, addTracer, ejectCasing, updateCasings, bulletHole, muzzleFlash … |
 | `19-melee-npc.js` | 354 | melee combos, NPC brawlers, NPC gunfire, cops on foot | startMelee, meleeHit, resolveMelee, updateMelee, npcStrike, playerFire, npcFire, updateFighter, setFs … |
 | `20-weapons.js` | 251 | pickups, weapon select/wheel, helicopter minigun + homing missiles, per-frame combat (firing, reload) | updatePickups, selectWeapon, cycleWeapon, openWheel, closeWheel, heliAim, heliScan, updateHeliGuns, updateCombat |
@@ -73,10 +73,29 @@ its `import` lines list exactly what it uses from other files, and its `export l
 | `35d-step-camera.js` | 209 | per-frame cameras: chase, aim-down-sights, race, helicopter, free cam | stepCamera |
 | `35e-step-hud.js` | 248 | per-frame HUD: speedo, crosshair, weapon icon, health, prompts, minimap, zone names | stepHud |
 | `36-main-loop.js` | 66 | animation loop + cleanup |  |
+| `seat-fit.js` | — | fits every seat so whoever sits there stays fully inside the vehicle (recline, lower, slide, leg angle), cached per design | FIT, seatFit, doorSeat, seatPokesOut, pointsOutside |
 
 Files `35a`–`35e` have no `init()`: they are the parts of the per-frame `step()` in `35-step.js`.
 
+## Rule: nobody pokes out of a vehicle
+
+Nobody sitting in any vehicle may poke out of it: no head or hair through the roof, no shoulder through the glass, no feet through the floor or wheel arches, no hands through the windscreen.
+- Seats are not placed by hand. `doorSeat(v, door)` (driver) and `seatLocal(v, k)` in `25-passengers.js` (passengers) go through `seat-fit.js`, which tests the seated person against the vehicle's real meshes and reclines, lowers or slides the seat, and picks a leg angle, until everything is inside. Renderers apply the result (`seatRec`, `seatLeg`) in `35b-step-people.js`, `08-peds.js` and `31-online-sync.js`.
+- The probes in `seat-fit.js` cover every hair style, hat, beard and the shades from `makeHuman` (`05-player.js`). **If you add a bigger look, add its shape to `PROBES`.** If you change the seated pose (arm, leg or head angles), change `seat-fit.js` to match.
+- A back seat nobody can fit in is simply not offered (`rideSeats`). Driver seats must always fit.
+- **Before pushing a new or changed vehicle, character look or seated pose, run `npm run check:fit` and `npm run check:rig`.** Both run before every deploy, and a failure stops the deploy. `check:fit` tests every seat of every vehicle with the probes; `check:rig` puts the real character in every car through the door animation with each big look and checks every vertex. If one fails, make the cabin bigger (roof height, floor, wheel tubs), don't hide the check.
+- `scripts/headless.mjs` boots the real game modules in Node (stub DOM + WebGL), for checks like these.
+
+## Changelog
+
+### Dec 13, 2026
+- **Wanted level with the cheat on**: stars now melt away, one every 2.5 s even in a chase, and all of them 2 s after the police lose sight of you (the helicopter alone doesn't count). Crimes add only 30% heat while it's on. (`11-wanted.js`, `14-law-loop.js`)
+- **Police more lenient without the cheat**: one star now takes about 3 crimes in front of the police or 5 to 7 unseen (`STAR_HEAT[1]` 30 → 60; witness reports 70% likely, 4 to 8 s later; unwanted heat cools at 1.5/s). The first unit takes 7 s to roll out (`DISPATCH_DELAY`), and units arrive every 4 to 8 s (was 2.5 to 5).
+- **Style studio renamed FEEL BLONDE** everywhere it's shown (menu, city sign, map, zone name).
+- **Stronger brakes**: more braking force, no lurch into reverse when the car stops, and the tyres scrub off sideways slide while braking. From 54 km/h the GT stops in about 5 m (was 9 m). Race brakes stronger too. (`34-vehicle-physics.js`, `29-race-physics.js`)
+- **Nobody pokes out of vehicles**: new `seat-fit.js`, checks and deploy gate (see the rule above). Cars built with `carShape` got a floor pan and wheel tubs (inner arch liners), the ambulance cab glass closes a gap, the supercar is a two-seater, and seated pedestrians are drawn at most full size.
+
 ## Workflow
 
-- `npm run dev` / `npm run build`. Push to `main` deploys to Cloudflare.
+- `npm run dev` / `npm run build`. Push to `main` deploys to Cloudflare (after `check:fit` and `check:rig` pass).
 - Find where something lives: `grep -n "export function NAME\|export let.*\bNAME\b" src/game/*.js`.

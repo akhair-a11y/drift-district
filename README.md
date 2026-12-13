@@ -18,7 +18,7 @@ lights and traffic) and streams it to everyone else. If the host leaves, another
 
 | Part | Where | What it does |
 | --- | --- | --- |
-| Game | `src/DriftDistrict.jsx` | React + three.js (r128). The whole game lives in this one file. |
+| Game | `src/DriftDistrict.jsx`, `src/game/` | React + three.js (r128). The game modules are mapped in `ARCHITECTURE.md`. |
 | Server | `worker/index.js` | Cloudflare Worker: serves the built game and runs each room as a Durable Object (WebSockets). |
 | Deploy | `.github/workflows/deploy.yml` | Every push to `main` builds the game and deploys it to Cloudflare. |
 
