@@ -1,0 +1,403 @@
+// Human body shapes for the player, friends and online police (makeHuman in 05-player.js), and rounded
+// unit parts for the instanced pedestrians (08-peds.js).
+//  - bodies: a shaped torso (chest, waist, shoulders; a female build with a narrower waist and a bust),
+//    rounded pelvis, neck, an oval head with a jaw and ears, tapered arms and legs with knees and calves,
+//    hands with a thumb, and shoes with a sole
+//  - face: almond eyes with irises, brows, nose, lips (lashes on the female build)
+//  - hair: every style is a shell cut along a real hairline, so nothing hangs over the eyes
+//  - clothes: tee, long sleeve, tank, hoodie, open jacket over a tee; pants or shorts; sneakers or boots
+//  - hats: cap, beanie (sits above the brows), beret, headband
+// Every geometry here is built once and shared by all characters (userData.shared: disposeGroup in
+// 23-online.js leaves those alone). scripts/check-characters.mjs checks every option and combination.
+import * as THREE from "three";
+import { creaseNormals } from "./car-detail.js";
+
+const CACHE = new Map();
+function keep(key, make) {
+  let g = CACHE.get(key);
+  if (!g) {
+    g = make();
+    for (const x of g && g.isBufferGeometry ? [g] : Object.values(g || {})) if (x && x.isBufferGeometry) x.userData.shared = true;
+    CACHE.set(key, g);
+  }
+  return g;
+}
+export const EMPTY = new THREE.BufferGeometry();   // stand-in for a part that isn't worn
+EMPTY.setAttribute("position", new THREE.Float32BufferAttribute([], 3));
+EMPTY.userData.shared = true;
+const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+// make a geometry's triangles face out from a centre line (points on the y axis) and give it smooth normals
+function outward(g, crease = 70, cx = 0, cz = 0) {
+  g = g.index ? g.toNonIndexed() : g;
+  const p = g.attributes.position.array;
+  let dot = 0;
+  for (let f = 0; f < p.length; f += 9) {
+    const ax = p[f], ay = p[f + 1], az = p[f + 2], bx = p[f + 3] - ax, by = p[f + 4] - ay, bz = p[f + 5] - az, qx = p[f + 6] - ax, qy = p[f + 7] - ay, qz = p[f + 8] - az;
+    const nx = by * qz - bz * qy, ny = bz * qx - bx * qz, nz = bx * qy - by * qx;
+    dot += nx * (ax - cx) + nz * (az - cz) + ny * 0;
+  }
+  if (dot < 0) for (let f = 0; f < p.length; f += 9) for (let k = 0; k < 3; k++) { const t = p[f + 3 + k]; p[f + 3 + k] = p[f + 6 + k]; p[f + 6 + k] = t; }
+  delete g.userData.flip; delete g.userData.groups;
+  return creaseNormals(g, crease);
+}
+// same, but out from a point (heads, hair, hats)
+function outwardFrom(g, c, crease = 70) {
+  g = g.index ? g.toNonIndexed() : g;
+  const p = g.attributes.position.array;
+  let dot = 0;
+  for (let f = 0; f < p.length; f += 9) {
+    const ax = p[f], ay = p[f + 1], az = p[f + 2], bx = p[f + 3] - ax, by = p[f + 4] - ay, bz = p[f + 5] - az, qx = p[f + 6] - ax, qy = p[f + 7] - ay, qz = p[f + 8] - az;
+    dot += (by * qz - bz * qy) * (ax - c[0]) + (bz * qx - bx * qz) * (ay - c[1]) + (bx * qy - by * qx) * (az - c[2]);
+  }
+  if (dot < 0) for (let f = 0; f < p.length; f += 9) for (let k = 0; k < 3; k++) { const t = p[f + 3 + k]; p[f + 3 + k] = p[f + 6 + k]; p[f + 6 + k] = t; }
+  delete g.userData.flip; delete g.userData.groups;
+  return creaseNormals(g, crease);
+}
+function merge(list) {
+  const parts = list.map((g) => (g.index ? g.toNonIndexed() : g));
+  let n = 0; for (const g of parts) n += g.attributes.position.count;
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3);
+  let o = 0;
+  for (const g of parts) { pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3); o += g.attributes.position.count; }
+  const m = new THREE.BufferGeometry();
+  m.setAttribute("position", new THREE.BufferAttribute(pos, 3)); m.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
+  return m;
+}
+
+/* ---------- turned (lathe) shapes ---------- */
+// profile [[radius, y], ...] from bottom to top; seg = steps round; ends closed where radius is 0
+function lathe(pts, seg = 16, phiStart = 0, phiLen = Math.PI * 2) {
+  return new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(Math.max(r, 1e-4), y)), seg, phiStart, phiLen);
+}
+// round cross-section -> rounded rectangle with half-width a, half-depth b (n: 2 = ellipse, higher = boxier)
+function boxy(g, a, b, n = 2.6) {
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), z = p.getZ(i), r = Math.hypot(x, z);
+    if (r < 1e-6) continue;
+    const c = Math.abs(x / r), s = Math.abs(z / r), k = 1 / Math.pow(c ** n + s ** n, 1 / n);
+    p.setX(i, x * k * a); p.setZ(i, z * k * b);
+  }
+  return g;
+}
+// a tapered limb from yTop down to yBot with rounded ends; mid = [[y, r], ...] bulges in between
+function limbProfile(yTop, yBot, rTop, rBot, mid = [], closed = true) {
+  const pts = [];
+  if (closed) for (let k = 0; k <= 4; k++) { const a = -Math.PI / 2 + (k / 4) * (Math.PI / 2); pts.push([rBot * Math.cos(a), yBot + rBot + rBot * Math.sin(a)]); }
+  else pts.push([rBot, yBot]);
+  for (const [y, r] of [...mid].sort((p, q) => p[0] - q[0])) pts.push([r, y]);
+  if (closed) for (let k = 0; k <= 4; k++) { const a = (k / 4) * (Math.PI / 2); pts.push([rTop * Math.cos(a), yTop - rTop + rTop * Math.sin(a)]); }
+  else pts.push([rTop, yTop]);
+  return pts;
+}
+const limb = (yTop, yBot, rTop, rBot, mid, seg = 12) => outward(lathe(limbProfile(yTop, yBot, rTop, rBot, mid), seg));
+const tube = (yTop, yBot, rTop, rBot, mid, seg = 12) => outward(lathe(limbProfile(yTop, yBot, rTop, rBot, mid, false), seg));
+
+/* ---------- head shape ---------- */
+// every head-hugging part (hair, beard, hats) is bent by the same function as the head, so they fit it
+export function headShape(x, y, z, f) {
+  x *= f ? 0.9 : 0.93; y *= 1.04;
+  const t = sstep(-0.01, -0.13, y);                    // the jaw narrows toward the chin
+  x *= 1 - (f ? 0.3 : 0.22) * t;
+  if (z > 0) z *= 1 + 0.05 * t; else z *= 1 - 0.22 * t; // chin forward, the back of the lower head tucks into the neck
+  if (z < 0 && y > 0) z *= 1 + 0.06 * Math.min(1, y / 0.08);   // fuller back of the skull
+  return [x, y, z];
+}
+// a surface on a sphere of radius r round the head centre: u, v in 0..1 map to (azimuth, polar angle)
+function sheet(r, nu, nv, map, f, opts = {}) {
+  const pos = [];
+  const P = (u, v) => {
+    const [az, th] = map(u, v), s = Math.sin(th);
+    let x = r * s * Math.sin(az), y = r * Math.cos(th), z = r * s * Math.cos(az);
+    if (opts.ys) y *= opts.ys;
+    [x, y, z] = headShape(x, y, z, f);
+    if (opts.dy) y += opts.dy;
+    return [x, y, z];
+  };
+  const grid = [];
+  for (let j = 0; j <= nv; j++) { const row = []; for (let i = 0; i <= nu; i++) row.push(P(i / nu, j / nv)); grid.push(row); }
+  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+    const a = grid[j][i], b = grid[j][i + 1], c = grid[j + 1][i], d = grid[j + 1][i + 1];
+    pos.push(...a, ...c, ...b, ...b, ...c, ...d);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  return outwardFrom(g, [0, opts.dy || 0, 0], opts.crease ?? 80);
+}
+// hairline: polar angle of the edge at azimuth az (0 = straight ahead), from front / side / back edges
+const edge = (az, eF, eS, eB) => { const c = Math.cos(az); return eS + (eB - eS) * Math.max(0, -c) ** 1.2 + (eF - eS) * Math.max(0, c) ** 1.5; };
+// a cap of hair (or a hat) cut along a hairline
+function capSheet(r, eF, eS, eB, f, opts) {
+  return sheet(r, 28, 12, (u, v) => { const az = -Math.PI + u * Math.PI * 2; return [az, v * edge(az, eF, eS, eB)]; }, f, opts);
+}
+// a band just above the hairline (a beanie's folded cuff)
+function bandSheet(r, eF, eS, eB, w, f, opts) {
+  return sheet(r, 28, 3, (u, v) => { const az = -Math.PI + u * Math.PI * 2, e = edge(az, eF, eS, eB); return [az, e - w + v * w]; }, f, opts);
+}
+
+/* ---------- body ---------- */
+const TORSO = {
+  m: { a: 0.23, b: 0.105, prof: [[0, -0.27], [0.8, -0.27], [0.86, -0.24], [0.84, -0.15], [0.9, -0.02], [0.98, 0.1], [1.0, 0.16], [0.95, 0.205], [0.8, 0.235], [0.5, 0.255], [0.33, 0.262], [0, 0.262]] },
+  f: { a: 0.21, b: 0.1, prof: [[0, -0.27], [0.86, -0.27], [0.88, -0.23], [0.74, -0.12], [0.78, -0.02], [0.93, 0.08], [0.98, 0.14], [0.94, 0.2], [0.8, 0.232], [0.5, 0.252], [0.33, 0.26], [0, 0.26]] },
+};
+export const BUILD = { m: { tw: 0.46, armX: 0.28 }, f: { tw: 0.42, armX: 0.27 } };
+function bust(g, a) {   // the female chest, in front only
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    if (z <= 0) continue;
+    const k = Math.exp(-(((y - 0.095) / 0.06) ** 2)) * Math.exp(-(((Math.abs(x) - a * 0.36) / (a * 0.3)) ** 2));
+    p.setZ(i, z * (1 + 0.32 * k));
+  }
+  return g;
+}
+export function torsoGeo(f, inflate = 0) {   // inflate: a shell over the torso (the jacket)
+  return keep(`torso${f}${inflate}`, () => {
+    const T = TORSO[f ? "f" : "m"], s = 1 + inflate;
+    let prof = T.prof;
+    if (inflate) prof = [[0, -0.31], [1.02, -0.31], ...T.prof.slice(2)];   // a jacket hangs a little lower and wider over the belt
+    const g = boxy(lathe(prof, 20), T.a * s + inflate * 0.08, T.b * s + inflate * 0.06);
+    if (f) bust(g, T.a * s);
+    return outward(g, 60);
+  });
+}
+// open jacket: the torso shell with the front cut away (the tee shows through)
+export function jacketGeo(f) {
+  return keep(`jacket${f}`, () => {
+    const T = TORSO[f ? "f" : "m"], s = 1.08;
+    const prof = [[1.02, -0.31], ...T.prof.slice(2, -1)];
+    const g = boxy(lathe(prof, 20, 0.42, Math.PI * 2 - 0.84), T.a * s + 0.006, T.b * s + 0.005);
+    if (f) bust(g, T.a * s);
+    return outward(g, 60);
+  });
+}
+export function collarGeo(f) {   // jacket collar standing round the back of the neck
+  return keep(`collar${f}`, () => outward(boxy(lathe([[0.95, 0.225], [1.0, 0.255], [0.92, 0.29]], 16, 0.7, Math.PI * 2 - 1.4), (f ? 0.1 : 0.108), 0.075), 60));
+}
+export function teeCollarGeo(f) {
+  return keep(`teecollar${f}`, () => outward(boxy(lathe([[1.0, 0.248], [1.0, 0.262]], 18), (f ? 0.083 : 0.087), 0.06), 60));
+}
+export function hoodGeo() {   // a hood lying down behind the neck
+  return keep("hood", () => {
+    const g = outward(boxy(lathe([[0.7, 0.2], [1.0, 0.25], [0.95, 0.31], [0.55, 0.335]], 16, 1.25, Math.PI * 2 - 2.5), 0.15, 0.1), 60);
+    g.translate(0, 0, -0.035);
+    return g;
+  });
+}
+export function pocketGeo(f) {   // hoodie pocket + drawstrings
+  return keep(`pocket${f}`, () => {
+    const T = TORSO[f ? "f" : "m"];
+    const pk = new THREE.BoxGeometry(0.2, 0.1, 0.012).translate(0, -0.17, T.b * 0.86 + 0.004);
+    const s1 = new THREE.CylinderGeometry(0.004, 0.004, 0.11, 5).translate(-0.03, 0.17, T.b * 0.97 + 0.004);
+    const s2 = new THREE.CylinderGeometry(0.004, 0.004, 0.11, 5).translate(0.03, 0.17, T.b * 0.97 + 0.004);
+    return merge([pk, s1, s2]);
+  });
+}
+export function pelvisGeo(f) {
+  return keep(`pelvis${f}`, () => outward(boxy(lathe([[0, -0.16], [0.55, -0.16], [0.85, -0.12], [0.97, -0.06], [1.0, 0.0], [0.96, 0.05], [0.9, 0.065], [0, 0.065]], 18), f ? 0.218 : 0.22, 0.11), 60));
+}
+export function neckGeo() { return keep("neck", () => limb(0.16, -0.03, 0.05, 0.056, [], 10)); }   // hips-relative: 0.53 .. 0.67
+
+// arms: the arm group pivots at the shoulder; the elbow (forearm group) is 0.27 below it
+export const ARM = {
+  deltoid: () => keep("deltoid", () => outwardFrom(new THREE.SphereGeometry(0.062, 12, 9).scale(1, 0.95, 0.95).translate(0, -0.005, 0), [0, -0.005, 0])),
+  upper: () => keep("upperArm", () => limb(0.02, -0.29, 0.054, 0.045, [[-0.09, 0.055], [-0.18, 0.049]])),
+  sleeveShort: () => keep("sleeveShort", () => tube(0.05, -0.15, 0.07, 0.064, [[-0.05, 0.068]])),
+  sleeveLong: () => keep("sleeveLong", () => tube(0.05, -0.3, 0.07, 0.058, [[-0.09, 0.066], [-0.2, 0.061]])),
+  elbow: () => keep("elbow", () => outwardFrom(new THREE.SphereGeometry(0.047, 10, 8), [0, 0, 0])),
+  elbowSleeve: () => keep("elbowSleeve", () => outwardFrom(new THREE.SphereGeometry(0.058, 10, 8), [0, 0, 0])),
+  fore: () => keep("fore", () => limb(0.02, -0.215, 0.046, 0.034, [[-0.05, 0.047], [-0.15, 0.039]])),
+  sleeveFore: () => keep("sleeveFore", () => tube(0.03, -0.2, 0.057, 0.045, [[-0.06, 0.056]])),
+  cuff: () => keep("cuff", () => tube(-0.18, -0.205, 0.047, 0.047, [])),
+};
+// the hand: palm, fingers together, thumb (three r128 has no capsule, so stretched spheres)
+ARM.hand = () => keep("hand", () => {
+  const palm = outwardFrom(new THREE.SphereGeometry(1, 12, 9).scale(0.04, 0.05, 0.023).translate(0, -0.25, 0), [0, -0.25, 0]);
+  const fing = outwardFrom(new THREE.SphereGeometry(1, 10, 8).scale(0.037, 0.036, 0.02).translate(0, -0.292, 0.004), [0, -0.292, 0.004]);
+  const th = outwardFrom(new THREE.SphereGeometry(1, 8, 6).scale(0.013, 0.03, 0.013).rotateZ(0.5).rotateY(0).translate(0, -0.26, 0.022), [0, -0.26, 0.022]);
+  return merge([palm, fing, th]);
+});
+// legs: the leg group pivots at the hip; the ankle is about 0.8 below it
+export const LEG = {
+  skin: () => keep("legSkin", () => limb(0.02, -0.8, 0.078, 0.04, [[-0.12, 0.08], [-0.3, 0.066], [-0.43, 0.051], [-0.55, 0.057], [-0.62, 0.056], [-0.72, 0.043]], 14)),
+  pants: () => keep("legPants", () => {
+    const g = tube(0.035, -0.79, 0.086, 0.072, [[-0.12, 0.09], [-0.3, 0.078], [-0.43, 0.066], [-0.55, 0.068], [-0.66, 0.066]], 14);
+    return g;
+  }),
+  shorts: () => keep("legShorts", () => tube(0.035, -0.37, 0.088, 0.078, [[-0.12, 0.092], [-0.28, 0.082]], 14)),
+  sneaker: () => keep("sneaker", () => {
+    const up = new THREE.SphereGeometry(1, 16, 10);
+    const p = up.attributes.position;
+    for (let i = 0; i < p.count; i++) { if (p.getY(i) < -0.35) p.setY(i, -0.35); if (p.getZ(i) < 0 && p.getY(i) > 0) p.setY(i, p.getY(i) * 1.25); }   // flat underside, a higher heel collar
+    up.scale(0.054, 0.05, 0.118).translate(0, -0.84, 0.052);
+    return outwardFrom(up, [0, -0.85, 0.052]);
+  }),
+  boot: () => keep("boot", () => {
+    const up = new THREE.SphereGeometry(1, 16, 10);
+    const p = up.attributes.position;
+    for (let i = 0; i < p.count; i++) if (p.getY(i) < -0.35) p.setY(i, -0.35);
+    up.scale(0.056, 0.05, 0.117).translate(0, -0.84, 0.05);
+    const shaft = lathe(limbProfile(-0.72, -0.86, 0.052, 0.054, [], true), 12);
+    return merge([outwardFrom(up, [0, -0.85, 0.05]), outward(shaft)]);
+  }),
+  sole: () => keep("sole", () => outward(boxy(new THREE.CylinderGeometry(1, 1, 0.026, 18, 1), 0.06, 0.124, 4).translate(0, -0.873, 0.05), 50, 0, 0.05)),
+};
+export function earGeo(f) {
+  return keep(`ears${f}`, () => {
+    const e = [];
+    for (const s of [-1, 1]) {
+      const [x] = headShape(s * 0.135, 0, 0, f);
+      e.push(outwardFrom(new THREE.SphereGeometry(1, 8, 6).scale(0.012, 0.03, 0.022).translate(x, -0.005, -0.006), [x, -0.005, -0.006]));
+    }
+    return merge(e);
+  });
+}
+export function headGeo(f) {
+  return keep(`head${f}`, () => sheet(0.14, 28, 18, (u, v) => [-Math.PI + u * Math.PI * 2, v * Math.PI], f));
+}
+// the front of the head at (x, y): features sit on it
+export function faceZ(x, y, f) {
+  // bisect the head's polar angle at this azimuth for the surface point with this height
+  let best = 0, bd = Infinity;
+  for (let i = 0; i <= 60; i++) for (let j = 0; j <= 30; j++) {
+    const th = 0.6 + (i / 60) * 1.8, az = -0.8 + (j / 30) * 1.6, s = Math.sin(th);
+    const [px, py, pz] = headShape(0.14 * s * Math.sin(az), 0.14 * Math.cos(th), 0.14 * s * Math.cos(az), f);
+    const d = (px - x) ** 2 + (py - y) ** 2;
+    if (d < bd) { bd = d; best = pz; }
+  }
+  return best;
+}
+export function faceGeo(f) {   // eye whites, nose, lips (skin-toned parts use their own materials in makeHuman)
+  return keep(`face${f}`, () => {
+    const out = { whites: [], irises: [], brows: [], lids: [], nose: null, lips: null };
+    for (const s of [-1, 1]) {
+      const ex = s * 0.045, ey = 0.02, ez = faceZ(ex, ey, f);
+      out.whites.push(outwardFrom(new THREE.SphereGeometry(1, 12, 8).scale(0.021, 0.012, 0.009).translate(ex, ey, ez - 0.002), [ex, ey, ez - 0.002]));
+      out.irises.push(outwardFrom(new THREE.SphereGeometry(1, 10, 8).scale(0.0095, 0.0095, 0.004).translate(ex, ey, ez + 0.0055), [ex, ey, ez + 0.0055]));
+      const by = 0.05, bz = faceZ(s * 0.047, by, f);
+      out.brows.push(new THREE.BoxGeometry(0.044, f ? 0.007 : 0.011, 0.008).rotateZ(s * -0.12).translate(s * 0.047, by, bz + 0.002));
+      if (f) out.lids.push(new THREE.BoxGeometry(0.044, 0.005, 0.006).rotateZ(s * -0.08).translate(ex, ey + 0.012, ez + 0.003));   // lashes
+    }
+    const nz = faceZ(0, -0.005, f);
+    const nose = new THREE.SphereGeometry(1, 10, 8);
+    nose.scale(0.016, 0.03, 0.02).rotateX(-0.25).translate(0, -0.01, nz + 0.002);
+    out.nose = outwardFrom(nose, [0, -0.01, nz + 0.002]);
+    const lz = faceZ(0, -0.058, f);
+    out.lips = merge([
+      outwardFrom(new THREE.SphereGeometry(1, 12, 6).scale(f ? 0.026 : 0.027, f ? 0.007 : 0.006, 0.008).translate(0, -0.054, lz), [0, -0.054, lz]),
+      outwardFrom(new THREE.SphereGeometry(1, 12, 6).scale(f ? 0.025 : 0.025, f ? 0.008 : 0.006, 0.008).translate(0, -0.065, lz - 0.001), [0, -0.065, lz - 0.001]),
+    ]);
+    out.whites = merge(out.whites); out.irises = merge(out.irises); out.brows = merge(out.brows);
+    out.lids = out.lids.length ? merge(out.lids) : null;
+    return out;
+  });
+}
+
+/* ---------- facial hair ---------- */
+const beardTop = (az) => { const a = Math.abs(az); return a < 0.5 ? 2.1 - 0.15 * (a / 0.5) : a < 1.3 ? 1.95 - 0.35 * ((a - 0.5) / 0.8) : 1.6 - 0.12 * Math.min(1, (a - 1.3) / 0.35); };
+export function facialGeo(kind, f) {
+  return keep(`facial${kind}${f}`, () => {
+    if (kind === "beard") return sheet(0.149, 22, 8, (u, v) => { const az = -1.65 + u * 3.3, t = beardTop(az); return [az, t + v * (2.92 - t)]; }, f);
+    if (kind === "stubble") return sheet(0.1425, 22, 8, (u, v) => { const az = -1.65 + u * 3.3, t = beardTop(az) - 0.05; return [az, t + v * (2.92 - t)]; }, f);
+    if (kind === "goatee") return sheet(0.149, 8, 6, (u, v) => { const az = -0.42 + u * 0.84; return [az, 2.12 + v * 0.75]; }, f);
+    if (kind === "mustache") return sheet(0.151, 10, 3, (u, v) => { const az = -0.46 + u * 0.92; return [az, 1.84 + v * 0.13 + 0.06 * Math.abs(az)]; }, f);
+    return null;
+  });
+}
+
+/* ---------- hair ---------- */
+// each style: cap edges (front / side / back polar angles; front <= 1.12 keeps it above the brows) + extras
+export const HAIR_STYLES = ["short", "buzz", "sidepart", "long", "wavy", "bob", "pony", "bun", "braids", "curly", "spiky", "mohawk", "afro", "bald"];
+const HAIRCUT = {
+  short: [0.153, 1.05, 1.55, 1.85], buzz: [0.145, 1.02, 1.5, 1.8], sidepart: [0.154, 1.0, 1.55, 1.85],
+  long: [0.154, 1.0, 1.7, 1.9], wavy: [0.156, 0.98, 1.75, 1.9], bob: [0.156, 0.95, 2.15, 2.1],
+  pony: [0.152, 1.0, 1.5, 1.85], bun: [0.152, 1.0, 1.5, 1.75], braids: [0.152, 1.0, 1.5, 1.8],
+  curly: [0.153, 1.05, 1.55, 1.85], spiky: [0.15, 1.08, 1.5, 1.8], mohawk: [0.1445, 1.1, 1.5, 1.8], afro: null, bald: null,
+};
+export function hairGeo(style, f) {
+  return keep(`hair${style}${f}`, () => {
+    const parts = [];
+    const cut = HAIRCUT[style];
+    if (cut) parts.push(capSheet(cut[0], cut[1], cut[2], cut[3], f));
+    const ball = (r, x, y, z, sx = 1, sy = 1, sz = 1) => outwardFrom(new THREE.SphereGeometry(r, 9, 6).scale(sx, sy, sz).translate(x, y, z), [x, y, z]);
+    if (style === "long" || style === "wavy") {   // hair down the back, a curved sheet from the crown to below the shoulders
+      const len = 0.4, wavy = style === "wavy";
+      const g = new THREE.CylinderGeometry(0.15, 0.125, len, 16, 8, true, Math.PI - 0.95, 1.9);
+      const p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const y = p.getY(i), t = (len / 2 - y) / len;
+        let x = p.getX(i), z = p.getZ(i);
+        if (wavy) { const w = 1 + 0.06 * Math.sin(t * 14 + x * 30); x *= w; z *= w; }
+        p.setXYZ(i, x * (f ? 0.92 : 0.95), y, z * 0.92);
+      }
+      g.translate(0, 0.0 - len / 2, -0.02);   // starts below any hat's edge, under the hair cap
+      parts.push(outward(g, 80, 0, -0.02));
+    }
+    if (style === "bob") parts.push(capSheet(0.162, 0.9, 1.25, 1.4, f, { dy: 0.004 }));   // a fuller crown
+    if (style === "sidepart") { const g = ball(0.09, 0.05, 0.115, 0.02, 1.1, 0.42, 1.3); g.rotateZ(-0.25).translate(0, 0.012, 0); parts.push(g); }   // swept-over top
+    if (style === "pony") { const g = outwardFrom(new THREE.SphereGeometry(1, 10, 8).scale(0.036, 0.1, 0.034).rotateX(0.35).translate(0, -0.14, -0.165), [0, -0.14, -0.165]); parts.push(g, ball(0.03, 0, -0.06, -0.14)); }
+    if (style === "bun") parts.push(ball(0.062, 0, 0.12, -0.115));
+    if (style === "braids") for (const s of [-1, 1]) for (let k = 0; k < 7; k++) parts.push(ball(0.024, s * (0.075 + k * 0.004), -0.02 - k * 0.038, -0.125 + k * 0.004, 1, 1.15, 1));
+    if (style === "curly") {   // a crown of curls on top of the cap, none over the forehead
+      for (let k = 0; k < 16; k++) {
+        const az = (k / 16) * Math.PI * 2, th = 0.45 + 0.4 * ((k * 7) % 3) / 2;
+        if (Math.cos(az) > 0.6 && th > 0.7) continue;
+        const [x, y, z] = headShape(0.15 * Math.sin(th) * Math.sin(az), 0.15 * Math.cos(th), 0.15 * Math.sin(th) * Math.cos(az), f);
+        parts.push(ball(0.042, x, y, z));
+      }
+      parts.push(ball(0.05, 0, 0.15, -0.01));
+    }
+    if (style === "spiky") for (let k = 0; k < 11; k++) {   // spikes pointing out of the crown
+      const az = (k / 11) * Math.PI * 2, th = k === 0 ? 0 : 0.6;
+      const [x, y, z] = headShape(0.15 * Math.sin(th) * Math.sin(az), 0.15 * Math.cos(th), 0.15 * Math.sin(th) * Math.cos(az), f);
+      const c = new THREE.ConeGeometry(0.03, 0.075, 6).translate(0, 0.03, 0);
+      const d = new THREE.Vector3(x, y + 0.03, z).normalize();
+      c.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d))).translate(x, y, z);
+      parts.push(outwardFrom(c, [x, y - 0.02, z]));
+    }
+    if (style === "mohawk") parts.push(outwardFrom(new THREE.SphereGeometry(1, 12, 10).scale(0.024, 0.085, 0.15).translate(0, 0.13, -0.01), [0, 0.13, -0.01]));
+    if (style === "afro") parts.push(sheet(0.2, 28, 14, (u, v) => { const az = -Math.PI + u * Math.PI * 2; return [az, v * edge(az, 1.45, 1.95, 2.15)]; }, false, { dy: 0.0 }).translate(0, 0.07, -0.03));
+    return parts.length ? merge(parts) : null;
+  });
+}
+// hair that would burst through a hat is swapped for a cropped cut under it
+export const HIDES_UNDER_HAT = { afro: "short", curly: "short", spiky: "short", mohawk: "buzz", bun: "short", sidepart: "short" };
+
+/* ---------- hats and eyewear ---------- */
+export const HATS = ["none", "cap", "beanie", "beret", "headband"];
+export function hatGeo(kind, f, big = false) {
+  return keep(`hat${kind}${f}${big}`, () => {
+    if (kind === "beanie") return merge([capSheet(0.17, 1.14, 1.48, 1.72, f, { ys: 1.08, dy: 0.008 }), bandSheet(0.177, 1.14, 1.48, 1.72, 0.3, f, { ys: 1.08, dy: 0.008 })]);
+    if (kind === "cap") {
+      const dome = capSheet(0.163, 1.2, 1.45, 1.5, f, { dy: 0.004 });
+      const brim = new THREE.RingGeometry(0.13, 0.215, 18, 1, -Math.PI / 2 - 0.95, 1.9);
+      brim.rotateX(-Math.PI / 2);
+      const p = brim.attributes.position;
+      for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); p.setXYZ(i, x * (f ? 0.9 : 0.93), 0.062 - 1.1 * x * x - 0.12 * Math.max(0, z - 0.12), z); }
+      brim.computeVertexNormals();
+      const btn = outwardFrom(new THREE.SphereGeometry(0.012, 6, 4).translate(0, 0.168, 0), [0, 0.168, 0]);
+      return merge([dome, brim.toNonIndexed(), btn]);
+    }
+    if (kind === "beret") return outwardFrom(new THREE.SphereGeometry(1, 18, 10).scale(0.165, 0.055, 0.17).rotateZ(-0.18).translate(0.012, 0.13, -0.01), [0.012, 0.13, -0.01]);
+    if (kind === "headband") {
+      const r = big ? 0.205 : 0.152, y = big ? 0.1 : 0.078;
+      const g = new THREE.TorusGeometry(r, 0.012, 6, 28).rotateX(Math.PI / 2);
+      const p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); p.setXYZ(i, x * (f ? 0.9 : 0.93) * (big ? 1.06 : 1), p.getY(i) + y + (z > 0 ? 0.012 * z / r : 0), z * (z < 0 && !big ? 1.07 : 1) + (big ? -0.03 : 0)); }
+      return outward(g.toNonIndexed(), 70, 0, big ? -0.03 : 0);
+    }
+    return null;
+  });
+}
+export function shadesGeo(f) {
+  return keep(`shades${f}`, () => {
+    const parts = [];
+    for (const s of [-1, 1]) { const x = s * 0.046, z = faceZ(x, 0.022, f) + 0.014; parts.push(outwardFrom(new THREE.SphereGeometry(1, 12, 8).scale(0.032, 0.022, 0.008).translate(x, 0.022, z), [x, 0.022, z])); }
+    parts.push(new THREE.BoxGeometry(0.03, 0.007, 0.007).translate(0, 0.032, faceZ(0, 0.032, f) + 0.012));
+    for (const s of [-1, 1]) { const [x] = headShape(s * 0.143, 0.03, 0, f); parts.push(new THREE.BoxGeometry(0.006, 0.007, 0.12).translate(x, 0.032, 0.05)); }
+    return merge(parts);
+  });
+}
+

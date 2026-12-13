@@ -32,6 +32,7 @@ jobs:
       - run: npm run check:waypoint
       - run: npm run check:audio
       - run: npm run check:chase
+      - run: npm run check:look
       - run: npm run build
       - name: Deploy to Cloudflare
         run: npx wrangler deploy

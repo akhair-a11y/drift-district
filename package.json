@@ -19,7 +19,8 @@
     "check:waypoint": "node scripts/check-waypoint.mjs",
     "check:audio": "node scripts/check-audio.mjs",
     "check:chase": "node scripts/check-pursuit.mjs",
-    "check:all": "npm run check:fit && npm run check:rig && npm run check:bail && npm run check:dive && npm run check:law && npm run check:heli && npm run check:cops && npm run check:cars && npm run check:waypoint && npm run check:audio && npm run check:chase"
+    "check:look": "node scripts/check-characters.mjs",
+    "check:all": "npm run check:fit && npm run check:rig && npm run check:bail && npm run check:dive && npm run check:law && npm run check:heli && npm run check:cops && npm run check:cars && npm run check:waypoint && npm run check:audio && npm run check:chase && npm run check:look"
   },
   "dependencies": {
     "react": "19.3.1",

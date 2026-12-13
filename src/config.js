@@ -32,7 +32,8 @@ export const DEFAULT_CFG = {
   ver: 2,
 };
 export const DEFAULT_LOOK = { skin: 0xd9a878, hair: 0x20242c, top: 0x002a5c, bot: 0x2b3a55, shoe: 0xe8e8ea, style: "short", shades: false, back: "UNIVERSITY\nOF TORONTO",
-  facial: "none", eyes: 0x3b2a1a, hat: "none", hatCol: 0x1d1d22 };
+  facial: "none", eyes: 0x3b2a1a, hat: "none", hatCol: 0x1d1d22,
+  gender: "m", topType: "tee", jacket: 0x1d1d22, botType: "pants", shoeType: "sneakers" };
 export const LOOK_SWATCH = {
   skin: [0xf3d2b3, 0xe8bc96, 0xd9a878, 0xc68e62, 0x8d5a3b, 0x5c3a24],
   hair: [0x0d0d0f, 0x20242c, 0x5a3a22, 0xb88a4a, 0xe3c27a, 0xb03a2e, 0x8a8f99, 0x2f6fd8],
@@ -41,6 +42,7 @@ export const LOOK_SWATCH = {
   shoe: [0xe8e8ea, 0x1d1d22, 0xb03a2e, 0x2f6fd8, 0xe0a321, 0x6b4a2b],
   eyes: [0x3b2a1a, 0x1a1410, 0x2f6fd8, 0x3d7a4f, 0x8a8f99, 0x6b4a2b],
   hatCol: [0x1d1d22, 0xb03a2e, 0x2f6fd8, 0xe8e8ea, 0x2c8a5a, 0xe0a321],
+  jacket: [0x1d1d22, 0x5a3a22, 0x2b3a55, 0x3f4a2e, 0x8a1c2b, 0xc9b28a, 0xe8e8ea, 0x2f6fd8],
 };
 // rebindable keys: [id, what it does, default key]
 export const BIND_DEFS = [

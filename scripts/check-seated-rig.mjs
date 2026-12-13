@@ -1,5 +1,5 @@
 // End-to-end fit check: the real player character gets into every car through the real door
-// animation, wearing each of the biggest looks (afro, mohawk, long hair, cap, beanie), and every
+// animation, wearing each of the biggest looks (afro, mohawk, long and wavy hair, bob, braids, every hat, both builds, jacket, hoodie, boots), and every
 // vertex of the seated body must end up inside the car (the helicopter too). Exit code 1 if anything pokes out.
 // Slower than check-seat-fit.mjs (about 20 s).   npm run check:rig
 import { bootGame } from "./headless.mjs";
@@ -14,7 +14,11 @@ let t = 0;
 const calm = () => { const L = m["11"].law; L.stars = 0; L.heat = 0; L.reports.length = 0; m["18"].pl.hp = 100; };
 const run = (sec) => { for (let i = 0; i < Math.round(sec * 60); i++) { t += 1 / 60; S.step(1 / 60, t); } };
 run(0.5);
-const looks = [["afro", "none"], ["mohawk", "none"], ["long", "none"], ["short", "cap"], ["short", "beanie"]];
+// the biggest looks: hair that reaches furthest, every hat, both builds, the bulkiest clothes
+const looks = [["afro", "none"], ["mohawk", "none"], ["long", "none"], ["short", "cap"], ["short", "beanie"],
+  ["wavy", "none", { gender: "f", topType: "jacket", shoeType: "boots" }], ["bob", "beret", { gender: "f", topType: "hoodie" }],
+  ["braids", "none", { gender: "f", botType: "shorts" }], ["afro", "headband", { topType: "jacket", facial: "beard", shades: true }],
+  ["pony", "cap", { topType: "hoodie", shoeType: "boots" }]];
 const cars = [["Ayan GT", () => V.ownCar], ["Police Cruiser", () => m["12"].buildPolice()], ["Ambulance", () => V.buildEmergency("ems")],
   ["Fire Truck", () => V.buildEmergency("fire")], ["Helicopter", () => V.buildHeli(0x2c8a5a)], ...T.TTYPES.map((ty) => [ty.name, () => V.buildFromTraffic(ty, 0x888888)])];
 const wp = new THREE.Vector3(), inv = new THREE.Matrix4();
@@ -24,8 +28,8 @@ for (const [name, make] of cars) {
   const v = make();
   if (v.isBike || !v.doors) continue;   // open bikes: the rider sits on top by design
   if (!V.vehicles.includes(v)) V.vehicles.push(v);
-  for (const [style, hat] of looks) {
-    ui.lookRef.current = { ...ui.lookRef.current, style, hat };
+  for (const [style, hat, extra] of looks) {
+    ui.lookRef.current = { ...ui.lookRef.current, gender: "m", topType: "tee", botType: "pants", shoeType: "sneakers", facial: "none", shades: false, ...extra, style, hat };
     P.applyLook(P.player.rig, ui.lookRef.current);
     calm();
     P.session.mode = "foot";

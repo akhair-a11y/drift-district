@@ -18,11 +18,15 @@ export function CharacterPanel({ look, setLook, head, btn }) {
   );
   return (
     <>
+      <div style={head}>BODY</div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
+        {[["m", "MALE"], ["f", "FEMALE"]].map(([v, t]) => <div key={v} style={mSeg((look.gender || "m") === v)} onClick={() => set("gender", v)}>{t}</div>)}
+      </div>
       {row("skin", "SKIN TONE")}
       {row("hair", "HAIR COLOUR")}
       <div style={head}>HAIR STYLE</div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
-        {[["short", "SHORT"], ["buzz", "BUZZ"], ["long", "LONG"], ["pony", "PONYTAIL"], ["bun", "BUN"], ["spiky", "SPIKY"], ["mohawk", "MOHAWK"], ["afro", "AFRO"], ["bald", "SHAVED"]].map(([v, t]) => <div key={v} style={mSeg((look.style || "short") === v)} onClick={() => set("style", v)}>{t}</div>)}
+        {[["short", "SHORT"], ["buzz", "BUZZ"], ["sidepart", "SIDE PART"], ["long", "LONG"], ["wavy", "LONG WAVY"], ["bob", "BOB"], ["pony", "PONYTAIL"], ["bun", "BUN"], ["braids", "BRAIDS"], ["curly", "CURLY"], ["spiky", "SPIKY"], ["mohawk", "MOHAWK"], ["afro", "AFRO"], ["bald", "SHAVED"]].map(([v, t]) => <div key={v} style={mSeg((look.style || "short") === v)} onClick={() => set("style", v)}>{t}</div>)}
       </div>
       <div style={head}>FACIAL HAIR</div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
@@ -31,13 +35,26 @@ export function CharacterPanel({ look, setLook, head, btn }) {
       {row("eyes", "EYE COLOUR")}
       <div style={head}>HEADWEAR & EYEWEAR</div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
-        {[["none", "NO HAT"], ["cap", "CAP"], ["beanie", "BEANIE"]].map(([v, t]) => <div key={v} style={mSeg((look.hat || "none") === v)} onClick={() => set("hat", v)}>{t}</div>)}
+        {[["none", "NO HAT"], ["cap", "CAP"], ["beanie", "BEANIE"], ["beret", "BERET"], ["headband", "HEADBAND"]].map(([v, t]) => <div key={v} style={mSeg((look.hat || "none") === v)} onClick={() => set("hat", v)}>{t}</div>)}
         <div style={{ ...mSeg(look.shades), marginLeft: 10 }} onClick={() => set("shades", !look.shades)}>SUNGLASSES</div>
       </div>
       {(look.hat || "none") !== "none" && row("hatCol", "HAT COLOUR")}
-      {row("top", "SHIRT")}
-      {row("bot", "PANTS")}
-      {row("shoe", "SHOES")}
+      <div style={head}>TOP</div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
+        {[["tee", "T-SHIRT"], ["long", "LONG SLEEVE"], ["tank", "TANK TOP"], ["hoodie", "HOODIE"], ["jacket", "JACKET OVER TEE"]].map(([v, t]) => <div key={v} style={mSeg((look.topType || "tee") === v)} onClick={() => set("topType", v)}>{t}</div>)}
+      </div>
+      {row("top", (look.topType || "tee") === "jacket" ? "T-SHIRT UNDER THE JACKET" : (look.topType || "tee") === "hoodie" ? "HOODIE COLOUR" : "SHIRT COLOUR")}
+      {(look.topType || "tee") === "jacket" && row("jacket", "JACKET COLOUR")}
+      <div style={head}>BOTTOMS</div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
+        {[["pants", "PANTS"], ["shorts", "SHORTS"]].map(([v, t]) => <div key={v} style={mSeg((look.botType || "pants") === v)} onClick={() => set("botType", v)}>{t}</div>)}
+      </div>
+      {row("bot", "BOTTOMS COLOUR")}
+      <div style={head}>SHOES</div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
+        {[["sneakers", "SNEAKERS"], ["boots", "BOOTS"]].map(([v, t]) => <div key={v} style={mSeg((look.shoeType || "sneakers") === v)} onClick={() => set("shoeType", v)}>{t}</div>)}
+      </div>
+      {row("shoe", "SHOE COLOUR")}
       <div style={head}>PRINT ON YOUR BACK (2 LINES MAX)</div>
       <textarea value={look.back} rows={2} maxLength={29} onChange={(e) => set("back", e.target.value.toUpperCase().split("\n").slice(0, 2).join("\n"))}
         style={{ ...inputStyle, width: 240, marginTop: 8, resize: "none", letterSpacing: 1, lineHeight: 1.4 }} />

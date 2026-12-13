@@ -72,7 +72,7 @@ export function addPeer(id, name) {
 export function disposeGroup(g) {
   scene.remove(g);
   const shared = new Set([headLampMat, glassMat, gunMat, woodMat, darkTrim]);
-  g.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material && !shared.has(o.material)) o.material.dispose(); });
+  g.traverse((o) => { if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); if (o.material && !shared.has(o.material)) o.material.dispose(); });
 }
 export function removePeer(id) {
   const p = net.peers.get(id);
@@ -234,7 +234,7 @@ export function sendState() {
   const L = ui.lookRef.current;
   if (net.lookT <= 0 || L !== net.lookSent) {
     net.lookT = 2; net.lookSent = L;
-    m.lk = [L.skin, L.hair, L.top, L.bot, L.shoe, L.style, L.shades ? 1 : 0, L.back, L.facial || "none", L.eyes ?? 0x3b2a1a, L.hat || "none", L.hatCol ?? 0x1d1d22];
+    m.lk = [L.skin, L.hair, L.top, L.bot, L.shoe, L.style, L.shades ? 1 : 0, L.back, L.facial || "none", L.eyes ?? 0x3b2a1a, L.hat || "none", L.hatCol ?? 0x1d1d22, L.gender || "m", L.topType || "tee", L.jacket ?? 0x1d1d22, L.botType || "pants", L.shoeType || "sneakers"];
   }
   // my police: friends see them and can fight them
   const cc = [], cp = [];
@@ -284,7 +284,8 @@ export function peerState(m) {
     const key = m.lk.join("|");
     if (key !== p.lkKey) {
       p.lkKey = key;
-      applyLook(p.rig, { skin: m.lk[0], hair: m.lk[1], top: m.lk[2], bot: m.lk[3], shoe: m.lk[4], style: m.lk[5], shades: !!m.lk[6], back: m.lk[7], facial: m.lk[8], eyes: m.lk[9], hat: m.lk[10], hatCol: m.lk[11] });
+      applyLook(p.rig, { skin: m.lk[0], hair: m.lk[1], top: m.lk[2], bot: m.lk[3], shoe: m.lk[4], style: m.lk[5], shades: !!m.lk[6], back: m.lk[7], facial: m.lk[8], eyes: m.lk[9], hat: m.lk[10], hatCol: m.lk[11],
+        gender: m.lk[12] || "m", topType: m.lk[13] || "long", jacket: m.lk[14] ?? 0x1d1d22, botType: m.lk[15] || "pants", shoeType: m.lk[16] || "sneakers" });
     }
   }
   if (first) { p.x = m.p[0]; p.y = m.p[1]; p.z = m.p[2]; p.h = m.h; }

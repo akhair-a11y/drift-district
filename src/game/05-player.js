@@ -1,6 +1,7 @@
 // character rig (faces, hair, hats), look editor apply, pushing/collisions, door enter/exit sequences, roofs you stand on
 import * as THREE from "three";
 import { doorSeat } from "./seat-fit.js";
+import * as HM from "./human-model.js";
 import { camera, gfxFlags, scene } from "./00-scene.js";
 import { WALL, circlePush, nearColliders } from "./01-city-layout.js";
 import { landHeightAt } from "./02-city-build.js";
@@ -34,113 +35,88 @@ export function makeBackLabel(lines, w, h, fontPx, color) {
     new THREE.MeshBasicMaterial({ map: tx, transparent: true }));
 }
 export function makeHuman(cfg) {
-  const mSkin = new THREE.MeshStandardMaterial({ color: cfg.skin, roughness: 0.75 });
-  const mHair = new THREE.MeshStandardMaterial({ color: cfg.hair, roughness: 0.5 });
-  const mTop = new THREE.MeshStandardMaterial({ color: cfg.top, roughness: 0.6 });
-  const mBot = new THREE.MeshStandardMaterial({ color: cfg.bottom, roughness: 0.7 });
-  const mShoe = new THREE.MeshStandardMaterial({ color: cfg.shoe, roughness: 0.4, metalness: 0.25 });
+  // shapes come from human-model.js (shared by every character); materials are this character's own colours
+  const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, ...o });
+  const DS = THREE.DoubleSide;
+  const mats = {
+    skin: M(cfg.skin, { roughness: 0.62 }), hair: M(cfg.hair, { roughness: 0.55, side: DS }), top: M(cfg.top, { roughness: 0.82, side: DS }),
+    jacket: M(cfg.jacket ?? 0x1d1d22, { roughness: 0.5, side: DS }), bot: M(cfg.bottom, { roughness: 0.8, side: DS }),
+    shoe: M(cfg.shoe, { roughness: 0.45, metalness: 0.1 }), sole: M(0xeeeeea, { roughness: 0.85 }),
+    eye: M(0x3b2a1a, { roughness: 0.25 }), white: M(0xf4f1ea, { roughness: 0.35 }), lip: M(0x9a5048, { roughness: 0.5 }), lash: M(0x121214, { roughness: 0.6 }),
+    stub: M(cfg.hair, { roughness: 0.9, transparent: true, opacity: 0.35, depthWrite: false }), hat: M(0x1d1d22, { roughness: 0.7, side: DS }),
+    lens: M(0x0b0c10, { roughness: 0.12, metalness: 0.6 }),
+  };
   const g = new THREE.Group();
   g.userData.isRig = true;   // seat fitting ignores people
   const hips = new THREE.Group();
   hips.position.y = 0.94;
   g.add(hips);
-  const tw = 0.46;
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(tw, 0.52, 0.21), mTop);
-  torso.position.y = 0.3;
-  hips.add(torso);
+  const mesh = (parent, geo, mat, y = 0, shadow = true) => { const o = new THREE.Mesh(geo || HM.EMPTY, mat); o.position.y = y; o.castShadow = shadow; parent.add(o); return o; };
+  const P = {};   // every swappable part, by name
+  P.torso = mesh(hips, HM.torsoGeo(false), mats.top, 0.3);
+  P.jacket = mesh(hips, HM.jacketGeo(false), mats.jacket, 0.3);
+  P.collar = mesh(hips, HM.collarGeo(false), mats.jacket, 0.3);
+  P.teeCollar = mesh(hips, HM.teeCollarGeo(false), mats.top, 0.3, false);
+  P.hood = mesh(hips, HM.hoodGeo(), mats.top, 0.3);
+  P.pocket = mesh(hips, HM.pocketGeo(false), mats.top, 0.3, false);
+  P.pelvis = mesh(hips, HM.pelvisGeo(false), mats.bot, -0.05);
+  P.neck = mesh(hips, HM.neckGeo(), mats.skin, 0.51);
+  const tw = HM.BUILD.m.tw;
   let label = null;
   if (cfg.backLabel) {   // printed on the back of the shirt / dress
-    label = makeBackLabel(cfg.backLabel, tw * 0.94, 0.24,
-      cfg.backFont || 40, cfg.labelColor || "#ffffff");
-    label.position.set(0, 0.3, -0.108);
+    label = makeBackLabel(cfg.backLabel, tw * 0.94, 0.24, cfg.backFont || 40, cfg.labelColor || "#ffffff");
+    label.position.set(0, 0.3, -0.112);
     label.rotation.y = Math.PI;
     hips.add(label);
   }
-  const pelvis = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.2, 0.22), mBot);
-  pelvis.position.y = -0.05;
-  hips.add(pelvis);
   const headG = new THREE.Group();
   headG.position.y = 0.7;
   hips.add(headG);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 9), mSkin);
-  headG.add(head);
-  const cap = new THREE.Mesh(
-    new THREE.SphereGeometry(0.15, 10, 8, 0, Math.PI * 2, 0, 1.6), mHair);
-  cap.position.y = 0.02;
-  headG.add(cap);
-  const hairLen = cfg.hairLen || 0.34;   // long hair down the back (hidden unless chosen)
-  const mane = new THREE.Mesh(new THREE.BoxGeometry(0.21, hairLen, 0.1), mHair);
-  mane.position.set(0, 0.08 - hairLen / 2, -0.13);
-  mane.visible = !!cfg.hairLen;
-  headG.add(mane);
-  // face: eyes, brows, nose, mouth; facial hair; extra hair styles; hats
-  const mEye = new THREE.MeshStandardMaterial({ color: 0x3b2a1a, roughness: 0.3 }), mWhite = new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.4 });
-  const mLip = new THREE.MeshStandardMaterial({ color: 0x8a3a34, roughness: 0.6 });
-  const mStub = new THREE.MeshStandardMaterial({ color: cfg.hair, roughness: 0.9, transparent: true, opacity: 0.35 });
-  const fb = (w, h, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); headG.add(o); return o; };
-  for (const sx of [-0.048, 0.048]) { fb(0.04, 0.024, 0.012, mWhite, sx, 0.02, 0.128); fb(0.019, 0.019, 0.01, mEye, sx, 0.02, 0.135); fb(0.052, 0.012, 0.014, mHair, sx, 0.056, 0.129); }
-  fb(0.032, 0.05, 0.035, mSkin, 0, -0.006, 0.137);
-  fb(0.056, 0.012, 0.01, mLip, 0, -0.062, 0.125);
-  const face = {
-    mustache: fb(0.074, 0.02, 0.022, mHair, 0, -0.042, 0.133),
-    goatee: fb(0.052, 0.05, 0.04, mHair, 0, -0.1, 0.112),
-    beard: fb(0.235, 0.105, 0.17, mHair, 0, -0.072, 0.045),
-    stubble: fb(0.232, 0.1, 0.168, mStub, 0, -0.072, 0.046),
-  };
-  const hb = (geo, x, y, z) => { const o = new THREE.Mesh(geo, mHair); o.position.set(x, y, z); headG.add(o); return o; };
-  const styles = {
-    mohawk: hb(new THREE.BoxGeometry(0.05, 0.13, 0.27), 0, 0.17, -0.01),
-    afro: hb(new THREE.SphereGeometry(0.2, 12, 10), 0, 0.07, -0.025),
-    pony: hb(new THREE.BoxGeometry(0.06, 0.18, 0.06), 0, -0.04, -0.175),
-    bun: hb(new THREE.SphereGeometry(0.065, 10, 8), 0, 0.12, -0.12),
-    spiky: hb(new THREE.ConeGeometry(0.16, 0.14, 7), 0, 0.15, 0),
-  };
-  const mHat = new THREE.MeshStandardMaterial({ color: 0x1d1d22, roughness: 0.7 });
-  const hats = { cap: new THREE.Group(), beanie: new THREE.Group() };
-  { const d = new THREE.Mesh(new THREE.SphereGeometry(0.155, 12, 8, 0, Math.PI * 2, 0, 1.5), mHat); d.position.y = 0.025; const br = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.015, 0.12), mHat); br.position.set(0, 0.035, 0.16); hats.cap.add(d, br); }
-  { const d = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 8, 0, Math.PI * 2, 0, 1.7), mHat); d.position.y = 0.02; d.scale.y = 1.15; hats.beanie.add(d); }
-  for (const h of Object.values(hats)) { h.visible = false; headG.add(h); }
-  for (const o of [...Object.values(face), ...Object.values(styles)]) o.visible = false;
-  const shades = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.05, 0.05), darkTrim);
-  shades.position.set(0, 0.03, 0.12);
-  shades.visible = !!cfg.shades;
-  headG.add(shades);
-  const rig = { g, hips, headG, tw, label, mane, shades, cap, face, styles, hats, mats: { skin: mSkin, hair: mHair, top: mTop, bot: mBot, shoe: mShoe, eye: mEye, stub: mStub, hat: mHat } };
+  P.head = mesh(headG, HM.headGeo(false), mats.skin);
+  P.ears = mesh(headG, HM.earGeo(false), mats.skin, 0, false);
+  P.whites = mesh(headG, null, mats.white, 0, false);
+  P.irises = mesh(headG, null, mats.eye, 0, false);
+  P.brows = mesh(headG, null, mats.hair, 0, false);
+  P.lashes = mesh(headG, null, mats.lash, 0, false);
+  P.nose = mesh(headG, null, mats.skin, 0, false);
+  P.lips = mesh(headG, null, mats.lip, 0, false);
+  const face = {};
+  for (const k of ["stubble", "beard", "goatee", "mustache"]) face[k] = mesh(headG, null, k === "stubble" ? mats.stub : mats.hair, 0, false);
+  P.hair = mesh(headG, null, mats.hair);
+  P.hat = mesh(headG, null, mats.hat);
+  P.shades = mesh(headG, HM.shadesGeo(false), mats.lens, 0, false);
+  const rig = { g, hips, headG, tw, label, P, face, shades: P.shades, mats };
   for (const s of [-1, 1]) {
     // two-segment arm: shoulder -> elbow -> hand, so guards and punches can bend and extend
     const arm = new THREE.Group();
-    arm.position.set(s * (tw / 2 + 0.06), 0.5, 0);
-    const ab = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.28, 0.1), mTop);
-    ab.position.y = -0.13;
-    arm.add(ab);
+    arm.position.set(s * HM.BUILD.m.armX, 0.5, 0);
+    hips.add(arm);
     const fore = new THREE.Group();
     fore.position.y = -0.27;
     arm.add(fore);
-    const elbow = new THREE.Mesh(new THREE.SphereGeometry(0.052, 8, 6), mTop);
-    fore.add(elbow);
-    const fb = new THREE.Mesh(new THREE.BoxGeometry(0.092, 0.22, 0.092), mTop);
-    fb.position.y = -0.11;
-    fore.add(fb);
-    const hand = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.09), mSkin);
-    hand.position.y = -0.255;
-    fore.add(hand);
-    hips.add(arm);
+    const A = {
+      deltoid: mesh(arm, HM.ARM.deltoid(), mats.top), upper: mesh(arm, HM.ARM.upper(), mats.skin),
+      sleeveShort: mesh(arm, HM.ARM.sleeveShort(), mats.top), sleeveLong: mesh(arm, HM.ARM.sleeveLong(), mats.top),
+      elbow: mesh(fore, HM.ARM.elbow(), mats.skin), elbowSleeve: mesh(fore, HM.ARM.elbowSleeve(), mats.top),
+      fore: mesh(fore, HM.ARM.fore(), mats.skin), sleeveFore: mesh(fore, HM.ARM.sleeveFore(), mats.top),
+      cuff: mesh(fore, HM.ARM.cuff(), mats.top, 0, false), hand: mesh(fore, HM.ARM.hand(), mats.skin),
+    };
     rig[s < 0 ? "armL" : "armR"] = arm;
     rig[s < 0 ? "foreL" : "foreR"] = fore;
+    rig[s < 0 ? "partsL" : "partsR"] = A;
     const leg = new THREE.Group();
     leg.position.set(s * 0.13, -0.05, 0);
-    const lb = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.8, 0.15), mBot);
-    lb.position.y = -0.43;
-    leg.add(lb);
-    const shoe = new THREE.Mesh(
-      new THREE.BoxGeometry(0.12, 0.08, 0.24), mShoe);
-    shoe.position.set(0, -0.85, 0.05);
-    leg.add(shoe);
     hips.add(leg);
     rig[s < 0 ? "legL" : "legR"] = leg;
+    rig[s < 0 ? "legPartsL" : "legPartsR"] = {
+      skin: mesh(leg, HM.LEG.skin(), mats.skin), pants: mesh(leg, HM.LEG.pants(), mats.bot), shorts: mesh(leg, HM.LEG.shorts(), mats.bot),
+      shoe: mesh(leg, HM.LEG.sneaker(), mats.shoe), sole: mesh(leg, HM.LEG.sole(), mats.sole),
+    };
   }
-  g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   scene.add(g);
+  applyLook(rig, { skin: cfg.skin, hair: cfg.hair, top: cfg.top, bot: cfg.bottom, shoe: cfg.shoe, style: cfg.style || (cfg.hairLen ? "long" : "short"),
+    gender: cfg.gender || "m", topType: cfg.topType || "tee", botType: cfg.botType || "pants", shoeType: cfg.shoeType || "sneakers", jacket: cfg.jacket,
+    facial: "none", hat: "none", shades: !!cfg.shades, back: cfg.backLabel ? cfg.backLabel.join("\n") : "" }, true);
   return rig;
 }
 export function makeChar(cfg) {
@@ -152,35 +128,78 @@ export function makeChar(cfg) {
     down: 0, dvel: new THREE.Vector3(), tilt: 0,
   };
 }
-// character customisation (from the menu): colours, hair, shades, the print on your back
-export function applyLook(rig, L) {
+// character customisation (from the menu): build, clothes, colours, hair, face, hat, shades, the print on your back
+export const TOP_TYPES = ["tee", "long", "tank", "hoodie", "jacket"];
+const _lipC = new THREE.Color(), _lipT = new THREE.Color(0x8a3a34);
+export function applyLook(rig, L, keepLabel = false) {
   if (!L) return;
-  rig.mats.skin.color.setHex(L.skin); rig.mats.hair.color.setHex(L.hair);
-  rig.mats.top.color.setHex(L.top); rig.mats.bot.color.setHex(L.bot); rig.mats.shoe.color.setHex(L.shoe);
-  const st = L.style || "short";
-  rig.cap.visible = !["bald", "mohawk", "afro"].includes(st);
-  rig.mane.visible = st === "long";
-  rig.cap.scale.setScalar(st === "buzz" ? 0.97 : 1);
-  if (rig.styles) for (const k in rig.styles) rig.styles[k].visible = st === k;
-  if (rig.face) for (const k in rig.face) rig.face[k].visible = L.facial === k || (L.facial === "full" && (k === "beard" || k === "mustache"));
-  if (rig.hats) { for (const k in rig.hats) rig.hats[k].visible = L.hat === k; if (L.hat && L.hat !== "none") { rig.cap.visible = rig.cap.visible && L.hat !== "beanie"; if (rig.styles) { rig.styles.mohawk.visible = rig.styles.spiky.visible = false; } } }
-  if (rig.mats.eye) rig.mats.eye.color.setHex(L.eyes ?? 0x3b2a1a);
-  if (rig.mats.stub) rig.mats.stub.color.setHex(L.hair);
-  if (rig.mats.hat) rig.mats.hat.color.setHex(L.hatCol ?? 0x1d1d22);
-  rig.shades.visible = !!L.shades;
+  const m = rig.mats, P = rig.P;
+  if (!P) return;
+  const f = L.gender === "f", B = HM.BUILD[f ? "f" : "m"];
+  m.skin.color.setHex(L.skin); m.hair.color.setHex(L.hair); m.top.color.setHex(L.top); m.bot.color.setHex(L.bot); m.shoe.color.setHex(L.shoe);
+  m.jacket.color.setHex(L.jacket ?? 0x1d1d22);
+  m.lip.color.copy(_lipC.setHex(L.skin)).lerp(_lipT, f ? 0.55 : 0.4);
+  m.eye.color.setHex(L.eyes ?? 0x3b2a1a); m.stub.color.setHex(L.hair); m.hat.color.setHex(L.hatCol ?? 0x1d1d22);
+  // body build
+  P.torso.geometry = HM.torsoGeo(f); P.pelvis.geometry = HM.pelvisGeo(f); P.head.geometry = HM.headGeo(f); P.ears.geometry = HM.earGeo(f);
+  const fg = HM.faceGeo(f);
+  P.whites.geometry = fg.whites; P.irises.geometry = fg.irises; P.brows.geometry = fg.brows; P.nose.geometry = fg.nose; P.lips.geometry = fg.lips;
+  P.lashes.visible = !!fg.lids; if (fg.lids) P.lashes.geometry = fg.lids;
+  P.jacket.geometry = HM.jacketGeo(f); P.collar.geometry = HM.collarGeo(f); P.teeCollar.geometry = HM.teeCollarGeo(f); P.pocket.geometry = HM.pocketGeo(f);
+  P.shades.geometry = HM.shadesGeo(f);
+  rig.armL.position.x = -B.armX; rig.armR.position.x = B.armX;
+  // top: tee (short sleeves), long sleeve, tank (bare arms), hoodie, open jacket over a tee
+  const tt = HM_TOPS.includes(L.topType) ? L.topType : "tee";
+  const longS = tt === "long" || tt === "hoodie" || tt === "jacket", sleeveMat = tt === "jacket" ? m.jacket : m.top;
+  P.jacket.visible = P.collar.visible = tt === "jacket";
+  P.hood.visible = P.pocket.visible = tt === "hoodie";
+  P.teeCollar.visible = tt === "tee" || tt === "tank" || tt === "jacket";
+  for (const A of [rig.partsL, rig.partsR]) {
+    A.deltoid.material = tt === "tank" ? m.skin : sleeveMat;
+    A.sleeveShort.visible = tt === "tee";
+    A.sleeveLong.visible = A.elbowSleeve.visible = A.sleeveFore.visible = A.cuff.visible = longS;
+    A.upper.visible = A.elbow.visible = A.fore.visible = !longS;
+    A.sleeveLong.material = A.elbowSleeve.material = A.sleeveFore.material = A.cuff.material = sleeveMat;
+  }
+  // bottoms and shoes
+  const shorts = L.botType === "shorts", boots = L.shoeType === "boots";
+  for (const Lp of [rig.legPartsL, rig.legPartsR]) {
+    Lp.skin.visible = Lp.shorts.visible = shorts; Lp.pants.visible = !shorts;
+    Lp.shoe.geometry = boots ? HM.LEG.boot() : HM.LEG.sneaker();
+  }
+  m.sole.color.setHex(boots ? 0x26231f : 0xeeeeea);
+  // hair: under a cap, beanie or beret, big styles give way to a cropped cut
+  let st = HM.HAIR_STYLES.includes(L.style) ? L.style : "short";
+  const hat = HM.HATS.includes(L.hat) ? L.hat : "none";
+  if (hat !== "none" && HM.HIDES_UNDER_HAT[st] && (hat !== "headband" || st === "sidepart")) st = HM.HIDES_UNDER_HAT[st];   // a headband only flattens the swept top
+  const hg = HM.hairGeo(st, f);
+  P.hair.visible = !!hg; if (hg) P.hair.geometry = hg;
+  const big = hat === "headband" && (st === "afro" || st === "curly");
+  const hgeo = hat === "none" ? null : HM.hatGeo(hat, f, big);
+  P.hat.visible = !!hgeo; if (hgeo) P.hat.geometry = hgeo;
+  // facial hair
+  for (const k in rig.face) {
+    const on = L.facial === k || (L.facial === "full" && (k === "beard" || k === "mustache"));
+    rig.face[k].visible = on; if (on) rig.face[k].geometry = HM.facialGeo(k, f);
+  }
+  P.shades.visible = !!L.shades;
+  // the print on the back follows the shirt's width
   const text = String(L.back || "").toUpperCase().slice(0, 30);
-  if (text !== rig.backText) {
-    rig.backText = text;
+  if (keepLabel) { rig.backText = text; rig.labelTw = B.tw; }
+  if (text !== rig.backText || rig.labelTw !== B.tw) {
+    rig.backText = text; rig.labelTw = B.tw; rig.tw = B.tw;
     if (rig.label) { rig.hips.remove(rig.label); rig.label.geometry.dispose(); if (rig.label.material.map) rig.label.material.map.dispose(); rig.label.material.dispose(); rig.label = null; }
     const lines = text.split("\n").map((t) => t.trim().slice(0, 14)).filter(Boolean).slice(0, 2);
     if (lines.length) {
-      rig.label = makeBackLabel(lines, rig.tw * 0.94, 0.24, lines.length > 1 ? 33 : 40, "#ffffff");
-      rig.label.position.set(0, 0.3, -0.108);
+      rig.label = makeBackLabel(lines, B.tw * 0.94, 0.24, lines.length > 1 ? 33 : 40, "#ffffff");
+      rig.label.position.set(0, 0.3, f ? -0.108 : -0.112);
       rig.label.rotation.y = Math.PI;
       rig.hips.add(rig.label);
     }
   }
+  if (rig.label) rig.label.position.z = tt === "jacket" ? (f ? -0.118 : -0.124) : (f ? -0.108 : -0.112);
 }
+const HM_TOPS = TOP_TYPES;
 export function vLocalToWorld(v, lx, lz, out) {
   const c = Math.cos(v.heading), s = Math.sin(v.heading);
   return out.set(c * lx + s * lz + v.pos.x, v.pos.y, -s * lx + c * lz + v.pos.z);

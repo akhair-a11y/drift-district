@@ -108,8 +108,11 @@ const PROBES = (() => {
   box(0, 0.035, 0.16, 0.2, 0.015, 0.12);        // cap brim
   add(0, 0.22, 0); for (let k = 0; k < 7; k++) { const a = (k / 7) * Math.PI * 2; add(0.16 * Math.sin(a), 0.08, 0.16 * Math.cos(a)); }   // spiky
   box(0, 0.12, -0.12, 0.13, 0.13, 0.13);        // bun
-  box(0, -0.04, -0.175, 0.06, 0.18, 0.06);      // pony
-  box(0, 0.08 - 0.17, -0.13, 0.21, 0.34, 0.1);  // long hair down the back
+  box(0, -0.15, -0.165, 0.08, 0.22, 0.08);      // low pony
+  box(0, -0.2, -0.125, 0.25, 0.42, 0.11);       // long and wavy hair down the back
+  box(0, -0.13, -0.1, 0.22, 0.27, 0.08);        // braids
+  sphere(0, 0.03, -0.005, 0.17, 1.1, 0);        // bob crown, beret
+  for (let k = 0; k < 10; k++) { const a = (k / 10) * Math.PI * 2; add(0.21 * Math.sin(a), 0.11, -0.03 + 0.21 * Math.cos(a)); }   // headband over an afro
   box(0, -0.072, 0.045, 0.235, 0.105, 0.17);    // beard
   box(0, 0.03, 0.12, 0.21, 0.05, 0.05);         // shades
   for (const s of FIT.shoulders) {
