@@ -54,6 +54,7 @@ jobs:
       - run: npm run check:falls
       - run: npm run check:climb
       - run: npm run check:hands
+      - run: npm run check:scope
       - run: npm run build
       - name: Deploy to Cloudflare
         run: npx wrangler deploy

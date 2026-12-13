@@ -5,7 +5,8 @@ import { ui } from "./ctx.js";
 import { camera, mount, net, remoteTargets, remoteVehs } from "./00-scene.js";
 import { car, vehicles } from "./04-vehicles.js";
 import { player, session, vLocalToWorld } from "./05-player.js";
-import { camState, keys } from "./06-skids-input.js";
+import { keys } from "./06-skids-input.js";
+import { moveYaw } from "./move-yaw.js";
 import { rr2, traffic } from "./07-traffic.js";
 import { peds } from "./08-peds.js";
 import { camShake, fireRocket, set_camShake, set_warmFrames, simNow, warmFrames } from "./10-damage-explosions.js";
@@ -228,7 +229,7 @@ export function updateCombat(dt) {
   }
   // double-tap SHIFT: dash (a quick burst in the way you're moving) that slips punches
   if (onFoot && pl.dashReq && pl.dodgeCD <= 0 && player.down <= 0 && overlayT <= 0 && !player.air && !riding) {
-    const cyaw = Math.atan2(player.pos.x - camState.pos.x, player.pos.z - camState.pos.z);
+    const cyaw = moveYaw(player.pos);
     const ix = (keys.r ? 1 : 0) - (keys.l ? 1 : 0), iz = (keys.f ? 1 : 0) - (keys.b ? 1 : 0);
     let dx, dz;
     if (ix || iz) { const c = Math.cos(cyaw), sn = Math.sin(cyaw); dx = sn * iz - c * ix; dz = c * iz + sn * ix; }

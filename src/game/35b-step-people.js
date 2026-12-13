@@ -6,7 +6,7 @@ import { camera } from "./00-scene.js";
 import { landHeightAt } from "./02-city-build.js";
 import { car, vehicles } from "./04-vehicles.js";
 import { bendKnees, cV, chars, nearestVehicle, player, pushFromVehicles, pushWorld, session, standOn, updateSeq, vehicleTopAt } from "./05-player.js";
-import { camState, keys } from "./06-skids-input.js";
+import { keys } from "./06-skids-input.js";
 import { ATK, BLOCK_L, BLOCK_R, GUARD_L, GUARD_R, _aL, _aR, attackPose, attackTwist, easeIO, lerp4 } from "./08-peds.js";
 import { nearestTraffic } from "./09-carjack.js";
 import { simNow } from "./10-damage-explosions.js";
@@ -14,7 +14,7 @@ import { overlayT } from "./14-law-loop.js";
 import { poseAir, poseTumble, updateAir, updateTumble } from "./16-onfoot-falls.js";
 import { nearStyleRing } from "./17-garage-style.js";
 import { arenaPrompt, stepHold } from "./38-wrestling.js";
-import { _aimPt, aimPoint, camDist, camYaw, curW, findAuto, freeCam, godOn, gunGroup, gunModels, isThreat, lookBack, pl } from "./18-combat-core.js";
+import { _aimPt, aimPoint, curW, findAuto, godOn, gunGroup, gunModels, isThreat, pl } from "./18-combat-core.js";
 import { friendRideNear, riding, updateRide } from "./25-passengers.js";
 import { raceCam, raceHint } from "./26-race-core.js";
 import { liftPrompt, nearLift } from "./lifts.js";
@@ -24,6 +24,7 @@ import { GRIP, aimGunHand, gripPoint, protract, supportHand, oneHandAim } from "
 import { FRONT_SHIFT, GETUP, poseFlail, poseGetup } from "./falls.js";
 import { findLedge, poseClimb, startClimb, updateClimb } from "./climb.js";
 import { camShake, set_camShake } from "./10-damage-explosions.js";
+import { moveYaw } from "./move-yaw.js";
 import { aimYaw, canopyGun, canopyTurn, clampArc, handling, isOneHanded } from "./handed.js";
 
 // stage 14.1: the player's gait (planted feet, leg IK), turn rate for on-the-spot shuffles, the landing dip
@@ -124,7 +125,7 @@ export function stepPeople(dt, now) {
       player.heading += dh;
     }
     // player: camera-relative movement (GTA style)
-    const cyaw = lookBack || camDist === 3 || freeCam.on ? camYaw : Math.atan2(player.pos.x - camState.pos.x, player.pos.z - camState.pos.z);
+    const cyaw = moveYaw(player.pos);
     const ix = (keys.r ? 1 : 0) - (keys.l ? 1 : 0);
     const iz = (keys.f ? 1 : 0) - (keys.b ? 1 : 0);
     cV.set(0, 0, 0);
