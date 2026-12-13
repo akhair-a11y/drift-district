@@ -11,6 +11,7 @@ import { SEE_THRU, focusPos, rr2, tBody, tCab, tRoof, tUp, toFree, traffic } fro
 import { knockPed, peds } from "./08-peds.js";
 import { shapeColor } from "./09-carjack.js";
 import { crime } from "./11-wanted.js";
+import { damagePoliceHeli, heliNear, helis } from "./13-police-heli-hq.js";
 import { wasted } from "./14-law-loop.js";
 import { knockPlayer } from "./16-onfoot-falls.js";
 import { _rh, hitPed, playerHurt, rayHit } from "./18-combat-core.js";
@@ -235,6 +236,7 @@ export function rocketNear(r) {
     const b = t.type.body, top = Math.max(b[3] + b[1] / 2, t.type.up[3] + t.type.up[1] / 2);
     if (Math.abs(lx) < b[0] / 2 + 0.7 && Math.abs(lz) < b[2] / 2 + 0.7 && P.y < top + 0.7) { _rh.kind = "traffic"; _rh.obj = t; return true; }
   }
+  { const ph = heliNear(P.x, P.y, P.z, 3.2); if (ph) { _rh.kind = "pheli"; _rh.obj = ph; return true; } }
   for (const v of remoteVehs.length ? vehicles.concat(remoteVehs) : vehicles) {
     if (v === r.skip || v.wreck || !v.group.visible) continue;
     const dx = P.x - v.pos.x, dz = P.z - v.pos.z;
@@ -277,6 +279,7 @@ export function updateRockets(dt) {
       if (r.light) { r.light.intensity = 0; r.light.userData.busy = false; }
 
       if (h.kind === "veh" && h.obj) blowUp(h.obj);
+      if (h.kind === "pheli" && h.obj) damagePoliceHeli(h.obj, 9999, true);
       if (h.kind === "traffic" && h.obj) damageTraffic(h.obj, 400);
       if (h.kind === "ped" && h.obj) hitPed(h.obj, 300, _rkD.x, _rkD.z, true);
       explodeAt(r.pos.x, r.pos.z, 1.1, null, true, r.pos.y);
@@ -370,6 +373,11 @@ export function explodeAt(x, z, power, src, byPlayer, y = 0.8) {
       if (byPlayer && d < 5.5 && !o.wreck && o !== car) blowUp(o);
       else damageVehicle(o, 55 * (1 - d / R), x, z, byPlayer || (src && simNow - (src.blameT ?? -99) < 15));
     }
+  }
+  for (const h of helis) {   // police helicopters caught in the blast (a heli crashing into the street included)
+    if (!h.on || h.dead) continue;
+    const d = Math.hypot(h.pos.x - x, h.pos.y - y, h.pos.z - z);
+    if (d < 9) damagePoliceHeli(h, byPlayer && d < 6 ? 9999 : 260 * (1 - d / 9), byPlayer);
   }
   if (session.mode === "foot") {
     const dx = player.pos.x - x, dz = player.pos.z - z, d = Math.hypot(dx, dz);

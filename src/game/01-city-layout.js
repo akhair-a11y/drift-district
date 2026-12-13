@@ -118,14 +118,14 @@ export function init() {
   MID = (N - 1) / 2;
   /* ---------------- districts ---------------- */
   special = {
-    "4,9": "donut", "9,4": "slalom", "3,3": "stunt", "6,6": "spire", "9,7": "respray", "8,8": "police", "6,4": "garage", "6,3": "style", "7,4": "racehq", "1,2": "heli", "12,7": "heli", "8,12": "heli", "2,9": "heli", "5,1": "heli", "13,10": "heli", "10,13": "heli", "0,5": "heli",
+    "4,9": "donut", "9,4": "slalom", "3,3": "stunt", "6,6": "spire", "9,7": "respray", "8,8": "police", "2,4": "precinct", "6,4": "garage", "6,3": "style", "7,4": "racehq", "1,2": "heli", "12,7": "heli", "8,12": "heli", "2,9": "heli", "5,1": "heli", "13,10": "heli", "10,13": "heli", "0,5": "heli",
     "6,9": "park", "7,9": "park", "6,10": "park", "7,10": "park",
     "11,11": "park", "2,11": "park", "10,7": "park", "1,6": "park",
   };
   ZONE_NAMES = {
     downtown: "DOWNTOWN", spire: "DOWNTOWN", midtown: "MIDTOWN",
     suburb: "SUNSET HEIGHTS", industrial: "THE DOCKS", park: "PARKSIDE",
-    donut: "DONUT PLAZA", slalom: "SLALOM YARD", stunt: "STUNT PARK", respray: "RESPRAY", police: "POLICE HQ", garage: "AYAN AUTOS", style: "FEEL BLONDE", racehq: "RACE HQ", heli: "HELIPORT",
+    donut: "DONUT PLAZA", slalom: "SLALOM YARD", stunt: "STUNT PARK", respray: "RESPRAY", police: "POLICE HQ", precinct: "SUNSET PRECINCT", garage: "AYAN AUTOS", style: "FEEL BLONDE", racehq: "RACE HQ", heli: "HELIPORT",
   };
   blockIdx = (v) =>
     THREE.MathUtils.clamp(Math.floor((v - roadPos[0]) / CELL), 0, N - 1);

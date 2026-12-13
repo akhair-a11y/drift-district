@@ -11,6 +11,7 @@ import { rr2, traffic } from "./07-traffic.js";
 import { knockPed, peds, scarePed } from "./08-peds.js";
 import { damageTraffic, damageVehicle, set_aimObj, trafficOccupantHit } from "./10-damage-explosions.js";
 import { crime, hasLOS, law } from "./11-wanted.js";
+import { damagePoliceHeli, rayPoliceHeli } from "./13-police-heli-hq.js";
 import { flash, overlayT, wasted } from "./14-law-loop.js";
 import { netDirect } from "./23-online.js";
 import { riding } from "./25-passengers.js";
@@ -260,6 +261,10 @@ export function rayHit(o, d, maxD, shooter, skipVeh) {
     const t = personHit(o, d, p.pos, p.state === "down");
     if (t < best) { best = t; kind = "ped"; obj = p; }
   }
+  {   // police helicopters
+    const ph = rayPoliceHeli(o, d, best, shooter);
+    if (ph) { best = ph.t; kind = "pheli"; obj = ph.h; }
+  }
   for (const tr of traffic) {
     if (tr.mode === "off") continue;
     if (Math.abs(tr.pos.x - o.x) > maxD + 6 || Math.abs(tr.pos.z - o.z) > maxD + 6) continue;
@@ -351,6 +356,8 @@ export function applyHit(h, dmg, dir, byPlayer) {
     damageVehicle(h.obj, dmg * 0.04, h.point.x, h.point.z, byPlayer);
     spawnP(h.point.x, h.point.y, h.point.z, rr2(-2, 2), rr2(1, 3), rr2(-2, 2), 0.08, 0.2, 0xffd07a);
     if (byPlayer && h.obj.kind === "police") crime("ramcop");
+  } else if (h.kind === "pheli") {
+    damagePoliceHeli(h.obj, dmg, byPlayer, h.point.x, h.point.y, h.point.z);
   } else if (h.kind === "traffic") {
     trafficOccupantHit(h.obj, h.point, dir, byPlayer);
     damageTraffic(h.obj, dmg * 0.1);

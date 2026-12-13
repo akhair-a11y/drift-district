@@ -8,7 +8,7 @@ import { flash, overlayT } from "./14-law-loop.js";
 import { race } from "./26-race-core.js";
 
 // state owned by this file
-export let law, HEAT, STAR_HEAT, STAR_COPS, DISPATCH_DELAY, REPORT_CHANCE;
+export let law, HEAT, STAR_HEAT, STAR_COPS, DISPATCH_DELAY, REPORT_CHANCE, PURSUIT;
 
 export function heatStars(h) { let s = 0; for (let k = 1; k < STAR_HEAT.length; k++) if (h >= STAR_HEAT[k]) s = k; return s; }
 export function addHeat(h) {
@@ -29,7 +29,11 @@ export function addStars(k, why) {
   law.heat = Math.max(law.heat, STAR_HEAT[law.stars]);
   law.lastSeen = simNow;
   if (law.stars > before) flash("WANTED", "#ff6b5c", 1.6);
-  if (before === 0 && law.stars > 0) law.spawnT = DISPATCH_DELAY;   // dispatch takes a moment before the first unit rolls out
+  if (before === 0 && law.stars > 0) {
+    law.spawnT = DISPATCH_DELAY;   // dispatch takes a moment before the first unit rolls out
+    // the police are on their way: you can't "evade" units that haven't found you yet (see updateLaw)
+    law.contact = false; law.wantedT = simNow; law.contactT = -99;
+  }
 }
 export function crime(kind, seenByCop) {
   if (overlayT > 0) return;
@@ -60,7 +64,8 @@ export function init() {
      WANTED LEVEL — crimes seen by cops (or reported by witnesses) earn
      stars. Break line of sight long enough and the heat dies down.
      ===================================================================== */
-  law = { stars: 0, lastSeen: -99, seen: false, cd: {}, reports: [], spawnT: 0, sprayCD: 0, heat: 0 };
+  law = { stars: 0, lastSeen: -99, seen: false, cd: {}, reports: [], spawnT: 0, sprayCD: 0, heat: 0,
+    contact: false, wantedT: -99, contactT: -99 };
   // crimes build HEAT; stars only come once enough of it piles up (it cools off when you behave)
   HEAT = { jack: 24, hitped: 28, crash: 6, shots: 22, ramcop: 40, copkill: 90, copcar: 65 };
   // lenient police: a single crime rarely earns a star; it takes a few in a row
@@ -68,4 +73,8 @@ export function init() {
   STAR_COPS = [0, 1, 2, 2, 3, 4];
   DISPATCH_DELAY = 7;    // seconds before the first unit leaves HQ once you're wanted
   REPORT_CHANCE = 0.7;   // chance a witness actually calls it in
+  // evading: the evade clock only starts once police have actually found you (a car, an officer or a helicopter
+  // had eyes on you). Then they stay on you for at least chaseMin(stars) seconds before losing them can clear
+  // the stars. If no unit has reached you after noShow seconds, the normal out-of-sight clock takes over.
+  PURSUIT = { chaseMin: (stars) => 10 + stars * 3, noShow: 75 };
 }

@@ -17,7 +17,7 @@ import { car, vehicles } from "./04-vehicles.js";
 import { player, session } from "./05-player.js";
 import { traffic } from "./07-traffic.js";
 import { law } from "./11-wanted.js";
-import { heli } from "./13-police-heli-hq.js";
+import { helis } from "./13-police-heli-hq.js";
 import { flash, lastFate, overlayT } from "./14-law-loop.js";
 import { curW, pl } from "./18-combat-core.js";
 import { mapOpen, remapEv } from "./32-maps.js";
@@ -313,7 +313,9 @@ function updateRotors() {
   let best = null, bd = 1e9;
   for (const v of vehicles) if (v.isHeli && v.spool > 0.01) { const d = Math.hypot(v.pos.x - L.x, v.pos.z - L.z); if (d < bd) { bd = d; best = v; } }
   setRotor(voices.rotorA, best, best ? best.spool : 0, best ? best.pos : null, best === car && session.mode === "drive" ? 14 : 10);
-  const ph = heli && heli.on && heli.group && heli.group.visible ? heli : null;
+  // police: the nearest one still in the air (there can be two from stage 10)
+  let ph = null, pd = 1e9;
+  for (const h of helis) if (h.on && !h.landed && h.group && h.group.visible) { const d = Math.hypot(h.pos.x - L.x, h.pos.z - L.z); if (d < pd) { pd = d; ph = h; } }
   setRotor(voices.rotorB, ph, ph ? 1 : 0, ph ? ph.pos : null, 14);
 }
 const sirenT = new WeakMap();

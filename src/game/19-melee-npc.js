@@ -199,7 +199,7 @@ export function playerFire() {
     addTracer(_o, h.point);
     applyHit(h, w.dmg, _d, true);
     if (h.kind === "wall" || h.kind === "ground") bulletHole(h, _d);
-    if (h.kind === "ped" || h.kind === "veh" || h.kind === "traffic") pl.hitMark = 0.12;
+    if (h.kind === "ped" || h.kind === "veh" || h.kind === "traffic" || h.kind === "pheli") pl.hitMark = 0.12;
   }
   shotsHeard(_o.x, _o.z, true);
   if (inv.mag <= 0 && inv.res > 0) pl.reloadT = w.reload;
@@ -300,6 +300,12 @@ export function copShoot(p, d, dt) {
   p.cool = (p.cool || 0) - dt;
   const tgt = session.mode === "foot" ? player.pos : car.pos;
   if (p.cool <= 0 && d < 46 && hasLOS(p.pos, tgt)) {
+    // a tree, pole, parked car or wall in the way: don't waste the shot, step out for a clear line (updateCop)
+    _lofO.set(p.pos.x + Math.sin(p.heading) * 0.5, p.pos.y + 1.4, p.pos.z + Math.cos(p.heading) * 0.5);
+    _lofD.set(tgt.x - _lofO.x, tgt.y + (session.mode === "foot" ? 1.15 : 0.8) - _lofO.y, tgt.z - _lofO.z);
+    const L = _lofD.length(); _lofD.divideScalar(L || 1);
+    const h = rayHit(_lofO, _lofD, L, p, null);
+    if (h.kind === "wall" && h.t < L - 1) { p.blockedT = 1.4; p.cool = 0.4; return; }
     p.cool = rr2(1.4, 2.3);
     const mv = session.mode === "foot" ? player.vel.length() : car.vel.length();
     npcFire(p, 4, THREE.MathUtils.clamp(0.3 - d * 0.005 - mv * 0.04, 0.05, 0.3));   // they fire from further back; moving targets are hard to hit
@@ -307,6 +313,7 @@ export function copShoot(p, d, dt) {
   }
 }
 
+const _lofO = new THREE.Vector3(), _lofD = new THREE.Vector3();
 export function init() {
   // ---- pickups around the city (respawn after a while)
   pickups = [];
@@ -323,7 +330,7 @@ export function init() {
     const prnd = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
     kinds.forEach((kind, i) => {
       let bi, bj;
-      do { bi = Math.floor(prnd() * N); bj = Math.floor(prnd() * N); } while (zoneOf(bi, bj) === "garage" || zoneOf(bi, bj) === "racehq" || zoneOf(bi, bj) === "police" || zoneOf(bi, bj) === "style");
+      do { bi = Math.floor(prnd() * N); bj = Math.floor(prnd() * N); } while (zoneOf(bi, bj) === "garage" || zoneOf(bi, bj) === "racehq" || zoneOf(bi, bj) === "police" || zoneOf(bi, bj) === "precinct" || zoneOf(bi, bj) === "style");
       const k = Math.floor(prnd() * 4);
       const p = cornerPos(bi, bj, k, new THREE.Vector3());
       p.x += (k === 0 || k === 3 ? 1 : -1) * 6; // a few steps along the sidewalk from the corner

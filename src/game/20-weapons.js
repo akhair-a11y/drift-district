@@ -9,6 +9,7 @@ import { camState, keys } from "./06-skids-input.js";
 import { rr2, traffic } from "./07-traffic.js";
 import { peds } from "./08-peds.js";
 import { camShake, fireRocket, set_camShake, set_warmFrames, simNow, warmFrames } from "./10-damage-explosions.js";
+import { liveHelis } from "./13-police-heli-hq.js";
 import { flash, overlayT } from "./14-law-loop.js";
 import { HELI_W, WEAPONS, WI, _aimPt, _d, _o, _rh, addTracer, applyHit, bulletHole, canTarget, curW, findAuto, findLock, godOn, gunModels, hw, mouse, mouseLocked, muzzleFlash, pl, rayHit, raycaster, scoped, set_scoped, set_wheelHeli, shotsHeard, updateFx, wheelHeli, wheelVec } from "./18-combat-core.js";
 import { pickups, playerFire, updateMelee } from "./19-melee-npc.js";
@@ -92,6 +93,7 @@ export function heliScan() {   // the target nearest the crosshair, in front of 
   for (const v of remoteVehs) if (!v.wreck) look(v, 0.9);
   for (const p of peds) if (canTarget(p)) look(p, 1);
   for (const p of remoteTargets) look(p, 1);
+  for (const h of liveHelis()) look(h, 0);
   hw.candY = bestY;
   return best;
 }
@@ -113,7 +115,7 @@ export function updateHeliGuns(dt) {
       const k = h.kind;
       applyHit(h, 16, _d, true);
       if (k === "wall" || k === "ground") bulletHole(_rh, _d);
-      if (k === "ped" || k === "veh" || k === "traffic") pl.hitMark = 0.1;
+      if (k === "ped" || k === "veh" || k === "traffic" || k === "pheli") pl.hitMark = 0.1;
       muzzleFlash(_o, false, "minigun");
       pl.recoil = 0.25; set_camShake(Math.max(camShake, 0.05));
       shotsHeard(_o.x, _o.z, true);

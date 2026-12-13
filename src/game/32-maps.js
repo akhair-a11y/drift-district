@@ -8,7 +8,7 @@ import { HELIPADS, car, ownCar, vehicles } from "./04-vehicles.js";
 import { player, session } from "./05-player.js";
 import { keys } from "./06-skids-input.js";
 import { peds } from "./08-peds.js";
-import { PD } from "./13-police-heli-hq.js";
+import { PD, PRECINCT, liveHelis } from "./13-police-heli-hq.js";
 import { GARAGE, STYLE } from "./17-garage-style.js";
 import { set_unlockQuiet } from "./18-combat-core.js";
 import { pickups } from "./19-melee-npc.js";
@@ -87,6 +87,7 @@ export function drawBigMap() {
   label("AYAN AUTOS", GARAGE.x, GARAGE.z, "#2ee6d0", 14);
   label("RESPRAY", bcen(9), bcen(7), "#ff4fd8", 14);
   label("POLICE HQ", PD.x, PD.z, "#8fb4ff", 14);
+  label("PRECINCT", PRECINCT.x, PRECINCT.z, "#8fb4ff", 14);
   label("FEEL BLONDE", STYLE.x, STYLE.z, "#e7a8ff", 14);
   label("HELIPADS", HELIPADS[0].x, (HELIPADS[0].z + HELIPADS[1].z) / 2, "#ffd38a", 18);
   for (const pad of HELIPADS.slice(2)) { dot(pad.x, pad.z, 6, "#ffd38a", "#191430"); label("HELIPORT", pad.x, pad.z, "#ffd38a", 14); }
@@ -98,6 +99,7 @@ export function drawBigMap() {
     else if (v.isHeli) dot(v.pos.x, v.pos.z, 3.5, "#ffd38a");
   }
   for (const p of peds) if (p.cop && p.state === "cop") dot(p.pos.x, p.pos.z, 2.5, "#5aa0ff");
+  for (const h of liveHelis()) dot(h.pos.x, h.pos.z, 5, Math.sin(rtNow() * 13) > 0 ? "#ff3040" : "#3070ff", "#ffffff");   // police helicopters
   for (const p of net.peers.values()) {
     if (!p.st) continue;
     const px = p.st.m === "d" && p.veh ? p.veh.pos.x : p.x, pz = p.st.m === "d" && p.veh ? p.veh.pos.z : p.z;
@@ -122,7 +124,7 @@ export function init() {
   {
     const g = mmBg.getContext("2d");
     g.fillStyle = "#3a3d4f"; g.fillRect(0, 0, mmBg.width, mmBg.height);
-    const MMC = { style: "#7a4f8a", police: "#3a4f8a", park: "#4f7a45", donut: "#8a7560", slalom: "#8a7560", stunt: "#8f6f55",
+    const MMC = { style: "#7a4f8a", police: "#3a4f8a", precinct: "#3a4f8a", park: "#4f7a45", donut: "#8a7560", slalom: "#8a7560", stunt: "#8f6f55",
       industrial: "#5d5f66", suburb: "#6e7280", downtown: "#5d6275", midtown: "#646a7e", spire: "#5d6275" };
     for (let bi = 0; bi < N; bi++)
       for (let bj = 0; bj < N; bj++) {

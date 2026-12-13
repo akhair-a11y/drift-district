@@ -6,7 +6,7 @@ import { cV, player, session, vLocalToWorld } from "./05-player.js";
 import { TTYPES, focusPos, rr2 } from "./07-traffic.js";
 import { pdArm, pdHair, pdLeg, pdPelvis, pdTorso, peds, rejoinWalk, turnToward } from "./08-peds.js";
 import { hasLOS, law } from "./11-wanted.js";
-import { PD } from "./13-police-heli-hq.js";
+import { STATIONS } from "./13-police-heli-hq.js";
 import { busted } from "./14-law-loop.js";
 import { copShoot } from "./19-melee-npc.js";
 
@@ -34,8 +34,10 @@ export function buildPolice() {
   v.ai = { active: true, wp: null, prev: null, stuckT: 0, revT: 0, revSteer: 1, los: false, losT: 0, deployed: false, phase: Math.random() * 6 };
   return v;
 }
-export function spawnPolice() {   // every unit rolls out of a bay at police HQ
-  const ex = PD.exits.slice().sort(() => Math.random() - 0.5);
+export function spawnPolice() {   // every unit rolls out of a bay at the station nearest you (HQ or the precinct)
+  const ex = [];
+  for (const S of STATIONS.slice().sort((a, b) => Math.hypot(a.x - focusPos.x, a.z - focusPos.z) - Math.hypot(b.x - focusPos.x, b.z - focusPos.z)))
+    ex.push(...S.exits.slice().sort(() => Math.random() - 0.5));
   for (const e of ex) {
     if (vehicles.some((o) => Math.hypot(o.pos.x - e.x, o.pos.z - e.z) < 6)) continue;
     if (session.mode === "foot" && Math.hypot(player.pos.x - e.x, player.pos.z - e.z) < 4) continue;
@@ -179,6 +181,12 @@ export function updateCop(p, dt) {
     if (d > p.standoff + 4) step = 4.6;
     else if (d < p.standoff - POLICE_GAP.backOff) step = -2.8;
     else side = p.strafe * 1.3;
+    // no clear shot (something in the way): sidestep briskly and edge in until there is one
+    if (p.blockedT > 0) {
+      p.blockedT -= dt;
+      side = (p.strafe || 1) * 2.6;
+      if (step === 0 && d > POLICE_GAP.shootMin - POLICE_GAP.backOff + 2) step = 1.6;
+    }
     copShoot(p, d, dt);
   } else if (d > POLICE_GAP.order) step = 5.1;                      // run up to shouting distance
   else if (canCuffNow(onFoot)) step = d < 1.2 ? 0 : 2.4;              // you've stopped: walk in to cuff you

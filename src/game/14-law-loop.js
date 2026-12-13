@@ -6,9 +6,9 @@ import { resetCar } from "./06-skids-input.js";
 import { focusPos, inView } from "./07-traffic.js";
 import { peds, rejoinWalk } from "./08-peds.js";
 import { repairVehicle, simNow } from "./10-damage-explosions.js";
-import { REPORT_CHANCE, STAR_COPS, STAR_HEAT, addHeat, law } from "./11-wanted.js";
+import { PURSUIT, REPORT_CHANCE, STAR_COPS, STAR_HEAT, addHeat, law } from "./11-wanted.js";
 import { deployOfficers, spawnPolice } from "./12-police.js";
-import { RESPRAY, SPRAY_COLS, heli, updateHeli, updatePD } from "./13-police-heli-hq.js";
+import { RESPRAY, SPRAY_COLS, helis, hideHeli, updateHeli, updatePD } from "./13-police-heli-hq.js";
 import { START_AMMO, WEAPONS, WI, curW, godOn, pl } from "./18-combat-core.js";
 
 // state owned by this file
@@ -34,7 +34,7 @@ export function busted() { if (overlayT > 0) return; overlayT = 3.4; lastFate = 
 export function clearPolice() {
   for (const v of vehicles.slice()) if (v.kind === "police" && v !== car) disposeVehicle(v);
   for (const p of peds) if (p.cop) { p.cop = false; p.state = "init"; }
-  heli.on = false; heli.group.visible = false; heli.spot.intensity = 0; heli.beam.visible = false;
+  for (const h of helis) { h.landed = false; hideHeli(h); }
 }
 export function reloadGun() {
   const w = curW();
@@ -43,7 +43,7 @@ export function reloadGun() {
   if (inv.mag < w.mag && inv.res > 0) { pl.reloadT = w.reload; pl.cool = Math.max(pl.cool, 0.1); }
 }
 export function respawnPlayer() {
-  law.stars = 0; law.heat = 0; law.reports.length = 0;
+  law.stars = 0; law.heat = 0; law.reports.length = 0; law.contact = false;
   clearPolice();
   repairVehicle(ownCar);
   pl.hp = 100; pl.armor = 0; pl.flash = 0; pl.lock = null; pl.reloadT = 0;
@@ -93,10 +93,19 @@ export function updateLaw(dt) {
   if (law.stars > 0) {
     for (const v of units) if (v.ai.los && v.pos.distanceTo(focusPos) < 72) { law.seen = true; break; }
     if (!law.seen) for (const p of peds) if (p.cop && p.state === "cop" && p.pos.distanceTo(focusPos) < 48) { law.seen = true; break; }
-    if (heli.on && !heli.leaving && heli.pos.distanceTo(focusPos) < 110) law.seen = true;
-    if (law.seen) { law.lastSeen = simNow; law.hideMsg = false; }
-    else if (!god && !law.hideMsg && simNow - law.lastSeen > 1.5) { law.hideMsg = true; flash("OUT OF SIGHT — STAY HIDDEN", "#ffd38a", 1.6); }
-    if (!god && !law.seen && simNow - law.lastSeen > 5 + law.stars * 2.5) {
+    for (const h of helis) if (h.on && !h.dead && !h.leaving && h.sees) law.seen = true;
+    if (law.seen) {
+      if (!law.contact) { law.contact = true; law.contactT = simNow; }
+      law.lastSeen = simNow; law.hideMsg = false;
+    }
+    // police still on their way and haven't found you yet: nothing to evade, the clock waits for them
+    const responding = !law.contact && simNow - law.wantedT < PURSUIT.noShow;
+    if (responding) law.lastSeen = simNow;
+    // once they've found you they stay on you for a while before you can shake them
+    const chasing = law.contact && simNow - law.contactT < PURSUIT.chaseMin(law.stars);
+    if (chasing) law.lastSeen = simNow;   // the out-of-sight clock starts after that
+    if (!law.seen && !responding && !chasing && !god && !law.hideMsg && simNow - law.lastSeen > 1.5) { law.hideMsg = true; flash("OUT OF SIGHT — STAY HIDDEN", "#ffd38a", 1.6); }
+    if (!god && !law.seen && !responding && !chasing && simNow - law.lastSeen > 5 + law.stars * 2.5) {
       law.stars = 0; law.heat = 0;
       flash("EVADED", "#9fe870", 2);
     }
