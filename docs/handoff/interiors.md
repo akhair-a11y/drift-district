@@ -6,8 +6,8 @@ on its own.
 
 | Part | Room | State |
 | --- | --- | --- |
-| 1 | Ayan Autos | done, merging (branch `interiors-1-ayan`) |
-| 2 | Race HQ | built and previewed on branch `interiors-2-race`, merges after part 1 |
+| 1 | Ayan Autos | live (restore point before it: `38d8575`) |
+| 2 | Race HQ | done, merging (branch `interiors-2-race`) |
 | 3 | FEEL BLONDE | built and previewed on branch `interiors-3-blonde`, merges after part 2 |
 
 ## How it's built
@@ -33,6 +33,16 @@ graphic under the ring and chevrons in from the door, a diagnostics video wall (
 bars), red tool-cabinet runs with pegboard tool walls, a tyre rack, a workbench with a scan monitor and parts,
 a nitro fill column, wall-mounted rims over a paint sample board, a lounge sofa and a reception counter.
 About 23 draw calls and 9k triangles when it's in view.
+
+## Race HQ (part 2)
+Concrete floor with kerb bands, a chequered start strip at the door, pit-lane lines, numbered pit boxes on the
+return parking spots, and a dark launch pad with speed lines under the start ring. Carbon-fibre lower walls with
+concrete above, red and amber light lines, "STREET RACE SERIES" banners, two light trusses and a red/white halo
+over the pad. The back wall is a timing video wall (track map with sectors, laps, P1 to P4) over a pit desk with
+monitors. Along the walls: tyre stacks on trolleys with compound stripes, tool cabinets, a charge column, a spare
+front wing, a sim rig, a trophy cabinet, helmets, a lounge and a drinks fridge. About 28 draw calls, 24k triangles.
+The pit-box numbers follow `raceSpot()` in `interiors.js`, which copies the formula in `28-race-flow.js`
+(`raceReturn`); change both together.
 
 ## Testing without a GPU
 The cloud browser can't draw the game. For a look at a room, a scratch renderer was used outside the repo:
