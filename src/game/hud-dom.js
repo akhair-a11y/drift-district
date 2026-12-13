@@ -8,6 +8,7 @@ import { player, session } from "./05-player.js";
 import { overlayT } from "./14-law-loop.js";
 import { pl } from "./18-combat-core.js";
 import { gb, stepGearbox } from "./gearbox.js";
+import { stepGps } from "./gps.js";
 
 // one palette for every HUD piece (the React side uses the same values in src/ui/hudTheme.js)
 export const HC = {
@@ -97,6 +98,8 @@ export function stepHudDom(dt, view) {
     }
     show(ui.promptViewRef, !!txt);
   }
+  // GPS strip over the minimap (stage 18.4)
+  if (view) stepGps(view.fpos, view.fhead);
   // minimap: an N on the rim that turns with the map
   const mm = ui.minimapRef && ui.minimapRef.current;
   if (mm && view && mm.getContext) {

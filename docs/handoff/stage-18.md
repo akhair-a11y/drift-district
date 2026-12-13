@@ -8,7 +8,7 @@ Owner's doc items 10 to 13, done in four parts, each on its own branch, each mer
 | 18.2 | Radio: Drift FM, District Beats, Overdrive Radio (item 11) | live (see below) |
 | mix | Engine bass, vehicle sound 30% by default, softer footsteps (his ask, Dec 13) | live (see below) |
 | 18.3 | HUD redesign (item 12) | live (see below) |
-| 18.4 | GPS to named places (item 13) | not started |
+| 18.4 | GPS to named places (item 13) | built on s18-4-gps, merges after 18.3 |
 
 ## 18.1 sound gaps
 Everything the existing sound system (stage 7, `37-audio.js` + `audio-synth.js` + `audio-music.js`) didn't cover yet:
@@ -109,3 +109,25 @@ empty / reload, key-cap prompts (and escaping), gear climbing and R, HUD gear eq
 frame, weapon card rules in a car, wasted screen, helicopter altitude, minimap N on the rim and turning, and a server
 render of the React HUD through Vite. Step time measured headless while driving in rain: 0.83 to 0.98 ms per frame,
 the same as before (0.87 to 0.89); the browser's own drawing cost can't be measured here.
+
+## 18.4 GPS
+Built on the stage 8 waypoint (`waypoint.js`: road routes, purple route on the minimap and full map, light column,
+cleared on arrival). New `src/game/gps.js` and `src/ui/GpsPanel.jsx`; small edits to `waypoint.js` (a destination
+name), `hud-dom.js` (one `stepGps` call) and `DriftDistrict.jsx` (the strip element, the panel, map header text).
+- Full map (M): a GPS list on the right. Pick a named place (My car, Race HQ, Ayan Autos, Feel Blonde, Respray,
+  DD Arena, Police HQ, Precinct, helipads and heliports, the parking garage, the street door of every rooftop lift,
+  and the city's named landmarks) and the GPS routes you there
+  and centres the map on it. Clicking anywhere on the map still drops a plain waypoint. CLEAR ROUTE in the list,
+  clicking the pin or right-clicking clears it.
+- Strip over the minimap: an arrow and "Left in 120 m" / "Right in 80 m" / "Turn back" / "Straight on to the end",
+  then the place and the distance left by road. In a helicopter or for very close spots the route is a straight line,
+  so the arrow points at the spot instead. Hidden with no route or with the minimap off.
+- Arriving says "ARRIVED · <place>" and clears it. Routes are planned only when you set one or leave the route by
+  more than 14 m (the stage 8 rule), never every frame.
+- Local to each player: nothing about the GPS is sent online.
+
+Test: `npm run check:gps` (`scripts/check-gps.mjs`): every place resolves inside the city and gets a route with its
+name, left and right match the game's own right vector on synthetic and real routes, the strip's text and distance,
+driving the route with no re-plans and the turn distance falling, arrival named, clear / map click / minimap setting,
+the straight-line arrow, cost (about 1 µs a frame), nothing online, and a server render of the map list.
+Step time headless while driving with a route: 0.54 to 0.61 ms a frame with the strip vs 0.59 to 0.76 before (noise).

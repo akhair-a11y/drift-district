@@ -18,7 +18,7 @@ const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];   // +x, -x, +z, -z
 const OPP = [1, 0, 3, 2];
 
 // state: on, target, route (polyline [[x,z]...] from the point you're at to the target), counters for the checks
-export const WP = { on: false, x: 0, y: 0, z: 0, route: [], direct: false, left: 0, check: 0, plans: 0, reached: 0, beacon: null, t: 0 };
+export const WP = { on: false, name: "", placeId: "", x: 0, y: 0, z: 0, route: [], direct: false, left: 0, check: 0, plans: 0, reached: 0, beacon: null, t: 0 };
 
 const inCity = (x, z, pad = 0) => Math.abs(x) < HALF + pad && Math.abs(z) < HALF + pad;
 const clampI = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
@@ -153,6 +153,7 @@ export function setWaypoint(x, z) {
   // a spot outside the wall goes to the nearest point inside it (the raceway, far away, stays as it is)
   if (inCity(x, z, 1200)) { x = clampI(x, -WALL + 2, WALL - 2); z = clampI(z, -WALL + 2, WALL - 2); }
   WP.on = true; WP.x = x; WP.z = z; WP.y = landHeightAt(x, z, 60); WP.route = []; WP.check = 0;
+  WP.name = ""; WP.placeId = "";   // a named place (gps.js) sets these after
   return WP;
 }
 export function clearWaypoint() {
@@ -167,7 +168,7 @@ export function updateWaypoint(dt, fpos) {
   WP.t += dt;
   if (Math.hypot(WP.x - x, WP.z - z) < (y.heli ? 22 : y.drive ? 12 : 8)) {
     clearWaypoint(); WP.reached++;
-    flash("DESTINATION REACHED", WP_COL, 2.2);
+    flash(WP.name ? "ARRIVED · " + WP.name : "DESTINATION REACHED", WP_COL, 2.2);
     return;
   }
   WP.check -= dt;
@@ -252,7 +253,7 @@ export function drawWaypointBig(g, X, Y, fx, fz) {
   g.fillStyle = WP_COL; g.strokeStyle = "#ffffff"; g.lineWidth = 2;
   g.beginPath(); g.moveTo(px, py); g.bezierCurveTo(px - 11, py - 14, px - 9, py - 26, px, py - 26); g.bezierCurveTo(px + 9, py - 26, px + 11, py - 14, px, py); g.closePath(); g.fill(); g.stroke();
   g.fillStyle = "#ffffff"; g.beginPath(); g.arc(px, py - 17, 3.4, 0, Math.PI * 2); g.fill();
-  const txt = "WAYPOINT" + (WP.route.length ? " · " + (WP.left >= 1000 ? (WP.left / 1000).toFixed(1) + " km" : Math.round(WP.left) + " m") : "");
+  const txt = (WP.name || "WAYPOINT") + (WP.route.length ? " · " + (WP.left >= 1000 ? (WP.left / 1000).toFixed(1) + " km" : Math.round(WP.left) + " m") : "");
   g.font = "700 11px ui-sans-serif, system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
   g.lineWidth = 3; g.strokeStyle = "rgba(10,10,18,0.85)"; g.strokeText(txt, px, py - 36); g.fillStyle = "#e2ccff"; g.fillText(txt, px, py - 36);
 }

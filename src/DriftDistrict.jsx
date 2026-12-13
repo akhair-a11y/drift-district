@@ -53,6 +53,7 @@ import { WeaponWheel } from "./ui/WeaponWheel.jsx";
 import { CharacterPanel } from "./ui/CharacterPanel.jsx";
 import { SettingsMenu } from "./ui/SettingsMenu.jsx";
 import { RadioHud } from "./ui/RadioHud.jsx";
+import { GpsPanel } from "./ui/GpsPanel.jsx";
 import { glass, HC, HUD_FONT, HUD_MONO, HUD_CSS, capLabel } from "./ui/hudTheme.js";
 import { Icon, MeterRow } from "./ui/HudParts.jsx";
 
@@ -73,7 +74,7 @@ export default function DriftDistrict() {
   const bigRef = useRef(null);
   const fadeRef = useRef(null);
   // stage 18.3 HUD: speed cluster, gear, revs, vitals rows, key-cap prompt
-  const driveRef = useRef(null), gearRef = useRef(null), revRef = useRef(null), hpTxtRef = useRef(null), armRowRef = useRef(null), stamRowRef = useRef(null), promptViewRef = useRef(null);
+  const driveRef = useRef(null), gearRef = useRef(null), revRef = useRef(null), hpTxtRef = useRef(null), armRowRef = useRef(null), stamRowRef = useRef(null), promptViewRef = useRef(null), gpsRef = useRef(null);
   const [mode, setMode] = useState(1);
   const [freeCamOn, setFreeCamOn] = useState(false);
   const [started, setStarted] = useState(false);
@@ -142,7 +143,7 @@ export default function DriftDistrict() {
   // the game: every file in ./game/ is a module; each one sets itself up in order (see ARCHITECTURE.md)
   useEffect(() => {
     if (!mountRef.current) return;
-    Object.assign(ui, { mountRef, speedRef, driftRef, airRef, vignetteRef, promptRef, minimapRef, zoneRef, clockRef, starsRef, healthRef, healthWrapRef, msgRef, bigRef, fadeRef, setMode, setFreeCamOn, setStarted, setGarageUI, garageApi, nitroRef, crossRef, hitRef, weapRef, hpRef, godRef, setStyleUI, styleApi, armRef, hurtRef, nitroWrapRef, hintRef, stamRef, scopeRef, raceHudRef, raceBigRef, raceResRef, mapRef, raceDashRef, raceCtlRef, raceLockRef, wIconRef, driveRef, gearRef, revRef, hpTxtRef, armRowRef, stamRowRef, promptViewRef, setMapOn, setWheel, setNetInfo, wheelSel, setCfg, lookRef, menuTabRef, cfgRef, menuOpenRef, gameApi, menuCtl });
+    Object.assign(ui, { mountRef, speedRef, driftRef, airRef, vignetteRef, promptRef, minimapRef, zoneRef, clockRef, starsRef, healthRef, healthWrapRef, msgRef, bigRef, fadeRef, setMode, setFreeCamOn, setStarted, setGarageUI, garageApi, nitroRef, crossRef, hitRef, weapRef, hpRef, godRef, setStyleUI, styleApi, armRef, hurtRef, nitroWrapRef, hintRef, stamRef, scopeRef, raceHudRef, raceBigRef, raceResRef, mapRef, raceDashRef, raceCtlRef, raceLockRef, wIconRef, driveRef, gearRef, revRef, hpTxtRef, armRowRef, stamRowRef, promptViewRef, gpsRef, setMapOn, setWheel, setNetInfo, wheelSel, setCfg, lookRef, menuTabRef, cfgRef, menuOpenRef, gameApi, menuCtl });
     let cleanup;
     for (const init of GAME_INITS) { const r = init(); if (typeof r === "function") cleanup = r; }
     return cleanup;
@@ -350,6 +351,9 @@ export default function DriftDistrict() {
       {/* minimap with your vitals under it (stage 18.3: labelled rows; armour shows only when you have some,
           stamina only on foot while it's spent). weapRef is kept for old code; the weapon card is top right */}
       <div style={{ display: cfg.minimap ? "block" : "none" }}>
+        {/* GPS strip over the minimap (stage 18.4, gps.js stepGps): next turn and the distance left */}
+        <div ref={gpsRef} style={{ ...glassStyle, position: "absolute", left: 20, bottom: 252, width: 184, boxSizing: "border-box", padding: "7px 10px",
+          display: "none", alignItems: "center", gap: 9, pointerEvents: "none" }} />
         <div style={{ position: "absolute", left: 20, bottom: 60, width: 184, height: 184, borderRadius: "50%",
           padding: 2, background: "rgba(16,14,34,0.5)", border: "1px solid rgba(255,255,255,0.2)",
           boxShadow: "0 8px 30px rgba(0,0,0,0.35), inset 0 0 0 1px rgba(255,209,102,0.12)", pointerEvents: "none",
@@ -428,7 +432,7 @@ export default function DriftDistrict() {
       <div style={{ position: "absolute", inset: 0, zIndex: 8, display: mapOn ? "block" : "none", background: "#121119" }}>
         <canvas ref={mapRef} style={{ width: "100%", height: "100%", display: "block", cursor: "grab" }} />
         <div className="keep" style={{ ...glassStyle, position: "absolute", top: 14, left: "50%", transform: "translateX(-50%)", padding: "8px 16px", fontSize: 12, fontWeight: 700, letterSpacing: 1.5 }}>
-          CITY MAP · click to set a waypoint · click it or right-click to remove · wheel zooms · drag to pan · <span style={kbd}>M</span> / <span style={kbd}>ESC</span> close
+          CITY MAP · pick a place or click the map for GPS · click the pin or right-click to clear · wheel zooms · drag to pan · <span style={kbd}>M</span> / <span style={kbd}>ESC</span> close
         </div>
         <div className="keep" style={{ ...glassStyle, position: "absolute", bottom: 14, left: 14, padding: "8px 12px", fontSize: 11, lineHeight: 1.7 }}>
           <div><span style={{ color: "#ffffff" }}>▲</span> You &nbsp; <span style={{ color: "#ff4fd8" }}>●</span> Friends &nbsp; <span style={{ color: "#2ee6d0" }}>●</span> Your cars</div>
@@ -436,6 +440,7 @@ export default function DriftDistrict() {
         </div>
         <div className="keep" style={{ ...glassStyle, position: "absolute", top: 14, right: 14, padding: "8px 14px", fontSize: 11, fontWeight: 700, letterSpacing: 1, cursor: "pointer" }}
           onClick={() => gameApi.current && gameApi.current.closeMap()}>CLOSE</div>
+        <GpsPanel open={mapOn} glassStyle={glassStyle} />
       </div>
 
       {/* sniper scope */}

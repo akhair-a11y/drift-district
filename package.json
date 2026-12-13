@@ -22,6 +22,7 @@
     "check:radio": "node scripts/check-radio.mjs",
     "check:mix": "node scripts/check-mix.mjs",
     "check:hud": "node scripts/check-hud.mjs",
+    "check:gps": "node scripts/check-gps.mjs",
     "check:chase": "node scripts/check-pursuit.mjs",
     "check:look": "node scripts/check-characters.mjs",
     "check:wrestle": "node scripts/check-wrestling.mjs",
@@ -52,7 +53,7 @@
     "check:scope": "node scripts/check-scope.mjs",
     "check:airgun": "node scripts/check-airgun.mjs",
     "perf:city": "node scripts/city-perf.mjs",
-    "check:all": "npm run check:fit && npm run check:rig && npm run check:bail && npm run check:dive && npm run check:law && npm run check:heli && npm run check:cops && npm run check:cars && npm run check:waypoint && npm run check:audio && npm run check:sounds && npm run check:radio && npm run check:mix && npm run check:hud && npm run check:chase && npm run check:look && npm run check:wrestle && npm run check:city && npm run check:garage && npm run check:roofs && npm run check:props && npm run check:flicker && npm run check:entry && npm run check:lock && npm run check:chain && npm run check:interiors && npm run check:glass && npm run check:race && npm run check:move && npm run check:melee && npm run check:shoot && npm run check:falls && npm run check:meleefx && npm run check:drive && npm run check:camera && npm run check:anim && npm run check:cockpit && npm run check:stance && npm run check:climb && npm run check:hands && npm run check:scope && npm run check:airgun"
+    "check:all": "npm run check:fit && npm run check:rig && npm run check:bail && npm run check:dive && npm run check:law && npm run check:heli && npm run check:cops && npm run check:cars && npm run check:waypoint && npm run check:audio && npm run check:sounds && npm run check:radio && npm run check:mix && npm run check:hud && npm run check:gps && npm run check:chase && npm run check:look && npm run check:wrestle && npm run check:city && npm run check:garage && npm run check:roofs && npm run check:props && npm run check:flicker && npm run check:entry && npm run check:lock && npm run check:chain && npm run check:interiors && npm run check:glass && npm run check:race && npm run check:move && npm run check:melee && npm run check:shoot && npm run check:falls && npm run check:meleefx && npm run check:drive && npm run check:camera && npm run check:anim && npm run check:cockpit && npm run check:stance && npm run check:climb && npm run check:hands && npm run check:scope && npm run check:airgun"
   },
   "dependencies": {
     "react": "19.3.1",
