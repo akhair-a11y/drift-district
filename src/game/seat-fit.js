@@ -195,7 +195,9 @@ export function seatFitPeek(v, x, y, z, maxZ = Infinity) {
 // nominal seat points (before fitting) for a vehicle's doors and passenger seats
 export function doorSeat(v, door) {
   const d = v.doors[door] || v.doors[0];
-  return seatFit(v, v.seatX ?? d.side * 0.42, v.spec.seatY, d.hingeZ - 0.52);
+  // a helicopter's seat is set by its door's side (pilot left, co-pilot right); a car's by seatX if it has one
+  const x = v.isHeli ? d.side * Math.abs(v.seatX ?? 0.42) : v.seatX ?? d.side * 0.42;
+  return seatFit(v, x, v.spec.seatY, d.hingeZ - 0.52);
 }
 export function clearSeatFitCache() { cache.clear(); }
 // for checks: what pokes out of v for an occupant at this exact pose (null = nothing)

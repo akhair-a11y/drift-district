@@ -345,7 +345,7 @@ export function buildHeliModel(g, o) {
   add(s.tailDisc, tailBlurMat, g, 0.23, 2.72, -6.08, false).renderOrder = 2;
   return { rotor, tailRotor, hull, bladeMat, tipMat, blurMat, tailBlurMat, beaconMat, landLight, mats: [bladeMat, tipMat, blurMat, tailBlurMat, beaconMat] };
 }
-// the heli's door (side +1, hinged at the front): painted lower panel, a framed window above
+// a heli door (either side, hinged at the front): painted lower panel, a framed window above
 export function dressHeliDoor(door, paint, glass) {
   const p = door.pivot, panel = p.children[0], handle = p.children[1], s = shared();
   // door is 0.9 tall around the pivot (y -0.45..0.45), 1.25 long (z 0..-1.25)
@@ -355,7 +355,7 @@ export function dressHeliDoor(door, paint, glass) {
   add(s.doorBar, paint, 0.43, -0.625);
   add(s.doorPost, paint, 0.13, -0.03);
   add(s.doorPost, paint, 0.13, -1.22);
-  if (handle) handle.position.set(0.045, -0.24, -1.05);
+  if (handle) handle.position.set((door.side || 1) * 0.045, -0.24, -1.05);
 }
 // rotor blur and the blinking beacon, from how fast the rotor turns (0..1) and the time
 export function heliRotorFx(parts, spool, t) {

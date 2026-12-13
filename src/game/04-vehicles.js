@@ -313,8 +313,10 @@ export function buildHeli(col) {
   v.heliParts = parts; v.rotor = parts.rotor; v.tailRotor = parts.tailRotor;
   v.extraMats = parts.mats;
   v.lamps.push(parts.landLight);
+  // a door each side, like a car: the pilot's (left) and the co-pilot's; get in on the right and you slide across
   addDoor(v, 1, 1.35, 1.25, 0.9, 1.43, false);
-  dressHeliDoor(v.doors[0], v.paint, glassMat);
+  addDoor(v, -1, 1.35, 1.25, 0.9, 1.43, false);
+  for (const d of v.doors) dressHeliDoor(d, v.paint, glassMat);
   v.seatX = 0.42;
   v.spool = 0; v.pitch = 0; v.roll = 0;
   return v;

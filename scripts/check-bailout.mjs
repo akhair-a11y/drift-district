@@ -129,7 +129,7 @@ console.log(results.join("\n"));
 /* ---- 2. get in the passenger side, slide across ---- */
 const looks = [["afro", "none"], ["mohawk", "none"], ["short", "beanie"]];
 const cars = [["Ayan GT", () => V.ownCar], ["Police Cruiser", () => m["12"].buildPolice()], ["Ambulance", () => V.buildEmergency("ems")],
-  ["Fire Truck", () => V.buildEmergency("fire")], ...T.TTYPES.map((ty) => [ty.name, () => V.buildFromTraffic(ty, 0x888888)])];
+  ["Fire Truck", () => V.buildEmergency("fire")], ["Helicopter", () => V.buildHeli(0x1d2a44)], ...T.TTYPES.map((ty) => [ty.name, () => V.buildFromTraffic(ty, 0x888888)])];
 const wp = new THREE.Vector3(), inv = new THREE.Matrix4();
 function bodyOut(v) {
   const rig = pl.rig.g;

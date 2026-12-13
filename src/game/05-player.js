@@ -343,7 +343,7 @@ export function startEnter(v) {
 // which door to get in by: the driver's, or the front passenger door when you're standing on that side
 // (then you slide over behind the wheel). Someone still at the wheel has to be pulled out of the driver's door.
 export function entryDoor(ch, v) {
-  if (!v.doors || v.doors.length < 2 || v.isBike || v.isHeli || (v.victim && v.victim.state === "seated")) return 0;
+  if (!v.doors || v.doors.length < 2 || v.isBike || (v.victim && v.victim.state === "seated")) return 0;
   const c = Math.cos(v.heading), s = Math.sin(v.heading);
   const lx = (ch.pos.x - v.pos.x) * c - (ch.pos.z - v.pos.z) * s;
   const drv = v.doors[0].side;
