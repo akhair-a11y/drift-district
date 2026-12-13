@@ -863,7 +863,7 @@ export default function DriftDistrict() {
 
     /* ---------------- districts ---------------- */
     const special = {
-      "4,9": "donut", "9,4": "slalom", "3,3": "stunt", "6,6": "spire", "9,7": "respray", "6,4": "garage", "7,4": "racehq", "1,2": "heli", "12,7": "heli", "8,12": "heli", "2,9": "heli", "5,1": "heli", "13,10": "heli", "10,13": "heli", "0,5": "heli",
+      "4,9": "donut", "9,4": "slalom", "3,3": "stunt", "6,6": "spire", "9,7": "respray", "8,8": "police", "6,4": "garage", "7,4": "racehq", "1,2": "heli", "12,7": "heli", "8,12": "heli", "2,9": "heli", "5,1": "heli", "13,10": "heli", "10,13": "heli", "0,5": "heli",
       "6,9": "park", "7,9": "park", "6,10": "park", "7,10": "park",
       "11,11": "park", "2,11": "park", "10,7": "park", "1,6": "park",
     };
@@ -879,7 +879,7 @@ export default function DriftDistrict() {
     const ZONE_NAMES = {
       downtown: "DOWNTOWN", spire: "DOWNTOWN", midtown: "MIDTOWN",
       suburb: "SUNSET HEIGHTS", industrial: "THE DOCKS", park: "PARKSIDE",
-      donut: "DONUT PLAZA", slalom: "SLALOM YARD", stunt: "STUNT PARK", respray: "RESPRAY", garage: "AYAN AUTOS", racehq: "RACE HQ", heli: "HELIPORT",
+      donut: "DONUT PLAZA", slalom: "SLALOM YARD", stunt: "STUNT PARK", respray: "RESPRAY", police: "POLICE HQ", garage: "AYAN AUTOS", racehq: "RACE HQ", heli: "HELIPORT",
     };
     const blockIdx = (v) =>
       THREE.MathUtils.clamp(Math.floor((v - roadPos[0]) / CELL), 0, N - 1);
@@ -4050,18 +4050,16 @@ export default function DriftDistrict() {
       v.ai = { active: true, wp: null, prev: null, stuckT: 0, revT: 0, revSteer: 1, los: false, losT: 0, deployed: false, phase: Math.random() * 6 };
       return v;
     }
-    function spawnPolice() {
-      for (let tries = 0; tries < 30; tries++) {
-        const i = Math.floor(Math.random() * (N + 1)), j = Math.floor(Math.random() * (N + 1));
-        const x = roadPos[i], z = roadPos[j];
-        const d = Math.hypot(x - focusPos.x, z - focusPos.z);
-        if (d < 95 || d > 175 || (tries < 22 && inView(x, z, 220))) continue;
-        if (vehicles.some((o) => Math.hypot(o.pos.x - x, o.pos.z - z) < 10)) continue;
+    function spawnPolice() {   // every unit rolls out of a bay at police HQ
+      const ex = PD.exits.slice().sort(() => Math.random() - 0.5);
+      for (const e of ex) {
+        if (vehicles.some((o) => Math.hypot(o.pos.x - e.x, o.pos.z - e.z) < 6)) continue;
+        if (session.mode === "foot" && Math.hypot(player.pos.x - e.x, player.pos.z - e.z) < 4) continue;
         const v = buildPolice();
-        v.pos.set(x, 0, z);
-        v.heading = Math.atan2(focusPos.x - x, focusPos.z - z);
-        v.vel.set(Math.sin(v.heading) * 12, 0, Math.cos(v.heading) * 12);
-        v.group.position.copy(v.pos);
+        v.pos.set(e.x, 0, e.z);
+        v.heading = Math.PI;   // out of the bay toward the street
+        v.vel.set(0, 0, -8);
+        v.group.position.copy(v.pos); v.group.rotation.y = v.heading;
         return v;
       }
       return null;
@@ -4240,8 +4238,7 @@ export default function DriftDistrict() {
       const want = law.stars >= 5;
       if (want && !heli.on) {
         heli.on = true; heli.leaving = false;
-        const a = Math.random() * Math.PI * 2;
-        heli.pos.set(focusPos.x + Math.cos(a) * 220, 55, focusPos.z + Math.sin(a) * 220);
+        heli.pos.set(PD.x, PD.roofY + 1.5, PD.padZ);   // lifts off the HQ roof
         heli.group.visible = true;
       }
       if (!want && heli.on) heli.leaving = true;
@@ -4323,6 +4320,72 @@ export default function DriftDistrict() {
       scene.add(ring);
       RESPRAY.ring = ring;
     }
+    /* ---------------- police headquarters: every unit rolls out of here ---------------- */
+    const PD = { x: bcen(8), z: bcen(8) };
+    PD.front = PD.z - BLOCK / 2;                  // faces the road on the -z side
+    PD.roofY = 10.5;
+    {
+      const X = PD.x, Z = PD.z;
+      const std = (c, r = 0.6, m = 0.1) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
+      const put = (geo, mat, x, y, z, shadow = true) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = shadow; m.receiveShadow = true; scene.add(m); return m; };
+      const BZ = Z + 8.5, BD = 15, BW = 30;     // main block at the back of the lot
+      const wall = std(0xe4e7ee, 0.55), blue = std(0x1d3f8f, 0.4, 0.2), dark = std(0x1a1d26, 0.3, 0.4), glass = std(0x2a3d5c, 0.08, 0.85);
+      put(new THREE.BoxGeometry(BW, PD.roofY, BD), wall, X, PD.roofY / 2, BZ);
+      addCollider(X - BW / 2, X + BW / 2, BZ - BD / 2, BZ + BD / 2, PD.roofY);
+      put(new THREE.BoxGeometry(BW + 0.3, 1.1, BD + 0.3), blue, X, 7.4, BZ, false);                // blue band
+      put(new THREE.BoxGeometry(BW + 0.6, 0.5, BD + 0.6), std(0xcfd3db), X, PD.roofY + 0.25, BZ);   // parapet cap
+      for (let i = 0; i < 6; i++) put(new THREE.BoxGeometry(3.2, 2.2, 0.12), glass, X - 12 + i * 4.8, 4.6, BZ - BD / 2 - 0.05, false);   // upstairs windows
+      // entrance: glass doors under a canopy, two columns
+      put(new THREE.BoxGeometry(6, 3.2, 0.12), glass, X, 1.6, BZ - BD / 2 - 0.05, false);
+      put(new THREE.BoxGeometry(9, 0.35, 3.4), blue, X, 3.6, BZ - BD / 2 - 1.7);
+      for (const sx of [-4.2, 4.2]) { put(new THREE.CylinderGeometry(0.25, 0.25, 3.6, 10), wall, X + sx, 1.8, BZ - BD / 2 - 3.2); addCollider(X + sx - 0.3, X + sx + 0.3, BZ - BD / 2 - 3.5, BZ - BD / 2 - 2.9, 3.6); }
+      // garage bays the cars come out of
+      for (const sx of [-10.5, 10.5]) {
+        put(new THREE.BoxGeometry(5.6, 3.6, 0.12), dark, X + sx, 1.8, BZ - BD / 2 - 0.06, false);
+        for (let k = 0; k < 6; k++) put(new THREE.BoxGeometry(5.4, 0.06, 0.16), std(0x2c313c), X + sx, 0.4 + k * 0.55, BZ - BD / 2 - 0.12, false);
+      }
+      // POLICE lettering
+      const cv = document.createElement("canvas"); cv.width = 1024; cv.height = 160;
+      const g = cv.getContext("2d");
+      g.fillStyle = "#1d3f8f"; g.fillRect(0, 0, 1024, 160);
+      g.font = "900 118px Arial, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+      g.fillStyle = "#ffffff"; g.fillText("POLICE", 512, 84);
+      const tx = new THREE.CanvasTexture(cv); tx.encoding = THREE.sRGBEncoding;
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(10, 1.56), new THREE.MeshBasicMaterial({ map: tx }));
+      sign.position.set(X, 7.4, BZ - BD / 2 - 0.2); sign.rotation.y = Math.PI; scene.add(sign);
+      // light bars over the bays, red / blue
+      PD.lamps = [];
+      for (const [sx, c] of [[-12.4, 0xff2030], [-8.6, 0x2060ff], [8.6, 0xff2030], [12.4, 0x2060ff]]) {
+        const m = new THREE.MeshBasicMaterial({ color: c });
+        put(new THREE.BoxGeometry(1.2, 0.3, 0.3), m, X + sx, 4.0, BZ - BD / 2 - 0.25, false);
+        PD.lamps.push({ m, c });
+      }
+      // lot: dark asphalt, parking lines, a flag
+      const lot = new THREE.Mesh(new THREE.PlaneGeometry(BLOCK, 18).rotateX(-Math.PI / 2), std(0x2a2c33, 0.9));
+      lot.position.set(X, 0.025, PD.front + 9); lot.receiveShadow = true; scene.add(lot);
+      const lineM = new THREE.MeshBasicMaterial({ color: 0xdfe2e8 });
+      for (let i = 0; i < 9; i++) for (const zz of [PD.front + 13]) put(new THREE.PlaneGeometry(0.12, 4.6).rotateX(-Math.PI / 2), lineM, X - 16 + i * 4, 0.035, zz, false);
+      put(new THREE.CylinderGeometry(0.08, 0.1, 12, 8), std(0xcfd3db, 0.3, 0.8), X + 15.5, 6, PD.front + 2);
+      addCollider(X + 15.3, X + 15.7, PD.front + 1.8, PD.front + 2.2, 12);
+      const flag = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.5), new THREE.MeshStandardMaterial({ color: 0x1d3f8f, side: THREE.DoubleSide, roughness: 0.8 }));
+      flag.position.set(X + 14.15, 11, PD.front + 2); scene.add(flag); PD.flag = flag;
+      // rooftop pad for the police helicopter
+      const pad = new THREE.Mesh(new THREE.CircleGeometry(5, 32).rotateX(-Math.PI / 2), std(0x2b2e38, 0.8));
+      pad.position.set(X, PD.roofY + 0.52, BZ); scene.add(pad);
+      const hc = document.createElement("canvas"); hc.width = hc.height = 128;
+      const hg = hc.getContext("2d"); hg.fillStyle = "#ffd34d"; hg.font = "900 100px Arial"; hg.textAlign = "center"; hg.textBaseline = "middle"; hg.fillText("H", 64, 70);
+      const ht = new THREE.CanvasTexture(hc); ht.encoding = THREE.sRGBEncoding;
+      const hm = new THREE.Mesh(new THREE.PlaneGeometry(5, 5).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: ht, transparent: true }));
+      hm.position.set(X, PD.roofY + 0.54, BZ); scene.add(hm);
+      PD.padZ = BZ;
+      // where units roll out: in front of each bay, nose to the street
+      PD.exits = [{ x: X - 10.5, z: PD.front + 7 }, { x: X + 10.5, z: PD.front + 7 }];
+    }
+    function updatePD(dt) {
+      const on = law.stars > 0, ph = Math.sin(simNow * 9) > 0;
+      PD.lamps.forEach((L, i) => L.m.color.setHex(L.c).multiplyScalar(on ? ((i % 2 === 0) === ph ? 2.6 : 0.25) : 0.4));
+      PD.flag.rotation.y = Math.sin(simNow * 1.7) * 0.25;
+    }
     const SPRAY_COLS = [0xb81d24, 0x1f4f9a, 0xe6e6e3, 0x16171b, 0xf2c12e, 0x2c8a5a, 0x6a2a8a, 0xd8641e, 0x8fa6b8];
 
     /* ---------------- BUSTED / WASTED ---------------- */
@@ -4388,7 +4451,7 @@ export default function DriftDistrict() {
       for (const v of vehicles.slice()) {
         if (v.kind !== "police" || v === car) continue;
         const d = Math.hypot(v.pos.x - focusPos.x, v.pos.z - focusPos.z);
-        const gone = d > 280 || ((law.stars === 0 || v.wreck || v.ai.deployed) && d > 70 && !inView(v.pos.x, v.pos.z, 200));
+        const gone = (d > 280 && (law.stars === 0 || v.wreck || v.ai.deployed)) || d > 700 || ((law.stars === 0 || v.wreck || v.ai.deployed) && d > 70 && !inView(v.pos.x, v.pos.z, 200));
         if (gone) { disposeVehicle(v); continue; }
         // light bar
         const on = law.stars > 0 && v.ai.active;
@@ -4413,6 +4476,7 @@ export default function DriftDistrict() {
         }
       }
       updateHeli(dt);
+      updatePD(dt);
       // respray garage
       law.sprayCD -= dt;
       RESPRAY.ring.material.opacity = 0.45 + 0.35 * Math.sin(simNow * 3);
@@ -5743,7 +5807,7 @@ export default function DriftDistrict() {
       const prnd = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
       kinds.forEach((kind, i) => {
         let bi, bj;
-        do { bi = Math.floor(prnd() * N); bj = Math.floor(prnd() * N); } while (zoneOf(bi, bj) === "garage" || zoneOf(bi, bj) === "racehq");
+        do { bi = Math.floor(prnd() * N); bj = Math.floor(prnd() * N); } while (zoneOf(bi, bj) === "garage" || zoneOf(bi, bj) === "racehq" || zoneOf(bi, bj) === "police");
         const k = Math.floor(prnd() * 4);
         const p = cornerPos(bi, bj, k, new THREE.Vector3());
         p.x += (k === 0 || k === 3 ? 1 : -1) * 6; // a few steps along the sidewalk from the corner
@@ -8771,7 +8835,7 @@ export default function DriftDistrict() {
     {
       const g = mmBg.getContext("2d");
       g.fillStyle = "#3a3d4f"; g.fillRect(0, 0, mmBg.width, mmBg.height);
-      const MMC = { park: "#4f7a45", donut: "#8a7560", slalom: "#8a7560", stunt: "#8f6f55",
+      const MMC = { police: "#3a4f8a", park: "#4f7a45", donut: "#8a7560", slalom: "#8a7560", stunt: "#8f6f55",
         industrial: "#5d5f66", suburb: "#6e7280", downtown: "#5d6275", midtown: "#646a7e", spire: "#5d6275" };
       for (let bi = 0; bi < N; bi++)
         for (let bj = 0; bj < N; bj++) {
@@ -8858,6 +8922,7 @@ export default function DriftDistrict() {
       dot(RACE.ring.x, RACE.ring.z, 7, "#ffffff", "#15151c"); label("RACE HQ", RACE.ring.x, RACE.ring.z, "#ffd34d");
       label("AYAN AUTOS", GARAGE.x, GARAGE.z, "#2ee6d0", 14);
       label("RESPRAY", bcen(9), bcen(7), "#ff4fd8", 14);
+      label("POLICE HQ", PD.x, PD.z, "#8fb4ff", 14);
       label("HELIPADS", HELIPADS[0].x, (HELIPADS[0].z + HELIPADS[1].z) / 2, "#ffd38a", 18);
       for (const pad of HELIPADS.slice(2)) { dot(pad.x, pad.z, 6, "#ffd38a", "#191430"); label("HELIPORT", pad.x, pad.z, "#ffd38a", 14); }
       for (const pk of pickups) if (pk.g.visible) dot(pk.pos.x, pk.pos.z, 3, hexCss(pk.col));
