@@ -13,6 +13,8 @@ import { camShake, repairVehicle, set_camShake } from "./10-damage-explosions.js
 import { flash, overlayT } from "./14-law-loop.js";
 import { pl, playerHurt } from "./18-combat-core.js";
 import { makeChute, paintChute, pickScheme } from "./chute-model.js";
+import { CANOPY } from "./handed.js";
+import { setPack } from "./chute-pack.js";
 
 // state owned by this file
 export let myChute, chuteFold;
@@ -97,7 +99,7 @@ export function updateAir(dt) {
     let dh = Math.atan2(dx, dz) - player.heading;
     while (dh > Math.PI) dh -= Math.PI * 2;
     while (dh < -Math.PI) dh += Math.PI * 2;
-    player.heading += dh * Math.min(1, (a.chute ? 2.5 : 4) * dt);
+    player.heading += dh * Math.min(1, (a.chute ? 2.5 * (pl.aimT > 0 ? CANOPY.steer : 1) : 4) * dt);   // one hand on the toggles steers gentler (14.6)
   }
   const above = player.pos.y - landHeightAt(player.pos.x, player.pos.z, player.pos.y);
   // SPACE pulls the cord (it also opens by itself if you leave it late)
@@ -216,7 +218,16 @@ export function poseAir(ch) {
     hipPivot(r, player.tilt, player.heading);
   }
 }
+// stage 14.6: the pack on your back: 1 packed (a parachute ready), 2 empty (canopy out, cut away, or folding after you
+// land), 0 none. player.chutePack = true keeps a packed one on you on the ground (for modes that hand parachutes out).
+export function chutePackState() {
+  const a = player.air;
+  if (session.mode !== "foot") return 0;
+  if (a) return a.chute || a.cut ? 2 : !a.noChute ? 1 : player.chutePack ? 1 : 0;
+  return chuteFold > 0 ? 2 : player.chutePack ? 1 : 0;
+}
 export function updateChute(dt) {
+  setPack(player.rig, chutePackState(), dt);
   if (player.air && player.air.chute) {
     // the wing fills from the middle out: it snaps long first, then spreads to its full span
     const k = Math.min(1, player.air.openT / 0.5), ks = Math.min(1, player.air.openT / 0.8);

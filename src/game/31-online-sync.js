@@ -5,7 +5,7 @@ import { camera, fastNow, hostFastReq, isGuest, net, netClockOff, online, remote
 import { rainOn, set_envBakeT, set_rainOn, set_tod, set_todErr, tod } from "./03-time-weather.js";
 import { buildEmergency, buildFromTraffic, buildHeli, buildOwnCar, car, disposeVehicle, vehicles } from "./04-vehicles.js";
 import { gaitAdvance, poseGait } from "./gait.js";
-import { aimGunHand, gripPoint, protract, supportHand } from "./gun-hold.js";
+import { aimGunHand, gripPoint, protract, supportHand, oneHandAim } from "./gun-hold.js";
 const _pAim = new THREE.Vector3(), _pGrip = new THREE.Vector3();
 import { bendKnees, boxDist, makeHuman, player, session, vehTop } from "./05-player.js";
 import { inMatch, wrestlePeer } from "./38-wrestling.js";
@@ -26,6 +26,8 @@ import { RACE, raceSkinTick, setFlats, setRaceSkin } from "./26-race-core.js";
 import { onTrackPos } from "./27-race-track.js";
 import { _seatW } from "./28-race-flow.js";
 import { clock } from "./36-main-loop.js";
+import { setPack } from "./chute-pack.js";
+import { canopyTurn, clampArc } from "./handed.js";
 
 // state owned by this file
 export let _shA, _shB, _peerA, _seen;
@@ -348,7 +350,18 @@ export function netTick(dt, now) {
           r.g.position.set(p.x, p.y, p.z); r.g.rotation.set(tl, p.h, 0, "YXZ"); hipPivot(r, tl, p.h);
           airLimbs(r, dv[0], dv[1], dv[2]);
         }
-        else { r.armL.rotation.set(-2.6, 0, -0.35); r.armR.rotation.set(-2.6, 0, 0.35); r.foreL.rotation.set(-0.7, 0, 0); r.foreR.rotation.set(-0.7, 0, 0); }
+        else {
+          r.armL.rotation.set(-2.6, 0, -0.35); r.armR.rotation.set(-2.6, 0, 0.35); r.foreL.rotation.set(-0.7, 0, 0); r.foreR.rotation.set(-0.7, 0, 0);
+          // stage 14.6: shooting under the canopy: one hand stays on its toggle, the gun arm swings round to the aim
+          const wq = WEAPONS[s.w] || WEAPONS[0];
+          if (s.a && s.ay != null && p.gun.children[0] && !wq.melee) {
+            const yaw = clampArc(s.ay), turn = canopyTurn(yaw);
+            r.hips.rotation.y = turn; r.headG.rotation.y = Math.max(-0.6, Math.min(0.6, (yaw - turn) * 0.5));
+            const h = p.h + yaw, cp = Math.cos(s.ap || 0);
+            _pAim.set(p.x + Math.sin(h) * 30 * cp, p.y + 1.42 + Math.sin(s.ap || 0) * 30, p.z + Math.cos(h) * 30 * cp);
+            oneHandAim(r, p.gun, wq, _pAim, 0, 1);
+          }
+        }
       }
       // shoulder to shoulder: don't walk through each other
       if (session.mode === "foot" && !s.wr && !inMatch()) {
@@ -356,6 +369,7 @@ export function netTick(dt, now) {
         if (d < 0.6 && d > 1e-4) { player.pos.x = p.x + (dx / d) * 0.6; player.pos.z = p.z + (dz / d) * 0.6; }
       }
     }
+    setPack(r, r.g.visible ? s.pk || 0 : 0, dt);   // stage 14.6: their parachute pack
     if (s.ai === 2 && r.g.visible) {
       if (!p.chute) p.chute = makeChute(s.cs ?? 3);
       paintChute(p.chute, s.cs ?? 3);

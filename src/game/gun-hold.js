@@ -101,3 +101,20 @@ export function supportHand(r, target, wt) {
   _pl.set(1, 0, 0).transformDirection(r.hips.matrixWorld).multiplyScalar(0.7).add(DOWN).normalize();
   reachArm(r.armR, r.foreR, target, _pl, wt);
 }
+// stage 14.6: a one-handed gun held out on its own (under a canopy, the other hand busy): the arm points from its own
+// shoulder along the aim, nearly straight, elbow down and out; recoil drives the hand back and the muzzle up
+const _osh = new THREE.Vector3();
+export function oneHandAim(r, gun, w, aimAt, kick, wt) {
+  if (wt <= 0.001) return;
+  const H = HAND[w.id] || HAND.pistol;
+  r.armL.updateWorldMatrix(true, false);
+  r.armL.getWorldPosition(_osh);
+  _ad.copy(aimAt).sub(_osh).normalize();
+  _gh.copy(_osh).addScaledVector(_ad, 0.5 - kick * H[3] * 0.8);
+  _gh.y += kick * 0.03;
+  _sx.set(1, 0, 0).transformDirection(r.hips.matrixWorld);
+  _pl.copy(_sx).multiplyScalar(-0.6).add(DOWN).normalize();
+  reachArm(r.armL, r.foreL, _gh, _pl, wt);
+  wristAim(gun, aimAt, wt, 1.2);
+  gun.rotateX(-(w.flip || 0.4) * kick * wt);
+}

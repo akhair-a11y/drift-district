@@ -9,7 +9,7 @@ import { ATK, knockPed, peds } from "./08-peds.js";
 import { camShake, damageVehicle, explodeVehicle, set_camShake } from "./10-damage-explosions.js";
 import { law } from "./11-wanted.js";
 import { flash, overlayT } from "./14-law-loop.js";
-import { knockPlayer } from "./16-onfoot-falls.js";
+import { knockPlayer, chutePackState } from "./16-onfoot-falls.js";
 import { climbNet } from "./climb.js";
 import { inStyle } from "./17-garage-style.js";
 import { addTracer, curW, gunMat, hitPed, muzzleFlash, pl, playerHurt, woodMat } from "./18-combat-core.js";
@@ -236,6 +236,9 @@ export function sendState() {
     rk: pl.react > 0.05 ? pl.reactKind : 0, sp2: pl.sprint ? 1 : 0, rl: pl.reloadT > 0 ? 1 : 0,
   };
   if (player.air && player.air.chute) m.cs = player.air.cs | 0;   // the parachute's colours
+  // stage 14.6: the pack on my back, and where my gun arm points while I shoot under the canopy
+  const pk = chutePackState(); if (pk) m.pk = pk;
+  if (m.a && player.air && player.air.chute) { m.ay = r2(pl.aimYaw || 0); m.ap = r2(pl.aimPitch || 0); }
   // my look every couple of seconds (and whenever it changes)
   net.lookT = (net.lookT || 0) - 1 / 12;
   const L = ui.lookRef.current;
