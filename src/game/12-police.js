@@ -1,0 +1,174 @@
+    /* =====================================================================
+       POLICE — black-and-whites using the same car physics as you, driving
+       the road grid until they have eyes on you, then pursuing and ramming.
+       Officers bail out to chase on foot and bust you.
+       ===================================================================== */
+    const whiteDoorMat = new THREE.MeshStandardMaterial({ color: 0xeceff2, metalness: 0.5, roughness: 0.3 });
+    function buildPolice() {
+      const type = TTYPES[0];
+      const v = buildFromTraffic(type, 0x15171c);
+      v.kind = "police";
+      v.spec = v.baseSpec = HANDLING.police;
+      v.name = "Police Cruiser";
+      for (const d of v.doors) d.pivot.children[0].material = whiteDoorMat;
+      const u = type.up, y = u[3] + u[1] / 2 + 0.07;
+      vBox(v, 1.25, 0.1, 0.32, darkTrim, 0, y - 0.02, u[4]);
+      v.lbR = new THREE.MeshBasicMaterial({ color: 0xff2030 });
+      v.lbB = new THREE.MeshBasicMaterial({ color: 0x2060ff });
+      for (const [mat, x] of [[v.lbR, -0.34], [v.lbB, 0.34]]) {
+        const g = new THREE.BoxGeometry(0.5, 0.12, 0.28);
+        v.geoms.push(g);
+        const m = new THREE.Mesh(g, mat);
+        m.position.set(x, y + 0.06, u[4]);
+        v.body.add(m);
+      }
+      v.ai = { active: true, wp: null, prev: null, stuckT: 0, revT: 0, revSteer: 1, los: false, losT: 0, deployed: false, phase: Math.random() * 6 };
+      return v;
+    }
+    function spawnPolice() {   // every unit rolls out of a bay at police HQ
+      const ex = PD.exits.slice().sort(() => Math.random() - 0.5);
+      for (const e of ex) {
+        if (vehicles.some((o) => Math.hypot(o.pos.x - e.x, o.pos.z - e.z) < 6)) continue;
+        if (session.mode === "foot" && Math.hypot(player.pos.x - e.x, player.pos.z - e.z) < 4) continue;
+        const v = buildPolice();
+        v.pos.set(e.x, 0, e.z);
+        v.heading = Math.PI;   // out of the bay toward the street
+        v.vel.set(0, 0, -8);
+        v.group.position.copy(v.pos); v.group.rotation.y = v.heading;
+        return v;
+      }
+      return null;
+    }
+    const clampI = (i) => THREE.MathUtils.clamp(i, 0, N);
+    function planNext(v, tgt) {
+      const ai = v.ai;
+      const fi = (v.pos.x - roadPos[0]) / CELL, fj = (v.pos.z - roadPos[0]) / CELL;
+      const ri = clampI(Math.round(fi)), rj = clampI(Math.round(fj));
+      const onX = Math.abs(v.pos.z - roadPos[rj]) < ROAD / 2 + 1.5;   // on a road running along x
+      const onZ = Math.abs(v.pos.x - roadPos[ri]) < ROAD / 2 + 1.5;   // on a road running along z
+      let cands;
+      if (onX && onZ) cands = [[ri + 1, rj], [ri - 1, rj], [ri, rj + 1], [ri, rj - 1]];
+      else if (onZ) cands = [[ri, Math.floor(fj)], [ri, Math.ceil(fj)]];
+      else if (onX) cands = [[Math.floor(fi), rj], [Math.ceil(fi), rj]];
+      else cands = [[ri, rj]];
+      const ti = clampI(Math.round((tgt.x - roadPos[0]) / CELL)), tj = clampI(Math.round((tgt.z - roadPos[0]) / CELL));
+      const fx = Math.sin(v.heading), fz = Math.cos(v.heading);
+      let best = null, bs = 1e9;
+      for (const [ci, cj] of cands) {
+        if (ci < 0 || ci > N || cj < 0 || cj > N) continue;
+        const cx = roadPos[ci], cz = roadPos[cj];
+        let sc = (Math.abs(ci - ti) + Math.abs(cj - tj)) * CELL;
+        if ((cx - v.pos.x) * fx + (cz - v.pos.z) * fz < 0) sc += 30;   // prefer not to U-turn
+        if (ai.prev && ai.prev[0] === ci && ai.prev[1] === cj) sc += 60;
+        sc += Math.random() * 6;
+        if (sc < bs) { bs = sc; best = [ci, cj]; }
+      }
+      if (!best) best = [ri, rj];
+      ai.prev = ai.cur || null;
+      ai.cur = best;
+      ai.wp = { x: roadPos[best[0]], z: roadPos[best[1]] };
+    }
+    const _pin = { f: false, b: false, hb: false, steer: 0 };
+    function policeInput(v, dt) {
+      const ai = v.ai;
+      const onFoot = session.mode === "foot";
+      const tgt = onFoot ? player.pos : car.pos;
+      const tv = onFoot ? player.vel : car.vel;
+      const dx = tgt.x - v.pos.x, dz = tgt.z - v.pos.z, dist = Math.hypot(dx, dz);
+      ai.losT -= dt;
+      if (ai.losT <= 0) { ai.losT = 0.25; ai.los = dist < 80 && hasLOS(v.pos, tgt); }
+      _pin.f = false; _pin.b = false; _pin.hb = false; _pin.steer = 0;
+      if (ai.deployed) { _pin.b = true; return _pin; }          // officers are out: parked
+      if (ai.revT > 0) {                                          // backing out of a jam
+        ai.revT -= dt;
+        _pin.b = true; _pin.steer = -ai.revSteer;
+        return _pin;
+      }
+      let tx, tz;
+      const direct = dist < 45 && ai.los;
+      if (direct) {
+        const lead = Math.min(1.2, dist / 18);
+        tx = tgt.x + tv.x * lead; tz = tgt.z + tv.z * lead;
+      } else {
+        if (!ai.wp || Math.hypot(ai.wp.x - v.pos.x, ai.wp.z - v.pos.z) < 9) planNext(v, tgt);
+        tx = ai.wp.x; tz = ai.wp.z;
+      }
+      let e = Math.atan2(tx - v.pos.x, tz - v.pos.z) - v.heading;
+      while (e > Math.PI) e -= Math.PI * 2;
+      while (e < -Math.PI) e += Math.PI * 2;
+      const vF = v.vel.x * Math.sin(v.heading) + v.vel.z * Math.cos(v.heading);
+      const spd = Math.abs(vF);
+      // stuck (nose in a wall, wedged on a car): reverse out with opposite lock
+      if (spd < 1.0) ai.stuckT += dt; else ai.stuckT = Math.max(0, ai.stuckT - dt * 2);
+      if (ai.stuckT > 1.6) { ai.revT = 1.2; ai.revSteer = Math.sign(e) || 1; ai.stuckT = 0; ai.wp = null; }
+      _pin.steer = THREE.MathUtils.clamp(e * 2.4, -1, 1);
+      let tgtSpd = direct ? (dist < 14 ? Math.max(tv.length() + 3, 7) : 33) : dist > 120 ? 34 : 27;   // flat out across town
+      tgtSpd *= 1 - Math.min(0.75, Math.abs(e) / 1.6);
+      const stopD = law.stars >= 2 ? 14 : 6;
+      if (onFoot && dist < stopD + 10) tgtSpd = Math.min(tgtSpd, Math.max(0, dist - stopD) * 0.9);   // pull up near you
+      if (law.stars === 0) tgtSpd = Math.min(tgtSpd, 12);
+      _pin.f = vF < tgtSpd;
+      _pin.b = vF > tgtSpd + 3;
+      _pin.hb = Math.abs(e) > 0.9 && spd > 13;
+      return _pin;
+    }
+    const COP_LOOK = { top: 0x1c2a4a, bot: 0x1a2236 };
+    function deployOfficers(v) {
+      v.ai.deployed = true;
+      for (const di of [0, Math.min(2, v.doors.length - 1)]) {
+        let best = null, bd = -1;
+        for (const p of peds) {
+          if (p.seat > 0 || p.cop || p.state === "down" || p.state === "getup") continue;
+          const d = p.pos.distanceToSquared(focusPos);
+          if (d > bd) { bd = d; best = p; }
+        }
+        if (!best) return;
+        const d = v.doors[di];
+        d.target = 1;
+        setTimeout(() => { d.target = 0; }, 1600);
+        vLocalToWorld(v, d.side * (v.halfW + 0.9), d.hingeZ - 0.45, best.pos);
+        best.pos.y = 0;
+        best.cop = true; best.state = "cop"; best.bustT = 0; best.tilt = 0; best.lift = 0;
+        best.hp = 110; best.armed = true; best.ko = false; best.cool = rr2(1.2, 2.2); best.copT = 0; best.angry = false;
+        best.heading = v.heading;
+        best.walkSpd = 1.4;
+        const col = (m, i, hex) => m.setColorAt(i, _wc.setHex(hex));
+        col(pdTorso, best.idx, COP_LOOK.top); col(pdPelvis, best.idx, COP_LOOK.bot);
+        col(pdArm, best.idx * 2, COP_LOOK.top); col(pdArm, best.idx * 2 + 1, COP_LOOK.top);
+        col(pdLeg, best.idx * 2, COP_LOOK.bot); col(pdLeg, best.idx * 2 + 1, COP_LOOK.bot);
+        col(pdHair, best.idx, 0x111522);
+        for (const m of [pdTorso, pdPelvis, pdArm, pdLeg, pdHair]) if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      }
+    }
+    // an officer on foot: run at you (or your driver's door) and cuff you
+    function updateCop(p, dt) {
+      if (law.stars === 0) { p.cop = false; rejoinWalk(p); return 0; }
+      const onFoot = session.mode === "foot";
+      if (onFoot) cV.copy(player.pos);
+      else vLocalToWorld(car, car.doors[0].side * (car.halfW + 0.7), car.doors[0].hingeZ - 0.45, cV);
+      const dx = cV.x - p.pos.x, dz = cV.z - p.pos.z, d = Math.hypot(dx, dz);
+      // two stars and up: close to firing range and open fire (cuff you if you're on the floor)
+      p.copT = (p.copT || 0) + dt;
+      // they shout and close in first; guns come out at 3 stars, or once you've attacked an officer
+      const shooting = (law.stars >= 3 || p.angry) && p.copT > 3.5 && !(onFoot && player.down > 0 && d < 4);
+      let spd;
+      if (shooting) {
+        if (!p.standoff) p.standoff = rr2(15, 22);   // they hold back and shoot from cover distance; walk up to them and they hold their ground
+        spd = d > p.standoff ? 4.6 : 0;
+        copShoot(p, d, dt);
+      } else spd = d < 1.2 ? 0 : 5.1;
+      if (d > 0.01) {
+        if (spd > 0) {
+          p.pos.x += (dx / d) * Math.min(spd * dt, d);
+          p.pos.z += (dz / d) * Math.min(spd * dt, d);
+        }
+        turnToward(p, dx, dz, 12, dt);
+      }
+      const canCuff = onFoot ? player.vel.length() < 4.5 && !player.air : car.vel.length() < 1.2 && session.mode === "drive" && !(car.isHeli && car.airborne);
+      if (!shooting && d < 1.4 && canCuff) {
+        p.bustT += dt;
+        if (p.bustT > 1.1) busted();
+      } else p.bustT = Math.max(0, p.bustT - dt);
+      return spd;
+    }
+

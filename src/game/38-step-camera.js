@@ -1,0 +1,191 @@
+      /* --- key light follows you for tight shadows --- */
+      const focusP = session.mode === "foot" ? player.pos : car.pos;
+      placeSun(focusP);
+      const carVF = car.vel.x * Math.sin(car.heading) + car.vel.z * Math.cos(car.heading);
+
+      /* --- cameras (focus = player on foot, car otherwise; a passenger watches the car they're in) --- */
+      if (riding) { const rp = net.peers.get(riding.id); if (rp && rp.veh) { carSwap = car; car = rp.veh; } }
+      const onFoot = session.mode === "foot" && !carSwap;
+      const fpos = onFoot ? player.pos : car.pos;
+      const fvel = onFoot ? player.vel : car.vel;
+      // on foot the camera keeps its own yaw while you aim (no feedback spin), panning at screen edges
+      const ml = mouseLook();
+      if (!onFoot && ml && performance.now() / 1000 - lastMouseLook > 1.3 && !(car.racing && mouse.r)) {   // let go of the mouse: ease back behind the car
+        carCamOff *= Math.exp(-2.2 * dt);
+        camPitch += (0.05 - camPitch) * Math.min(1, 1.5 * dt);
+      }
+      while (carCamOff > Math.PI) carCamOff -= Math.PI * 2;
+      while (carCamOff < -Math.PI) carCamOff += Math.PI * 2;
+      if (!onFoot) { if (!ml) carCamOff = 0; camYaw = car.heading + carCamOff; }
+      if (onFoot && !ml) {
+        if (pl.lock || pl.atk || pl.lockFace) {   // locked on: swing the camera round behind you, toward the target
+          let dy = player.heading - camYaw;
+          while (dy > Math.PI) dy -= Math.PI * 2;
+          while (dy < -Math.PI) dy += Math.PI * 2;
+          camYaw += dy * Math.min(1, 3.5 * dt);
+        } else if (pl.aimT > 0 || mouse.r) {
+          const ex = mouse.in ? mouse.x / mount.clientWidth - 0.5 : 0;
+          if (Math.abs(ex) > 0.3) camYaw -= Math.sign(ex) * (Math.abs(ex) - 0.3) * 6 * dt;
+        } else {
+          let dy = player.heading - camYaw;
+          while (dy > Math.PI) dy -= Math.PI * 2;
+          while (dy < -Math.PI) dy += Math.PI * 2;
+          camYaw += dy * Math.min(1, 6 * dt);
+        }
+      }
+      const fhead = (onFoot ? camYaw : car.heading + carCamOff) + (lookBack ? Math.PI : 0);
+      fwd.set(Math.sin(fhead), 0, Math.cos(fhead));
+      const speed01 = THREE.MathUtils.clamp(fvel.length() / 40, 0, 1);
+      const fxK = cfgRef.current.speedFx ? 1 : 0;
+      let dPos = tmpV, dLook = tmpV2, fovT = 64, posK = 4.2, lookK = 9;
+      if (modeIdx === 0) {
+        // chase: swing slightly toward velocity direction so drifts read
+        const back = fwd.clone();
+        if (!onFoot && car.vel.length() > 5 && carVF > 2) {
+          back.lerp(car.vel.clone().normalize(), 0.3).normalize();
+        }
+        // fighting / aiming on foot: pull in over the right shoulder so you can see who you're fighting
+        const want = onFoot && (pl.lock || pl.atk || pl.block || pl.lockFace || pl.aimT > 0 || (pl.guardT > 0 && curW().melee)) ? 1 : 0;
+        combatCam += (want - combatCam) * Math.min(1, 4 * dt);
+        const cc = onFoot ? combatCam : 0;
+        const ft = !onFoot ? null : pl.lock ? pl.lock.pos : pl.atk && pl.atk.target ? pl.atk.target.pos : pl.faceTgt ? pl.faceTgt.pos : null;
+        const near = ft ? THREE.MathUtils.clamp(1 - (Math.hypot(ft.x - fpos.x, ft.z - fpos.z) - 1.5) / 6, 0, 1) : 0;   // close fights get a wider angle
+        const sh = (0.9 + 0.6 * near) * cc;
+        const dk = [0.68, 1, 1.42][Math.min(2, camDist)];   // V: near / medium / far
+        dPos.copy(fpos).addScaledVector(back, onFoot ? (-4.6 + (1.1 - 0.4 * near) * cc) * dk : -car.spec.camD * dk);
+        dPos.x += -fwd.z * sh; dPos.z += fwd.x * sh;
+        dPos.y = fpos.y + (onFoot ? (2.2 - 0.3 * cc) * (0.72 + 0.28 * dk) : car.spec.camH * (0.78 + 0.22 * dk));
+        dLook.copy(fpos).addScaledVector(fwd, onFoot ? 1.6 + 2.4 * cc : 3.2);
+        if (ft && near > 0) {   // frame both of you: aim between you and your opponent
+          const k = near * cc * 0.8;
+          dLook.x += ((fpos.x + ft.x) / 2 - dLook.x) * k; dLook.z += ((fpos.z + ft.z) / 2 - dLook.z) * k;
+        }
+        dLook.x += -fwd.z * 0.3 * cc; dLook.z += fwd.x * 0.3 * cc;
+        dLook.y = fpos.y + (onFoot ? 1.35 - 0.1 * cc : 1.1);
+        fovT = onFoot ? 55 + (pl.sprint ? 6 * fxK : 0) : 60 + fxK * (9 * speed01 + (car.boosting ? 11 : 0));
+        posK = 4.2; lookK = 9;
+      } else if (modeIdx === 1) {   // first person: look where the mouse points (up / down too)
+        dPos.copy(fpos).addScaledVector(fwd, onFoot ? 0.16 : car.doors[0].hingeZ - 0.4);
+        dPos.y = fpos.y + (onFoot ? 1.64 : car.spec.seatY + 1.32);
+        const pc = ml ? camPitch : 0.05;
+        dLook.copy(dPos).addScaledVector(fwd, 14 * Math.cos(pc));
+        dLook.y = dPos.y - Math.sin(pc) * 14 - (onFoot ? 0 : 0.3);
+        fovT = onFoot ? 68 : 72 + fxK * 10 * speed01;
+        posK = 17; lookK = 17;
+      } else {
+        orbitAng += dt * 0.22;
+        const rad = onFoot ? 6.5 : (11.5 * car.halfL) / 2.1;
+        dPos.set(
+          fpos.x + Math.cos(orbitAng) * rad,
+          fpos.y + (onFoot ? 3.0 : 4.8) + Math.sin(now * 0.4) * 0.8,
+          fpos.z + Math.sin(orbitAng) * rad
+        );
+        dLook.copy(fpos);
+        dLook.y += onFoot ? 1.2 : 0.9;
+        fovT = 50;
+        posK = 2.4; lookK = 5;
+      }
+      if (onFoot && pl.recoilCam > 0.002) { dLook.y += pl.recoilCam; dLook.x += -fwd.z * pl.recoilSide; dLook.z += fwd.x * pl.recoilSide; }
+      if (scoped) {   // sniper scope: eye to the glass, zoomed, a little natural sway
+        const pc = ml ? camPitch : 0.02;
+        dPos.copy(fpos).addScaledVector(fwd, 0.25); dPos.y = fpos.y + 1.6;
+        dLook.copy(dPos).addScaledVector(fwd, 40 * Math.cos(pc)); dLook.y = dPos.y - Math.sin(pc) * 40;
+        dLook.x += Math.sin(simNow * 0.9) * 0.05; dLook.y += Math.sin(simNow * 1.3) * 0.04;
+        fovT = scopeFov; posK = 30; lookK = 30;
+      } else if (onFoot && mouse.r && !curW().melee && overlayT <= 0 && modeIdx !== 1 && !player.air) {   // aim down the sights: over the gun shoulder, zoomed, free pitch
+        const pc = ml ? camPitch : 0.04, cp = Math.cos(pc), spc = Math.sin(pc);
+        const ax = Math.sin(fhead) * cp, ay = -spc, az = Math.cos(fhead) * cp;
+        const sx = -Math.cos(fhead) * 0.62, sz = Math.sin(fhead) * 0.62;   // right shoulder
+        const px = fpos.x + sx, py = fpos.y + 1.58, pz = fpos.z + sz;
+        dPos.set(px - ax * 2.1, py - ay * 2.1 + 0.08, pz - az * 2.1);
+        dLook.set(px + ax * 25, py + ay * 25, pz + az * 25);
+        fovT = curW().long ? 38 : 44; posK = 22; lookK = 26;
+      }
+      if (onFoot && player.air && modeIdx === 0) {   // skydiving: pull back and up so the canopy doesn't fill the screen
+        const ch = player.air.chute;
+        dPos.copy(fpos).addScaledVector(fwd, ch ? -9 : -6.5);
+        dPos.y = fpos.y + (ch ? 5.2 : 3.2);
+        dLook.copy(fpos).addScaledVector(fwd, 3); dLook.y = fpos.y + (ch ? 1.6 : 0.4);
+        fovT = 62; posK = 6; lookK = 10;
+      }
+      const adsOn = onFoot && mouse.r && !curW().melee && overlayT <= 0 && modeIdx !== 1 && !player.air;
+      if (adsOn && !adsWas) adsSince = performance.now() / 1000;
+      adsWas = adsOn;
+      if (ml && modeIdx === 0 && session.mode !== "garage" && !scoped && !adsOn) {   // mouse pitch: raise / lower the camera around you
+        const dist = (onFoot ? 4.2 : car.spec.camD) * [0.68, 1, 1.42][Math.min(2, camDist)];
+        const pc = camPitch, piv = fpos.y + (onFoot ? 1.5 : car.spec.camH * 0.55);
+        _orb.set(dPos.x - fpos.x, 0, dPos.z - fpos.z);
+        const hl = _orb.length() || dist; _orb.multiplyScalar(1 / hl);
+        const base = Math.atan2(dPos.y - piv, hl), R = Math.hypot(hl, dPos.y - piv);
+        const an = THREE.MathUtils.clamp(base + pc, -0.45, 1.4), D = Math.max(R, dist * 0.85);
+        dPos.set(fpos.x + _orb.x * D * Math.cos(an), piv + D * Math.sin(an), fpos.z + _orb.z * D * Math.cos(an));
+        if (dPos.y < fpos.y + 0.35) dPos.y = fpos.y + 0.35;   // looking up: the camera sits low, near the ground
+        dLook.set(fpos.x - _orb.x * 3, piv - 0.1 + (pc < 0 ? -pc * 9 : -pc * 1.2), fpos.z - _orb.z * 3);
+        posK = Math.max(posK, onFoot ? 11 : 6.5); lookK = Math.max(lookK, 16);
+      }
+      if (session.mode === "garage") {   // showroom turntable while you shop
+        orbitAng += dt * 0.3;
+        dPos.set(fpos.x + Math.cos(orbitAng) * 7.2, fpos.y + 2.3, fpos.z + Math.sin(orbitAng) * 7.2);
+        dLook.copy(fpos); dLook.y += 0.7;
+        fovT = 46; posK = 3; lookK = 5;
+      }
+      if (!onFoot && car.racing && modeIdx === 0 && !raceCam) {   // racing cam
+        const sp = Math.max(0, carVF), vd = car.vel.length() > 4 ? _rvd.copy(car.vel).setY(0).normalize() : _rvd.copy(fwd);
+        const bk = _rbk.copy(fwd).lerp(vd, 0.35).normalize();
+        const dk = [0.8, 1, 1.3][Math.min(2, camDist)];
+        dPos.copy(fpos).addScaledVector(bk, -(6.2 + sp * 0.03) * dk);
+        dPos.y = fpos.y + (1.75 + sp * 0.006) * (0.85 + 0.15 * dk) + (ml ? camPitch * 5 : 0);
+        dLook.copy(fpos).addScaledVector(bk, 5 + sp * 0.09); dLook.y = fpos.y + 0.95;
+        fovT = Math.min(96, 60 + sp * 0.3 + (car.boosting ? 9 : 0)) - (mouse.r ? 12 : 0);
+        if (mouse.r) { dPos.y -= 0.35; dLook.copy(fpos).addScaledVector(fwd, 30); dLook.y = fpos.y + 0.8; }
+        posK = 9; lookK = 12;
+      }
+      if (raceCam) {   // lap of honour: slow orbit around the winner
+        const wp = raceWinnerPos();
+        raceCam.ang += dt * 0.55;
+        dPos.set(wp.x + Math.sin(raceCam.ang) * 8.5, wp.y + 3.2, wp.z + Math.cos(raceCam.ang) * 8.5);
+        dLook.set(wp.x, wp.y + 1, wp.z);
+        fovT = 52; posK = 3.5; lookK = 6;
+      }
+      // smooth blend on mode switch: stiffness ramps up over ~0.9s
+      const bs = THREE.MathUtils.clamp(
+        (performance.now() / 1000 - blendStart) / 0.9, 0, 1
+      );
+      const ease = bs * bs * (3 - 2 * bs);
+      const kP = THREE.MathUtils.lerp(2.2, posK, ease);
+      const kL = THREE.MathUtils.lerp(3.0, lookK, ease);
+      camState.pos.lerp(dPos, 1 - Math.exp(-kP * dt));
+      camState.look.lerp(dLook, 1 - Math.exp(-kL * dt));
+      if (session.mode !== "garage" && !raceCam && (lookBack !== lookBackWas || scoped || modeIdx === 1 || (adsOn && performance.now() / 1000 - adsSince > 0.18))) { camState.pos.copy(dPos); camState.look.copy(dLook); }   // look-back flips instantly
+      lookBackWas = lookBack;
+      if (camState.pos.y < 0.5) camState.pos.y = 0.5;
+      if (session.mode !== "garage" && modeIdx !== 1 && !scoped && !raceCam) {
+        const hx = fpos.x, hy = fpos.y + 1.5, hz = fpos.z;
+        for (let t = 0.12; t <= 1.0001; t += 0.08) {
+          const x = hx + (camState.pos.x - hx) * t, y = hy + (camState.pos.y - hy) * t, z = hz + (camState.pos.z - hz) * t;
+          if (nearColliders(x, z, 0.4).some((c) => x > c.x0 - 0.25 && x < c.x1 + 0.25 && z > c.z0 - 0.25 && z < c.z1 + 0.25 && c.h > y && c.h > 2)) {
+            const k = Math.max(0.08, t - 0.1);
+            camState.pos.set(hx + (camState.pos.x - hx) * k, hy + (camState.pos.y - hy) * k, hz + (camState.pos.z - hz) * k);
+            break;
+          }
+        }
+      }
+      camState.fov += (fovT - camState.fov) * (1 - Math.exp(-6 * dt));
+      camera.position.copy(camState.pos);
+      if (camShake > 0.002) {
+        const sk = cfgRef.current.shake ? camShake : 0;
+        camera.position.x += (Math.random() - 0.5) * sk * 0.5;
+        camera.position.y += (Math.random() - 0.5) * sk * 0.35;
+        camShake *= Math.exp(-4 * dt);
+      }
+      camera.lookAt(camState.look);
+      skyDome.position.copy(camera.position);
+      mountains.position.set(camera.position.x, 0, camera.position.z);
+      camera.fov = scoped ? camState.fov : camState.fov + cfgRef.current.fov;
+      camera.updateProjectionMatrix();
+      // first person / scope: hide your own head (and your whole body behind the scope)
+      player.rig.headG.visible = !(onFoot && (modeIdx === 1 || scoped) && !raceCam);
+      player.rig.hips.visible = !(onFoot && scoped);
+      if (scopeRef.current) scopeRef.current.style.display = scoped ? "block" : "none";
+      if (freeCam.on) updateFreeCam(dt);
+

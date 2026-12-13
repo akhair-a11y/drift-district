@@ -1,0 +1,487 @@
+    /* =====================================================================
+       TRAFFIC — instanced cars on the road grid, lanes + bezier turns,
+       obeying signals, braking for obstacles, crashing into free physics.
+       Population is recycled around the player (GTA-style ambient spawn).
+       ===================================================================== */
+    const DIRV = [[0, 1], [1, 0], [0, -1], [-1, 0]];
+    const DIRH = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
+    const LANE = 2.6, STOPD = ROAD / 2 + 3.4;
+    const inGrid = (i) => i >= 0 && i <= N;
+    const laneX = (d) => -Math.cos(DIRH[d]) * LANE;   // driver's right side
+    const laneZ = (d) => Math.sin(DIRH[d]) * LANE;
+    const TCOLS = [0xe6e6e3, 0xe6e6e3, 0x16171b, 0x16171b, 0xa7abb2, 0x5a5f68,
+      0x9e1c22, 0x1f3d7a, 0x234c3a, 0xbfae92, 0x6a2a4a, 0x2c6f8a];
+    // body [w,h,l,y], up [w,h,l,y,z]; glass = extra dark-glass boxes; wx/wz override axle placement
+    const TTYPES = [
+      { name: "sedan", body: [1.84, 0.55, 4.2, 0.56], up: [1.58, 0.5, 2.0, 1.07, -0.2], wr: 0.36, half: 1.2, mass: 1.0, weight: 0.35 },
+      { name: "suv", body: [1.96, 0.78, 4.6, 0.68], up: [1.82, 0.66, 2.7, 1.38, -0.45], wr: 0.42, half: 1.35, mass: 1.35, weight: 0.16 },
+      { name: "truck", body: [2.1, 0.72, 5.6, 0.62], up: [2.14, 1.9, 3.6, 1.95, -0.95], wr: 0.44, half: 1.8, mass: 2.3, weight: 0.07, box: true,
+        glass: [[2.04, 0.5, 0.9, 1.9, 1.85], [1.8, 0.55, 0.05, 1.9, 2.56]] },
+      { name: "taxi", body: [1.84, 0.55, 4.2, 0.56], up: [1.58, 0.5, 2.0, 1.07, -0.2], wr: 0.36, half: 1.2, mass: 1.0, weight: 0.09, taxi: true },
+      { name: "super", body: [1.98, 0.42, 4.45, 0.5], up: [1.5, 0.36, 1.75, 0.89, -0.4], wr: 0.36, half: 1.25, mass: 0.95, weight: 0.05,
+        cols: [0xd81b1b, 0xffc400, 0xff6a00, 0x7cff3a, 0xf4f4f4, 0x1a1a1a, 0x00b4ff, 0xff3fd2] },
+      { name: "van", body: [1.96, 0.85, 4.9, 0.72], up: [1.92, 0.95, 3.7, 1.62, -0.55], upPaint: true, wr: 0.4, half: 1.45, mass: 1.6, weight: 0.1,
+        glass: [[1.97, 0.42, 2.85, 1.74, -0.72]] },
+      { name: "bus", body: [2.5, 0.95, 11, 0.78], up: [2.5, 1.75, 11, 2.13, 0], upPaint: true, wr: 0.5, half: 4.6, mass: 4.5, weight: 0.05,
+        glass: [[2.53, 0.75, 9.4, 2.25, -0.4], [2.3, 0.95, 0.05, 2.1, 5.51]], cols: [0xf2b531, 0xd9452b, 0x2a7bd4, 0xeaeaea], lampX: 0.95, wz: 3.6 },
+      { name: "bike", body: [0.34, 0.42, 1.95, 0.62], up: [0.44, 0.62, 0.32, 1.3, -0.12], wr: 0.34, half: 0.7, mass: 0.35, weight: 0.13,
+        bike: true, wx: 0, wz: 0.68, lampX: 0, glass: [[0.42, 0.42, 0.62, 0.92, -0.02]] },
+    ];
+    for (const ty of TTYPES) ty.rad = ty.body[0] / 2 + 0.03;
+    const JACKETS = [0x1a1a1f, 0x3a2a20, 0x2a3550, 0x5a1a1a, 0x2a2a2a];
+    const HELMETS = [0xe8e8e8, 0xd81b1b, 0x1a1a1a, 0xffc400, 0x2a7bd4, 0x7cff3a];
+    function pickType() {
+      let r = Math.random();
+      for (const t of TTYPES) { if ((r -= t.weight) <= 0) return t; }
+      return TTYPES[0];
+    }
+    const TRAFFIC = 24;
+    const traffic = [];
+    const tWinMatS = new THREE.MeshStandardMaterial({ color: 0x0a111d, metalness: 0.85, roughness: 0.05, transparent: true, opacity: 0.84, depthWrite: false, envMapIntensity: 1.3 });
+    const tGlassMatV = new THREE.MeshStandardMaterial({ color: 0x10151f, metalness: 0.85, roughness: 0.12, envMapIntensity: 1.1 });
+    const tBody = new THREE.InstancedMesh(unitBox, new THREE.MeshStandardMaterial({
+      color: 0xffffff, metalness: 0.6, roughness: 0.3, envMapIntensity: 0.9,
+    }), TRAFFIC);
+    const tUp = new THREE.InstancedMesh(unitBox, new THREE.MeshStandardMaterial({
+      color: 0xffffff, metalness: 0.5, roughness: 0.22, envMapIntensity: 1.0,
+    }), TRAFFIC);
+    const tWheelGeo = tyreLathe(0.5, 1);
+    const tWheel = new THREE.InstancedMesh(tWheelGeo,
+      new THREE.MeshStandardMaterial({ color: 0x141518, roughness: 0.85 }), TRAFFIC * 4);
+    const tHead = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.36, 0.14),
+      new THREE.MeshBasicMaterial({ color: 0xfff1c9 }), TRAFFIC * 2);
+    const tTail = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.4, 0.13),
+      new THREE.MeshBasicMaterial({ color: 0xffffff }), TRAFFIC * 2);
+    const tSign = new THREE.InstancedMesh(unitBox,
+      new THREE.MeshBasicMaterial({ color: 0xffe9a0 }), TRAFFIC);   // taxi roof sign
+    const tCab = new THREE.InstancedMesh(unitBox, tBody.material, TRAFFIC);   // truck cabs
+    const tBeam = new THREE.InstancedMesh(coneGeo, new THREE.MeshBasicMaterial({
+      color: 0xffd9a0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending,
+      depthWrite: false, side: THREE.DoubleSide,
+    }), TRAFFIC);                                                            // night headlight beams
+    const SEE_THRU = { sedan: 1, suv: 1, taxi: 1, super: 1 };
+    // shaped bodies for the common types (one instanced set per shape; index = traffic slot)
+    const tPaintMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, metalness: 0.55, roughness: 0.34, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.1 });
+    const tTrimMat = new THREE.MeshStandardMaterial({ color: 0x15171d, metalness: 0.4, roughness: 0.5 });
+    const TSHAPE = {};
+    for (const key of ["sedan", "suv", "super", "van"]) {
+      const ty = TTYPES.find((t) => t.name === key);
+      const shp = carShape(key, { ...ty, wz: ty.wz ?? ty.body[2] / 2 - 0.85, oneBox: key === "van", rails: key === "suv", twinPipe: key === "super", rake: key === "super" ? 2.0 : key === "suv" ? 0.9 : key === "van" ? 0.5 : 1.25, rear: key === "suv" ? 0.25 : key === "super" ? 1.3 : 0.8 });
+      ty.shape = shp;
+      const mk = (geo, mat, colored) => { if (!geo) return null; const m = new THREE.InstancedMesh(geo, mat, TRAFFIC); m.frustumCulled = false; m.castShadow = true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); if (colored) m.setColorAt(0, _wc.setHex(0xffffff)); scene.add(m); return m; };
+      TSHAPE[key] = { body: mk(shp.body, tPaintMat, true), roof: mk(shp.roof, tPaintMat, true), glass: mk(shp.glass, key === "van" ? tGlassMatV : tWinMatS, false), trim: mk(shp.trim, tTrimMat, false),
+        chrome: mk(shp.chrome, chromeMat2, false), plate: mk(shp.plate, plateMat, false), blob: mk(shp.blob, blobMat, false) };
+      TSHAPE[key].blob.castShadow = false; TSHAPE[key].plate.castShadow = false; TSHAPE[key].blob.renderOrder = 1;
+    }
+    const TPARTS = ["body", "roof", "glass", "trim", "chrome", "plate", "blob"];
+    const shapeKey = (ty) => (ty.taxi ? "sedan" : TSHAPE[ty.name] ? ty.name : null);
+    const tRim = new THREE.InstancedMesh(rimGeo, new THREE.MeshStandardMaterial({ color: 0xc4c8d0, metalness: 0.9, roughness: 0.28 }), TRAFFIC * 4);
+    tRim.frustumCulled = false; tRim.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(tRim);
+    const tWin = new THREE.InstancedMesh(unitBox, new THREE.MeshStandardMaterial({
+      color: 0x0d1a26, metalness: 0.6, roughness: 0.06, transparent: true, opacity: 0.34, depthWrite: false, envMapIntensity: 1.2,
+    }), TRAFFIC);
+    const tRoof = new THREE.InstancedMesh(unitBox, new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.6, roughness: 0.3 }), TRAFFIC);
+    const tDrv = new THREE.InstancedMesh(unitBox, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 }), TRAFFIC);
+    const tDHd = new THREE.InstancedMesh(new THREE.SphereGeometry(0.5, 10, 8), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7 }), TRAFFIC);
+    tRoof.castShadow = true;
+    for (const m of [tWin, tRoof, tDrv, tDHd]) { m.frustumCulled = false; scene.add(m); }
+    tWin.renderOrder = 2;
+    const tGlass = new THREE.InstancedMesh(unitBox, new THREE.MeshStandardMaterial({
+      color: 0x10151f, metalness: 0.85, roughness: 0.15, envMapIntensity: 1.1,
+    }), TRAFFIC * 3);                                                         // windows / bike rider legs
+    const tHelm = new THREE.InstancedMesh(new THREE.SphereGeometry(0.5, 12, 9),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.4, roughness: 0.25 }), TRAFFIC);   // bike helmets
+    tBody.castShadow = tUp.castShadow = tCab.castShadow = tHelm.castShadow = true;
+    for (const im of [tBody, tUp, tWheel, tHead, tTail, tSign, tCab, tBeam, tGlass, tHelm]) {
+      im.frustumCulled = false;
+      im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      scene.add(im);
+    }
+
+    function startRoad(t, pi, pj, d) {
+      t.pi = pi; t.pj = pj; t.d = d;
+      t.i = pi + DIRV[d][0]; t.j = pj + DIRV[d][1];
+      t.p0.set(roadPos[pi] + DIRV[d][0] * STOPD + laneX(d), 0, roadPos[pj] + DIRV[d][1] * STOPD + laneZ(d));
+      t.p2.set(roadPos[t.i] - DIRV[d][0] * STOPD + laneX(d), 0, roadPos[t.j] - DIRV[d][1] * STOPD + laneZ(d));
+      t.seg = 0; t.s = 0; t.len = t.p0.distanceTo(t.p2);
+      const opts = [];
+      for (let nd = 0; nd < 4; nd++) {
+        if (nd === (d + 2) % 4) continue;
+        if (inGrid(t.i + DIRV[nd][0]) && inGrid(t.j + DIRV[nd][1])) opts.push(nd);
+      }
+      t.nd = opts.includes(d) && Math.random() < 0.55 ? d : opts[Math.floor(Math.random() * opts.length)];
+    }
+    function startTurn(t) {
+      const d = t.d, nd = t.nd;
+      t.seg = 1; t.s = 0;
+      t.p0.copy(t.p2);
+      t.p2.set(roadPos[t.i] + DIRV[nd][0] * STOPD + laneX(nd), 0, roadPos[t.j] + DIRV[nd][1] * STOPD + laneZ(nd));
+      if (nd === d) t.p1.lerpVectors(t.p0, t.p2, 0.5);
+      else if (DIRV[d][0] === 0) t.p1.set(t.p0.x, 0, t.p2.z);
+      else t.p1.set(t.p2.x, 0, t.p0.z);
+      const chord = t.p0.distanceTo(t.p2);
+      const poly = t.p0.distanceTo(t.p1) + t.p1.distanceTo(t.p2);
+      t.len = (2 * chord + poly) / 3;
+    }
+    function evalT(t) {
+      const u = Math.min(t.s / t.len, 1);
+      if (t.seg === 0) {
+        t.pos.lerpVectors(t.p0, t.p2, u);
+        t.heading = DIRH[t.d];
+      } else {
+        const a = (1 - u) * (1 - u), b = 2 * (1 - u) * u, c = u * u;
+        t.pos.set(a * t.p0.x + b * t.p1.x + c * t.p2.x, 0, a * t.p0.z + b * t.p1.z + c * t.p2.z);
+        const dx = 2 * (1 - u) * (t.p1.x - t.p0.x) + 2 * u * (t.p2.x - t.p1.x);
+        const dz = 2 * (1 - u) * (t.p1.z - t.p0.z) + 2 * u * (t.p2.z - t.p1.z);
+        if (dx * dx + dz * dz > 1e-6) t.heading = Math.atan2(dx, dz);
+      }
+    }
+    const focusPos = new THREE.Vector3();
+    const spawnAnchors = [focusPos];   // the host spawns traffic around every player in the room
+    function minAnchorDist(x, z) {
+      let m = Infinity;
+      for (const a of spawnAnchors) m = Math.min(m, Math.hypot(x - a.x, z - a.z));
+      return m;
+    }
+    const camFwd = new THREE.Vector3();
+    function inView(x, z, maxD) {
+      const dx = x - camState.pos.x, dz = z - camState.pos.z;
+      const d = Math.hypot(dx, dz);
+      if (d > maxD) return false;
+      return (dx * camFwd.x + dz * camFwd.z) / Math.max(d, 1e-3) > 0.35;
+    }
+    function spawnTraffic(t, minR, maxR, hideFromCam) {
+      const A = spawnAnchors[Math.floor(Math.random() * spawnAnchors.length)];
+      for (let tries = 0; tries < 50; tries++) {
+        const pi = Math.floor(Math.random() * (N + 1)), pj = Math.floor(Math.random() * (N + 1));
+        const dist = Math.hypot(roadPos[pi] - A.x, roadPos[pj] - A.z);
+        if (dist < minR || dist > maxR) continue;
+        if (spawnAnchors.length > 1 && minAnchorDist(roadPos[pi], roadPos[pj]) < minR) continue;
+        const opts = [0, 1, 2, 3].filter((d) => inGrid(pi + DIRV[d][0]) && inGrid(pj + DIRV[d][1]));
+        startRoad(t, pi, pj, opts[Math.floor(Math.random() * opts.length)]);
+        t.s = Math.random() * t.len * 0.85;
+        evalT(t);
+        if (hideFromCam && A === focusPos && tries < 40 && inView(t.pos.x, t.pos.z, 230)) continue;
+        if (Math.hypot(t.pos.x - car.pos.x, t.pos.z - car.pos.z) < 12) continue;
+        if (traffic.some((o) => o !== t && o.pos.distanceToSquared(t.pos) < 100)) continue;
+        t.type = pickType();
+        const pk = (a) => a[Math.floor(Math.random() * a.length)];
+        t.col = t.type.taxi ? 0xf2c12e : pk(t.type.cols || TCOLS);
+        t.col2 = pk(JACKETS); t.col3 = pk(HELMETS);
+        t.cruise = rr2(11, 15.5) * (t.type.box ? 0.82 : t.type.name === "bus" ? 0.72 : t.type.bike ? 1.12 : 1);
+        t.speed = t.cruise * 0.6;
+        t.mode = "ai"; t.waitT = 0; t.freeT = 0; t.ang = 0; t.tilt = 0; t.pass = 0; t.off = 0;
+        t.dmg = 0; t.wreck = false; t.burnT = 0; t.yieldT = 0; t.driverDead = false; t.riderGone = false; t.stunT = 0;
+        t.vel.set(0, 0, 0);
+        paintTraffic(t);
+        return true;
+      }
+      t.mode = "off";
+      return false;
+    }
+    const rr2 = (a, b) => a + Math.random() * (b - a);
+    for (let k = 0; k < TRAFFIC; k++)
+      traffic.push({
+        idx: k, pos: new THREE.Vector3(0, -50, 0), heading: 0, speed: 0, cruise: 13, mode: "off",
+        p0: new THREE.Vector3(), p1: new THREE.Vector3(), p2: new THREE.Vector3(),
+        vel: new THREE.Vector3(), seg: 0, s: 0, len: 1, d: 0, nd: 0, i: 0, j: 0, pi: 0, pj: 0,
+        wheel: 0, brake: false, waitT: 0, freeT: 0, ang: 0, type: TTYPES[0], col: 0xffffff,
+      });
+
+    // two-circle car shapes: returns deepest overlap normal (from B to A)
+    const _hit = { nx: 0, nz: 0, pen: 0, cx: 0, cz: 0 };
+    // chains of circles along each body (enough to cover an 11 m bus): deepest overlap, normal from B to A
+    function pairHit(ax, az, ah, aHalf, bx, bz, bh, bHalf, aR = 0.98, bR = 0.98) {
+      const afx = Math.sin(ah), afz = Math.cos(ah), bfx = Math.sin(bh), bfz = Math.cos(bh);
+      const na = Math.max(2, Math.ceil((aHalf * 2) / 1.6) + 1), nb = Math.max(2, Math.ceil((bHalf * 2) / 1.6) + 1);
+      let best = 0;
+      for (let i = 0; i < na; i++) {
+        const sa = -1 + (2 * i) / (na - 1);
+        const px = ax + afx * aHalf * sa, pz = az + afz * aHalf * sa;
+        for (let j = 0; j < nb; j++) {
+          const sb = -1 + (2 * j) / (nb - 1);
+          const qx = bx + bfx * bHalf * sb, qz = bz + bfz * bHalf * sb;
+          const dx = px - qx, dz = pz - qz, d = Math.hypot(dx, dz);
+          const pen = aR + bR - d;
+          if (pen > best && d > 1e-4) {
+            best = pen;
+            _hit.nx = dx / d; _hit.nz = dz / d; _hit.pen = pen;
+            _hit.cx = (px + qx) / 2; _hit.cz = (pz + qz) / 2;
+          }
+        }
+      }
+      return best > 0 ? _hit : null;
+    }
+    function toFree(t) {
+      if (t.mode !== "ai") return;
+      t.mode = "free"; t.freeT = 0;
+      t.vel.set(Math.sin(t.heading) * t.speed, 0, Math.cos(t.heading) * t.speed);
+    }
+    // impulse between body A (vel aV, mass mA) and traffic car t, normal from t to A
+    function impulse(aV, mA, t, h, crashFx) {
+      const vn = (aV.x - t.vel.x) * h.nx + (aV.z - t.vel.z) * h.nz;
+      if (vn >= 0) return 0;
+      const J = (-(1.3) * vn) / (1 / mA + 1 / t.type.mass);
+      aV.x += (J / mA) * h.nx; aV.z += (J / mA) * h.nz;
+      t.vel.x -= (J / t.type.mass) * h.nx; t.vel.z -= (J / t.type.mass) * h.nz;
+      const rx = h.cx - t.pos.x, rz = h.cz - t.pos.z;
+      t.ang += ((rz * h.nx - rx * h.nz) * J * 0.18) / t.type.mass;
+      if (crashFx && -vn > 5)
+        for (let i = 0; i < Math.min(14, -vn); i++)
+          spawnP(h.cx, 0.7, h.cz, rr2(-4, 4), rr2(1.5, 4.5), rr2(-4, 4),
+            rr2(0.15, 0.4), 0.45, i % 3 ? 0x9aa0aa : 0xffb347);
+      return -vn;
+    }
+    function updateTrafficAI(t, dt, now) {
+      let desired = t.cruise * (1 - 0.18 * wet);   // drivers ease off in the rain
+      if (t.stunT > 0) { t.stunT -= dt; desired = 0; }   // they hit someone: they stop
+      const fx = Math.sin(t.heading), fz = Math.cos(t.heading);
+      if (t.seg === 0) {
+        const rem = t.len - t.s;
+        if (t.nd !== t.d && rem < 18) desired = Math.min(desired, 6.5 + rem * 0.45);
+        const ls = lightState(t.i, t.j, t.d % 2, now);
+        if (ls === 2 || (ls === 1 && rem > 7)) {
+          desired = Math.min(desired, Math.sqrt(Math.max(0, 12 * (rem - 0.3))));
+          if (rem < 0.35) desired = 0;
+        }
+      } else if (t.nd !== t.d) desired = Math.min(desired, 7);
+      // obstacles ahead: cars, the player, pedestrians
+      const look = 7 + t.speed * 1.3;
+      let blocked = false, blockStatic = false;
+      const obs = (ox, oz, latLim, gap, ohx, ohz, isStatic) => {
+        const dx = ox - t.pos.x, dz = oz - t.pos.z;
+        if (Math.abs(dx) > look + 3 || Math.abs(dz) > look + 3) return;
+        const ahead = dx * fx + dz * fz;
+        if (ahead <= 0.5 || ahead > look) return;
+        if (Math.abs(dx * fz - dz * fx) > latLim) return;
+        if (ohx !== undefined && t.waitT > 3 && Math.abs(ohx * fx + ohz * fz) < 0.5) return;
+        desired = Math.min(desired, Math.max(0, (ahead - gap) * 1.4));
+        blocked = true;
+        if (isStatic) blockStatic = true;
+      };
+      for (const o of traffic)
+        if (o !== t && o.mode !== "off") obs(o.pos.x, o.pos.z, 1.8, 3 + o.type.half + t.type.half, Math.sin(o.heading), Math.cos(o.heading), o.mode !== "ai");
+      for (const v of vehicles) obs(v.pos.x, v.pos.z, v.halfW + 0.95, 4 + t.type.half, Math.sin(v.heading), Math.cos(v.heading), v.vel.length() < 0.5);
+      if (session.mode === "foot") obs(player.pos.x, player.pos.z, 1.5, 2.2 + t.type.half);
+      for (const p of peds) if (p.seat === 0) obs(p.pos.x, p.pos.z, 1.5, 2.2 + t.type.half, undefined, undefined, p.state === "down");
+
+      // pull over for a police car coming up behind with lights on
+      t.yieldT = Math.max(0, (t.yieldT || 0) - dt);
+      for (const v of vehicles) {
+          if (!v.ai || !v.ai.active || !(v.siren || (v.kind === "police" && law.stars > 0))) continue;
+          const dx = v.pos.x - t.pos.x, dz = v.pos.z - t.pos.z;
+          const behind = -(dx * fx + dz * fz);
+          if (behind > 0 && behind < 28 && Math.abs(dx * fz - dz * fx) < 4) { t.yieldT = 1.5; break; }
+        }
+      if (t.yieldT > 0) desired = Math.min(desired, 3);
+      // real drivers: ~2.6 m/s² pulling away, ~5 m/s² braking, up to 9 in an emergency
+      const hard = desired < t.speed - 4;
+      if (desired > t.speed) t.speed = Math.min(desired, t.speed + 2.6 * dt);
+      else t.speed = Math.max(desired, t.speed - (hard ? 9 : 5) * dt);
+      t.brake = desired < t.speed + 0.15 && (desired < t.cruise - 0.5 || t.speed < 0.5);
+      t.waitT = t.speed < 0.3 && blocked ? t.waitT + dt : 0;
+      if (blockStatic && t.waitT > 2.5 && t.seg === 0) t.pass = 5;
+      t.pass = Math.max(0, (t.pass || 0) - dt);
+      const offT = t.pass > 0 && t.seg === 0 ? 3.2 : t.yieldT > 0 && t.seg === 0 ? -1.0 : 0;   // overtake / pull over
+      t.off = (t.off || 0) + THREE.MathUtils.clamp(offT - (t.off || 0), -1.6 * dt, 1.6 * dt);
+      if (t.pass > 0) desired = Math.max(desired, blocked ? 0 : 4);
+      t.s += t.speed * dt;
+      if (t.s >= t.len) {
+        if (t.seg === 0) {
+          if (lightState(t.i, t.j, t.d % 2, now) === 2) { t.s = t.len; t.speed = 0; t.brake = true; }
+          else { const over = t.s - t.len; startTurn(t); t.s = over; }
+        } else {
+          const over = t.s - t.len;
+          startRoad(t, t.i, t.j, t.nd);
+          t.s = over;
+        }
+      }
+      evalT(t);
+      if (t.off) {   // lateral lane offset toward the driver's left
+        t.pos.x += Math.cos(t.heading) * t.off;
+        t.pos.z -= Math.sin(t.heading) * t.off;
+      }
+      t.vel.set(Math.sin(t.heading) * t.speed, 0, Math.cos(t.heading) * t.speed);
+    }
+    function updateTrafficFree(t, dt) {
+      t.freeT += dt;
+      const fx = Math.sin(t.heading), fz = Math.cos(t.heading);
+      let vF = t.vel.x * fx + t.vel.z * fz;
+      let vR = t.vel.x * fz - t.vel.z * fx;
+      vF *= Math.exp(-0.9 * dt);
+      vR *= Math.exp(-4.5 * dt);
+      t.heading += t.ang * dt;
+      t.ang *= Math.exp(-2.2 * dt);
+      const nfx = Math.sin(t.heading), nfz = Math.cos(t.heading);
+      t.vel.set(nfx * vF + nfz * vR, 0, nfz * vF - nfx * vR);
+      t.pos.addScaledVector(t.vel, dt);
+      for (const c of nearColliders(t.pos.x, t.pos.z, 4))
+        if (circlePush(t.pos, t.vel, c, 1.25, 0.3) > 0) t.ang *= -0.6;
+      t.pos.x = THREE.MathUtils.clamp(t.pos.x, -WALL, WALL);
+      t.pos.z = THREE.MathUtils.clamp(t.pos.z, -WALL, WALL);
+      t.speed = t.vel.length();
+      t.brake = true;
+      // shed sideways tire smoke while sliding
+      if (Math.abs(vR) > 4 && Math.random() < 0.5)
+        spawnP(t.pos.x, 0.3, t.pos.z, rr2(-1, 1), rr2(0.6, 1.5), rr2(-1, 1),
+          rr2(0.5, 0.9), 0.8, 0xd8d9de);
+    }
+    function updateTraffic(dt, now) {
+      focusPos.copy(session.mode === "foot" ? player.pos : car.pos);
+      if (onTrackPos(focusPos.x, focusPos.z)) focusPos.set(RACE.ring.x - 20, 0, RACE.ring.z);
+      camFwd.set(camState.look.x - camState.pos.x, 0, camState.look.z - camState.pos.z).normalize();
+      if (isGuest()) { guestTraffic(dt); return; }   // the host runs the traffic; we just draw it
+      netAnchors(spawnAnchors);
+      for (const t of traffic) {
+        if (t.mode === "off") { spawnTraffic(t, 90, 190, true); continue; }
+        const far = minAnchorDist(t.pos.x, t.pos.z);
+        const stale = t.mode === "free" && t.freeT > 30 && far > 70 && !inView(t.pos.x, t.pos.z, 200);
+        if (far > 215 || stale) { spawnTraffic(t, 90, 190, true); continue; }
+        trafficFx(t, dt);
+        if (t.mode === "ai") updateTrafficAI(t, dt, now);
+        else updateTrafficFree(t, dt);
+      }
+      // your vehicles (driven or parked) vs traffic
+      for (const v of vehicles)
+        for (const t of traffic) {
+          if (t.mode === "off" || v.pos.y > 2.5) continue;
+          if (Math.abs(t.pos.x - v.pos.x) > 8 || Math.abs(t.pos.z - v.pos.z) > 8) continue;
+          const h = pairHit(v.pos.x, v.pos.z, v.heading, v.half, t.pos.x, t.pos.z, t.heading, t.type.half, v.rad, t.type.rad);
+          if (!h) continue;
+          const relN = (v.vel.x - t.vel.x) * h.nx + (v.vel.z - t.vel.z) * h.nz;
+          if (t.mode === "ai" && (relN < -2.2 || v.vel.length() > 5)) toFree(t);
+          if (t.mode === "ai") {
+            v.pos.x += h.nx * h.pen; v.pos.z += h.nz * h.pen;
+            if (relN < 0) { v.vel.x -= relN * h.nx * 1.2; v.vel.z -= relN * h.nz * 1.2; }
+            continue;
+          }
+          v.pos.x += h.nx * h.pen * 0.5; v.pos.z += h.nz * h.pen * 0.5;
+          t.pos.x -= h.nx * h.pen * 0.5; t.pos.z -= h.nz * h.pen * 0.5;
+          const hs = impulse(v.vel, v.spec.mass, t, h, true);
+          if (v.isBike && hs > 6) v.bail = true;
+          damageVehicle(v, crashDmg(hs, massRatio(t.type.mass, v.spec.mass)), h.cx, h.cz);
+          damageTraffic(t, crashDmg(hs, massRatio(v.spec.mass, t.type.mass)));
+          if (hs > 6 && v === car && session.mode === "drive") crime("crash");
+        }
+      // pile-ups: a sliding car knocks others loose
+      for (let a = 0; a < traffic.length; a++) {
+        const A = traffic[a];
+        if (A.mode === "off") continue;
+        for (let b = a + 1; b < traffic.length; b++) {
+          const B = traffic[b];
+          if (B.mode === "off" || (A.mode === "ai" && B.mode === "ai")) continue;
+          if (Math.abs(A.pos.x - B.pos.x) > 7 || Math.abs(A.pos.z - B.pos.z) > 7) continue;
+          const h = pairHit(A.pos.x, A.pos.z, A.heading, A.type.half, B.pos.x, B.pos.z, B.heading, B.type.half, A.type.rad, B.type.rad);
+          if (!h) continue;
+          const relN = (A.vel.x - B.vel.x) * h.nx + (A.vel.z - B.vel.z) * h.nz;
+          if (relN < -1.5) { toFree(A); toFree(B); }
+          const ma = A.mode === "free" ? 0.5 : 0, mb = B.mode === "free" ? 0.5 : 0;
+          A.pos.x += h.nx * h.pen * ma; A.pos.z += h.nz * h.pen * ma;
+          B.pos.x -= h.nx * h.pen * mb; B.pos.z -= h.nz * h.pen * mb;
+          if (A.mode === "free" && B.mode === "free") {
+            const hs = impulse(A.vel, A.type.mass, B, h, true);
+            damageTraffic(A, crashDmg(hs, massRatio(B.type.mass, A.type.mass)));
+            damageTraffic(B, crashDmg(hs, massRatio(A.type.mass, B.type.mass)));
+          }
+        }
+      }
+    }
+    const _tm = new THREE.Matrix4(), _tl = new THREE.Matrix4();
+    const _tq = new THREE.Quaternion(), _tq2 = new THREE.Quaternion();
+    const _te = new THREE.Euler(), _tp = new THREE.Vector3(), _ts = new THREE.Vector3();
+    const ONE = new THREE.Vector3(1, 1, 1);
+    const TAIL_ON = new THREE.Color(3.4, 0.18, 0.15), TAIL_OFF = new THREE.Color(0.85, 0.05, 0.07);
+    function tPart(mesh, idx, x, y, z, rx, ry, sx, sy, sz) {
+      _tq2.setFromEuler(_te.set(rx, ry, 0));
+      _tp.set(x, y, z); _ts.set(sx, sy, sz);
+      _tl.compose(_tp, _tq2, _ts);
+      mesh.setMatrixAt(idx, _tl.premultiply(_tm));
+    }
+    function renderTraffic(dt) {
+      for (const t of traffic) {
+        const k = t.idx;
+        if (t.mode === "off") {
+          _tm.makeScale(0, 0, 0);
+          for (const [m, n] of [[tBody, 1], [tUp, 1], [tSign, 1], [tCab, 1], [tBeam, 1], [tHelm, 1], [tGlass, 3], [tWheel, 4], [tRim, 4], [tHead, 2], [tTail, 2], [tWin, 1], [tRoof, 1], [tDrv, 1], [tDHd, 1]])
+            for (let q = 0; q < n; q++) m.setMatrixAt(k * n + q, _tm);
+          for (const key in TSHAPE) for (const part of TPARTS) if (TSHAPE[key][part]) TSHAPE[key][part].setMatrixAt(k, _tm);
+          continue;
+        }
+        const ty = t.type, b = ty.body, u = ty.up;
+        // body lean into turns (bikes really lean) / braking dive for weight
+        const turning = t.mode === "ai" && t.seg === 1 && t.nd !== t.d;
+        const dirSign = ((t.nd - t.d + 4) % 4) === 1 ? 1 : -1;
+        const lean = ty.bike && t.riderGone ? 1.4 : turning ? dirSign * (ty.bike ? -0.32 : 0.04) : 0;   // a riderless bike lies on its side
+        t.tilt += (lean - t.tilt) * Math.min(1, 6 * dt);
+        _tp.set(t.pos.x, 0, t.pos.z);
+        _tq.setFromEuler(_te.set(t.brake && t.speed > 1 ? 0.025 : 0, t.heading, t.tilt, "YXZ"));
+        _tm.compose(_tp, _tq, ONE);
+        const sk = shapeKey(ty);
+        for (const key in TSHAPE) for (const part of TPARTS) {
+          const m = TSHAPE[key][part];
+          if (m) tPart(m, k, 0, key === sk ? 0 : -9, 0, 0, 0, key === sk ? 1 : 0, key === sk ? 1 : 0, key === sk ? 1 : 0);
+        }
+        if (sk) tPart(tBody, k, 0, -9, 0, 0, 0, 0, 0, 0);
+        else tPart(tBody, k, 0, b[3], 0, 0, 0, b[0], b[1], b[2]);
+        const see = SEE_THRU[ty.name];
+        if (see) {   // see-through cabin, painted roof, someone at the wheel (left seat)
+          tPart(tUp, k, 0, -9, 0, 0, 0, 0, 0, 0);
+          tPart(tWin, k, 0, -9, 0, 0, 0, 0, 0, 0);     // the shaped glasshouse + roof take over
+          tPart(tRoof, k, 0, -9, 0, 0, 0, 0, 0, 0);
+          const sy = b[3] + b[1] / 2, dx = u[0] * 0.24, dz = u[4] + u[2] * 0.08, dead = t.driverDead;
+          const hy = Math.min(sy + 0.56, u[3] + u[1] / 2 - (ty.name === "super" ? 0.27 : 0.19));   // head clear of the roof
+          tPart(tDrv, k, dx, hy - 0.36, dz - (dead ? 0.05 : 0), dead ? 0.55 : 0, 0, 0.4, 0.46, 0.28);
+          tPart(tDHd, k, dx + (dead ? 0.05 : 0), dead ? hy - 0.16 : hy, dz + (dead ? 0.2 : -0.02), 0, 0, 0.21, 0.25, 0.23);
+        } else {
+          if ((ty.bike && t.riderGone) || sk) tPart(tUp, k, 0, -9, 0, 0, 0, 0, 0, 0);
+          else tPart(tUp, k, 0, u[3], u[4], 0, 0, u[0], u[1], u[2]);
+          for (const m of [tWin, tRoof, tDrv, tDHd]) tPart(m, k, 0, -9, 0, 0, 0, 0, 0, 0);
+        }
+        if (ty.taxi) tPart(tSign, k, 0, u[3] + u[1] / 2 + 0.12, u[4], 0, 0, 0.6, 0.22, 0.3);
+        else tPart(tSign, k, 0, -9, 0, 0, 0, 0, 0, 0);
+        if (ty.box) tPart(tCab, k, 0, TRUCK_CAB[3], TRUCK_CAB[4], 0, 0, TRUCK_CAB[0], TRUCK_CAB[1], TRUCK_CAB[2]);
+        else tPart(tCab, k, 0, -9, 0, 0, 0, 0, 0, 0);
+        if (ty.bike && !t.riderGone) tPart(tHelm, k, 0, 1.78, -0.1, 0, 0, 0.34, 0.36, 0.38);
+        else tPart(tHelm, k, 0, -9, 0, 0, 0, 0, 0, 0);
+        for (let q = 0; q < 3; q++) {
+          const g = ty.glass && ty.glass[q];
+          if (g) tPart(tGlass, k * 3 + q, 0, g[3], g[4], 0, 0, g[0], g[1], g[2]);
+          else tPart(tGlass, k * 3 + q, 0, -9, 0, 0, 0, 0, 0, 0);
+        }
+        tPart(tBeam, k, 0, b[3] + 0.05, b[2] / 2, 0.055, 0, ty.bike ? 0.7 : 1.3, 1, 1);
+        t.wheel += (t.speed / ty.wr) * dt;
+        const wx = ty.wx ?? b[0] / 2 - 0.06, wz = ty.wz ?? b[2] / 2 - 0.85;
+        const ww = ty.bike ? 0.14 : 0.26;
+        let w = 0;
+        for (const sx of [-1, 1])
+          for (const sz of [-1, 1]) {
+            if (ty.bike && sx > 0) { tPart(tRim, k * 4 + w, 0, -9, 0, 0, 0, 0, 0, 0); tPart(tWheel, k * 4 + w++, 0, -9, 0, 0, 0, 0, 0, 0); }
+            else { tPart(tRim, k * 4 + w, sx * wx, ty.wr, sz * wz, t.wheel, 0, ww * 1.04, ty.wr * 2, ty.wr * 2); tPart(tWheel, k * 4 + w++, sx * wx, ty.wr, sz * wz, t.wheel, 0, ww, ty.wr * 2, ty.wr * 2); }
+          }
+        const lx = ty.lampX ?? 0.6;
+        for (let q = 0; q < 2; q++) {
+          const sx = q ? lx : -lx;
+          if (ty.bike && q) {
+            tPart(tHead, k * 2 + q, 0, -9, 0, 0, 0, 0, 0, 0);
+            tPart(tTail, k * 2 + q, 0, -9, 0, 0, 0, 0, 0, 0);
+            continue;
+          }
+          const sh = ty.taxi ? TTYPES[0].shape : ty.shape;
+          if (sh) {   // slim lamps set into the shaped nose and tail
+            tPart(tHead, k * 2 + q, sx, sh.lampY, sh.L + 0.012, 0, 0, 1.15, 0.6, 1);
+            tPart(tTail, k * 2 + q, sx, sh.lampY, -sh.L - 0.012, 0, Math.PI, 1.15, 0.65, 1);
+          } else {
+            tPart(tHead, k * 2 + q, sx, b[3] + (ty.bike ? 0.3 : 0.06), b[2] / 2 + 0.012, 0, 0, 1, 1, 1);
+            tPart(tTail, k * 2 + q, sx, b[3] + (ty.bike ? 0.2 : 0.08), -b[2] / 2 - 0.012, 0, Math.PI, 1, 1, 1);
+          }
+          tTail.setColorAt(k * 2 + q, t.brake ? TAIL_ON : TAIL_OFF);
+        }
+      }
+      for (const im of [tBody, tUp, tWheel, tRim, tHead, tTail, tSign, tCab, tBeam, tGlass, tHelm, tWin, tRoof, tDrv, tDHd]) im.instanceMatrix.needsUpdate = true;
+      for (const key in TSHAPE) for (const part of TPARTS) if (TSHAPE[key][part]) TSHAPE[key][part].instanceMatrix.needsUpdate = true;
+      if (tTail.instanceColor) tTail.instanceColor.needsUpdate = true;
+      tHead.material.color.setScalar(1 + 2.2 * lightsOn);   // headlights flare at night
+      tBeam.material.opacity = 0.09 * lightsOn;
+      tBeam.visible = lightsOn > 0.02;
+    }
+

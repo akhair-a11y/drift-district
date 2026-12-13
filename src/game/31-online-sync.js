@@ -1,0 +1,386 @@
+    const _shA = new THREE.Vector3(), _shB = new THREE.Vector3();
+    function buildRemoteVehicle(d) {
+      let v;
+      if (d.k === "own") v = buildOwnCar();
+      else if (d.k === "heli") v = buildHeli(d.c);
+      else if (d.k === "police") v = buildPolice();
+      else if (d.k === "ems" || d.k === "fire") v = buildEmergency(d.k);
+      else v = buildFromTraffic(TTYPES[d.ty] || TTYPES[0], d.c);
+      const i = vehicles.indexOf(v);
+      if (i >= 0) vehicles.splice(i, 1);   // drawn only: their own game simulates it
+      v.remote = true;
+      if (d.c != null && d.k !== "police" && d.k !== "ems" && d.k !== "fire") { v.col = d.c; v.baseCol.setHex(d.c); v.paint.color.setHex(d.c); }
+      if (v.ai) v.ai.active = false;
+      return v;
+    }
+
+    // ---- host: world snapshot -> guests
+    function sendWorld(now) {
+      const tr = [];
+      for (const t of traffic) {
+        if (t.mode === "off") continue;
+        tr.push([t.idx, t.mode === "ai" ? 1 : 2, TTYPES.indexOf(t.type), t.col, r2(t.pos.x), r2(t.pos.z), r2(t.heading),
+          r2(t.vel.x), r2(t.vel.z), r2(t.speed), t.brake ? 1 : 0, t.pi, t.pj, t.d, t.nd, t.seg, r2(t.s),
+          Math.round(t.dmg || 0), t.wreck ? 1 : 0, t.col2 || 0, t.col3 || 0, r2(t.burnT || 0), (t.driverDead ? 1 : 0) | (t.riderGone ? 2 : 0)]);
+      }
+      netSend({ t: "w", ck: r2(now), tod: Math.round(tod * 1000) / 1000, r: rainOn ? 1 : 0, f: fastNow() ? 1 : 0, fl: cfgRef.current.timeFlow, tr });
+    }
+    // ---- guest: apply the host's world
+    function applyWorld(m) {
+      const myNow = performance.now() / 1000;
+      net.worldRx = myNow; net.hostFlow = m.fl ?? 1;
+      const off = m.ck - simClockBase(myNow);
+      netClockOff = Math.abs(off - netClockOff) > 1.5 ? off : netClockOff + (off - netClockOff) * 0.2;
+      let d = m.tod - tod;
+      if (d > 12) d -= 24;
+      if (d < -12) d += 24;
+      if (Math.abs(d) > 0.3) { tod = m.tod; todErr = 0; } else todErr = d;
+      if (!!m.r !== rainOn) rainOn = !!m.r;
+      guestFast = !!m.f;
+      const seen = new Set();
+      for (const e of m.tr) {
+        const [i, mode, ty, col, x, z, h, vx, vz, spd, br, pi, pj, dd, nd, seg, s, dmg, wr, c2, c3, burn, occ] = e;
+        const t = traffic[i];
+        if (!t) continue;
+        seen.add(i);
+        if ((net.ignore.get(i) || 0) > myNow) continue;   // we just stole / parked this one
+        const type = TTYPES[ty] || TTYPES[0];
+        const fresh = t.mode === "off";
+        if (t.type !== type || t.col !== col || t.col2 !== c2 || t.col3 !== c3 || fresh) {
+          t.type = type; t.col = col; t.col2 = c2; t.col3 = c3;
+          paintTraffic(t);
+        }
+        const held = !wr && t.wreck && t.predT && myNow - t.predT < 2;   // our rocket got there before the host heard
+        if (!held && ((dmg || 0) !== (t.dmg || 0) || !!wr !== !!t.wreck)) {
+          t.dmg = dmg; t.wreck = !!wr;
+          tintTraffic(t);
+        }
+        t.burnT = burn; t.brake = !!br; t.speed = spd;
+        t.driverDead = !!((occ || 0) & 1); t.riderGone = !!((occ || 0) & 2);
+        if (mode === 1) {
+          if (t.mode !== "ai" || t.pi !== pi || t.pj !== pj || t.d !== dd || t.seg !== seg) {
+            startRoad(t, pi, pj, dd);
+            t.nd = nd;
+            if (seg === 1) startTurn(t);
+            t.s = s; t.sCorr = 0;
+          } else {
+            t.nd = nd;
+            const ds = s - t.s;
+            if (Math.abs(ds) > 5) { t.s = s; t.sCorr = 0; } else t.sCorr = ds;
+          }
+          t.mode = "ai";
+          evalT(t);
+        } else {
+          if (t.mode !== "free" || fresh) { t.pos.set(x, 0, z); t.heading = h; }
+          t.mode = "free";
+          t.nx = x; t.nz = z; t.nh = h; t.vel.set(vx, 0, vz); t.nt = myNow;
+        }
+      }
+      for (const t of traffic) if (!seen.has(t.idx) && !((net.ignore.get(t.idx) || 0) > myNow)) t.mode = "off";
+    }
+    function simClockBase(myNow) { return clock.elapsedTime; }
+    // guest: move the host's traffic smoothly between snapshots
+    function guestTraffic(dt) {
+      const myNow = performance.now() / 1000;
+      for (const t of traffic) {
+        if (t.mode === "off") continue;
+        if (t.mode === "ai") {
+          const c = (t.sCorr || 0) * Math.min(1, 6 * dt);
+          t.sCorr = (t.sCorr || 0) - c;
+          t.s = Math.min(t.len, Math.max(0, t.s + t.speed * dt + c));
+          evalT(t);
+          t.vel.set(Math.sin(t.heading) * t.speed, 0, Math.cos(t.heading) * t.speed);
+        } else {
+          const age = Math.min(0.4, myNow - (t.nt || myNow));
+          const tx = t.nx + t.vel.x * age, tz = t.nz + t.vel.z * age;
+          const k = Math.min(1, 10 * dt);
+          t.pos.x += (tx - t.pos.x) * k; t.pos.z += (tz - t.pos.z) * k;
+          let dh = t.nh - t.heading;
+          while (dh > Math.PI) dh -= Math.PI * 2;
+          while (dh < -Math.PI) dh += Math.PI * 2;
+          t.heading += dh * k;
+        }
+        trafficFx(t, dt);
+      }
+      // your car vs their traffic: you bounce off, they get told about it
+      for (const v of vehicles)
+        for (const t of traffic) {
+          if (t.mode === "off" || v.pos.y > 2.5 || Math.abs(t.pos.x - v.pos.x) > 8 || Math.abs(t.pos.z - v.pos.z) > 8) continue;
+          const h = pairHit(v.pos.x, v.pos.z, v.heading, v.half, t.pos.x, t.pos.z, t.heading, t.type.half, v.rad, t.type.rad);
+          if (!h) continue;
+          const relN = (v.vel.x - t.vel.x) * h.nx + (v.vel.z - t.vel.z) * h.nz;
+          v.pos.x += h.nx * h.pen; v.pos.z += h.nz * h.pen;
+          if (relN < 0) {
+            v.vel.x -= relN * h.nx * 1.25; v.vel.z -= relN * h.nz * 1.25;
+            if (-relN > 2) {
+              damageVehicle(v, crashDmg(-relN, massRatio(t.type.mass, v.spec.mass)), h.cx, h.cz);
+              damageTraffic(t, crashDmg(-relN, massRatio(v.spec.mass, t.type.mass)));   // forwarded to the host
+              const m = v.spec.mass, tm = t.type.mass, k = (1.3 * m) / (m + tm);
+              netEvent("tp", { i: t.idx, vx: r2(-relN * -h.nx * k), vz: r2(-relN * -h.nz * k) });
+              if (-relN > 6 && v === car && session.mode === "drive") crime("crash");
+            }
+          }
+        }
+    }
+    // ---- host: things guests did to the shared world
+    function hostEvent(m) {
+      const t = m.i != null ? traffic[m.i] : null;
+      switch (m.k) {
+        case "tj": if (t) t.mode = "off"; break;                                     // they stole it
+        case "td": if (t && t.mode !== "off") damageTraffic(t, Math.min(400, +m.a || 0)); break;
+        case "tk": if (t && t.mode !== "off") { if (t.type.bike) { if (!t.riderGone) killRider(t, { x: 0, z: 0 }); } else { t.driverDead = true; toFree(t); } } break;
+        case "stun": if (t && t.mode === "ai") t.stunT = 3.5; break;
+        case "tp": if (t && t.mode !== "off") { toFree(t); t.vel.x += +m.vx || 0; t.vel.z += +m.vz || 0; t.ang += (Math.random() - 0.5) * 1.5; } break;
+        case "park": {                                                                // they left a stolen car somewhere
+          const slot = traffic.find((o) => o.mode === "off");
+          if (!slot) break;
+          slot.type = TTYPES[m.ty] || TTYPES[0]; slot.col = m.c; slot.col2 = 0x1a1a1f; slot.col3 = 0xe8e8e8;
+          slot.pos.set(m.x, 0, m.z); slot.heading = m.h; slot.vel.set(0, 0, 0); slot.speed = 0;
+          slot.mode = "free"; slot.freeT = 0; slot.ang = 0; slot.tilt = 0; slot.brake = true;
+          slot.dmg = 0; slot.wreck = false; slot.burnT = 0;
+          paintTraffic(slot);
+          break;
+        }
+        case "rain": rainOn = !!m.v; break;
+        case "tod": tod = ((+m.v % 24) + 24) % 24; envBakeT = 0; break;
+        case "fast": hostFastReq.set(m.f, !!m.v); break;
+        default: break;
+      }
+    }
+    // where traffic should be: around every player, not just the host
+    function netAnchors(out) {
+      out.length = 0;
+      out.push(focusPos);
+      if (online()) for (const p of net.peers.values()) if (p.st) {
+        const a = p.st.v && p.st.m === "d" ? { x: p.st.v.x, z: p.st.v.z } : { x: p.st.p[0], z: p.st.p[2] };
+        out.push(onTrackPos(a.x, a.z) ? { x: RACE.ring.x - 20, z: RACE.ring.z } : a);
+      }
+      return out;
+    }
+
+    // ---- per frame: draw the other players, send mine
+    const _peerA = [0, 0, 0, 0];
+    // bumping into a friend's (or their police) car: you bounce, people get knocked
+    function remoteVehContact(v, moving) {
+      if (session.mode === "drive" && !car.wreck && Math.abs(car.pos.x - v.pos.x) < 9 && Math.abs(car.pos.z - v.pos.z) < 9 && Math.abs(car.pos.y - v.pos.y) < 2) {
+        const h = pairHit(car.pos.x, car.pos.z, car.heading, car.half, v.pos.x, v.pos.z, v.heading, v.half, car.rad, v.rad);
+        if (h) {
+          const relN = (car.vel.x - v.vel.x) * h.nx + (car.vel.z - v.vel.z) * h.nz;
+          car.pos.x += h.nx * h.pen; car.pos.z += h.nz * h.pen;
+          if (relN < 0) {
+            car.vel.x -= relN * h.nx * 1.2; car.vel.z -= relN * h.nz * 1.2;
+            if (-relN > 3) damageVehicle(car, crashDmg(-relN) * 0.6, h.cx, h.cz);
+            if (-relN > 4 && performance.now() - (v.lastRam || 0) > 500) { v.lastRam = performance.now(); damageVehicle(v, crashDmg(-relN) * 0.6, h.cx, h.cz); }
+          }
+        }
+      }
+      if (moving && v.pos.y < 1.5 && v.vel.length() > 1) vehicleVsPeds(v.pos.x, v.pos.z, v.heading, v.halfW, v.halfL, v.vel, v);
+      if (moving && session.mode === "foot" && !riding && player.down <= 0 && v.vel.length() > 5 && Math.abs(v.pos.y - player.pos.y) < 1.5 &&
+        player.pos.y < v.pos.y + vehTop(v) - 0.45 &&
+        boxDist(player.pos.x, player.pos.z, v.pos.x, v.pos.z, v.heading, v.halfW, v.halfL) < 0.35) knockPlayer(v.vel.x, v.vel.z, v.vel.length());
+    }
+    const _seen = new Set();
+    function updateRemoteCops(p, s, dt, age, k) {
+      // police cars
+      _seen.clear();
+      for (const c of s.cc || []) {
+        const [id, x, z, h, vx, vz, on, wr] = c;
+        _seen.add(id);
+        let e = p.copCars.get(id);
+        if (!e) {
+          const v = buildRemoteVehicle({ k: "police" });
+          v.netId = id; v.peerId = p.id;
+          e = { v, x, z, h }; p.copCars.set(id, e);
+        }
+        const v = e.v, tx = x + vx * age, tz = z + vz * age;
+        if (Math.hypot(tx - e.x, tz - e.z) > 15) { e.x = tx; e.z = tz; e.h = h; }
+        e.x += (tx - e.x) * k; e.z += (tz - e.z) * k;
+        let dh = h - e.h;
+        while (dh > Math.PI) dh -= Math.PI * 2;
+        while (dh < -Math.PI) dh += Math.PI * 2;
+        e.h += dh * k;
+        v.pos.set(e.x, 0, e.z); v.heading = e.h; v.vel.set(vx, 0, vz); v.wreck = !!wr;
+        v.group.position.copy(v.pos); v.group.rotation.y = v.heading;
+        const ph = Math.sin(simNow * 13 + id) > 0;
+        if (v.lbR) v.lbR.color.setHex(0xff2030).multiplyScalar(on && ph ? 3.2 : 0.35);
+        if (v.lbB) v.lbB.color.setHex(0x2060ff).multiplyScalar(on && !ph ? 3.2 : 0.35);
+        for (const w of v.wheels) if (w.t) w.t.rotation.x += (Math.hypot(vx, vz) / (v.wr || 0.38)) * dt;
+        remoteVehs.push(v);
+        remoteVehContact(v, true);
+      }
+      for (const [id, e] of p.copCars) if (!_seen.has(id)) { disposeVehicle(e.v); p.copCars.delete(id); }
+      // officers on foot
+      _seen.clear();
+      for (const c of s.cp || []) {
+        const [i, x, z, h, sp, aim, down] = c;
+        _seen.add(i);
+        let e = p.copPeds.get(i);
+        if (!e) {
+          const rig = makeHuman({ skin: [0xd9a878, 0x8d5a3b, 0xe8bc96, 0x5c3a24][i % 4], hair: 0x111522, top: COP_LOOK.top, bottom: COP_LOOK.bot, shoe: 0x111111 });
+          const gun = buildWeapon(WEAPONS[WI.pistol], gunMat, woodMat); gun.position.y = -0.25; rig.foreL.add(gun);
+          e = { rig, gun, x, z, h, walkT: 0, tilt: 0, proxy: { pos: new THREE.Vector3(x, 0, z), seat: 0, state: "cop", cop: true, remote: true, peer: p, idx: i, ko: false, heading: h, mad: 0 } };
+          p.copPeds.set(i, e);
+        }
+        if (Math.hypot(x - e.x, z - e.z) > 6) { e.x = x; e.z = z; }
+        const vx = Math.sin(h) * sp, vz = Math.cos(h) * sp;
+        e.x += (x + vx * age - e.x) * k; e.z += (z + vz * age - e.z) * k;
+        let dh = h - e.h;
+        while (dh > Math.PI) dh -= Math.PI * 2;
+        while (dh < -Math.PI) dh += Math.PI * 2;
+        e.h += dh * k;
+        e.tilt += ((down ? -Math.PI / 2 : 0) - e.tilt) * Math.min(1, 8 * dt);
+        const r = e.rig;
+        r.g.position.set(e.x, down ? 0.13 : 0, e.z); r.g.rotation.set(e.tilt, e.h, 0, "YXZ");
+        e.walkT += sp * 3.1 * dt;
+        const amp = Math.min(sp / 4.6, 1) * 0.62, sw = Math.sin(e.walkT);
+        r.legL.rotation.x = sw * amp; r.legR.rotation.x = -sw * amp;
+        r.hips.position.y = 0.94 + Math.abs(Math.cos(e.walkT)) * 0.05 * amp;
+        if (aim && !down) { r.armL.rotation.set(-1.52, 0, 0.25); r.foreL.rotation.set(0, 0, 0); r.armR.rotation.set(-1.4, 0, -0.42); r.foreR.rotation.set(-0.12, 0, 0); }
+        else { r.armL.rotation.set(-sw * amp * 0.75 - (down ? 2.4 : 0), 0, 0.05); r.armR.rotation.set(sw * amp * 0.75 - (down ? 2.4 : 0), 0, -0.05); r.foreL.rotation.set(-0.25, 0, 0); r.foreR.rotation.set(-0.25, 0, 0); }
+        e.gun.visible = !!aim && !down;
+        e.proxy.pos.set(e.x, 0, e.z); e.proxy.heading = e.h; e.proxy.state = down ? "down" : "cop";
+        remoteTargets.push(e.proxy);
+      }
+      for (const [i, e] of p.copPeds) if (!_seen.has(i)) { disposeGroup(e.rig.g); p.copPeds.delete(i); }
+    }
+    function netTick(dt, now) {
+      remoteTargets.length = 0; remoteVehs.length = 0;
+      if (!online()) return;
+      const myNow = performance.now() / 1000;
+      for (const p of net.peers.values()) {
+        const s = p.st;
+        if (!s) continue;
+        const age = Math.min(0.35, myNow - p.rt);
+        const k = Math.min(1, 12 * dt);
+        const driving = s.m === "d" && s.v;
+        // their car: extrapolate a little along its velocity, ease toward it
+        if (p.veh && s.v) {
+          const v = p.veh, sv = s.v;
+          const tx = sv.x + sv.vx * age, tz = sv.z + sv.vz * age;
+          if (Math.hypot(tx - p.vx, tz - p.vz) > 12) { p.vx = tx; p.vz = tz; p.vh = sv.h; }
+          p.vx += (tx - p.vx) * k; p.vz += (tz - p.vz) * k; p.vy += (sv.y - p.vy) * k;
+          let dh = sv.h - p.vh;
+          while (dh > Math.PI) dh -= Math.PI * 2;
+          while (dh < -Math.PI) dh += Math.PI * 2;
+          p.vh += dh * k;
+          v.pos.set(p.vx, p.vy, p.vz); v.heading = p.vh; v.vel.set(sv.vx, 0, sv.vz);
+          v.group.position.copy(v.pos); v.group.rotation.y = v.heading;
+          if (!!sv.rs !== !!v.raceSkinOn) setRaceSkin(v, !!sv.rs);
+          if (v.raceSkinOn) {
+            setFlats(v, sv.tp || 0);
+            v.group.rotation.set(sv.pt || 0, v.heading, sv.rl || 0, "YXZ");
+            raceSkinTick(v, dt, Math.hypot(sv.vx, sv.vz), 0);
+            v.boosting = sv.bo ? 1 : 0;
+          }
+          v.tailMat.emissiveIntensity = sv.wr ? 0 : sv.b ? 3.2 : 0.8;
+          v.health = sv.hp; v.wreck = !!sv.wr;
+          for (const w of v.wheels) if (w.t) w.t.rotation.x += (Math.hypot(sv.vx, sv.vz) / (v.wr || 0.38)) * dt;
+          if (v.isHeli) {   // rotors turn while they're flying (and wind down once parked)
+            v.spool = THREE.MathUtils.clamp((v.spool || 0) + (driving ? 0.5 : -0.25) * dt, 0, 1);
+            v.rotor.rotation.y += v.spool * 30 * dt; v.tailRotor.rotation.x += v.spool * 42 * dt;
+          }
+          remoteVehs.push(v);
+          remoteVehContact(v, driving);
+          vehicleFx(v, dt);
+        }
+        // them on foot
+        const r = p.rig;
+        r.g.visible = !driving && s.m !== "x";
+        if (r.g.visible) {
+          if (Math.hypot(s.p[0] - p.x, s.p[2] - p.z) > 6) { p.x = s.p[0]; p.z = s.p[2]; }
+          const vx = Math.sin(s.h) * s.sp, vz = Math.cos(s.h) * s.sp;
+          p.x += (s.p[0] + vx * age - p.x) * k; p.y += (s.p[1] - p.y) * k; p.z += (s.p[2] + vz * age - p.z) * k;
+          let dh = s.h - p.h;
+          while (dh > Math.PI) dh -= Math.PI * 2;
+          while (dh < -Math.PI) dh += Math.PI * 2;
+          p.h += dh * k;
+          posePeer(p, s, dt, age);
+          if (s.rd) {   // a passenger: sit them in the vehicle they're riding in
+            const hv = s.rd[0] === net.id ? (session.mode === "drive" ? car : null) : (net.peers.get(s.rd[0]) || {}).veh;
+            if (hv) {
+              seatWorld(hv, s.rd[1], _seatW);
+              p.x = _seatW.x; p.y = _seatW.y; p.z = _seatW.z; p.h = hv.heading;
+              r.g.position.set(p.x, p.y, p.z); r.g.rotation.set(0, p.h, 0);
+              r.legL.rotation.x = -1.5; r.legR.rotation.x = -1.5; r.hips.position.y = 0.42;
+              r.armL.rotation.x = -0.5; r.armR.rotation.x = -0.5;
+            }
+          }
+          if (!p.proxy) p.proxy = { pos: new THREE.Vector3(), seat: 0, state: "pvp", remote: true, pvp: true, peer: p, idx: -1, ko: false, heading: 0, mad: 0 };
+          if (!s.ai) {
+            const hostile = (p.hitMeT || -99) > myNow - 15;
+            const pr = p.proxy;
+            pr.pos.set(p.x, p.y, p.z); pr.heading = p.h; pr.mad = hostile ? 1 : 0;
+            pr.state = Math.abs(s.tl || 0) > 0.5 ? "down" : hostile ? "fight" : "pvp";
+            remoteTargets.push(pr);
+          }
+          if (s.ai) {   // skydiving / parachuting
+            if (s.ai === 1) { r.g.rotation.set(1.05, p.h, 0, "YXZ"); r.armL.rotation.set(-0.35, 0, -1.3); r.armR.rotation.set(-0.35, 0, 1.3); }
+            else { r.armL.rotation.set(-2.6, 0, -0.35); r.armR.rotation.set(-2.6, 0, 0.35); r.foreL.rotation.set(-0.7, 0, 0); r.foreR.rotation.set(-0.7, 0, 0); }
+          }
+          // shoulder to shoulder: don't walk through each other
+          if (session.mode === "foot") {
+            const dx = player.pos.x - p.x, dz = player.pos.z - p.z, d = Math.hypot(dx, dz);
+            if (d < 0.6 && d > 1e-4) { player.pos.x = p.x + (dx / d) * 0.6; player.pos.z = p.z + (dz / d) * 0.6; }
+          }
+        }
+        if (s.ai === 2 && r.g.visible) {
+          if (!p.chute) p.chute = makeChute(0x2ee6d0);
+          p.chute.visible = true; p.chute.position.set(p.x, p.y, p.z); p.chute.rotation.set(0, p.h, 0);
+        } else if (p.chute) p.chute.visible = false;
+        updateRemoteCops(p, s, dt, age, k);
+        // name tag over their head (or their car)
+        if (driving && p.veh) p.tag.position.set(p.veh.pos.x, p.veh.pos.y + p.veh.bodyY + 1.9, p.veh.pos.z);
+        else p.tag.position.set(p.x, p.y + 2.35, p.z);
+        p.tag.visible = s.m !== "x" || !!p.veh;
+        const dc = p.tag.position.distanceTo(camera.position);
+        const ts = THREE.MathUtils.clamp(dc * 0.085, 0.55, 4.5);   // roughly constant size on screen
+        p.tag.scale.set(1.9 * ts, 0.48 * ts, 1);
+      }
+      // send mine
+      net.sendT -= dt;
+      if (net.sendT <= 0) { net.sendT = 1 / 12; sendState(); }
+      if (!isGuest() && net.peers.size) {
+        net.worldT -= dt;
+        if (net.worldT <= 0) { net.worldT = 1 / 8; sendWorld(now); }
+      }
+    }
+    function posePeer(p, s, dt, age) {
+      const r = p.rig;
+      r.g.position.set(p.x, p.y, p.z);
+      r.g.rotation.set(s.tl || 0, p.h, 0, "YXZ");
+      p.walkT += s.sp * 3.1 * dt;
+      const amp = Math.min(s.sp / 4.6, 1) * 0.62, sw = Math.sin(p.walkT);
+      r.legL.rotation.x = sw * amp; r.legR.rotation.x = -sw * amp;
+      r.hips.position.y = 0.94 + Math.abs(Math.cos(p.walkT)) * 0.05 * amp;
+      r.hips.rotation.set(0, 0, 0); r.headG.rotation.set(0, 0, 0);
+      const eb = -0.22 - (s.sp > 4.5 ? 0.75 : 0);
+      const setA = (arm, fore, a) => { arm.rotation.set(a[0], a[1], a[2]); fore.rotation.set(a[3], 0, 0); };
+      setA(r.armL, r.foreL, [-sw * amp * 0.75, 0, 0.05, eb]);
+      setA(r.armR, r.foreR, [sw * amp * 0.75, 0, -0.05, eb]);
+      const w = WEAPONS[s.w] || WEAPONS[0];
+      if (s.a) {
+        setA(r.armL, r.foreL, [-1.52, 0, 0.25, 0]);
+        if (w.long) setA(r.armR, r.foreR, [-1.15, 0, -0.55, -0.7]); else setA(r.armR, r.foreR, [-1.4, 0, -0.42, -0.12]);
+      } else if (s.g || s.ak) {
+        r.hips.position.y -= 0.06; r.hips.rotation.x = 0.1;
+        const GL = s.bl ? BLOCK_L : GUARD_L, GR = s.bl ? BLOCK_R : GUARD_R;
+        setA(r.armL, r.foreL, GL); setA(r.armR, r.foreR, GR);
+        const a = s.ak && ATK[s.ak];
+        if (a) {
+          const o = attackPose(_peerA, a, Math.min(a.dur, s.at + age), a.side ? GR : GL);
+          if (a.side) setA(r.armR, r.foreR, o); else setA(r.armL, r.foreL, o);
+          r.hips.rotation.y = attackTwist(a, Math.min(a.dur, s.at + age));
+        }
+      }
+      if (s.rk) {   // they just got hit
+        if (s.rk === "hook") r.headG.rotation.y = 0.6; else if (s.rk === "body") r.hips.rotation.x += 0.4; else { r.headG.rotation.x = -0.6; r.hips.rotation.x -= 0.25; }
+      }
+      if (s.sp2) r.hips.rotation.x += 0.2;
+      // the weapon in their hand
+      if (p.gunIdx !== s.w) {
+        p.gunIdx = s.w;
+        for (const c of [...p.gun.children]) { p.gun.remove(c); c.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
+        if (w.id !== "fists") p.gun.add(buildWeapon(w, gunMat, woodMat));
+      }
+    }
+

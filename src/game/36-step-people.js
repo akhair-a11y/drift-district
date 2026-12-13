@@ -1,0 +1,237 @@
+      /* --- people + doors --- */
+      if (session.mode !== "foot" || player.air || player.down > 0 || riding) pl.onObj = null;
+      if (session.mode === "enter") {
+        chars.forEach((ch) => updateSeq(ch, dt));
+        if (chars.every((ch) => ch.seq.phase === "seated")) session.mode = "drive";
+      } else if (session.mode === "exit") {
+        chars.forEach((ch) => updateSeq(ch, dt));
+        if (chars.every((ch) => ch.seq.phase === "idle")) session.mode = "foot";
+      } else if (session.mode === "foot" && player.down > 0) {
+        // knocked flat: slide, lie there, then get back up
+        player.down -= dt;
+        player.dvel.y -= 22 * dt;
+        player.pos.addScaledVector(player.dvel, dt);
+        const gD = Math.max(0, landHeightAt(player.pos.x, player.pos.z, player.pos.y), player.dvel.y <= 0 ? vehicleTopAt(player.pos.x, player.pos.z, player.pos.y) : 0);
+        if (player.pos.y <= gD) {
+          player.pos.y = gD; player.dvel.y = 0;
+          const fr = Math.hypot(player.dvel.x, player.dvel.z) > 6 ? 2.2 : 6;   // fast: you roll and slide a long way
+          player.dvel.x *= Math.exp(-fr * dt); player.dvel.z *= Math.exp(-fr * dt);
+        }
+        const lying = player.down > 0.8 && player.down < 2.6;
+        player.tilt += ((lying ? -Math.PI / 2 : 0) - player.tilt) * Math.min(1, (lying ? 10 : 5) * dt);
+        player.animSpeed = 0; player.vel.set(0, 0, 0);
+        pushWorld(player, 0.35);
+        if (player.down <= 0) { player.down = 0; player.tilt = 0; }
+      } else if (session.mode === "foot" && riding) {
+        updateRide(dt);
+      } else if (session.mode === "foot" && player.air && overlayT <= 0) {
+        updateAir(dt);
+      } else if (session.mode === "foot" && overlayT <= 0) {
+        // riding on a car roof: move (and turn) with it
+        if (pl.onObj) {
+          const o = pl.onObj;
+          let dh = o.heading - pl.onH;
+          while (dh > Math.PI) dh -= Math.PI * 2;
+          while (dh < -Math.PI) dh += Math.PI * 2;
+          const rx = player.pos.x - pl.onX, rz = player.pos.z - pl.onZ, cc = Math.cos(dh), ss = Math.sin(dh);
+          player.pos.x = o.pos.x + rx * cc + rz * ss; player.pos.z = o.pos.z - rx * ss + rz * cc;
+          player.heading += dh;
+        }
+        // player: camera-relative movement (GTA style)
+        const cyaw = lookBack || camDist === 3 || freeCam.on ? camYaw : Math.atan2(player.pos.x - camState.pos.x, player.pos.z - camState.pos.z);
+        const ix = (keys.r ? 1 : 0) - (keys.l ? 1 : 0);
+        const iz = (keys.f ? 1 : 0) - (keys.b ? 1 : 0);
+        cV.set(0, 0, 0);
+        if (ix || iz) {
+          const cy = Math.cos(cyaw), sy = Math.sin(cyaw);
+          // SHIFT sprints (stamina permitting); not while aiming, blocking or mid-punch
+          pl.sprint = keys.nitro && pl.stam > 0.02 && !pl.block && !pl.atk && pl.aimT <= 0 && !(pl.stamOut > 0);
+          const base = pl.sprint ? (godOn() ? 13.05 : 8.7) : 5.3;
+          cV.set(sy * iz - cy * ix, 0, cy * iz + sy * ix).normalize().multiplyScalar(base * (pl.block ? 0.35 : pl.atk ? 0.3 : pl.guardT > 0 && curW().melee && !pl.sprint ? 0.75 : 1));
+        } else pl.sprint = false;
+        player.vel.lerp(cV, 1 - Math.exp(-9 * dt));
+        const psp = player.vel.length();
+        if (psp > 0.15) {
+          const pX = player.pos.x, pZ = player.pos.z;
+          player.pos.addScaledVector(player.vel, dt);
+          if (pl.aimT <= 0 && !pl.atk && !pl.block && !(pl.guardT > 0 && curW().melee && pl.lockFace)) {   // face where you're going (while aiming you strafe instead)
+            const tgtH = Math.atan2(player.vel.x, player.vel.z);
+            let dh = tgtH - player.heading;
+            while (dh > Math.PI) dh -= Math.PI * 2;
+            while (dh < -Math.PI) dh += Math.PI * 2;
+            player.heading += dh * Math.min(1, 12 * dt);
+          }
+          const gP = Math.max(landHeightAt(player.pos.x, player.pos.z, player.pos.y), vehicleTopAt(player.pos.x, player.pos.z, player.pos.y));
+          if (gP - player.pos.y > 0.9) { player.pos.x = pX; player.pos.z = pZ; }
+          else if (player.pos.y - gP > 1.0)   // walked off a roof
+            player.air = { vx: player.vel.x, vz: player.vel.z, vy: 0, chute: false, t: 0.4, hbPrev: true, openT: 0, noChute: player.pos.y - gP < 25 };
+          else player.pos.y = gP;
+        }
+        player.animSpeed = psp;
+        // dodge burst + knockback from a punch
+        if (pl.dodgeT > 0 || pl.kbx || pl.kbz) {
+          const k = pl.dodgeT > 0 ? Math.sin((pl.dodgeT / 0.38) * Math.PI * 0.5) : 0;
+          player.pos.x += (pl.dvx * k + pl.kbx) * dt; player.pos.z += (pl.dvz * k + pl.kbz) * dt;
+          const kd = Math.exp(-8 * dt); pl.kbx *= kd; pl.kbz *= kd;
+          if (Math.abs(pl.kbx) + Math.abs(pl.kbz) < 0.05) pl.kbx = pl.kbz = 0;
+        }
+        // squared up with fists: keep facing the nearest brawler while blocking or between swings
+        pl.lockFace = false; pl.faceTgt = null;
+        if (curW().melee && cfgRef.current.autoAim && (pl.block || pl.guardT > 0) && !pl.atk) {
+          const t = findAuto(4, true);
+          if (t && isThreat(t.ped)) {
+            pl.lockFace = true; pl.faceTgt = t;
+            let dh = Math.atan2(t.pos.x - player.pos.x, t.pos.z - player.pos.z) - player.heading;
+            while (dh > Math.PI) dh -= Math.PI * 2;
+            while (dh < -Math.PI) dh += Math.PI * 2;
+            player.heading += dh * Math.min(1, 8 * dt);
+          }
+        }
+        if (pl.aimT > 0) {   // turn to the aim point
+          aimPoint(_aimPt);
+          pl.aimPitch = Math.atan2(_aimPt.y - (player.pos.y + 1.42), Math.max(1, Math.hypot(_aimPt.x - player.pos.x, _aimPt.z - player.pos.z)));
+          let dh = Math.atan2(_aimPt.x - player.pos.x, _aimPt.z - player.pos.z) - player.heading;
+          while (dh > Math.PI) dh -= Math.PI * 2;
+          while (dh < -Math.PI) dh += Math.PI * 2;
+          player.heading += dh * Math.min(1, 16 * dt);
+        }
+        pushWorld(player, 0.35);
+        pushFromVehicles(player);
+        // still on something? a car that drives out from under you drops you off
+        {
+          const gL = landHeightAt(player.pos.x, player.pos.z, player.pos.y), gV = vehicleTopAt(player.pos.x, player.pos.z, player.pos.y);
+          if (gV > gL && gV > player.pos.y - 0.5) {
+            player.pos.y = gV;
+            const o = standOn; pl.onObj = o; pl.onX = o.pos.x; pl.onZ = o.pos.z; pl.onH = o.heading;
+          } else {
+            const was = pl.onObj;
+            pl.onObj = null;
+            if (player.pos.y - gL > 0.45 && !player.air) {
+              const cv = was && was.vel ? was.vel : null;
+              player.air = { vx: player.vel.x + (cv ? cv.x * 0.6 : 0), vz: player.vel.z + (cv ? cv.z * 0.6 : 0), vy: 0, chute: false, t: 0.4, hbPrev: true, openT: 0, noChute: true, jump: true };
+            }
+          }
+        }
+      } else if (session.mode === "foot") player.animSpeed = 0;
+      // door hinges ease toward their targets; a battered door hangs loose and flaps
+      for (const v of vehicles)
+        for (let k = 0; k < v.doors.length; k++) {
+          const d = v.doors[k];
+          if (d.loose && k > 0) d.target = 0.22 + 0.12 * Math.sin(now * 5 + k) * Math.min(1, v.vel.length() / 8);
+          d.open += (d.target - d.open) * Math.min(1, 7 * dt);
+          d.pivot.rotation.y = -d.side * d.open * 1.15;
+        }
+      // pose every character: world sync + walk cycle / seated blend
+      for (const ch of chars) {
+        if (!ch.attached) {
+          ch.rig.g.position.copy(ch.pos);
+          if (ch.tilt) ch.rig.g.position.y += 0.13 * Math.min(1, -ch.tilt / 1.5);
+          ch.rig.g.rotation.set(ch.tilt || 0, ch.heading, 0, "YXZ");
+        }
+        ch.walkT += ch.animSpeed * (ch.animSpeed > 6.5 ? 2.25 : 3.1) * dt;   // sprint: longer strides, not just faster
+        const amp = Math.min(ch.animSpeed / 4.6, 1) * 0.62 * (1 - ch.seat) * (ch.animSpeed > 6.5 ? 1.4 : 1);
+        const sw = Math.sin(ch.walkT);
+        // seated pose depends on the vehicle (astride a bike: knees bent, hands on the bars)
+        const pose = ch.attached && ch.veh && ch.veh.pose;
+        const pLeg = pose ? pose.leg : 1.5, pa = pose ? pose.arm : 0.7, ph = pose ? pose.hipY : 0.42, pn = pose ? pose.lean : 0;
+        const sprawl = ch.tilt ? -ch.tilt / 1.57 : 0;
+        ch.rig.legL.rotation.x = sw * amp - pLeg * ch.seat;
+        ch.rig.legR.rotation.x = -sw * amp - pLeg * ch.seat;
+        ch.rig.armL.rotation.x = -sw * amp * 0.75 - pa * ch.seat - sprawl * 2.4;
+        ch.rig.armR.rotation.x =
+          sw * amp * 0.75 - pa * ch.seat - 1.15 * ch.reach - sprawl * 2.4; // reaching for the handle
+        ch.rig.hips.rotation.x = ch.lean + pn * ch.seat;      // bend through the frame
+        ch.rig.headG.rotation.x = ch.lean * 0.7;              // duck the head
+        ch.rig.hips.position.y =
+          THREE.MathUtils.lerp(0.94, ph, ch.seat) +
+          Math.abs(Math.cos(ch.walkT)) * 0.05 * amp;
+        // elbows: a natural bend while walking, more when running, hands on the wheel when seated
+        const ebase = -0.22 - (ch.animSpeed > 4.5 ? 0.75 : 0) - 0.5 * ch.seat - sprawl * 0.3;
+        ch.rig.foreL.rotation.set(ebase, 0, 0); ch.rig.foreR.rotation.set(ebase, 0, 0);
+        ch.rig.armL.rotation.y = 0; ch.rig.armR.rotation.y = 0;
+        ch.rig.armL.rotation.z = 0.05; ch.rig.armR.rotation.z = -0.05;
+        ch.rig.hips.rotation.y = 0; ch.rig.headG.rotation.y = 0; ch.rig.headG.rotation.z = 0;
+        if (ch === player && !ch.attached && !ch.tilt && !player.air) posePlayer(ch);
+        if (ch === player && player.air) poseAir(ch);
+      }
+      function posePlayer(ch) {
+        const r = ch.rig, w = curW();
+        const setA = (arm, fore, a) => { arm.rotation.set(a[0], a[1], a[2]); fore.rotation.x = a[3]; };
+        if (pl.dodgeT > 0) {   // duck and slip
+          const k = Math.sin((1 - pl.dodgeT / 0.38) * Math.PI);
+          r.hips.position.y -= 0.22 * k; r.hips.rotation.x += 0.3 * k;
+          setA(r.armL, r.foreL, GUARD_L); setA(r.armR, r.foreR, GUARD_R);
+        } else if (!w.melee && pl.reloadT > 0) {   // reload: gun tipped across the chest, other hand fetches a mag and slaps it home
+          const k = 1 - pl.reloadT / w.reload;
+          setA(r.armL, r.foreL, [-0.85, 0, 0.55, -1.05]);
+          let a;
+          if (k < 0.3) a = lerp4(_aR, [-0.75, 0, -0.35, -1.3], [-0.15, 0, -0.15, -0.5], easeIO(k / 0.3));          // to the belt
+          else if (k < 0.65) a = lerp4(_aR, [-0.15, 0, -0.15, -0.5], [-0.95, 0, -0.55, -1.25], easeIO((k - 0.3) / 0.35)); // up to the gun
+          else { const b = Math.sin(((k - 0.65) / 0.35) * Math.PI); a = lerp4(_aR, [-0.95, 0, -0.55, -1.25], [-1.05, 0, -0.5, -1.7], b); } // slap / rack
+          setA(r.armR, r.foreR, a);
+          r.headG.rotation.x += 0.35;   // eyes on the gun
+        } else if (!w.melee && pl.aimT <= 0) {   // carrying: long guns across the chest, pistols at low ready
+          const bob = Math.sin(ch.walkT) * Math.min(ch.animSpeed / 5, 1) * 0.06;
+          if (w.long) { setA(r.armL, r.foreL, [-0.6 + bob, 0, 0.55, -1.2]); setA(r.armR, r.foreR, [-0.85 - bob, 0, -0.25, -1.35]); }
+          else if (ch.animSpeed < 6.5) setA(r.armL, r.foreL, [-0.4 + bob, 0, 0.14, -0.3]);
+        } else if (!w.melee && pl.aimT > 0) {
+          // two-handed: gun hand out, support hand on the grip (pistols) or the foregrip (long guns)
+          const kick = pl.recoil, sway = Math.sin(ch.walkT) * Math.min(ch.animSpeed / 5, 1) * 0.035 + Math.sin(simNow * 1.3) * 0.008;
+          const ap = THREE.MathUtils.clamp(pl.aimPitch || 0, -1.1, 1.1);   // arms follow the aim up / down
+          setA(r.armL, r.foreL, [-1.52 - kick * 0.45 + sway - ap, 0, 0.25, -kick * 0.25]);
+          if (w.long) setA(r.armR, r.foreR, [-1.15 - kick * 0.3 - ap, 0, -0.55, -0.7]);
+          else setA(r.armR, r.foreR, [-1.4 - kick * 0.4 - ap, 0, -0.42, -0.12]);
+          r.headG.rotation.x -= ap * 0.5;
+          r.hips.rotation.x -= kick * 0.1;
+          r.headG.rotation.x += w.id === "sniper" ? 0.15 : 0.05;   // cheek to the stock
+        } else if (w.melee && (pl.atk || pl.block || pl.guardT > 0)) {
+          r.hips.position.y -= 0.06 - Math.abs(Math.sin(simNow * 6.5)) * 0.02 * (pl.atk ? 0 : 1);
+          r.hips.rotation.x += 0.1;
+          const GL = pl.block ? BLOCK_L : GUARD_L, GR = pl.block ? BLOCK_R : GUARD_R;
+          setA(r.armL, r.foreL, GL); setA(r.armR, r.foreR, GR);
+          if (!pl.atk && !pl.block) {   // breathing guard: hands work, head moves off the centre line
+            r.armL.rotation.x += Math.sin(simNow * 3.1) * 0.06; r.armR.rotation.x += Math.sin(simNow * 3.1 + 1.7) * 0.06;
+            r.hips.rotation.y += Math.sin(simNow * 1.7) * 0.08; r.headG.rotation.z = Math.sin(simNow * 1.7 + 0.6) * 0.06;
+          }
+          if (pl.atk) {
+            const a = ATK[pl.atk.kind];
+            const o = attackPose(_aL, a, pl.atk.t, a.side ? GR : GL);
+            if (a.side) setA(r.armR, r.foreR, o); else setA(r.armL, r.foreL, o);
+            r.hips.rotation.y = attackTwist(a, pl.atk.t);
+            if (pl.atk.kind === "upper") { const u = Math.sin(Math.min(1, pl.atk.t / a.dur) * Math.PI); r.hips.position.y += 0.08 * u - 0.05; r.hips.rotation.x -= 0.15 * u; }
+            if (pl.atk.kind === "bat") r.armR.rotation.set(r.armL.rotation.x * 0.6, 0, -0.4);   // both hands on the handle-ish
+          }
+          r.legL.rotation.x += 0.25; r.legR.rotation.x -= 0.2;   // staggered stance
+        }
+        if (pl.sprint && ch.animSpeed > 6.5) r.hips.rotation.x += 0.2;   // lean into the sprint
+        if (pl.react > 0) {   // got hit: head snaps, body rocks
+          const k = Math.sin((pl.react / 0.42) * Math.PI * 0.5);
+          if (pl.reactKind === "hook") { r.headG.rotation.y = pl.reactSide * 0.7 * k; r.hips.rotation.y += pl.reactSide * 0.3 * k; }
+          else if (pl.reactKind === "upper") { r.headG.rotation.x -= 0.85 * k; r.hips.rotation.x -= 0.4 * k; }
+          else if (pl.reactKind === "body") { r.hips.rotation.x += 0.45 * k; }
+          else { r.headG.rotation.x -= 0.5 * k; r.hips.rotation.x -= 0.25 * k; }
+        }
+      }
+      if (promptRef.current) {
+        const B = cfgRef.current.binds || DEFAULT_BINDS, kE = keyLabel(B.enter);
+        let txt = "";
+        if (overlayT > 0 || raceCam) txt = "";
+        else if (session.mode === "foot" && player.air && !player.air.chute && !player.air.noChute) txt = keyLabel(B.jump) + " — OPEN PARACHUTE";
+        else if (session.mode === "foot" && player.air && player.air.chute && player.air.openT > 0.4) txt = keyLabel(B.jump) + " — CUT PARACHUTE";
+        else if (raceHint) txt = raceHint;
+        else if (riding) txt = "";
+        else if (session.mode === "foot" && friendRideNear()) txt = `${kE} — RIDE WITH ${friendRideNear().name.toUpperCase()}`;
+        else if (nearStyleRing()) txt = kE + " — CHANGE YOUR LOOK";
+        else if (session.mode === "foot") {
+          if (nearestVehicle(2.8)) txt = kE + " — GET IN";
+          else if (nearestTraffic(2.6)) txt = kE + " — STEAL CAR";
+        } else if (session.mode === "drive" && car.isHeli && car.airborne) txt = car.health <= 0 ? `ON FIRE — ${kE} TO JUMP!` : kE + " — JUMP OUT (PARACHUTE)";
+        else if (session.mode === "drive") {
+          if (!car.wreck && car.health <= 0) txt = `ENGINE ON FIRE — ${kE} TO BAIL OUT!`;
+          else if (car.vel.length() < 3.5 && !car.racing) txt = kE + " — GET OUT";
+        }
+        promptRef.current.style.opacity = txt ? "1" : "0";
+        if (txt) promptRef.current.textContent = txt;
+        promptRef.current.style.color = txt.startsWith("ENGINE") ? "#ffb08a" : "#c9f6ff";
+      }
+

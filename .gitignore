@@ -3,3 +3,5 @@ dist
 .wrangler
 .dev.vars
 *.log
+src/.assembled.jsx
+src/__harness_game.jsx

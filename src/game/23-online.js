@@ -1,0 +1,286 @@
+    /* =====================================================================
+       ONLINE — rooms on the game server (/ws/<ROOM>). The first player in a
+       room is the HOST: their game runs the shared world (clock, weather,
+       traffic lights, traffic) and streams it ~8x a second. Everyone sends
+       their own player + car ~12x a second. Guests send world-changing
+       events (hit a traffic car, steal one, change the weather) to the host.
+       If the host leaves, the longest-connected guest takes over.
+       ===================================================================== */
+    function netSend(o) { if (net.ws && net.ws.readyState === 1) net.ws.send(JSON.stringify(o)); }
+    function netEvent(k, o = {}) { if (isGuest()) netSend({ t: "e", k, ...o }); }
+    function netDirect(to, o) { if (online()) netSend({ t: "d", to, ...o }); }
+    function netUI() {
+      setNetInfo({
+        state: net.state, room: net.room, id: net.id, host: net.host, err: net.err, name: net.name,
+        peers: [...net.peers.values()].map((p) => ({ id: p.id, name: p.name })),
+      });
+    }
+    const PEER_LOOKS = [
+      [0xd9a878, 0x1c1c22, 0x8a1c2b, 0x2a2a30], [0x8d5a3b, 0x0f0f12, 0x1f6f4a, 0x3b3f4a], [0xf1c9a5, 0x6b4a2b, 0xe0a321, 0x22324f],
+      [0x5c3a24, 0x0d0d0f, 0x6a3fb5, 0x1d1d22], [0xe8bc96, 0xb88a4a, 0xd94f2b, 0x3a3a3a], [0xc68e62, 0x2a1c12, 0x2f8fd8, 0x2b2b33],
+    ];
+    function hashId(s) { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; }
+    function makeNameTag(name) {
+      const c = document.createElement("canvas");
+      c.width = 256; c.height = 64;
+      const g = c.getContext("2d");
+      g.font = "700 30px ui-sans-serif, system-ui, sans-serif";
+      const w = Math.min(244, g.measureText(name).width + 30);
+      g.fillStyle = "rgba(18,16,38,0.72)";
+      g.beginPath(); g.roundRect ? g.roundRect(128 - w / 2, 10, w, 44, 22) : g.rect(128 - w / 2, 10, w, 44); g.fill();
+      g.fillStyle = "#ffffff"; g.textAlign = "center"; g.textBaseline = "middle";
+      g.fillText(name, 128, 33);
+      const tex = new THREE.CanvasTexture(c);
+      tex.encoding = THREE.sRGBEncoding;
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false, transparent: true, toneMapped: false, fog: false }));
+      s.scale.set(1.9, 0.48, 1);
+      s.renderOrder = 10;
+      scene.add(s);
+      return s;
+    }
+    function addPeer(id, name) {
+      if (net.peers.has(id) || id === net.id) return;
+      const L = PEER_LOOKS[hashId(id) % PEER_LOOKS.length];
+      const rig = makeHuman({ skin: L[0], hair: L[1], top: L[2], bottom: L[3], shoe: 0xe8e8ea, backLabel: [name.toUpperCase().slice(0, 12)], backFont: 40 });
+      rig.g.visible = false;
+      const gun = new THREE.Group(); gun.position.y = -0.25; rig.foreL.add(gun);
+      net.peers.set(id, {
+        id, name, rig, gun, gunIdx: -1, tag: makeNameTag(name), st: null, rt: 0,
+        x: 0, y: 0, z: 0, h: 0, walkT: 0, veh: null, vehKey: "", vx: 0, vz: 0, vh: 0, vy: 0, seen: false,
+        copCars: new Map(), copPeds: new Map(), chute: null,
+      });
+    }
+    function disposeGroup(g) {
+      scene.remove(g);
+      const shared = new Set([headLampMat, glassMat, gunMat, woodMat, darkTrim]);
+      g.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material && !shared.has(o.material)) o.material.dispose(); });
+    }
+    function removePeer(id) {
+      const p = net.peers.get(id);
+      if (!p) return;
+      disposeGroup(p.rig.g);
+      scene.remove(p.tag); p.tag.material.map.dispose(); p.tag.material.dispose();
+      if (p.veh) disposeVehicle(p.veh);
+      for (const c of p.copCars.values()) disposeVehicle(c.v);
+      for (const c of p.copPeds.values()) disposeGroup(c.rig.g);
+      if (p.chute) disposeGroup(p.chute);
+      net.peers.delete(id);
+    }
+    function clearPeers() { for (const id of [...net.peers.keys()]) removePeer(id); }
+
+    // ---- connect / leave
+    function netJoin(room, name) {
+      netLeave(true);
+      room = String(room || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
+      if (!room) return;
+      net.room = room; net.name = (name || "Player").trim().slice(0, 16) || "Player";
+      net.state = "connecting"; net.err = ""; netUI();
+      const proto = location.protocol === "https:" ? "wss" : "ws";
+      let ws;
+      try { ws = new WebSocket(`${proto}://${location.host}/ws/${room}?name=${encodeURIComponent(net.name)}`); }
+      catch (e) { net.state = "error"; net.err = "Can't reach the game server"; netUI(); return; }
+      net.ws = ws;
+      ws.onmessage = (ev) => { if (net.ws === ws) { try { netMsg(JSON.parse(ev.data)); } catch (e) { console.error("net message failed", e); } } };
+      ws.onclose = () => {
+        if (net.ws !== ws) return;
+        const wasOn = net.state === "on", wasGuest = isGuest();
+        net.ws = null; clearPeers();
+        net.state = "error"; net.err = wasOn ? "Disconnected from the room" : net.err || "Can't reach the game server";
+        net.host = net.id;
+        if (wasGuest) becomeHost(true);
+        netUI();
+        if (wasOn) flash("DISCONNECTED", "#ff6b5c", 2);
+      };
+      try { const u = new URL(location.href); u.searchParams.set("room", room); history.replaceState(null, "", u); } catch (e) { /* file:// */ }
+    }
+    function netLeave(silent) {
+      const wasGuest = isGuest();
+      if (net.ws) { const ws = net.ws; net.ws = null; try { ws.close(1000, "leave"); } catch (e) { /* closed */ } }
+      clearPeers();
+      net.state = "off"; net.host = net.id; netClockOff = 0;
+      if (wasGuest) becomeHost(true);
+      if (!silent) { try { const u = new URL(location.href); u.searchParams.delete("room"); history.replaceState(null, "", u); } catch (e) { /* file:// */ } }
+      netUI();
+    }
+    function netMsg(m) {
+      switch (m.t) {
+        case "hello": {
+          net.id = m.id; net.host = m.host; net.state = "on"; net.err = "";
+          for (const p of m.peers) addPeer(p.id, p.name);
+          if (isGuest()) becomeGuest();
+          flash(m.peers.length ? `JOINED ROOM ${net.room}` : `ROOM ${net.room} · SHARE THE LINK`, "#9fe8ff", 2.2);
+          netUI();
+          break;
+        }
+        case "join": addPeer(m.id, m.name); net.host = m.host; flash(`${m.name.toUpperCase()} JOINED`, "#9fe870", 1.8); netUI(); break;
+        case "leave": {
+          const p = net.peers.get(m.id), wasGuest = isGuest();
+          if (p) flash(`${p.name.toUpperCase()} LEFT`, "#ffd38a", 1.6);
+          hostFastReq.delete(m.id);
+          removePeer(m.id);
+          net.host = m.host;
+          if (wasGuest && !isGuest()) { net.worldT = 0; hostFastReq.clear(); becomeHost(false); }
+          netUI();
+          break;
+        }
+        case "full": net.err = "That room is full (8 players)"; netUI(); break;
+        case "s": peerState(m); break;
+        case "w": if (isGuest() && m.f === net.host) applyWorld(m); break;
+        case "e": if (!isGuest()) hostEvent(m); break;
+        case "d": directMsg(m); break;
+        default: break;
+      }
+    }
+    // a guest's own traffic is replaced by the host's
+    function becomeGuest() {
+      for (const t of traffic) t.mode = "off";
+      net.ignore.clear();
+    }
+    // the host left (or we went offline): carry on running the world from where it was
+    function becomeHost(quiet) {
+      if (quiet) netClockOff = 0;          // taking over mid-session: keep the shared clock running smoothly
+      for (const t of traffic) {
+        if (t.mode === "ai") { t.cruise = Math.max(9, t.speed || 12); t.waitT = 0; }
+        t.sCorr = 0;
+      }
+      if (!quiet && online()) flash("YOU'RE NOW HOSTING THE CITY", "#9fe8ff", 2);
+    }
+
+    // ---- a friend hit one of MY officers / police cars
+    function directMsg(m) {
+      const from = net.peers.get(m.f);
+      if (m.k === "pvp") {
+        if (session.mode === "foot" && inStyle(player.pos.x, player.pos.z)) return;   // the studio is a safe zone
+        if (from) from.hitMeT = performance.now() / 1000;   // now they're fair game for your auto-aim
+        if (overlayT > 0) return;
+        const wasAlive = pl.hp > 0;
+        if (session.mode === "foot") {
+          const fx = Math.sin(player.heading), fz = Math.cos(player.heading);
+          const blocked = m.kb && pl.block && -(m.dx * fx + m.dz * fz) > 0.35;
+          playerHurt(m.d * (m.kb ? (blocked ? 0.15 : 0.75) : 1), player.pos.x - m.dx, player.pos.z - m.dz);
+          if (m.kb && !blocked) {
+            pl.react = 0.42; pl.reactKind = m.r || "head"; pl.reactSide = Math.random() < 0.5 ? 1 : -1;
+            pl.kbx = m.dx * m.kb * 0.8; pl.kbz = m.dz * m.kb * 0.8;
+            if (pl.atk && pl.atk.t < ATK[pl.atk.kind].at * 0.8) pl.atk = null;
+            if (Math.random() < (m.kn || 0) * 0.6) knockPlayer(m.dx * 3, m.dz * 3, 4, 1.6);
+          } else if (!m.kb) { pl.kbx += m.dx * 0.9; pl.kbz += m.dz * 0.9; }
+          camShake = Math.max(camShake, 0.06);
+        } else if (session.mode === "drive") {
+          damageVehicle(car, m.d * 0.05, car.pos.x, car.pos.z);
+          playerHurt(m.d * (car.isBike ? 0.8 : car.isHeli ? 0.15 : 0.12), car.pos.x - m.dx, car.pos.z - m.dz);
+        }
+        if (wasAlive && pl.hp <= 0 && from) { netDirect(from.id, { k: "kill" }); flash(`WASTED BY ${from.name.toUpperCase()}`, "#ff6b5c", 3); }
+        return;
+      }
+      if (m.k === "kill") { if (from) flash(`YOU TOOK DOWN ${from.name.toUpperCase()}`, "#9fe870", 2.4); return; }
+      if (m.k === "ride") { if (from) rideRequest(from); return; }
+      if (m.k === "seat") { if (from) startRide(from, m.s); return; }
+      if (m.k === "tyre") {
+        if (session.mode === "drive" && car.racing && car.raceSkin && m.w >= 0 && m.w < 4) {
+          punctureLocal(car, m.w); camShake = Math.max(camShake, 0.2);
+          flash(`${from ? from.name.toUpperCase() : "SOMEONE"} SHOT YOUR TYRE · GRAB A GREEN REPAIR`, "#ff6b5c", 2.2);
+        }
+        return;
+      }
+      if (m.k === "carhit") {
+        if (session.mode === "drive") { if (m.d >= 300 && !car.racing && !car.wreck) { car.health = 0; explodeVehicle(car); } else damageVehicle(car, Math.min(60, m.d), car.pos.x, car.pos.z); }
+        return;
+      }
+      if (m.k === "cophit") {
+        const p = peds[m.i];
+        if (!p || !p.cop || p.seat > 0) return;
+        const wasAngry = p.angry;
+        if (m.kb) {   // a punch / bat
+          p.hp -= m.d; p.react = 0.42; p.reactKind = m.r || "head"; p.kbx = m.dx * m.kb; p.kbz = m.dz * m.kb;
+          if (p.hp <= 0) { knockPed(p, m.dx * 6, m.dz * 6, 14); p.ko = true; p.koT = 0; }
+          else if (Math.random() < (m.kn || 0)) knockPed(p, m.dx * m.kb * 1.5, m.dz * m.kb * 1.5, 7);
+        } else hitPed(p, m.d, m.dx, m.dz, false);
+        p.angry = wasAngry;   // they don't blame you for your friend
+      } else if (m.k === "copcar") {
+        const v = vehicles.find((o) => o.netId === m.n);
+        if (v) damageVehicle(v, m.d, v.pos.x, v.pos.z);
+      }
+    }
+    // ---- my state -> everyone
+    const r2 = (v) => Math.round(v * 100) / 100;
+    function sendState() {
+      const drive = session.mode === "drive" || session.mode === "garage";
+      const m = {
+        t: "s", m: drive ? "d" : session.mode === "foot" ? "f" : "x",
+        p: [r2(player.pos.x), r2(player.pos.y), r2(player.pos.z)], h: r2(player.heading), sp: r2(player.animSpeed),
+        w: pl.wi, a: !curW().melee && pl.aimT > 0 ? 1 : 0, g: curW().melee && (pl.guardT > 0 || pl.block) ? 1 : 0,
+        bl: pl.block ? 1 : 0, ak: pl.atk ? pl.atk.kind : 0, at: pl.atk ? r2(pl.atk.t) : 0, tl: r2(player.tilt || 0),
+        ai: player.air ? (player.air.chute ? 2 : 1) : 0,
+        rk: pl.react > 0.05 ? pl.reactKind : 0, sp2: pl.sprint ? 1 : 0, rl: pl.reloadT > 0 ? 1 : 0,
+      };
+      // my look every couple of seconds (and whenever it changes)
+      net.lookT = (net.lookT || 0) - 1 / 12;
+      const L = lookRef.current;
+      if (net.lookT <= 0 || L !== net.lookSent) {
+        net.lookT = 2; net.lookSent = L;
+        m.lk = [L.skin, L.hair, L.top, L.bot, L.shoe, L.style, L.shades ? 1 : 0, L.back, L.facial || "none", L.eyes ?? 0x3b2a1a, L.hat || "none", L.hatCol ?? 0x1d1d22];
+      }
+      // my police: friends see them and can fight them
+      const cc = [], cp = [];
+      for (const v of vehicles) {
+        if (v.kind !== "police" || v.remote || v === car || !v.ai) continue;
+        if (!v.netId) v.netId = ++netCopId;
+        cc.push([v.netId, r2(v.pos.x), r2(v.pos.z), r2(v.heading), r2(v.vel.x), r2(v.vel.z), law.stars > 0 && v.ai.active ? 1 : 0, v.wreck ? 1 : 0]);
+      }
+      for (const p of peds)
+        if (p.cop && p.seat === 0 && cp.length < 14 && (p.state === "cop" || p.state === "down" || p.state === "getup"))
+          cp.push([p.idx, r2(p.pos.x), r2(p.pos.z), r2(p.heading), r2(p.animSpeed), p.shootT > 0 || law.stars >= 3 || p.angry ? 1 : 0, p.state === "down" ? 1 : 0]);
+      if (cc.length) m.cc = cc;
+      if (cp.length) m.cp = cp;
+      if (netShots.length) { m.sh = netShots.slice(); netShots.length = 0; }
+      if (riding) m.rd = [riding.id, riding.seat];
+      if (race) {
+        m.rc = [race.id, race.prog, race.finishT ? Math.round(race.finishT * 1000) : 0, race.out ? 1 : 0, Math.round(race.dist * 10) / 10];
+        if (race.owner === myRaceId() && race.phase !== "post" && race.phase !== "left") {
+          const tt = rtNow();
+          m.ro = [race.id, race.laps, race.phase === "lobby" ? 0 : race.phase === "count" ? 1 : 2,
+            r2(race.phase === "lobby" ? race.lobbyEnd - tt : race.goAt - tt), race.members];
+        }
+      }
+      if (session.mode !== "foot" || car !== ownCar || drive) {
+        m.v = {
+          k: car.kind, ty: car.type ? TTYPES.indexOf(car.type) : -1, c: car.col,
+          x: r2(car.pos.x), y: r2(car.pos.y), z: r2(car.pos.z), h: r2(car.heading), vx: r2(car.vel.x), vz: r2(car.vel.z),
+          b: car.tailMat.emissiveIntensity > 2 ? 1 : 0, hp: Math.round(car.health), wr: car.wreck ? 1 : 0,
+        };
+        if (car.racing && car.rr) {
+          let tp = 0; if (car.raceSkin) car.raceSkin.userData.wheels.forEach((w, k) => { if (w.flat) tp |= 1 << k; });
+          Object.assign(m.v, { rs: 1, tp, pt: r2(car.rr.pitch), rl: r2(car.rr.roll), bo: car.boosting ? 1 : 0 });
+        }
+      }
+      netSend(m);
+    }
+    function peerState(m) {
+      const p = net.peers.get(m.f);
+      if (!p) return;
+      const first = !p.st;
+      p.st = m; p.rt = performance.now() / 1000;
+      if (m.sh) for (let i = 0; i + 5 < m.sh.length; i += 6) {   // their gunfire
+        _shA.set(m.sh[i], m.sh[i + 1], m.sh[i + 2]); _shB.set(m.sh[i + 3], m.sh[i + 4], m.sh[i + 5]);
+        addTracer(_shA, _shB, true); muzzleFlash(_shA, false);
+      }
+      if (m.lk) {
+        const key = m.lk.join("|");
+        if (key !== p.lkKey) {
+          p.lkKey = key;
+          applyLook(p.rig, { skin: m.lk[0], hair: m.lk[1], top: m.lk[2], bot: m.lk[3], shoe: m.lk[4], style: m.lk[5], shades: !!m.lk[6], back: m.lk[7], facial: m.lk[8], eyes: m.lk[9], hat: m.lk[10], hatCol: m.lk[11] });
+        }
+      }
+      if (first) { p.x = m.p[0]; p.y = m.p[1]; p.z = m.p[2]; p.h = m.h; }
+      if (m.v) {
+        const key = `${m.v.k}:${m.v.ty}:${m.v.c}`;
+        if (key !== p.vehKey) {
+          if (p.veh) disposeVehicle(p.veh);
+          p.veh = buildRemoteVehicle(m.v); p.vehKey = key;
+          p.veh.peerId = p.id; p.veh.peerCar = true;
+          p.vx = m.v.x; p.vz = m.v.z; p.vh = m.v.h; p.vy = m.v.y;
+        }
+      }
+    }
+
+

@@ -1,0 +1,450 @@
+    const onTrack = () => TRK.built && (session.mode === "drive" ? onTrackPos(car.pos.x, car.pos.z) : onTrackPos(player.pos.x, player.pos.z));
+    // where a racing car is: the path it's on (sticky), lateral offset, ground height, distance round the lap (main-loop metres)
+    function raceLocate(v) {
+      const R = v.rr, x = v.pos.x - TO.x, z = v.pos.z - TO.z;
+      let best = null, bestEx = 1e9;
+      for (let k = 0; k < TRK.paths.length; k++) {
+        const P = TRK.paths[k];
+        const q = nearestOn(P, x, z, R.pk === k ? R.ti : (k === 0 ? R.ti0 : -1));
+        if (!P.closed && (q.i === 0 && q.along < -1 || q.i === P.N - 1 && q.along > 1)) continue;
+        const ex = Math.abs(q.lat) - (P.bar - (v.halfW || 1) - 0.15);
+        const score = ex + (R.pk === k ? -0.6 : 0) + (P.gap[q.i] ? 0 : 0);
+        q.k = k; q.ex = ex;
+        if (score < bestEx) { bestEx = score; best = q; }
+        if (k === 0) R.ti0 = q.i;
+      }
+      R.pk = best.k; R.ti = best.i;
+      // where two roads overlap (a shortcut splitting off) stand on the higher one, which is the one you see
+      let over = -1e9;
+      for (let k = 0; k < TRK.paths.length; k++) {
+        if (k === best.k) continue;
+        const P2 = TRK.paths[k], q2 = nearestOn(P2, x, z, -1);
+        if (!P2.closed && (q2.i === 0 && q2.along < -1 || q2.i === P2.N - 1 && q2.along > 1)) continue;
+        if (Math.abs(q2.lat) <= P2.half + KERB && !P2.gap[q2.i]) over = Math.max(over, P2.E[q2.i] + q2.lat * P2.B[q2.i]);
+      }
+      const P = best.P;
+      // interpolate along the segment the car is actually on (never across into a jump gap)
+      let i = best.i, j, f;
+      const nxt = (k) => (P.closed ? (k + 1) % P.N : Math.min(P.N - 1, k + 1)), prv = (k) => (P.closed ? (k - 1 + P.N) % P.N : Math.max(0, k - 1));
+      if (best.along < 0 && (P.closed || i > 0) && !P.gap[prv(i)]) { j = i; i = prv(i); }
+      else j = nxt(i);
+      if (P.gap[j] && !P.gap[i]) j = i;
+      const ds = Math.max(0.5, Math.hypot(P.px[j] - P.px[i], P.pz[j] - P.pz[i]));
+      f = THREE.MathUtils.clamp(((v.pos.x - TO.x - P.px[i]) * P.tx[i] + (v.pos.z - TO.z - P.pz[i]) * P.tz[i]) / ds, 0, 1);
+      if (j === i) f = 0;
+      const e = P.E[i] + (P.E[j] - P.E[i]) * f;
+      best.ground = P.gap[best.i] ? Math.max(-4.2, TRK.hAt(x, z)) : e + best.lat * P.B[best.i];
+      if (over > best.ground && over - best.ground < 2.5) best.ground = over;
+      best.slope = j === i ? 0 : (P.E[j] - P.E[i]) / ds;
+      const bi = best.i, bj = nxt(bi), bds = Math.max(0.5, Math.hypot(P.px[bj] - P.px[bi], P.pz[bj] - P.pz[bi]));
+      best.sEq = P === TRK.main ? P.s[bi] + best.along : P.sMain[bi] + best.along * (P.sMain[bj] - P.sMain[bi]) / bds;
+      return best;
+    }
+    // checkpoint arches: the next one bright, the one after faint
+    function makeArch(col, op) {
+      const g = new THREE.Group();
+      const m = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, toneMapped: false, depthWrite: false, side: THREE.DoubleSide });
+      const arc = new THREE.Mesh(new THREE.TorusGeometry(9 + KERB + 0.8, 0.42, 8, 56, Math.PI), m);
+      const line = new THREE.Mesh(new THREE.PlaneGeometry(18, 1.2), m); line.rotation.x = -Math.PI / 2; line.position.y = 0.12;
+      g.add(arc, line); g.visible = false;
+      scene.add(g);
+      return g;
+    }
+    const archNext = makeArch(0xffd34d, 0.85), archAfter = makeArch(0x7ad7ff, 0.3);
+    function placeArch(a, k) {
+      const M = TRK.main, i = TRK.cpIdx[k % TRK.cpIdx.length];
+      a.position.set(TO.x + M.px[i], M.E[i], TO.z + M.pz[i]);
+      a.rotation.y = Math.atan2(M.tx[i], M.tz[i]);
+      a.visible = true;
+    }
+
+    const myRaceId = () => net.id || "me";
+    function inRing() {
+      return session.mode === "drive" && !car.isHeli && overlayT <= 0 &&
+        Math.hypot(car.pos.x - RACE.ring.x, car.pos.z - RACE.ring.z) < RACE.ringR + 1.2;
+    }
+    function openLobbyNearby() {
+      if (!online()) return null;
+      for (const p of net.peers.values()) { const ro = p.st && p.st.ro; if (ro && ro[2] === 0) return { p, ro }; }
+      return null;
+    }
+    function newRace(id, owner, laps) {
+      return { id, owner, laps, phase: "lobby", members: [], lobbyEnd: 0, goAt: 0, prog: 0, dist: 0, sPrev: 0, startT: 0, finishT: 0, lapT: 0,
+        firstFinT: 0, out: false, postT: 0, leftT: 0, rows: [], seen: {}, names: {}, wrongT: 0, resetT: 0, slot: 0, rivals: [], odT: 0 };
+    }
+    const newRR = (ti) => ({ gear: 1, shiftT: 0, nitro: 0.4, rpm: 0, driftK: 0, ti, ti0: ti, pk: 0, wallT: 0, flats: 0, pitch: 0, roll: 0, od: 0 });
+    // bring my car back from the raceway to RACE HQ
+    function raceReturn(slot = 0) {
+      for (const r of race ? race.rivals : []) { const k = vehicles.indexOf(r.v); if (k >= 0) disposeVehicle(r.v); }
+      if (race) race.rivals = [];
+      if (session.mode === "drive" && car.racing) {
+        const v = car;
+        v.racing = false; v.rr = null;
+        setRaceSkin(v, false); setFlats(v, 0);
+        v.pos.set(RHQ.x0 + 7 + 6.5 * (slot % 3), 0, -121 + (6 * Math.floor(slot / 3)) % 18);
+        v.heading = -Math.PI / 2; v.vel.set(0, 0, 0); v.vy = 0; v.steer = 0; v.airborne = false; v.lastGH = 0;
+        v.group.position.copy(v.pos); v.group.rotation.set(0, v.heading, 0);
+        camYaw = v.heading; carCamOff = 0; blendStart = performance.now() / 1000;
+        camState.pos.set(v.pos.x + 7, 3, v.pos.z); camState.look.copy(v.pos);
+      }
+      if (TRK.group) TRK.group.visible = false;
+      archNext.visible = archAfter.visible = false;
+      raceLock = null;
+    }
+    function raceLeave(msg) {
+      if (!race || race.phase === "post" || race.phase === "left") return;
+      race.out = true; race.phase = "left"; race.leftT = rtNow();
+      raceReturn(race.slot);
+      raceBig(""); raceHud("");
+      if (msg) flash(msg, "#ffd38a", 1.8);
+    }
+    function raceKey(action) {
+      if (action === "quit") { raceLeave("YOU LEFT THE RACE"); return; }
+      if (race) {
+        if (race.owner === myRaceId() && race.phase === "lobby") race.lobbyEnd = rtNow();
+        return;
+      }
+      if (!inRing()) return;
+      buildTrack();
+      const lob = openLobbyNearby();
+      if (lob) { race = newRace(lob.ro[0], lob.p.id, lob.ro[1]); flash(`JOINED ${lob.p.name.toUpperCase()}'S RACE`, "#ffd34d", 2); return; }
+      race = newRace(Math.random().toString(36).slice(2, 8), myRaceId(), RACE.laps);
+      const friends = online() && net.peers.size > 0;
+      race.lobbyEnd = rtNow() + (friends ? RACE.lobby : 0.3);
+      if (friends) flash(`RACE OPEN · FRIENDS HAVE ${RACE.lobby} s TO JOIN`, "#ffd34d", 2.6);
+    }
+    const gridSpot = (slot, out) => {
+      const M = TRK.main, i = (M.N - 3 - 3 * Math.floor(slot / 2)) % M.N, lat = slot % 2 ? 3.4 : -3.4;
+      out.i = i; out.x = TO.x + M.px[i] + M.tz[i] * lat; out.z = TO.z + M.pz[i] - M.tx[i] * lat; out.h = Math.atan2(M.tx[i], M.tz[i]);
+      return out;
+    };
+    function placeOnGrid(v, slot) {
+      const g = gridSpot(slot, {});
+      v.pos.set(g.x, 0, g.z); v.heading = g.h; v.vel.set(0, 0, 0); v.vy = 0; v.steer = 0; v.airborne = false; v.lastGH = 0;
+      v.group.position.copy(v.pos); v.group.rotation.set(0, v.heading, 0);
+      v.racing = true; v.rr = newRR(g.i);
+      setRaceSkin(v, true);
+      return g;
+    }
+    // off to the raceway: line up on the grid behind the start line
+    function raceGrid() {
+      const slot = race.members.indexOf(myRaceId());
+      if (slot < 0 || session.mode !== "drive" || car.isHeli || car.wreck) {
+        flash("YOU NEED A CAR TO RACE", "#ff6b5c", 2.2); race.out = true; race.phase = "left"; race.leftT = rtNow(); return;
+      }
+      buildTrack();
+      race.slot = slot;
+      repairVehicle(car);
+      const g = placeOnGrid(car, slot);
+      race.sPrev = TRK.main.s[g.i]; race.dist = TRK.main.s[g.i] - TRK.main.L;
+      TRK.group.visible = true;
+      law.stars = 0; law.heat = 0; law.reports.length = 0;
+      camYaw = car.heading; carCamOff = 0; blendStart = -10;
+      camState.pos.set(car.pos.x - Math.sin(car.heading) * 7, 2.6, car.pos.z - Math.cos(car.heading) * 7);
+      camState.look.set(car.pos.x + Math.sin(car.heading) * 4, 1, car.pos.z + Math.cos(car.heading) * 4);
+      for (const p of TRK.pickups) { p.t = 0; p.g.visible = true; }
+      // a gun ready for drive-bys (best automatic you own)
+      if (curW().melee) for (const id of ["smg", "rifle", "pistol", "revolver"]) if (pl.inv[id] && pl.inv[id].owned) { selectWeapon(WI[id]); break; }
+      // solo: three AI rivals fill the grid
+      if (race.members.length === 1) {
+        const names = ["VIPER", "NOVA", "RAZOR"], cols = [0xc0262c, 0xf2c12e, 0x2f6fd8];
+        const st = TTYPES.find((t) => t.name === "super") || TTYPES[0];
+        for (let k = 0; k < RACE.rivals; k++) {
+          const v = buildFromTraffic(st, cols[k]);
+          v.kind = "rival"; v.name = names[k];
+          placeOnGrid(v, k + 1);
+          v.rival = { name: names[k], skill: 0.86 + k * 0.035 + Math.random() * 0.03, lane: (k % 2 ? 2 : -2), laneT: 0, stuckT: 0, prog: 0, dist: TRK.main.s[v.rr.ti] - TRK.main.L, sPrev: TRK.main.s[v.rr.ti], fin: 0, inp: { f: false, b: false, hb: false, steer: 0, nitro: false } };
+          race.rivals.push({ v, id: "ai" + k, name: names[k] });
+        }
+      }
+    }
+    function raceRows() {
+      const me = myRaceId(), rows = [];
+      for (const id of race.members) {
+        if (id === me) { rows.push({ id, name: (net.name || "YOU").toUpperCase(), me: true, prog: race.prog, dist: race.dist, fin: race.finishT, out: race.out }); continue; }
+        const p = net.peers.get(id);
+        if (p) race.names[id] = p.name.toUpperCase();
+        let rc = p && p.st && p.st.rc;
+        if (rc && rc[0] === race.id) race.seen[id] = rc; else rc = race.seen[id];
+        const fin = rc && rc[2] ? rc[2] / 1000 : 0;
+        rows.push({ id, name: race.names[id] || "PLAYER", prog: rc ? rc[1] : 0, dist: rc ? rc[4] || 0 : -1e9, fin, out: !fin && (!p || (rc && rc[3] === 1)) });
+      }
+      for (const r of race.rivals) rows.push({ id: r.id, name: r.name, ai: true, v: r.v, prog: r.v.rival.prog, dist: r.v.rival.dist, fin: r.v.rival.fin, out: false });
+      rows.sort((a, b) => (a.out - b.out) || ((b.fin > 0) - (a.fin > 0)) || (a.fin && b.fin ? a.fin - b.fin : 0) || (b.dist - a.dist));
+      return rows;
+    }
+    function raceHud(html) {
+      const el = raceHudRef.current;
+      if (!el) return;
+      if (html) { if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; } el.style.display = "block"; }
+      else el.style.display = "none";
+    }
+    function raceBig(text, col, size) {
+      const el = raceBigRef.current;
+      if (!el) return;
+      if (!text) { el.style.opacity = "0"; return; }
+      if (el.textContent !== text) { el.textContent = text; el.style.transform = "translate(-50%,-50%) scale(1.25)"; }
+      else el.style.transform = "translate(-50%,-50%) scale(1)";
+      el.style.color = col; el.style.fontSize = `min(${size || 120}px, ${Math.max(4, Math.floor(150 / Math.max(3, text.length)))}vw)`; el.style.opacity = "1";
+    }
+    function confetti(x, y, z, n) {
+      const C = [0xffd34d, 0xff4fd8, 0x7ad7ff, 0x9fe870, 0xffffff, 0xff6b5c];
+      for (let i = 0; i < n; i++)
+        spawnP(x + rr2(-2, 2), y + rr2(0, 1.5), z + rr2(-2, 2), rr2(-4, 4), rr2(6, 13), rr2(-4, 4), rr2(0.12, 0.22), rr2(1.8, 3), C[(Math.random() * C.length) | 0], 1);
+    }
+    // back onto the racing line (R, or after a swim)
+    function raceResetVehicle(v) {
+      const M = TRK.main, q = nearestOn(M, v.pos.x - TO.x, v.pos.z - TO.z, v.rr.ti0);
+      const i = q.i;
+      v.pos.set(TO.x + M.px[i], M.E[i], TO.z + M.pz[i]);
+      v.heading = Math.atan2(M.tx[i], M.tz[i]); v.vel.set(0, 0, 0); v.vy = 0; v.airborne = false; v.lastGH = M.E[i];
+      v.group.position.copy(v.pos); v.group.rotation.set(0, v.heading, 0);
+      v.rr.pk = 0; v.rr.ti = i; v.rr.ti0 = i;
+      if (v === car) carCamOff = 0;
+    }
+    function raceResetCar(force) {
+      if (!car.racing || !race || (!force && rtNow() - race.resetT < 1.5)) return;
+      race.resetT = rtNow();
+      raceResetVehicle(car);
+    }
+    // the lap distance of a racer moves on from where it was (wraps at the line)
+    function advanceDist(o, sEq) {
+      let ds = sEq - o.sPrev;
+      const L = TRK.main.L;
+      ds = ((ds % L) + L * 1.5) % L - L / 2;
+      o.sPrev = sEq; o.dist += ds;
+    }
+    /* ---------- AI rivals: follow the racing line, brake for corners, use nitro on straights ---------- */
+    function aiRaceInput(v, dt) {
+      const A = v.rival, I = A.inp, R = v.rr, M = TRK.main;
+      I.f = false; I.b = false; I.hb = false; I.nitro = false; I.steer = 0;
+      if (!race || race.phase !== "run" || A.fin) { I.b = true; return I; }
+      const sp = Math.max(0, v.vel.x * Math.sin(v.heading) + v.vel.z * Math.cos(v.heading));
+      const i0 = R.ti0;
+      A.laneT -= dt;
+      if (A.laneT <= 0) { A.laneT = rr2(2.5, 5); A.laneTgt = rr2(-4, 4); }
+      A.lane += ((A.laneTgt || 0) - A.lane) * Math.min(1, dt * 0.6);
+      // dodge the player's car straight ahead
+      if (car.racing) {
+        const dx = car.pos.x - v.pos.x, dz = car.pos.z - v.pos.z, ahead = dx * Math.sin(v.heading) + dz * Math.cos(v.heading);
+        const side = dx * Math.cos(v.heading) - dz * Math.sin(v.heading);
+        if (ahead > 0 && ahead < 14 && Math.abs(side) < 2.4) A.lane += (side > 0 ? -1 : 1) * dt * 6;
+      }
+      A.lane = THREE.MathUtils.clamp(A.lane, -5.5, 5.5);
+      const la = Math.round((7 + sp * 0.5) / 3), j = (i0 + la) % M.N;
+      const tx = TO.x + M.px[j] + M.tz[j] * A.lane, tz = TO.z + M.pz[j] - M.tx[j] * A.lane;
+      const want = Math.atan2(tx - v.pos.x, tz - v.pos.z);
+      I.steer = THREE.MathUtils.clamp(wrapA(want - v.heading) * 2.6, -1, 1);
+      // speed: the tightest corner coming up, with room to brake for it
+      let vmax = 85;
+      // keep it close: ease off when far ahead of you, push when far behind
+      const gapM = car.racing ? A.dist - race.dist : 0;
+      const band = gapM > 150 ? 0.93 : gapM < -150 ? 1.05 : 1;
+      const look = Math.min(80, Math.round((20 + sp * sp / 20) / 3));
+      for (let k = 2; k < look; k += 2) {
+        const c = (i0 + k) % M.N, r = M.rad[c];
+        const vl = Math.sqrt((25 + 0.12 * 30) * r) * A.skill * band * (1 - 0.1 * R.flats);
+        const vAllowed = Math.sqrt(vl * vl + 2 * 13 * k * 3);
+        if (vAllowed < vmax) vmax = vAllowed;
+      }
+      if (sp < vmax - 1) I.f = true; else if (sp > vmax + 2.5) I.b = true;
+      if (I.f && vmax > sp + 18 && R.nitro > 0.25 && Math.abs(I.steer) < 0.2) I.nitro = true;
+      // stuck against a wall: reset
+      A.stuckT = sp < 2.5 ? A.stuckT + dt : 0;
+      if (A.stuckT > 2.5) { raceResetVehicle(v); A.stuckT = 0; }
+      return I;
+    }
+    // pickups: drive through to collect; back after a while
+    function pickupTick(dt, t) {
+      if (!car.racing) return;
+      for (const p of TRK.pickups) {
+        if (!p.g.visible) { if (t > p.t) p.g.visible = true; continue; }
+        p.g.rotation.y += dt * 2.4; p.g.position.y = p.y + Math.sin(t * 3 + p.x) * 0.18;
+        if (Math.hypot(car.pos.x - TO.x - p.x, car.pos.z - TO.z - p.z) < 3 && Math.abs(car.pos.y - p.y) < 3.5) {
+          p.g.visible = false; p.t = t + 14;
+          const R = car.rr;
+          if (p.kind === "N") R.nitro = 1;
+          else if (p.kind === "O") { R.od = 6; R.nitro = Math.max(R.nitro, 0.5); }
+          else if (p.kind === "R") { R.flats = 0; setFlats(car, 0); }
+          else if (p.kind === "A") { for (const w of WEAPONS) { const inv = pl.inv[w.id]; if (inv && inv.owned && !w.melee) inv.res += w.mag * 3; } }
+          flash(p.label + (p.kind === "O" ? " · 6 s UNLIMITED NITRO" : p.kind === "R" ? " · TYRES FIXED" : p.kind === "A" ? " · +AMMO" : " · TANK FULL"), "#" + p.g.children[0].material.color.getHexString(), 1.6);
+          confetti(car.pos.x, car.pos.y + 1, car.pos.z, 8);
+        }
+      }
+    }
+    function raceUpdate(dt) {
+      const nowR = performance.now() / 1000, gapR = raceReal ? nowR - raceReal : dt;
+      raceReal = nowR;
+      raceClock += gapR > 1.5 ? dt : gapR;
+      const t = rtNow(), me = myRaceId();
+      const K = keyLabel((cfgRef.current.binds || DEFAULT_BINDS).race);
+      raceHint = "";
+      const racing = race && (race.phase === "count" || race.phase === "run" || race.phase === "done");
+      ringWall.visible = ringFloor.visible = ringSign.visible = !racing && !raceCam;
+      ringTex.offset.x = (t * 0.25) % 1;
+      ringFloor.material.opacity = 0.6 + 0.3 * Math.sin(t * 4);
+      archNext.visible = archAfter.visible = false;
+      if (TRK.built) TRK.group.visible = onTrack();
+      if (TRK.crowd && TRK.group.visible) TRK.crowd.position.y = racing && race.phase === "run" ? Math.abs(Math.sin(t * 7)) * 0.08 : 0;
+      if (!TRK.built && session.mode === "drive" && Math.hypot(car.pos.x - RACE.ring.x, car.pos.z - RACE.ring.z) < 30) buildTrack();
+      raceCtl(racing ? (race.phase === "count" || (race.phase === "run" && t - race.startT < 7) ? 2 : 1) : 0);
+      if (!race || race.phase === "left") {
+        if (race && t - race.leftT > 4) race = null;
+        if (!race && session.mode === "drive" && car.racing) raceReturn(0);
+        const lob = openLobbyNearby();
+        if (lob && raceInviteSeen !== lob.ro[0]) {
+          raceInviteSeen = lob.ro[0];
+          flash(`${lob.p.name.toUpperCase()} OPENED A STREET RACE · DRIVE INTO RACE HQ (ACROSS FROM AYAN AUTOS)`, "#ffd34d", 4);
+        }
+        if (inRing()) raceHint = lob ? `${K} — JOIN ${lob.p.name.toUpperCase()}'S RACE` : `${K} — START A STREET RACE (${RACE.laps} LAPS)`;
+        else if (session.mode === "foot" && Math.hypot(player.pos.x - RACE.ring.x, player.pos.z - RACE.ring.z) < RACE.ringR + 1) raceHint = "STREET RACE — DRIVE IN WITH A CAR";
+        raceHud(lob ? `<b style="color:#ffd34d">STREET RACE OPEN</b> · ${lob.p.name} · joins close in ${Math.max(0, Math.ceil(lob.ro[3]))}s · RACE HQ` : "");
+        if (!race) raceBig("");
+        return;
+      }
+      const owner = race.owner === me;
+      if (race.phase === "lobby") {
+        if (owner) {
+          race.members = [me];
+          for (const p of net.peers.values()) { const rc = p.st && p.st.rc; if (rc && rc[0] === race.id && !rc[3]) race.members.push(p.id); }
+          const left = Math.max(0, race.lobbyEnd - t);
+          if (inRing()) raceHint = `${K} — START NOW`;
+          raceHud(`<b style="color:#ffd34d">RACE LOBBY</b> · ${race.members.length} racer${race.members.length > 1 ? "s" : ""} · starts in ${Math.ceil(left)}s`);
+          if (t >= race.lobbyEnd) { race.phase = "count"; race.goAt = t + 6; raceGrid(); }
+        } else {
+          const p = net.peers.get(race.owner), ro = p && p.st && p.st.ro;
+          if (!ro || ro[0] !== race.id) { flash("RACE CANCELLED", "#ff6b5c", 2); race = null; raceHud(""); return; }
+          raceHud(`<b style="color:#ffd34d">WAITING FOR ${p.name.toUpperCase()}</b> · starts in ${Math.max(0, Math.ceil(ro[3]))}s`);
+          if (ro[2] >= 1) {
+            if (ro[4].indexOf(me) < 0) { flash("THE RACE STARTED WITHOUT YOU", "#ffd38a", 2); race = null; raceHud(""); return; }
+            race.members = ro[4].slice(); race.phase = "count"; race.goAt = t + Math.max(0.5, ro[3]); raceGrid();
+          }
+        }
+        return;
+      }
+      if (race.phase === "count") {
+        const n = Math.ceil(race.goAt - t);
+        raceBig(n > 3 ? "READY" : String(Math.max(1, n)), n > 3 ? "#ffffff" : "#ffd34d", n > 3 ? 80 : 150);
+        TRK.lights.forEach((m, k) => m.color.setHex(n <= 3 && k < (4 - n) * 2 - 1 ? 0xff2020 : 0x220606));
+        raceHud(`<b style="color:#ffd34d">DRIFT DISTRICT RACEWAY</b> · ${race.laps} laps · ${(TRK.L / 1000).toFixed(1)} km · 2 shortcuts`);
+        if (t >= race.goAt) {
+          race.phase = "run"; race.startT = race.goAt; race.lapT = race.goAt; raceBig("GO!", "#9fe870", 160); race.goShown = t;
+          TRK.lights.forEach((m) => m.color.setHex(0x20ff40));
+        }
+      }
+      if (race.phase === "run" || race.phase === "done") {
+        if (race.goShown && t - race.goShown > 0.9) { raceBig(""); race.goShown = 0; TRK.lights.forEach((m) => m.color.setHex(0x220606)); }
+        pickupTick(dt, t);
+        const L = TRK.main.L, nCp = TRK.cpIdx.length, seg = L / nCp;
+        if (race.phase === "run" && t >= race.startT && session.mode === "drive" && car.racing) {
+          const q = raceLocate(car);
+          advanceDist(race, q.sEq);
+          while (race.dist >= (race.prog + 1) * seg - 1) {
+            race.prog++;
+            const ci = TRK.cpIdx[(race.prog - 1) % nCp];
+            confetti(TO.x + TRK.main.px[ci], TRK.main.E[ci] + 0.5, TO.z + TRK.main.pz[ci], 8);
+            if (race.prog % nCp === 0) {
+              const lt = t - race.lapT; race.lapT = t;
+              if (race.prog >= race.laps * nCp) {
+                race.finishT = t - race.startT; race.phase = "done"; race.finShown = t;
+                if (!raceBest || race.finishT < raceBest) raceBest = race.finishT;
+                break;
+              } else flash(`LAP ${Math.floor(race.prog / nCp)} · ${fmtT(lt)}${race.prog / nCp === race.laps - 1 ? " · FINAL LAP" : ""}`, "#ffd34d", 2);
+            }
+          }
+          const P = q.P, fdot = car.vel.x * P.tx[q.i] + car.vel.z * P.tz[q.i];
+          race.wrongT = fdot < -4 ? race.wrongT + dt : 0;
+          if (car.pos.y < -2.6) { for (let k = 0; k < 30; k++) spawnP(car.pos.x + rr2(-2, 2), -4, car.pos.z + rr2(-2, 2), rr2(-3, 3), rr2(4, 9), rr2(-3, 3), rr2(0.3, 0.6), 1, 0xd8f0ff, 1); flash("SPLASH! TOO SLOW FOR THE JUMP", "#7ad7ff", 2); raceResetCar(true); }
+        }
+        for (const r of race.rivals) {   // AI progress
+          const v = r.v, A = v.rival;
+          if (A.fin) continue;
+          const q = raceLocate(v);
+          advanceDist(A, q.sEq);
+          A.prog = Math.max(A.prog, Math.floor((A.dist + 1) / seg));
+          if (A.prog >= race.laps * nCp) A.fin = t - race.startT;
+          if (v.pos.y < -2.6) raceResetVehicle(v);
+        }
+        const rows = raceRows();
+        race.rows = rows;
+        if (!race.firstFinT && rows.some((r) => r.fin > 0 && !r.ai)) race.firstFinT = t;
+        const humans = rows.filter((r) => !r.ai);
+        const allIn = humans.every((r) => r.fin > 0 || r.out);
+        if (allIn || (race.firstFinT && t - race.firstFinT > 45)) { race.phase = "post"; race.postT = t; }
+        else {
+          if (race.phase === "run") { placeArch(archNext, race.prog); if (race.prog + 1 < race.laps * nCp) placeArch(archAfter, race.prog + 1); }
+          const pos = rows.findIndex((r) => r.me) + 1;
+          if (race.finShown) { if (t - race.finShown < 2.5) raceBig(`${ordinal(pos).toUpperCase()} · ${fmtT(race.finishT)}`, "#9fe870", 72); else { raceBig(""); race.finShown = 0; } }
+          else if (race.wrongT > 1.2) raceBig("WRONG WAY", "#ff4f4f", 90);
+          else if (!race.goShown) raceBig("");
+          const lap = Math.min(race.laps, Math.floor(race.prog / nCp) + 1);
+          const el = race.phase === "run" ? Math.max(0, t - race.startT) : race.finishT;
+          raceHud(
+            `<div style="display:flex;gap:18px;align-items:baseline;justify-content:center">` +
+            (rows.length > 1 ? `<div><span style="font-size:30px;font-weight:800;color:#ffd34d">${pos}</span><span style="opacity:.7">/${rows.length}</span></div>` : "") +
+            `<div><span style="opacity:.6">LAP</span> <b>${lap}/${race.laps}</b></div>` +
+            `<div><span style="opacity:.6">CP</span> <b>${race.prog % nCp}/${nCp}</b></div>` +
+            `<div style="font-family:ui-monospace,monospace;font-size:18px"><b>${fmtT(el)}</b></div></div>` +
+            (race.phase === "done" ? `<div style="opacity:.75;margin-top:4px">Finished ${ordinal(pos)} · waiting for the others…</div>` : "") +
+            (rows.length > 1 ? `<div style="margin-top:6px;font-size:11px;opacity:.8">` + rows.map((r, i) => `${i + 1}. ${r.me ? "<b>YOU</b>" : r.name}${r.fin ? " ✓" : r.out ? " ✕" : ""}`).join("&nbsp;&nbsp; ") + `</div>` : ""));
+        }
+      }
+      if (race.phase === "post") {
+        const rows = race.rows, win = rows.find((r) => !r.out && r.fin > 0) || rows[0];
+        if (!raceCam) {
+          raceCam = { id: win.id, ai: win.ai ? win.v : null, ang: car.heading + Math.PI, t0: t };
+          const solo = rows.length === 1;
+          raceBig(win && win.fin ? (win.me ? (solo ? "FINISH!" : "YOU WIN!") : `${win.name} WINS`) : "RACE OVER", "#ffd34d", 96);
+          const res = raceResRef.current;
+          if (res) {
+            res.innerHTML = `<div style="font-size:12px;letter-spacing:3px;opacity:.6;margin-bottom:8px">STREET RACE · RESULTS</div>` +
+              rows.map((r, i) => `<div style="display:flex;justify-content:space-between;gap:30px;padding:5px 0;${i === 0 ? "color:#ffd34d;font-weight:800" : ""}">` +
+                `<span>${r.out ? "DNF" : ordinal(i + 1)} &nbsp;${r.me ? "YOU" : r.name}</span><span style="font-family:ui-monospace,monospace">${r.fin ? fmtT(r.fin) : "—"}</span></div>`).join("") +
+              (raceBest ? `<div style="margin-top:8px;opacity:.7">Your best this session: ${fmtT(raceBest)}</div>` : "");
+            res.style.display = "block";
+          }
+          raceHud("");
+        }
+        const wp = raceWinnerPos();
+        if (wp && Math.random() < dt * 14) confetti(wp.x + rr2(-3, 3), wp.y + 1.5, wp.z + rr2(-3, 3), 14);
+        if (t - race.postT > 8) {
+          const slot = race.slot;
+          raceReturn(slot);
+          race = null; raceCam = null; raceBig("");
+          if (raceResRef.current) raceResRef.current.style.display = "none";
+          flash("BACK AT RACE HQ", "#9fe8ff", 1.8);
+        }
+      }
+    }
+    // the on-screen race controls card: big before the start, small while racing
+    let raceCtlMode = -1;
+    function raceCtl(mode) {
+      const el = raceCtlRef.current;
+      if (!el) return;
+      const B = cfgRef.current.binds || DEFAULT_BINDS, k = (id) => keyLabel(B[id]);
+      const key = mode + "|" + JSON.stringify(B);
+      if (key === el.dataset.k) return;
+      el.dataset.k = key; raceCtlMode = mode;
+      if (!mode) { el.style.display = "none"; return; }
+      const row = (a, b) => `<div style="display:flex;gap:10px;align-items:center;margin:${mode === 2 ? 4 : 2}px 0"><span class="ddk" style="min-width:${mode === 2 ? 74 : 58}px;text-align:center">${a}</span><span>${b}</span></div>`;
+      el.innerHTML = `<div style="font-size:${mode === 2 ? 12 : 10}px;letter-spacing:3px;opacity:.65;margin-bottom:6px">RACE CONTROLS</div>` +
+        row(k("fwd") + " / " + k("back"), "Throttle · brake") + row(k("left") + " / " + k("right"), "Steer") + row(k("jump"), "Handbrake drift") +
+        row(k("shift"), "Nitro (drift to refill)") + row("RMB", "Aim at tyres (camera pans)") + row("RMB + LMB", "Shoot") + row(k("reset"), "Back on track") +
+        row(k("camera"), "Camera") + row(k("quit"), "Leave race") +
+        (mode === 2 ? `<div style="margin-top:8px;font-size:11px;opacity:.7;line-height:1.5">Pickups: <b style="color:#3aa0ff">NITRO</b> · <b style="color:#b04aff">OVERDRIVE</b> (6 s unlimited) · <b style="color:#4adf6a">REPAIR</b> tyres · <b style="color:#ffc23a">AMMO</b><br>Yellow signs = shortcuts: dirt jumps, or a jump over the river</div>` : "");
+      el.style.display = "block";
+      el.style.fontSize = mode === 2 ? "13px" : "11px";
+      el.style.opacity = mode === 2 ? "1" : "0.82";
+    }
+    const _seatW = new THREE.Vector3();
+    const _rwp = new THREE.Vector3(), _rvd = new THREE.Vector3(), _rbk = new THREE.Vector3(), _lkp = new THREE.Vector3();
+    function raceWinnerPos() {
+      if (!raceCam) return null;
+      if (raceCam.ai) return _rwp.copy(raceCam.ai.pos);
+      if (raceCam.id === myRaceId()) return _rwp.copy(session.mode === "drive" ? car.pos : player.pos);
+      const p = net.peers.get(raceCam.id);
+      if (!p) return _rwp.copy(car.pos);
+      const wp = p.st && p.st.m === "d" && p.veh ? _rwp.copy(p.veh.pos) : _rwp.set(p.x, p.y || 0, p.z);
+      return onTrackPos(wp.x, wp.z) ? wp : _rwp.copy(car.pos);
+    }
+
