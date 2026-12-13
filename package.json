@@ -9,7 +9,8 @@
     "serve": "npm run build && wrangler dev",
     "deploy": "npm run build && wrangler deploy",
     "check:fit": "node scripts/check-seat-fit.mjs",
-    "check:rig": "node scripts/check-seated-rig.mjs"
+    "check:rig": "node scripts/check-seated-rig.mjs",
+    "check:bail": "node scripts/check-bailout.mjs"
   },
   "dependencies": {
     "react": "19.3.1",

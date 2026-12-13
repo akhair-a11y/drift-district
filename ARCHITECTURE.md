@@ -36,7 +36,7 @@ its `import` lines list exactly what it uses from other files, and its `export l
 | `02-city-build.js` | 375 | ramps, buildings per district, curbside parked props, lit windows, streetlights, traffic signals, boundary wall | wedgeGeo, addRamp, groundHeightAt, landHeightAt, lightState, updateSignals |
 | `03-time-weather.js` | 222 | time of day clock, sky colours, sun/moon, rain, night length, shadow light | sunDirAt, skyMix, updateRain, clampLight, updateEnvironment |
 | `04-vehicles.js` | 569 | handling table, vehicle builder, car body kit (shapes, paint, rims, plates), own car, helicopter, motorbike, emergency vehicles, headlights | mergeGeos, roundShape, extrudeSide, carShape, newVehicle, vBox, addDoor, addWheels, addLamps … |
-| `05-player.js` | 493 | character rig (faces, hair, hats), look editor apply, pushing/collisions, door enter/exit sequences, roofs you stand on | makeBackLabel, makeHuman, makeChar, applyLook, vLocalToWorld, boxDist, pushWorld, vehTop, vehicleTopAt … |
+| `05-player.js` | 528 | character rig (faces, hair, hats), look editor apply, pushing/collisions, door enter/exit sequences (either front door; slide across from the passenger side), roofs you stand on | makeBackLabel, makeHuman, makeChar, applyLook, vLocalToWorld, boxDist, pushWorld, vehTop, vehicleTopAt … |
 | `06-skids-input.js` | 90 | tyre marks, keyboard state | dropSkid, resetCar |
 | `07-traffic.js` | 522 | traffic types, instanced traffic rendering, lane AI, turns, collisions | pickType, startRoad, startTurn, evalT, minAnchorDist, inView, spawnTraffic, pairHit, toFree … |
 | `08-peds.js` | 490 | pedestrians (instanced), walking, crossing, fighting poses | cornerPos, setPedLook, respawnPed, nextCorner, rejoinWalk, turnToward, knockPed, scarePed, vehicleVsPeds … |
@@ -47,7 +47,7 @@ its `import` lines list exactly what it uses from other files, and its `export l
 | `13-police-heli-hq.js` | 208 | police helicopter, respray garage, Police HQ building | updateHeli, updatePD |
 | `14-law-loop.js` | 136 | busted/wasted, per-frame law update (evading, respray, cheat star fade) | flash, bigText, wasted, busted, clearPolice, reloadGun, respawnPlayer, updateLaw |
 | `15-services.js` | 212 | ambulance + fire truck AI | spawnService, serviceInput, crewPed, firePos, extinguish, updateWorker, finishJob, updateServices |
-| `16-onfoot-falls.js` | 206 | knockdowns, jump out of moving cars, helicopter bail, parachute, fall damage, bike bail-offs | knockPlayer, updateHelipads, heliToPad, heliBail, makeChute, updateAir, poseAir, updateChute, jumpOut … |
+| `16-onfoot-falls.js` | 348 | knockdowns, jump out of moving cars (dive + roll along the road), helicopter bail, parachute, fall damage, bike bail-offs | knockPlayer, updateHelipads, heliToPad, heliBail, makeChute, updateAir, poseAir, updateChute, jumpOut, startTumble, updateTumble, poseTumble, tumbleQuat, tumbleLift … |
 | `17-garage-style.js` | 208 | Ayan Autos garage, FEEL BLONDE style studio (character looks, no PvP), free camera, cheats (iamgod, buzzer) | openStyle, closeStyle, garageState, openGarage, closeGarage, updateGarage |
 | `18-combat-core.js` | 565 | weapons table, player state, tracers/muzzle flash, ray hits, applyHit, auto-target | toggleFreeCam, updateFreeCam, buzzer, buildWeapon, addTracer, ejectCasing, updateCasings, bulletHole, muzzleFlash … |
 | `19-melee-npc.js` | 354 | melee combos, NPC brawlers, NPC gunfire, cops on foot | startMelee, meleeHit, resolveMelee, updateMelee, npcStrike, playerFire, npcFire, updateFighter, setFs … |
@@ -83,10 +83,16 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 - Seats are not placed by hand. `doorSeat(v, door)` (driver) and `seatLocal(v, k)` in `25-passengers.js` (passengers) go through `seat-fit.js`, which tests the seated person against the vehicle's real meshes and reclines, lowers or slides the seat, and picks a leg angle, until everything is inside. Renderers apply the result (`seatRec`, `seatLeg`) in `35b-step-people.js`, `08-peds.js` and `31-online-sync.js`.
 - The probes in `seat-fit.js` cover every hair style, hat, beard and the shades from `makeHuman` (`05-player.js`). **If you add a bigger look, add its shape to `PROBES`.** If you change the seated pose (arm, leg or head angles), change `seat-fit.js` to match.
 - A back seat nobody can fit in is simply not offered (`rideSeats`). Driver seats must always fit.
-- **Before pushing a new or changed vehicle, character look or seated pose, run `npm run check:fit` and `npm run check:rig`.** Both run before every deploy, and a failure stops the deploy. `check:fit` tests every seat of every vehicle with the probes; `check:rig` puts the real character in every car through the door animation with each big look and checks every vertex. If one fails, make the cabin bigger (roof height, floor, wheel tubs), don't hide the check.
+- **Before pushing a new or changed vehicle, character look or seated pose, run `npm run check:fit`, `npm run check:rig` and `npm run check:bail`.** (`check:bail` also covers bailing out at speed and the passenger-side slide.) Both run before every deploy, and a failure stops the deploy. `check:fit` tests every seat of every vehicle with the probes; `check:rig` puts the real character in every car through the door animation with each big look and checks every vertex. If one fails, make the cabin bigger (roof height, floor, wheel tubs), don't hide the check.
 - `scripts/headless.mjs` boots the real game modules in Node (stub DOM + WebGL), for checks like these.
 
 ## Changelog
+
+### Dec 13, 2026 (stage 1: getting in and out)
+- **Bailing out of a moving car is a real tumble now**: you dive out of the door with most of the car's speed, hit the road shoulder first, bounce, and log-roll along it (body across the direction of travel, turning about its own long axis), arms wrapped round your head. The road slows you (rolling costs less than skidding sideways), you come to rest on your back or your front and get up. About 2 turns and 8 m at 30 km/h, 5 turns and 22 m at 60, 11 turns and 84 m at 140. Walls, poles and parked cars stop the whole body (feet, middle and head), and hitting one hard costs health. Bike crashes at speed use the same tumble. Friends online see you roll. (`16-onfoot-falls.js` startTumble / updateTumble / poseTumble; `35b-step-people.js`; `23-online.js` and `31-online-sync.js` send and draw it)
+- **Get in from either side**: walk up to the passenger side and you get in by the front passenger door, then slide across to the wheel (`05-player.js` entryDoor and the "shift" phase). Getting out is still by the driver's door. A car with someone at the wheel still makes you go round and pull them out of the driver's door.
+- Lying down after any knockdown can be face up or face down now (`player.lieSign`). You can't get into a car while you're still on the ground.
+- New check `npm run check:bail` (also a deploy gate): bails at 30 to 140 km/h, a bail straight into a wall, a bike crash, and getting in from the passenger side of every car with three big hair styles, checking every body vertex stays inside the car on every frame of the slide. `check:rig` no longer fails at random (police could arrive mid-test after a cruiser entry).
 
 ### Dec 13, 2026
 - **Wanted level with the cheat on**: stars now melt away, one every 2.5 s even in a chase, and all of them 2 s after the police lose sight of you (the helicopter alone doesn't count). Crimes add only 30% heat while it's on. (`11-wanted.js`, `14-law-loop.js`)
@@ -97,5 +103,5 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Workflow
 
-- `npm run dev` / `npm run build`. Push to `main` deploys to Cloudflare (after `check:fit` and `check:rig` pass).
+- `npm run dev` / `npm run build`. Push to `main` deploys to Cloudflare (after `check:fit`, `check:rig` and `check:bail` pass).
 - Find where something lives: `grep -n "export function NAME\|export let.*\bNAME\b" src/game/*.js`.

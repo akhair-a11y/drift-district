@@ -10,6 +10,8 @@ const { ui } = await import("../src/game/ctx.js");
 const { pointsOutside } = await import("../src/game/seat-fit.js");
 const V = m["04"], P = m["05"], S = m["35"], T = m["07"];
 let t = 0;
+// no police in these checks: getting into a cruiser is a crime, and cops arresting or shooting you mid-test would move you
+const calm = () => { const L = m["11"].law; L.stars = 0; L.heat = 0; L.reports.length = 0; m["18"].pl.hp = 100; };
 const run = (sec) => { for (let i = 0; i < Math.round(sec * 60); i++) { t += 1 / 60; S.step(1 / 60, t); } };
 run(0.5);
 const looks = [["afro", "none"], ["mohawk", "none"], ["long", "none"], ["short", "cap"], ["short", "beanie"]];
@@ -25,13 +27,14 @@ for (const [name, make] of cars) {
   for (const [style, hat] of looks) {
     ui.lookRef.current = { ...ui.lookRef.current, style, hat };
     P.applyLook(P.player.rig, ui.lookRef.current);
+    calm();
     P.session.mode = "foot";
     P.player.pos.set(v.pos.x + 3, 0, v.pos.z); P.player.seq = { phase: "idle", t: 0 }; P.player.seat = 0;
     P.startEnter(v);
-    let k = 0; while (P.session.mode !== "drive" && k++ < 60 * 12) run(1 / 60);
+    let k = 0; while (P.session.mode !== "drive" && k++ < 60 * 25) { v.vel.set(0, 0, 0); if (k % 30 === 0) calm(); run(1 / 60); }   // parked; traffic and people can slow the walk round
     run(1);
     n++;
-    if (P.session.mode !== "drive") { bad++; console.log(`FAIL ${name} (${style}/${hat}): never finished getting in`); continue; }
+    if (P.session.mode !== "drive") { bad++; console.log(`FAIL ${name} (${style}/${hat}): never finished getting in (${P.player.seq.phase}, door ${P.player.door}, t ${P.player.seq.t.toFixed(1)}, heading ${v.heading.toFixed(2)}, car at ${v.pos.x.toFixed(1)},${v.pos.z.toFixed(1)} moving ${v.vel.length().toFixed(1)}, me at ${P.player.pos.x.toFixed(1)},${P.player.pos.z.toFixed(1)})`); continue; }
     const rig = P.player.rig.g;
     v.body.updateMatrixWorld(true); rig.updateMatrixWorld(true);
     inv.copy(v.body.matrixWorld).invert();
