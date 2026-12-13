@@ -13,7 +13,8 @@
     "check:bail": "node scripts/check-bailout.mjs",
     "check:dive": "node scripts/check-dive.mjs",
     "check:law": "node scripts/check-wanted.mjs",
-    "check:heli": "node scripts/check-heli.mjs"
+    "check:heli": "node scripts/check-heli.mjs",
+    "check:cops": "node scripts/check-police.mjs"
   },
   "dependencies": {
     "react": "19.3.1",

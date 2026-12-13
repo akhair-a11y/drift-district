@@ -296,10 +296,10 @@ export function brawl(p, dt, d, dx, dz) {
 export function copShoot(p, d, dt) {
   p.cool = (p.cool || 0) - dt;
   const tgt = session.mode === "foot" ? player.pos : car.pos;
-  if (p.cool <= 0 && d < 35 && hasLOS(p.pos, tgt)) {
+  if (p.cool <= 0 && d < 46 && hasLOS(p.pos, tgt)) {
     p.cool = rr2(1.4, 2.3);
     const mv = session.mode === "foot" ? player.vel.length() : car.vel.length();
-    npcFire(p, 4, THREE.MathUtils.clamp(0.32 - d * 0.009 - mv * 0.04, 0.05, 0.32));   // moving targets are hard to hit
+    npcFire(p, 4, THREE.MathUtils.clamp(0.3 - d * 0.005 - mv * 0.04, 0.05, 0.3));   // they fire from further back; moving targets are hard to hit
     p.shootT = 0.4;
   }
 }

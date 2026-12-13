@@ -27,6 +27,7 @@ jobs:
       - run: npm run check:dive
       - run: npm run check:law
       - run: npm run check:heli
+      - run: npm run check:cops
       - run: npm run build
       - name: Deploy to Cloudflare
         run: npx wrangler deploy

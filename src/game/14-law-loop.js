@@ -86,13 +86,13 @@ export function updateLaw(dt) {
     v.lbB.color.setHex(0x2060ff).multiplyScalar(on && !ph ? 3.2 : 0.35);
     // close enough and you're on foot or stopped: officers get out
     if (on && !v.ai.deployed && !v.wreck && v.vel.length() < 2.5 &&
-      ((d < 13 && (session.mode === "foot" || car.vel.length() < 2)) || (law.stars >= 2 && d < 26))) deployOfficers(v);
+      ((d < 24 && (session.mode === "foot" || car.vel.length() < 2)) || (law.stars >= 2 && d < 36))) deployOfficers(v);
   }
   // is anyone watching you?
   law.seen = false;
   if (law.stars > 0) {
     for (const v of units) if (v.ai.los && v.pos.distanceTo(focusPos) < 72) { law.seen = true; break; }
-    if (!law.seen) for (const p of peds) if (p.cop && p.state === "cop" && p.pos.distanceTo(focusPos) < 30) { law.seen = true; break; }
+    if (!law.seen) for (const p of peds) if (p.cop && p.state === "cop" && p.pos.distanceTo(focusPos) < 48) { law.seen = true; break; }
     if (heli.on && !heli.leaving && heli.pos.distanceTo(focusPos) < 110) law.seen = true;
     if (law.seen) { law.lastSeen = simNow; law.hideMsg = false; }
     else if (!god && !law.hideMsg && simNow - law.lastSeen > 1.5) { law.hideMsg = true; flash("OUT OF SIGHT — STAY HIDDEN", "#ffd38a", 1.6); }
