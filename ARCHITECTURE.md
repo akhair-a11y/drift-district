@@ -146,7 +146,7 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 - **Five rooftops with lifts**: the garage roof, a terrace on Hotel Altair, helipads on two Downtown glass towers (7,7 and 7,8), rooftop units and seating on a third (7,5). E at the call post by the front door rides up; E at the roof booth rides down. Rails stop you walking off; a striped jump ledge through a gap in the rail lets you jump and parachute. Helicopters land on the rooftop pads. New `lifts.js`, `rooftops.js`; `ROOFS` in `city-districts.js`; decks got `under` (solid depth); falls look up the ground from where the frame's fall started. Gate `check:roofs`. Details: `docs/handoff/stage-19.md`.
 
 ### Dec 13, 2026 (stage 19.1: drivable parking garage)
-- Last good `main` before this: `6dcc29d`.
+- Last good `main` before this: `9febb06`.
 - **Drivable garage on block 5,8** (`driveGarage` in `city-designs.js`): ground floor, two levels and a roof deck joined by three ramps, marked bays, columns, rails, ceiling lights, entrance and exit signs, parked cars. Floors are decks (`decks.js`); `groundHeightAt(x, z, y)` takes an optional height and returns the deck you are on. Colliders can have a height range (`addCollider(..., h, y0)`): vehicles, player, falls, peds and camera skip ones on another level. The camera stays under the ceiling. Gate `check:garage`. Details: `docs/handoff/stage-19.md`.
 
 ### Dec 13, 2026 (stage 14.4: falls and impact reactions)

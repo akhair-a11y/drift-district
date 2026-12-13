@@ -7,6 +7,7 @@
 //     needles move with speed and revs;
 //  5. third person again: your head is back.
 import { bootGame } from "./headless.mjs";
+const TRF = await import("../src/game/07-traffic.js");   // (live binding: the traffic list is made at boot)
 
 const m = await bootGame();
 const THREE = await import("three");
@@ -134,6 +135,7 @@ for (const [name, make] of cars) {
   const half = v.spec.maxSpd * 0.5;
   let vsum = 0;
   for (let i = 0; i < 90; i++) {   // half its top speed (the needle reads the speed after each step; average the last few)
+    for (const q of TRF.traffic) if (Math.hypot(q.pos.x - v.pos.x, q.pos.z - v.pos.z) < 30) q.pos.x += 400;   // a crossing car isn't a needle fault
     v.vel.set(Math.sin(v.heading) * half, 0, Math.cos(v.heading) * half); run(1 / 60);
     if (i >= 70) vsum += Math.abs(v.vel.x * Math.sin(v.heading) + v.vel.z * Math.cos(v.heading));
   }

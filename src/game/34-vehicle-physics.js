@@ -156,10 +156,15 @@ export function simVehicle(v, dt, inp) {
     v.gripK = approach(v.gripK ?? 1, hb ? 0 : 1, hb ? 8 : 3, dt);
     const gN = sp.grip * 1.6 * (1 - 0.3 * wet), gH = sp.hbGrip * (1 - 0.15 * wet);
     const grip = v.airborne ? 0 : gH + (gN - gH) * v.gripK;
+    const vF0 = vF, vR0 = vR;
     v.vel.copy(fwd).multiplyScalar(vF).addScaledVector(right, vR);   // world velocity (old frame)
     fwd.set(Math.sin(v.heading), 0, Math.cos(v.heading));
     right.set(Math.cos(v.heading), 0, -Math.sin(v.heading));
     vF = v.vel.dot(fwd); vR = v.vel.dot(right) * Math.exp(-grip * dt);
+    // at walking and parking speeds the tyres don't slide: the car goes where its wheels point (tight ramps, garages);
+    // the slide builds in from about 10 km/h, and always during and just after a handbrake turn
+    const slide = Math.max(1 - v.gripK, THREE.MathUtils.clamp((Math.abs(vF0) - 3) / 7, 0, 1));
+    if (slide < 1) { const vRc = vR0 * Math.exp(-grip * dt); vF = vF0 + (vF - vF0) * slide; vR = vRc + (vR - vRc) * slide; }
     if (braking && !hb) vR *= Math.exp(-3 * dt);
   } else {
   const grip = v.airborne ? 0 : hb ? sp.hbGrip * (1 - 0.15 * wet) : sp.grip * (1 - 0.3 * wet);

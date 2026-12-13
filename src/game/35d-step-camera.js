@@ -246,6 +246,7 @@ export function stepCamera(dt, now) {
   if (modeIdx === 0 && fkey === follow.key && !car.racing && !raceCam && !wc && !player.air && session.mode !== "garage") {
     const dx = fpos.x - follow.x, dy = fpos.y - follow.y, dz = fpos.z - follow.z;
     if (dx * dx + dy * dy + dz * dz < 36) { camState.pos.x += dx; camState.pos.y += dy; camState.pos.z += dz; camState.look.x += dx; camState.look.y += dy; camState.look.z += dz; }
+    else { camState.pos.copy(dPos); camState.look.copy(dLook); }   // moved over 6 m in one frame (a lift, a respawn): cut straight to the new view
   }
   follow.key = fkey; follow.x = fpos.x; follow.y = fpos.y; follow.z = fpos.z;
   camState.pos.lerp(dPos, 1 - Math.exp(-kP * dt));
@@ -253,6 +254,10 @@ export function stepCamera(dt, now) {
   if (session.mode !== "garage" && !raceCam && (lookBack !== lookBackWas || scoped || modeIdx === 1 || (adsOn && performance.now() / 1000 - adsSince > 0.18))) { camState.pos.copy(dPos); camState.look.copy(dLook); }   // look-back flips instantly
   set_lookBackWas(lookBack);
   if (camState.pos.y < 0.5) camState.pos.y = 0.5;
+  if (session.mode !== "garage" && modeIdx !== 1 && !scoped && !raceCam && !wc) {   // under a garage deck the camera target stays below the ceiling (stage 19.1)
+    const ceil0 = Math.min(ceilingAt(fpos.x, fpos.z, fpos.y), ceilingAt(camState.pos.x, camState.pos.z, fpos.y));
+    if (camState.pos.y > ceil0 - 0.3) camState.pos.y = Math.max(fpos.y + 0.6, ceil0 - 0.3);
+  }
   _cam.copy(camState.pos);
   if (session.mode !== "garage" && modeIdx !== 1 && !scoped && !raceCam && !wc) {
     // a wall between you and the camera: it moves in at once (never through the wall), then eases back out once
