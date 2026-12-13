@@ -37,6 +37,7 @@
     "check:race": "node scripts/check-race.mjs",
     "check:move": "node scripts/check-movement.mjs",
     "check:melee": "node scripts/check-melee.mjs",
+    "check:meleefx": "node scripts/check-melee-feel.mjs",
     "check:shoot": "node scripts/check-shooting.mjs",
     "check:falls": "node scripts/check-falls.mjs",
     "perf:city": "node scripts/city-perf.mjs",

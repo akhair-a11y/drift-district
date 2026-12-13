@@ -22,6 +22,7 @@ import { TO } from "./27-race-track.js";
 import { gaitAdvance, poseGait } from "./gait.js";
 import { GRIP, aimGunHand, gripPoint, protract, supportHand } from "./gun-hold.js";
 import { FRONT_SHIFT, GETUP, poseFlail, poseGetup } from "./falls.js";
+import { applyAttackBody, applySway, newSway, stepSway } from "./melee-feel.js";
 import { camShake, set_camShake } from "./10-damage-explosions.js";
 
 // stage 14.1: the player's gait (planted feet, leg IK), turn rate for on-the-spot shuffles, the landing dip
@@ -427,6 +428,7 @@ export function stepPeople(dt, now) {
         if (pl.atk.kind === "bat") r.armR.rotation.set(r.armL.rotation.x * 0.6, 0, -0.4);   // both hands on the handle-ish
         if (a.heavy) { const u = Math.sin(Math.min(1, pl.atk.t / a.dur) * Math.PI); r.hips.rotation.x += 0.16 * u; r.hips.position.y -= 0.04 * u; }   // put the body into it
         if (a.leg) kickPose(r, a, pl.atk.t);
+        applyAttackBody(r, a, pl.atk.t);   // P1 melee: coil back, lean through the hit, follow through
       }
       r.legL.rotation.x += 0.25; r.legR.rotation.x -= 0.2;   // staggered stance
     }
@@ -438,6 +440,7 @@ export function stepPeople(dt, now) {
       else if (pl.reactKind === "body") { r.hips.rotation.x += 0.45 * k; }
       else { r.headG.rotation.x -= 0.5 * k; r.hips.rotation.x -= 0.25 * k; }
     }
+    stepSway(pl.sw ||= newSway(), dt); applySway(r, pl.sw);   // P1 melee: the body rocks with each hit and wobbles back
   }
   if (ui.promptRef.current) {
     const B = ui.cfgRef.current.binds || DEFAULT_BINDS, kE = keyLabel(B.enter);

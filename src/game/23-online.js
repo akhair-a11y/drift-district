@@ -1,5 +1,6 @@
 // rooms, websocket, peers, name tags, host hand-over, direct messages (PvP, kills)
 import * as THREE from "three";
+import { hitFeel } from "./melee-feel.js";
 import { ui } from "./ctx.js";
 import { hostFastReq, isGuest, net, netCopId, netShots, online, scene, set_netClockOff, set_netCopId } from "./00-scene.js";
 import { car, darkTrim, disposeVehicle, glassMat, headLampMat, lampGlowMat, ownCar, shapeGlassMat, vehicles } from "./04-vehicles.js";
@@ -181,6 +182,7 @@ export function directMsg(m) {
       playerHurt(m.d * (m.kb ? (blocked ? 0.15 : 0.75) : 1), player.pos.x - m.dx, player.pos.z - m.dz);
       if (m.kb && !blocked) {
         pl.react = 0.42; pl.reactKind = m.r || "head"; pl.reactSide = Math.random() < 0.5 ? 1 : -1;
+        pl.reactAmp = m.kb > 6 ? 1.4 : 1; hitFeel(pl, pl.reactKind, pl.reactSide, pl.reactAmp);   // P1 melee: rock with the hit
         pl.kbx = m.dx * m.kb * 0.8; pl.kbz = m.dz * m.kb * 0.8;
         if (pl.atk && pl.atk.t < ATK[pl.atk.kind].at * 0.8) pl.atk = null;
         if (Math.random() < (m.kn || 0) * 0.6) knockPlayer(m.dx * 3, m.dz * 3, 4, 1.6);
@@ -233,6 +235,7 @@ export function sendState() {
     ai: player.air ? (player.air.chute ? 2 : 1) : 0,
     dv: player.air && !player.air.chute ? [r2(player.air.dive || 0), r2(player.air.track || 0), r2(player.air.flare || 0)] : 0,
     rk: pl.react > 0.05 ? pl.reactKind : 0, sp2: pl.sprint ? 1 : 0, rl: pl.reloadT > 0 ? 1 : 0,
+    rn: pl.hitN | 0, ra: r2(pl.reactAmp || 1), rs: pl.reactSide || 1,   // P1 melee: a counter per hit so friends rock with every one
   };
   if (player.air && player.air.chute) m.cs = player.air.cs | 0;   // the parachute's colours
   // my look every couple of seconds (and whenever it changes)

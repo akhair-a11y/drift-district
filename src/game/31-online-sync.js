@@ -11,6 +11,7 @@ import { bendKnees, boxDist, makeHuman, player, session, vehTop } from "./05-pla
 import { inMatch, wrestlePeer } from "./38-wrestling.js";
 import { TTYPES, evalT, focusPos, pairHit, startRoad, startTurn, toFree, traffic } from "./07-traffic.js";
 import { ATK, BLOCK_L, BLOCK_R, GUARD_L, GUARD_R, attackPose, attackTwist, vehicleVsPeds } from "./08-peds.js";
+import { applyAttackBody, applySway, newSway, stepSway, swayHit } from "./melee-feel.js";
 import { paintTraffic } from "./09-carjack.js";
 import { heliRotorFx } from "./heli-model.js";
 import { crashDmg, damageTraffic, damageVehicle, killRider, massRatio, simNow, tintTraffic, trafficFx, vehicleFx } from "./10-damage-explosions.js";
@@ -411,11 +412,21 @@ export function posePeer(p, s, dt, age) {
       const o = attackPose(_peerA, a, Math.min(a.dur, s.at + age), a.side ? GR : GL);
       if (a.side) setA(r.armR, r.foreR, o); else setA(r.armL, r.foreL, o);
       r.hips.rotation.y = attackTwist(a, Math.min(a.dur, s.at + age));
+      applyAttackBody(r, a, Math.min(a.dur, s.at + age));   // P1 melee: the same coil, lean and follow-through as yours
     }
   }
-  if (s.rk) {   // they just got hit
+  if (s.rn != null) {   // P1 melee: they got hit: their body rocks and wobbles back (one kick per hit)
+    const fresh = s.rn !== p.rnWas || (s.rk && !p.rkWas);
+    if (fresh && p.rnWas != null) {
+      if (p.predN > 0 && performance.now() - (p.predT || 0) < 700) p.predN--;   // already shown when you landed it
+      else swayHit(p.sw ||= newSway(), s.rk || "head", s.rs || 1, s.ra || 1);
+    }
+    p.rnWas = s.rn; p.rkWas = !!s.rk;
+    if (p.predN && performance.now() - (p.predT || 0) > 700) p.predN = 0;
+  } else if (s.rk) {   // an older game: the plain hit pose
     if (s.rk === "hook") r.headG.rotation.y = 0.6; else if (s.rk === "body") r.hips.rotation.x += 0.4; else { r.headG.rotation.x = -0.6; r.hips.rotation.x -= 0.25; }
   }
+  if (p.sw && p.sw.on) { stepSway(p.sw, dt); if (!s.tl && !s.tb) applySway(r, p.sw); }
   if (s.sp2) r.hips.rotation.x += 0.2;
   if (s.tb) {   // rolling along the road after bailing out of something fast
     const phi = s.tb[0] + s.tb[1] * Math.min(age, 0.25);

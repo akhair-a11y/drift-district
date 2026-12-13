@@ -7,7 +7,8 @@ import { car } from "./04-vehicles.js";
 import { player, session, spawnP, vLocalToWorld } from "./05-player.js";
 import { keys } from "./06-skids-input.js";
 import { rr2 } from "./07-traffic.js";
-import { ATK, COMBO, cornerPos, knockPed, peds, rejoinWalk, scarePed, turnToward } from "./08-peds.js";
+import { ATK, COMBO, GUARD_L, GUARD_R, cornerPos, knockPed, peds, rejoinWalk, scarePed, turnToward } from "./08-peds.js";
+import { exaggerate, hitFeel, newSway, power, swayHit, swayKick } from "./melee-feel.js";
 import { _rkT, camShake, damageVehicle, fireRocket, set_camShake, simNow } from "./10-damage-explosions.js";
 import { crime, hasLOS } from "./11-wanted.js";
 import { overlayT } from "./14-law-loop.js";
@@ -31,7 +32,11 @@ export function startMelee(type = "punch") {
   else kind = COMBO[pl.comboT > 0 ? pl.combo % COMBO.length : 0];
   if (kind === "kick" || kind === "round") pl.lastKick = kind;
   else pl.combo = pl.comboT > 0 ? pl.combo + 1 : 1;
-  pl.atk = { kind, t: 0, done: false, target: ui.cfgRef.current.autoAim ? findAuto(4.5, true) : null, id: ++pl.atkId };
+  let target = ui.cfgRef.current.autoAim ? findAuto(4.5, true) : null;
+  // P1: mid-combo you go after the one you just hit (big hits knock them back out of reach)
+  const lh = pl.lastHit;
+  if (!target && lh && (pl.comboT > 0 || pl.kickT > 0) && simNow - lh.t < 1.2 && (canTarget(lh.ped) || lh.ped.state === "getup") && Math.hypot(lh.ped.pos.x - player.pos.x, lh.ped.pos.z - player.pos.z) < 3) target = { pos: lh.ped.pos, ped: lh.ped };
+  pl.atk = { kind, t: 0, done: false, target, id: ++pl.atkId };
   pl.queued = false; pl.guardT = 5; pl.block = false;
 }
 // stage 14.2: impact puff where a strong hit lands
@@ -45,7 +50,10 @@ export function meleeHit(p, a, dx, dz) {
   if (godOn()) a = { ...a, dmg: a.dmg * 2 };
   if (p.remote && p.pvp) {
     netDirect(p.peer.id, { k: "pvp", d: a.dmg, dx: Math.round(dx * 100) / 100, dz: Math.round(dz * 100) / 100, kb: a.kb, kn: a.knock, r: a.react });
-    pl.hitMark = 0.15; set_hitStop(0.06); set_camShake(Math.max(camShake, 0.05));
+    pl.hitMark = 0.15; set_hitStop(a.heavy || a.knock > 0.4 ? 0.1 : 0.06); set_camShake(Math.max(camShake, 0.05 + (a.heavy ? 0.05 : 0)));
+    // P1: show the hit on their body straight away; their next update is matched to this so it doesn't rock twice
+    const pe = p.peer; swayHit(pe.sw ||= newSway(), a.react, a.side ? -1 : 1, a.heavy ? 1.4 : 1);
+    pe.predN = (pe.predN | 0) + 1; pe.predT = performance.now();
     return;
   }
   if (p.remote) {
@@ -68,6 +76,8 @@ export function meleeHit(p, a, dx, dz) {
     p.fsT = Math.max(p.fsT, 0.15);
     return;
   }
+  // P1: a punch combo builds: each landed punch in a run hits a little harder (the uppercut finisher most)
+  if (!a.kick && !a.heavy && !a.wide && pl.combo > 1) a = { ...a, dmg: a.dmg * (1 + 0.08 * Math.min(4, pl.combo - 1)) };
   p.hp -= a.dmg;
   // no stun-lock: after a run of hits in quick succession they shake it off for a moment (still take damage)
   if (simNow - (p.chainT0 ?? -9) > 2.2) { p.chainN = 0; p.chainT0 = simNow; }
@@ -78,17 +88,24 @@ export function meleeHit(p, a, dx, dz) {
   p.reactAmp = tough ? 0.45 : a.heavy ? 1.45 : a.dmg < 14 ? 0.75 : 1;   // a jab nods the head, a heavy blow rocks the body
   p.kbx = dx * a.kb * (tough ? 0.3 : 1); p.kbz = dz * a.kb * (tough ? 0.3 : 1);
   p.flinch = 0;
+  swayHit(p.sw ||= newSway(), a.react, a.side ? -1 : 1, p.reactAmp * (a.heavy ? 1.25 : 1));   // P1: the whole body rocks and wobbles back
+  swayKick(pl.sw ||= newSway(), 0.9 * (a.pw || power(a)), 0, 0, 0, 0);                        // your weight goes through the hit
   if (a.dmg > 15) spawnP(p.pos.x, 1.55, p.pos.z, dx * 1.5, rr2(0.3, 1), dz * 1.5, 0.06, 0.3, 0x7a1414);
   if (a.heavy || a.kick) impactPuff(p, dx, dz, !!a.heavy);
-  set_hitStop(0.055 + (a.knock > 0.3 ? 0.035 : 0) + (a.heavy ? 0.03 : 0));
-  set_camShake(Math.max(camShake, 0.04 + a.kb * 0.012 + (a.heavy ? 0.05 : 0)));
+  // P1: a longer freeze on the big shots, longest on a knockout
+  set_hitStop(0.06 + (a.knock > 0.3 ? 0.04 : 0) + (a.heavy ? 0.05 : 0) + (p.hp <= 0 ? 0.08 : 0));
+  set_camShake(Math.max(camShake, 0.04 + a.kb * 0.01 + (a.heavy ? 0.06 : 0) + (p.hp <= 0 ? 0.06 : 0)));
   if (p.hp <= 0) {
-    knockPed(p, dx * 6, dz * 6, 14); p.ko = true; p.koT = 0;
+    knockPed(p, dx * (6 + a.kb), dz * (6 + a.kb), 14); p.ko = true; p.koT = 0;   // laid out: flies back and goes limp
+    p.spinV = rr2(-3, 3) * (a.pw || 1);
     crime(p.cop ? "copkill" : "hitped");
     return;
   }
   crime(p.cop ? "ramcop" : "hitped");
-  if (!tough && Math.random() < a.knock) { knockPed(p, dx * a.kb * 1.5, dz * a.kb * 1.5, 7); p.chainN = 0; }   // floored, gets back up
+  if (!tough && Math.random() < a.knock) {   // floored (launched back on a big shot), gets back up
+    knockPed(p, dx * a.kb * 1.5, dz * a.kb * 1.5, 7 + a.kb * 0.6); p.chainN = 0;
+    p.spinV = rr2(-2.5, 2.5) * (a.pw || 1);
+  }
   else {
     // interrupts their swing: a light hit briefly, a heavy one longer; once they've shaken it off they keep swinging
     if (p.state === "fight" && !p.armed && !tough && p.fs !== "stagger") setFs(p, "stagger", a.heavy ? 0.7 : a.dmg < 14 ? 0.3 : 0.45);
@@ -110,8 +127,17 @@ export function resolveMelee(a) {
   if (pl.atk.target) tryP(pl.atk.target.ped);
   if (!victim) for (const p of peds) tryP(p);
   if (!victim) for (const p of remoteTargets) tryP(p);
-  if (!victim) return;
+  if (!victim) {   // P1: a big swing at nothing carries you through: a stumble forward and a moment to recover
+    if (a.heavy || a.wide || a.kind === "upper" || a.kind === "round") {
+      const pw = a.pw || power(a);
+      pl.kbx += fx * 2.2 * pw; pl.kbz += fz * 2.2 * pw;
+      swayKick(pl.sw ||= newSway(), 2.4 * pw, (a.side ? -1 : 1) * 1.6 * pw, 0, 1.2 * pw, 0);
+      pl.whiff = 0.14;
+    }
+    return;
+  }
   const dx = victim.pos.x - player.pos.x, dz = victim.pos.z - player.pos.z, d = Math.hypot(dx, dz) || 1;
+  pl.lastHit = { ped: victim, t: simNow };
   meleeHit(victim, a, dx / d, dz / d);
   if (a.wide) for (const p of peds) {   // a bat swing can clip a second person
     if (p === victim || !canTarget(p)) continue;
@@ -162,6 +188,7 @@ export function updateMelee(dt, canAct) {
     else pl.comboT = at.kind === "upper" || at.kind === "heavy" ? 0 : 0.6;        // the uppercut ends a combo
     // recovery: finishers, heavy punches and the roundhouse leave you open for a moment
     pl.cool = at.kind === "upper" || at.kind === "heavy" || at.kind === "round" ? 0.42 : at.kind === "bat" ? 0.18 : 0;
+    if (pl.whiff) { pl.cool += pl.whiff; pl.whiff = 0; }   // P1: overbalanced after a miss
     if (pl.queued && canAct && pl.cool <= 0) startMelee(pl.queued === true ? "punch" : pl.queued);
     pl.queued = false;
   }
@@ -175,6 +202,7 @@ export function npcStrike(p, d, ux, uz) {
   sfxPunch(player.pos.x, player.pos.y + 1.2, player.pos.z, a.dmg >= 20 && !pl.block, !!a.wide);
   if (pl.block && -(ux * fx + uz * fz) > 0.35) {                    // caught on the guard
     playerHurt(a.dmg * 0.08, p.pos.x, p.pos.z);
+    swayKick(pl.sw ||= newSway(), -0.8, 0, 0, -0.6, 0);   // the guard soaks it, you rock a little
     p.fs = "stagger"; p.fsT = p.fsDur = 0.5;
     set_camShake(Math.max(camShake, 0.03)); set_hitStop(0.03);
     return;
@@ -186,6 +214,7 @@ export function npcStrike(p, d, ux, uz) {
   if ((pl.poiseT || 0) > simNow) { pl.react = Math.max(pl.react, 0.15); pl.reactKind = a.react; pl.reactAmp = 0.4; set_camShake(Math.max(camShake, 0.03)); return; }
   if (pl.chainN >= 3) { pl.poiseT = simNow + 1.1; pl.chainN = 0; }
   pl.react = 0.42; pl.reactKind = a.react; pl.reactSide = a.side ? 1 : -1; pl.reactAmp = a.dmg < 14 ? 0.75 : 1;
+  hitFeel(pl, a.react, pl.reactSide, pl.reactAmp * 1.1);   // P1: you rock with it and wobble back
   pl.kbx = ux * a.kb * 0.8; pl.kbz = uz * a.kb * 0.8;
   if (pl.atk && pl.atk.t < ATK[pl.atk.kind].at * 0.8) pl.atk = null;  // a clean hit interrupts your wind-up
   set_camShake(Math.max(camShake, 0.07)); set_hitStop(0.04);
@@ -346,7 +375,7 @@ export function brawl(p, dt, d, dx, dz) {
       mv = d > 1.05 ? 2.4 : 0;
       if (p.fsT <= 0) { setFs(p, "strike", 0.2); npcStrike(p, d, ux, uz); }
       break;
-    case "strike": if (p.fsT <= 0) setFs(p, "recover", rr2(0.3, 0.55)); break;
+    case "strike": if (p.fsT > p.fsDur * 0.5 && d > 1.05) mv = 2.6; if (p.fsT <= 0) setFs(p, "recover", rr2(0.3, 0.55)); break;   // P1: steps into the punch
     case "recover": mv = -0.8; if (p.fsT <= 0) setFs(p, "circle", rr2(0.5, 1.3)); break;
     case "stagger": mv = -0.5; if (p.fsT <= 0) setFs(p, "circle", rr2(0.35, 0.9)); break;
     case "block": if (p.fsT <= 0) setFs(p, "circle", rr2(0.3, 0.8)); break;
@@ -408,6 +437,7 @@ export function init() {
       leg: { wind: [-0.7, 0.9, 1.7], hit: [-1.05, 1.15, 0.12] } },
   });
   ATK.hook.arc = 0.2;
+  exaggerate(ATK, GUARD_L, GUARD_R);   // P1 melee overhaul: bigger wind-ups, more twist, more knockback, heavier timing (melee-feel.js)
   // ---- pickups around the city (respawn after a while)
   pickups = [];
   {

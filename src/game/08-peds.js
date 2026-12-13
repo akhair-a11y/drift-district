@@ -13,6 +13,7 @@ import { crime, law } from "./11-wanted.js";
 import { updateCop } from "./12-police.js";
 import { updateWorker } from "./15-services.js";
 import { updateFighter } from "./19-melee-npc.js";
+import { stepSway } from "./melee-feel.js";
 
 // state owned by this file
 export let PEDS, INS, SKINS, HAIRS, TOPS, BOTS, pedMat, mkPedMesh;
@@ -99,6 +100,7 @@ export function knockPed(p, vx, vz, spd) {
   p.state = "down";
   p.timer = rr2(3, 4.5);
   p.vel.set(vx * 0.65, 2 + spd * 0.13, vz * 0.65);
+  p.spinV = 0;   // a punch that floors them sets a spin after this (P1 melee)
   p.heading = Math.atan2(-vx, -vz);       // facing the car, falls backward
   if (spd > 13) { p.ko = true; p.koT = 0; } // a hard hit knocks them out cold
   for (let i = 0; i < 4; i++)
@@ -246,6 +248,7 @@ export function updatePeds(dt, now) {
       }
       p.tilt += (-Math.PI / 2 - p.tilt) * Math.min(1, 9 * dt);
       p.lift = 0.13;
+      if (p.spinV) { p.heading += p.spinV * dt; p.spinV *= Math.exp(-(p.pos.y > 0.02 ? 2.5 : 10) * dt); if (Math.abs(p.spinV) < 0.05) p.spinV = 0; }   // twists as they fly, skids to a stop
       if (p.ko) { p.koT += dt; if (p.koT > 70) p.ko = false; }
       else if (p.timer <= 0 && p.pos.y <= 0.01) { p.state = "getup"; p.timer = 0.9; }
     } else if (p.state === "getup") {
@@ -267,6 +270,7 @@ export function updatePeds(dt, now) {
       if (Math.abs(p.kbx) + Math.abs(p.kbz) < 0.05) p.kbx = p.kbz = 0;
     }
     p.react = Math.max(0, (p.react || 0) - dt);
+    if (p.sw && p.sw.on) { if (p.state === "down") p.sw.on = false; else stepSway(p.sw, dt); }   // P1 melee: springy hit reactions
     if (p.state !== "down") {
       p.pos.y = 0;
       for (const c of nearColliders(p.pos.x, p.pos.z, 1.5)) if (!(c.y0 > 1.7)) circlePush(p.pos, null, c, 0.3, 0);
@@ -376,11 +380,13 @@ export function renderPeds(dt) {
         const k = ease(Math.min(1, 1 - p.fsT / p.fsDur));
         lerp4(a.side ? _aR : _aL, a.side ? GUARD_R : GUARD_L, a.wind, k);
         twist = a.tw[0] * k;
+        lean -= 0.12 * k * (a.pw || 1); hipY -= 0.03 * k * (a.pw || 1);   // P1: coil back before the swing
       } else if (p.fs === "strike") {     // snap out, then back to guard
         const k = 1 - p.fsT / p.fsDur;
         const e = k < 0.35 ? ease(k / 0.35) : 1 - ease((k - 0.35) / 0.65);
         lerp4(a.side ? _aR : _aL, a.side ? GUARD_R : GUARD_L, a.hit, e);
         twist = a.tw[1] * e;
+        lean += 0.24 * e * (a.pw || 1);   // P1: throw the weight into it
       } else if (p.fs === "stagger") {
         const k = p.fsT / (p.fsDur || 0.4);
         _aL[0] += 0.4 * k; _aR[0] += 0.4 * k; _aL[3] += 0.8 * k; _aR[3] += 0.8 * k;
@@ -394,6 +400,7 @@ export function renderPeds(dt) {
       else if (p.reactKind === "body") { lean += 0.5 * rs; headX = 0.25 * rs; hipY -= 0.05 * rs; }
       else { headX = -0.55 * rs; lean -= 0.28 * rs; }
     }
+    if (p.sw && p.sw.on && !down) { lean += p.sw.l; twist += p.sw.t; headX += p.sw.hx; headY += p.sw.hy; }
     _pv.set(p.pos.x, p.pos.y + p.lift, p.pos.z);
     _pq.setFromEuler(_pe.set(p.tilt, p.heading, 0, "YXZ"));
     const sc = p.seat > 0 ? Math.min(p.scale, 1) : p.scale;   // seats are fitted for a full-size adult: tall folks shrink a touch to fit
