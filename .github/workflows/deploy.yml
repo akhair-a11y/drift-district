@@ -57,6 +57,7 @@ jobs:
       - run: npm run check:melee
       - run: npm run check:shoot
       - run: npm run check:falls
+      - run: npm run check:meleefx
       - run: npm run build
       - name: Deploy to Cloudflare
         run: npx wrangler deploy
