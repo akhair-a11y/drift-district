@@ -61,5 +61,5 @@ Details of what each live stage did are in the `ARCHITECTURE.md` changelog.
 ## Follow-up fixes after the stages
 - Helicopters: get in from either door and slide across from the co-pilot's side (live; restore point before it: `6b376ed`).
 - Missile lock: helicopter missiles and the rocket launcher only home after you hold a target in a small window round the crosshair for 0.6 s (ring yellow, then red); otherwise they fly straight. Tuning is `LOCK` in `18-combat-core.js`; `check:lock` tests it (live; restore point before it: `afedb8c`).
-- Interiors upgrade (Ayan Autos, Race HQ, FEEL BLONDE), owner's ask from Dec 13: see `docs/handoff/interiors.md` for state and notes.
+- Interiors upgrade (Ayan Autos, Race HQ, FEEL BLONDE), owner's ask from Dec 13, all three live: see `docs/handoff/interiors.md` for state and notes.
 - Cheat at 0 stars: with `iamgod` on, every crime is charged at once and stars only go up (`check:law` covers it; live; restore point before it: `8b0230b`).

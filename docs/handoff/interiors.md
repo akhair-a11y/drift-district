@@ -8,7 +8,7 @@ on its own.
 | --- | --- | --- |
 | 1 | Ayan Autos | live (restore point before it: `38d8575`) |
 | 2 | Race HQ | live (restore point before it: `93dc434`) |
-| 3 | FEEL BLONDE | done, merging (branch `interiors-3-blonde`) |
+| 3 | FEEL BLONDE | live (restore point before it: `258a6cf`) |
 
 ## How it's built
 - `src/game/interior-kit.js`: room builder. Pieces (boxes, cylinders, planes, tori) are merged into one mesh per
