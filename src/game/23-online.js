@@ -17,6 +17,7 @@ import { race, rtNow } from "./26-race-core.js";
 import { myRaceId } from "./28-race-flow.js";
 import { punctureLocal } from "./30-race-tyres.js";
 import { _shA, _shB, applyWorld, buildRemoteVehicle, hostEvent } from "./31-online-sync.js";
+import { wrState, wrestleNet } from "./38-wrestling.js";
 
 // state owned by this file
 export let PEER_LOOKS, r2;
@@ -189,6 +190,7 @@ export function directMsg(m) {
     if (wasAlive && pl.hp <= 0 && from) { netDirect(from.id, { k: "kill" }); flash(`WASTED BY ${from.name.toUpperCase()}`, "#ff6b5c", 3); }
     return;
   }
+  if (m.k === "wr" || m.k === "wi" || m.k === "ws") { wrestleNet(m, from); return; }   // wrestling (38-wrestling.js)
   if (m.k === "kill") { if (from) flash(`YOU TOOK DOWN ${from.name.toUpperCase()}`, "#9fe870", 2.4); return; }
   if (m.k === "ride") { if (from) rideRequest(from); return; }
   if (m.k === "seat") { if (from) startRide(from, m.s); return; }
@@ -250,6 +252,7 @@ export function sendState() {
   if (cp.length) m.cp = cp;
   if (netShots.length) { m.sh = netShots.slice(); netShots.length = 0; }
   if (riding) m.rd = [riding.id, riding.seat];
+  const wr = wrState(); if (wr) m.wr = wr;   // my wrestling match, for friends watching
   if (race) {
     m.rc = [race.id, race.prog, race.finishT ? Math.round(race.finishT * 1000) : 0, race.out ? 1 : 0, Math.round(race.dist * 10) / 10];
     if (race.owner === myRaceId() && race.phase !== "post" && race.phase !== "left") {
@@ -284,8 +287,9 @@ export function peerState(m) {
     const key = m.lk.join("|");
     if (key !== p.lkKey) {
       p.lkKey = key;
-      applyLook(p.rig, { skin: m.lk[0], hair: m.lk[1], top: m.lk[2], bot: m.lk[3], shoe: m.lk[4], style: m.lk[5], shades: !!m.lk[6], back: m.lk[7], facial: m.lk[8], eyes: m.lk[9], hat: m.lk[10], hatCol: m.lk[11],
-        gender: m.lk[12] || "m", topType: m.lk[13] || "long", jacket: m.lk[14] ?? 0x1d1d22, botType: m.lk[15] || "pants", shoeType: m.lk[16] || "sneakers" });
+      p.look = { skin: m.lk[0], hair: m.lk[1], top: m.lk[2], bot: m.lk[3], shoe: m.lk[4], style: m.lk[5], shades: !!m.lk[6], back: m.lk[7], facial: m.lk[8], eyes: m.lk[9], hat: m.lk[10], hatCol: m.lk[11],
+        gender: m.lk[12] || "m", topType: m.lk[13] || "long", jacket: m.lk[14] ?? 0x1d1d22, botType: m.lk[15] || "pants", shoeType: m.lk[16] || "sneakers" };
+      if (!p.wrDress) applyLook(p.rig, p.look);   // (in ring gear, the gear stays on until the match ends)
     }
   }
   if (first) { p.x = m.p[0]; p.y = m.p[1]; p.z = m.p[2]; p.h = m.h; }

@@ -294,7 +294,7 @@ export function poseFighter(r, f, floor, now = 0) {
       const h = M.hit, k = Math.min(1, f.t / h);
       if (f.t < 0.25) p = mix(STANCE, CROUCH, ease(f.t / 0.25));
       else if (f.t < h) { p = mix(ARMS_UP, LIE, ease((k - 0.3) / 0.7)); p = { ...p, aL: [-1.5, 0, 1.3, 0], aR: [-1.5, 0, -1.3, 0] };
-        const kk = (f.t - 0.25) / (h - 0.25); hip = { f: lerp(0, f.dd || 3, kk), u: lerp(0.94, 0.4, kk) + Math.sin(kk * Math.PI) * 2.1, pitch: lerp(0, Math.PI / 2, ease(kk)), roll: 0, yaw: 0 }; }
+        const kk = (f.t - 0.25) / (h - 0.25); hip = { f: lerp(0, f.dd || 3, kk), u: lerp(0.94 + (f.top || 0) * 1.2, 0.4, kk) + Math.sin(kk * Math.PI) * (f.top ? 1.2 : 2.1), pitch: lerp(0, Math.PI / 2, ease(kk)), roll: 0, yaw: 0 }; }
       else if (f.t < h + 0.45) { p = { ...LIE, aL: [-1.5, 0, 1.2, 0], aR: [-1.5, 0, -1.2, 0] }; hip = { f: f.dd || 3, u: 0.42, pitch: Math.PI / 2, roll: 0, yaw: 0 }; }
       else { const r = riseFront((f.t - h - 0.45) / (M.T - h - 0.45), (f.dd || 3) - 0.3, 0.42); p = r.p; hip = r.hip || { f: (f.dd || 3) - 0.3, u: p.y, pitch: 0, roll: 0, yaw: 0 }; }
       break;

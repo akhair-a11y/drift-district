@@ -4,16 +4,17 @@
 // ring attire; everything is put back afterwards.
 import * as THREE from "three";
 import { ui } from "./ctx.js";
-import { net, scene } from "./00-scene.js";
+import { net, online, scene } from "./00-scene.js";
 import { bcen } from "./01-city-layout.js";
 import { landHeightAt } from "./02-city-build.js";
 import { applyLook, makeHuman, player, session } from "./05-player.js";
 import { keys } from "./06-skids-input.js";
 import { set_camShake, camShake } from "./10-damage-explosions.js";
 import { law } from "./11-wanted.js";
+import { flash } from "./14-law-loop.js";
 import { gunGroup, mouse, pl } from "./18-combat-core.js";
-import { makeNameTag } from "./23-online.js";
-import { sfxPunch, sfxRing } from "./37-audio.js";
+import { makeNameTag, netDirect } from "./23-online.js";
+import { sfxPunch as _sfxPunch, sfxRing as _sfxRing } from "./37-audio.js";
 import { RING, buildArena } from "./arena-model.js";
 import { FIN_MULT, MOVES, MOVE_NAMES, RISE_F, STYLES, STYLE_KEYS, grappleEnd, poseFighter } from "./wrestle-moves.js";
 
@@ -162,7 +163,7 @@ function nearWrestler() {
 // why you can't fight right now ("" = you can)
 function cantFight() {
   if (law.stars > 0) return "LOSE THE COPS FIRST";
-  if (match) return "THE RING IS IN USE";
+  if (match || ringBusy()) return "THE RING IS IN USE";
   return "";
 }
 
@@ -216,13 +217,19 @@ export function pickStyle(k) {
 export function endMatch() {
   if (!match) return;
   const m = match;
+  const friend = m.mirror ? m.remote : m.b.peer;
+  if (friend) {
+    netDirect(friend, { k: "wr", a: "quit" });
+    const p = net.peers.get(friend);
+    if (p) { undressRig(p.rig, p.look || ui.lookRef.current); p.wrDress = null; p.wrF = null; }
+  }
   undressRig(player.rig, ui.lookRef.current);
   const w = m.npc;
   if (w) { w.busy = false; dressRig(w.rig, w.key, npcLook(w.key)); }
   pl.hp = m.saved.hp;
   if (gunGroup) gunGroup.visible = m.saved.gun;
   // you climb out and stand at ringside, by the steps
-  player.pos.set(arena.cx + 0.9, 0, arena.cz - RING.apron - 1.3); player.heading = Math.PI; player.vel.set(0, 0, 0);
+  player.pos.set(arena.cx + (m.mirror ? -0.9 : 0.9), 0, arena.cz - RING.apron - 1.3); player.heading = Math.PI; player.vel.set(0, 0, 0);
   player.down = 0; player.tilt = 0;
   match = null;
   hudShow(false);
@@ -291,7 +298,7 @@ function strikeHit(f) {
   const r = M.reach * f.sc[2] + 0.25;
   const d = dist(f, o);
   if (M.ground) { if (o.st !== "down" && o.st !== "getup") return; }
-  else if (o.st === "down" || o.st === "pinned" || o.st === "getup" || o.st === "grapple" || o.st === "grappled") return;
+  else if (o.st === "down" || o.st === "pinned" || o.st === "getup" || o.st === "grapple" || o.st === "grappled" || o.st === "climb") return;
   if (d > r || facing(f, o) > 1.0) { if (!M.ground) sfxRing("whiff", f.x, match.F + 1.3, f.z); return; }
   if (!M.ground && o.st === "block" && facing(o, f) < 1.3) {   // blocked: a fraction of the damage, no stagger
     damage(f, o, M, 0.25); o.stm = Math.max(0, o.stm - M.dmg * 0.6);
@@ -317,7 +324,7 @@ function strikeHit(f) {
 function readInput() {
   const m = match, I = { mx: 0, mz: 0, run: !!keys.nitro, block: !!keys.atk || !!m.blockKey,
     light: mouse.l && !m.prevL, heavy: mouse.r && !m.prevR, grab: m.pend.grab, fin: m.pend.fin, pin: m.pend.pin, rev: m.pend.rev,
-    lift: m.pend.lift, taunt: m.pend.taunt, kick: m.pend.fin };
+    lift: m.pend.lift, taunt: m.pend.taunt, kick: m.pend.fin, climb: m.pend.climb };
   m.prevL = mouse.l; m.prevR = mouse.r;
   m.pend = {};
   // camera-relative movement
@@ -406,6 +413,23 @@ function aiIntent(f) {
 
 // move a wrestler along its heading (by the rig's scale), where a get-up or a landing left its hips
 function shove(f, d) { const k = d * (f.sc ? f.sc[2] : 1); f.x += Math.sin(f.h) * k; f.z += Math.cos(f.h) * k; }
+function ropeBounce(f, I) {
+  const L = RING.inner - 0.08, lx = f.x - arena.cx, lz = f.z - arena.cz;
+  let mx = I.mx, mz = I.mz, hit = false;
+  if (Math.abs(lx) > L && lx * mx > 0) { mx = -mx; hit = true; }
+  if (Math.abs(lz) > L && lz * mz > 0) { mz = -mz; hit = true; }
+  if (!hit) return;
+  const n = Math.hypot(mx, mz) || 1;
+  f.reb = 0.45; f.rbx = mx / n; f.rbz = mz / n; f.h = Math.atan2(f.rbx, f.rbz);
+  sfxRing("rope", f.x, match.F + 1, f.z);
+}
+// up a corner turnbuckle (C by a corner); an attack from the top dives onto a downed opponent
+function corner(f) {
+  const L = RING.inner, lx = f.x - arena.cx, lz = f.z - arena.cz;
+  if (Math.abs(Math.abs(lx) - L) > 1.1 || Math.abs(Math.abs(lz) - L) > 1.1) return null;
+  const sx = Math.sign(lx) || 1, sz = Math.sign(lz) || 1;
+  return { x: arena.cx + sx * (L - 0.2), z: arena.cz + sz * (L - 0.2), h: Math.atan2(-sx, -sz) };
+}
 function stepFighter(f, I, dt) {
   const o = f.opp, M = MOVES[f.mv], spd = f.S.spd * (f.stm < 20 ? 0.82 : 1);
   f.revCD = Math.max(0, f.revCD - dt); f.revWin = Math.max(0, f.revWin - dt);
@@ -417,6 +441,8 @@ function stepFighter(f, I, dt) {
   switch (f.st) {
     case "idle": case "move": case "block": {
       // stamina: recovers when you're not running or blocking
+      // off the ropes: run into them and they throw you back across the ring for a moment
+      if (f.reb > 0) { f.reb -= dt; I = { ...I, mx: f.rbx, mz: f.rbz, run: true, block: false }; }
       const moving = Math.hypot(I.mx, I.mz) > 0.1, running = moving && I.run && f.stm > 5;
       if (I.block && !moving) { f.st = "block"; f.stm = Math.max(0, f.stm - 4 * dt); }
       else f.st = moving ? "move" : "idle";
@@ -426,6 +452,7 @@ function stepFighter(f, I, dt) {
         f.x += I.mx * v * dt; f.z += I.mz * v * dt;
         f.walk = 1; f.run = running ? 1 : 0; f.wt += dt * (running ? 13 : 9);
         f.lastRun = running ? 0.25 : Math.max(0, (f.lastRun || 0) - dt);
+        if (running && !(f.reb > 0.3)) ropeBounce(f, I);
       } else f.lastRun = Math.max(0, (f.lastRun || 0) - dt);
       // face the opponent (or where you're running)
       const want = running ? Math.atan2(I.mx, I.mz) : Math.atan2(o.x - f.x, o.z - f.z);
@@ -459,6 +486,7 @@ function stepFighter(f, I, dt) {
         return;
       }
       if (I.taunt) { setSt(f, "taunt", 1.4); return; }
+      if (I.climb) { const c = corner(f); if (c) { setSt(f, "climb", 4); f.x = c.x; f.z = c.z; f.h = c.h; f.stm = Math.max(0, f.stm - 5); return; } }
       break;
     }
     case "strike": {
@@ -476,10 +504,10 @@ function stepFighter(f, I, dt) {
         f.hit = true;
         const tx = f.x + Math.sin(f.h) * f.dd, tz = f.z + Math.cos(f.h) * f.dd;
         if ((o.st === "down" || o.st === "getup") && Math.hypot(o.x - tx, o.z - tz) < 1.2) {
-          const dmg = damage(f, o, M, f.fin ? FIN_MULT / 1.4 : 1); knockDown(o, 1.0); sfxRing("slam", o.x, match.F, o.z); shake(0.22); void dmg;
+          const dmg = damage(f, o, M, (f.fin ? FIN_MULT / 1.4 : 1) * (f.top ? 1.25 : 1)); knockDown(o, 1.0); sfxRing("slam", o.x, match.F, o.z); shake(0.22); void dmg;
         } else { f.hp = Math.max(0, f.hp - 6); sfxRing("slam", tx, match.F, tz); shake(0.12); say(f, "MISSED!"); }
       }
-      if (f.t >= f.T) { shove(f, f.dd - 0.3); f.fin = false; setSt(f, "idle"); }
+      if (f.t >= f.T) { shove(f, f.dd - 0.3); f.fin = false; f.top = 0; setSt(f, "idle"); }
       break;
     }
     case "lock": {   // tied up: pick the move (light / heavy), or the first one comes by itself
@@ -512,6 +540,20 @@ function stepFighter(f, I, dt) {
     case "stagger": if (f.t >= f.T) setSt(f, "idle"); break;
     case "taunt": if (!f.hit && f.t > 0.6) { f.hit = true; f.mom = Math.min(100, f.mom + 14); sfxRing("cheer", f.x, match.F + 2, f.z); } if (f.t >= f.T) setSt(f, "idle"); break;
     case "lifted": if (f.t >= f.T) setSt(f, "idle"); break;
+    case "climb": {   // perched on the turnbuckle: attack to dive (onto a downed opponent), C or time to climb down
+      const d = dist(f, o), oDown = o.st === "down" || o.st === "getup";
+      f.h += angW(Math.atan2(o.x - f.x, o.z - f.z) - f.h) * Math.min(1, 6 * dt);
+      if (f.t > 0.8 && (I.light || I.heavy || I.fin) && oDown && d < 5.2) {
+        const fin = I.fin && f.mom >= 100 && f.S.fin === "splash";
+        if (fin) f.mom = 0;
+        f.h = Math.atan2(o.x - f.x, o.z - f.z); startMove(f, "splash", fin);
+        f.dd = clamp(d, 1, 5.2); f.top = 1; f.t = 0.25;   // straight off the top: no crouch first
+        say(f, "FROM THE TOP!");
+        return;
+      }
+      if (f.t > 0.8 && (I.climb || f.t >= f.T || I.light || I.heavy)) { setSt(f, "idle"); shove(f, -0.3); }
+      break;
+    }
     case "down": {
       f.down -= dt;
       if (f.down <= 0 && f.hp > 0) { setSt(f, "getup", 1.1); }
@@ -531,7 +573,8 @@ function startPin(f) {
   f.x = o.x; f.z = o.z; f.h = o.h + Math.PI / 2;
   match.phase = "pin"; match.pinT = 0; match.count = 0;
   // you on your back: a timing bar to kick out; the green zone shrinks as you get hurt
-  if (o.isPlayer) match.kick = { pos: 0, dir: 1, speed: 1.6 + (1 - o.hp / 100) * 0.9, zone: 0.08 + 0.3 * (o.hp / 100), done: false, ok: false };
+  // (a friend on the other end of the connection gets a slightly wider zone for the delay)
+  if (o.isPlayer) match.kick = { pos: 0, dir: 1, speed: 1.6 + (1 - o.hp / 100) * 0.9, zone: 0.08 + 0.3 * (o.hp / 100) + (o.peer ? 0.06 : 0), done: false, ok: false };
   else match.kick = null;
   f.stm = Math.max(0, f.stm - 6);
 }
@@ -540,9 +583,9 @@ function stepPin(dt) {
   m.pinT += dt;
   const n = Math.floor(m.pinT / COUNT_GAP + 0.6);
   if (m.kick && !m.kick.done) {
-    const k = m.kick;
+    const k = m.kick, kin = o === m.a ? m.in : (m.bin || {});
     k.pos += k.dir * k.speed * dt; if (k.pos > 1) { k.pos = 1; k.dir = -1; } if (k.pos < 0) { k.pos = 0; k.dir = 1; }
-    if (m.in.kick) { k.done = true; k.ok = Math.abs(k.pos - 0.5) < k.zone / 2; if (k.ok) return kickOut(f, o); say(o, "TOO LATE..."); }
+    if (kin.kick) { k.done = true; k.ok = Math.abs(k.pos - 0.5) < k.zone / 2; if (k.ok) return kickOut(f, o); say(o, "TOO LATE..."); }
   }
   if (n > m.count) {
     m.count = n;
@@ -570,7 +613,7 @@ function win(f) {
   m.phase = "end"; m.t = 0; m.winner = f.id;
   setSt(f, "celebrate"); setSt(o, "down"); o.down = 99; o.hurt = true;
   f.x = clamp(f.x, arena.cx - RING.inner + 0.6, arena.cx + RING.inner - 0.6); f.z = clamp(f.z, arena.cz - RING.inner + 0.6, arena.cz + RING.inner - 0.6);
-  const youWon = f.isPlayer;
+  const youWon = f === m.a;
   const prize = youWon ? PRIZE.win : PRIZE.lose;
   addMoney(prize);
   big(`${f.name} WINS!`, 4);
@@ -601,22 +644,28 @@ export function stepMatch(dt, now) {
   if (session.mode !== "foot") { endMatch(); return; }
   m.t += dt;
   readInput();
+  if (m.mirror) return stepMirror(dt, now);
   const a = m.a, b = m.b;
+  if (b.peer) {   // a friend: their buttons come over the network; they leaving or going quiet ends it
+    m.bin = takeRemoteIn();
+    if (m.phase !== "end" && (!net.peers.has(b.peer) || m.t - (m.rinT ?? m.t) > 6)) noContest(`${b.name} LEFT THE MATCH`);
+  }
   if (m.phase === "pick") {
     if (m.t > 8) pickStyle(m.styleKey);   // nobody chose: keep the last style
   } else if (m.phase === "intro") {
     if (m.t > 1.3) { m.phase = "fight"; big("FIGHT!", 0.8); }
   } else if (m.phase === "fight") {
-    const Ia = a.ai ? aiIntent(a) : m.in, Ib = aiIntent(b);   // (checks can hand your side to the AI)
+    const Ia = a.ai ? aiIntent(a) : m.in, Ib = b.peer ? m.bin : aiIntent(b);   // (checks can hand your side to the AI)
     stepFighter(a, Ia, dt); stepFighter(b, Ib, dt);
     confine(a); confine(b); separate(a, b);
   } else if (m.phase === "pin") {
     stepPin(dt);
   } else if (m.phase === "end") {
-    const w = m.winner === "a" ? a : b;
-    w.t += dt;
+    const w = m.winner === "a" ? a : m.winner === "b" ? b : null;
+    if (w) w.t += dt;
     if (m.t > 5) { endMatch(); return; }
   }
+  if (b.peer) sendSnapshot(dt);
   // pose both and keep the game's own player record in step (camera, minimap, online position)
   poseFighter(a.rig, a, m.F, now); glide(a, dt);
   poseFighter(b.rig, b, m.F, now); glide(b, dt);
@@ -651,7 +700,257 @@ export function wrestleCam() {
   m.camYaw = Math.atan2(_cl.x - _cp.x, _cl.z - _cp.z);
   return { pos: _cp, look: _cl, fov: 56 };
 }
-function shake(s) { set_camShake(Math.max(camShake || 0, s)); }
+function shakeLocal(s) { set_camShake(Math.max(camShake || 0, s)); }
+function shake(s) { shakeLocal(s); fxOut(["s", s]); }
+// sounds, shakes and big captions in a match against a friend also go to the friend's game
+const r1 = (v) => Math.round(v * 10) / 10;
+function sfxRing(kind, x, y, z) { _sfxRing(kind, x, y, z); fxOut(["r", kind, r1(x), r1(y), r1(z)]); }
+function sfxPunch(x, y, z, hard, blk) { _sfxPunch(x, y, z, hard, blk); fxOut(["p", r1(x), r1(y), r1(z), hard ? 1 : 0, blk ? 1 : 0]); }
+function fxOut(e) { if (match && match.b && match.b.peer) (match.fxQ ||= []).push(e); }
+function fxIn(list) {
+  for (const e of list || []) {
+    if (e[0] === "r") _sfxRing(e[1], e[2], e[3], e[4]);
+    else if (e[0] === "p") _sfxPunch(e[1], e[2], e[3], !!e[4], !!e[5]);
+    else if (e[0] === "s") shakeLocal(e[1]);
+    else if (e[0] === "b") bigShow(e[1], e[2]);
+  }
+}
+
+/* =====================================================================================================
+   online: matches against a friend, and everyone in the room seeing every match
+   - Two friends in the ring: one presses E by the other, the other accepts with E (1-4 picks your style first).
+     The challenger's game runs the match; the friend's game sends its buttons ("wi", 20 a second) and draws the
+     snapshots it gets back ("ws", 15 a second).
+   - Everyone sends a short "wr" record of their match with their usual state, so the others draw it too.
+   - One match in the ring at a time. A friend leaving the room, or going quiet for 6 s, ends it as no contest.
+   ===================================================================================================== */
+const r2 = (v) => Math.round(v * 100) / 100;
+let invite = null, asked = null;   // a friend's challenge to me / mine to a friend: { id, name, t }
+const nowS = () => performance.now() / 1000;
+// someone else in the room is wrestling (the ring is theirs)
+function ringBusy() {
+  if (!online() || !net.peers) return false;
+  for (const p of net.peers.values()) if (p.st && p.st.wr && !(match && (match.remote === p.id || match.b.peer === p.id))) return true;
+  return false;
+}
+// a friend on foot in the ring next to you (you in the ring too)
+function nearFriend() {
+  if (!online() || !arena || match || session.mode !== "foot" || hold || !inRing(player.pos.x, player.pos.z, player.pos.y)) return null;
+  let best = null, bd = 2.4;
+  for (const p of net.peers.values()) {
+    const st = p.st;
+    if (!st || st.m !== "f" || st.wr || !inRing(p.x, p.z, p.y)) continue;
+    const d = Math.hypot(player.pos.x - p.x, player.pos.z - p.z);
+    if (d < bd) { bd = d; best = p; }
+  }
+  return best;
+}
+function friendPrompt() {
+  const p = nearFriend();
+  if (!p) return "";
+  const st = STYLES[savedStyle()].name, no = cantFight();
+  if (no) return `${p.name.toUpperCase()} · ${no}`;
+  if (invite && invite.id === p.id && nowS() - invite.t < 15) return `E — ACCEPT ${p.name.toUpperCase()}'S CHALLENGE AS ${st}  ·  1-4 STYLE`;
+  if (asked && asked.id === p.id && nowS() - asked.t < 15) return `WAITING FOR ${p.name.toUpperCase()} TO ACCEPT…`;
+  return `E — CHALLENGE ${p.name.toUpperCase()} AS ${st}  ·  1-4 STYLE`;
+}
+function friendKey(code) {
+  const p = nearFriend();
+  if (!p) return false;
+  const i = ["Digit1", "Digit2", "Digit3", "Digit4"].indexOf(code);
+  if (i >= 0) { try { localStorage.setItem("dd_wrstyle", STYLE_KEYS[i]); } catch (e) { /* private mode */ } return true; }
+  if (code !== "KeyE" || cantFight()) return false;
+  if (invite && invite.id === p.id && nowS() - invite.t < 15) { netDirect(p.id, { k: "wr", a: "go", s: savedStyle() }); invite = null; return true; }
+  asked = { id: p.id, name: p.name, t: nowS() };
+  netDirect(p.id, { k: "wr", a: "ask" });
+  flash(`CHALLENGE SENT TO ${p.name.toUpperCase()}`, "#ffd84a", 1.6);
+  return true;
+}
+// the challenger starts the match once the friend accepts
+export function startFriendMatch(p, theirStyle) {
+  if (!p || match || cantFight() || !STYLES[theirStyle]) return false;
+  const L = ui.lookRef.current, mine = savedStyle();
+  const a = newFighter("a", String((net && net.name) || "YOU").toUpperCase().slice(0, 16), mine, player.rig, true);
+  const b = newFighter("b", p.name.toUpperCase().slice(0, 16), theirStyle, p.rig, true);
+  b.peer = p.id;
+  a.opp = b; b.opp = a;
+  const F = RING.floor;
+  a.x = arena.cx; a.z = arena.cz - 2.2; a.h = 0;
+  b.x = arena.cx; b.z = arena.cz + 2.2; b.h = Math.PI;
+  dressRig(player.rig, mine, L); dressRig(p.rig, theirStyle, p.look || L); p.wrDress = theirStyle;
+  match = { phase: "intro", t: 0, pend: {}, in: { mx: 0, mz: 0 }, camYaw: 0, a, b, npc: null, winner: null, count: 0, pinT: 0, kick: null, F, prevL: false, prevR: false, styleKey: mine,
+    saved: { hp: pl.hp, gun: gunGroup ? gunGroup.visible : true }, msg: "", msgT: 0, shake: 0, pickT: 0, rin: { mx: 0, mz: 0 }, redge: {}, rinT: 0, snapT: 0, fxQ: [] };
+  hold = null; asked = null; invite = null;
+  player.pos.set(a.x, F, a.z); player.heading = 0;
+  if (gunGroup) gunGroup.visible = false;
+  pl.atk = null; pl.block = false; keys.atk = false;
+  hudShow(true);
+  netDirect(p.id, { k: "wr", a: "start", s: mine });
+  big("ONE FALL", 1.2); sfxRing("bell", a.x, F, a.z);
+  return true;
+}
+const EDGES = ["light", "heavy", "grab", "fin", "pin", "rev", "lift", "taunt", "kick", "climb"];
+function takeRemoteIn() {
+  const m = match, I = { mx: m.rin.mx || 0, mz: m.rin.mz || 0, run: !!m.rin.run, block: !!m.rin.block };
+  for (const k of EDGES) if (m.redge[k]) I[k] = true;
+  m.redge = {};
+  return I;
+}
+// fighter <-> short array for the network
+function packF(f) {
+  return [r2(f.x), r2(f.z), r2(f.h), f.st, f.mv || 0, r2(f.t), r2(f.T), Math.round(f.hp), Math.round(f.stm), Math.round(f.mom), f.S.key, f.fin ? 1 : 0,
+    r2(f.dd), r2(f.ax), r2(f.az), r2(f.ah), f.hurt ? 1 : 0, f.run ? 1 : 0, f.walk ? 1 : 0, r2(f.wt), f.revWin > 0 && f.revOk ? 1 : 0, r2(f.top || 0)];
+}
+function unpackF(f, q, dt) {
+  if (!q) return;
+  if (f.S.key !== q[10] && STYLES[q[10]]) { f.S = STYLES[q[10]]; f.sc = f.S.scale; }
+  const st = q[3], mv = q[4] || null;
+  if (st !== f.st || mv !== f.mv || Math.abs(f.t - q[5]) > 0.2) f.t = q[5];
+  f.st = st; f.mv = mv; f.T = q[6];
+  f.tx = q[0]; f.tz = q[1];
+  if (f.x == null || Math.hypot(f.x - q[0], f.z - q[1]) > 1.5) { f.x = q[0]; f.z = q[1]; }
+  f.h = q[2]; f.hp = q[7]; f.stm = q[8]; f.mom = q[9]; f.fin = !!q[11]; f.dd = q[12]; f.ax = q[13]; f.az = q[14]; f.ah = q[15];
+  f.hurt = !!q[16]; f.run = q[17]; f.walk = q[18]; f.wt = q[19]; f.revWin = q[20] ? 0.2 : 0; f.revOk = !!q[20]; f.top = q[21] || 0;
+  void dt;
+}
+// between snapshots: carry on the move's clock and ease towards the latest position
+function coast(f, dt) {
+  f.t += dt; if (f.walk) f.wt += dt * (f.run ? 13 : 9);
+  if (f.tx != null) { const k = Math.min(1, 12 * dt); f.x += (f.tx - f.x) * k; f.z += (f.tz - f.z) * k; }
+}
+function sendSnapshot(dt) {
+  const m = match;
+  m.snapT = (m.snapT || 0) - dt;
+  if (m.snapT > 0) return;
+  m.snapT = Math.max(0, m.snapT + 1 / 15);
+  const k = m.kick && m.b.st === "pinned" ? [r2(m.kick.pos), r2(m.kick.zone), m.kick.done ? 1 : 0] : 0;
+  netDirect(m.b.peer, { k: "ws", a: packF(m.a), b: packF(m.b), ph: m.phase, c: m.count, kk: k, ms: m.msgT > 0 ? m.msg : "", w: m.winner || 0, fx: m.fxQ.length ? m.fxQ : 0 });
+  m.fxQ = [];
+}
+// the friend's side: a copy of the challenger's match, drawn from snapshots (you are "a" here, they are "b")
+function startMirror(p, theirStyle) {
+  if (!p || match || !STYLES[theirStyle]) return false;
+  const L = ui.lookRef.current, mine = savedStyle();
+  const a = newFighter("a", String((net && net.name) || "YOU").toUpperCase().slice(0, 16), mine, player.rig, true);
+  const b = newFighter("b", p.name.toUpperCase().slice(0, 16), theirStyle, p.rig, true);
+  a.opp = b; b.opp = a;
+  const F = RING.floor;
+  a.x = arena.cx; a.z = arena.cz + 2.2; a.h = Math.PI;
+  b.x = arena.cx; b.z = arena.cz - 2.2; b.h = 0;
+  dressRig(player.rig, mine, L); dressRig(p.rig, theirStyle, p.look || L); p.wrDress = theirStyle;
+  match = { mirror: true, remote: p.id, phase: "intro", t: 0, pend: {}, in: { mx: 0, mz: 0 }, camYaw: Math.PI, a, b, npc: null, winner: null, count: 0, pinT: 0, kick: null, F,
+    prevL: false, prevR: false, styleKey: mine, saved: { hp: pl.hp, gun: gunGroup ? gunGroup.visible : true }, msg: "", msgT: 0, shake: 0, pickT: 0,
+    out: {}, outT: 0, snapAt: 0, endT: 0 };
+  hold = null; asked = null; invite = null;
+  player.pos.set(a.x, F, a.z); player.heading = Math.PI;
+  if (gunGroup) gunGroup.visible = false;
+  pl.atk = null; pl.block = false; keys.atk = false;
+  hudShow(true);
+  return true;
+}
+function stepMirror(dt, now) {
+  const m = match, a = m.a, b = m.b, I = m.in;
+  // my buttons to the challenger's game
+  for (const k of EDGES) if (I[k]) m.out[k] = true;
+  m.outT -= dt;
+  if (m.outT <= 0) { m.outT = Math.max(0, m.outT + 1 / 20); netDirect(m.remote, { k: "wi", mx: r2(I.mx), mz: r2(I.mz), run: I.run ? 1 : 0, block: I.block ? 1 : 0, e: Object.keys(m.out) }); m.out = {}; }
+  coast(a, dt); coast(b, dt);
+  if (m.phase === "end") { m.endT += dt; if (m.endT > 5) { endMatch(); return; } }
+  else if (!net.peers.has(m.remote) || m.t - m.snapAt > 6) { noContest(`${b.name} LEFT THE MATCH`); }
+  poseFighter(a.rig, a, m.F, now); glide(a, dt);
+  poseFighter(b.rig, b, m.F, now); glide(b, dt);
+  player.pos.set(a.x, m.F, a.z); player.heading = a.h;
+  if (m.msgT > 0) m.msgT -= dt;
+  hudUpdate(dt);
+}
+function applySnapshot(q) {
+  const m = match;
+  m.snapAt = m.t;
+  unpackF(m.a, q.b); unpackF(m.b, q.a);   // their "b" is me
+  if (q.c > m.count) m.count = q.c;
+  m.kick = q.kk ? { pos: q.kk[0], zone: q.kk[1], done: !!q.kk[2] } : null;
+  if (q.ms) { m.msg = q.ms; m.msgT = 0.3; }
+  fxIn(q.fx || []);
+  if (q.ph !== m.phase && m.phase !== "end") {   // (a result stands)
+    m.phase = q.ph;
+    if (q.ph === "end") endFor(q.w === "a" ? "b" : q.w === "b" ? "a" : null);
+  }
+}
+// the result on the friend's side: their own prize
+function endFor(winner) {
+  const m = match;
+  m.winner = winner; m.endT = 0;
+  if (!winner) { m.result = "NO CONTEST"; return; }
+  const youWon = winner === "a", prize = youWon ? PRIZE.win : PRIZE.lose;
+  addMoney(prize);
+  m.result = youWon ? `YOU WIN  +$${prize}` : `YOU LOSE  +$${prize} FOR SHOWING UP`;
+}
+// someone left or the connection dropped: nobody wins, nobody pays
+function noContest(why) {
+  const m = match;
+  if (!m || m.phase === "end") return;
+  m.phase = "end"; m.t = m.mirror ? m.t : 0; m.endT = 3; m.winner = null; m.kick = null;
+  m.result = "NO CONTEST";
+  for (const f of [m.a, m.b]) if (f.st === "grappled" || f.st === "locked" || f.st === "pinned" || f.st === "pin") { setSt(f, "idle"); }
+  bigShow(why, 2.5);
+  if (!m.mirror) m.t = 3;   // ends 2 s from now
+}
+// network messages for wrestling (from directMsg in 23-online)
+export function wrestleNet(msg, from) {
+  if (!from) return;
+  const m = match;
+  if (msg.k === "wr") {
+    if (msg.a === "ask") {
+      if (match) { netDirect(from.id, { k: "wr", a: "busy" }); return; }
+      invite = { id: from.id, name: from.name, t: nowS() };
+      flash(`${from.name.toUpperCase()} CHALLENGES YOU · E TO ACCEPT`, "#ffd84a", 3);
+    } else if (msg.a === "go") {
+      if (asked && asked.id === from.id && nowS() - asked.t < 20) { asked = null; startFriendMatch(from, msg.s); }
+    } else if (msg.a === "start") {
+      if (!match) startMirror(from, msg.s);
+    } else if (msg.a === "busy") {
+      asked = null; flash(`${from.name.toUpperCase()} IS BUSY`, "#ffd38a", 1.6);
+    } else if (msg.a === "quit") {
+      if (m && (m.remote === from.id || m.b.peer === from.id)) noContest(`${from.name.toUpperCase()} LEFT THE MATCH`);
+    }
+  } else if (msg.k === "wi") {
+    if (!m || m.mirror || m.b.peer !== from.id) return;
+    m.rin = { mx: msg.mx || 0, mz: msg.mz || 0, run: !!msg.run, block: !!msg.block };
+    for (const k of msg.e || []) if (EDGES.includes(k)) m.redge[k] = true;
+    m.rinT = m.t;
+  } else if (msg.k === "ws") {
+    if (m && m.mirror && m.remote === from.id) applySnapshot(msg);
+  }
+}
+// my match, for my usual network state (the others draw it): my side, and an NPC opponent's
+export function wrState() {
+  const m = match;
+  if (!m || (m.phase === "pick")) return null;
+  return { a: packF(m.a), b: m.npc ? packF(m.b) : 0, n: m.npc ? m.npc.key : 0, ph: m.phase };
+}
+// a friend's match, from their state: pose their body (and the NPC they fight). Returns true if it drew them.
+export function wrestlePeer(p, s, dt, now = 0) {
+  if (match && (match.remote === p.id || match.b.peer === p.id)) return true;   // my own match draws them
+  const w = s && s.wr;
+  if (!w || !w.a) {
+    if (p.wrDress) { undressRig(p.rig, p.look || ui.lookRef.current); p.wrDress = null; p.wrF = null; }
+    return false;
+  }
+  const f = p.wrF || (p.wrF = newFighter("p", p.name, w.a[10], p.rig, true));
+  if (p.wrDress !== w.a[10]) { dressRig(p.rig, w.a[10], p.look || ui.lookRef.current); p.wrDress = w.a[10]; }
+  if (p.wrSeen !== s) { p.wrSeen = s; unpackF(f, w.a); } else coast(f, dt);
+  poseFighter(p.rig, f, RING.floor, now);
+  if (w.n && w.b && wrestlers && !match) {   // their NPC opponent: the same wrestler from ringside, posed from their game
+    const nw = wrestlers.find((x) => x.key === w.n);
+    if (nw) {
+      const nf = nw.remoteF || (nw.remoteF = newFighter("n", nw.S.name, nw.key, nw.rig, false));
+      if (nw.remoteSeen !== s) { nw.remoteSeen = s; unpackF(nf, w.b); } else coast(nf, dt);
+      nw.remoteT = now; nw.rig.g.visible = true; nw.tag.visible = false;
+      poseFighter(nw.rig, nf, RING.floor, now);
+    }
+  }
+  return true;
+}
 
 /* =====================================================================================================
    money (there's no shop yet: the prize money is kept and shown on the HUD)
@@ -691,7 +990,8 @@ function makeHud() {
   return { root, L, R, bigT, msg, rev, kick, zone, dot, kickT, res, guide, pick, picks, bigUntil: 0 };
 }
 function hudShow(on) { if (!hud) hud = makeHud(); hud.root.style.display = on ? "block" : "none"; hudUpdate(); if (!on) { hud.res.style.display = "none"; hud.bigT.style.opacity = 0; } }
-function big(text, secs) { if (!hud) hud = makeHud(); hud.bigT.textContent = text; hud.bigT.style.opacity = 1; hud.bigUntil = (match ? match.t : 0) + secs; }
+function bigShow(text, secs) { if (!hud) hud = makeHud(); hud.bigT.textContent = text; hud.bigT.style.opacity = 1; hud.bigUntil = (match ? match.t : 0) + secs; }
+function big(text, secs) { bigShow(text, secs); fxOut(["b", text, secs]); }
 function say(f, text) { if (!match) return; match.msg = text; match.msgT = 1.1; }
 function hudUpdate() {
   const m = match, h = hud;
@@ -700,7 +1000,7 @@ function hudUpdate() {
     s.name.textContent = f.name + "  ·  " + f.S.kind;
     s.hp.style.width = f.hp.toFixed(0) + "%"; s.st.style.width = f.stm.toFixed(0) + "%"; s.mo.style.width = f.mom.toFixed(0) + "%";
     s.mo.style.background = f.mom >= 100 ? "#ffd84a" : "#3a8bff";
-    s.tag.textContent = f.mom >= 100 ? (f.isPlayer ? "FINISHER READY — SPACE" : "FINISHER READY") : "";
+    s.tag.textContent = f.mom >= 100 ? (f === m.a ? "FINISHER READY — SPACE" : "FINISHER READY") : "";
   };
   fill(h.L, m.a); fill(h.R, m.b);
   h.pick.style.display = m.phase === "pick" ? "block" : "none";
@@ -720,6 +1020,8 @@ function hudUpdate() {
 // prompt text for the on-foot hint line ("" = nothing to say)
 export function arenaPrompt(keyName) {
   if (match) return "";
+  const fp = friendPrompt();
+  if (fp) return fp;
   const w = nearWrestler();
   if (w) { const no = cantFight(); return no ? `${w.S.name} · ${no}` : `E — CHALLENGE ${w.S.name} (${w.S.kind})`; }
   const mv = ringMove();
@@ -730,6 +1032,7 @@ export function arenaPrompt(keyName) {
 export function arenaKey(code, keysNow, repeat = false) {
   if (match) return matchKey(code, true, repeat);
   if (repeat) return false;
+  if (friendKey(code)) return true;
   if (code === "KeyE") { const w = nearWrestler(); if (w && !cantFight()) return startMatch(w); return false; }
   if (code !== "KeyC" || !ringMove()) return false;
   return startRingMove(!!keysNow.b);
@@ -749,8 +1052,9 @@ export function stepArena(dt, now = 0) {
   if (wrestlers) {
     const show = near && !match, close = Math.hypot(dx, dz) < 22;
     for (const w of wrestlers) {
-      w.rig.g.visible = near || w.busy;
-      if (w.busy) continue;
+      const remote = w.remoteT != null && now - w.remoteT < 1;   // fighting in a friend's match right now
+      w.rig.g.visible = near || w.busy || remote;
+      if (w.busy || remote) continue;
       if (show) {   // warming up at ringside: stance, a flex now and then
         const f = { st: "idle", x: w.x, z: w.z, h: w.h, sc: w.S.scale, ph: w.ph, t: 0 };
         if (Math.sin(now * 0.35 + w.ph) > 0.82) { f.st = "celebrate"; f.t = now; }

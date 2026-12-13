@@ -221,6 +221,11 @@ export function ring(A, out, t, kind) {
     burst(A, out, t + 0.02, { type: "bandpass", f: 2300, q: 4, peak: 0.14, len: 0.2 });
     return 0.6;
   }
+  if (kind === "rope") {   // bouncing off the ropes: a low twang and the cables creaking
+    tone(A, out, t, { f: 98, type: "triangle", peak: 0.3, len: 0.32 });
+    burst(A, out, t, { type: "bandpass", f: 1900, q: 5, peak: 0.12, len: 0.14 });
+    return 0.4;
+  }
   if (kind === "count") {   // the referee's hand slapping the canvas
     thump(A, out, t, { f: 140, f2: 70, peak: 0.7, len: 0.1 });
     burst(A, out, t, { type: "bandpass", f: 1500, q: 1.2, peak: 0.55, len: 0.05 });

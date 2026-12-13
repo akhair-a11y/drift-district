@@ -46,6 +46,8 @@ step(30);
 /* ---- 2. walk in from the street, through the gate and up the steps ---- */
 {
   put(A.cx, 0, A.cz - 21, 0);
+  // a car parked across the gate path would stop the walk (and turn E into "steal car"): move any out of the way
+  for (const v of m["04"].vehicles) if (Math.abs(v.pos.x - A.cx) < 5 && v.pos.z > A.cz - 25 && v.pos.z < A.cz) { v.pos.x += 60; if (v.group) v.group.position.copy(v.pos); }
   walk(0, 4.5);
   const l = local();
   if (Math.abs(l.y - RING.floor) > 0.05) fail(`didn't reach the apron by the steps (y ${l.y.toFixed(2)}, z ${l.z.toFixed(2)})`);
@@ -351,6 +353,207 @@ const freeze = () => { const b = M().b; b.ai.think = 99; b.ai.plan = "wait"; b.a
   walk(Math.PI, 0.6);
   if (Math.hypot(player.pos.x - (A.cx + 0.9), player.pos.z - (A.cz - RING.apron - 1.3)) < 0.5) fail("you can't walk after the match");
   if (!bad) ok("after the match: your look, size, gun and health are back, you stand at ringside and walk normally");
+}
+
+/* ---- 13. ring extras: off the ropes, up the turnbuckle and a dive from the top ---- */
+{
+  const bad0 = bad;
+  challenge(0, "phantom"); freeze();
+  const m = M(), a = m.a, b = m.b, F = RING.floor, Li = RING.inner;
+  face(3);
+  b.x = A.cx - 2; b.z = A.cz - 2;
+  a.x = A.cx; a.z = A.cz + Li - 1.6; a.h = 0;
+  keys.f = true; keys.nitro = true;
+  let bounced = false, zMax = -99;
+  for (let i = 0; i < 60 && !bounced; i++) { m.camYaw = 0; step(); zMax = Math.max(zMax, a.z - A.cz); if (a.reb > 0) bounced = true; }
+  keys.f = false; keys.nitro = false;
+  const z1 = a.z;
+  for (let i = 0; i < 15; i++) { m.camYaw = 0; step(); }
+  if (!bounced) fail("running into the ropes didn't bounce you off them");
+  else if (a.z > z1 - 0.4) fail(`after the ropes you didn't come back across the ring (${(z1 - A.cz).toFixed(2)} -> ${(a.z - A.cz).toFixed(2)})`);
+  if (zMax > Li + 0.01) fail("ran through the ropes");
+  // C in the middle of the ring does nothing; by a corner it climbs the turnbuckle
+  face(3); freeze();
+  press2("KeyC"); step(2);
+  if (a.st === "climb") fail("C climbed a turnbuckle from the middle of the ring");
+  a.x = A.cx + Li - 0.6; a.z = A.cz + Li - 0.6; a.h = 0;
+  b.x = A.cx + 0.3; b.z = A.cz + 0.3; b.st = "down"; b.t = 0; b.down = 30; b.hp = 100;
+  press2("KeyC"); step(2);
+  if (a.st !== "climb") fail(`C by a corner didn't climb the turnbuckle (${a.st})`);
+  step(60);
+  const hy = a.rig.hips.getWorldPosition(new THREE.Vector3()).y - F;
+  if (hy < 1.5) fail(`on the turnbuckle your hips are only ${hy.toFixed(2)} m above the canvas`);
+  click("l");
+  if (a.st !== "dive" || !a.top) fail(`attacking from the top didn't dive (${a.st})`);
+  let low = 0;
+  for (let i = 0; i < 120 && a.st === "dive"; i++) {
+    step();
+    a.rig.g.updateMatrixWorld(true);
+    for (const [p, tp] of [["headG", 0.12], ["foreL", 0.27], ["foreR", 0.27], ["shinL", 0.46], ["shinR", 0.46]]) {
+      const v = new THREE.Vector3(0, -tp, 0); a.rig[p].localToWorld(v);
+      if (p === "headG") { v.set(0, 0.1, 0); a.rig[p].localToWorld(v); }
+      if (F - v.y > 0.1) low++;
+    }
+  }
+  const dmg = 100 - b.hp;
+  if (dmg < 15) fail(`the dive from the top only did ${dmg.toFixed(0)} damage`);
+  if (a.st === "dive") fail("the dive from the top never ended");
+  if (low) fail(`${low} body-part samples went through the canvas on the dive from the top`);
+  // climb back down with C
+  a.x = A.cx - Li + 0.6; a.z = A.cz - Li + 0.6; a.st = "idle";
+  press2("KeyC"); step(70); press2("KeyC"); step(10);
+  if (a.st === "climb") fail("C on the turnbuckle didn't climb back down");
+  WR.endMatch();
+  if (bad === bad0) ok(`ring extras: running into the ropes throws you back across; C by a corner climbs the turnbuckle (hips ${hy.toFixed(1)} m up); a dive from the top did ${dmg.toFixed(0)} damage and landed on the canvas; C climbs down`);
+}
+
+/* ---- 14. online: challenging a friend in the ring (this game runs the match) ---- */
+const net = m["00"].net, ON = m["23"];
+const sent = [], snaps = [], pinSnaps = [];
+net.state = "on"; net.id = "me"; net.host = "me"; net.name = "Abby";
+net.ws = { readyState: 1, send: (x) => sent.push(JSON.parse(x)), close() {} };
+ON.addPeer("fr", "Sam");
+const fr = net.peers.get("fr");
+const L0 = ui.lookRef.current;
+const LK = [L0.skin, L0.hair, 0x2a9d4a, L0.bot, L0.shoe, L0.style, 0, "", "none", 0x3b2a1a, "none", 0x1d1d22, "f", "tee", 0x1d1d22, "pants", "sneakers"];
+const peerAt = (x, z, extra = {}) => ON.peerState({ t: "s", f: "fr", m: "f", p: [x, RING.floor, z], h: 0, sp: 0, lk: LK, ...extra });
+const toFr = (k, a) => sent.filter((o) => o.t === "d" && o.to === "fr" && o.k === k && (a == null || o.a === a));
+let wiEdges = [];
+const fwi = (o = {}) => { ON.directMsg({ k: "wi", f: "fr", mx: 0, mz: 0, run: 0, block: 0, e: wiEdges, ...o }); wiEdges = []; };
+// steps while the friend's game keeps sending its buttons (20 a second) and its usual state
+const stepF = (n, o = {}) => { for (let i = 0; i < n; i++) { if (i % 3 === 0) { fwi(o); if (M() && M().b.peer) peerAt(M().b.x, M().b.z); } step(); if (M() && M().b.peer) for (const q of sent.splice(0)) if (q.k === "ws") snaps.push(q); } };
+function friendMatch(theirStyle) {
+  if (M()) WR.endMatch();
+  put(A.cx, RING.floor, A.cz - 0.9, 0); peerAt(A.cx, A.cz + 0.6); step(4);
+  sent.length = 0;
+  if (!WR.arenaKey("KeyE", keys)) { fail(`E by a friend in the ring did nothing ("${prompt()}")`); return null; }
+  if (!toFr("wr", "ask").length) fail("E by a friend didn't send them a challenge");
+  ON.directMsg({ k: "wr", a: "go", s: theirStyle, f: "fr" });
+  if (!M() || M().b.peer !== "fr") { fail("the friend accepting didn't start the match"); return null; }
+  if (!toFr("wr", "start").length) fail("the friend wasn't told the match started");
+  stepF(120);
+  return M();
+}
+{
+  const bad0 = bad;
+  WR.endMatch();
+  put(A.cx, RING.floor, A.cz - 0.9, 0); peerAt(A.cx, A.cz + 0.6); step(4);
+  if (!/CHALLENGE SAM/.test(prompt())) fail(`no challenge prompt next to a friend in the ring ("${prompt()}")`);
+  const cash0 = WR.wallet || 0;
+  const mt = friendMatch("titan");
+  if (mt) {
+    const a = mt.a, b = mt.b;
+    if (mt.phase !== "fight") fail(`friend match in ${mt.phase}, not fight, after 2 s`);
+    if (b.S.key !== "titan" || fr.wrDress !== "titan") fail("the friend didn't get their chosen style and gear");
+    face(3); const z0 = b.z;
+    stepF(20, { mz: -1 });
+    if (b.z > z0 - 0.4) fail(`the friend's movement didn't move them (${z0.toFixed(2)} -> ${b.z.toFixed(2)})`);
+    face(1.0); wiEdges = ["light"]; stepF(40);
+    if (a.hp >= 100) fail("the friend's punch did no damage");
+    // snapshots to the friend, about 15 a second
+    snaps.length = 0; stepF(60);
+    if (snaps.length < 12 || snaps.length > 18) fail(`${snaps.length} snapshots a second to the friend (want ~15)`);
+    const last = snaps[snaps.length - 1];
+    if (!last || last.b[7] !== Math.round(b.hp) || last.a[10] !== a.S.key) fail("snapshots don't carry the match");
+    // you pin the friend for three
+    snaps.length = 0;
+    face(1.2); b.hp = 4; b.st = "down"; b.down = 30;
+    press2("KeyX"); stepF(2);
+    if (mt.phase !== "pin") fail(`X on the downed friend didn't pin (${mt.phase})`);
+    if (!snaps.some((q) => q.kk)) fail("the friend didn't get the kick-out bar");
+    for (let i = 0; i < 300 && mt.phase !== "end"; i++) stepF(1);
+    if (mt.phase !== "end" || mt.winner !== "a") fail(`pinning the friend didn't win (${mt.phase} ${mt.winner})`);
+    if ((WR.wallet || 0) - cash0 !== WR.PRIZE.win) fail(`the winner got $${(WR.wallet || 0) - cash0}`);
+    for (let i = 0; i < 400 && WR.match; i++) stepF(1);
+    if (WR.match) fail("the friend match didn't end after the result");
+    if (fr.wrDress || fr.rig.g.scale.y !== 1) fail("the friend kept the ring gear after the match");
+    pinSnaps.push(...snaps);
+  }
+  // they go quiet for 6 s: no contest, no money
+  const cash1 = WR.wallet || 0;
+  const mq = friendMatch("viper");
+  if (mq) {
+    for (let i = 0; i < 60 * 7 && mq.phase !== "end"; i++) { peerAt(mq.b.x, mq.b.z); step(); }
+    if (mq.phase !== "end" || mq.winner || mq.result !== "NO CONTEST") fail(`a friend going quiet didn't end it as no contest (${mq.phase} ${mq.result})`);
+    for (let i = 0; i < 300 && WR.match; i++) step();
+    if (WR.match) fail("the no-contest match didn't end");
+  }
+  // they leave the match
+  const mz = friendMatch("surgeon");
+  if (mz) {
+    ON.directMsg({ k: "wr", a: "quit", f: "fr" }); stepF(2);
+    if (mz.result !== "NO CONTEST") fail("the friend leaving didn't end it as no contest");
+    for (let i = 0; i < 300 && WR.match; i++) stepF(1);
+  }
+  if ((WR.wallet || 0) !== cash1) fail("money was paid for a no-contest match");
+  if (bad === bad0) ok(`friend match (you run it): E challenges, their accept starts it in their style; their buttons move and hit; ~15 snapshots a second; you pin them for $${WR.PRIZE.win}; quiet for 6 s or leaving is no contest with no money`);
+}
+
+/* ---- 15. online: a friend's challenge to you (their game runs the match, yours mirrors it) ---- */
+{
+  const bad0 = bad;
+  const replay = pinSnaps;
+  put(A.cx, RING.floor, A.cz - 0.9, 0); peerAt(A.cx, A.cz + 0.6); step(4);
+  ON.directMsg({ k: "wr", a: "ask", f: "fr" }); step(2);
+  if (!/ACCEPT SAM/.test(prompt())) fail(`no accept prompt after a friend's challenge ("${prompt()}")`);
+  sent.length = 0;
+  WR.arenaKey("KeyE", keys);
+  if (!toFr("wr", "go").length) fail("E didn't accept the friend's challenge");
+  ON.directMsg({ k: "wr", a: "start", s: "titan", f: "fr" });
+  const mm = M();
+  if (!mm || !mm.mirror) fail("the friend starting the match didn't open it here");
+  else if (!replay.length) fail("no recorded snapshots to replay");
+  else {
+    const cash0 = WR.wallet || 0;
+    sent.length = 0;
+    let off = 0, n = 0, wiL = false;
+    for (let i = 0; i < replay.length * 4 + 4; i++) {
+      if (i % 4 === 0 && replay[i / 4]) { ON.directMsg({ ...replay[i / 4], f: "fr" }); peerAt(replay[i / 4].a[0], replay[i / 4].a[1]); n++; }
+      if (i === 8) mouse.l = true; if (i === 9) mouse.l = false;
+      step();
+      const q = replay[Math.min(replay.length - 1, Math.floor(i / 4))];
+      if (mm.phase !== "end") off = Math.max(off, Math.hypot(mm.a.x - q.b[0], mm.a.z - q.b[1]), Math.hypot(mm.b.x - q.a[0], mm.b.z - q.a[1]));
+    }
+    const wi = sent.filter((o) => o.k === "wi");
+    wiL = wi.some((o) => o.e.includes("light"));
+    if (off > 0.6) fail(`the mirrored wrestlers were up to ${off.toFixed(2)} m off the friend's game`);
+    if (wi.length < (n * 4) / 60 * 16) fail(`only ${wi.length} button messages in ${(n * 4 / 60).toFixed(1)} s`);
+    if (!wiL) fail("your punch didn't reach the friend's game");
+    if (mm.phase !== "end" || mm.winner !== "b" || (WR.wallet || 0) - cash0 !== WR.PRIZE.lose) fail(`mirrored result wrong (${mm.phase}, winner ${mm.winner}, +$${(WR.wallet || 0) - cash0})`);
+    for (let i = 0; i < 400 && WR.match; i++) step();
+    if (WR.match) fail("the mirrored match didn't end");
+    if (player.rig.g.scale.y !== 1 || player.pos.y > 0.2) fail("after the mirrored match you weren't put back");
+  }
+  // their game goes quiet: no contest
+  ON.directMsg({ k: "wr", a: "ask", f: "fr" }); put(A.cx, RING.floor, A.cz - 0.9, 0); peerAt(A.cx, A.cz + 0.6); step(3);
+  WR.arenaKey("KeyE", keys); ON.directMsg({ k: "wr", a: "start", s: "viper", f: "fr" });
+  if (M() && M().mirror) {
+    for (let i = 0; i < 60 * 7 && M().phase !== "end"; i++) { peerAt(A.cx, A.cz + 0.6); step(); }
+    if (M().result !== "NO CONTEST") fail("the friend's game going quiet didn't end the mirrored match as no contest");
+    for (let i = 0; i < 300 && WR.match; i++) step();
+  } else fail("second friend challenge didn't start");
+  if (bad === bad0) ok(`friend match (they run it): accept with E; ${replay.length} snapshots mirrored within ${0.6} m; your buttons go back ~20 a second; the result and prize ($${WR.PRIZE.lose}) are yours; their game going quiet is no contest`);
+}
+
+/* ---- 16. online: watching friends wrestle; one match in the ring at a time ---- */
+{
+  const bad0 = bad;
+  const q = pinSnaps[Math.floor(pinSnaps.length / 2)];
+  put(WR.wrestlers[1].x + 1.1, 0, WR.wrestlers[1].z, 0);
+  peerAt(q.a[0], q.a[1], { wr: { a: q.a, b: 0, n: 0, ph: "fight" } }); step(3);
+  if (fr.wrDress !== q.a[10]) fail("a friend wrestling isn't shown in ring gear");
+  if (Math.hypot(fr.rig.g.position.x - q.a[0], fr.rig.g.position.z - q.a[1]) > 1.2) fail("the friend wrestling isn't drawn where they are");
+  if (!/IN USE/.test(prompt())) fail(`no "ring in use" by a wrestler while a friend wrestles ("${prompt()}")`);
+  if (WR.arenaKey("KeyE", keys)) { fail("a match started while a friend was using the ring"); WR.endMatch(); }
+  // their NPC opponent is drawn from their game too
+  const nw = WR.wrestlers.find((w) => w.key === "surgeon"), nb = q.b.slice(); nb[10] = "surgeon";
+  peerAt(q.a[0], q.a[1], { wr: { a: q.a, b: nb, n: "surgeon", ph: "fight" } }); step(3);
+  if (Math.hypot(nw.rig.g.position.x - nb[0], nw.rig.g.position.z - nb[1]) > 1.2) fail("the friend's NPC opponent isn't drawn in the ring");
+  peerAt(A.cx + 3, A.cz + 3); step(80);
+  if (fr.wrDress) fail("the friend kept the ring gear after their match");
+  if (Math.hypot(nw.rig.g.position.x - nw.x, nw.rig.g.position.z - nw.z) > 0.5) fail("the NPC didn't go back to ringside");
+  net.state = "off"; net.ws = null; ON.removePeer("fr"); step(2);
+  if (bad === bad0) ok("watching: a friend's match is drawn in their ring gear, with their NPC opponent; the ring shows as in use; it clears when they finish");
 }
 
 console.log(bad ? `\n${bad} problem(s)` : "\nall wrestling checks passed");

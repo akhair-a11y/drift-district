@@ -5,6 +5,7 @@ import { camera, fastNow, hostFastReq, isGuest, net, netClockOff, online, remote
 import { rainOn, set_envBakeT, set_rainOn, set_tod, set_todErr, tod } from "./03-time-weather.js";
 import { buildEmergency, buildFromTraffic, buildHeli, buildOwnCar, car, disposeVehicle, vehicles } from "./04-vehicles.js";
 import { bendKnees, boxDist, makeHuman, player, session, vehTop } from "./05-player.js";
+import { inMatch, wrestlePeer } from "./38-wrestling.js";
 import { TTYPES, evalT, focusPos, pairHit, startRoad, startTurn, toFree, traffic } from "./07-traffic.js";
 import { ATK, BLOCK_L, BLOCK_R, GUARD_L, GUARD_R, attackPose, attackTwist, vehicleVsPeds } from "./08-peds.js";
 import { paintTraffic } from "./09-carjack.js";
@@ -315,7 +316,7 @@ export function netTick(dt, now) {
       while (dh > Math.PI) dh -= Math.PI * 2;
       while (dh < -Math.PI) dh += Math.PI * 2;
       p.h += dh * k;
-      posePeer(p, s, dt, age);
+      if (!wrestlePeer(p, s, dt, now)) posePeer(p, s, dt, age);   // wrestling: their match pose (38-wrestling.js)
       if (s.rd) {   // a passenger: sit them in the vehicle they're riding in
         const hv = s.rd[0] === net.id ? (session.mode === "drive" ? car : null) : (net.peers.get(s.rd[0]) || {}).veh;
         if (hv) {
@@ -345,7 +346,7 @@ export function netTick(dt, now) {
         else { r.armL.rotation.set(-2.6, 0, -0.35); r.armR.rotation.set(-2.6, 0, 0.35); r.foreL.rotation.set(-0.7, 0, 0); r.foreR.rotation.set(-0.7, 0, 0); }
       }
       // shoulder to shoulder: don't walk through each other
-      if (session.mode === "foot") {
+      if (session.mode === "foot" && !s.wr && !inMatch()) {
         const dx = player.pos.x - p.x, dz = player.pos.z - p.z, d = Math.hypot(dx, dz);
         if (d < 0.6 && d > 1e-4) { player.pos.x = p.x + (dx / d) * 0.6; player.pos.z = p.z + (dz / d) * 0.6; }
       }
