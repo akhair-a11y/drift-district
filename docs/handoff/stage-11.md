@@ -5,12 +5,12 @@ reusable building designs, distinct districts (Downtown, Midtown, Sunset Heights
 new landmarks, map labels. Same map size, same traffic and pedestrian counts, performance close to before, keep every
 existing special location (Ayan Autos, FEEL BLONDE, Police HQ, Precinct, Respray, Race HQ, Donut Plaza, Slalom Yard,
 Stunt Park, heliports, parks, the DD Arena on block 4,6). Original names only, no real brands.
-He asked for it to go live in parts. Restore point before any city work: `main` at `c412500` (after stage 9.1: `8734b4f`).
+He asked for it to go live in parts. Restore point before any city work: `main` at `c412500` (stage 9 part 2 on main: `103bf2e`).
 
 ## Parts
-1. **Buildings in every district: checks passed, merging to main now.** Branch `stage-11-city`, commit `54c0009`.
-2. **Plaza, landmarks, park paths, map labels: built, passes `check:city`; goes live after part 1.** Commit `b27c412`.
-3. **Street details and stop lines: built, passes `check:city`; goes live after part 2.** Commit `fc0231c`.
+1. **Buildings in every district: checks passed, merging to main now.** Branch `stage-11-city`, commit `a6adafe`.
+2. **Plaza, landmarks, park paths, map labels: built, passes `check:city`; goes live after part 1.** Commit `809f11c`.
+3. **Street details and stop lines: built, passes `check:city`; goes live after part 2.** Commit `ac84581`.
 Each part goes live alone: push the commit to a branch, wait for `checks.yml`, rebase on `main`, fast-forward `main`.
 
 ## How the city code works
