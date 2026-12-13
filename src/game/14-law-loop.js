@@ -6,7 +6,7 @@ import { resetCar } from "./06-skids-input.js";
 import { focusPos, inView } from "./07-traffic.js";
 import { peds, rejoinWalk } from "./08-peds.js";
 import { repairVehicle, simNow } from "./10-damage-explosions.js";
-import { STAR_COPS, STAR_HEAT, addHeat, law } from "./11-wanted.js";
+import { REPORT_CHANCE, STAR_COPS, STAR_HEAT, addHeat, law } from "./11-wanted.js";
 import { deployOfficers, spawnPolice } from "./12-police.js";
 import { RESPRAY, SPRAY_COLS, heli, updateHeli, updatePD } from "./13-police-heli-hq.js";
 import { START_AMMO, WEAPONS, WI, curW, godOn, pl } from "./18-combat-core.js";
@@ -64,19 +64,20 @@ export function respawnPlayer() {
 export function updateLaw(dt) {
   // witness reports arrive a few seconds after the crime
   for (let i = law.reports.length - 1; i >= 0; i--)
-    if (simNow >= law.reports[i].t) { const r = law.reports.splice(i, 1)[0]; if (Math.random() < 0.9) addHeat(r.h); }
-  if (godOn() && law.stars > 0) {   // with the code on, stars bleed away (one every 12 s; gone the moment you're out of sight)
+    if (simNow >= law.reports[i].t) { const r = law.reports.splice(i, 1)[0]; if (Math.random() < REPORT_CHANCE) addHeat(r.h); }
+  const god = godOn();
+  if (god && law.stars > 0) {   // with the code on, stars melt away: one every 2.5 s even in a chase, all gone 2 s after you're out of sight
     law.godT = (law.godT || 0) + dt;
-    if (law.godT > 12) { law.godT = 0; law.stars--; law.heat = STAR_HEAT[law.stars]; }
-    if (!law.seen && simNow - law.lastSeen > 2) { law.stars = 0; law.heat = 0; }
+    if (law.godT > 2.5) { law.godT = 0; law.stars--; law.heat = STAR_HEAT[law.stars]; if (!law.stars) law.reports.length = 0; }
+    if (!law.godSeen && simNow - law.godLastSeen > 2) { law.stars = 0; law.heat = 0; law.reports.length = 0; }
   } else law.godT = 0;
   // heat cools off; while wanted it can't drop below your current stars (lose the cops to clear them)
-  law.heat = Math.max(STAR_HEAT[law.stars], law.heat - dt * (law.stars ? 2 : 2.5));
+  law.heat = Math.max(STAR_HEAT[law.stars], law.heat - dt * (god ? 12 : law.stars ? 2 : 1.5));
   // keep the right number of units on you
   const units = vehicles.filter((v) => v.kind === "police" && v.ai && v.ai.active && !v.ai.deployed && !v.wreck);
   law.spawnT -= dt;
   const allUnits = vehicles.filter((v) => v.kind === "police" && !v.wreck && v !== car).length;
-  if (law.stars > 0 && units.length < STAR_COPS[law.stars] && allUnits < STAR_COPS[law.stars] + 1 && law.spawnT <= 0) { law.spawnT = Math.max(2.5, 5 - law.stars * 0.5); spawnPolice(); }
+  if (law.stars > 0 && units.length < STAR_COPS[law.stars] && allUnits < STAR_COPS[law.stars] + 1 && law.spawnT <= 0) { law.spawnT = Math.max(4, 8 - law.stars * 0.8); spawnPolice(); }
   for (const v of vehicles.slice()) {
     if (v.kind !== "police" || v === car) continue;
     const d = Math.hypot(v.pos.x - focusPos.x, v.pos.z - focusPos.z);
@@ -96,6 +97,8 @@ export function updateLaw(dt) {
   if (law.stars > 0) {
     for (const v of units) if (v.ai.los && v.pos.distanceTo(focusPos) < 72) { law.seen = true; break; }
     if (!law.seen) for (const p of peds) if (p.cop && p.state === "cop" && p.pos.distanceTo(focusPos) < 30) { law.seen = true; break; }
+    law.godSeen = law.seen;   // with the code on, the helicopter alone can't keep you wanted
+    if (law.godSeen) law.godLastSeen = simNow;
     if (heli.on && !heli.leaving && heli.pos.distanceTo(focusPos) < 110) law.seen = true;
     if (law.seen) { law.lastSeen = simNow; law.hideMsg = false; }
     else if (!law.hideMsg && simNow - law.lastSeen > 1.5) { law.hideMsg = true; flash("OUT OF SIGHT — STAY HIDDEN", "#ffd38a", 1.6); }

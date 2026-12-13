@@ -5,10 +5,11 @@ import { focusPos, rr2 } from "./07-traffic.js";
 import { peds } from "./08-peds.js";
 import { simNow } from "./10-damage-explosions.js";
 import { flash, overlayT } from "./14-law-loop.js";
+import { godOn } from "./18-combat-core.js";
 import { race } from "./26-race-core.js";
 
 // state owned by this file
-export let law, HEAT, STAR_HEAT, STAR_COPS;
+export let law, HEAT, STAR_HEAT, STAR_COPS, DISPATCH_DELAY, REPORT_CHANCE;
 
 export function heatStars(h) { let s = 0; for (let k = 1; k < STAR_HEAT.length; k++) if (h >= STAR_HEAT[k]) s = k; return s; }
 export function addHeat(h) {
@@ -27,9 +28,9 @@ export function addStars(k, why) {
   const before = law.stars;
   law.stars = Math.min(5, law.stars + k);
   law.heat = Math.max(law.heat, STAR_HEAT[law.stars]);
-  law.lastSeen = simNow;
+  law.lastSeen = law.godLastSeen = simNow;
   if (law.stars > before) flash("WANTED", "#ff6b5c", 1.6);
-  if (before === 0 && law.stars > 0) law.spawnT = 0;   // the first unit rolls out straight away
+  if (before === 0 && law.stars > 0) law.spawnT = DISPATCH_DELAY;   // dispatch takes a moment before the first unit rolls out
 }
 export function crime(kind, seenByCop) {
   if (overlayT > 0) return;
@@ -38,10 +39,11 @@ export function crime(kind, seenByCop) {
   law.cd[kind] = simNow;
   const watched = seenByCop || copsWatching(110);
   let h = HEAT[kind] || 20;
+  if (godOn()) h *= 0.3;                                     // cheat on: crimes barely register
   if (kind === "shots" && watched) h *= 2.5;                 // firing in front of the police
   if (kind === "ramcop" && watched) h *= 1.5;
   if (watched || law.stars > 0) addHeat(h);
-  else if (kind !== "crash") law.reports.push({ t: simNow + rr2(2, 4), h: h * 0.9 });   // a witness calls it in (if anyone saw)
+  else if (kind !== "crash") law.reports.push({ t: simNow + rr2(4, 8), h });   // a witness may call it in a few seconds later
 }
 // line of sight: does the segment cross any building-sized collider?
 export function hasLOS(a, b) {
@@ -60,9 +62,12 @@ export function init() {
      WANTED LEVEL — crimes seen by cops (or reported by witnesses) earn
      stars. Break line of sight long enough and the heat dies down.
      ===================================================================== */
-  law = { stars: 0, lastSeen: -99, seen: false, cd: {}, reports: [], spawnT: 0, sprayCD: 0, heat: 0 };
+  law = { stars: 0, lastSeen: -99, godLastSeen: -99, godSeen: false, godT: 0, seen: false, cd: {}, reports: [], spawnT: 0, sprayCD: 0, heat: 0 };
   // crimes build HEAT; stars only come once enough of it piles up (it cools off when you behave)
   HEAT = { jack: 24, hitped: 28, crash: 6, shots: 22, ramcop: 40, copkill: 90, copcar: 65 };
-  STAR_HEAT = [0, 30, 90, 180, 300, 450];
+  // lenient police: a single crime rarely earns a star; it takes a few in a row
+  STAR_HEAT = [0, 60, 150, 250, 370, 500];
   STAR_COPS = [0, 1, 2, 2, 3, 4];
+  DISPATCH_DELAY = 7;    // seconds before the first unit leaves HQ once you're wanted
+  REPORT_CHANCE = 0.7;   // chance a witness actually calls it in
 }
