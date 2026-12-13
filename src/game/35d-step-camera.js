@@ -5,7 +5,7 @@ import { camera, mount, net, skyDome } from "./00-scene.js";
 import { mountains, nearColliders } from "./01-city-layout.js";
 import { ceilingAt } from "./decks.js";
 import { car, set_car } from "./04-vehicles.js";
-import { player, session } from "./05-player.js";
+import { player, session, vehTop } from "./05-player.js";
 import { blendStart, camState, modeIdx, orbitAng, set_orbitAng } from "./06-skids-input.js";
 import { camShake, placeSun, set_camShake, simNow } from "./10-damage-explosions.js";
 import { overlayT } from "./14-law-loop.js";
@@ -16,6 +16,10 @@ import { _rbk, _rvd, raceWinnerPos } from "./28-race-flow.js";
 import { wrestleCam } from "./38-wrestling.js";
 import { fwd, tmpV, tmpV2 } from "./34-vehicle-physics.js";
 
+// stage 13.2: what the chase camera follows (to carry it along), its wall pull-in and its reversing view
+const follow = { key: null, x: 0, y: 0, z: 0, occ: 1, rev: 0 };
+const _cam = new THREE.Vector3();
+const approach = (x, t, rate, dt) => (x < t ? Math.min(t, x + rate * dt) : Math.max(t, x - rate * dt));
 export function stepCamera(dt, now) {
   /* --- key light follows you for tight shadows --- */
   const focusP = session.mode === "foot" ? player.pos : car.pos;
@@ -72,6 +76,12 @@ export function stepCamera(dt, now) {
     const sh = (0.9 + 0.6 * near) * cc;
     const dk = [0.68, 1, 1.42][Math.min(2, camDist)];   // V: near / medium / far
     dPos.copy(fpos).addScaledVector(back, onFoot ? (-4.6 + (1.1 - 0.4 * near) * cc) * dk : -car.spec.camD * dk);
+    if (!onFoot && !car.racing) {
+      // a little farther back and higher at speed (the camera no longer trails by lag, so this keeps the sense of speed)
+      const s = car.vel.length();
+      dPos.addScaledVector(back, -Math.min(3.2, s * 0.075));
+      dPos.y += Math.min(0.5, s * 0.012);
+    }
     dPos.x += -fwd.z * sh; dPos.z += fwd.x * sh;
     dPos.y = fpos.y + (onFoot ? (2.2 - 0.3 * cc) * (0.72 + 0.28 * dk) : car.spec.camH * (0.78 + 0.22 * dk));
     dLook.copy(fpos).addScaledVector(fwd, onFoot ? 1.6 + 2.4 * cc : 3.2);
@@ -83,6 +93,13 @@ export function stepCamera(dt, now) {
     dLook.y = fpos.y + (onFoot ? 1.35 - 0.1 * cc : 1.1);
     fovT = onFoot ? 55 + (pl.sprint ? 6 * fxK : 0) : 60 + fxK * (9 * speed01 + (car.boosting ? 11 : 0));
     posK = 4.2; lookK = 9;
+    // reversing: the camera rises a little and looks back past the car, so you can see where you're going
+    follow.rev = approach(follow.rev, !onFoot && !car.racing && carVF < -2.5 ? 1 : 0, carVF < -2.5 ? 1.6 : 2.5, dt);
+    if (follow.rev > 0.001) {
+      const r = follow.rev * follow.rev * (3 - 2 * follow.rev);
+      dPos.y += 0.9 * r;
+      dLook.lerp(_cam.copy(fpos).addScaledVector(fwd, -6), 0.75 * r); dLook.y = fpos.y + 1.1 - 0.4 * r;
+    }
   } else if (modeIdx === 1) {   // first person: look where the mouse points (up / down too)
     dPos.copy(fpos).addScaledVector(fwd, onFoot ? 0.16 : car.doors[0].hingeZ - 0.4);
     dPos.y = fpos.y + (onFoot ? 1.64 : car.spec.seatY + 1.32);
@@ -179,27 +196,45 @@ export function stepCamera(dt, now) {
   const ease = bs * bs * (3 - 2 * bs);
   const kP = THREE.MathUtils.lerp(2.2, posK, ease);
   const kL = THREE.MathUtils.lerp(3.0, lookK, ease);
+  // chase cam: carry the camera along with what it follows, so the smoothing only eases turns and changes of view
+  // (speed no longer drags it far behind, and there's no frame-to-frame jitter); not in races, skydives or cutscenes
+  const fkey = onFoot ? player : car;
+  if (modeIdx === 0 && fkey === follow.key && !car.racing && !raceCam && !wc && !player.air && session.mode !== "garage") {
+    const dx = fpos.x - follow.x, dy = fpos.y - follow.y, dz = fpos.z - follow.z;
+    if (dx * dx + dy * dy + dz * dz < 36) { camState.pos.x += dx; camState.pos.y += dy; camState.pos.z += dz; camState.look.x += dx; camState.look.y += dy; camState.look.z += dz; }
+  }
+  follow.key = fkey; follow.x = fpos.x; follow.y = fpos.y; follow.z = fpos.z;
   camState.pos.lerp(dPos, 1 - Math.exp(-kP * dt));
   camState.look.lerp(dLook, 1 - Math.exp(-kL * dt));
   if (session.mode !== "garage" && !raceCam && (lookBack !== lookBackWas || scoped || modeIdx === 1 || (adsOn && performance.now() / 1000 - adsSince > 0.18))) { camState.pos.copy(dPos); camState.look.copy(dLook); }   // look-back flips instantly
   set_lookBackWas(lookBack);
   if (camState.pos.y < 0.5) camState.pos.y = 0.5;
+  _cam.copy(camState.pos);
   if (session.mode !== "garage" && modeIdx !== 1 && !scoped && !raceCam && !wc) {
+    // a wall between you and the camera: it moves in at once (never through the wall), then eases back out once
+    // the view clears, instead of snapping back and forth
     const hx = fpos.x, hy = fpos.y + 1.5, hz = fpos.z;
+    let hitK = 1;
     for (let t = 0.12; t <= 1.0001; t += 0.08) {
       const x = hx + (camState.pos.x - hx) * t, y = hy + (camState.pos.y - hy) * t, z = hz + (camState.pos.z - hz) * t;
-      if (nearColliders(x, z, 0.4).some((c) => x > c.x0 - 0.25 && x < c.x1 + 0.25 && z > c.z0 - 0.25 && z < c.z1 + 0.25 && c.h > y && c.h > 2 && !(c.y0 > y))) {
-        const k = Math.max(0.08, t - 0.1);
-        camState.pos.set(hx + (camState.pos.x - hx) * k, hy + (camState.pos.y - hy) * k, hz + (camState.pos.z - hz) * k);
-        break;
-      }
+      if (nearColliders(x, z, 0.4).some((c) => x > c.x0 - 0.25 && x < c.x1 + 0.25 && z > c.z0 - 0.25 && z < c.z1 + 0.25 && c.h > y && c.h > 2 && !(c.y0 > y))) { hitK = Math.max(0.08, t - 0.1); break; }
+    }
+    follow.occ = hitK < follow.occ ? hitK : approach(follow.occ, hitK, 1.4, dt);
+    const k = follow.occ;
+    _cam.set(hx + (camState.pos.x - hx) * k, hy + (camState.pos.y - hy) * k, hz + (camState.pos.z - hz) * k);
+    if (k < 0.4) _cam.y += (0.4 - k) * 1.6;   // squeezed in tight: rise a little and look down, rather than sit in your back
+    if (!onFoot && modeIdx === 0) {   // never inside the vehicle you're in: lift over its roof
+      const lx = _cam.x - car.pos.x, lz = _cam.z - car.pos.z;
+      const cx = lx * Math.cos(car.heading) - lz * Math.sin(car.heading), cz = lx * Math.sin(car.heading) + lz * Math.cos(car.heading);
+      const top = car.pos.y + (car.isHeli ? 3.2 : vehTop(car)) + 0.4;
+      if (Math.abs(cx) < car.halfW + 0.35 && Math.abs(cz) < car.halfL + 0.35 && _cam.y < top) _cam.y = top;
     }
     // under a garage deck: the camera stays below the ceiling over you and over itself
-    const ceil = Math.min(ceilingAt(fpos.x, fpos.z, fpos.y), ceilingAt(camState.pos.x, camState.pos.z, fpos.y));
-    if (camState.pos.y > ceil - 0.3) camState.pos.y = Math.max(fpos.y + 0.6, ceil - 0.3);
-  }
+    const ceil = Math.min(ceilingAt(fpos.x, fpos.z, fpos.y), ceilingAt(_cam.x, _cam.z, fpos.y));
+    if (_cam.y > ceil - 0.3) _cam.y = Math.max(fpos.y + 0.6, ceil - 0.3);
+  } else follow.occ = 1;
   camState.fov += (fovT - camState.fov) * (1 - Math.exp(-6 * dt));
-  camera.position.copy(camState.pos);
+  camera.position.copy(_cam);
   if (camShake > 0.002) {
     const sk = ui.cfgRef.current.shake ? camShake : 0;
     camera.position.x += (Math.random() - 0.5) * sk * 0.5;

@@ -41,6 +41,15 @@ export const gaitState = GAIT;
 const HOLD = { aim: 0, carry: 0, rel: 0 }, _rp = new THREE.Vector3(), _ra = new THREE.Vector3(), _rb = new THREE.Vector3(), _gp = new THREE.Vector3(), _qId = new THREE.Quaternion();
 export const holdState = HOLD;
 const BLEND = { rig: null, joints: null, mode: "", t: 1, from: [], last: [], fromY: 0.94, lastY: 0.94 };
+// stage 13.3: a door swings on a damped spring: it opens with a little swing past and shuts with a small bounce
+export function stepDoor(d, dt) {
+  const hdt = Math.min(dt, 1 / 30);
+  d.vel = (d.vel || 0) + ((d.target - d.open) * 95 - (d.vel || 0) * 12.5) * hdt;
+  d.open += d.vel * hdt;
+  if (d.open < 0) { d.open = 0; d.vel = d.vel < -0.6 ? -d.vel * 0.25 : 0; }   // shut: bounce off the frame, once
+  if (d.open > 1.08) { d.open = 1.08; d.vel = 0; }
+  d.pivot.rotation.y = -d.side * d.open * 1.15;
+}
 export function stepPeople(dt, now) {
   /* --- people + doors --- */
   if (session.mode !== "foot" || player.air || player.down > 0 || riding) pl.onObj = null;
@@ -192,8 +201,7 @@ export function stepPeople(dt, now) {
     for (let k = 0; k < v.doors.length; k++) {
       const d = v.doors[k];
       if (d.loose && k > 0) d.target = 0.22 + 0.12 * Math.sin(now * 5 + k) * Math.min(1, v.vel.length() / 8);
-      d.open += (d.target - d.open) * Math.min(1, 7 * dt);
-      d.pivot.rotation.y = -d.side * d.open * 1.15;
+      stepDoor(d, dt);
     }
   // pose every character: world sync + walk cycle / seated blend
   for (const ch of chars) {
@@ -231,6 +239,10 @@ export function stepPeople(dt, now) {
     ch.rig.armL.rotation.y = 0; ch.rig.armR.rotation.y = 0;
     ch.rig.armL.rotation.z = 0.05; ch.rig.armR.rotation.z = -0.05;
     ch.rig.hips.rotation.y = 0; ch.rig.hips.rotation.z = 0; ch.rig.headG.rotation.y = 0; ch.rig.headG.rotation.z = 0;
+    if (ch.attached && ch.veh && ch.veh.isBike && ch.seat > 0.5) {   // stage 13.3: a rider hangs off into the turn, head kept level
+      ch.rig.hips.rotation.z = (ch.veh.roll || 0) * 0.3;
+      ch.rig.headG.rotation.z = -(ch.veh.roll || 0) * 0.55;
+    }
     let gaitOn = false;
     ch.rig.legL.rotation.z = 0; ch.rig.legR.rotation.z = 0; ch.rig.legL.rotation.y = 0; ch.rig.legR.rotation.y = 0;
     if (ch === player && session.mode === "foot" && !ch.attached && !ch.tilt && !player.air && !player.tumble && player.down <= 0 && ch.seat < 0.01) {

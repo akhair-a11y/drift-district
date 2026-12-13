@@ -115,6 +115,13 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+### Dec 13, 2026 (stage 13 parts 1-3: driving feel, chase camera, vehicle animation)
+- Last good `main` before this: `69e94cd`.
+- Player car only, never in races: smoother throttle and brake, handbrake slides, yaw cap (`34-vehicle-physics.js`). Spring body roll, pitch and heave replace the old lerp for non-racing, non-bike vehicles; visual only (`v.body` pose and `v.susY`, wheels and colliders untouched).
+- Chase camera carried with its target, pulled in at walls without snapping back, kept out of your own vehicle, reversing view (`35d-step-camera.js`). Aim and scope still snap.
+- Doors: `stepDoor` spring with a small bounce; bike riders lean with the bike (`35b-step-people.js`).
+- New checks: `check:drive`, `check:camera`, `check:anim` (also in `deploy.yml`). Notes: `docs/handoff/stage-13.md`.
+
 ### Dec 13, 2026 (stage 18.3: HUD redesign)
 - Last good `main` before this: `96453c9`.
 - **One HUD look** (`ui/hudTheme.js`, `ui/HudParts.jsx`, game side `game/hud-dom.js`): drawn wanted stars, a weapon card with magazine / reserve and a reload bar, a speed cluster with the gear (from the shared automatic gearbox in `game/gearbox.js`, so the gear you see is the gear you hear), a rev bar, vehicle health and nitro, a vitals panel under the minimap (health number, armour and stamina only when they matter), key-cap prompts, a minimap N that turns with the map. Corners adapt: driving shows the speed cluster, on foot shows the weapon card, the wasted screen hides both. Every HUD setting still works. Gate: `check:hud`. Details: `docs/handoff/stage-18.md`.

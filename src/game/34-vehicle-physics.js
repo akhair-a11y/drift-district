@@ -70,10 +70,15 @@ export function simHeli(v, dt, inp) {
     spawnP(v.pos.x + rr2(-4, 4), g + 0.2, v.pos.z + rr2(-4, 4), rr2(-3, 3), rr2(0.2, 1), rr2(-3, 3), rr2(0.25, 0.5), 0.8, 0xb9a184, 0.6);
   return false;
 }
+// move x toward target at `rate` per second
+const approach = (x, target, rate, dt) => (x < target ? Math.min(target, x + rate * dt) : Math.max(target, x - rate * dt));
+// how hard (m/s²) the tyres can turn the car you drive: from its grip, less for heavy vehicles
+export const latGrip = (sp) => Math.min(18, (sp.grip * 1.7) / Math.max(1, Math.sqrt(sp.mass)));
 export function simVehicle(v, dt, inp) {
   const sp = v.spec;
   const steerTarget = inp ? inp.steer : 0;
-  const rate = v.racing ? (steerTarget === 0 ? 8 : 6.5) : (steerTarget === 0 ? 6.5 : 5.0) * (v.isBike ? 0.6 : 1);   // bars turn gently, no twitch
+  const you = v === car && !v.racing;   // stage 13.1 driving feel: the car you drive outside races (AI, police and races keep theirs)
+  const rate = v.racing ? (steerTarget === 0 ? 8 : 6.5) : (steerTarget === 0 ? 6.5 : 5.0) * (v.isBike ? 0.6 : 1) * (you && sp.mass >= 2 ? 0.7 : 1);   // bars turn gently, no twitch; big vehicles turn their wheel slower
   v.steer += THREE.MathUtils.clamp(steerTarget - v.steer, -rate * dt, rate * dt);
   if (!inp && !v.airborne && v.vel.lengthSq() < 1e-4) {
     v.vel.set(0, 0, 0);
@@ -106,11 +111,15 @@ export function simVehicle(v, dt, inp) {
     if (throttle && inp.nitro && v.mods.nitro && v.nitroFuel > 0.02) { boost = 1; v.nitroFuel = Math.max(0, v.nitroFuel - 0.2 * dt); }
     else if (v.mods.nitro) v.nitroFuel = Math.min(1, v.nitroFuel + 0.06 * dt);
     v.boosting = boost;
-    if (throttle) aF += sp.engine * eff * Math.max(0, 1 - vF / (sp.maxSpd * (1 + 0.35 * boost))) + boost * sp.engine * 0.9;
-    else if (inp) aF -= Math.sign(vF) * Math.min(1.1, Math.abs(vF) * 2);   // engine braking
+    // your throttle and brake build up over a few frames (no lurch), and let go a little faster
+    const thr = you ? (v.thrS = approach(v.thrS || 0, throttle ? 1 : 0, throttle ? 7 : 12, dt)) : throttle ? 1 : 0;
+    const brk = you ? (v.brkS = approach(v.brkS || 0, inp && inp.b ? 1 : 0, inp && inp.b ? 14 : 20, dt)) : 1;
+    if (thr > 0) aF += thr * (sp.engine * eff * Math.max(0, 1 - vF / (sp.maxSpd * (1 + 0.35 * boost))) + boost * sp.engine * 0.9);
+    if (!throttle && inp) aF -= Math.sign(vF) * Math.min(1.1, Math.abs(vF) * 2);   // engine braking
     if (inp && inp.b) {
-      // brakes: strong bite straight away, plus extra at speed (more pad force, ABS keeps it straight)
-      if (vF > 0.5) aF -= sp.brake * 1.6 + vF * 0.25;
+      // brakes: strong bite straight away, plus extra at speed (more pad force, ABS keeps it straight);
+      // the heavier the vehicle you drive, the longer it takes to stop
+      if (vF > 0.5) aF -= (sp.brake * 1.6 + vF * 0.25) * (you ? brk / Math.max(1, sp.mass ** 0.75) : 1);
       else if (eff > 0) aF -= 4.5 * Math.max(0, 1 + vF / 8);               // reverse up to ~8 m/s
     }
     if (hb) aF -= vF * 1.1;                     // handbrake scrubs speed
@@ -133,13 +142,30 @@ export function simVehicle(v, dt, inp) {
   } else {
   omega = (vF / sp.wb) * Math.tan(steerAngle);
   if (hb) omega *= 1.45;                        // kick the rear out
+  if (you) {   // the tyres can only turn the car so hard: at speed full lock no longer whips it round (was up to 10 g)
+    const cap = (latGrip(sp) * (hb ? 1.9 : 1) * (1 - 0.25 * wet)) / Math.max(3, Math.abs(vF));
+    omega = THREE.MathUtils.clamp(omega, -cap, cap);
+  }
   if (v.airborne) omega *= 0.15;
   v.heading += omega * dt;
 
   /* --- lateral grip (the drift model); rain costs grip --- */
+  if (you) {
+    // your car keeps moving the way it was going while the body turns, and the tyres pull the slide back in:
+    // a real handbrake slide, with the grip coming back over a moment after you let go (no snap)
+    v.gripK = approach(v.gripK ?? 1, hb ? 0 : 1, hb ? 8 : 3, dt);
+    const gN = sp.grip * 1.6 * (1 - 0.3 * wet), gH = sp.hbGrip * (1 - 0.15 * wet);
+    const grip = v.airborne ? 0 : gH + (gN - gH) * v.gripK;
+    v.vel.copy(fwd).multiplyScalar(vF).addScaledVector(right, vR);   // world velocity (old frame)
+    fwd.set(Math.sin(v.heading), 0, Math.cos(v.heading));
+    right.set(Math.cos(v.heading), 0, -Math.sin(v.heading));
+    vF = v.vel.dot(fwd); vR = v.vel.dot(right) * Math.exp(-grip * dt);
+    if (braking && !hb) vR *= Math.exp(-3 * dt);
+  } else {
   const grip = v.airborne ? 0 : hb ? sp.hbGrip * (1 - 0.15 * wet) : sp.grip * (1 - 0.3 * wet);
   vR *= Math.exp(-grip * dt);
   if (braking && !hb) vR *= Math.exp(-3 * dt);   // a straight-line stop settles the slide instead of skating
+  }
   }
   fwd.set(Math.sin(v.heading), 0, Math.cos(v.heading));
   right.set(Math.cos(v.heading), 0, -Math.sin(v.heading));
@@ -262,9 +288,34 @@ export function simVehicle(v, dt, inp) {
     const want = inp && inp.f && vF > 0.5 && vF < 11 && aF > 5 ? 0.42 : 0;
     v.wheelie = (v.wheelie || 0) + (want - (v.wheelie || 0)) * Math.min(1, (want > (v.wheelie || 0) ? 2.5 : 4) * dt);
     pitchT = -v.wheelie;
-  } else rollT = THREE.MathUtils.clamp(-vR * 0.028 - v.steer * speed * 0.0022, -0.11, 0.11) * (sp.mass > 1.2 ? 1.3 : 1);
-  v.roll += (rollT - v.roll) * Math.min(1, 8 * dt);
-  v.pitch += (pitchT - v.pitch) * Math.min(1, 8 * dt);
+  } else if (v.racing) rollT = THREE.MathUtils.clamp(-vR * 0.028 - v.steer * speed * 0.0022, -0.11, 0.11) * (sp.mass > 1.2 ? 1.3 : 1);
+  if (v.racing || v.isBike) {
+    v.roll += (rollT - v.roll) * Math.min(1, 8 * dt);
+    v.pitch += (pitchT - v.pitch) * Math.min(1, 8 * dt);
+  } else {
+    // stage 13.3: the body sits on springs. It leans out of a turn by the real sideways g, dips its nose under
+    // braking and squats under power, bobs over bumps and kerbs and soaks up landings, then settles with a little
+    // overshoot. Visual only: the wheels and the collision shape don't move. Tall and heavy vehicles lean more.
+    const tall = sp.mass > 1.2 ? 1.4 : 1;
+    pitchT *= 0.6;   // a subtle nose dip and squat (about 2.5° at most)
+    rollT = THREE.MathUtils.clamp(-(omega * vF) * 0.0042 * tall - vR * 0.02, -0.09, 0.09);
+    const dts = Math.min(dt, 1 / 30);
+    const rV = v.rollV || 0, pV = v.pitchV || 0;
+    v.rollV = rV + ((rollT - (v.roll || 0)) * 120 - rV * 15) * dts;
+    v.pitchV = pV + ((pitchT - (v.pitch || 0)) * 110 - pV * 14) * dts;
+    v.roll = THREE.MathUtils.clamp((v.roll || 0) + v.rollV * dts, -0.12, 0.12);
+    v.pitch = THREE.MathUtils.clamp((v.pitch || 0) + v.pitchV * dts, -0.09, 0.1);
+    // heave: kick on landing and from the ground rising or dropping under the car, spring back to ride height
+    if (!v.airborne) {
+      if (wasAir && vyBefore < -2) v.susV = (v.susV || 0) - Math.min(2.2, -vyBefore * 0.16);
+      const dg = (gH - (v.susGH ?? gH)) / Math.max(dts, 1e-3);
+      if (Math.abs(dg) > 0.4) v.susV = (v.susV || 0) - THREE.MathUtils.clamp(dg * 0.12, -1.2, 1.2);
+    }
+    v.susGH = gH;
+    v.susV = (v.susV || 0) + ((0 - (v.susY || 0)) * 140 - (v.susV || 0) * 12) * dts;
+    v.susY = THREE.MathUtils.clamp((v.susY || 0) + v.susV * dts, -0.12, 0.06);
+    v.body.position.y = v.susY;
+  }
   v.body.rotation.z = v.roll;
   v.body.rotation.x = v.pitch;
   if (v.isBike) v.body.position.y = Math.max(0, -v.pitch) * 0.68;   // wheelie pivots on the rear axle
