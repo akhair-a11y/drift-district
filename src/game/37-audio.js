@@ -201,6 +201,11 @@ export function sfxCrash(x, y, z, amount) {
 export function sfxPunch(x, y, z, heavy, bat) {
   oneShot(A && A.bus.sfx, (A2, out, t, h, b) => S.punch(A2, out, t, h, b), x, y, z, { ref: 5, max: 60, key: "punch", gap: 0.04, args: [heavy, bat] });
 }
+// the wrestling ring: bell, canvas slams, the referee's count, a whiff, the crowd
+export function sfxRing(kind, x, y, z) {
+  const bus = A && (kind === "cheer" || kind === "bell" || kind === "bell3" ? A.bus.sfx : A.bus.sfx);
+  oneShot(bus, (A2, out, t, k) => S.ring(A2, out, t, k), x, y, z, { ref: kind === "cheer" || kind.startsWith("bell") ? 14 : 7, max: 120, key: "ring" + kind, gap: 0.05, args: [kind] });
+}
 export function uiBeep(kind) { if (A) oneShot(A.bus.ui, (A2, out, t, k) => S.uiSound(A2, out, t, k), null, 0, 0, { args: [kind], key: "ui" + kind, gap: 0.03 }); }
 
 // ---------------- the soundtrack ----------------

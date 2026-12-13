@@ -205,6 +205,36 @@ export function sting(A, out, t, kind) {
   }
   return 0;
 }
+// ---------- the wrestling ring ----------
+export function ring(A, out, t, kind) {
+  const bell = (t0) => {   // a boxing-style bell: bright strike with inharmonic partials
+    tone(A, out, t0, { f: 1175, type: "triangle", peak: 0.32, len: 1.3 });
+    tone(A, out, t0, { f: 1175 * 2.76, type: "sine", peak: 0.09, len: 0.7 });
+    tone(A, out, t0, { f: 1175 * 5.4, type: "sine", peak: 0.04, len: 0.35 });
+    burst(A, out, t0, { type: "highpass", f: 4000, peak: 0.12, len: 0.02 });
+  };
+  if (kind === "bell") { bell(t); return 1.5; }
+  if (kind === "bell3") { for (let i = 0; i < 3; i++) bell(t + i * 0.32); return 2.2; }
+  if (kind === "slam") {   // a body hitting the canvas: deep boom, the ring boards and a rope rattle
+    thump(A, out, t, { f: 75, f2: 38, peak: 1.2, len: 0.42, drop: 0.12 });
+    burst(A, out, t, { f: 520, peak: 0.8, len: 0.16 });
+    burst(A, out, t + 0.02, { type: "bandpass", f: 2300, q: 4, peak: 0.14, len: 0.2 });
+    return 0.6;
+  }
+  if (kind === "count") {   // the referee's hand slapping the canvas
+    thump(A, out, t, { f: 140, f2: 70, peak: 0.7, len: 0.1 });
+    burst(A, out, t, { type: "bandpass", f: 1500, q: 1.2, peak: 0.55, len: 0.05 });
+    return 0.25;
+  }
+  if (kind === "whiff") { burst(A, out, t, { kind: "pink", type: "bandpass", f: 700, f2: 2000, q: 1.4, peak: 0.22, len: 0.16, atk: 0.05 }); return 0.3; }
+  if (kind === "cheer") {   // the crowd: a swell of voices (filtered noise bands with a slow rise)
+    burst(A, out, t, { kind: "pink", type: "bandpass", f: 900, q: 0.8, peak: 0.42, len: 1.8, atk: 0.25 });
+    burst(A, out, t + 0.1, { kind: "pink", type: "bandpass", f: 1800, q: 1.1, peak: 0.24, len: 1.5, atk: 0.3 });
+    burst(A, out, t + 0.05, { kind: "pink", type: "lowpass", f: 500, peak: 0.25, len: 1.6, atk: 0.3 });
+    return 2.4;
+  }
+  return 0;
+}
 // ---------- menu sounds ----------
 export function uiSound(A, out, t, kind) {
   if (kind === "click") { tone(A, out, t, { f: 1250, type: "sine", peak: 0.18, len: 0.035 }); return 0.1; }

@@ -6,7 +6,7 @@ import { landHeightAt } from "./02-city-build.js";
 import { rainOn, set_rainOn, set_timeFast } from "./03-time-weather.js";
 import { car } from "./04-vehicles.js";
 import { nearestVehicle, player, session, startEnter, startExit } from "./05-player.js";
-import { arenaKey } from "./38-wrestling.js";
+import { arenaKey, arenaKeyUp } from "./38-wrestling.js";
 import { keys, set_blendStart, set_modeIdx, set_startedFlag, startedFlag } from "./06-skids-input.js";
 import { nearestTraffic, startJack } from "./09-carjack.js";
 import { flash, overlayT, reloadGun } from "./14-law-loop.js";
@@ -49,7 +49,7 @@ export function init() {
       return;
     }
     if (ui.menuCtl.current.isOpen) return;
-    if (session.mode === "foot" && !e.repeat && arenaKey(e.code, keys)) { e.preventDefault(); return; }   // C by the ring: climb in / out
+    if (session.mode === "foot" && arenaKey(e.code, keys, e.repeat)) { e.preventDefault(); return; }   // the arena: C by the ring, E by a wrestler, every key in a match
     switch (e.code) {
       case "KeyW": case "ArrowUp": keys.f = true; break;
       case "KeyS": case "ArrowDown": keys.b = true; break;
@@ -109,6 +109,7 @@ export function init() {
     const e = remapEv(ev);
     if (!e) return;
     if (freeCam.on) freeCam.keys[e.code] = false;
+    arenaKeyUp(e.code);   // let go of block in the ring
     switch (e.code) {
       case "KeyC": set_lookBack(false); break;
       case "KeyW": case "ArrowUp": keys.f = false; break;

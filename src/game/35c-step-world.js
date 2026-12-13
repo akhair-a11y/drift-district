@@ -19,6 +19,8 @@ import { riding, updateRide } from "./25-passengers.js";
 import { raceUpdate } from "./28-race-flow.js";
 import { netTick } from "./31-online-sync.js";
 
+import { inMatch } from "./38-wrestling.js";
+
 export function stepWorld(dt, now) {
   /* --- world simulation: traffic, pedestrians, police, signals --- */
   updateTraffic(dt, now);
@@ -26,7 +28,7 @@ export function stepWorld(dt, now) {
   updateLaw(dt);
   updateServices(dt);
   updateGarage(dt);
-  updateCombat(dt);
+  if (!inMatch()) updateCombat(dt);   // no guns or street fighting in the ring
   updateRockets(dt);
   updateChute(dt);
   updateHelipads(dt);

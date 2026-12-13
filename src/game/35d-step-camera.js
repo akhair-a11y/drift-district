@@ -12,6 +12,7 @@ import { _orb, adsSince, adsWas, camDist, camPitch, camYaw, carCamOff, combatCam
 import { carSwap, riding, set_carSwap } from "./25-passengers.js";
 import { raceCam } from "./26-race-core.js";
 import { _rbk, _rvd, raceWinnerPos } from "./28-race-flow.js";
+import { wrestleCam } from "./38-wrestling.js";
 import { fwd, tmpV, tmpV2 } from "./34-vehicle-physics.js";
 
 export function stepCamera(dt, now) {
@@ -168,6 +169,8 @@ export function stepCamera(dt, now) {
     dLook.set(wp.x, wp.y + 1, wp.z);
     fovT = 52; posK = 3.5; lookK = 6;
   }
+  const wc = wrestleCam();   // in a wrestling match: high up, both wrestlers in view
+  if (wc) { dPos.copy(wc.pos); dLook.copy(wc.look); fovT = wc.fov; posK = 4.5; lookK = 6; }
   // smooth blend on mode switch: stiffness ramps up over ~0.9s
   const bs = THREE.MathUtils.clamp(
     (performance.now() / 1000 - blendStart) / 0.9, 0, 1
@@ -180,7 +183,7 @@ export function stepCamera(dt, now) {
   if (session.mode !== "garage" && !raceCam && (lookBack !== lookBackWas || scoped || modeIdx === 1 || (adsOn && performance.now() / 1000 - adsSince > 0.18))) { camState.pos.copy(dPos); camState.look.copy(dLook); }   // look-back flips instantly
   set_lookBackWas(lookBack);
   if (camState.pos.y < 0.5) camState.pos.y = 0.5;
-  if (session.mode !== "garage" && modeIdx !== 1 && !scoped && !raceCam) {
+  if (session.mode !== "garage" && modeIdx !== 1 && !scoped && !raceCam && !wc) {
     const hx = fpos.x, hy = fpos.y + 1.5, hz = fpos.z;
     for (let t = 0.12; t <= 1.0001; t += 0.08) {
       const x = hx + (camState.pos.x - hx) * t, y = hy + (camState.pos.y - hy) * t, z = hz + (camState.pos.z - hz) * t;

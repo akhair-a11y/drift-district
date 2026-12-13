@@ -12,7 +12,7 @@ export function step(dt0, now0) {
   const { dt, now } = s;
   stepPeople(dt, now);
   stepWorld(dt, now);
-  stepArena(dt);
+  stepArena(dt, now);
   const view = stepCamera(dt, now);
   stepHud(dt, now, s.drifting, view);
 }
