@@ -47,3 +47,13 @@ Each part went live alone: branch, `checks.yml`, rebase on `main`, fast-forward 
 ## Not done on purpose
 - No road marking for parking bays (the curb cars are placed randomly, bays would not line up).
 - The doc's "small sports arena" is the stage 9 DD Arena; the city does not add another.
+
+## Fixes after stage 11 (Dec 13, his reports)
+1. **Game stuck the first time you get into a car: fixed on branch `fix-car-entry`** (merged when checks pass).
+   Cause: seat fitting per vehicle design (60-130 ms) on first entry, the raceway built on the spot the first time you
+   drove near Race HQ (300-400 ms), shaders compiling on first sight. New `src/game/39-warmup.js` does it all in the
+   first frames after start-up; `npm run check:entry` guards it (also a deploy gate).
+   Known, left alone: a back seat that doesn't fit (own car, supercar) takes 2-3 s to rule out, which only happens
+   when a friend asks for a ride online (`rideSeats` in `25-passengers.js`). A cap on the search in `seat-fit.js`
+   would fix it, but changes check:fit results, so it needs its own careful pass.
+2. **Glitchy building walls (his screenshot: Sunset Heights modern house): in progress**, see below.
