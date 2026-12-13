@@ -7,7 +7,8 @@ import { WALL, circlePush, nearColliders } from "./01-city-layout.js";
 import { landHeightAt } from "./02-city-build.js";
 import { HELIPADS, attachHeadlights, car, ownCar, set_car, vehicles } from "./04-vehicles.js";
 import { player, pushFromVehicles, pushWorld, session, spawnP, vLocalToWorld, vehTop, vehicleTopAt } from "./05-player.js";
-import { camState, keys } from "./06-skids-input.js";
+import { keys } from "./06-skids-input.js";
+import { moveYaw } from "./move-yaw.js";
 import { rr2 } from "./07-traffic.js";
 import { camShake, repairVehicle, set_camShake } from "./10-damage-explosions.js";
 import { flash, overlayT } from "./14-law-loop.js";
@@ -89,7 +90,7 @@ export { makeChute } from "./chute-model.js";
 export function updateAir(dt) {
   const a = player.air;
   a.t += dt;
-  const cyaw = Math.atan2(player.pos.x - camState.pos.x, player.pos.z - camState.pos.z);
+  const cyaw = moveYaw(player.pos);
   const ix = (keys.r ? 1 : 0) - (keys.l ? 1 : 0), iz = (keys.f ? 1 : 0) - (keys.b ? 1 : 0);
   let dx = 0, dz = 0;
   if (ix || iz) {
