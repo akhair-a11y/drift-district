@@ -31,7 +31,7 @@ export function raceLongitudinal(v, inp, vF, dt) {
   if (throttle && R.shiftT <= 0 && vF < GEAR_TOP[g] * 1.01 * cap) a += GEAR_ACC[g] * (0.8 + 0.3 * Math.sin(Math.PI * R.rpm)) * (1 - 0.1 * fl);
   if (nitro && vF < 79 * (R.od > 0 ? 1.22 : 1.12) * cap) a += R.od > 0 ? 9.5 : 7.5;
   if (!throttle && inp) a -= Math.sign(vF) * Math.min(1.8, Math.abs(vF) * 2);
-  if (inp && inp.b) { if (vF > 0.5) a -= 17; else a -= 6 * Math.max(0, 1 + vF / 12); }
+  if (inp && inp.b) { if (vF > 0.5) a -= 20 + vF * 0.12; else a -= 6 * Math.max(0, 1 + vF / 12); }
   if (inp && inp.hb) a -= vF * 0.22;
   if (!inp) a -= vF * 3;
   a -= 0.00049 * vF * Math.abs(vF) + vF * (0.004 + 0.015 * fl);

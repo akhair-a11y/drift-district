@@ -107,7 +107,8 @@ export function simVehicle(v, dt, inp) {
     if (throttle) aF += sp.engine * eff * Math.max(0, 1 - vF / (sp.maxSpd * (1 + 0.35 * boost))) + boost * sp.engine * 0.9;
     else if (inp) aF -= Math.sign(vF) * Math.min(1.1, Math.abs(vF) * 2);   // engine braking
     if (inp && inp.b) {
-      if (vF > 0.5) aF -= sp.brake;
+      // brakes: strong bite straight away, plus extra at speed (more pad force, ABS keeps it straight)
+      if (vF > 0.5) aF -= sp.brake * 1.6 + vF * 0.25;
       else if (eff > 0) aF -= 4.5 * Math.max(0, 1 + vF / 8);               // reverse up to ~8 m/s
     }
     if (hb) aF -= vF * 1.1;                     // handbrake scrubs speed
@@ -115,7 +116,9 @@ export function simVehicle(v, dt, inp) {
     aF -= vF * 0.04;                            // rolling resistance
     aF -= 0.0011 * vF * speed;                  // aero drag
   }
+  const braking = !!(inp && inp.b && !v.airborne && vF > 0.5);
   vF += aF * dt;
+  if (braking && vF < 0) vF = 0;                // brakes stop the car; they don't fling it into reverse
 
   /* --- steering / yaw (bicycle-ish, speed-scaled) --- */
   const steerFactor = 1 / (1 + Math.pow(speed / (v.isBike ? 18 : 24), 1.6));   // bikes calm right down at speed
@@ -134,6 +137,7 @@ export function simVehicle(v, dt, inp) {
   /* --- lateral grip (the drift model); rain costs grip --- */
   const grip = v.airborne ? 0 : hb ? sp.hbGrip * (1 - 0.15 * wet) : sp.grip * (1 - 0.3 * wet);
   vR *= Math.exp(-grip * dt);
+  if (braking && !hb) vR *= Math.exp(-3 * dt);   // a straight-line stop settles the slide instead of skating
   }
   fwd.set(Math.sin(v.heading), 0, Math.cos(v.heading));
   right.set(Math.cos(v.heading), 0, -Math.sin(v.heading));
