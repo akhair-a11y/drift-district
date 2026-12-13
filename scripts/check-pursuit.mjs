@@ -70,6 +70,9 @@ const spot = new THREE.Vector3(B.roadPos[5], 0, B.roadPos[5]);
 const hold = () => { player.pos.copy(spot); player.vel.set(0, 0, 0); P.session.mode = "foot"; };
 const keepStars = (n) => { W.law.stars = n; W.law.heat = W.STAR_HEAT[n]; W.law.lastSeen = t; };
 // ground police removed so this tests the helicopters alone (and a ram or a bust can't end the test early)
+const T = m["07"];
+// a traffic car stopped right beside you soaks up shots meant for you; clear those so the test measures the gunner
+const noCover = () => { for (const tr of T.traffic) if (tr.mode !== "off" && Math.hypot(tr.pos.x - spot.x, tr.pos.z - spot.z) < 10) tr.mode = "off"; };
 const noFootCops = () => { for (const p of m["08"].peds) if (p.cop) { p.cop = false; p.state = "init"; } for (const v of cars()) V.disposeVehicle(v); pl.armor = 100; };
 hold(); W.addStars(2);
 let launched2 = false;
@@ -98,7 +101,7 @@ if (maxR > 50) fail(`helicopter strayed ${maxR.toFixed(0)} m from you`);
 if (seenF < airF * 0.5) fail(`the helicopter only counted as police seeing you ${(100 * seenF / Math.max(1, airF)).toFixed(0)}% of the time`);
 // 4 stars: the door gunner shoots
 hpLost = 0;
-for (let i = 0; i < 60 * 40; i++) { hold(); const hp0 = pl.hp; step(); keepStars(4); noFootCops(); for (const v of cars()) V.disposeVehicle(v); if (pl.hp < hp0) hpLost += hp0 - pl.hp; pl.hp = 100; pl.armor = 0; }
+for (let i = 0; i < 60 * 40; i++) { hold(); const hp0 = pl.hp; step(); keepStars(4); noFootCops(); noCover(); for (const v of cars()) V.disposeVehicle(v); if (pl.hp < hp0) hpLost += hp0 - pl.hp; pl.hp = 100; pl.armor = 0; }
 console.log(`4 stars: door gunner took ${hpLost.toFixed(0)} hp off you in 40 s`);
 if (hpLost < 5) fail("the helicopter door gunner never hit you at 4 stars");
 if (hpLost > 600) fail(`the helicopter door gunner is far too deadly (${hpLost.toFixed(0)} hp in 40 s)`);
@@ -114,7 +117,12 @@ if (live().length !== 2) fail(`${live().length} helicopters at 5 stars (want 2)`
 // 4: shoot one down with the rifle (real ray tests and damage)
 const rifle = C.WEAPONS[C.WI.rifle];
 const o = new THREE.Vector3(), d = new THREE.Vector3();
-const target = live()[0];
+// shoot the one you can see (a rooftop may hide the other)
+let target = null;
+for (let i = 0; i < 60 * 20 && !target; i++) {
+  for (const h of live()) { o.set(player.pos.x, 1.5, player.pos.z); d.subVectors(h.pos, o).normalize(); if (C.rayHit(o, d, 200, "player", null).obj === h) { target = h; break; } }
+  if (!target) { hold(); step(); keepStars(5); noFootCops(); pl.hp = 100; }
+}
 let shots = 0, hits = 0;
 const copkills0 = W.law.heat;
 while (target && !target.dead && shots < 400) {

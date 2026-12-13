@@ -184,14 +184,23 @@ export function updateCop(p, dt) {
     // no clear shot (something in the way): sidestep briskly and edge in until there is one
     if (p.blockedT > 0) {
       p.blockedT -= dt;
-      side = (p.strafe || 1) * 2.6;
-      if (step === 0 && d > POLICE_GAP.shootMin - POLICE_GAP.backOff + 2) step = 1.6;
+      if (p.peek) {
+        // walk to the clear spot copShoot found
+        p.peekT -= dt;
+        const px = p.peek.x - p.pos.x, pz = p.peek.z - p.pos.z, pd = Math.hypot(px, pz);
+        if (pd > 0.3) { const k = Math.min(3.4 * dt, pd); p.pos.x += (px / pd) * k; p.pos.z += (pz / pd) * k; }
+        side = 0;   // keep step: they still close in or back off as usual
+      } else {
+        side = (p.strafe || 1) * 2.6;
+        if (step === 0 && d > POLICE_GAP.shootMin - POLICE_GAP.backOff + 2) step = 1.6;
+      }
     }
     copShoot(p, d, dt);
   } else if (d > POLICE_GAP.order) step = 5.1;                      // run up to shouting distance
   else if (canCuffNow(onFoot)) step = d < 1.2 ? 0 : 2.4;              // you've stopped: walk in to cuff you
   else step = 0;                                                     // you're moving: they hold back and order you to stop
   spd = Math.abs(step) + Math.abs(side);
+  if (shooting && p.peek && p.blockedT > 0) spd = 3.4;
   if (d > 0.01) {
     if (step) {
       const k = step > 0 ? Math.min(step * dt, d) : step * dt;

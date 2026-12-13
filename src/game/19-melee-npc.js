@@ -305,7 +305,24 @@ export function copShoot(p, d, dt) {
     _lofD.set(tgt.x - _lofO.x, tgt.y + (session.mode === "foot" ? 1.15 : 0.8) - _lofO.y, tgt.z - _lofO.z);
     const L = _lofD.length(); _lofD.divideScalar(L || 1);
     const h = rayHit(_lofO, _lofD, L, p, null);
-    if (h.kind === "wall" && h.t < L - 1) { p.blockedT = 1.4; p.cool = 0.4; return; }
+    if (h.kind === "wall" && h.t < L - 1) {
+      // look for a spot a few steps to either side (or a little closer) with a clear line, and go there (updateCop)
+      p.blockedT = 1.6; p.cool = 0.4;
+      if (!p.peek || p.peekT <= 0) {
+        p.peek = null; p.peekT = 1.6;
+        const fx = _lofD.x, fz = _lofD.z, fl = Math.hypot(fx, fz) || 1, ux = fx / fl, uz = fz / fl;
+        for (const [sd, fw] of PEEK) {
+          const x = p.pos.x - uz * sd + ux * fw, z = p.pos.z + ux * sd + uz * fw;
+          _lofO.set(x + ux * 0.5, p.pos.y + 1.4, z + uz * 0.5);
+          _lofD.set(tgt.x - _lofO.x, tgt.y + (session.mode === "foot" ? 1.15 : 0.8) - _lofO.y, tgt.z - _lofO.z);
+          const L2 = _lofD.length(); _lofD.divideScalar(L2 || 1);
+          const h2 = rayHit(_lofO, _lofD, L2, p, null);
+          if (!(h2.kind === "wall" && h2.t < L2 - 1)) { p.peek = { x, z }; break; }
+        }
+      }
+      return;
+    }
+    p.peek = null;
     p.cool = rr2(1.4, 2.3);
     const mv = session.mode === "foot" ? player.vel.length() : car.vel.length();
     npcFire(p, 4, THREE.MathUtils.clamp(0.3 - d * 0.005 - mv * 0.04, 0.05, 0.3));   // they fire from further back; moving targets are hard to hit
@@ -314,6 +331,8 @@ export function copShoot(p, d, dt) {
 }
 
 const _lofO = new THREE.Vector3(), _lofD = new THREE.Vector3();
+// side offset, forward offset (m) to try when an officer's shot is blocked
+const PEEK = [[3, 0], [-3, 0], [5, 0], [-5, 0], [3, -2], [-3, -2], [8, 0], [-8, 0]];
 export function init() {
   // ---- pickups around the city (respawn after a while)
   pickups = [];

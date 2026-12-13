@@ -171,7 +171,7 @@ function updateOne(h, i, dt) {
       const side = (focusPos.x - h.pos.x) * c - (focusPos.z - h.pos.z) * s > 0 ? 1 : -1;
       h.gunner.pos.set(h.pos.x + c * side * 1.3, h.pos.y - 0.4 - 1.4, h.pos.z - s * side * 1.3);
       h.gunner.heading = Math.atan2(focusPos.x - h.gunner.pos.x, focusPos.z - h.gunner.pos.z);
-      npcFire(h.gunner, 9, Math.max(0.12, 0.42 - d * 0.004));
+      npcFire(h.gunner, 9, Math.max(0.2, 0.5 - d * 0.004));
     }
   }
 }
