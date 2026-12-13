@@ -25,7 +25,7 @@ npm run check:all    # every game check, headless (real game code, no browser), 
 npm run build
 ```
 - The checks run the real game modules in Node through `scripts/headless.mjs` (`bootGame()` loads every `src/game/NN-*.js`). There are no screenshots: a browser that can draw the 3D game can't run in the cloud sessions, so test with headless checks.
-- Each stage added its own check (`check:fit`, `check:rig`, `check:bail`, `check:dive`, `check:law`, `check:heli`, `check:cops`, `check:cars`, `check:waypoint`, `check:audio`, `check:sounds`, `check:chase`, `check:look`, `check:wrestle`, `check:city`, `check:entry`, `check:lock`). Add a check for new features and add it to `check:all` and to `deploy.yml`. `check:interiors` covers the Ayan Autos, Race HQ and FEEL BLONDE interiors.
+- Each stage added its own check (`check:fit`, `check:rig`, `check:bail`, `check:dive`, `check:law`, `check:heli`, `check:cops`, `check:cars`, `check:waypoint`, `check:audio`, `check:sounds`, `check:radio`, `check:chase`, `check:look`, `check:wrestle`, `check:city`, `check:entry`, `check:lock`). Add a check for new features and add it to `check:all` and to `deploy.yml`. `check:interiors` covers the Ayan Autos, Race HQ and FEEL BLONDE interiors.
 - Known flaky checks: `check:cops` ("officers never hit you", "officer didn't back off") and `check:chase` (door gunner) fail by chance about 1 run in 12. Re-run the failed job (Actions page, or `gh api -X POST repos/akhair-a11y/drift-district/actions/runs/<id>/rerun-failed-jobs`); don't change the test.
 - Scratch scripts that import `three` must live inside the repo (e.g. `scripts/tmp/`); never commit them.
 
@@ -53,9 +53,9 @@ npm run build
 | 11 | City visual overhaul | live (3 parts) plus the car-entry freeze and glitchy-walls fixes: see `docs/handoff/stage-11.md` |
 | 12 | Vehicle visual pass 2 | in progress in another session: see `docs/handoff/stage-12.md` |
 | 14 | Player and combat polish (movement, melee, shooting feel, falls) | all four parts live (movement, melee, shooting feel, falls): see `docs/handoff/stage-14.md` |
-| 18 | Audio and interface (sound gaps, radio, HUD, GPS) | 18.1 sound gaps live; 18.2 radio next: see `docs/handoff/stage-18.md` |
 | 19 | Environment: drivable garage, rooftops, street objects | 19.1 garage, 19.2 rooftops and 19.3 street objects live (stage 19 complete; all three went live in one push): see `docs/handoff/stage-19.md` |
 | B2 | Batch 2: race in your own car + stronger rivals, parachute, hair | all 3 parts live (hair changes `human-model.js` / `05-player.js` visually only): see `docs/handoff/batch2.md` |
+| 18 | Audio and interface (sound gaps, radio, HUD, GPS) | 18.1 sound gaps and 18.2 radio live; 18.3 HUD redesign next: see `docs/handoff/stage-18.md` |
 
 Details of what each live stage did are in the `ARCHITECTURE.md` changelog.
 

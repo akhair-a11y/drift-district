@@ -5,8 +5,8 @@ Owner's doc items 10 to 13, done in four parts, each on its own branch, each mer
 | Part | What | State |
 | --- | --- | --- |
 | 18.1 | Sound gaps (item 10) | live (see below) |
-| 18.2 | Radio: Drift FM, District Beats, Overdrive Radio (item 11) | next |
-| 18.3 | HUD redesign (item 12) | not started |
+| 18.2 | Radio: Drift FM, District Beats, Overdrive Radio (item 11) | live (see below) |
+| 18.3 | HUD redesign (item 12) | next |
 | 18.4 | GPS to named places (item 13) | not started |
 
 ## 18.1 sound gaps
@@ -43,3 +43,21 @@ checks use is `scripts/fake-audio.mjs`. Audio cost measured headless while drivi
 same as before.
 
 Listen for (can't be heard in the cloud sessions): horn tone per car, honk volume in traffic jams, thunder loudness.
+
+## 18.2 radio
+- Stations (`STATIONS` in `audio-music.js`): DRIFT FM (electronic / synthwave, was NEON AVENUE FM), DISTRICT BEATS
+  (hip-hop instrumentals, was BLOCK 808), OVERDRIVE RADIO (rock, new), then LOW TIDE RADIO, PULSE 124, AFTERHOURS,
+  REDLINE. The owner said yes to these names and this order on Dec 13. No presenters.
+- Rock composer `rock(seed)`: 128 to 152 BPM, distorted guitar (`I.guitar`: two detuned saws through a tanh wave
+  shaper and a cab filter; palm-muted chugs), power chords, a guitar lead, picked bass, crash cymbals. All generated.
+- `cfg.station` is an index; `migrateCfg` (config.js, cfg `ver` 3) moves a saved index from the old order so you
+  keep the station you had.
+- Radio off: `cfg.radioOff`. N cycles the stations, then RADIO OFF, then back to the first (SHIFT+N backwards).
+  Settings → Audio has a RADIO OFF tile; picking a station turns the radio back on. Chase music still plays when
+  the radio is off (it has its own switch). Music volume is the existing Music slider.
+- HUD: `ui/RadioHud.jsx` shows the station (or RADIO OFF) and song while you drive. Setting: Camera & HUD → Radio on HUD.
+- Music is local to each player: `check:radio` fails if the online code ever mentions the station or radio settings.
+
+Test: `npm run check:radio`: station names, order and genres, guitars in every rock song, the N cycle with RADIO OFF,
+chase music with the radio off, Settings turning it back on, music volume levels, saved stations keeping their
+station after the reorder, nothing radio-related in the online code.

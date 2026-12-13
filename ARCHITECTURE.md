@@ -114,6 +114,12 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+### Dec 13, 2026 (stage 18.2: radio)
+- Last good `main` before this: `6dcc29d`.
+- Stations are now **DRIFT FM** (synthwave, was NEON AVENUE FM), **DISTRICT BEATS** (hip-hop instrumentals, was BLOCK 808) and the new **OVERDRIVE RADIO** (rock: new `rock` composer with distorted power-chord guitars, chugs, a guitar lead, picked bass and crashes in `audio-music.js`), then the four others. Saved station indexes move to the new order (`migrateCfg` in `config.js`, cfg `ver` 3).
+- **N** goes past the last station to **RADIO OFF** and round again (SHIFT+N backwards); a RADIO OFF tile in Settings → Audio; chase music still plays with the radio off. New HUD label `ui/RadioHud.jsx` (station and song while driving; Settings → Camera & HUD → Radio on HUD). Music stays local (never sent online).
+- `check:radio` (`scripts/check-radio.mjs`). Details: `docs/handoff/stage-18.md`.
+
 ### Dec 13, 2026 (stage 19.3: street objects you can knock over)
 - **Cones, bins, sign posts, barriers and news boxes** tip, spin and slide when a car, traffic or you hit them (scripted, not rigid bodies; at most 16 moving; they go back once you're away). New `street-props.js`, drawn as 7 instanced meshes; the city designs register them instead of drawing them; one line in `35-step.js`. Barriers lost their collider. Gate `check:props`. Details: `docs/handoff/stage-19.md`.
 
