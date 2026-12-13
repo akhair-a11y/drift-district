@@ -162,7 +162,7 @@ const shoot = () => { mouse.l = true; cp.cool = 0; step(1, () => lockAt(SP.x, 1.
     if (d > 0.15) fail(`${id}: the flash is ${(d * 100).toFixed(0)} cm from the muzzle`);
     if (dir.dot(want) < 0.95) fail(`${id}: the flash doesn't shoot out along the shot`);
     if (!f.children[0].visible) fail(`${id}: the flame tongue isn't shown`);
-    sz[id] = f.userData.s;
+    sz[id] = (f.userData.t0 - 0.035) / 0.012;   // the gun's own flash size (the drawn size has a random ±15% on top)
   }
   console.log(`flash at the muzzle; size smg ${sz.smg.toFixed(2)}, pistol ${sz.pistol.toFixed(2)}, shotgun ${sz.shotgun.toFixed(2)}`);
   if (!(sz.shotgun > sz.pistol * 1.3 && sz.pistol > sz.smg * 0.95)) fail("bigger guns don't flash bigger");
