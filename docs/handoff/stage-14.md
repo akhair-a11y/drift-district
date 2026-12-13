@@ -50,3 +50,26 @@ fall damage, parachuting and multiplayer damage working. NPCs can stay simple. O
   held or mashed buttons can't out-pace the animations, heavy punch breaks a guard (a jab doesn't), kicks and the
   roundhouse (the foot really comes up), stun-lock shaken off both ways, bat, a friend's kick pose, no NaN.
 - Per-frame cost (headless, walking, full world): 0.528 ms before, 0.553 ms after (noise; no new meshes).
+
+## 14.3 shooting feel: what changed
+- `src/game/gun-hold.js` (new): `GRIP` (where the other hand holds each gun), `HAND` (where the gun hand sits for each
+  gun, recoil travel, elbow out), `aimGunHand` (two-bone arm IK puts the gun hand in place and the wrist turns the
+  barrel onto the aim point; recoil flips the gun by `WEAPONS[].flip`), `supportHand` (the other hand onto the grip or
+  foregrip), `protract` (the support shoulder comes forward for long guns), `reachArm`, `wristAim`, `gripPoint`.
+  Before this the barrel pointed about 14° off the aim and the other hand floated 22 to 40 cm off the gun.
+- `35b-step-people.js` `holdGun`: aim blend in and out, long guns carried across the body when not aiming, shotgun pump
+  and sniper bolt worked by the support hand, hand-worked reloads (mag out, to the belt, new mag in, slap, rack;
+  revolver cylinder and speedloader; shotgun shells one at a time; rocket into the back of the tube).
+- `18-combat-core.js`: per-gun `rec` (how fast recoil settles), `flip`, `climb` (cap on held full-auto climb), `flash`
+  (flash size); `muzzleFlash` faces along the shot with a flame tongue; `impactFx` (dust and chips off streets and
+  walls) and `metalFx` (sparks off cars) replace the single puff; casing colour bug fixed; magazines drop.
+- `19-melee-npc.js` `playerFire`: flash, tracer start and brass come from the gun you see; pump guns eject on the pump;
+  hit and kill markers. `20-weapons.js`: recoil decay per gun, reload start (mag drop, six revolver cases).
+- Small edits in shared files: `31-online-sync.js` `posePeer` (friends aiming hold the gun the same way, small),
+  `35e-step-hud.js` (white hit marker, bigger red kill marker).
+- Not done here: hit sounds (left to the sound lane). No bullet simulation or attachments (per the doc).
+- `check:shoot` (scripts/check-shooting.mjs): barrel on the aim and both hands on the gun for every gun (level, up,
+  down, strafing) and for a friend, per-gun flip and settle, full-auto climb cap, flash at the muzzle and along the
+  shot, brass to the right and landing, pump shells, revolver cases, mag drop, reload hand reaches the belt, dust and
+  holes on the street, sparks on cars, body/head damage and markers, scope, drive-by, no NaN.
+- Per-frame cost (headless, walking with aiming, full world): 0.553 ms before, 0.569 ms after (noise level).

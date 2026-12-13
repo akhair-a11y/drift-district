@@ -71,6 +71,7 @@ its `import` lines list exactly what it uses from other files, and its `export l
 | `35-step.js` | 20 | per-frame step: runs the parts below in order | step |
 | `35a-step-drive.js` | 92 | per-frame start: pause, slow-mo, environment, your driving input, vehicle physics for every car | stepDrive |
 | `gait.js` | 82 | planted-feet gait for the player and friends: phase, duty factor, two-bone leg IK, arm swing (stage 14.1) | gaitParams, gaitAdvance, poseGait |
+| `gun-hold.js` | 103 | how a gun is held: arm IK for the gun hand and the support hand, wrist aim, grips per gun (stage 14.3) | GRIP, HAND, wristAim, reachArm, gripPoint, aimGunHand, protract, supportHand |
 | `35b-step-people.js` | 259 | per-frame people: on-foot movement, jumps/falls, riding roofs, doors, poses | stepPeople |
 | `35c-step-world.js` | 80 | per-frame world: traffic, pedestrians, police, services, combat, races, online | stepWorld |
 | `35d-step-camera.js` | 209 | per-frame cameras: chase, aim-down-sights, race, helicopter, free cam | stepCamera |
@@ -107,6 +108,10 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 - `scripts/headless.mjs` boots the real game modules in Node (stub DOM + WebGL), for checks like these.
 
 ## Changelog
+
+### Dec 13, 2026 (stage 14.3: shooting feel)
+- Last good `main` before this: `36d2f39`.
+- **Shooting feels right**: both hands are on the gun and the barrel points where you aim (it was about 14° off). Each gun kicks and flips its own way (the revolver and shotgun hardest, held full-auto climbs only so far), the flash comes out of the muzzle along the shot, brass flies out to the right, pump guns eject when pumped, mags drop, reloads are done by hand, bullets kick up dust on the street and sparks off cars, and kills get their own marker. Friends hold guns the same way. New `gun-hold.js`. Details: `docs/handoff/stage-14.md`. Gate: `check:shoot`.
 
 ### Dec 13, 2026 (stage 14.2: hand-to-hand fighting)
 - Last good `main` before this: `2b0bce7`.
