@@ -489,7 +489,7 @@ export function init() {
   }
   TPARTS = ["body", "roof", "glass", "trim", "chrome", "plate", "blob", "glow"];
   shapeKey = (ty) => (ty.taxi ? "sedan" : TSHAPE[ty.name] ? ty.name : null);
-  tRim = new THREE.InstancedMesh(rimGeo, new THREE.MeshStandardMaterial({ color: 0xc4c8d0, metalness: 0.9, roughness: 0.28 }), TRAFFIC * 4);
+  tRim = new THREE.InstancedMesh(rimGeo, new THREE.MeshStandardMaterial({ color: 0xc4c8d0, metalness: 0.9, roughness: 0.28, vertexColors: true }), TRAFFIC * 4);
   tRim.frustumCulled = false;
  tRim.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
  scene.add(tRim);

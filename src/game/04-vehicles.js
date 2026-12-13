@@ -10,7 +10,7 @@ import { bodyDetails, bodyForm, cabinGeo, creaseNormals, densify, glassForm, scu
 // state owned by this file
 export let darkTrim, glassMat, boxMat, reflectList, signMat, headLampMat, tyreMat, hubMat;
 export let vWheelGeo, vHubGeo, plateTex, plateMat, chromeMat2, blobTex, blobMat, tyreLathe;
-export let rimGeo, handleGeo, headGeoV, tailGeoV, TRUCK_CAB, decCan, dctx, decTex;
+export let rimGeo, caliperGeo, caliperMat, handleGeo, headGeoV, tailGeoV, TRUCK_CAB, decCan, dctx, decTex;
 export let decMat, decGeo, HANDLING, vehicles, trafficReady, tyreGeoV, TYPE_NAMES, shapeGlassMat;
 export let cabinMat, slimHeadGeo, slimTailGeo, SHAPED, chromeMat, coneGeo, coneMat, headRig, ownCar;
 export let car, HELIPADS, lampGlowMat;
@@ -241,6 +241,14 @@ export function addWheels(v, wx, wz, r, onBody, width = 1) {
     const h = new THREE.Mesh(rimGeo, v.hubMat);
     h.scale.set(width * 0.3, r * 2, r * 2);
     g.add(t, h);
+    if (!onBody) {   // brake caliper hugging the disc, behind the spokes (on the steering group, so it doesn't spin)
+      const c = new THREE.Mesh(caliperGeo, caliperMat);
+      c.scale.set(0.07 * width, 0.11 * r / 0.36, 0.17 * r / 0.36);
+      c.position.set(Math.sign(sx) * 0.035 * width, r * 0.4, -r * 0.28);
+      c.rotation.x = -0.62;
+      c.userData.noFit = true;
+      g.add(c);
+    }
     (onBody ? v.body : v.group).add(g);
     v.wheels.push({ g, t, h, front });
   }
@@ -496,7 +504,7 @@ export function init() {
   signMat = new THREE.MeshBasicMaterial({ color: 0xffe9a0 });
   headLampMat = new THREE.MeshBasicMaterial({ color: 0xfff1c9 });
   tyreMat = new THREE.MeshStandardMaterial({ color: 0x18191c, metalness: 0, roughness: 0.95 });   // matte rubber
-  hubMat = new THREE.MeshStandardMaterial({ color: 0xb9bdc6, metalness: 0.8, roughness: 0.35 });
+  hubMat = new THREE.MeshStandardMaterial({ color: 0xb9bdc6, metalness: 0.8, roughness: 0.3, vertexColors: true });
   vWheelGeo = new THREE.CylinderGeometry(1, 1, 0.3, 14).rotateZ(Math.PI / 2);
  // (replaced by the lathed tyre below)
   vHubGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.32, 8).rotateZ(Math.PI / 2);
@@ -512,14 +520,31 @@ export function init() {
   blobMat = new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, opacity: 0.62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
   // a real tyre: rounded sidewalls (lathed), unit radius 1 / width 0.3 like the old cylinder
   tyreLathe = (R, Wd) => { const pr = [[0.6, -0.5], [0.86, -0.52], [0.95, -0.46], [1, -0.3], [1, 0.3], [0.95, 0.46], [0.86, 0.52], [0.6, 0.5]].map(([r, y]) => new THREE.Vector2(r * R, y * Wd)); return new THREE.LatheGeometry(pr, 28).rotateZ(Math.PI / 2); };
-  // rims with spokes (unit radius 0.5 like the tyre geometry it sits in)
-  rimGeo = mergeGeos([
-    new THREE.CylinderGeometry(0.34, 0.34, 0.5, 24, 1, true).rotateZ(Math.PI / 2).translate(0.25, 0, 0),   // barrel
-    new THREE.CylinderGeometry(0.34, 0.34, 0.5, 24, 1, true).rotateZ(Math.PI / 2).translate(-0.25, 0, 0),
-    ...[0, 1, 2, 3, 4, 5, 6].map((k) => new THREE.BoxGeometry(1.06, 0.045, 0.6).rotateX((k / 7) * Math.PI)),     // seven spokes
-    new THREE.CylinderGeometry(0.11, 0.11, 1.12, 12).rotateZ(Math.PI / 2),                                        // hub cap
-    new THREE.CylinderGeometry(0.27, 0.27, 0.12, 20).rotateZ(Math.PI / 2),                                        // brake disc
-  ]);
+  // rims (unit radius 0.5 like the tyre, axle along x, width 1 = tyre width): a barrel with a bright lip, five
+  // tapered twin spokes set back from each face (recessed), a hub with lug nuts, and a dark brake disc behind the
+  // spokes (vertex colours: the rim paint colour multiplies them). The caliper is per car, on the steering group.
+  {
+    const W = [1, 1, 1], LIP = [1.15, 1.15, 1.15], DARK = [0.22, 0.22, 0.24], DISC = [0.42, 0.42, 0.44], NUT = [0.8, 0.8, 0.8];
+    const parts = [
+      [new THREE.CylinderGeometry(0.34, 0.34, 1, 24, 1, true).rotateZ(Math.PI / 2), DARK],               // barrel (inside face)
+      [new THREE.CylinderGeometry(0.27, 0.27, 0.16, 24).rotateZ(Math.PI / 2), DISC],                    // brake disc
+      [new THREE.CylinderGeometry(0.075, 0.075, 0.2, 12).rotateZ(Math.PI / 2), DARK],                   // disc hat
+    ];
+    for (const sx of [-1, 1]) {   // about 700 triangles in all (traffic draws up to four per car)
+      parts.push([new THREE.CylinderGeometry(0.34, 0.3, 0.1, 24, 1, true).rotateZ(Math.PI / 2).translate(sx * 0.45, 0, 0), LIP]);   // bright lip, sloping in to the face
+      parts.push([new THREE.CylinderGeometry(0.09, 0.105, 0.14, 12).rotateZ(Math.PI / 2).translate(sx * 0.38, 0, 0), W]);   // hub
+      for (let k = 0; k < 5; k++) {
+        const a = (k / 5) * Math.PI * 2;
+        for (const da of [-0.11, 0.11]) {   // twin spoke: two slim arms that splay toward the lip
+          parts.push([new THREE.BoxGeometry(0.09, 0.23, 0.032).translate(0, 0.2, 0).rotateX(a + da).translate(sx * 0.38, 0, 0), W]);
+        }
+        parts.push([new THREE.BoxGeometry(0.05, 0.026, 0.026).translate(sx * 0.45, 0.062 * Math.cos(a + 0.63), 0.062 * Math.sin(a + 0.63)), NUT]);   // lug nut
+      }
+    }
+    rimGeo = colorMerge(parts);
+  }
+  caliperGeo = new THREE.BoxGeometry(1, 1, 1);
+  caliperMat = new THREE.MeshStandardMaterial({ color: 0xb8202a, metalness: 0.3, roughness: 0.45 });
   handleGeo = new THREE.BoxGeometry(0.03, 0.05, 0.2);
   headGeoV = new THREE.BoxGeometry(0.34, 0.14, 0.06);
   tailGeoV = new THREE.BoxGeometry(0.4, 0.12, 0.06);

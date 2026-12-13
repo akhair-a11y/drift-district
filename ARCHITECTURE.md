@@ -103,6 +103,10 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+### Dec 13, 2026 (stage 12 part 2: rims and brakes)
+- **New rims** (`rimGeo` in `04-vehicles.js`, shared by drivable cars and traffic): five twin spokes set back from each face, a bright lip, hub and lug nuts, and a dark brake disc behind the spokes. Vertex coloured, so the garage rim colour still tints it. About 744 triangles.
+- **Brake calipers** on drivable cars (`addWheels`): on the steering group, so they turn with the wheel but don't spin.
+
 ### Dec 13, 2026 (stage 7 follow-up: smoother engine sound)
 - Last good `main` before this: `9383a8d`.
 - The owner found the engine rev too rough and heavy. The engine is rebuilt (`37-audio.js`): no saw/square buzz, no distortion stage and no low throb. Each engine type has its own smooth waveform made from its firing harmonics (`engineWave`), played as two copies a hair apart, with a gentle low-pass that opens with throttle and revs, a soft intake rush, and a body resonance per type.

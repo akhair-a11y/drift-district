@@ -20,12 +20,9 @@ The second vehicle visual pass, from Abdallah's "Vehicle Visual Improvements" do
 5. Motorcycles and helicopters.
 
 ## Status
-- Part 1: on branch `stage12-part1-cars` (see git log for state). Done in it:
-  - `carShape` (04-vehicles.js): hood and boot lifted over the wheel arches (`lift`), painted rocker panels, glasshouse up to the roof line, roof split from the glass top (`splitFaces`).
-  - Drivable cars draw glass + roof as ONE mesh with two materials (`shp.shell`, `[shapeGlassMat, v.paint]`). Keep it one closed mesh: the seat-fit check uses ray parity per mesh, and an open roof lets heads "poke out".
-  - Lamps: headlamp = running-light strip + 2 projector discs; tail lamp = lit ring. Static lit lens/light bar is `shp.glow` with `lampGlowMat` (vertex colours), brightened at night in `renderTraffic`.
-  - Glass `0x16202b`, opacity 0.72; trim and tyres matte.
-  - `disposeGroup` in 23-online.js handles material arrays.
+- Part 1 **live** (main 9fdd0a0): `carShape` hood/boot `lift` over the arches, painted rockers, roof split from the glass top (`splitFaces`); drivable cars draw glass + roof as ONE closed mesh with two materials (`shp.shell`, `[shapeGlassMat, v.paint]`) because the seat-fit check uses ray parity per mesh. Lamps: `slimHeadGeo` (strip + projectors), `slimTailGeo` (ring), `shp.glow` + `lampGlowMat` (brighter at night in `renderTraffic`). `disposeGroup` (23-online.js) handles material arrays.
+- Part 2 on branch `stage12-part2-rims`: new `rimGeo` (vertex coloured via `colorMerge`, about 744 triangles, used by drivable cars and traffic `tRim`; both materials have `vertexColors: true`), and a caliper (`caliperGeo`, `caliperMat`, `noFit`) on each wheel's steering group `g` in `addWheels`.
+- Next: part 3 interiors. Drivable shaped cars already have a `cabin` mesh (dash + console, `cabinGeo` in car-detail.js, `noFit`). Add seats, a steering wheel and door panels there, cheaply, all `noFit`.
 
 ## Tools
 - `node scripts/shot.mjs sedan gt super --out DIR [--night]` renders vehicle sheets on the CPU (the cloud browser can't draw WebGL; headless Chromium installs are blocked here, don't retry).

@@ -73,6 +73,7 @@ function collect(root, tris) {
             const n = nor ? new THREE.Vector3().fromBufferAttribute(nor, vi).applyMatrix3(_n).normalize() : null;
             t.p.push(v); t.n.push(n);
           }
+          if (mat.vertexColors && g.attributes.color) { const vi = idx ? idx.getX(i) : i; t.m = { ...info, col: info.col.clone().multiply(new THREE.Color().fromBufferAttribute(g.attributes.color, vi)) }; }
           if (!t.n[0]) { const fn = t.p[2].clone().sub(t.p[1]).cross(t.p[0].clone().sub(t.p[1])).normalize(); t.n = [fn, fn, fn]; }
           tris.push(t);
         }
