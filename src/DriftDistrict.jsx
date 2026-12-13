@@ -7656,15 +7656,25 @@ export default function DriftDistrict() {
 
     /* ---------- the raceway (built the first time anyone needs it) ---------- */
     const TO = { x: 0, z: 4400 };                    // far outside the city: nothing from town is visible from here
-    const MAIN_PTS = [[0, -330], [0, -60], [0, 95], [18, 140], [62, 158], [130, 160], [172, 196], [192, 270], [255, 318], [338, 312], [392, 262], [412, 192], [386, 132],
-      [330, 140], [284, 108], [250, 58], [276, 0], [240, -62], [256, -150], [284, -300], [262, -430], [190, -520], [100, -560], [28, -522], [0, -440]];
+    // layout traced from the reference map (image pixels -> metres; the in-game map shows it the same way round)
+    const IMG = (px, py) => [-(px - 510) * 1.05 + 200, -(py - 430) * 1.05 - 135];
+    const MAIN_PTS = [
+      [230, 385], [420, 322], [620, 256], [865, 172],                     // main straight, up to the far hairpin
+      [918, 176], [938, 220], [912, 266], [845, 298],                     // tight right-hand hairpin
+      [765, 345], [690, 445], [615, 545], [545, 628],                     // the long diagonal down
+      [488, 676], [440, 668], [428, 630], [455, 580],                     // bottom hairpin
+      [520, 480], [575, 395], [590, 360], [578, 335], [550, 328], [522, 342],   // up the infield to the teardrop
+      [440, 400], [340, 470], [280, 520],                                 // back down through the infield (tunnel)
+      [235, 565], [190, 625], [140, 675], [95, 640], [82, 580], [100, 500], [150, 430],   // the big left sweeper home
+    ].map(([x, y]) => IMG(x, y));
+    const START_AT = IMG(320, 356);
     // shortcuts: [name, split near, via, merge near, half width, kind]
     const BRANCH_DEFS = [
-      ["DIRT JUMPS", [300, 316], [[336, 262], [330, 205], [310, 160]], [284, 108], 6.5, "dirt"],
-      ["RIVER JUMP", [270, -395], [[200, -430], [120, -452], [50, -462]], [0, -400], 7, "jump"],
+      ["DIRT JUMPS", IMG(300, 362), [IMG(400, 268), IMG(560, 215), IMG(700, 170)], IMG(790, 197), 6.5, "dirt"],
+      ["RIVER JUMP", IMG(812, 318), [IMG(800, 420), IMG(740, 500), IMG(660, 590)], IMG(565, 610), 7, "jump"],
     ];
-    const RIVER = [[160, -1400], [120, -900], [100, -585], [104, -450], [110, -330]];
-    const LAKE = { x: 110, z: -320, r: 72 };
+    const RIVER = [[1300, 640], [1050, 580], [860, 545], [722, 522], [640, 505], [600, 488]].map(([x, y]) => IMG(x, y));
+    const LAKE = { x: IMG(585, 475)[0], z: IMG(585, 475)[1], r: 26 };
     const KERB = 1.3;
     const TRK = { built: false, paths: [], main: null, group: null, bridge: [0, 0], tunnel: [0, 0], cpIdx: [], bg: null, BGH: 900, lights: [], pickups: [], hAt: null, crowd: null };
     const onTrackPos = (x, z) => Math.abs(z - TO.z) < 1500 && Math.abs(x - TO.x) < 1500;
@@ -7743,7 +7753,7 @@ export default function DriftDistrict() {
       const N = Math.ceil(curve.getLength() / 3);
       let pts = curve.getSpacedPoints(N).slice(0, N);
       let si = 0, sd = 1e9;
-      pts.forEach((p, i) => { const d = Math.hypot(p.x, p.z + 200); if (d < sd) { sd = d; si = i; } });
+      pts.forEach((p, i) => { const d = Math.hypot(p.x - START_AT[0], p.z - START_AT[1]); if (d < sd) { sd = d; si = i; } });
       pts = pts.slice(si).concat(pts.slice(0, si));
       const M = makePath(pts, true, 9);
       TRK.main = M; TRK.paths = [M];
@@ -7760,11 +7770,13 @@ export default function DriftDistrict() {
       let bmin = M.N, bmax = -1;
       for (let i = 0; i < M.N; i++) if (riverDist(M.px[i], M.pz[i]) < 34) { bmin = Math.min(bmin, i); bmax = Math.max(bmax, i); }
       TRK.bridge = bmax >= 0 ? [bmin - 4, bmax + 4] : [-1, -2];
-      const tc = nearMain(272, -225);
+      const tc = nearMain(...IMG(395, 432));
       TRK.tunnel = [tc - 24, tc + 24];
       TRK.tunnelC = [M.px[tc], M.pz[tc]];
       // elevation: a big hill through the north sweepers, a dip into the hairpin, two sharp crests after the tunnel, an arched bridge
-      const bumps = [[nearMain(172, 230), 9, 26], [nearMain(330, 312), 5, 18], [nearMain(280, -345), 3.2, 8], [nearMain(270, -400), 2.8, 8], [Math.round((bmin + bmax) / 2), 2.5, 14], [nearMain(250, 30), 3, 14]];
+      // elevation: a crest on the main straight, a big drop down the diagonal, a rise up the infield, a dip through the sweeper, the bridge
+      const bumps = [[nearMain(...IMG(700, 232)), 4, 22], [nearMain(...IMG(790, 380)), 6, 20], [nearMain(...IMG(500, 520)), 3, 12], [nearMain(...IMG(120, 560)), 3.5, 18]];
+      if (bmax >= 0) bumps.push([Math.round((bmin + bmax) / 2), 2.5, 14]);
       for (let i = 0; i < M.N; i++) {
         let e = 0;
         for (const [c, h, w] of bumps) { let di = i - c; if (di > M.N / 2) di -= M.N; if (di < -M.N / 2) di += M.N; e += h * Math.exp(-(di * di) / (2 * w * w)); }
@@ -7964,7 +7976,7 @@ export default function DriftDistrict() {
         }
         const q = bestQ, P = q.P, band = P.bar + 2;
         const tun = P === M && inRange(q.i, TRK.tunnel), bri = P === M && inRange(q.i, TRK.bridge), gap = !!P.gap[q.i];
-        const lvl = (tun ? 9.6 : 0) + P.E[q.i] - 0.15;
+        const lvl = P.E[q.i] - 0.15;
         if (gap) { if (q.d < band + 25) h = Math.min(h, THREE.MathUtils.lerp(-8, h, THREE.MathUtils.smoothstep(q.d, band, band + 25))); }
         else if (bri) { if (q.d < band + 3) h = Math.min(h, -2); }
         else if (q.d < band) h = P.kind === "jump" && P.E[q.i] > 1.5 ? Math.min(h, P.E[q.i] - 4) : lvl;
@@ -8019,6 +8031,12 @@ export default function DriftDistrict() {
         ribbon(M, B + 0.6, B + 0.6, 0, 8.8, 10, tMat, a0, a1);
         ribbon(M, -B - 0.6, -B - 0.6, 0, 8.8, 10, tMat, a0, a1);
         const roof = ribbon(M, -B - 0.6, B + 0.6, 8.8, 8.8, 10, tMat, a0, a1); roof.castShadow = true;
+        // grassy cover over the tube so the hill runs across it
+        const coverMat = new THREE.MeshStandardMaterial({ color: 0x4f7c3a, roughness: 0.95 });
+        ribbon(M, -B - 6, B + 6, 9.6, 9.6, 10, coverMat, a0 + 2, a1 - 2);
+        ribbon(M, B + 6, B + 6, 9.6, 0, 10, coverMat, a0 + 2, a1 - 2);
+        const lhs = ribbon(M, -B - 6, -B - 6, 9.6, 0, 10, coverMat, a0 + 2, a1 - 2);
+        if (lhs) { lhs.geometry.index.array.reverse(); lhs.geometry.index.needsUpdate = true; lhs.geometry.computeVertexNormals(); }
         const lm = neonMat(0xffe7b0, 2.4);
         for (let i = a0; i <= a1; i += 3) { const j = (i + M.N) % M.N; at(M, j, 0, 8.7, V); const l = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.1, 2.2), lm); l.position.copy(V); l.rotation.y = Math.atan2(M.tx[j], M.tz[j]); G.add(l); }
         const portalMat = new THREE.MeshStandardMaterial({ color: 0x6e6a63, roughness: 0.85 });
@@ -8679,13 +8697,13 @@ export default function DriftDistrict() {
     }
     function raceLateral(v, inp, vF, vR, dt) {
       const R = v.rr, sp = Math.abs(vF);
-      const steerMax = 0.56 / (1 + sp / 26) + 0.06;
-      const want = !!inp && sp > 12 && (inp.hb || (inp.b && sp > 30 && Math.abs(v.steer) > 0.7));
+      const steerMax = 0.6 / (1 + sp / 30) + 0.07;
+      const want = !!inp && sp > 12 && inp.hb;   // drift only on the handbrake: braking into a corner just turns
       const slipA = Math.atan2(vR, Math.max(2, Math.abs(vF)));
       if (want) R.driftK = Math.min(1, R.driftK + dt * 4);
       else if (Math.abs(slipA) < 0.12 || !(inp && inp.f)) R.driftK = Math.max(0, R.driftK - dt * 2.4);
       else R.driftK = Math.max(0, R.driftK - dt * 0.8);
-      const aLat = (25 + sp * 0.12) * (1 - 0.15 * wet) * (1 - 0.13 * R.flats) * (inp && inp.b && !inp.hb ? 1.12 : 1);   // braking into a turn tucks the nose in
+      const aLat = (26 + sp * 0.14) * (1 - 0.15 * wet) * (1 - 0.13 * R.flats) * (inp && inp.b && !inp.hb ? 1.12 : 1);   // braking into a turn tucks the nose in
       let omega = (vF / 2.65) * Math.tan(v.steer * steerMax);
       const cap = aLat / Math.max(5, sp);
       omega = THREE.MathUtils.clamp(omega, -cap, cap);
