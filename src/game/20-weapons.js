@@ -16,6 +16,7 @@ import { ejectBrass, pickups, playerFire, updateMelee } from "./19-melee-npc.js"
 import { riding } from "./25-passengers.js";
 import { set_raceLock } from "./26-race-core.js";
 import { bestTyre } from "./30-race-tyres.js";
+import { findLedge, startClimb } from "./climb.js";
 
 // state owned by this file
 export let heliGun, wheelOpen, wheelState, _hgP, _hgN;
@@ -210,7 +211,12 @@ export function updateCombat(dt) {
     }
   }
   // SPACE on foot: jump (keeps your run-up)
-  if (onFoot && keys.hb && !pl.hbPrev && player.down <= 0 && overlayT <= 0 && !player.air && pl.dodgeT <= 0 && !riding) {
+  if (onFoot && keys.hb && !pl.hbPrev && player.down <= 0 && overlayT <= 0 && !player.air && !player.climb && pl.dodgeT <= 0 && !riding) {
+    // stage 14.5: facing something climbable, SPACE climbs it (step up, vault, mantle or jump-and-grab)
+    const L = findLedge(player.pos, player.heading, Math.hypot(player.vel.x, player.vel.z), false);
+    if (L) { startClimb(player, L, Math.hypot(player.vel.x, player.vel.z)); pl.onObj = null; }
+  }
+  if (onFoot && keys.hb && !pl.hbPrev && player.down <= 0 && overlayT <= 0 && !player.air && !player.climb && pl.dodgeT <= 0 && !riding) {
     const ov = pl.onObj && pl.onObj.vel ? pl.onObj.vel : null;
     player.air = { vx: player.vel.x + (ov ? ov.x : 0), vz: player.vel.z + (ov ? ov.z : 0), vy: 6.3, chute: false, t: 0, hbPrev: true, openT: 0, noChute: true, jump: true };
     pl.onObj = null;

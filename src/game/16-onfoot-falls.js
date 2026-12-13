@@ -43,7 +43,7 @@ export function staggerPlayer(vx, vz, spd) {
 export function knockPlayer(vx, vz, spd, dur = 2.4, hurt) {
   if (session.mode !== "foot" || player.down > 0 || overlayT > 0) return;
   playerHurt(hurt != null ? hurt : Math.max(0, spd - 3) * 2.2, player.pos.x - vx, player.pos.z - vz);
-  player.down = dur; player.downDur = dur; player.getup = null; player.lieSign = 1; player.tumble = null;
+  player.down = dur; player.downDur = dur; player.getup = null; player.climb = null; player.lieSign = 1; player.tumble = null;
   player.dvel.set(vx * 0.6, 2 + spd * 0.1, vz * 0.6);
   if (Math.hypot(vx, vz) > 0.5) player.heading = Math.atan2(-vx, -vz);   // you go over backwards, away from the hit
   for (let i = 0; i < 4; i++)
@@ -268,6 +268,7 @@ export function tumbleLift(phi) { return 0.13 * Math.abs(Math.sin(phi)) + 0.25 *
 export function startTumble(vx, vy, vz, ox, oz, from, h0, landed) {
   const yaw = Math.atan2(vx, vz);
   const sgn = Math.cos(yaw) * ox - Math.sin(yaw) * oz >= 0 ? 1 : -1;
+  player.climb = null;
   player.tumble = { phi: 0, w: 2.5, yaw, sgn, t: landed ? 0.3 : 0, ground: false, settle: 0, from, h0: h0 ?? player.heading, slams: 0 };
   player.down = 99;                       // the tumble decides when it's over
   player.lieSign = 1;
