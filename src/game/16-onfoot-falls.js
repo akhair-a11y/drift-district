@@ -3,8 +3,8 @@ import * as THREE from "three";
 import { scene } from "./00-scene.js";
 import { WALL, circlePush, nearColliders } from "./01-city-layout.js";
 import { landHeightAt } from "./02-city-build.js";
-import { HELIPADS, attachHeadlights, car, ownCar, set_car } from "./04-vehicles.js";
-import { player, pushFromVehicles, session, spawnP, vLocalToWorld, vehicleTopAt } from "./05-player.js";
+import { HELIPADS, attachHeadlights, car, ownCar, set_car, vehicles } from "./04-vehicles.js";
+import { player, pushFromVehicles, pushWorld, session, spawnP, vLocalToWorld, vehTop, vehicleTopAt } from "./05-player.js";
 import { camState, keys } from "./06-skids-input.js";
 import { rr2 } from "./07-traffic.js";
 import { camShake, repairVehicle, set_camShake } from "./10-damage-explosions.js";
@@ -18,7 +18,7 @@ export let myChute, chuteFold;
 export function knockPlayer(vx, vz, spd, dur = 2.4, hurt) {
   if (session.mode !== "foot" || player.down > 0 || overlayT > 0) return;
   playerHurt(hurt != null ? hurt : Math.max(0, spd - 3) * 2.2, player.pos.x - vx, player.pos.z - vz);
-  player.down = dur;
+  player.down = dur; player.lieSign = 1; player.tumble = null;
   player.dvel.set(vx * 0.6, 2 + spd * 0.1, vz * 0.6);
   player.heading = Math.atan2(-vx, -vz);
   for (let i = 0; i < 4; i++)
@@ -173,17 +173,154 @@ export function jumpOut() {
   player.pos.y = v.pos.y + 0.35;
   if (d) d.target = 1;   // the door swings open as you go
   if (v.isBike) v.fallen = true;
-  // you leave with the car's momentum plus a push away from the door, then tumble along the road
+  // you leave with most of the car's momentum plus a shove away from the door, dive, hit the road and roll
   const c = Math.cos(v.heading), s = Math.sin(v.heading), ox = c * side, oz = -s * side;
-  const vx = v.vel.x * 0.9 + ox * 2.6, vz = v.vel.z * 0.9 + oz * 2.6;
+  const vx = v.vel.x * 0.92 + ox * 2.4, vz = v.vel.z * 0.92 + oz * 2.4;
   playerHurt(Math.max(0, sp - 7) * 1.25, player.pos.x - vx, player.pos.z - vz);
-  player.down = 1.5 + Math.min(1.6, sp * 0.045);
-  player.dvel.set(vx, 2.2 + sp * 0.05, vz);
-  player.heading = Math.atan2(vx, vz);
-  player.tilt = 0; player.vel.set(0, 0, 0); pl.onObj = null;
+  player.heading = v.heading;
+  startTumble(vx, 1.5 + Math.min(1.5, sp * 0.03), vz, ox, oz, v, v.heading);
   for (let i = 0; i < 6; i++)
     spawnP(player.pos.x + rr2(-0.4, 0.4), 0.15, player.pos.z + rr2(-0.4, 0.4), vx * 0.2 + rr2(-1, 1), rr2(0.2, 0.9), vz * 0.2 + rr2(-1, 1), rr2(0.14, 0.26), 0.6, 0xb9a184);
   set_camShake(Math.max(camShake, 0.25));
+}
+/* ---------------- the bail-out tumble ----------------
+   You leave the car with its speed, dive, hit the road shoulder first and log-roll along it:
+   your body lies across the direction you're travelling and turns about its own long axis, the
+   way a real person rolls when they come off something fast. Each slam and wall hit costs speed
+   (and health if it's hard), the road's friction slows you, and you come to rest flat on your back
+   or your front, then get up. player.pos is the point under your feet the whole time. */
+const ROLL_R = 0.24;                      // rolling radius of a body curled up on its side
+const BODY_PTS = [0, 0.9, 1.65];          // feet, middle, head along the body (for walls and cars)
+const _tq = new THREE.Quaternion(), _tq2 = new THREE.Quaternion(), _te = new THREE.Euler(), _tv = new THREE.Vector3(), _tp = { pos: new THREE.Vector3() };
+// a body lying across its direction of travel (yaw), rolled by phi about its own long axis
+export function tumbleQuat(out, phi, yaw, sgn) { return out.setFromEuler(_te.set(phi, yaw, -sgn * Math.PI / 2, "YXZ")); }
+// how high the body's long axis sits off the ground: on a shoulder it's higher than flat on the back
+export function tumbleLift(phi) { return 0.13 * Math.abs(Math.sin(phi)) + 0.25 * Math.abs(Math.cos(phi)); }
+// ox, oz: the way you were thrown (your head ends up on that side, away from the car); from: the car you left
+export function startTumble(vx, vy, vz, ox, oz, from, h0) {
+  const yaw = Math.atan2(vx, vz);
+  const sgn = Math.cos(yaw) * ox - Math.sin(yaw) * oz >= 0 ? 1 : -1;
+  player.tumble = { phi: 0, w: 2.5, yaw, sgn, t: 0, ground: false, settle: 0, from, h0: h0 ?? player.heading, slams: 0 };
+  player.down = 99;                       // the tumble decides when it's over
+  player.lieSign = 1;
+  player.tilt = -Math.PI / 2;             // reads as "down" to everyone else (police, fists, friends online)
+  player.dvel.set(vx, vy, vz);
+  player.vel.set(0, 0, 0); player.animSpeed = 0; pl.onObj = null;
+}
+// keep a point of the body out of walls and parked cars; returns how far it had to move
+function pushPoint(x, y, z, T) {
+  _tp.pos.set(x, y, z);
+  pushWorld(_tp, 0.26);
+  for (const v of vehicles) {
+    if (v === T.from && T.t < 0.6) continue;   // the car you just left is still pulling away
+    if (!v.group.visible || v.isHeli && v.pos.y > y + 1) continue;
+    const dx = _tp.pos.x - v.pos.x, dz = _tp.pos.z - v.pos.z;
+    if (Math.abs(dx) > 7 || Math.abs(dz) > 7 || Math.abs(v.pos.y - y) > 1.6 || y > v.pos.y + vehTop(v) - 0.45) continue;
+    const c = Math.cos(v.heading), s = Math.sin(v.heading);
+    let lx = dx * c - dz * s, lz = dx * s + dz * c;
+    const HX = v.halfW + 0.25, HZ = v.halfL + 0.25;
+    if (Math.abs(lx) < HX && Math.abs(lz) < HZ) {
+      if (HX - Math.abs(lx) < HZ - Math.abs(lz)) lx = Math.sign(lx || 1) * HX; else lz = Math.sign(lz || 1) * HZ;
+      _tp.pos.x = v.pos.x + lx * c + lz * s; _tp.pos.z = v.pos.z - lx * s + lz * c;
+    }
+  }
+  return _tv.set(_tp.pos.x - x, 0, _tp.pos.z - z);
+}
+const angDiff = (a) => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2;
+export function updateTumble(dt) {
+  const T = player.tumble, v = player.dvel, P = player.pos;
+  T.t += dt;
+  v.y -= 22 * dt;
+  P.addScaledVector(v, dt);
+  const fx = Math.sin(T.yaw), fz = Math.cos(T.yaw), ax = Math.cos(T.yaw) * T.sgn, az = -Math.sin(T.yaw) * T.sgn;
+  // walls, poles and parked cars: test the feet, middle and head of the lying body
+  let px = 0, pz = 0;
+  for (const s of BODY_PTS) {
+    const d = pushPoint(P.x + ax * s, P.y, P.z + az * s, T);
+    if (Math.abs(d.x) + Math.abs(d.z) > Math.abs(px) + Math.abs(pz)) { px = d.x; pz = d.z; }
+  }
+  if (px || pz) {
+    P.x += px; P.z += pz;
+    const n = Math.hypot(px, pz), nx = px / n, nz = pz / n, vn = v.x * nx + v.z * nz;
+    if (vn < 0) {                         // slammed into it: the speed into the wall is gone, a little bounces back
+      v.x -= nx * vn * 1.25; v.z -= nz * vn * 1.25;
+      T.w *= 0.4;
+      if (-vn > 6) {
+        playerHurt((-vn - 6) * 2.2, P.x - nx, P.z - nz);
+        set_camShake(Math.max(camShake, Math.min(0.6, -vn * 0.04)));
+        for (let i = 0; i < 5; i++) spawnP(P.x + ax * 0.9, P.y + 0.4, P.z + az * 0.9, nx * rr2(0.5, 2), rr2(0.3, 1.2), nz * rr2(0.5, 2), rr2(0.1, 0.2), 0.5, 0xb9a184);
+      }
+    }
+  }
+  const g = Math.max(0, landHeightAt(P.x, P.z, P.y), v.y <= 0 ? vehicleTopAt(P.x + ax * 0.9, P.z + az * 0.9, P.y) : 0);
+  let sp = Math.hypot(v.x, v.z);
+  if (P.y <= g) {
+    P.y = g;
+    if (v.y < -2.5) {                     // a slam: bounce a little, lose speed, kick up dust
+      const imp = -v.y;
+      v.y = imp * (T.slams ? 0.25 : 0.35);
+      v.x *= 0.86; v.z *= 0.86;
+      T.slams++;
+      if (imp > 9) playerHurt((imp - 9) * 2, P.x, P.z);
+      set_camShake(Math.max(camShake, Math.min(0.45, 0.08 + sp * 0.012)));
+      for (let i = 0; i < 5; i++)
+        spawnP(P.x + ax * 0.9 + rr2(-0.5, 0.5), g + 0.12, P.z + az * 0.9 + rr2(-0.5, 0.5), v.x * 0.15 + rr2(-1, 1), rr2(0.3, 1), v.z * 0.15 + rr2(-1, 1), rr2(0.14, 0.28), 0.7, 0xb9a184);
+    } else v.y = 0;
+    T.ground = true;
+    // the road: rolling along your line costs less than skidding sideways along your body
+    const vf = v.x * fx + v.z * fz, vs = v.x * ax + v.z * az;
+    const kf = Math.max(0, Math.abs(vf) - (5 + Math.abs(vf) * 0.1) * dt) * Math.sign(vf);
+    const ks = Math.max(0, Math.abs(vs) - 9 * dt) * Math.sign(vs);
+    v.x = fx * kf + ax * ks; v.z = fz * kf + az * ks;
+    sp = Math.hypot(v.x, v.z);
+    const wT = THREE.MathUtils.clamp(kf / ROLL_R, -14, 14);
+    T.w += (wT - T.w) * Math.min(1, 12 * dt);
+    // dust trail while you're still moving fast
+    if (sp > 4 && Math.random() < dt * sp * 0.6)
+      spawnP(P.x + ax * rr2(0, 1.6), g + 0.1, P.z + az * rr2(0, 1.6), rr2(-0.6, 0.6), rr2(0.2, 0.6), rr2(-0.6, 0.6), rr2(0.12, 0.22), 0.6, 0xb9a184);
+  } else {
+    T.w *= Math.exp(-0.3 * dt);             // spinning through the air
+    if (!T.ground) T.w += (Math.hypot(v.x, v.z) / ROLL_R * 0.35 - T.w) * Math.min(1, 2 * dt);
+  }
+  // nearly stopped: flop onto your back or your front, whichever is closer
+  if (T.ground && sp < 1.3 && T.t > 0.45) {
+    const up = angDiff(T.phi + Math.PI / 2), dn = angDiff(T.phi - Math.PI / 2);
+    const err = Math.abs(up) < Math.abs(dn) ? -up : -dn;
+    T.settle = Math.min(1, T.settle + dt * 2.5);
+    T.w = THREE.MathUtils.clamp(err * 7, -6, 6);
+    if ((Math.abs(err) < 0.04 && sp < 0.6) || T.t > 8) endTumble(Math.abs(up) < Math.abs(dn));
+  } else if (T.t > 8) endTumble(Math.abs(angDiff(T.phi + Math.PI / 2)) < Math.PI / 2);
+  if (player.tumble) T.phi += T.w * dt;
+}
+// hand over to the ordinary lying-down state (then you get up as from any knockdown)
+function endTumble(faceUp) {
+  const T = player.tumble, ax = Math.cos(T.yaw) * T.sgn, az = -Math.sin(T.yaw) * T.sgn;   // head direction
+  player.lieSign = faceUp ? 1 : -1;
+  player.tilt = faceUp ? -Math.PI / 2 : Math.PI / 2;
+  player.heading = faceUp ? Math.atan2(-ax, -az) : Math.atan2(ax, az);
+  player.down = 1.35;                     // lie still a moment, then get up
+  player.dvel.set(0, 0, 0);
+  player.tumble = null;
+}
+// the body during the tumble: a dive out of the door, then arms wrapped round the head while rolling
+export function poseTumble(ch) {
+  const T = player.tumble, r = ch.rig;
+  const dive = Math.min(1, T.t / 0.3), e = dive * dive * (3 - 2 * dive);
+  tumbleQuat(_tq, T.phi, T.yaw, T.sgn);
+  _tq2.setFromEuler(_te.set(0, T.h0, 0, "YXZ"));
+  r.g.quaternion.copy(_tq2).slerp(_tq, e);
+  r.g.position.set(player.pos.x, player.pos.y + tumbleLift(T.phi) * e, player.pos.z);
+  const roll = T.ground ? 1 : Math.min(1, T.t / 0.55), sk = T.settle, fl = Math.sin(T.phi * 1.3) * Math.min(1, Math.abs(T.w) / 10);
+  const mix = (a, b, k) => a + (b - a) * k;
+  // diving (arms out ahead) -> rolling (forearms wrapped round the head, knees up) -> sprawled flat
+  const armX = mix(mix(-2.7, -2.15, roll), -2.4, sk), armZ = mix(0.35, 0.55, roll) * (1 - sk);
+  const foreX = mix(mix(-0.3, -1.9, roll), -0.52, sk);
+  r.armL.rotation.set(armX + fl * 0.15, 0, -armZ); r.armR.rotation.set(armX - fl * 0.15, 0, armZ);
+  r.foreL.rotation.set(foreX, 0, 0); r.foreR.rotation.set(foreX, 0, 0);
+  r.legL.rotation.x = mix(mix(0.25, -0.75 + fl * 0.3, roll), -0.12, sk);
+  r.legR.rotation.x = mix(mix(-0.1, -0.55 - fl * 0.3, roll), 0.08, sk);
+  r.hips.rotation.x = mix(0.25 * roll, 0, sk); r.hips.position.y = 0.94;
+  r.headG.rotation.x = mix(0.45 * roll, 0, sk);
 }
 export function bailOff(v) {
   if (session.mode !== "drive" || car !== v) return;
@@ -195,7 +332,12 @@ export function bailOff(v) {
   player.pos.copy(player.rig.g.position);
   player.pos.y = Math.max(player.pos.y, 0.3);
   v.fallen = true;
-  knockPlayer(v.vel.x * 1.2, v.vel.z * 1.2, v.vel.length());
+  const sp = v.vel.length();
+  if (sp > 5) {   // thrown off at speed: hit the road and roll like a bail from a car
+    playerHurt(Math.max(0, sp - 3) * 2.2, player.pos.x - v.vel.x, player.pos.z - v.vel.z);
+    const c = Math.cos(v.heading), s = Math.sin(v.heading);
+    startTumble(v.vel.x * 0.9, 2 + sp * 0.05, v.vel.z * 0.9, c, -s, v, v.heading);
+  } else knockPlayer(v.vel.x * 1.2, v.vel.z * 1.2, sp);
   v.vel.multiplyScalar(0.6);
   flash("BAILED!", "#ffb08a", 1.2);
 }

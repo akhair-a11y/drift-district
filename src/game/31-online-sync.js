@@ -11,7 +11,7 @@ import { paintTraffic } from "./09-carjack.js";
 import { crashDmg, damageTraffic, damageVehicle, killRider, massRatio, simNow, tintTraffic, trafficFx, vehicleFx } from "./10-damage-explosions.js";
 import { crime } from "./11-wanted.js";
 import { COP_LOOK, buildPolice } from "./12-police.js";
-import { knockPlayer, makeChute } from "./16-onfoot-falls.js";
+import { knockPlayer, makeChute, tumbleLift, tumbleQuat } from "./16-onfoot-falls.js";
 import { WEAPONS, WI, buildWeapon, gunMat, woodMat } from "./18-combat-core.js";
 import { disposeGroup, netEvent, netSend, r2, sendState } from "./23-online.js";
 import { riding, seatWorld } from "./25-passengers.js";
@@ -396,6 +396,13 @@ export function posePeer(p, s, dt, age) {
     if (s.rk === "hook") r.headG.rotation.y = 0.6; else if (s.rk === "body") r.hips.rotation.x += 0.4; else { r.headG.rotation.x = -0.6; r.hips.rotation.x -= 0.25; }
   }
   if (s.sp2) r.hips.rotation.x += 0.2;
+  if (s.tb) {   // rolling along the road after bailing out of something fast
+    const phi = s.tb[0] + s.tb[1] * Math.min(age, 0.25);
+    tumbleQuat(r.g.quaternion, phi, s.tb[2], s.tb[3]);
+    r.g.position.y += tumbleLift(phi);
+    setA(r.armL, r.foreL, [-2.15, 0, -0.55, -1.9]); setA(r.armR, r.foreR, [-2.15, 0, 0.55, -1.9]);
+    r.legL.rotation.x = -0.75; r.legR.rotation.x = -0.55; r.hips.rotation.x = 0.25; r.headG.rotation.x = 0.45;
+  }
   // the weapon in their hand
   if (p.gunIdx !== s.w) {
     p.gunIdx = s.w;

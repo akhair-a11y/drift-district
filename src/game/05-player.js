@@ -288,11 +288,24 @@ export function startEnter(v) {
   if ((v.kind === "ems" || v.kind === "fire") && v.ai && v.ai.active) { v.ai.active = false; crime("jack"); }
   v.fallen = false;   // pick the bike back up
   for (const ch of chars) {
-    ch.veh = v; ch.door = 0;     // driver's door
-    ch.path = buildDoorPath(ch, v, 0);
+    ch.veh = v; ch.door = entryDoor(ch, v);   // the front door on your side; you slide across if it's the passenger's
+    ch.path = buildDoorPath(ch, v, ch.door);
     ch.lean = 0; ch.reach = 0;
     ch.seq = { phase: "walk", t: 0 };
   }
+}
+// which door to get in by: the driver's, or the front passenger door when you're standing on that side
+// (then you slide over behind the wheel). Someone still at the wheel has to be pulled out of the driver's door.
+export function entryDoor(ch, v) {
+  if (!v.doors || v.doors.length < 2 || v.isBike || v.isHeli || (v.victim && v.victim.state === "seated")) return 0;
+  const c = Math.cos(v.heading), s = Math.sin(v.heading);
+  const lx = (ch.pos.x - v.pos.x) * c - (ch.pos.z - v.pos.z) * s;
+  const drv = v.doors[0].side;
+  if ((lx >= 0 ? 1 : -1) === drv) return 0;
+  let best = 0;
+  for (let k = 1; k < v.doors.length; k++)
+    if (v.doors[k].side === -drv && (best === 0 || v.doors[k].hingeZ > v.doors[best].hingeZ)) best = k;
+  return best;
 }
 export function startExit() {
   session.mode = "exit";
@@ -373,7 +386,25 @@ export function updateSeq(ch, dt) {
     ch.rig.g.position.y -= arc * 0.16; // crouch dip mid-entry
     ch.rig.g.quaternion.copy(sq.q0).slerp(seatQ, e);
     ch.seat = e;
-    if (sq.t >= 1) { ch.lean = 0; d.target = 0; sq.phase = "seated"; }
+    if (sq.t >= 1) {
+      ch.lean = 0; d.target = 0;
+      if (ch.door !== 0) { sq.phase = "shift"; sq.t = 0; sq.from = ch.door; }   // came in the passenger side
+      else sq.phase = "seated";
+    }
+  } else if (sq.phase === "shift") {  // slide across the front seats to the wheel
+    sq.t = Math.min(1, sq.t + dt / 0.75);
+    const e = sq.t * sq.t * (3 - 2 * sq.t), arc = Math.sin(Math.PI * e);
+    const a = doorSeat(v, sq.from), b = doorSeat(v, 0);
+    ch.rig.g.position.set(a.x + (b.x - a.x) * e, a.y + (b.y - a.y) * e, a.z + (b.z - a.z) * e);
+    ch.rig.g.quaternion.copy(seatQ);
+    ch.seatRec = Math.max(a.rec + (b.rec - a.rec) * e, Math.max(a.rec, b.rec) * arc);
+    ch.seatLeg = (a.leg ?? 1.5) + ((b.leg ?? 1.5) - (a.leg ?? 1.5)) * e;
+    if (sq.t >= 1) {
+      ch.door = 0; ch.reach = 0;
+      ch.rig.g.position.set(b.x, b.y, b.z); ch.rig.g.quaternion.copy(seatQ);
+      ch.seatRec = b.rec; ch.seatLeg = b.leg ?? 1.5;
+      sq.phase = "seated";
+    }
   } else if (sq.phase === "open2") {  // exiting: push the door open
     ch.reach = Math.min(1, ch.reach + dt * 5);
     if (d.open > 0.82) {

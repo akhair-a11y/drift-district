@@ -57,7 +57,7 @@ export function resetCar() {
     ch.seq = { phase: "idle", t: 0 };
     ch.veh = ownCar;
     ch.vel.set(0, 0, 0);
-    ch.heading = 0; ch.down = 0; ch.tilt = 0;
+    ch.heading = 0; ch.down = 0; ch.tilt = 0; ch.tumble = null; ch.lieSign = 1;
     ch.pos.set(SPAWN.x - 3.2, 0, SPAWN.z - 1);
   });
 }

@@ -11,7 +11,7 @@ import { ATK, BLOCK_L, BLOCK_R, GUARD_L, GUARD_R, _aL, _aR, attackPose, attackTw
 import { nearestTraffic } from "./09-carjack.js";
 import { simNow } from "./10-damage-explosions.js";
 import { overlayT } from "./14-law-loop.js";
-import { poseAir, updateAir } from "./16-onfoot-falls.js";
+import { poseAir, poseTumble, updateAir, updateTumble } from "./16-onfoot-falls.js";
 import { nearStyleRing } from "./17-garage-style.js";
 import { _aimPt, aimPoint, camDist, camYaw, curW, findAuto, freeCam, godOn, isThreat, lookBack, pl } from "./18-combat-core.js";
 import { friendRideNear, riding, updateRide } from "./25-passengers.js";
@@ -27,6 +27,9 @@ export function stepPeople(dt, now) {
   } else if (session.mode === "exit") {
     chars.forEach((ch) => updateSeq(ch, dt));
     if (chars.every((ch) => ch.seq.phase === "idle")) session.mode = "foot";
+  } else if (session.mode === "foot" && player.tumble) {
+    updateTumble(dt);                   // bailed out of something fast: rolling along the road
+    player.animSpeed = 0; player.vel.set(0, 0, 0);
   } else if (session.mode === "foot" && player.down > 0) {
     // knocked flat: slide, lie there, then get back up
     player.down -= dt;
@@ -39,10 +42,10 @@ export function stepPeople(dt, now) {
       player.dvel.x *= Math.exp(-fr * dt); player.dvel.z *= Math.exp(-fr * dt);
     }
     const lying = player.down > 0.8 && player.down < 2.6;
-    player.tilt += ((lying ? -Math.PI / 2 : 0) - player.tilt) * Math.min(1, (lying ? 10 : 5) * dt);
+    player.tilt += ((lying ? -(player.lieSign || 1) * Math.PI / 2 : 0) - player.tilt) * Math.min(1, (lying ? 10 : 5) * dt);
     player.animSpeed = 0; player.vel.set(0, 0, 0);
     pushWorld(player, 0.35);
-    if (player.down <= 0) { player.down = 0; player.tilt = 0; }
+    if (player.down <= 0) { player.down = 0; player.tilt = 0; player.lieSign = 1; }
   } else if (session.mode === "foot" && riding) {
     updateRide(dt);
   } else if (session.mode === "foot" && player.air && overlayT <= 0) {
@@ -146,7 +149,7 @@ export function stepPeople(dt, now) {
   for (const ch of chars) {
     if (!ch.attached) {
       ch.rig.g.position.copy(ch.pos);
-      if (ch.tilt) ch.rig.g.position.y += 0.13 * Math.min(1, -ch.tilt / 1.5);
+      if (ch.tilt) ch.rig.g.position.y += 0.13 * Math.min(1, Math.abs(ch.tilt) / 1.5);
       ch.rig.g.rotation.set(ch.tilt || 0, ch.heading, 0, "YXZ");
     }
     ch.walkT += ch.animSpeed * (ch.animSpeed > 6.5 ? 2.25 : 3.1) * dt;   // sprint: longer strides, not just faster
@@ -157,7 +160,7 @@ export function stepPeople(dt, now) {
     // in a car the seat may be reclined (seat-fit.js) so the head stays under the roof; legs, arms and head keep their angle
     const rec = pose ? 0 : ch.seatRec || 0;
     const pLeg = (pose ? pose.leg : ch.seatLeg ?? 1.5) - rec, pa = (pose ? pose.arm : 0.7) - rec, ph = pose ? pose.hipY : 0.42, pn = pose ? pose.lean : -rec;
-    const sprawl = ch.tilt ? -ch.tilt / 1.57 : 0;
+    const sprawl = ch.tilt ? Math.abs(ch.tilt) / 1.57 : 0;
     ch.rig.legL.rotation.x = sw * amp - pLeg * ch.seat;
     ch.rig.legR.rotation.x = -sw * amp - pLeg * ch.seat;
     ch.rig.armL.rotation.x = -sw * amp * 0.75 - pa * ch.seat - sprawl * 2.4;
@@ -176,6 +179,7 @@ export function stepPeople(dt, now) {
     ch.rig.hips.rotation.y = 0; ch.rig.headG.rotation.y = 0; ch.rig.headG.rotation.z = 0;
     if (ch === player && !ch.attached && !ch.tilt && !player.air) posePlayer(ch);
     if (ch === player && player.air) poseAir(ch);
+    if (ch === player && player.tumble) poseTumble(ch);
   }
   function posePlayer(ch) {
     const r = ch.rig, w = curW();

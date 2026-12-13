@@ -5,7 +5,7 @@ import { isGuest, mount } from "./00-scene.js";
 import { landHeightAt } from "./02-city-build.js";
 import { rainOn, set_rainOn, set_timeFast } from "./03-time-weather.js";
 import { car } from "./04-vehicles.js";
-import { nearestVehicle, session, startEnter, startExit } from "./05-player.js";
+import { nearestVehicle, player, session, startEnter, startExit } from "./05-player.js";
 import { keys, set_blendStart, set_modeIdx, set_startedFlag, startedFlag } from "./06-skids-input.js";
 import { nearestTraffic, startJack } from "./09-carjack.js";
 import { flash, overlayT, reloadGun } from "./14-law-loop.js";
@@ -70,7 +70,8 @@ export function init() {
         if (!e.repeat && session.mode === "foot") { const fr = friendRideNear(); if (fr) { askRide(fr); break; } }
         if (!e.repeat && nearStyleRing()) { openStyle(); break; }
         if (!e.repeat) {
-          if (session.mode === "foot") {
+          if (session.mode === "foot" && player.down > 0) { /* still on the ground: get up first */ }
+          else if (session.mode === "foot") {
             const v = nearestVehicle(2.8);
             const t = v ? null : nearestTraffic(2.6);
             if (v) startEnter(v);
