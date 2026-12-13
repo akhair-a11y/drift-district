@@ -105,6 +105,9 @@ const DEFAULT_CFG = {
   autoAim: false,              // lock onto targets when you fire / swing (off: free aim)
   mouseCam: true,              // click the game to capture the mouse and look around with it
   sens: 1,                     // mouse-look sensitivity
+  aimSens: 0.72,               // while aiming (RMB) / scoped, relative to the look speed
+  carSens: 1,                  // camera speed in vehicles
+  steerSens: 1,                // mouse steering speed
   driveMouse: "camera",        // driving / flying: mouse moves the camera (hold LMB to steer) or steers (hold LMB for camera)
   invertY: false,
   binds: null,                 // custom keys (null = defaults)
@@ -579,8 +582,20 @@ function SettingsMenu({ cfg, setCfg, tab, setTab, api, info, setInfo, onClose, g
               hint={cfg.driveMouse === "camera" ? "Mouse moves the camera; hold LMB to steer with it" : "Mouse steers; hold LMB to look around"}
               opts={[["camera", "CAMERA"], ["vehicle", "VEHICLE"]]} />
             <MToggle c={c} k="invertY" title="Invert mouse Y" dim={!cfg.mouseCam} />
-            <MRow title="Mouse sensitivity" hint={cfg.sens.toFixed(1) + "×"} dim={!cfg.mouseCam}>
-              <input type="range" min={0.3} max={2.5} step={0.1} value={cfg.sens} onChange={(e) => set("sens", +e.target.value)}
+            <MRow title="Mouse sensitivity" hint={"Looking around · " + cfg.sens.toFixed(1) + "×"} dim={!cfg.mouseCam}>
+              <input type="range" min={0.2} max={3} step={0.05} value={cfg.sens} onChange={(e) => set("sens", +e.target.value)}
+                style={{ width: 180, accentColor: "#ff4fd8" }} />
+            </MRow>
+            <MRow title="Aim sensitivity" hint={"While aiming (RMB) or scoped · " + (cfg.aimSens ?? 0.72).toFixed(2) + "×"} dim={!cfg.mouseCam}>
+              <input type="range" min={0.15} max={1.6} step={0.05} value={cfg.aimSens ?? 0.72} onChange={(e) => set("aimSens", +e.target.value)}
+                style={{ width: 180, accentColor: "#ff4fd8" }} />
+            </MRow>
+            <MRow title="Vehicle camera sensitivity" hint={(cfg.carSens ?? 1).toFixed(2) + "×"} dim={!cfg.mouseCam}>
+              <input type="range" min={0.2} max={2.5} step={0.05} value={cfg.carSens ?? 1} onChange={(e) => set("carSens", +e.target.value)}
+                style={{ width: 180, accentColor: "#ff4fd8" }} />
+            </MRow>
+            <MRow title="Mouse steering sensitivity" hint={"Hold LMB + mouse to steer · " + (cfg.steerSens ?? 1).toFixed(2) + "×"} dim={!cfg.mouseCam}>
+              <input type="range" min={0.2} max={2.5} step={0.05} value={cfg.steerSens ?? 1} onChange={(e) => set("steerSens", +e.target.value)}
                 style={{ width: 180, accentColor: "#ff4fd8" }} />
             </MRow>
             <div style={head}>CAMERA</div>
@@ -4831,6 +4846,7 @@ export default function DriftDistrict() {
     // GTA-style camera: V cycles distance / first person, hold C to look back, LMB steers with the mouse,
     // sniper scope zooms with the wheel, F2 free camera
     let adsWas = false, adsSince = 0;
+    const _orb = new THREE.Vector3();
     let camDist = 1, lookBack = false, lookBackWas = false, mouseSteer = 0, mousePitchIn = 0, lastSteerT = -9, scoped = false, scopeFov = 22;
     const freeCam = { on: false, pos: new THREE.Vector3(), yaw: 0, pitch: 0, fov: 60, keys: {} };
     const _fcD = new THREE.Vector3();
@@ -8744,13 +8760,13 @@ export default function DriftDistrict() {
         if (!cfgRef.current.mouseCam || menuOpenRef.current) return;
         const C = cfgRef.current, inv = C.invertY ? -1 : 1;
         const aiming = session.mode === "foot" && mouse.r && !curW().melee;
-        const k = 0.0023 * C.sens * (scoped ? scopeFov / 55 : aiming ? 0.72 : 1);
+        const k = 0.0023 * C.sens * (scoped ? (scopeFov / 55) * (C.aimSens ?? 0.72) / 0.72 : aiming ? (C.aimSens ?? 0.72) : session.mode === "drive" ? (C.carSens ?? 1) : 1);
         if (freeCam.on) {
           freeCam.yaw -= e.movementX * k; freeCam.pitch = THREE.MathUtils.clamp(freeCam.pitch + e.movementY * k * inv, -1.5, 1.5);
           return;
         }
         if (session.mode === "drive" && !mouse.r && ((C.driveMouse === "vehicle") !== !!mouse.l)) {   // mouse steering
-          mouseSteer = THREE.MathUtils.clamp(mouseSteer + e.movementX * k * 1.6, -1, 1);
+          mouseSteer = THREE.MathUtils.clamp(mouseSteer + e.movementX * k * 1.6 * (C.steerSens ?? 1), -1, 1);
           if (car.isHeli) mousePitchIn = THREE.MathUtils.clamp(mousePitchIn + e.movementY * k * 1.4 * inv, -1, 1);
           lastSteerT = performance.now() / 1000;
           return;
@@ -8758,7 +8774,7 @@ export default function DriftDistrict() {
         if (session.mode === "foot") camYaw -= e.movementX * k;
         else carCamOff -= e.movementX * k;
         const fp = camDist === 3 || scoped || aiming;
-        camPitch = THREE.MathUtils.clamp(camPitch + e.movementY * k * 0.8 * inv, fp ? -1.2 : -0.4, fp ? 1.2 : 0.85);
+        camPitch = THREE.MathUtils.clamp(camPitch + e.movementY * k * 0.8 * inv, fp ? -1.35 : -1.0, fp ? 1.35 : 1.3);
         lastMouseLook = performance.now() / 1000;
         return;
       }
@@ -9519,8 +9535,14 @@ export default function DriftDistrict() {
       adsWas = adsOn;
       if (ml && modeIdx === 0 && session.mode !== "garage" && !scoped && !adsOn) {   // mouse pitch: raise / lower the camera around you
         const dist = (onFoot ? 4.2 : car.spec.camD) * [0.68, 1, 1.42][Math.min(2, camDist)];
-        dPos.y += camPitch * dist * 0.9;
-        dLook.y += camPitch < 0 ? -camPitch * 5 : -camPitch * 0.6;
+        const pc = camPitch, piv = fpos.y + (onFoot ? 1.5 : car.spec.camH * 0.55);
+        _orb.set(dPos.x - fpos.x, 0, dPos.z - fpos.z);
+        const hl = _orb.length() || dist; _orb.multiplyScalar(1 / hl);
+        const base = Math.atan2(dPos.y - piv, hl), R = Math.hypot(hl, dPos.y - piv);
+        const an = THREE.MathUtils.clamp(base + pc, -0.45, 1.4), D = Math.max(R, dist * 0.85);
+        dPos.set(fpos.x + _orb.x * D * Math.cos(an), piv + D * Math.sin(an), fpos.z + _orb.z * D * Math.cos(an));
+        if (dPos.y < fpos.y + 0.35) dPos.y = fpos.y + 0.35;   // looking up: the camera sits low, near the ground
+        dLook.set(fpos.x - _orb.x * 3, piv - 0.1 + (pc < 0 ? -pc * 9 : -pc * 1.2), fpos.z - _orb.z * 3);
         posK = Math.max(posK, onFoot ? 11 : 6.5); lookK = Math.max(lookK, 16);
       }
       if (session.mode === "garage") {   // showroom turntable while you shop
@@ -9743,7 +9765,7 @@ export default function DriftDistrict() {
             _scr.set(pl.lock.pos.x, pl.lock.pos.y + 1.15, pl.lock.pos.z).project(camera);
             cx = (_scr.x * 0.5 + 0.5) * mount.clientWidth; cy = (-_scr.y * 0.5 + 0.5) * mount.clientHeight; show = gunUp;
           }
-          ch.style.display = show && !scoped && !raceCam && (!(session.mode === "drive" && car.racing) || mouse.r) ? "block" : "none";
+          ch.style.display = show && !scoped && !raceCam ? "block" : "none";
           ch.style.transform = `translate(${cx - 18}px, ${cy - 18}px) scale(${1 + pl.recoil * 0.8})`;
           ch.style.borderColor = pl.lock ? "#ff5a4a" : "rgba(255,255,255,0.85)";
           if (hitRef.current) { hitRef.current.style.opacity = pl.hitMark > 0 ? "1" : "0"; }
