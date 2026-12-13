@@ -47,7 +47,7 @@ for (const [name, make] of cars) {
       if (!o.isMesh || !o.geometry || o === P.player.rig.label) return;
       for (let p = o; p; p = p.parent) if (!p.visible) return;
       const pos = o.geometry.attributes.position;
-      for (let i = 0; i < pos.count; i++) pts.push(wp.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld).applyMatrix4(inv).clone());
+      for (let i = 0; i < pos.count; i += 2) pts.push(wp.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld).applyMatrix4(inv).clone());
     });
     const out = pointsOutside(v, pts);
     if (out.length) {

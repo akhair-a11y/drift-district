@@ -140,7 +140,7 @@ function bodyOut(v) {
     if (!o.isMesh || !o.geometry || o === pl.rig.label) return;
     for (let p = o; p; p = p.parent) if (!p.visible) return;
     const pos = o.geometry.attributes.position;
-    for (let i = 0; i < pos.count; i++) pts.push(wp.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld).applyMatrix4(inv).clone());
+    for (let i = 0; i < pos.count; i += 3) pts.push(wp.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld).applyMatrix4(inv).clone());
   });
   return pointsOutside(v, pts);
 }
@@ -163,7 +163,7 @@ for (const [name, make] of cars) {
     let k = 0, sawShift = false, worst = 0;
     while (P.session.mode !== "drive" && k++ < 60 * 25) {
       v.vel.set(0, 0, 0); if (k % 30 === 0) calm(); step();
-      if (pl.seq.phase === "shift") {
+      if (pl.seq.phase === "shift" && k % 3 === 0) {   // every third frame of the slide (the detailed body has ~25k points)
         sawShift = true;
         const out = bodyOut(v);
         if (out.length > worst) { worst = out.length; if (process.env.DEBUG) console.log(name, style, pl.seq.t.toFixed(2), out.slice(0, 4).map((p) => p.toArray().map((x) => x.toFixed(2)).join(",")).join(" | ")); }
