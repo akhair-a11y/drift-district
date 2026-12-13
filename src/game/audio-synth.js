@@ -59,12 +59,12 @@ function burst(A, out, t, { kind = "white", type = "lowpass", f = 2000, f2 = nul
   return s;
 }
 // a sine/triangle "thump" that drops in pitch (kicks, body hits, explosions)
-function thump(A, out, t, { f = 120, f2 = 45, peak = 1, len = 0.25, drop = 0.06, type = "sine" }) {
+function thump(A, out, t, { f = 120, f2 = 45, peak = 1, len = 0.25, drop = 0.06, type = "sine", atk = 0.002 }) {
   const o = A.ctx.createOscillator(), g = gainN(A);
   o.type = type;
   o.frequency.setValueAtTime(f, t);
   o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t + drop);
-  env(g, t, peak, len);
+  env(g, t, peak, len, atk);
   o.connect(g); g.connect(out);
   o.start(t); o.stop(t + len * 1.6 + 0.05);
   return o;
@@ -152,10 +152,13 @@ export function swing(A, out, t, heavy = false) {
   return 0.35;
 }
 export function footstep(A, out, t, run = false, wet = 0) {
-  const pk = run ? 0.42 : 0.26;
-  burst(A, out, t, { type: "bandpass", f: rnd(900, 1500), q: 1.2, peak: pk, len: 0.045 });
-  thump(A, out, t, { f: 90, f2: 50, peak: pk * 0.8, len: 0.05 });
-  if (wet > 0.2) burst(A, out, t + 0.01, { type: "highpass", f: 2500, peak: pk * 0.6 * wet, len: 0.09 });
+  // a soft sole on pavement: a low, rounded heel thud and a muffled scuff with a gentle attack
+  // (the old version was a short bright click, which sounded like sticks)
+  const pk = run ? 0.24 : 0.15;
+  thump(A, out, t, { f: rnd(100, 125), f2: 55, peak: pk, len: 0.08, drop: 0.05, atk: 0.006 });
+  burst(A, out, t + 0.004, { kind: "pink", type: "lowpass", f: rnd(520, 720), q: 0.5, peak: pk * 0.55, len: run ? 0.07 : 0.06, atk: 0.008 });
+  burst(A, out, t + 0.03, { kind: "pink", type: "bandpass", f: rnd(300, 420), q: 0.8, peak: pk * 0.25, len: 0.05, atk: 0.01 });
+  if (wet > 0.2) burst(A, out, t + 0.012, { kind: "pink", type: "bandpass", f: 1600, q: 0.9, peak: pk * 0.5 * wet, len: 0.1, atk: 0.01 });
   return 0.2;
 }
 // ---------- vehicles (one-shots) ----------

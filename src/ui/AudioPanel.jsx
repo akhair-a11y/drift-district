@@ -21,7 +21,7 @@ export function AudioPanel({ cfg, setCfg, head }) {
     {slider("volMaster", "Master", "", 0.8)}
     {slider("volMusic", "Music", "Radio and chase music", 0.6)}
     {slider("volSfx", "Effects", "Guns, explosions, crashes, fights, footsteps", 0.9)}
-    {slider("volVeh", "Vehicles", "Engines, tyres, sirens, helicopters", 0.85)}
+    {slider("volVeh", "Vehicles", "Engines, tyres, sirens, helicopters", 0.3)}
     {slider("volEnv", "Ambience", "Rain, wind, passing traffic", 0.75)}
     {slider("volUi", "Interface", "Menus, map, wanted alerts", 0.7)}
     <MRow title="Test sound" hint={info.ready ? "Plays a short chime at the current volume" : "Sound starts after your first click or key press"}>

@@ -27,15 +27,19 @@ export const DEFAULT_CFG = {
   invertY: false,
   binds: null,                 // custom keys (null = defaults)
   // audio (Settings > Audio): volumes 0..1, music mode always | vehicle | off, radio station index
-  volMaster: 0.8, volMusic: 0.6, volSfx: 0.9, volVeh: 0.85, volEnv: 0.75, volUi: 0.7,
+  volMaster: 0.8, volMusic: 0.6, volSfx: 0.9, volVeh: 0.3, volEnv: 0.75, volUi: 0.7,
   musicMode: "always", station: 0, radioOff: false, radioHud: true, chaseMusic: true, bgMute: true,
-  ver: 3,
+  ver: 4,
 };
 // bring settings saved by an older version up to date (called on load, before they're merged over DEFAULT_CFG)
 export function migrateCfg(sv) {
   if (!sv.ver || sv.ver < 2) { sv.autoAim = false; sv.ver = 2; }   // new default: free aim
   if (sv.ver < 3) {   // stage 18.2 put DRIFT FM, DISTRICT BEATS and OVERDRIVE RADIO first: keep the station you had
     sv.station = [0, 3, 4, 1, 5, 6][sv.station | 0] ?? 0; sv.ver = 3;
+  }
+  if (sv.ver < 4) {   // vehicle sound now starts at 30%: a save still on the old default (85%) moves to it, a changed one is kept
+    if (sv.volVeh == null || Math.abs(sv.volVeh - 0.85) < 0.001) sv.volVeh = 0.3;
+    sv.ver = 4;
   }
   return sv;
 }

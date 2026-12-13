@@ -114,8 +114,12 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+### Dec 13, 2026 (sound mix: engine bass, vehicle volume, footsteps)
+- Last good `main` before this: `210349a` (18.2 radio and this went live in one push).
+- **Engines have more bass** (every class): a low-shelf boost and a clean sine on the firing note for your engine, a low-shelf boost for passing cars. **Vehicle sound starts at 30%**; old saves on the old 85% default move to it, chosen volumes are kept (cfg `ver` 4). **Footsteps are soft**: a low heel thud and muffled scuffs instead of a bright click. Gate: `check:mix`. Details: `docs/handoff/stage-18.md`.
+
 ### Dec 13, 2026 (stage 18.2: radio)
-- Last good `main` before this: `6dcc29d`.
+- Last good `main` before this: `210349a`.
 - Stations are now **DRIFT FM** (synthwave, was NEON AVENUE FM), **DISTRICT BEATS** (hip-hop instrumentals, was BLOCK 808) and the new **OVERDRIVE RADIO** (rock: new `rock` composer with distorted power-chord guitars, chugs, a guitar lead, picked bass and crashes in `audio-music.js`), then the four others. Saved station indexes move to the new order (`migrateCfg` in `config.js`, cfg `ver` 3).
 - **N** goes past the last station to **RADIO OFF** and round again (SHIFT+N backwards); a RADIO OFF tile in Settings → Audio; chase music still plays with the radio off. New HUD label `ui/RadioHud.jsx` (station and song while driving; Settings → Camera & HUD → Radio on HUD). Music stays local (never sent online).
 - `check:radio` (`scripts/check-radio.mjs`). Details: `docs/handoff/stage-18.md`.

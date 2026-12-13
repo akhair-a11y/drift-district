@@ -35,6 +35,7 @@ jobs:
       - run: npm run check:audio
       - run: npm run check:sounds
       - run: npm run check:radio
+      - run: npm run check:mix
       - run: npm run check:chase
       - run: npm run check:look
       - run: npm run check:wrestle

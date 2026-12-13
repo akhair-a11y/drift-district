@@ -80,12 +80,14 @@ function build() {
   // a soft intake rush that rises with the revs, then a gentle low-pass that opens with throttle
   // and a body resonance that gives each engine type its character. No distortion stage.
   {
-    const out = gain(0, B.veh), body = c.createBiquadFilter(); body.type = "peaking"; body.frequency.value = 300; body.Q.value = 1.1; body.gain.value = 4; body.connect(out);
+    const out = gain(0, B.veh), bass = filter("lowshelf", 190, 0, out); bass.gain.value = 8;   // more low end (Dec 13)
+    const body = c.createBiquadFilter(); body.type = "peaking"; body.frequency.value = 300; body.Q.value = 1.1; body.gain.value = 4; body.connect(bass);
     const lp = filter("lowpass", 900, 0.6, body), mix = gain(1, lp);
     const a = oscN("sine", 40, gain(0.75, mix)), b = oscN("sine", 40, gain(0.3, mix));
+    const sub = oscN("sine", 40, gain(0.28, mix));   // a clean sine on the firing note under the engine tone
     a.setPeriodicWave(A.waves.car); b.setPeriodicWave(A.waves.car);
     const hissBp = filter("bandpass", 800, 0.8), hiss = gain(0.03, out); hissBp.connect(hiss); loopNoise("pink", hissBp);
-    V.engine = { out, lp, body, a, b, hissBp, hiss, cls: "car", gear: 1, rpm: 0.1, shiftT: 0, on: 0, f: 40, cut: 0 };
+    V.engine = { out, lp, body, bass, sub, a, b, hissBp, hiss, cls: "car", gear: 1, rpm: 0.1, shiftT: 0, on: 0, f: 40, cut: 0 };
   }
   // tyres: squeal (resonant noise) + scrub
   {
@@ -116,7 +118,8 @@ function build() {
     return { pn, out, o1, o2, v: null, ph: Math.random() * 4 };
   });
   V.ai = [0, 1].map(() => {
-    const pn = panner(B.veh), out = gain(0, pn), lp = filter("lowpass", 700, 0.6, out);
+    const pn = panner(B.veh), out = gain(0, pn), bass = filter("lowshelf", 190, 0, out); bass.gain.value = 6;
+    const lp = filter("lowpass", 700, 0.6, bass);
     const o1 = oscN("sine", 40, gain(0.8, lp)); o1.setPeriodicWave(A.waves.car);
     return { pn, out, lp, o1, cls: "car", v: null };
   });
@@ -139,7 +142,7 @@ function applyVolumes(now) {
   set(B.master.gain, cv(vol("volMaster", 0.8)), 0.03);
   set(B.music.gain, cv(vol("volMusic", 0.6)) * 0.9 * (music ? music.duck : 1), 0.12);
   set(B.sfx.gain, cv(vol("volSfx", 0.9)), 0.03);
-  set(B.veh.gain, cv(vol("volVeh", 0.85)), 0.03);
+  set(B.veh.gain, cv(vol("volVeh", 0.3)), 0.03);
   set(B.env.gain, cv(vol("volEnv", 0.75)), 0.03);
   set(B.ui.gain, cv(vol("volUi", 0.7)), 0.03);
 }
@@ -348,7 +351,7 @@ function updateEngine(dt) {
   const load = (thr ? 1 : 0.2) * (1 - 0.7 * V.cut);
   V.f = f;
   // the waveform runs at half the firing frequency (so the half-order burble fits in)
-  set(V.a.frequency, f / 2, 0.03); set(V.b.frequency, (f / 2) * 1.0035, 0.03);
+  set(V.a.frequency, f / 2, 0.03); set(V.b.frequency, (f / 2) * 1.0035, 0.03); set(V.sub.frequency, f, 0.03);
   set(V.hissBp.frequency, 500 + f * 4, 0.06); set(V.hiss.gain, P.nz * (0.4 + load + boost) * (0.5 + r), 0.08);
   set(V.lp.frequency, P.c0 + (P.c1 - P.c0) * (0.35 * r + 0.45 * load * r) + 1200 * boost, 0.06);
   set(V.out.gain, V.on * (0.12 + 0.1 * load + 0.08 * r) * (kind === "diesel" ? 1.1 : 1), 0.06);

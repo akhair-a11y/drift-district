@@ -54,7 +54,7 @@ guard("stations", () => {
     if (!MU.STATIONS[sv.station] || MU.STATIONS[sv.station].id !== oldOrder[i]) fail(`saved station ${i} (${oldOrder[i]}) became ${MU.STATIONS[sv.station] && MU.STATIONS[sv.station].id}`);
   }
   if (migrateCfg({ ver: 3, station: 2 }).station !== 2) fail("a station saved in the new order was moved again");
-  if (DEFAULT_CFG.ver !== 3) fail("DEFAULT_CFG.ver isn't 3");
+  if (!(DEFAULT_CFG.ver >= 3)) fail("DEFAULT_CFG.ver is below 3");
   const ids = new Set(MU.STATIONS.map((s) => s.id)), names = new Set(MU.STATIONS.map((s) => s.name));
   if (ids.size !== MU.STATIONS.length || names.size !== MU.STATIONS.length) fail("two stations share an id or a name");
   // the rock station: distorted guitars (a wave shaper per guitar note) and a picked bass, in every song

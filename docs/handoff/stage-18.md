@@ -6,6 +6,7 @@ Owner's doc items 10 to 13, done in four parts, each on its own branch, each mer
 | --- | --- | --- |
 | 18.1 | Sound gaps (item 10) | live (see below) |
 | 18.2 | Radio: Drift FM, District Beats, Overdrive Radio (item 11) | live (see below) |
+| mix | Engine bass, vehicle sound 30% by default, softer footsteps (his ask, Dec 13) | live (see below) |
 | 18.3 | HUD redesign (item 12) | next |
 | 18.4 | GPS to named places (item 13) | not started |
 
@@ -61,3 +62,14 @@ Listen for (can't be heard in the cloud sessions): horn tone per car, honk volum
 Test: `npm run check:radio`: station names, order and genres, guitars in every rock song, the N cycle with RADIO OFF,
 chase music with the radio off, Settings turning it back on, music volume levels, saved stations keeping their
 station after the reorder, nothing radio-related in the online code.
+## Sound mix fixes (his ask after 18.2)
+- Engines have more bass, every class: your engine goes through a low-shelf boost (+8 dB at 190 Hz) and has a
+  clean sine on the firing note under the engine tone (`voices.engine.bass`, `.sub` in `37-audio.js`); passing cars
+  get +6 dB. Same smooth tone otherwise, no distortion.
+- Vehicle sound starts at 30% (`DEFAULT_CFG.volVeh` 0.3, cfg `ver` 4). An old save still on the old default (85%)
+  moves to 30%; a volume someone chose is kept (`migrateCfg` in `config.js`).
+- Footsteps are soft (`footstep` in `audio-synth.js`): a low heel thud with a gentle attack and two muffled scuffs,
+  about half as loud; the old bright 900-1500 Hz click is gone. `thump` takes an optional `atk`.
+
+Test: `npm run check:mix` (`scripts/check-mix.mjs`).
+
