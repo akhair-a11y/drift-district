@@ -157,7 +157,9 @@ export function carShape(key, d) {
   const chrome = mergeGeos([sculpt(mergeGeos(chromeParts), form), ...(beltParts.length ? [sculpt(mergeGeos(beltParts), gform)] : [])]);
   creaseNormals(chrome, 40);
   creaseNormals(body); if (glass) creaseNormals(glass);
-  if (glass && !d.oneBox) [roof, glass] = splitFaces(glass, (n, c) => n.y > 0.62 && c.y > yr - 0.16);
+  // the roof is the flat top between the windscreen's top edge and the rear window's top edge. (Going by height
+  // and normal alone also painted the top of a steeply raked windscreen, like the Ayan GT's: a tilted painted panel.)
+  if (glass && !d.oneBox) [roof, glass] = splitFaces(glass, (n, c) => n.y > 0.62 && c.y > yr - 0.16 && c.z < zf - rake + 0.02 && c.z > zr + rear - 0.02);
   // number plates (front and back)
   const plate = mergeGeos([new THREE.PlaneGeometry(0.52, 0.12).translate(0, yS + 0.17, Lo + 0.016), new THREE.PlaneGeometry(0.52, 0.12).rotateY(Math.PI).translate(0, yS + 0.24, -Lo - 0.016)]);
   { const uv = []; for (let q = 0; q < 2; q++) uv.push(0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1, 1); plate.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); }
@@ -169,7 +171,42 @@ export function carShape(key, d) {
   const glow = colorMerge(glowParts);
   // soft contact shadow under the car
   const blob = new THREE.PlaneGeometry(W + 0.7, b[2] + 0.8).rotateX(-Math.PI / 2).translate(0, 0.045, 0);
-  return (C[key] = { body, glass, roof, trim, chrome, plate, blob, glow, yS, yb, yr, zf, zr, wz, ar, wr, W, L: Lo, lampY: S.lampY, rake, rear, gw, form, oneBox: !!d.oneBox, cabin: d.oneBox ? null : cabinGeo(S) });
+  // interior liner: the body is a solid extrusion, so under the glasshouse its top is a flat painted deck at the
+  // belt line (yb + 0.165 with the bevel). Seen through the tinted glass it read as a body-coloured panel filling the
+  // windows. A thin dark liner over that deck, inside the glass, makes the cabin read as a dark interior.
+  let liner = null;
+  if (!d.oneBox) {
+    const yl = yb + 0.165, k = (yl - (yb + 0.07)) / (yr - yb - 0.072);
+    const lf = zf + 0.16 - k * (0.16 + rake) + 0.06, lr = zr - 0.1 + k * (rear + 0.1) - 0.06;   // where the glass meets the deck
+    // a grid laid on the deck (heights found by dropping rays on the body), 8 mm above it. Each point is kept inside
+    // the glasshouse (tested against the glass itself): near the windscreen and rear window, where the deck curves up
+    // into the bonnet or boot, it drops under the glass line (and under the paint), and at the sides it follows the
+    // windows as they lean in, so none of the liner ever shows outside the glass.
+    const deck = new THREE.Mesh(body), shell = new THREE.Mesh(mergeGeos([glass, roof]), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+    const ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0), up = new THREE.Vector3(0, 1, 0), o = new THREE.Vector3();
+    const inside = (x, y, z) => { ray.set(o.set(x, y + 0.005, z), up); return ray.intersectObject(shell, false).length % 2 === 1; };
+    const NX = 8, NZ = 22, grid = [];
+    for (let r = 0; r <= NZ; r++) {
+      const z = lr + ((lf - lr) * r) / NZ, row = [];
+      for (let c = 0; c <= NX; c++) {
+        const u = (c / NX) * 2 - 1;
+        let x = u * (gw / 2) * gform(yl), y = yl;
+        ray.set(o.set(x * 0.98, yr + 0.5, z), down); const h = ray.intersectObject(deck, false)[0];
+        if (h) y = h.point.y + 0.008;
+        for (let k = 0; k < 8 && !inside(x, y, z); k++) x *= 0.985;                    // pull in from the side glass
+        for (let k = 0; k < 12 && !inside(x, y, z); k++) y = Math.max(yb, y - 0.012);  // duck under the glass line
+        row.push([x, y, z]);
+      }
+      grid.push(row);
+    }
+    const pos = [];
+    for (let r = 0; r < NZ; r++) for (let c = 0; c < NX; c++) {
+      const a = grid[r][c], b = grid[r][c + 1], cc = grid[r + 1][c + 1], dd = grid[r + 1][c];
+      pos.push(...a, ...cc, ...b, ...a, ...dd, ...cc);
+    }
+    liner = new THREE.BufferGeometry(); liner.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); liner.computeVertexNormals();
+  }
+  return (C[key] = { body, glass, roof, trim, chrome, plate, blob, glow, liner, yS, yb, yr, zf, zr, wz, ar, wr, W, L: Lo, lampY: S.lampY, rake, rear, gw, form, oneBox: !!d.oneBox, cabin: d.oneBox ? null : mergeGeos([cabinGeo(S), liner]) });
 }
 export function newVehicle(kind, spec, col) {
   const v = {
@@ -202,6 +239,13 @@ export function vBox(v, w, h, d, mat, x, y, z, dent) {
   m.castShadow = true;
   v.body.add(m);
   if (dent) v.dents.push({ mesh: m, geo: g, orig: g.attributes.position.array.slice() });
+  if (mat === glassMat && !v.isBike) {
+    // a flat window box sits on (or around) a solid painted cab, so through the see-through glass you saw the paint:
+    // the window read as a tinted, painted-over panel. A dark backing just inside the glass makes it read as a window.
+    const bg = new THREE.BoxGeometry(Math.max(0.01, w - 0.01), Math.max(0.01, h - 0.008), Math.max(0.01, d - 0.01));
+    v.geoms.push(bg);
+    const bk = new THREE.Mesh(bg, cabinMat); bk.position.set(x, y, z); bk.userData.noFit = true; v.body.add(bk);
+  }
   return m;
 }
 export function addDoor(v, side, hingeZ, len, h, y, decal) {
@@ -230,6 +274,21 @@ export function addDoor(v, side, hingeZ, len, h, y, decal) {
     const card = new THREE.Mesh(cg, cabinMat);
     card.userData.noFit = true;
     pivot.add(card);
+  }
+  if (!v.form) {   // boxy cab: where the door crosses the side window band, give it a window (dark backing + glass) so the
+    // painted door panel doesn't show through the glass as a painted-over window
+    for (const c of v.body.children) {
+      const P = c.material === glassMat && c.geometry.parameters;
+      if (!P || P.width / 2 < v.halfW - 0.15) continue;
+      const y0 = Math.max(y - h / 2, c.position.y - P.height / 2) + 0.02, y1 = Math.min(y + h / 2, c.position.y + P.height / 2) - 0.02;
+      const z0 = Math.max(hingeZ - len, c.position.z - P.depth / 2) + 0.05, z1 = Math.min(hingeZ, c.position.z + P.depth / 2) - 0.05;
+      if (y1 - y0 < 0.08 || z1 - z0 < 0.1) continue;
+      const wy = (y0 + y1) / 2 - y, wz = (z0 + z1) / 2 - hingeZ;
+      const bk = new THREE.Mesh(new THREE.BoxGeometry(0.008, y1 - y0, z1 - z0), cabinMat); bk.position.set(side * 0.029, wy, wz); bk.userData.noFit = true;
+      const gl = new THREE.Mesh(new THREE.BoxGeometry(0.008, y1 - y0, z1 - z0), glassMat); gl.position.set(side * 0.038, wy, wz); gl.userData.noFit = true; gl.renderOrder = 2;
+      v.geoms.push(bk.geometry, gl.geometry);
+      pivot.add(bk, gl);
+    }
   }
   const handle = new THREE.Mesh(handleGeo, darkTrim);
   handle.position.set(side * (0.045 + (v.form ? v.halfW * (v.form(y + h * 0.28, hingeZ - len * 0.84) - 1) : 0)), h * 0.28, -len * 0.84);
@@ -616,7 +675,7 @@ export function init() {
   trafficReady = false;
   tyreGeoV = null;
   TYPE_NAMES = { sedan: "Sedan", suv: "SUV", truck: "Box Truck", taxi: "Taxi", super: "Supercar", van: "Van", bus: "City Bus", bike: "Motorcycle" };
-  shapeGlassMat = new THREE.MeshStandardMaterial({ color: 0x16202b, metalness: 0.5, roughness: 0.04, envMapIntensity: 1.5, transparent: true, opacity: 0.72, depthWrite: false });   // smoky tint you can see the cabin through
+  shapeGlassMat = new THREE.MeshStandardMaterial({ color: 0x0f151d, metalness: 0.6, roughness: 0.04, envMapIntensity: 1.5, transparent: true, opacity: 0.8, depthWrite: false });   // smoky tint you can see the cabin through
   // lamp lenses: rounded, bevelled shapes instead of flat slabs
   const lens = (w, h, r) => { const sh = new THREE.Shape(), x = w / 2, y = h / 2; sh.moveTo(-x + r, -y); sh.lineTo(x - r, -y); sh.quadraticCurveTo(x, -y, x, -y + r); sh.lineTo(x, y - r); sh.quadraticCurveTo(x, y, x - r, y); sh.lineTo(-x + r, y); sh.quadraticCurveTo(-x, y, -x, y - r); sh.lineTo(-x, -y + r); sh.quadraticCurveTo(-x, -y, -x + r, -y); return new THREE.ExtrudeGeometry(sh, { depth: 0.02, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.01, bevelSegments: 2, curveSegments: 4 }).translate(0, 0, -0.02); };
   // headlamp signature: a running-light strip along the top of the lamp and two projector lenses under it

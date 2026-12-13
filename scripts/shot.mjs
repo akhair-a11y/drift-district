@@ -222,8 +222,13 @@ for (const name of names) {
     cabin: [new THREE.Vector3(size.x * 0.55 + 0.9, bb.max.y + 0.35, -0.6), new THREE.Vector3(0, bb.max.y - 0.45, 0.3)],
   };
   const imgs = [];
+  if (process.env.VIEW) {   // VIEW=ex,ey,ez,ax,ay,az: one picture from that eye toward that point (car-local metres)
+    const q = process.env.VIEW.split(",").map(Number);
+    for (const k of Object.keys(views)) delete views[k];
+    views.custom = [new THREE.Vector3(q[0], q[1], q[2]), new THREE.Vector3(q[3], q[4], q[5])];
+  }
   for (const [vn, [eye, at]] of Object.entries(views)) imgs.push(render(tris, eye, at, null, { W: 480, H: 300, ...(vn === "wheel" ? { fov: 40 } : vn === "cabin" ? { fov: 60 } : {}) }));
-  imgs.push(render(tris, new THREE.Vector3(0, cy + 0.2, D * 0.9), new THREE.Vector3(0, cy, 0), null, { W: 480, H: 300 }));
+  if (!process.env.VIEW) imgs.push(render(tris, new THREE.Vector3(0, cy + 0.2, D * 0.9), new THREE.Vector3(0, cy, 0), null, { W: 480, H: 300 }));
   sheet(imgs, 3, `${OUT}/${name}${night ? "-night" : ""}.png`);
   console.log(`${name}: ${tris.length} triangles -> ${OUT}/${name}${night ? "-night" : ""}.png`);
 }

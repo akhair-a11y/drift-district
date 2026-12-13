@@ -106,6 +106,12 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+### Dec 13, 2026 (window fix: no painted-over windscreens)
+- Last good `main` before this: `4d638e8`.
+- **Cause**: two things made windows look painted. (1) `carShape` split the painted roof off the glasshouse by height and normal only, so a steeply raked windscreen (the Ayan GT's) had its top third painted: a tilted body-coloured panel. The roof is now only the flat top between the windscreen's and rear window's top edges. (2) Stage 12 part 1 made the tint see-through, and under the glass the body is a solid extrusion whose top is a flat painted deck at the belt line, so the cabin read as paint.
+- **Fix**: `shp.liner`, a dark grid laid 8 mm over that deck and kept inside the glass (tested with rays against the glass itself), added to the `cabin` mesh (drivable) and to the traffic `trim` instanced mesh; darker tint (`shapeGlassMat`, `tWinMatS`, opacity 0.8). Boxy vehicles (truck, bus, ambulance, fire truck): `vBox` with `glassMat` adds a dark backing just inside the glass box, and `addDoor` gives a door a window (backing + glass) where it crosses a side window band.
+- `npm run check:glass` (also in `deploy.yml`): rays from six views through every window of every vehicle; fails if paint sits over glass, if the look through a window lands on a body-coloured panel inside, if the liner shows outside the glass, or if any windscreen triangle is painted as roof. `scripts/shot.mjs` takes `VIEW=ex,ey,ez,ax,ay,az` for one picture from any angle.
+
 ### Dec 13, 2026 (follow-up: cheat at 0 stars)
 - **With the cheat on, wanted only goes up, from 0 too** (`crime` in `11-wanted.js`, `updateLaw` in `14-law-loop.js`): at 0 stars an unseen crime used to wait for a witness, who called it in only 70% of the time a few seconds later, while the heat cooled off, so with the cheat on the stars looked frozen. Now, with the cheat on, every crime (not a plain crash) is charged at once, the first one earns a star straight away, and the heat never cools, so stars only ever go up. Dying or getting busted still resets them. `check:law` now starts at 0 with the cheat on (each kind of crime raises a star, a steady run of crimes climbs to 4 stars and never drops) and fails on the old code.
 

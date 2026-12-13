@@ -5,7 +5,7 @@ import { N, ROAD, WALL, _wc, circlePush, nearColliders, roadPos, unitBox } from 
 import { lightState } from "./02-city-build.js";
 import { lightsOn, wet } from "./03-time-weather.js";
 import { heavyTrafficGeos } from "./heavy-detail.js";
-import { TRUCK_CAB, blobMat, car, carShape, chromeMat2, coneGeo, lampGlowMat, plateMat, rimGeo, tyreLathe, vehicles } from "./04-vehicles.js";
+import { TRUCK_CAB, blobMat, car, carShape, chromeMat2, coneGeo, lampGlowMat, mergeGeos, plateMat, rimGeo, tyreLathe, vehicles } from "./04-vehicles.js";
 import { player, session, spawnP } from "./05-player.js";
 import { camState } from "./06-skids-input.js";
 import { peds } from "./08-peds.js";
@@ -462,7 +462,7 @@ export function init() {
   HELMETS = [0xe8e8e8, 0xd81b1b, 0x1a1a1a, 0xffc400, 0x2a7bd4, 0x7cff3a];
   TRAFFIC = 24;
   traffic = [];
-  tWinMatS = new THREE.MeshStandardMaterial({ color: 0x16202b, metalness: 0.5, roughness: 0.04, transparent: true, opacity: 0.72, depthWrite: false, envMapIntensity: 1.5 });
+  tWinMatS = new THREE.MeshStandardMaterial({ color: 0x0f151d, metalness: 0.6, roughness: 0.04, transparent: true, opacity: 0.8, depthWrite: false, envMapIntensity: 1.5 });
   tGlassMatV = new THREE.MeshStandardMaterial({ color: 0x10151f, metalness: 0.85, roughness: 0.12, envMapIntensity: 1.1 });
   tBody = new THREE.InstancedMesh(unitBox, new THREE.MeshStandardMaterial({
     color: 0xffffff, metalness: 0.6, roughness: 0.3, envMapIntensity: 0.9,
@@ -497,7 +497,7 @@ export function init() {
     const shp = carShape(key, { ...ty, wz: ty.wz ?? ty.body[2] / 2 - 0.85, oneBox: key === "van", rails: key === "suv", twinPipe: key === "super", rake: key === "super" ? 2.0 : key === "suv" ? 0.9 : key === "van" ? 0.5 : 1.25, rear: key === "suv" ? 0.25 : key === "super" ? 1.3 : 0.8 });
     ty.shape = shp;
     const mk = (geo, mat, colored) => { if (!geo) return null; const m = new THREE.InstancedMesh(geo, mat, TRAFFIC); m.frustumCulled = false; m.castShadow = true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); if (colored) m.setColorAt(0, _wc.setHex(0xffffff)); scene.add(m); return m; };
-    TSHAPE[key] = { body: mk(shp.body, tPaintMat, true), roof: mk(shp.roof, tPaintMat, true), glass: mk(shp.glass, key === "van" ? tGlassMatV : tWinMatS, false), trim: mk(shp.trim, tTrimMat, false),
+    TSHAPE[key] = { body: mk(shp.body, tPaintMat, true), roof: mk(shp.roof, tPaintMat, true), glass: mk(shp.glass, key === "van" ? tGlassMatV : tWinMatS, false), trim: mk(shp.liner ? mergeGeos([shp.trim, shp.liner]) : shp.trim, tTrimMat, false),
       chrome: mk(shp.chrome, chromeMat2, false), plate: mk(shp.plate, plateMat, false), blob: mk(shp.blob, blobMat, false), glow: mk(shp.glow, lampGlowMat, false) };
     if (TSHAPE[key].glow) TSHAPE[key].glow.castShadow = false;
     TSHAPE[key].blob.castShadow = false; TSHAPE[key].plate.castShadow = false; TSHAPE[key].blob.renderOrder = 1;
