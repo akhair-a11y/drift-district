@@ -1,6 +1,7 @@
 // Wanted level and the cheat (headless, real game code):
 //  with the cheat on, stars never fade or clear: not out of sight, not over time, not at the respray;
 //  dying or getting busted still resets them; with the cheat off, losing the police clears them as normal.
+//  Cheat on at 0 stars: crimes still raise the stars (the first one earns a star at once) and they only go up.
 // Exit code 1 on any failure.   npm run check:law
 import { bootGame } from "./headless.mjs";
 
@@ -23,6 +24,29 @@ if (W.law.stars !== 5) fail(`five stars faded with the cheat on (${W.law.stars})
 // dying / busted resets
 L.respawnPlayer();
 if (W.law.stars !== 0) fail(`respawn didn't reset the stars (${W.law.stars})`);
+// cheat on from 0 stars: crimes raise them, step by step, and they never drop
+C.set_god(true);
+far();
+for (const k of ["shots", "hitped", "jack"]) {
+  L.respawnPlayer(); run(0.5); far(); W.law.cd = {};
+  if (W.law.stars !== 0) fail(`stars weren't 0 after a respawn (${W.law.stars})`);
+  W.crime(k);
+  run(0.2);
+  if (W.law.stars < 1) fail(`cheat on at 0 stars: a "${k}" crime didn't raise the wanted level`);
+}
+L.respawnPlayer(); run(0.5); far(); W.law.cd = {};
+let low = 0, seq = [];
+for (let i = 0; i < 30; i++) {
+  if (i % 2 === 0) W.crime(i % 4 === 0 ? "shots" : "hitped");
+  const before = W.law.stars;
+  run(3.1);   // past the per-crime cooldown
+  if (W.law.stars < before) low++;
+  seq.push(W.law.stars);
+}
+console.log(`cheat on from 0, a crime every 6 s: ${seq.join(" ")}`);
+if (low) fail("stars went down with the cheat on");
+if (seq[seq.length - 1] < 4) fail(`cheat on: steady crimes from 0 only reached ${seq[seq.length - 1]} stars in 90 s`);
+L.respawnPlayer();
 // cheat off: losing the police clears them
 C.set_god(false);
 far(); W.law.stars = 2; W.law.heat = W.STAR_HEAT[2]; W.law.lastSeen = t;

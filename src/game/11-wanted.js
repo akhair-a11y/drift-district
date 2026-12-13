@@ -6,6 +6,7 @@ import { peds } from "./08-peds.js";
 import { simNow } from "./10-damage-explosions.js";
 import { flash, overlayT } from "./14-law-loop.js";
 import { race } from "./26-race-core.js";
+import { godOn } from "./18-combat-core.js";
 
 // state owned by this file
 export let law, HEAT, STAR_HEAT, STAR_COPS, DISPATCH_DELAY, REPORT_CHANCE, PURSUIT;
@@ -44,7 +45,10 @@ export function crime(kind, seenByCop) {
   let h = HEAT[kind] || 20;
   if (kind === "shots" && watched) h *= 2.5;                 // firing in front of the police
   if (kind === "ramcop" && watched) h *= 1.5;
-  if (watched || law.stars > 0) addHeat(h);
+  // cheat on, the game gets harder: every crime is charged at once (no witness roll, no delay) and the first one
+  // already earns a star; stars only ever go up (updateLaw keeps the heat from cooling)
+  if (godOn() && kind !== "crash") { addHeat(h); if (law.stars === 0) addStars(1); }
+  else if (watched || law.stars > 0) addHeat(h);
   else if (kind !== "crash") law.reports.push({ t: simNow + rr2(4, 8), h });   // a witness may call it in a few seconds later
 }
 // line of sight: does the segment cross any building-sized collider?

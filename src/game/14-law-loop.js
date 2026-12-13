@@ -68,7 +68,7 @@ export function updateLaw(dt) {
   // with the cheat on, the game gets harder: once you're wanted the stars never fade or clear (dying or getting busted still resets them)
   const god = godOn();
   // heat cools off; while wanted it can't drop below your current stars (lose the cops to clear them)
-  law.heat = Math.max(STAR_HEAT[law.stars], law.heat - dt * (law.stars ? 2 : 1.5));
+  if (!god) law.heat = Math.max(STAR_HEAT[law.stars], law.heat - dt * (law.stars ? 2 : 1.5));   // (cheat on: it never cools)
   // keep the right number of units on you
   const units = vehicles.filter((v) => v.kind === "police" && v.ai && v.ai.active && !v.ai.deployed && !v.wreck);
   law.spawnT -= dt;
