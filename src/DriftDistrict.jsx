@@ -7377,8 +7377,11 @@ export default function DriftDistrict() {
         if (best < 0) for (let i = 0; i < P.N; i += 4) { const dx = x - P.px[i], dz = z - P.pz[i], d = dx * dx + dz * dz; if (d < bd) { bd = d; best = i; } }
       }
       const i = best, rx = P.tz[i], rz = -P.tx[i];
-      const lat = (x - P.px[i]) * rx + (z - P.pz[i]) * rz, along = (x - P.px[i]) * P.tx[i] + (z - P.pz[i]) * P.tz[i];
-      return { i, lat, along, d: Math.sqrt(bd), rx, rz, P };
+      let lat = (x - P.px[i]) * rx + (z - P.pz[i]) * rz;
+      const along = (x - P.px[i]) * P.tx[i] + (z - P.pz[i]) * P.tz[i], d = Math.sqrt(bd);
+      // nowhere near abeam of that sample (a far-away bit of another road): it's not "inside" it
+      if (Math.abs(along) > 8 && !(!P.closed && (i === 0 || i === P.N - 1))) lat = Math.sign(lat || 1) * Math.max(Math.abs(lat), d);
+      return { i, lat, along, d, rx, rz, P };
     }
     const pathY = (P, i, lat) => P.E[i] + lat * P.B[i];
     function buildTrack() {
@@ -7416,7 +7419,7 @@ export default function DriftDistrict() {
       TRK.tunnel = [tc - 24, tc + 24];
       TRK.tunnelC = [M.px[tc], M.pz[tc]];
       // elevation: a big hill through the north sweepers, a dip into the hairpin, two sharp crests after the tunnel, an arched bridge
-      const bumps = [[nearMain(172, 230), 9, 26], [nearMain(330, 312), 5, 18], [nearMain(280, -345), 3.6, 5], [nearMain(270, -400), 3.2, 4.5], [Math.round((bmin + bmax) / 2), 2.5, 14], [nearMain(250, 30), 3, 14]];
+      const bumps = [[nearMain(172, 230), 9, 26], [nearMain(330, 312), 5, 18], [nearMain(280, -345), 3.2, 8], [nearMain(270, -400), 2.8, 8], [Math.round((bmin + bmax) / 2), 2.5, 14], [nearMain(250, 30), 3, 14]];
       for (let i = 0; i < M.N; i++) {
         let e = 0;
         for (const [c, h, w] of bumps) { let di = i - c; if (di > M.N / 2) di -= M.N; if (di < -M.N / 2) di += M.N; e += h * Math.exp(-(di * di) / (2 * w * w)); }
@@ -7430,7 +7433,12 @@ export default function DriftDistrict() {
         raw[i] = THREE.MathUtils.clamp(turn * 0.16, -0.11, 0.11);
       }
       for (let i = 0; i < M.N; i++) { let s = 0; for (let k = -8; k <= 8; k++) s += raw[(i + k + M.N) % M.N]; M.B[i] = s / 17; }
-      for (let i = 0; i < M.N; i++) if (i < 40 || i > M.N - 50 || inRange(i, TRK.bridge) || inRange(i, TRK.tunnel)) M.B[i] *= 0.2;
+      {   // flatter camber on the start straight, bridge and tunnel — faded in and out, never a step
+        const flat = (i) => (i < 40 || i > M.N - 50 || inRange(i, TRK.bridge) || inRange(i, TRK.tunnel) ? 0.2 : 1);
+        const mk = new Float32Array(M.N);
+        for (let i = 0; i < M.N; i++) { let sm = 0; for (let k = -14; k <= 14; k++) sm += flat((i + k + M.N) % M.N); mk[i] = sm / 29; }
+        for (let i = 0; i < M.N; i++) M.B[i] *= mk[i];
+      }
       /* --- shortcuts --- */
       for (const [name, s0, via, s1, half, kind] of BRANCH_DEFS) {
         const iS = nearMain(...s0), iM = nearMain(...s1);
@@ -7464,6 +7472,17 @@ export default function DriftDistrict() {
             }
             P.lip = g0; P.land = g1;
           }
+        }
+        // where the shortcut still overlaps the main road it must BE the main road (same height and camber),
+        // easing into its own profile only once the two have separated — no hidden bumps on either road
+        for (let k = 0; k < P.N; k++) {
+          const q = nearestOn(M, P.px[k], P.pz[k]);
+          const o = Math.abs(q.lat) - (M.bar + P.bar);
+          const w = o <= 0 ? 0 : o >= 28 ? 1 : (o / 28) * (o / 28) * (3 - 2 * (o / 28));
+          if (w >= 1) continue;
+          const gM = M.E[q.i] + q.lat * M.B[q.i];
+          P.E[k] = gM + (P.E[k] - gM) * w;
+          P.B[k] = M.B[q.i] + (P.B[k] - M.B[q.i]) * w;
         }
         TRK.paths.push(P);
       }
@@ -7537,6 +7556,11 @@ export default function DriftDistrict() {
       const railMat = new THREE.MeshStandardMaterial({ color: 0xb9c0c8, metalness: 0.85, roughness: 0.3, side: THREE.DoubleSide });
       const kickMat = new THREE.MeshStandardMaterial({ map: (() => { const t = checkerTex(4, "#f2c12e", "#151515"); t.repeat.set(3, 1); return t; })(), roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -4 });
       for (const P of TRK.paths) if (P.kicks) for (const [a, b2] of P.kicks) ribbon(P, -P.half, P.half, 0.07, 0.07, 1.2, kickMat, a, b2);
+      for (const P of TRK.paths) if (P.kind === "jump" && P.lip) {   // the river lip gets the same hazard paint + a warning board
+        ribbon(P, -P.half, P.half, 0.07, 0.07, 1.2, kickMat, P.lip - 9, P.lip - 1);
+        const sp = textSprite(["JUMP", "140+ km/h"], 9, 2.4, "#f2c12e");
+        at(P, P.lip - 4, 0, 7.5, V); sp.position.copy(V); G.add(sp);
+      }
       for (const P of TRK.paths) {
         const H = P.half, B = P.bar, dirt = P.kind === "dirt";
         const paint = dirt ? (i) => (Math.floor(P.s[i] / 6) % 2 ? cY : cK) : P === M ? (i) => (Math.floor(P.s[i] / 8) % 2 ? cA : cB) : (i) => (Math.floor(P.s[i] / 6) % 2 ? cY : cK);
