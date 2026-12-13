@@ -10,7 +10,7 @@ He asked for it to go live in parts. Restore point before any city work: `main` 
 ## Parts
 1. **Buildings in every district: live** (commit `a6adafe`, restore point before it `103bf2e`).
 2. **Plaza, landmarks, park paths, map labels: live** (commit `809f11c`).
-3. **Street details and stop lines: merged to main as `ac84581`, deploying.** If its deploy failed, see "Next steps".
+3. **Street details and stop lines: live** (commit `ac84581`). Stage 11 is finished.
 Each part went live alone: branch, `checks.yml`, rebase on `main`, fast-forward `main` to that part's commit.
 
 ## How the city code works
@@ -40,13 +40,9 @@ Each part went live alone: branch, `checks.yml`, rebase on `main`, fast-forward 
   856k to 891k triangles. With all three parts: 371 to 671 calls, about 970k to 1050k triangles, same step time.
 
 ## Next steps for a fresh session
-1. Check the Actions page: if the deploy of `ac84581` failed on `check:cops` or `check:chase`, re-run the failed job
-   (known random failures). Any other failure: `git fetch origin && git checkout stage-11-city && git rebase origin/main`,
-   `npm install`, fix, `npm run check:all`, push, then fast-forward `main`.
-2. Once part 3 is live: mark item 11 `[x]` with the commit in the roadmap (`/mnt/project-files/drift-district/roadmap.md`
-   if you have it), add the changelog entries for parts 2 and 3 in `ARCHITECTURE.md`, delete this file's stale lines.
-3. Not part of stage 11 (future tasks): stage 12 (vehicle pass 2) and the doc's sound, vehicle, character, and
-   money/jobs sections.
+- Stage 11 is done. Not part of it (future tasks): stage 12 (vehicle pass 2) and the improvement doc's sound, vehicle,
+  character, and money/jobs sections. To change the city, edit `city-designs.js` / `city-districts.js`, then run
+  `npm run check:city` and `npm run perf:city` before the full `npm run check:all`.
 
 ## Not done on purpose
 - No road marking for parking bays (the curb cars are placed randomly, bays would not line up).
