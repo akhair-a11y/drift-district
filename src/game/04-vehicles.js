@@ -5,13 +5,14 @@ import { BLOCK, addCollider, bcen } from "./01-city-layout.js";
 import { poolTex } from "./03-time-weather.js";
 import { TTYPES } from "./07-traffic.js";
 import { buildHeliModel, dressHeliDoor } from "./heli-model.js";
+import { bodyDetails, bodyForm, cabinGeo, creaseNormals, densify, glassForm, sculpt } from "./car-detail.js";
 
 // state owned by this file
 export let darkTrim, glassMat, boxMat, reflectList, signMat, headLampMat, tyreMat, hubMat;
 export let vWheelGeo, vHubGeo, plateTex, plateMat, chromeMat2, blobTex, blobMat, tyreLathe;
 export let rimGeo, handleGeo, headGeoV, tailGeoV, TRUCK_CAB, decCan, dctx, decTex;
 export let decMat, decGeo, HANDLING, vehicles, trafficReady, tyreGeoV, TYPE_NAMES, shapeGlassMat;
-export let slimHeadGeo, slimTailGeo, SHAPED, chromeMat, coneGeo, coneMat, headRig, ownCar;
+export let cabinMat, slimHeadGeo, slimTailGeo, SHAPED, chromeMat, coneGeo, coneMat, headRig, ownCar;
 export let car, HELIPADS;
 // setters for other files
 export function set_trafficReady(v) { return (trafficReady = v); }
@@ -76,43 +77,53 @@ export function carShape(key, d) {
     pts = [[-L + 0.06, yS, true], ...arch(-wz), ...arch(wz), [L - 0.06, yS], [L + 0.01, yS + 0.12], [L + 0.02, yb - 0.14], [L - 0.14, yb - 0.02], [L - 0.62, yb + 0.04],
       [zf + 0.1, yb + 0.08], [zr - 0.05, yb + 0.08], [-L + 0.36, yb + 0.05], [-L + 0.04, yb - 0.04], [-L - 0.01, yb - 0.14], [-L + 0.01, yS + 0.1]];
   }
-  const body = extrudeSide(pts, W, bev, 0.16);
+  const body = extrudeSide(densify(pts), W, bev, 0.16);
+  const gw = d.oneBox ? W - 0.2 : u[0];
+  const S = { yS, yb, yr, zf, zr, wz, ar, wr, W, L: L + bev, lampY: (yS + 0.12 + yb - 0.14) / 2, rake, rear, gw, oneBox: !!d.oneBox };
+  const form = bodyForm(S), gform = glassForm(S, d.lean ?? 0.11);
+  sculpt(body, form);
   let glass = null, roof = null;
   if (!d.oneBox) {
-    const gw = u[0];
     glass = extrudeSide([[zf + 0.16, yb + 0.07], [zf - rake, yr - 0.05], [zr + rear, yr - 0.05], [zr - 0.1, yb + 0.07]], gw, 0.06, 0.12);
     roof = extrudeSide([[zf - rake + 0.06, yr - 0.05], [zr + rear - 0.04, yr - 0.05], [zr + rear + 0.04, yr - 0.002], [zf - rake + 0.02, yr - 0.002]], gw + 0.03, 0.035, 0.05);
+    sculpt(glass, gform); sculpt(roof, gform);
   } else {
     glass = extrudeSide([[zf + 0.06, yb + 0.12], [zf - rake + 0.04, yr - 0.14], [zf - rake - 0.02, yr - 0.14], [zf + 0.0, yb + 0.12]], W - 0.2, 0.03);
+    sculpt(glass, form);
   }
   const bx = (w, h, dd, x, y, z) => new THREE.BoxGeometry(w, h, dd).translate(x, y, z);
   const Lo = L + bev;
+  const det = bodyDetails(S, d);
   const trimParts = [
     bx(W * 0.98, 0.11, 0.12, 0, yS + 0.02, Lo - 0.03),              // front splitter / bumper lip
-    bx(W * 0.46, 0.12, 0.04, 0, (yS + yb) / 2 - 0.02, Lo + 0.012),  // grille
     bx(W * 0.98, 0.11, 0.12, 0, yS + 0.02, -Lo + 0.03),             // rear bumper / diffuser
+    ...det.trim,
   ];
   for (const sx of [-1, 1]) {
     trimParts.push(bx(0.05, 0.09, Math.max(0.2, 2 * (wz - ar) - 0.1), sx * (W / 2 + 0.008), yS - bev + 0.04, 0));   // side skirts
-    if (!d.noMirror) trimParts.push(bx(0.2, 0.11, 0.12, sx * (W / 2 + 0.09), yb + 0.14, zf - 0.04), bx(0.1, 0.04, 0.05, sx * (W / 2 + 0.02), yb + 0.12, zf - 0.04));   // mirrors on stalks
   }
   // floor pan under the cabin, between the wheel arches (keeps a low-seated driver inside the car)
   trimParts.push(bx(W - 0.34, yS - bev - 0.12 + 0.04, Math.max(0.3, 2 * (wz - ar) - 0.16), 0, (yS - bev + 0.04 + 0.12) / 2, 0));
   // wheel tubs: the arch is only cut where the tyres are; inboard of them it's closed (feet stay in the footwell)
   for (const cz of [-wz, wz]) trimParts.push(bx(W - 0.48, wr + ar - (yS - bev) + 0.02, 2 * ar, 0, (wr + ar + yS - bev) / 2, cz));
-  if (d.rails) for (const sx of [-1, 1]) trimParts.push(bx(0.05, 0.05, Math.abs(zf - rake - (zr + rear)) * 0.9, sx * (u[0] / 2 - 0.12), yr + 0.04, (zf - rake + zr + rear) / 2));
-  const trim = mergeGeos(trimParts);
-  // brightwork: belt-line strips, grille surround, exhaust tips
-  const chromeParts = [bx(W * 0.48, 0.02, 0.05, 0, (yS + yb) / 2 + 0.05, Lo + 0.014), bx(W * 0.48, 0.02, 0.05, 0, (yS + yb) / 2 - 0.09, Lo + 0.014)];
-  if (!d.oneBox) for (const sx of [-1, 1]) chromeParts.push(bx(0.02, 0.025, Math.abs(zf - zr) + 0.2, sx * (u[0] / 2 + 0.005), yb + 0.08, (zf + zr) / 2));
+  const upperParts = [...det.upper];
+  if (d.rails) for (const sx of [-1, 1]) upperParts.push(bx(0.05, 0.05, Math.abs(zf - rake - (zr + rear)) * 0.9, sx * (u[0] / 2 - 0.12), yr + 0.04, (zf - rake + zr + rear) / 2));
+  const trim = mergeGeos([sculpt(mergeGeos(trimParts), form), sculpt(mergeGeos(upperParts.length ? upperParts : [bx(0.001, 0.001, 0.001, 0, yb, 0)]), d.oneBox ? form : gform)]);
+  creaseNormals(trim, 40);
+  // brightwork: belt-line strips, grille surround, exhaust tips, handles, reflectors, fog lights
+  const chromeParts = [...det.chrome];
   for (const sx of d.twinPipe ? [-0.35, 0.35] : [-0.45]) chromeParts.push(new THREE.CylinderGeometry(0.045, 0.05, 0.16, 12).rotateX(Math.PI / 2).translate(sx, yS + 0.0, -Lo - 0.02));
-  const chrome = mergeGeos(chromeParts);
+  const beltParts = [];
+  if (!d.oneBox) for (const sx of [-1, 1]) beltParts.push(bx(0.02, 0.025, Math.abs(zf - zr) + 0.2, sx * (u[0] / 2 + 0.005), yb + 0.08, (zf + zr) / 2));
+  const chrome = mergeGeos([sculpt(mergeGeos(chromeParts), form), ...(beltParts.length ? [sculpt(mergeGeos(beltParts), gform)] : [])]);
+  creaseNormals(chrome, 40);
+  creaseNormals(body); if (glass) creaseNormals(glass); if (roof) creaseNormals(roof);
   // number plates (front and back)
   const plate = mergeGeos([new THREE.PlaneGeometry(0.52, 0.12).translate(0, yS + 0.17, Lo + 0.016), new THREE.PlaneGeometry(0.52, 0.12).rotateY(Math.PI).translate(0, yS + 0.24, -Lo - 0.016)]);
   { const uv = []; for (let q = 0; q < 2; q++) uv.push(0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1, 1); plate.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); }
   // soft contact shadow under the car
   const blob = new THREE.PlaneGeometry(W + 0.7, b[2] + 0.8).rotateX(-Math.PI / 2).translate(0, 0.045, 0);
-  return (C[key] = { body, glass, roof, trim, chrome, plate, blob, yS, yb, zf, zr, wz, ar, W, L: Lo, lampY: (yS + 0.12 + yb - 0.14) / 2 });
+  return (C[key] = { body, glass, roof, trim, chrome, plate, blob, yS, yb, yr, zf, zr, wz, ar, wr, W, L: Lo, lampY: S.lampY, rake, rear, gw, form, oneBox: !!d.oneBox, cabin: d.oneBox ? null : cabinGeo(S) });
 }
 export function newVehicle(kind, spec, col) {
   const v = {
@@ -150,14 +161,19 @@ export function vBox(v, w, h, d, mat, x, y, z, dent) {
 export function addDoor(v, side, hingeZ, len, h, y, decal) {
   const pivot = new THREE.Group();
   pivot.position.set(side * (v.halfW + 0.01), y, hingeZ);
-  const g = new THREE.BoxGeometry(0.05, h, len);
+  const g = v.form ? new THREE.BoxGeometry(0.05, h, len, 1, 6, 5) : new THREE.BoxGeometry(0.05, h, len);
+  if (v.form) {   // shaped car: the door panel follows the body's curves (bulge, tuck, plan taper)
+    const p = g.attributes.position.array;
+    for (let i = 0; i < p.length; i += 3) p[i] += side * v.halfW * (v.form(y + p[i + 1], hingeZ - len / 2 + p[i + 2]) - 1);
+    g.computeVertexNormals();
+  }
   v.geoms.push(g);
   const panel = new THREE.Mesh(g, v.paint);
   panel.position.set(0, 0, -len / 2);
   panel.castShadow = true;
   pivot.add(panel);
   const handle = new THREE.Mesh(handleGeo, darkTrim);
-  handle.position.set(side * 0.045, h * 0.28, -len * 0.84);
+  handle.position.set(side * (0.045 + (v.form ? v.halfW * (v.form(y + h * 0.28, hingeZ - len * 0.84) - 1) : 0)), h * 0.28, -len * 0.84);
   pivot.add(handle);
   if (decal) {
     const d = new THREE.Mesh(decGeo, decMat);
@@ -290,6 +306,10 @@ export function shapedBody(v, shp) {
   v.body.add(new THREE.Mesh(shp.chrome, chromeMat2), new THREE.Mesh(shp.plate, plateMat));
   const bl = new THREE.Mesh(shp.blob, blobMat); bl.renderOrder = 1; v.group.add(bl); v.blob = bl;
   v.shaped = true;
+  v.form = shp.form;
+  if (shp.cabin) {   // dashboard and console you can see through the glass (visual only, not part of the seat fit)
+    const cb = new THREE.Mesh(shp.cabin, cabinMat); cb.userData.noFit = true; v.body.add(cb);
+  }
 }
 export function buildBike(v) {
   v.isBike = true; v.seatX = 0;
@@ -496,7 +516,10 @@ export function init() {
   tyreGeoV = null;
   TYPE_NAMES = { sedan: "Sedan", suv: "SUV", truck: "Box Truck", taxi: "Taxi", super: "Supercar", van: "Van", bus: "City Bus", bike: "Motorcycle" };
   shapeGlassMat = new THREE.MeshStandardMaterial({ color: 0x0a111d, metalness: 0.9, roughness: 0.05, envMapIntensity: 1.4, transparent: true, opacity: 0.86, depthWrite: false });
-  slimHeadGeo = new THREE.BoxGeometry(0.42, 0.08, 0.04), slimTailGeo = new THREE.BoxGeometry(0.46, 0.08, 0.04);
+  // lamp lenses: rounded, bevelled shapes instead of flat slabs
+  const lens = (w, h, r) => { const sh = new THREE.Shape(), x = w / 2, y = h / 2; sh.moveTo(-x + r, -y); sh.lineTo(x - r, -y); sh.quadraticCurveTo(x, -y, x, -y + r); sh.lineTo(x, y - r); sh.quadraticCurveTo(x, y, x - r, y); sh.lineTo(-x + r, y); sh.quadraticCurveTo(-x, y, -x, y - r); sh.lineTo(-x, -y + r); sh.quadraticCurveTo(-x, -y, -x + r, -y); return new THREE.ExtrudeGeometry(sh, { depth: 0.02, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.01, bevelSegments: 2, curveSegments: 4 }).translate(0, 0, -0.02); };
+  slimHeadGeo = lens(0.42, 0.09, 0.035), slimTailGeo = lens(0.46, 0.09, 0.03);
+  cabinMat = new THREE.MeshStandardMaterial({ color: 0x1b1d22, roughness: 0.75, metalness: 0.1 });
   SHAPED = { sedan: "sedan", taxi: "sedan", suv: "suv", super: "super", van: "van" };
   // motorcycle: frame, tank, seat, forks, bars — wheels ride on the leaning body
   chromeMat = new THREE.MeshStandardMaterial({ color: 0xd8dce4, metalness: 1, roughness: 0.18 });

@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { camera, isGuest, remoteVehs, scene, sun } from "./00-scene.js";
 import { _wc } from "./01-city-layout.js";
+import { reshade } from "./car-detail.js";
 import { lightDir } from "./03-time-weather.js";
 import { car, vehicles } from "./04-vehicles.js";
 import { player, session, spawnP } from "./05-player.js";
@@ -48,7 +49,7 @@ export function dentVehicle(v, lx, lz, amount) {
       pos.setXYZ(i, nx, ny, nz);
       touched = true;
     }
-    if (touched) { pos.needsUpdate = true; dm.geo.computeVertexNormals(); }
+    if (touched) { pos.needsUpdate = true; reshade(dm.geo); }
   }
 }
 export function damageVehicle(v, amount, wx, wz, byPlayer) {
@@ -79,7 +80,7 @@ export function repairVehicle(v, newCol) {
   for (const dm of v.dents) {
     dm.geo.attributes.position.array.set(dm.orig);
     dm.geo.attributes.position.needsUpdate = true;
-    dm.geo.computeVertexNormals();
+    reshade(dm.geo);
   }
   v.lamps.forEach((m) => { m.visible = true; });
   v.doors.forEach((d) => { d.loose = false; d.target = 0; });

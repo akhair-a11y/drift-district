@@ -1,0 +1,21 @@
+name: Checks
+
+# test branches: run every game check and the build on any branch except main, without deploying.
+# Work goes on a branch first, and is merged to main (which deploys) only once this passes.
+on:
+  push:
+    branches-ignore: [main]
+  workflow_dispatch:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm install --no-audit --no-fund
+      - run: npm run check:all
+      - run: npm run build

@@ -3,7 +3,7 @@ import { isGuest, net } from "./00-scene.js";
 import { _wc } from "./01-city-layout.js";
 import { attachHeadlights, buildFromTraffic, car, disposeVehicle, ownCar, set_car, set_trafficReady, vehicles } from "./04-vehicles.js";
 import { boxDist, player, session, startEnter } from "./05-player.js";
-import { TSHAPE, TTYPES, focusPos, inView, tBody, tCab, tDHd, tDrv, tHelm, tRoof, tUp, traffic } from "./07-traffic.js";
+import { SHAPE_COL, TTYPES, focusPos, inView, tBody, tCab, tDHd, tDrv, tHelm, tRoof, tUp, traffic } from "./07-traffic.js";
 import { peds, setPedLook } from "./08-peds.js";
 import { damageTraffic, dumpBody, tintTraffic } from "./10-damage-explosions.js";
 import { crime } from "./11-wanted.js";
@@ -14,13 +14,8 @@ import { netEvent } from "./23-online.js";
    twin, its driver (a real pedestrian from the crowd) is seated
    inside, brakes, and gets hauled out when you open the door.
    ===================================================================== */
-export function shapeColor(t, c) {
-  for (const key in TSHAPE) for (const part of ["body", "roof"]) {
-    const m = TSHAPE[key][part];
-    if (!m) continue;
-    m.setColorAt(t.idx, c);
-    if (m.instanceColor) m.instanceColor.needsUpdate = true;
-  }
+export function shapeColor(t, c) {   // renderTraffic copies it onto the packed shaped-body instance each frame
+  (SHAPE_COL[t.idx] ||= c.clone()).copy(c);
 }
 export function paintTraffic(t) {
   tBody.setColorAt(t.idx, _wc.setHex(t.col));

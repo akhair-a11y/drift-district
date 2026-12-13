@@ -19,6 +19,8 @@ import { guestTraffic, netAnchors } from "./31-online-sync.js";
 export let DIRV, DIRH, LANE, STOPD, inGrid, laneX, laneZ, TCOLS;
 export let TTYPES, JACKETS, HELMETS, TRAFFIC, traffic, tWinMatS, tGlassMatV, tBody;
 export let tUp, tWheelGeo, tWheel, tHead, tTail, tSign, tCab, tBeam;
+const WHITE_COL = new THREE.Color(0xffffff);
+export const SHAPE_N = {}, SHAPE_COL = [];   // per-frame instance count per shape; each traffic slot's paint
 export let SEE_THRU, tPaintMat, tTrimMat, TSHAPE, TPARTS, shapeKey, tRim, tWin;
 export let tRoof, tDrv, tDHd, tGlass, tHelm, focusPos, spawnAnchors, camFwd;
 export let rr2, _hit, _tm, _tl, _tq, _tq2, _te, _tp;
@@ -311,14 +313,15 @@ export function tPart(mesh, idx, x, y, z, rx, ry, sx, sy, sz) {
   mesh.setMatrixAt(idx, _tl.premultiply(_tm));
 }
 export function renderTraffic(dt) {
+  for (const key in TSHAPE) SHAPE_N[key] = 0;
   for (const t of traffic) {
     const k = t.idx;
     if (t.mode === "off") {
       _tm.makeScale(0, 0, 0);
       for (const [m, n] of [[tBody, 1], [tUp, 1], [tSign, 1], [tCab, 1], [tBeam, 1], [tHelm, 1], [tGlass, 3], [tWheel, 4], [tRim, 4], [tHead, 2], [tTail, 2], [tWin, 1], [tRoof, 1], [tDrv, 1], [tDHd, 1]])
         for (let q = 0; q < n; q++) m.setMatrixAt(k * n + q, _tm);
-      for (const key in TSHAPE) for (const part of TPARTS) if (TSHAPE[key][part]) TSHAPE[key][part].setMatrixAt(k, _tm);
-      continue;
+      continue;   // shaped bodies are packed per frame below, so a parked-off slot simply isn't written
+
     }
     const ty = t.type, b = ty.body, u = ty.up;
     // body lean into turns (bikes really lean) / braking dive for weight
@@ -330,9 +333,10 @@ export function renderTraffic(dt) {
     _tq.setFromEuler(_te.set(t.brake && t.speed > 1 ? 0.025 : 0, t.heading, t.tilt, "YXZ"));
     _tm.compose(_tp, _tq, ONE);
     const sk = shapeKey(ty);
-    for (const key in TSHAPE) for (const part of TPARTS) {
-      const m = TSHAPE[key][part];
-      if (m) tPart(m, k, 0, key === sk ? 0 : -9, 0, 0, 0, key === sk ? 1 : 0, key === sk ? 1 : 0, key === sk ? 1 : 0);
+    if (sk) {   // packed: each shape draws only the cars that use it (instance j), not all TRAFFIC slots
+      const j = SHAPE_N[sk]++, S = TSHAPE[sk], c = SHAPE_COL[k] || WHITE_COL;
+      for (const part of TPARTS) if (S[part]) S[part].setMatrixAt(j, _tm);
+      S.body.setColorAt(j, c); if (S.roof) S.roof.setColorAt(j, c);
     }
     if (sk) tPart(tBody, k, 0, -9, 0, 0, 0, 0, 0, 0);
     else tPart(tBody, k, 0, b[3], 0, 0, 0, b[0], b[1], b[2]);
@@ -390,7 +394,11 @@ export function renderTraffic(dt) {
     }
   }
   for (const im of [tBody, tUp, tWheel, tRim, tHead, tTail, tSign, tCab, tBeam, tGlass, tHelm, tWin, tRoof, tDrv, tDHd]) im.instanceMatrix.needsUpdate = true;
-  for (const key in TSHAPE) for (const part of TPARTS) if (TSHAPE[key][part]) TSHAPE[key][part].instanceMatrix.needsUpdate = true;
+  for (const key in TSHAPE) {
+    const S = TSHAPE[key], cnt = SHAPE_N[key];
+    for (const part of TPARTS) if (S[part]) { S[part].count = cnt; S[part].visible = cnt > 0; S[part].instanceMatrix.needsUpdate = true; }
+    for (const part of ["body", "roof"]) if (S[part] && S[part].instanceColor) S[part].instanceColor.needsUpdate = true;
+  }
   if (tTail.instanceColor) tTail.instanceColor.needsUpdate = true;
   tHead.material.color.setScalar(1 + 2.2 * lightsOn);   // headlights flare at night
   tBeam.material.opacity = 0.09 * lightsOn;
