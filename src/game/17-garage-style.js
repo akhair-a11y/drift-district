@@ -158,7 +158,7 @@ export function init() {
     const cv = document.createElement("canvas"); cv.width = 1024; cv.height = 192;
     const g = cv.getContext("2d"); g.fillStyle = "#1a0f22"; g.fillRect(0, 0, 1024, 192);
     g.font = "italic 900 104px 'Segoe UI', Arial, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
-    g.shadowColor = "#e7a8ff"; g.shadowBlur = 26; g.fillStyle = "#fbe8ff"; g.fillText("STYLE STUDIO", 512, 100);
+    g.shadowColor = "#e7a8ff"; g.shadowBlur = 26; g.fillStyle = "#fbe8ff"; g.fillText("FEEL BLONDE", 512, 100);
     const tx = new THREE.CanvasTexture(cv); tx.encoding = THREE.sRGBEncoding;
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(10, 1.9), new THREE.MeshBasicMaterial({ map: tx }));
     sign.position.set(X, H + 1.3, Z + D / 2 + 0.3); scene.add(sign);

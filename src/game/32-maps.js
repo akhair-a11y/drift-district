@@ -73,7 +73,7 @@ export function drawBigMap() {
   label("AYAN AUTOS", GARAGE.x, GARAGE.z, "#2ee6d0", 14);
   label("RESPRAY", bcen(9), bcen(7), "#ff4fd8", 14);
   label("POLICE HQ", PD.x, PD.z, "#8fb4ff", 14);
-  label("STYLE STUDIO", STYLE.x, STYLE.z, "#e7a8ff", 14);
+  label("FEEL BLONDE", STYLE.x, STYLE.z, "#e7a8ff", 14);
   label("HELIPADS", HELIPADS[0].x, (HELIPADS[0].z + HELIPADS[1].z) / 2, "#ffd38a", 18);
   for (const pad of HELIPADS.slice(2)) { dot(pad.x, pad.z, 6, "#ffd38a", "#191430"); label("HELIPORT", pad.x, pad.z, "#ffd38a", 14); }
   for (const pk of pickups) if (pk.g.visible) dot(pk.pos.x, pk.pos.z, 3, hexCss(pk.col));
