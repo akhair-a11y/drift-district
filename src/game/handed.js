@@ -15,9 +15,12 @@ export const isOneHanded = (w) => !!w && !w.melee && handsOf(w) === 1;
 const NONE = { aimIn: 14, aimWalk: 1, sprint: 1, swap: 0.2, sway: 1 };
 export const HANDLING = {
   1: { aimIn: 17, aimWalk: 0.92, sprint: 1, swap: 0.2, sway: 1.15 },
-  2: { aimIn: 10, aimWalk: 0.78, sprint: 0.95, swap: 0.42, sway: 0.8 },
+  2: { aimIn: 10, aimWalk: 0.78, sprint: 0.98, swap: 0.42, sway: 0.8 },
 };
 export const handling = (w) => (w && !w.melee ? HANDLING[handsOf(w)] : NONE);
+// stage 14.8: what you carry weighs you down a tiny bit, walking and running (the rocket launcher most)
+export const WEIGHT = { fists: 1, pistol: 1, revolver: 0.995, smg: 0.985, bat: 0.99, rifle: 0.97, shotgun: 0.97, sniper: 0.96, rpg: 0.94 };
+export const carry = (w) => (w ? WEIGHT[w.id] ?? (w.long ? 0.97 : 1) : 1);
 
 // a one-handed gun fired with one hand
 export const ONE_HAND = { spread: 1.7, kick: 1.35 };
@@ -28,6 +31,21 @@ export const ONE_HAND = { spread: 1.7, kick: 1.35 };
 export const CANOPY = { ready: 0.6, arcR: 2.0, arcL: 1.65, steer: 0.6 };
 export const underCanopy = (air) => !!(air && air.chute);
 export const canopyGun = (air) => !!(air && air.chute && air.openT >= CANOPY.ready);
+
+// stage 14.8: shooting in the air.
+//  - a hop: a jump, or a short drop off a ledge or a roof. Every gun works, both hands on it, and while you aim you
+//    stay upright and turn to the aim like on the ground. Shots spread a bit more and the kick is a bit bigger.
+//  - a skydive: freefall from up high (or after cutting away a canopy), then the canopy. One hand only, as under the
+//    canopy: a two-handed gun is swapped for your best one-handed one as you leave, and handed back when you land.
+//    In freefall you can shoot once you've settled (half a second in), anywhere ahead and below.
+export const AIR = { spread: 1.6, kick: 1.15, freeReady: 0.5 };
+export const airHop = (air) => !!(air && !air.chute && !air.cut && (air.jump || air.noChute));
+export const skydive = (air) => !!air && !airHop(air);
+export const freefallGun = (air) => !!(air && !air.chute && skydive(air) && air.t >= AIR.freeReady);
+// one hand free and ready to shoot while skydiving (freefall or canopy)
+export const skyGun = (air) => canopyGun(air) || freefallGun(air);
+// can this weapon be fired in this air state (null = on the ground)
+export const airFire = (air, w) => !air || (!!w && !w.melee && (airHop(air) || (skyGun(air) && isOneHanded(w))));
 
 const wrap = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
 // the aim point's angle from where you face (0 ahead, + to your left), for the arm and for friends

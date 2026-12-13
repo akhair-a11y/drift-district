@@ -19,7 +19,7 @@ import { set_raceLock } from "./26-race-core.js";
 import { bestTyre } from "./30-race-tyres.js";
 import { standUp, stanceDrop, stanceLow } from "./stance.js";
 import { findLedge, startClimb } from "./climb.js";
-import { aimYaw, bestOneHanded, canopyGun, handling, handsOf, inArc, isOneHanded, underCanopy } from "./handed.js";
+import { airFire, aimYaw, bestOneHanded, handling, handsOf, inArc, isOneHanded, skydive, skyGun } from "./handed.js";
 
 // state owned by this file
 export let heliGun, wheelOpen, wheelState, _hgP, _hgN;
@@ -50,8 +50,8 @@ export function updatePickups(dt) {
 export function selectWeapon(i) {
   if (heliGun()) { if (i >= 0 && i < HELI_W.length && i !== hw.sel) { hw.sel = i; hw.cool = 0.25; hw.lock = hw.cand = null; hw.lockT = 0; } return; }
   if (i < 0 || i >= WEAPONS.length || !pl.inv[WEAPONS[i].id].owned || i === pl.wi) return;
-  // stage 14.6: one hand is on the toggles under a canopy, so only one-handed guns
-  if (session.mode === "foot" && underCanopy(player.air) && handsOf(WEAPONS[i]) === 2) { flash("ONE-HANDED WEAPONS ONLY UNDER THE CANOPY", "#ffd27a", 1.2); return; }
+  // stage 14.6 / 14.8: skydiving (freefall or under a canopy) leaves one hand free, so only one-handed guns
+  if (session.mode === "foot" && skydive(player.air) && handsOf(WEAPONS[i]) === 2) { flash(player.air.chute ? "ONE-HANDED WEAPONS ONLY UNDER THE CANOPY" : "ONE-HANDED WEAPONS ONLY WHILE SKYDIVING", "#ffd27a", 1.2); return; }
   pl.wi = i; pl.reloadT = 0; pl.cool = handling(WEAPONS[i]).swap; pl.atk = null; pl.lock = null;   // two-handed guns take longer to bring round
   if (isOneHanded(WEAPONS[i])) pl.oneLast = WEAPONS[i].id;
   const inv = pl.inv[WEAPONS[i].id];
@@ -61,7 +61,7 @@ export function cycleWeapon(dir = 1) {
   if (heliGun()) { selectWeapon((hw.sel + 1) % HELI_W.length); return; }
   for (let k = 1; k <= WEAPONS.length; k++) {
     const i = (pl.wi + dir * k + WEAPONS.length * 2) % WEAPONS.length;
-    if (pl.inv[WEAPONS[i].id].owned && !(session.mode === "foot" && underCanopy(player.air) && handsOf(WEAPONS[i]) === 2)) { selectWeapon(i); return; }
+    if (pl.inv[WEAPONS[i].id].owned && !(session.mode === "foot" && skydive(player.air) && handsOf(WEAPONS[i]) === 2)) { selectWeapon(i); return; }
   }
 }
 export function openWheel() {
@@ -243,22 +243,24 @@ export function updateCombat(dt) {
   }
   pl.dashReq = false;
   pl.hbPrev = keys.hb;
-  // stage 14.6: a two-handed weapon goes on your back while the canopy is out (your best one-handed gun comes out), and
-  // comes back when you land
-  if (onFoot && underCanopy(player.air)) {
+  // stage 14.6 / 14.8: a two-handed weapon goes on your back while you skydive (your best one-handed gun comes out), and
+  // comes back when you land. A jump or a short drop keeps whatever you hold.
+  if (onFoot && skydive(player.air)) {
     if (handsOf(w) === 2 && pl.canopyPrev == null) {
       const i = bestOneHanded(pl, WEAPONS, WI);
       pl.canopyPrev = pl.wi;
       pl.wi = i >= 0 ? i : WI.fists; pl.reloadT = 0; pl.cool = 0.3; pl.lock = null; pl.atk = null;
-      flash(i >= 0 ? WEAPONS[i].name + " OUT: ONE HAND ON THE TOGGLES" : "ONE HAND ON THE TOGGLES", "#ffd27a", 1.4);
+      const why = player.air.chute ? "ONE HAND ON THE TOGGLES" : "ONE HAND FREE IN FREEFALL";
+      flash(i >= 0 ? WEAPONS[i].name + " OUT: " + why : why, "#ffd27a", 1.4);
     }
   } else if (pl.canopyPrev != null && !player.air) {
     const back = pl.canopyPrev; pl.canopyPrev = null;
     if (pl.inv[WEAPONS[back].id].owned && back !== pl.wi) { pl.wi = back; pl.reloadT = 0; pl.cool = handling(WEAPONS[back]).swap; pl.lock = null; }
   }
   w = curW();
-  const canopy = onFoot && canopyGun(player.air) && isOneHanded(w);
-  const canAct = overlayT <= 0 && !wheelOpen && (onFoot ? player.down <= 0 && pl.dodgeT <= 0.1 && (!player.air || canopy) : session.mode === "drive" && !w.melee && !car.isHeli);
+  const canopy = onFoot && skyGun(player.air) && isOneHanded(w);   // one hand free in freefall or under the canopy
+  // stage 14.8: guns work in a jump or a drop too (fists and the bat wait for the ground)
+  const canAct = overlayT <= 0 && !wheelOpen && (onFoot ? player.down <= 0 && pl.dodgeT <= 0.1 && airFire(player.air, w) && !player.climb : session.mode === "drive" && !w.melee && !car.isHeli);
   // stay in a fighting stance while someone is squaring up to you
   if (onFoot && w.melee) for (const p of peds)
     if (p.state === "fight" && !p.armed && Math.abs(p.pos.x - player.pos.x) < 6 && Math.abs(p.pos.z - player.pos.z) < 6) { pl.guardT = Math.max(pl.guardT, 1); break; }
@@ -294,7 +296,7 @@ export function updateCombat(dt) {
     if (pl.lockHold <= 0) pl.lock = null;
     if (!auto) pl.lockHold = 0;
     if (onFoot && (wantFire || manual || pl.lock)) pl.aimT = 0.6;
-    // under the canopy you can turn your arm (and shoulders) round to about 115° either side, not behind you
+    // skydiving you can turn your arm (and shoulders) round to about 115° either side, not behind you
     const arcOk = !canopy || !wantFire || inArc(aimYaw(player.pos, player.heading, aimPoint(_aimPt)));
     if (wantFire && pl.cool <= 0 && arcOk) {
       pl.cool = 1 / w.rate;

@@ -12,6 +12,7 @@ import { peerBooms, takeBooms } from "./chain-boom.js";
 import { law } from "./11-wanted.js";
 import { flash, overlayT } from "./14-law-loop.js";
 import { knockPlayer, chutePackState } from "./16-onfoot-falls.js";
+import { airHop } from "./handed.js";
 import { climbNet } from "./climb.js";
 import { inStyle } from "./17-garage-style.js";
 import { addTracer, curW, gunMat, hitPed, muzzleFlash, pl, playerHurt, woodMat } from "./18-combat-core.js";
@@ -235,7 +236,8 @@ export function sendState() {
     p: [r2(player.pos.x), r2(player.pos.y), r2(player.pos.z)], h: r2(player.heading), sp: r2(player.animSpeed),
     w: pl.wi, a: !curW().melee && pl.aimT > 0 ? 1 : 0, g: curW().melee && (pl.guardT > 0 || pl.block) ? 1 : 0,
     bl: pl.block ? 1 : 0, ak: pl.atk ? pl.atk.kind : 0, at: pl.atk ? r2(pl.atk.t) : 0, cl: player.climb && session.mode === "foot" ? climbNet(player.climb, r2) : 0, tl: r2(player.getup != null && player.down > 0 ? (player.getupBack ? -1 : 1) * (Math.PI / 2) * (1 - player.getup) * (1 - player.getup) : player.tilt || 0), tb: player.tumble ? [r2(player.tumble.phi), r2(player.tumble.w), r2(player.tumble.yaw), player.tumble.sgn] : 0,
-    ai: player.air ? (player.air.chute ? 2 : 1) : 0,
+    // stage 14.8: 3 = a hop (a jump or a short drop, upright): drawn standing, gun held as on the ground, and can be shot
+    ai: player.air ? (player.air.chute ? 2 : airHop(player.air) && Math.abs(player.tilt || 0) < 0.3 ? 3 : 1) : 0,
     dv: player.air && !player.air.chute ? [r2(player.air.dive || 0), r2(player.air.track || 0), r2(player.air.flare || 0)] : 0,
     rk: pl.react > 0.05 ? pl.reactKind : 0, sp2: pl.sprint ? 1 : 0, rl: pl.reloadT > 0 ? 1 : 0,
     rn: pl.hitN | 0, ra: r2(pl.reactAmp || 1), rs: pl.reactSide || 1,   // P1 melee: a counter per hit so friends rock with every one
@@ -244,7 +246,7 @@ export function sendState() {
   if (STANCE.c > 0.01 || STANCE.p > 0.01) m.stc = [r2(STANCE.c), r2(STANCE.p)];   // P2: crouched / prone (pose and hitbox)
   // stage 14.6: the pack on my back, and where my gun arm points while I shoot under the canopy
   const pk = chutePackState(); if (pk) m.pk = pk;
-  if (m.a && player.air && player.air.chute) { m.ay = r2(pl.aimYaw || 0); m.ap = r2(pl.aimPitch || 0); }
+  if (m.a && player.air) { m.ay = r2(pl.aimYaw || 0); m.ap = r2(pl.aimPitch || 0); }   // 14.8: in freefall and hops too
   // my look every couple of seconds (and whenever it changes)
   net.lookT = (net.lookT || 0) - 1 / 12;
   const L = ui.lookRef.current;

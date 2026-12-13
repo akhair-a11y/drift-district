@@ -21,7 +21,7 @@ import { MS, hintBinds, mmBg, mmZoom, set_hintBinds, set_mmZoom, set_zoneCheck, 
 import { fwd } from "./34-vehicle-physics.js";
 import { drawWaypointMini, drawWaypointTag, updateWaypoint } from "./waypoint.js";
 import { starsHtml, stepHudDom, weaponHtml } from "./hud-dom.js";
-import { canopyGun, isOneHanded } from "./handed.js";
+import { airFire } from "./handed.js";
 
 export function stepHud(dt, now, drifting, view) {
   const { onFoot, fpos, fvel, fhead, speed01 } = view;
@@ -178,7 +178,7 @@ export function stepHud(dt, now, drifting, view) {
   {
     const w = curW();
     const hG = heliGun() ? HELI_W[hw.sel] : null;
-    const gunUp = !!hG || (!w.melee && overlayT <= 0 && ((session.mode === "foot" && (!player.air || (canopyGun(player.air) && isOneHanded(w)))) || (session.mode === "drive" && !car.isHeli)));   // 14.6: one-handed under the canopy
+    const gunUp = !!hG || (!w.melee && overlayT <= 0 && ((session.mode === "foot" && airFire(player.air, w)) || (session.mode === "drive" && !car.isHeli)));   // 14.6 / 14.8: in the air, the guns you can fire there
     if (ui.crossRef.current) {
       const ch = ui.crossRef.current;
       let cx = mouse.x, cy = mouse.y, show = gunUp && mouse.in;

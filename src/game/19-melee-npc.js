@@ -18,7 +18,7 @@ import { netDirect } from "./23-online.js";
 import { riding } from "./25-passengers.js";
 import { sfxDryFire, sfxImpact, sfxPunch } from "./37-audio.js";
 import { STANCE, stanceAimY, stanceDrop } from "./stance.js";
-import { ONE_HAND, underCanopy } from "./handed.js";
+import { AIR, ONE_HAND, airHop, skydive } from "./handed.js";
 
 // state owned by this file
 export let pickups;
@@ -230,8 +230,14 @@ export function playerFire() {
   inv.mag--;
   const onFoot = session.mode === "foot";
   aimPoint(_aimPt);
-  const oneHand = onFoot && underCanopy(player.air);   // stage 14.6: one hand on a toggle, the gun in the other
-  if (oneHand) {
+  const oneHand = onFoot && skydive(player.air);   // stage 14.6 / 14.8: skydiving, the gun in one hand
+  const hop = onFoot && airHop(player.air);   // stage 14.8: a jump or a drop: both hands, a little wilder
+  if (oneHand && !player.air.chute) {
+    // freefall: you lie on the air, so the shot leaves from the gun-hand shoulder wherever it is
+    player.rig.armL.getWorldPosition(_o);
+    const ax = _aimPt.x - _o.x, ay = _aimPt.y - _o.y, az = _aimPt.z - _o.z, L = Math.hypot(ax, ay, az) || 1;
+    _o.set(_o.x + (ax / L) * 0.6, _o.y + (ay / L) * 0.6, _o.z + (az / L) * 0.6);
+  } else if (oneHand) {
     // the canopy keeps flying its way: the arm swings round to the aim, the muzzle out from the gun-hand shoulder
     const ax = _aimPt.x - player.pos.x, az = _aimPt.z - player.pos.z, L = Math.hypot(ax, az) || 1;
     _o.set(player.pos.x + (ax / L) * 0.6 - Math.cos(player.heading) * 0.18, player.pos.y + 1.38, player.pos.z + (az / L) * 0.6 + Math.sin(player.heading) * 0.18);
@@ -255,7 +261,7 @@ export function playerFire() {
   _fo.copy(_o);
   if (gm && gm.visible && gunGroup.visible) { gm.userData.muzzle.getWorldPosition(_mz); if (_mz.distanceTo(_o) < 0.8) _fo.copy(_mz); }
   muzzleFlash(_fo, w.id === "shotgun" || w.id === "sniper" || w.id === "revolver", w.rocket ? "rocket" : w.id, _fd, w.flash);
-  pl.recoil = w.kick * (oneHand ? ONE_HAND.kick : 1);   // one hand can't hold it down as well
+  pl.recoil = w.kick * (oneHand ? ONE_HAND.kick : hop ? AIR.kick : 1);   // one hand (or no footing) can't hold it down as well
   if (onFoot) {
     set_camShake(Math.max(camShake, w.shake * 0.5));
     // the view kicks up a little; full-autos climb, but only so far (keeps a held trigger controllable)
@@ -278,7 +284,7 @@ export function playerFire() {
   }
   for (let k = 0; k < w.pellets; k++) {
     _d.subVectors(_aimPt, _o).normalize();
-    const spr = w.spread * (oneHand ? ONE_HAND.spread : 1);
+    const spr = w.spread * (oneHand ? ONE_HAND.spread : hop ? AIR.spread : 1);
     _d.x += rr2(-spr, spr); _d.y += rr2(-spr, spr) * 0.6; _d.z += rr2(-spr, spr);
     _d.normalize();
     const h = rayHit(_o, _d, w.range, "player", riding ? (net.peers.get(riding.id) || {}).veh : onFoot ? null : car);
