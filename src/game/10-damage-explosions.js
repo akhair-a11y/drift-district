@@ -15,6 +15,7 @@ import { wasted } from "./14-law-loop.js";
 import { knockPlayer } from "./16-onfoot-falls.js";
 import { _rh, hitPed, playerHurt, rayHit } from "./18-combat-core.js";
 import { netDirect, netEvent } from "./23-online.js";
+import { sfxBoom, sfxCrash, sfxRocket } from "./37-audio.js";
 
 // state owned by this file
 export let WRECK_COL, camShake, simNow, crashDmg, massRatio, _sx, _sy, _sc;
@@ -62,6 +63,7 @@ export function damageVehicle(v, amount, wx, wz, byPlayer) {
     return;
   }
   if (amount <= 0.5 || v.wreck) return;
+  sfxCrash(wx, v.pos.y + 0.6, wz, amount);
   const c = Math.cos(v.heading), s = Math.sin(v.heading);
   const dx = wx - v.pos.x, dz = wz - v.pos.z;
   const lx = dx * c - dz * s, lz = dx * s + dz * c;
@@ -211,6 +213,7 @@ export function trafficFx(t, dt) {
 }
    // every gun model drawn once at load, so pulling one out never stutters
 export function fireRocket(o, d, skip, tgt, speed, turn) {
+  sfxRocket(o);
   const m = new THREE.Group();
   m.add(new THREE.Mesh(rocketG, rocketM));
   const tipM = new THREE.Mesh(rocketTip, rocketM); tipM.position.z = 0.65; m.add(tipM);
@@ -333,6 +336,7 @@ export function updateBoomFx(dt) {
   }
 }
 export function explodeAt(x, z, power, src, byPlayer, y = 0.8) {
+  sfxBoom(x, y, z, power);
   boomFx(x, Math.max(0.3, y), z, power);
   for (let i = 0; i < 46; i++) {
     const a = Math.random() * Math.PI * 2, sp = rr2(3, 11) * power;

@@ -4,11 +4,12 @@ import { ControlsPanel } from "./ControlsPanel.jsx";
 import { mSeg, MRow, MToggle, MSeg } from "./menuParts.jsx";
 import { OnlinePanel } from "./OnlinePanel.jsx";
 import { CharacterPanel } from "./CharacterPanel.jsx";
+import { AudioPanel } from "./AudioPanel.jsx";
 
 export function SettingsMenu({ cfg, setCfg, tab, setTab, api, info, setInfo, onClose, glass, kbd, net, name, setName, look, setLook }) {
   const set = (k, v) => setCfg((c) => ({ ...c, [k]: v }));
   const ultra = cfg.quality === "ultra";
-  const tabs = [["online", "Online"], ["loadout", "Loadout"], ["graphics", "Graphics"], ["display", "Camera & HUD"], ["world", "World"], ["controls", "Controls"]];
+  const tabs = [["online", "Online"], ["loadout", "Loadout"], ["graphics", "Graphics"], ["audio", "Audio"], ["display", "Camera & HUD"], ["world", "World"], ["controls", "Controls"]];
   const c = { cfg, set };
   const seg = mSeg;
   const head = { fontSize: 10, letterSpacing: 2.5, opacity: 0.55, fontWeight: 700, marginTop: 16, marginBottom: 2 };
@@ -85,6 +86,8 @@ export function SettingsMenu({ cfg, setCfg, tab, setTab, api, info, setInfo, onC
             <MToggle c={c} k="refl" title="Live reflections" hint="Paint, glass and wet roads reflect the city" dim={!ultra} />
             <MToggle c={c} k="film" title="Film grain & vignette" dim={!ultra} />
           </>}
+
+          {tab === "audio" && <AudioPanel cfg={cfg} setCfg={setCfg} head={head} />}
 
           {tab === "display" && <>
             <div style={{ ...head, marginTop: 4 }}>AIM & MOUSE</div>

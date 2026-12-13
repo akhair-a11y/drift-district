@@ -17,6 +17,7 @@ import { riding } from "./25-passengers.js";
 import { race, raceLock } from "./26-race-core.js";
 import { TO, onTrackPos } from "./27-race-track.js";
 import { raceShot, tyreWorld } from "./30-race-tyres.js";
+import { sfxShot } from "./37-audio.js";
 
 // state owned by this file
 export let WEAPONS, WI, pl, mouse, camYaw, hitStop, lastBrawlAtk, combatCam;
@@ -188,7 +189,8 @@ export function bulletHole(h, d) {
   holeHead = (holeHead + 1) % HOLES;
   holeMesh.instanceMatrix.needsUpdate = true;
 }
-export function muzzleFlash(p, big) {
+export function muzzleFlash(p, big, kind) {
+  sfxShot(p, kind || (big ? "shotgun" : "pistol"));
   muzzleLight.position.copy(p); muzzleLight.intensity = big ? 5 : 3.2; muzzleT = 0.05;
   const m = flashes[flHead]; flHead = (flHead + 1) % flashes.length;
   m.position.copy(p); m.scale.setScalar(big ? 1.6 : 1); m.visible = true; m.userData.t = 0.05;

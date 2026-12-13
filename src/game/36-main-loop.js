@@ -5,6 +5,7 @@ import { aoBlurMat, aoMat, aoRT, aoRT2, compositeMat, cubes, down, downMat, fsQu
 import { drawBigMap, mapCv, mapOpen, onMapDown, onMapMove, onMapUp, onMapWheel } from "./32-maps.js";
 import { onCtx, onKeyDown, onKeyUp, onLockChange, onMouseDown, onMouseLeave, onMouseMove, onMouseUp, onWheel } from "./33-input-handlers.js";
 import { step } from "./35-step.js";
+import { stopAudio, updateAudio } from "./37-audio.js";
 
 // state owned by this file
 export let clock, raf, loop, onResize;
@@ -20,6 +21,7 @@ export function init() {
     if (dt > 0) step(dt, clock.elapsedTime);
     if (mapOpen) drawBigMap();
     renderFrame(dt);
+    updateAudio(dt);
   };
   loop();
   onResize = () => {
@@ -33,6 +35,7 @@ export function init() {
   /* ---------------- cleanup ---------------- */
   return () => {
     cancelAnimationFrame(raf);
+    stopAudio();
     if (net.ws) try { net.ws.close(1000, "bye"); } catch (e) { /* closed */ }
     window.removeEventListener("keydown", onKeyDown);
     window.removeEventListener("keyup", onKeyUp);

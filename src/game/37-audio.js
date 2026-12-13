@@ -1,0 +1,509 @@
+// Sound manager: every sound in the game goes through here. All of it is generated (Web Audio), so
+// there are no files to load. Volumes come from Settings > Audio (cfg.vol*), saved with the other settings.
+//
+// Busses:  music ─────────────────────────────┐
+//          sfx (one-shots) ─┬─ world ─ muffle ─┼─ master ─ limiter ─ speakers
+//          veh (engines…)  ─┤   (pause duck)   │
+//          env (rain, wind)─┘                  │
+//          ui (menus, HUD stings) ─────────────┘
+// Looping sounds (engine, tyres, rotors, sirens, rain, wind, traffic) are a fixed set of voices made once;
+// each frame sets their volume and pitch from what the game is doing, so a loop can never be doubled and
+// it falls silent by itself when you leave the car, respawn or walk away. One-shots (shots, crashes,
+// steps…) are made on demand, capped in number, and disconnect themselves when they end.
+import { ui } from "./ctx.js";
+import { camera, online, remoteVehs } from "./00-scene.js";
+import { rainOn, wet, nightF } from "./03-time-weather.js";
+import { car, vehicles } from "./04-vehicles.js";
+import { player, session } from "./05-player.js";
+import { traffic } from "./07-traffic.js";
+import { law } from "./11-wanted.js";
+import { heli } from "./13-police-heli-hq.js";
+import { flash, lastFate, overlayT } from "./14-law-loop.js";
+import { curW, pl } from "./18-combat-core.js";
+import { mapOpen, remapEv } from "./32-maps.js";
+import { playerInp } from "./34-vehicle-physics.js";
+import * as S from "./audio-synth.js";
+import { CHASE, STATIONS, makePlayer } from "./audio-music.js";
+
+// state owned by this file
+export let A, E, voices, music, stats;
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const VOICE_CAP = 40;
+
+// ---------------- set-up (on the first click or key: browsers only allow sound after one) ----------------
+let listeners = [];
+function on(target, ev, fn, opt) { target.addEventListener(ev, fn, opt); listeners.push([target, ev, fn, opt]); }
+export function unlockAudio() {
+  if (A) { if (A.ctx.state === "suspended" && !hiddenMute()) A.ctx.resume(); return A; }
+  const AC = typeof window !== "undefined" && (window.AudioContext || window.webkitAudioContext);
+  if (!AC) return null;
+  let ctx;
+  try { ctx = new AC({ latencyHint: "interactive" }); } catch (e) { return null; }
+  A = { ctx, noise: S.noiseBuffers(ctx) };
+  build();
+  if (ctx.state === "suspended") ctx.resume();
+  if (E) E.unlocked = true;
+  return A;
+}
+function gain(v = 1, to) { const g = A.ctx.createGain(); g.gain.value = v; if (to) g.connect(to); return g; }
+function filter(type, f, q = 0.7, to) { const b = A.ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; if (to) b.connect(to); return b; }
+function panner(to) {
+  if (A.ctx.createStereoPanner) { const p = A.ctx.createStereoPanner(); if (to) p.connect(to); return p; }
+  const g = gain(1, to); g.pan = { value: 0, setTargetAtTime() {} }; return g;   // very old browsers: no panning
+}
+function loopNoise(kind, to) { const s = S.noiseSrc(A, kind, true); s.connect(to); s.start(0, Math.random() * 1.5); return s; }
+function oscN(type, f, to) { const o = A.ctx.createOscillator(); o.type = type; o.frequency.value = f; if (to) o.connect(to); o.start(); return o; }
+const set = (p, v, tau = 0.05) => p.setTargetAtTime(v, A.ctx.currentTime, tau);
+
+function build() {
+  const c = A.ctx, B = (A.bus = {});
+  B.limiter = c.createDynamicsCompressor();
+  B.limiter.threshold.value = -8; B.limiter.knee.value = 6; B.limiter.ratio.value = 12; B.limiter.attack.value = 0.003; B.limiter.release.value = 0.2;
+  B.limiter.connect(c.destination);
+  B.master = gain(0, B.limiter);
+  B.music = gain(0, B.master);
+  B.musicRev = c.createConvolver(); B.musicRev.buffer = S.impulse(c, 2.4, 2.6); B.musicRev.connect(B.music);
+  B.muffle = filter("lowpass", 20000, 0.5, B.master);
+  B.world = gain(1, B.muffle);
+  B.sfx = gain(1, B.world); B.veh = gain(1, B.world); B.env = gain(1, B.world);
+  B.ui = gain(1, B.master);
+  B.rev = c.createConvolver(); B.rev.buffer = S.impulse(c, 1.7, 3.2);
+  B.revSend = gain(0.22, B.rev); B.rev.connect(B.world);
+  B.sfx.connect(B.revSend);
+  // ---- the looping voices
+  const V = (voices = {});
+  // your engine: saw + square + sub, a combustion throb, an intake hiss; shaped, then filtered by load
+  {
+    const out = gain(0, B.veh), lp = filter("lowpass", 800, 1.1, out), sh = c.createWaveShaper();
+    sh.curve = (() => { const n = 512, a = new Float32Array(n); for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 2 - 1; a[i] = Math.tanh(1.8 * x); } return a; })();
+    sh.connect(lp);
+    const throb = gain(1, sh), mix = gain(1, throb);
+    const a = oscN("sawtooth", 40, gain(0.5, mix)), b = oscN("square", 40, gain(0.22, mix)), sub = oscN("sine", 20, gain(0.6, mix));
+    const lfo = oscN("sine", 20), lfoG = gain(0.28); lfo.connect(lfoG); lfoG.connect(throb.gain);
+    const hissBp = filter("bandpass", 500, 1.2), hiss = gain(0.12, mix); hissBp.connect(hiss); loopNoise("brown", hissBp);
+    V.engine = { out, lp, a, b, sub, lfo, hissBp, hiss, gear: 1, rpm: 0.1, shiftT: 0, on: 0 };
+  }
+  // tyres: squeal (resonant noise) + scrub
+  {
+    const out = gain(0, B.veh), bp = filter("bandpass", 1100, 5, out), bp2 = filter("bandpass", 380, 1, out);
+    loopNoise("white", bp); loopNoise("pink", gain(0.5, bp2));
+    V.skid = { out, bp };
+  }
+  // helicopters: chopped noise (blade slap) + turbine whine; one for the nearest heli you can fly, one for the police heli
+  const rotor = () => {
+    const pn = panner(B.veh), out = gain(0, pn), am = gain(0.5, out), lp = filter("lowpass", 600, 0.8, am);
+    loopNoise("pink", lp);
+    const lfo = oscN("square", 20), depth = gain(0.45); lfo.connect(depth); depth.connect(am.gain);
+    const whine = gain(0, out), wOsc = oscN("sine", 2000, whine);
+    const thud = gain(0, out); oscN("sine", 55, thud);
+    return { pn, out, lp, lfo, whine, wOsc, thud };
+  };
+  V.rotorA = rotor(); V.rotorB = rotor();
+  // sirens (two nearest), AI engines (two nearest drivable cars)
+  V.sirens = [0, 1].map(() => {
+    const pn = panner(B.veh), out = gain(0, pn), bp = filter("bandpass", 1300, 0.8, out);
+    const o1 = oscN("triangle", 800, bp), o2 = oscN("square", 800, gain(0.25, bp));
+    return { pn, out, o1, o2, v: null, ph: Math.random() * 4 };
+  });
+  V.ai = [0, 1].map(() => {
+    const pn = panner(B.veh), out = gain(0, pn), lp = filter("lowpass", 700, 1, out);
+    const o1 = oscN("sawtooth", 40, gain(0.5, lp)), o2 = oscN("sine", 20, gain(0.6, lp));
+    return { pn, out, lp, o1, o2, v: null };
+  });
+  // ambience: rain, wind, traffic hum, city bed
+  { const out = gain(0, B.env), lp = filter("lowpass", 9000, 0.5, out), hp = filter("highpass", 450, 0.5, lp); loopNoise("pink", hp); V.rain = { out, lp }; }
+  { const out = gain(0, B.env), bp = filter("bandpass", 400, 0.6, out); loopNoise("white", bp); V.wind = { out, bp }; }
+  { const out = gain(0, B.env), lp = filter("lowpass", 320, 0.6, out); loopNoise("brown", lp); V.traffic = { out }; }
+  { const out = gain(0, B.env), lp = filter("lowpass", 180, 0.5, out); loopNoise("brown", lp); V.city = { out }; }
+  applyVolumes(true);
+}
+// ---------------- volumes (Settings > Audio) ----------------
+let volKey = "";
+function cfg() { return (ui.cfgRef && ui.cfgRef.current) || {}; }
+function vol(k, d) { const v = cfg()[k]; return typeof v === "number" && isFinite(v) ? clamp(v) : d; }
+function applyVolumes(now) {
+  const c = cfg(), k = [c.volMaster, c.volMusic, c.volSfx, c.volVeh, c.volEnv, c.volUi].join();
+  if (k === volKey && !now) return;
+  volKey = k;
+  const B = A.bus, cv = (x) => x * x;   // sliders are perceptual: square them
+  set(B.master.gain, cv(vol("volMaster", 0.8)), 0.03);
+  set(B.music.gain, cv(vol("volMusic", 0.6)) * 0.9 * (music ? music.duck : 1), 0.12);
+  set(B.sfx.gain, cv(vol("volSfx", 0.9)), 0.03);
+  set(B.veh.gain, cv(vol("volVeh", 0.85)), 0.03);
+  set(B.env.gain, cv(vol("volEnv", 0.75)), 0.03);
+  set(B.ui.gain, cv(vol("volUi", 0.7)), 0.03);
+}
+function hiddenMute() { return typeof document !== "undefined" && document.hidden && cfg().bgMute !== false; }
+
+// ---------------- where things are relative to you ----------------
+const L = { x: 0, y: 0, z: 0, rx: 1, rz: 0 };
+function listen() {
+  camera.updateMatrixWorld();
+  const e = camera.matrixWorld.elements;
+  L.x = camera.position.x; L.y = camera.position.y; L.z = camera.position.z;
+  const rl = Math.hypot(e[0], e[2]) || 1; L.rx = e[0] / rl; L.rz = e[2] / rl;   // camera's right, flat
+}
+// volume and side for a sound at (x, y, z): full inside `ref` metres, then falls off; nothing past `max`
+function place(x, y, z, ref = 8, max = 160) {
+  const dx = x - L.x, dy = (y ?? L.y) - L.y, dz = z - L.z, d = Math.hypot(dx, dy, dz);
+  let g = d <= ref ? 1 : ref / (ref + (d - ref) * 1.1);
+  if (d > max * 0.7) g *= clamp((max - d) / (max * 0.3));
+  const pan = d < 0.5 ? 0 : clamp(((dx * L.rx + dz * L.rz) / d) * 0.85, -0.85, 0.85);
+  return { g, pan, d, far: clamp(d / max) };
+}
+
+// ---------------- one-shots ----------------
+// one-shots still sounding: [end time on the audio clock, nodes]. Cleared by the audio clock, not timers,
+// so a paused or background tab never piles them up and they are freed exactly when they finish.
+let shots = [];
+function pruneShots() {
+  if (!A || !shots.length) return;
+  const now = A.ctx.currentTime;
+  let k = 0;
+  for (const sh of shots) {
+    if (sh[0] > now) { shots[k++] = sh; continue; }
+    for (const n of sh[1]) try { n.disconnect(); } catch (e) { /* gone */ }
+  }
+  shots.length = k;
+}
+const lastT = {};
+function oneShot(bus, recipe, x, y, z, opts = {}) {
+  if (!A || A.ctx.state === "closed") return false;
+  const { ref = 8, max = 160, vol: v = 1, gap = 0, key = null, args = [] } = opts;
+  const t = A.ctx.currentTime;
+  if (key && gap && t - (lastT[key] ?? -9) < gap) return false;
+  pruneShots();
+  if (shots.length >= VOICE_CAP) { stats.dropped++; return false; }
+  const at = x == null ? { g: 1, pan: 0, far: 0 } : place(x, y, z, ref, max);
+  if (at.g * v < 0.01) return false;
+  if (key) lastT[key] = t;
+  const out = gain(at.g * v), pn = panner(), lp = filter("lowpass", 20000 * Math.pow(1 - at.far, 2.2) + 700, 0.5);
+  out.connect(pn); pn.connect(lp); lp.connect(bus);
+  if (pn.pan) pn.pan.value = at.pan;
+  const dur = recipe(A, out, t + 0.005, ...args, at.far) || 1;
+  stats.played++;
+  shots.push([t + dur + 0.6, [out, pn, lp]]);
+  return true;
+}
+// --- called from the game
+export function sfxShot(p, kind) {
+  if (kind === "rocket") return;   // launchers get their own whoosh (sfxRocket)
+  oneShot(A && A.bus.sfx, (A2, out, t, k, far) => S.gunshot(A2, out, t, k, far), p.x, p.y, p.z, { ref: 6, max: 260, vol: kind === "minigun" ? 0.6 : 1, args: [kind] });
+}
+export function sfxRocket(p) { oneShot(A && A.bus.sfx, S.rocketLaunch, p.x, p.y, p.z, { ref: 6, max: 160 }); }
+export function sfxBoom(x, y, z, power = 1) {
+  oneShot(A && A.bus.sfx, (A2, out, t, pw, far) => S.explosion(A2, out, t, pw, far), x, y, z, { ref: 18, max: 500, vol: 1.2, args: [power] });
+}
+export function sfxCrash(x, y, z, amount) {
+  if (amount < 0.8) return;
+  oneShot(A && A.bus.sfx, (A2, out, t, a) => S.crash(A2, out, t, a), x, y, z, { ref: 8, max: 140, vol: amount < 3 ? 0.4 : clamp(0.5 + amount / 40, 0, 1.3), key: "crash", gap: amount > 12 ? 0.03 : 0.09, args: [amount] });
+}
+export function sfxPunch(x, y, z, heavy, bat) {
+  oneShot(A && A.bus.sfx, (A2, out, t, h, b) => S.punch(A2, out, t, h, b), x, y, z, { ref: 5, max: 60, key: "punch", gap: 0.04, args: [heavy, bat] });
+}
+export function uiBeep(kind) { if (A) oneShot(A.bus.ui, (A2, out, t, k) => S.uiSound(A2, out, t, k), null, 0, 0, { args: [kind], key: "ui" + kind, gap: 0.03 }); }
+
+// ---------------- the soundtrack ----------------
+const songN = {};
+function stationList() { return STATIONS; }
+export function audioInfo() {
+  const c = cfg(), st = STATIONS[((c.station | 0) % STATIONS.length + STATIONS.length) % STATIONS.length];
+  const p = music && music.cur;
+  return { ready: !!A, station: st.name, genre: st.genre, playing: p ? p.station.name : null, title: p ? p.title : null, chase: !!(p && p.chase), stations: stationList() };
+}
+export function nextStation(dir = 1, announce = true) {
+  const c = cfg(), n = STATIONS.length, i = ((((c.station | 0) + dir) % n) + n) % n;
+  if (ui.setCfg) ui.setCfg((o) => ({ ...o, station: i }));
+  if (ui.cfgRef) ui.cfgRef.current = { ...ui.cfgRef.current, station: i };
+  if (A) oneShot(A.bus.ui, (A2, out, t) => S.sting(A2, out, t, "radio"), null, 0, 0);
+  if (announce) { music.announce = true; }
+  return i;
+}
+export function nextSong() { if (music && music.cur) music.skip = true; }
+function wantMusic() {
+  const c = cfg(), mode = c.musicMode || "always";
+  if (mode === "off") return null;
+  if (music.chaseOn && c.chaseMusic !== false) return CHASE;
+  if (mode === "vehicle" && session.mode !== "drive") return null;
+  return STATIONS[(((c.station | 0) % STATIONS.length) + STATIONS.length) % STATIONS.length];
+}
+function updateMusic(dt) {
+  // chase music: from 2 stars, until the stars have been gone for a few seconds
+  if (law.stars >= 2) { music.chaseOn = true; music.calm = 0; }
+  else if (music.chaseOn && law.stars === 0) { music.calm += dt; if (music.calm > 5) music.chaseOn = false; }
+  const want = wantMusic(), cur = music.cur, now = A.ctx.currentTime;
+  if (!want) { if (cur) { cur.fade(0, 1.2); cur.stop(1.3); music.cur = null; } return; }
+  if (!cur || cur.station.id !== want.id || cur.done || music.skip) {
+    music.skip = false;
+    if (cur) { cur.fade(0, cur.done ? 0.3 : 1.2); cur.stop(1.4); }
+    songN[want.id] = (songN[want.id] ?? Math.floor(Math.random() * 1000)) + 1;
+    const p = makePlayer(A, A.bus.music, A.bus.musicRev, want, songN[want.id] * 7919 + want.id.length * 131, want === CHASE);
+    p.fade(0.85, cur ? 1.5 : 2.5);
+    music.cur = p;
+    if (music.announce) { music.announce = false; flash(want.name + " · " + p.title, "#ffd38a", 2.4); }
+  }
+  // quieter in menus and on the WASTED / BUSTED screen
+  const duck = (ui.menuOpenRef && ui.menuOpenRef.current) || overlayT > 0 ? 0.55 : 1;
+  if (Math.abs(duck - music.duck) > 0.01) { music.duck = duck; volKey = ""; }
+  music.cur.tick(now);
+}
+
+// ---------------- every frame ----------------
+const ENGINE = {   // firing frequency at idle / redline (Hz), brightness, diesel clatter
+  car: { f0: 26, f1: 190, c0: 450, c1: 3000, nz: 0.12 },
+  super: { f0: 36, f1: 290, c0: 600, c1: 4200, nz: 0.1 },
+  suv: { f0: 22, f1: 150, c0: 380, c1: 2400, nz: 0.18 },
+  diesel: { f0: 17, f1: 92, c0: 300, c1: 1600, nz: 0.5 },
+  bike: { f0: 44, f1: 410, c0: 700, c1: 5200, nz: 0.08 },
+};
+const TOPS = [0, 0.2, 0.36, 0.54, 0.74, 1.0, 1.4];
+function engineClass(v) {
+  if (v.isBike) return ENGINE.bike;
+  const s = v.spec || {};
+  if (s.mass >= 2.2) return ENGINE.diesel;
+  if (s.maxSpd >= 80) return ENGINE.super;
+  if (s.mass >= 1.3) return ENGINE.suv;
+  return ENGINE.car;
+}
+function updateEngine(dt) {
+  const V = voices.engine, on = session.mode === "drive" && car && !car.isHeli && !car.wreck && overlayT <= 0;
+  V.on += ((on ? 1 : 0) - V.on) * Math.min(1, dt * (on ? 2.5 : 4));
+  if (V.on < 0.003) { set(V.out.gain, 0, 0.05); return; }
+  const v = car, P = engineClass(v), fx = Math.sin(v.heading), fz = Math.cos(v.heading);
+  const vF = v.vel.x * fx + v.vel.z * fz, frac = Math.abs(vF) / Math.max(1, v.spec.maxSpd);
+  const thr = on && (playerInp.f || (playerInp.b && vF < 0.5) || (playerInp.mthr || 0) > 0.2) ? 1 : 0;
+  // a simple automatic gearbox, so the revs climb, shift and drop like a real car
+  let g = V.gear;
+  const lo = g > 1 ? TOPS[g - 1] * 0.62 : 0;
+  let target = clamp((frac - lo) / (TOPS[g] - lo));
+  if (target > 0.96 && g < 5 && thr) { g++; V.shiftT = 0.16; }
+  else if (g > 1 && frac < TOPS[g - 1] * 0.7) g--;
+  V.gear = g;
+  if (thr && frac < 0.05) target = Math.max(target, 0.35);              // revving from a stop
+  if (v.airborne && thr) target = 0.95;                                    // wheels in the air
+  if (Math.abs(v.vel.x * Math.cos(v.heading) - v.vel.z * fx) > 4 && thr) target = Math.min(1, target + 0.15);   // wheelspin in a slide
+  if (V.shiftT > 0) { V.shiftT -= dt; target *= 0.62; }
+  V.rpm += (target - V.rpm) * Math.min(1, dt * (thr ? 7 : 3.5));
+  const r = 0.07 + 0.93 * V.rpm, f = P.f0 + (P.f1 - P.f0) * r, load = thr ? 1 : 0.15, boost = v.boosting ? 1 : 0;
+  set(V.a.frequency, f, 0.02); set(V.b.frequency, f * 1.005, 0.02); set(V.sub.frequency, f * 0.5, 0.02); set(V.lfo.frequency, f * 0.5, 0.02);
+  set(V.hissBp.frequency, 300 + f * 6, 0.05); set(V.hiss.gain, P.nz + 0.15 * load + 0.3 * boost, 0.05);
+  set(V.lp.frequency, P.c0 + (P.c1 - P.c0) * (0.25 * r + 0.55 * load * r + 0.2 * load) + 1500 * boost, 0.04);
+  set(V.out.gain, V.on * (0.16 + 0.16 * load + 0.12 * r) * (v.isBike ? 0.9 : 1), 0.04);
+  // tyres
+  const vR = v.vel.x * Math.cos(v.heading) - v.vel.z * fx, slip = Math.abs(vR), spd = v.vel.length();
+  const braking = playerInp.b && vF > 4, hb = playerInp.hb && spd > 5;
+  const sq = on && !v.airborne && !v.isHeli ? clamp((slip - 2.6) / 6) + (braking ? clamp((spd - 6) / 25) * 0.35 : 0) + (hb ? 0.3 : 0) : 0;
+  set(voices.skid.out.gain, clamp(sq) * 0.42, 0.06);
+  set(voices.skid.bp.frequency, 900 + clamp(slip / 14) * 500 + Math.random() * 60, 0.05);
+}
+function setRotor(R, h, spool, pos, ref) {
+  if (!h || spool < 0.01) { set(R.out.gain, 0, 0.2); set(R.whine.gain, 0, 0.2); set(R.thud.gain, 0, 0.2); return; }
+  const at = place(pos.x, pos.y, pos.z, ref, 400);
+  const blade = 4 * (1.2 + 4.4 * spool);
+  set(R.lfo.frequency, blade, 0.1);
+  set(R.lp.frequency, 350 + 650 * spool * (1 - at.far * 0.7), 0.1);
+  set(R.out.gain, at.g * spool * 0.55, 0.1);
+  set(R.whine.gain, at.g * spool * spool * 0.035 * (1 - at.far), 0.1);
+  set(R.thud.gain, at.g * spool * 0.25, 0.1);
+  set(R.pn.pan, at.pan, 0.05);
+  set(R.wOsc.frequency, 1400 + 1400 * spool, 0.1);
+}
+function updateRotors() {
+  // the nearest helicopter you could fly (usually yours) and the police helicopter
+  let best = null, bd = 1e9;
+  for (const v of vehicles) if (v.isHeli && v.spool > 0.01) { const d = Math.hypot(v.pos.x - L.x, v.pos.z - L.z); if (d < bd) { bd = d; best = v; } }
+  setRotor(voices.rotorA, best, best ? best.spool : 0, best ? best.pos : null, best === car && session.mode === "drive" ? 14 : 10);
+  const ph = heli && heli.on && heli.group && heli.group.visible ? heli : null;
+  setRotor(voices.rotorB, ph, ph ? 1 : 0, ph ? ph.pos : null, 14);
+}
+const sirenT = new WeakMap();
+function sirenOn(v, now) {
+  const r = v.lbR && v.lbR.color, b = v.lbB && v.lbB.color;
+  if (r && (Math.max(r.r, r.g, r.b) > 1.5 || (b && Math.max(b.r, b.g, b.b) > 1.5))) sirenT.set(v, now);
+  const lit = now - (sirenT.get(v) ?? -9) < 0.4;
+  return lit && (v.vel.length() > 1.5 || (v.kind === "police" && law.stars > 0 && !(v.ai && v.ai.deployed)));
+}
+function updateSirens(now, dt) {
+  const cand = [];
+  for (const list of [vehicles, remoteVehs || []]) for (const v of list) {
+    if (v === car && session.mode === "drive") { if (v.lbR && sirenOn(v, now)) cand.push([0, v]); continue; }
+    if (!v.lbR || v.wreck) continue;
+    if (!sirenOn(v, now)) continue;
+    const d = Math.hypot(v.pos.x - L.x, v.pos.z - L.z);
+    if (d < 260) cand.push([d, v]);
+  }
+  cand.sort((a, b) => a[0] - b[0]);
+  voices.sirens.forEach((s, i) => {
+    const v = cand[i] && cand[i][1];
+    if (!v) { set(s.out.gain, 0, 0.15); s.v = null; return; }
+    if (s.v !== v) { s.v = v; s.ph = Math.random() * 4; }
+    s.ph += dt;
+    const at = place(v.pos.x, 1, v.pos.z, 12, 320), spd = v.vel.length();
+    let f;
+    if (v.kind === "ems" || v.kind === "fire" || v.ems) f = (Math.floor(s.ph / 0.62) % 2 ? 770 : 960) * (v.kind === "fire" ? 0.8 : 1);   // hi-lo
+    else if (at.d < 45 && spd > 8) { const k = (s.ph % 0.34) / 0.34; f = 750 + 850 * (k < 0.5 ? k * 2 : 2 - k * 2); }   // yelp up close
+    else { const k = (s.ph % 4.6) / 4.6; f = 680 + 820 * (k < 0.45 ? Math.sin((k / 0.45) * Math.PI / 2) : Math.cos(((k - 0.45) / 0.55) * Math.PI / 2)); }   // wail
+    // doppler from how fast it's coming at you
+    const dx = v.pos.x - L.x, dz = v.pos.z - L.z, d = Math.hypot(dx, dz) || 1, vr = -(v.vel.x * dx + v.vel.z * dz) / d;
+    f *= clamp(343 / (343 - clamp(vr, -40, 40)), 0.9, 1.12);
+    set(s.o1.frequency, f, 0.015); set(s.o2.frequency, f, 0.015);
+    set(s.out.gain, at.g * 0.3 * (v === car ? 0.55 : 1), 0.08); set(s.pn.pan, at.pan, 0.05);
+  });
+}
+function updateAiEngines() {
+  const cand = [];
+  for (const v of vehicles) {
+    if (v === car || v.isHeli || v.wreck || v.stored) continue;
+    const spd = v.vel.length(); if (spd < 1) continue;
+    const d = Math.hypot(v.pos.x - L.x, v.pos.z - L.z); if (d < 70) cand.push([d, v, spd]);
+  }
+  cand.sort((a, b) => a[0] - b[0]);
+  voices.ai.forEach((s, i) => {
+    const c = cand[i];
+    if (!c) { set(s.out.gain, 0, 0.2); return; }
+    const [, v, spd] = c, P = engineClass(v), r = clamp(spd / Math.max(1, v.spec.maxSpd) * 1.4) * 0.8 + 0.1;
+    const at = place(v.pos.x, 0.6, v.pos.z, 6, 90);
+    set(s.o1.frequency, P.f0 + (P.f1 - P.f0) * r, 0.05); set(s.o2.frequency, (P.f0 + (P.f1 - P.f0) * r) * 0.5, 0.05);
+    set(s.lp.frequency, 400 + 1600 * r * (1 - at.far), 0.05);
+    set(s.out.gain, at.g * 0.18, 0.1); set(s.pn.pan, at.pan, 0.05);
+  });
+}
+function updateAmbience(dt) {
+  const V = voices, inCar = session.mode === "drive" && car && !car.isBike;
+  // rain on the street, or drumming on the roof when you're inside
+  const rn = rainOn ? 0.55 + 0.45 * clamp(wet ?? 1) : 0;
+  set(V.rain.out.gain, rn * (inCar ? 0.5 : 0.42), 0.6);
+  set(V.rain.lp.frequency, inCar ? 1500 : 9000, 0.3);
+  // wind: freefall and parachute, bikes and open speed, a little in cars
+  let w = 0, ws = 0;
+  if (session.mode === "foot" && player.air) { const a = player.air; ws = Math.hypot(a.vx || 0, a.vy || 0, a.vz || 0); w = clamp((ws - 6) / 50); }
+  else if (session.mode === "drive" && car) { ws = car.vel.length(); w = car.isBike ? clamp(ws / 45) ** 2 * 0.6 : car.isHeli ? clamp(ws / 46) * 0.25 : clamp(ws / 70) ** 2 * 0.2; }
+  set(V.wind.out.gain, w * 0.5, 0.15);
+  set(V.wind.bp.frequency, 220 + ws * 13, 0.15);
+  // traffic going past
+  let tr = 0;
+  if (traffic) for (const t of traffic) {
+    if (t.mode === "off" || !t.pos) continue;
+    const d = Math.hypot(t.pos.x - L.x, t.pos.z - L.z);
+    if (d < 45) tr += clamp((t.speed || 0) / 14) * (1 - d / 45);
+  }
+  set(V.traffic.out.gain, clamp(tr / 3) * 0.32, 0.4);
+  set(V.city.out.gain, 0.06 * (1 - 0.5 * clamp(nightF ?? 0)), 1);
+}
+// things worth a sound that the game doesn't announce: steps, doors, landings, stars, reloads…
+function pollEvents(dt) {
+  const B = A.bus, mode = session.mode;
+  // footsteps on the beat of the walk cycle
+  if (mode === "foot" && !player.air && !(player.down > 0) && !player.tumble && player.animSpeed > 0.6) {
+    const k = Math.floor(player.walkT / Math.PI);
+    if (k !== E.walkK) oneShot(B.sfx, (A2, out, t, run, wt) => S.footstep(A2, out, t, run, wt), player.pos.x, player.pos.y, player.pos.z, { ref: 4, max: 40, args: [player.animSpeed > 4.5, rainOn ? wet ?? 1 : 0] });
+    E.walkK = k;
+  } else E.walkK = Math.floor((player.walkT || 0) / Math.PI);
+  // landing from a jump or fall
+  if (player.air) E.airVy = player.air.vy || 0;
+  else if (E.wasAir && mode === "foot") oneShot(B.sfx, (A2, out, t, h) => S.bodyThud(A2, out, t, h), player.pos.x, player.pos.y, player.pos.z, { ref: 4, max: 50, args: [clamp(-E.airVy / 15)] });
+  E.wasAir = !!player.air;
+  // rolling along the road after a bail-out
+  const slams = player.tumble ? player.tumble.slams || 0 : 0;
+  if (slams > E.slams) oneShot(B.sfx, (A2, out, t) => S.bodyThud(A2, out, t, 0.7), player.pos.x, player.pos.y, player.pos.z, { ref: 4, max: 50 });
+  E.slams = slams;
+  // doors and the engine starting
+  if (mode !== E.mode && car) {
+    const ax = car.pos.x, ay = car.pos.y + 1, az = car.pos.z, bike = car.isBike;
+    if (!bike && mode === "enter") oneShot(B.veh, (A2, out, t) => S.door(A2, out, t, false), ax, ay, az, { ref: 4, max: 40 });
+    if (!bike && (mode === "drive" && E.mode === "enter" || mode === "foot" && E.mode === "exit")) oneShot(B.veh, (A2, out, t) => S.door(A2, out, t, true), ax, ay, az, { ref: 4, max: 40 });
+    if (!bike && mode === "exit") oneShot(B.veh, (A2, out, t) => S.door(A2, out, t, false), ax, ay, az, { ref: 4, max: 40 });
+    if (mode === "drive" && !car.isHeli && E.mode !== "drive") { oneShot(B.veh, S.starter, ax, ay, az, { ref: 5, max: 40 }); voices.engine.rpm = 0.3; voices.engine.gear = 1; }
+  }
+  E.mode = mode;
+  // stars and evading
+  if (law.stars > E.stars && overlayT <= 0) oneShot(B.ui, (A2, out, t) => S.sting(A2, out, t, "star"), null, 0, 0);
+  if (law.stars === 0 && E.stars > 0 && overlayT <= 0) oneShot(B.ui, (A2, out, t) => S.sting(A2, out, t, "evaded"), null, 0, 0);
+  E.stars = law.stars;
+  if (overlayT > 0 && E.overlay <= 0) oneShot(B.ui, (A2, out, t, k) => S.sting(A2, out, t, k), null, 0, 0, { args: [lastFate || "wasted"] });
+  E.overlay = overlayT;
+  // weapons: reload, switching, swinging a punch
+  if (pl) {
+    if (pl.reloadT > 0 && E.reload <= 0) {
+      const w = curW(), len = Math.max(0.3, Math.min(1.6, w.reload || 1));
+      oneShot(B.sfx, (A2, out, t) => { S.reloadClick(A2, out, t, 0); return S.reloadClick(A2, out, t + len - 0.12, 1) + len; }, player.pos.x, player.pos.y + 1, player.pos.z, { ref: 3, max: 25 });
+    }
+    E.reload = pl.reloadT;
+    if (pl.wi !== E.wi && E.wi != null) oneShot(B.sfx, (A2, out, t) => S.uiSound(A2, out, t, "switch"), null, 0, 0, { vol: 0.8 });
+    E.wi = pl.wi;
+    if (pl.atk && pl.atk.id !== E.atkId) { E.atkId = pl.atk.id; oneShot(B.sfx, (A2, out, t, h) => S.swing(A2, out, t, h), player.pos.x, player.pos.y + 1, player.pos.z, { ref: 3, max: 30, args: [pl.atk.kind === "upper" || pl.atk.kind === "bat"] }); }
+  }
+}
+export function updateAudio(dt) {
+  if (!A || A.ctx.state === "closed") return;
+  if (hiddenMute()) { if (A.ctx.state === "running") A.ctx.suspend(); return; }
+  if (A.ctx.state === "suspended" && E.unlocked) A.ctx.resume();
+  pruneShots();
+  dt = Math.min(0.1, dt || 0.016);
+  const now = A.ctx.currentTime;
+  applyVolumes(false);
+  listen();
+  // pause (solo menu or map): the world goes quiet; online the city keeps going, so only dip it
+  const menu = !!(ui.menuOpenRef && ui.menuOpenRef.current);
+  if (menu !== E.menu) { uiBeep(menu ? "open" : "close"); E.menu = menu; }
+  if (mapOpen !== E.map) { uiBeep("map"); E.map = mapOpen; }
+  const paused = (menu || mapOpen) && !online();
+  set(A.bus.world.gain, paused ? 0 : menu || mapOpen ? 0.5 : 1, 0.12);
+  set(A.bus.muffle.frequency, overlayT > 0 ? 700 : 20000, overlayT > 0 ? 0.15 : 0.5);
+  if (!paused) {
+    pollEvents(dt);
+    updateEngine(dt);
+    updateRotors();
+    updateSirens(now, dt);
+    updateAiEngines();
+    updateAmbience(dt);
+  }
+  updateMusic(dt);
+  stats.frames++;
+}
+
+// ---------------- start / stop ----------------
+function isTyping(t) { return t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable); }
+export function init() {
+  A = null; voices = null; shots = [];
+  E = { mode: "foot", stars: 0, overlay: 0, reload: 0, wi: null, atkId: 0, walkK: 0, wasAir: false, airVy: 0, slams: 0, menu: false, map: false, unlocked: false };
+  music = { cur: null, chaseOn: false, calm: 0, skip: false, announce: false, duck: 1 };
+  stats = { played: 0, dropped: 0, frames: 0 };
+  if (typeof window === "undefined" || !window.addEventListener) return;
+  const unlock = () => { if (unlockAudio()) E.unlocked = true; };
+  on(window, "pointerdown", (e) => {
+    unlock();
+    // a click on anything clickable in the menus
+    let el = e.target;
+    for (let i = 0; el && i < 5; i++, el = el.parentElement) {
+      if (el.tagName === "CANVAS") break;
+      if (el.tagName === "BUTTON" || (el.style && el.style.cursor === "pointer") || (el.tagName === "INPUT" && el.type === "range")) { uiBeep("click"); break; }
+    }
+  }, true);
+  on(window, "keydown", (e) => {
+    unlock();
+    if (e.repeat || isTyping(e.target) || (ui.menuOpenRef && ui.menuOpenRef.current)) return;
+    const code = (remapEv ? remapEv(e) : e).code;
+    if (code === "KeyN") nextStation(e.shiftKey ? -1 : 1);
+  }, true);
+  if (typeof document !== "undefined" && document.addEventListener) on(document, "visibilitychange", () => { if (A && !hiddenMute() && E.unlocked) A.ctx.resume(); });
+}
+export function stopAudio() {
+  for (const [t, ev, fn, opt] of listeners) t.removeEventListener(ev, fn, opt);
+  listeners = [];
+  if (music && music.cur) { music.cur.stop(0); music.cur = null; }
+  if (A) { try { A.ctx.close(); } catch (e) { /* closed */ } }
+  A = null; voices = null;
+}
+// test helper: the bus volumes and loop levels right now
+export function audioDebug() {
+  if (!A) return null;
+  const g = (n) => n.gain.value, V = voices;
+  return {
+    live: shots.length, stats: { ...stats }, master: g(A.bus.master), world: g(A.bus.world), music: g(A.bus.music), muffle: A.bus.muffle.frequency.value,
+    engine: g(V.engine.out), engineHz: V.engine.a.frequency.value, gear: V.engine.gear, skid: g(V.skid.out),
+    rotorA: g(V.rotorA.out), rotorB: g(V.rotorB.out), sirens: V.sirens.map((s) => g(s.out)), ai: V.ai.map((s) => g(s.out)),
+    rain: g(V.rain.out), wind: g(V.wind.out), traffic: g(V.traffic.out),
+    song: music.cur ? { station: music.cur.station.id, title: music.cur.title, bar: music.cur.bar, chase: music.cur.chase } : null,
+  };
+}

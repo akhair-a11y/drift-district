@@ -26,6 +26,9 @@ export const DEFAULT_CFG = {
   driveMouse: "camera",        // driving / flying: mouse moves the camera (hold LMB to steer) or steers (hold LMB for camera)
   invertY: false,
   binds: null,                 // custom keys (null = defaults)
+  // audio (Settings > Audio): volumes 0..1, music mode always | vehicle | off, radio station index
+  volMaster: 0.8, volMusic: 0.6, volSfx: 0.9, volVeh: 0.85, volEnv: 0.75, volUi: 0.7,
+  musicMode: "always", station: 0, chaseMusic: true, bgMute: true,
   ver: 2,
 };
 export const DEFAULT_LOOK = { skin: 0xd9a878, hair: 0x20242c, top: 0x002a5c, bot: 0x2b3a55, shoe: 0xe8e8ea, style: "short", shades: false, back: "UNIVERSITY\nOF TORONTO",
@@ -46,7 +49,7 @@ export const BIND_DEFS = [
   ["enter", "Enter / exit vehicle · jump out", "KeyE"], ["attack", "Fire / punch", "KeyF"], ["cycle", "Next weapon", "KeyQ"],
   ["wheel", "Weapon wheel (hold)", "Tab"], ["camera", "Camera view", "KeyV"], ["lookback", "Look behind (hold)", "KeyC"],
   ["freecam", "Free camera", "F2"], ["map", "Full map", "KeyM"], ["reset", "Reload (racing: back on track)", "KeyR"], ["time", "Fast-forward time (hold)", "KeyT"],
-  ["rain", "Toggle rain", "KeyY"], ["graphics", "Graphics mode", "KeyG"], ["race", "Start / join a street race", "Enter"], ["quit", "Leave the race", "Backspace"],
+  ["rain", "Toggle rain", "KeyY"], ["radio", "Next radio station (SHIFT: previous)", "KeyN"], ["graphics", "Graphics mode", "KeyG"], ["race", "Start / join a street race", "Enter"], ["quit", "Leave the race", "Backspace"],
 ];
 // little white silhouettes for the weapon HUD (64×26)
 export function weaponIcon(id) {
@@ -120,6 +123,7 @@ export const CONTROLS = [
     ["LMB (hold) + mouse", "Steer with the mouse (swap in Camera & HUD → Driving / flying mouse)"],
     ["RMB + LMB", "Drive-by: aim, then fire (with a gun out)"],
     [["reset"], "Reload your gun"],
+    [["radio"], "Next radio station (SHIFT + it: previous). Volumes and stations: Settings → Audio"],
   ]],
   ["Helicopter", [
     [["enter"], "Board at a helipad (H on the map, east of where you start)"],

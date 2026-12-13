@@ -15,6 +15,7 @@ import { knockPlayer } from "./16-onfoot-falls.js";
 import { WEAPONS, WI, _aimPt, _d, _o, addTracer, aimPoint, applyHit, buildWeapon, bulletHole, canTarget, curW, ejectCasing, findAuto, godOn, lastBrawlAtk, mouse, muzzleFlash, pl, playerHurt, provoke, rayHit, set_hitStop, set_lastBrawlAtk, shotsHeard } from "./18-combat-core.js";
 import { netDirect } from "./23-online.js";
 import { riding } from "./25-passengers.js";
+import { sfxPunch } from "./37-audio.js";
 
 // state owned by this file
 export let pickups;
@@ -29,6 +30,7 @@ export function startMelee() {
   pl.queued = false; pl.guardT = 5; pl.block = false;
 }
 export function meleeHit(p, a, dx, dz) {
+  if (p.pos) sfxPunch(p.pos.x, (p.pos.y || 0) + 1.2, p.pos.z, a.dmg >= 20, !!a.wide);
   if (godOn()) a = { ...a, dmg: a.dmg * 2 };
   if (p.remote && p.pvp) {
     netDirect(p.peer.id, { k: "pvp", d: a.dmg, dx: Math.round(dx * 100) / 100, dz: Math.round(dz * 100) / 100, kb: a.kb, kn: a.knock, r: a.react });
@@ -131,6 +133,7 @@ export function npcStrike(p, d, ux, uz) {
   if (player.down > 0 || overlayT > 0 || d > a.reach + 0.3) return;
   if (pl.dodgeT > 0.06) return;                                   // slipped it
   const fx = Math.sin(player.heading), fz = Math.cos(player.heading);
+  sfxPunch(player.pos.x, player.pos.y + 1.2, player.pos.z, a.dmg >= 20 && !pl.block, !!a.wide);
   if (pl.block && -(ux * fx + uz * fz) > 0.35) {                    // caught on the guard
     playerHurt(a.dmg * 0.08, p.pos.x, p.pos.z);
     p.fs = "stagger"; p.fsT = p.fsDur = 0.5;
@@ -165,7 +168,7 @@ export function playerFire() {
     vLocalToWorld(car, side * (car.halfW + 0.35), car.isBike ? 0.2 : 0.4, _o);
     _o.y = car.pos.y + car.bodyY + (car.isBike ? 0.75 : 0.75);
   }
-  muzzleFlash(_o, w.id === "shotgun" || w.id === "sniper" || w.id === "revolver");
+  muzzleFlash(_o, w.id === "shotgun" || w.id === "sniper" || w.id === "revolver", w.rocket ? "rocket" : w.id);
   pl.recoil = w.kick;
   if (onFoot) {
     set_camShake(Math.max(camShake, w.shake * 0.5));

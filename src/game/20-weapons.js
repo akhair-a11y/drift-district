@@ -114,7 +114,7 @@ export function updateHeliGuns(dt) {
       applyHit(h, 16, _d, true);
       if (k === "wall" || k === "ground") bulletHole(_rh, _d);
       if (k === "ped" || k === "veh" || k === "traffic") pl.hitMark = 0.1;
-      muzzleFlash(_o, false);
+      muzzleFlash(_o, false, "minigun");
       pl.recoil = 0.25; set_camShake(Math.max(camShake, 0.05));
       shotsHeard(_o.x, _o.z, true);
     }
