@@ -46,6 +46,11 @@ Phase 1 of Abdallah's "Drift District — Gameplay, Physics and Vehicle Improvem
   wall pull-in and roof lift; a jump of over 6 m in one frame (a lift, a respawn) cuts the camera straight to the new
   view (`check:roofs`). In `34-vehicle-physics.js` the sideways slide of your car fades out below about 10 km/h, so
   tight garage ramps drive as before (`check:garage` drives the down ramp).
+- Shared change outside this lane: `38-wrestling.js` keeps the arena's point light in the scene (brightness 0 when
+  off) instead of hiding it. Hiding it changed the number of lights, so every material on screen compiled a new shader
+  the first time it was seen in the other light state (`check:entry` caught it once the camera cut to a teleported
+  player). `check:wrestle` and `check:entry` pass. The dial needles use the interior material with vertex colours, so
+  your own car's cockpit adds no shader either.
 - `check:camera` and `check:cockpit` move traffic off the road near your car during their driving runs (a crossing
   car could crash into yours and fail them by chance).
 - Next: merge once checks pass, report, and stop. Stages 14 and 15 wait for his go. After that: priority edit P4

@@ -1199,7 +1199,9 @@ export function stepArena(dt, now = 0) {
   const dx = player.pos.x - arena.cx, dz = player.pos.z - arena.cz, near = Math.hypot(dx, dz) < 60;
   glow += ((near || match ? 1 : 0) - glow) * Math.min(1, 2 * dt);
   arena.light.intensity = glow * 2.4;
-  arena.light.visible = glow > 0.02;
+  // the light stays in the scene at zero brightness when off: switching it on and off changed the number of lights,
+  // which makes every material on screen compile a new shader (a stutter near the arena and on first car entry)
+  arena.light.visible = true;
   arena.cones.visible = glow > 0.02;
   if (wrestlers) {
     const show = near && !match, close = Math.hypot(dx, dz) < 22;

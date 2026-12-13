@@ -113,19 +113,22 @@ export function furnish(v, diag = false) {
   if (own) cockpit(v, ck);
 }
 // your own car's moving parts: the steering wheel (turns about its column) and the two dial needles
-let needleGeo, needleMat;
+let needleGeo;
 function cockpit(v, ck) {
   const wheel = new THREE.Group(), dials = new THREE.Group();
   ck.pivot.decompose(wheel.position, wheel.quaternion, wheel.scale);
   dials.position.copy(wheel.position); dials.quaternion.copy(wheel.quaternion);
   const rim = new THREE.Mesh(ck.geo, interiorMat); rim.userData.noFit = true; wheel.add(rim);
   const binn = new THREE.Mesh(ck.cgeo, interiorMat); binn.userData.noFit = true; dials.add(binn);
-  if (!needleGeo) {
+  if (!needleGeo) {   // orange through vertex colours on the interior material: no extra shader to compile on first entry
     needleGeo = new THREE.BoxGeometry(0.0045, 0.034, 0.003).translate(0, 0.013, 0);
-    needleMat = new THREE.MeshBasicMaterial({ color: 0xff7a1a });
+    const c = new THREE.Color(0xff7a1a), n = needleGeo.attributes.position.count, col = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
+    needleGeo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    needleGeo.userData.shared = true;
   }
   const needles = DIALS.map((x) => {
-    const n = new THREE.Mesh(needleGeo, needleMat);
+    const n = new THREE.Mesh(needleGeo, interiorMat);
     n.position.set(x, DIAL_Y, 0.039); n.userData.noFit = true; dials.add(n);
     return n;
   });
