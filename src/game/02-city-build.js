@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { rnd, rr, scene } from "./00-scene.js";
 import { kitInit, kitFinish } from "./city-kit.js";
 import { clearDecks, deckAt } from "./decks.js";
+import { clearProps, buildProps } from "./street-props.js";
 import { clearLifts } from "./lifts.js";
 import { fillBlock, parkBlock, resetCityRng, stopLines } from "./city-districts.js";
 import { BLOCK, HALF, N, ROAD, _wc, _wm, addBox, addBuilding, addCollider, addTree, bMesh, bcen, ghostBlock, buildings, bx0, canopyMesh, lastCollider, nB, nRoof, nTree, nearColliders, nearCross, roadPos, roofMesh, set_nRoof, special, trunkMesh, unitBox, zoneOf } from "./01-city-layout.js";
@@ -73,7 +74,7 @@ export function init() {
   /* ---------------- ramps (wedges + analytic ground height) ---------------- */
   // ramp: entry edge at (x,z), rises toward local +z (rotated by yaw)
   ramps = [];
-  clearDecks(); clearLifts();
+  clearDecks(); clearLifts(); clearProps(scene);
   rampMat = new THREE.MeshStandardMaterial({
     color: 0x8d8274, roughness: 0.85, side: THREE.DoubleSide,
   });
@@ -213,6 +214,7 @@ export function init() {
   scene.add(bMesh, roofMesh, trunkMesh, canopyMesh);
   stopLines(roadPos, N, ROAD);   // stop lines before every crossing (city-districts.js)
   kitFinish(scene);   // merged city meshes, one per material per chunk
+  buildProps(scene);  // street objects that react when hit (street-props.js)
   /* ---------------- lit windows (downtown gets priority) ---------------- */
   wGeo = new THREE.PlaneGeometry(0.95, 1.15);
   wMat = new THREE.MeshBasicMaterial({ color: 0xffffff });

@@ -54,8 +54,8 @@ npm run build
 | 12 | Vehicle visual pass 2 | not started: see `docs/handoff/stage-12.md` when present |
 | 14 | Player and combat polish (movement, melee, shooting feel, falls) | all four parts live (movement, melee, shooting feel, falls): see `docs/handoff/stage-14.md` |
 | 18 | Audio and interface (sound gaps, radio, HUD, GPS) | 18.1 sound gaps live; 18.2 radio next: see `docs/handoff/stage-18.md` |
-| 19 | Environment: drivable garage, rooftops, street objects | 19.1 garage and 19.2 rooftops live, 19.3 street objects next: see `docs/handoff/stage-19.md` |
-| B2 | Batch 2: race in your own car + stronger rivals, parachute, hair | parts 1-2 live, part 3 (hair) next: see `docs/handoff/batch2.md` |
+| 19 | Environment: drivable garage, rooftops, street objects | 19.1 garage, 19.2 rooftops and 19.3 street objects live (stage 19 complete; all three went live in one push): see `docs/handoff/stage-19.md` |
+| B2 | Batch 2: race in your own car + stronger rivals, parachute, hair | part 1 live, parts 2-3 next: see `docs/handoff/batch2.md` |
 
 Details of what each live stage did are in the `ARCHITECTURE.md` changelog.
 

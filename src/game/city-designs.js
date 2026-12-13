@@ -7,6 +7,7 @@ import { addCollider, lastCollider } from "./01-city-layout.js";
 import { box, cbox, flat, sign, gable, cyl, disc, slab, worldRect, toWorld, SIGN_ID } from "./city-kit.js";
 import { addDeck } from "./decks.js";
 import * as RT from "./rooftops.js";
+import { addProp } from "./street-props.js";
 const wpt = (x, z) => toWorld(x, z);
 export { SIGN_ID };
 export const SIGN_ID_OF = (name) => SIGN_ID[name];
@@ -631,13 +632,11 @@ export function construction() {
   for (let k = 0; k < 7; k++) cone(-3.2 + k * 1.05, S - 1.0);
   for (const x of [-6.5, 6.5]) barrier(x, S - 1.4, true);
 }
-export function cone(x, z) { cyl("dtrim", x, 0.06, z, 0.22, 0.7, 0xe8641e, 6, true, 0.03); box("dtrim", x - 0.25, 0, z - 0.25, x + 0.25, 0.06, z + 0.25, 0x1a1a1a, { top: true }); box("dtrim", x - 0.14, 0.36, z - 0.14, x + 0.14, 0.46, z + 0.14, 0xf2f2f2, { top: false }); }
-export function barrier(x, z, alongX) {
-  const [w, d] = alongX ? [2.0, 0.5] : [0.5, 2.0];
-  box("dtrim", x - w / 2, 0, z - d / 2, x + w / 2, 0.8, z + d / 2, 0xe8e4dc);
-  box("dtrim", x - w / 2 - 0.03, 0.45, z - d / 2 - 0.03, x + w / 2 + 0.03, 0.65, z + d / 2 + 0.03, 0xd8341e, { top: false });
-  solid(x - w / 2, z - d / 2, x + w / 2, z + d / 2, 0.8, false);
-}
+// cones, barriers, bins, news boxes and sign posts are street objects that tip and slide when hit (street-props.js,
+// stage 19.3): they're registered there (world spot and turn) and drawn as instanced meshes, not into the city mesh
+function propAt(kind, x, z, turn, col) { const w = RT.worldPoint(x, z, 0, turn); addProp(kind, w.x, w.z, w.h, col); }
+export function cone(x, z) { propAt("cone", x, z, 0); }
+export function barrier(x, z, alongX) { propAt("barrier", x, z, alongX ? 0 : Math.PI / 2); }
 // mansion: a big house with wings, columned porch, circular drive and fountain, pool, hedges, gate
 export function mansion(addTree) {
   const S = LS;
@@ -742,7 +741,7 @@ function shelter(x) {
   sign("dsign", 100 + Math.floor(R() * 4), x + 0.2, 1.05, -0.93, 2.6, 0.92);   // poster on the back glass
   solid(x0, -1.05, x1, -0.94, 2.45, false);
 }
-function bin(x) { cyl("dtrim", x, 0, -0.55, 0.27, 0.9, 0x2a4a3a, 6, false); cyl("dmetal", x, 0.9, -0.55, 0.3, 0.06, 0x1e2a24, 6); }
+function bin(x) { propAt("bin", x, -0.55, 0); }
 function hydrant(x) {
   cyl("dtrim", x, 0, -0.5, 0.14, 0.55, 0xc8281e, 6, false); cyl("dtrim", x, 0.55, -0.5, 0.17, 0.08, 0xc8281e, 6, false); cyl("dtrim", x, 0.63, -0.5, 0.1, 0.1, 0xc8281e, 6, true, 0.03);
   box("dtrim", x - 0.24, 0.3, -0.56, x + 0.24, 0.42, -0.44, 0xc8281e);
@@ -753,8 +752,8 @@ function planter(x) {
   solid(x - 0.85, -0.95, x + 0.85, -0.25, 0.55, false);
 }
 function mailbox(x) { box("dtrim", x - 0.25, 0.25, -0.72, x + 0.25, 1.05, -0.28, 0x2a4a8a);  for (const s of [-0.2, 0.2]) box("dmetal", x + s - 0.03, 0, -0.65, x + s + 0.03, 0.25, -0.35, 0x30333a); }
-function newsBox(x) { box("dtrim", x - 0.25, 0, -0.75, x + 0.25, 0.95, -0.3, pick([0xd8341e, 0x2a7bd4, 0xf2c12e])); box("dglass", x - 0.2, 0.55, -0.29, x + 0.2, 0.85, -0.28, 0x304050, { top: false }); }
-function signPost(x, col) { cyl("dmetal", x, 0, -0.3, 0.04, 2.6, 0x8a8f96, 4, false); box("dtrim", x - 0.25, 1.9, -0.33, x + 0.25, 2.5, -0.29, col ?? pick([0xd8341e, 0x2a7bd4, 0xf2f2f2])); }
+function newsBox(x) { propAt("news", x, -0.525, 0, pick([0xd8341e, 0x2a7bd4, 0xf2c12e])); }
+function signPost(x, col) { propAt("sign", x, -0.3, 0, col ?? pick([0xd8341e, 0x2a7bd4, 0xf2f2f2])); }
 function bikeRack(x) { for (const s of [-0.6, 0, 0.6]) { box("dmetal", x + s - 0.03, 0, -0.85, x + s + 0.03, 0.8, -0.8, 0x8a8f96); box("dmetal", x + s - 0.03, 0, -0.35, x + s + 0.03, 0.8, -0.3, 0x8a8f96); box("dmetal", x + s - 0.03, 0.8, -0.85, x + s + 0.03, 0.86, -0.3, 0x8a8f96); } }
 export function curbEdge(kind) {
   const busy = kind === "downtown" || kind === "midtown";

@@ -64,4 +64,28 @@ Parts, in order: 19.1 drivable garage, 19.2 accessible rooftops (about 5), 19.3 
 - Headless measure (`perf:city`): same draw calls in every view as 19.1; about 3k more triangles (0.3%); 51 more colliders.
   Real FPS not measured.
 - Not tested: how it looks (no screenshots here), and peds or police on roofs (they don't go there).
-## 19.3 street objects: not started
+## 19.3 street objects: done
+- Cones, trash cans, small sign posts, construction barriers and newspaper boxes react when hit
+  (`src/game/street-props.js`). The city designs register them (`addProp` via `propAt` in `city-designs.js`: `cone`,
+  `barrier`, `bin`, `newsBox`, `signPost`) instead of drawing them into the merged city mesh; the same random numbers are
+  drawn as before, so the city is unchanged. They're drawn as one instanced mesh per kind (sign posts one per plate
+  colour; news boxes tinted per instance): 7 draw calls, no shadows. Built by `buildProps(scene)` after `kitFinish` in
+  `02-city-build.js`, cleared by `clearProps` at init. 763 in the city (366 signs, 254 bins, 68 cones, 67 news boxes,
+  8 barriers).
+- Reaction is scripted, not rigid bodies: a hit gives it a push along the hitter's way, a hop and a spin; light kinds
+  tip onto their side (per-kind table `KINDS`: radius, throw, hop, spin, tip speed, friction, drag on the car), then it
+  slides to a stop and bumps off walls (`circlePush` with the city colliders). Hit by: every vehicle in `vehicles`
+  (yours, police, parked), traffic (`traffic[].vel`), and you on foot (a nudge; bins tip only when running).
+  A car loses 0.2% to 3% of its speed on one. Barriers no longer have a collider (they slide instead).
+- Limits: at most `MAX_MOVING` = 16 move at once (the oldest stops where it is). A knocked one goes home after lying still
+  20 s with the camera over 40 m from it and from its home. One still moving 8 s after its last hit is stopped where it lies. Local only: friends don't see the same cones fall.
+- Hook: one line in `35-step.js` (`updateProps(dt)` after `stepWorld`). Hydrants, planters, benches, mailboxes, bike
+  racks and lamps stay static, as the doc asked.
+- Gate: `npm run check:props` (`scripts/check-props.mjs`): every kind present, few meshes, all standing on the ground;
+  your car at 15 m/s through each kind on a clear lane (thrown about 6 to 35 m, cones furthest since the car can hit them twice; tips; the car slows 3% at most); each comes to rest; a traffic car
+  and walking into one; 40 hit at once never moves more than 16; 60 thrown at buildings end outside the walls; reset
+  only when away; cost per frame (0.01 to 0.03 ms here).
+- Headless measure (`perf:city`, not real FPS): 7 more draw calls per view (about 1%), about 15k to 20k more triangles
+  drawn (1.5%) because the instanced objects aren't culled per chunk; the merged city mesh lost 18k triangles; 8 fewer
+  colliders; step time within noise.
+- Not tested: how it looks (no screenshots here) and real FPS.
