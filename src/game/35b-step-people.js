@@ -21,11 +21,12 @@ import { liftPrompt, nearLift } from "./lifts.js";
 import { TO } from "./27-race-track.js";
 import { gaitAdvance, poseGait } from "./gait.js";
 import { STANCE, posePlayerStance, sprintStand, stanceDrop, stanceLow, stanceSpeed, stepLean, stepStance } from "./stance.js";
-import { GRIP, aimGunHand, gripPoint, protract, supportHand } from "./gun-hold.js";
+import { GRIP, aimGunHand, gripPoint, protract, supportHand, oneHandAim } from "./gun-hold.js";
 import { FRONT_SHIFT, GETUP, poseFlail, poseGetup } from "./falls.js";
 import { applyAttackBody, applySway, newSway, stepSway } from "./melee-feel.js";
 import { findLedge, poseClimb, startClimb, updateClimb } from "./climb.js";
 import { camShake, set_camShake } from "./10-damage-explosions.js";
+import { aimYaw, canopyGun, canopyTurn, clampArc, handling, isOneHanded } from "./handed.js";
 
 // stage 14.1: the player's gait (planted feet, leg IK), turn rate for on-the-spot shuffles, the landing dip
 const GAIT = { p: 0, k: 0, walkT: 0, ve: 0, prevH: 0, turn: 0 };
@@ -40,6 +41,7 @@ export function landDip(impact) {
 export const landState = LAND;
 const landLag = () => (LAND.heavy > 0 && LAND.t < 0.55 ? 1 - 0.6 * LAND.heavy * (1 - LAND.t / 0.55) : 1);
 export const gaitState = GAIT;
+const _ca = new THREE.Vector3();
 const HOLD = { aim: 0, carry: 0, rel: 0, low: 0 }, _lr = new THREE.Vector3(), _rp = new THREE.Vector3(), _ra = new THREE.Vector3(), _rb = new THREE.Vector3(), _gp = new THREE.Vector3(), _qId = new THREE.Quaternion();
 export const holdState = HOLD;
 const BLEND = { rig: null, joints: null, mode: "", t: 1, from: [], last: [], fromY: 0.94, lastY: 0.94 };
@@ -112,6 +114,13 @@ export function stepPeople(dt, now) {
       const L = into ? findLedge(player.pos, player.heading, hs, true) : null;
       if (L && L.D < 0.5 && L.H > 0.3 && L.H < 2.05) { player.air = null; startClimb(player, L, hs); }
     }
+    // stage 14.6: aiming a one-handed gun under the canopy: the aim point is where the arm goes; the canopy flies on
+    if (player.air && canopyGun(player.air) && pl.aimT > 0 && isOneHanded(curW())) {
+      aimPoint(_aimPt);
+      (pl.aimAt ||= new THREE.Vector3()).copy(_aimPt);
+      pl.aimPitch = Math.atan2(_aimPt.y - (player.pos.y + 1.42), Math.max(1, Math.hypot(_aimPt.x - player.pos.x, _aimPt.z - player.pos.z)));
+      pl.aimYaw = aimYaw(player.pos, player.heading, _aimPt);
+    } else pl.aimYaw = 0;
     if (player.air) updateAir(dt);
     if (!player.air && !player.tumble && player.down <= 0) landDip(-vy0);   // a plain landing: knees take it
   } else if (session.mode === "foot" && overlayT <= 0) {
@@ -135,7 +144,8 @@ export function stepPeople(dt, now) {
       // SHIFT sprints (stamina permitting); not while aiming, blocking or mid-punch
       sprintStand(dt, true, keys.nitro);   // P2: holding SHIFT from a crouch gets you up and running
       pl.sprint = keys.nitro && pl.stam > 0.02 && !pl.block && !pl.atk && pl.aimT <= 0 && !(pl.stamOut > 0) && !stanceLow();
-      const base = (pl.sprint ? (godOn() ? 13.05 : 8.7) : 5.3) * landLag() * stanceSpeed();
+      // stage 14.6: two-handed guns are heavier to run with and slower to walk with while aiming
+      const hd = handling(curW()), base = (pl.sprint ? (godOn() ? 13.05 : 8.7) * hd.sprint : 5.3 * (pl.aimT > 0 ? hd.aimWalk : 1)) * landLag() * stanceSpeed();
       cV.set(sy * iz - cy * ix, 0, cy * iz + sy * ix).normalize().multiplyScalar(base * (pl.block ? 0.35 : pl.atk ? 0.3 : pl.guardT > 0 && curW().melee && !pl.sprint ? 0.75 : 1));
     } else { pl.sprint = false; sprintStand(dt, false, false); }
     // quick to start, quicker to stop, a hard brake when you turn back, a softer build into a sprint
@@ -343,14 +353,33 @@ export function stepPeople(dt, now) {
     for (const j of J) L.push(j.rotation.x, j.rotation.y, j.rotation.z);
     BLEND.lastY = r.hips.position.y;
   }
+  // stage 14.6: one-handed under the canopy: the shoulders turn toward the aim (handed.js canopyTurn), the gun arm reaches
+  // the rest of the way; the arm only swings round so far (aim behind you and it stops at the edge)
+  function canopyAim(r, w, at, yaw, kick, wt) {
+    const lim = clampArc(yaw), turn = canopyTurn(lim) * wt;
+    r.hips.rotation.y += turn; r.headG.rotation.y += Math.max(-0.6, Math.min(0.6, (lim - turn) * 0.5)) * wt;
+    if (lim !== yaw) {   // past the edge: point at the edge instead
+      const h = player.heading + lim, d = Math.hypot(at.x - player.pos.x, at.z - player.pos.z);
+      _ca.set(player.pos.x + Math.sin(h) * d, at.y, player.pos.z + Math.cos(h) * d); at = _ca;
+    }
+    oneHandAim(r, gunGroup, w, at, kick, wt);
+  }
   // stage 14.3: the wrist puts the barrel on the aim point and the other hand goes onto the grip / foregrip (gun-hold.js)
   function holdGun(ch, dt, mode) {
     const r = ch.rig, w = curW(), model = gunModels[pl.wi];
     const ok = session.mode === "foot" && !w.melee && model && model.visible && gunGroup.visible && !player.down && !player.tumble && !player.air && !player.climb && !ch.attached && !ch.tilt;
     // P2: crouched or prone, a gun is held at the low ready (barrel forward and down) instead of hanging or carried across
     const lowOn = ok && mode === "free" + w.id && STANCE.c > 0.3;
-    const aimOn = ok && mode === "aim", carryOn = ok && w.long && (mode === "free" + w.id) && ch.animSpeed < 6.5 && !lowOn;
-    HOLD.aim += ((aimOn ? 1 : 0) - HOLD.aim) * Math.min(1, dt * 14);
+    // stage 14.6: under the canopy the gun hand aims on its own; the other hand stays on its toggle
+    const canopy = session.mode === "foot" && !!model && model.visible && gunGroup.visible && canopyGun(player.air) && isOneHanded(w) && !ch.attached;
+    const aimOn = (ok && mode === "aim") || (canopy && pl.aimT > 0 && !!pl.aimAt), carryOn = ok && w.long && (mode === "free" + w.id) && ch.animSpeed < 6.5 && !lowOn;
+    HOLD.aim += ((aimOn ? 1 : 0) - HOLD.aim) * Math.min(1, dt * handling(w).aimIn);   // one-handed guns come up quicker
+    if (canopy) {
+      if (HOLD.aim > 0.01 && pl.aimAt) canopyAim(r, w, pl.aimAt, pl.aimYaw || 0, pl.recoil, HOLD.aim);
+      else gunGroup.quaternion.slerp(_qId, Math.min(1, dt * 12));
+      protract(r, 0); HOLD.carry = 0; HOLD.rel = 0; HOLD.low = 0;
+      return;
+    }
     HOLD.carry += ((carryOn ? 1 : 0) - HOLD.carry) * Math.min(1, dt * 10);
     HOLD.low = (HOLD.low || 0) + ((lowOn ? 1 : 0) - (HOLD.low || 0)) * Math.min(1, dt * 10);
     if (HOLD.aim > 0.01 && ok && pl.aimAt) aimGunHand(r, gunGroup, w, pl.aimAt, pl.recoil, HOLD.aim);
@@ -441,7 +470,7 @@ export function stepPeople(dt, now) {
       else if (ch.animSpeed < 6.5) setA(r.armL, r.foreL, [-0.4 + bob, 0, 0.14, -0.3]);
     } else if (!w.melee && pl.aimT > 0) {
       // two-handed: gun hand out, support hand on the grip (pistols) or the foregrip (long guns)
-      const kick = pl.recoil, sway = Math.sin(ch.walkT) * Math.min(ch.animSpeed / 5, 1) * 0.035 + Math.sin(simNow * 1.3) * 0.008;
+      const kick = pl.recoil, sway = (Math.sin(ch.walkT) * Math.min(ch.animSpeed / 5, 1) * 0.035 + Math.sin(simNow * 1.3) * 0.008) * handling(w).sway;   // long guns sit steadier
       const ap = THREE.MathUtils.clamp(pl.aimPitch || 0, -1.1, 1.1);   // arms follow the aim up / down
       setA(r.armL, r.foreL, [-1.52 - kick * 0.45 + sway - ap, 0, 0.25, -kick * 0.25]);
       if (w.long) setA(r.armR, r.foreR, [-1.15 - kick * 0.3 - ap, 0, -0.55, -0.7]);
