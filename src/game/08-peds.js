@@ -1,4 +1,5 @@
 // pedestrians (instanced), walking, crossing, fighting poses
+import { endFall, fallStep, flop, startFall } from "./melee-feel.js";
 import * as THREE from "three";
 import { doorSeat } from "./seat-fit.js";
 import { scene } from "./00-scene.js";
@@ -94,9 +95,10 @@ export function turnToward(p, tx, tz, rate, dt) {
   while (dh < -Math.PI) dh += Math.PI * 2;
   p.heading += dh * Math.min(1, rate * dt);
 }
-export function knockPed(p, vx, vz, spd) {
+export function knockPed(p, vx, vz, spd, side = 0) {
   if (p.state === "down") return;
   p.state = "down";
+  startFall(p, spd, side); p.stumbleT = 0;   // stage 14.9: a limp, toppling fall (melee-feel.js)
   p.timer = rr2(3, 4.5);
   p.vel.set(vx * 0.65, 2 + spd * 0.13, vz * 0.65);
   p.heading = Math.atan2(-vx, -vz);       // facing the car, falls backward
@@ -244,7 +246,7 @@ export function updatePeds(dt, now) {
         p.vel.y = Math.abs(p.vel.y) > 3 ? -p.vel.y * 0.25 : 0;
         p.vel.x *= Math.exp(-5 * dt); p.vel.z *= Math.exp(-5 * dt);
       }
-      p.tilt += (-Math.PI / 2 - p.tilt) * Math.min(1, 9 * dt);
+      p.tilt = fallStep(p, dt, simNow);
       p.lift = 0.13;
       if (p.ko) { p.koT += dt; if (p.koT > 70) p.ko = false; }
       else if (p.timer <= 0 && p.pos.y <= 0.01) { p.state = "getup"; p.timer = 0.9; }
@@ -253,7 +255,7 @@ export function updatePeds(dt, now) {
       p.tilt += (0 - p.tilt) * Math.min(1, 5 * dt);
       p.lift *= Math.exp(-6 * dt);
       if (p.timer <= 0) {
-        p.tilt = 0; p.lift = 0;
+        p.tilt = 0; p.lift = 0; endFall(p);
         p.state = "walk";   // must leave "getup" before scarePed accepts them
         if (p.cop && law.stars > 0) p.state = "cop";
         else if (p.revived) { p.revived = false; rejoinWalk(p); }
@@ -261,9 +263,11 @@ export function updatePeds(dt, now) {
         else scarePed(p, p.pos.x - car.pos.x, p.pos.z - car.pos.z, rr2(4, 6));
       }
     }
-    if (p.state !== "down" && (p.kbx || p.kbz)) {   // shoved back by a punch
+    if (p.stumbleT > 0) { p.stumbleT -= dt; if (p.state === "down" || p.state === "getup") p.stumbleT = 0; }
+    if (p.state !== "down" && (p.kbx || p.kbz)) {   // shoved back by a punch (stage 14.9: further while stumbling)
       p.pos.x += p.kbx * dt; p.pos.z += p.kbz * dt;
-      const kd = Math.exp(-7 * dt); p.kbx *= kd; p.kbz *= kd;
+      const kd = Math.exp(-(p.stumbleT > 0 ? 3.2 : 7) * dt); p.kbx *= kd; p.kbz *= kd;
+      if (p.stumbleT > 0) spd = Math.max(spd, Math.hypot(p.kbx, p.kbz) * 1.4);   // the feet scramble to keep up
       if (Math.abs(p.kbx) + Math.abs(p.kbz) < 0.05) p.kbx = p.kbz = 0;
     }
     p.react = Math.max(0, (p.react || 0) - dt);
@@ -359,9 +363,17 @@ export function renderPeds(dt) {
     const eb = -0.22 - (p.animSpeed > 3 ? 0.9 : 0) - p.seat * 0.5;
     _aL[0] = -sw * amp * 0.8 - sprawl * 2.6 - p.seat * 0.7 + rec; _aL[1] = 0; _aL[2] = 0.06 + sprawl * 0.4; _aL[3] = eb;
     _aR[0] = sw * amp * 0.8 - sprawl * 2.6 - p.seat * 0.7 + rec; _aR[1] = 0; _aR[2] = -0.06 - sprawl * 0.4; _aR[3] = eb;
+    const fl = down ? flop(p, simNow) : 0;   // stage 14.9: arms and head flop as the body lands
     if (down && p.pos.y > 0.04) {   // mid-fall: arms thrown up, flailing
       const f = Math.sin(simNow * 17 + i) * 0.5;
       _aL[0] = -2.5 + f; _aL[2] = -0.5; _aR[0] = -2.5 - f; _aR[2] = 0.5; _aL[3] = _aR[3] = -0.5;
+    } else if (down && p.state === "down" && sprawl < 0.97 && p.fallA != null) {   // toppling: arms fly up and out, trailing
+      const k = sprawl;
+      _aL[0] = -0.6 - 2.0 * k; _aL[2] = -0.3 - 0.5 * k; _aR[0] = -0.4 - 2.2 * k; _aR[2] = 0.35 + 0.5 * k; _aL[3] = _aR[3] = -0.35;
+    } else if (!down && p.stumbleT > 0) {   // stumbling back: arms windmill for balance, leaning back
+      const k = Math.min(1, p.stumbleT / 0.4), f = simNow * 13 + i;
+      _aL[0] = -1.4 + Math.sin(f) * 0.9 * k; _aL[2] = -0.7 * k; _aR[0] = -1.4 - Math.sin(f) * 0.9 * k; _aR[2] = 0.7 * k; _aL[3] = _aR[3] = -0.4;
+      lean -= 0.38 * k; headX -= 0.3 * k;
     } else if (aiming) {
       _aL[0] = -1.52; _aL[1] = 0; _aL[2] = 0.25; _aL[3] = 0;
       _aR[0] = -1.15; _aR[1] = 0; _aR[2] = -0.55; _aR[3] = -0.7;
@@ -394,6 +406,7 @@ export function renderPeds(dt) {
       else if (p.reactKind === "body") { lean += 0.5 * rs; headX = 0.25 * rs; hipY -= 0.05 * rs; }
       else { headX = -0.55 * rs; lean -= 0.28 * rs; }
     }
+    if (fl) { _aL[0] += fl * 0.8; _aR[0] -= fl * 0.7; _aL[2] -= fl * 0.45; _aR[2] += fl * 0.45; headX += fl * 0.6; }
     _pv.set(p.pos.x, p.pos.y + p.lift, p.pos.z);
     _pq.setFromEuler(_pe.set(p.tilt, p.heading, 0, "YXZ"));
     const sc = p.seat > 0 ? Math.min(p.scale, 1) : p.scale;   // seats are fitted for a full-size adult: tall folks shrink a touch to fit

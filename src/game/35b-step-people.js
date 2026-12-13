@@ -1,4 +1,5 @@
 // per-frame people: on-foot movement, jumps/falls, riding roofs, doors, poses
+import { attackLean } from "./melee-feel.js";
 import * as THREE from "three";
 import { DEFAULT_BINDS, keyLabel } from "../config.js";
 import { ui } from "./ctx.js";
@@ -478,6 +479,7 @@ export function stepPeople(dt, now) {
         const o = attackPose(_aL, a, pl.atk.t, a.side ? GR : GL);
         if (a.side) setA(r.armR, r.foreR, o); else setA(r.armL, r.foreL, o);
         r.hips.rotation.y = attackTwist(a, pl.atk.t);
+        r.hips.rotation.x += attackLean(a, pl.atk.t);   // stage 14.9: lean back into the wind-up, drive through the hit
         if (pl.atk.kind === "upper") { const u = Math.sin(Math.min(1, pl.atk.t / a.dur) * Math.PI); r.hips.position.y += 0.08 * u - 0.05; r.hips.rotation.x -= 0.15 * u; }
         if (pl.atk.kind === "bat") r.armR.rotation.set(r.armL.rotation.x * 0.6, 0, -0.4);   // both hands on the handle-ish
         if (a.heavy) { const u = Math.sin(Math.min(1, pl.atk.t / a.dur) * Math.PI); r.hips.rotation.x += 0.16 * u; r.hips.position.y -= 0.04 * u; }   // put the body into it

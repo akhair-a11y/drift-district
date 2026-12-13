@@ -1,4 +1,5 @@
 // world snapshots host->guests, guest events, peer interpolation, remote cars
+import { attackLean } from "./melee-feel.js";
 import * as THREE from "three";
 import { ui } from "./ctx.js";
 import { camera, fastNow, hostFastReq, isGuest, net, netClockOff, online, remoteTargets, remoteVehs, set_guestFast, set_netClockOff } from "./00-scene.js";
@@ -433,6 +434,7 @@ export function posePeer(p, s, dt, age) {
       const o = attackPose(_peerA, a, Math.min(a.dur, s.at + age), a.side ? GR : GL);
       if (a.side) setA(r.armR, r.foreR, o); else setA(r.armL, r.foreL, o);
       r.hips.rotation.y = attackTwist(a, Math.min(a.dur, s.at + age));
+      r.hips.rotation.x += attackLean(a, Math.min(a.dur, s.at + age));   // stage 14.9
     }
   }
   if (s.rk) {   // they just got hit

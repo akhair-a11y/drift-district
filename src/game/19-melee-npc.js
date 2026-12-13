@@ -17,6 +17,7 @@ import { netDirect } from "./23-online.js";
 import { riding } from "./25-passengers.js";
 import { sfxDryFire, sfxImpact, sfxPunch } from "./37-audio.js";
 import { AIR, ONE_HAND, airHop, skydive } from "./handed.js";
+import { STUMBLE, exaggerate, lungeStep } from "./melee-feel.js";
 
 // state owned by this file
 export let pickups;
@@ -83,14 +84,17 @@ export function meleeHit(p, a, dx, dz) {
   if (a.heavy || a.kick) impactPuff(p, dx, dz, !!a.heavy);
   set_hitStop(0.055 + (a.knock > 0.3 ? 0.035 : 0) + (a.heavy ? 0.03 : 0));
   set_camShake(Math.max(camShake, 0.04 + a.kb * 0.012 + (a.heavy ? 0.05 : 0)));
+  const spin = a.spin ? (a.side ? -1 : 1) * a.spin : 0;   // stage 14.9: hooks, roundhouses and the bat spin a floored body
   if (p.hp <= 0) {
-    knockPed(p, dx * 6, dz * 6, 14); p.ko = true; p.koT = 0;
+    knockPed(p, dx * (6 + a.kb * 0.5), dz * (6 + a.kb * 0.5), 14, spin); p.ko = true; p.koT = 0;
     crime(p.cop ? "copkill" : "hitped");
     return;
   }
   crime(p.cop ? "ramcop" : "hitped");
-  if (!tough && Math.random() < a.knock) { knockPed(p, dx * a.kb * 1.5, dz * a.kb * 1.5, 7); p.chainN = 0; }   // floored, gets back up
+  if (!tough && Math.random() < a.knock) { knockPed(p, dx * a.kb * 1.5, dz * a.kb * 1.5, 7 + a.kb * 0.4, spin); p.chainN = 0; }   // floored, gets back up
   else {
+    // stage 14.9: a solid hit that doesn't floor them sends them stumbling back
+    if (!tough && a.kb >= STUMBLE) p.stumbleT = 0.35 + a.kb * 0.06;
     // interrupts their swing: a light hit briefly, a heavy one longer; once they've shaken it off they keep swinging
     if (p.state === "fight" && !p.armed && !tough && p.fs !== "stagger") setFs(p, "stagger", a.heavy ? 0.7 : a.dmg < 14 ? 0.3 : 0.45);
     else if (tough && p.state === "fight" && !p.armed && p.fs === "stagger") setFs(p, "circle", 0.05);
@@ -152,6 +156,20 @@ export function updateMelee(dt, canAct) {
       const step = Math.min(want, (a.heavy ? 7.5 : 6.5) * dt);
       player.pos.x += (dx / d) * step; player.pos.z += (dz / d) * step;
     }
+  }
+  // stage 14.9: lunge a step into the blow (not through the person you're hitting)
+  {
+    let ls = lungeStep(a, at.t - dt, at.t);
+    if (tp) ls = 0;   // locked on: the step-in above is the lunge
+    else if (ls > 0) {   // no target: stop short of anyone standing in front of you
+      const fx = Math.sin(player.heading), fz = Math.cos(player.heading);
+      for (const p of remoteTargets.length ? peds.concat(remoteTargets) : peds) {
+        if (p.seat > 0 || p.state === "down") continue;
+        const dx = p.pos.x - player.pos.x, dz = p.pos.z - player.pos.z, d = Math.hypot(dx, dz);
+        if (d < 2 && (dx * fx + dz * fz) / (d || 1) > 0.5) ls = Math.min(ls, Math.max(0, d - Math.max(0.8, a.reach - 0.3)));
+      }
+    }
+    if (ls > 0) { player.pos.x += Math.sin(player.heading) * ls; player.pos.z += Math.cos(player.heading) * ls; }
   }
   if (!at.done && at.t >= a.at) { at.done = true; resolveMelee(a); }
   // buffer the next move: a fresh press late in this one (no endless buffering from a held button)
@@ -421,6 +439,7 @@ export function init() {
       leg: { wind: [-0.7, 0.9, 1.7], hit: [-1.05, 1.15, 0.12] } },
   });
   ATK.hook.arc = 0.2;
+  exaggerate(ATK);   // stage 14.9: bigger wind-ups, leans, lunges and knockback (melee-feel.js)
   // ---- pickups around the city (respawn after a while)
   pickups = [];
   {
