@@ -49,11 +49,16 @@ Each part went live alone: branch, `checks.yml`, rebase on `main`, fast-forward 
 - The doc's "small sports arena" is the stage 9 DD Arena; the city does not add another.
 
 ## Fixes after stage 11 (Dec 13, his reports)
-1. **Game stuck the first time you get into a car: fixed on branch `fix-car-entry`** (merged when checks pass).
+1. **Game stuck the first time you get into a car: fixed, live Dec 13** (commit 9383a8d).
    Cause: seat fitting per vehicle design (60-130 ms) on first entry, the raceway built on the spot the first time you
-   drove near Race HQ (300-400 ms), shaders compiling on first sight. New `src/game/39-warmup.js` does it all in the
+   drove near Race HQ (300-400 ms), shaders compiling on first sight. `src/game/39-warmup.js` does it all in the
    first frames after start-up; `npm run check:entry` guards it (also a deploy gate).
    Known, left alone: a back seat that doesn't fit (own car, supercar) takes 2-3 s to rule out, which only happens
    when a friend asks for a ride online (`rideSeats` in `25-passengers.js`). A cap on the search in `seat-fit.js`
    would fix it, but changes check:fit results, so it needs its own careful pass.
-2. **Glitchy building walls (his screenshot: Sunset Heights modern house): in progress**, see below.
+2. **Glitchy building walls (his screenshot: Sunset Heights modern house): fixed on branch `fix-building-walls`**
+   (merged when checks pass). Cause: z-fighting, faces drawn in the same place. `box()` in city-kit.js read `faces`/`sides`
+   as world directions while designs meant the lot's front/back, so turned lots drew walls over glass. Now local.
+   Plus many coplanar overlaps in city-designs.js (see ARCHITECTURE changelog). `check:city` now scans the whole city
+   and every design turned 4 ways (`scripts/city-overlaps.mjs`). Not done: ground flats stacked 0.5-1 cm apart.
+   If a new design flickers: run `npm run check:city`, it prints where.
