@@ -1,228 +1,251 @@
-    function updatePickups(dt) {
-      for (const pk of pickups) {
-        if (pk.t > 0) { pk.t -= dt; if (pk.t <= 0) pk.g.visible = true; continue; }
-        pk.g.rotation.y += dt * 2;
-        pk.g.position.y = 0.95 + Math.sin(simNow * 2.5 + pk.pos.x) * 0.12;
-        const from = session.mode === "foot" ? player.pos : session.mode === "drive" ? car.pos : null;
-        if (!from || Math.hypot(from.x - pk.pos.x, from.z - pk.pos.z) > (session.mode === "foot" ? 1.3 : 2.4)) continue;
-        let msg = null;
-        if (pk.kind === "health") { if (pl.hp >= 100) continue; pl.hp = Math.min(100, pl.hp + 50); msg = "+ HEALTH"; }
-        else if (pk.kind === "armor") { if (pl.armor >= 100) continue; pl.armor = Math.min(100, pl.armor + 50); msg = "+ ARMOR"; }
-        else {
-          const w = WEAPONS[WI[pk.kind]], inv = pl.inv[pk.kind];
-          const fresh = !inv.owned;
-          if (w.melee && !fresh) continue;
-          inv.owned = true;
-          if (!w.melee) inv.res += w.mag * 3;
-          if (fresh) { if (!w.melee) inv.mag = w.mag; selectWeapon(WI[pk.kind]); }
-          msg = (fresh ? "NEW: " : "+ AMMO: ") + w.name + (fresh ? "  ·  TAB TO SWITCH" : "");
-        }
-        pk.g.visible = false; pk.t = 45;
-        flash(msg, hexCss(pk.col), 1.3);
-      }
-    }
-    const heliGun = () => session.mode === "drive" && car.isHeli && !riding && overlayT <= 0 && !car.wreck;
-    function selectWeapon(i) {
-      if (heliGun()) { if (i >= 0 && i < HELI_W.length && i !== hw.sel) { hw.sel = i; hw.cool = 0.25; hw.lock = hw.cand = null; hw.lockT = 0; } return; }
-      if (i < 0 || i >= WEAPONS.length || !pl.inv[WEAPONS[i].id].owned || i === pl.wi) return;
-      pl.wi = i; pl.reloadT = 0; pl.cool = 0.2; pl.atk = null; pl.lock = null;
-      const inv = pl.inv[WEAPONS[i].id];
-      if (!WEAPONS[i].melee && inv.mag <= 0 && inv.res > 0) pl.reloadT = WEAPONS[i].reload;
-    }
-    function cycleWeapon(dir = 1) {
-      if (heliGun()) { selectWeapon((hw.sel + 1) % HELI_W.length); return; }
-      for (let k = 1; k <= WEAPONS.length; k++) {
-        const i = (pl.wi + dir * k + WEAPONS.length * 2) % WEAPONS.length;
-        if (pl.inv[WEAPONS[i].id].owned) { selectWeapon(i); return; }
-      }
-    }
-    // ---- weapon wheel (hold TAB): time slows while you pick
-    let wheelOpen = false;
-    const wheelState = () => heliGun() ? ({
-      items: HELI_W.map((w) => ({ name: w.name, owned: true, txt: "∞" })), cur: hw.sel,
-    }) : ({
-      items: WEAPONS.map((w) => ({ name: w.name, owned: pl.inv[w.id].owned, mag: pl.inv[w.id].mag, res: pl.inv[w.id].res, melee: !!w.melee })),
-      cur: pl.wi,
-    });
-    function openWheel() {
-      if (wheelOpen || overlayT > 0 || !(session.mode === "foot" || session.mode === "drive")) return;
-      wheelOpen = true; mouse.l = false; keys.atk = false;
-      wheelHeli = heliGun();
-      wheelSel.current = wheelHeli ? hw.sel : pl.wi; wheelVec.x = 0; wheelVec.y = 0;
-      setWheel(wheelState());
-    }
-    function closeWheel(pick) {
-      if (!wheelOpen) return;
-      wheelOpen = false;
-      const i = pick != null ? pick : wheelSel.current;
-      if (i != null) selectWeapon(i);
-      setWheel(null);
-    }
-    // ---- helicopter weapons: a nose minigun and homing missiles off the side pylons
-    const _hgP = new THREE.Vector3(), _hgN = new THREE.Vector2();
-    function heliAim(out) {
-      _hgN.set((mouse.x / mount.clientWidth) * 2 - 1, -(mouse.y / mount.clientHeight) * 2 + 1);
-      raycaster.setFromCamera(_hgN, camera);
-      return out.copy(rayHit(raycaster.ray.origin, raycaster.ray.direction, 320, "player", car).point);
-    }
-    function heliScan() {   // the target nearest the crosshair, in front of you and in range
-      let best = null, bestY = 0, bs = 0.2;
-      const ax = (mouse.x / mount.clientWidth) * 2 - 1, ay = -(mouse.y / mount.clientHeight) * 2 + 1;
-      const look = (o, yOff) => {
-        const pos = o.pos;
-        const dx = pos.x - car.pos.x, dz = pos.z - car.pos.z;
-        if (Math.abs(dx) > 260 || Math.abs(dz) > 260 || dx * dx + dz * dz < 36) return;
-        _hgP.set(pos.x, pos.y + yOff, pos.z).project(camera);
-        if (_hgP.z > 1 || _hgP.z < -1) return;
-        const sc = Math.hypot(_hgP.x - ax, _hgP.y - ay);
-        if (sc < bs) { bs = sc; best = o; bestY = yOff; }
-      };
-      for (const t of traffic) if (t.mode !== "off" && !t.wreck) look(t, 0.8);
-      for (const v of vehicles) if (v !== car && !v.wreck && v.group.visible) look(v, 0.9);
-      for (const v of remoteVehs) if (!v.wreck) look(v, 0.9);
-      for (const p of peds) if (canTarget(p)) look(p, 1);
-      for (const p of remoteTargets) look(p, 1);
-      hw.candY = bestY;
-      return best;
-    }
-    function updateHeliGuns(dt) {
-      hw.cool -= dt;
-      if (!heliGun()) { hw.spin = Math.max(0, hw.spin - dt * 2); hw.lock = hw.cand = null; hw.lockT = 0; return; }
-      const want = !wheelOpen && (mouse.l || keys.atk);
-      if (hw.sel === 0) {   // minigun: spins up, then a stream of rounds
-        hw.lock = hw.cand = null;
-        hw.spin = want ? Math.min(1, hw.spin + dt * 3) : Math.max(0, hw.spin - dt * 1.5);
-        if (want && hw.spin > 0.3 && hw.cool <= 0) {
-          hw.cool = 1 / (9 + 9 * hw.spin);
-          vLocalToWorld(car, 0, car.halfL * 0.62, _o); _o.y = car.pos.y + car.bodyY + 0.2;
-          heliAim(_aimPt);
-          _d.subVectors(_aimPt, _o).normalize();
-          _d.x += rr2(-0.016, 0.016); _d.y += rr2(-0.01, 0.01); _d.z += rr2(-0.016, 0.016); _d.normalize();
-          const h = rayHit(_o, _d, 320, "player", car);
-          addTracer(_o, h.point);
-          const k = h.kind;
-          applyHit(h, 16, _d, true);
-          if (k === "wall" || k === "ground") bulletHole(_rh, _d);
-          if (k === "ped" || k === "veh" || k === "traffic") pl.hitMark = 0.1;
-          muzzleFlash(_o, false);
-          pl.recoil = 0.25; camShake = Math.max(camShake, 0.05);
-          shotsHeard(_o.x, _o.z, true);
-        }
-        return;
-      }
-      // homing missiles: hold the crosshair over something for a moment to lock it
-      hw.spin = 0;
-      const c = mouse.in ? heliScan() : null;
-      if (c && c === hw.cand) hw.lockT += dt; else { hw.cand = c; hw.lockT = 0; }
-      hw.lock = hw.lockT > 0.45 ? c : null; hw.lockY = hw.candY;
-      if (want && hw.cool <= 0) {
-        hw.cool = 0.85; hw.side = -hw.side;
-        vLocalToWorld(car, hw.side * 1.3, 0.5, _o); _o.y = car.pos.y + car.bodyY + 0.1;
-        let tg = null;
-        if (hw.lock) {
-          const o = hw.lock, y = hw.lockY;
-          tg = () => (o.wreck || o.mode === "off" || o.ko || o.state === "down" ? null : _hgP.set(o.pos.x, o.pos.y + y, o.pos.z));
-          _aimPt.set(o.pos.x, o.pos.y + y, o.pos.z);
-        } else heliAim(_aimPt);
-        _d.subVectors(_aimPt, _o).normalize();
-        fireRocket(_o, _d, car, tg, 64, 4);
-        shotsHeard(_o.x, _o.z, true);
-        camShake = Math.max(camShake, 0.12);
-      }
-    }
-    // ---- per-frame combat
-    function updateCombat(dt) {
-      updateFx(dt);
-      updatePickups(dt);
-      const w = curW();
-      const onFoot = session.mode === "foot";
-      pl.cool -= dt; pl.aimT = Math.max(0, pl.aimT - dt); pl.comboT -= dt; pl.guardT -= dt;
-      pl.recoil *= Math.exp(-12 * dt); pl.hitMark = Math.max(0, pl.hitMark - dt);
-      pl.flash *= Math.exp(-2.2 * dt);
-      pl.react = Math.max(0, pl.react - dt);
-      pl.dodgeT = Math.max(0, pl.dodgeT - dt); pl.dodgeCD -= dt;
-      // stamina: sprinting drains it, a moment's rest refills it; empty = a short breather before you can sprint again
-      if (pl.sprint && player.animSpeed > 3) { pl.stam = Math.max(0, pl.stam - dt / 7); pl.stamT = 0.9; if (pl.stam <= 0) pl.stamOut = 1.6; }
-      else { pl.stamT -= dt; if (pl.stamT <= 0) pl.stam = Math.min(1, pl.stam + dt / 4.5); }
-      pl.stamOut = Math.max(0, (pl.stamOut || 0) - dt);
-      if (godOn()) { pl.stam = 1; pl.stamOut = 0; pl.reloadT = 0; if (!w.melee) pl.inv[w.id].mag = w.mag; }
-      pl.recoilCam *= Math.exp(-9 * dt);
-      pl.hurtT += dt;
-      if (pl.hurtT > 5 && pl.hp < 50 && pl.hp > 0) pl.hp = Math.min(50, pl.hp + 2 * dt);   // walk it off, up to half
-      if (pl.reloadT > 0 && !w.melee) {
-        pl.reloadT -= dt;
-        if (pl.reloadT <= 0) {
-          const inv = pl.inv[w.id];
-          const take = Math.min(w.mag - inv.mag, inv.res);
-          inv.mag += take; inv.res -= take;
-        }
-      }
-      // SPACE on foot: jump (keeps your run-up)
-      if (onFoot && keys.hb && !pl.hbPrev && player.down <= 0 && overlayT <= 0 && !player.air && pl.dodgeT <= 0 && !riding) {
-        const ov = pl.onObj && pl.onObj.vel ? pl.onObj.vel : null;
-        player.air = { vx: player.vel.x + (ov ? ov.x : 0), vz: player.vel.z + (ov ? ov.z : 0), vy: 6.3, chute: false, t: 0, hbPrev: true, openT: 0, noChute: true, jump: true };
-        pl.onObj = null;
-        player.pos.y += 0.05;
-      }
-      // double-tap SHIFT: dash (a quick burst in the way you're moving) that slips punches
-      if (onFoot && pl.dashReq && pl.dodgeCD <= 0 && player.down <= 0 && overlayT <= 0 && !player.air && !riding) {
-        const cyaw = Math.atan2(player.pos.x - camState.pos.x, player.pos.z - camState.pos.z);
-        const ix = (keys.r ? 1 : 0) - (keys.l ? 1 : 0), iz = (keys.f ? 1 : 0) - (keys.b ? 1 : 0);
-        let dx, dz;
-        if (ix || iz) { const c = Math.cos(cyaw), sn = Math.sin(cyaw); dx = sn * iz - c * ix; dz = c * iz + sn * ix; }
-        else { dx = Math.sin(player.heading); dz = Math.cos(player.heading); }
-        const L = Math.hypot(dx, dz) || 1;
-        pl.dvx = (dx / L) * 13; pl.dvz = (dz / L) * 13;
-        pl.dodgeT = 0.38; pl.dodgeCD = 0.6; pl.atk = null; pl.guardT = Math.max(pl.guardT, 2);
-      }
-      pl.dashReq = false;
-      pl.hbPrev = keys.hb;
-      const canAct = overlayT <= 0 && !wheelOpen && (onFoot ? player.down <= 0 && pl.dodgeT <= 0.1 && !player.air : session.mode === "drive" && !w.melee && !car.isHeli);
-      // stay in a fighting stance while someone is squaring up to you
-      if (onFoot && w.melee) for (const p of peds)
-        if (p.state === "fight" && !p.armed && Math.abs(p.pos.x - player.pos.x) < 6 && Math.abs(p.pos.z - player.pos.z) < 6) { pl.guardT = Math.max(pl.guardT, 1); break; }
+// pickups, weapon select/wheel, helicopter minigun + homing missiles, per-frame combat (firing, reload)
+import * as THREE from "three";
+import { hexCss } from "../config.js";
+import { ui } from "./ctx.js";
+import { camera, mount, remoteTargets, remoteVehs } from "./00-scene.js";
+import { car, vehicles } from "./04-vehicles.js";
+import { player, session, vLocalToWorld } from "./05-player.js";
+import { camState, keys } from "./06-skids-input.js";
+import { rr2, traffic } from "./07-traffic.js";
+import { peds } from "./08-peds.js";
+import { camShake, fireRocket, set_camShake, set_warmFrames, simNow, warmFrames } from "./10-damage-explosions.js";
+import { flash, overlayT } from "./14-law-loop.js";
+import { HELI_W, WEAPONS, WI, _aimPt, _d, _o, _rh, addTracer, applyHit, bulletHole, canTarget, curW, findAuto, findLock, godOn, gunModels, hw, mouse, mouseLocked, muzzleFlash, pl, rayHit, raycaster, scoped, set_scoped, set_wheelHeli, shotsHeard, updateFx, wheelHeli, wheelVec } from "./18-combat-core.js";
+import { pickups, playerFire, updateMelee } from "./19-melee-npc.js";
+import { riding } from "./25-passengers.js";
+import { set_raceLock } from "./26-race-core.js";
+import { bestTyre } from "./30-race-tyres.js";
 
-      if (w.melee) {
-        pl.lock = null;
-        if (onFoot) updateMelee(dt, canAct); else { pl.atk = null; pl.block = false; }
-      } else {
-        pl.atk = null; pl.block = false;
-        // sticky auto-aim: fire (LMB / F) locks the best target and holds it; RMB picks the one under the cursor
-        const wantFire = canAct && (onFoot ? mouse.l : mouse.l && mouse.r) || (canAct && keys.atk), manual = canAct && mouse.r;
-        if (wantFire && !pl.fireWas) pl.threatOnly = false;   // a fresh trigger pull may pick anyone ahead
-        pl.fireWas = wantFire;
-        if (pl.lock) {
-          const lp = pl.lock.ped, from = onFoot ? player.pos : car.pos;
-          // target down: keep holding and it only moves on to people still fighting you
-          if (!canTarget(lp) || Math.hypot(lp.pos.x - from.x, lp.pos.z - from.z) > w.range * 1.2) { pl.lock = null; pl.lockGone = 0.22; pl.threatOnly = true; }
-        }
-        pl.lockGone -= dt; pl.manualT -= dt; pl.lockHold -= dt;
-        const auto = cfgRef.current.autoAim;
-        if (!auto) pl.lock = null;   // free aim: bullets go where the crosshair points
-        else {
-          if (manual && mouse.in && pl.manualT <= 0 && !mouseLocked) { pl.manualT = 0.2; const m = findLock(true); if (m) pl.lock = m; }
-          if ((wantFire || manual) && !pl.lock && pl.lockGone <= 0) pl.lock = findAuto(Math.min(w.range, 75), false, pl.threatOnly);
-        }
-        if (session.mode === "drive" && car.racing) {
-          pl.lock = null;
-          raceLock = auto && (manual || wantFire) && canAct ? bestTyre() : null;
-        } else raceLock = null;
-        if (wantFire || manual) pl.lockHold = 1.2;
-        if (pl.lockHold <= 0) pl.lock = null;
-        if (!auto) pl.lockHold = 0;
-        if (onFoot && (wantFire || manual || pl.lock)) pl.aimT = 0.6;
-        if (wantFire && pl.cool <= 0) {
-          pl.cool = 1 / w.rate;
-          playerFire();
-          if (!w.auto) { mouse.l = false; if (keys.atk) pl.cool = Math.max(pl.cool, 0.3); }
-        }
-      }
-      scoped = onFoot && w.id === "sniper" && mouse.r && canAct && pl.reloadT <= 0;
-      if (scoped) pl.lock = null;   // through the scope it's all you
-      // show the right weapon in your hand
-      gunModels.forEach((g, i) => { if (g) g.visible = (i === pl.wi && onFoot) || warmFrames > 0; });
-      if (warmFrames > 0) warmFrames--;
-      updateHeliGuns(dt);
-      if (gunModels[WI.rpg]) gunModels[WI.rpg].userData.warhead.visible = pl.inv.rpg.mag > 0 && pl.reloadT <= 0;
-    }
+// state owned by this file
+export let heliGun, wheelOpen, wheelState, _hgP, _hgN;
 
+export function updatePickups(dt) {
+  for (const pk of pickups) {
+    if (pk.t > 0) { pk.t -= dt; if (pk.t <= 0) pk.g.visible = true; continue; }
+    pk.g.rotation.y += dt * 2;
+    pk.g.position.y = 0.95 + Math.sin(simNow * 2.5 + pk.pos.x) * 0.12;
+    const from = session.mode === "foot" ? player.pos : session.mode === "drive" ? car.pos : null;
+    if (!from || Math.hypot(from.x - pk.pos.x, from.z - pk.pos.z) > (session.mode === "foot" ? 1.3 : 2.4)) continue;
+    let msg = null;
+    if (pk.kind === "health") { if (pl.hp >= 100) continue; pl.hp = Math.min(100, pl.hp + 50); msg = "+ HEALTH"; }
+    else if (pk.kind === "armor") { if (pl.armor >= 100) continue; pl.armor = Math.min(100, pl.armor + 50); msg = "+ ARMOR"; }
+    else {
+      const w = WEAPONS[WI[pk.kind]], inv = pl.inv[pk.kind];
+      const fresh = !inv.owned;
+      if (w.melee && !fresh) continue;
+      inv.owned = true;
+      if (!w.melee) inv.res += w.mag * 3;
+      if (fresh) { if (!w.melee) inv.mag = w.mag; selectWeapon(WI[pk.kind]); }
+      msg = (fresh ? "NEW: " : "+ AMMO: ") + w.name + (fresh ? "  ·  TAB TO SWITCH" : "");
+    }
+    pk.g.visible = false; pk.t = 45;
+    flash(msg, hexCss(pk.col), 1.3);
+  }
+}
+export function selectWeapon(i) {
+  if (heliGun()) { if (i >= 0 && i < HELI_W.length && i !== hw.sel) { hw.sel = i; hw.cool = 0.25; hw.lock = hw.cand = null; hw.lockT = 0; } return; }
+  if (i < 0 || i >= WEAPONS.length || !pl.inv[WEAPONS[i].id].owned || i === pl.wi) return;
+  pl.wi = i; pl.reloadT = 0; pl.cool = 0.2; pl.atk = null; pl.lock = null;
+  const inv = pl.inv[WEAPONS[i].id];
+  if (!WEAPONS[i].melee && inv.mag <= 0 && inv.res > 0) pl.reloadT = WEAPONS[i].reload;
+}
+export function cycleWeapon(dir = 1) {
+  if (heliGun()) { selectWeapon((hw.sel + 1) % HELI_W.length); return; }
+  for (let k = 1; k <= WEAPONS.length; k++) {
+    const i = (pl.wi + dir * k + WEAPONS.length * 2) % WEAPONS.length;
+    if (pl.inv[WEAPONS[i].id].owned) { selectWeapon(i); return; }
+  }
+}
+export function openWheel() {
+  if (wheelOpen || overlayT > 0 || !(session.mode === "foot" || session.mode === "drive")) return;
+  wheelOpen = true; mouse.l = false; keys.atk = false;
+  set_wheelHeli(heliGun());
+  ui.wheelSel.current = wheelHeli ? hw.sel : pl.wi; wheelVec.x = 0; wheelVec.y = 0;
+  ui.setWheel(wheelState());
+}
+export function closeWheel(pick) {
+  if (!wheelOpen) return;
+  wheelOpen = false;
+  const i = pick != null ? pick : ui.wheelSel.current;
+  if (i != null) selectWeapon(i);
+  ui.setWheel(null);
+}
+export function heliAim(out) {
+  _hgN.set((mouse.x / mount.clientWidth) * 2 - 1, -(mouse.y / mount.clientHeight) * 2 + 1);
+  raycaster.setFromCamera(_hgN, camera);
+  return out.copy(rayHit(raycaster.ray.origin, raycaster.ray.direction, 320, "player", car).point);
+}
+export function heliScan() {   // the target nearest the crosshair, in front of you and in range
+  let best = null, bestY = 0, bs = 0.2;
+  const ax = (mouse.x / mount.clientWidth) * 2 - 1, ay = -(mouse.y / mount.clientHeight) * 2 + 1;
+  const look = (o, yOff) => {
+    const pos = o.pos;
+    const dx = pos.x - car.pos.x, dz = pos.z - car.pos.z;
+    if (Math.abs(dx) > 260 || Math.abs(dz) > 260 || dx * dx + dz * dz < 36) return;
+    _hgP.set(pos.x, pos.y + yOff, pos.z).project(camera);
+    if (_hgP.z > 1 || _hgP.z < -1) return;
+    const sc = Math.hypot(_hgP.x - ax, _hgP.y - ay);
+    if (sc < bs) { bs = sc; best = o; bestY = yOff; }
+  };
+  for (const t of traffic) if (t.mode !== "off" && !t.wreck) look(t, 0.8);
+  for (const v of vehicles) if (v !== car && !v.wreck && v.group.visible) look(v, 0.9);
+  for (const v of remoteVehs) if (!v.wreck) look(v, 0.9);
+  for (const p of peds) if (canTarget(p)) look(p, 1);
+  for (const p of remoteTargets) look(p, 1);
+  hw.candY = bestY;
+  return best;
+}
+export function updateHeliGuns(dt) {
+  hw.cool -= dt;
+  if (!heliGun()) { hw.spin = Math.max(0, hw.spin - dt * 2); hw.lock = hw.cand = null; hw.lockT = 0; return; }
+  const want = !wheelOpen && (mouse.l || keys.atk);
+  if (hw.sel === 0) {   // minigun: spins up, then a stream of rounds
+    hw.lock = hw.cand = null;
+    hw.spin = want ? Math.min(1, hw.spin + dt * 3) : Math.max(0, hw.spin - dt * 1.5);
+    if (want && hw.spin > 0.3 && hw.cool <= 0) {
+      hw.cool = 1 / (9 + 9 * hw.spin);
+      vLocalToWorld(car, 0, car.halfL * 0.62, _o); _o.y = car.pos.y + car.bodyY + 0.2;
+      heliAim(_aimPt);
+      _d.subVectors(_aimPt, _o).normalize();
+      _d.x += rr2(-0.016, 0.016); _d.y += rr2(-0.01, 0.01); _d.z += rr2(-0.016, 0.016); _d.normalize();
+      const h = rayHit(_o, _d, 320, "player", car);
+      addTracer(_o, h.point);
+      const k = h.kind;
+      applyHit(h, 16, _d, true);
+      if (k === "wall" || k === "ground") bulletHole(_rh, _d);
+      if (k === "ped" || k === "veh" || k === "traffic") pl.hitMark = 0.1;
+      muzzleFlash(_o, false);
+      pl.recoil = 0.25; set_camShake(Math.max(camShake, 0.05));
+      shotsHeard(_o.x, _o.z, true);
+    }
+    return;
+  }
+  // homing missiles: hold the crosshair over something for a moment to lock it
+  hw.spin = 0;
+  const c = mouse.in ? heliScan() : null;
+  if (c && c === hw.cand) hw.lockT += dt; else { hw.cand = c; hw.lockT = 0; }
+  hw.lock = hw.lockT > 0.45 ? c : null; hw.lockY = hw.candY;
+  if (want && hw.cool <= 0) {
+    hw.cool = 0.85; hw.side = -hw.side;
+    vLocalToWorld(car, hw.side * 1.3, 0.5, _o); _o.y = car.pos.y + car.bodyY + 0.1;
+    let tg = null;
+    if (hw.lock) {
+      const o = hw.lock, y = hw.lockY;
+      tg = () => (o.wreck || o.mode === "off" || o.ko || o.state === "down" ? null : _hgP.set(o.pos.x, o.pos.y + y, o.pos.z));
+      _aimPt.set(o.pos.x, o.pos.y + y, o.pos.z);
+    } else heliAim(_aimPt);
+    _d.subVectors(_aimPt, _o).normalize();
+    fireRocket(_o, _d, car, tg, 64, 4);
+    shotsHeard(_o.x, _o.z, true);
+    set_camShake(Math.max(camShake, 0.12));
+  }
+}
+// ---- per-frame combat
+export function updateCombat(dt) {
+  updateFx(dt);
+  updatePickups(dt);
+  const w = curW();
+  const onFoot = session.mode === "foot";
+  pl.cool -= dt; pl.aimT = Math.max(0, pl.aimT - dt); pl.comboT -= dt; pl.guardT -= dt;
+  pl.recoil *= Math.exp(-12 * dt); pl.hitMark = Math.max(0, pl.hitMark - dt);
+  pl.flash *= Math.exp(-2.2 * dt);
+  pl.react = Math.max(0, pl.react - dt);
+  pl.dodgeT = Math.max(0, pl.dodgeT - dt); pl.dodgeCD -= dt;
+  // stamina: sprinting drains it, a moment's rest refills it; empty = a short breather before you can sprint again
+  if (pl.sprint && player.animSpeed > 3) { pl.stam = Math.max(0, pl.stam - dt / 7); pl.stamT = 0.9; if (pl.stam <= 0) pl.stamOut = 1.6; }
+  else { pl.stamT -= dt; if (pl.stamT <= 0) pl.stam = Math.min(1, pl.stam + dt / 4.5); }
+  pl.stamOut = Math.max(0, (pl.stamOut || 0) - dt);
+  if (godOn()) { pl.stam = 1; pl.stamOut = 0; pl.reloadT = 0; if (!w.melee) pl.inv[w.id].mag = w.mag; }
+  pl.recoilCam *= Math.exp(-9 * dt);
+  pl.hurtT += dt;
+  if (pl.hurtT > 5 && pl.hp < 50 && pl.hp > 0) pl.hp = Math.min(50, pl.hp + 2 * dt);   // walk it off, up to half
+  if (pl.reloadT > 0 && !w.melee) {
+    pl.reloadT -= dt;
+    if (pl.reloadT <= 0) {
+      const inv = pl.inv[w.id];
+      const take = Math.min(w.mag - inv.mag, inv.res);
+      inv.mag += take; inv.res -= take;
+    }
+  }
+  // SPACE on foot: jump (keeps your run-up)
+  if (onFoot && keys.hb && !pl.hbPrev && player.down <= 0 && overlayT <= 0 && !player.air && pl.dodgeT <= 0 && !riding) {
+    const ov = pl.onObj && pl.onObj.vel ? pl.onObj.vel : null;
+    player.air = { vx: player.vel.x + (ov ? ov.x : 0), vz: player.vel.z + (ov ? ov.z : 0), vy: 6.3, chute: false, t: 0, hbPrev: true, openT: 0, noChute: true, jump: true };
+    pl.onObj = null;
+    player.pos.y += 0.05;
+  }
+  // double-tap SHIFT: dash (a quick burst in the way you're moving) that slips punches
+  if (onFoot && pl.dashReq && pl.dodgeCD <= 0 && player.down <= 0 && overlayT <= 0 && !player.air && !riding) {
+    const cyaw = Math.atan2(player.pos.x - camState.pos.x, player.pos.z - camState.pos.z);
+    const ix = (keys.r ? 1 : 0) - (keys.l ? 1 : 0), iz = (keys.f ? 1 : 0) - (keys.b ? 1 : 0);
+    let dx, dz;
+    if (ix || iz) { const c = Math.cos(cyaw), sn = Math.sin(cyaw); dx = sn * iz - c * ix; dz = c * iz + sn * ix; }
+    else { dx = Math.sin(player.heading); dz = Math.cos(player.heading); }
+    const L = Math.hypot(dx, dz) || 1;
+    pl.dvx = (dx / L) * 13; pl.dvz = (dz / L) * 13;
+    pl.dodgeT = 0.38; pl.dodgeCD = 0.6; pl.atk = null; pl.guardT = Math.max(pl.guardT, 2);
+  }
+  pl.dashReq = false;
+  pl.hbPrev = keys.hb;
+  const canAct = overlayT <= 0 && !wheelOpen && (onFoot ? player.down <= 0 && pl.dodgeT <= 0.1 && !player.air : session.mode === "drive" && !w.melee && !car.isHeli);
+  // stay in a fighting stance while someone is squaring up to you
+  if (onFoot && w.melee) for (const p of peds)
+    if (p.state === "fight" && !p.armed && Math.abs(p.pos.x - player.pos.x) < 6 && Math.abs(p.pos.z - player.pos.z) < 6) { pl.guardT = Math.max(pl.guardT, 1); break; }
+
+  if (w.melee) {
+    pl.lock = null;
+    if (onFoot) updateMelee(dt, canAct); else { pl.atk = null; pl.block = false; }
+  } else {
+    pl.atk = null; pl.block = false;
+    // sticky auto-aim: fire (LMB / F) locks the best target and holds it; RMB picks the one under the cursor
+    const wantFire = canAct && (onFoot ? mouse.l : mouse.l && mouse.r) || (canAct && keys.atk), manual = canAct && mouse.r;
+    if (wantFire && !pl.fireWas) pl.threatOnly = false;   // a fresh trigger pull may pick anyone ahead
+    pl.fireWas = wantFire;
+    if (pl.lock) {
+      const lp = pl.lock.ped, from = onFoot ? player.pos : car.pos;
+      // target down: keep holding and it only moves on to people still fighting you
+      if (!canTarget(lp) || Math.hypot(lp.pos.x - from.x, lp.pos.z - from.z) > w.range * 1.2) { pl.lock = null; pl.lockGone = 0.22; pl.threatOnly = true; }
+    }
+    pl.lockGone -= dt; pl.manualT -= dt; pl.lockHold -= dt;
+    const auto = ui.cfgRef.current.autoAim;
+    if (!auto) pl.lock = null;   // free aim: bullets go where the crosshair points
+    else {
+      if (manual && mouse.in && pl.manualT <= 0 && !mouseLocked) { pl.manualT = 0.2; const m = findLock(true); if (m) pl.lock = m; }
+      if ((wantFire || manual) && !pl.lock && pl.lockGone <= 0) pl.lock = findAuto(Math.min(w.range, 75), false, pl.threatOnly);
+    }
+    if (session.mode === "drive" && car.racing) {
+      pl.lock = null;
+      set_raceLock(auto && (manual || wantFire) && canAct ? bestTyre() : null);
+    } else set_raceLock(null);
+    if (wantFire || manual) pl.lockHold = 1.2;
+    if (pl.lockHold <= 0) pl.lock = null;
+    if (!auto) pl.lockHold = 0;
+    if (onFoot && (wantFire || manual || pl.lock)) pl.aimT = 0.6;
+    if (wantFire && pl.cool <= 0) {
+      pl.cool = 1 / w.rate;
+      playerFire();
+      if (!w.auto) { mouse.l = false; if (keys.atk) pl.cool = Math.max(pl.cool, 0.3); }
+    }
+  }
+  set_scoped(onFoot && w.id === "sniper" && mouse.r && canAct && pl.reloadT <= 0);
+  if (scoped) pl.lock = null;   // through the scope it's all you
+  // show the right weapon in your hand
+  gunModels.forEach((g, i) => { if (g) g.visible = (i === pl.wi && onFoot) || warmFrames > 0; });
+  if (warmFrames > 0) set_warmFrames(warmFrames - 1);
+  updateHeliGuns(dt);
+  if (gunModels[WI.rpg]) gunModels[WI.rpg].userData.warhead.visible = pl.inv.rpg.mag > 0 && pl.reloadT <= 0;
+}
+
+export function init() {
+  heliGun = () => session.mode === "drive" && car.isHeli && !riding && overlayT <= 0 && !car.wreck;
+  // ---- weapon wheel (hold TAB): time slows while you pick
+  wheelOpen = false;
+  wheelState = () => heliGun() ? ({
+    items: HELI_W.map((w) => ({ name: w.name, owned: true, txt: "∞" })), cur: hw.sel,
+  }) : ({
+    items: WEAPONS.map((w) => ({ name: w.name, owned: pl.inv[w.id].owned, mag: pl.inv[w.id].mag, res: pl.inv[w.id].res, melee: !!w.melee })),
+    cur: pl.wi,
+  });
+  // ---- helicopter weapons: a nose minigun and homing missiles off the side pylons
+  _hgP = new THREE.Vector3(), _hgN = new THREE.Vector2();
+}

@@ -1,465 +1,490 @@
-    /* =====================================================================
-       PEDESTRIANS — instanced articulated people walking block loops,
-       waiting for signals to cross, dodging cars, getting knocked down.
-       ===================================================================== */
-    const PEDS = 44, INS = 1.5;
-    const SKINS = [0xf1c8a4, 0xe0ac7e, 0xc68642, 0x8d5524, 0x5c3a1e, 0xf6d5b8, 0xd7a17a];
-    const HAIRS = [0x1a1a1f, 0x3b2416, 0x6b4a2b, 0xc9a35a, 0x8a8a8a, 0x2a1a12, 0x7a3a1d];
-    const TOPS = [0xc23b3b, 0x2f5fa8, 0xe8e2d6, 0x2e2f36, 0x3d7a4f, 0xd9a03a, 0x7a4fa8, 0xe07a5f, 0x5fa8a0, 0xf2f2f2, 0x8a6a4a];
-    const BOTS = [0x2b3a55, 0x1d1f26, 0x5a4a3a, 0x8a8f96, 0x3f3f46, 0x6b5a45, 0x4a5a3a];
-    const pedMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.75 });
-    const mkPedMesh = (geo, n) => {
-      const m = new THREE.InstancedMesh(geo, pedMat, n);
-      m.castShadow = true;
-      m.frustumCulled = false;
-      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      scene.add(m);
-      return m;
-    };
-    const pdTorso = mkPedMesh(unitBox, PEDS);
-    const pdPelvis = mkPedMesh(unitBox, PEDS);
-    const pdHead = mkPedMesh(new THREE.SphereGeometry(0.5, 10, 8), PEDS);
-    const pdHair = mkPedMesh(new THREE.SphereGeometry(0.5, 10, 6, 0, Math.PI * 2, 0, 1.7), PEDS);
-    const pdArm = mkPedMesh(unitBox, PEDS * 2);    // upper arms (shirt colour)
-    const pdFore = mkPedMesh(unitBox, PEDS * 2);   // forearms + hands (skin)
-    const pdLeg = mkPedMesh(unitBox, PEDS * 2);
-    const pdGun = mkPedMesh(unitBox, PEDS);
-    for (let i = 0; i < PEDS; i++) pdGun.setColorAt(i, new THREE.Color(0x15161a));
-    const peds = [];
-    function cornerPos(bi, bj, k, out) {
-      const x0 = bx0(bi), z0 = bx0(bj);
-      return out.set(
-        k === 0 || k === 3 ? x0 + INS : x0 + BLOCK - INS, 0,
-        k === 0 || k === 1 ? z0 + INS : z0 + BLOCK - INS);
+// pedestrians (instanced), walking, crossing, fighting poses
+import * as THREE from "three";
+import { scene } from "./00-scene.js";
+import { BLOCK, N, WALL, _wc, bcen, blockIdx, bx0, circlePush, nearColliders, unitBox } from "./01-city-layout.js";
+import { lightState } from "./02-city-build.js";
+import { car, vehicles } from "./04-vehicles.js";
+import { player, session, spawnP, vLocalToWorld, zeroM } from "./05-player.js";
+import { SPAWN } from "./06-skids-input.js";
+import { camFwd, focusPos, inView, rr2, spawnTraffic, traffic } from "./07-traffic.js";
+import { simNow } from "./10-damage-explosions.js";
+import { crime, law } from "./11-wanted.js";
+import { updateCop } from "./12-police.js";
+import { updateWorker } from "./15-services.js";
+import { updateFighter } from "./19-melee-npc.js";
+
+// state owned by this file
+export let PEDS, INS, SKINS, HAIRS, TOPS, BOTS, pedMat, mkPedMesh;
+export let pdTorso, pdPelvis, pdHead, pdHair, pdArm, pdFore, pdLeg, pdGun;
+export let peds, NEIGH, CORNER_IX, _pHips, _pr, _ph, _pl, _pq;
+export let _pe, _pv, _pS, GUARD_L, GUARD_R, BLOCK_L, BLOCK_R, ATK;
+export let COMBO, lerp4, ease, easeIO, _pU, _pE, _pG, _aL;
+export let _aR;
+
+export function cornerPos(bi, bj, k, out) {
+  const x0 = bx0(bi), z0 = bx0(bj);
+  return out.set(
+    k === 0 || k === 3 ? x0 + INS : x0 + BLOCK - INS, 0,
+    k === 0 || k === 1 ? z0 + INS : z0 + BLOCK - INS);
+}
+   // intersection offset per corner
+export function setPedLook(p) {
+  const c = (m, i, hex) => m.setColorAt(i, _wc.setHex(hex));
+  const top = TOPS[Math.floor(Math.random() * TOPS.length)];
+  const bot = BOTS[Math.floor(Math.random() * BOTS.length)];
+  c(pdTorso, p.idx, top); c(pdPelvis, p.idx, bot);
+  const skin = SKINS[Math.floor(Math.random() * SKINS.length)];
+  c(pdHead, p.idx, skin);
+  c(pdFore, p.idx * 2, skin); c(pdFore, p.idx * 2 + 1, skin);
+  c(pdHair, p.idx, HAIRS[Math.floor(Math.random() * HAIRS.length)]);
+  c(pdArm, p.idx * 2, top); c(pdArm, p.idx * 2 + 1, top);
+  c(pdLeg, p.idx * 2, bot); c(pdLeg, p.idx * 2 + 1, bot);
+  for (const m of [pdTorso, pdPelvis, pdHead, pdHair, pdArm, pdFore, pdLeg])
+    if (m.instanceColor) m.instanceColor.needsUpdate = true;
+  p.scale = rr2(0.9, 1.08);
+  p.tw = rr2(0.38, 0.5);
+  p.walkSpd = rr2(1.1, 1.6);
+}
+export function respawnPed(p, minR, maxR, hide) {
+  for (let tries = 0; tries < 40; tries++) {
+    const bi = Math.floor(Math.random() * N), bj = Math.floor(Math.random() * N);
+    const d = Math.hypot(bcen(bi) - focusPos.x, bcen(bj) - focusPos.z);
+    if (d < minR || d > maxR) continue;
+    const k = Math.floor(Math.random() * 4);
+    cornerPos(bi, bj, k, p.pos);
+    if (hide && tries < 30 && inView(p.pos.x, p.pos.z, 160)) continue;
+    p.bi = bi; p.bj = bj; p.k = k;
+    p.cw = Math.random() < 0.5 ? 1 : -1;
+    p.state = "walk"; p.timer = 0; p.tilt = 0; p.lean = 0; p.lift = 0;
+    p.seat = 0; p.veh = null; p.cop = false; p.bustT = 0;
+    p.ko = false; p.worker = null; p.emsBy = null; p.revived = false;
+    const tr = Math.random();
+    p.hp = 100; p.armed = tr < 0.09; p.fighter = tr < 0.27; p.mad = 0;
+    p.shootT = 0; p.punchT = 0; p.flinch = 0; p.cool = 0;
+    p.fs = "approach"; p.fsT = 0; p.fsDur = 1; p.react = 0; p.kbx = 0; p.kbz = 0;
+    p.vel.set(0, 0, 0);
+    nextCorner(p);
+    // start partway along the edge
+    p.pos.lerp(p.target, Math.random() * 0.8);
+    setPedLook(p);
+    return;
+  }
+}
+export function nextCorner(p) {
+  p.k = (p.k + p.cw + 4) % 4;
+  cornerPos(p.bi, p.bj, p.k, p.target);
+}
+// walk back onto the sidewalk loop of whatever block they're beside
+export function rejoinWalk(p) {
+  p.bi = blockIdx(p.pos.x); p.bj = blockIdx(p.pos.z);
+  let best = 0, bd = 1e9;
+  for (let k = 0; k < 4; k++) {
+    cornerPos(p.bi, p.bj, k, p.target);
+    const dd = p.target.distanceToSquared(p.pos);
+    if (dd < bd) { bd = dd; best = k; }
+  }
+  p.k = best; cornerPos(p.bi, p.bj, best, p.target);
+  p.state = "walk";
+}
+export function turnToward(p, tx, tz, rate, dt) {
+  const th = Math.atan2(tx, tz);
+  let dh = th - p.heading;
+  while (dh > Math.PI) dh -= Math.PI * 2;
+  while (dh < -Math.PI) dh += Math.PI * 2;
+  p.heading += dh * Math.min(1, rate * dt);
+}
+export function knockPed(p, vx, vz, spd) {
+  if (p.state === "down") return;
+  p.state = "down";
+  p.timer = rr2(3, 4.5);
+  p.vel.set(vx * 0.65, 2 + spd * 0.13, vz * 0.65);
+  p.heading = Math.atan2(-vx, -vz);       // facing the car, falls backward
+  if (spd > 13) { p.ko = true; p.koT = 0; } // a hard hit knocks them out cold
+  for (let i = 0; i < 4; i++)
+    spawnP(p.pos.x + rr2(-0.4, 0.4), 0.15, p.pos.z + rr2(-0.4, 0.4), rr2(-1.2, 1.2), rr2(0.2, 0.8), rr2(-1.2, 1.2), rr2(0.12, 0.24), 0.5, 0xb9a184);
+}
+export function scarePed(p, ax, az, dur) {
+  if (p.state === "down" || p.state === "getup" || p.state === "cop" || p.state === "work" || p.state === "fight") return;
+  p.state = "flee";
+  p.timer = dur;
+  p.flee.set(ax, 0, az).normalize();
+}
+// vehicle box vs peds: knock if fast, shove if slow
+export function vehicleVsPeds(px, pz, heading, halfW, halfL, vel, src) {
+  const c = Math.cos(heading), s = Math.sin(heading);
+  const spd = Math.hypot(vel.x, vel.z);
+  for (const p of peds) {
+    if (p.seat > 0) continue;
+    const dx = p.pos.x - px, dz = p.pos.z - pz;
+    if (Math.abs(dx) > 4 || Math.abs(dz) > 4) continue;
+    const lx = dx * c - dz * s, lz = dx * s + dz * c;
+    if (Math.abs(lx) > halfW + 0.3 || Math.abs(lz) > halfL + 0.3) continue;
+    if (spd > 3) {
+      const wasUp = p.state !== "down";
+      knockPed(p, vel.x, vel.z, spd);
+      if (wasUp && src && src === car && session.mode === "drive") crime(p.cop ? "ramcop" : "hitped");
     }
-    // per corner: [dbi, dbj, corner on the neighbor block]
-    const NEIGH = [[[-1, 0, 1], [0, -1, 3]], [[1, 0, 0], [0, -1, 2]], [[1, 0, 3], [0, 1, 1]], [[-1, 0, 2], [0, 1, 0]]];
-    const CORNER_IX = [[0, 0], [1, 0], [1, 1], [0, 1]];   // intersection offset per corner
-    function setPedLook(p) {
-      const c = (m, i, hex) => m.setColorAt(i, _wc.setHex(hex));
-      const top = TOPS[Math.floor(Math.random() * TOPS.length)];
-      const bot = BOTS[Math.floor(Math.random() * BOTS.length)];
-      c(pdTorso, p.idx, top); c(pdPelvis, p.idx, bot);
-      const skin = SKINS[Math.floor(Math.random() * SKINS.length)];
-      c(pdHead, p.idx, skin);
-      c(pdFore, p.idx * 2, skin); c(pdFore, p.idx * 2 + 1, skin);
-      c(pdHair, p.idx, HAIRS[Math.floor(Math.random() * HAIRS.length)]);
-      c(pdArm, p.idx * 2, top); c(pdArm, p.idx * 2 + 1, top);
-      c(pdLeg, p.idx * 2, bot); c(pdLeg, p.idx * 2 + 1, bot);
-      for (const m of [pdTorso, pdPelvis, pdHead, pdHair, pdArm, pdFore, pdLeg])
-        if (m.instanceColor) m.instanceColor.needsUpdate = true;
-      p.scale = rr2(0.9, 1.08);
-      p.tw = rr2(0.38, 0.5);
-      p.walkSpd = rr2(1.1, 1.6);
+    else if (p.state !== "down") {
+      const pushX = Math.abs(lx) / (halfW + 0.3), pushZ = Math.abs(lz) / (halfL + 0.3);
+      let nlx = lx, nlz = lz;
+      if (pushX > pushZ) nlx = Math.sign(lx || 1) * (halfW + 0.31);
+      else nlz = Math.sign(lz || 1) * (halfL + 0.31);
+      p.pos.x = px + nlx * c + nlz * s;
+      p.pos.z = pz - nlx * s + nlz * c;
     }
-    function respawnPed(p, minR, maxR, hide) {
-      for (let tries = 0; tries < 40; tries++) {
-        const bi = Math.floor(Math.random() * N), bj = Math.floor(Math.random() * N);
-        const d = Math.hypot(bcen(bi) - focusPos.x, bcen(bj) - focusPos.z);
-        if (d < minR || d > maxR) continue;
-        const k = Math.floor(Math.random() * 4);
-        cornerPos(bi, bj, k, p.pos);
-        if (hide && tries < 30 && inView(p.pos.x, p.pos.z, 160)) continue;
-        p.bi = bi; p.bj = bj; p.k = k;
-        p.cw = Math.random() < 0.5 ? 1 : -1;
-        p.state = "walk"; p.timer = 0; p.tilt = 0; p.lean = 0; p.lift = 0;
-        p.seat = 0; p.veh = null; p.cop = false; p.bustT = 0;
-        p.ko = false; p.worker = null; p.emsBy = null; p.revived = false;
-        const tr = Math.random();
-        p.hp = 100; p.armed = tr < 0.09; p.fighter = tr < 0.27; p.mad = 0;
-        p.shootT = 0; p.punchT = 0; p.flinch = 0; p.cool = 0;
-        p.fs = "approach"; p.fsT = 0; p.fsDur = 1; p.react = 0; p.kbx = 0; p.kbz = 0;
-        p.vel.set(0, 0, 0);
-        nextCorner(p);
-        // start partway along the edge
-        p.pos.lerp(p.target, Math.random() * 0.8);
-        setPedLook(p);
-        return;
-      }
-    }
-    function nextCorner(p) {
-      p.k = (p.k + p.cw + 4) % 4;
-      cornerPos(p.bi, p.bj, p.k, p.target);
-    }
-    for (let k = 0; k < PEDS; k++) {
-      const p = {
-        idx: k, pos: new THREE.Vector3(), target: new THREE.Vector3(), vel: new THREE.Vector3(),
-        heading: 0, state: "walk", timer: 0, walkT: Math.random() * 6, animSpeed: 0,
-        bi: 0, bj: 0, k: 0, cw: 1, tilt: 0, lean: 0, lift: 0, scale: 1, tw: 0.44, walkSpd: 1.3,
-        cross: null, flee: new THREE.Vector3(), wait: 0, seat: 0, veh: null,
-      };
-      peds.push(p);
-    }
-    // walk back onto the sidewalk loop of whatever block they're beside
-    function rejoinWalk(p) {
-      p.bi = blockIdx(p.pos.x); p.bj = blockIdx(p.pos.z);
-      let best = 0, bd = 1e9;
-      for (let k = 0; k < 4; k++) {
-        cornerPos(p.bi, p.bj, k, p.target);
-        const dd = p.target.distanceToSquared(p.pos);
-        if (dd < bd) { bd = dd; best = k; }
-      }
-      p.k = best; cornerPos(p.bi, p.bj, best, p.target);
-      p.state = "walk";
-    }
-    function turnToward(p, tx, tz, rate, dt) {
-      const th = Math.atan2(tx, tz);
-      let dh = th - p.heading;
-      while (dh > Math.PI) dh -= Math.PI * 2;
-      while (dh < -Math.PI) dh += Math.PI * 2;
-      p.heading += dh * Math.min(1, rate * dt);
-    }
-    function knockPed(p, vx, vz, spd) {
-      if (p.state === "down") return;
-      p.state = "down";
-      p.timer = rr2(3, 4.5);
-      p.vel.set(vx * 0.65, 2 + spd * 0.13, vz * 0.65);
-      p.heading = Math.atan2(-vx, -vz);       // facing the car, falls backward
-      if (spd > 13) { p.ko = true; p.koT = 0; } // a hard hit knocks them out cold
-      for (let i = 0; i < 4; i++)
-        spawnP(p.pos.x + rr2(-0.4, 0.4), 0.15, p.pos.z + rr2(-0.4, 0.4), rr2(-1.2, 1.2), rr2(0.2, 0.8), rr2(-1.2, 1.2), rr2(0.12, 0.24), 0.5, 0xb9a184);
-    }
-    function scarePed(p, ax, az, dur) {
-      if (p.state === "down" || p.state === "getup" || p.state === "cop" || p.state === "work" || p.state === "fight") return;
-      p.state = "flee";
-      p.timer = dur;
-      p.flee.set(ax, 0, az).normalize();
-    }
-    // vehicle box vs peds: knock if fast, shove if slow
-    function vehicleVsPeds(px, pz, heading, halfW, halfL, vel, src) {
-      const c = Math.cos(heading), s = Math.sin(heading);
-      const spd = Math.hypot(vel.x, vel.z);
-      for (const p of peds) {
-        if (p.seat > 0) continue;
-        const dx = p.pos.x - px, dz = p.pos.z - pz;
-        if (Math.abs(dx) > 4 || Math.abs(dz) > 4) continue;
-        const lx = dx * c - dz * s, lz = dx * s + dz * c;
-        if (Math.abs(lx) > halfW + 0.3 || Math.abs(lz) > halfL + 0.3) continue;
-        if (spd > 3) {
-          const wasUp = p.state !== "down";
-          knockPed(p, vel.x, vel.z, spd);
-          if (wasUp && src && src === car && session.mode === "drive") crime(p.cop ? "ramcop" : "hitped");
-        }
-        else if (p.state !== "down") {
-          const pushX = Math.abs(lx) / (halfW + 0.3), pushZ = Math.abs(lz) / (halfL + 0.3);
-          let nlx = lx, nlz = lz;
-          if (pushX > pushZ) nlx = Math.sign(lx || 1) * (halfW + 0.31);
-          else nlz = Math.sign(lz || 1) * (halfL + 0.31);
-          p.pos.x = px + nlx * c + nlz * s;
-          p.pos.z = pz - nlx * s + nlz * c;
-        }
-      }
-    }
-    function updatePeds(dt, now) {
-      const driving = session.mode === "drive";
-      const cfx = Math.sin(car.heading), cfz = Math.cos(car.heading);
-      const cspd = car.vel.length();
-      for (const p of peds) {
-        // a carjack victim rides in (or is dragged out of) a stolen car
-        if (p.state === "seated" || p.state === "pulled") {
-          const v = p.veh;
-          if (!v || vehicles.indexOf(v) < 0) { p.state = "init"; p.seat = 0; p.veh = null; continue; }
-          const d = v.doors[0];
-          let lx = v.seatX ?? d.side * 0.42, lz = d.hingeZ - 0.52, y = v.pos.y + v.spec.seatY;
-          if (p.state === "pulled") {
-            p.timer = Math.min(1, p.timer + dt / 0.55);
-            const e = p.timer * p.timer * (3 - 2 * p.timer);
-            lx = THREE.MathUtils.lerp(lx, d.side * (v.halfW + 0.85), e);
-            lz = THREE.MathUtils.lerp(lz, d.hingeZ - 0.4, e);
-            y = THREE.MathUtils.lerp(y, v.pos.y, e);
-            p.seat = 1 - e;
-            p.tilt = -0.3 * e;                       // stumbling backward
-            if (p.timer >= 1) {
-              vLocalToWorld(v, lx, lz, p.pos);
-              p.pos.y = v.pos.y;
-              const ox = Math.cos(v.heading) * d.side, oz = -Math.sin(v.heading) * d.side;
-              p.state = "walk"; p.seat = 0; p.veh = null;
-              knockPed(p, ox * 4.5, oz * 4.5, 4);     // thrown to the tarmac
-              continue;
-            }
-          } else p.seat = 1;
+  }
+}
+export function updatePeds(dt, now) {
+  const driving = session.mode === "drive";
+  const cfx = Math.sin(car.heading), cfz = Math.cos(car.heading);
+  const cspd = car.vel.length();
+  for (const p of peds) {
+    // a carjack victim rides in (or is dragged out of) a stolen car
+    if (p.state === "seated" || p.state === "pulled") {
+      const v = p.veh;
+      if (!v || vehicles.indexOf(v) < 0) { p.state = "init"; p.seat = 0; p.veh = null; continue; }
+      const d = v.doors[0];
+      let lx = v.seatX ?? d.side * 0.42, lz = d.hingeZ - 0.52, y = v.pos.y + v.spec.seatY;
+      if (p.state === "pulled") {
+        p.timer = Math.min(1, p.timer + dt / 0.55);
+        const e = p.timer * p.timer * (3 - 2 * p.timer);
+        lx = THREE.MathUtils.lerp(lx, d.side * (v.halfW + 0.85), e);
+        lz = THREE.MathUtils.lerp(lz, d.hingeZ - 0.4, e);
+        y = THREE.MathUtils.lerp(y, v.pos.y, e);
+        p.seat = 1 - e;
+        p.tilt = -0.3 * e;                       // stumbling backward
+        if (p.timer >= 1) {
           vLocalToWorld(v, lx, lz, p.pos);
-          p.pos.y = y;
-          p.heading = v.heading;
-          p.animSpeed = 0;
+          p.pos.y = v.pos.y;
+          const ox = Math.cos(v.heading) * d.side, oz = -Math.sin(v.heading) * d.side;
+          p.state = "walk"; p.seat = 0; p.veh = null;
+          knockPed(p, ox * 4.5, oz * 4.5, 4);     // thrown to the tarmac
           continue;
         }
-        const far = Math.hypot(p.pos.x - focusPos.x, p.pos.z - focusPos.z);
-        const busy = (p.cop && law.stars > 0) || p.worker || p.emsBy;
-        if ((far > 150 && !(busy && far < 220)) || p.state === "init") { respawnPed(p, 55, 135, true); continue; }
-        // sense a speeding player car coming at them
-        if (driving && cspd > 8 && p.state !== "down" && p.state !== "getup" && p.state !== "flee") {
-          const dx = p.pos.x - car.pos.x, dz = p.pos.z - car.pos.z;
-          const ahead = dx * cfx + dz * cfz, lat = dx * cfz - dz * cfx;
-          if (ahead > 0 && ahead < 6 + cspd * 0.6 && Math.abs(lat) < 3.2) {
-            const side = lat >= 0 ? 1 : -1;
-            scarePed(p, cfz * side, -cfx * side, rr2(1.6, 2.6));
-          }
-        }
-        let spd = 0;
-        if (p.state === "walk") {
-          const dx = p.target.x - p.pos.x, dz = p.target.z - p.pos.z, d = Math.hypot(dx, dz);
-          if (d < 0.25) {
-            // at a corner: maybe cross the street to a neighboring block
-            const opts = NEIGH[p.k].filter(([a, b]) => p.bi + a >= 0 && p.bi + a < N && p.bj + b >= 0 && p.bj + b < N);
-            if (opts.length && Math.random() < 0.4) {
-              const [a, b, tk] = opts[Math.floor(Math.random() * opts.length)];
-              const [oi, oj] = CORNER_IX[p.k];
-              p.cross = { bi: p.bi + a, bj: p.bj + b, k: tk, ii: p.bi + oi, jj: p.bj + oj, axis: a !== 0 ? 0 : 1 };
-              cornerPos(p.cross.bi, p.cross.bj, tk, p.target);
-              p.state = "wait"; p.wait = 0;
-            } else nextCorner(p);
-          } else {
-            spd = p.walkSpd;
-            p.pos.x += (dx / d) * spd * dt; p.pos.z += (dz / d) * spd * dt;
-            turnToward(p, dx, dz, 8, dt);
-          }
-        } else if (p.state === "wait") {
-          const dx = p.target.x - p.pos.x, dz = p.target.z - p.pos.z;
-          turnToward(p, dx, dz, 6, dt);
-          p.wait += dt;
-          // cross only when the traffic they're crossing has a red
-          if (lightState(p.cross.ii, p.cross.jj, p.cross.axis, now) === 2) p.state = "cross";
-          else if (p.wait > 20) { p.state = "walk"; nextCorner(p); }
-        } else if (p.state === "cross") {
-          const dx = p.target.x - p.pos.x, dz = p.target.z - p.pos.z, d = Math.hypot(dx, dz);
-          // hurry if the light is about to change
-          const st = lightState(p.cross.ii, p.cross.jj, p.cross.axis, now);
-          spd = st === 2 ? p.walkSpd * 1.15 : 3.4;
-          if (d < 0.25) {
-            p.bi = p.cross.bi; p.bj = p.cross.bj; p.k = p.cross.k;
-            p.state = "walk"; nextCorner(p);
-          } else {
-            p.pos.x += (dx / d) * Math.min(spd * dt, d); p.pos.z += (dz / d) * Math.min(spd * dt, d);
-            turnToward(p, dx, dz, 8, dt);
-          }
-        } else if (p.state === "flee") {
-          p.timer -= dt;
-          spd = 4.6;
-          p.pos.addScaledVector(p.flee, spd * dt);
-          turnToward(p, p.flee.x, p.flee.z, 12, dt);
-          if (p.timer <= 0) {
-            if (p.cop && law.stars > 0) p.state = "cop";
-            else rejoinWalk(p);
-          }
-        } else if (p.state === "cop") {
-          spd = updateCop(p, dt);
-        } else if (p.state === "work") {
-          spd = updateWorker(p, dt);
-        } else if (p.state === "fight") {
-          spd = updateFighter(p, dt);
-        } else if (p.state === "down") {
-          p.timer -= dt;
-          p.vel.y -= 22 * dt;
-          p.pos.addScaledVector(p.vel, dt);
-          if (p.pos.y <= 0) {
-            p.pos.y = 0;
-            p.vel.y = Math.abs(p.vel.y) > 3 ? -p.vel.y * 0.25 : 0;
-            p.vel.x *= Math.exp(-5 * dt); p.vel.z *= Math.exp(-5 * dt);
-          }
-          p.tilt += (-Math.PI / 2 - p.tilt) * Math.min(1, 9 * dt);
-          p.lift = 0.13;
-          if (p.ko) { p.koT += dt; if (p.koT > 70) p.ko = false; }
-          else if (p.timer <= 0 && p.pos.y <= 0.01) { p.state = "getup"; p.timer = 0.9; }
-        } else if (p.state === "getup") {
-          p.timer -= dt;
-          p.tilt += (0 - p.tilt) * Math.min(1, 5 * dt);
-          p.lift *= Math.exp(-6 * dt);
-          if (p.timer <= 0) {
-            p.tilt = 0; p.lift = 0;
-            p.state = "walk";   // must leave "getup" before scarePed accepts them
-            if (p.cop && law.stars > 0) p.state = "cop";
-            else if (p.revived) { p.revived = false; rejoinWalk(p); }
-            else if (p.fighter && p.mad > 0) { p.state = "fight"; p.fightT = 0; }   // gets up swinging
-            else scarePed(p, p.pos.x - car.pos.x, p.pos.z - car.pos.z, rr2(4, 6));
-          }
-        }
-        if (p.state !== "down" && (p.kbx || p.kbz)) {   // shoved back by a punch
-          p.pos.x += p.kbx * dt; p.pos.z += p.kbz * dt;
-          const kd = Math.exp(-7 * dt); p.kbx *= kd; p.kbz *= kd;
-          if (Math.abs(p.kbx) + Math.abs(p.kbz) < 0.05) p.kbx = p.kbz = 0;
-        }
-        p.react = Math.max(0, (p.react || 0) - dt);
-        if (p.state !== "down") {
-          p.pos.y = 0;
-          for (const c of nearColliders(p.pos.x, p.pos.z, 1.5)) circlePush(p.pos, null, c, 0.3, 0);
-          p.pos.x = THREE.MathUtils.clamp(p.pos.x, -WALL, WALL);
-          p.pos.z = THREE.MathUtils.clamp(p.pos.z, -WALL, WALL);
-        }
-        p.animSpeed += (spd - p.animSpeed) * Math.min(1, 8 * dt);
-        p.shootT = Math.max(0, (p.shootT || 0) - dt);
-        p.punchT = Math.max(0, (p.punchT || 0) - dt);
-        p.flinch = Math.max(0, (p.flinch || 0) - dt);
-        p.lean = p.state === "flee" ? 0.22 : p.flinch > 0 ? -0.35 * (p.flinch / 0.25) : 0;
-      }
-      // personal space: peds + player on foot
-      for (let a = 0; a < peds.length; a++) {
-        const A = peds[a];
-        if (A.state === "down" || (A.seat > 0 && A.state !== "work")) continue;
-        for (let b = a + 1; b < peds.length; b++) {
-          const B = peds[b];
-          const dx = B.pos.x - A.pos.x, dz = B.pos.z - A.pos.z;
-          if (Math.abs(dx) > 0.7 || Math.abs(dz) > 0.7 || B.state === "down" || B.seat > 0) continue;
-          const d = Math.hypot(dx, dz);
-          if (d < 0.6 && d > 1e-4) {
-            const push = (0.6 - d) * 0.5;
-            A.pos.x -= (dx / d) * push; A.pos.z -= (dz / d) * push;
-            B.pos.x += (dx / d) * push; B.pos.z += (dz / d) * push;
-          }
-        }
-        if (session.mode === "foot") {
-          const dx = A.pos.x - player.pos.x, dz = A.pos.z - player.pos.z, d = Math.hypot(dx, dz);
-          if (d < 0.65 && d > 1e-4) { A.pos.x = player.pos.x + (dx / d) * 0.65; A.pos.z = player.pos.z + (dz / d) * 0.65; }
-        }
-      }
-      // vehicles vs peds
-      for (const v of vehicles) if (v.pos.y < 1.5) vehicleVsPeds(v.pos.x, v.pos.z, v.heading, v.halfW, v.halfL, v.vel, v);
-      for (const t of traffic)
-        if (t.mode !== "off" && t.speed > 0.5)
-          vehicleVsPeds(t.pos.x, t.pos.z, t.heading, t.type.body[0] / 2, t.type.body[2] / 2, t.vel);
+      } else p.seat = 1;
+      vLocalToWorld(v, lx, lz, p.pos);
+      p.pos.y = y;
+      p.heading = v.heading;
+      p.animSpeed = 0;
+      continue;
     }
-    const _pHips = new THREE.Matrix4();
-    const _pr = new THREE.Matrix4(), _ph = new THREE.Matrix4(), _pl = new THREE.Matrix4();
-    const _pq = new THREE.Quaternion(), _pe = new THREE.Euler(), _pv = new THREE.Vector3(), _pS = new THREE.Vector3();
-    function pedPart(mesh, i, base, ox, oy, oz, rx, py, sx, sy, sz, ry = 0, rz = 0) {
-      // base * T(o) * R(rx,ry,rz) * T(0,py,0) * S(s)
-      _pq.setFromEuler(_pe.set(rx, ry, rz));
-      _pv.set(ox, oy, oz); _pS.set(1, 1, 1);
-      _pl.compose(_pv, _pq, _pS);
-      _pl.premultiply(base);
-      _ph.makeScale(sx, sy, sz).setPosition(0, py, 0);
-      mesh.setMatrixAt(i, _pl.multiply(_ph));
+    const far = Math.hypot(p.pos.x - focusPos.x, p.pos.z - focusPos.z);
+    const busy = (p.cop && law.stars > 0) || p.worker || p.emsBy;
+    if ((far > 150 && !(busy && far < 220)) || p.state === "init") { respawnPed(p, 55, 135, true); continue; }
+    // sense a speeding player car coming at them
+    if (driving && cspd > 8 && p.state !== "down" && p.state !== "getup" && p.state !== "flee") {
+      const dx = p.pos.x - car.pos.x, dz = p.pos.z - car.pos.z;
+      const ahead = dx * cfx + dz * cfz, lat = dx * cfz - dz * cfx;
+      if (ahead > 0 && ahead < 6 + cspd * 0.6 && Math.abs(lat) < 3.2) {
+        const side = lat >= 0 ? 1 : -1;
+        scarePed(p, cfz * side, -cfx * side, rr2(1.6, 2.6));
+      }
     }
-    /* ---- fighting poses, shared by the player rig and pedestrians.
-       Arm pose = [shoulder x, shoulder y, shoulder z, elbow]; tw = hip twist at wind-up / impact.
-       Left arm leads (jab, hook), right arm is the power hand (cross, uppercut). */
-    const GUARD_L = [-0.5, 0, 0.3, -2.0], GUARD_R = [-0.5, 0, -0.3, -2.0];
-    const BLOCK_L = [-0.78, 0, 0.48, -2.35], BLOCK_R = [-0.78, 0, -0.48, -2.35];
-    const ATK = {
-      jab: { side: 0, wind: [-0.35, 0, 0.3, -2.3], hit: [-1.52, 0, 0.1, -0.08], tw: [-0.1, 0.24], dur: 0.34, at: 0.12, dmg: 12, reach: 1.3, kb: 1.6, knock: 0, react: "head" },
-      cross: { side: 1, wind: [-0.25, 0, -0.2, -2.3], hit: [-1.52, 0, -0.12, -0.08], tw: [0.35, -0.42], dur: 0.4, at: 0.15, dmg: 16, reach: 1.35, kb: 2.3, knock: 0.04, react: "head" },
-      hook: { side: 0, wind: [0, 1.5, 0.9, -1.4], hit: [0, -1.5, 0.9, -1.4], tw: [-0.35, 0.45], dur: 0.46, at: 0.2, dmg: 20, reach: 1.2, kb: 3.0, knock: 0.18, react: "hook" },
-      upper: { side: 1, wind: [-0.15, 0, -0.05, -2.3], hit: [-1.45, 0, -0.05, -1.35], tw: [0.3, -0.35], dur: 0.56, at: 0.24, dmg: 28, reach: 1.15, kb: 4.2, knock: 0.6, react: "upper" },
-      body: { side: 1, wind: [-0.2, 0, -0.2, -2.2], hit: [-1.15, 0, -0.18, -0.25], tw: [0.3, -0.4], dur: 0.42, at: 0.17, dmg: 14, reach: 1.25, kb: 1.4, knock: 0, react: "body" },
-      bat: { side: 0, wind: [0, -1.35, -1.0, -0.3], hit: [0, -1.35, 1.45, -0.3], tw: [-0.55, 0.6], dur: 0.62, at: 0.27, dmg: 36, reach: 2.0, kb: 5.0, knock: 0.45, react: "hook", wide: true },
+    let spd = 0;
+    if (p.state === "walk") {
+      const dx = p.target.x - p.pos.x, dz = p.target.z - p.pos.z, d = Math.hypot(dx, dz);
+      if (d < 0.25) {
+        // at a corner: maybe cross the street to a neighboring block
+        const opts = NEIGH[p.k].filter(([a, b]) => p.bi + a >= 0 && p.bi + a < N && p.bj + b >= 0 && p.bj + b < N);
+        if (opts.length && Math.random() < 0.4) {
+          const [a, b, tk] = opts[Math.floor(Math.random() * opts.length)];
+          const [oi, oj] = CORNER_IX[p.k];
+          p.cross = { bi: p.bi + a, bj: p.bj + b, k: tk, ii: p.bi + oi, jj: p.bj + oj, axis: a !== 0 ? 0 : 1 };
+          cornerPos(p.cross.bi, p.cross.bj, tk, p.target);
+          p.state = "wait"; p.wait = 0;
+        } else nextCorner(p);
+      } else {
+        spd = p.walkSpd;
+        p.pos.x += (dx / d) * spd * dt; p.pos.z += (dz / d) * spd * dt;
+        turnToward(p, dx, dz, 8, dt);
+      }
+    } else if (p.state === "wait") {
+      const dx = p.target.x - p.pos.x, dz = p.target.z - p.pos.z;
+      turnToward(p, dx, dz, 6, dt);
+      p.wait += dt;
+      // cross only when the traffic they're crossing has a red
+      if (lightState(p.cross.ii, p.cross.jj, p.cross.axis, now) === 2) p.state = "cross";
+      else if (p.wait > 20) { p.state = "walk"; nextCorner(p); }
+    } else if (p.state === "cross") {
+      const dx = p.target.x - p.pos.x, dz = p.target.z - p.pos.z, d = Math.hypot(dx, dz);
+      // hurry if the light is about to change
+      const st = lightState(p.cross.ii, p.cross.jj, p.cross.axis, now);
+      spd = st === 2 ? p.walkSpd * 1.15 : 3.4;
+      if (d < 0.25) {
+        p.bi = p.cross.bi; p.bj = p.cross.bj; p.k = p.cross.k;
+        p.state = "walk"; nextCorner(p);
+      } else {
+        p.pos.x += (dx / d) * Math.min(spd * dt, d); p.pos.z += (dz / d) * Math.min(spd * dt, d);
+        turnToward(p, dx, dz, 8, dt);
+      }
+    } else if (p.state === "flee") {
+      p.timer -= dt;
+      spd = 4.6;
+      p.pos.addScaledVector(p.flee, spd * dt);
+      turnToward(p, p.flee.x, p.flee.z, 12, dt);
+      if (p.timer <= 0) {
+        if (p.cop && law.stars > 0) p.state = "cop";
+        else rejoinWalk(p);
+      }
+    } else if (p.state === "cop") {
+      spd = updateCop(p, dt);
+    } else if (p.state === "work") {
+      spd = updateWorker(p, dt);
+    } else if (p.state === "fight") {
+      spd = updateFighter(p, dt);
+    } else if (p.state === "down") {
+      p.timer -= dt;
+      p.vel.y -= 22 * dt;
+      p.pos.addScaledVector(p.vel, dt);
+      if (p.pos.y <= 0) {
+        p.pos.y = 0;
+        p.vel.y = Math.abs(p.vel.y) > 3 ? -p.vel.y * 0.25 : 0;
+        p.vel.x *= Math.exp(-5 * dt); p.vel.z *= Math.exp(-5 * dt);
+      }
+      p.tilt += (-Math.PI / 2 - p.tilt) * Math.min(1, 9 * dt);
+      p.lift = 0.13;
+      if (p.ko) { p.koT += dt; if (p.koT > 70) p.ko = false; }
+      else if (p.timer <= 0 && p.pos.y <= 0.01) { p.state = "getup"; p.timer = 0.9; }
+    } else if (p.state === "getup") {
+      p.timer -= dt;
+      p.tilt += (0 - p.tilt) * Math.min(1, 5 * dt);
+      p.lift *= Math.exp(-6 * dt);
+      if (p.timer <= 0) {
+        p.tilt = 0; p.lift = 0;
+        p.state = "walk";   // must leave "getup" before scarePed accepts them
+        if (p.cop && law.stars > 0) p.state = "cop";
+        else if (p.revived) { p.revived = false; rejoinWalk(p); }
+        else if (p.fighter && p.mad > 0) { p.state = "fight"; p.fightT = 0; }   // gets up swinging
+        else scarePed(p, p.pos.x - car.pos.x, p.pos.z - car.pos.z, rr2(4, 6));
+      }
+    }
+    if (p.state !== "down" && (p.kbx || p.kbz)) {   // shoved back by a punch
+      p.pos.x += p.kbx * dt; p.pos.z += p.kbz * dt;
+      const kd = Math.exp(-7 * dt); p.kbx *= kd; p.kbz *= kd;
+      if (Math.abs(p.kbx) + Math.abs(p.kbz) < 0.05) p.kbx = p.kbz = 0;
+    }
+    p.react = Math.max(0, (p.react || 0) - dt);
+    if (p.state !== "down") {
+      p.pos.y = 0;
+      for (const c of nearColliders(p.pos.x, p.pos.z, 1.5)) circlePush(p.pos, null, c, 0.3, 0);
+      p.pos.x = THREE.MathUtils.clamp(p.pos.x, -WALL, WALL);
+      p.pos.z = THREE.MathUtils.clamp(p.pos.z, -WALL, WALL);
+    }
+    p.animSpeed += (spd - p.animSpeed) * Math.min(1, 8 * dt);
+    p.shootT = Math.max(0, (p.shootT || 0) - dt);
+    p.punchT = Math.max(0, (p.punchT || 0) - dt);
+    p.flinch = Math.max(0, (p.flinch || 0) - dt);
+    p.lean = p.state === "flee" ? 0.22 : p.flinch > 0 ? -0.35 * (p.flinch / 0.25) : 0;
+  }
+  // personal space: peds + player on foot
+  for (let a = 0; a < peds.length; a++) {
+    const A = peds[a];
+    if (A.state === "down" || (A.seat > 0 && A.state !== "work")) continue;
+    for (let b = a + 1; b < peds.length; b++) {
+      const B = peds[b];
+      const dx = B.pos.x - A.pos.x, dz = B.pos.z - A.pos.z;
+      if (Math.abs(dx) > 0.7 || Math.abs(dz) > 0.7 || B.state === "down" || B.seat > 0) continue;
+      const d = Math.hypot(dx, dz);
+      if (d < 0.6 && d > 1e-4) {
+        const push = (0.6 - d) * 0.5;
+        A.pos.x -= (dx / d) * push; A.pos.z -= (dz / d) * push;
+        B.pos.x += (dx / d) * push; B.pos.z += (dz / d) * push;
+      }
+    }
+    if (session.mode === "foot") {
+      const dx = A.pos.x - player.pos.x, dz = A.pos.z - player.pos.z, d = Math.hypot(dx, dz);
+      if (d < 0.65 && d > 1e-4) { A.pos.x = player.pos.x + (dx / d) * 0.65; A.pos.z = player.pos.z + (dz / d) * 0.65; }
+    }
+  }
+  // vehicles vs peds
+  for (const v of vehicles) if (v.pos.y < 1.5) vehicleVsPeds(v.pos.x, v.pos.z, v.heading, v.halfW, v.halfL, v.vel, v);
+  for (const t of traffic)
+    if (t.mode !== "off" && t.speed > 0.5)
+      vehicleVsPeds(t.pos.x, t.pos.z, t.heading, t.type.body[0] / 2, t.type.body[2] / 2, t.vel);
+}
+export function pedPart(mesh, i, base, ox, oy, oz, rx, py, sx, sy, sz, ry = 0, rz = 0) {
+  // base * T(o) * R(rx,ry,rz) * T(0,py,0) * S(s)
+  _pq.setFromEuler(_pe.set(rx, ry, rz));
+  _pv.set(ox, oy, oz); _pS.set(1, 1, 1);
+  _pl.compose(_pv, _pq, _pS);
+  _pl.premultiply(base);
+  _ph.makeScale(sx, sy, sz).setPosition(0, py, 0);
+  mesh.setMatrixAt(i, _pl.multiply(_ph));
+}
+   // same curve under a name nothing inside step() shadows
+// arm pose for an attack at time t (wind-up -> impact -> recover back to guard)
+export function attackPose(out, a, t, guard) {
+  const w1 = a.at * 0.5;
+  if (t < w1) return lerp4(out, guard, a.wind, ease(t / w1));
+  if (t < a.at) return lerp4(out, a.wind, a.hit, ease((t - w1) / (a.at - w1)));
+  const r = Math.min(1, (t - a.at) / (a.dur - a.at));
+  return lerp4(out, a.hit, guard, ease(Math.max(0, (r - 0.15) / 0.85)));
+}
+export function attackTwist(a, t) {
+  const w1 = a.at * 0.5;
+  if (t < w1) return a.tw[0] * ease(t / w1);
+  if (t < a.at) return a.tw[0] + (a.tw[1] - a.tw[0]) * ease((t - w1) / (a.at - w1));
+  return a.tw[1] * (1 - ease(Math.min(1, (t - a.at) / (a.dur - a.at))));
+}
+// two-segment ped arm: upper arm (shirt) + forearm with hand (skin); returns the forearm frame
+export function pedArm(i, s, hips, side, tw, a) {
+  _pq.setFromEuler(_pe.set(a[0], a[1], a[2]));
+  _pv.set(side * (tw / 2 + 0.06), 0.5, 0); _pS.set(1, 1, 1);
+  _pU.compose(_pv, _pq, _pS).premultiply(hips);
+  _ph.makeScale(0.1, 0.29, 0.1).setPosition(0, -0.135, 0);
+  pdArm.setMatrixAt(i * 2 + s, _pl.copy(_pU).multiply(_ph));
+  _pq.setFromEuler(_pe.set(a[3], 0, 0)); _pv.set(0, -0.27, 0);
+  _pE.compose(_pv, _pq, _pS).premultiply(_pU);
+  _ph.makeScale(0.088, 0.3, 0.088).setPosition(0, -0.13, 0);
+  pdFore.setMatrixAt(i * 2 + s, _pl.copy(_pE).multiply(_ph));
+  return _pE;
+}
+export function renderPeds(dt) {
+  for (const p of peds) {
+    p.walkT += p.animSpeed * (p.animSpeed > 3 ? 2.4 : 3.3) * dt;
+    const amp = Math.min(p.animSpeed / 3.4, 1) * (p.animSpeed > 3 ? 0.95 : 0.6);
+    const sw = Math.sin(p.walkT);
+    const down = p.state === "down" || p.state === "getup";
+    const sprawl = down ? -p.tilt / (Math.PI / 2) : 0;
+    const tw = p.tw, i = p.idx;
+    const brawl = p.state === "fight" && !p.armed && !down && p.seat === 0;
+    const aiming = !down && (p.shootT > 0 || (p.armed && p.state === "fight") || (p.cop && p.state === "cop" && law.stars >= 2));
+    let lean = p.lean, twist = 0, headX = 0, headY = 0;
+    let hipY = THREE.MathUtils.lerp(0.94, 0.42, p.seat) + Math.abs(Math.cos(p.walkT)) * 0.05 * amp;
+    // arms: walk swing with a natural elbow bend (more when running)
+    const eb = -0.22 - (p.animSpeed > 3 ? 0.9 : 0) - p.seat * 0.5;
+    _aL[0] = -sw * amp * 0.8 - sprawl * 2.6 - p.seat * 0.7; _aL[1] = 0; _aL[2] = 0.06 + sprawl * 0.4; _aL[3] = eb;
+    _aR[0] = sw * amp * 0.8 - sprawl * 2.6 - p.seat * 0.7; _aR[1] = 0; _aR[2] = -0.06 - sprawl * 0.4; _aR[3] = eb;
+    if (down && p.pos.y > 0.04) {   // mid-fall: arms thrown up, flailing
+      const f = Math.sin(simNow * 17 + i) * 0.5;
+      _aL[0] = -2.5 + f; _aL[2] = -0.5; _aR[0] = -2.5 - f; _aR[2] = 0.5; _aL[3] = _aR[3] = -0.5;
+    } else if (aiming) {
+      _aL[0] = -1.52; _aL[1] = 0; _aL[2] = 0.25; _aL[3] = 0;
+      _aR[0] = -1.15; _aR[1] = 0; _aR[2] = -0.55; _aR[3] = -0.7;
+    } else if (brawl) {
+      // boxing stance: hands up, knees soft, a little bounce
+      hipY -= 0.07 - Math.abs(Math.sin(simNow * 6.5 + i)) * 0.025;
+      lean += 0.1;
+      const blocking = p.fs === "block";
+      lerp4(_aL, _aL, blocking ? BLOCK_L : GUARD_L, 1); lerp4(_aR, _aR, blocking ? BLOCK_R : GUARD_R, 1);
+      const a = ATK[p.atkKind || "jab"];
+      if (p.fs === "windup") {            // telegraph: the arm draws back, the shoulders turn
+        const k = ease(Math.min(1, 1 - p.fsT / p.fsDur));
+        lerp4(a.side ? _aR : _aL, a.side ? GUARD_R : GUARD_L, a.wind, k);
+        twist = a.tw[0] * k;
+      } else if (p.fs === "strike") {     // snap out, then back to guard
+        const k = 1 - p.fsT / p.fsDur;
+        const e = k < 0.35 ? ease(k / 0.35) : 1 - ease((k - 0.35) / 0.65);
+        lerp4(a.side ? _aR : _aL, a.side ? GUARD_R : GUARD_L, a.hit, e);
+        twist = a.tw[1] * e;
+      } else if (p.fs === "stagger") {
+        const k = p.fsT / (p.fsDur || 0.4);
+        _aL[0] += 0.4 * k; _aR[0] += 0.4 * k; _aL[3] += 0.8 * k; _aR[3] += 0.8 * k;
+      }
+    }
+    // hit reactions: the head snaps with the punch, the body rocks
+    if (p.react > 0 && !down) {
+      const r = p.react / 0.42, rs = Math.sin(r * Math.PI * 0.5);
+      if (p.reactKind === "hook") { headY = p.reactSide * 0.75 * rs; twist += p.reactSide * 0.35 * rs; lean -= 0.12 * rs; }
+      else if (p.reactKind === "upper") { headX = -0.9 * rs; lean -= 0.45 * rs; hipY += 0.04 * rs; }
+      else if (p.reactKind === "body") { lean += 0.5 * rs; headX = 0.25 * rs; hipY -= 0.05 * rs; }
+      else { headX = -0.55 * rs; lean -= 0.28 * rs; }
+    }
+    _pv.set(p.pos.x, p.pos.y + p.lift, p.pos.z);
+    _pq.setFromEuler(_pe.set(p.tilt, p.heading, 0, "YXZ"));
+    _pS.set(p.scale, p.scale, p.scale);
+    _pr.compose(_pv, _pq, _pS);
+    _pq.setFromEuler(_pe.set(lean, twist, 0));
+    _pv.set(0, hipY, 0);
+    _pS.set(1, 1, 1);
+    const hips = _pHips.compose(_pv, _pq, _pS).premultiply(_pr);
+    pedPart(pdTorso, i, hips, 0, 0.3, 0, 0, 0, tw, 0.52, 0.21);
+    pedPart(pdPelvis, i, hips, 0, -0.05, 0, -twist, 0, tw * 0.95, 0.2, 0.22);
+    pedPart(pdHead, i, hips, 0, 0.7, 0, headX, 0, 0.27, 0.3, 0.28, headY);
+    pedPart(pdHair, i, hips, 0, 0.72, -0.01, headX, 0, 0.29, 0.3, 0.3, headY);
+    const fL = pedArm(i, 0, hips, -1, tw, _aL);
+    if (aiming) {
+      _ph.makeScale(0.06, 0.3, 0.1).setPosition(0, -0.4, 0.04);
+      pdGun.setMatrixAt(i, _pG.copy(fL).multiply(_ph));
+    } else pdGun.setMatrixAt(i, zeroM);
+    pedArm(i, 1, hips, 1, tw, _aR);
+    for (let s2 = 0; s2 < 2; s2++) {
+      let leg = (s2 ? -sw : sw) * amp - sprawl * 0.15 - p.seat * 1.5;
+      if (brawl && p.animSpeed < 1.5) leg += s2 ? -0.22 : 0.28;   // lead foot forward
+      pedPart(pdLeg, i * 2 + s2, hips, (s2 ? 1 : -1) * 0.12, -0.05, 0, leg - (brawl ? 0.06 : 0), -0.44, 0.15, 0.88, 0.15);
+    }
+  }
+  for (const m of [pdTorso, pdPelvis, pdHead, pdHair, pdArm, pdFore, pdLeg, pdGun]) m.instanceMatrix.needsUpdate = true;
+}
+
+export function init() {
+  /* =====================================================================
+     PEDESTRIANS — instanced articulated people walking block loops,
+     waiting for signals to cross, dodging cars, getting knocked down.
+     ===================================================================== */
+  PEDS = 44, INS = 1.5;
+  SKINS = [0xf1c8a4, 0xe0ac7e, 0xc68642, 0x8d5524, 0x5c3a1e, 0xf6d5b8, 0xd7a17a];
+  HAIRS = [0x1a1a1f, 0x3b2416, 0x6b4a2b, 0xc9a35a, 0x8a8a8a, 0x2a1a12, 0x7a3a1d];
+  TOPS = [0xc23b3b, 0x2f5fa8, 0xe8e2d6, 0x2e2f36, 0x3d7a4f, 0xd9a03a, 0x7a4fa8, 0xe07a5f, 0x5fa8a0, 0xf2f2f2, 0x8a6a4a];
+  BOTS = [0x2b3a55, 0x1d1f26, 0x5a4a3a, 0x8a8f96, 0x3f3f46, 0x6b5a45, 0x4a5a3a];
+  pedMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.75 });
+  mkPedMesh = (geo, n) => {
+    const m = new THREE.InstancedMesh(geo, pedMat, n);
+    m.castShadow = true;
+    m.frustumCulled = false;
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    scene.add(m);
+    return m;
+  };
+  pdTorso = mkPedMesh(unitBox, PEDS);
+  pdPelvis = mkPedMesh(unitBox, PEDS);
+  pdHead = mkPedMesh(new THREE.SphereGeometry(0.5, 10, 8), PEDS);
+  pdHair = mkPedMesh(new THREE.SphereGeometry(0.5, 10, 6, 0, Math.PI * 2, 0, 1.7), PEDS);
+  pdArm = mkPedMesh(unitBox, PEDS * 2);
+  // upper arms (shirt colour)
+  pdFore = mkPedMesh(unitBox, PEDS * 2);
+ // forearms + hands (skin)
+  pdLeg = mkPedMesh(unitBox, PEDS * 2);
+  pdGun = mkPedMesh(unitBox, PEDS);
+  for (let i = 0; i < PEDS; i++) pdGun.setColorAt(i, new THREE.Color(0x15161a));
+  peds = [];
+  // per corner: [dbi, dbj, corner on the neighbor block]
+  NEIGH = [[[-1, 0, 1], [0, -1, 3]], [[1, 0, 0], [0, -1, 2]], [[1, 0, 3], [0, 1, 1]], [[-1, 0, 2], [0, 1, 0]]];
+  CORNER_IX = [[0, 0], [1, 0], [1, 1], [0, 1]];
+  for (let k = 0; k < PEDS; k++) {
+    const p = {
+      idx: k, pos: new THREE.Vector3(), target: new THREE.Vector3(), vel: new THREE.Vector3(),
+      heading: 0, state: "walk", timer: 0, walkT: Math.random() * 6, animSpeed: 0,
+      bi: 0, bj: 0, k: 0, cw: 1, tilt: 0, lean: 0, lift: 0, scale: 1, tw: 0.44, walkSpd: 1.3,
+      cross: null, flee: new THREE.Vector3(), wait: 0, seat: 0, veh: null,
     };
-    const COMBO = ["jab", "cross", "hook", "upper"];
-    const lerp4 = (o, a, b, t) => { for (let k = 0; k < 4; k++) o[k] = a[k] + (b[k] - a[k]) * t; return o; };
-    const ease = (t) => t * t * (3 - 2 * t);
-    const easeIO = ease;   // same curve under a name nothing inside step() shadows
-    // arm pose for an attack at time t (wind-up -> impact -> recover back to guard)
-    function attackPose(out, a, t, guard) {
-      const w1 = a.at * 0.5;
-      if (t < w1) return lerp4(out, guard, a.wind, ease(t / w1));
-      if (t < a.at) return lerp4(out, a.wind, a.hit, ease((t - w1) / (a.at - w1)));
-      const r = Math.min(1, (t - a.at) / (a.dur - a.at));
-      return lerp4(out, a.hit, guard, ease(Math.max(0, (r - 0.15) / 0.85)));
-    }
-    function attackTwist(a, t) {
-      const w1 = a.at * 0.5;
-      if (t < w1) return a.tw[0] * ease(t / w1);
-      if (t < a.at) return a.tw[0] + (a.tw[1] - a.tw[0]) * ease((t - w1) / (a.at - w1));
-      return a.tw[1] * (1 - ease(Math.min(1, (t - a.at) / (a.dur - a.at))));
-    }
-
-    const _pU = new THREE.Matrix4(), _pE = new THREE.Matrix4(), _pG = new THREE.Matrix4();
-    // two-segment ped arm: upper arm (shirt) + forearm with hand (skin); returns the forearm frame
-    function pedArm(i, s, hips, side, tw, a) {
-      _pq.setFromEuler(_pe.set(a[0], a[1], a[2]));
-      _pv.set(side * (tw / 2 + 0.06), 0.5, 0); _pS.set(1, 1, 1);
-      _pU.compose(_pv, _pq, _pS).premultiply(hips);
-      _ph.makeScale(0.1, 0.29, 0.1).setPosition(0, -0.135, 0);
-      pdArm.setMatrixAt(i * 2 + s, _pl.copy(_pU).multiply(_ph));
-      _pq.setFromEuler(_pe.set(a[3], 0, 0)); _pv.set(0, -0.27, 0);
-      _pE.compose(_pv, _pq, _pS).premultiply(_pU);
-      _ph.makeScale(0.088, 0.3, 0.088).setPosition(0, -0.13, 0);
-      pdFore.setMatrixAt(i * 2 + s, _pl.copy(_pE).multiply(_ph));
-      return _pE;
-    }
-    const _aL = [0, 0, 0, 0], _aR = [0, 0, 0, 0];
-    function renderPeds(dt) {
-      for (const p of peds) {
-        p.walkT += p.animSpeed * (p.animSpeed > 3 ? 2.4 : 3.3) * dt;
-        const amp = Math.min(p.animSpeed / 3.4, 1) * (p.animSpeed > 3 ? 0.95 : 0.6);
-        const sw = Math.sin(p.walkT);
-        const down = p.state === "down" || p.state === "getup";
-        const sprawl = down ? -p.tilt / (Math.PI / 2) : 0;
-        const tw = p.tw, i = p.idx;
-        const brawl = p.state === "fight" && !p.armed && !down && p.seat === 0;
-        const aiming = !down && (p.shootT > 0 || (p.armed && p.state === "fight") || (p.cop && p.state === "cop" && law.stars >= 2));
-        let lean = p.lean, twist = 0, headX = 0, headY = 0;
-        let hipY = THREE.MathUtils.lerp(0.94, 0.42, p.seat) + Math.abs(Math.cos(p.walkT)) * 0.05 * amp;
-        // arms: walk swing with a natural elbow bend (more when running)
-        const eb = -0.22 - (p.animSpeed > 3 ? 0.9 : 0) - p.seat * 0.5;
-        _aL[0] = -sw * amp * 0.8 - sprawl * 2.6 - p.seat * 0.7; _aL[1] = 0; _aL[2] = 0.06 + sprawl * 0.4; _aL[3] = eb;
-        _aR[0] = sw * amp * 0.8 - sprawl * 2.6 - p.seat * 0.7; _aR[1] = 0; _aR[2] = -0.06 - sprawl * 0.4; _aR[3] = eb;
-        if (down && p.pos.y > 0.04) {   // mid-fall: arms thrown up, flailing
-          const f = Math.sin(simNow * 17 + i) * 0.5;
-          _aL[0] = -2.5 + f; _aL[2] = -0.5; _aR[0] = -2.5 - f; _aR[2] = 0.5; _aL[3] = _aR[3] = -0.5;
-        } else if (aiming) {
-          _aL[0] = -1.52; _aL[1] = 0; _aL[2] = 0.25; _aL[3] = 0;
-          _aR[0] = -1.15; _aR[1] = 0; _aR[2] = -0.55; _aR[3] = -0.7;
-        } else if (brawl) {
-          // boxing stance: hands up, knees soft, a little bounce
-          hipY -= 0.07 - Math.abs(Math.sin(simNow * 6.5 + i)) * 0.025;
-          lean += 0.1;
-          const blocking = p.fs === "block";
-          lerp4(_aL, _aL, blocking ? BLOCK_L : GUARD_L, 1); lerp4(_aR, _aR, blocking ? BLOCK_R : GUARD_R, 1);
-          const a = ATK[p.atkKind || "jab"];
-          if (p.fs === "windup") {            // telegraph: the arm draws back, the shoulders turn
-            const k = ease(Math.min(1, 1 - p.fsT / p.fsDur));
-            lerp4(a.side ? _aR : _aL, a.side ? GUARD_R : GUARD_L, a.wind, k);
-            twist = a.tw[0] * k;
-          } else if (p.fs === "strike") {     // snap out, then back to guard
-            const k = 1 - p.fsT / p.fsDur;
-            const e = k < 0.35 ? ease(k / 0.35) : 1 - ease((k - 0.35) / 0.65);
-            lerp4(a.side ? _aR : _aL, a.side ? GUARD_R : GUARD_L, a.hit, e);
-            twist = a.tw[1] * e;
-          } else if (p.fs === "stagger") {
-            const k = p.fsT / (p.fsDur || 0.4);
-            _aL[0] += 0.4 * k; _aR[0] += 0.4 * k; _aL[3] += 0.8 * k; _aR[3] += 0.8 * k;
-          }
-        }
-        // hit reactions: the head snaps with the punch, the body rocks
-        if (p.react > 0 && !down) {
-          const r = p.react / 0.42, rs = Math.sin(r * Math.PI * 0.5);
-          if (p.reactKind === "hook") { headY = p.reactSide * 0.75 * rs; twist += p.reactSide * 0.35 * rs; lean -= 0.12 * rs; }
-          else if (p.reactKind === "upper") { headX = -0.9 * rs; lean -= 0.45 * rs; hipY += 0.04 * rs; }
-          else if (p.reactKind === "body") { lean += 0.5 * rs; headX = 0.25 * rs; hipY -= 0.05 * rs; }
-          else { headX = -0.55 * rs; lean -= 0.28 * rs; }
-        }
-        _pv.set(p.pos.x, p.pos.y + p.lift, p.pos.z);
-        _pq.setFromEuler(_pe.set(p.tilt, p.heading, 0, "YXZ"));
-        _pS.set(p.scale, p.scale, p.scale);
-        _pr.compose(_pv, _pq, _pS);
-        _pq.setFromEuler(_pe.set(lean, twist, 0));
-        _pv.set(0, hipY, 0);
-        _pS.set(1, 1, 1);
-        const hips = _pHips.compose(_pv, _pq, _pS).premultiply(_pr);
-        pedPart(pdTorso, i, hips, 0, 0.3, 0, 0, 0, tw, 0.52, 0.21);
-        pedPart(pdPelvis, i, hips, 0, -0.05, 0, -twist, 0, tw * 0.95, 0.2, 0.22);
-        pedPart(pdHead, i, hips, 0, 0.7, 0, headX, 0, 0.27, 0.3, 0.28, headY);
-        pedPart(pdHair, i, hips, 0, 0.72, -0.01, headX, 0, 0.29, 0.3, 0.3, headY);
-        const fL = pedArm(i, 0, hips, -1, tw, _aL);
-        if (aiming) {
-          _ph.makeScale(0.06, 0.3, 0.1).setPosition(0, -0.4, 0.04);
-          pdGun.setMatrixAt(i, _pG.copy(fL).multiply(_ph));
-        } else pdGun.setMatrixAt(i, zeroM);
-        pedArm(i, 1, hips, 1, tw, _aR);
-        for (let s2 = 0; s2 < 2; s2++) {
-          let leg = (s2 ? -sw : sw) * amp - sprawl * 0.15 - p.seat * 1.5;
-          if (brawl && p.animSpeed < 1.5) leg += s2 ? -0.22 : 0.28;   // lead foot forward
-          pedPart(pdLeg, i * 2 + s2, hips, (s2 ? 1 : -1) * 0.12, -0.05, 0, leg - (brawl ? 0.06 : 0), -0.44, 0.15, 0.88, 0.15);
-        }
-      }
-      for (const m of [pdTorso, pdPelvis, pdHead, pdHair, pdArm, pdFore, pdLeg, pdGun]) m.instanceMatrix.needsUpdate = true;
-    }
-
-    // initial population around the spawn
-    focusPos.set(SPAWN.x, 0, SPAWN.z);
-    camFwd.set(0, 0, 1);
-    for (const t of traffic) spawnTraffic(t, 15, 175, false);
-    for (const p of peds) respawnPed(p, 8, 130, false);
-
-
-
+    peds.push(p);
+  }
+  _pHips = new THREE.Matrix4();
+  _pr = new THREE.Matrix4(), _ph = new THREE.Matrix4(), _pl = new THREE.Matrix4();
+  _pq = new THREE.Quaternion(), _pe = new THREE.Euler(), _pv = new THREE.Vector3(), _pS = new THREE.Vector3();
+  /* ---- fighting poses, shared by the player rig and pedestrians.
+     Arm pose = [shoulder x, shoulder y, shoulder z, elbow]; tw = hip twist at wind-up / impact.
+     Left arm leads (jab, hook), right arm is the power hand (cross, uppercut). */
+  GUARD_L = [-0.5, 0, 0.3, -2.0], GUARD_R = [-0.5, 0, -0.3, -2.0];
+  BLOCK_L = [-0.78, 0, 0.48, -2.35], BLOCK_R = [-0.78, 0, -0.48, -2.35];
+  ATK = {
+    jab: { side: 0, wind: [-0.35, 0, 0.3, -2.3], hit: [-1.52, 0, 0.1, -0.08], tw: [-0.1, 0.24], dur: 0.34, at: 0.12, dmg: 12, reach: 1.3, kb: 1.6, knock: 0, react: "head" },
+    cross: { side: 1, wind: [-0.25, 0, -0.2, -2.3], hit: [-1.52, 0, -0.12, -0.08], tw: [0.35, -0.42], dur: 0.4, at: 0.15, dmg: 16, reach: 1.35, kb: 2.3, knock: 0.04, react: "head" },
+    hook: { side: 0, wind: [0, 1.5, 0.9, -1.4], hit: [0, -1.5, 0.9, -1.4], tw: [-0.35, 0.45], dur: 0.46, at: 0.2, dmg: 20, reach: 1.2, kb: 3.0, knock: 0.18, react: "hook" },
+    upper: { side: 1, wind: [-0.15, 0, -0.05, -2.3], hit: [-1.45, 0, -0.05, -1.35], tw: [0.3, -0.35], dur: 0.56, at: 0.24, dmg: 28, reach: 1.15, kb: 4.2, knock: 0.6, react: "upper" },
+    body: { side: 1, wind: [-0.2, 0, -0.2, -2.2], hit: [-1.15, 0, -0.18, -0.25], tw: [0.3, -0.4], dur: 0.42, at: 0.17, dmg: 14, reach: 1.25, kb: 1.4, knock: 0, react: "body" },
+    bat: { side: 0, wind: [0, -1.35, -1.0, -0.3], hit: [0, -1.35, 1.45, -0.3], tw: [-0.55, 0.6], dur: 0.62, at: 0.27, dmg: 36, reach: 2.0, kb: 5.0, knock: 0.45, react: "hook", wide: true },
+  };
+  COMBO = ["jab", "cross", "hook", "upper"];
+  lerp4 = (o, a, b, t) => { for (let k = 0; k < 4; k++) o[k] = a[k] + (b[k] - a[k]) * t; return o; };
+  ease = (t) => t * t * (3 - 2 * t);
+  easeIO = ease;
+  _pU = new THREE.Matrix4(), _pE = new THREE.Matrix4(), _pG = new THREE.Matrix4();
+  _aL = [0, 0, 0, 0], _aR = [0, 0, 0, 0];
+  // initial population around the spawn
+  focusPos.set(SPAWN.x, 0, SPAWN.z);
+  camFwd.set(0, 0, 1);
+  for (const t of traffic) spawnTraffic(t, 15, 175, false);
+  for (const p of peds) respawnPed(p, 8, 130, false);
+}

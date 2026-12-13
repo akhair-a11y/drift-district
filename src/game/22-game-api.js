@@ -1,26 +1,50 @@
-    setUltra(gfx.ultra);
+// gameApi (what menus call), test hooks
+import { ui } from "./ctx.js";
+import { isGuest, net, remoteTargets, remoteVehs } from "./00-scene.js";
+import { rainOn, set_envBakeT, set_rainOn, set_timeFast, set_tod, set_wet, timeFast, tod, updateEnvironment } from "./03-time-weather.js";
+import { car, vehicles } from "./04-vehicles.js";
+import { player, session } from "./05-player.js";
+import { keys, resetCar } from "./06-skids-input.js";
+import { traffic } from "./07-traffic.js";
+import { peds } from "./08-peds.js";
+import { simNow } from "./10-damage-explosions.js";
+import { STAR_HEAT, law } from "./11-wanted.js";
+import { flash, respawnPlayer, set_overlayT } from "./14-law-loop.js";
+import { myChute } from "./16-onfoot-falls.js";
+import { hitPed, mouse, mouseLocked, pl, set_unlockQuiet } from "./18-combat-core.js";
+import { closeWheel, selectWeapon, wheelOpen, wheelState } from "./20-weapons.js";
+import { gfx, setUltra } from "./21-graphics.js";
+import { netEvent, netJoin, netLeave } from "./23-online.js";
+import { riding } from "./25-passengers.js";
+import { RACE, race, set_race } from "./26-race-core.js";
+import { TO, TRK } from "./27-race-track.js";
+import { raceHud, raceLeave } from "./28-race-flow.js";
+import { raceShot, tyreWorld } from "./30-race-tyres.js";
+import { toggleMap } from "./32-maps.js";
 
-    // what the pause menu can read and change
-    gameApi.current = {
-      state: () => ({ tod, rain: rainOn, ultraOk: gfx.supported, guest: isGuest(), inRace: !!race && race.phase !== "left", ...wheelState() }),
-      leaveRace: () => { if (race && race.phase === "lobby") { race = null; raceHud(""); flash("YOU LEFT THE RACE", "#ffd38a", 1.6); } else raceLeave("YOU LEFT THE RACE"); },
-      setTod: (h) => { tod = h; envBakeT = 0; updateEnvironment(0); netEvent("tod", { v: h }); },
-      setRain: (on) => { rainOn = on; wet = on ? 1 : 0; envBakeT = 0; updateEnvironment(0); netEvent("rain", { v: on }); },
-      netJoin: (room, name) => netJoin(room, name),
-      closeMap: () => toggleMap(false),
-      respawn: () => { if (race) raceLeave(); if (player.air) { player.air = null; myChute.visible = false; } overlayT = 0; respawnPlayer(); flash("RESPAWNED · WANTED LEVEL CLEARED", "#9fe8ff", 2); },
-      netLeave: () => netLeave(false),
-      resetCar: () => resetCar(),
-      releaseInputs: () => { for (const k in keys) keys[k] = false; mouse.l = mouse.r = false; if (timeFast) netEvent("fast", { v: false }); timeFast = false; if (wheelOpen) closeWheel(); },
-      selectWeapon: (i) => selectWeapon(i),
-      unlockMouse: () => { if (mouseLocked) { unlockQuiet = true; document.exitPointerLock(); } },
-      closeWheel: (i) => closeWheel(i),
-    };
-    if (!gfx.supported) setCfg((c) => ({ ...c, quality: "classic" }));
-    // test builds only (TEST_HOOKS=1 npm run build): lets automated tests inspect the game
-    if (typeof __TEST_HOOKS__ !== "undefined" && __TEST_HOOKS__) {
-      window.__dd = { net, traffic, getTod: () => tod, getRain: () => rainOn, player, car: () => car, session, isGuest,
-        law, peds, vehicles, remoteTargets, remoteVehs, hitPed, plHP: () => Math.round(pl.hp), plArmor: () => Math.round(pl.armor), setStars: (n) => { law.stars = n; law.heat = STAR_HEAT[n]; law.lastSeen = simNow; }, race: () => race, raceDef: () => RACE, trk: () => TRK, to: () => TO,
-        raceShot: (v, pt) => raceShot(v, pt), tyreWorld: (v, k, o) => tyreWorld(v, k, o), riding: () => riding };
-    }
-
+export function init() {
+  setUltra(gfx.ultra);
+  // what the pause menu can read and change
+  ui.gameApi.current = {
+    state: () => ({ tod, rain: rainOn, ultraOk: gfx.supported, guest: isGuest(), inRace: !!race && race.phase !== "left", ...wheelState() }),
+    leaveRace: () => { if (race && race.phase === "lobby") { set_race(null); raceHud(""); flash("YOU LEFT THE RACE", "#ffd38a", 1.6); } else raceLeave("YOU LEFT THE RACE"); },
+    setTod: (h) => { set_tod(h); set_envBakeT(0); updateEnvironment(0); netEvent("tod", { v: h }); },
+    setRain: (on) => { set_rainOn(on); set_wet(on ? 1 : 0); set_envBakeT(0); updateEnvironment(0); netEvent("rain", { v: on }); },
+    netJoin: (room, name) => netJoin(room, name),
+    closeMap: () => toggleMap(false),
+    respawn: () => { if (race) raceLeave(); if (player.air) { player.air = null; myChute.visible = false; } set_overlayT(0); respawnPlayer(); flash("RESPAWNED · WANTED LEVEL CLEARED", "#9fe8ff", 2); },
+    netLeave: () => netLeave(false),
+    resetCar: () => resetCar(),
+    releaseInputs: () => { for (const k in keys) keys[k] = false; mouse.l = mouse.r = false; if (timeFast) netEvent("fast", { v: false }); set_timeFast(false); if (wheelOpen) closeWheel(); },
+    selectWeapon: (i) => selectWeapon(i),
+    unlockMouse: () => { if (mouseLocked) { set_unlockQuiet(true); document.exitPointerLock(); } },
+    closeWheel: (i) => closeWheel(i),
+  };
+  if (!gfx.supported) ui.setCfg((c) => ({ ...c, quality: "classic" }));
+  // test builds only (TEST_HOOKS=1 npm run build): lets automated tests inspect the game
+  if (typeof __TEST_HOOKS__ !== "undefined" && __TEST_HOOKS__) {
+    window.__dd = { net, traffic, getTod: () => tod, getRain: () => rainOn, player, car: () => car, session, isGuest,
+      law, peds, vehicles, remoteTargets, remoteVehs, hitPed, plHP: () => Math.round(pl.hp), plArmor: () => Math.round(pl.armor), setStars: (n) => { law.stars = n; law.heat = STAR_HEAT[n]; law.lastSeen = simNow; }, race: () => race, raceDef: () => RACE, trk: () => TRK, to: () => TO,
+      raceShot: (v, pt) => raceShot(v, pt), tyreWorld: (v, k, o) => tyreWorld(v, k, o), riding: () => riding };
+  }
+}

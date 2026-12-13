@@ -1,129 +1,161 @@
-    /* ---------------- minimap background (pre-rendered once) ---------------- */
-    const MS = 1.0; // px per metre
-    const mmBg = document.createElement("canvas");
-    mmBg.width = mmBg.height = Math.ceil(HALF * 2 * MS);
-    {
-      const g = mmBg.getContext("2d");
-      g.fillStyle = "#3a3d4f"; g.fillRect(0, 0, mmBg.width, mmBg.height);
-      const MMC = { style: "#7a4f8a", police: "#3a4f8a", park: "#4f7a45", donut: "#8a7560", slalom: "#8a7560", stunt: "#8f6f55",
-        industrial: "#5d5f66", suburb: "#6e7280", downtown: "#5d6275", midtown: "#646a7e", spire: "#5d6275" };
-      for (let bi = 0; bi < N; bi++)
-        for (let bj = 0; bj < N; bj++) {
-          g.fillStyle = MMC[zoneOf(bi, bj)] || "#646a7e";
-          g.fillRect((HALF - bx0(bi) - BLOCK) * MS, (HALF - bx0(bj) - BLOCK) * MS, BLOCK * MS, BLOCK * MS);
-        }
-      g.fillStyle = "#ff4fd8";
-      g.fillRect((HALF - bcen(9) - 5) * MS, (HALF - bcen(7) - 5) * MS, 10 * MS, 10 * MS);
-      g.fillStyle = "#2ee6d0";
-      g.fillRect((HALF - (-18) - 5) * MS, (HALF - (-115) - 5) * MS, 10 * MS, 10 * MS);
-      g.font = "bold 13px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
-      for (const pad of HELIPADS) {
-        g.fillStyle = "#ffd38a"; g.beginPath(); g.arc((HALF - pad.x) * MS, (HALF - pad.z) * MS, 6, 0, Math.PI * 2); g.fill();
-        g.fillStyle = "#191430"; g.fillText("H", (HALF - pad.x) * MS, (HALF - pad.z) * MS + 1);
-      }
-      g.fillStyle = "rgba(20,20,32,0.55)";
-      for (const b of buildings)
-        g.fillRect((HALF - b.x - b.w / 2) * MS, (HALF - b.z - b.d / 2) * MS, b.w * MS, b.d * MS);
-    }
-    let mmZoom = 1.5, zoneName = "", zoneHideAt = 0, zoneCheck = 0, hintBinds = null, lastShiftT = -9;
-    /* ---------------- full city map (M): wheel zooms, drag pans ---------------- */
-    let mapOpen = false;
-    const mapView = { cx: 0, cz: 0, s: 1, drag: null };
-    function toggleMap(v) {
-      mapOpen = v === undefined ? !mapOpen : v;
-      setMapOn(mapOpen);
-      if (mapOpen) {
-        const fp = session.mode === "drive" ? car.pos : player.pos;
-        const tr = onTrack();
-        mapView.cx = tr ? TO.x + 200 : fp.x * 0.5; mapView.cz = tr ? TO.z - 135 : fp.z * 0.5;
-        const cv = mapRef.current;
-        mapView.s = cv ? Math.min(cv.clientWidth || 800, cv.clientHeight || 600) / (tr ? 1000 : HALF * 2) * 0.92 : 1;
-        mapView.s0 = mapView.s;
-        if (document.pointerLockElement && document.exitPointerLock) { unlockQuiet = true; document.exitPointerLock(); }
-        for (const k in keys) keys[k] = false;
-      }
-    }
-    const mapCv = mapRef.current;
-    const onMapWheel = (e) => {
-      e.preventDefault(); e.stopPropagation();
-      const k = e.deltaY > 0 ? 1 / 1.2 : 1.2;
-      mapView.s = THREE.MathUtils.clamp(mapView.s * k, mapView.s0 * 0.8, mapView.s0 * 8);
-    };
-    const onMapDown = (e) => { e.stopPropagation(); mapView.drag = { x: e.clientX, y: e.clientY, cx: mapView.cx, cz: mapView.cz }; };
-    const onMapMove = (e) => {
-      if (!mapView.drag) return;
-      mapView.cx = mapView.drag.cx + (e.clientX - mapView.drag.x) / mapView.s;
-      mapView.cz = mapView.drag.cz + (e.clientY - mapView.drag.y) / mapView.s;
-    };
-    const onMapUp = () => { mapView.drag = null; };
-    if (mapCv) {
-      mapCv.addEventListener("wheel", onMapWheel, { passive: false });
-      mapCv.addEventListener("mousedown", onMapDown);
-      window.addEventListener("mousemove", onMapMove);
-      window.addEventListener("mouseup", onMapUp);
-    }
-    function drawBigMap() {
-      const cv = mapRef.current;
-      if (!cv) return;
-      const W = cv.clientWidth, H = cv.clientHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
-      if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
-      const g = cv.getContext("2d"), S = mapView.s;
-      g.setTransform(dpr, 0, 0, dpr, 0, 0);
-      g.fillStyle = "#121119"; g.fillRect(0, 0, W, H);
-      const X = (x) => W / 2 + (mapView.cx - x) * S, Y = (z) => H / 2 + (mapView.cz - z) * S;   // same orientation as the minimap
-      g.imageSmoothingEnabled = true;
-      const atTrack = onTrack() && TRK.bg;
-      if (atTrack) g.drawImage(TRK.bg, X(TO.x + TRK.BGH), Y(TO.z + TRK.BGH), TRK.BGH * 2 * S, TRK.BGH * 2 * S);
-      else g.drawImage(mmBg, X(HALF), Y(HALF), (HALF * 2) * S, (HALF * 2) * S);
-      const dot = (x, z, r, col, ring) => { g.fillStyle = col; g.beginPath(); g.arc(X(x), Y(z), r, 0, Math.PI * 2); g.fill(); if (ring) { g.strokeStyle = ring; g.lineWidth = 1.5; g.stroke(); } };
-      const label = (txt, x, z, col, dy = -12) => {
-        g.font = "700 11px ui-sans-serif, system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
-        g.lineWidth = 3; g.strokeStyle = "rgba(10,10,18,0.85)"; g.strokeText(txt, X(x), Y(z) + dy); g.fillStyle = col; g.fillText(txt, X(x), Y(z) + dy);
-      };
-      const racing = race && (race.phase === "count" || race.phase === "run" || race.phase === "done");
-      if (atTrack) {
-        const Mm = TRK.main;
-        label("DRIFT DISTRICT RACEWAY", TO.x + Mm.px[0], TO.z + Mm.pz[0], "#ffd34d", 20);
-        for (const P of TRK.paths.slice(1)) label(P.name, TO.x + P.px[P.N >> 1], TO.z + P.pz[P.N >> 1], "#f2c12e", 0);
-        for (const r of race ? race.rivals : []) { dot(r.v.pos.x, r.v.pos.z, 5, "#ff9a3a", "#ffffff"); label(r.name, r.v.pos.x, r.v.pos.z, "#ffcf9a", -12); }
-        if (racing) { const ci = TRK.cpIdx[race.prog % TRK.cpIdx.length]; dot(TO.x + Mm.px[ci], TO.z + Mm.pz[ci], 8, "#ffd34d", "#15151c"); label("NEXT", TO.x + Mm.px[ci], TO.z + Mm.pz[ci], "#ffd34d", -16); }
-      }
-      // places
-      dot(RACE.ring.x, RACE.ring.z, 7, "#ffffff", "#15151c"); label("RACE HQ", RACE.ring.x, RACE.ring.z, "#ffd34d");
-      label("AYAN AUTOS", GARAGE.x, GARAGE.z, "#2ee6d0", 14);
-      label("RESPRAY", bcen(9), bcen(7), "#ff4fd8", 14);
-      label("POLICE HQ", PD.x, PD.z, "#8fb4ff", 14);
-      label("STYLE STUDIO", STYLE.x, STYLE.z, "#e7a8ff", 14);
-      label("HELIPADS", HELIPADS[0].x, (HELIPADS[0].z + HELIPADS[1].z) / 2, "#ffd38a", 18);
-      for (const pad of HELIPADS.slice(2)) { dot(pad.x, pad.z, 6, "#ffd38a", "#191430"); label("HELIPORT", pad.x, pad.z, "#ffd38a", 14); }
-      for (const pk of pickups) if (pk.g.visible) dot(pk.pos.x, pk.pos.z, 3, hexCss(pk.col));
-      for (const v of vehicles) {
-        if (v === car && session.mode === "drive") continue;
-        if (v.kind === "police") dot(v.pos.x, v.pos.z, 4, Math.sin(rtNow() * 13) > 0 ? "#ff3040" : "#3070ff");
-        else if (v === ownCar || v.stored) dot(v.pos.x, v.pos.z, 3.5, "#2ee6d0");
-        else if (v.isHeli) dot(v.pos.x, v.pos.z, 3.5, "#ffd38a");
-      }
-      for (const p of peds) if (p.cop && p.state === "cop") dot(p.pos.x, p.pos.z, 2.5, "#5aa0ff");
-      for (const p of net.peers.values()) {
-        if (!p.st) continue;
-        const px = p.st.m === "d" && p.veh ? p.veh.pos.x : p.x, pz = p.st.m === "d" && p.veh ? p.veh.pos.z : p.z;
-        dot(px, pz, 6, "#ff4fd8", "#ffffff"); label(p.name, px, pz, "#ffb8f0", -14);
-      }
-      // you
-      const fp = session.mode === "drive" ? car.pos : player.pos, hd = session.mode === "drive" ? car.heading : player.heading;
-      g.save(); g.translate(X(fp.x), Y(fp.z)); g.rotate(-hd);
-      g.fillStyle = "#ffffff"; g.strokeStyle = "rgba(0,0,0,0.7)"; g.lineWidth = 1.5;
-      g.beginPath(); g.moveTo(0, -11); g.lineTo(8, 8); g.lineTo(0, 4); g.lineTo(-8, 8); g.closePath(); g.fill(); g.stroke();
-      g.restore();
-      label("YOU", fp.x, fp.z, "#ffffff", 18);
-    }
+// minimap background, full map (M)
+import * as THREE from "three";
+import { buildRemap, hexCss } from "../config.js";
+import { ui } from "./ctx.js";
+import { net } from "./00-scene.js";
+import { BLOCK, HALF, N, bcen, buildings, bx0, zoneOf } from "./01-city-layout.js";
+import { HELIPADS, car, ownCar, vehicles } from "./04-vehicles.js";
+import { player, session } from "./05-player.js";
+import { keys } from "./06-skids-input.js";
+import { peds } from "./08-peds.js";
+import { PD } from "./13-police-heli-hq.js";
+import { GARAGE, STYLE } from "./17-garage-style.js";
+import { set_unlockQuiet } from "./18-combat-core.js";
+import { pickups } from "./19-melee-npc.js";
+import { RACE, race, rtNow } from "./26-race-core.js";
+import { TO, TRK } from "./27-race-track.js";
+import { onTrack } from "./28-race-flow.js";
 
+// state owned by this file
+export let MS, mmBg, mmZoom, zoneName, zoneHideAt, zoneCheck, hintBinds, lastShiftT;
+export let mapOpen, mapView, mapCv, onMapWheel, onMapDown, onMapMove, onMapUp, remapFor;
+export let remap, remapEv;
+// setters for other files
+export function set_mmZoom(v) { return (mmZoom = v); }
+export function set_zoneName(v) { return (zoneName = v); }
+export function set_zoneHideAt(v) { return (zoneHideAt = v); }
+export function set_zoneCheck(v) { return (zoneCheck = v); }
+export function set_hintBinds(v) { return (hintBinds = v); }
+export function set_lastShiftT(v) { return (lastShiftT = v); }
 
-    let remapFor, remap = new Map();
-    const remapEv = (ev) => {
-      const b = cfgRef.current.binds;
-      if (b !== remapFor) { remapFor = b; remap = b ? buildRemap(b) : new Map(); }
-      const code = remap.has(ev.code) ? remap.get(ev.code) : ev.code;
-      if (!code) return null;
-      return { code, repeat: ev.repeat, target: ev.target, preventDefault: () => ev.preventDefault() };
-    };
+export function toggleMap(v) {
+  mapOpen = v === undefined ? !mapOpen : v;
+  ui.setMapOn(mapOpen);
+  if (mapOpen) {
+    const fp = session.mode === "drive" ? car.pos : player.pos;
+    const tr = onTrack();
+    mapView.cx = tr ? TO.x + 200 : fp.x * 0.5; mapView.cz = tr ? TO.z - 135 : fp.z * 0.5;
+    const cv = ui.mapRef.current;
+    mapView.s = cv ? Math.min(cv.clientWidth || 800, cv.clientHeight || 600) / (tr ? 1000 : HALF * 2) * 0.92 : 1;
+    mapView.s0 = mapView.s;
+    if (document.pointerLockElement && document.exitPointerLock) { set_unlockQuiet(true); document.exitPointerLock(); }
+    for (const k in keys) keys[k] = false;
+  }
+}
+export function drawBigMap() {
+  const cv = ui.mapRef.current;
+  if (!cv) return;
+  const W = cv.clientWidth, H = cv.clientHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  const g = cv.getContext("2d"), S = mapView.s;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.fillStyle = "#121119"; g.fillRect(0, 0, W, H);
+  const X = (x) => W / 2 + (mapView.cx - x) * S, Y = (z) => H / 2 + (mapView.cz - z) * S;   // same orientation as the minimap
+  g.imageSmoothingEnabled = true;
+  const atTrack = onTrack() && TRK.bg;
+  if (atTrack) g.drawImage(TRK.bg, X(TO.x + TRK.BGH), Y(TO.z + TRK.BGH), TRK.BGH * 2 * S, TRK.BGH * 2 * S);
+  else g.drawImage(mmBg, X(HALF), Y(HALF), (HALF * 2) * S, (HALF * 2) * S);
+  const dot = (x, z, r, col, ring) => { g.fillStyle = col; g.beginPath(); g.arc(X(x), Y(z), r, 0, Math.PI * 2); g.fill(); if (ring) { g.strokeStyle = ring; g.lineWidth = 1.5; g.stroke(); } };
+  const label = (txt, x, z, col, dy = -12) => {
+    g.font = "700 11px ui-sans-serif, system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.lineWidth = 3; g.strokeStyle = "rgba(10,10,18,0.85)"; g.strokeText(txt, X(x), Y(z) + dy); g.fillStyle = col; g.fillText(txt, X(x), Y(z) + dy);
+  };
+  const racing = race && (race.phase === "count" || race.phase === "run" || race.phase === "done");
+  if (atTrack) {
+    const Mm = TRK.main;
+    label("DRIFT DISTRICT RACEWAY", TO.x + Mm.px[0], TO.z + Mm.pz[0], "#ffd34d", 20);
+    for (const P of TRK.paths.slice(1)) label(P.name, TO.x + P.px[P.N >> 1], TO.z + P.pz[P.N >> 1], "#f2c12e", 0);
+    for (const r of race ? race.rivals : []) { dot(r.v.pos.x, r.v.pos.z, 5, "#ff9a3a", "#ffffff"); label(r.name, r.v.pos.x, r.v.pos.z, "#ffcf9a", -12); }
+    if (racing) { const ci = TRK.cpIdx[race.prog % TRK.cpIdx.length]; dot(TO.x + Mm.px[ci], TO.z + Mm.pz[ci], 8, "#ffd34d", "#15151c"); label("NEXT", TO.x + Mm.px[ci], TO.z + Mm.pz[ci], "#ffd34d", -16); }
+  }
+  // places
+  dot(RACE.ring.x, RACE.ring.z, 7, "#ffffff", "#15151c"); label("RACE HQ", RACE.ring.x, RACE.ring.z, "#ffd34d");
+  label("AYAN AUTOS", GARAGE.x, GARAGE.z, "#2ee6d0", 14);
+  label("RESPRAY", bcen(9), bcen(7), "#ff4fd8", 14);
+  label("POLICE HQ", PD.x, PD.z, "#8fb4ff", 14);
+  label("STYLE STUDIO", STYLE.x, STYLE.z, "#e7a8ff", 14);
+  label("HELIPADS", HELIPADS[0].x, (HELIPADS[0].z + HELIPADS[1].z) / 2, "#ffd38a", 18);
+  for (const pad of HELIPADS.slice(2)) { dot(pad.x, pad.z, 6, "#ffd38a", "#191430"); label("HELIPORT", pad.x, pad.z, "#ffd38a", 14); }
+  for (const pk of pickups) if (pk.g.visible) dot(pk.pos.x, pk.pos.z, 3, hexCss(pk.col));
+  for (const v of vehicles) {
+    if (v === car && session.mode === "drive") continue;
+    if (v.kind === "police") dot(v.pos.x, v.pos.z, 4, Math.sin(rtNow() * 13) > 0 ? "#ff3040" : "#3070ff");
+    else if (v === ownCar || v.stored) dot(v.pos.x, v.pos.z, 3.5, "#2ee6d0");
+    else if (v.isHeli) dot(v.pos.x, v.pos.z, 3.5, "#ffd38a");
+  }
+  for (const p of peds) if (p.cop && p.state === "cop") dot(p.pos.x, p.pos.z, 2.5, "#5aa0ff");
+  for (const p of net.peers.values()) {
+    if (!p.st) continue;
+    const px = p.st.m === "d" && p.veh ? p.veh.pos.x : p.x, pz = p.st.m === "d" && p.veh ? p.veh.pos.z : p.z;
+    dot(px, pz, 6, "#ff4fd8", "#ffffff"); label(p.name, px, pz, "#ffb8f0", -14);
+  }
+  // you
+  const fp = session.mode === "drive" ? car.pos : player.pos, hd = session.mode === "drive" ? car.heading : player.heading;
+  g.save(); g.translate(X(fp.x), Y(fp.z)); g.rotate(-hd);
+  g.fillStyle = "#ffffff"; g.strokeStyle = "rgba(0,0,0,0.7)"; g.lineWidth = 1.5;
+  g.beginPath(); g.moveTo(0, -11); g.lineTo(8, 8); g.lineTo(0, 4); g.lineTo(-8, 8); g.closePath(); g.fill(); g.stroke();
+  g.restore();
+  label("YOU", fp.x, fp.z, "#ffffff", 18);
+}
+
+export function init() {
+  /* ---------------- minimap background (pre-rendered once) ---------------- */
+  MS = 1.0;
+ // px per metre
+  mmBg = document.createElement("canvas");
+  mmBg.width = mmBg.height = Math.ceil(HALF * 2 * MS);
+  {
+    const g = mmBg.getContext("2d");
+    g.fillStyle = "#3a3d4f"; g.fillRect(0, 0, mmBg.width, mmBg.height);
+    const MMC = { style: "#7a4f8a", police: "#3a4f8a", park: "#4f7a45", donut: "#8a7560", slalom: "#8a7560", stunt: "#8f6f55",
+      industrial: "#5d5f66", suburb: "#6e7280", downtown: "#5d6275", midtown: "#646a7e", spire: "#5d6275" };
+    for (let bi = 0; bi < N; bi++)
+      for (let bj = 0; bj < N; bj++) {
+        g.fillStyle = MMC[zoneOf(bi, bj)] || "#646a7e";
+        g.fillRect((HALF - bx0(bi) - BLOCK) * MS, (HALF - bx0(bj) - BLOCK) * MS, BLOCK * MS, BLOCK * MS);
+      }
+    g.fillStyle = "#ff4fd8";
+    g.fillRect((HALF - bcen(9) - 5) * MS, (HALF - bcen(7) - 5) * MS, 10 * MS, 10 * MS);
+    g.fillStyle = "#2ee6d0";
+    g.fillRect((HALF - (-18) - 5) * MS, (HALF - (-115) - 5) * MS, 10 * MS, 10 * MS);
+    g.font = "bold 13px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+    for (const pad of HELIPADS) {
+      g.fillStyle = "#ffd38a"; g.beginPath(); g.arc((HALF - pad.x) * MS, (HALF - pad.z) * MS, 6, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#191430"; g.fillText("H", (HALF - pad.x) * MS, (HALF - pad.z) * MS + 1);
+    }
+    g.fillStyle = "rgba(20,20,32,0.55)";
+    for (const b of buildings)
+      g.fillRect((HALF - b.x - b.w / 2) * MS, (HALF - b.z - b.d / 2) * MS, b.w * MS, b.d * MS);
+  }
+  mmZoom = 1.5, zoneName = "", zoneHideAt = 0, zoneCheck = 0, hintBinds = null, lastShiftT = -9;
+  /* ---------------- full city map (M): wheel zooms, drag pans ---------------- */
+  mapOpen = false;
+  mapView = { cx: 0, cz: 0, s: 1, drag: null };
+  mapCv = ui.mapRef.current;
+  onMapWheel = (e) => {
+    e.preventDefault(); e.stopPropagation();
+    const k = e.deltaY > 0 ? 1 / 1.2 : 1.2;
+    mapView.s = THREE.MathUtils.clamp(mapView.s * k, mapView.s0 * 0.8, mapView.s0 * 8);
+  };
+  onMapDown = (e) => { e.stopPropagation(); mapView.drag = { x: e.clientX, y: e.clientY, cx: mapView.cx, cz: mapView.cz }; };
+  onMapMove = (e) => {
+    if (!mapView.drag) return;
+    mapView.cx = mapView.drag.cx + (e.clientX - mapView.drag.x) / mapView.s;
+    mapView.cz = mapView.drag.cz + (e.clientY - mapView.drag.y) / mapView.s;
+  };
+  onMapUp = () => { mapView.drag = null; };
+  if (mapCv) {
+    mapCv.addEventListener("wheel", onMapWheel, { passive: false });
+    mapCv.addEventListener("mousedown", onMapDown);
+    window.addEventListener("mousemove", onMapMove);
+    window.addEventListener("mouseup", onMapUp);
+  }
+  remapFor = undefined, remap = new Map();
+  remapEv = (ev) => {
+    const b = ui.cfgRef.current.binds;
+    if (b !== remapFor) { remapFor = b; remap = b ? buildRemap(b) : new Map(); }
+    const code = remap.has(ev.code) ? remap.get(ev.code) : ev.code;
+    if (!code) return null;
+    return { code, repeat: ev.repeat, target: ev.target, preventDefault: () => ev.preventDefault() };
+  };
+}

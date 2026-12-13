@@ -1,0 +1,20 @@
+// per-frame step: runs each part in order (start/driving, people, world, cameras, HUD)
+import { stepDrive } from "./35a-step-drive.js";
+import { stepPeople } from "./35b-step-people.js";
+import { stepWorld } from "./35c-step-world.js";
+import { stepCamera } from "./35d-step-camera.js";
+import { stepHud } from "./35e-step-hud.js";
+
+export function step(dt0, now0) {
+  const s = stepDrive(dt0, now0);
+  if (!s) return;                       // paused (solo, menu or map open)
+  const { dt, now } = s;
+  stepPeople(dt, now);
+  stepWorld(dt, now);
+  const view = stepCamera(dt, now);
+  stepHud(dt, now, s.drifting, view);
+}
+
+
+export function init() {
+}

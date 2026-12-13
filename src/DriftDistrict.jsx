@@ -1,12 +1,50 @@
 /*
   DRIFT DISTRICT — open-world Three.js (r128) sandbox.
-  This file holds the React shell (state, HUD markup). The game itself is split into
-  feature files in ./game/, stitched into the effect below at build time (see vite.config.js
-  and ARCHITECTURE.md): they share one scope, so edit a feature by opening only its file.
+  This file is the React shell (state, refs, HUD markup). The game lives in ./game/: one ES module
+  per feature, each exporting the state it owns, setters for state other files change, its functions,
+  and an init() run in order at start-up. ARCHITECTURE.md maps every file.
 */
 import React, { useRef, useEffect, useState } from "react";
-import * as THREE from "three";
 import { MODES, PAINTS, RIMS, NEONS, hexCss, DEFAULT_CFG, DEFAULT_LOOK, LOOK_SWATCH, BIND_DEFS, weaponIcon, BIND_LABEL, DEFAULT_BINDS, keyLabel, buildRemap, CONTROLS, CODE_CHARS, newRoomCode, inviteLink, cleanName, inputStyle } from "./config.js";
+import { ui } from "./game/ctx.js";
+import { init as init00 } from "./game/00-scene.js";
+import { init as init01 } from "./game/01-city-layout.js";
+import { init as init02 } from "./game/02-city-build.js";
+import { init as init03 } from "./game/03-time-weather.js";
+import { init as init04 } from "./game/04-vehicles.js";
+import { init as init05 } from "./game/05-player.js";
+import { init as init06 } from "./game/06-skids-input.js";
+import { init as init07 } from "./game/07-traffic.js";
+import { init as init08 } from "./game/08-peds.js";
+import { init as init09 } from "./game/09-carjack.js";
+import { init as init10 } from "./game/10-damage-explosions.js";
+import { init as init11 } from "./game/11-wanted.js";
+import { init as init12 } from "./game/12-police.js";
+import { init as init13 } from "./game/13-police-heli-hq.js";
+import { init as init14 } from "./game/14-law-loop.js";
+import { init as init15 } from "./game/15-services.js";
+import { init as init16 } from "./game/16-onfoot-falls.js";
+import { init as init17 } from "./game/17-garage-style.js";
+import { init as init18 } from "./game/18-combat-core.js";
+import { init as init19 } from "./game/19-melee-npc.js";
+import { init as init20 } from "./game/20-weapons.js";
+import { init as init21 } from "./game/21-graphics.js";
+import { init as init22 } from "./game/22-game-api.js";
+import { init as init23 } from "./game/23-online.js";
+import { init as init24 } from "./game/24-parked.js";
+import { init as init25 } from "./game/25-passengers.js";
+import { init as init26 } from "./game/26-race-core.js";
+import { init as init27 } from "./game/27-race-track.js";
+import { init as init28 } from "./game/28-race-flow.js";
+import { init as init29 } from "./game/29-race-physics.js";
+import { init as init30 } from "./game/30-race-tyres.js";
+import { init as init31 } from "./game/31-online-sync.js";
+import { init as init32 } from "./game/32-maps.js";
+import { init as init33 } from "./game/33-input-handlers.js";
+import { init as init34 } from "./game/34-vehicle-physics.js";
+import { init as init35 } from "./game/35-step.js";
+import { init as init36 } from "./game/36-main-loop.js";
+const GAME_INITS = [init00, init01, init02, init03, init04, init05, init06, init07, init08, init09, init10, init11, init12, init13, init14, init15, init16, init17, init18, init19, init20, init21, init22, init23, init24, init25, init26, init27, init28, init29, init30, init31, init32, init33, init34, init35, init36];
 import { GarageMenu } from "./ui/GarageMenu.jsx";
 import { WeaponWheel } from "./ui/WeaponWheel.jsx";
 import { CharacterPanel } from "./ui/CharacterPanel.jsx";
@@ -93,48 +131,13 @@ export default function DriftDistrict() {
   const menuCtl = useRef(null);
   menuCtl.current = { open: openMenu, close: closeMenu, isOpen: !!menu };
 
+  // the game: every file in ./game/ is a module; each one sets itself up in order (see ARCHITECTURE.md)
   useEffect(() => {
-    // @include ./game/00-scene.js
-    // @include ./game/01-city-layout.js
-    // @include ./game/02-city-build.js
-    // @include ./game/03-time-weather.js
-    // @include ./game/04-vehicles.js
-    // @include ./game/05-player.js
-    // @include ./game/06-skids-input.js
-    // @include ./game/07-traffic.js
-    // @include ./game/08-peds.js
-    // @include ./game/09-carjack.js
-    // @include ./game/10-damage-explosions.js
-    // @include ./game/11-wanted.js
-    // @include ./game/12-police.js
-    // @include ./game/13-police-heli-hq.js
-    // @include ./game/14-law-loop.js
-    // @include ./game/15-services.js
-    // @include ./game/16-onfoot-falls.js
-    // @include ./game/17-garage-style.js
-    // @include ./game/18-combat-core.js
-    // @include ./game/19-melee-npc.js
-    // @include ./game/20-weapons.js
-    // @include ./game/21-graphics.js
-    // @include ./game/22-game-api.js
-    // @include ./game/23-online.js
-    // @include ./game/24-parked.js
-    // @include ./game/25-passengers.js
-    // @include ./game/26-race-core.js
-    // @include ./game/27-race-track.js
-    // @include ./game/28-race-flow.js
-    // @include ./game/29-race-physics.js
-    // @include ./game/30-race-tyres.js
-    // @include ./game/31-online-sync.js
-    // @include ./game/32-maps.js
-    // @include ./game/33-input-handlers.js
-    // @include ./game/34-vehicle-physics.js
-    // @include ./game/35-step-drive.js
-    // @include ./game/36-step-people.js
-    // @include ./game/37-step-world.js
-    // @include ./game/38-step-camera.js
-    // @include ./game/39-step-hud.js
-    // @include ./game/40-main-loop.js
+    if (!mountRef.current) return;
+    Object.assign(ui, { mountRef, speedRef, driftRef, airRef, vignetteRef, promptRef, minimapRef, zoneRef, clockRef, starsRef, healthRef, healthWrapRef, msgRef, bigRef, fadeRef, setMode, setFreeCamOn, setStarted, setGarageUI, garageApi, nitroRef, crossRef, hitRef, weapRef, hpRef, godRef, setStyleUI, styleApi, armRef, hurtRef, nitroWrapRef, hintRef, stamRef, scopeRef, raceHudRef, raceBigRef, raceResRef, mapRef, raceDashRef, raceCtlRef, raceLockRef, wIconRef, setMapOn, setWheel, setNetInfo, wheelSel, setCfg, lookRef, menuTabRef, cfgRef, menuOpenRef, gameApi, menuCtl });
+    let cleanup;
+    for (const init of GAME_INITS) { const r = init(); if (typeof r === "function") cleanup = r; }
+    return cleanup;
   }, []);
 
   /* ---------------- HUD ---------------- */

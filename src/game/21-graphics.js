@@ -1,139 +1,383 @@
-    /* =====================================================================
-       GRAPHICS PIPELINE ("ULTRA") — hand-built for r128 (core only, no
-       examples/jsm): the scene renders in HDR into a 4x-MSAA float target
-       with a depth texture, then:
-         bloom (dual-filter mip chain on true HDR highlights)
-         god rays (depth-masked radial blur from the sun)
-         camera motion blur (depth reprojection, your own car masked out)
-         lens flare (ghosts + streak, occlusion-tested against depth)
-         ACES tone map, colour grade, vignette, grain, FXAA fallback
-       Plus a live cube camera around you so paint, glass and wet roads
-       reflect the actual city. G toggles ULTRA / CLASSIC; resolution
-       scales itself to hold frame rate.
-       ===================================================================== */
-    const caps = renderer.capabilities;
-    const isGL2 = caps.isWebGL2;
-    const mkDepth = () => {
-      const d = new THREE.DepthTexture(4, 4);
-      d.type = THREE.UnsignedIntType;   // DEPTH24 on both sides of the MSAA depth blit
-      return d;
-    };
-    // Not every GPU / browser can render to float targets or copy multisampled depth (some Macs,
-    // Safari). Actually try each setup on a tiny target and keep the best one that really works.
-    function probeTargets() {
-      if (!isGL2) return null;
-      const VSP = "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }";
-      let force = "";
-      try { force = new URL(window.location.href).searchParams.get("gfx") || ""; } catch (e) { /* no URL */ }
-      if (force === "classic") return null;                    // ?gfx=classic: skip post-processing entirely
-      const floatOK = force !== "ldr" && (!!renderer.extensions.get("EXT_color_buffer_float") || !!renderer.extensions.get("EXT_color_buffer_half_float"));
-      const msOK = (caps.maxSamples || 0) >= 4;
-      const cands = [];
-      if (floatOK && msOK) cands.push([THREE.HalfFloatType, true]);
-      if (floatOK) cands.push([THREE.HalfFloatType, false]);
-      if (msOK) cands.push([THREE.UnsignedByteType, true]);
-      cands.push([THREE.UnsignedByteType, false]);
-      const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 2);
-      const sc = new THREE.Scene();
-      const plane = new THREE.Mesh(new THREE.PlaneGeometry(4, 4), new THREE.MeshBasicMaterial({ color: 0xff0000 }));
-      plane.position.z = -1; sc.add(plane);   // ortho depth = 0.5
-      const readM = new THREE.ShaderMaterial({ uniforms: { tD: { value: null }, tC: { value: null } }, vertexShader: VSP,
-        fragmentShader: "uniform sampler2D tD, tC; varying vec2 vUv; void main(){ gl_FragColor = vec4(texture2D(tD, vUv).x, texture2D(tC, vUv).r, 0.0, 1.0); }",
-        depthTest: false, depthWrite: false });
-      const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), readM); q.frustumCulled = false;
-      const qs = new THREE.Scene(); qs.add(q);
-      const out = new THREE.WebGLRenderTarget(8, 8, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false });
-      const tm = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping;
-      let found = null;
-      for (const [type, ms] of cands) {
-        const o = { type, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true, stencilBuffer: false };
-        const rt = ms ? new THREE.WebGLMultisampleRenderTarget(8, 8, o) : new THREE.WebGLRenderTarget(8, 8, o);
-        if (ms) rt.samples = 4;
-        rt.depthTexture = mkDepth();
-        let ok = false;
-        try {
-          renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 1); renderer.clear(); renderer.render(sc, cam);
-          readM.uniforms.tD.value = rt.depthTexture; readM.uniforms.tC.value = rt.texture;
-          renderer.setRenderTarget(out); renderer.clear(); renderer.render(qs, cam);
-          const px = new Uint8Array(8 * 8 * 4);
-          renderer.readRenderTargetPixels(out, 0, 0, 8, 8, px);
-          const k = (4 * 8 + 4) * 4;
-          ok = px[k] > 90 && px[k] < 170 && px[k + 1] > 200;
-        } catch (e) { ok = false; }
-        renderer.setRenderTarget(null);
-        rt.depthTexture.dispose(); rt.dispose();
-        if (ok) { found = { type, msaa: ms }; break; }
-      }
-      renderer.toneMapping = tm;
-      out.dispose(); plane.geometry.dispose(); plane.material.dispose(); q.geometry.dispose(); readM.dispose();
-      return found;
-    }
-    const probe = probeTargets();
-    const useMSAA = !!(probe && probe.msaa);
-    const HF = probe ? probe.type : THREE.HalfFloatType;   // HalfFloat = true HDR; UnsignedByte = LDR fallback
-    const gfx = {
-      supported: !!probe,
-      ultra: !!probe,
-      scale: 1, maxScale: 1, ema: 16, slowT: 0, fastT: 0, lockScale: false,
-      face: 0, reflOn: false, hdr: false, floatRT: !!probe && probe.type === THREE.HalfFloatType,
-    };
-    gfx.hdr = gfx.ultra && gfx.floatRT;
-    renderer.shadowMap.autoUpdate = false;   // re-rendered once per frame, not once per pass
+// ULTRA pipeline (bloom, god rays, SSAO...), shadows, character preview camera, renderFrame
+import * as THREE from "three";
+import { ui } from "./ctx.js";
+import { SUN_DIR, camera, gfxFlags, renderer, scene, skyMat, sun } from "./00-scene.js";
+import { asphalt, nearColliders } from "./01-city-layout.js";
+import { pMesh } from "./02-city-build.js";
+import { lightsOn, nightF, set_lastBakeTod, smooth, wet } from "./03-time-weather.js";
+import { boxMat, car, chromeMat, glassMat, reflectList } from "./04-vehicles.js";
+import { appliedLook, applyLook, player, session, set_appliedLook } from "./05-player.js";
+import { camState } from "./06-skids-input.js";
+import { tBody, tGlass, tUp } from "./07-traffic.js";
+import { camShake } from "./10-damage-explosions.js";
+import { whiteDoorMat } from "./12-police.js";
+import { flash } from "./14-law-loop.js";
+import { styleOpen } from "./17-garage-style.js";
+import { mouseLocked, set_unlockQuiet } from "./18-combat-core.js";
 
-    const rtOpts = { type: HF, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false };
-    let sceneRT = null;
-    const down = [], up = [];
-    let raysRT = null, ldrRT = null, aoRT = null, aoRT2 = null;
-    if (gfx.supported) {
-      const o = { type: HF, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true, stencilBuffer: false };
-      sceneRT = useMSAA ? new THREE.WebGLMultisampleRenderTarget(4, 4, o) : new THREE.WebGLRenderTarget(4, 4, o);
-      if (useMSAA) sceneRT.samples = 4;
-      sceneRT.depthTexture = mkDepth();
-      for (let i = 0; i < 5; i++) down.push(new THREE.WebGLRenderTarget(4, 4, rtOpts));
-      for (let i = 0; i < 4; i++) up.push(new THREE.WebGLRenderTarget(4, 4, rtOpts));
-      raysRT = new THREE.WebGLRenderTarget(4, 4, rtOpts);
-      aoRT = new THREE.WebGLRenderTarget(4, 4, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
-      aoRT2 = new THREE.WebGLRenderTarget(4, 4, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
-      if (!useMSAA) ldrRT = new THREE.WebGLRenderTarget(4, 4, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
-    }
+// state owned by this file
+export let caps, isGL2, mkDepth, probe, useMSAA, HF, gfx, rtOpts;
+export let sceneRT, down, up, raysRT, ldrRT, aoRT, aoRT2, mkCube;
+export let cubes, cubeR, cubeCam, sharedRefl, fsCam, fsScene, fsQuad, VS;
+export let mkPass, prefilterMat, downMat, upMat, raysMat, aoMat, aoBlurMat, compositeMat;
+export let fxaaMat, dbs, rtW, rtH, _vp, _prevVP, _sunP, _camF;
+export let havePrev, gfxTime, previewT, blockedAt, previewOn, shadowMode;
 
-    // ---- live reflections: one cube face per frame around you. Two cubes: the
-    // finished one is what materials read while the other is being filled, so
-    // nothing samples the texture it is drawn into.
-    const mkCube = () => new THREE.WebGLCubeRenderTarget(128, {
-      type: HF, format: THREE.RGBAFormat, generateMipmaps: true,
-      minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter,
-    });
-    const cubes = gfx.supported ? [mkCube(), mkCube()] : null;
-    let cubeR = 0;   // index of the cube being read
-    const cubeCam = cubes ? new THREE.CubeCamera(0.6, 900, cubes[1]) : null;
-    if (cubeCam) scene.add(cubeCam);
-    const sharedRefl = [glassMat, whiteDoorMat, boxMat, chromeMat, tBody.material, tUp.material, tGlass.material, pMesh.material, asphalt.material];
-    function applyRefl(m) {
-      const want = gfx.reflOn ? cubes[cubeR].texture : null;
-      if (m.envMap === want) return;
-      const prog = !!m.envMap !== !!want;
-      m.envMap = want;
-      if (prog) m.needsUpdate = true;   // switching between two cube textures needs no recompile
+// Not every GPU / browser can render to float targets or copy multisampled depth (some Macs,
+// Safari). Actually try each setup on a tiny target and keep the best one that really works.
+export function probeTargets() {
+  if (!isGL2) return null;
+  const VSP = "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }";
+  let force = "";
+  try { force = new URL(window.location.href).searchParams.get("gfx") || ""; } catch (e) { /* no URL */ }
+  if (force === "classic") return null;                    // ?gfx=classic: skip post-processing entirely
+  const floatOK = force !== "ldr" && (!!renderer.extensions.get("EXT_color_buffer_float") || !!renderer.extensions.get("EXT_color_buffer_half_float"));
+  const msOK = (caps.maxSamples || 0) >= 4;
+  const cands = [];
+  if (floatOK && msOK) cands.push([THREE.HalfFloatType, true]);
+  if (floatOK) cands.push([THREE.HalfFloatType, false]);
+  if (msOK) cands.push([THREE.UnsignedByteType, true]);
+  cands.push([THREE.UnsignedByteType, false]);
+  const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 2);
+  const sc = new THREE.Scene();
+  const plane = new THREE.Mesh(new THREE.PlaneGeometry(4, 4), new THREE.MeshBasicMaterial({ color: 0xff0000 }));
+  plane.position.z = -1; sc.add(plane);   // ortho depth = 0.5
+  const readM = new THREE.ShaderMaterial({ uniforms: { tD: { value: null }, tC: { value: null } }, vertexShader: VSP,
+    fragmentShader: "uniform sampler2D tD, tC; varying vec2 vUv; void main(){ gl_FragColor = vec4(texture2D(tD, vUv).x, texture2D(tC, vUv).r, 0.0, 1.0); }",
+    depthTest: false, depthWrite: false });
+  const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), readM); q.frustumCulled = false;
+  const qs = new THREE.Scene(); qs.add(q);
+  const out = new THREE.WebGLRenderTarget(8, 8, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false });
+  const tm = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping;
+  let found = null;
+  for (const [type, ms] of cands) {
+    const o = { type, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true, stencilBuffer: false };
+    const rt = ms ? new THREE.WebGLMultisampleRenderTarget(8, 8, o) : new THREE.WebGLRenderTarget(8, 8, o);
+    if (ms) rt.samples = 4;
+    rt.depthTexture = mkDepth();
+    let ok = false;
+    try {
+      renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 1); renderer.clear(); renderer.render(sc, cam);
+      readM.uniforms.tD.value = rt.depthTexture; readM.uniforms.tC.value = rt.texture;
+      renderer.setRenderTarget(out); renderer.clear(); renderer.render(qs, cam);
+      const px = new Uint8Array(8 * 8 * 4);
+      renderer.readRenderTargetPixels(out, 0, 0, 8, 8, px);
+      const k = (4 * 8 + 4) * 4;
+      ok = px[k] > 90 && px[k] < 170 && px[k + 1] > 200;
+    } catch (e) { ok = false; }
+    renderer.setRenderTarget(null);
+    rt.depthTexture.dispose(); rt.dispose();
+    if (ok) { found = { type, msaa: ms }; break; }
+  }
+  renderer.toneMapping = tm;
+  out.dispose(); plane.geometry.dispose(); plane.material.dispose(); q.geometry.dispose(); readM.dispose();
+  return found;
+}
+export function applyRefl(m) {
+  const want = gfx.reflOn ? cubes[cubeR].texture : null;
+  if (m.envMap === want) return;
+  const prog = !!m.envMap !== !!want;
+  m.envMap = want;
+  if (prog) m.needsUpdate = true;   // switching between two cube textures needs no recompile
+}
+export function pass(mat, target) {
+  fsQuad.material = mat;
+  renderer.setRenderTarget(target);
+  renderer.render(fsScene, fsCam);
+}
+export function sizeTargets() {
+  if (!gfx.supported) return;
+  renderer.getDrawingBufferSize(dbs);
+  // cap the HDR chain at ~1440p worth of pixels (retina screens upscale from there)
+  gfx.maxScale = Math.min(1, Math.sqrt(3.7e6 / Math.max(1, dbs.x * dbs.y)));
+  gfx.scale = Math.min(gfx.scale, gfx.maxScale);
+  const W = Math.max(8, Math.round(dbs.x * gfx.scale)), H = Math.max(8, Math.round(dbs.y * gfx.scale));
+  if (W === rtW && H === rtH) return;
+  rtW = W; rtH = H;
+  sceneRT.setSize(W, H);
+  let w = W, h = H;
+  for (let i = 0; i < 5; i++) { w = Math.max(1, w >> 1); h = Math.max(1, h >> 1); down[i].setSize(w, h); if (i < 4) up[i].setSize(w, h); }
+  raysRT.setSize(Math.max(1, W >> 1), Math.max(1, H >> 1));
+  aoRT.setSize(Math.max(1, W >> 1), Math.max(1, H >> 1));
+  aoRT2.setSize(Math.max(1, W >> 1), Math.max(1, H >> 1));
+  if (ldrRT) ldrRT.setSize(W, H);
+}
+export function setUltra(on) {
+  gfx.ultra = on && gfx.supported;
+  gfx.hdr = gfx.ultra && gfx.floatRT;
+  gfxFlags.hdr = gfx.hdr;
+  gfx.reflOn = gfx.ultra;
+  renderer.toneMapping = gfx.hdr ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
+  skyMat.uniforms.linOut.value = gfx.ultra ? 1 : 0;
+  for (const m of sharedRefl) applyRefl(m);
+  for (const m of reflectList) applyRefl(m);
+  set_lastBakeTod(-99);   // re-bake the sky env
+  gfx.lastT = 0; gfx.slowT = gfx.fastT = 0;
+  if (gfx.ultra) sizeTargets();
+}
+export function previewCam(dt) {
+  if (!previewOn) { previewOn = true; previewT = 0; }
+  previewT += dt;
+  const a = player.heading + previewT * 0.5;           // one slow turn all the way round (face, sides, back)
+  const sx = Math.sin(a), sz = Math.cos(a);
+  const dist = 3.6, rx = -sz, rz = sx;
+  _camF.set(player.pos.x + sx * dist, player.pos.y + 1.45, player.pos.z + sz * dist);
+  camState.pos.lerp(_camF, previewT < 0.6 ? 1 - Math.exp(-8 * dt) : 1);
+  // look a little to the left of you so you stand in the open right half of the screen, beside the menu
+  camState.look.set(player.pos.x + rx * 1.15, player.pos.y + 1.02, player.pos.z + rz * 1.15);
+  camera.position.copy(camState.pos);
+  camera.lookAt(camState.look);
+  camera.fov = 42; camera.updateProjectionMatrix();
+}
+export function applyShadows(m) {
+  if (m === shadowMode) return;
+  shadowMode = m;
+  sun.castShadow = m !== "off";
+  const sz = m === "high" ? 4096 : 2048;
+  const R = m === "high" ? 110 : 80;   // high: sharper AND further
+  const sc = sun.shadow.camera;
+  if (sc.right !== R) { sc.left = -R; sc.right = R; sc.top = R; sc.bottom = -R; sc.updateProjectionMatrix(); }
+  if (sun.shadow.mapSize.x !== sz) {
+    sun.shadow.mapSize.set(sz, sz);
+    if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }   // rebuilt at the new size
+  }
+}
+export function renderFrame(dt) {
+  gfxTime += dt;
+  // settings from the pause menu
+  const S = ui.cfgRef.current;
+  if (!S.mouseCam && mouseLocked) { set_unlockQuiet(true); document.exitPointerLock(); }
+  if (ui.lookRef.current !== appliedLook) { set_appliedLook(ui.lookRef.current); applyLook(player.rig, appliedLook); }
+  if ((ui.menuTabRef.current === "character" || styleOpen) && session.mode === "foot") previewCam(dt); else previewOn = false;
+  const wantUltra = S.quality === "ultra" && gfx.supported;
+  if (wantUltra !== gfx.ultra) setUltra(wantUltra);
+  applyShadows(S.shadows);
+  gfx.reflOn = gfx.ultra && S.refl;
+  for (const m of sharedRefl) applyRefl(m);
+  for (const m of reflectList) applyRefl(m);
+  if (!gfx.ultra) {
+    renderer.setRenderTarget(null);
+    renderer.shadowMap.needsUpdate = true;
+    renderer.render(scene, camera);
+    havePrev = false;
+    return;
+  }
+  if (S.resScale !== gfx.resMode) {   // fixed or auto resolution
+    gfx.resMode = S.resScale;
+    gfx.lockScale = S.resScale !== "auto";
+    gfx.scale = gfx.lockScale ? S.resScale : gfx.maxScale;
+    sizeTargets();
+  }
+  // dynamic resolution: drop when frames run long, recover when there's headroom
+  const now = performance.now();
+  const ms = Math.min(100, gfx.lastT ? now - gfx.lastT : 16);   // real frame time (dt is clamped)
+  gfx.lastT = now;
+  gfx.ema += (ms - gfx.ema) * 0.05;
+  if (!gfx.lockScale) {
+    const s = ms / 1000;
+    if (gfx.ema > 21) { gfx.slowT += s; gfx.fastT = 0; } else if (gfx.ema < 12.5) { gfx.fastT += s; gfx.slowT = 0; } else { gfx.slowT = 0; gfx.fastT = 0; }
+    if (gfx.slowT > 2 && gfx.scale > 0.55) { gfx.scale = Math.max(0.55, gfx.scale - 0.1); gfx.slowT = 0; sizeTargets(); }
+    if (gfx.fastT > 5 && gfx.scale < gfx.maxScale) { gfx.scale = Math.min(gfx.maxScale, gfx.scale + 0.1); gfx.fastT = 0; sizeTargets(); }
+  }
+  const focusV = session.mode === "foot" ? null : car;
+  // one face of the reflection cube, centred on you (your own car hidden so it doesn't reflect itself)
+  if (gfx.reflOn) {
+    const fp = session.mode === "foot" ? player.pos : car.pos;
+    cubeCam.position.set(fp.x, fp.y + 1.1, fp.z);
+    cubeCam.updateMatrixWorld(true);
+    if (focusV) focusV.group.visible = false;
+    const pv = player.rig.g.visible;
+    player.rig.g.visible = false;
+    const W = cubes[1 - cubeR];
+    W.texture.generateMipmaps = gfx.face === 5;   // build mips once all six faces are fresh
+    renderer.shadowMap.needsUpdate = false;
+    renderer.setRenderTarget(W, gfx.face);
+    renderer.render(scene, cubeCam.children[gfx.face]);
+    W.texture.generateMipmaps = true;
+    if (focusV) focusV.group.visible = true;
+    player.rig.g.visible = pv;
+    gfx.face = (gfx.face + 1) % 6;
+    if (gfx.face === 0) {   // swap: the freshly finished cube becomes the one everything reflects
+      cubeR = 1 - cubeR;
+      for (const m of sharedRefl) applyRefl(m);
+      for (const m of reflectList) applyRefl(m);
     }
+  }
+  // main HDR scene
+  renderer.shadowMap.needsUpdate = true;
+  renderer.setRenderTarget(sceneRT);
+  renderer.render(scene, camera);
+  const sT = sceneRT.texture, dT = sceneRT.depthTexture;
+  // AO
+  const A = aoMat.uniforms;
+  A.tDepth.value = dT;
+  A.uTexel.value.set(1 / aoRT.width, 1 / aoRT.height);
+  const th = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+  A.uTanH.value.set(th * camera.aspect, th);
+  A.uNear.value = camera.near; A.uFar.value = camera.far;
+  A.uProjScale.value = 0.5 / th;   // metres at 1 m distance -> uv
+  if (S.ao) {
+    pass(aoMat, aoRT);
+    const B = aoBlurMat.uniforms;
+    B.tDepth.value = dT; B.uNear.value = camera.near; B.uFar.value = camera.far;
+    B.tAO.value = aoRT.texture; B.uDir.value.set(1.5 / aoRT.width, 0); pass(aoBlurMat, aoRT2);
+    B.tAO.value = aoRT2.texture; B.uDir.value.set(0, 1.5 / aoRT.height); pass(aoBlurMat, aoRT);
+  }
+  if (S.bloom) {
+    // bloom chain
+    prefilterMat.uniforms.tSrc.value = sT;
+    prefilterMat.uniforms.uTexel.value.set(1 / rtW, 1 / rtH);
+    pass(prefilterMat, down[0]);
+    for (let i = 1; i < 5; i++) {
+      downMat.uniforms.tSrc.value = down[i - 1].texture;
+      downMat.uniforms.uTexel.value.set(1 / down[i - 1].width, 1 / down[i - 1].height);
+      pass(downMat, down[i]);
+    }
+    for (let i = 3; i >= 0; i--) {
+      const src = i === 3 ? down[4] : up[i + 1];
+      upMat.uniforms.tSrc.value = src.texture;
+      upMat.uniforms.tAdd.value = down[i].texture;
+      upMat.uniforms.uTexel.value.set(1 / src.width, 1 / src.height);
+      pass(upMat, up[i]);
+    }
+  }
+  // sun on screen? (drives god rays + lens flare)
+  const U = compositeMat.uniforms;
+  _sunP.copy(SUN_DIR).multiplyScalar(600).add(camera.position).project(camera);
+  camera.getWorldDirection(_camF);
+  const facing = THREE.MathUtils.clamp((_camF.dot(SUN_DIR) - 0.25) / 0.5, 0, 1);
+  const sunVis = skyMat.uniforms.sunVis.value * (1 - wet);
+  const sunUV = U.uSun.value.set(_sunP.x * 0.5 + 0.5, _sunP.y * 0.5 + 0.5);
+  const onScr = sunUV.x > -0.3 && sunUV.x < 1.3 && sunUV.y > -0.3 && sunUV.y < 1.3 && _camF.dot(SUN_DIR) > 0;
+  const low = 1 - smooth(0.04, 0.55, SUN_DIR.y);
+  U.uRaysK.value = S.sunFx && onScr ? sunVis * facing * (0.2 + 0.6 * low) : 0;
+  U.uFlareK.value = S.sunFx && onScr && sunUV.x > 0 && sunUV.x < 1 && sunUV.y > 0 && sunUV.y < 1 ? sunVis * facing : 0;
+  U.uSunCol.value.copy(skyMat.uniforms.sunCol.value);
+  if (U.uRaysK.value > 0.01) {
+    raysMat.uniforms.tSrc.value = sT;
+    raysMat.uniforms.tDepth.value = dT;
+    raysMat.uniforms.uSun.value.copy(sunUV);
+    raysMat.uniforms.uAspect.value = rtW / rtH;
+    pass(raysMat, raysRT);
+  } else if (gfx.raysDirty !== false) {
+    renderer.setRenderTarget(raysRT); renderer.setClearColor(0x000000, 1); renderer.clear(true, false, false);
+    gfx.raysDirty = false;
+  }
+  if (U.uRaysK.value > 0.01) gfx.raysDirty = true;
+  // camera motion blur: how far did the view move this frame?
+  camera.updateMatrixWorld();
+  _vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+  U.uInvVP.value.copy(_vp).invert();
+  U.uPrevVP.value.copy(havePrev ? _prevVP : _vp);
+  const spd = session.mode === "drive" ? car.vel.length() : 0;
+  U.uMB.value = havePrev && S.motionBlur ? smooth(8, 30, spd) * 0.6 * (1 - Math.min(1, camShake * 6)) : 0;
+  U.uMaskNear.value = session.mode === "drive" ? camera.position.distanceTo(car.pos) + car.halfL + 0.8 : 3;
+  U.uCA.value = S.speedFx ? smooth(20, 45, spd) * (car.boosting ? 0.012 : 0.006) : 0;
+  U.uCamPos.value.copy(camera.position);
+  U.uExposure.value = renderer.toneMappingExposure;
+  U.uBloomK.value = S.bloom ? (0.32 + 0.3 * lightsOn + 0.18 * wet) / 4 : 0;
+  U.uFilm.value = S.film ? 1 : 0;
+  U.uLDR.value = gfx.hdr ? 0 : 1;
+  prefilterMat.uniforms.uThresh.value = gfx.hdr ? 2.0 : 0.82;
+  prefilterMat.uniforms.uKnee.value = gfx.hdr ? 0.6 : 0.12;
+  U.uTime.value = gfxTime;
+  U.uAspect.value = rtW / rtH;
+  U.uNight.value = nightF;
+  U.tAO.value = aoRT.texture; U.uAOTexel.value.set(1 / aoRT.width, 1 / aoRT.height);
+  U.uAOK.value = S.ao ? 0.9 : 0;
+  U.tScene.value = sT; U.tDepth.value = dT; U.tBloom.value = up[0].texture; U.tRays.value = raysRT.texture;
+  if (ldrRT) {
+    pass(compositeMat, ldrRT);
+    fxaaMat.uniforms.tSrc.value = ldrRT.texture;
+    fxaaMat.uniforms.uRes.value.set(rtW, rtH);
+    pass(fxaaMat, null);
+  } else pass(compositeMat, null);
+  _prevVP.copy(_vp);
+  havePrev = true;
+}
+export function toggleGraphics() {
+  if (!gfx.supported) { flash("ULTRA NEEDS WEBGL2 — UPDATE YOUR BROWSER", "#ffb08a", 1.8); return; }
+  const next = ui.cfgRef.current.quality === "ultra" ? "classic" : "ultra";
+  ui.setCfg((c) => ({ ...c, quality: next }));
+  flash(next === "ultra" ? "GRAPHICS · ULTRA" : "GRAPHICS · CLASSIC", next === "ultra" ? "#9fe8ff" : "#ffe9c9", 1.6);
+}
 
-    // ---- full-screen passes
-    const fsCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-    const fsScene = new THREE.Scene();
-    const fsQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), null);
-    fsQuad.frustumCulled = false;
-    fsScene.add(fsQuad);
-    const VS = "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }";
-    const mkPass = (frag, uniforms) => new THREE.ShaderMaterial({
-      uniforms, vertexShader: VS, fragmentShader: frag, depthTest: false, depthWrite: false, toneMapped: false,
-    });
-    function pass(mat, target) {
-      fsQuad.material = mat;
-      renderer.setRenderTarget(target);
-      renderer.render(fsScene, fsCam);
-    }
-    // bright-pass with a soft knee and Karis averaging (keeps single hot pixels from flickering)
-    const prefilterMat = mkPass(`
+export function init() {
+  /* =====================================================================
+     GRAPHICS PIPELINE ("ULTRA") — hand-built for r128 (core only, no
+     examples/jsm): the scene renders in HDR into a 4x-MSAA float target
+     with a depth texture, then:
+       bloom (dual-filter mip chain on true HDR highlights)
+       god rays (depth-masked radial blur from the sun)
+       camera motion blur (depth reprojection, your own car masked out)
+       lens flare (ghosts + streak, occlusion-tested against depth)
+       ACES tone map, colour grade, vignette, grain, FXAA fallback
+     Plus a live cube camera around you so paint, glass and wet roads
+     reflect the actual city. G toggles ULTRA / CLASSIC; resolution
+     scales itself to hold frame rate.
+     ===================================================================== */
+  caps = renderer.capabilities;
+  isGL2 = caps.isWebGL2;
+  mkDepth = () => {
+    const d = new THREE.DepthTexture(4, 4);
+    d.type = THREE.UnsignedIntType;   // DEPTH24 on both sides of the MSAA depth blit
+    return d;
+  };
+  probe = probeTargets();
+  useMSAA = !!(probe && probe.msaa);
+  HF = probe ? probe.type : THREE.HalfFloatType;
+ // HalfFloat = true HDR; UnsignedByte = LDR fallback
+  gfx = {
+    supported: !!probe,
+    ultra: !!probe,
+    scale: 1, maxScale: 1, ema: 16, slowT: 0, fastT: 0, lockScale: false,
+    face: 0, reflOn: false, hdr: false, floatRT: !!probe && probe.type === THREE.HalfFloatType,
+  };
+  gfx.hdr = gfx.ultra && gfx.floatRT;
+  renderer.shadowMap.autoUpdate = false;
+ // re-rendered once per frame, not once per pass
+
+  rtOpts = { type: HF, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false };
+  sceneRT = null;
+  down = [], up = [];
+  raysRT = null, ldrRT = null, aoRT = null, aoRT2 = null;
+  if (gfx.supported) {
+    const o = { type: HF, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true, stencilBuffer: false };
+    sceneRT = useMSAA ? new THREE.WebGLMultisampleRenderTarget(4, 4, o) : new THREE.WebGLRenderTarget(4, 4, o);
+    if (useMSAA) sceneRT.samples = 4;
+    sceneRT.depthTexture = mkDepth();
+    for (let i = 0; i < 5; i++) down.push(new THREE.WebGLRenderTarget(4, 4, rtOpts));
+    for (let i = 0; i < 4; i++) up.push(new THREE.WebGLRenderTarget(4, 4, rtOpts));
+    raysRT = new THREE.WebGLRenderTarget(4, 4, rtOpts);
+    aoRT = new THREE.WebGLRenderTarget(4, 4, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
+    aoRT2 = new THREE.WebGLRenderTarget(4, 4, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
+    if (!useMSAA) ldrRT = new THREE.WebGLRenderTarget(4, 4, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
+  }
+  // ---- live reflections: one cube face per frame around you. Two cubes: the
+  // finished one is what materials read while the other is being filled, so
+  // nothing samples the texture it is drawn into.
+  mkCube = () => new THREE.WebGLCubeRenderTarget(128, {
+    type: HF, format: THREE.RGBAFormat, generateMipmaps: true,
+    minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter,
+  });
+  cubes = gfx.supported ? [mkCube(), mkCube()] : null;
+  cubeR = 0;
+ // index of the cube being read
+  cubeCam = cubes ? new THREE.CubeCamera(0.6, 900, cubes[1]) : null;
+  if (cubeCam) scene.add(cubeCam);
+  sharedRefl = [glassMat, whiteDoorMat, boxMat, chromeMat, tBody.material, tUp.material, tGlass.material, pMesh.material, asphalt.material];
+  // ---- full-screen passes
+  fsCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  fsScene = new THREE.Scene();
+  fsQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), null);
+  fsQuad.frustumCulled = false;
+  fsScene.add(fsQuad);
+  VS = "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }";
+  mkPass = (frag, uniforms) => new THREE.ShaderMaterial({
+    uniforms, vertexShader: VS, fragmentShader: frag, depthTest: false, depthWrite: false, toneMapped: false,
+  });
+  // bright-pass with a soft knee and Karis averaging (keeps single hot pixels from flickering)
+  prefilterMat = mkPass(`
       uniform sampler2D tSrc; uniform vec2 uTexel; uniform float uThresh, uKnee; varying vec2 vUv;
       vec3 k(vec3 c){ return c / (1.0 + max(c.r, max(c.g, c.b))); }
       void main(){
@@ -151,7 +395,7 @@
         float w = max(soft, br - uThresh) / max(br, 1e-4);
         gl_FragColor = vec4(col * w, 1.0);
       }`, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uThresh: { value: 2.0 }, uKnee: { value: 0.6 } });
-    const downMat = mkPass(`
+  downMat = mkPass(`
       uniform sampler2D tSrc; uniform vec2 uTexel; varying vec2 vUv;
       void main(){
         vec3 s = texture2D(tSrc, vUv).rgb * 4.0;
@@ -159,7 +403,7 @@
         s += texture2D(tSrc, vUv + vec2(uTexel.x, -uTexel.y)).rgb + texture2D(tSrc, vUv - vec2(uTexel.x, -uTexel.y)).rgb;
         gl_FragColor = vec4(s / 8.0, 1.0);
       }`, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() } });
-    const upMat = mkPass(`
+  upMat = mkPass(`
       uniform sampler2D tSrc, tAdd; uniform vec2 uTexel; varying vec2 vUv;
       void main(){
         vec2 t = uTexel;
@@ -169,8 +413,8 @@
             + texture2D(tSrc, vUv + vec2(t.x, -t.y)).rgb + texture2D(tSrc, vUv + vec2(-t.x, -t.y)).rgb) * 2.0;
         gl_FragColor = vec4(s / 12.0 + texture2D(tAdd, vUv).rgb, 1.0);
       }`, { tSrc: { value: null }, tAdd: { value: null }, uTexel: { value: new THREE.Vector2() } });
-    // god rays: march from each pixel toward the sun, accumulating unoccluded sky
-    const raysMat = mkPass(`
+  // god rays: march from each pixel toward the sun, accumulating unoccluded sky
+  raysMat = mkPass(`
       uniform sampler2D tSrc, tDepth; uniform vec2 uSun; uniform float uAspect; varying vec2 vUv;
       void main(){
         const int N = 40;
@@ -186,9 +430,9 @@
         vec2 d = (vUv - uSun) * vec2(uAspect, 1.0);
         gl_FragColor = vec4(acc / float(N) * exp(-length(d) * 1.6), 1.0);
       }`, { tSrc: { value: null }, tDepth: { value: null }, uSun: { value: new THREE.Vector2() }, uAspect: { value: 1 } });
-    // ambient occlusion (depth-only SAO, half res): contact shadow where walls meet
-    // the street, under cars, in doorways and corners
-    const aoMat = mkPass(`
+  // ambient occlusion (depth-only SAO, half res): contact shadow where walls meet
+  // the street, under cars, in doorways and corners
+  aoMat = mkPass(`
       uniform sampler2D tDepth; uniform vec2 uTexel, uTanH; uniform float uNear, uFar, uRadius, uProjScale;
       varying vec2 vUv;
       float viewZ(float d){ return (uNear * uFar) / ((uFar - uNear) * d - uFar); }
@@ -220,10 +464,10 @@
         ao = mix(ao, 1.0, smoothstep(60.0, 140.0, dist));           // fade out with distance
         gl_FragColor = vec4(vec3(ao), 1.0);
       }`, {
-      tDepth: { value: null }, uTexel: { value: new THREE.Vector2() }, uTanH: { value: new THREE.Vector2() },
-      uNear: { value: 0.1 }, uFar: { value: 1800 }, uRadius: { value: 1.4 }, uProjScale: { value: 1 },
-    });
-    const aoBlurMat = mkPass(`
+    tDepth: { value: null }, uTexel: { value: new THREE.Vector2() }, uTanH: { value: new THREE.Vector2() },
+    uNear: { value: 0.1 }, uFar: { value: 1800 }, uRadius: { value: 1.4 }, uProjScale: { value: 1 },
+  });
+  aoBlurMat = mkPass(`
       uniform sampler2D tAO, tDepth; uniform vec2 uDir; uniform float uNear, uFar; varying vec2 vUv;
       float lin(float d){ return (uNear * uFar) / (uFar - d * (uFar - uNear)); }
       void main(){
@@ -237,7 +481,7 @@
         }
         gl_FragColor = vec4(vec3(sum / wsum), 1.0);
       }`, { tAO: { value: null }, tDepth: { value: null }, uDir: { value: new THREE.Vector2() }, uNear: { value: 0.1 }, uFar: { value: 1800 } });
-    const compositeMat = mkPass(`
+  compositeMat = mkPass(`
       uniform sampler2D tScene, tDepth, tBloom, tRays, tAO; uniform vec2 uAOTexel; uniform float uAOK;
       uniform mat4 uInvVP, uPrevVP; uniform vec3 uCamPos;
       uniform float uMB, uMaskNear, uExposure, uBloomK, uRaysK, uFlareK, uTime, uAspect, uCA, uNight, uFinal, uFilm, uLDR;
@@ -328,14 +572,14 @@
         c += (hash(vUv * 731.0) - 0.5) * 0.008 * uFilm;                                  // film grain (subtle)
         gl_FragColor = vec4(c, 1.0);
       }`, {
-      tScene: { value: null }, tDepth: { value: null }, tBloom: { value: null }, tRays: { value: null },
-      tAO: { value: null }, uAOTexel: { value: new THREE.Vector2() }, uAOK: { value: 1 },
-      uInvVP: { value: new THREE.Matrix4() }, uPrevVP: { value: new THREE.Matrix4() }, uCamPos: { value: new THREE.Vector3() },
-      uMB: { value: 0 }, uMaskNear: { value: 10 }, uExposure: { value: 1 }, uBloomK: { value: 0.8 }, uRaysK: { value: 0 },
-      uFlareK: { value: 0 }, uTime: { value: 0 }, uAspect: { value: 1 }, uCA: { value: 0 }, uNight: { value: 0 }, uFinal: { value: 1 }, uFilm: { value: 1 }, uLDR: { value: 0 },
-      uSun: { value: new THREE.Vector2(-9, -9) }, uSunCol: { value: new THREE.Color(1, 0.85, 0.65) },
-    });
-    const fxaaMat = mkPass(`
+    tScene: { value: null }, tDepth: { value: null }, tBloom: { value: null }, tRays: { value: null },
+    tAO: { value: null }, uAOTexel: { value: new THREE.Vector2() }, uAOK: { value: 1 },
+    uInvVP: { value: new THREE.Matrix4() }, uPrevVP: { value: new THREE.Matrix4() }, uCamPos: { value: new THREE.Vector3() },
+    uMB: { value: 0 }, uMaskNear: { value: 10 }, uExposure: { value: 1 }, uBloomK: { value: 0.8 }, uRaysK: { value: 0 },
+    uFlareK: { value: 0 }, uTime: { value: 0 }, uAspect: { value: 1 }, uCA: { value: 0 }, uNight: { value: 0 }, uFinal: { value: 1 }, uFilm: { value: 1 }, uLDR: { value: 0 },
+    uSun: { value: new THREE.Vector2(-9, -9) }, uSunCol: { value: new THREE.Color(1, 0.85, 0.65) },
+  });
+  fxaaMat = mkPass(`
       uniform sampler2D tSrc; uniform vec2 uRes; varying vec2 vUv;
       void main(){
         vec2 ip = 1.0 / uRes;
@@ -354,231 +598,14 @@
         float lb = dot(b, L);
         gl_FragColor = vec4((lb < lmin || lb > lmax) ? a : b, 1.0);
       }`, { tSrc: { value: null }, uRes: { value: new THREE.Vector2() } });
-
-    // ---- sizing (dynamic resolution keeps the frame rate up)
-    const dbs = new THREE.Vector2();
-    let rtW = 0, rtH = 0;
-    function sizeTargets() {
-      if (!gfx.supported) return;
-      renderer.getDrawingBufferSize(dbs);
-      // cap the HDR chain at ~1440p worth of pixels (retina screens upscale from there)
-      gfx.maxScale = Math.min(1, Math.sqrt(3.7e6 / Math.max(1, dbs.x * dbs.y)));
-      gfx.scale = Math.min(gfx.scale, gfx.maxScale);
-      const W = Math.max(8, Math.round(dbs.x * gfx.scale)), H = Math.max(8, Math.round(dbs.y * gfx.scale));
-      if (W === rtW && H === rtH) return;
-      rtW = W; rtH = H;
-      sceneRT.setSize(W, H);
-      let w = W, h = H;
-      for (let i = 0; i < 5; i++) { w = Math.max(1, w >> 1); h = Math.max(1, h >> 1); down[i].setSize(w, h); if (i < 4) up[i].setSize(w, h); }
-      raysRT.setSize(Math.max(1, W >> 1), Math.max(1, H >> 1));
-      aoRT.setSize(Math.max(1, W >> 1), Math.max(1, H >> 1));
-      aoRT2.setSize(Math.max(1, W >> 1), Math.max(1, H >> 1));
-      if (ldrRT) ldrRT.setSize(W, H);
-    }
-    function setUltra(on) {
-      gfx.ultra = on && gfx.supported;
-      gfx.hdr = gfx.ultra && gfx.floatRT;
-      gfxFlags.hdr = gfx.hdr;
-      gfx.reflOn = gfx.ultra;
-      renderer.toneMapping = gfx.hdr ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
-      skyMat.uniforms.linOut.value = gfx.ultra ? 1 : 0;
-      for (const m of sharedRefl) applyRefl(m);
-      for (const m of reflectList) applyRefl(m);
-      lastBakeTod = -99;   // re-bake the sky env
-      gfx.lastT = 0; gfx.slowT = gfx.fastT = 0;
-      if (gfx.ultra) sizeTargets();
-    }
-
-    const _vp = new THREE.Matrix4(), _prevVP = new THREE.Matrix4(), _sunP = new THREE.Vector3(), _camF = new THREE.Vector3();
-    let havePrev = false, gfxTime = 0;
-    // character tab: swing the camera round to show you off (front, then the print on your back)
-    let previewT = 0;
-    const blockedAt = (x, z, y) => nearColliders(x, z, 0.5).some((c) => x > c.x0 - 0.3 && x < c.x1 + 0.3 && z > c.z0 - 0.3 && z < c.z1 + 0.3 && c.h > y);
-    let previewOn = false;
-    function previewCam(dt) {
-      if (!previewOn) { previewOn = true; previewT = 0; }
-      previewT += dt;
-      const a = player.heading + previewT * 0.5;           // one slow turn all the way round (face, sides, back)
-      const sx = Math.sin(a), sz = Math.cos(a);
-      const dist = 3.6, rx = -sz, rz = sx;
-      _camF.set(player.pos.x + sx * dist, player.pos.y + 1.45, player.pos.z + sz * dist);
-      camState.pos.lerp(_camF, previewT < 0.6 ? 1 - Math.exp(-8 * dt) : 1);
-      // look a little to the left of you so you stand in the open right half of the screen, beside the menu
-      camState.look.set(player.pos.x + rx * 1.15, player.pos.y + 1.02, player.pos.z + rz * 1.15);
-      camera.position.copy(camState.pos);
-      camera.lookAt(camState.look);
-      camera.fov = 42; camera.updateProjectionMatrix();
-    }
-    let shadowMode = "normal";
-    function applyShadows(m) {
-      if (m === shadowMode) return;
-      shadowMode = m;
-      sun.castShadow = m !== "off";
-      const sz = m === "high" ? 4096 : 2048;
-      const R = m === "high" ? 110 : 80;   // high: sharper AND further
-      const sc = sun.shadow.camera;
-      if (sc.right !== R) { sc.left = -R; sc.right = R; sc.top = R; sc.bottom = -R; sc.updateProjectionMatrix(); }
-      if (sun.shadow.mapSize.x !== sz) {
-        sun.shadow.mapSize.set(sz, sz);
-        if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }   // rebuilt at the new size
-      }
-    }
-    function renderFrame(dt) {
-      gfxTime += dt;
-      // settings from the pause menu
-      const S = cfgRef.current;
-      if (!S.mouseCam && mouseLocked) { unlockQuiet = true; document.exitPointerLock(); }
-      if (lookRef.current !== appliedLook) { appliedLook = lookRef.current; applyLook(player.rig, appliedLook); }
-      if ((menuTabRef.current === "character" || styleOpen) && session.mode === "foot") previewCam(dt); else previewOn = false;
-      const wantUltra = S.quality === "ultra" && gfx.supported;
-      if (wantUltra !== gfx.ultra) setUltra(wantUltra);
-      applyShadows(S.shadows);
-      gfx.reflOn = gfx.ultra && S.refl;
-      for (const m of sharedRefl) applyRefl(m);
-      for (const m of reflectList) applyRefl(m);
-      if (!gfx.ultra) {
-        renderer.setRenderTarget(null);
-        renderer.shadowMap.needsUpdate = true;
-        renderer.render(scene, camera);
-        havePrev = false;
-        return;
-      }
-      if (S.resScale !== gfx.resMode) {   // fixed or auto resolution
-        gfx.resMode = S.resScale;
-        gfx.lockScale = S.resScale !== "auto";
-        gfx.scale = gfx.lockScale ? S.resScale : gfx.maxScale;
-        sizeTargets();
-      }
-      // dynamic resolution: drop when frames run long, recover when there's headroom
-      const now = performance.now();
-      const ms = Math.min(100, gfx.lastT ? now - gfx.lastT : 16);   // real frame time (dt is clamped)
-      gfx.lastT = now;
-      gfx.ema += (ms - gfx.ema) * 0.05;
-      if (!gfx.lockScale) {
-        const s = ms / 1000;
-        if (gfx.ema > 21) { gfx.slowT += s; gfx.fastT = 0; } else if (gfx.ema < 12.5) { gfx.fastT += s; gfx.slowT = 0; } else { gfx.slowT = 0; gfx.fastT = 0; }
-        if (gfx.slowT > 2 && gfx.scale > 0.55) { gfx.scale = Math.max(0.55, gfx.scale - 0.1); gfx.slowT = 0; sizeTargets(); }
-        if (gfx.fastT > 5 && gfx.scale < gfx.maxScale) { gfx.scale = Math.min(gfx.maxScale, gfx.scale + 0.1); gfx.fastT = 0; sizeTargets(); }
-      }
-      const focusV = session.mode === "foot" ? null : car;
-      // one face of the reflection cube, centred on you (your own car hidden so it doesn't reflect itself)
-      if (gfx.reflOn) {
-        const fp = session.mode === "foot" ? player.pos : car.pos;
-        cubeCam.position.set(fp.x, fp.y + 1.1, fp.z);
-        cubeCam.updateMatrixWorld(true);
-        if (focusV) focusV.group.visible = false;
-        const pv = player.rig.g.visible;
-        player.rig.g.visible = false;
-        const W = cubes[1 - cubeR];
-        W.texture.generateMipmaps = gfx.face === 5;   // build mips once all six faces are fresh
-        renderer.shadowMap.needsUpdate = false;
-        renderer.setRenderTarget(W, gfx.face);
-        renderer.render(scene, cubeCam.children[gfx.face]);
-        W.texture.generateMipmaps = true;
-        if (focusV) focusV.group.visible = true;
-        player.rig.g.visible = pv;
-        gfx.face = (gfx.face + 1) % 6;
-        if (gfx.face === 0) {   // swap: the freshly finished cube becomes the one everything reflects
-          cubeR = 1 - cubeR;
-          for (const m of sharedRefl) applyRefl(m);
-          for (const m of reflectList) applyRefl(m);
-        }
-      }
-      // main HDR scene
-      renderer.shadowMap.needsUpdate = true;
-      renderer.setRenderTarget(sceneRT);
-      renderer.render(scene, camera);
-      const sT = sceneRT.texture, dT = sceneRT.depthTexture;
-      // AO
-      const A = aoMat.uniforms;
-      A.tDepth.value = dT;
-      A.uTexel.value.set(1 / aoRT.width, 1 / aoRT.height);
-      const th = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
-      A.uTanH.value.set(th * camera.aspect, th);
-      A.uNear.value = camera.near; A.uFar.value = camera.far;
-      A.uProjScale.value = 0.5 / th;   // metres at 1 m distance -> uv
-      if (S.ao) {
-        pass(aoMat, aoRT);
-        const B = aoBlurMat.uniforms;
-        B.tDepth.value = dT; B.uNear.value = camera.near; B.uFar.value = camera.far;
-        B.tAO.value = aoRT.texture; B.uDir.value.set(1.5 / aoRT.width, 0); pass(aoBlurMat, aoRT2);
-        B.tAO.value = aoRT2.texture; B.uDir.value.set(0, 1.5 / aoRT.height); pass(aoBlurMat, aoRT);
-      }
-      if (S.bloom) {
-        // bloom chain
-        prefilterMat.uniforms.tSrc.value = sT;
-        prefilterMat.uniforms.uTexel.value.set(1 / rtW, 1 / rtH);
-        pass(prefilterMat, down[0]);
-        for (let i = 1; i < 5; i++) {
-          downMat.uniforms.tSrc.value = down[i - 1].texture;
-          downMat.uniforms.uTexel.value.set(1 / down[i - 1].width, 1 / down[i - 1].height);
-          pass(downMat, down[i]);
-        }
-        for (let i = 3; i >= 0; i--) {
-          const src = i === 3 ? down[4] : up[i + 1];
-          upMat.uniforms.tSrc.value = src.texture;
-          upMat.uniforms.tAdd.value = down[i].texture;
-          upMat.uniforms.uTexel.value.set(1 / src.width, 1 / src.height);
-          pass(upMat, up[i]);
-        }
-      }
-      // sun on screen? (drives god rays + lens flare)
-      const U = compositeMat.uniforms;
-      _sunP.copy(SUN_DIR).multiplyScalar(600).add(camera.position).project(camera);
-      camera.getWorldDirection(_camF);
-      const facing = THREE.MathUtils.clamp((_camF.dot(SUN_DIR) - 0.25) / 0.5, 0, 1);
-      const sunVis = skyMat.uniforms.sunVis.value * (1 - wet);
-      const sunUV = U.uSun.value.set(_sunP.x * 0.5 + 0.5, _sunP.y * 0.5 + 0.5);
-      const onScr = sunUV.x > -0.3 && sunUV.x < 1.3 && sunUV.y > -0.3 && sunUV.y < 1.3 && _camF.dot(SUN_DIR) > 0;
-      const low = 1 - smooth(0.04, 0.55, SUN_DIR.y);
-      U.uRaysK.value = S.sunFx && onScr ? sunVis * facing * (0.2 + 0.6 * low) : 0;
-      U.uFlareK.value = S.sunFx && onScr && sunUV.x > 0 && sunUV.x < 1 && sunUV.y > 0 && sunUV.y < 1 ? sunVis * facing : 0;
-      U.uSunCol.value.copy(skyMat.uniforms.sunCol.value);
-      if (U.uRaysK.value > 0.01) {
-        raysMat.uniforms.tSrc.value = sT;
-        raysMat.uniforms.tDepth.value = dT;
-        raysMat.uniforms.uSun.value.copy(sunUV);
-        raysMat.uniforms.uAspect.value = rtW / rtH;
-        pass(raysMat, raysRT);
-      } else if (gfx.raysDirty !== false) {
-        renderer.setRenderTarget(raysRT); renderer.setClearColor(0x000000, 1); renderer.clear(true, false, false);
-        gfx.raysDirty = false;
-      }
-      if (U.uRaysK.value > 0.01) gfx.raysDirty = true;
-      // camera motion blur: how far did the view move this frame?
-      camera.updateMatrixWorld();
-      _vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-      U.uInvVP.value.copy(_vp).invert();
-      U.uPrevVP.value.copy(havePrev ? _prevVP : _vp);
-      const spd = session.mode === "drive" ? car.vel.length() : 0;
-      U.uMB.value = havePrev && S.motionBlur ? smooth(8, 30, spd) * 0.6 * (1 - Math.min(1, camShake * 6)) : 0;
-      U.uMaskNear.value = session.mode === "drive" ? camera.position.distanceTo(car.pos) + car.halfL + 0.8 : 3;
-      U.uCA.value = S.speedFx ? smooth(20, 45, spd) * (car.boosting ? 0.012 : 0.006) : 0;
-      U.uCamPos.value.copy(camera.position);
-      U.uExposure.value = renderer.toneMappingExposure;
-      U.uBloomK.value = S.bloom ? (0.32 + 0.3 * lightsOn + 0.18 * wet) / 4 : 0;
-      U.uFilm.value = S.film ? 1 : 0;
-      U.uLDR.value = gfx.hdr ? 0 : 1;
-      prefilterMat.uniforms.uThresh.value = gfx.hdr ? 2.0 : 0.82;
-      prefilterMat.uniforms.uKnee.value = gfx.hdr ? 0.6 : 0.12;
-      U.uTime.value = gfxTime;
-      U.uAspect.value = rtW / rtH;
-      U.uNight.value = nightF;
-      U.tAO.value = aoRT.texture; U.uAOTexel.value.set(1 / aoRT.width, 1 / aoRT.height);
-      U.uAOK.value = S.ao ? 0.9 : 0;
-      U.tScene.value = sT; U.tDepth.value = dT; U.tBloom.value = up[0].texture; U.tRays.value = raysRT.texture;
-      if (ldrRT) {
-        pass(compositeMat, ldrRT);
-        fxaaMat.uniforms.tSrc.value = ldrRT.texture;
-        fxaaMat.uniforms.uRes.value.set(rtW, rtH);
-        pass(fxaaMat, null);
-      } else pass(compositeMat, null);
-      _prevVP.copy(_vp);
-      havePrev = true;
-    }
-    function toggleGraphics() {
-      if (!gfx.supported) { flash("ULTRA NEEDS WEBGL2 — UPDATE YOUR BROWSER", "#ffb08a", 1.8); return; }
-      const next = cfgRef.current.quality === "ultra" ? "classic" : "ultra";
-      setCfg((c) => ({ ...c, quality: next }));
-      flash(next === "ultra" ? "GRAPHICS · ULTRA" : "GRAPHICS · CLASSIC", next === "ultra" ? "#9fe8ff" : "#ffe9c9", 1.6);
-    }
+  // ---- sizing (dynamic resolution keeps the frame rate up)
+  dbs = new THREE.Vector2();
+  rtW = 0, rtH = 0;
+  _vp = new THREE.Matrix4(), _prevVP = new THREE.Matrix4(), _sunP = new THREE.Vector3(), _camF = new THREE.Vector3();
+  havePrev = false, gfxTime = 0;
+  // character tab: swing the camera round to show you off (front, then the print on your back)
+  previewT = 0;
+  blockedAt = (x, z, y) => nearColliders(x, z, 0.5).some((c) => x > c.x0 - 0.3 && x < c.x1 + 0.3 && z > c.z0 - 0.3 && z < c.z1 + 0.3 && c.h > y);
+  previewOn = false;
+  shadowMode = "normal";
+}

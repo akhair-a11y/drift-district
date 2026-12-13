@@ -1,265 +1,283 @@
-    /* ---------------- physics + presentation loop ---------------- */
-    const fwd = new THREE.Vector3();
-    const right = new THREE.Vector3();
-    const tmpV = new THREE.Vector3();
-    const tmpV2 = new THREE.Vector3();
-    const _cp = new THREE.Vector3();
-    const G = 22;
-    const playerInp = { f: false, b: false, hb: false, steer: 0 };
+// helicopter flight + car physics (simVehicle)
+import * as THREE from "three";
+import { rr } from "./00-scene.js";
+import { HALF, WALL, _cnx, _cnz, circlePush, nearColliders } from "./01-city-layout.js";
+import { groundHeightAt, landHeightAt } from "./02-city-build.js";
+import { wet } from "./03-time-weather.js";
+import { car } from "./04-vehicles.js";
+import { spawnP } from "./05-player.js";
+import { dropSkid } from "./06-skids-input.js";
+import { rr2 } from "./07-traffic.js";
+import { crashDmg, damageVehicle } from "./10-damage-explosions.js";
+import { raceSkinTick } from "./26-race-core.js";
+import { raceBarrier, raceGround, raceLateral, raceLongitudinal, racePose } from "./29-race-physics.js";
 
-    // one vehicle's physics + presentation. `inp` is the player's keys, the police AI,
-    // or null (nobody driving: brakes on, still collides so traffic can shunt it).
-    function simHeli(v, dt, inp) {
-      const pilot = !!inp && !v.wreck && v.health > 0;
-      v.spool = THREE.MathUtils.clamp(v.spool + (pilot ? 0.5 : -0.22) * dt, 0, 1);
-      const sp = v.spool, lift = sp > 0.6;
-      const fx = Math.sin(v.heading), fz = Math.cos(v.heading);
-      let thr = 0, yaw = 0, climb = 0;
-      if (pilot) { thr = THREE.MathUtils.clamp((inp.f ? 1 : 0) - (inp.b ? 1 : 0) + (inp.mthr || 0), -1, 1); yaw = inp.steer; climb = (inp.hb ? 1 : 0) - (inp.nitro ? 1 : 0); }
-      let g = landHeightAt(v.pos.x, v.pos.z, v.pos.y);
-      const grounded = v.pos.y <= g + 0.05;
-      if (lift && (!grounded || climb > 0)) v.heading += yaw * 1.55 * dt;
-      if (!grounded) {
-        v.vel.x += fx * thr * 15 * dt; v.vel.z += fz * thr * 15 * dt;
-        const drag = Math.exp(-0.55 * dt); v.vel.x *= drag; v.vel.z *= drag;
-        const hs = Math.hypot(v.vel.x, v.vel.z);
-        if (hs > v.spec.maxSpd) { v.vel.x *= v.spec.maxSpd / hs; v.vel.z *= v.spec.maxSpd / hs; }
-      } else { const f = Math.exp(-5 * dt); v.vel.x *= f; v.vel.z *= f; }
-      // collective: the longer you hold climb / descend, the harder it pulls (up to full), it eases back to hover when you let go
-      v.coll = v.coll || 0;
-      if (climb !== 0) v.coll = THREE.MathUtils.clamp(v.coll + climb * (Math.sign(v.coll) === -climb ? 2.6 : 0.7) * dt, -1, 1);
-      else v.coll *= Math.exp(-3.5 * dt);
-      if (lift) {
-        if (climb === 0 && Math.abs(v.coll) < 0.08) v.vy *= Math.exp(-1.5 * dt);        // auto-hover: vertical speed bleeds off
-        else v.vy += ((v.coll > 0 ? v.coll * 11 : v.coll * 14) - v.vy * Math.abs(v.vy) * (v.vy > 0 ? 0.045 : 0.022)) * dt;   // thrust vs drag: ~15 m/s up, ~25 m/s down at full
-      } else v.vy -= 9.8 * (1 - sp * 0.8) * dt;            // no pilot / dying engine: it sinks, the rotor slows the fall
-      v.vy = THREE.MathUtils.clamp(v.vy, -32, 16);
-      if (v.pos.y > 170 && v.vy > 0) v.vy = 0;             // service ceiling
-      v.pos.x += v.vel.x * dt; v.pos.z += v.vel.z * dt; v.pos.y += v.vy * dt;
-      v.pos.x = THREE.MathUtils.clamp(v.pos.x, -HALF - 150, HALF + 150);
-      v.pos.z = THREE.MathUtils.clamp(v.pos.z, -HALF - 150, HALF + 150);
-      for (const c of nearColliders(v.pos.x, v.pos.z, 4)) {   // buildings: below the roofline you hit the walls
-        if (v.pos.y > c.h - 0.3) continue;
-        const hit = circlePush(v.pos, v.vel, c, 2.4, 0.3);
-        if (hit > 3) damageVehicle(v, (hit - 3) * 2.5, v.pos.x - _cnx * 2.4, v.pos.z - _cnz * 2.4);
-      }
-      g = landHeightAt(v.pos.x, v.pos.z, v.pos.y);
-      if (v.pos.y <= g) {
-        if (v.vy < -7) damageVehicle(v, (-v.vy - 7) * 5, v.pos.x, v.pos.z);   // a hard landing
-        v.pos.y = g; v.vy = Math.max(0, v.vy);
-      }
-      v.airborne = v.pos.y > g + 0.3;
-      const pitchT = v.airborne ? thr * 0.2 - THREE.MathUtils.clamp(v.vy * 0.004, -0.06, 0.06) : 0, rollT = v.airborne ? yaw * -0.18 : 0;
-      v.pitch += (pitchT - v.pitch) * Math.min(1, 3 * dt);
-      v.roll += (rollT - v.roll) * Math.min(1, 3 * dt);
-      v.group.position.copy(v.pos); v.group.rotation.y = v.heading;
-      v.body.rotation.set(v.pitch, 0, v.roll);
-      v.rotor.rotation.y += sp * 30 * dt;
-      v.tailRotor.rotation.x += sp * 42 * dt;
-      if (sp > 0.5 && v.pos.y - g < 10 && Math.random() < dt * 25)   // rotor wash kicks up dust
-        spawnP(v.pos.x + rr2(-4, 4), g + 0.2, v.pos.z + rr2(-4, 4), rr2(-3, 3), rr2(0.2, 1), rr2(-3, 3), rr2(0.25, 0.5), 0.8, 0xb9a184, 0.6);
-      return false;
+// state owned by this file
+export let fwd, right, tmpV, tmpV2, _cp, G, playerInp;
+
+// one vehicle's physics + presentation. `inp` is the player's keys, the police AI,
+// or null (nobody driving: brakes on, still collides so traffic can shunt it).
+export function simHeli(v, dt, inp) {
+  const pilot = !!inp && !v.wreck && v.health > 0;
+  v.spool = THREE.MathUtils.clamp(v.spool + (pilot ? 0.5 : -0.22) * dt, 0, 1);
+  const sp = v.spool, lift = sp > 0.6;
+  const fx = Math.sin(v.heading), fz = Math.cos(v.heading);
+  let thr = 0, yaw = 0, climb = 0;
+  if (pilot) { thr = THREE.MathUtils.clamp((inp.f ? 1 : 0) - (inp.b ? 1 : 0) + (inp.mthr || 0), -1, 1); yaw = inp.steer; climb = (inp.hb ? 1 : 0) - (inp.nitro ? 1 : 0); }
+  let g = landHeightAt(v.pos.x, v.pos.z, v.pos.y);
+  const grounded = v.pos.y <= g + 0.05;
+  if (lift && (!grounded || climb > 0)) v.heading += yaw * 1.55 * dt;
+  if (!grounded) {
+    v.vel.x += fx * thr * 15 * dt; v.vel.z += fz * thr * 15 * dt;
+    const drag = Math.exp(-0.55 * dt); v.vel.x *= drag; v.vel.z *= drag;
+    const hs = Math.hypot(v.vel.x, v.vel.z);
+    if (hs > v.spec.maxSpd) { v.vel.x *= v.spec.maxSpd / hs; v.vel.z *= v.spec.maxSpd / hs; }
+  } else { const f = Math.exp(-5 * dt); v.vel.x *= f; v.vel.z *= f; }
+  // collective: the longer you hold climb / descend, the harder it pulls (up to full), it eases back to hover when you let go
+  v.coll = v.coll || 0;
+  if (climb !== 0) v.coll = THREE.MathUtils.clamp(v.coll + climb * (Math.sign(v.coll) === -climb ? 2.6 : 0.7) * dt, -1, 1);
+  else v.coll *= Math.exp(-3.5 * dt);
+  if (lift) {
+    if (climb === 0 && Math.abs(v.coll) < 0.08) v.vy *= Math.exp(-1.5 * dt);        // auto-hover: vertical speed bleeds off
+    else v.vy += ((v.coll > 0 ? v.coll * 11 : v.coll * 14) - v.vy * Math.abs(v.vy) * (v.vy > 0 ? 0.045 : 0.022)) * dt;   // thrust vs drag: ~15 m/s up, ~25 m/s down at full
+  } else v.vy -= 9.8 * (1 - sp * 0.8) * dt;            // no pilot / dying engine: it sinks, the rotor slows the fall
+  v.vy = THREE.MathUtils.clamp(v.vy, -32, 16);
+  if (v.pos.y > 170 && v.vy > 0) v.vy = 0;             // service ceiling
+  v.pos.x += v.vel.x * dt; v.pos.z += v.vel.z * dt; v.pos.y += v.vy * dt;
+  v.pos.x = THREE.MathUtils.clamp(v.pos.x, -HALF - 150, HALF + 150);
+  v.pos.z = THREE.MathUtils.clamp(v.pos.z, -HALF - 150, HALF + 150);
+  for (const c of nearColliders(v.pos.x, v.pos.z, 4)) {   // buildings: below the roofline you hit the walls
+    if (v.pos.y > c.h - 0.3) continue;
+    const hit = circlePush(v.pos, v.vel, c, 2.4, 0.3);
+    if (hit > 3) damageVehicle(v, (hit - 3) * 2.5, v.pos.x - _cnx * 2.4, v.pos.z - _cnz * 2.4);
+  }
+  g = landHeightAt(v.pos.x, v.pos.z, v.pos.y);
+  if (v.pos.y <= g) {
+    if (v.vy < -7) damageVehicle(v, (-v.vy - 7) * 5, v.pos.x, v.pos.z);   // a hard landing
+    v.pos.y = g; v.vy = Math.max(0, v.vy);
+  }
+  v.airborne = v.pos.y > g + 0.3;
+  const pitchT = v.airborne ? thr * 0.2 - THREE.MathUtils.clamp(v.vy * 0.004, -0.06, 0.06) : 0, rollT = v.airborne ? yaw * -0.18 : 0;
+  v.pitch += (pitchT - v.pitch) * Math.min(1, 3 * dt);
+  v.roll += (rollT - v.roll) * Math.min(1, 3 * dt);
+  v.group.position.copy(v.pos); v.group.rotation.y = v.heading;
+  v.body.rotation.set(v.pitch, 0, v.roll);
+  v.rotor.rotation.y += sp * 30 * dt;
+  v.tailRotor.rotation.x += sp * 42 * dt;
+  if (sp > 0.5 && v.pos.y - g < 10 && Math.random() < dt * 25)   // rotor wash kicks up dust
+    spawnP(v.pos.x + rr2(-4, 4), g + 0.2, v.pos.z + rr2(-4, 4), rr2(-3, 3), rr2(0.2, 1), rr2(-3, 3), rr2(0.25, 0.5), 0.8, 0xb9a184, 0.6);
+  return false;
+}
+export function simVehicle(v, dt, inp) {
+  const sp = v.spec;
+  const steerTarget = inp ? inp.steer : 0;
+  const rate = v.racing ? (steerTarget === 0 ? 8 : 6.5) : (steerTarget === 0 ? 6.5 : 5.0) * (v.isBike ? 0.6 : 1);   // bars turn gently, no twitch
+  v.steer += THREE.MathUtils.clamp(steerTarget - v.steer, -rate * dt, rate * dt);
+  if (!inp && !v.airborne && v.vel.lengthSq() < 1e-4) {
+    v.vel.set(0, 0, 0);
+    v.group.position.copy(v.pos);
+    v.group.rotation.y = v.heading;
+    if (v.isBike) {   // parked bike rests on its kickstand (or lies where it fell)
+      v.roll += ((v.fallen ? 1.45 : 0.17) - v.roll) * Math.min(1, 6 * dt);
+      v.pitch *= 0.9; v.wheelie = 0;
+      v.body.rotation.z = v.roll; v.body.rotation.x = v.pitch; v.body.position.y = 0;
     }
-    function simVehicle(v, dt, inp) {
-      const sp = v.spec;
-      const steerTarget = inp ? inp.steer : 0;
-      const rate = v.racing ? (steerTarget === 0 ? 8 : 6.5) : (steerTarget === 0 ? 6.5 : 5.0) * (v.isBike ? 0.6 : 1);   // bars turn gently, no twitch
-      v.steer += THREE.MathUtils.clamp(steerTarget - v.steer, -rate * dt, rate * dt);
-      if (!inp && !v.airborne && v.vel.lengthSq() < 1e-4) {
-        v.vel.set(0, 0, 0);
-        v.group.position.copy(v.pos);
-        v.group.rotation.y = v.heading;
-        if (v.isBike) {   // parked bike rests on its kickstand (or lies where it fell)
-          v.roll += ((v.fallen ? 1.45 : 0.17) - v.roll) * Math.min(1, 6 * dt);
-          v.pitch *= 0.9; v.wheelie = 0;
-          v.body.rotation.z = v.roll; v.body.rotation.x = v.pitch; v.body.position.y = 0;
-        }
-        v.tailMat.emissiveIntensity = v.wreck ? 0 : 0.8;
-        return false;
-      }
-      fwd.set(Math.sin(v.heading), 0, Math.cos(v.heading));
-      right.set(Math.cos(v.heading), 0, -Math.sin(v.heading));
-      let vF = v.vel.dot(fwd);
-      let vR = v.vel.dot(right);
-      const speed = Math.abs(vF);
-      const hb = !!(inp && inp.hb);
-      // a damaged engine loses power; a dead one gives none
-      const eff = v.wreck || v.health <= 0 ? 0 : v.health < 50 ? 0.45 + (0.55 * v.health) / 50 : 1;
+    v.tailMat.emissiveIntensity = v.wreck ? 0 : 0.8;
+    return false;
+  }
+  fwd.set(Math.sin(v.heading), 0, Math.cos(v.heading));
+  right.set(Math.cos(v.heading), 0, -Math.sin(v.heading));
+  let vF = v.vel.dot(fwd);
+  let vR = v.vel.dot(right);
+  const speed = Math.abs(vF);
+  const hb = !!(inp && inp.hb);
+  // a damaged engine loses power; a dead one gives none
+  const eff = v.wreck || v.health <= 0 ? 0 : v.health < 50 ? 0.45 + (0.55 * v.health) / 50 : 1;
 
-      /* --- longitudinal forces (real-world ballpark: m/s²) --- */
-      let aF = 0;
-      if (v.racing) aF = raceLongitudinal(v, inp, vF, dt);
-      else if (!v.airborne) {
-        const throttle = inp && inp.f && eff > 0;
-        // nitro (garage upgrade): hold Shift for a burst of extra push and top speed
-        let boost = 0;
-        if (throttle && inp.nitro && v.mods.nitro && v.nitroFuel > 0.02) { boost = 1; v.nitroFuel = Math.max(0, v.nitroFuel - 0.2 * dt); }
-        else if (v.mods.nitro) v.nitroFuel = Math.min(1, v.nitroFuel + 0.06 * dt);
-        v.boosting = boost;
-        if (throttle) aF += sp.engine * eff * Math.max(0, 1 - vF / (sp.maxSpd * (1 + 0.35 * boost))) + boost * sp.engine * 0.9;
-        else if (inp) aF -= Math.sign(vF) * Math.min(1.1, Math.abs(vF) * 2);   // engine braking
-        if (inp && inp.b) {
-          if (vF > 0.5) aF -= sp.brake;
-          else if (eff > 0) aF -= 4.5 * Math.max(0, 1 + vF / 8);               // reverse up to ~8 m/s
-        }
-        if (hb) aF -= vF * 1.1;                     // handbrake scrubs speed
-        if (!inp) aF -= vF * 3.0;                   // nobody driving: brakes on
-        aF -= vF * 0.04;                            // rolling resistance
-        aF -= 0.0011 * vF * speed;                  // aero drag
-      }
-      vF += aF * dt;
-
-      /* --- steering / yaw (bicycle-ish, speed-scaled) --- */
-      const steerFactor = 1 / (1 + Math.pow(speed / (v.isBike ? 18 : 24), 1.6));   // bikes calm right down at speed
-      let steerAngle = v.steer * sp.steer * steerFactor;
-      let omega;
-      if (v.racing) {
-        const rl = raceLateral(v, inp, vF, vR, dt);
-        omega = rl.omega; vF = rl.vF; vR = rl.vR; steerAngle = rl.steerA;
-        v.heading += omega * dt;
-      } else {
-      omega = (vF / sp.wb) * Math.tan(steerAngle);
-      if (hb) omega *= 1.45;                        // kick the rear out
-      if (v.airborne) omega *= 0.15;
-      v.heading += omega * dt;
-
-      /* --- lateral grip (the drift model); rain costs grip --- */
-      const grip = v.airborne ? 0 : hb ? sp.hbGrip * (1 - 0.15 * wet) : sp.grip * (1 - 0.3 * wet);
-      vR *= Math.exp(-grip * dt);
-      }
-      fwd.set(Math.sin(v.heading), 0, Math.cos(v.heading));
-      right.set(Math.cos(v.heading), 0, -Math.sin(v.heading));
-      v.vel.copy(fwd).multiplyScalar(vF).addScaledVector(right, vR);
-
-      /* --- integrate --- */
-      const prevX = v.pos.x, prevZ = v.pos.z;
-      v.pos.addScaledVector(v.vel, dt);
-      v.vy -= G * dt;
-      v.pos.y += v.vy * dt;
-
-      /* --- ground / ramps / air --- */
-      let gH = v.racing ? raceGround(v) : groundHeightAt(v.pos.x, v.pos.z);
-      if (gH - v.pos.y > 1.1) {      // tall side/back of a ramp acts as a wall
-        v.pos.x = prevX; v.pos.z = prevZ;
-        v.vel.multiplyScalar(-0.25);
-        gH = groundHeightAt(v.pos.x, v.pos.z);
-      }
-      const wasAir = v.airborne;
-      const vyBefore = v.vy;
-      if (v.pos.y <= gH + 0.02) {
-        v.pos.y = gH;
-        v.vy = (gH - v.lastGH) / dt;                // terrain-follow -> launch off lips
-        if (v.racing) v.vy = wasAir ? Math.min(0, v.vy) : Math.min(v.vy, 1.5 + Math.hypot(v.vel.x, v.vel.z) * 0.28);   // only real ramps launch you; steps and landings never do
-        if (v.vy < -3) v.vy = -3;
-        v.airborne = false;
-        if (wasAir && vyBefore < -6) {
-          for (let i = 0; i < 10; i++)
-            spawnP(v.pos.x + rr(-1, 1), v.pos.y + 0.3, v.pos.z + rr(-1, 1),
-              rr(-3, 3), rr(1, 3), rr(-3, 3), rr(0.6, 1.1), 0.7, 0xb9a184);
-          if (vyBefore < -11) damageVehicle(v, (-vyBefore - 11) * 2, v.pos.x, v.pos.z);   // hard landing
-          if (v.isBike && vyBefore < -12) v.bail = true;
-        }
-      } else if (v.pos.y > gH + 0.15) v.airborne = true;
-      v.lastGH = gH;
-
-      /* --- boundary + colliders (three circles along the body) --- */
-      if (v.racing) raceBarrier(v);
-      else {
-      if (Math.abs(v.pos.x) > WALL) {
-        v.pos.x = THREE.MathUtils.clamp(v.pos.x, -WALL, WALL);
-        v.vel.x *= -0.35; v.vel.z *= 0.8;
-      }
-      if (Math.abs(v.pos.z) > WALL) {
-        v.pos.z = THREE.MathUtils.clamp(v.pos.z, -WALL, WALL);
-        v.vel.z *= -0.35; v.vel.x *= 0.8;
-      }
-      const R = v.halfW + 0.2, off = Math.max(0, v.halfL - R);
-      for (const o of off > 0.05 ? [0, off, -off] : [0]) {
-        _cp.set(v.pos.x + fwd.x * o, 0, v.pos.z + fwd.z * o);
-        for (const c of nearColliders(_cp.x, _cp.z, R + 1)) {
-          const hitV = circlePush(_cp, v.vel, c, R, 0.35);
-          if (hitV > 0) {
-            v.vel.multiplyScalar(0.86);
-            damageVehicle(v, crashDmg(hitV) * (v.kind === "police" ? 0.5 : 0.9), _cp.x - _cnx * R, _cp.z - _cnz * R);
-            if (v.isBike && hitV > 7) v.bail = true;
-            if (hitV > 7)
-              for (let i = 0; i < 6; i++)
-                spawnP(_cp.x, 0.6, _cp.z, rr(-4, 4), rr(1, 3), rr(-4, 4), rr(0.4, 0.7), 0.5, 0x9aa0aa);
-          }
-        }
-        v.pos.x = _cp.x - fwd.x * o;
-        v.pos.z = _cp.z - fwd.z * o;
-      }
-      }
-
-      /* --- drift FX --- */
-      const slip = Math.abs(vR);
-      const vlen = v.vel.length();
-      const drifting = !v.airborne && slip > 3.4 && vlen > 6;
-      const wx = v.halfW - 0.1, wz = -(v.halfL - 0.75);
-      if (drifting) {
-        v.skidAcc += vlen * dt;
-        v.smokeAcc += dt;
-        if (v.skidAcc > 0.55) {
-          v.skidAcc = 0;
-          const markYaw = Math.atan2(v.vel.x, v.vel.z);
-          for (const sx of [-wx, wx]) {
-            tmpV.copy(right).multiplyScalar(sx).addScaledVector(fwd, wz).add(v.pos);
-            dropSkid(tmpV.x, v.pos.y, tmpV.z, markYaw);
-          }
-        }
-        if (v.smokeAcc > 0.065) {
-          v.smokeAcc = 0;
-          tmpV.copy(right).multiplyScalar(Math.random() < 0.5 ? -wx : wx).addScaledVector(fwd, wz).add(v.pos);
-          spawnP(tmpV.x, v.pos.y + 0.25, tmpV.z,
-            v.vel.x * 0.25 + rr(-1, 1), rr(0.6, 1.4), v.vel.z * 0.25 + rr(-1, 1),
-            rr(0.4, 0.7) * Math.min(slip / 8, 1.3), rr(0.6, 0.9), 0xd8d9de, v === car ? 0.75 : 1);
-        }
-      }
-      if (v.boosting) {   // nitro flames out the back
-        tmpV.copy(fwd).multiplyScalar(-(v.halfL + 0.15)).add(v.pos);
-        for (const sx of v.isBike ? [0] : [-0.35, 0.35])
-          spawnP(tmpV.x + right.x * sx, v.pos.y + (v.isBike ? 0.45 : 0.35), tmpV.z + right.z * sx,
-            -fwd.x * 6 + v.vel.x * 0.6, rr(0, 0.4), -fwd.z * 6 + v.vel.z * 0.6,
-            rr(0.18, 0.32), 0.18, Math.random() < 0.5 ? 0x4aa8ff : 0xc8ecff);
-      }
-      if (inp && inp.f && eff > 0 && speed < 11 && !v.airborne) {   // exhaust puffs
-        v.exhaustAcc += dt;
-        if (v.exhaustAcc > 0.13) {
-          v.exhaustAcc = 0;
-          tmpV.copy(fwd).multiplyScalar(-(v.halfL + 0.05)).add(v.pos);
-          spawnP(tmpV.x + rr(-0.2, 0.2), v.pos.y + 0.35, tmpV.z,
-            -fwd.x * 1.5, 0.6, -fwd.z * 1.5, rr(0.2, 0.35), 0.55, 0x777c88);
-        }
-      }
-
-      /* --- presentation: body roll/pitch, wheels, brake lights --- */
-      v.group.position.copy(v.pos);
-      v.group.rotation.y = v.heading;
-      if (v.racing) racePose(v, dt);
-      if (v.raceSkinOn) raceSkinTick(v, dt, vF, steerAngle);
-      let rollT, pitchT = THREE.MathUtils.clamp(-aF * 0.012, -0.06, 0.075);
-      if (v.isBike) {
-        // bikes lean into the turn by lateral g; feet down when stopped; wheelie on a hard launch
-        if (!inp) rollT = v.fallen ? 1.45 : 0.17;
-        else rollT = speed < 1 ? 0 : THREE.MathUtils.clamp(-(omega * vF) * 0.075, -0.8, 0.8);
-        if (v.fallen && !inp) v.vel.multiplyScalar(Math.exp(-3 * dt));
-        const want = inp && inp.f && vF > 0.5 && vF < 11 && aF > 5 ? 0.42 : 0;
-        v.wheelie = (v.wheelie || 0) + (want - (v.wheelie || 0)) * Math.min(1, (want > (v.wheelie || 0) ? 2.5 : 4) * dt);
-        pitchT = -v.wheelie;
-      } else rollT = THREE.MathUtils.clamp(-vR * 0.028 - v.steer * speed * 0.0022, -0.11, 0.11) * (sp.mass > 1.2 ? 1.3 : 1);
-      v.roll += (rollT - v.roll) * Math.min(1, 8 * dt);
-      v.pitch += (pitchT - v.pitch) * Math.min(1, 8 * dt);
-      v.body.rotation.z = v.roll;
-      v.body.rotation.x = v.pitch;
-      if (v.isBike) v.body.position.y = Math.max(0, -v.pitch) * 0.68;   // wheelie pivots on the rear axle
-      v.wheelSpin += (vF / v.wr) * dt;
-      for (const w of v.wheels) {
-        w.t.rotation.x = v.wheelSpin;
-        w.h.rotation.x = v.wheelSpin;
-        if (w.front) w.g.rotation.y = steerAngle * 1.4;
-      }
-      v.tailMat.emissiveIntensity = v.wreck ? 0 : (inp && (inp.b || inp.hb)) || (!inp && vlen > 0.5) ? 3.2 : 0.8;
-      return drifting;
+  /* --- longitudinal forces (real-world ballpark: m/s²) --- */
+  let aF = 0;
+  if (v.racing) aF = raceLongitudinal(v, inp, vF, dt);
+  else if (!v.airborne) {
+    const throttle = inp && inp.f && eff > 0;
+    // nitro (garage upgrade): hold Shift for a burst of extra push and top speed
+    let boost = 0;
+    if (throttle && inp.nitro && v.mods.nitro && v.nitroFuel > 0.02) { boost = 1; v.nitroFuel = Math.max(0, v.nitroFuel - 0.2 * dt); }
+    else if (v.mods.nitro) v.nitroFuel = Math.min(1, v.nitroFuel + 0.06 * dt);
+    v.boosting = boost;
+    if (throttle) aF += sp.engine * eff * Math.max(0, 1 - vF / (sp.maxSpd * (1 + 0.35 * boost))) + boost * sp.engine * 0.9;
+    else if (inp) aF -= Math.sign(vF) * Math.min(1.1, Math.abs(vF) * 2);   // engine braking
+    if (inp && inp.b) {
+      if (vF > 0.5) aF -= sp.brake;
+      else if (eff > 0) aF -= 4.5 * Math.max(0, 1 + vF / 8);               // reverse up to ~8 m/s
     }
+    if (hb) aF -= vF * 1.1;                     // handbrake scrubs speed
+    if (!inp) aF -= vF * 3.0;                   // nobody driving: brakes on
+    aF -= vF * 0.04;                            // rolling resistance
+    aF -= 0.0011 * vF * speed;                  // aero drag
+  }
+  vF += aF * dt;
 
+  /* --- steering / yaw (bicycle-ish, speed-scaled) --- */
+  const steerFactor = 1 / (1 + Math.pow(speed / (v.isBike ? 18 : 24), 1.6));   // bikes calm right down at speed
+  let steerAngle = v.steer * sp.steer * steerFactor;
+  let omega;
+  if (v.racing) {
+    const rl = raceLateral(v, inp, vF, vR, dt);
+    omega = rl.omega; vF = rl.vF; vR = rl.vR; steerAngle = rl.steerA;
+    v.heading += omega * dt;
+  } else {
+  omega = (vF / sp.wb) * Math.tan(steerAngle);
+  if (hb) omega *= 1.45;                        // kick the rear out
+  if (v.airborne) omega *= 0.15;
+  v.heading += omega * dt;
+
+  /* --- lateral grip (the drift model); rain costs grip --- */
+  const grip = v.airborne ? 0 : hb ? sp.hbGrip * (1 - 0.15 * wet) : sp.grip * (1 - 0.3 * wet);
+  vR *= Math.exp(-grip * dt);
+  }
+  fwd.set(Math.sin(v.heading), 0, Math.cos(v.heading));
+  right.set(Math.cos(v.heading), 0, -Math.sin(v.heading));
+  v.vel.copy(fwd).multiplyScalar(vF).addScaledVector(right, vR);
+
+  /* --- integrate --- */
+  const prevX = v.pos.x, prevZ = v.pos.z;
+  v.pos.addScaledVector(v.vel, dt);
+  v.vy -= G * dt;
+  v.pos.y += v.vy * dt;
+
+  /* --- ground / ramps / air --- */
+  let gH = v.racing ? raceGround(v) : groundHeightAt(v.pos.x, v.pos.z);
+  if (gH - v.pos.y > 1.1) {      // tall side/back of a ramp acts as a wall
+    v.pos.x = prevX; v.pos.z = prevZ;
+    v.vel.multiplyScalar(-0.25);
+    gH = groundHeightAt(v.pos.x, v.pos.z);
+  }
+  const wasAir = v.airborne;
+  const vyBefore = v.vy;
+  if (v.pos.y <= gH + 0.02) {
+    v.pos.y = gH;
+    v.vy = (gH - v.lastGH) / dt;                // terrain-follow -> launch off lips
+    if (v.racing) v.vy = wasAir ? Math.min(0, v.vy) : Math.min(v.vy, 1.5 + Math.hypot(v.vel.x, v.vel.z) * 0.28);   // only real ramps launch you; steps and landings never do
+    if (v.vy < -3) v.vy = -3;
+    v.airborne = false;
+    if (wasAir && vyBefore < -6) {
+      for (let i = 0; i < 10; i++)
+        spawnP(v.pos.x + rr(-1, 1), v.pos.y + 0.3, v.pos.z + rr(-1, 1),
+          rr(-3, 3), rr(1, 3), rr(-3, 3), rr(0.6, 1.1), 0.7, 0xb9a184);
+      if (vyBefore < -11) damageVehicle(v, (-vyBefore - 11) * 2, v.pos.x, v.pos.z);   // hard landing
+      if (v.isBike && vyBefore < -12) v.bail = true;
+    }
+  } else if (v.pos.y > gH + 0.15) v.airborne = true;
+  v.lastGH = gH;
+
+  /* --- boundary + colliders (three circles along the body) --- */
+  if (v.racing) raceBarrier(v);
+  else {
+  if (Math.abs(v.pos.x) > WALL) {
+    v.pos.x = THREE.MathUtils.clamp(v.pos.x, -WALL, WALL);
+    v.vel.x *= -0.35; v.vel.z *= 0.8;
+  }
+  if (Math.abs(v.pos.z) > WALL) {
+    v.pos.z = THREE.MathUtils.clamp(v.pos.z, -WALL, WALL);
+    v.vel.z *= -0.35; v.vel.x *= 0.8;
+  }
+  const R = v.halfW + 0.2, off = Math.max(0, v.halfL - R);
+  for (const o of off > 0.05 ? [0, off, -off] : [0]) {
+    _cp.set(v.pos.x + fwd.x * o, 0, v.pos.z + fwd.z * o);
+    for (const c of nearColliders(_cp.x, _cp.z, R + 1)) {
+      const hitV = circlePush(_cp, v.vel, c, R, 0.35);
+      if (hitV > 0) {
+        v.vel.multiplyScalar(0.86);
+        damageVehicle(v, crashDmg(hitV) * (v.kind === "police" ? 0.5 : 0.9), _cp.x - _cnx * R, _cp.z - _cnz * R);
+        if (v.isBike && hitV > 7) v.bail = true;
+        if (hitV > 7)
+          for (let i = 0; i < 6; i++)
+            spawnP(_cp.x, 0.6, _cp.z, rr(-4, 4), rr(1, 3), rr(-4, 4), rr(0.4, 0.7), 0.5, 0x9aa0aa);
+      }
+    }
+    v.pos.x = _cp.x - fwd.x * o;
+    v.pos.z = _cp.z - fwd.z * o;
+  }
+  }
+
+  /* --- drift FX --- */
+  const slip = Math.abs(vR);
+  const vlen = v.vel.length();
+  const drifting = !v.airborne && slip > 3.4 && vlen > 6;
+  const wx = v.halfW - 0.1, wz = -(v.halfL - 0.75);
+  if (drifting) {
+    v.skidAcc += vlen * dt;
+    v.smokeAcc += dt;
+    if (v.skidAcc > 0.55) {
+      v.skidAcc = 0;
+      const markYaw = Math.atan2(v.vel.x, v.vel.z);
+      for (const sx of [-wx, wx]) {
+        tmpV.copy(right).multiplyScalar(sx).addScaledVector(fwd, wz).add(v.pos);
+        dropSkid(tmpV.x, v.pos.y, tmpV.z, markYaw);
+      }
+    }
+    if (v.smokeAcc > 0.065) {
+      v.smokeAcc = 0;
+      tmpV.copy(right).multiplyScalar(Math.random() < 0.5 ? -wx : wx).addScaledVector(fwd, wz).add(v.pos);
+      spawnP(tmpV.x, v.pos.y + 0.25, tmpV.z,
+        v.vel.x * 0.25 + rr(-1, 1), rr(0.6, 1.4), v.vel.z * 0.25 + rr(-1, 1),
+        rr(0.4, 0.7) * Math.min(slip / 8, 1.3), rr(0.6, 0.9), 0xd8d9de, v === car ? 0.75 : 1);
+    }
+  }
+  if (v.boosting) {   // nitro flames out the back
+    tmpV.copy(fwd).multiplyScalar(-(v.halfL + 0.15)).add(v.pos);
+    for (const sx of v.isBike ? [0] : [-0.35, 0.35])
+      spawnP(tmpV.x + right.x * sx, v.pos.y + (v.isBike ? 0.45 : 0.35), tmpV.z + right.z * sx,
+        -fwd.x * 6 + v.vel.x * 0.6, rr(0, 0.4), -fwd.z * 6 + v.vel.z * 0.6,
+        rr(0.18, 0.32), 0.18, Math.random() < 0.5 ? 0x4aa8ff : 0xc8ecff);
+  }
+  if (inp && inp.f && eff > 0 && speed < 11 && !v.airborne) {   // exhaust puffs
+    v.exhaustAcc += dt;
+    if (v.exhaustAcc > 0.13) {
+      v.exhaustAcc = 0;
+      tmpV.copy(fwd).multiplyScalar(-(v.halfL + 0.05)).add(v.pos);
+      spawnP(tmpV.x + rr(-0.2, 0.2), v.pos.y + 0.35, tmpV.z,
+        -fwd.x * 1.5, 0.6, -fwd.z * 1.5, rr(0.2, 0.35), 0.55, 0x777c88);
+    }
+  }
+
+  /* --- presentation: body roll/pitch, wheels, brake lights --- */
+  v.group.position.copy(v.pos);
+  v.group.rotation.y = v.heading;
+  if (v.racing) racePose(v, dt);
+  if (v.raceSkinOn) raceSkinTick(v, dt, vF, steerAngle);
+  let rollT, pitchT = THREE.MathUtils.clamp(-aF * 0.012, -0.06, 0.075);
+  if (v.isBike) {
+    // bikes lean into the turn by lateral g; feet down when stopped; wheelie on a hard launch
+    if (!inp) rollT = v.fallen ? 1.45 : 0.17;
+    else rollT = speed < 1 ? 0 : THREE.MathUtils.clamp(-(omega * vF) * 0.075, -0.8, 0.8);
+    if (v.fallen && !inp) v.vel.multiplyScalar(Math.exp(-3 * dt));
+    const want = inp && inp.f && vF > 0.5 && vF < 11 && aF > 5 ? 0.42 : 0;
+    v.wheelie = (v.wheelie || 0) + (want - (v.wheelie || 0)) * Math.min(1, (want > (v.wheelie || 0) ? 2.5 : 4) * dt);
+    pitchT = -v.wheelie;
+  } else rollT = THREE.MathUtils.clamp(-vR * 0.028 - v.steer * speed * 0.0022, -0.11, 0.11) * (sp.mass > 1.2 ? 1.3 : 1);
+  v.roll += (rollT - v.roll) * Math.min(1, 8 * dt);
+  v.pitch += (pitchT - v.pitch) * Math.min(1, 8 * dt);
+  v.body.rotation.z = v.roll;
+  v.body.rotation.x = v.pitch;
+  if (v.isBike) v.body.position.y = Math.max(0, -v.pitch) * 0.68;   // wheelie pivots on the rear axle
+  v.wheelSpin += (vF / v.wr) * dt;
+  for (const w of v.wheels) {
+    w.t.rotation.x = v.wheelSpin;
+    w.h.rotation.x = v.wheelSpin;
+    if (w.front) w.g.rotation.y = steerAngle * 1.4;
+  }
+  v.tailMat.emissiveIntensity = v.wreck ? 0 : (inp && (inp.b || inp.hb)) || (!inp && vlen > 0.5) ? 3.2 : 0.8;
+  return drifting;
+}
+
+export function init() {
+  /* ---------------- physics + presentation loop ---------------- */
+  fwd = new THREE.Vector3();
+  right = new THREE.Vector3();
+  tmpV = new THREE.Vector3();
+  tmpV2 = new THREE.Vector3();
+  _cp = new THREE.Vector3();
+  G = 22;
+  playerInp = { f: false, b: false, hb: false, steer: 0 };
+}
