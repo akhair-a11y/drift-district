@@ -20,11 +20,21 @@ import { raceCam, raceHint } from "./26-race-core.js";
 import { TO } from "./27-race-track.js";
 import { gaitAdvance, poseGait } from "./gait.js";
 import { GRIP, aimGunHand, gripPoint, protract, supportHand } from "./gun-hold.js";
+import { FRONT_SHIFT, GETUP, poseFlail, poseGetup } from "./falls.js";
+import { camShake, set_camShake } from "./10-damage-explosions.js";
 
 // stage 14.1: the player's gait (planted feet, leg IK), turn rate for on-the-spot shuffles, the landing dip
 const GAIT = { p: 0, k: 0, walkT: 0, ve: 0, prevH: 0, turn: 0 };
-const LAND = { t: 9, amt: 0 };
-export function landDip(impact) { LAND.amt = Math.min(0.17, Math.max(0.025, impact * 0.012)); LAND.t = 0; }
+const LAND = { t: 9, amt: 0, heavy: 0 };
+// stage 14.4 landing tiers: a hop barely bends the knees; a drop of a few metres (5.5+ m/s) is a heavy landing:
+// a deeper crouch, arms out for balance, a short shake and half a second of slower feet. Harder ones knock you down (16).
+export function landDip(impact) {
+  LAND.heavy = Math.min(1, Math.max(0, (impact - 5.5) / 5.5));
+  LAND.amt = Math.min(0.17 + 0.09 * LAND.heavy, Math.max(0.025, impact * 0.012 + 0.06 * LAND.heavy)); LAND.t = 0;
+  if (LAND.heavy > 0) set_camShake(Math.max(camShake, 0.04 + 0.08 * LAND.heavy));
+}
+export const landState = LAND;
+const landLag = () => (LAND.heavy > 0 && LAND.t < 0.55 ? 1 - 0.6 * LAND.heavy * (1 - LAND.t / 0.55) : 1);
 export const gaitState = GAIT;
 const HOLD = { aim: 0, carry: 0, rel: 0 }, _rp = new THREE.Vector3(), _ra = new THREE.Vector3(), _rb = new THREE.Vector3(), _gp = new THREE.Vector3(), _qId = new THREE.Quaternion();
 export const holdState = HOLD;
@@ -52,11 +62,26 @@ export function stepPeople(dt, now) {
       const fr = Math.hypot(player.dvel.x, player.dvel.z) > 6 ? 2.2 : 6;   // fast: you roll and slide a long way
       player.dvel.x *= Math.exp(-fr * dt); player.dvel.z *= Math.exp(-fr * dt);
     }
-    const lying = player.down > 0.8 && player.down < 2.6;
-    player.tilt += ((lying ? -(player.lieSign || 1) * Math.PI / 2 : 0) - player.tilt) * Math.min(1, (lying ? 10 : 5) * dt);
+    if (player.down >= GETUP) {
+      // falling and lying there (the rig tilts flat; poseFlail throws the arms about on the way down)
+      player.getup = null;
+      const lying = player.down < 2.6;
+      player.tilt += ((lying ? -(player.lieSign || 1) * Math.PI / 2 : 0) - player.tilt) * Math.min(1, 10 * dt);
+    } else {
+      // stage 14.4: getting up for real (falls.js): sit up / push up, tuck the feet in, stand. The rig stands upright
+      // from here and the body is laid out over the feet, starting from exactly where lying left it.
+      if (player.getup == null) player.getupBack = (player.lieSign || 1) === 1;
+      player.getup = 1 - player.down / GETUP;
+      player.tilt = 0;
+      player.dvel.x *= Math.exp(-14 * dt); player.dvel.z *= Math.exp(-14 * dt);
+    }
     player.animSpeed = 0; player.vel.set(0, 0, 0);
     pushWorld(player, 0.35);
-    if (player.down <= 0) { player.down = 0; player.tilt = 0; player.lieSign = 1; }
+    if (player.down <= 0) {
+      // a front get-up ends with the feet where the knees were
+      if (player.getup != null && !player.getupBack) { player.pos.x += Math.sin(player.heading) * FRONT_SHIFT; player.pos.z += Math.cos(player.heading) * FRONT_SHIFT; pushWorld(player, 0.35); }
+      player.down = 0; player.tilt = 0; player.lieSign = 1; player.getup = null;
+    }
   } else if (session.mode === "foot" && stepHold(dt)) {
     // scripted ring move (climbing through the ropes)
   } else if (session.mode === "foot" && riding) {
@@ -85,7 +110,7 @@ export function stepPeople(dt, now) {
       const cy = Math.cos(cyaw), sy = Math.sin(cyaw);
       // SHIFT sprints (stamina permitting); not while aiming, blocking or mid-punch
       pl.sprint = keys.nitro && pl.stam > 0.02 && !pl.block && !pl.atk && pl.aimT <= 0 && !(pl.stamOut > 0);
-      const base = pl.sprint ? (godOn() ? 13.05 : 8.7) : 5.3;
+      const base = (pl.sprint ? (godOn() ? 13.05 : 8.7) : 5.3) * landLag();
       cV.set(sy * iz - cy * ix, 0, cy * iz + sy * ix).normalize().multiplyScalar(base * (pl.block ? 0.35 : pl.atk ? 0.3 : pl.guardT > 0 && curW().melee && !pl.sprint ? 0.75 : 1));
     } else pl.sprint = false;
     // quick to start, quicker to stop, a hard brake when you turn back, a softer build into a sprint
@@ -170,6 +195,7 @@ export function stepPeople(dt, now) {
     }
   // pose every character: world sync + walk cycle / seated blend
   for (const ch of chars) {
+    if (ch === player) ch.rig.hips.position.z = 0;   // only the get-up moves the hips off the feet line
     if (!ch.attached) {
       ch.rig.g.position.copy(ch.pos);
       if (ch.tilt) ch.rig.g.position.y += 0.13 * Math.min(1, Math.abs(ch.tilt) / 1.5);
@@ -184,11 +210,13 @@ export function stepPeople(dt, now) {
     const rec = pose ? 0 : ch.seatRec || 0;
     const pLeg = (pose ? pose.leg : ch.seatLeg ?? 1.5) - rec, pa = (pose ? pose.arm : 0.7) - rec, ph = pose ? pose.hipY : 0.42, pn = pose ? pose.lean : -rec;
     const sprawl = ch.tilt ? Math.abs(ch.tilt) / 1.57 : 0;
+    const prone = ch === player && session.mode === "foot" && player.down > 0 && ch.tilt > 0;   // face down: arms flat past the head, not into the road
+    const sprArm = prone ? 3.05 : 2.4, sprEl = prone ? 0.1 : 0.52;
     ch.rig.legL.rotation.x = sw * amp - pLeg * ch.seat;
     ch.rig.legR.rotation.x = -sw * amp - pLeg * ch.seat;
-    ch.rig.armL.rotation.x = -sw * amp * 0.75 - pa * ch.seat - sprawl * 2.4;
+    ch.rig.armL.rotation.x = -sw * amp * 0.75 - pa * ch.seat - sprawl * sprArm;
     ch.rig.armR.rotation.x =
-      sw * amp * 0.75 - pa * ch.seat - 1.15 * ch.reach - sprawl * 2.4; // reaching for the handle
+      sw * amp * 0.75 - pa * ch.seat - 1.15 * ch.reach - sprawl * sprArm; // reaching for the handle
     bendKnees(ch.rig, ch.walkT, amp, ch.attached || ch.seat > 0.01 || !!ch.tilt || (ch === player && !!(player.air || player.tumble)));
     ch.rig.hips.rotation.x = ch.lean + pn * ch.seat;      // bend through the frame
     ch.rig.headG.rotation.x = ch.lean * 0.7 + rec * 0.7 * ch.seat;   // duck the head; eyes forward when reclined
@@ -196,7 +224,7 @@ export function stepPeople(dt, now) {
       THREE.MathUtils.lerp(0.94, ph, ch.seat) +
       Math.abs(Math.cos(ch.walkT)) * 0.05 * amp;
     // elbows: a natural bend while walking, more when running, hands on the wheel when seated
-    const ebase = -0.22 - (ch.animSpeed > 4.5 ? 0.75 : 0) - 0.5 * ch.seat - sprawl * 0.3;
+    const ebase = -0.22 - (ch.animSpeed > 4.5 ? 0.75 : 0) - 0.5 * ch.seat - sprawl * (sprEl - 0.22);
     ch.rig.foreL.rotation.set(ebase, 0, 0); ch.rig.foreR.rotation.set(ebase, 0, 0);
     ch.rig.armL.rotation.y = 0; ch.rig.armR.rotation.y = 0;
     ch.rig.armL.rotation.z = 0.05; ch.rig.armR.rotation.z = -0.05;
@@ -220,13 +248,26 @@ export function stepPeople(dt, now) {
       ch.rig.hips.position.y = poseGait(ch.rig, GAIT, g, v > 0.05 ? lx : 0, v > 0.05 ? lz : 1, v, dip);
       gaitOn = true;
     } else GAIT.prevH = player.heading;
-    if (ch === player && !ch.attached && !ch.tilt && !player.air) { posePlayer(ch); idleLife(ch); }
+    const getting = ch === player && session.mode === "foot" && player.down > 0 && player.getup != null;
+    if (ch === player && !ch.attached && !ch.tilt && !player.air && !getting) { posePlayer(ch); idleLife(ch); landBrace(ch); }
     if (gaitOn) {   // leaning the upper body (sprint, guard, aiming) mustn't drag the planted feet with it
       ch.rig.legL.rotation.x -= ch.rig.hips.rotation.x; ch.rig.legR.rotation.x -= ch.rig.hips.rotation.x;
     }
     if (ch === player && player.air) poseAir(ch);
     if (ch === player && player.tumble) poseTumble(ch);
+    if (getting) poseGetup(ch.rig, player.getup, player.getupBack);
+    else if (ch === player && session.mode === "foot" && player.down > GETUP && !player.tumble && player.downDur) {
+      const k = (player.downDur - player.down) / 0.55;   // knocked off your feet: arms fly, knees give, then sprawl
+      if (k < 1) poseFlail(ch.rig, k, simNow, 1 - Math.min(1, Math.abs(ch.tilt) / 1.5));   // gone once you hit the ground
+    }
     if (ch === player) blendPose(ch, dt);
+  }
+  // a heavy landing: arms out for balance, chest over the knees, then back up (legs are kept planted by the gait fix)
+  function landBrace(ch) {
+    if (!(LAND.heavy > 0) || LAND.t > 0.5 || pl.aimT > 0) return;
+    const r = ch.rig, e = LAND.heavy * Math.sin(Math.PI * Math.min(1, LAND.t / 0.5));
+    r.hips.rotation.x += 0.32 * e; r.headG.rotation.x -= 0.2 * e;
+    if (!curW().melee || !(pl.atk || pl.block)) { r.armL.rotation.x -= 0.5 * e; r.armR.rotation.x -= 0.5 * e; r.armL.rotation.z -= 0.55 * e; r.armR.rotation.z += 0.55 * e; }
   }
   // standing still: slow breathing, the weight shifting from foot to foot, a glance around now and then
   function idleLife(ch) {

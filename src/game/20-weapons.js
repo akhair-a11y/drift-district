@@ -191,6 +191,7 @@ export function updateCombat(dt) {
   pl.reloadWas = reloading;
   pl.flash *= Math.exp(-2.2 * dt);
   pl.react = Math.max(0, pl.react - dt);
+  if (pl.staggerT > 0) pl.staggerT -= dt;
   pl.dodgeT = Math.max(0, pl.dodgeT - dt); pl.dodgeCD -= dt;
   // stamina: sprinting drains it, a moment's rest refills it; empty = a short breather before you can sprint again
   if (pl.sprint && player.animSpeed > 3) { pl.stam = Math.max(0, pl.stam - dt / 7); pl.stamT = 0.9; if (pl.stam <= 0) pl.stamOut = 1.6; }

@@ -18,12 +18,34 @@ import { makeChute, paintChute, pickScheme } from "./chute-model.js";
 export let myChute, chuteFold;
 
 /* ---------------- player knockdown + bike bail-offs ---------------- */
+// stage 14.4: hit by a vehicle, three ways. A fast one (11+ m/s) throws you and you roll along the road; a slower one
+// knocks you off your feet (arms flying, then flat on your back); a nudge under 5 m/s just staggers you aside.
+export function hitByVehicle(vx, vz, spd) {
+  if (session.mode !== "foot" || player.down > 0 || overlayT > 0) return;
+  if (spd >= 11) {
+    playerHurt((spd - 3) * 2.2, player.pos.x - vx, player.pos.z - vz);
+    const u = Math.hypot(vx, vz) || 1;
+    startTumble(vx * 0.75, 2.5 + spd * 0.12, vz * 0.75, vx / u, vz / u, null, player.heading);
+    player.downDur = 0;
+    for (let i = 0; i < 5; i++)
+      spawnP(player.pos.x + rr2(-0.4, 0.4), 0.2, player.pos.z + rr2(-0.4, 0.4), rr2(-1.5, 1.5), rr2(0.3, 1), rr2(-1.5, 1.5), rr2(0.12, 0.26), 0.5, 0xb9a184);
+  } else if (spd >= 5) knockPlayer(vx, vz, spd);
+  else if (spd >= 1.5) staggerPlayer(vx, vz, spd);
+}
+// a shove: the body takes it (a flinch, a step) without going down
+export function staggerPlayer(vx, vz, spd) {
+  if ((pl.staggerT || 0) > 0) return;
+  pl.staggerT = 0.6;
+  pl.react = Math.max(pl.react, 0.36); pl.reactKind = "body"; pl.reactAmp = Math.min(1, 0.45 + spd * 0.12);
+  pl.reactSide = Math.random() < 0.5 ? 1 : -1;
+  pl.kbx += vx * 0.45; pl.kbz += vz * 0.45;
+}
 export function knockPlayer(vx, vz, spd, dur = 2.4, hurt) {
   if (session.mode !== "foot" || player.down > 0 || overlayT > 0) return;
   playerHurt(hurt != null ? hurt : Math.max(0, spd - 3) * 2.2, player.pos.x - vx, player.pos.z - vz);
-  player.down = dur; player.lieSign = 1; player.tumble = null;
+  player.down = dur; player.downDur = dur; player.getup = null; player.lieSign = 1; player.tumble = null;
   player.dvel.set(vx * 0.6, 2 + spd * 0.1, vz * 0.6);
-  player.heading = Math.atan2(-vx, -vz);
+  if (Math.hypot(vx, vz) > 0.5) player.heading = Math.atan2(-vx, -vz);   // you go over backwards, away from the hit
   for (let i = 0; i < 4; i++)
     spawnP(player.pos.x + rr2(-0.4, 0.4), 0.15, player.pos.z + rr2(-0.4, 0.4), rr2(-1.2, 1.2), rr2(0.2, 0.8), rr2(-1.2, 1.2), rr2(0.12, 0.24), 0.5, 0xb9a184);
 }
@@ -143,7 +165,10 @@ export function updateAir(dt) {
       if (hs > 4) {        // moving across the ground too: you hit and roll
         playerHurt(hurt, player.pos.x - a.vx, player.pos.z - a.vz);
         startTumble(a.vx * 0.8, Math.min(4, impact * 0.08), a.vz * 0.8, Math.cos(player.heading), -Math.sin(player.heading), null, player.heading, true);
-      } else knockPlayer(a.vx, a.vz, impact * 1.05, 2.2, hurt);
+      } else {             // straight down: the legs fold and you crumple forward onto your front
+        knockPlayer(a.vx, a.vz, impact * 1.05, 2.2, hurt);
+        player.lieSign = -1; player.dvel.set(a.vx * 0.3, 0, a.vz * 0.3);
+      }
     }
   }
 }
@@ -341,6 +366,7 @@ function endTumble(faceUp) {
   player.tilt = faceUp ? -Math.PI / 2 : Math.PI / 2;
   player.heading = faceUp ? Math.atan2(-ax, -az) : Math.atan2(ax, az);
   player.down = 1.35;                     // lie still a moment, then get up
+  player.downDur = 0; player.getup = null;
   player.dvel.set(0, 0, 0);
   player.tumble = null;
 }

@@ -9,7 +9,7 @@ import { returnToTraffic } from "./09-carjack.js";
 import { updateRockets } from "./10-damage-explosions.js";
 import { updateLaw } from "./14-law-loop.js";
 import { updateServices } from "./15-services.js";
-import { bailOff, knockPlayer, updateChute, updateHelipads } from "./16-onfoot-falls.js";
+import { bailOff, hitByVehicle, staggerPlayer, updateChute, updateHelipads } from "./16-onfoot-falls.js";
 import { updateGarage } from "./17-garage-style.js";
 import { hw } from "./18-combat-core.js";
 import { updateCombat } from "./20-weapons.js";
@@ -49,9 +49,9 @@ export function stepWorld(dt, now) {
   // get hit by anything moving fast while on foot and you go down
   if (session.mode === "foot" && player.down <= 0 && !riding)
     for (const v of vehicles) {
-      if (v.vel.length() < 5 || Math.abs(v.pos.y - player.pos.y) > 1.5 || player.pos.y > v.pos.y + (v.isHeli || v.isBike ? 9 : vehTop(v)) - 0.45) continue;
+      if (v.vel.length() < 1.5 || Math.abs(v.pos.y - player.pos.y) > 1.5 || player.pos.y > v.pos.y + (v.isHeli || v.isBike ? 9 : vehTop(v)) - 0.45) continue;
       if (boxDist(player.pos.x, player.pos.z, v.pos.x, v.pos.z, v.heading, v.halfW, v.halfL) < 0.35)
-        knockPlayer(v.vel.x, v.vel.z, v.vel.length());
+        hitByVehicle(v.vel.x, v.vel.z, v.vel.length());
     }
   if (session.mode === "foot" && !riding)      // traffic shoves the player out of its way
     for (const t of traffic) {
@@ -63,7 +63,8 @@ export function stepWorld(dt, now) {
       let lx = dx * c - dz * s, lz = dx * s + dz * c;
       const hw = t.type.body[0] / 2 + 0.35, hl = t.type.body[2] / 2 + 0.35;
       if (Math.abs(lx) < hw && Math.abs(lz) < hl) {
-        if (t.speed > 5) { knockPlayer(t.vel.x, t.vel.z, t.speed); if (isGuest()) netEvent("stun", { i: t.idx }); else t.stunT = 3.5; }
+        if (t.speed > 1.5 && t.speed <= 5) staggerPlayer(t.vel.x, t.vel.z, t.speed);
+        if (t.speed > 5) { hitByVehicle(t.vel.x, t.vel.z, t.speed); if (isGuest()) netEvent("stun", { i: t.idx }); else t.stunT = 3.5; }
         if (hw - Math.abs(lx) < hl - Math.abs(lz)) lx = Math.sign(lx || 1) * hw;
         else lz = Math.sign(lz || 1) * hl;
         player.pos.x = t.pos.x + lx * c + lz * s;
