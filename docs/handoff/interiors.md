@@ -7,8 +7,8 @@ on its own.
 | Part | Room | State |
 | --- | --- | --- |
 | 1 | Ayan Autos | live (restore point before it: `38d8575`) |
-| 2 | Race HQ | done, merging (branch `interiors-2-race`) |
-| 3 | FEEL BLONDE | built and previewed on branch `interiors-3-blonde`, merges after part 2 |
+| 2 | Race HQ | live (restore point before it: `93dc434`) |
+| 3 | FEEL BLONDE | done, merging (branch `interiors-3-blonde`) |
 
 ## How it's built
 - `src/game/interior-kit.js`: room builder. Pieces (boxes, cylinders, planes, tori) are merged into one mesh per
@@ -43,6 +43,16 @@ monitors. Along the walls: tyre stacks on trolleys with compound stripes, tool c
 front wing, a sim rig, a trophy cabinet, helmets, a lounge and a drinks fridge. About 28 draw calls, 24k triangles.
 The pit-box numbers follow `raceSpot()` in `interiors.js`, which copies the formula in `28-race-flow.js`
 (`raceReturn`); change both together.
+
+## FEEL BLONDE (part 3)
+White marble floor with soft veins and tile joints, a pale pink disc with gold rings round the changing spot and a
+blush runner from the door. Fluted white lower walls with blush plaster above, gold trims and a lilac cove light.
+Two halo pendants and a big gold and pink halo over the changing spot. The back wall has a neon arch sign
+("FEEL BLONDE / HAIR · STYLE · LOOKS"). Two styling stations (round mirror with a ring light, vanity shelf, salon
+chair), the two clothes rails restyled with coloured garments on hangers and lit shelves above (wig heads on the
+west side, folded stacks on the east), two dressed mannequins on lit plinths, a reception podium, a pouf and
+plants. About 21 draw calls, 31k triangles. The rails' colliders now come from `buildBlondeInterior` (they used to
+be in `17-garage-style.js`); the rail positions are still worked out in `17-garage-style.js` and passed in.
 
 ## Testing without a GPU
 The cloud browser can't draw the game. For a look at a room, a scratch renderer was used outside the repo:
