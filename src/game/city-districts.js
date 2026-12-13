@@ -5,6 +5,7 @@
 //  The Docks: warehouses with loading docks, container yards, trailers.
 // A block (34 m) is cut into 1, 2 or 4 lots inside a 3 m border, so the sidewalk loop stays clear.
 import { frame, noFrame, setChunkAt } from "./city-kit.js";
+import { addTree } from "./01-city-layout.js";
 import * as D from "./city-designs.js";
 
 const INSET = 3, INNER = 34 - 2 * INSET;   // 28 m of buildable block
@@ -33,10 +34,41 @@ function lots(kind) {
 }
 const SHOP_ID = () => D.SIGN_ID_OF(pick(SHOPS));
 
-export function fillBlock(zone, cx, cz, buildings) {
+// landmark blocks ("bi,bj"): a whole-block design (frame at the block centre, r = which street its front faces),
+// or fixed lots; label = name on the full map
+export const LANDMARKS = {
+  "7,6": { label: "CENTRAL PLAZA", r: 0, build: () => D.plaza(addTree) },
+  "6,7": { label: "HOTEL ALTAIR", lots: () => [[0, 7.5, INNER, 13.5, 0, (lot) => D.hotel(lot, { h: 58 })], [0, -7.5, INNER, 13.5, 2, (lot) => D.bank(lot)]] },
+  "5,8": { lots: () => [[7.5, 0, INNER, 13.5, 1, (lot) => D.parkingGarage(lot, { levels: 5 })], [-7.5, 0, INNER, 13.5, 3, (lot) => D.apartment(lot, { floors: 9, shop: D.SIGN_ID_OF("CAFE NINE") })]] },
+  "8,6": { label: "CONSTRUCTION SITE", r: 1, build: () => D.construction() },
+  "4,7": { label: "SUNDOWN MALL", r: 2, build: () => D.mall() },
+  "5,4": { label: "AUTO MALL", r: 1, build: () => D.dealership() },
+  "9,5": { label: "GAS", r: 0, build: () => D.gasStation() },
+  "8,9": { label: "COURTS", r: 3, build: () => D.courtsPark(addTree) },
+  "1,12": { label: "MANSION", r: 1, build: () => D.mansion(addTree) },
+  "12,1": { label: "FREIGHT YARD", r: 0, build: () => D.freightYard(CONTAINERS) },
+};
+
+// paths, benches and lamps on an existing park block (the pond and trees come from 02-city-build.js)
+export function parkBlock(cx, cz, buildings) {
+  D.designCtx(crnd, "park", buildings);
+  setChunkAt(cx, cz);
+  frame(cx, cz, 0);
+  D.parkPaths();
+  noFrame();
+}
+
+export function fillBlock(zone, cx, cz, buildings, key = "") {
   D.designCtx(crnd, zone, buildings);
   setChunkAt(cx, cz);
   const place = (L, fn) => { frame(cx + L[0], cz + L[1], L[4]); fn({ w: L[2], d: L[3] }); };
+  const lm = LANDMARKS[key];
+  if (lm) {
+    if (lm.build) { frame(cx, cz, lm.r); lm.build(); }
+    else for (const L of lm.lots()) { frame(cx + L[0], cz + L[1], L[4]); L[5]({ w: L[2], d: L[3] }); }
+    noFrame();
+    return;
+  }
   if (zone === "downtown") {
     const u = crnd();
     if (u < 0.25) place(lots(1)[0], (lot) => (crnd() < 0.5 ? D.glassTower(lot, { h: rr(75, 118) }) : D.officeTower(lot, { h: rr(70, 115), sign: crnd() < 0.4 ? D.SIGN_ID_OF("MERIDIAN OFFICES") : null })));

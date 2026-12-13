@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { rnd, rr, scene } from "./00-scene.js";
 import { kitInit, kitFinish } from "./city-kit.js";
-import { fillBlock, resetCityRng } from "./city-districts.js";
+import { fillBlock, parkBlock, resetCityRng } from "./city-districts.js";
 import { BLOCK, HALF, N, _wc, _wm, addBox, addBuilding, addCollider, addTree, bMesh, bcen, ghostBlock, buildings, bx0, canopyMesh, lastCollider, nB, nRoof, nTree, nearColliders, nearCross, roadPos, roofMesh, set_nRoof, special, trunkMesh, unitBox, zoneOf } from "./01-city-layout.js";
 
 // state owned by this file
@@ -106,7 +106,7 @@ export function init() {
             fn(x0 + qx * 17 + 8.5 + rr(-0.5, 0.5), z0 + qz * 17 + 8.5 + rr(-0.5, 0.5));
       };
       if (zone === "downtown" || zone === "midtown" || zone === "suburb" || zone === "industrial") {
-        fillBlock(zone, cx, cz, buildings);   // city-districts.js: lots + building designs
+        fillBlock(zone, cx, cz, buildings, bi + "," + bj);   // city-districts.js: lots, building designs, landmarks
         if (zone === "suburb") {   // street trees on the mid-edges
           addTree(x0 + 17, z0 + 0.8); addTree(x0 + 17, z0 + BLOCK - 0.8);
           addTree(x0 + 0.8, z0 + 17); addTree(x0 + BLOCK - 0.8, z0 + 17);
@@ -134,6 +134,7 @@ export function init() {
           if (Math.hypot(x - pond.position.x, z - pond.position.z) < 8) continue;
           addTree(x, z, rr(0.9, 1.4));
         }
+        parkBlock(cx, cz, buildings);   // loop path, benches, lamps (city-districts.js)
       } else if (zone === "donut") {
         plazaRing(cx, cz);
         addRamp(cx, cz - 16, 0, 7, 3, 11);

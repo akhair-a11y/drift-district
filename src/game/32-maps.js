@@ -16,6 +16,7 @@ import { RACE, race, rtNow } from "./26-race-core.js";
 import { TO, TRK } from "./27-race-track.js";
 import { onTrack } from "./28-race-flow.js";
 import { clearWaypoint, drawWaypointBig, hitsWaypoint, setWaypoint } from "./waypoint.js";
+import { LANDMARKS } from "./city-districts.js";
 
 // state owned by this file
 export let MS, mmBg, mmZoom, zoneName, zoneHideAt, zoneCheck, hintBinds, lastShiftT;
@@ -91,6 +92,7 @@ export function drawBigMap() {
   label("FEEL BLONDE", STYLE.x, STYLE.z, "#e7a8ff", 14);
   label("HELIPADS", HELIPADS[0].x, (HELIPADS[0].z + HELIPADS[1].z) / 2, "#ffd38a", 18);
   for (const pad of HELIPADS.slice(2)) { dot(pad.x, pad.z, 6, "#ffd38a", "#191430"); label("HELIPORT", pad.x, pad.z, "#ffd38a", 14); }
+  for (const k in LANDMARKS) { const lm = LANDMARKS[k]; if (!lm.label) continue; const [i, j] = k.split(",").map(Number); label(lm.label, bcen(i), bcen(j), "#d8e6c8", 4); }   // city landmarks (city-districts.js)
   for (const pk of pickups) if (pk.g.visible) dot(pk.pos.x, pk.pos.z, 3, hexCss(pk.col));
   for (const v of vehicles) {
     if (v === car && session.mode === "drive") continue;

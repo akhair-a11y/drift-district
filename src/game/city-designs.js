@@ -441,7 +441,7 @@ export function bank(lot, o = {}) {
 }
 
 /* ---------------- landmarks (whole block, frame at the block centre, front = +z) ---------------- */
-const B = 34;
+const B = 34, LS = B / 2 - 2.4;   // landmark structures stay 2.4 m inside the block (sidewalk loop outside)
 // central plaza: paving, a two-tier fountain, planters with trees, benches, a kiosk
 export function plaza(addTree) {
   const S = B / 2 - 0.2;
@@ -469,7 +469,7 @@ export function plaza(addTree) {
 
 // car dealership: glass showroom, display cars on a forecourt, pennant poles
 export function dealership() {
-  const S = B / 2 - 0.4;
+  const S = LS;
   flat("ground", -S, -S, S, S, 0.035, 0x4a4c52);
   const z0 = -S + 0.5, z1 = -1;
   glassBox(-12, 0, z1 - 0.15, 12, 6.2, z1, 0x2a3c50);
@@ -482,15 +482,15 @@ export function dealership() {
   for (let k = 0; k < 4; k++) lotCar(-8.5 + k * 5.6, -6, false, pick([0xc8161c, 0xd8d8d4, 0x1c2a5a, 0xf2c12e, 0x2c8a5a, 0x1c1d22]), "trim");
   // forecourt: rows of cars under bunting
   const cols = [0xc8161c, 0xd8d8d4, 0x1c2a5a, 0xf2c12e, 0x2c8a5a, 0x1c1d22, 0x8a8f96, 0xd8641e];
-  for (let r = 0; r < 2; r++) for (let k = 0; k < 6; k++) lotCar(-12.5 + k * 5, 4.5 + r * 6.5, false, cols[(k + r * 3) % cols.length]);
-  for (let k = 0; k < 4; k++) { const x = -15 + k * 10; cyl("dmetal", x, 0, S - 0.8, 0.08, 6, 0xd8dce2, 6); box("dsign", x - 0.02, 3.8, S - 0.8, x + 0.02, 5.9, S + 0.2, pick([0xc8161c, 0x2a7bd4, 0xf2c12e]), { top: false }); }
-  for (const s of [-1, 1]) { cyl("metal", s * 15.5, 0, -S + 3, 0.35, 9, 0xb8bcc2, 8); box("metal", s * 15.5 - 1.8, 7, -S + 2.6, s * 15.5 + 1.8, 9.6, -S + 3.4, 0x0f2a3a); sign("sign", SIGN_ID["AUTO MALL"], s * 15.5, 7.6, -S + 3.42, 3.4, 1.4); }
+  for (let r = 0; r < 2; r++) for (let k = 0; k < 5; k++) lotCar(-10 + k * 5, 5 + r * 6, false, cols[(k + r * 3) % cols.length]);
+  for (let k = 0; k < 4; k++) { const x = -12 + k * 8; cyl("dmetal", x, 0, S - 0.6, 0.08, 6, 0xd8dce2, 6); box("dsign", x - 0.02, 3.8, S - 0.6, x + 0.02, 5.9, S + 0.3, pick([0xc8161c, 0x2a7bd4, 0xf2c12e]), { top: false }); }
+  for (const s of [-1, 1]) { cyl("metal", s * 13.6, 0, 1.5, 0.35, 9, 0xb8bcc2, 8); box("metal", s * 13.6 - 1.8, 7, 1.1, s * 13.6 + 1.8, 9.6, 1.9, 0x0f2a3a); sign("sign", SIGN_ID["AUTO MALL"], s * 13.6, 7.6, 1.92, 3.4, 1.4); }
 }
 // shopping centre: two-storey box, glass atrium, big sign, parking lot with bays
 export function mall() {
-  const S = B / 2 - 0.4;
+  const S = LS;
   flat("ground", -S, -S, S, S, 0.035, 0x46484e);
-  const z0 = -S + 0.3, z1 = 0.5, H = 10;
+  const z0 = -S + 0.3, z1 = -1.5, H = 10;
   box("shop", -S + 0.3, 0, z0, S - 0.3, H, z1, 0xd8ccbc, { vo: 1, top: "trim", topCol: 0x8a8a88 });
   solid(-S + 0.3, z0, S - 0.3, z1, H);
   glassBox(-5, 0, z1, 5, H + 3, z1 + 2.5, 0x324660);
@@ -502,13 +502,13 @@ export function mall() {
   glassBox(-S + 1, 0.2, z1 - 0.02, -6, 3.5, z1 + 0.02, 0x3a4a5a); glassBox(6, 0.2, z1 - 0.02, S - 1, 3.5, z1 + 0.02, 0x3a4a5a);
   roofStuff(-S + 0.5, z0, S - 0.5, z1, H, 4);
   // parking: two rows of bays, some cars, cart corral
-  for (const z of [7.5, 13.5]) { parkingBays(-S + 1.5, z + 2.6, 12, 2.6, 5.2, 1); }
-  for (let k = 0; k < 24; k++) if (R() < 0.5) lotCar(-S + 2.8 + (k % 12) * 2.6, k < 12 ? 7.8 : 13.8, false, pick([0x7c8896, 0x54606e, 0x8c6a5a, 0x9aa0a8, 0xd8d8d4, 0x1c1d22, 0x8a2a2a]));
-  box("dmetal", 4, 0, 10.6, 8, 1.0, 10.8, 0x8a8f96);
+  for (const z of [4, 10]) { parkingBays(-S + 1.5, z + 2.6, 10, 2.6, 5.2, 1); }
+  for (let k = 0; k < 20; k++) if (R() < 0.5) lotCar(-S + 2.8 + (k % 10) * 2.6, k < 10 ? 4.3 : 10.3, false, pick([0x7c8896, 0x54606e, 0x8c6a5a, 0x9aa0a8, 0xd8d8d4, 0x1c1d22, 0x8a2a2a]));
+  box("dmetal", S - 1.4, 0, 3, S - 1.2, 1.0, 7, 0x8a8f96);
 }
 // gas station: canopy over pumps, kiosk, tall price sign
 export function gasStation() {
-  const S = B / 2 - 0.4;
+  const S = LS;
   flat("ground", -S, -S, S, S, 0.035, 0x55575c);
   // canopy
   box("trim", -9, 5.2, -1, 9, 6.2, 9, 0xe8e6e2);
@@ -525,16 +525,16 @@ export function gasStation() {
   shopFront(-8, 8, -6, 4.4, { sign: SIGN_ID["FUEL  24H"], signCol: 0xb3261e, signLayer: "sign" });
   solid(-8, -S + 0.5, 8, -6, 4.4);
   // price pole by the street corner
-  box("metal", 13.5, 0, 12.6, 14.1, 7.5, 13.2, 0x3a3e46); box("trim", 12.2, 5.2, 12.5, 15.4, 8.6, 13.3, 0xe8e6e2);
-  sign("sign", SIGN_ID["FUEL  24H"], 13.8, 7.6, 13.32, 3, 0.8);
-  box("glow", 12.5, 5.5, 13.31, 15.1, 7.3, 13.33, 0xffd34d, { top: false, faces: "n" });
-  solid(13.5, 12.6, 14.1, 13.2, 7.5, false);
+  box("metal", 11.5, 0, 11.6, 12.1, 7.5, 12.2, 0x3a3e46); box("trim", 10.2, 5.2, 11.5, 13.4, 8.6, 12.3, 0xe8e6e2);
+  sign("sign", SIGN_ID["FUEL  24H"], 11.8, 7.6, 12.32, 3, 0.8);
+  box("glow", 10.5, 5.5, 12.31, 13.1, 7.3, 12.33, 0xffd34d, { top: false, faces: "n" });
+  solid(11.5, 11.6, 12.1, 12.2, 7.5, false);
   // air pump, bins
-  box("dtrim", -14, 0, 6, -13.2, 1.4, 6.6, 0x2a6ab0); cyl("dtrim", -11, 0, 10.5, 0.3, 0.9, 0x2a4a3a, 8);
+  box("dtrim", -13, 0, 6, -12.2, 1.4, 6.6, 0x2a6ab0); cyl("dtrim", -11, 0, 10.5, 0.3, 0.9, 0x2a4a3a, 8);
 }
 // construction site: half-built tower frame, a tower crane, fence, site cabins, cones and barriers
 export function construction() {
-  const S = B / 2 - 0.4;
+  const S = LS;
   flat("ground", -S, -S, S, S, 0.035, 0x7a6a56);
   const fx0 = -9, fx1 = 9, fz0 = -12, fz1 = 4, floors = 6;
   for (let f = 1; f <= floors; f++) {
@@ -549,7 +549,7 @@ export function construction() {
   for (let i = 0; i <= 4; i++) box("dmetal", fx0 + i * 2.25 - 0.04, floors * 3.6, fz0, fx0 + i * 2.25 + 0.04, floors * 3.6 + 2.5, fz0 + 0.08, 0x7a5a3a, { top: false });  // rebar starters
   solid(fx0, fz0, fx1, fz1, 3.6 * (floors - 1)); solid(fx0, fz0, fx0 + 9, fz1, 3.6 * floors);
   // tower crane: mast, cab, jib, counter-jib, counterweight, hook
-  const mx = 11, mz = -6, mh = 42;
+  const mx = 10.5, mz = -6, mh = 42;
   box("metal", mx - 0.9, 0, mz - 0.9, mx + 0.9, mh, mz + 0.9, 0xf2c12e);
   for (let y = 2; y < mh; y += 3) { box("dmetal", mx - 0.95, y, mz - 0.95, mx + 0.95, y + 0.12, mz + 0.95, 0x3a3020, { top: false }); }
   box("metal", mx - 1.3, mh, mz - 1.3, mx + 1.3, mh + 2.2, mz + 1.3, 0xf2c12e);
@@ -562,15 +562,15 @@ export function construction() {
   box("dmetal", mx - 22.4, mh - 13, mz - 0.4, mx - 21.6, mh - 12, mz + 0.4, 0xf2c12e);
   solid(mx - 0.9, mz - 0.9, mx + 0.9, mz + 0.9, mh);
   // site cabins, material piles, cones, barriers, a hoarding fence with a gate gap
-  for (let k = 0; k < 2; k++) { box("trim", -15, k * 2.6, 8, -9, (k + 1) * 2.6, 10.5, 0xe8e4dc); box("dglass", -14, k * 2.6 + 1.1, 10.5, -10, k * 2.6 + 2.0, 10.55, 0x304050, { top: false }); }
-  solid(-15, 8, -9, 10.5, 5.2);
+  for (let k = 0; k < 2; k++) { box("trim", -13.4, k * 2.6, 7.5, -7.4, (k + 1) * 2.6, 10, 0xe8e4dc); box("dglass", -12.4, k * 2.6 + 1.1, 10, -8.4, k * 2.6 + 2.0, 10.05, 0x304050, { top: false }); }
+  solid(-13.4, 7.5, -7.4, 10, 5.2);
   for (let k = 0; k < 4; k++) box("trim", -4 + k * 1.2, 0, 9, -3.2 + k * 1.2, 0.6, 12, 0x8a6a4a);
   box("trim", 3, 0, 9, 7, 1.0, 11.5, 0x9a9890);
   const fenceH = 2.2;
   for (const [a, b, c, e] of [[-S + 0.2, -S + 0.2, S - 0.2, -S + 0.35], [-S + 0.2, -S + 0.2, -S + 0.35, S - 0.2], [S - 0.35, -S + 0.2, S - 0.2, S - 0.2], [-S + 0.2, S - 0.35, -4, S - 0.2], [4, S - 0.35, S - 0.2, S - 0.2]]) {
     box("trim", a, 0, b, c, fenceH, e, 0x2a5a8a); solid(a, b, c, e, fenceH, false);
   }
-  for (let k = 0; k < 7; k++) cone(-3.2 + k * 1.05, S - 1.2);
+  for (let k = 0; k < 7; k++) cone(-3.2 + k * 1.05, S - 1.0);
   for (const x of [-6.5, 6.5]) barrier(x, S - 1.4, true);
 }
 export function cone(x, z) { cyl("dtrim", x, 0.06, z, 0.22, 0.7, 0xe8641e, 8, true, 0.03); box("dtrim", x - 0.25, 0, z - 0.25, x + 0.25, 0.06, z + 0.25, 0x1a1a1a, { top: true }); box("dtrim", x - 0.14, 0.36, z - 0.14, x + 0.14, 0.46, z + 0.14, 0xf2f2f2, { top: false }); }
@@ -582,7 +582,7 @@ export function barrier(x, z, alongX) {
 }
 // mansion: a big house with wings, columned porch, circular drive and fountain, pool, hedges, gate
 export function mansion(addTree) {
-  const S = B / 2 - 0.3;
+  const S = LS;
   flat("ground", -S, -S, S, S, 0.035, 0x4f7f3a);
   const wall = 0xf0e8d8, roof = 0x4a4d55, H = 7;
   box("house", -7, 0, -11, 7, H, -2, wall, { vo: 0.3, top: false });
@@ -599,16 +599,16 @@ export function mansion(addTree) {
   solid(-2.2, 4.8, 2.2, 9.2, 0.6, false);
   flat("dground", -2.2, 13, 2.2, S, 0.045, 0xa8a49a);
   // pool behind
-  flat("dground", -6, -S + 0.8, 6, -12, 0.045, 0xe0d8c8); flat("dground", -4.5, -S + 1.6, 4.5, -12.8, 0.055, 0x3aa6c8);
+  flat("dground", -6, -S + 0.3, 6, -11.6, 0.045, 0xe0d8c8); flat("dground", -4.5, -S + 0.9, 4.5, -12.2, 0.055, 0x3aa6c8);
   // hedges and gate along the street, trees
   for (const s of [-1, 1]) { box("dtrim", s > 0 ? 2.6 : -S + 0.3, 0, S - 1.2, s > 0 ? S - 0.3 : -2.6, 1.6, S - 0.3, COL.hedge); solid(s > 0 ? 2.6 : -S + 0.3, S - 1.2, s > 0 ? S - 0.3 : -2.6, S - 0.3, 1.6, false); box("trim", s * 2.6 - 0.4, 0, S - 1.3, s * 2.6 + 0.4, 2.4, S - 0.3, 0xd8d0c0); }
-  for (const [x, z] of [[-14, 6], [14, 6], [-14, 12], [14, 12], [-14, -14], [14, -14]]) addTree(...wpt(x, z), 1.3);
+  for (const [x, z] of [[-12.5, 5], [12.5, 5], [-12.5, 10.5], [12.5, 10.5], [-12.5, -12.5], [12.5, -12.5]]) addTree(...wpt(x, z), 1.3);
 }
 // a park block with paths, a basketball court, a playground and benches
 export function courtsPark(addTree) {
-  const S = B / 2 - 0.2;
+  const S = LS;
   flat("ground", -S, -S, S, S, 0.035, 0x4f7a3a);
-  flat("dground", -S, -1, S, 1, 0.042, 0xc8bca8); flat("dground", -1, -S, 1, S, 0.042, 0xc8bca8);
+  flat("dground", -B / 2 + 1, -1, B / 2 - 1, 1, 0.042, 0xc8bca8); flat("dground", -1, -B / 2 + 1, 1, B / 2 - 1, 0.042, 0xc8bca8);
   // basketball court (north-west quarter)
   const cx0 = -S + 1.2, cx1 = -2, cz0 = 2.2, cz1 = S - 1.2;
   flat("ground", cx0, cz0, cx1, cz1, 0.045, 0x2a6a8a); flat("dground", cx0 + 0.8, cz0 + 0.8, cx1 - 0.8, cz1 - 0.8, 0.05, 0xc0603a);
@@ -621,11 +621,11 @@ export function courtsPark(addTree) {
   for (const [a, b, c, e] of [[cx0, cz0, cx1, cz0 + 0.05], [cx0, cz1 - 0.05, cx1, cz1], [cx0, cz0, cx0 + 0.05, cz1], [cx1 - 0.05, cz0, cx1, cz1]]) { box("dmetal", a, 0, b, c, 3, e, 0x3a5a3a, { top: false }); }
   // playground (south-east): slide, swings, sandbox
   flat("dground", 2.5, -S + 1.5, S - 1.5, -2.5, 0.045, 0xd8c08a);
-  box("trim", 6, 0, -12, 8, 2.2, -10, 0xd8341e); slab("trim", 8, 2.2, -11, 12, 0.2, -11, 0.9, 0.1, 0xf2c12e);
+  box("trim", 5, 0, -11, 7, 2.2, -9, 0xd8341e); slab("trim", 7, 2.2, -10, 11, 0.2, -10, 0.9, 0.1, 0xf2c12e);
   for (const x of [5, 9]) box("dmetal", x - 0.08, 0, -6.08, x + 0.08, 2.6, -5.92, 0x2a6ab0, { top: false });
   box("dmetal", 4.9, 2.6, -6.1, 9.1, 2.75, -5.9, 0x2a6ab0);
   for (const x of [6.2, 7.8]) { box("dmetal", x - 0.02, 0.5, -6.02, x + 0.02, 2.6, -5.98, 0x8a8f96, { top: false }); box("dtrim", x - 0.3, 0.45, -6.12, x + 0.3, 0.52, -5.88, 0x1a1a1a); }
-  solid(6, -12, 8, -10, 2.2, false);
+  solid(5, -11, 7, -9, 2.2, false);
   // benches along the paths, trees in the other quarters
   for (const [x, z, ax] of [[-6, 2, true], [6, -2, true], [2, 8, false], [-2, -8, false]]) bench(x, z, ax);
   for (let k = 0; k < 9; k++) addTree(...wpt(rr(-S + 3, -3), rr(-S + 3, -3)), rr(0.9, 1.3));
@@ -633,51 +633,34 @@ export function courtsPark(addTree) {
 }
 // freight yard: gantry cranes over container rows, light masts
 export function freightYard(cols) {
-  const S = B / 2 - 0.3;
+  const S = LS;
   flat("ground", -S, -S, S, S, 0.035, 0x4a4c50);
   for (let r = 0; r < 4; r++) {
-    const z = -12 + r * 6.2;
+    const z = -10.5 + r * 6;
     for (let k = 0; k < 4; k++) {
       if (R() < 0.15) continue;
-      const x = -12 + k * 6.6, h = 1 + Math.floor(R() * 3);
+      const x = -10.2 + k * 6.8, h = 1 + Math.floor(R() * 3);
       let top = 0, rect;
       for (let l = 0; l < h; l++) { rect = container(x, l * 2.6, z, true, pick(cols)); top = rect[4]; }
       solid(rect[0], rect[1], rect[2], rect[3], top, false);
     }
   }
   // two gantry cranes spanning the rows
-  for (const x of [-15.5, 14]) {
-    for (const z of [-15, 15]) { box("metal", x - 0.6, 0, z - 0.6, x + 0.6, 14, z + 0.6, 0xd8641e); solid(x - 0.6, z - 0.6, x + 0.6, z + 0.6, 14, false); }
-    box("metal", x - 0.7, 14, -15.6, x + 0.7, 15.4, 15.6, 0xd8641e);
+  for (const x of [-13.8, 13.8]) {
+    for (const z of [-13.8, 13.8]) { box("metal", x - 0.6, 0, z - 0.6, x + 0.6, 14, z + 0.6, 0xd8641e); solid(x - 0.6, z - 0.6, x + 0.6, z + 0.6, 14, false); }
+    box("metal", x - 0.7, 14, -14.4, x + 0.7, 15.4, 14.4, 0xd8641e);
     box("trim", x - 1.6, 12.4, -2, x + 1.6, 14, 2, 0xe8e4dc);
     box("dmetal", x - 0.05, 8, -0.05, x + 0.05, 12.4, 0.05, 0x30333a, { top: false });
   }
-  for (const [x, z] of [[-16, 16], [16, -16]]) { cyl("metal", x, 0, z, 0.25, 16, 0x8a8f96, 6); box("glow", x - 1, 16, z - 0.3, x + 1, 16.5, z + 0.3, 0xfff2d0); }
+  for (const [x, z] of [[-6.8, -1.5], [6.8, -1.5]]) { cyl("metal", x, 0, z, 0.25, 16, 0x8a8f96, 6); box("glow", x - 1, 16, z - 0.3, x + 1, 16.5, z + 0.3, 0xfff2d0); }
 }
-// small sports arena: a ring of stands, a roof band, lit name, entry plaza
-export function arena() {
-  const S = B / 2 - 0.3;
-  flat("ground", -S, -S, S, S, 0.035, 0x8a8478);
-  const R0 = 14.5, n = 16, H = 13;
-  for (let k = 0; k < n; k++) {
-    const a0 = (k / n) * Math.PI * 2, a1 = ((k + 1) / n) * Math.PI * 2;
-    // outer wall panel as a slab standing up (two triangles via slab, thick enough to read)
-    const x0 = Math.cos(a0) * R0, z0 = Math.sin(a0) * R0, x1 = Math.cos(a1) * R0, z1 = Math.sin(a1) * R0;
-    const xm = (x0 + x1) / 2, zm = (z0 + z1) / 2;
-    const L = Math.hypot(x1 - x0, z1 - z0);
-    const al = Math.abs(x1 - x0) > Math.abs(z1 - z0);
-    box("shop", Math.min(x0, x1) - (al ? 0 : 0.5), 0, Math.min(z0, z1) - (al ? 0.5 : 0), Math.max(x0, x1) + (al ? 0 : 0.5), H - (k % 2) * 0.01, Math.max(z0, z1) + (al ? 0.5 : 0), k % 4 === 0 ? 0x2a2d33 : 0xc8ccd2, { vo: 0.5, top: "trim" });
-    void xm; void zm; void L;
-  }
-  cyl("trim", 0, H - 1.2, 0, R0 + 0.9, 1.6, 0xe8ecf0, n, false);
-  cyl("trim", 0, H + 0.4, 0, R0 + 0.9, 0.01, 0x9aa0a8, n, true, R0 - 3);
-  disc("trim", 0, H + 0.42, 0, R0 - 3, 0x7a8088, n);
-  box("glow", -7, H - 0.8, R0 + 0.95, 7, H - 0.5, R0 + 1.0, 0xff7a3a, { top: false, faces: "n" });
-  sign("sign", SIGN_ID["DISTRICT ARENA"], 0, H - 3.2, R0 + 1.0, 12, 1.8);
-  solid(-R0 + 2, -R0 + 2, R0 - 2, R0 - 2, H + 0.4);
-  solid(-R0 + 6, -R0, R0 - 6, R0, H); solid(-R0, -R0 + 6, R0, R0 - 6, H);
-  // entry canopy, flag poles
-  box("trim", -5, 3.4, R0 - 0.5, 5, 3.8, R0 + 2.6, 0x2a2d33);
-  for (const s of [-4.5, 4.5]) cyl("dmetal", s, 0, R0 + 2.4, 0.12, 3.4, 0x3a3e46, 6, false);
-  for (let k = 0; k < 5; k++) cyl("dmetal", -8 + k * 4, 0, S - 0.8, 0.06, 7, 0xd8dce2, 6);
+// an existing park block: a loop path with four ways in from the sidewalk, benches along it, lamp posts (no walls)
+export function parkPaths() {
+  const a = B / 2 - 4.6, b = B / 2 - 3.2, c = 0x9a8e7a;
+  for (const s of [-1, 1]) { flat("dground", -b, s > 0 ? a : -b, b, s > 0 ? b : -a, 0.04, c); flat("dground", s > 0 ? a : -b, -a, s > 0 ? b : -a, a, 0.04, c); }
+  flat("dground", -0.8, b, 0.8, B / 2 - 1, 0.04, c); flat("dground", -0.8, -B / 2 + 1, 0.8, -b, 0.04, c);
+  flat("dground", b, -0.8, B / 2 - 1, 0.8, 0.04, c); flat("dground", -B / 2 + 1, -0.8, -b, 0.8, 0.04, c);
+  const m = (a + b) / 2;
+  for (const [x, z, ax] of [[-6, a - 0.5, true], [6, a - 0.5, true], [-6, -a + 0.5, true], [6, -a + 0.5, true], [a - 0.5, -6, false], [-a + 0.5, 6, false]]) bench(x, z, ax);
+  for (const [x, z] of [[m, m], [-m, m], [m, -m], [-m, -m]]) { cyl("dmetal", x, 0, z, 0.07, 3.6, 0x2a2d33, 6); box("glow", x - 0.18, 3.6, z - 0.18, x + 0.18, 3.85, z + 0.18, 0xfff0c8); }
 }
