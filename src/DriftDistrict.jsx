@@ -110,13 +110,16 @@ const DEFAULT_CFG = {
   binds: null,                 // custom keys (null = defaults)
   ver: 2,
 };
-const DEFAULT_LOOK = { skin: 0xd9a878, hair: 0x20242c, top: 0x002a5c, bot: 0x2b3a55, shoe: 0xe8e8ea, style: "short", shades: false, back: "UNIVERSITY\nOF TORONTO" };
+const DEFAULT_LOOK = { skin: 0xd9a878, hair: 0x20242c, top: 0x002a5c, bot: 0x2b3a55, shoe: 0xe8e8ea, style: "short", shades: false, back: "UNIVERSITY\nOF TORONTO",
+  facial: "none", eyes: 0x3b2a1a, hat: "none", hatCol: 0x1d1d22 };
 const LOOK_SWATCH = {
   skin: [0xf3d2b3, 0xe8bc96, 0xd9a878, 0xc68e62, 0x8d5a3b, 0x5c3a24],
   hair: [0x0d0d0f, 0x20242c, 0x5a3a22, 0xb88a4a, 0xe3c27a, 0xb03a2e, 0x8a8f99, 0x2f6fd8],
   top: [0x002a5c, 0xffffff, 0x1d1d22, 0x8a1c2b, 0x1f6f4a, 0xe0a321, 0x6a3fb5, 0xd94f2b, 0x2f8fd8, 0xff4fd8],
   bot: [0x2b3a55, 0x1d1d22, 0x3b3f4a, 0x6b5a45, 0xc9b28a, 0x7a2a2a, 0xe8e8ea],
   shoe: [0xe8e8ea, 0x1d1d22, 0xb03a2e, 0x2f6fd8, 0xe0a321, 0x6b4a2b],
+  eyes: [0x3b2a1a, 0x1a1410, 0x2f6fd8, 0x3d7a4f, 0x8a8f99, 0x6b4a2b],
+  hatCol: [0x1d1d22, 0xb03a2e, 0x2f6fd8, 0xe8e8ea, 0x2c8a5a, 0xe0a321],
 };
 // rebindable keys: [id, what it does, default key]
 const BIND_DEFS = [
@@ -442,10 +445,20 @@ function CharacterPanel({ look, setLook, head, btn }) {
       {row("skin", "SKIN TONE")}
       {row("hair", "HAIR COLOUR")}
       <div style={head}>HAIR STYLE</div>
-      <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
-        {[["short", "SHORT"], ["long", "LONG"], ["bald", "SHAVED"]].map(([v, t]) => <div key={v} style={mSeg(look.style === v)} onClick={() => set("style", v)}>{t}</div>)}
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
+        {[["short", "SHORT"], ["buzz", "BUZZ"], ["long", "LONG"], ["pony", "PONYTAIL"], ["bun", "BUN"], ["spiky", "SPIKY"], ["mohawk", "MOHAWK"], ["afro", "AFRO"], ["bald", "SHAVED"]].map(([v, t]) => <div key={v} style={mSeg((look.style || "short") === v)} onClick={() => set("style", v)}>{t}</div>)}
+      </div>
+      <div style={head}>FACIAL HAIR</div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
+        {[["none", "CLEAN"], ["stubble", "STUBBLE"], ["mustache", "MUSTACHE"], ["goatee", "GOATEE"], ["beard", "BEARD"], ["full", "BEARD + MUSTACHE"]].map(([v, t]) => <div key={v} style={mSeg((look.facial || "none") === v)} onClick={() => set("facial", v)}>{t}</div>)}
+      </div>
+      {row("eyes", "EYE COLOUR")}
+      <div style={head}>HEADWEAR & EYEWEAR</div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
+        {[["none", "NO HAT"], ["cap", "CAP"], ["beanie", "BEANIE"]].map(([v, t]) => <div key={v} style={mSeg((look.hat || "none") === v)} onClick={() => set("hat", v)}>{t}</div>)}
         <div style={{ ...mSeg(look.shades), marginLeft: 10 }} onClick={() => set("shades", !look.shades)}>SUNGLASSES</div>
       </div>
+      {(look.hat || "none") !== "none" && row("hatCol", "HAT COLOUR")}
       {row("top", "SHIRT")}
       {row("bot", "PANTS")}
       {row("shoe", "SHOES")}
@@ -649,7 +662,11 @@ export default function DriftDistrict() {
     return DEFAULT_CFG;
   });
   useEffect(() => { try { window.localStorage.setItem("dd_cfg", JSON.stringify(cfg)); } catch (e) { /* no storage */ } }, [cfg]);
-  const [look, setLook] = useState(DEFAULT_LOOK);
+  const [look, setLook] = useState(() => {
+    try { const sv = JSON.parse(window.localStorage.getItem("dd_look") || "null"); if (sv && typeof sv === "object") return { ...DEFAULT_LOOK, ...sv }; } catch (e) { /* no storage */ }
+    return DEFAULT_LOOK;
+  });
+  useEffect(() => { try { window.localStorage.setItem("dd_look", JSON.stringify(look)); } catch (e) { /* no storage */ } }, [look]);
   const lookRef = useRef(look);
   lookRef.current = look;
   const menuTabRef = useRef(null);
@@ -2067,11 +2084,39 @@ export default function DriftDistrict() {
       mane.position.set(0, 0.08 - hairLen / 2, -0.13);
       mane.visible = !!cfg.hairLen;
       headG.add(mane);
+      // face: eyes, brows, nose, mouth; facial hair; extra hair styles; hats
+      const mEye = new THREE.MeshStandardMaterial({ color: 0x3b2a1a, roughness: 0.3 }), mWhite = new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.4 });
+      const mLip = new THREE.MeshStandardMaterial({ color: 0x8a3a34, roughness: 0.6 });
+      const mStub = new THREE.MeshStandardMaterial({ color: cfg.hair, roughness: 0.9, transparent: true, opacity: 0.35 });
+      const fb = (w, h, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); headG.add(o); return o; };
+      for (const sx of [-0.048, 0.048]) { fb(0.04, 0.024, 0.012, mWhite, sx, 0.02, 0.128); fb(0.019, 0.019, 0.01, mEye, sx, 0.02, 0.135); fb(0.052, 0.012, 0.014, mHair, sx, 0.056, 0.129); }
+      fb(0.032, 0.05, 0.035, mSkin, 0, -0.006, 0.137);
+      fb(0.056, 0.012, 0.01, mLip, 0, -0.062, 0.125);
+      const face = {
+        mustache: fb(0.074, 0.02, 0.022, mHair, 0, -0.042, 0.133),
+        goatee: fb(0.052, 0.05, 0.04, mHair, 0, -0.1, 0.112),
+        beard: fb(0.235, 0.105, 0.17, mHair, 0, -0.072, 0.045),
+        stubble: fb(0.232, 0.1, 0.168, mStub, 0, -0.072, 0.046),
+      };
+      const hb = (geo, x, y, z) => { const o = new THREE.Mesh(geo, mHair); o.position.set(x, y, z); headG.add(o); return o; };
+      const styles = {
+        mohawk: hb(new THREE.BoxGeometry(0.05, 0.13, 0.27), 0, 0.17, -0.01),
+        afro: hb(new THREE.SphereGeometry(0.2, 12, 10), 0, 0.07, -0.025),
+        pony: hb(new THREE.BoxGeometry(0.06, 0.18, 0.06), 0, -0.04, -0.175),
+        bun: hb(new THREE.SphereGeometry(0.065, 10, 8), 0, 0.12, -0.12),
+        spiky: hb(new THREE.ConeGeometry(0.16, 0.14, 7), 0, 0.15, 0),
+      };
+      const mHat = new THREE.MeshStandardMaterial({ color: 0x1d1d22, roughness: 0.7 });
+      const hats = { cap: new THREE.Group(), beanie: new THREE.Group() };
+      { const d = new THREE.Mesh(new THREE.SphereGeometry(0.155, 12, 8, 0, Math.PI * 2, 0, 1.5), mHat); d.position.y = 0.025; const br = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.015, 0.12), mHat); br.position.set(0, 0.035, 0.16); hats.cap.add(d, br); }
+      { const d = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 8, 0, Math.PI * 2, 0, 1.7), mHat); d.position.y = 0.02; d.scale.y = 1.15; hats.beanie.add(d); }
+      for (const h of Object.values(hats)) { h.visible = false; headG.add(h); }
+      for (const o of [...Object.values(face), ...Object.values(styles)]) o.visible = false;
       const shades = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.05, 0.05), darkTrim);
       shades.position.set(0, 0.03, 0.12);
       shades.visible = !!cfg.shades;
       headG.add(shades);
-      const rig = { g, hips, headG, tw, label, mane, shades, cap, mats: { skin: mSkin, hair: mHair, top: mTop, bot: mBot, shoe: mShoe } };
+      const rig = { g, hips, headG, tw, label, mane, shades, cap, face, styles, hats, mats: { skin: mSkin, hair: mHair, top: mTop, bot: mBot, shoe: mShoe, eye: mEye, stub: mStub, hat: mHat } };
       for (const s of [-1, 1]) {
         // two-segment arm: shoulder -> elbow -> hand, so guards and punches can bend and extend
         const arm = new THREE.Group();
@@ -2128,8 +2173,16 @@ export default function DriftDistrict() {
       if (!L) return;
       rig.mats.skin.color.setHex(L.skin); rig.mats.hair.color.setHex(L.hair);
       rig.mats.top.color.setHex(L.top); rig.mats.bot.color.setHex(L.bot); rig.mats.shoe.color.setHex(L.shoe);
-      rig.cap.visible = L.style !== "bald";
-      rig.mane.visible = L.style === "long";
+      const st = L.style || "short";
+      rig.cap.visible = !["bald", "mohawk", "afro"].includes(st);
+      rig.mane.visible = st === "long";
+      rig.cap.scale.setScalar(st === "buzz" ? 0.97 : 1);
+      if (rig.styles) for (const k in rig.styles) rig.styles[k].visible = st === k;
+      if (rig.face) for (const k in rig.face) rig.face[k].visible = L.facial === k || (L.facial === "full" && (k === "beard" || k === "mustache"));
+      if (rig.hats) { for (const k in rig.hats) rig.hats[k].visible = L.hat === k; if (L.hat && L.hat !== "none") { rig.cap.visible = rig.cap.visible && L.hat !== "beanie"; if (rig.styles) { rig.styles.mohawk.visible = rig.styles.spiky.visible = false; } } }
+      if (rig.mats.eye) rig.mats.eye.color.setHex(L.eyes ?? 0x3b2a1a);
+      if (rig.mats.stub) rig.mats.stub.color.setHex(L.hair);
+      if (rig.mats.hat) rig.mats.hat.color.setHex(L.hatCol ?? 0x1d1d22);
       rig.shades.visible = !!L.shades;
       const text = String(L.back || "").toUpperCase().slice(0, 30);
       if (text !== rig.backText) {
@@ -6045,20 +6098,20 @@ export default function DriftDistrict() {
     // character tab: swing the camera round to show you off (front, then the print on your back)
     let previewT = 0;
     const blockedAt = (x, z, y) => nearColliders(x, z, 0.5).some((c) => x > c.x0 - 0.3 && x < c.x1 + 0.3 && z > c.z0 - 0.3 && z < c.z1 + 0.3 && c.h > y);
+    let previewOn = false;
     function previewCam(dt) {
+      if (!previewOn) { previewOn = true; previewT = 0; }
       previewT += dt;
-      const a = player.heading + Math.sin(previewT * 0.45) * 2.4;
+      const a = player.heading + previewT * 0.5;           // one slow turn all the way round (face, sides, back)
       const sx = Math.sin(a), sz = Math.cos(a);
-      let dist = 3.4;   // pull in if a wall is in the way
-      for (let d = 0.6; d <= 3.4; d += 0.2) if (blockedAt(player.pos.x + sx * d, player.pos.z + sz * d, player.pos.y + 1.4)) { dist = Math.max(1.3, d - 0.4); break; }
+      const dist = 3.6, rx = -sz, rz = sx;
       _camF.set(player.pos.x + sx * dist, player.pos.y + 1.45, player.pos.z + sz * dist);
-      camState.pos.lerp(_camF, 1 - Math.exp(-4 * dt));
-      // aim a little to the side so you stand in the open half of the screen, beside the menu
-      const rx = -sz, rz = sx;
-      camState.look.set(player.pos.x + rx * dist * 0.42, player.pos.y + 1.05, player.pos.z + rz * dist * 0.42);
+      camState.pos.lerp(_camF, previewT < 0.6 ? 1 - Math.exp(-8 * dt) : 1);
+      // look a little to the left of you so you stand in the open right half of the screen, beside the menu
+      camState.look.set(player.pos.x + rx * 1.15, player.pos.y + 1.02, player.pos.z + rz * 1.15);
       camera.position.copy(camState.pos);
       camera.lookAt(camState.look);
-      camera.fov = 45; camera.updateProjectionMatrix();
+      camera.fov = 42; camera.updateProjectionMatrix();
     }
     let shadowMode = "normal";
     function applyShadows(m) {
@@ -6080,7 +6133,7 @@ export default function DriftDistrict() {
       const S = cfgRef.current;
       if (!S.mouseCam && mouseLocked) { unlockQuiet = true; document.exitPointerLock(); }
       if (lookRef.current !== appliedLook) { appliedLook = lookRef.current; applyLook(player.rig, appliedLook); }
-      if (menuTabRef.current === "character" && session.mode === "foot") previewCam(dt);
+      if (menuTabRef.current === "character" && session.mode === "foot") previewCam(dt); else previewOn = false;
       const wantUltra = S.quality === "ultra" && gfx.supported;
       if (wantUltra !== gfx.ultra) setUltra(wantUltra);
       applyShadows(S.shadows);
@@ -6475,7 +6528,7 @@ export default function DriftDistrict() {
       const L = lookRef.current;
       if (net.lookT <= 0 || L !== net.lookSent) {
         net.lookT = 2; net.lookSent = L;
-        m.lk = [L.skin, L.hair, L.top, L.bot, L.shoe, L.style, L.shades ? 1 : 0, L.back];
+        m.lk = [L.skin, L.hair, L.top, L.bot, L.shoe, L.style, L.shades ? 1 : 0, L.back, L.facial || "none", L.eyes ?? 0x3b2a1a, L.hat || "none", L.hatCol ?? 0x1d1d22];
       }
       // my police: friends see them and can fight them
       const cc = [], cp = [];
@@ -6525,7 +6578,7 @@ export default function DriftDistrict() {
         const key = m.lk.join("|");
         if (key !== p.lkKey) {
           p.lkKey = key;
-          applyLook(p.rig, { skin: m.lk[0], hair: m.lk[1], top: m.lk[2], bot: m.lk[3], shoe: m.lk[4], style: m.lk[5], shades: !!m.lk[6], back: m.lk[7] });
+          applyLook(p.rig, { skin: m.lk[0], hair: m.lk[1], top: m.lk[2], bot: m.lk[3], shoe: m.lk[4], style: m.lk[5], shades: !!m.lk[6], back: m.lk[7], facial: m.lk[8], eyes: m.lk[9], hat: m.lk[10], hatCol: m.lk[11] });
         }
       }
       if (first) { p.x = m.p[0]; p.y = m.p[1]; p.z = m.p[2]; p.h = m.h; }
@@ -7030,6 +7083,7 @@ export default function DriftDistrict() {
             P.E[k] += env * 4 * Math.sin(d / 22) ** 2;
             for (const r0 of [0.3, 0.55, 0.78]) { const rs = r0 * P.L, u = d - rs; if (u > 0 && u < 10) P.E[k] += (u / 10) * 1.9; }
           }
+          P.kicks = [0.3, 0.55, 0.78].map((r0) => { let a = -1, b2 = -1; for (let k = 0; k < P.N; k++) { const u = P.s[k] - r0 * P.L; if (u > -0.5 && u < 10.5) { if (a < 0) a = k; b2 = k; } } return [Math.max(0, a - 1), Math.min(P.N - 1, b2 + 1)]; });
         } else {   // up to a lip, nothing over the river, land on a ramp down
           let g0 = -1, g1 = -1;
           for (let k = 0; k < P.N; k++) if (riverDist(P.px[k], P.pz[k]) < 24) { if (g0 < 0) g0 = k; g1 = k; }
@@ -7114,6 +7168,8 @@ export default function DriftDistrict() {
       const cA = new THREE.Color(0xd8d4cc), cB = new THREE.Color(0xc0262c), cT = new THREE.Color(0x8a8f98), cY = new THREE.Color(0xf2c12e), cK = new THREE.Color(0x222222);
       const wallMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 });
       const railMat = new THREE.MeshStandardMaterial({ color: 0xb9c0c8, metalness: 0.85, roughness: 0.3, side: THREE.DoubleSide });
+      const kickMat = new THREE.MeshStandardMaterial({ map: (() => { const t = checkerTex(4, "#f2c12e", "#151515"); t.repeat.set(3, 1); return t; })(), roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -4 });
+      for (const P of TRK.paths) if (P.kicks) for (const [a, b2] of P.kicks) ribbon(P, -P.half, P.half, 0.07, 0.07, 1.2, kickMat, a, b2);
       for (const P of TRK.paths) {
         const H = P.half, B = P.bar, dirt = P.kind === "dirt";
         const paint = dirt ? (i) => (Math.floor(P.s[i] / 6) % 2 ? cY : cK) : P === M ? (i) => (Math.floor(P.s[i] / 8) % 2 ? cA : cB) : (i) => (Math.floor(P.s[i] / 6) % 2 ? cY : cK);
@@ -7423,6 +7479,14 @@ export default function DriftDistrict() {
         if (k === 0) R.ti0 = q.i;
       }
       R.pk = best.k; R.ti = best.i;
+      // where two roads overlap (a shortcut splitting off) stand on the higher one, which is the one you see
+      let over = -1e9;
+      for (let k = 0; k < TRK.paths.length; k++) {
+        if (k === best.k) continue;
+        const P2 = TRK.paths[k], q2 = nearestOn(P2, x, z, -1);
+        if (!P2.closed && (q2.i === 0 && q2.along < -1 || q2.i === P2.N - 1 && q2.along > 1)) continue;
+        if (Math.abs(q2.lat) <= P2.half + KERB && !P2.gap[q2.i]) over = Math.max(over, P2.E[q2.i] + q2.lat * P2.B[q2.i]);
+      }
       const P = best.P;
       // interpolate along the segment the car is actually on (never across into a jump gap)
       let i = best.i, j, f;
@@ -7435,6 +7499,7 @@ export default function DriftDistrict() {
       if (j === i) f = 0;
       const e = P.E[i] + (P.E[j] - P.E[i]) * f;
       best.ground = P.gap[best.i] ? Math.max(-4.2, TRK.hAt(x, z)) : e + best.lat * P.B[best.i];
+      if (over > best.ground && over - best.ground < 2.5) best.ground = over;
       best.slope = j === i ? 0 : (P.E[j] - P.E[i]) / ds;
       const bi = best.i, bj = nxt(bi), bds = Math.max(0.5, Math.hypot(P.px[bj] - P.px[bi], P.pz[bj] - P.pz[bi]));
       best.sEq = P === TRK.main ? P.s[bi] + best.along : P.sMain[bi] + best.along * (P.sMain[bj] - P.sMain[bi]) / bds;
@@ -7643,7 +7708,7 @@ export default function DriftDistrict() {
       const look = Math.min(80, Math.round((20 + sp * sp / 20) / 3));
       for (let k = 2; k < look; k += 2) {
         const c = (i0 + k) % M.N, r = M.rad[c];
-        const vl = Math.sqrt((19 + 0.06 * 30) * r) * A.skill * band * (1 - 0.1 * R.flats);
+        const vl = Math.sqrt((25 + 0.12 * 30) * r) * A.skill * band * (1 - 0.1 * R.flats);
         const vAllowed = Math.sqrt(vl * vl + 2 * 13 * k * 3);
         if (vAllowed < vmax) vmax = vAllowed;
       }
@@ -7878,13 +7943,13 @@ export default function DriftDistrict() {
     }
     function raceLateral(v, inp, vF, vR, dt) {
       const R = v.rr, sp = Math.abs(vF);
-      const steerMax = 0.5 / (1 + sp / 21) + 0.05;
-      const want = !!inp && sp > 12 && (inp.hb || (inp.b && sp > 26 && Math.abs(v.steer) > 0.55));
+      const steerMax = 0.56 / (1 + sp / 26) + 0.06;
+      const want = !!inp && sp > 12 && (inp.hb || (inp.b && sp > 30 && Math.abs(v.steer) > 0.7));
       const slipA = Math.atan2(vR, Math.max(2, Math.abs(vF)));
       if (want) R.driftK = Math.min(1, R.driftK + dt * 4);
       else if (Math.abs(slipA) < 0.12 || !(inp && inp.f)) R.driftK = Math.max(0, R.driftK - dt * 2.4);
       else R.driftK = Math.max(0, R.driftK - dt * 0.8);
-      const aLat = (19 + sp * 0.06) * (1 - 0.15 * wet) * (1 - 0.13 * R.flats);
+      const aLat = (25 + sp * 0.12) * (1 - 0.15 * wet) * (1 - 0.13 * R.flats) * (inp && inp.b && !inp.hb ? 1.12 : 1);   // braking into a turn tucks the nose in
       let omega = (vF / 2.65) * Math.tan(v.steer * steerMax);
       const cap = aLat / Math.max(5, sp);
       omega = THREE.MathUtils.clamp(omega, -cap, cap);
@@ -7897,7 +7962,7 @@ export default function DriftDistrict() {
       if (v.airborne) omega *= 0.25;
       const d = omega * dt, cd = Math.cos(d), sd = Math.sin(d);
       let f1 = vF * cd + vR * sd, r1 = -vF * sd + vR * cd;
-      const grip = v.airborne ? 0.3 : THREE.MathUtils.lerp(9 + sp * 0.05, 2.2, R.driftK) * (1 - 0.15 * wet) * (1 - 0.12 * R.flats);
+      const grip = v.airborne ? 0.3 : THREE.MathUtils.lerp(12 + sp * 0.06, 2.2, R.driftK) * (1 - 0.15 * wet) * (1 - 0.12 * R.flats);
       if (f1 > 1) {
         const spd = Math.hypot(f1, r1), beta = Math.atan2(r1, f1), b2 = beta * Math.exp(-grip * dt);
         const scrub = 1 - Math.min(0.5, Math.abs(beta) * (R.driftK > 0.2 ? 0.22 : 0.6) * dt);
@@ -8848,7 +8913,7 @@ export default function DriftDistrict() {
       if (v.pos.y <= gH + 0.02) {
         v.pos.y = gH;
         v.vy = (gH - v.lastGH) / dt;                // terrain-follow -> launch off lips
-        if (v.racing) v.vy = wasAir ? Math.min(0, v.vy) : Math.min(v.vy, 14);   // landing never catapults you
+        if (v.racing) v.vy = wasAir ? Math.min(0, v.vy) : Math.min(v.vy, 1.5 + Math.hypot(v.vel.x, v.vel.z) * 0.28);   // only real ramps launch you; steps and landings never do
         if (v.vy < -3) v.vy = -3;
         v.airborne = false;
         if (wasAir && vyBefore < -6) {
