@@ -230,8 +230,9 @@ for (const name of names) {
 if (names.includes("traffic")) {
   // every traffic type at once, through the real instanced traffic renderer
   T.traffic.forEach((t, i) => { t.mode = "off"; });
-  let x = -18;
-  for (const tt of T.TTYPES) {
+  const only = process.env.TONLY;   // TONLY=bike: one traffic type, close up
+  let x = only ? 0 : -18;
+  for (const tt of T.TTYPES.filter((t) => !only || t.name === only)) {
     const t = T.traffic[T.TTYPES.indexOf(tt)];
     t.mode = "ai"; t.type = tt; t.col = tt.taxi ? 0xf2c12e : 0x3366aa; t.pos.set(x, 0, 0); t.heading = 0.5; t.speed = 0; t.wheel = 0; t.tilt = 0; t.seg = 0; t.d = 0; t.nd = 0;
     m["09"].paintTraffic(t);
@@ -240,7 +241,8 @@ if (names.includes("traffic")) {
   T.renderTraffic(0.016);
   const tris = []; collect(m["00"].scene, tris);
   const keep = tris.filter((t) => Math.abs(t.p[0].y) < 12 && Math.abs(t.p[0].z) < 12 && Math.abs(t.p[0].x) < 30);
-  render(keep, new THREE.Vector3(4, 10, 30), new THREE.Vector3(4, 1, 0), `${OUT}/traffic${night ? "-night" : ""}.png`, { W: 960, H: 420, fov: 50 });
+  if (only) render(keep, new THREE.Vector3(3.2, 2.2, 3.4), new THREE.Vector3(0, 0.7, 0), `${OUT}/traffic-${only}.png`, { W: 640, H: 420, fov: 45 });
+  else render(keep, new THREE.Vector3(4, 10, 30), new THREE.Vector3(4, 1, 0), `${OUT}/traffic${night ? "-night" : ""}.png`, { W: 960, H: 420, fov: 50 });
   console.log(`traffic: ${keep.length} triangles`);
 }
 process.exit(0);

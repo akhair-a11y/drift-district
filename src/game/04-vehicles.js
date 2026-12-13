@@ -1,7 +1,7 @@
 // handling table, vehicle builder, car body kit (shapes, paint, rims, plates), own car, helicopter, motorbike, emergency vehicles, headlights
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { dressHeavy } from "./heavy-detail.js";
+import { bikePanels, dressHeavy } from "./heavy-detail.js";
 import { scene } from "./00-scene.js";
 import { BLOCK, addCollider, bcen } from "./01-city-layout.js";
 import { poolTex } from "./03-time-weather.js";
@@ -390,12 +390,20 @@ export function buildBike(v) {
   v.isBike = true; v.seatX = 0;
   v.halfW = 0.3; v.rad = 0.32;
   v.pose = { leg: 1.05, arm: 1.2, hipY: 0.48, lean: 0.35 };
-  vBox(v, 0.26, 0.34, 1.2, darkTrim, 0, 0.55, -0.02);          // engine + frame
-  vBox(v, 0.4, 0.26, 0.62, v.paint, 0, 0.88, 0.26, true);       // tank
-  vBox(v, 0.3, 0.1, 0.62, darkTrim, 0, 0.86, -0.34);           // seat
-  vBox(v, 0.34, 0.16, 0.58, v.paint, 0, 0.82, -0.82, true);     // tail cowl
-  vBox(v, 0.44, 0.34, 0.3, v.paint, 0, 0.98, 0.78);             // headlight nacelle
-  vBox(v, 0.72, 0.05, 0.05, darkTrim, 0, 1.12, 0.58);           // handlebars
+  // stage 12: a round tank, a tapered tail and a nose fairing (painted; the tank and tail dent), tinted screen, and
+  // the bike kit from heavy-detail.js (engine with fins, frame, swingarm, seats, exhaust, bars, mirrors, lamps)
+  const P = bikePanels();
+  for (const [geo, dent] of [[P.tank, true], [P.tail, true], [P.fairing, false]]) {
+    v.geoms.push(geo);
+    const m = new THREE.Mesh(geo, v.paint);
+    m.castShadow = true;
+    v.body.add(m);
+    if (dent) v.dents.push({ mesh: m, geo, orig: geo.attributes.position.array.slice() });
+  }
+  v.geoms.push(P.screen);
+  const scr = new THREE.Mesh(P.screen, shapeGlassMat);
+  scr.renderOrder = 2;
+  v.body.add(scr);
   for (const s of [-1, 1]) {                                    // forks
     const g = new THREE.BoxGeometry(0.05, 0.75, 0.05);
     v.geoms.push(g);
@@ -404,13 +412,10 @@ export function buildBike(v) {
     f.rotation.x = 0.38;
     v.body.add(f);
   }
-  const ex = new THREE.CylinderGeometry(0.05, 0.06, 0.8, 8).rotateX(Math.PI / 2);
-  v.geoms.push(ex);
-  const pipe = new THREE.Mesh(ex, chromeMat);
-  pipe.position.set(-0.18, 0.42, -0.55);
-  v.body.add(pipe);
+  dressHeavy(v, "bike");
   v.bodyY = 0.78; v.headZ = 0.94;
-  addLamps(v, 0.98, 0.94, -1.12, 0);
+  addLamps(v, 0.92, 0.99, -1.11, 0);
+  for (const m of v.body.children.slice(-2)) m.scale.set(0.42, 0.55, 1);   // bike-sized lamps (the car lamps are too big)
   addWheels(v, 0, 0.68, 0.34, true, 0.5);
   // no doors on a bike: a virtual one keeps the enter/exit sequence happy
   v.doors.push({ pivot: new THREE.Object3D(), side: 1, hingeZ: 0.45, open: 0, target: 0, dummy: true });

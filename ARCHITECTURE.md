@@ -104,6 +104,10 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+### Dec 13, 2026 (stage 12 part 5: motorcycles)
+- **New motorbike look** (`bikePanels` + the "bike" kit in `heavy-detail.js`): round tank and tapered tail (both still dent), a nose fairing with running-light strips and a tinted screen, an engine with cooling fins and a radiator, twin-spar frame, swingarm and shock, rider and pillion seats, exhaust headers and a silencer, clip-on bars, mirrors, footpegs, indicators, tail light bar, dash screen. Bike-sized lamps.
+- Traffic bikes use the same panels and kit (`HEAVY.bike` in `07-traffic.js`, with a `glass` part). Helicopters keep their stage 3 model.
+
 ### Dec 13, 2026 (stage 12 part 4: truck, bus, ambulance, fire truck)
 - **Rounded bodywork**: `vBox` builds every painted (dentable) panel as a `RoundedBoxGeometry`, so the truck, bus, ambulance, fire truck and bike panels have soft edges instead of sharp blocks. Crashes still dent them.
 - **Detail kit** (`heavy-detail.js`, `dressHeavy(v, kind)`): bumpers, grilles with chrome slats, mirrors on arms, amber and red marker lamps (lit, `lampGlowMat`), an exhaust stack and cargo-box ribs on the truck, window pillars, a lit destination sign, wipers, a roof air-con unit and a rear engine grille on the bus, rear door seams and corner lamps on the ambulance, compartment seams and handles on the fire truck. At most four meshes per vehicle, all `noFit`. The ambulance cab got a painted roof over its glass.
