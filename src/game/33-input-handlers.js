@@ -20,6 +20,7 @@ import { askRide, endRide, friendRideNear, riding } from "./25-passengers.js";
 import { raceKey, raceResetCar } from "./28-race-flow.js";
 import { nearLift, useLift } from "./lifts.js";
 import { lastShiftT, mapOpen, remapEv, set_lastShiftT, toggleMap } from "./32-maps.js";
+import { toggleStance } from "./stance.js";
 
 // state owned by this file
 export let onKeyDown, onKeyUp, onMouseMove, wheelClick, onLockChange, onMouseDown, onMouseUp, onMouseLeave;
@@ -57,7 +58,8 @@ export function init() {
       case "KeyA": case "ArrowLeft": keys.l = true; break;
       case "KeyD": case "ArrowRight": keys.r = true; break;
       case "Space": keys.hb = true; break;
-      case "KeyC": set_lookBack(true); break;
+      // on foot: C crouches, SHIFT + C lies prone (again: stand up); in a vehicle: hold to look behind
+      case "KeyC": if (session.mode === "foot") { if (!e.repeat) toggleStance(keys.nitro); } else set_lookBack(true); break;
       case "KeyV":
         if (!e.repeat) {
           set_camDist((camDist + 1) % 4);

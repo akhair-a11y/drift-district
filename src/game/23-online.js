@@ -20,6 +20,7 @@ import { myRaceId } from "./28-race-flow.js";
 import { punctureLocal } from "./30-race-tyres.js";
 import { _shA, _shB, applyWorld, buildRemoteVehicle, hostEvent } from "./31-online-sync.js";
 import { wrState, wrestleNet } from "./38-wrestling.js";
+import { STANCE } from "./stance.js";
 
 // state owned by this file
 export let PEER_LOOKS, r2;
@@ -238,7 +239,8 @@ export function sendState() {
     rk: pl.react > 0.05 ? pl.reactKind : 0, sp2: pl.sprint ? 1 : 0, rl: pl.reloadT > 0 ? 1 : 0,
     rn: pl.hitN | 0, ra: r2(pl.reactAmp || 1), rs: pl.reactSide || 1,   // P1 melee: a counter per hit so friends rock with every one
   };
-  if (player.air && player.air.chute) m.cs = player.air.cs | 0;   // the parachute's colours
+  if (player.air && player.air.chute) m.cs = player.air.cs | 0;
+  if (STANCE.c > 0.01 || STANCE.p > 0.01) m.stc = [r2(STANCE.c), r2(STANCE.p)];   // P2: crouched / prone (pose and hitbox)   // the parachute's colours
   // my look every couple of seconds (and whenever it changes)
   net.lookT = (net.lookT || 0) - 1 / 12;
   const L = ui.lookRef.current;

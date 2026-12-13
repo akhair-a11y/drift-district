@@ -26,6 +26,8 @@ import { RACE, raceSkinTick, setFlats, setRaceSkin } from "./26-race-core.js";
 import { onTrackPos } from "./27-race-track.js";
 import { _seatW } from "./28-race-flow.js";
 import { clock } from "./36-main-loop.js";
+import { poseStance } from "./stance.js";
+const _pPos = new THREE.Vector3();
 
 // state owned by this file
 export let _shA, _shB, _peerA, _seen;
@@ -340,6 +342,7 @@ export function netTick(dt, now) {
         const pr = p.proxy;
         pr.pos.set(p.x, p.y, p.z); pr.heading = p.h; pr.mad = hostile ? 1 : 0;
         pr.state = Math.abs(s.tl || 0) > 0.5 ? "down" : hostile ? "fight" : "pvp";
+        pr.stc = s.stc || null;   // P2: crouched / prone friends are a lower or a flat target
         remoteTargets.push(pr);
       }
       if (s.ai) {   // skydiving / parachuting
@@ -393,11 +396,16 @@ export function posePeer(p, s, dt, age) {
   setA(r.armR, r.foreR, [sw * amp * 0.75, 0, -0.05, eb]);
   // stage 14.1: friends walk and run with planted feet too (gait.js); lying down / tumbling keeps the old swing
   r.legL.rotation.z = r.legR.rotation.z = 0;
+  // P2: their crouch / prone, eased so a 10 Hz state still looks smooth
+  const kS = Math.min(1, 8 * dt), stc = !s.tl && !s.tb && !s.ai ? s.stc : null;
+  p.stcC = (p.stcC || 0) + ((stc ? stc[0] : 0) - (p.stcC || 0)) * kS;
+  { const dp = (stc ? stc[1] : 0) - (p.stcP || 0); p.stcP = (p.stcP || 0) + Math.max(-2.4 * dt, Math.min(2.4 * dt, dp)); }   // getting down / up at your pace
+  if (p.stcC < 0.003) p.stcC = 0; if (p.stcP < 0.003) p.stcP = 0;
   if (!s.tl) {
     if (!p.gait) p.gait = { p: 0, k: 0, walkT: p.walkT, ve: 0 };
     const g = gaitAdvance(p.gait, s.sp, dt);
     p.walkT = p.gait.walkT;
-    r.hips.position.y = poseGait(r, p.gait, g, 0, s.sp, s.sp);
+    r.hips.position.y = poseGait(r, p.gait, g, 0, s.sp, s.sp, 0.34 * p.stcC * (1 - p.stcP));
   }
   const w = WEAPONS[s.w] || WEAPONS[0];
   if (s.a) {
@@ -436,6 +444,10 @@ export function posePeer(p, s, dt, age) {
     r.legL.rotation.x = -0.75; r.legR.rotation.x = -0.55; r.hips.rotation.x = 0.25; r.headG.rotation.x = 0.45;
     r.shinL.rotation.x = 1.1; r.shinR.rotation.x = 0.9;   // tucked
   }
+  {   // (always called: with no stance it only puts the shoes back)
+    if (p.stcP) p.crawl = (p.crawl || 0) + Math.min(s.sp, 2) * 5.2 * dt;
+    poseStance(r, _pPos.set(p.x, p.y, p.z), p.h, p.stcC, p.stcP, p.crawl, Math.min(1, s.sp / 1.2), !!s.a, null, !s.tl);
+  }
   // the weapon in their hand
   if (p.gunIdx !== s.w) {
     p.gunIdx = s.w;
@@ -446,7 +458,7 @@ export function posePeer(p, s, dt, age) {
   const gm = p.gun.children[0], hw = s.a && gm && !s.tl && !s.tb && !s.rl ? 1 : 0;
   p.holdW = (p.holdW || 0) + (hw - (p.holdW || 0)) * Math.min(1, dt * 14);
   if (p.holdW > 0.01 && gm) {
-    _pAim.set(p.x + Math.sin(p.h) * 30, p.y + 1.3, p.z + Math.cos(p.h) * 30);
+    _pAim.set(p.x + Math.sin(p.h) * 30, p.y + 1.3 - 0.42 * (p.stcC || 0) * (1 - (p.stcP || 0)) - (p.stcP || 0), p.z + Math.cos(p.h) * 30);
     aimGunHand(r, p.gun, w, _pAim, 0, p.holdW);
     protract(r, w.long ? p.holdW : 0);
     supportHand(r, gripPoint(gm, w.id, _pGrip), p.holdW);

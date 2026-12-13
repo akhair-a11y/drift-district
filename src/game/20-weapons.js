@@ -16,6 +16,7 @@ import { ejectBrass, pickups, playerFire, updateMelee } from "./19-melee-npc.js"
 import { riding } from "./25-passengers.js";
 import { set_raceLock } from "./26-race-core.js";
 import { bestTyre } from "./30-race-tyres.js";
+import { standUp, stanceDrop, stanceLow } from "./stance.js";
 
 // state owned by this file
 export let heliGun, wheelOpen, wheelState, _hgP, _hgN;
@@ -125,7 +126,7 @@ export function updateLock(dt, on, from, skipVeh, minR, maxR) {
 // where a rocket launcher's shot starts (for the lock's range and line of sight)
 const _rf = new THREE.Vector3();
 function rpgFrom() {
-  if (session.mode === "foot" || riding) return _rf.set(player.pos.x, player.pos.y + 1.42, player.pos.z);
+  if (session.mode === "foot" || riding) return _rf.set(player.pos.x, player.pos.y + 1.42 - (riding ? 0 : stanceDrop()), player.pos.z);
   return _rf.set(car.pos.x, car.pos.y + car.bodyY + 0.75, car.pos.z);
 }
 export function updateHeliGuns(dt) {
@@ -210,14 +211,15 @@ export function updateCombat(dt) {
     }
   }
   // SPACE on foot: jump (keeps your run-up)
-  if (onFoot && keys.hb && !pl.hbPrev && player.down <= 0 && overlayT <= 0 && !player.air && pl.dodgeT <= 0 && !riding) {
+  if (onFoot && keys.hb && !pl.hbPrev && stanceLow()) standUp();   // crouched or prone: SPACE gets you back up first
+  else if (onFoot && keys.hb && !pl.hbPrev && player.down <= 0 && overlayT <= 0 && !player.air && pl.dodgeT <= 0 && !riding) {
     const ov = pl.onObj && pl.onObj.vel ? pl.onObj.vel : null;
     player.air = { vx: player.vel.x + (ov ? ov.x : 0), vz: player.vel.z + (ov ? ov.z : 0), vy: 6.3, chute: false, t: 0, hbPrev: true, openT: 0, noChute: true, jump: true };
     pl.onObj = null;
     player.pos.y += 0.05;
   }
   // double-tap SHIFT: dash (a quick burst in the way you're moving) that slips punches
-  if (onFoot && pl.dashReq && pl.dodgeCD <= 0 && player.down <= 0 && overlayT <= 0 && !player.air && !riding) {
+  if (onFoot && pl.dashReq && !stanceLow() && pl.dodgeCD <= 0 && player.down <= 0 && overlayT <= 0 && !player.air && !riding) {
     const cyaw = Math.atan2(player.pos.x - camState.pos.x, player.pos.z - camState.pos.z);
     const ix = (keys.r ? 1 : 0) - (keys.l ? 1 : 0), iz = (keys.f ? 1 : 0) - (keys.b ? 1 : 0);
     let dx, dz;

@@ -77,6 +77,7 @@ its `import` lines list exactly what it uses from other files, and its `export l
 | `35a-step-drive.js` | 92 | per-frame start: pause, slow-mo, environment, your driving input, vehicle physics for every car | stepDrive |
 | `gait.js` | 82 | planted-feet gait for the player and friends: phase, duty factor, two-bone leg IK, arm swing (stage 14.1) | gaitParams, gaitAdvance, poseGait |
 | `falls.js` | 104 | getting up from your back or front, arms flailing while knocked over (stage 14.4) | GETUP, FRONT_SHIFT, poseGetup, poseFlail |
+| `stance.js` | — | crouch (C), prone (SHIFT + C) and the body lean on foot (priority edit P2): stance state and easing, speeds, prone room / wall push, spring-damper lean, the stance pose for the player and friends (shoes turned flat), stance hitbox spheres and head test, camera / aim heights | STANCE, toggleStance, standUp, stanceLow, stanceSpeed, stanceDrop, stanceAimY, stepStance, stepLean, poseStance, posePlayerStance, stanceHit, stanceHead |
 | `gun-hold.js` | 103 | how a gun is held: arm IK for the gun hand and the support hand, wrist aim, grips per gun (stage 14.3) | GRIP, HAND, wristAim, reachArm, gripPoint, aimGunHand, protract, supportHand |
 | `35b-step-people.js` | 259 | per-frame people: on-foot movement, jumps/falls, riding roofs, doors, poses | stepPeople |
 | `35c-step-world.js` | 80 | per-frame world: traffic, pedestrians, police, services, combat, races, online | stepWorld |
@@ -115,6 +116,9 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 - `scripts/headless.mjs` boots the real game modules in Node (stub DOM + WebGL), for checks like these.
 
 ## Changelog
+
+### Dec 13, 2026 (priority edit P2: crouch, prone, body lean)
+- **C crouches, SHIFT + C lies prone** on foot (C is still look behind in a vehicle). Slower, no sprint or dash, SPACE stands you up; the camera, the hitbox, the bullet's start, where NPCs aim and the online state follow the stance; guns at the low ready, aiming works in every stance; no lying down into walls. **Body lean**: spring-damper lean into starts, back on stops, banking into turns. New `stance.js` with small hooks in 18, 19, 20, 23, 31, 33, 35b, 35d, 35e and `config.js`. Gate `check:stance`. Details: `docs/handoff/stance.md`. Last good main before this: `6b2191c`.
 
 ### Dec 13, 2026 (priority edit P3: iamgod weapons, chain explosions)
 - **iamgod hands you every weapon**: turning the cheat on (`set_god` in `18-combat-core.js`, `unlockAllWeapons`) owns and loads every weapon in `WEAPONS` (new ones from stage 14 included); they stay yours after it's off, like a pickup.

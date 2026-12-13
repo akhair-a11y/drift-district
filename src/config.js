@@ -61,7 +61,7 @@ export const BIND_DEFS = [
   ["fwd", "Forward · throttle", "KeyW"], ["back", "Back · brake / reverse", "KeyS"], ["left", "Left", "KeyA"], ["right", "Right", "KeyD"],
   ["jump", "Dodge · handbrake · climb · parachute", "Space"], ["shift", "Sprint · nitro · descend", "ShiftLeft"],
   ["enter", "Enter / exit vehicle · jump out", "KeyE"], ["attack", "Fire · kick (fists) · bat swing", "KeyF"], ["cycle", "Next weapon", "KeyQ"],
-  ["wheel", "Weapon wheel (hold)", "Tab"], ["camera", "Camera view", "KeyV"], ["lookback", "Look behind (hold)", "KeyC"],
+  ["wheel", "Weapon wheel (hold)", "Tab"], ["camera", "Camera view", "KeyV"], ["lookback", "Crouch / prone on foot · look behind (hold) in a vehicle", "KeyC"],
   ["freecam", "Free camera", "F2"], ["map", "Full map", "KeyM"], ["reset", "Reload (racing: back on track)", "KeyR"], ["time", "Fast-forward time (hold)", "KeyT"],
   ["rain", "Toggle rain", "KeyY"], ["radio", "Next radio station (SHIFT: previous)", "KeyN"], ["horn", "Horn (hold, in a car)", "KeyH"], ["graphics", "Graphics mode", "KeyG"], ["race", "Start / join a street race", "Enter"], ["quit", "Leave the race", "Backspace"],
 ];
@@ -114,6 +114,8 @@ export const CONTROLS = [
     [["shift"], "Sprint (hold; uses stamina: the yellow bar under your health)"],
     [["jump"], "Jump"],
     ["SHIFT ×2", "Dash: double-tap sprint for a quick burst (slips punches)"],
+    [["lookback"], "Crouch (again to stand): slower and lower, harder to hit, steadier aim; hold sprint while moving to get up and run"],
+    ["SHIFT + C", "Lie prone (again to stand): crawl, shoot along the ground, a small target; jump gets you back up"],
     ["Mouse", "Orbit the camera (click the game to capture the mouse, Esc releases it)"],
   ]],
   ["Fighting", [
@@ -162,7 +164,7 @@ export const CONTROLS = [
   ]],
   ["Camera", [
     [["camera"], "Near · medium · far · first person"],
-    [["lookback"], "Look behind you (hold)"],
+    [["lookback"], "In a vehicle: look behind you (hold)"],
     ["RMB (sniper)", "Scope in; mouse wheel or [ / ] zooms"],
     [["freecam"], "Free camera: move keys fly, mouse (or LMB-drag) looks, Q/E or wheel height, Z/C zoom, SHIFT fast"],
     [["map"], "Full city map (wheel zooms, drag pans). Click a spot to set a waypoint: the minimap shows the route along the roads. Click it again or right-click to remove it"],

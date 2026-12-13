@@ -13,13 +13,14 @@ import { simNow } from "./10-damage-explosions.js";
 import { overlayT } from "./14-law-loop.js";
 import { poseAir, poseTumble, updateAir, updateTumble } from "./16-onfoot-falls.js";
 import { nearStyleRing } from "./17-garage-style.js";
-import { arenaPrompt, stepHold } from "./38-wrestling.js";
+import { arenaPrompt, hold as wrHold, match as wrMatch, stepHold } from "./38-wrestling.js";
 import { _aimPt, aimPoint, camDist, camYaw, curW, findAuto, freeCam, godOn, gunGroup, gunModels, isThreat, lookBack, pl } from "./18-combat-core.js";
 import { friendRideNear, riding, updateRide } from "./25-passengers.js";
 import { raceCam, raceHint } from "./26-race-core.js";
 import { liftPrompt, nearLift } from "./lifts.js";
 import { TO } from "./27-race-track.js";
 import { gaitAdvance, poseGait } from "./gait.js";
+import { STANCE, posePlayerStance, sprintStand, stanceDrop, stanceLow, stanceSpeed, stepLean, stepStance } from "./stance.js";
 import { GRIP, aimGunHand, gripPoint, protract, supportHand } from "./gun-hold.js";
 import { FRONT_SHIFT, GETUP, poseFlail, poseGetup } from "./falls.js";
 import { applyAttackBody, applySway, newSway, stepSway } from "./melee-feel.js";
@@ -38,7 +39,7 @@ export function landDip(impact) {
 export const landState = LAND;
 const landLag = () => (LAND.heavy > 0 && LAND.t < 0.55 ? 1 - 0.6 * LAND.heavy * (1 - LAND.t / 0.55) : 1);
 export const gaitState = GAIT;
-const HOLD = { aim: 0, carry: 0, rel: 0 }, _rp = new THREE.Vector3(), _ra = new THREE.Vector3(), _rb = new THREE.Vector3(), _gp = new THREE.Vector3(), _qId = new THREE.Quaternion();
+const HOLD = { aim: 0, carry: 0, rel: 0, low: 0 }, _lr = new THREE.Vector3(), _rp = new THREE.Vector3(), _ra = new THREE.Vector3(), _rb = new THREE.Vector3(), _gp = new THREE.Vector3(), _qId = new THREE.Quaternion();
 export const holdState = HOLD;
 const BLEND = { rig: null, joints: null, mode: "", t: 1, from: [], last: [], fromY: 0.94, lastY: 0.94 };
 // stage 13.3: a door swings on a damped spring: it opens with a little swing past and shuts with a small bounce
@@ -120,10 +121,11 @@ export function stepPeople(dt, now) {
     if (ix || iz) {
       const cy = Math.cos(cyaw), sy = Math.sin(cyaw);
       // SHIFT sprints (stamina permitting); not while aiming, blocking or mid-punch
-      pl.sprint = keys.nitro && pl.stam > 0.02 && !pl.block && !pl.atk && pl.aimT <= 0 && !(pl.stamOut > 0);
-      const base = (pl.sprint ? (godOn() ? 13.05 : 8.7) : 5.3) * landLag();
+      sprintStand(dt, true, keys.nitro);   // P2: holding SHIFT from a crouch gets you up and running
+      pl.sprint = keys.nitro && pl.stam > 0.02 && !pl.block && !pl.atk && pl.aimT <= 0 && !(pl.stamOut > 0) && !stanceLow();
+      const base = (pl.sprint ? (godOn() ? 13.05 : 8.7) : 5.3) * landLag() * stanceSpeed();
       cV.set(sy * iz - cy * ix, 0, cy * iz + sy * ix).normalize().multiplyScalar(base * (pl.block ? 0.35 : pl.atk ? 0.3 : pl.guardT > 0 && curW().melee && !pl.sprint ? 0.75 : 1));
-    } else pl.sprint = false;
+    } else { pl.sprint = false; sprintStand(dt, false, false); }
     // quick to start, quicker to stop, a hard brake when you turn back, a softer build into a sprint
     {
       const vl = player.vel.length(), tl = cV.length();
@@ -172,7 +174,7 @@ export function stepPeople(dt, now) {
     if (pl.aimT > 0) {   // turn to the aim point
       aimPoint(_aimPt);
       (pl.aimAt ||= new THREE.Vector3()).copy(_aimPt);
-      pl.aimPitch = Math.atan2(_aimPt.y - (player.pos.y + 1.42), Math.max(1, Math.hypot(_aimPt.x - player.pos.x, _aimPt.z - player.pos.z)));
+      pl.aimPitch = Math.atan2(_aimPt.y - (player.pos.y + 1.42 - stanceDrop()), Math.max(1, Math.hypot(_aimPt.x - player.pos.x, _aimPt.z - player.pos.z)));
       let dh = Math.atan2(_aimPt.x - player.pos.x, _aimPt.z - player.pos.z) - player.heading;
       while (dh > Math.PI) dh -= Math.PI * 2;
       while (dh < -Math.PI) dh += Math.PI * 2;
@@ -196,6 +198,9 @@ export function stepPeople(dt, now) {
       }
     }
   } else if (session.mode === "foot") player.animSpeed = 0;
+  // P2 stance (crouch / prone) and the body's lean from speeding up, stopping and turning (stance.js)
+  stepStance(dt, !!riding || overlayT > 0 || !!player.attached || !!wrHold || !!wrMatch, !!pl.atk);   // wrestling, shops, riding: stand
+  if (session.mode === "foot") stepLean(dt, player.vel, player.heading, pl.aimT > 0);
   // door hinges ease toward their targets; a battered door hangs loose and flaps
   for (const v of vehicles)
     for (let k = 0; k < v.doors.length; k++) {
@@ -258,7 +263,7 @@ export function stepPeople(dt, now) {
       const g = gaitAdvance(GAIT, ch.animSpeed, dt, GAIT.turn);
       ch.walkT = GAIT.walkT;
       LAND.t += dt;
-      const dip = LAND.t < 0.07 ? LAND.amt * (LAND.t / 0.07) : LAND.amt * Math.exp(-(LAND.t - 0.07) * 8.5);
+      const dip = (LAND.t < 0.07 ? LAND.amt * (LAND.t / 0.07) : LAND.amt * Math.exp(-(LAND.t - 0.07) * 8.5)) + 0.34 * STANCE.c * (1 - STANCE.p);   // + crouch
       ch.rig.hips.position.y = poseGait(ch.rig, GAIT, g, v > 0.05 ? lx : 0, v > 0.05 ? lz : 1, v, dip);
       gaitOn = true;
     } else GAIT.prevH = player.heading;
@@ -267,6 +272,7 @@ export function stepPeople(dt, now) {
     if (gaitOn) {   // leaning the upper body (sprint, guard, aiming) mustn't drag the planted feet with it
       ch.rig.legL.rotation.x -= ch.rig.hips.rotation.x; ch.rig.legR.rotation.x -= ch.rig.hips.rotation.x;
     }
+    if (ch === player) posePlayerStance(ch, dt, gaitOn, pl.aimT > 0, session.mode === "foot" && !ch.attached && !ch.tilt && !player.air && !player.tumble && player.down <= 0);
     if (ch === player && player.air) poseAir(ch);
     if (ch === player && player.tumble) poseTumble(ch);
     if (getting) poseGetup(ch.rig, player.getup, player.getupBack);
@@ -327,15 +333,22 @@ export function stepPeople(dt, now) {
   function holdGun(ch, dt, mode) {
     const r = ch.rig, w = curW(), model = gunModels[pl.wi];
     const ok = session.mode === "foot" && !w.melee && model && model.visible && gunGroup.visible && !player.down && !player.tumble && !player.air && !ch.attached && !ch.tilt;
-    const aimOn = ok && mode === "aim", carryOn = ok && w.long && (mode === "free" + w.id) && ch.animSpeed < 6.5;
+    // P2: crouched or prone, a gun is held at the low ready (barrel forward and down) instead of hanging or carried across
+    const lowOn = ok && mode === "free" + w.id && STANCE.c > 0.3;
+    const aimOn = ok && mode === "aim", carryOn = ok && w.long && (mode === "free" + w.id) && ch.animSpeed < 6.5 && !lowOn;
     HOLD.aim += ((aimOn ? 1 : 0) - HOLD.aim) * Math.min(1, dt * 14);
     HOLD.carry += ((carryOn ? 1 : 0) - HOLD.carry) * Math.min(1, dt * 10);
+    HOLD.low = (HOLD.low || 0) + ((lowOn ? 1 : 0) - (HOLD.low || 0)) * Math.min(1, dt * 10);
     if (HOLD.aim > 0.01 && ok && pl.aimAt) aimGunHand(r, gunGroup, w, pl.aimAt, pl.recoil, HOLD.aim);
-    else gunGroup.quaternion.slerp(_qId, Math.min(1, dt * 12));
+    else if (HOLD.low > 0.01 && ok) {
+      const hh = player.heading, py = player.pos.y + (STANCE.p > 0.5 ? 0.1 : 0.35);
+      _lr.set(player.pos.x + Math.sin(hh) * 10, py, player.pos.z + Math.cos(hh) * 10);
+      aimGunHand(r, gunGroup, w, _lr, 0, HOLD.low);
+    } else gunGroup.quaternion.slerp(_qId, Math.min(1, dt * 12));
     protract(r, w.long && ok ? HOLD.aim : 0);
     const relOn = ok && mode === "reload";
     HOLD.rel += ((relOn ? 1 : 0) - HOLD.rel) * Math.min(1, dt * 12);
-    const sw = Math.max(HOLD.aim, HOLD.carry), rw = HOLD.rel;
+    const sw = Math.max(HOLD.aim, HOLD.carry, HOLD.low), rw = HOLD.rel;
     if ((sw > 0.01 || rw > 0.01) && ok) {
       gripPoint(model, w.id, _gp);
       // pump / bolt after a shot: the hand racks the action back and forward

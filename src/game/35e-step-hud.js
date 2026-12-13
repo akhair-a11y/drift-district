@@ -157,10 +157,10 @@ export function stepHud(dt, now, drifting, view) {
         hk === "r" ? [K(L("jump"), "drift"), K(L("shift"), "nitro"), K("RMB", "aim tyres"), K("RMB+LMB", "shoot"), K(L("reset"), "reset"), K(L("quit"), "leave race")].join("")
         : hk === "h" ? [K(L("fwd") + "/" + L("back"), "fly"), K(L("left") + "/" + L("right"), "turn"), K(L("jump"), "up"), K(L("shift"), "down"), K("LMB", "fire"), K("TAB", "weapons"), K(L("enter"), "jump out")].join("")
         : hk === "d" || hk === "dn" ? [K(L("jump"), "drift"), hk === "dn" ? K(L("shift"), "nitro") : "", K("LMB", "mouse steer"), K(L("camera"), "camera"), K(L("lookback"), "look back"), K(L("enter"), "get out"), K(L("map"), "map")].join("")
-        : hk === "fg" ? [K("LMB", ui.cfgRef.current.autoAim ? "fire (auto-aim)" : "fire"), K("RMB", "aim"), K(L("reset"), "reload"), K(L("jump"), "jump"), K(L("wheel"), "weapons"), K(L("enter"), "get in"), K(L("map"), "map")].join("")
+        : hk === "fg" ? [K("LMB", ui.cfgRef.current.autoAim ? "fire (auto-aim)" : "fire"), K("RMB", "aim"), K(L("reset"), "reload"), K(L("jump"), "jump"), K(L("lookback"), "crouch"), K(L("shift") + "+" + L("lookback"), "prone"), K(L("wheel"), "weapons"), K(L("enter"), "get in"), K(L("map"), "map")].join("")
         : hk === "a" ? [K(L("shift"), "dive"), K(L("shift") + "+" + L("fwd"), "track"), K(L("back"), "slow"), K(L("left") + "/" + L("right"), "steer"), K(L("jump"), "parachute")].join("")
         : hk === "c" ? [K(L("fwd") + "/" + L("left") + "/" + L("right"), "steer"), K(L("jump"), "cut away")].join("")
-        : hk === "f" ? [K(L("shift"), "sprint"), K("LMB", "combo"), K("RMB+LMB", "heavy"), K(L("attack"), "kick"), K("RMB", "block"), K(L("jump"), "jump"), K(L("shift") + "×2", "dash"), K(L("wheel"), "weapons"), K(L("camera"), "camera"), K(L("map"), "map")].join("")
+        : hk === "f" ? [K(L("shift"), "sprint"), K("LMB", "combo"), K("RMB+LMB", "heavy"), K(L("attack"), "kick"), K("RMB", "block"), K(L("jump"), "jump"), K(L("shift") + "×2", "dash"), K(L("lookback"), "crouch"), K(L("wheel"), "weapons"), K(L("camera"), "camera"), K(L("map"), "map")].join("")
         : "";
     }
   }

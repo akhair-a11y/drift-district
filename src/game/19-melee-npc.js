@@ -17,6 +17,7 @@ import { WEAPONS, WI, _aimPt, _d, _o, addTracer, aimPoint, applyHit, buildWeapon
 import { netDirect } from "./23-online.js";
 import { riding } from "./25-passengers.js";
 import { sfxDryFire, sfxImpact, sfxPunch } from "./37-audio.js";
+import { STANCE, stanceAimY, stanceDrop } from "./stance.js";
 
 // state owned by this file
 export let pickups;
@@ -232,8 +233,8 @@ export function playerFire() {
     // muzzle sits out in front at shoulder height (the arm pose lags a frame)
     const ax = _aimPt.x - player.pos.x, az = _aimPt.z - player.pos.z;
     player.heading = Math.atan2(ax, az);
-    const reach = 0.55 + (w.long ? 0.35 : w.id === "smg" || w.id === "revolver" ? 0.15 : 0);
-    _o.set(player.pos.x + Math.sin(player.heading) * reach, player.pos.y + 1.42, player.pos.z + Math.cos(player.heading) * reach);
+    const reach = 0.55 + (w.long ? 0.35 : w.id === "smg" || w.id === "revolver" ? 0.15 : 0) + 0.6 * STANCE.p;   // prone: the shoulders are out ahead
+    _o.set(player.pos.x + Math.sin(player.heading) * reach, player.pos.y + 1.42 - stanceDrop(), player.pos.z + Math.cos(player.heading) * reach);
   } else {
     // drive-by: lean out of the window on the side you're aiming
     const lx = _aimPt.x - car.pos.x, lz = _aimPt.z - car.pos.z;
@@ -302,7 +303,7 @@ export function npcFire(p, dmg, accuracy) {
   const tgt = onFoot ? player.pos : car.pos;
   _o.set(p.pos.x + Math.sin(p.heading) * 0.5, p.pos.y + 1.4, p.pos.z + Math.cos(p.heading) * 0.5);
   const miss = Math.random() > accuracy;
-  _aimPt.set(tgt.x + (miss ? rr2(-1.6, 1.6) : 0), tgt.y + (onFoot ? 1.15 : 0.8) + (miss ? rr2(-0.5, 0.9) : 0), tgt.z + (miss ? rr2(-1.6, 1.6) : 0));
+  _aimPt.set(tgt.x + (miss ? rr2(-1.6, 1.6) : 0), tgt.y + (onFoot ? stanceAimY() : 0.8) + (miss ? rr2(-0.5, 0.9) : 0), tgt.z + (miss ? rr2(-1.6, 1.6) : 0));
   _d.subVectors(_aimPt, _o).normalize();
   const h = rayHit(_o, _d, 80, p, null);
   muzzleFlash(_o, false);
@@ -395,7 +396,7 @@ export function copShoot(p, d, dt) {
   if (p.cool <= 0 && d < 46 && hasLOS(p.pos, tgt)) {
     // a tree, pole, parked car or wall in the way: don't waste the shot, step out for a clear line (updateCop)
     _lofO.set(p.pos.x + Math.sin(p.heading) * 0.5, p.pos.y + 1.4, p.pos.z + Math.cos(p.heading) * 0.5);
-    _lofD.set(tgt.x - _lofO.x, tgt.y + (session.mode === "foot" ? 1.15 : 0.8) - _lofO.y, tgt.z - _lofO.z);
+    _lofD.set(tgt.x - _lofO.x, tgt.y + (session.mode === "foot" ? stanceAimY() : 0.8) - _lofO.y, tgt.z - _lofO.z);
     const L = _lofD.length(); _lofD.divideScalar(L || 1);
     const h = rayHit(_lofO, _lofD, L, p, null);
     if (h.kind === "wall" && h.t < L - 1) {
@@ -407,7 +408,7 @@ export function copShoot(p, d, dt) {
         for (const [sd, fw] of PEEK) {
           const x = p.pos.x - uz * sd + ux * fw, z = p.pos.z + ux * sd + uz * fw;
           _lofO.set(x + ux * 0.5, p.pos.y + 1.4, z + uz * 0.5);
-          _lofD.set(tgt.x - _lofO.x, tgt.y + (session.mode === "foot" ? 1.15 : 0.8) - _lofO.y, tgt.z - _lofO.z);
+          _lofD.set(tgt.x - _lofO.x, tgt.y + (session.mode === "foot" ? stanceAimY() : 0.8) - _lofO.y, tgt.z - _lofO.z);
           const L2 = _lofD.length(); _lofD.divideScalar(L2 || 1);
           const h2 = rayHit(_lofO, _lofD, L2, p, null);
           if (!(h2.kind === "wall" && h2.t < L2 - 1)) { p.peek = { x, z }; break; }

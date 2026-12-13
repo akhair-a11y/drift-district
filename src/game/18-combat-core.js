@@ -20,6 +20,8 @@ import { TO, onTrackPos } from "./27-race-track.js";
 import { raceShot, tyreWorld } from "./30-race-tyres.js";
 import { sfxShot } from "./37-audio.js";
 import { shotHazards } from "./chain-boom.js";
+import { STANCE, stanceHead, stanceHit } from "./stance.js";
+const _pst = { stc: [0, 0], heading: 0 };   // the player's stance, for the hit test
 
 // state owned by this file
 export let WEAPONS, WI, pl, mouse, camYaw, hitStop, lastBrawlAtk, combatCam;
@@ -259,8 +261,10 @@ export function rayBox(o, d, x, z, h, hw, y0, y1, hl) {   // oriented box, yaw h
   }
   return t0 > 0 ? t0 : 0.001;
 }
-export function personHit(o, d, pos, down) {
+export function personHit(o, d, pos, down, who) {
   if (down) return raySphere(o, d, pos.x, pos.y + 0.25, pos.z, 0.55);
+  const st = who && who.stc;   // P2: crouched or prone (the player, or a friend's proxy): a lower, or a flat, target
+  if (st && (st[0] > 0.01 || st[1] > 0.01)) return stanceHit(o, d, pos, who.heading || 0, st[0], st[1]);
   return Math.min(raySphere(o, d, pos.x, pos.y + 0.6, pos.z, 0.33), raySphere(o, d, pos.x, pos.y + 1.25, pos.z, 0.36),
     raySphere(o, d, pos.x, pos.y + 1.68, pos.z, 0.17));
 }
@@ -274,7 +278,8 @@ export function rayHit(o, d, maxD, shooter, skipVeh) {
     if (t < best) { best = t; kind = "ped"; obj = p; }
   }
   if (shooter !== "player" && session.mode === "foot") {
-    const t = personHit(o, d, player.pos, player.down > 0);
+    _pst.stc[0] = STANCE.c; _pst.stc[1] = STANCE.p; _pst.heading = player.heading;
+    const t = personHit(o, d, player.pos, player.down > 0, _pst);
     if (t < best) { best = t; kind = "player"; obj = player; }
   }
   for (const v of remoteVehs.length ? vehicles.concat(remoteVehs) : vehicles) {
@@ -284,7 +289,7 @@ export function rayHit(o, d, maxD, shooter, skipVeh) {
   }
   for (const p of remoteTargets) {
     if (Math.abs(p.pos.x - o.x) > maxD || Math.abs(p.pos.z - o.z) > maxD) continue;
-    const t = personHit(o, d, p.pos, p.state === "down");
+    const t = personHit(o, d, p.pos, p.state === "down", p);
     if (t < best) { best = t; kind = "ped"; obj = p; }
   }
   {   // police helicopters
@@ -370,7 +375,9 @@ export function hitPed(p, dmg, dx, dz, byPlayer) {
 }
 export function applyHit(h, dmg, dir, byPlayer) {
   if (byPlayer && godOn()) dmg *= 2;
-  if (h.kind === "ped" && h.obj.state !== "down" && h.point.y - h.obj.pos.y > 1.53) {   // headshot
+  const hs = h.kind === "ped" && h.obj.state !== "down" &&
+    (h.obj.stc && (h.obj.stc[0] > 0.01 || h.obj.stc[1] > 0.01) ? stanceHead(h.point, h.obj.pos, h.obj.heading || 0, h.obj.stc[0], h.obj.stc[1]) : h.point.y - h.obj.pos.y > 1.53);
+  if (hs) {   // headshot (a crouched or prone friend's head sits lower, or out in front)
     for (let i = 0; i < 10; i++) spawnP(h.point.x, h.point.y, h.point.z, dir.x * 3 + rr2(-1.5, 1.5), rr2(0.5, 2.5), dir.z * 3 + rr2(-1.5, 1.5), rr2(0.08, 0.18), 0.5, 0x8a1010);
     if (byPlayer) { flash("HEADSHOT", "#ff6b5c", 0.8); pl.hitMark = 0.25; }
     dmg = 1000;

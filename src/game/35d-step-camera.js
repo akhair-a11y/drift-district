@@ -16,6 +16,8 @@ import { _rbk, _rvd, raceWinnerPos } from "./28-race-flow.js";
 import { wrestleCam } from "./38-wrestling.js";
 import { fpSetup } from "./interior.js";
 import { fwd, tmpV, tmpV2 } from "./34-vehicle-physics.js";
+import { STANCE, stanceDrop } from "./stance.js";
+const _stP = new THREE.Vector3();
 
 // stage 13.2: what the chase camera follows (to carry it along), its wall pull-in and its reversing view
 const follow = { key: null, x: 0, y: 0, z: 0, occ: 1, rev: 0 };
@@ -61,7 +63,8 @@ export function stepCamera(dt, now) {
   /* --- cameras (focus = player on foot, car otherwise; a passenger watches the car they're in) --- */
   if (riding) { const rp = net.peers.get(riding.id); if (rp && rp.veh) { set_carSwap(car); set_car(rp.veh); } }
   const onFoot = session.mode === "foot" && !carSwap;
-  const fpos = onFoot ? player.pos : car.pos;
+  // P2: crouched or prone, the camera follows your head down (a copy: player.pos itself is never moved)
+  const fpos = onFoot ? (stanceDrop() > 0.001 ? _stP.copy(player.pos).setY(player.pos.y - stanceDrop()) : player.pos) : car.pos;
   const fvel = onFoot ? player.vel : car.vel;
   // on foot the camera keeps its own yaw while you aim (no feedback spin), panning at screen edges
   const ml = mouseLook();
@@ -144,8 +147,8 @@ export function stepCamera(dt, now) {
       fpEye(dPos);
     } else {
       dPos.copy(fpos).addScaledVector(_cam.set(Math.sin(car.heading), 0, Math.cos(car.heading)), onFoot ? 0 : car.doors[0].hingeZ - 0.4);
-      if (onFoot) dPos.addScaledVector(fwd, 0.16);
-      dPos.y = fpos.y + (onFoot ? 1.64 : car.spec.seatY + 1.32);
+      if (onFoot) dPos.addScaledVector(fwd, 0.16 + 0.85 * STANCE.p);   // prone: the head is out ahead of you
+      dPos.y = fpos.y + (onFoot ? 1.64 - 0.15 * STANCE.p : car.spec.seatY + 1.32);
     }
     const pc = ml ? camPitch : fpSeat ? 0.1 : 0.05;
     dLook.copy(dPos).addScaledVector(fwd, 14 * Math.cos(pc));
