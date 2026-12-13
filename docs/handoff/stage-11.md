@@ -8,10 +8,10 @@ Stunt Park, heliports, parks, the DD Arena on block 4,6). Original names only, n
 He asked for it to go live in parts. Restore point before any city work: `main` at `c412500` (stage 9 part 2 on main: `103bf2e`).
 
 ## Parts
-1. **Buildings in every district: checks passed, merging to main now.** Branch `stage-11-city`, commit `a6adafe`.
-2. **Plaza, landmarks, park paths, map labels: built, passes `check:city`; goes live after part 1.** Commit `809f11c`.
-3. **Street details and stop lines: built, passes `check:city`; goes live after part 2.** Commit `ac84581`.
-Each part goes live alone: push the commit to a branch, wait for `checks.yml`, rebase on `main`, fast-forward `main`.
+1. **Buildings in every district: live** (commit `a6adafe`, restore point before it `103bf2e`).
+2. **Plaza, landmarks, park paths, map labels: live** (commit `809f11c`).
+3. **Street details and stop lines: merged to main as `ac84581`, deploying.** If its deploy failed, see "Next steps".
+Each part went live alone: branch, `checks.yml`, rebase on `main`, fast-forward `main` to that part's commit.
 
 ## How the city code works
 - `src/game/city-kit.js`: a merged-mesh kit. Shapes (`box`, `cbox`, `flat`, `sign`, `gable`, `cyl`, `disc`, `slab`) are
@@ -40,12 +40,12 @@ Each part goes live alone: push the commit to a branch, wait for `checks.yml`, r
   856k to 891k triangles. With all three parts: 371 to 671 calls, about 970k to 1050k triangles, same step time.
 
 ## Next steps for a fresh session
-1. `git fetch origin && git checkout stage-11-city && git rebase origin/main`, `npm install`, `npm run check:city`.
-2. Whichever part is not live yet (see Parts above): run `npm run check:all` and `npm run build`, push the branch,
-   wait for `checks.yml`, then fast-forward `main` to that part's commit only (`git push origin <commit>:main`).
-3. After the last part: mark item 11 `[x]` with the commit in the roadmap (`/mnt/project-files/drift-district/roadmap.md`
+1. Check the Actions page: if the deploy of `ac84581` failed on `check:cops` or `check:chase`, re-run the failed job
+   (known random failures). Any other failure: `git fetch origin && git checkout stage-11-city && git rebase origin/main`,
+   `npm install`, fix, `npm run check:all`, push, then fast-forward `main`.
+2. Once part 3 is live: mark item 11 `[x]` with the commit in the roadmap (`/mnt/project-files/drift-district/roadmap.md`
    if you have it), add the changelog entries for parts 2 and 3 in `ARCHITECTURE.md`, delete this file's stale lines.
-4. Not part of stage 11 (future tasks): stage 12 (vehicle pass 2) and the doc's sound, vehicle, character, and
+3. Not part of stage 11 (future tasks): stage 12 (vehicle pass 2) and the doc's sound, vehicle, character, and
    money/jobs sections.
 
 ## Not done on purpose

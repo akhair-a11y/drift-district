@@ -102,6 +102,14 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+### Dec 13, 2026 (stage 11: city, parts 2 and 3: landmarks and street details)
+- **Landmarks** (`LANDMARKS` in `city-districts.js`, designs in `city-designs.js`): Central Plaza with a two-tier fountain, planters, benches and a kiosk (7,6); Hotel Altair and the District Trust bank (6,7); a parking garage (5,8); a construction site with a half-built frame and a tower crane (8,6); Sundown Mall with its parking lot (4,7); the Auto Mall dealership (5,4); a gas station (9,5); a courts park with a basketball court and a playground (8,9); a mansion with a circular drive and pool (1,12); a freight yard with gantry cranes (12,1). Each stays 2.4 m inside its block so the sidewalk stays clear, and each is labelled on the full map (`32-maps.js`). The doc's "small sports arena" is the stage 9 DD Arena.
+- Existing parks get a loop path with four ways in, benches and lamp posts (`parkPaths`).
+- **Street details** on every block edge (`curbEdge`), by district: lamp posts, bus shelters with posters, benches, bins, hydrants, planters, mailboxes, newspaper boxes, sign posts, bike racks; cones and barriers at the docks and around the construction site. All sit in the curb strip between the road and the pedestrians' path, away from corners, signals and corner lamps. Only shelters, planters and barriers have (low) walls. Street furniture is its own mesh per chunk (`street` layer): no shadows, hidden beyond 230 m.
+- **Stop lines** before every crossing, on the approach lane (`stopLines`). Parking bay markings were skipped: the curb cars are placed at random, so bays would not line up.
+- Performance with all three parts: 371 to 671 draw calls per view (was 333 to 624 before stage 11), about 970k to 1050k triangles in view (was 856k to 891k), shadow triangles about the same as part 1, same step time. City: 54 merged meshes, about 200k triangles.
+- `check:city` now tests the pedestrian band exactly (low curb furniture outside it is allowed). `check:wrestle` no longer requires hidden buildings on the arena block, since the city builds nothing there.
+
 ### Dec 13, 2026 (stage 11: city, part 1 of 3: buildings)
 - Restore point: `main` at `c412500` (before any city work).
 - **Real building designs in every district** (`city-kit.js`, `city-designs.js`, `city-districts.js`, called from `02-city-build.js`): the plain boxes are replaced by 12 designs with variations. Downtown: office towers with stone podiums, glass lobbies, canopies, setbacks and cornices, glass towers with lit crowns, hotels with a covered drop-off and a lit name on the roof, apartments. Midtown: storefronts with awnings and signs, cafes with terrace tables and umbrellas, 24/7 stores with lit canopies, parking garages with cars on the decks, apartments with balconies. Sunset Heights: houses with pitched roofs, porches, garages, driveways, lawns, fences or hedges, mailboxes; a few modern houses with pools. The Docks: warehouses with loading docks and roll-up doors, trailers, container yards. Special blocks are untouched.
@@ -109,7 +117,6 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 - Windows glow at night through the shared facade material (`cityLights`, called from `03-time-weather.js`).
 - Performance: the whole new city is 35 merged meshes (about 130k triangles). From street level about 24 to 34 more draw calls per view than before (about 5 to 7 percent) and about 60k more triangles; the time per game step didn't change measurably. `npm run perf:city` prints the numbers.
 - New check `npm run check:city` (also a deploy gate): every city face points outward, the merged geometry is consistent, no city collider pokes onto a road or onto the sidewalk loop the pedestrians walk, nothing is built on a special block, buildings stay under 125 m, every downtown, midtown and docks block has buildings, and the city stays inside its mesh and triangle budget.
-- Still to come in stage 11: part 2 (plaza, parks, landmarks such as the mall, dealership, gas station, construction site, mansion, courts, freight yard, with map labels; the arena is stage 9's DD Arena on block 4,6, which the city leaves empty) and part 3 (street details: bus shelters, benches, bins, hydrants, signs, markings).
 - Future tasks from the improvement doc, not started here: its sound, vehicle, character, and money and jobs sections. Stages 5 (cars), 6 (characters) and 7 (sound) already covered parts of those.
 
 ### Dec 13, 2026 (stage 9 part 1: DD Arena)
