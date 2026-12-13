@@ -72,16 +72,19 @@ function build() {
   B.sfx.connect(B.revSend);
   // ---- the looping voices
   const V = (voices = {});
-  // your engine: saw + square + sub, a combustion throb, an intake hiss; shaped, then filtered by load
+  // engine tones: one smooth waveform per engine type, made from the firing harmonics (see ENGINE below)
+  A.waves = {};
+  for (const k in ENGINE) A.waves[k] = engineWave(c, ENGINE[k]);
+  // your engine: two copies of the engine waveform a hair apart (a smooth, full tone, no buzz),
+  // a soft intake rush that rises with the revs, then a gentle low-pass that opens with throttle
+  // and a body resonance that gives each engine type its character. No distortion stage.
   {
-    const out = gain(0, B.veh), lp = filter("lowpass", 800, 1.1, out), sh = c.createWaveShaper();
-    sh.curve = (() => { const n = 512, a = new Float32Array(n); for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 2 - 1; a[i] = Math.tanh(1.8 * x); } return a; })();
-    sh.connect(lp);
-    const throb = gain(1, sh), mix = gain(1, throb);
-    const a = oscN("sawtooth", 40, gain(0.5, mix)), b = oscN("square", 40, gain(0.22, mix)), sub = oscN("sine", 20, gain(0.6, mix));
-    const lfo = oscN("sine", 20), lfoG = gain(0.28); lfo.connect(lfoG); lfoG.connect(throb.gain);
-    const hissBp = filter("bandpass", 500, 1.2), hiss = gain(0.12, mix); hissBp.connect(hiss); loopNoise("brown", hissBp);
-    V.engine = { out, lp, a, b, sub, lfo, hissBp, hiss, gear: 1, rpm: 0.1, shiftT: 0, on: 0 };
+    const out = gain(0, B.veh), body = c.createBiquadFilter(); body.type = "peaking"; body.frequency.value = 300; body.Q.value = 1.1; body.gain.value = 4; body.connect(out);
+    const lp = filter("lowpass", 900, 0.6, body), mix = gain(1, lp);
+    const a = oscN("sine", 40, gain(0.75, mix)), b = oscN("sine", 40, gain(0.3, mix));
+    a.setPeriodicWave(A.waves.car); b.setPeriodicWave(A.waves.car);
+    const hissBp = filter("bandpass", 800, 0.8), hiss = gain(0.03, out); hissBp.connect(hiss); loopNoise("pink", hissBp);
+    V.engine = { out, lp, body, a, b, hissBp, hiss, cls: "car", gear: 1, rpm: 0.1, shiftT: 0, on: 0, f: 40, cut: 0 };
   }
   // tyres: squeal (resonant noise) + scrub
   {
@@ -106,9 +109,9 @@ function build() {
     return { pn, out, o1, o2, v: null, ph: Math.random() * 4 };
   });
   V.ai = [0, 1].map(() => {
-    const pn = panner(B.veh), out = gain(0, pn), lp = filter("lowpass", 700, 1, out);
-    const o1 = oscN("sawtooth", 40, gain(0.5, lp)), o2 = oscN("sine", 20, gain(0.6, lp));
-    return { pn, out, lp, o1, o2, v: null };
+    const pn = panner(B.veh), out = gain(0, pn), lp = filter("lowpass", 700, 0.6, out);
+    const o1 = oscN("sine", 40, gain(0.8, lp)); o1.setPeriodicWave(A.waves.car);
+    return { pn, out, lp, o1, cls: "car", v: null };
   });
   // ambience: rain, wind, traffic hum, city bed
   { const out = gain(0, B.env), lp = filter("lowpass", 9000, 0.5, out), hp = filter("highpass", 450, 0.5, lp); loopNoise("pink", hp); V.rain = { out, lp }; }
@@ -254,46 +257,78 @@ function updateMusic(dt) {
 }
 
 // ---------------- every frame ----------------
-const ENGINE = {   // firing frequency at idle / redline (Hz), brightness, diesel clatter
-  car: { f0: 26, f1: 190, c0: 450, c1: 3000, nz: 0.12 },
-  super: { f0: 36, f1: 290, c0: 600, c1: 4200, nz: 0.1 },
-  suv: { f0: 22, f1: 150, c0: 380, c1: 2400, nz: 0.18 },
-  diesel: { f0: 17, f1: 92, c0: 300, c1: 1600, nz: 0.5 },
-  bike: { f0: 44, f1: 410, c0: 700, c1: 5200, nz: 0.08 },
+// Each engine type: firing frequency at idle and at the redline (Hz: revs per second x cylinders / 2),
+// how fast its harmonics fall away (higher = smoother, darker), how much "half-order" burble there is
+// (the uneven pulses of a V8), the filter range (closed throttle .. full throttle), the body resonance,
+// and how much intake rush. Sports engines are brighter and spin higher; trucks and buses are deep and slow.
+const ENGINE = {
+  car:    { f0: 42, f1: 330, roll: 1.35, half: 0.12, c0: 700, c1: 3600, bodyF: 420, bodyG: 3, nz: 0.035 },   // smooth six
+  sports: { f0: 58, f1: 520, roll: 1.15, half: 0.28, c0: 900, c1: 5200, bodyF: 520, bodyG: 4, nz: 0.04 },   // V8, a little burble
+  super:  { f0: 78, f1: 700, roll: 0.95, half: 0.06, c0: 1100, c1: 7500, bodyF: 900, bodyG: 4, nz: 0.045 },  // V10/V12 scream
+  suv:    { f0: 40, f1: 280, roll: 1.4, half: 0.3, c0: 600, c1: 3000, bodyF: 300, bodyG: 4, nz: 0.035 },    // big V8, deeper
+  van:    { f0: 38, f1: 250, roll: 1.5, half: 0.15, c0: 550, c1: 2600, bodyF: 280, bodyG: 3, nz: 0.04 },
+  diesel: { f0: 30, f1: 120, roll: 1.25, half: 0.2, c0: 450, c1: 1900, bodyF: 180, bodyG: 5, nz: 0.08 },    // truck / bus / fire truck
+  bike:   { f0: 46, f1: 440, roll: 1.1, half: 0.05, c0: 1000, c1: 6500, bodyF: 700, bodyG: 3, nz: 0.05 },
 };
+// A waveform at half the firing frequency: the even harmonics are the firing harmonics (falling off smoothly),
+// the odd ones are the softer half-order pulses. Fixed scattered phases keep the wave round instead of spiky.
+function engineWave(c, P) {
+  const N = 24, re = new Float32Array(N + 1), im = new Float32Array(N + 1);
+  let seed = 7;
+  for (let k = 1; k <= N; k++) {
+    const amp = k % 2 === 0 ? 1 / Math.pow(k / 2, P.roll) : P.half / Math.pow(k, P.roll * 0.8);
+    seed = (seed * 16807) % 2147483647; const ph = (seed / 2147483647) * Math.PI * 2;
+    re[k] = amp * Math.cos(ph); im[k] = amp * Math.sin(ph);
+  }
+  return c.createPeriodicWave(re, im);
+}
 const TOPS = [0, 0.2, 0.36, 0.54, 0.74, 1.0, 1.4];
-function engineClass(v) {
-  if (v.isBike) return ENGINE.bike;
-  const s = v.spec || {};
-  if (s.mass >= 2.2) return ENGINE.diesel;
-  if (s.maxSpd >= 80) return ENGINE.super;
-  if (s.mass >= 1.3) return ENGINE.suv;
-  return ENGINE.car;
+function engineKind(v) {
+  if (v.isBike) return "bike";
+  const s = v.baseSpec || v.spec || {};
+  if (s.mass >= 2.2) return "diesel";
+  if (s.mass >= 1.5) return "van";
+  if (s.mass >= 1.3) return "suv";
+  if (s.maxSpd >= 85) return "super";
+  if (s.maxSpd >= 65) return "sports";
+  return "car";
 }
 function updateEngine(dt) {
   const V = voices.engine, on = session.mode === "drive" && car && !car.isHeli && !car.wreck && overlayT <= 0;
   V.on += ((on ? 1 : 0) - V.on) * Math.min(1, dt * (on ? 2.5 : 4));
   if (V.on < 0.003) { set(V.out.gain, 0, 0.05); return; }
-  const v = car, P = engineClass(v), fx = Math.sin(v.heading), fz = Math.cos(v.heading);
+  const v = car, kind = engineKind(v), P = ENGINE[kind], fx = Math.sin(v.heading), fz = Math.cos(v.heading);
+  if (V.cls !== kind) {
+    V.cls = kind; V.a.setPeriodicWave(A.waves[kind]); V.b.setPeriodicWave(A.waves[kind]);
+    V.body.frequency.value = P.bodyF; V.body.gain.value = P.bodyG;
+  }
   const vF = v.vel.x * fx + v.vel.z * fz, frac = Math.abs(vF) / Math.max(1, v.spec.maxSpd);
   const thr = on && (playerInp.f || (playerInp.b && vF < 0.5) || (playerInp.mthr || 0) > 0.2) ? 1 : 0;
   // a simple automatic gearbox, so the revs climb, shift and drop like a real car
   let g = V.gear;
   const lo = g > 1 ? TOPS[g - 1] * 0.62 : 0;
   let target = clamp((frac - lo) / (TOPS[g] - lo));
-  if (target > 0.96 && g < 5 && thr) { g++; V.shiftT = 0.16; }
+  if (target > 0.96 && g < 5 && thr) { g++; V.shiftT = 0.14; }
   else if (g > 1 && frac < TOPS[g - 1] * 0.7) g--;
   V.gear = g;
-  if (thr && frac < 0.05) target = Math.max(target, 0.35);              // revving from a stop
-  if (v.airborne && thr) target = 0.95;                                    // wheels in the air
-  if (Math.abs(v.vel.x * Math.cos(v.heading) - v.vel.z * fx) > 4 && thr) target = Math.min(1, target + 0.15);   // wheelspin in a slide
-  if (V.shiftT > 0) { V.shiftT -= dt; target *= 0.62; }
-  V.rpm += (target - V.rpm) * Math.min(1, dt * (thr ? 7 : 3.5));
-  const r = 0.07 + 0.93 * V.rpm, f = P.f0 + (P.f1 - P.f0) * r, load = thr ? 1 : 0.15, boost = v.boosting ? 1 : 0;
-  set(V.a.frequency, f, 0.02); set(V.b.frequency, f * 1.005, 0.02); set(V.sub.frequency, f * 0.5, 0.02); set(V.lfo.frequency, f * 0.5, 0.02);
-  set(V.hissBp.frequency, 300 + f * 6, 0.05); set(V.hiss.gain, P.nz + 0.15 * load + 0.3 * boost, 0.05);
-  set(V.lp.frequency, P.c0 + (P.c1 - P.c0) * (0.25 * r + 0.55 * load * r + 0.2 * load) + 1500 * boost, 0.04);
-  set(V.out.gain, V.on * (0.16 + 0.16 * load + 0.12 * r) * (v.isBike ? 0.9 : 1), 0.04);
+  if (thr && frac < 0.05) target = Math.max(target, 0.32);              // revving from a stop
+  if (v.airborne && thr) target = 0.92;                                    // wheels in the air
+  if (Math.abs(v.vel.x * Math.cos(v.heading) - v.vel.z * fx) > 4 && thr) target = Math.min(0.97, target + 0.12);   // wheelspin in a slide
+  // revs: rise a little slower than they fall, and drop quickly to the new gear on a shift
+  const shifting = V.shiftT > 0;
+  if (shifting) V.shiftT -= dt;
+  const k = shifting ? 14 : target > V.rpm ? (thr ? 4.5 : 2.5) : 3;
+  V.rpm += (target - V.rpm) * Math.min(1, dt * k);
+  // during a shift the throttle is lifted for a moment: quieter and darker, then it comes back in
+  V.cut += ((shifting ? 1 : 0) - V.cut) * Math.min(1, dt * (shifting ? 30 : 9));
+  const r = 0.06 + 0.94 * V.rpm, f = P.f0 + (P.f1 - P.f0) * r, boost = v.boosting ? 1 : 0;
+  const load = (thr ? 1 : 0.2) * (1 - 0.7 * V.cut);
+  V.f = f;
+  // the waveform runs at half the firing frequency (so the half-order burble fits in)
+  set(V.a.frequency, f / 2, 0.03); set(V.b.frequency, (f / 2) * 1.0035, 0.03);
+  set(V.hissBp.frequency, 500 + f * 4, 0.06); set(V.hiss.gain, P.nz * (0.4 + load + boost) * (0.5 + r), 0.08);
+  set(V.lp.frequency, P.c0 + (P.c1 - P.c0) * (0.35 * r + 0.45 * load * r) + 1200 * boost, 0.06);
+  set(V.out.gain, V.on * (0.12 + 0.1 * load + 0.08 * r) * (kind === "diesel" ? 1.1 : 1), 0.06);
   // tyres
   const vR = v.vel.x * Math.cos(v.heading) - v.vel.z * fx, slip = Math.abs(vR), spd = v.vel.length();
   const braking = playerInp.b && vF > 4, hb = playerInp.hb && spd > 5;
@@ -368,10 +403,11 @@ function updateAiEngines() {
   voices.ai.forEach((s, i) => {
     const c = cand[i];
     if (!c) { set(s.out.gain, 0, 0.2); return; }
-    const [, v, spd] = c, P = engineClass(v), r = clamp(spd / Math.max(1, v.spec.maxSpd) * 1.4) * 0.8 + 0.1;
+    const [, v, spd] = c, kind = engineKind(v), P = ENGINE[kind], r = clamp(spd / Math.max(1, v.spec.maxSpd) * 1.4) * 0.6 + 0.1;
+    if (s.cls !== kind) { s.cls = kind; s.o1.setPeriodicWave(A.waves[kind]); }
     const at = place(v.pos.x, 0.6, v.pos.z, 6, 90);
-    set(s.o1.frequency, P.f0 + (P.f1 - P.f0) * r, 0.05); set(s.o2.frequency, (P.f0 + (P.f1 - P.f0) * r) * 0.5, 0.05);
-    set(s.lp.frequency, 400 + 1600 * r * (1 - at.far), 0.05);
+    set(s.o1.frequency, (P.f0 + (P.f1 - P.f0) * r) / 2, 0.05);
+    set(s.lp.frequency, (P.c0 + (P.c1 - P.c0) * 0.4 * r) * (1 - 0.6 * at.far), 0.05);
     set(s.out.gain, at.g * 0.18, 0.1); set(s.pn.pan, at.pan, 0.05);
   });
 }
@@ -508,7 +544,7 @@ export function audioDebug() {
   const g = (n) => n.gain.value, V = voices;
   return {
     live: shots.length, stats: { ...stats }, master: g(A.bus.master), world: g(A.bus.world), music: g(A.bus.music), muffle: A.bus.muffle.frequency.value,
-    engine: g(V.engine.out), engineHz: V.engine.a.frequency.value, gear: V.engine.gear, skid: g(V.skid.out),
+    engine: g(V.engine.out), engineHz: V.engine.f, engineKind: V.engine.cls, gear: V.engine.gear, skid: g(V.skid.out),
     rotorA: g(V.rotorA.out), rotorB: g(V.rotorB.out), sirens: V.sirens.map((s) => g(s.out)), sirenKinds: V.sirens.map((s) => (s.v ? s.v.kind || "car" : null)), sirenGone: V.sirens.map((s) => !!s.v && !vehicles.includes(s.v) && !(remoteVehs || []).includes(s.v)), ai: V.ai.map((s) => g(s.out)),
     rain: g(V.rain.out), wind: g(V.wind.out), traffic: g(V.traffic.out),
     song: music.cur ? { station: music.cur.station.id, title: music.cur.title, bar: music.cur.bar, chase: music.cur.chase } : null,

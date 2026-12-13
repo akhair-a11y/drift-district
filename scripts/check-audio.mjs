@@ -36,7 +36,7 @@ class Source extends Node {
   start(t = 0) { if (this.startT !== null) bad("source started twice"); if (!Number.isFinite(t)) bad("start at " + t); this.startT = t; REC.started++; if (this.loop || this instanceof Osc) REC.endless.add(this); }
   stop(t = 0) { if (this.startT === null) bad("stop before start"); if (!Number.isFinite(t)) bad("stop at " + t); this.stopT = t; REC.endless.delete(this); }
 }
-class Osc extends Source { constructor(c) { super(c); this.type = "sine"; this.frequency = new Param(440); this.detune = new Param(0); } }
+class Osc extends Source { constructor(c) { super(c); this.type = "sine"; this.frequency = new Param(440); this.detune = new Param(0); this.wave = null; } setPeriodicWave(w) { if (!w || !w.re) bad("setPeriodicWave without a wave"); this.wave = w; this.type = "custom"; } }
 class BufSrc extends Source { constructor(c) { super(c); this.buffer = null; this.loop = false; this.playbackRate = new Param(1); } }
 class FakeCtx {
   constructor() { REC.contexts++; this.sampleRate = 8000; this.currentTime = 0; this.state = "running"; this.destination = new Node(this); }
@@ -47,6 +47,7 @@ class FakeCtx {
   createConvolver() { return new Node(this); }
   createWaveShaper() { const n = new Node(this); n.curve = null; return n; }
   createOscillator() { return new Osc(this); }
+  createPeriodicWave(re, im) { if (re.length !== im.length) bad("periodic wave arrays differ"); for (const x of [...re, ...im]) if (!Number.isFinite(x)) bad("periodic wave value " + x); return { re: Float32Array.from(re), im: Float32Array.from(im) }; }
   createBufferSource() { return new BufSrc(this); }
   createBuffer(ch, len, sr) { const d = [...Array(ch)].map(() => new Float32Array(len)); return { numberOfChannels: ch, length: len, sampleRate: sr, duration: len / sr, getChannelData: (i) => d[i] }; }
   resume() { this.state = "running"; return Promise.resolve(); }
@@ -65,6 +66,7 @@ const V = m["04"], P = m["05"], S = m["35"], W = m["11"], L = m["14"], C = m["18
 let t = 0, fails = 0;
 const fail = (msg) => { fails++; console.log("FAIL " + msg); };
 const ctx = () => AU.A && AU.A.ctx;
+const A_waves = () => AU.A.waves;
 const frame = (dt = 1 / 60) => { t += dt; S.step(dt, t); if (ctx()) ctx().currentTime += dt; AU.updateAudio(dt); };
 const run = (sec, each) => { for (let i = 0; i < Math.round(sec * 60); i++) { frame(); if (each) each(i); } };
 const D = () => AU.audioDebug();
@@ -90,6 +92,7 @@ calm();
 const car = V.ownCar;
 P.session.mode = "drive"; V.set_car(car);
 car.pos.set(car.pos.x, 0, car.pos.z); car.vel.set(0, 0, 0);
+const start = car.pos.clone(), h0 = car.heading;
 guard("driving", () => {
   K.keys.f = true;
   let hz0 = null, maxGear = 1, maxHz = 0, engMin = 9;
@@ -106,6 +109,54 @@ guard("driving", () => {
   K.keys.hb = false; K.keys.l = false;
   console.log(`handbrake slide: tyre squeal up to ${sk.toFixed(2)}`);
   if (sk < 0.05) fail("no tyre squeal in a handbrake slide");
+});
+/* 2b. engine tone: smooth, no harsh buzz, each engine type has its own character */
+guard("engine tone", () => {
+  const eng = AU.voices.engine;
+  // nothing in the engine path distorts it
+  const seen = new Set(), walk = (n) => { if (!n || seen.has(n)) return; seen.add(n); if (n.curve !== undefined) fail("engine sound goes through a distortion stage"); for (const o of n.out || []) walk(o); };
+  walk(eng.a);
+  if (eng.a.type !== "custom" || eng.b.type !== "custom") fail("engine isn't using its smooth engine waveform");
+  // the waveform itself: render one period and measure it
+  const measure = (w) => {
+    const N = 2048, y = new Float32Array(N); let pk = 0, ss = 0;
+    for (let i = 0; i < N; i++) { let v = 0; const ph = (i / N) * Math.PI * 2; for (let k = 1; k < w.re.length; k++) v += w.re[k] * Math.cos(k * ph) + w.im[k] * Math.sin(k * ph); y[i] = v; }
+    for (const v of y) { pk = Math.max(pk, Math.abs(v)); ss += v * v; }
+    const rms = Math.sqrt(ss / N), e = (k) => w.re[k] ** 2 + w.im[k] ** 2;
+    let tot = 0, high = 0, half = 0, cen = 0;
+    for (let k = 1; k < w.re.length; k++) { tot += e(k); if (k > 16) high += e(k); if (k % 2) half += e(k); cen += (k / 2) * e(k); }
+    return { crest: pk / rms, high: high / tot, half: half / tot, centroid: cen / tot };
+  };
+  const kinds = ["car", "sports", "super", "suv", "van", "diesel", "bike"], M = {};
+  for (const k of kinds) {
+    const m = (M[k] = measure(A_waves()[k]));
+    if (m.crest > 3.2) fail(`${k} engine waveform is spiky (crest ${m.crest.toFixed(2)})`);
+    if (m.high > 0.06) fail(`${k} engine has too much harsh top end (${(m.high * 100).toFixed(1)}% above the 8th harmonic)`);
+    if (m.half > 0.2) fail(`${k} engine is too rough (half-order energy ${(m.half * 100).toFixed(0)}%)`);
+  }
+  console.log("engine waveforms: " + kinds.map((k) => `${k} crest ${M[k].crest.toFixed(2)} rough ${(M[k].half * 100).toFixed(0)}%`).join(", "));
+  // each car type: redline pitch and brightness in the right order (sports brighter, trucks and buses deeper)
+  const types = {}, specs = { sedan: { mass: 1.0, maxSpd: 55 }, sports: { mass: 1.0, maxSpd: 70 }, super: { mass: 0.95, maxSpd: 90 }, suv: { mass: 1.35, maxSpd: 50 }, bus: { mass: 4.5, maxSpd: 34 } };
+  for (const [name, sp] of Object.entries(specs)) {
+    const keep = [car.baseSpec, car.spec];
+    car.baseSpec = { ...car.baseSpec, ...sp }; car.spec = { ...car.spec, ...sp };
+    eng.rpm = 0.95; eng.shiftT = 0; car.vel.set(Math.sin(car.heading) * sp.maxSpd * 0.98, 0, Math.cos(car.heading) * sp.maxSpd * 0.98);
+    K.keys.f = true; for (let i = 0; i < 20; i++) { calm(); AU.updateAudio(1 / 60); ctx().currentTime += 1 / 60; } K.keys.f = false;
+    types[name] = { kind: D().engineKind, hz: D().engineHz, lp: eng.lp.frequency.value };
+    [car.baseSpec, car.spec] = keep; car.vel.set(0, 0, 0);
+  }
+  console.log("engine types near the redline: " + Object.entries(types).map(([n, x]) => `${n} (${x.kind}) ${x.hz.toFixed(0)} Hz, open to ${x.lp.toFixed(0)} Hz`).join(", "));
+  if (new Set(Object.values(types).map((x) => x.kind)).size < 5) fail("cars, sports cars, supercars, SUVs and buses don't all sound different");
+  if (!(types.super.hz > types.sports.hz && types.sports.hz > types.sedan.hz && types.sedan.hz > types.bus.hz)) fail("engine pitch order is wrong (supercar > sports > sedan > bus)");
+  if (!(types.super.lp > types.sedan.lp && types.sedan.lp > types.bus.lp)) fail("brightness order is wrong (supercar > sedan > bus)");
+  // gear shifts: revs dip cleanly and come back, never jump
+  calm(); car.pos.copy(start); car.heading = h0; car.vel.set(0, 0, 0); eng.gear = 1; eng.rpm = 0.2;
+  K.keys.f = true; frame(); let prev = D().engineHz, jumps = 0, dips = 0, g = eng.gear, maxStep = 0;
+  run(9, () => { calm(); const d = D(); maxStep = Math.max(maxStep, d.engineHz / prev); if (d.engineHz > prev * 1.12) jumps++; if (d.gear > g) dips++; g = d.gear; prev = d.engineHz; });
+  K.keys.f = false; run(2, calm);
+  console.log(`accelerating 9 s from a stop: ${dips} upshifts, biggest pitch step per frame x${maxStep.toFixed(3)}, ${car.vel.length().toFixed(0)} m/s`);
+  if (dips < 2) fail(`only ${dips} gear changes while accelerating`);
+  if (jumps > 0) fail(`engine pitch jumped ${jumps} times (should glide)`);
 });
 /* 3. getting out, switching vehicles, respawning: loops stop, never doubled */
 guard("out of the car", () => {

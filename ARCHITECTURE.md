@@ -103,6 +103,13 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+### Dec 13, 2026 (stage 7 follow-up: smoother engine sound)
+- Last good `main` before this: `9383a8d`.
+- The owner found the engine rev too rough and heavy. The engine is rebuilt (`37-audio.js`): no saw/square buzz, no distortion stage and no low throb. Each engine type has its own smooth waveform made from its firing harmonics (`engineWave`), played as two copies a hair apart, with a gentle low-pass that opens with throttle and revs, a soft intake rush, and a body resonance per type.
+- Engine types (`ENGINE`, picked from the base handling in `engineKind`): sedan (smooth six), sports (V8 with a little burble), supercar (high, bright V10/V12), SUV (deeper V8), van, diesel (trucks, buses, fire trucks: slow and deep) and bike. Sports cars rev higher and brighter; heavy vehicles lower and darker.
+- Revs glide instead of jumping, rise a bit slower than they fall, and a gear change drops quickly to the new gear with a short throttle lift (quieter and darker for a moment). Traffic engines nearby use the same waveforms.
+- `check:audio` adds an engine tone section: nothing distorts the engine, each waveform is round (low crest factor), little harsh top end or roughness, pitch and brightness order by type (supercar > sports > sedan > bus), and accelerating from a stop shifts gears with no sudden pitch jumps.
+
 ### Dec 13, 2026 (fixes: car-entry freeze, glitchy building walls)
 - **Car-entry freeze fixed** (`39-warmup.js`, `check:entry`): the first time you got into each kind of vehicle, its seat was fitted then (60 to 130 ms), and the first time you drove within 30 m of Race HQ the whole raceway was built (300 to 400 ms); on a real GPU, materials seen for the first time also compiled their shaders mid-game. All of that now runs in the first frames after start-up. Only the seats you get in by are warmed (driver door, front door on the other side); back seats are fitted only when a friend asks for a ride online, because a back seat that doesn't fit takes 2 to 3 s to rule out (own car, supercar). `check:entry` fails if any of it happens on first entry again.
 

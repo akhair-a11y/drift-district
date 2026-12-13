@@ -46,7 +46,7 @@ npm run build
 | 4 | Cops keep their distance | live |
 | 5 | Detailed cars (truck, bus, ambulance, fire truck, bikes left for stage 12) | live |
 | 6 | Human-looking players, male/female, more clothes | live |
-| 7 | Soundtrack and audio settings | live |
+| 7 | Soundtrack and audio settings | live; engine sound reworked Dec 13 to be smoother and lighter after owner feedback (per-type engine waveforms in `37-audio.js`, see changelog) |
 | 8 | Map waypoints | live |
 | 9 | Wrestling minigame (DD Arena) | done, all 3 parts live (arena, NPC matches, friends online + ring extras): see `docs/handoff/stage-9.md` |
 | 10 | Police fixes (helicopters, evade bug, second station) | live |
