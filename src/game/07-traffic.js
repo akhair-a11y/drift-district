@@ -4,6 +4,7 @@ import { isGuest, scene } from "./00-scene.js";
 import { N, ROAD, WALL, _wc, circlePush, nearColliders, roadPos, unitBox } from "./01-city-layout.js";
 import { lightState } from "./02-city-build.js";
 import { lightsOn, wet } from "./03-time-weather.js";
+import { heavyTrafficGeos } from "./heavy-detail.js";
 import { TRUCK_CAB, blobMat, car, carShape, chromeMat2, coneGeo, lampGlowMat, plateMat, rimGeo, tyreLathe, vehicles } from "./04-vehicles.js";
 import { player, session, spawnP } from "./05-player.js";
 import { camState } from "./06-skids-input.js";
@@ -21,6 +22,7 @@ export let TTYPES, JACKETS, HELMETS, TRAFFIC, traffic, tWinMatS, tGlassMatV, tBo
 export let tUp, tWheelGeo, tWheel, tHead, tTail, tSign, tCab, tBeam;
 const WHITE_COL = new THREE.Color(0xffffff);
 export const SHAPE_N = {}, SHAPE_COL = [];   // per-frame instance count per shape; each traffic slot's paint
+const HEAVY = {}, HEAVY_N = {}, HEAVY_PARTS = ["paint", "cargo", "trim", "chrome", "light", "glow"], _hc = new THREE.Color();   // rounded truck and bus bodies + details (stage 12)
 export let SEE_THRU, tPaintMat, tTrimMat, TSHAPE, TPARTS, shapeKey, tRim, tWin;
 export let tRoof, tDrv, tDHd, tGlass, tHelm, focusPos, spawnAnchors, camFwd;
 export let rr2, _hit, _tm, _tl, _tq, _tq2, _te, _tp;
@@ -314,6 +316,7 @@ export function tPart(mesh, idx, x, y, z, rx, ry, sx, sy, sz) {
 }
 export function renderTraffic(dt) {
   for (const key in TSHAPE) SHAPE_N[key] = 0;
+  for (const key in HEAVY) HEAVY_N[key] = 0;
   for (const t of traffic) {
     const k = t.idx;
     if (t.mode === "off") {
@@ -338,7 +341,14 @@ export function renderTraffic(dt) {
       for (const part of TPARTS) if (S[part]) S[part].setMatrixAt(j, _tm);
       S.body.setColorAt(j, c); if (S.roof) S.roof.setColorAt(j, c);
     }
-    if (sk) tPart(tBody, k, 0, -9, 0, 0, 0, 0, 0, 0);
+    const hv = HEAVY[ty.name];
+    if (hv) {   // packed like the shaped cars; the paint colour is the slot's tBody colour
+      const j = HEAVY_N[ty.name]++;
+      for (const part of HEAVY_PARTS) if (hv[part]) hv[part].setMatrixAt(j, _tm);
+      if (tBody.instanceColor) tBody.getColorAt(k, _hc); else _hc.setHex(0xffffff);
+      hv.paint.setColorAt(j, _hc);
+    }
+    if (sk || hv) tPart(tBody, k, 0, -9, 0, 0, 0, 0, 0, 0);
     else tPart(tBody, k, 0, b[3], 0, 0, 0, b[0], b[1], b[2]);
     const see = SEE_THRU[ty.name];
     if (see) {   // see-through cabin, painted roof, someone at the wheel (left seat)
@@ -349,13 +359,13 @@ export function renderTraffic(dt) {
       tPart(tDrv, k, dx, hy - 0.36, dz - (dead ? 0.05 : 0), dead ? 0.55 : 0, 0, 0.4, 0.46, 0.28);
       tPart(tDHd, k, dx + (dead ? 0.05 : 0), dead ? hy - 0.16 : hy, dz + (dead ? 0.2 : -0.02), 0, 0, 0.21, 0.25, 0.23);
     } else {
-      if ((ty.bike && t.riderGone) || sk) tPart(tUp, k, 0, -9, 0, 0, 0, 0, 0, 0);
+      if ((ty.bike && t.riderGone) || sk || hv) tPart(tUp, k, 0, -9, 0, 0, 0, 0, 0, 0);
       else tPart(tUp, k, 0, u[3], u[4], 0, 0, u[0], u[1], u[2]);
       for (const m of [tWin, tRoof, tDrv, tDHd]) tPart(m, k, 0, -9, 0, 0, 0, 0, 0, 0);
     }
     if (ty.taxi) tPart(tSign, k, 0, u[3] + u[1] / 2 + 0.12, u[4], 0, 0, 0.6, 0.22, 0.3);
     else tPart(tSign, k, 0, -9, 0, 0, 0, 0, 0, 0);
-    if (ty.box) tPart(tCab, k, 0, TRUCK_CAB[3], TRUCK_CAB[4], 0, 0, TRUCK_CAB[0], TRUCK_CAB[1], TRUCK_CAB[2]);
+    if (ty.box && !hv) tPart(tCab, k, 0, TRUCK_CAB[3], TRUCK_CAB[4], 0, 0, TRUCK_CAB[0], TRUCK_CAB[1], TRUCK_CAB[2]);
     else tPart(tCab, k, 0, -9, 0, 0, 0, 0, 0, 0);
     if (ty.bike && !t.riderGone) tPart(tHelm, k, 0, 1.78, -0.1, 0, 0, 0.34, 0.36, 0.38);
     else tPart(tHelm, k, 0, -9, 0, 0, 0, 0, 0, 0);
@@ -398,6 +408,11 @@ export function renderTraffic(dt) {
     const S = TSHAPE[key], cnt = SHAPE_N[key];
     for (const part of TPARTS) if (S[part]) { S[part].count = cnt; S[part].visible = cnt > 0; S[part].instanceMatrix.needsUpdate = true; }
     for (const part of ["body", "roof"]) if (S[part] && S[part].instanceColor) S[part].instanceColor.needsUpdate = true;
+  }
+  for (const key in HEAVY) {
+    const H = HEAVY[key], cnt = HEAVY_N[key];
+    for (const part of HEAVY_PARTS) if (H[part]) { H[part].count = cnt; H[part].visible = cnt > 0; H[part].instanceMatrix.needsUpdate = true; }
+    if (H.paint.instanceColor) H.paint.instanceColor.needsUpdate = true;
   }
   if (tTail.instanceColor) tTail.instanceColor.needsUpdate = true;
   tHead.material.color.setScalar(1 + 2.2 * lightsOn);   // headlights flare at night
@@ -488,6 +503,16 @@ export function init() {
     TSHAPE[key].blob.castShadow = false; TSHAPE[key].plate.castShadow = false; TSHAPE[key].blob.renderOrder = 1;
   }
   TPARTS = ["body", "roof", "glass", "trim", "chrome", "plate", "blob", "glow"];
+  for (const key of ["truck", "bus"]) {   // rounded bodies and the detail kit from heavy-detail.js (stage 12)
+    const ty = TTYPES.find((t) => t.name === key), G = heavyTrafficGeos(key, ty), H = (HEAVY[key] = {});
+    for (const part of HEAVY_PARTS) {
+      if (!G[part]) continue;
+      const m = new THREE.InstancedMesh(G[part], part === "paint" ? tBody.material : G.mats[part], TRAFFIC);
+      if (part === "paint") m.setColorAt(0, _wc.setHex(0xffffff));   // (before count = 0: the colour buffer is sized by count)
+      m.frustumCulled = false; m.castShadow = part !== "glow"; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.count = 0; m.visible = false;
+      scene.add(m); H[part] = m;
+    }
+  }
   shapeKey = (ty) => (ty.taxi ? "sedan" : TSHAPE[ty.name] ? ty.name : null);
   tRim = new THREE.InstancedMesh(rimGeo, new THREE.MeshStandardMaterial({ color: 0xc4c8d0, metalness: 0.9, roughness: 0.28, vertexColors: true }), TRAFFIC * 4);
   tRim.frustumCulled = false;

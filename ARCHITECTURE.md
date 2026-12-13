@@ -104,6 +104,11 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+### Dec 13, 2026 (stage 12 part 4: truck, bus, ambulance, fire truck)
+- **Rounded bodywork**: `vBox` builds every painted (dentable) panel as a `RoundedBoxGeometry`, so the truck, bus, ambulance, fire truck and bike panels have soft edges instead of sharp blocks. Crashes still dent them.
+- **Detail kit** (`heavy-detail.js`, `dressHeavy(v, kind)`): bumpers, grilles with chrome slats, mirrors on arms, amber and red marker lamps (lit, `lampGlowMat`), an exhaust stack and cargo-box ribs on the truck, window pillars, a lit destination sign, wipers, a roof air-con unit and a rear engine grille on the bus, rear door seams and corner lamps on the ambulance, compartment seams and handles on the fire truck. At most four meshes per vehicle, all `noFit`. The ambulance cab got a painted roof over its glass.
+- **Traffic trucks and buses** (`07-traffic.js`, `HEAVY`): drawn with the same rounded body and detail sets as instanced meshes, packed per frame like the shaped cars (a few draw calls in total, not per car). The paint colour is copied from the slot's `tBody` colour, so carjack and wreck colours still work.
+
 ### Dec 13, 2026 (stage 12 part 3: interiors)
 - **Seats and a steering wheel** (`interior.js`): each seat has a cushion, bolsters, a backrest with a stitch line and a headrest, placed and reclined where `seat-fit.js` put the person (so a reclined or lowered seat matches who sits in it). Seats appear once their fit is known: the driver's when somebody first drives that type, a front passenger mirrors the driver, back seats sit at their nominal spot until fitted. No fitting happens just for furniture, so it never stalls a frame. One draw call per car, `userData.noFit`. `stepInteriors()` (called from `35-step.js`) furnishes three cars a frame from cached fits only.
 - **Door cards** (`addDoor`): a trim panel with an armrest and a pull inside every door.

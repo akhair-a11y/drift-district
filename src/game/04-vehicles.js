@@ -1,5 +1,7 @@
 // handling table, vehicle builder, car body kit (shapes, paint, rims, plates), own car, helicopter, motorbike, emergency vehicles, headlights
 import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { dressHeavy } from "./heavy-detail.js";
 import { scene } from "./00-scene.js";
 import { BLOCK, addCollider, bcen } from "./01-city-layout.js";
 import { poolTex } from "./03-time-weather.js";
@@ -190,9 +192,9 @@ export function newVehicle(kind, spec, col) {
   return v;
 }
 export function vBox(v, w, h, d, mat, x, y, z, dent) {
-  // dentable panels get extra segments so a crash can crumple them locally
+  // painted (dentable) panels are rounded boxes: soft edges instead of sharp blocks (stage 12); a crash still dents them
   const g = dent
-    ? new THREE.BoxGeometry(w, h, d, Math.max(2, Math.round(w * 2)), 2, Math.max(2, Math.round(d * 2)))
+    ? new RoundedBoxGeometry(w, h, d, 3, Math.min(0.14, Math.min(w, h, d) * 0.22))
     : new THREE.BoxGeometry(w, h, d);
   v.geoms.push(g);
   const m = new THREE.Mesh(g, mat);
@@ -357,6 +359,7 @@ export function buildFromTraffic(type, col) {
   if (shp) addLamps(v, shp.lampY, shp.L + 0.01, -shp.L - 0.01, type.lampX ?? 0.6, true);
   else addLamps(v, b[3] + 0.06, b[2] / 2 + 0.02, -b[2] / 2 - 0.02, type.lampX ?? 0.62);
   addWheels(v, type.wx ?? b[0] / 2 - 0.06, type.wz ?? b[2] / 2 - 0.85, type.wr);
+  if (type.name === "truck" || type.name === "bus") dressHeavy(v, type.name);
   return v;
 }
 export function shapedBody(v, shp) {
@@ -429,6 +432,7 @@ export function buildEmergency(role) {
     vBox(v, 2.03, 0.22, 3.62, redMat, 0, 1.45, -0.85);          // red stripe
     vBox(v, 1.8, 0.55, 0.05, glassMat, 0, 1.55, 1.0);            // windshield
     vBox(v, 1.84, 0.6, 0.9, glassMat, 0, 1.445, 1.45);          // cab glass (down to the body: no gap)
+    vBox(v, 1.88, 0.1, 0.98, v.paint, 0, 1.79, 1.44, true);      // cab roof over the glass
     zf = 1.98; dy = 1.15; dh = 1.2;
   } else {
     vBox(v, 2.45, 1.55, 2.3, v.paint, 0, 2.12, 2.85, true);     // crew cab
@@ -456,6 +460,7 @@ export function buildEmergency(role) {
   }
   addLamps(v, b[3] + 0.08, b[2] / 2 + 0.02, -b[2] / 2 - 0.02, amb ? 0.7 : 0.9);
   addWheels(v, b[0] / 2 - 0.06, amb ? 1.75 : 2.9, amb ? 0.42 : 0.52);
+  dressHeavy(v, amb ? "ems" : "fire");
   return v;
 }
 // garage mods → handling
