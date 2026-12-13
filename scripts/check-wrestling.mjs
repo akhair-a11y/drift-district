@@ -436,7 +436,7 @@ function friendMatch(theirStyle) {
   sent.length = 0;
   if (!WR.arenaKey("KeyE", keys)) { fail(`E by a friend in the ring did nothing ("${prompt()}")`); return null; }
   if (!toFr("wr", "ask").length) fail("E by a friend didn't send them a challenge");
-  ON.directMsg({ k: "wr", a: "go", s: theirStyle, f: "fr" });
+  ON.directMsg({ k: "wr", a: "go", v: 2, s: theirStyle, f: "fr" });
   if (!M() || M().b.peer !== "fr") { fail("the friend accepting didn't start the match"); return null; }
   if (!toFr("wr", "start").length) fail("the friend wasn't told the match started");
   stepF(120);
@@ -502,12 +502,12 @@ function friendMatch(theirStyle) {
   const bad0 = bad;
   const replay = pinSnaps;
   put(A.cx, RING.floor, A.cz - 0.9, 0); peerAt(A.cx, A.cz + 0.6); step(4);
-  ON.directMsg({ k: "wr", a: "ask", f: "fr" }); step(2);
+  ON.directMsg({ k: "wr", a: "ask", v: 2, f: "fr" }); step(2);
   if (!/ACCEPT SAM/.test(prompt())) fail(`no accept prompt after a friend's challenge ("${prompt()}")`);
   sent.length = 0;
   WR.arenaKey("KeyE", keys);
   if (!toFr("wr", "go").length) fail("E didn't accept the friend's challenge");
-  ON.directMsg({ k: "wr", a: "start", s: "titan", f: "fr" });
+  ON.directMsg({ k: "wr", a: "start", v: 2, s: "titan", f: "fr" });
   const mm = M();
   if (!mm || !mm.mirror) fail("the friend starting the match didn't open it here");
   else if (!replay.length) fail("no recorded snapshots to replay");
@@ -520,7 +520,9 @@ function friendMatch(theirStyle) {
       if (i === 8) mouse.l = true; if (i === 9) mouse.l = false;
       step();
       const q = replay[Math.min(replay.length - 1, Math.floor(i / 4))];
-      if (mm.phase !== "end") off = Math.max(off, Math.hypot(mm.a.x - q.b[0], mm.a.z - q.b[1]), Math.hypot(mm.b.x - q.a[0], mm.b.z - q.a[1]));
+      // (your own footwork leads on your own screen, so only their side, and you while you're not free, follow the snapshots)
+      const ownFree = mm.a.st === "idle" || mm.a.st === "move" || mm.a.st === "block" || mm.a.pred;
+      if (mm.phase !== "end") off = Math.max(off, ownFree ? 0 : Math.hypot(mm.a.x - q.b[0], mm.a.z - q.b[1]), Math.hypot(mm.b.x - q.a[0], mm.b.z - q.a[1]));
     }
     const wi = sent.filter((o) => o.k === "wi");
     wiL = wi.some((o) => o.e.includes("light"));
@@ -533,8 +535,8 @@ function friendMatch(theirStyle) {
     if (player.rig.g.scale.y !== 1 || player.pos.y > 0.2) fail("after the mirrored match you weren't put back");
   }
   // their game goes quiet: no contest
-  ON.directMsg({ k: "wr", a: "ask", f: "fr" }); put(A.cx, RING.floor, A.cz - 0.9, 0); peerAt(A.cx, A.cz + 0.6); step(3);
-  WR.arenaKey("KeyE", keys); ON.directMsg({ k: "wr", a: "start", s: "viper", f: "fr" });
+  ON.directMsg({ k: "wr", a: "ask", v: 2, f: "fr" }); put(A.cx, RING.floor, A.cz - 0.9, 0); peerAt(A.cx, A.cz + 0.6); step(3);
+  WR.arenaKey("KeyE", keys); ON.directMsg({ k: "wr", a: "start", v: 2, s: "viper", f: "fr" });
   if (M() && M().mirror) {
     for (let i = 0; i < 60 * 7 && M().phase !== "end"; i++) { peerAt(A.cx, A.cz + 0.6); step(); }
     if (M().result !== "NO CONTEST") fail("the friend's game going quiet didn't end the mirrored match as no contest");

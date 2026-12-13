@@ -21,6 +21,7 @@
     "check:chase": "node scripts/check-pursuit.mjs",
     "check:look": "node scripts/check-characters.mjs",
     "check:wrestle": "node scripts/check-wrestling.mjs",
+    "check:wrnet": "node scripts/check-wrestle-net.mjs",
     "check:city": "node scripts/check-city.mjs",
     "check:entry": "node scripts/check-entry.mjs",
     "check:lock": "node scripts/check-lock.mjs",

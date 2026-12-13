@@ -263,7 +263,11 @@ function startGrapple(f, id, fin = false) {
   startMove(f, id, fin);
   setSt(o, "grappled", M.T, id);
 }
-function openReversal(def, att) { if (def.st === "down" || def.st === "pinned") return; def.revWin = 0.42; def.revOk = def.revCD <= 0; def.revFrom = att; }
+function openReversal(def, att) {
+  if (def.st === "down" || def.st === "pinned") return;
+  // a friend across the connection sees the move late and their R arrives late: give them that time back
+  def.revWin = 0.42 + (def.peer ? clamp(match.rtt ?? 0.15, 0.05, 0.35) : 0); def.revOk = def.revCD <= 0; def.revFrom = att;
+}
 // R pressed (or the AI decided): counter the move that's coming, or a short cooldown if there's nothing to counter
 function tryReverse(f) {
   if (f.revWin > 0 && f.revOk) {
@@ -452,7 +456,7 @@ function stepFighter(f, I, dt) {
         f.x += I.mx * v * dt; f.z += I.mz * v * dt;
         f.walk = 1; f.run = running ? 1 : 0; f.wt += dt * (running ? 13 : 9);
         f.lastRun = running ? 0.25 : Math.max(0, (f.lastRun || 0) - dt);
-        if (running && !f.ai && !(f.reb > 0.3)) ropeBounce(f, I);   // (people only: the AI plans its own runs)
+        if (running && !f.ai && !f.peer && !(f.reb > 0.3)) ropeBounce(f, I);   // (people only: the AI plans its own runs; a friend's game bounces them itself)
       } else f.lastRun = Math.max(0, (f.lastRun || 0) - dt);
       // face the opponent (or where you're running)
       const want = running ? Math.atan2(I.mx, I.mz) : Math.atan2(o.x - f.x, o.z - f.z);
@@ -585,18 +589,26 @@ function stepPin(dt) {
   if (m.kick && !m.kick.done) {
     const k = m.kick, kin = o === m.a ? m.in : (m.bin || {});
     k.pos += k.dir * k.speed * dt; if (k.pos > 1) { k.pos = 1; k.dir = -1; } if (k.pos < 0) { k.pos = 0; k.dir = 1; }
-    if (kin.kick) { k.done = true; k.ok = Math.abs(k.pos - 0.5) < k.zone / 2; if (k.ok) return kickOut(f, o); say(o, "TOO LATE..."); }
+    if (kin.kick) {
+      // a friend's game times the bar on their own screen and sends where it was when they pressed
+      const at = o.peer && kin.kp != null ? kin.kp : k.pos;
+      k.done = true; k.ok = Math.abs(at - 0.5) < k.zone / 2; if (k.ok) return kickOut(f, o); say(o, "TOO LATE...");
+    }
   }
-  if (n > m.count) {
-    m.count = n;
-    if (n <= 3) { big(["", "ONE!", "TWO!", "THREE!"][n], 0.7); sfxRing("count", o.x, m.F, o.z); }
+  // a friend on their back: THREE waits until their kick-out could have made it here (their screen runs behind by the
+  // connection), so it's never "THREE!" and then "KICK OUT!"
+  const waitFriend = o.peer && m.kick && !m.kick.done;
+  const three = n >= 3 && (!waitFriend || m.pinT > (3 - 0.6) * COUNT_GAP + clamp(m.rtt ?? 0.15, 0.05, 0.5) + 0.12);
+  if (n > m.count && (n < 3 || three)) {
+    m.count = Math.min(n, 3);
+    big(["", "ONE!", "TWO!", "THREE!"][m.count], 0.7); sfxRing("count", o.x, m.F, o.z);
     // NPCs on their back: a chance to kick out before three, better the healthier they are
-    if (!o.isPlayer && n === 2 && !m.npcRoll) {
+    if (!o.isPlayer && m.count === 2 && !m.npcRoll) {
       m.npcRoll = true;
       const p = clamp(o.hp / 100 * 1.15 - 0.05, 0.03, 0.95);
       if (Math.random() < p) { m.npcKickAt = m.pinT + rnd(0.3, 0.75); }
     }
-    if (n >= 3) return win(f);
+    if (m.count >= 3) { if (m.kick) m.kick.done = true; return win(f); }
   }
   if (m.npcKickAt && m.pinT >= m.npcKickAt) { m.npcKickAt = 0; return kickOut(f, o); }
 }
@@ -642,7 +654,7 @@ export function stepMatch(dt, now) {
   const m = match;
   if (!m) return;
   if (session.mode !== "foot") { endMatch(); return; }
-  m.t += dt;
+  m.t += dt; m.wall = performance.now();
   readInput();
   if (m.mirror) return stepMirror(dt, now);
   const a = m.a, b = m.b;
@@ -657,6 +669,7 @@ export function stepMatch(dt, now) {
   } else if (m.phase === "fight") {
     const Ia = a.ai ? aiIntent(a) : m.in, Ib = b.peer ? m.bin : aiIntent(b);   // (checks can hand your side to the AI)
     stepFighter(a, Ia, dt); stepFighter(b, Ib, dt);
+    if (b.peer) followFriend(b, dt);
     confine(a); confine(b); separate(a, b);
   } else if (m.phase === "pin") {
     stepPin(dt);
@@ -677,14 +690,19 @@ export function stepMatch(dt, now) {
 // a knock-back, a lock-up or a landing can move the hips a step in one frame: show it as a quick slide instead of a jump
 // (only the drawn body moves; the match itself keeps the real position)
 function glide(f, dt) {
+  // a jump is the hips moving more than a normal step since last frame; the drawn body keeps where it was and slides over.
+  // (Measured against last frame's hips, not the drawn spot: comparing to the drawn spot counted the offset's own decay
+  // as a fresh jump once it passed ~0.9 m, so the body stayed stuck in an old place for the rest of the match.)
+  if (f.lhx != null) {
+    const jx = f.hx - f.lhx, jz = f.hz - f.lhz, d = Math.hypot(jx, jz);
+    if (d > Math.max(0.15, dt * 9) && d < 1.6) { f.ox = (f.ox || 0) - jx; f.oz = (f.oz || 0) - jz; }
+  }
+  f.lhx = f.hx; f.lhz = f.hz;
   const k = Math.exp(-dt * 11);
   f.ox = (f.ox || 0) * k; f.oz = (f.oz || 0) * k;
-  if (f.sx != null) {
-    const dx = f.sx - (f.hx + f.ox), dz = f.sz - (f.hz + f.oz), d = Math.hypot(dx, dz);
-    if (d > 0.15 && d < 1.6) { f.ox += dx; f.oz += dz; }
-  }
+  const o = Math.hypot(f.ox, f.oz);
+  if (o > 1.6) { f.ox *= 1.6 / o; f.oz *= 1.6 / o; }
   f.rig.g.position.x += f.ox; f.rig.g.position.z += f.oz;
-  f.sx = f.hx + f.ox; f.sz = f.hz + f.oz;
 }
 
 // elevated camera that keeps both wrestlers in view, pulling back as they separate
@@ -725,6 +743,7 @@ function fxIn(list) {
    - One match in the ring at a time. A friend leaving the room, or going quiet for 6 s, ends it as no contest.
    ===================================================================================================== */
 const r2 = (v) => Math.round(v * 100) / 100;
+const WR_NET = 2;   // match protocol version: both games must match (an old open tab can't join a new match)
 let invite = null, asked = null;   // a friend's challenge to me / mine to a friend: { id, name, t }
 const nowS = () => performance.now() / 1000;
 // someone else in the room is wrestling (the ring is theirs)
@@ -760,9 +779,9 @@ function friendKey(code) {
   const i = ["Digit1", "Digit2", "Digit3", "Digit4"].indexOf(code);
   if (i >= 0) { try { localStorage.setItem("dd_wrstyle", STYLE_KEYS[i]); } catch (e) { /* private mode */ } return true; }
   if (code !== "KeyE" || cantFight()) return false;
-  if (invite && invite.id === p.id && nowS() - invite.t < 15) { netDirect(p.id, { k: "wr", a: "go", s: savedStyle() }); invite = null; return true; }
+  if (invite && invite.id === p.id && nowS() - invite.t < 15) { netDirect(p.id, { k: "wr", a: "go", s: savedStyle(), v: WR_NET }); invite = null; return true; }
   asked = { id: p.id, name: p.name, t: nowS() };
-  netDirect(p.id, { k: "wr", a: "ask" });
+  netDirect(p.id, { k: "wr", a: "ask", v: WR_NET });
   flash(`CHALLENGE SENT TO ${p.name.toUpperCase()}`, "#ffd84a", 1.6);
   return true;
 }
@@ -779,52 +798,135 @@ export function startFriendMatch(p, theirStyle) {
   b.x = arena.cx; b.z = arena.cz + 2.2; b.h = Math.PI;
   dressRig(player.rig, mine, L); dressRig(p.rig, theirStyle, p.look || L); p.wrDress = theirStyle;
   match = { phase: "intro", t: 0, pend: {}, in: { mx: 0, mz: 0 }, camYaw: 0, a, b, npc: null, winner: null, count: 0, pinT: 0, kick: null, F, prevL: false, prevR: false, styleKey: mine,
-    saved: { hp: pl.hp, gun: gunGroup ? gunGroup.visible : true }, msg: "", msgT: 0, shake: 0, pickT: 0, rin: { mx: 0, mz: 0 }, redge: {}, rinT: 0, snapT: 0, fxQ: [] };
+    saved: { hp: pl.hp, gun: gunGroup ? gunGroup.visible : true }, msg: "", msgT: 0, shake: 0, pickT: 0, rin: { mx: 0, mz: 0 }, redge: {}, rinT: 0, snapT: 0, fxQ: [],
+    rtt: 0.15, bpos: null, wall: performance.now() };
   hold = null; asked = null; invite = null;
   player.pos.set(a.x, F, a.z); player.heading = 0;
   if (gunGroup) gunGroup.visible = false;
   pl.atk = null; pl.block = false; keys.atk = false;
   hudShow(true);
-  netDirect(p.id, { k: "wr", a: "start", s: mine });
+  netDirect(p.id, { k: "wr", a: "start", s: mine, v: WR_NET });
   big("ONE FALL", 1.2); sfxRing("bell", a.x, F, a.z);
   return true;
 }
 const EDGES = ["light", "heavy", "grab", "fin", "pin", "rev", "lift", "taunt", "kick", "climb"];
+const QUICK = ["rev", "kick"];   // these act at once, whatever you're doing; the rest wait a moment for you to be free
+// the friend's buttons this frame. Presses that land while they're still busy are kept for 0.25 s (like your own
+// buttons feel), so a press made a moment early over a slow connection isn't lost.
 function takeRemoteIn() {
-  const m = match, I = { mx: m.rin.mx || 0, mz: m.rin.mz || 0, run: !!m.rin.run, block: !!m.rin.block };
-  for (const k of EDGES) if (m.redge[k]) I[k] = true;
-  m.redge = {};
+  const m = match, b = m.b, I = { mx: m.rin.mx || 0, mz: m.rin.mz || 0, run: !!m.rin.run, block: !!m.rin.block, kp: m.rkp };
+  if (m.redge.kick != null) m.rkp = null;
+  for (const k of EDGES) if (m.redge[k] != null) I[k] = true;
+  const free = canAct(b);
+  for (const k of EDGES) if (m.redge[k] != null && (free || QUICK.includes(k) || m.t - m.redge[k] > 0.25)) delete m.redge[k];
   return I;
+}
+// the friend owns their own footwork: while they're free to move, their body goes where their own screen has it
+// (the match still decides every hit, grab, pin and throw)
+function followFriend(b, dt) {
+  const m = match, q = m.bpos;
+  if (!q || !canAct(b) || m.t - q.t > 0.6) return;
+  const age = clamp(m.t - q.t, 0, 0.2), tx = q.x + q.vx * age, tz = q.z + q.vz * age, d = Math.hypot(tx - b.x, tz - b.z);
+  const k = d > 2.5 ? 1 : Math.min(1, 18 * dt);
+  b.x += (tx - b.x) * k; b.z += (tz - b.z) * k;
 }
 // fighter <-> short array for the network
 function packF(f) {
   return [r2(f.x), r2(f.z), r2(f.h), f.st, f.mv || 0, r2(f.t), r2(f.T), Math.round(f.hp), Math.round(f.stm), Math.round(f.mom), f.S.key, f.fin ? 1 : 0,
-    r2(f.dd), r2(f.ax), r2(f.az), r2(f.ah), f.hurt ? 1 : 0, f.run ? 1 : 0, f.walk ? 1 : 0, r2(f.wt), f.revWin > 0 && f.revOk ? 1 : 0, r2(f.top || 0)];
+    r2(f.dd), r2(f.ax), r2(f.az), r2(f.ah), f.hurt ? 1 : 0, f.run ? 1 : 0, f.walk ? 1 : 0, r2(f.wt), f.revWin > 0 && f.revOk ? 1 : 0, r2(f.top || 0), f.combo || 0];
 }
-function unpackF(f, q, dt) {
+const FREE = { idle: 1, move: 1, block: 1 };
+// own = my own wrestler on the friend's side: my footwork and the first frames of my own moves come from my screen
+function unpackF(f, q, own = false) {
   if (!q) return;
   if (f.S.key !== q[10] && STYLES[q[10]]) { f.S = STYLES[q[10]]; f.sc = f.S.scale; }
   const st = q[3], mv = q[4] || null;
-  if (st !== f.st || mv !== f.mv || Math.abs(f.t - q[5]) > 0.2) f.t = q[5];
+  f.hp = q[7]; f.stm = q[8]; f.mom = q[9]; f.revWin = q[20] ? 0.2 : 0; f.revOk = !!q[20]; f.combo = q[22] || 0;
+  if (own) {
+    const p = f.pred;
+    if (p) {
+      if (st === "strike" && mv === p.mv) { p.seen = true; return; }        // the match is playing my move: my screen already is
+      if (FREE[st] && !p.seen && match.t < p.until) return;              // it hasn't got there yet: keep showing it
+      f.pred = null;                                                     // done, refused, or something hit me first
+    }
+    if (FREE[st] && FREE[f.st]) { f.hurt = !!q[16]; if (Math.hypot(f.x - q[0], f.z - q[1]) > 2.5) { f.x = q[0]; f.z = q[1]; } return; }   // I'm walking: my screen leads
+  }
+  if (st !== f.st || mv !== f.mv || Math.abs(f.t - q[5]) > 0.25) f.t = q[5];
   f.st = st; f.mv = mv; f.T = q[6];
-  f.tx = q[0]; f.tz = q[1];
+  // where they're heading: the snapshot plus how they were moving (so a runner isn't drawn a step behind)
+  const now = nowS();
+  if (f.lastQ && FREE[st] && now - f.lastQ.t > 0.02) { f.vx = (q[0] - f.lastQ.x) / (now - f.lastQ.t); f.vz = (q[1] - f.lastQ.z) / (now - f.lastQ.t); }
+  else { f.vx = 0; f.vz = 0; }
+  if (Math.hypot(f.vx, f.vz) > 7) { f.vx = 0; f.vz = 0; }
+  f.lastQ = { x: q[0], z: q[1], t: now };
+  f.tx = q[0]; f.tz = q[1]; f.tT = now;
   if (f.x == null || Math.hypot(f.x - q[0], f.z - q[1]) > 1.5) { f.x = q[0]; f.z = q[1]; }
-  f.h = q[2]; f.hp = q[7]; f.stm = q[8]; f.mom = q[9]; f.fin = !!q[11]; f.dd = q[12]; f.ax = q[13]; f.az = q[14]; f.ah = q[15];
-  f.hurt = !!q[16]; f.run = q[17]; f.walk = q[18]; f.wt = q[19]; f.revWin = q[20] ? 0.2 : 0; f.revOk = !!q[20]; f.top = q[21] || 0;
-  void dt;
+  f.h = q[2]; f.fin = !!q[11]; f.dd = q[12]; f.ax = q[13]; f.az = q[14]; f.ah = q[15];
+  f.hurt = !!q[16]; f.run = q[17]; f.walk = q[18]; f.wt = q[19]; f.top = q[21] || 0;
 }
-// between snapshots: carry on the move's clock and ease towards the latest position
+// between snapshots: carry on the move's clock and ease towards where they are now
 function coast(f, dt) {
   f.t += dt; if (f.walk) f.wt += dt * (f.run ? 13 : 9);
-  if (f.tx != null) { const k = Math.min(1, 12 * dt); f.x += (f.tx - f.x) * k; f.z += (f.tz - f.z) * k; }
+  if (f.tx != null) {
+    const lead = FREE[f.st] ? clamp(nowS() - f.tT + ((match && match.rtt) || 0.15) / 2, 0, 0.25) : 0;
+    const tx = f.tx + (f.vx || 0) * lead, tz = f.tz + (f.vz || 0) * lead, k = Math.min(1, 14 * dt);
+    f.x += (tx - f.x) * k; f.z += (tz - f.z) * k;
+  }
+}
+// my own wrestler on the friend's side, between snapshots: walk, run, block and turn right away on my own screen
+function ownStep(f, I, dt) {
+  const o = f.opp;
+  if (f.pred && f.st === "strike") {   // my own punch or kick, started on my screen
+    const M = MOVES[f.mv];
+    f.t += dt * f.S.spd;
+    if (M.run && f.t < M.hit) { const v = 4.2 * f.S.spd; f.x += Math.sin(f.h) * v * dt; f.z += Math.cos(f.h) * v * dt; confine(f); }
+    if (f.t < f.T) return;
+    f.st = "idle"; f.t = 0; f.mv = null;
+  }
+  if (!FREE[f.st]) { coast(f, dt); return; }
+  f.t += dt;
+  if (f.reb > 0) { f.reb -= dt; I = { ...I, mx: f.rbx, mz: f.rbz, run: true, block: false }; }
+  const spd = f.S.spd * (f.stm < 20 ? 0.82 : 1), moving = Math.hypot(I.mx, I.mz) > 0.1, running = moving && I.run && f.stm > 5;
+  f.walk = 0; f.run = 0;
+  if (I.block && !moving) f.st = "block"; else f.st = moving ? "move" : "idle";
+  if (moving && f.st !== "block") {
+    const v = (running ? 4.6 : 2.5) * spd;
+    f.x += I.mx * v * dt; f.z += I.mz * v * dt;
+    f.walk = 1; f.run = running ? 1 : 0; f.wt += dt * (running ? 13 : 9);
+    f.lastRun = running ? 0.25 : Math.max(0, (f.lastRun || 0) - dt);
+    if (running && !(f.reb > 0.3)) ropeBounce(f, I);
+  } else f.lastRun = Math.max(0, (f.lastRun || 0) - dt);
+  const want = running ? Math.atan2(I.mx, I.mz) : Math.atan2(o.x - f.x, o.z - f.z);
+  f.h += angW(want - f.h) * Math.min(1, 10 * dt);
+  confine(f);
+  // don't walk through them
+  const dx = f.x - o.x, dz = f.z - o.z, d = Math.hypot(dx, dz), min = 0.72 * (f.sc[0] + o.sc[0]) / 2;
+  if (d < min && d > 1e-4 && FREE[o.st]) { f.x = o.x + dx / d * min; f.z = o.z + dz / d * min; }
+  // a punch or kick starts on my screen straight away; the match confirms it (or not) a moment later
+  if (I.light || I.heavy) {
+    const oDown = o.st === "down" || o.st === "getup", dd = Math.hypot(o.x - f.x, o.z - f.z);
+    let id;
+    if (oDown && dd < 1.9) id = I.light ? "stomp" : "elbowdrop";
+    else if (f.lastRun > 0) id = I.light ? "clothesline" : "spear";
+    else if (I.heavy) id = f.S.heavy;
+    else id = f.S.light[(f.combo || 0) % 3];
+    const M = MOVES[id];
+    if (M && M.kind === "strike") {
+      f.st = "strike"; f.mv = id; f.t = 0; f.T = M.T; f.hit = false;
+      if (!M.ground && !M.run) f.h = Math.atan2(o.x - f.x, o.z - f.z);
+      f.pred = { mv: id, until: match.t + clamp(match.rtt || 0.15, 0.05, 0.6) + 0.25 };
+    }
+  }
 }
 function sendSnapshot(dt) {
   const m = match;
   m.snapT = (m.snapT || 0) - dt;
   if (m.snapT > 0) return;
   m.snapT = Math.max(0, m.snapT + 1 / 15);
-  const k = m.kick && m.b.st === "pinned" ? [r2(m.kick.pos), r2(m.kick.zone), m.kick.done ? 1 : 0] : 0;
-  netDirect(m.b.peer, { k: "ws", a: packF(m.a), b: packF(m.b), ph: m.phase, c: m.count, kk: k, ms: m.msgT > 0 ? m.msg : "", w: m.winner || 0, fx: m.fxQ.length ? m.fxQ : 0 });
+  const k = m.kick && m.b.st === "pinned" ? [r2(m.kick.pos), r2(m.kick.zone), m.kick.done ? 1 : 0, m.kick.dir, r2(m.kick.speed)] : 0;
+  // te: the friend's last clock stamp plus how long I held it, so their game can time the connection
+  const te = m.tsIn != null ? Math.round(m.tsIn + (performance.now() - m.tsAt)) : 0;
+  netDirect(m.b.peer, { k: "ws", a: packF(m.a), b: packF(m.b), ph: m.phase, c: m.count, kk: k, ms: m.msgT > 0 ? m.msg : "", w: m.winner || 0, fx: m.fxQ.length ? m.fxQ : 0, te });
   m.fxQ = [];
 }
 // the friend's side: a copy of the challenger's match, drawn from snapshots (you are "a" here, they are "b")
@@ -840,7 +942,7 @@ function startMirror(p, theirStyle) {
   dressRig(player.rig, mine, L); dressRig(p.rig, theirStyle, p.look || L); p.wrDress = theirStyle;
   match = { mirror: true, remote: p.id, phase: "intro", t: 0, pend: {}, in: { mx: 0, mz: 0 }, camYaw: Math.PI, a, b, npc: null, winner: null, count: 0, pinT: 0, kick: null, F,
     prevL: false, prevR: false, styleKey: mine, saved: { hp: pl.hp, gun: gunGroup ? gunGroup.visible : true }, msg: "", msgT: 0, shake: 0, pickT: 0,
-    out: {}, outT: 0, snapAt: 0, endT: 0 };
+    out: {}, outT: 0, snapAt: 0, endT: 0, rtt: 0.15, kp: null, wall: performance.now() };
   hold = null; asked = null; invite = null;
   player.pos.set(a.x, F, a.z); player.heading = Math.PI;
   if (gunGroup) gunGroup.visible = false;
@@ -850,11 +952,26 @@ function startMirror(p, theirStyle) {
 }
 function stepMirror(dt, now) {
   const m = match, a = m.a, b = m.b, I = m.in;
-  // my buttons to the challenger's game
-  for (const k of EDGES) if (I[k]) m.out[k] = true;
+  // my own wrestler moves on my screen at once; theirs follows the snapshots
+  if (m.phase === "fight") ownStep(a, I, dt); else coast(a, dt);
+  coast(b, dt);
+  // the kick-out bar runs on my own screen, so my timing is judged by what I see
+  const k = m.kick;
+  if (k && !k.done && m.phase === "pin") {
+    k.pos += k.dir * k.speed * dt; if (k.pos > 1) { k.pos = 1; k.dir = -1; } if (k.pos < 0) { k.pos = 0; k.dir = 1; }
+    if (I.kick) { k.done = true; m.kp = r2(k.pos); }
+  }
+  // my buttons (and my footwork) to the challenger's game
+  for (const e of EDGES) if (I[e]) m.out[e] = true;
   m.outT -= dt;
-  if (m.outT <= 0) { m.outT = Math.max(0, m.outT + 1 / 20); netDirect(m.remote, { k: "wi", mx: r2(I.mx), mz: r2(I.mz), run: I.run ? 1 : 0, block: I.block ? 1 : 0, e: Object.keys(m.out) }); m.out = {}; }
-  coast(a, dt); coast(b, dt);
+  if (m.outT <= 0) {
+    m.outT = Math.max(0, m.outT + 1 / 20);
+    const o = { k: "wi", mx: r2(I.mx), mz: r2(I.mz), run: I.run ? 1 : 0, block: I.block ? 1 : 0, e: Object.keys(m.out),
+      ts: Math.round(performance.now()), rt: Math.round(m.rtt * 1000) };
+    if (FREE[a.st] && !a.pred) { o.p = [r2(a.x), r2(a.z), r2(a.h)]; }
+    if (m.kp != null) { o.kp = m.kp; if (!o.e.includes("kick")) o.e.push("kick"); m.kp = null; }
+    netDirect(m.remote, o); m.out = {};
+  }
   if (m.phase === "end") { m.endT += dt; if (m.endT > 5) { endMatch(); return; } }
   else if (!net.peers.has(m.remote) || m.t - m.snapAt > 6) { noContest(`${b.name} LEFT THE MATCH`); }
   poseFighter(a.rig, a, m.F, now); glide(a, dt);
@@ -866,9 +983,18 @@ function stepMirror(dt, now) {
 function applySnapshot(q) {
   const m = match;
   m.snapAt = m.t;
-  unpackF(m.a, q.b); unpackF(m.b, q.a);   // their "b" is me
+  if (q.te) { const s = (performance.now() - q.te) / 1000; if (s > 0 && s < 2) m.rtt += (s - m.rtt) * 0.2; }
+  unpackF(m.a, q.b, true); unpackF(m.b, q.a);   // their "b" is me
   if (q.c > m.count) m.count = q.c;
-  m.kick = q.kk ? { pos: q.kk[0], zone: q.kk[1], done: !!q.kk[2] } : null;
+  // the kick-out bar: start it where theirs is now (half the connection later), then it runs on my screen
+  if (q.kk && q.ph === "pin") {
+    if (!m.kick) {
+      const kk = { pos: q.kk[0], zone: q.kk[1], done: !!q.kk[2], dir: q.kk[3] || 1, speed: q.kk[4] || 1.6 };
+      let ahead = kk.speed * m.rtt / 2;
+      while (ahead > 0) { const step = Math.min(ahead, kk.dir > 0 ? 1 - kk.pos : kk.pos) || ahead; kk.pos += kk.dir * step; ahead -= step; if (kk.pos >= 1) { kk.pos = 1; kk.dir = -1; } else if (kk.pos <= 0) { kk.pos = 0; kk.dir = 1; } }
+      m.kick = kk;
+    } else m.kick.zone = q.kk[1];
+  } else if (q.ph !== "pin") m.kick = null;
   if (q.ms) { m.msg = q.ms; m.msgT = 0.3; }
   fxIn(q.fx || []);
   if (q.ph !== m.phase && m.phase !== "end") {   // (a result stands)
@@ -895,11 +1021,27 @@ function noContest(why) {
   bigShow(why, 2.5);
   if (!m.mirror) m.t = 3;   // ends 2 s from now
 }
+// a game in a hidden browser tab gets no frames, which would freeze the match for both of you: while it's hidden, the
+// friend's messages step the match instead
+function catchUp() {
+  const m = match;
+  if (!m || typeof document === "undefined" || !document.hidden) return;
+  const w = performance.now(), dt = (w - (m.wall || w)) / 1000;
+  if (dt > 0.03) stepMatch(Math.min(dt, 0.1), w / 1000);
+}
 // network messages for wrestling (from directMsg in 23-online)
 export function wrestleNet(msg, from) {
   if (!from) return;
   const m = match;
   if (msg.k === "wr") {
+    if ((msg.a === "ask" || msg.a === "go" || msg.a === "start") && msg.v !== WR_NET) {   // their game is a different version
+      if (msg.a === "start") netDirect(from.id, { k: "wr", a: "quit" });
+      netDirect(from.id, { k: "wr", a: "old", v: WR_NET });
+      asked = null; invite = null;
+      flash(`${from.name.toUpperCase()} HAS A DIFFERENT GAME VERSION · BOTH RELOAD THE PAGE`, "#ff6b5c", 4);
+      return;
+    }
+    if (msg.a === "old") { asked = null; invite = null; flash(`${from.name.toUpperCase()} HAS A DIFFERENT GAME VERSION · BOTH RELOAD THE PAGE`, "#ff6b5c", 4); return; }
     if (msg.a === "ask") {
       if (match) { netDirect(from.id, { k: "wr", a: "busy" }); return; }
       invite = { id: from.id, name: from.name, t: nowS() };
@@ -916,10 +1058,19 @@ export function wrestleNet(msg, from) {
   } else if (msg.k === "wi") {
     if (!m || m.mirror || m.b.peer !== from.id) return;
     m.rin = { mx: msg.mx || 0, mz: msg.mz || 0, run: !!msg.run, block: !!msg.block };
-    for (const k of msg.e || []) if (EDGES.includes(k)) m.redge[k] = true;
+    if (msg.kp != null) m.rkp = msg.kp;   // (kept apart: a second message in the same frame mustn't wipe it)
+    for (const k of msg.e || []) if (EDGES.includes(k) && m.redge[k] == null) m.redge[k] = m.t;
     m.rinT = m.t;
+    if (msg.ts) { m.tsIn = msg.ts; m.tsAt = performance.now(); }
+    if (msg.rt > 0) m.rtt = clamp(msg.rt / 1000, 0.02, 1);
+    if (msg.p) {   // where they are on their own screen (they own their footwork)
+      const q = m.bpos, x = msg.p[0], z = msg.p[1], dtq = q ? m.t - q.t : 0;
+      const vx = q && dtq > 0.02 ? (x - q.x) / dtq : 0, vz = q && dtq > 0.02 ? (z - q.z) / dtq : 0;
+      m.bpos = { x, z, h: msg.p[2], t: m.t, vx: Math.hypot(vx, vz) < 7 ? vx : 0, vz: Math.hypot(vx, vz) < 7 ? vz : 0 };
+    } else m.bpos = null;
+    catchUp();
   } else if (msg.k === "ws") {
-    if (m && m.mirror && m.remote === from.id) applySnapshot(msg);
+    if (m && m.mirror && m.remote === from.id) { applySnapshot(msg); catchUp(); }
   }
 }
 // my match, for my usual network state (the others draw it): my side, and an NPC opponent's
@@ -1039,6 +1190,7 @@ export function arenaKey(code, keysNow, repeat = false) {
 }
 export function arenaKeyUp(code) { return match ? matchKey(code, false) : false; }
 export function inMatch() { return !!match; }
+export function debugMatch() { return match; }   // (the network check reads the live match)
 
 // lights, the wrestlers at ringside and the match (cheap when you're elsewhere in the city)
 let glow = 0;
@@ -1068,7 +1220,14 @@ export function stepArena(dt, now = 0) {
       if (w.tag.visible) w.tag.position.set(w.x, 2.55 * w.S.scale[1], w.z);
     }
   }
-  if (match) stepMatch(dt, now);
+  if (!match) return;
+  if (match.mirror || match.b.peer) {
+    // a match with a friend runs on real time on both games, whatever each one's frame rate (the game's own clock
+    // slows down when a computer can't keep up, which would put the two screens out of step)
+    // (never less than the frame's own step, so a test that runs faster than real time still moves on)
+    let rd = clamp(Math.max(dt, (performance.now() - (match.wall || performance.now())) / 1000), 0, 0.25);
+    while (rd > 1e-4 && match) { const d = Math.min(rd, 1 / 30); stepMatch(d, now); rd -= d; }
+  } else stepMatch(dt, now);
 }
 
 export function init() {
