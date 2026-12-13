@@ -500,7 +500,7 @@ function CharacterPanel({ look, setLook, head, btn }) {
 function SettingsMenu({ cfg, setCfg, tab, setTab, api, info, setInfo, onClose, glass, kbd, net, name, setName, look, setLook }) {
   const set = (k, v) => setCfg((c) => ({ ...c, [k]: v }));
   const ultra = cfg.quality === "ultra";
-  const tabs = [["online", "Online"], ["character", "Character"], ["loadout", "Loadout"], ["graphics", "Graphics"], ["display", "Camera & HUD"], ["world", "World"], ["controls", "Controls"]];
+  const tabs = [["online", "Online"], ["loadout", "Loadout"], ["graphics", "Graphics"], ["display", "Camera & HUD"], ["world", "World"], ["controls", "Controls"]];
   const c = { cfg, set };
   const seg = mSeg;
   const head = { fontSize: 10, letterSpacing: 2.5, opacity: 0.55, fontWeight: 700, marginTop: 16, marginBottom: 2 };
@@ -670,6 +670,8 @@ export default function DriftDistrict() {
   const hitRef = useRef(null);
   const weapRef = useRef(null);
   const hpRef = useRef(null), godRef = useRef(null);
+  const [styleUI, setStyleUI] = useState(false);
+  const styleApi = useRef(null);
   const armRef = useRef(null);
   const hurtRef = useRef(null);
   const nitroWrapRef = useRef(null);
@@ -863,7 +865,7 @@ export default function DriftDistrict() {
 
     /* ---------------- districts ---------------- */
     const special = {
-      "4,9": "donut", "9,4": "slalom", "3,3": "stunt", "6,6": "spire", "9,7": "respray", "8,8": "police", "6,4": "garage", "7,4": "racehq", "1,2": "heli", "12,7": "heli", "8,12": "heli", "2,9": "heli", "5,1": "heli", "13,10": "heli", "10,13": "heli", "0,5": "heli",
+      "4,9": "donut", "9,4": "slalom", "3,3": "stunt", "6,6": "spire", "9,7": "respray", "8,8": "police", "6,4": "garage", "6,3": "style", "7,4": "racehq", "1,2": "heli", "12,7": "heli", "8,12": "heli", "2,9": "heli", "5,1": "heli", "13,10": "heli", "10,13": "heli", "0,5": "heli",
       "6,9": "park", "7,9": "park", "6,10": "park", "7,10": "park",
       "11,11": "park", "2,11": "park", "10,7": "park", "1,6": "park",
     };
@@ -879,7 +881,7 @@ export default function DriftDistrict() {
     const ZONE_NAMES = {
       downtown: "DOWNTOWN", spire: "DOWNTOWN", midtown: "MIDTOWN",
       suburb: "SUNSET HEIGHTS", industrial: "THE DOCKS", park: "PARKSIDE",
-      donut: "DONUT PLAZA", slalom: "SLALOM YARD", stunt: "STUNT PARK", respray: "RESPRAY", police: "POLICE HQ", garage: "AYAN AUTOS", racehq: "RACE HQ", heli: "HELIPORT",
+      donut: "DONUT PLAZA", slalom: "SLALOM YARD", stunt: "STUNT PARK", respray: "RESPRAY", police: "POLICE HQ", garage: "AYAN AUTOS", style: "STYLE STUDIO", racehq: "RACE HQ", heli: "HELIPORT",
     };
     const blockIdx = (v) =>
       THREE.MathUtils.clamp(Math.floor((v - roadPos[0]) / CELL), 0, N - 1);
@@ -3982,6 +3984,7 @@ export default function DriftDistrict() {
     rocketWarm.add(new THREE.Mesh(rocketG, rocketM), new THREE.Mesh(rocketFlameG, rocketFire));
     rocketWarm.scale.setScalar(0.001);
     player.rig.hips.add(rocketWarm);
+    rocketWarm.add(new THREE.Sprite(new THREE.SpriteMaterial({ map: null, transparent: true, opacity: 0.01, blending: THREE.AdditiveBlending, depthWrite: false })));
     let warmFrames = 5;   // every gun model drawn once at load, so pulling one out never stutters
     function fireRocket(o, d, skip, tgt, speed, turn) {
       const m = new THREE.Group();
@@ -4017,7 +4020,8 @@ export default function DriftDistrict() {
     const _rkD = new THREE.Vector3(), _rkT = new THREE.Vector3();
     let aimObj = null;
     function updateRockets(dt) {
-      boomT = Math.max(0, boomT - dt); boomLight.intensity = boomT * 14;
+      boomT = Math.max(0, boomT - dt); boomLight.intensity = boomT * 22;
+      updateBoomFx(dt);
       for (let i = rockets.length - 1; i >= 0; i--) {
         const r = rockets[i];
         r.life -= dt;
@@ -4046,11 +4050,11 @@ export default function DriftDistrict() {
         if (boom) {
           scene.remove(r.m); rockets.splice(i, 1);
           if (r.light) { r.light.intensity = 0; r.light.userData.busy = false; }
-          boomLight.position.set(r.pos.x, r.pos.y + 1.5, r.pos.z); boomT = 0.45;
+
           if (h.kind === "veh" && h.obj) blowUp(h.obj);
           if (h.kind === "traffic" && h.obj) damageTraffic(h.obj, 400);
           if (h.kind === "ped" && h.obj) hitPed(h.obj, 300, _rkD.x, _rkD.z, true);
-          explodeAt(r.pos.x, r.pos.z, 1.1, null, true);
+          explodeAt(r.pos.x, r.pos.z, 1.1, null, true, r.pos.y);
         }
       }
     }
@@ -4061,7 +4065,77 @@ export default function DriftDistrict() {
       v.blameT = simNow; v.health = 0;
       explodeVehicle(v);
     }
-    function explodeAt(x, z, power, src, byPlayer) {
+    /* ---- fireballs + rolling black smoke (pooled sprites, built at load so the first blast never stutters) ---- */
+    const fxTex = (() => {
+      const c = document.createElement("canvas"); c.width = c.height = 128;
+      const g = c.getContext("2d");
+      const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+      gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.3, "rgba(255,255,255,0.85)"); gr.addColorStop(0.65, "rgba(255,255,255,0.3)"); gr.addColorStop(1, "rgba(255,255,255,0)");
+      g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+      // lumpy edges so it reads as flame / smoke, not a disc
+      for (let k = 0; k < 26; k++) { const a = Math.random() * 6.28, r = 26 + Math.random() * 22, rad = 10 + Math.random() * 16;
+        const gg = g.createRadialGradient(64 + Math.cos(a) * r, 64 + Math.sin(a) * r, 0, 64 + Math.cos(a) * r, 64 + Math.sin(a) * r, rad);
+        gg.addColorStop(0, "rgba(255,255,255,0.35)"); gg.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = gg; g.fillRect(0, 0, 128, 128); }
+      return new THREE.CanvasTexture(c);
+    })();
+    const FIRE_N = 48, SMOKE_N = 40, fires = [], smokes = [];
+    for (let i = 0; i < FIRE_N; i++) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: fxTex, color: 0xffffff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+      sp.visible = false; sp.renderOrder = 4; scene.add(sp); fires.push({ sp, t: 0, life: 0, vel: new THREE.Vector3(), s0: 1, s1: 3, delay: 0 });
+    }
+    for (let i = 0; i < SMOKE_N; i++) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: fxTex, color: 0x2a2624, transparent: true, opacity: 0, depthWrite: false }));
+      sp.visible = false; sp.renderOrder = 3; scene.add(sp); smokes.push({ sp, t: 0, life: 0, vel: new THREE.Vector3(), s0: 1, s1: 5, delay: 0, rot: 0 });
+    }
+    let fireHead = 0, smokeHead = 0;
+    const FIRE_A = new THREE.Color(2.0, 1.05, 0.3), FIRE_B = new THREE.Color(1.5, 0.38, 0.06), FIRE_C = new THREE.Color(0.45, 0.08, 0.02);
+    function boomFx(x, y, z, power) {
+      const nF = Math.round(16 * power), nS = Math.round(12 * power);
+      for (let k = 0; k < nF; k++) {
+        const f = fires[fireHead++ % FIRE_N], a = Math.random() * 6.28, r = Math.random() * 1.6 * power;
+        f.sp.position.set(x + Math.cos(a) * r, y + Math.random() * 1.2, z + Math.sin(a) * r);
+        f.vel.set(Math.cos(a) * rr2(1, 5) * power, rr2(2, 7) * power, Math.sin(a) * rr2(1, 5) * power);
+        f.t = 0; f.life = rr2(0.55, 1.05); f.s0 = rr2(1, 2) * power; f.s1 = rr2(3.5, 6.5) * power; f.delay = k < 5 ? 0 : Math.random() * 0.18;
+        f.sp.visible = true; f.sp.material.opacity = 0; f.sp.scale.setScalar(0.01);
+      }
+      for (let k = 0; k < nS; k++) {
+        const m = smokes[smokeHead++ % SMOKE_N], a = Math.random() * 6.28, r = Math.random() * 2 * power;
+        m.sp.position.set(x + Math.cos(a) * r, y + 0.5 + Math.random(), z + Math.sin(a) * r);
+        m.vel.set(Math.cos(a) * rr2(0.5, 2), rr2(2, 4.5), Math.sin(a) * rr2(0.5, 2));
+        m.t = 0; m.life = rr2(2.4, 3.8); m.s0 = rr2(2, 3) * power; m.s1 = rr2(7, 11) * power; m.delay = 0.12 + Math.random() * 0.35;
+        m.sp.material.rotation = Math.random() * 6.28; m.rot = rr2(-0.4, 0.4);
+        m.sp.visible = true; m.sp.material.opacity = 0; m.sp.scale.setScalar(0.01);
+      }
+      boomLight.position.set(x, y + 2, z); boomT = 0.6;
+    }
+    function updateBoomFx(dt) {
+      for (const f of fires) {
+        if (!f.sp.visible) continue;
+        if (f.delay > 0) { f.delay -= dt; continue; }
+        f.t += dt;
+        const u = f.t / f.life;
+        if (u >= 1) { f.sp.visible = false; continue; }
+        f.sp.position.addScaledVector(f.vel, dt); f.vel.multiplyScalar(Math.exp(-3 * dt)); f.vel.y += 2.5 * dt;
+        f.sp.scale.setScalar(f.s0 + (f.s1 - f.s0) * (1 - (1 - u) * (1 - u)));
+        const c = f.sp.material.color;
+        if (u < 0.3) c.copy(FIRE_A).lerp(FIRE_B, u / 0.3); else c.copy(FIRE_B).lerp(FIRE_C, (u - 0.3) / 0.7);
+        f.sp.material.opacity = Math.min(1, u * 12) * Math.pow(1 - u, 1.3);
+      }
+      for (const m of smokes) {
+        if (!m.sp.visible) continue;
+        if (m.delay > 0) { m.delay -= dt; continue; }
+        m.t += dt;
+        const u = m.t / m.life;
+        if (u >= 1) { m.sp.visible = false; continue; }
+        m.sp.position.addScaledVector(m.vel, dt); m.vel.multiplyScalar(Math.exp(-0.9 * dt)); m.vel.y += 0.4 * dt;
+        m.sp.scale.setScalar(m.s0 + (m.s1 - m.s0) * Math.sqrt(u));
+        m.sp.material.rotation += m.rot * dt;
+        m.sp.material.color.setHex(0x221e1c).lerp(_wc.setHex(0x6e6862), u);
+        m.sp.material.opacity = Math.min(1, u * 6) * 0.78 * (1 - u);
+      }
+    }
+    function explodeAt(x, z, power, src, byPlayer, y = 0.8) {
+      boomFx(x, Math.max(0.3, y), z, power);
       for (let i = 0; i < 46; i++) {
         const a = Math.random() * Math.PI * 2, sp = rr2(3, 11) * power;
         spawnP(x, 0.8, z, Math.cos(a) * sp, rr2(3, 10) * power, Math.sin(a) * sp, rr2(0.5, 1.4), rr2(0.5, 1.1),
@@ -5098,6 +5172,61 @@ export default function DriftDistrict() {
       }
     }
     const garage = { cd: 0, inRing: false };
+    /* ---- STYLE STUDIO: walk in, stand on the ring, change your look (no PvP inside) ---- */
+    const STYLE = { x: bcen(6), z: bcen(3) + 2 };
+    {
+      const X = STYLE.x, Z = STYLE.z, W = 18, D = 13, H = 5, door = 4.4;
+      STYLE.x0 = X - W / 2; STYLE.x1 = X + W / 2; STYLE.z0 = Z - D / 2; STYLE.z1 = Z + D / 2;
+      const wallM = new THREE.MeshStandardMaterial({ color: 0xf1e9f4, roughness: 0.6 });
+      const accent = new THREE.MeshStandardMaterial({ color: 0x5a2a7a, roughness: 0.5, metalness: 0.2 });
+      const wall = (x, z, w, d, mat = wallM) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, H, d), mat); m.position.set(x, H / 2, z); m.castShadow = true; m.receiveShadow = true; scene.add(m); addCollider(x - w / 2, x + w / 2, z - d / 2, z + d / 2, H); };
+      wall(X, Z - D / 2, W, 0.4);                                   // back
+      wall(X - W / 2, Z, 0.4, D); wall(X + W / 2, Z, 0.4, D);       // sides
+      const seg = (W - door) / 2;                                    // front, with the doorway facing Ayan Autos
+      wall(X - W / 2 + seg / 2, Z + D / 2, seg, 0.4, accent); wall(X + W / 2 - seg / 2, Z + D / 2, seg, 0.4, accent);
+      const lintel = new THREE.Mesh(new THREE.BoxGeometry(door + 0.2, 1.1, 0.45), accent); lintel.position.set(X, H - 0.55, Z + D / 2); scene.add(lintel);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(W + 0.6, 0.35, D + 0.6), accent); roof.position.set(X, H + 0.17, Z); roof.castShadow = true; scene.add(roof);
+      const floor = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.4, D - 0.4).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xd9cfc2, roughness: 0.3, metalness: 0.1 }));
+      floor.position.set(X, 0.035, Z); floor.receiveShadow = true; scene.add(floor);
+      // mirrors, clothes rails, a bench, soft ceiling lights
+      const mirror = new THREE.MeshStandardMaterial({ color: 0xcfe0ee, metalness: 1, roughness: 0.04, envMapIntensity: 1.5 });
+      for (const sx of [-4.5, 0, 4.5]) { const m = new THREE.Mesh(new THREE.BoxGeometry(2.4, 3, 0.06), mirror); m.position.set(X + sx, 1.9, Z - D / 2 + 0.25); scene.add(m); }
+      const railM = new THREE.MeshStandardMaterial({ color: 0xc8ccd4, metalness: 0.9, roughness: 0.25 });
+      const cloth = [0xc23b3b, 0x2f5fa8, 0xe8e2d6, 0x2e2f36, 0x3d7a4f, 0xd9a03a, 0x7a4fa8, 0xff4fd8];
+      for (const sx of [-1, 1]) {
+        const rx = X + sx * (W / 2 - 1.1);
+        const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, D - 4, 8).rotateX(Math.PI / 2), railM); bar.position.set(rx, 1.75, Z); scene.add(bar);
+        for (let k = 0; k < 9; k++) { const c = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.9, 0.12), new THREE.MeshStandardMaterial({ color: cloth[(k + (sx > 0 ? 3 : 0)) % cloth.length], roughness: 0.9 })); c.position.set(rx, 1.25, Z - (D - 5) / 2 + k * ((D - 5) / 8)); scene.add(c); }
+        addCollider(rx - 0.35, rx + 0.35, Z - (D - 4) / 2, Z + (D - 4) / 2, 2);
+      }
+      const lamp = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xfff2e6).multiplyScalar(1.7) });
+      for (const sz of [-3, 0, 3]) { const l = new THREE.Mesh(new THREE.BoxGeometry(6, 0.06, 0.5), lamp); l.position.set(X, H - 0.05, Z + sz); scene.add(l); }
+      // the changing spot
+      const ring = new THREE.Mesh(new THREE.RingGeometry(1.3, 1.6, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xe7a8ff, transparent: true, opacity: 0.85 }));
+      ring.position.set(X, 0.05, Z - 1); scene.add(ring); STYLE.ring = ring; STYLE.rz = Z - 1;
+      // sign over the doorway
+      const cv = document.createElement("canvas"); cv.width = 1024; cv.height = 192;
+      const g = cv.getContext("2d"); g.fillStyle = "#1a0f22"; g.fillRect(0, 0, 1024, 192);
+      g.font = "italic 900 104px 'Segoe UI', Arial, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+      g.shadowColor = "#e7a8ff"; g.shadowBlur = 26; g.fillStyle = "#fbe8ff"; g.fillText("STYLE STUDIO", 512, 100);
+      const tx = new THREE.CanvasTexture(cv); tx.encoding = THREE.sRGBEncoding;
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(10, 1.9), new THREE.MeshBasicMaterial({ map: tx }));
+      sign.position.set(X, H + 1.3, Z + D / 2 + 0.3); scene.add(sign);
+      // a little plaza with trees around it
+      for (const [ox, oz] of [[-13, 10], [13, 10], [-13, -10], [13, -10]]) addTree(X + ox, Z + oz, 1.1);
+    }
+    const inStyle = (x, z) => x > STYLE.x0 && x < STYLE.x1 && z > STYLE.z0 && z < STYLE.z1;
+    const nearStyleRing = () => session.mode === "foot" && !player.air && Math.hypot(player.pos.x - STYLE.x, player.pos.z - STYLE.rz) < 1.8;
+    let styleOpen = false;
+    function openStyle() {
+      if (document.pointerLockElement && document.exitPointerLock) { unlockQuiet = true; document.exitPointerLock(); }
+      styleOpen = true; player.vel.set(0, 0, 0);
+      for (const k in keys) keys[k] = false;
+      mouse.l = mouse.r = false;
+      setStyleUI(true);
+    }
+    function closeStyle() { if (!styleOpen) return; styleOpen = false; setStyleUI(false); }
+    styleApi.current = { close: closeStyle };
     const PAINTS = [0x17c3b2, 0xb81d24, 0x1f4f9a, 0xe6e6e3, 0x16171b, 0xf2c12e, 0x2c8a5a, 0x6a2a8a, 0xd8641e, 0x8fa6b8, 0xff4fd8, 0x7cff3a];
     const RIMS = [0xb9bdc6, 0x1a1a1e, 0xd4a537, 0x2ee6d0, 0xc81e1e];
     const NEONS = [null, 0xff3fd2, 0x2ee6d0, 0x3a7bff, 0x7cff3a, 0xffb020];
@@ -5978,7 +6107,7 @@ export default function DriftDistrict() {
       const prnd = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
       kinds.forEach((kind, i) => {
         let bi, bj;
-        do { bi = Math.floor(prnd() * N); bj = Math.floor(prnd() * N); } while (zoneOf(bi, bj) === "garage" || zoneOf(bi, bj) === "racehq" || zoneOf(bi, bj) === "police");
+        do { bi = Math.floor(prnd() * N); bj = Math.floor(prnd() * N); } while (zoneOf(bi, bj) === "garage" || zoneOf(bi, bj) === "racehq" || zoneOf(bi, bj) === "police" || zoneOf(bi, bj) === "style");
         const k = Math.floor(prnd() * 4);
         const p = cornerPos(bi, bj, k, new THREE.Vector3());
         p.x += (k === 0 || k === 3 ? 1 : -1) * 6; // a few steps along the sidewalk from the corner
@@ -6668,7 +6797,7 @@ export default function DriftDistrict() {
       const S = cfgRef.current;
       if (!S.mouseCam && mouseLocked) { unlockQuiet = true; document.exitPointerLock(); }
       if (lookRef.current !== appliedLook) { appliedLook = lookRef.current; applyLook(player.rig, appliedLook); }
-      if (menuTabRef.current === "character" && session.mode === "foot") previewCam(dt); else previewOn = false;
+      if ((menuTabRef.current === "character" || styleOpen) && session.mode === "foot") previewCam(dt); else previewOn = false;
       const wantUltra = S.quality === "ultra" && gfx.supported;
       if (wantUltra !== gfx.ultra) setUltra(wantUltra);
       applyShadows(S.shadows);
@@ -6999,6 +7128,7 @@ export default function DriftDistrict() {
     function directMsg(m) {
       const from = net.peers.get(m.f);
       if (m.k === "pvp") {
+        if (session.mode === "foot" && inStyle(player.pos.x, player.pos.z)) return;   // the studio is a safe zone
         if (from) from.hitMeT = performance.now() / 1000;   // now they're fair game for your auto-aim
         if (overlayT > 0) return;
         const wasAlive = pl.hp > 0;
@@ -9030,7 +9160,7 @@ export default function DriftDistrict() {
     {
       const g = mmBg.getContext("2d");
       g.fillStyle = "#3a3d4f"; g.fillRect(0, 0, mmBg.width, mmBg.height);
-      const MMC = { police: "#3a4f8a", park: "#4f7a45", donut: "#8a7560", slalom: "#8a7560", stunt: "#8f6f55",
+      const MMC = { style: "#7a4f8a", police: "#3a4f8a", park: "#4f7a45", donut: "#8a7560", slalom: "#8a7560", stunt: "#8f6f55",
         industrial: "#5d5f66", suburb: "#6e7280", downtown: "#5d6275", midtown: "#646a7e", spire: "#5d6275" };
       for (let bi = 0; bi < N; bi++)
         for (let bj = 0; bj < N; bj++) {
@@ -9118,6 +9248,7 @@ export default function DriftDistrict() {
       label("AYAN AUTOS", GARAGE.x, GARAGE.z, "#2ee6d0", 14);
       label("RESPRAY", bcen(9), bcen(7), "#ff4fd8", 14);
       label("POLICE HQ", PD.x, PD.z, "#8fb4ff", 14);
+      label("STYLE STUDIO", STYLE.x, STYLE.z, "#e7a8ff", 14);
       label("HELIPADS", HELIPADS[0].x, (HELIPADS[0].z + HELIPADS[1].z) / 2, "#ffd38a", 18);
       for (const pad of HELIPADS.slice(2)) { dot(pad.x, pad.z, 6, "#ffd38a", "#191430"); label("HELIPORT", pad.x, pad.z, "#ffd38a", 14); }
       for (const pk of pickups) if (pk.g.visible) dot(pk.pos.x, pk.pos.z, 3, hexCss(pk.col));
@@ -9161,6 +9292,7 @@ export default function DriftDistrict() {
       if (!e) return;
       if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;   // typing a name / code
       if (!startedFlag) { startedFlag = true; setStarted(true); }
+      if (styleOpen) { if (e.code === "Escape" || e.code === "KeyE") { e.preventDefault(); closeStyle(); } return; }
       if (e.code === "F2" && !menuCtl.current.isOpen) { e.preventDefault(); if (!e.repeat) toggleFreeCam(); return; }
       if (freeCam.on && e.code !== "Escape" && e.code !== "KeyP") { freeCam.keys[e.code] = true; e.preventDefault(); return; }
       if (mapOpen && (e.code === "Escape" || e.code === "KeyM")) { if (!e.repeat) toggleMap(false); e.preventDefault(); return; }
@@ -9194,6 +9326,7 @@ export default function DriftDistrict() {
         case "KeyE":
           if (!e.repeat && riding) { endRide(false); break; }
           if (!e.repeat && session.mode === "foot") { const fr = friendRideNear(); if (fr) { askRide(fr); break; } }
+          if (!e.repeat && nearStyleRing()) { openStyle(); break; }
           if (!e.repeat) {
             if (session.mode === "foot") {
               const v = nearestVehicle(2.8);
@@ -9887,6 +10020,7 @@ export default function DriftDistrict() {
         else if (raceHint) txt = raceHint;
         else if (riding) txt = "";
         else if (session.mode === "foot" && friendRideNear()) txt = `${kE} — RIDE WITH ${friendRideNear().name.toUpperCase()}`;
+        else if (nearStyleRing()) txt = kE + " — CHANGE YOUR LOOK";
         else if (session.mode === "foot") {
           if (nearestVehicle(2.8)) txt = kE + " — GET IN";
           else if (nearestTraffic(2.6)) txt = kE + " — STEAL CAR";
@@ -10715,6 +10849,23 @@ export default function DriftDistrict() {
       </div>
 
       {/* AYAN AUTOS menu */}
+      {styleUI && (
+        <div style={{ position: "absolute", inset: 0, zIndex: 20, display: "flex", alignItems: "center", paddingLeft: "3vw",
+          background: "linear-gradient(90deg, rgba(8,6,20,0.55) 0%, rgba(8,6,20,0.12) 55%, rgba(8,6,20,0) 100%)", animation: "fadeIn 0.25s ease" }}>
+          <div style={{ ...glassStyle, pointerEvents: "auto", background: "rgba(18,16,38,0.82)", width: "min(520px, 94vw)", height: "min(580px, 90vh)",
+            display: "flex", flexDirection: "column", padding: "18px 22px", boxShadow: "0 24px 70px rgba(0,0,0,0.55)" }}>
+            <div style={{ fontStyle: "italic", fontWeight: 900, fontSize: 20, letterSpacing: 2, background: "linear-gradient(90deg,#ffb3f0,#c79bff)", WebkitBackgroundClip: "text", color: "transparent" }}>STYLE STUDIO</div>
+            <div style={{ fontSize: 10.5, letterSpacing: 1.5, opacity: 0.5, marginBottom: 4 }}>NO FIGHTING INSIDE · ESC OR E TO LEAVE</div>
+            <div style={{ flex: 1, overflowY: "auto", paddingRight: 4 }}>
+              <CharacterPanel look={look} setLook={setLook} head={{ fontSize: 10, letterSpacing: 2.5, opacity: 0.55, fontWeight: 700, marginTop: 16, marginBottom: 2 }}
+                btn={(accent) => ({ padding: "10px 16px", borderRadius: 10, fontWeight: 800, fontSize: 12, letterSpacing: 1.2, cursor: "pointer", color: "#fff", background: accent || "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.18)" })} />
+            </div>
+            <button style={{ marginTop: 10, padding: "11px 16px", borderRadius: 10, fontWeight: 800, fontSize: 13, letterSpacing: 1.4, cursor: "pointer", color: "#fff",
+              background: "linear-gradient(135deg,#ff4fd8,#7a5cff)", border: "1px solid rgba(255,255,255,0.2)" }}
+              onClick={() => styleApi.current && styleApi.current.close()}>DONE</button>
+          </div>
+        </div>
+      )}
       {garageUI && garageUI.open && (
         <GarageMenu ui={garageUI} api={garageApi} glass={glassStyle} kbd={kbd} />
       )}
