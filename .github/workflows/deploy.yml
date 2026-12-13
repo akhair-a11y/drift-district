@@ -24,6 +24,7 @@ jobs:
       - run: npm run check:fit
       - run: npm run check:rig
       - run: npm run check:bail
+      - run: npm run check:dive
       - run: npm run build
       - name: Deploy to Cloudflare
         run: npx wrangler deploy

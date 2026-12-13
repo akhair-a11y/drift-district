@@ -11,7 +11,7 @@ import { paintTraffic } from "./09-carjack.js";
 import { crashDmg, damageTraffic, damageVehicle, killRider, massRatio, simNow, tintTraffic, trafficFx, vehicleFx } from "./10-damage-explosions.js";
 import { crime } from "./11-wanted.js";
 import { COP_LOOK, buildPolice } from "./12-police.js";
-import { knockPlayer, makeChute, tumbleLift, tumbleQuat } from "./16-onfoot-falls.js";
+import { airLimbs, hipPivot, knockPlayer, makeChute, tumbleLift, tumbleQuat } from "./16-onfoot-falls.js";
 import { WEAPONS, WI, buildWeapon, gunMat, woodMat } from "./18-combat-core.js";
 import { disposeGroup, netEvent, netSend, r2, sendState } from "./23-online.js";
 import { riding, seatWorld } from "./25-passengers.js";
@@ -334,7 +334,11 @@ export function netTick(dt, now) {
         remoteTargets.push(pr);
       }
       if (s.ai) {   // skydiving / parachuting
-        if (s.ai === 1) { r.g.rotation.set(1.05, p.h, 0, "YXZ"); r.armL.rotation.set(-0.35, 0, -1.3); r.armR.rotation.set(-0.35, 0, 1.3); }
+        if (s.ai === 1) {   // freefall: their body angle (belly, tracking or head-down) turned about the hips
+          const tl = s.tl || 1.35, dv = s.dv || [0, 0, 0];
+          r.g.position.set(p.x, p.y, p.z); r.g.rotation.set(tl, p.h, 0, "YXZ"); hipPivot(r, tl, p.h);
+          airLimbs(r, dv[0], dv[1], dv[2]);
+        }
         else { r.armL.rotation.set(-2.6, 0, -0.35); r.armR.rotation.set(-2.6, 0, 0.35); r.foreL.rotation.set(-0.7, 0, 0); r.foreR.rotation.set(-0.7, 0, 0); }
       }
       // shoulder to shoulder: don't walk through each other

@@ -1,5 +1,7 @@
 // knockdowns, jump out of moving cars, helicopter bail, parachute, fall damage, bike bail-offs
 import * as THREE from "three";
+import { DEFAULT_BINDS, keyLabel } from "../config.js";
+import { ui } from "./ctx.js";
 import { scene } from "./00-scene.js";
 import { WALL, circlePush, nearColliders } from "./01-city-layout.js";
 import { landHeightAt } from "./02-city-build.js";
@@ -54,7 +56,8 @@ export function heliBail() {
   player.heading = v.heading; player.tilt = 0; player.vel.set(0, 0, 0);
   player.air = { vx: v.vel.x * 0.8, vz: v.vel.z * 0.8, vy: Math.min(v.vy, 0) + 1.5, chute: false, t: 0, hbPrev: true, openT: 0 };
   v.doors[0].target = 0;
-  flash("SPACE — OPEN PARACHUTE", "#9fe8ff", 2.4);
+  const B = ui.cfgRef.current.binds || DEFAULT_BINDS;
+  flash(`${keyLabel(B.shift)} DIVE · ${keyLabel(B.jump)} PARACHUTE`, "#9fe8ff", 2.6);
 }
 // parachute canopy (shared look for you and friends)
 export function makeChute(col) {
@@ -98,16 +101,24 @@ export function updateAir(dt) {
   const above = player.pos.y - landHeightAt(player.pos.x, player.pos.z, player.pos.y);
   // SPACE pulls the cord (it also opens by itself if you leave it late)
   if (a.jump && above > 25) { a.noChute = false; a.jump = false; }
-  if (!a.chute && !a.noChute && ((keys.hb && !a.hbPrev) || (above < 28 && a.t > 0.8 && a.vy < -10))) {
+  if (!a.chute && !a.noChute && ((keys.hb && !a.hbPrev) || (above < Math.max(28, 8 - a.vy * 0.75) && a.t > 0.8 && a.vy < -10))) {   // auto-open leaves room to slow from any speed
     a.chute = true; a.openT = 0; myChute.visible = true; chuteFold = 0;
   } else if (a.chute && a.openT > 0.4 && keys.hb && !a.hbPrev) {   // cut away: no second canopy, gravity takes over
     a.chute = false; a.noChute = true; a.cut = true; myChute.visible = false; chuteFold = 0;
     flash("PARACHUTE CUT", "#ffb08a", 1.2);
   }
   a.hbPrev = keys.hb;
+  // freefall body position: SHIFT dives head-down, SHIFT + forward tracks (a fast forward glide), back flares out to slow down
+  const free = !a.chute && !a.jump && a.t >= 0.35 && (!a.noChute || a.cut);   // not on a short drop off a roof (sprinting off one shouldn't flip you head-down)
+  const wantDive = free && keys.nitro ? 1 : 0, wantTrack = wantDive && iz > 0 ? 1 : 0, wantFlare = free && !keys.nitro && iz < 0 ? 1 : 0;
+  a.dive = (a.dive || 0) + (wantDive - (a.dive || 0)) * Math.min(1, 2.6 * dt);
+  a.track = (a.track || 0) + (wantTrack - (a.track || 0)) * Math.min(1, 2 * dt);
+  a.flare = (a.flare || 0) + (wantFlare - (a.flare || 0)) * Math.min(1, 3 * dt);
   if (a.chute) {
     a.openT += dt;
-    a.vy += (-4.2 - a.vy) * Math.min(1, 2.8 * dt);
+    // opening shock: the faster you were falling, the harder the canopy bites
+    a.vy += (-4.2 - a.vy) * Math.min(1, (2.8 + Math.max(0, -a.vy - 50) * 0.02) * dt);
+    if (a.openT < 0.05 && a.vy < -30) set_camShake(Math.max(camShake, 0.3));
     const fx = Math.sin(player.heading) * 3.5, fz = Math.cos(player.heading) * 3.5;   // the canopy glides forward
     a.vx += (dx * 6 + fx - a.vx) * Math.min(1, 1.4 * dt);
     a.vz += (dz * 6 + fz - a.vz) * Math.min(1, 1.4 * dt);
@@ -115,9 +126,21 @@ export function updateAir(dt) {
     a.vy = Math.max(-50, a.vy - 13 * dt);
     if (dx || dz) { a.vx += (dx * 5.5 - a.vx) * Math.min(1, 1.2 * dt); a.vz += (dz * 5.5 - a.vz) * Math.min(1, 1.2 * dt); }
   } else {
-    a.vy = Math.max(-50, a.vy - 9.8 * dt);
-    a.vx += (dx * 10 - a.vx) * Math.min(1, 0.7 * dt);
-    a.vz += (dz * 10 - a.vz) * Math.min(1, 0.7 * dt);
+    // real freefall: gravity against air drag that depends on how you hold your body.
+    // terminal speed: belly ~187 km/h, flared ~144, tracking ~245, head-down ~306
+    const vt = mix(mix(52, 40, a.flare), mix(85, 68, a.track), a.dive);
+    const k = 9.8 / (vt * vt), sp = Math.hypot(a.vx, a.vy, a.vz), q = (sp / vt) * (sp / vt);
+    a.vy += (-9.8 - k * sp * a.vy + a.track * a.dive * 0.4 * 9.8 * q) * dt;   // a track also gives a little lift
+    // horizontal: drift toward the keys on your belly; in a track your body flies forward like a wing
+    const push = mix(1.8, 2.6, a.dive) * (1 - a.track * a.dive);
+    const glide = a.track * a.dive * 0.95 * 9.8 * q;
+    a.vx += (dx * push + Math.sin(player.heading) * glide - k * sp * a.vx * (1 + a.flare)) * dt;
+    a.vz += (dz * push + Math.cos(player.heading) * glide - k * sp * a.vz * (1 + a.flare)) * dt;
+    // the wind: streaks rushing past once you're really moving
+    if (sp > 40 && Math.random() < dt * (sp - 30) * 0.5) {
+      const ux = a.vx / sp, uy = a.vy / sp, uz = a.vz / sp, d = rr2(7, 14);
+      spawnP(player.pos.x + ux * d + rr2(-2.2, 2.2), player.pos.y + 0.9 + uy * d + rr2(-2.2, 2.2), player.pos.z + uz * d + rr2(-2.2, 2.2), 0, 0, 0, rr2(0.05, 0.09), 0.35, 0xe8f2ff, 0.5);
+    }
   }
   player.pos.x += a.vx * dt; player.pos.z += a.vz * dt; player.pos.y += a.vy * dt;
   for (const c of nearColliders(player.pos.x, player.pos.z, 1)) if (c.h > player.pos.y + 0.3) circlePush(player.pos, null, c, 0.35, 0);
@@ -126,14 +149,48 @@ export function updateAir(dt) {
   player.pos.z = THREE.MathUtils.clamp(player.pos.z, -WALL, WALL);
   player.vel.set(a.vx, 0, a.vz);
   player.animSpeed = 0;
-  player.tilt += ((a.chute || a.t < 0.35 || a.jump ? 0 : 1.05) - player.tilt) * Math.min(1, 4 * dt);   // belly-down in freefall
+  // body pitch: 0 upright, ~1.35 flat on your belly, ~1.85 tracking (head low), ~2.85 head-down
+  const tiltT = a.chute || a.t < 0.35 || a.jump ? 0 : mix(mix(1.35, 1.2, a.flare), mix(2.85, 1.85, a.track), a.dive);
+  player.tilt += (tiltT - player.tilt) * Math.min(1, 4 * dt);   // the body turns about the hips (poseAir)
+  // the lowest point of the body below the point you're tracked at, so a dive meets the ground head first
+  const low = airLow(player.tilt);
   const g = Math.max(landHeightAt(player.pos.x, player.pos.z, player.pos.y), a.vy <= 0 ? vehicleTopAt(player.pos.x, player.pos.z, player.pos.y) : -1e9);
-  if (player.pos.y <= g) {
-    const impact = -a.vy;
+  if (player.pos.y + low <= g) {
+    const impact = -a.vy, hs = Math.hypot(a.vx, a.vz);
     player.pos.y = g; player.air = null; player.tilt = 0;
     if (a.chute) chuteFold = 0.001;
-    if (impact > 11) knockPlayer(a.vx, a.vz, impact * 1.05, 2.2, Math.pow(impact - 10, 1.3) * 1.9);   // the higher the drop the harder you land: ~80 m+ is fatal
+    if (impact > 11) {   // the higher (and faster) the drop the harder you land: ~80 m+ from a standstill is fatal
+      const hurt = Math.pow(impact - 10, 1.3) * 1.9;
+      if (hs > 4) {        // moving across the ground too: you hit and roll
+        playerHurt(hurt, player.pos.x - a.vx, player.pos.z - a.vz);
+        startTumble(a.vx * 0.8, Math.min(4, impact * 0.08), a.vz * 0.8, Math.cos(player.heading), -Math.sin(player.heading), null, player.heading, true);
+      } else knockPlayer(a.vx, a.vz, impact * 1.05, 2.2, hurt);
+    }
   }
+}
+const mix = (a, b, k) => a + (b - a) * k;
+// freefall poses turn the body about the hips (0.94 m up the rig); how far below the tracked point its lowest part hangs
+export function airLow(tilt) {
+  if (!tilt) return 0;
+  const c = Math.cos(tilt);
+  return 0.94 + Math.min(-0.94 * c, 0.84 * c) - 0.15 * Math.abs(Math.sin(tilt));
+}
+// limbs for a freefall body: belly (arms and legs spread), flare (wider), track (arms swept back), head-down (arms tight)
+export function airLimbs(r, dive, track, flare) {
+  const setA = (arm, fore, x, z, e) => { arm.rotation.set(x, 0, z); fore.rotation.set(e, 0, 0); };
+  const belX = mix(-0.35, -0.7, flare), belZ = mix(1.3, 1.55, flare), belE = mix(-0.5, -0.3, flare);
+  const dvX = mix(0.15, 0.35, track), dvZ = mix(0.12, 0.42, track);
+  const ax = mix(belX, dvX, dive), az = mix(belZ, dvZ, dive), ae = mix(belE, -0.05, dive);
+  setA(r.armL, r.foreL, ax, -az, ae); setA(r.armR, r.foreR, ax, az, ae);
+  r.legL.rotation.x = mix(mix(0.3, 0.55, flare), 0.02, dive); r.legR.rotation.x = mix(mix(0.3, 0.55, flare), -0.02, dive);
+  r.headG.rotation.x = mix(-0.25, -0.75, dive);   // looking where you're going
+}
+// turn a rig about its hips instead of its feet (for the freefall tilt)
+export function hipPivot(r, tilt, heading) {
+  const s = Math.sin(tilt), c = Math.cos(tilt);
+  r.g.position.x -= 0.94 * s * Math.sin(heading);
+  r.g.position.y += 0.94 * (1 - c);
+  r.g.position.z -= 0.94 * s * Math.cos(heading);
 }
 export function poseAir(ch) {
   const r = ch.rig, a = player.air;
@@ -144,9 +201,11 @@ export function poseAir(ch) {
   } else if (a.chute) {   // hands up on the toggles, legs hanging
     setA(r.armL, r.foreL, -2.6, -0.35, -0.7); setA(r.armR, r.foreR, -2.6, 0.35, -0.7);
     r.legL.rotation.x = 0.12; r.legR.rotation.x = -0.05;
-  } else {        // spread out, belly to the ground
-    setA(r.armL, r.foreL, -0.35, -1.3, -0.5); setA(r.armR, r.foreR, -0.35, 1.3, -0.5);
-    r.legL.rotation.x = 0.3; r.legR.rotation.x = 0.3;
+  } else airLimbs(r, a.dive || 0, a.track || 0, a.flare || 0);
+  if (player.tilt && !a.jump) {   // undo the generic lift and turn about the hips
+    r.g.position.copy(player.pos);
+    r.g.rotation.set(player.tilt, player.heading, 0, "YXZ");
+    hipPivot(r, player.tilt, player.heading);
   }
 }
 export function updateChute(dt) {
@@ -197,10 +256,10 @@ export function tumbleQuat(out, phi, yaw, sgn) { return out.setFromEuler(_te.set
 // how high the body's long axis sits off the ground: on a shoulder it's higher than flat on the back
 export function tumbleLift(phi) { return 0.13 * Math.abs(Math.sin(phi)) + 0.25 * Math.abs(Math.cos(phi)); }
 // ox, oz: the way you were thrown (your head ends up on that side, away from the car); from: the car you left
-export function startTumble(vx, vy, vz, ox, oz, from, h0) {
+export function startTumble(vx, vy, vz, ox, oz, from, h0, landed) {
   const yaw = Math.atan2(vx, vz);
   const sgn = Math.cos(yaw) * ox - Math.sin(yaw) * oz >= 0 ? 1 : -1;
-  player.tumble = { phi: 0, w: 2.5, yaw, sgn, t: 0, ground: false, settle: 0, from, h0: h0 ?? player.heading, slams: 0 };
+  player.tumble = { phi: 0, w: 2.5, yaw, sgn, t: landed ? 0.3 : 0, ground: false, settle: 0, from, h0: h0 ?? player.heading, slams: 0 };
   player.down = 99;                       // the tumble decides when it's over
   player.lieSign = 1;
   player.tilt = -Math.PI / 2;             // reads as "down" to everyone else (police, fists, friends online)

@@ -131,6 +131,14 @@ export const CONTROLS = [
     ["Mouse flying", "Settings → mouse steers the vehicle: the mouse turns and pitches the helicopter"],
     [["enter"], "In the air: jump out, then the dodge key opens your parachute (move keys steer)"],
   ]],
+  ["Skydiving", [
+    [["shift"], "Dive head-down: much faster fall (up to ~300 km/h)"],
+    [["shift", "fwd"], "Track: dive forward and glide across the city"],
+    [["back"], "Flare: spread out and fall slower"],
+    [["left", "right"], "Steer on your belly · turn under the canopy"],
+    [["jump"], "Open the parachute (it opens by itself if you leave it late) · again to cut it away"],
+    ["Landing", "Land while moving and you roll; hitting the ground at full fall speed without a parachute is fatal"],
+  ]],
   ["Camera", [
     [["camera"], "Near · medium · far · first person"],
     [["lookback"], "Look behind you (hold)"],

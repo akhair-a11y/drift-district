@@ -226,6 +226,7 @@ export function sendState() {
     w: pl.wi, a: !curW().melee && pl.aimT > 0 ? 1 : 0, g: curW().melee && (pl.guardT > 0 || pl.block) ? 1 : 0,
     bl: pl.block ? 1 : 0, ak: pl.atk ? pl.atk.kind : 0, at: pl.atk ? r2(pl.atk.t) : 0, tl: r2(player.tilt || 0), tb: player.tumble ? [r2(player.tumble.phi), r2(player.tumble.w), r2(player.tumble.yaw), player.tumble.sgn] : 0,
     ai: player.air ? (player.air.chute ? 2 : 1) : 0,
+    dv: player.air && !player.air.chute ? [r2(player.air.dive || 0), r2(player.air.track || 0), r2(player.air.flare || 0)] : 0,
     rk: pl.react > 0.05 ? pl.reactKind : 0, sp2: pl.sprint ? 1 : 0, rl: pl.reloadT > 0 ? 1 : 0,
   };
   // my look every couple of seconds (and whenever it changes)

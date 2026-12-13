@@ -112,7 +112,7 @@ export function stepHud(dt, now, drifting, view) {
   if (ui.zoneRef.current && now > zoneHideAt) ui.zoneRef.current.style.opacity = "0";
 
   if (ui.speedRef.current)
-    ui.speedRef.current.textContent = Math.round(fvel.length() * (ui.cfgRef.current.units === "mph" ? 2.23694 : 3.6));
+    ui.speedRef.current.textContent = Math.round((onFoot && player.air ? Math.hypot(player.air.vx, player.air.vy, player.air.vz) : fvel.length()) * (ui.cfgRef.current.units === "mph" ? 2.23694 : 3.6));   // in the air: your full falling speed
   if (ui.raceDashRef.current) {
     const on = session.mode === "drive" && car.racing && car.rr;
     const el = ui.raceDashRef.current;
@@ -141,7 +141,7 @@ export function stepHud(dt, now, drifting, view) {
   }
   // context control hints (top-left), only rewritten when the situation changes
   if (ui.hintRef.current) {
-    const hk = session.mode === "drive" ? (car.racing ? "r" : car.isHeli ? "h" : car.mods && car.mods.nitro ? "dn" : "d") : session.mode === "foot" ? (curW().melee ? "f" : "fg") : "x";
+    const hk = session.mode === "drive" ? (car.racing ? "r" : car.isHeli ? "h" : car.mods && car.mods.nitro ? "dn" : "d") : session.mode === "foot" ? (player.air && !player.air.jump ? (player.air.chute ? "c" : "a") : curW().melee ? "f" : "fg") : "x";
     const B = ui.cfgRef.current.binds || DEFAULT_BINDS;
     if (ui.hintRef.current.dataset.k !== hk || hintBinds !== B) {
       ui.hintRef.current.dataset.k = hk; set_hintBinds(B);
@@ -152,6 +152,8 @@ export function stepHud(dt, now, drifting, view) {
         : hk === "h" ? [K(L("fwd") + "/" + L("back"), "fly"), K(L("left") + "/" + L("right"), "turn"), K(L("jump"), "up"), K(L("shift"), "down"), K("LMB", "fire"), K("TAB", "weapons"), K(L("enter"), "jump out")].join("")
         : hk === "d" || hk === "dn" ? [K(L("jump"), "drift"), hk === "dn" ? K(L("shift"), "nitro") : "", K("LMB", "mouse steer"), K(L("camera"), "camera"), K(L("lookback"), "look back"), K(L("enter"), "get out"), K(L("map"), "map")].join("")
         : hk === "fg" ? [K("LMB", ui.cfgRef.current.autoAim ? "fire (auto-aim)" : "fire"), K("RMB", "aim"), K(L("reset"), "reload"), K(L("jump"), "jump"), K(L("wheel"), "weapons"), K(L("enter"), "get in"), K(L("map"), "map")].join("")
+        : hk === "a" ? [K(L("shift"), "dive"), K(L("shift") + "+" + L("fwd"), "track"), K(L("back"), "slow"), K(L("left") + "/" + L("right"), "steer"), K(L("jump"), "parachute")].join("")
+        : hk === "c" ? [K(L("fwd") + "/" + L("left") + "/" + L("right"), "steer"), K(L("jump"), "cut away")].join("")
         : hk === "f" ? [K(L("shift"), "sprint"), K("LMB", "combo"), K("RMB", "block"), K(L("jump"), "jump"), K(L("shift") + "×2", "dash"), K(L("wheel"), "weapons"), K(L("camera"), "camera"), K(L("map"), "map")].join("")
         : "";
     }

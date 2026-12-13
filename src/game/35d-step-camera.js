@@ -119,11 +119,15 @@ export function stepCamera(dt, now) {
     fovT = curW().long ? 38 : 44; posK = 22; lookK = 26;
   }
   if (onFoot && player.air && modeIdx === 0) {   // skydiving: pull back and up so the canopy doesn't fill the screen
-    const ch = player.air.chute;
-    dPos.copy(fpos).addScaledVector(fwd, ch ? -9 : -6.5);
-    dPos.y = fpos.y + (ch ? 5.2 : 3.2);
-    dLook.copy(fpos).addScaledVector(fwd, 3); dLook.y = fpos.y + (ch ? 1.6 : 0.4);
-    fovT = 62; posK = 6; lookK = 10;
+    const a = player.air, ch = a.chute, dv = ch ? 0 : a.dive || 0;
+    const spd = Math.hypot(a.vx, a.vy, a.vz);
+    // diving head-down: the camera rides above you looking down at the ground rushing up
+    dPos.copy(fpos).addScaledVector(fwd, ch ? -9 : -6.5 + dv * 2.5);
+    dPos.y = fpos.y + (ch ? 5.2 : 3.2 + dv * 3.3);
+    dLook.copy(fpos).addScaledVector(fwd, 3 + dv); dLook.y = fpos.y + (ch ? 1.6 : 0.4 - dv * 7);
+    // the faster you fall the wider the view and the tighter the camera follows (no lagging far behind at 300 km/h)
+    fovT = 62 + (ch ? 0 : Math.min(16, Math.max(0, spd - 35) * 0.3) * fxK); posK = 6 + Math.min(14, spd * 0.16); lookK = 10 + Math.min(10, spd * 0.1);
+    if (!ch && spd > 55) set_camShake(Math.max(camShake, Math.min(0.07, (spd - 55) * 0.0025)));   // buffeting wind
   }
   const adsOn = onFoot && mouse.r && !curW().melee && overlayT <= 0 && modeIdx !== 1 && !player.air;
   if (adsOn && !adsWas) set_adsSince(performance.now() / 1000);
