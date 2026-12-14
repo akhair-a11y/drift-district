@@ -283,6 +283,7 @@ function beachcourts(lw, ld) {
   const hw = lw / 2 - 0.5, hd = ld / 2 - 0.5;
   for (const cx of [-hw / 2, hw / 2]) {
     const a = hw / 2 - 1.5, b = hd - 1.5;
+    flat("dground", cx - a, -b, cx + a, b, 0.04, 0xe9d7a6);   // raked court sand, a shade lighter than the beach
     const L = (x0, z0, x1, z1) => flat("paint", cx + x0, z0, cx + x1, z1, 0.06, 0x2f6fb5);
     L(-a, -b, a, -b + 0.12); L(-a, b - 0.12, a, b); L(-a, -b, -a + 0.12, b); L(a - 0.12, -b, a, b);
     for (const s of [-1, 1]) { cblk("dmetal", cx + s * (a + 0.6), 0, 0, 0.12, 2.5, 0.12, 0xdedad2); }
@@ -299,6 +300,12 @@ function beachcourts(lw, ld) {
     umbrella(x, z, pick([0xd84a4a, 0x2f7fb8, 0xf2c23c, 0x3faa6a]));
     flat("paint", x + 0.6, z - 0.9, x + 1.5, z + 0.9, 0.07, pick([0xff8a5a, 0x5ad1c2, 0xffffff]));
   }
+  // benches between the courts, palms at the sides, a beach shower by the path
+  for (const z of [-3.2, 3.2]) bench(0, z, false);
+  for (const sx of [-1, 1]) for (const z of [-5, 5]) palm(sx * (hw - 0.6), z);
+  cblk("dmetal", -5, 0, hd - 1.2, 0.12, 2.4, 0.12, 0xc8ccd2);
+  cbox("dmetal", -5, 2.4, hd - 1.45, 0.16, 0.08, 0.5, 0xc8ccd2);
+  flat("paint", -5.6, hd - 1.9, -4.4, hd - 0.7, 0.05, 0xb8c4c8);
   postSign("BEACH COURTS", 0, hd - 0.2, 7, 1.2, 2.2);
 }
 
