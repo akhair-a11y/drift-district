@@ -131,6 +131,9 @@ for (let L1 = 1; L1 <= 3; L1++) for (let x = -13.5; x <= 13.5; x += 1) for (let 
 }
 if (holes) fail(`${holes} points on the garage floors have no floor under them`);
 P.session.mode = "foot";
+// park the car outside first: the drives above leave it somewhere on level 1 (where depends on the run), and
+// parked at the top of the first ramp it blocks the walk below (that was the chance failure on CI)
+{ const [X, Z] = W(0, 24); place(0, 24, landHeightAt(X, Z), 0); }
 const pl = P.player;
 C18.set_camDist(3);
 // walk until past the top of the ramp (or give up after `sec`): walking speed and how fast you get going are

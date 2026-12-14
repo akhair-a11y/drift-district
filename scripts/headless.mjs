@@ -2,6 +2,19 @@
 // build the city, the cars and the people and step the simulation without a browser.
 // Nothing is drawn: only the game logic and the three.js scene graph run.
 const noop = () => {};
+// Repeatable runs: Math.random is a seeded generator (mulberry32), so a check sees the same "random" city, traffic,
+// police and fights every run, on any machine. HEADLESS_SEED=<n> picks another seed (to hunt for weak spots);
+// the default is 1. Checks that want a specific roll still swap Math.random themselves.
+const SEED = Number(process.env.HEADLESS_SEED || 1) >>> 0;
+let seedState = SEED || 1;
+Math.random = () => {
+  seedState = (seedState + 0x6d2b79f5) >>> 0;
+  let t = seedState;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+if (process.env.HEADLESS_SEED) console.log(`[headless] seed ${SEED}`);
 const handler = {
   get(t, k) {
     if (k in t) return t[k];
