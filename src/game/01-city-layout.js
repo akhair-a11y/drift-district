@@ -150,6 +150,8 @@ export function addBox(x, y0, z, w, h, d, col, collide = true) {
   bMesh.setMatrixAt(nB, _wm);
   bMesh.setColorAt(nB, _wc.setHex(col).multiplyScalar(rr(0.82, 1.08)));
   nB++;
+  bMesh.count = nB; bMesh.instanceMatrix.needsUpdate = true;   // (drawn even when added after the city build: see addTree)
+  if (bMesh.instanceColor) bMesh.instanceColor.needsUpdate = true;
   if (collide) addCollider(x - w / 2, x + w / 2, z - d / 2, z + d / 2, y0 + h);
 }
 export function addBuilding(x, z, w, d, h, col, zone) {
@@ -186,6 +188,11 @@ export function addTree(x, z, s = 1, y = 0) {   // y: the ground under it (a sta
   canopyMesh.setMatrixAt(nTree, _wm);
   canopyMesh.setColorAt(nTree, _wc.setHSL(rr(0.22, 0.32), rr(0.35, 0.55), rr(0.22, 0.34)));
   nTree++;
+  // drawn as soon as it's planted: a tree planted after the city build's final count (the four round the style
+  // studio) was solid but never drawn, an invisible post a car stopped dead on (his report, Dec 14; check:solid)
+  trunkMesh.count = canopyMesh.count = nTree;
+  trunkMesh.instanceMatrix.needsUpdate = canopyMesh.instanceMatrix.needsUpdate = true;
+  if (canopyMesh.instanceColor) canopyMesh.instanceColor.needsUpdate = true;
   addCollider(x - 0.3, x + 0.3, z - 0.3, z + 0.3, 3.5 + y);
 }
 

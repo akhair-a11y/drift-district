@@ -94,3 +94,14 @@ living-world AI; replace it freely there.
 - Gate: `npm run check:roofdrop` drops a heli at full descent onto each of those roofs (60/30/20 fps, centre and off centre,
   8 and 30 m/s); it must stay on the roof. Fails on the old game (59 of 60 drops went through). The wall hunt also has a
   `roof` mode (random heli drops onto roof slabs and tall tops).
+
+## Invisible posts round Sweeney Jeans (QA, Dec 14 evening)
+- His report: his car stopped dead on open ground next to Sweeney Jeans. Cause: the four trees round the store
+  (17-garage-style.js) are planted after the city build sets the tree pool's drawn count (02-city-build.js), so they
+  had their 0.6 m x 3.5 m collider but were never drawn: four invisible posts.
+- Fix, shared code: addTree and addBox (01-city-layout.js) keep the instanced count current, so anything planted or
+  built later, by any lane or the city redesign, is drawn as well as solid.
+- Gate: `npm run check:solid`: every planted tree and box is drawn; a ray straight down onto every switched-on collider
+  (not parked-car spots or roof slabs) meets a drawn surface above knee height; no collider stands in a road's lanes
+  (road-net onRoad, 1.5 m in from the edge). Fails on the old game with exactly those four posts.
+- Also checked: the whole map driven in straight lines (about 1000 runs): no other stop with nothing drawn in front.
