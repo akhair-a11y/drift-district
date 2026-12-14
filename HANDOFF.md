@@ -25,7 +25,7 @@ npm run check:all    # every game check, headless (real game code, no browser), 
 npm run build
 ```
 - The checks run the real game modules in Node through `scripts/headless.mjs` (`bootGame()` loads every `src/game/NN-*.js`). There are no screenshots: a browser that can draw the 3D game can't run in the cloud sessions, so test with headless checks.
-- Each stage added its own check (`check:fit`, `check:rig`, `check:bail`, `check:dive`, `check:law`, `check:heli`, `check:cops`, `check:cars`, `check:waypoint`, `check:audio`, `check:sounds`, `check:radio`, `check:chase`, `check:look`, `check:wrestle`, `check:city`, `check:entry`, `check:lock`, `check:chain`, `check:meleefx`, `check:perf`). Add a check for new features and add it to `check:all` and to `deploy.yml`. `check:interiors` covers the Ayan Autos, Race HQ and FEEL BLONDE interiors. `check:stance` covers crouch, prone and the body lean. `check:ammo` covers the ammo economy and the gun shop.
+- Each stage added its own check (`check:fit`, `check:rig`, `check:bail`, `check:dive`, `check:law`, `check:heli`, `check:cops`, `check:cars`, `check:waypoint`, `check:audio`, `check:sounds`, `check:radio`, `check:chase`, `check:look`, `check:wrestle`, `check:city`, `check:entry`, `check:lock`, `check:chain`, `check:meleefx`, `check:perf`, `check:heliswing`). Add a check for new features and add it to `check:all` and to `deploy.yml`. `check:interiors` covers the Ayan Autos, Race HQ and FEEL BLONDE interiors. `check:stance` covers crouch, prone and the body lean. `check:ammo` covers the ammo economy and the gun shop.
 - GitHub Actions (Dec 13): the repo is public, so Actions minutes are free. Both workflows skip pushes that only change `.md` files or `docs/`, cache `node_modules`, and a newer push to the same branch cancels the older checks run. Slowest gate: `check:bail` (~9 of its ~11 min are the passenger-slide body test raycasting every body point every third frame); speeding that up is a possible later job for its owner.
 - Known flaky checks: `check:cops` ("officers never hit you", "officer didn't back off") and `check:chase` (door gunner) fail by chance about 1 run in 12. Re-run the failed job (Actions page, or `gh api -X POST repos/akhair-a11y/drift-district/actions/runs/<id>/rerun-failed-jobs`); don't change the test.
 - Scratch scripts that import `three` must live inside the repo (e.g. `scripts/tmp/`); never commit them.
@@ -62,6 +62,7 @@ npm run build
 | B2 | Batch 2: race in your own car + stronger rivals, parachute, hair | all 3 parts live (hair changes `human-model.js` / `05-player.js` visually only): see `docs/handoff/batch2.md` |
 | P1 melee | GTA-style melee overhaul (exaggerated swings, knockback, launches, springy reactions, online) | live: see `docs/handoff/p1-melee.md` |
 | FPS / ping | FPS and ping counter on the HUD (his ask, Dec 14) | live: see `docs/handoff/perf-hud.md` |
+| Heli swing | Helicopter sharp turn: Shift + A / D swings the tail round (his ask, Dec 14) | live: see `docs/handoff/heli-swing.md` |
 | 18 | Audio and interface (sound gaps, radio, HUD, GPS) | done: 18.1 sound gaps, 18.2 radio, the sound mix fixes (engine bass, 30% vehicle volume, soft footsteps), 18.3 HUD redesign, 18.4 GPS and the bigger minimap all live: see `docs/handoff/stage-18.md` |
 
 Details of what each live stage did are in the `ARCHITECTURE.md` changelog.

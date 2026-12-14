@@ -366,3 +366,10 @@ export function heliRotorFx(parts, spool, t) {
   const on = spool > 0.05 && (t * 1.1) % 1 < 0.12;
   parts.beaconMat.color.setHex(on ? 0xff2020 : 0x3a0808);
 }
+// Shift + A / D tail swing (34-vehicle-physics.js simHeli, friends in 31-online-sync.js): the body yaws a little behind
+// the turn, so the tail visibly kicks out and settles when the swing stops
+export function heliSwingPose(v, swK, dt) {
+  v.tailKick = v.tailKick || 0;
+  v.tailKick += (-swK * 0.14 - v.tailKick) * Math.min(1, 5 * dt);
+  if (Math.abs(v.tailKick) < 1e-4) v.tailKick = 0;
+}

@@ -9,7 +9,7 @@ import { spawnP } from "./05-player.js";
 import { dropSkid } from "./06-skids-input.js";
 import { rr2 } from "./07-traffic.js";
 import { crashDmg, damageVehicle, simNow } from "./10-damage-explosions.js";
-import { heliRotorFx } from "./heli-model.js";
+import { heliRotorFx, heliSwingPose } from "./heli-model.js";
 import { raceSkinTick } from "./26-race-core.js";
 import { raceBarrier, raceGround, raceLateral, raceLongitudinal, racePose } from "./29-race-physics.js";
 
@@ -18,19 +18,39 @@ export let fwd, right, tmpV, tmpV2, _cp, G, playerInp;
 
 // one vehicle's physics + presentation. `inp` is the player's keys, the police AI,
 // or null (nobody driving: brakes on, still collides so traffic can shunt it).
+// Shift + A / D in the helicopter: top yaw rate of the tail swing (rad/s)
+export const HELI_SWING = 3.8;
 export function simHeli(v, dt, inp) {
   const pilot = !!inp && !v.wreck && v.health > 0;
   v.spool = THREE.MathUtils.clamp(v.spool + (pilot ? 0.5 : -0.22) * dt, 0, 1);
   const sp = v.spool, lift = sp > 0.6;
   const fx = Math.sin(v.heading), fz = Math.cos(v.heading);
-  let thr = 0, yaw = 0, climb = 0;
-  if (pilot) { thr = THREE.MathUtils.clamp((inp.f ? 1 : 0) - (inp.b ? 1 : 0) + (inp.mthr || 0), -1, 1); yaw = inp.steer; climb = (inp.hb ? 1 : 0) - (inp.nitro ? 1 : 0); }
+  let thr = 0, yaw = 0, climb = 0, swing = 0;
+  if (pilot) {
+    thr = THREE.MathUtils.clamp((inp.f ? 1 : 0) - (inp.b ? 1 : 0) + (inp.mthr || 0), -1, 1); yaw = inp.steer;
+    swing = inp.swing || 0;   // Shift + A / D: swing the tail round (Shift alone still descends)
+    climb = (inp.hb ? 1 : 0) - (inp.nitro && !swing ? 1 : 0);
+  }
   let g = landHeightAt(v.pos.x, v.pos.z, v.pos.y);
   const grounded = v.pos.y <= g + 0.05;
-  if (lift && (!grounded || climb > 0)) v.heading += yaw * 1.55 * dt;
+  // yaw: A / D turn at 1.55 rad/s straight away, as before. Shift + A / D is a pedal turn: the tail rotor kicks the
+  // tail round at up to 3.8 rad/s (about 220° a second); it takes a moment to spin up and runs on a little after you let go
+  v.yawV = v.yawV || 0;
+  const yawT = swing ? swing * HELI_SWING : yaw * 1.55;
+  if (lift && (!grounded || climb > 0)) {
+    if (swing) v.yawV += (yawT - v.yawV) * Math.min(1, 4.5 * dt);
+    else if (Math.abs(v.yawV) > 1.56) v.yawV += (yawT - v.yawV) * Math.min(1, 3 * dt);   // run-on after a swing
+    else v.yawV = yawT;
+  } else v.yawV = 0;
+  v.heading += v.yawV * dt;
+  // how hard the tail is swinging, -1..1 (0 for normal turns): drives the slide, the bank and the tail kick, and goes online
+  const swK = Math.abs(v.yawV) > 1.56 ? Math.sign(v.yawV) * Math.min(1, (Math.abs(v.yawV) - 1.55) / (HELI_SWING - 1.55)) : 0;
+  v.swingK = swK;
   if (!grounded) {
     v.vel.x += fx * thr * 15 * dt; v.vel.z += fz * thr * 15 * dt;
-    const drag = Math.exp(-0.55 * dt); v.vel.x *= drag; v.vel.z *= drag;
+    // while the tail swings the heli keeps sliding the way it was going (the nose turns, the momentum doesn't), and the
+    // sideways airflow bleeds a little speed
+    const drag = Math.exp(-(0.55 + 0.25 * Math.abs(swK)) * dt); v.vel.x *= drag; v.vel.z *= drag;
     const hs = Math.hypot(v.vel.x, v.vel.z);
     if (hs > v.spec.maxSpd) { v.vel.x *= v.spec.maxSpd / hs; v.vel.z *= v.spec.maxSpd / hs; }
   } else { const f = Math.exp(-5 * dt); v.vel.x *= f; v.vel.z *= f; }
@@ -58,13 +78,15 @@ export function simHeli(v, dt, inp) {
     v.pos.y = g; v.vy = Math.max(0, v.vy);
   }
   v.airborne = v.pos.y > g + 0.3;
-  const pitchT = v.airborne ? thr * 0.2 - THREE.MathUtils.clamp(v.vy * 0.004, -0.06, 0.06) : 0, rollT = v.airborne ? yaw * -0.18 : 0;
+  const pitchT = v.airborne ? thr * 0.2 - THREE.MathUtils.clamp(v.vy * 0.004, -0.06, 0.06) + Math.abs(swK) * 0.06 : 0;
+  const rollT = v.airborne ? (swing ? 0 : yaw) * -0.18 - swK * 0.16 : 0;   // a swing banks it into the turn, nose dipping
   v.pitch += (pitchT - v.pitch) * Math.min(1, 3 * dt);
   v.roll += (rollT - v.roll) * Math.min(1, 3 * dt);
   v.group.position.copy(v.pos); v.group.rotation.y = v.heading;
-  v.body.rotation.set(v.pitch, 0, v.roll);
+  heliSwingPose(v, swK, dt);
+  v.body.rotation.set(v.pitch, v.tailKick, v.roll);
   v.rotor.rotation.y += sp * 30 * dt;
-  v.tailRotor.rotation.x += sp * 42 * dt;
+  v.tailRotor.rotation.x += sp * (42 + 70 * Math.abs(swK)) * dt;   // the tail rotor works hard in a swing
   if (v.heliParts) heliRotorFx(v.heliParts, sp, simNow);   // blades blur into a disc at speed, beacons flash
   if (sp > 0.5 && v.pos.y - g < 10 && Math.random() < dt * 25)   // rotor wash kicks up dust
     spawnP(v.pos.x + rr2(-4, 4), g + 0.2, v.pos.z + rr2(-4, 4), rr2(-3, 3), rr2(0.2, 1), rr2(-3, 3), rr2(0.25, 0.5), 0.8, 0xb9a184, 0.6);

@@ -13,7 +13,7 @@ import { TTYPES, evalT, focusPos, pairHit, startRoad, startTurn, toFree, traffic
 import { ATK, BLOCK_L, BLOCK_R, GUARD_L, GUARD_R, attackPose, attackTwist, vehicleVsPeds } from "./08-peds.js";
 import { applyAttackBody, applySway, newSway, stepSway, swayHit } from "./melee-feel.js";
 import { paintTraffic } from "./09-carjack.js";
-import { heliRotorFx } from "./heli-model.js";
+import { heliRotorFx, heliSwingPose } from "./heli-model.js";
 import { crashDmg, damageTraffic, damageVehicle, killRider, massRatio, simNow, tintTraffic, trafficFx, vehicleFx } from "./10-damage-explosions.js";
 import { crime } from "./11-wanted.js";
 import { BIKE_HIT_MASS, KNOCK_KILL, KNOCK_OFF, ploughShares } from "./bike-fall.js";
@@ -409,6 +409,13 @@ export function netTick(dt, now) {
         v.spool = THREE.MathUtils.clamp((v.spool || 0) + (driving ? 0.5 : -0.25) * dt, 0, 1);
         v.rotor.rotation.y += v.spool * 30 * dt; v.tailRotor.rotation.x += v.spool * 42 * dt;
         if (v.heliParts) heliRotorFx(v.heliParts, v.spool, simNow);
+        // tail swing (Shift + A / D): bank into it, nose down a touch, tail kicking out, eased so 12 Hz updates look smooth
+        const sw = sv.sw || 0;
+        v.swingK = (v.swingK || 0) + (sw - (v.swingK || 0)) * Math.min(1, 8 * dt);
+        heliSwingPose(v, v.swingK, dt);
+        v.roll = (v.roll || 0) + (-v.swingK * 0.16 - (v.roll || 0)) * Math.min(1, 3 * dt);
+        v.body.rotation.set(Math.abs(v.swingK) * 0.06, v.tailKick, v.roll);
+        v.tailRotor.rotation.x += v.spool * 70 * Math.abs(v.swingK) * dt;
       }
       remoteVehs.push(v);
       remoteVehContact(v, driving);

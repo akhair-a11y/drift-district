@@ -154,6 +154,7 @@ export const CONTROLS = [
     [["enter"], "Board at a helipad (H on the map, east of where you start)"],
     [["fwd", "back"], "Fly forward / back"],
     [["left", "right"], "Turn"],
+    ["Shift + A / D", "Sharp turn: the tail rotor swings the tail round (about twice as fast; you keep your height)"],
     [["jump", "shift"], "Climb / descend"],
     ["LMB / F", "Fire the helicopter weapon: MINIGUN or HOMING MISSILES (TAB, Q, wheel or 1 / 2 to switch)"],
     ["Missiles", "Hold the crosshair on a car or person: orange ring = locking, red = locked, then fire"],

@@ -156,7 +156,7 @@ export function stepHud(dt, now, drifting, view) {
       const L = (id) => keyLabel(B[id]);
       ui.hintRef.current.innerHTML =
         hk === "r" ? [K(L("jump"), "drift"), K(L("shift"), "nitro"), K("RMB", "aim tyres"), K("RMB+LMB", "shoot"), K(L("reset"), "reset"), K(L("quit"), "leave race")].join("")
-        : hk === "h" ? [K(L("fwd") + "/" + L("back"), "fly"), K(L("left") + "/" + L("right"), "turn"), K(L("jump"), "up"), K(L("shift"), "down"), K("LMB", "fire"), K("TAB", "weapons"), K(L("enter"), "jump out")].join("")
+        : hk === "h" ? [K(L("fwd") + "/" + L("back"), "fly"), K(L("left") + "/" + L("right"), "turn"), K(L("shift") + "+" + L("left") + "/" + L("right"), "sharp turn"), K(L("jump"), "up"), K(L("shift"), "down"), K("LMB", "fire"), K("TAB", "weapons"), K(L("enter"), "jump out")].join("")
         : hk === "d" || hk === "dn" ? [K(L("jump"), "drift"), hk === "dn" ? K(L("shift"), "nitro") : "", K("LMB", "mouse steer"), K(L("camera"), "camera"), K(L("lookback"), "look back"), K(L("enter"), "get out"), K(L("map"), "map")].join("")
         : hk === "fg" ? [K("LMB", ui.cfgRef.current.autoAim ? "fire (auto-aim)" : "fire"), K("RMB", "aim"), K(L("reset"), "reload"), K(L("jump"), "jump"), K(L("lookback"), "crouch"), K(L("shift") + "+" + L("lookback"), "prone"), K(L("wheel"), "weapons"), K(L("enter"), "get in"), K(L("map"), "map")].join("")
         : hk === "a" ? [K(L("shift"), "dive"), K(L("shift") + "+" + L("fwd"), "track"), K(L("back"), "slow"), K(L("left") + "/" + L("right"), "steer"), K(L("jump"), "parachute")].join("")

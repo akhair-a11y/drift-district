@@ -43,8 +43,9 @@ export function stepDrive(dt, now) {
   playerInp.steer = THREE.MathUtils.clamp((keys.l ? 1 : 0) - (keys.r ? 1 : 0) - mouseSteer, -1, 1);
   playerInp.mthr = -mousePitchIn;
   playerInp.nitro = keys.nitro;
+  playerInp.swing = keys.nitro && keys.l !== keys.r ? (keys.l ? 1 : -1) : 0;   // helicopter: Shift + A / D swings the tail round
   if (race && race.phase === "count" && session.mode === "drive") {   // on the grid: brakes on till GO
-    playerInp.f = false; playerInp.b = false; playerInp.steer = 0; playerInp.nitro = false;
+    playerInp.f = false; playerInp.b = false; playerInp.steer = 0; playerInp.nitro = false; playerInp.swing = 0;
     car.vel.set(0, 0, 0);
   }
   let drifting = false;

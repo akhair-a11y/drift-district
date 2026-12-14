@@ -293,6 +293,7 @@ export function sendState() {
       x: r2(car.pos.x), y: r2(car.pos.y), z: r2(car.pos.z), h: r2(car.heading), vx: r2(car.vel.x), vz: r2(car.vel.z),
       b: car.tailMat.emissiveIntensity > 2 ? 1 : 0, hp: Math.round(car.health), wr: car.wreck ? 1 : 0,
     };
+    if (car.isHeli && car.swingK) m.v.sw = r2(car.swingK);   // tail swing (Shift + A / D): friends see the bank and the tail kick
     if (car.racing && car.rr) {
       let tp = 0; if (car.raceSkin) car.raceSkin.userData.wheels.forEach((w, k) => { if (w.flat) tp |= 1 << k; });
       Object.assign(m.v, { rs: 1, tp, pt: r2(car.rr.pitch), rl: r2(car.rr.roll), bo: car.boosting ? 1 : 0 });
