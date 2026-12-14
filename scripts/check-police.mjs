@@ -51,18 +51,33 @@ if (gunMin < 10) fail(`an officer with a gun came within ${gunMin.toFixed(1)} m`
 if (near / Math.max(1, gunFrames) > 0.1) fail("officers spend too long inside their firing distance");
 if (hpLost < 5) fail("officers never hit you, so they aren't shooting from their new distance");
 
-// 2. walk straight at an officer: he backs off
-const cop = cops().sort((a, b) => a.pos.distanceTo(player.pos) - b.pos.distanceTo(player.pos))[0];
-if (cop) {
-  const d0 = cop.pos.distanceTo(player.pos);
-  for (let i = 0; i < 60 * 4; i++) {
-    const dx = cop.pos.x - player.pos.x, dz = cop.pos.z - player.pos.z, d = Math.hypot(dx, dz);
-    player.pos.x += (dx / d) * 4 / 60; player.pos.z += (dz / d) * 4 / 60; player.vel.set(0, 0, 0);
-    step(); pl.hp = 100;
+// 2. walk straight at an officer: he backs off (also while he sidesteps for a clear shot). Measured on an officer who
+// stays up for the whole walk: one that gets run over or caught in crossfire stops moving at all (a chance failure on
+// CI). Up to 3 officers are tried; the first one still up after the walk counts, with the same limit as before.
+{
+  const tried = new Set();
+  let done = false;
+  for (let tries = 0; tries < 3 && !done; tries++) {
+    for (let i = 0; i < 60 * 3; i++) { hold(); step(); pl.hp = 100; W.law.stars = 3; }   // let them settle
+    const pick = cops().filter((p) => !tried.has(p)).sort((a, b) => a.pos.distanceTo(player.pos) - b.pos.distanceTo(player.pos))[0];
+    if (!pick) continue;
+    tried.add(pick);
+    const cop = pick, d0 = cop.pos.distanceTo(player.pos);
+    let clean = true;
+    for (let i = 0; i < 60 * 4; i++) {
+      const dx = cop.pos.x - player.pos.x, dz = cop.pos.z - player.pos.z, d = Math.hypot(dx, dz);
+      player.pos.x += (dx / d) * 4 / 60; player.pos.z += (dz / d) * 4 / 60; player.vel.set(0, 0, 0);
+      step(); pl.hp = 100;
+      if (cop.state !== "cop") { clean = false; break; }
+    }
+    const d1 = cop.pos.distanceTo(player.pos);
+    at.copy(player.pos);
+    if (!clean) { console.log(`walked at an officer: he went down, trying another (${d0.toFixed(1)} -> ${d1.toFixed(1)} m)`); continue; }
+    done = true;
+    console.log(`walked at an officer for 4 s: gap ${d0.toFixed(1)} m -> ${d1.toFixed(1)} m`);
+    if (d1 < Math.min(d0, POLICE_GAP.shootMin) - 12) fail(`officer didn't back off (gap ${d0.toFixed(1)} -> ${d1.toFixed(1)} m)`);
   }
-  const d1 = cop.pos.distanceTo(player.pos);
-  console.log(`walked at an officer for 4 s: gap ${d0.toFixed(1)} m -> ${d1.toFixed(1)} m`);
-  if (d1 < Math.min(d0, POLICE_GAP.shootMin) - 12) fail(`officer didn't back off (gap ${d0.toFixed(1)} -> ${d1.toFixed(1)} m)`);
+  if (!done) fail("no officer stayed up long enough to walk at");
 }
 
 // 3. one star, stand still: you still get busted

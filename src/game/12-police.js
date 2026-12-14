@@ -187,7 +187,10 @@ export function updateCop(p, dt) {
       if (p.peek) {
         // walk to the clear spot copShoot found
         p.peekT -= dt;
-        const px = p.peek.x - p.pos.x, pz = p.peek.z - p.pos.z, pd = Math.hypot(px, pz);
+        let px = p.peek.x - p.pos.x, pz = p.peek.z - p.pos.z;
+        // backing off from you: sidestep to the clear spot but don't step in toward you to reach it
+        if (step < 0 && d > 0.01) { const ux = dx / d, uz = dz / d, inw = px * ux + pz * uz; if (inw > 0) { px -= ux * inw; pz -= uz * inw; } }
+        const pd = Math.hypot(px, pz);
         if (pd > 0.3) { const k = Math.min(3.4 * dt, pd); p.pos.x += (px / pd) * k; p.pos.z += (pz / pd) * k; }
         side = 0;   // keep step: they still close in or back off as usual
       } else {
