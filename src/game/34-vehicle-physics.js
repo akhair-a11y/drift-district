@@ -73,12 +73,13 @@ export function simHeli(v, dt, inp) {
 // move x toward target at `rate` per second
 const approach = (x, target, rate, dt) => (x < target ? Math.min(target, x + rate * dt) : Math.max(target, x - rate * dt));
 // how hard (m/s²) the tyres can turn the car you drive: from its grip, less for heavy vehicles
+const FAST = 27.8;   // 100 km/h
 export const latGrip = (sp) => Math.min(18, (sp.grip * 1.7) / Math.max(1, Math.sqrt(sp.mass)));
 export function simVehicle(v, dt, inp) {
   const sp = v.spec;
   const steerTarget = inp ? inp.steer : 0;
   const you = v === car && !v.racing;   // stage 13.1 driving feel: the car you drive outside races (AI, police and races keep theirs)
-  const rate = v.racing ? (steerTarget === 0 ? 8 : 6.5) : (steerTarget === 0 ? 6.5 : 5.0) * (v.isBike ? 0.6 : 1) * (you && sp.mass >= 2 ? 0.7 : 1);   // bars turn gently, no twitch; big vehicles turn their wheel slower
+  const rate = v.racing ? (steerTarget === 0 ? 8 : 6.5) : (steerTarget === 0 ? 6.5 : 5.0) * (v.isBike ? 0.6 : 1);   // bars turn gently, no twitch (Dec 14: big vehicles turn their wheel as quick as before stage 13 again)
   v.steer += THREE.MathUtils.clamp(steerTarget - v.steer, -rate * dt, rate * dt);
   if (!inp && !v.airborne && v.vel.lengthSq() < 1e-4) {
     v.vel.set(0, 0, 0);
@@ -142,8 +143,11 @@ export function simVehicle(v, dt, inp) {
   } else {
   omega = (vF / sp.wb) * Math.tan(steerAngle);
   if (hb) omega *= 1.45;                        // kick the rear out
-  if (you) {   // the tyres can only turn the car so hard: at speed full lock no longer whips it round (was up to 10 g)
-    const cap = (latGrip(sp) * (hb ? 1.9 : 1) * (1 - 0.25 * wet)) / Math.max(3, Math.abs(vF));
+  if (you && Math.abs(vF) > FAST) {
+    // Dec 14: up to 100 km/h your car turns exactly as quick as before stage 13 (the stage 13 grip cap made the steering
+    // stiff). Only above 100 km/h does full lock stop growing the sideways g: the turn rate a full lock gives at
+    // 100 km/h, scaled down with speed from there.
+    const cap = (FAST / Math.abs(vF)) * (FAST / sp.wb) * Math.tan(sp.steer / (1 + Math.pow(FAST / (v.isBike ? 18 : 24), 1.6))) * (hb ? 1.45 : 1);
     omega = THREE.MathUtils.clamp(omega, -cap, cap);
   }
   if (v.airborne) omega *= 0.15;

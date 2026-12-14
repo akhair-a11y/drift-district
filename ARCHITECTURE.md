@@ -124,6 +124,11 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+### Dec 14, 2026 (steering back to its old quickness)
+- 34-vehicle-physics.js: the stage 13 yaw-rate cap for your car only applies above 100 km/h now (it made steering stiff),
+  and heavy vehicles' steering wheel turns at the normal rate again. New gate `check:steer` (old vs new turn at
+  30/60/100 km/h); check:drive's swerve gate now allows the old turn rate.
+
 ### Dec 14, 2026 (priority edit P7: ammo economy, 3INCH PUNISHER gun shop)
 - Last good `main` before this: `611dd04`.
 - More starting ammo; 4 in 10 downed cops drop an ammo box (two magazines for the gun in your hands); the 3INCH PUNISHER gun shop on Downtown block 8,5's empty lot sells every gun and ammo boxes for DD Arena cash (`game/gunshop.js`, `ui/GunShopMenu.jsx`). Gate: `check:ammo`. Details: `docs/handoff/ammo.md`.

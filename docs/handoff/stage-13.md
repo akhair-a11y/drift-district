@@ -15,7 +15,10 @@ Phase 1 of Abdallah's "Drift District — Gameplay, Physics and Vehicle Improvem
 
 ## Parts
 1. **Driving feel** (`34-vehicle-physics.js`, player car only, `v === car && !v.racing`): throttle and brake ease in,
-   straight stops, real handbrake slide that recovers, yaw-rate cap so it doesn't twitch at speed. AI and police keep
+   straight stops, real handbrake slide that recovers. **Dec 14:** Abdallah found the steering "hard and stiff": the
+   yaw-rate cap (tyre grip / speed) cut a full-lock turn at 60 km/h to 40 % of the old one. Up to 100 km/h the steering is
+   now exactly the pre-stage-13 steering again (no cap, heavy vehicles' wheel no slower); above 100 km/h full lock stops
+   adding sideways g. Gate `npm run check:steer` runs old vs new handling side by side (30/60/100 km/h, every class). AI and police keep
    their handling. Check: `npm run check:drive`.
 2. **Chase camera** (`35d-step-camera.js`): the camera is carried along with what it follows (smoothing only eases
    turns, no lag at speed), a bit farther and higher at speed, walls pull it in at once and it eases back out,
