@@ -108,7 +108,9 @@ About 860 x 820 m of land (old city 656 x 656, so a modest growth), about 9.9 km
   Still open before R4: edge scenery (boats, lighthouse), hp-hotel heliport.
   Known site/road overlaps to fix in R5 (scripts/tmp style scan): stadium, amphitheater, skatepark, tank yard, slalom,
   containers, dirt bike track, stunt ramp sit 4-10 m onto a road edge.
-- R4 The switch: new map becomes the default (the big world move; only after the owner has seen the preview).
+- R4 The switch (done): map-mode.js makes the redeveloped city the default; `?map=old` / `DD_NEWMAP=0` builds the old
+  grid city (restore point; every check passed on it before the switch). Before/after full-map shots at the same zoom
+  (map-shot.mjs --half 480): drift-district/redev/map-before-old.png and map-after-new.png in the project files.
 - R5 District detail: neon signs and night lights, pools and terraces, pier rides and beach gear, cranes and containers,
   dirt tracks and stunt ramp, benches and picnic tables. R6 polish: full-map style, performance pass.
 

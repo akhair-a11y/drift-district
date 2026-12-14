@@ -214,7 +214,7 @@ export function init() {
   };
 }
 
-// the new island's map picture (stage 27, ?map=new): sea, land by district, the lake, then every road at its width
+// the new island's map picture (stage 27, the map since R4): sea, land by district, the lake, then every road at its width
 const KIND_COL = { downtown: "#5d6275", midtown: "#646a7e", apartments: "#626878", entertainment: "#6e5a78", waterfront: "#5f7182",
   beach: "#b8a57a", industrial: "#5d5f66", luxury: "#6a7266", park: "#4f7a45", suburb: "#6e7280", countryside: "#7a7450", coast: "#6f7a5c" };
 function drawIsland(g, MMC) {
