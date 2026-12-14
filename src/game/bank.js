@@ -16,11 +16,13 @@ import { addCollider, addRoofOf, bcen, lastCollider } from "./01-city-layout.js"
 import { cnv, glow, M, makeRoom, std, toTex } from "./interior-kit.js";
 import { groundDecal } from "./ground-order.js";
 import { definePlace, place } from "./activity-places.js";
+import { siteXZ } from "./world-sites.js";
 
 export const BANK_BLOCK = [5, 7];
 export const BANK_NAME = "MERIDIAN TRUST";
 // the anchor: the middle of the bank's block (the front faces +z, the street to the south)
-definePlace({ id: "bank", name: "MERIDIAN TRUST BANK", at: () => [bcen(BANK_BLOCK[0]), bcen(BANK_BLOCK[1])], h: 0, r: 6, col: "#3fd0a0" });
+// (world-sites.js: block 5,7 on the old map, its own Downtown lot on the redeveloped map, stage 27)
+definePlace({ id: "bank", name: "MERIDIAN TRUST BANK", at: () => siteXZ("bank"), h: 0, r: 6, col: "#3fd0a0" });
 
 export let BANK = null;
 const W = 22, D = 18, H = 5.4, T = 0.3, DOOR = 3.2;

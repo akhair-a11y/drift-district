@@ -16,6 +16,7 @@ const { ui } = await import("../src/game/ctx.js");
 const A = await import("../src/game/activity.js");
 const AP = await import("../src/game/activity-places.js");
 const BK = await import("../src/game/bank.js");
+const WS = await import("../src/game/world-sites.js");
 const HZ = await import("../src/game/mg-heist.js");
 const L = await import("../src/game/01-city-layout.js");
 const K = await import("../src/game/interior-kit.js");
@@ -50,7 +51,8 @@ const heistCars = () => V.vehicles.filter((v) => v.heistCar).length;
 guard("bank", () => {
   const b = B(), pb = AP.place("bank");
   if (!b) { fail("the bank wasn't built"); return; }
-  if (Math.abs(b.x - pb.x) > 0.01 || L.zoneOf(...BK.BANK_BLOCK) !== "bank") fail("the bank isn't on its place / block");
+  const NEW = globalThis.DD_NEWMAP === true || process.env.DD_NEWMAP === "1";   // the redeveloped map (stage 27) gives the bank its own lot, no grid block
+  if (Math.abs(b.x - pb.x) > 0.01 || (NEW ? Math.hypot(pb.x - WS.site("bank").x, pb.z - WS.site("bank").z) > 0.01 : L.zoneOf(...BK.BANK_BLOCK) !== "bank")) fail(`the bank isn't on its place / block (${b.x.toFixed(1)}, ${pb.x.toFixed(1)})`);
   const room = K.INTERIORS.find((r) => r.name === "bank");
   const tags = new Set(room ? room.pieces.map((p) => p.tag) : []);
   for (const tg of ["desk", "monitor", "counter", "screen-glass", "partition", "vault-frame", "deposit", "rack"]) if (!tags.has(tg)) fail(`no ${tg} in the bank`);
