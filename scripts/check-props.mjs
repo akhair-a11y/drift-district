@@ -60,14 +60,15 @@ if (nearColliders(lane.x, lane.z, 3).some((c) => Math.hypot(Math.max(c.x0 - lane
 function ram(p, speed = 15) {
   const keep = { x: p.bx, z: p.bz };
   moveProp(p, lane.x, lane.z);
+  for (const q of traffic) if (Math.hypot(q.pos.x - lane.x, q.pos.z - lane.z) < 40) q.pos.x += 3000;   // the lane to itself: no traffic car in the way
   car.pos.set(lane.x - 12, 0, lane.z); car.heading = Math.PI / 2; car.vel.set(speed, 0, 0); car.vy = 0;
   let hitAt = -1, vBefore = speed, vAfter = speed;
-  const h0 = propStats.hits;
+  const h0 = propStats.hits;   // the hit is this object's own (a passing traffic car can knock another one)
   for (let k = 0; k < 60; k++) {
     const sp = Math.hypot(car.vel.x, car.vel.z);
     if (hitAt < 0) { car.vel.set(speed, 0, 0); car.heading = Math.PI / 2; car.pos.z = lane.z; }   // hold the line and speed till the hit
     step();
-    if (hitAt < 0 && propStats.hits > h0) { hitAt = k; vBefore = sp; vAfter = Math.hypot(car.vel.x, car.vel.z); }
+    if (hitAt < 0 && propStats.hits > h0 && p.state !== 0) { hitAt = k; vBefore = sp; vAfter = Math.hypot(car.vel.x, car.vel.z); }
   }
   // it may be knocked again later by traffic passing on that road, so look for the first time it came to rest
   let rest = null;

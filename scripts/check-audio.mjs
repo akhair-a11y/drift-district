@@ -264,7 +264,7 @@ guard("music", () => {
   P.session.mode = "drive"; V.set_car(car); run(1, calm);
   if (!D().song) fail("radio didn't start in the car in in-vehicle mode");
   ui.setCfg((c) => ({ ...c, musicMode: "always" }));
-  W.law.stars = 3; W.law.heat = W.STAR_HEAT[3]; run(1, () => { W.law.lastSeen = t; C.pl.hp = 100; });
+  W.law.stars = 3; W.law.heat = W.STAR_HEAT[3]; W.law.lastSeen = t; run(1, () => { W.law.lastSeen = t; C.pl.hp = 100; });   // seen from the first frame (not only after it)
   if (!D().song || !D().song.chase) fail("no chase music at 3 stars");
   L.clearPolice(); calm(); run(7, calm);
   if (!D().song || D().song.chase) fail("chase music didn't end after losing the police");

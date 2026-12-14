@@ -62,6 +62,10 @@ on the bend, and a sweeping side road comes in from junction 5,12 to make a T on
   160 standing starts beside the edge barrier.
 - `check:city` checks section colliders against the curved roads instead of the old block rules; `check:waypoint`
   accepts any road (curves too).
+- Other lanes' gates steadied, not loosened, because the new roads change where traffic is and what it draws from
+  the shared dice: `check:props` clears traffic from its test lane before each ram (and times the hit from the test
+  object itself), `check:audio` counts 3 stars as seen from the first frame, `check:race` measures the ace over three
+  seeds (six races) instead of one.
 
 ## Regression rule for every phase (owner's ask Dec 14: "make sure bugs are fixed in the new redone map")
 Don't merge a phase unless `check:laps`, `check:roads`, `check:tilt`, `check:flicker`, `check:city` and `check:all`
