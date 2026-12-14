@@ -163,17 +163,17 @@ export function ghostBlock(bi, bj) {
   }
   bMesh.instanceMatrix.needsUpdate = true;
 }
-export function addTree(x, z, s = 1) {
+export function addTree(x, z, s = 1, y = 0) {   // y: the ground under it (a stage 27.3 hill), 0 elsewhere
   if (nTree >= 1100) return;
   _wm.makeScale(s, s * rr(0.9, 1.25), s);
-  _wm.setPosition(x, 0, z);
+  _wm.setPosition(x, y - 0.15 * (y > 0), z);   // on a slope: sunk a little so the trunk never floats
   trunkMesh.setMatrixAt(nTree, _wm);
   _wm.makeScale(s * rr(0.9, 1.15), s * rr(0.85, 1.2), s * rr(0.9, 1.15));
-  _wm.setPosition(x, 2.9 * s, z);
+  _wm.setPosition(x, y + 2.9 * s, z);
   canopyMesh.setMatrixAt(nTree, _wm);
   canopyMesh.setColorAt(nTree, _wc.setHSL(rr(0.22, 0.32), rr(0.35, 0.55), rr(0.22, 0.34)));
   nTree++;
-  addCollider(x - 0.3, x + 0.3, z - 0.3, z + 0.3, 3.5);
+  addCollider(x - 0.3, x + 0.3, z - 0.3, z + 0.3, 3.5 + y);
 }
 
 export function init() {

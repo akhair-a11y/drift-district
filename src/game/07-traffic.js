@@ -57,7 +57,9 @@ export function startRoad(t, e, dir) {
   lanePoint(E, dir, t.s0, LANE, _lp); t.p0.set(_lp.x, 0, _lp.z);
   lanePoint(E, dir, t.s0 + t.len, LANE, _lp); t.p2.set(_lp.x, 0, _lp.z);
   // pick the way on at the far junction: straight on 55% of the time, never back the way we came unless it's the only way
-  const outs = waysOut(B).filter((w) => w.e !== e), opts = outs.length ? outs : waysOut(B);
+  // never onto a road that carries no traffic (stage 27.3: the hill roads), unless it's the only way on
+  const ok = (w) => !NET.edges[w.e].noTraffic, all = waysOut(B), free = all.filter(ok);
+  const outs = free.filter((w) => w.e !== e), opts = outs.length ? outs : free.length ? free : all;
   let straight = null, bd = 0.9;
   for (const w of opts) { const [x, z] = leaveDir(NET.edges[w.e], w.dir), d = x * ax + z * az; if (d > bd) { bd = d; straight = w; } }
   const pick = straight && Math.random() < 0.55 ? straight : opts[Math.floor(Math.random() * opts.length)];
@@ -119,6 +121,7 @@ export function spawnTraffic(t, minR, maxR, hideFromCam) {
   const A = spawnAnchors[Math.floor(Math.random() * spawnAnchors.length)];
   for (let tries = 0; tries < 50; tries++) {
     const E = NET.edges[Math.floor(Math.random() * NET.edges.length)];
+    if (E.noTraffic) continue;
     startRoad(t, E.id, E.oneway || (Math.random() < 0.5 ? 1 : -1));
     t.s = Math.random() * t.len * 0.85;
     evalT(t);

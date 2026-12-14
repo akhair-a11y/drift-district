@@ -250,7 +250,10 @@ export function setChunkAt(x, z) {
 }
 // local frame: origin (ox, oz), r quarter turns (local +z turns to: 0 +z, 1 +x, 2 -z, 3 -x)
 export function frame(ox, oz, r = 0) { F = { ox, oz, r: ((r % 4) + 4) % 4 }; }
-export function noFrame() { F = { ox: 0, oz: 0, r: 0 }; }
+export function noFrame() { F = { ox: 0, oz: 0, r: 0 }; OY = 0; }
+// stage 27.3: lift what follows by y metres (a lot on a hill's flat top); noFrame() puts it back to 0
+let OY = 0;
+export function kitLift(y) { OY = y || 0; }
 function tx(x, z) {
   switch (F.r) {
     case 1: return [F.ox + z, F.oz - x];
@@ -306,7 +309,7 @@ function quadW(layer, p, n, rgb, uv) {
   if (MUTE) return;
   const b = bin(layer), base = b.P.length / 3;
   for (let k = 0; k < 4; k++) {
-    b.P.push(p[k][0], p[k][1], p[k][2]); b.N.push(n[0], n[1], n[2]); b.C.push(rgb[0], rgb[1], rgb[2]);
+    b.P.push(p[k][0], p[k][1] + OY, p[k][2]); b.N.push(n[0], n[1], n[2]); b.C.push(rgb[0], rgb[1], rgb[2]);
     if (uv) b.U.push(uv[k * 2], uv[k * 2 + 1]);
     if (b.sf) b.S.push(b.sf[0], b.sf[1], b.sf[2]);
   }
@@ -320,7 +323,7 @@ function triW(layer, p, n, rgb, uv) {
   if (MUTE) return;
   const b = bin(layer), base = b.P.length / 3;
   for (let k = 0; k < 3; k++) {
-    b.P.push(p[k][0], p[k][1], p[k][2]); b.N.push(n[0], n[1], n[2]); b.C.push(rgb[0], rgb[1], rgb[2]);
+    b.P.push(p[k][0], p[k][1] + OY, p[k][2]); b.N.push(n[0], n[1], n[2]); b.C.push(rgb[0], rgb[1], rgb[2]);
     if (uv) b.U.push(uv[k * 2], uv[k * 2 + 1]);
     if (b.sf) b.S.push(b.sf[0], b.sf[1], b.sf[2]);
   }

@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { rr } from "./00-scene.js";
 import { HALF, _cnx, _cnz, circlePush, nearColliders, sweepPush } from "./01-city-layout.js";
 import { groundHeightAt, landHeightAt } from "./02-city-build.js";
+import { terrainAt } from "./terrain.js";
 import { groundTilt } from "./ground-tilt.js";
 import { wet } from "./03-time-weather.js";
 import { car } from "./04-vehicles.js";
@@ -232,6 +233,9 @@ export function simVehicle(v, dt, inp) {
   v.pos.y += v.vy * dt;
 
   /* --- ground / ramps / air --- */
+  // a stage 27.3 hill is solid ground with nothing under it: anything that finds itself below it (put down at
+  // street level by a spawn, a respawn or a jump through it) comes up onto it rather than meeting it as a wall
+  if (!v.racing) { const tH = terrainAt(v.pos.x, v.pos.z); if (v.pos.y < tH - 0.25) { v.pos.y = tH; v.lastGH = tH; v.vy = Math.max(0, v.vy); } }
   let gH = v.racing ? raceGround(v) : groundHeightAt(v.pos.x, v.pos.z, v.pos.y);
   if (gH - v.pos.y > 1.1) {      // tall side/back of a ramp acts as a wall
     v.pos.x = prevX; v.pos.z = prevZ;
@@ -242,7 +246,7 @@ export function simVehicle(v, dt, inp) {
   const vyBefore = v.vy;
   if (v.pos.y <= gH + 0.02) {
     v.pos.y = gH;
-    v.vy = (gH - v.lastGH) / dt;                // terrain-follow -> launch off lips
+    v.vy = Math.abs(gH - v.lastGH) > 1 ? 0 : (gH - v.lastGH) / dt;   // terrain-follow -> launch off lips (a jump of over 1 m in a step is a car put down, not a lip)
     if (v.racing) v.vy = wasAir ? Math.min(0, v.vy) : Math.min(v.vy, 1.5 + Math.hypot(v.vel.x, v.vel.z) * 0.28);   // only real ramps launch you; steps and landings never do
     if (v.vy < -3) v.vy = -3;
     v.airborne = false;

@@ -17,12 +17,13 @@ L.gridMap.clear();                       // no buildings: we only want the car's
 const SPOT = { x: 0, z: 0 };
 const ground = m["02"].groundHeightAt;
 // a long stretch of flat ground (no ramps): search the city for one
+// (asked at car height 0, so a deck the car would drive up, like the stage 27.3 lake pier, rules a stretch out too)
 {
   let best = null;
   for (let x = -L.HALF + 40; x < L.HALF - 40 && !best; x += 7)
     for (let z = -L.HALF + 40; z < L.HALF - 400 && !best; z += 11) {
       let flat = true;
-      for (let d = -60; d < 420 && flat; d += 3) for (const dx of [-25, 0, 25]) if (Math.abs(ground(x + dx, z + d)) > 0.01) { flat = false; break; }
+      for (let d = -60; d < 420 && flat; d += 3) for (const dx of [-25, 0, 25]) if (Math.abs(ground(x + dx, z + d, 0)) > 0.01) { flat = false; break; }
       if (flat) best = { x, z };
     }
   if (!best) { console.error("no flat stretch found"); process.exit(1); }

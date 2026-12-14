@@ -5,6 +5,7 @@ import { kitInit, kitFinish, kitMute } from "./city-kit.js";
 import { approachAt, inSection, sectionOfBlock } from "./road-net.js";
 import { drawSections, SECTION_LAMPS } from "./road-draw.js";
 import { DECKS, clearDecks, deckAt } from "./decks.js";
+import { terrainAt } from "./terrain.js";
 import { clearProps, buildProps, dropPropsFrom, PROPS, HAZARDS } from "./street-props.js";
 import { PARK_SPOTS } from "./parking-spots.js";
 import { clearLifts } from "./lifts.js";
@@ -40,7 +41,8 @@ export function addRamp(x, z, yaw, w, h, l) {
 }
 // y (optional): your height, so decks above the ground (garage levels and ramps, decks.js) count too
 export function groundHeightAt(x, z, y) {
-  let g = y === undefined ? 0 : Math.max(0, deckAt(x, z, y));
+  const t = terrainAt(x, z);   // stage 27.3 hills (terrain.js): 0 everywhere else
+  let g = y === undefined ? t : Math.max(t, deckAt(x, z, y));
   for (const r of ramps) {
     const dx = x - r.x, dz = z - r.z;
     if (dx * dx + dz * dz > 400) continue;

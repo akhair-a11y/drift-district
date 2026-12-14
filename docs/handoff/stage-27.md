@@ -102,6 +102,61 @@ one-way roads only their way); `check:waypoint` allows 3 more blocks of detour f
 section, since a section drops through roads.
 Frame cost (`perf:city`, against 27.1): draw calls +0 to +5 per view, triangles the same, step time the same.
 
+## Phase 27.3: the natural side: Vista Ridge (a hill) and Mirror Lake (a lakeside park)
+Two more sections, from `sections273()` in `road-net.js`:
+- **VISTA RIDGE** (south of Downtown, blocks 6..9 x 0..1): a gentle hill, 6 m high with a long flat top, and the
+  Vista Ridge road over it: up from grid junction 6,1 in the west (about 10%), along the ridge past five villas and
+  the lookout, down the east side in a wide bend to a T part way along the grid road 9,2-10,2 (split node N1).
+  Villas (`nature.js villa`): stone terrace sunk into the ground (its sides read as retaining walls, walkable deck on
+  top, a wall to cars), glass ground floor, cantilevered upper floor, wood garage, raised pool, glass balustrade to
+  the front with a gap and steps. The lookout: a paved flat pad on the north lip facing Downtown, railing with
+  returns, three benches, two coin viewers, a stone marker and planters. About 60 trees on the slopes.
+- **MIRROR LAKE** (south-west corner, blocks 0..1 x 0..1, junction 1,1 dropped, no roads): a park with an
+  elliptical lake (25 x 19 m), a sandy beach ring, a gravel path round it, boulders round three quarters of the
+  shore (the north-east, toward the city, is open beach), a wooden pier with rails and a ramp on the west shore, six
+  benches facing the water, ~53 trees. The lake is decoration: water is a flat at 5.5 cm, the bed is street level,
+  so anyone or anything in it just walks or drives out (no swimming, waves or drowning, as the brief asked).
+
+How the terrain works (`terrain.js`, new):
+- A section with `hill: { cx, cz, rx, rz, p, h, pads }` gets a height grid (2 m) over its own rectangle, built once
+  at load from fixed numbers: an elliptic mound (flat top inside fraction p), flat pads, and each section road cut
+  and filled in (level across the road and 1.5 m shoulders, then a 9 m blend back to the hill). A road's height
+  climbs at an even grade from its start node's height to its end node's (node height = third number in `nodes`,
+  grid junctions 0), eased over 9 m at each end, and reaches its end height where it leaves the rectangle (4 m in),
+  so it meets the flat grid. The grid fades to exactly 0 at the rectangle's edge.
+- `terrainAt(x, z)`: 0 outside every hill; inside, the same triangle split as the drawn mesh (so the drawn ground and
+  the physics agree). `groundHeightAt` (02-city-build.js) adds it, so every car (own, police, EMS, remote), the
+  player, landings, ground tilt and helicopters follow it with no other change.
+- Drawing: the hill's ground is one vertex-coloured mesh (`nature.js terrainMesh`, sidewalk depth order) that
+  replaces the block slabs (hidden) and the strip fill; road ribbons, paint, curbs and junction discs take the
+  terrain height per vertex (`road-draw.js stripGeo` / `disc`). No street lamps on the hill (lamps and their light
+  pools are drawn at street level). The park's slabs and strips are tinted park green.
+- Traffic: section roads with `noTraffic` (the hill's) are never spawned on or turned into (07-traffic.js
+  `startRoad` / `spawnTraffic`); traffic is drawn at street level, so it stays off hills. Same traffic count.
+  Police, ambulances and the GPS can use the hill road (they're physics cars and follow the ground).
+- Safety nets: a car or a person found below a hill's ground (put down at street level by a spawn, respawn or a
+  jump) is lifted onto it (34-vehicle-physics.js, 35b-step-people.js), and a ground step of over 1 m in one frame no
+  longer launches a car (it was put there, not driven off a lip).
+
+Shared core touched (small, for the record): `01-city-layout.js addTree` (optional ground y), `02-city-build.js
+groundHeightAt` (+ terrain), `07-traffic.js` (noTraffic filter), `34-vehicle-physics.js` and `35b-step-people.js`
+(the lift-up net above), `city-kit.js kitLift` (draws a lot lifted onto a hill top; `noFrame` resets it).
+
+Gates: `check:roads` section 7 (new): hill flat at its edge, Downtown and every activity spot flat, hill roads level
+side to side and no steeper than 14%, trees neither floating nor buried, every solid on the hill on the ground or on
+another solid, no lamp on a slope, a car and a person put under the hill come up and drive / walk off, 90 s of
+traffic round the hill with none on its roads, the lake has no low wall inside it, its beach side is open, its bed is
+street level and the pier is walkable. The section drives now also fail if the car ever goes below the ground (it
+drives every junction move of Vista Ridge both ways, up and down). Parks (no roads) are skipped by the road-only
+parts. WILLOW CRESCENT's probe now comes in from the north (the park took the road west of it).
+`check:drive` (vehicles lane) was tightened, not loosened: its flat-stretch search now asks the ground at car height
+0, so a deck counts (the lake pier sat on its old test strip and the handbrake/reverse runs drove up it). It now
+tests at (-288, -200) instead of (-288, -288); every number it gates is unchanged. On main without the pier the search
+gives the same spot as before.
+
+Cost: `perf:city` after 27.3: busiest view (heli over the city) 1035 calls / 1621k tris, street views 603-903 calls,
+step 2.3 ms, 2059 meshes; traffic and ped counts unchanged. `check:bail` takes ~12 min (also on CI), so give it time.
+
 ## Regression rule for every phase (owner's ask Dec 14: "make sure bugs are fixed in the new redone map")
 Don't merge a phase unless `check:laps`, `check:roads`, `check:tilt`, `check:flicker`, `check:city` and `check:all`
 pass. Known car-stopping spots they cover: the edge barrier (laps: lanes up to the barrier, scraping, head-on,
@@ -114,9 +169,8 @@ and keep the standing-start test. See also the QA lane's `/mnt/project-files/dri
   (barrier inner face `HALF - EDGE_IN`). Phases that reshape the outer road must agree the waterfront with it first.
 - Activity locations live in central definitions (stage 22 minigames); 27.2+ moves them there, not in code.
 
-## Next (27.3 and 27.4)
-27.3: terrain (gentle hills), the hillside neighbourhood with its winding road and viewpoints, a bigger park, a small
-lake or waterfront, a scenic outer road (agree the coast with the map-edge lane first), maybe a roundabout. 27.4: the
-whole-map check (every relocated place, traffic, police, people, online, GPS / map, performance). Same map size, traffic and ped counts, frame cost.
+## Next (27.4)
+27.3 left out, to keep it modest (the brief allows simplifying): a scenic outer coast road (needs the map-edge lane),
+a roundabout, street lamps on the hill. 27.4: the whole-map check (every relocated place, traffic, police, people, online, GPS / map, performance). Same map size, traffic and ped counts, frame cost.
 Sections are added in `sectionDefs()`; everything above follows them automatically. Peds on curved sidewalks are
 still to do (they skip sections for now).

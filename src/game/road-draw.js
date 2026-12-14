@@ -8,6 +8,8 @@ import * as D from "./city-designs.js";
 import { groundDecal } from "./ground-order.js";
 import { PARK_SPOTS } from "./parking-spots.js";
 import { NET, curveDist, nearestRoad, pointAt, sectionRect } from "./road-net.js";
+import { terrainAt } from "./terrain.js";
+import { dressHill, dressPark } from "./nature.js";
 
 export const ROAD_Y = 0.025, PAINT_Y = 0.035, CURB_Y = 0.04;
 // depth order (ground-order.js): the curved asphalt sits over the filler sidewalk (2 steps) and the grid asphalt (0)
@@ -31,7 +33,8 @@ function stripGeo(pts, l0, l1, y, dash = 0, gap = 0) {
   if (!dash) {
     for (let k = 0; k < n; k++) {
       const [rx, rz] = nrm(k);
-      P.push(pts[k][0] + rx * l0, y, pts[k][1] + rz * l0, pts[k][0] + rx * l1, y, pts[k][1] + rz * l1);
+      const ax = pts[k][0] + rx * l0, az = pts[k][1] + rz * l0, bx = pts[k][0] + rx * l1, bz = pts[k][1] + rz * l1;
+      P.push(ax, y + terrainAt(ax, az), az, bx, y + terrainAt(bx, bz), bz);   // on a hill (stage 27.3), on its ground
       if (k) { const b = (k - 1) * 2; I.push(b, b + 2, b + 1, b + 1, b + 2, b + 3); }
     }
   } else {
@@ -41,7 +44,10 @@ function stripGeo(pts, l0, l1, y, dash = 0, gap = 0) {
     const e = { pts, cum, len: cum[n - 1] };
     for (let t = gap; t + dash < e.len - gap; t += dash + gap) {
       const a = pointAt(e, t), b = pointAt(e, t + dash), base = P.length / 3;
-      for (const q of [a, b]) { const rx = -q.tz, rz = q.tx; P.push(q.x + rx * l0, y, q.z + rz * l0, q.x + rx * l1, y, q.z + rz * l1); }
+      for (const q of [a, b]) {
+        const rx = -q.tz, rz = q.tx, ax = q.x + rx * l0, az = q.z + rz * l0, bx = q.x + rx * l1, bz = q.z + rz * l1;
+        P.push(ax, y + terrainAt(ax, az), az, bx, y + terrainAt(bx, bz), bz);
+      }
       I.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
     }
   }
@@ -67,8 +73,12 @@ function merge(geos) {
   return g;
 }
 function disc(x, z, r, y) {
-  const P = [x, y, z], I = [], n = 28;
-  for (let k = 0; k <= n; k++) { const a = (k / n) * Math.PI * 2; P.push(x + Math.cos(a) * r, y, z - Math.sin(a) * r); if (k) I.push(0, k, k + 1); }
+  const P = [x, y + terrainAt(x, z), z], I = [], n = 28;
+  for (let k = 0; k <= n; k++) {
+    const a = (k / n) * Math.PI * 2, px = x + Math.cos(a) * r, pz = z - Math.sin(a) * r;
+    P.push(px, y + terrainAt(px, pz), pz);
+    if (k) I.push(0, k, k + 1);
+  }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals();
   return g;
@@ -81,8 +91,9 @@ export function drawSections(scene) {
   for (const k in SECTION_STATS) SECTION_STATS[k] = 0;
   const curves = NET.edges.filter((e) => e.kind === "curve");
   // 1. ground over the dropped grid strips (the section's blocks keep their own slabs)
-  const fill = [];
+  const fill = [], fillPark = [];
   for (const S of NET.sections) {
+    if (S.hill) continue;   // a hill's own ground mesh covers its whole rectangle (nature.js)
     const bi0 = Math.min(...S.blocks.map((b) => b[0])), bi1 = Math.max(...S.blocks.map((b) => b[0]));
     const bj0 = Math.min(...S.blocks.map((b) => b[1])), bj1 = Math.max(...S.blocks.map((b) => b[1]));
     // cells of the section rectangle: blocks (skipped), strips between blocks, and the squares where strips cross
@@ -92,8 +103,15 @@ export function drawSections(scene) {
     for (const [x0, x1, kx] of xs) for (const [z0, z1, kz] of zs) {
       if (kx === "b" && kz === "b") continue;
       const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, 0.02, (z0 + z1) / 2);
-      fill.push(g);
+      (S.park ? fillPark : fill).push(g);
     }
+  }
+  if (fillPark.length) {
+    const m = new THREE.Mesh(merge(fillPark), sideMat.clone());
+    m.material.color.setHex(SLAB_COL.park);
+    m.receiveShadow = true;
+    m.userData.groundLayer = "sidewalk";
+    scene.add(m);
   }
   if (fill.length) {
     const g = merge(fill);
@@ -140,6 +158,9 @@ export function drawSections(scene) {
   if (cg.length) { const m = new THREE.Mesh(merge(cg), curbMat); m.userData.groundLayer = "curb"; m.receiveShadow = true; scene.add(m); }
   // 4. houses on lots around the roads, facing their nearest road
   for (const S of NET.sections) {
+    // stage 27.3: a hill gets its ground, villas, lookout and trees; a park its lake and trees (nature.js)
+    if (S.hill) { dressHill(S, scene); continue; }
+    if (S.park) { dressPark(S, scene); continue; }
     const r = sectionRect(S);
     const LOT = 13.5, inset = 3;
     const taken = [];

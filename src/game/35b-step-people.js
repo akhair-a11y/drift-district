@@ -4,6 +4,7 @@ import { DEFAULT_BINDS, keyLabel } from "../config.js";
 import { ui } from "./ctx.js";
 import { camera } from "./00-scene.js";
 import { landHeightAt } from "./02-city-build.js";
+import { terrainAt } from "./terrain.js";
 import { car, vehicles } from "./04-vehicles.js";
 import { bendKnees, cV, chars, nearestVehicle, player, pushFromVehicles, pushWorld, session, standOn, updateSeq, vehicleTopAt } from "./05-player.js";
 import { keys } from "./06-skids-input.js";
@@ -253,6 +254,7 @@ export function stepPeople(dt, now) {
     }
     pushWorld(player, 0.35);
     pushFromVehicles(player);
+    { const tH = terrainAt(player.pos.x, player.pos.z); if (player.pos.y < tH - 0.25) player.pos.y = tH; }   // under a hill (27.3): up onto it
     // still on something? a car that drives out from under you drops you off
     {
       const gL = landHeightAt(player.pos.x, player.pos.z, player.pos.y), gV = vehicleTopAt(player.pos.x, player.pos.z, player.pos.y);

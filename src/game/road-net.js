@@ -4,6 +4,7 @@
 // Traffic, police, GPS, the maps and the street dressing all read this instead of assuming a grid.
 // Built once at load from fixed data (no randomness), so every player has the same roads.
 import { BLOCK, CELL, HALF, N, ROAD, roadPos } from "./01-city-layout.js";
+import { buildHill, clearHills, setRoadWidth } from "./terrain.js";
 
 export const NET = { nodes: [], edges: [], gridNode: [], sections: [], bins: new Map(), built: false };
 const BIN = 16, SAMPLE = 2;   // spatial bins (m) and polyline spacing for curves (m)
@@ -25,7 +26,37 @@ function sectionDefs() {
       { a: [5, 12], b: "C", t0: [1, 0.3], t1: [1, -0.27], k0: 15, k1: 15 },     // sweeping side road: a T on the bend
     ],
     probe: [[6, 11], [0, -1], [6, 13], [0, 1]],
-  }, ...sections272(X, Z)];
+  }, ...sections272(X, Z), ...sections273(X, Z)];
+}
+// stage 27.3: the natural side of the city. Vista Ridge: a hill south of Downtown with a scenic road over its top
+// (up from the west, along the ridge past the villas and the lookout, down the east side), and Mirror Lake: a
+// lakeside park in the south-west corner. A node's third number is its height (m) on a hill; grid junctions are 0.
+// hill: the mound (centre, radii, flat top inside fraction p, height h) and flat pads (the lookout).
+// noTraffic: the hill's roads carry no traffic (traffic drives at street level); park: no houses, more trees
+function sections273(X, Z) {
+  return [{
+    id: "vista-ridge", name: "VISTA RIDGE",
+    blocks: [[6, 0], [7, 0], [8, 0], [9, 0], [6, 1], [7, 1], [8, 1], [9, 1]],
+    drop: [[7, 1], [8, 1], [9, 1]],
+    hill: { cx: 46, cz: -277, rx: 82, rz: 36, p: 0.55, h: 6, pads: [{ x0: 30, x1: 60, z0: -258, z1: -251, h: 6 }] },
+    noTraffic: true,
+    split: [[9, 2, 10, 2, 0.62, "N1"]],
+    nodes: { RW: [26, -267, 6], RE: [56, -267, 6], E1: [100, -259, 2.1] },
+    roads: [
+      { a: [6, 1], b: "RW", t0: [1, 0.12], t1: [1, 0.05], k0: 26, k1: 22 },      // up the west side
+      { a: "RW", b: "RE", t0: [1, 0.05], t1: [1, -0.05], k0: 18, k1: 18 },        // along the ridge, past the lookout
+      { a: "RE", b: "E1", t0: [1, -0.05], t1: [0.8, 0.6], k0: 18, k1: 14 },         // down the east side, a wide bend ...
+      { a: "E1", b: "N1", t0: [0.8, 0.6], t1: [0, 1], k0: 14, k1: 14 },               // ... and north, a T into the street below
+    ],
+    probe: [[6, 1], [-1, 0], [10, 2], [1, 0]],
+  }, {
+    id: "mirror-lake", name: "MIRROR LAKE",
+    blocks: [[0, 0], [1, 0], [0, 1], [1, 1]],
+    drop: [[1, 1]],
+    park: true,
+    lake: { x: X(1), z: Z(1), rx: 25, rz: 19 },
+    roads: [],
+  }];
 }
 // stage 27.2: Sunset Heights' suburbs get winding streets, cul-de-sacs and a diagonal parkway
 function sections272(X, Z) {
@@ -54,7 +85,7 @@ function sections272(X, Z) {
       { a: [4, 2], b: "W", t0: [0, -1], t1: [-0.25, -1], k0: 18, k1: 14 },
       { a: [3, 2], bulb: { stem: 14, r: 9, f: 10 }, u: [0, -1] },
     ],
-    probe: [[2, 1], [-1, 0], [5, 1], [1, 0]],
+    probe: [[2, 1], [0, 1], [5, 1], [1, 0]],   // in from the north (the park west of it has no road)
   }, {
     // east side: Eastridge Parkway, a long sweeping diagonal from one grid road to the next, crossing streets at an angle
     id: "eastridge", name: "EASTRIDGE",
@@ -187,7 +218,7 @@ export function buildNet() {
   // sections
   for (const S of NET.sections) {
     const named = {};
-    for (const k in S.nodes || {}) named[k] = addNode(S.nodes[k][0], S.nodes[k][1]);
+    for (const k in S.nodes || {}) { named[k] = addNode(S.nodes[k][0], S.nodes[k][1]); named[k].y = S.nodes[k][2] || 0; }
     for (const [, , , , , name] of S.split || []) named[name] = splitNodes.get(S.id + ":" + name);
     const nodeOf = (r) => (typeof r === "string" ? named[r] : NET.gridNode[r[0]][r[1]]);
     S.edges = [];
@@ -208,7 +239,11 @@ export function buildNet() {
       const pts = bezier([A.x, A.z], [A.x + t0[0] * R.k0, A.z + t0[1] * R.k0], [B.x - t1[0] * R.k1, B.z - t1[1] * R.k1], [B.x, B.z]);
       S.edges.push(addEdge(A, B, pts, "curve").id);
     }
+    for (const id of S.edges) if (S.noTraffic) NET.edges[id].noTraffic = true;
   }
+  // stage 27.3 hills: the height grid of each hill section (terrain.js), its roads cut and filled into it
+  clearHills(); setRoadWidth(ROAD);
+  for (const S of NET.sections) if (S.hill) buildHill(S, sectionRect(S), S.edges.map((id) => NET.edges[id]), (id) => NET.nodes[id].y || 0);
   // spatial bins of road samples (for nearest-road lookups)
   for (const e of NET.edges) {
     const n = Math.max(1, Math.ceil(e.len / SAMPLE));
