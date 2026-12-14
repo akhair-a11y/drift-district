@@ -177,7 +177,7 @@ export const SITES = [
   { id: "arena", name: "DD ARENA", x: 96, z: 124, w: 46, d: 46, face: "n", keep: "DD ARENA (wrestling)" },
   { id: "casino", name: "CASINO", x: 172, z: 40, w: 48, d: 36, face: "s", new: "casino (stage 21.3)" },
   { id: "mall", name: "SUNDOWN MALL", x: 120, z: 50, w: 56, d: 40, face: "s", keep: "SUNDOWN MALL" },
-  { id: "style", name: "SWEENEY JEANS", x: 70, z: 50, w: 34, d: 34, face: "s", keep: "Sweeney Jeans (interior)" },
+  { id: "style", name: "SYDNEY SWEENEY JEANS", x: 70, z: 50, w: 34, d: 34, face: "s", keep: "Sweeney Jeans (interior)" },
   { id: "gunshop", name: "3INCH PUNISHER", x: 166, z: 118, w: 34, d: 26, face: "n", keep: "gun shop (+ range, stage 21.4)" },
   { id: "stadium", name: "STADIUM", x: 200, z: 196, w: 70, d: 56, face: "w", new: "sports complex" },
   { id: "amphi", name: "AMPHITHEATER", x: 60, z: 206, w: 40, d: 36, face: "e", new: "outdoor amphitheater" },
