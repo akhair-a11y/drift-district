@@ -11,7 +11,8 @@
 //   r        radius of the start zone in metres (walk or drive in to start or join)
 //   col      marker colour
 //   exit     [lx, lz] local spot where you're put back after an activity that moves you (default: the anchor)
-//   pieces   named lists of local points [lx, lz, y?, ...extra] (routes, rings, platforms): see piece()
+//   pieces   named lists of local points [lx, lz, y?, ...extra] (routes, rings, platforms): see piece(); or a
+//            function (anchor) -> those lists, worked out when the place is first used
 import { bcen } from "./01-city-layout.js";
 
 const DEFS = [];      // as written (lazy anchors)
@@ -30,7 +31,9 @@ export function place(id) {
   const d = DEFS.find((q) => q.id === id);
   if (!d) return null;
   const [x, z] = d.at();
-  const p = { id: d.id, name: d.name, x, z, h: d.h || 0, r: d.r || 6, col: d.col || "#ffd34d", exit: d.exit || [0, 0], pieces: d.pieces || {}, y: d.y || 0 };
+  // pieces can be a function of the resolved anchor (read lazily, like at()): routes built from the street grid
+  const p = { id: d.id, name: d.name, x, z, h: d.h || 0, r: d.r || 6, col: d.col || "#ffd34d", exit: d.exit || [0, 0], pieces: {}, y: d.y || 0 };
+  p.pieces = (typeof d.pieces === "function" ? d.pieces(p) : d.pieces) || {};
   CACHE.set(id, p);
   return p;
 }

@@ -22,6 +22,7 @@ import { findLedge, startClimb } from "./climb.js";
 import { stepGunShop } from "./gunshop.js";
 import { airFire, aimYaw, bestOneHanded, handling, handsOf, inArc, isOneHanded, skydive, skyGun } from "./handed.js";
 import { driveGunUp } from "./driveby.js";
+import { actBlocks } from "./activity.js";
 
 // state owned by this file
 export let heliGun, wheelOpen, wheelState, _hgP, _hgN;
@@ -329,7 +330,7 @@ export function updateCombat(dt) {
 }
 
 export function init() {
-  heliGun = () => session.mode === "drive" && car.isHeli && !riding && overlayT <= 0 && !car.wreck;
+  heliGun = () => session.mode === "drive" && car.isHeli && !riding && overlayT <= 0 && !car.wreck && !actBlocks("Weapons");   // (stage 22: no heli guns in a minigame that turns weapons off)
   // ---- weapon wheel (hold TAB): time slows while you pick
   wheelOpen = false;
   wheelState = () => heliGun() ? ({

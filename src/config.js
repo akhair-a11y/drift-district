@@ -195,6 +195,7 @@ export const CONTROLS = [
     [["race"], "In a start ring: open it (solo, or friends online get 15 s to join by walking in) · press again to start now · at the results: play again"],
     [["quit"], "Quit or leave a minigame. Your health, weapons and car are put back afterwards"],
     ["MANHUNT", "Central Plaza. With friends: one fugitive with a 20 s head start, hunters get a rough circle every 30 s, catch within 4 m, survive 5:00; roles rotate. Solo: the police hunt you (2 to 4 stars) for 3:00"],
+    ["HELI RACES", "Three routes from heliport aprons: SKYLINE SLALOM, HELIPAD HOP, RING ROAD RUSH. You get a race helicopter; fly the glowing rings in order (the faint one is next after). First through the last ring wins; solo is a time trial with your best time saved. Heli guns off"],
   ]],
   ["World", [
     [["time"], "Fast-forward time (hold)"],

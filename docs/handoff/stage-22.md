@@ -80,6 +80,31 @@ wasted, host and member online flows, host leaving, one at a time, lost connecti
   (they always know roughly where you are). Hold out 3:00. Busted or wasted loses. Weapons allowed.
 - Tuning: `MH` in `mg-manhunt.js`. Check: `npm run check:manhunt` (shortened timings).
 
+## 22.3 Helicopter racing (`src/game/mg-heli-race.js`, places `heli-skyline`, `heli-hop`, `heli-ringroad`)
+- Three activities, one per route, each starting on a heliport apron (zone r 9 at the block centre):
+  SKYLINE SLALOM (heliport 12,7: between the downtown towers at 30 to 50 m, a climb to 160 m, a ring over the top of
+  the 150 m tower, a dive down the middle road, finish over the 8,12 pad), HELIPAD HOP (1,2: low over the 5,1, 2,9 and
+  0,5 pads, up over the middle of the city), RING ROAD RUSH (13,10: low and fast round the outer roads).
+- Rings are place pieces worked out from the street grid (`pieces` can now be a function of the anchor in
+  `activity-places.js`), stored relative to the heliport, so `movePlace` moves the whole route. Stage 27: after moving
+  buildings or a heliport, run `check:heliroute`: it fails if any line between rings comes within 4 m of a building,
+  a ring has under 9 m of room at its height, or the autopilot can't fly it.
+- Setup: each player gets their own race helicopter (`buildHeli`, the colour of the route), hovering 16 m over their
+  start slot (`SLOTS`, by member order) facing the first ring, seated with `seatNow`; `stepCount` holds it there through
+  the countdown. Flight physics untouched.
+- A ring counts when the heli's path this frame passes within 8.5 m of its centre, in order only. The next ring is a
+  bright additive torus, the one after faint (2 meshes, moved along); the last one is white. HUD: ring n / total,
+  distance, up / down, your place (from friends' ring counts in `ac` extra) or your best time solo.
+- Wrecked heli: out ("CRASHED") after 1.2 s. Out of the heli: no rings count till you're back in.
+- Solo: time trial, best per route in localStorage `dd-heli-pb-<id>`. Friends: first through the last ring wins.
+- Weapons, the cheat and police off. Heli guns too: one hook in `20-weapons.js` (`heliGun` is false while
+  `actBlocks("Weapons")`).
+- Cleanup: out of the race heli, it's disposed, your own car is the current car again, then the manager puts you back.
+- Tuning: `HR` (ring size, hit radius, start height, time limits 3:00 solo / 4:00 friends).
+- Check: `npm run check:heliroute` (clearance of every route, an autopilot flies each in the real heli with no damage
+  in about 1:00 to 1:30, countdown hold, order, guns off, put back on foot and by car, crash, friend placing and
+  first-wins, best time, movePlace, map drawing).
+
 ### State
-- 22.1 and 22.2: built, checked (see the changelog for live status).
-- 22.3 Helicopter racing, 22.4 Obstacle course: next.
+- 22.1, 22.2, 22.3: built, checked (see the changelog for live status).
+- 22.4 Obstacle course: next.
