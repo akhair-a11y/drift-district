@@ -465,7 +465,7 @@ export function shapedBody(v, shp) {
   if (shp.glow) v.body.add(new THREE.Mesh(shp.glow, lampGlowMat));
   const bl = new THREE.Mesh(shp.blob, blobMat); bl.renderOrder = 1; v.group.add(bl); v.blob = bl;
   v.shaped = true;
-  v.form = shp.form;
+  v.form = shp.form; v.oneBox = shp.oneBox;   // a one-box van's windscreen is a pane laid on its solid nose
   if (shp.cabin) {   // dashboard and console you can see through the glass (visual only, not part of the seat fit)
     const cb = new THREE.Mesh(shp.cabin, cabinMat); cb.userData.noFit = true; v.body.add(cb);
   }

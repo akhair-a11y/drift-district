@@ -15,7 +15,7 @@ import { carSwap, riding, set_carSwap } from "./25-passengers.js";
 import { raceCam } from "./26-race-core.js";
 import { _rbk, _rvd, raceWinnerPos } from "./28-race-flow.js";
 import { wrestleCam } from "./38-wrestling.js";
-import { fpSetup } from "./interior.js";
+import { fpInner, fpSetup } from "./interior.js";
 import { fwd, tmpV, tmpV2 } from "./34-vehicle-physics.js";
 import { STANCE, stanceDrop } from "./stance.js";
 import { isOneHanded } from "./handed.js";
@@ -26,7 +26,7 @@ const follow = { key: null, x: 0, y: 0, z: 0, occ: 1, rev: 0 };
 const _cam = new THREE.Vector3();
 // your eyes in your head's own frame (the head mesh is hidden in first person, so this sits inside it)
 export const EYE = new THREE.Vector3(0, 0.03, 0.1);
-export const FP_NEAR = 0.05;
+export const FP_NEAR = 0.05, FP_PITCH = 0.03;
 const _up = new THREE.Vector3(), _inv = new THREE.Matrix4();
 export function fpEye(out) {
   const h = player.rig.headG;
@@ -49,9 +49,11 @@ function fpHide(on) {
     fpHid = car; hoodWas = P.hood.visible;
     P.neck.visible = false; P.hood.visible = false;
     for (const b of car.winBacks || []) b.visible = false;
+    fpInner(car, true);   // the roof, pillars and door tops seen from inside (dark trim)
   } else if (!on && fpHid) {
     P.neck.visible = true; P.hood.visible = hoodWas;
     for (const b of fpHid.winBacks || []) b.visible = true;
+    fpInner(fpHid, false);
     fpHid = null;
   }
 }
@@ -126,9 +128,13 @@ export function stepCamera(dt, now) {
   // the view starts at your own eyes and your own head is hidden, so you never see the inside of it
   const fpSeat = modeIdx === 1 && !onFoot && !carSwap && !car.isBike && !car.isHeli && player.attached && player.veh === car && player.seat > 0.9;
   fpHide(fpSeat);
+  // on your own bike or flying your helicopter, first person is from your own eyes too (your head hidden): from the
+  // middle of the seat the bike's view was the inside of your own head, leaning forward, and the helicopter's was the
+  // canopy's centre frame bar
+  const fpRide = modeIdx === 1 && !onFoot && !carSwap && (car.isBike || car.isHeli) && player.attached && player.veh === car;
   // in the seat the roof, pillars and your own shoulders are close: a nearer near plane, so none of them is cut open
   // (applied below by updateNear: that's the near plane up close; up high it rises so the ground doesn't flicker)
-  const nearT = fpSeat ? FP_NEAR : 0.1;
+  const nearT = fpSeat || fpRide ? FP_NEAR : 0.1;
   const fhead = (onFoot ? camYaw : car.heading + carCamOff) + (lookBack ? Math.PI : 0);
   fwd.set(Math.sin(fhead), 0, Math.cos(fhead));
   const speed01 = THREE.MathUtils.clamp(fvel.length() / 40, 0, 1);
@@ -174,16 +180,18 @@ export function stepCamera(dt, now) {
       dLook.lerp(_cam.copy(fpos).addScaledVector(fwd, -6), 0.75 * r); dLook.y = fpos.y + 1.1 - 0.4 * r;
     }
   } else if (modeIdx === 1) {   // first person: look where the mouse points (up / down too)
-    if (fpSeat) {   // stage 13.4: from your own eyes in the seat (so it follows the seat, the recline and the body's lean)
+    if (fpSeat || fpRide) {   // stage 13.4: from your own eyes in the seat (so it follows the seat, the recline and the body's lean)
       fpEye(dPos);
     } else {
       dPos.copy(fpos).addScaledVector(_cam.set(Math.sin(car.heading), 0, Math.cos(car.heading)), onFoot ? 0 : car.doors[0].hingeZ - 0.4);
       if (onFoot) dPos.addScaledVector(fwd, 0.16 + 0.85 * STANCE.p);   // prone: the head is out ahead of you
       dPos.y = fpos.y + (onFoot ? 1.64 - 0.15 * STANCE.p : car.spec.seatY + 1.32);
     }
-    const pc = ml ? camPitch : fpSeat ? 0.1 : 0.05;
+    // at the wheel you look along the road, almost level (Dec 14: it was 0.1 rad down, which put the dash and the
+    // wheel's top in the middle of the view; level, they sit in the lower part as they do from a real driver's seat)
+    const pc = ml ? camPitch : fpSeat || fpRide ? FP_PITCH : 0.05;
     dLook.copy(dPos).addScaledVector(fwd, 14 * Math.cos(pc));
-    dLook.y = dPos.y - Math.sin(pc) * 14 - (onFoot || fpSeat ? 0 : 0.3);
+    dLook.y = dPos.y - Math.sin(pc) * 14 - (onFoot || fpSeat || fpRide ? 0 : 0.3);
     fovT = onFoot ? 68 : 72 + fxK * 10 * speed01;
     posK = 17; lookK = 17;
   } else {
@@ -332,7 +340,7 @@ export function stepCamera(dt, now) {
   updateNear(camera, camera.position, fpos, modeIdx === 1 || scoped || freeCam.on, dt, nearT);
   camera.updateProjectionMatrix();
   // first person / scope: hide your own head (and your whole body behind the scope)
-  player.rig.headG.visible = !(fpSeat || (onFoot && (modeIdx === 1 || scoped) && !raceCam));
+  player.rig.headG.visible = !(fpSeat || fpRide || (onFoot && (modeIdx === 1 || scoped) && !raceCam));
   player.rig.hips.visible = !(onFoot && scoped);
   if (ui.scopeRef.current) ui.scopeRef.current.style.display = scoped ? "block" : "none";
   if (freeCam.on) updateFreeCam(dt);

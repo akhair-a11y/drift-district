@@ -148,7 +148,7 @@ export function fpSetup(v, eye, skip) {
   const solid = [];
   v.body.updateMatrixWorld(true);
   v.body.traverse((o) => {
-    if (!o.isMesh || o === v.interior || o === ck.rim || o === ck.binn || ck.needles.includes(o) || (v.winBacks && v.winBacks.includes(o))) return;
+    if (!o.isMesh || o.userData.fpInner || o === v.interior || o === ck.rim || o === ck.binn || ck.needles.includes(o) || (v.winBacks && v.winBacks.includes(o))) return;
     for (let p = o; p; p = p.parent) if (p === skip) return;
     solid.push(o);
   });
@@ -255,4 +255,34 @@ export function stepInteriors(dt = 1 / 60) {
   if (!n) return;
   for (let i = 0; i < Math.min(3, n); i++) furnish(vehicles[turn++ % n]);
   if (car) { furnish(car); stepCockpit(car, dt); }
+}
+// First person (Dec 14, "car interior view fix the bug"): the car's body, roof and pillars are drawn one-sided, facing
+// out, so from the driver's seat the roof, the A-pillars and the door tops vanish and the mirrors float in the air.
+// In first person your own car gets the inside of those panels drawn too, in a dark trim colour (back faces only,
+// sharing the panels' geometry, so dents carry over). Built once per car, shown only while you look from the seat.
+let innerMat = null, skipMat = null;
+export function fpInner(v, on) {
+  // only shaped cars with a glasshouse (v.form, not oneBox): a boxy cab (truck, bus) or a one-box van is a solid painted
+  // body with window panes laid over it, so its inside would cover the windows; from inside it already reads as glass
+  if (!v || !v.body || !v.form || v.oneBox) return;
+  if (on && !v.fpInner) {
+    innerMat ||= new THREE.MeshStandardMaterial({ color: 0x1c1e23, roughness: 0.92, metalness: 0, side: THREE.BackSide });
+    skipMat ||= new THREE.MeshBasicMaterial({ visible: false });
+    const ck = v.cockpit, list = [];
+    v.body.traverse((o) => {
+      if (!o.isMesh || o.userData.noFit || o.userData.fpInner || o === v.interior) return;
+      if (ck && (o === ck.rim || o === ck.binn || ck.needles.includes(o))) return;
+      const mats = [].concat(o.material);
+      const solid = (mt) => mt && !mt.transparent && mt.type !== "MeshBasicMaterial" && !(mt.emissiveIntensity > 0.5 && mt.emissive && mt.emissive.getHex());
+      if (!mats.some(solid)) return;
+      list.push([o, Array.isArray(o.material) ? o.material.map((mt) => (solid(mt) ? innerMat : skipMat)) : innerMat]);
+    });
+    v.fpInner = [];
+    for (const [o, mt] of list) {
+      const m = new THREE.Mesh(o.geometry, mt);
+      m.userData.fpInner = true; m.userData.noFit = true; m.castShadow = false; m.receiveShadow = false;
+      o.add(m); v.fpInner.push(m);
+    }
+  }
+  if (v.fpInner) for (const m of v.fpInner) m.visible = on;
 }

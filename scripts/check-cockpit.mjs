@@ -5,7 +5,10 @@
 //  3. looking ahead you see out through the windscreen, and the dials and the steering wheel are in view;
 //  4. the steering wheel turns with the steering (clockwise, as the driver sees it, when you steer right) and the
 //     needles move with speed and revs;
-//  5. third person again: your head is back.
+//  5. third person again: your head is back;
+//  6. the central view cone (about 18 degrees either side of straight ahead, from just under the horizon to 10
+//     degrees above it) is clear of anything car-shaped: only glass, then the world (the wheel and dials sit below
+//     it). In both Ayan GT bodies (NEW and CLASSIC), every car, and on a bike and flying a helicopter.
 import { bootGame } from "./headless.mjs";
 const TRF = await import("../src/game/07-traffic.js");   // (live binding: the traffic list is made at boot)
 
@@ -26,7 +29,8 @@ const calm = () => { const L = m["11"].law; L.stars = 0; L.heat = 0; L.reports.l
 const run = (sec) => { for (let i = 0; i < Math.round(sec * 60); i++) { t += 1 / 60; S.step(1 / 60, t); } };
 const fp = (on) => { CC.set_camDist(on ? 3 : 0); IN.set_modeIdx(on ? 1 : 0); IN.set_blendStart(-10); };
 run(0.5);
-const cars = [["Ayan GT", () => V.ownCar], ["Police Cruiser", () => m["12"].buildPolice()], ["Ambulance", () => V.buildEmergency("ems")],
+const { setGTMode } = await import("../src/game/car-model.js");
+const cars = [["Ayan GT", () => { setGTMode(V.ownCar, "new"); return V.ownCar; }], ["Ayan GT classic", () => { setGTMode(V.ownCar, "classic"); return V.ownCar; }], ["Police Cruiser", () => m["12"].buildPolice()], ["Ambulance", () => V.buildEmergency("ems")],
   ["Fire Truck", () => V.buildEmergency("fire")], ...T.TTYPES.map((ty) => [ty.name, () => V.buildFromTraffic(ty, 0x888888)])];
 const ray = new THREE.Raycaster(), dir = new THREE.Vector3(), eye = new THREE.Vector3();
 const isGlass = (o, h) => { const mt = Array.isArray(o.material) ? (h ? o.material[h.face.materialIndex] : null) : o.material; return mt && mt.transparent && mt.opacity < 0.95; };
@@ -48,6 +52,63 @@ const who = (o, v) => {
 // directions you can look in first person: yaw within the mouse-look range round the car, pitch within its limits
 const dirs = [];
 for (let yi = -12; yi <= 12; yi++) for (let pi = -6; pi <= 6; pi++) dirs.push([(yi / 12) * Math.PI, (pi / 6) * 1.35]);
+// 6. the central view cone: rays from the eye, in the car's own frame (yaw round, pitch up from level). Anything
+// that isn't glass, met before the glass (or within CONE_FAR when there is none, as on a bike), is car-shaped
+// clutter in the middle of the view. The steering wheel and dials are allowed: they sit low, below the cone.
+const CONE_FAR = 2.5;
+function coneBlock(v, targets, half = 18) {
+  const sides = new Map();
+  for (const o of targets) for (const mt of [].concat(o.material)) if (mt.transparent && !sides.has(mt)) { sides.set(mt, mt.side); mt.side = THREE.DoubleSide; }
+  const ckp = v.cockpit ? [v.cockpit.rim, v.cockpit.binn, ...v.cockpit.needles] : [];
+  let bad = null, rays = 0;
+  for (let yd = -half; yd <= half + 0.01; yd += half / 4) for (let pd = -3; pd <= 10; pd += 2.6) {
+    const h = v.heading + yd / 57.3, pc = pd / 57.3;
+    dir.set(Math.sin(h) * Math.cos(pc), Math.sin(pc), Math.cos(h) * Math.cos(pc));
+    ray.set(cam.position, dir); ray.near = 0; ray.far = CONE_FAR + 3; rays++;
+    const hits = ray.intersectObjects(targets, false).filter((x) => !ckp.includes(x.object));
+    const g = hits.find((x) => isGlass(x.object, x));
+    const hit = hits.find((x) => !isGlass(x.object, x) && (g ? x.distance < g.distance : x.distance < CONE_FAR));
+    if (hit && (!bad || hit.distance < bad.d)) bad = { d: hit.distance, at: `${yd.toFixed(0)} deg round, ${pd.toFixed(0)} deg up (${who(hit.object, v)})` };
+  }
+  for (const [mt, sd] of sides) mt.side = sd;
+  return { bad, rays };
+}
+// 6c. under the cone, where the road is: looking 4 to 24 degrees down, up to 25 degrees either side, how much of
+// the view is taken by the cabin (dash, trim, pillars) in front of the glass, not counting the wheel and dials
+function lowShare(v, targets) {
+  const sides = new Map();
+  for (const o of targets) for (const mt of [].concat(o.material)) if (mt.transparent && !sides.has(mt)) { sides.set(mt, mt.side); mt.side = THREE.DoubleSide; }
+  const ckp = v.cockpit ? [v.cockpit.rim, v.cockpit.binn, ...v.cockpit.needles] : [];
+  let inCab = 0, rays = 0;
+  for (let yd = -25; yd <= 25.01; yd += 5) for (let pd = -4; pd >= -24.01; pd -= 2.5) {
+    const h = v.heading + yd / 57.3, pc = pd / 57.3;
+    dir.set(Math.sin(h) * Math.cos(pc), Math.sin(pc), Math.cos(h) * Math.cos(pc));
+    ray.set(cam.position, dir); ray.near = 0; ray.far = 6; rays++;
+    const hits = ray.intersectObjects(targets, false);
+    const first = hits.find((x) => !isGlass(x.object, x));
+    const g = hits.find((x) => isGlass(x.object, x));
+    if (first && !ckp.includes(first.object) && (!g || first.distance < g.distance)) inCab++;
+  }
+  // and straight ahead, the highest the cabin rises: the first pitch, going down from level, that meets it
+  let top = -90;
+  for (const yd of [-8, 0, 8]) for (let pd = 0; pd >= -40; pd -= 0.5) {
+    const h = v.heading + yd / 57.3, pc = pd / 57.3;
+    dir.set(Math.sin(h) * Math.cos(pc), Math.sin(pc), Math.cos(h) * Math.cos(pc));
+    ray.set(cam.position, dir); ray.near = 0; ray.far = 6;
+    const hits = ray.intersectObjects(targets, false);
+    const first = hits.find((x) => !isGlass(x.object, x)), g = hits.find((x) => isGlass(x.object, x));
+    if (first && !ckp.includes(first.object) && (!g || first.distance < g.distance)) { top = Math.max(top, pd); break; }
+  }
+  let topW = -90;   // the top of the wheel and dials, straight ahead
+  for (let pd = 0; pd >= -40; pd -= 0.5) {
+    const pc = pd / 57.3;
+    dir.set(Math.sin(v.heading) * Math.cos(pc), Math.sin(pc), Math.cos(v.heading) * Math.cos(pc));
+    ray.set(cam.position, dir); ray.near = 0; ray.far = 2;
+    if (ray.intersectObjects(ckp, false).length) { topW = pd; break; }
+  }
+  for (const [mt, sd] of sides) mt.side = sd;
+  return { share: inCab / rays, top, topW };
+}
 let n = 0;
 for (const [name, make] of cars) {
   const v = make();
@@ -94,6 +155,34 @@ for (const [name, make] of cars) {
     if (!g) fail(`${name}: looking ahead${pc ? " at the road" : ""} there is no windscreen`);
   }
   for (const [mt, sd] of sides) mt.side = sd;
+  { const { bad } = coneBlock(v, targets); if (bad) fail(`${name}: in the middle of the first-person view, ${bad.d.toFixed(2)} m away looking ${bad.at}`); }
+  // 6c. the dash and the wheel sit low: you look almost level, along the road, and straight ahead the cabin starts
+  // well below that, the wheel's top a little higher (it was the wheel and the dash in the middle of the view)
+  const low = lowShare(v, targets);
+  const look = Math.asin(new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion).y) * 57.3;
+  if (look > 0.5 || look < -3) fail(`${name}: first person looks ${(-look).toFixed(1)} deg down (should be almost level)`);
+  if (low.top > -12) fail(`${name}: straight ahead the dash rises to ${low.top} deg, into the middle of the view`);
+  if (low.topW > -6) fail(`${name}: straight ahead the steering wheel's top is at ${low.topW} deg, into the middle of the view`);
+  // 6d. from inside, the cabin is closed: looking steeply down (at the floor, the doors, the sills) you see the car,
+  // not the road through it (its body is drawn facing out, so from inside it used to vanish). Shaped cars with a
+  // glasshouse (the ones fpInner lines); a boxy cab or a one-box van still shows the road low through its nose.
+  if (v.form && !v.oneBox) {
+    let open = 0, tot = 0;
+    const all = [];
+    v.group.traverse((o) => { if (o.isMesh && o.visible && o !== P.player.rig.label) { for (let p = o; p; p = p.parent) if (!p.visible) return; all.push(o); } });
+    P.player.rig.g.traverse((o) => { if (o.isMesh && o.visible) { for (let p = o; p; p = p.parent) if (!p.visible) return; all.push(o); } });
+    // (looking out through a window is fine: count the glass from inside too, as it is one-sided)
+    const sides = new Map();
+    for (const o of all) for (const mt of [].concat(o.material)) if (mt.transparent && !sides.has(mt)) { sides.set(mt, mt.side); mt.side = THREE.DoubleSide; }
+    for (let yd = -150; yd <= 150; yd += 15) for (const pd of [-30, -40, -50, -62, -75]) {
+      const h = v.heading + yd / 57.3, pc = pd / 57.3;
+      dir.set(Math.sin(h) * Math.cos(pc), Math.sin(pc), Math.cos(h) * Math.cos(pc));
+      ray.set(cam.position, dir); ray.near = 0; ray.far = 3; tot++;
+      if (!ray.intersectObjects(all, false).length) { open++; if (process.env.DBG) console.log("   open", yd, pd); }
+    }
+    for (const [mt, sd] of sides) mt.side = sd;
+    if (open) fail(`${name}: looking down inside the car, ${open} of ${tot} looks see straight through it to the road`);
+  }
   const ck = v.cockpit;
   if (!ck) { fail(`${name}: no cockpit (turning wheel, dials) in your own car`); continue; }
   const seen = [];
@@ -160,6 +249,38 @@ for (const [name, make] of cars) {
   console.log(`  ${name}: nearest thing ${worst.toFixed(2)} m from the eye (${wo}); view ahead ${ahead ? "blocked" : "clear"}; wheel ${rR.toFixed(2)} rad at full right; speed needle ${n0.toFixed(2)} -> ${n1.toFixed(2)}, revs ${r0.toFixed(2)} -> ${r1.toFixed(2)}`);
   P.startExit(); k = 0; while (P.session.mode !== "foot" && k++ < 60 * 10) run(1 / 60);
 }
+// 6b. on a bike and flying the helicopter: first person from your own eyes, your head hidden, the middle clear
+const rides = [["Helicopter", () => V.buildHeli(0x3a6ea5)], ...T.TTYPES.filter((ty) => ty.bike).map((ty) => [ty.name, () => V.buildFromTraffic(ty, 0x888888)])];
+let nr = 0;
+for (const [name, make] of rides) {
+  const v = make();
+  if (!V.vehicles.includes(v)) V.vehicles.push(v);
+  calm(); fp(false);
+  P.session.mode = "foot";
+  P.player.pos.set(v.pos.x + 3, 0, v.pos.z); P.player.seq = { phase: "idle", t: 0 }; P.player.seat = 0;
+  P.startEnter(v);
+  let k = 0; while (P.session.mode !== "drive" && k++ < 60 * 25) { v.vel.set(0, 0, 0); if (k % 30 === 0) calm(); run(1 / 60); }
+  if (P.session.mode !== "drive" || P.player.veh !== v) { fail(`${name}: never got on`); continue; }
+  nr++;
+  fp(true);
+  for (let i = 0; i < 36; i++) { for (const q of TRF.traffic) if (Math.hypot(q.pos.x - v.pos.x, q.pos.z - v.pos.z) < 30) q.pos.x += 400; v.vel.set(0, 0, 0); calm(); run(1 / 60); }
+  if (P.player.rig.headG.visible) fail(`${name}: your own head is still drawn in first person`);
+  CAM.fpEye(eye);
+  if (cam.position.distanceTo(eye) > 0.05) fail(`${name}: the first-person camera is ${cam.position.distanceTo(eye).toFixed(2)} m from your eyes`);
+  v.group.updateMatrixWorld(true); P.player.rig.g.updateMatrixWorld(true);
+  const targets = [];
+  const add = (o) => { if (o.isMesh && o.visible && o !== P.player.rig.label) { for (let p = o; p; p = p.parent) if (!p.visible) return; targets.push(o); } };
+  v.group.traverse(add); P.player.rig.g.traverse(add);
+  // the helicopter's canopy has a centre frame bar (part of its design) running down the middle of the bubble; from
+  // the pilot's seat, 0.42 m to the side of it, it sits about 18 degrees off the line of sight, so its cone is 15
+  const { bad } = coneBlock(v, targets, v.isHeli ? 15 : 18);
+  if (bad) fail(`${name}: in the middle of the first-person view, ${bad.d.toFixed(2)} m away looking ${bad.at}`);
+  fp(false); run(0.2);
+  if (!P.player.rig.headG.visible) fail(`${name}: your head stays hidden after leaving first person`);
+  console.log(`  ${name}: first person from your eyes, middle of the view ${bad ? "blocked" : "clear"}`);
+  P.startExit(); k = 0; while (P.session.mode !== "foot" && k++ < 60 * 10) run(1 / 60);
+}
+if (nr < 2) fail(`only ${nr} bikes / helicopters tried`);
 if (n < 5) fail(`only ${n} cars tried`);
 if (failed) { console.error(`cockpit: ${failed} problem(s)`); process.exit(1); }
 console.log(`cockpit: all good (${n} cars)`);
