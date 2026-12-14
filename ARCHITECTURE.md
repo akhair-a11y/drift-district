@@ -153,7 +153,7 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 ## Changelog
 
 ### Dec 14, 2026 (sound smooth while moving)
-- Last good `main` before this: `fad6db4`.
+- Last good `main` before this: `67f16f8`.
 - **Audio**: music schedules 0.5 s ahead and skips a step whose moment has passed (`audio-music.js`; a stalled frame used to play them all at once, late); `set()` in `37-audio.js` skips a target the same as the last one (1,200-1,800 automation events a second down to about 90-660); `latencyHint: "balanced"`. Gate `check:audioflow`. Details: `docs/handoff/stage-18.md`.
 
 ### Dec 14, 2026 (customizer colours and drag to turn)
