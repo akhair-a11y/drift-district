@@ -97,6 +97,30 @@ export function sweepPush(pos, vel, c, R, rest, px, pz) {
     if (ok && Math.abs(dz) < 1e-9) ok = pz > az && pz < bz;
     else if (ok) { let t1 = (az - pz) / dz, t2 = (bz - pz) / dz, n = -1; if (t1 > t2) { const q = t1; t1 = t2; t2 = q; n = 1; } if (t1 > tE) { tE = t1; nx = 0; nz = n; } tL = Math.min(tL, t2); }
     if (!ok || !(tE <= tL) || tE > 1 || tL < 0 || tE < -0.01 || (!nx && !nz)) return circlePush(pos, vel, c, R, rest);
+    const qx = px + dx * tE, qz = pz + dz * tE;
+    if (nx ? qz < c.z0 || qz > c.z1 : qx < c.x0 || qx > c.x1) {
+      // came in past a corner of the box: the real shape is rounded there, so only a move that comes within R of
+      // the corner is a hit (a square corner stopped cars that only glanced past kerbside props)
+      const kx = THREE.MathUtils.clamp(qx, c.x0, c.x1), kz = THREE.MathUtils.clamp(qz, c.z0, c.z1);
+      const fx = px - kx, fz = pz - kz, A = dx * dx + dz * dz, B = fx * dx + fz * dz, C = fx * fx + fz * fz - R * R;
+      const D = B * B - A * C;
+      if (D < 0 || A < 1e-12) return circlePush(pos, vel, c, R, rest);
+      const t = (-B - Math.sqrt(D)) / A;
+      if (t > 1 || t < -0.01) return circlePush(pos, vel, c, R, rest);
+      const hx = px + dx * t - kx, hz = pz + dz * t - kz, hl = Math.hypot(hx, hz) || 1;
+      nx = hx / hl; nz = hz / hl;
+      pos.x = kx + nx * R; pos.z = kz + nz * R;
+      _cnx = nx; _cnz = nz;
+      return pushVel(vel, nx, nz, rest);
+    }
+  } else if (segEnter(px, pz, dx, dz, c)) {
+    // was touching it and the move went into or across the box itself: back out the face it went in by
+    nx = _sx; nz = _sz;
+    const qx = px + dx * _st, qz = pz + dz * _st;
+    if (nx) { pos.x = (nx < 0 ? c.x0 : c.x1) + nx * R; pos.z = qz; }
+    else { pos.z = (nz < 0 ? c.z0 : c.z1) + nz * R; pos.x = qx; }
+    _cnx = nx; _cnz = nz;
+    return pushVel(vel, nx, nz, rest);
   } else if (pos.x > c.x0 && pos.x < c.x1 && pos.z > c.z0 && pos.z < c.z1) {
     // was touching it and now the centre is inside: out the side the centre was on, the shallowest of those
     let best = Infinity;
@@ -110,6 +134,18 @@ export function sweepPush(pos, vel, c, R, rest, px, pz) {
   else pos.z = nz < 0 ? az : bz;
   _cnx = nx; _cnz = nz;
   return pushVel(vel, nx, nz, rest);
+}
+let _st = 0, _sx = 0, _sz = 0;
+function segEnter(px, pz, dx, dz, c) {   // does the move from (px,pz) by (dx,dz) go into the box from outside it? sets _st, _sx, _sz
+  if (px > c.x0 && px < c.x1 && pz > c.z0 && pz < c.z1) return false;
+  let tE = -Infinity, tL = Infinity, sx = 0, sz = 0;
+  if (Math.abs(dx) < 1e-9) { if (px <= c.x0 || px >= c.x1) return false; }
+  else { let t1 = (c.x0 - px) / dx, t2 = (c.x1 - px) / dx, n = -1; if (t1 > t2) { const q = t1; t1 = t2; t2 = q; n = 1; } if (t1 > tE) { tE = t1; sx = n; sz = 0; } tL = Math.min(tL, t2); }
+  if (Math.abs(dz) < 1e-9) { if (pz <= c.z0 || pz >= c.z1) return false; }
+  else { let t1 = (c.z0 - pz) / dz, t2 = (c.z1 - pz) / dz, n = -1; if (t1 > t2) { const q = t1; t1 = t2; t2 = q; n = 1; } if (t1 > tE) { tE = t1; sx = 0; sz = n; } tL = Math.min(tL, t2); }
+  if (!(tE < tL) || tE > 1 || tE < 0 || (!sx && !sz)) return false;
+  _st = tE; _sx = sx; _sz = sz;
+  return true;
 }
 // counts game steps, so a character's last pushed position is only used as "where it came from" on the next step
 export let worldTick = 0;
