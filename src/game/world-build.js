@@ -1,0 +1,264 @@
+// Stage 27 redevelopment: builds the new city (behind the map switch, map-mode.js) from the master layout that
+// world-net.js laid out (WORLD): the ground (one height grid, coloured by district), the sea and Mirror Lake, every
+// road (asphalt, sidewalks, centre lines, junction patches, roundabout islands), the lots along the roads (the old
+// building designs, turned to face their road and lifted onto the slope) and the trees. Downtown's blocks and the
+// sites that reuse an old block design go through 02-city-build.js's block loop (worldCells). Everything is fixed
+// data and per-lot seeds, so every player gets the same city.
+import * as THREE from "three";
+import { scene } from "./00-scene.js";
+import { addCollider, addTree, buildings, lastCollider } from "./01-city-layout.js";
+import * as D from "./city-designs.js";
+import { seedCityRng } from "./city-districts.js";
+import { box, frameAt, kitLift, noFrame, setChunkAt } from "./city-kit.js";
+import { groundDecal } from "./ground-order.js";
+import { NET } from "./road-net.js";
+import { hash2, inPoly } from "./world-layout.js";
+import { WORLD } from "./world-net.js";
+import { placeSite } from "./world-sites.js";
+
+// sites that host a place another file builds (police, respray, shops, arena ...): moved there through world-sites.js
+const OWN = ["respray", "pd", "precinct", "style", "garage", "racehq", "arena", "gunshop"];
+// sites that reuse an old whole-block design: [old block key, zone]
+const BLOCKS = {
+  plaza: ["7,6", "downtown"], hotel: ["6,7", "downtown"], parking: ["5,8", "downtown"], construction: ["8,6", "downtown"],
+  mall: ["4,7", "midtown"], automall: ["5,4", "midtown"], gas: ["9,5", "midtown"], courts: ["8,9", "suburb"], mansion: ["1,12", "suburb"],
+  freight: ["12,1", "industrial"], mechtower: ["7,5", "downtown"], helitower1: ["7,7", "downtown"], helitower2: ["7,8", "downtown"],
+  spire: ["6,6", "spire"], donut: ["4,9", "donut"], slalom: ["9,4", "slalom"], stunt: ["3,3", "stunt"],
+};
+const keySeed = (k) => [...String(k)].reduce((a, c) => (a * 131 + c.charCodeAt(0)) % 2147483647, 7);
+
+// the block loop's cells for the new city (02-city-build.js)
+export function worldCells() {
+  for (const S of WORLD.sites) if (OWN.includes(S.id)) placeSite(S.id, S.x, S.z, 0);
+  const cells = [];
+  const cell = (zone, cx, cz, key) => cells.push({ bi: -1, bj: -1, zone, x0: cx - 17, z0: cz - 17, cx, cz, key, seed: keySeed(key) });
+  for (const S of WORLD.sites) { const b = BLOCKS[S.id]; if (b) cell(b[1], S.x, S.z, b[0]); }
+  for (const B of WORLD.blocks) if (B.kind === "tower") {
+    const cx = (B.poly[0][0] + B.poly[2][0]) / 2, cz = (B.poly[0][1] + B.poly[2][1]) / 2;
+    cell("downtown", cx, cz, "w" + B.i + "," + B.j);
+  }
+  return cells;
+}
+
+const KIND_COL = {
+  downtown: [0.42, 0.42, 0.44], midtown: [0.44, 0.43, 0.42], apartments: [0.43, 0.45, 0.38], entertainment: [0.44, 0.42, 0.4],
+  waterfront: [0.46, 0.45, 0.38], beach: [0.78, 0.7, 0.5], industrial: [0.4, 0.4, 0.4], luxury: [0.33, 0.45, 0.24], park: [0.3, 0.46, 0.22],
+  suburb: [0.36, 0.47, 0.26], countryside: [0.6, 0.52, 0.33], coast: [0.42, 0.46, 0.28],
+};
+const SAND = [0.82, 0.74, 0.54];
+
+export function buildWorld() {
+  const W = WORLD, plan = W.plan;
+  groundMesh(W, plan);
+  waterMeshes(plan);
+  roadMeshes();
+  triangles(W);
+  lots(W);
+  sitePads(W);
+  for (const t of W.trees) addTree(t.x, t.z, t.s * (t.kind === "scrub" ? 0.7 : 1), Math.max(0, W.groundGrid ? groundAt(t.x, t.z) : 0));
+  noFrame();
+}
+
+function groundAt(x, z) {
+  const T = WORLD.groundGrid, fx = (x - T.x0) / 2, fz = (z - T.z0) / 2, ix = Math.max(0, Math.min(T.nx - 2, Math.floor(fx))), iz = Math.max(0, Math.min(T.nz - 2, Math.floor(fz)));
+  const u = fx - ix, v = fz - iz, g = T.g, i = iz * T.nx + ix;
+  return (g[i] * (1 - u) + g[i + 1] * u) * (1 - v) + (g[i + T.nx] * (1 - u) + g[i + T.nx + 1] * u) * v;
+}
+
+// ---- the ground: one mesh over the height grid (every other point, 4 m), coloured by district, sand by the sea ----
+function groundMesh(W, plan) {
+  const T = W.groundGrid, step = 2, nx = Math.floor((T.nx - 1) / step) + 1, nz = Math.floor((T.nz - 1) / step) + 1;
+  const P = new Float32Array(nx * nz * 3), C = new Float32Array(nx * nz * 3), idx = [];
+  const distr = (x, z) => { for (const Dd of plan.DISTRICTS) if (inPoly(x, z, Dd.poly)) return Dd.kind; return "countryside"; };
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+    const gi = Math.min(T.nx - 1, i * step), gj = Math.min(T.nz - 1, j * step), x = T.x0 + gi * 2, z = T.z0 + gj * 2;
+    // the drawn ground is every other point (4 m); next to a road it takes the lowest of the points it stands for,
+    // so a slope never rises over the road's edge between two drawn points
+    let y = T.g[gj * T.nx + gi], near = false;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const q = Math.min(T.nz - 1, Math.max(0, gj + b)) * T.nx + Math.min(T.nx - 1, Math.max(0, gi + a)); if (T.road[q]) near = true; }
+    if (near) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) y = Math.min(y, T.g[Math.min(T.nz - 1, Math.max(0, gj + b)) * T.nx + Math.min(T.nx - 1, Math.max(0, gi + a))]);
+    const k = (j * nx + i) * 3;
+    P[k] = x; P[k + 1] = y; P[k + 2] = z;
+    let c = KIND_COL[distr(x, z)] || KIND_COL.countryside;
+    if (y < 1.4 && !inPoly(x, z, plan.LAND)) c = [0.5, 0.48, 0.4];   // under the sea: wet sand
+    else if (y < 1.4 && ["beach", "waterfront", "coast"].includes(distr(x, z))) c = SAND;
+    const n = 0.92 + 0.16 * hash2(x, z, 21);
+    C[k] = c[0] * n; C[k + 1] = c[1] * n; C[k + 2] = c[2] * n;
+    if (i < nx - 1 && j < nz - 1) { const a = j * nx + i; idx.push(a, a + nx, a + 1, a + 1, a + nx, a + nx + 1); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(P, 3));
+  g.setAttribute("color", new THREE.BufferAttribute(C, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
+  m.receiveShadow = true;
+  m.userData.groundLayer = "terrain";
+  scene.add(m);
+}
+
+function waterMeshes(plan) {
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(5000, 5000).rotateX(-Math.PI / 2),
+    new THREE.MeshStandardMaterial({ color: 0x2a6f9a, roughness: 0.15, metalness: 0.2 }));
+  sea.position.y = plan.SEA_Y;
+  sea.userData.groundLayer = "sea";
+  scene.add(sea);
+  for (const L of plan.LAKES) {
+    const sh = new THREE.Shape(L.poly.map(([x, z]) => new THREE.Vector2(x, -z)));
+    if (L.island) sh.holes.push(new THREE.Path(L.island.map(([x, z]) => new THREE.Vector2(x, -z))));
+    const lake = new THREE.Mesh(new THREE.ShapeGeometry(sh).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x3d7f9f, roughness: 0.1, metalness: 0.3 }));
+    lake.position.y = -0.7;
+    lake.userData.groundLayer = "lake";
+    scene.add(lake);
+  }
+}
+
+// ---- roads: a ribbon per road (asphalt), sidewalk ribbons (stopped short of junctions), paint, junction patches ----
+function roadMeshes() {
+  const asphalt = [], walk = [], paint = [], yellow = [];
+  const node = (id) => NET.nodes[id];
+  // how far a sidewalk stops short of a junction: past the widest road meeting it
+  const clear = (n) => (n.arms.length > 2 || n.ring ? Math.max(...n.arms.map((m) => NET.edges[m.e].w / 2 + (NET.edges[m.e].walk || 0))) + 1 : 0);
+  for (const e of NET.edges) {
+    const P = e.pts, Y = e.ys || P.map(() => 0), n = P.length;
+    if (n < 2) continue;
+    const ca = clear(node(e.a)), cb = clear(node(e.b));
+    const tang = (k) => { const a = P[Math.max(0, k - 1)], b = P[Math.min(n - 1, k + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
+    for (let k = 1; k < n; k++) {
+      const [tx0, tz0] = tang(k - 1), [tx1, tz1] = tang(k);
+      const p0 = P[k - 1], p1 = P[k], y0 = Y[k - 1], y1 = Y[k], h = e.w / 2;
+      const L = (p, t, o, y) => [p[0] - t[1] * o, y, p[1] + t[0] * o];   // o metres to the left of travel... (sign only picks a side)
+      quad(asphalt, L(p0, [tx0, tz0], -h, y0 + 0.04), L(p0, [tx0, tz0], h, y0 + 0.04), L(p1, [tx1, tz1], h, y1 + 0.04), L(p1, [tx1, tz1], -h, y1 + 0.04));
+      const s0 = e.cum[k - 1], s1 = e.cum[k];
+      if (e.walk > 0 && s0 > ca && s1 < e.len - cb) for (const sd of [-1, 1]) {
+        const a = h, b = h + e.walk;
+        quad(walk, L(p0, [tx0, tz0], sd * a, y0 + 0.07), L(p0, [tx0, tz0], sd * b, y0 + 0.07), L(p1, [tx1, tz1], sd * b, y1 + 0.07), L(p1, [tx1, tz1], sd * a, y1 + 0.07));
+      }
+      // centre line: dashes on streets, a solid yellow pair on avenues and the highway; none near junctions
+      if (e.cls === "dirt" || e.cls === "ring" || e.cls === "ln" || s0 < ca + 4 || s1 > e.len - cb - 4) continue;
+      if (e.cls === "av" || e.cls === "hw") for (const o of [-0.18, 0.18]) quad(yellow, L(p0, [tx0, tz0], o - 0.08, y0 + 0.06), L(p0, [tx0, tz0], o + 0.08, y0 + 0.06), L(p1, [tx1, tz1], o + 0.08, y1 + 0.06), L(p1, [tx1, tz1], o - 0.08, y1 + 0.06));
+      else if (Math.floor(s0 / 3) % 2 === 0) quad(paint, L(p0, [tx0, tz0], -0.08, y0 + 0.06), L(p0, [tx0, tz0], 0.08, y0 + 0.06), L(p1, [tx1, tz1], 0.08, y1 + 0.06), L(p1, [tx1, tz1], -0.08, y1 + 0.06));
+    }
+  }
+  // junction patches: an asphalt disc over each junction where three or more roads meet
+  for (const n of NET.nodes) {
+    if (n.arms.length < 3) continue;
+    const r = Math.max(...n.arms.map((m) => NET.edges[m.e].w)) / 2 + 1.5;
+    disc(asphalt, n.x, (n.y || 0) + 0.045, n.z, r);
+  }
+  // roundabout islands: grass with a kerb, and a low wall so cars go round
+  const islands = [];
+  for (const n of NET.nodes) if (n.island) {
+    disc(islands, n.island.x, (n.y || 0) + 0.25, n.island.z, n.island.r);
+    const r = n.island.r - 0.4;
+    for (let a = 0; a < 16; a++) {
+      const t = (a / 16) * Math.PI * 2, x = n.island.x + Math.cos(t) * r * 0.85, z = n.island.z + Math.sin(t) * r * 0.85, q = r * 0.38;
+      addCollider(x - q, x + q, z - q, z + q, (n.y || 0) + 0.6); lastCollider.city = true;
+    }
+    for (let a = 0; a < 3; a++) addTree(n.island.x + Math.cos(a * 2.1) * 2.5, n.island.z + Math.sin(a * 2.1) * 2.5, 0.9, (n.y || 0) + 0.25);
+  }
+  mesh(asphalt, groundDecal(new THREE.MeshStandardMaterial({ color: 0x3b3e48, roughness: 0.95 }), 0.04), "asphalt");
+  mesh(walk, groundDecal(new THREE.MeshStandardMaterial({ color: 0x8e8c88, roughness: 0.95 }), 0.07), "sidewalk");
+  mesh(paint, groundDecal(new THREE.MeshBasicMaterial({ color: 0xe9e2cf, transparent: true, opacity: 0.8 }), 0.06), "road paint");
+  mesh(yellow, groundDecal(new THREE.MeshBasicMaterial({ color: 0xe0b04a, transparent: true, opacity: 0.85 }), 0.06), "road paint");
+  mesh(islands, groundDecal(new THREE.MeshStandardMaterial({ color: 0x4f7a3a, roughness: 1 }), 0.25), "island");
+}
+function quad(arr, a, b, c, d) { arr.push(...a, ...b, ...c, ...a, ...c, ...d); }
+function disc(arr, x, y, z, r, seg = 20) {
+  for (let k = 0; k < seg; k++) {
+    const t0 = (k / seg) * Math.PI * 2, t1 = ((k + 1) / seg) * Math.PI * 2;
+    arr.push(x, y, z, x + Math.cos(t1) * r, y, z + Math.sin(t1) * r, x + Math.cos(t0) * r, y, z + Math.sin(t0) * r);
+  }
+}
+function mesh(arr, mat, layer) {
+  if (!arr.length) return;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(arr, 3));
+  g.computeVertexNormals();
+  // ribbons are built with mixed winding: make every face point up
+  const N = g.attributes.normal;
+  for (let i = 0; i < N.count; i++) N.setXYZ(i, 0, 1, 0);
+  mat.side = THREE.DoubleSide;
+  const m = new THREE.Mesh(g, mat);
+  m.receiveShadow = true;
+  m.userData.groundLayer = layer;
+  scene.add(m);
+}
+
+// ---- Downtown's triangle blocks (where Harbor Boulevard cuts across): a stepped "flatiron" of three boxes ----
+function triangles(W) {
+  for (const B of W.blocks) if (B.kind === "flatiron") {
+    const [[ax, az], [bx, bz], [cx, cz]] = B.poly;   // a: the square corner
+    for (let k = 0; k < 3; k++) {
+      const f = (k + 0.5) / 3, w = 1 - f;   // boxes stepping toward the cut
+      const x0 = Math.min(ax, ax + (bx - ax) * w), x1 = Math.max(ax, ax + (bx - ax) * w);
+      const z0 = Math.min(az + (cz - az) * (k / 3), az + (cz - az) * ((k + 1) / 3)), z1 = Math.max(az + (cz - az) * (k / 3), az + (cz - az) * ((k + 1) / 3));
+      if (x1 - x0 < 3 || z1 - z0 < 3) continue;
+      setChunkAt((x0 + x1) / 2, (z0 + z1) / 2);
+      seedCityRng(keySeed("tri" + B.i + B.j + k + bx));
+      frameAt((x0 + x1) / 2, (z0 + z1) / 2, 0);
+      D.designCtx(() => hash2(x0, z0, k), "downtown", buildings);
+      D.officeTower({ w: x1 - x0 - 0.6, d: z1 - z0 - 0.6 }, { h: B.h * (1 - k * 0.2) });
+    }
+  }
+}
+
+// ---- lots: the old building designs, each turned to face its road, on a stone plinth where the ground slopes ----
+const DESIGN = {
+  block: (lot, r) => (r < 0.35 ? D.storefront(lot, { floors: 3 + Math.floor(r * 6) }) : r < 0.7 ? D.apartment(lot, {}) : D.officeTower(lot, { h: 18 + r * 20 })),
+  apartment: (lot) => D.apartment(lot, {}),
+  venue: (lot, r) => (r < 0.4 ? D.cafe(lot, {}) : r < 0.8 ? D.storefront(lot, { floors: 2 }) : D.convenience(lot, {})),
+  shopfront: (lot, r) => (r < 0.5 ? D.cafe(lot, {}) : D.storefront(lot, { floors: 2 })),
+  house: (lot, r) => (r < 0.75 ? D.house(lot, {}) : D.modernHouse(lot, {})),
+  mansion: (lot) => D.modernHouse(lot, {}),
+  warehouse: (lot) => D.warehouse(lot, {}),
+  barn: (lot) => D.house(lot, {}),
+  tower: (lot) => D.officeTower(lot, {}),
+};
+function lots(W) {
+  for (const p of W.parcels) {
+    const [fx, fz] = p.face || [Math.cos(p.ang), Math.sin(p.ang)];
+    const ang = Math.atan2(-fx, fz);   // local +z (the front) toward the road
+    // on a slope the lot gets a stone plinth from its lowest corner to its highest, and the building stands on that
+    const c = Math.cos(ang), s = Math.sin(ang), hw = p.w / 2, hd = p.d / 2;
+    const ys = [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].map(([u, v]) => groundAt(p.x + u * c - v * s, p.z + u * s + v * c));
+    const y = Math.max(0, Math.min(...ys)), top = Math.max(...ys);
+    setChunkAt(p.x, p.z);
+    frameAt(p.x, p.z, ang);
+    kitLift(y);
+    const r = hash2(p.x, p.z, 31);
+    seedCityRng(keySeed(p.x.toFixed(1) + "," + p.z.toFixed(1)));
+    D.designCtx(seeded(keySeed(p.x + ":" + p.z)), p.district === "docks" ? "industrial" : p.kind === "house" || p.kind === "mansion" || p.kind === "barn" ? "suburb" : "midtown", buildings);
+    if (top - y > 0.3) { box("trim", -p.w / 2, -0.2, -p.d / 2, p.w / 2, top - y, p.d / 2, 0x8a8478); kitLift(top); }   // a stone plinth up to the high side, the building on top
+    (DESIGN[p.kind] || DESIGN.block)({ w: p.w, d: p.d }, r);
+    kitLift(0);
+  }
+  noFrame();
+}
+function seeded(s) { return () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646; }
+
+// ---- the new places (casino, stadium, pier ... built out in later parts): a paved pad so each reads on the map ----
+function sitePads(W) {
+  const pads = [];
+  for (const S of W.sites) {
+    if (!S.new) continue;
+    const y = Math.max(0, groundAt(S.x, S.z)) + 0.05;
+    quad(pads, [S.x - S.w / 2, y, S.z - S.d / 2], [S.x + S.w / 2, y, S.z - S.d / 2], [S.x + S.w / 2, y, S.z + S.d / 2], [S.x - S.w / 2, y, S.z + S.d / 2]);
+  }
+  mesh(pads, groundDecal(new THREE.MeshStandardMaterial({ color: 0x9a968c, roughness: 0.95 }), 0.05), "site pad");
+}
+
+// ---- street lamps along the roads, every 34 m, alternating sides (02-city-build.js draws them) ----
+export function worldLamps() {
+  const out = [];
+  for (const e of NET.edges) {
+    if (e.cls === "dirt" || e.cls === "ring" || !e.walk) continue;
+    for (let s = 12, k = 0; s < e.len - 12; s += 34, k++) {
+      const i = Math.min(e.pts.length - 2, e.cum.findIndex((c) => c >= s));
+      const p = e.pts[Math.max(0, i)], q = e.pts[Math.max(1, i + 1)], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, tx = (q[0] - p[0]) / l, tz = (q[1] - p[1]) / l;
+      const sd = k % 2 ? 1 : -1, o = e.w / 2 + e.walk - 0.7;
+      out.push([p[0] - tz * o * sd, p[1] + tx * o * sd, (e.ys ? e.ys[Math.max(0, i)] : 0)]);
+    }
+  }
+  return out;
+}

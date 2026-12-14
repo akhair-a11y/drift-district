@@ -14,6 +14,8 @@ const INSET = 3, INNER = 34 - 2 * INSET;   // 28 m of buildable block
 let s = 20261213;
 export const crnd = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
 export function resetCityRng() { s = 20261213; }
+// the new city (world-build.js) seeds each block and lot from its own number, so the build order changes nothing
+export function seedCityRng(n) { s = 1 + (Math.abs(Math.floor(n)) % 2147483645); }
 const rr = (a, b) => a + crnd() * (b - a);
 const pick = (a) => a[Math.floor(crnd() * a.length)];
 const SHOPS = ["ARCADE", "IRON GYM", "NOODLE BAR", "SLICE PIZZA", "TACO STOP", "DINER", "LAUNDRY", "PHARMACY", "24/7 MART", "CAFE NINE", "STARLIGHT CINEMA"];

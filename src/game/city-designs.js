@@ -4,7 +4,7 @@
 // reach up to 1 m past the front), so the sidewalk loop the pedestrians walk stays clear.
 // Colliders: one box per solid volume (rooftops stay walkable: a setback roof is its own collider height).
 import { addCollider, lastCollider } from "./01-city-layout.js";
-import { box, cbox, flat, sign, gable, cyl, disc, slab, worldRect, toWorld, SIGN_ID } from "./city-kit.js";
+import { box, cbox, flat, sign, gable, cyl, disc, slab, worldRect, worldSlices, kitY, toWorld, SIGN_ID } from "./city-kit.js";
 import { addDeck } from "./decks.js";
 import { addParkSpot } from "./parking-spots.js";
 import * as RT from "./rooftops.js";
@@ -20,8 +20,7 @@ const pick = (a) => a[Math.floor(R() * a.length)];
 // a solid volume (local rect, height): collider + minimap footprint
 export function solid(x0, z0, x1, z1, h, map = true) {
   const [X0, Z0, X1, Z1] = worldRect(x0, z0, x1, z1);
-  addCollider(X0, X1, Z0, Z1, h);
-  lastCollider.city = true;
+  for (const [a, b, c, d] of worldSlices(x0, z0, x1, z1)) { addCollider(a, c, b, d, h + kitY()); lastCollider.city = true; }   // one box, or slices in a turned frame
   if (map) BL.push({ x: (X0 + X1) / 2, z: (Z0 + Z1) / 2, w: X1 - X0, d: Z1 - Z0, h, zone: ZONE, kit: true });
 }
 
@@ -802,9 +801,7 @@ export function driveGarage() {
     addDeck(X0, Z0, X1, Z1, ya, yb, alongX, alongX ? sx : sz);
   };
   const col = (x0, z0, x1, z1, y0, h) => {
-    const [X0, Z0, X1, Z1] = worldRect(x0, z0, x1, z1);
-    addCollider(X0, X1, Z0, Z1, h, Math.max(0.001, y0));
-    lastCollider.city = true;
+    for (const [X0, Z0, X1, Z1] of worldSlices(x0, z0, x1, z1)) { addCollider(X0, X1, Z0, Z1, h + kitY(), Math.max(0.001, y0 + kitY())); lastCollider.city = true; }
   };
   const wall = (x0, z0, x1, z1, y0, y1, c = conc, o = {}) => { box("trim", x0, y0, z0, x1, y1, z1, c, { bottom: y0 > 0.01, ...o }); col(x0, z0, x1, z1, y0, y1); };
   { const [X0, Z0, X1, Z1] = worldRect(-S, -S, S, S); BL.push({ x: (X0 + X1) / 2, z: (Z0 + Z1) / 2, w: X1 - X0, d: Z1 - Z0, h: TOP, zone: ZONE, kit: true }); }

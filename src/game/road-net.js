@@ -5,6 +5,8 @@
 // Built once at load from fixed data (no randomness), so every player has the same roads.
 import { BLOCK, CELL, HALF, N, ROAD, roadPos } from "./01-city-layout.js";
 import { buildHill, clearHills, setRoadWidth } from "./terrain.js";
+import { NEWMAP } from "./map-mode.js";
+import { buildWorldNet } from "./world-net.js";
 
 export const NET = { nodes: [], edges: [], gridNode: [], sections: [], bins: new Map(), built: false };
 const BIN = 16, SAMPLE = 2;   // spatial bins (m) and polyline spacing for curves (m)
@@ -108,12 +110,12 @@ function sections272(X, Z) {
 
 const norm = (x, z) => { const l = Math.hypot(x, z) || 1; return [x / l, z / l]; };
 
-function addNode(x, z, gi = -1, gj = -1) {
+export function addNode(x, z, gi = -1, gj = -1) {
   const n = { id: NET.nodes.length, x, z, gi, gj, arms: [] };
   NET.nodes.push(n);
   return n;
 }
-function addEdge(a, b, pts, kind) {
+export function addEdge(a, b, pts, kind) {
   const cum = [0];
   for (let k = 1; k < pts.length; k++) cum.push(cum[k - 1] + Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]));
   const e = { id: NET.edges.length, a: a.id, b: b.id, pts, cum, len: cum[cum.length - 1], kind, w: ROAD, minR: minRadius(pts) };
@@ -135,7 +137,7 @@ function minRadius(P) {
 }
 // centre line of a cul-de-sac (see buildNet): stem out, fillet right (radius f), round the circle (radius r) the long
 // way, fillet back, stem home. Sampled every 0.5 m so a heading never steps more than a few degrees
-function bulbPts(A, u, stem, r, f) {
+export function bulbPts(A, u, stem, r, f) {
   const rv = [-u[1], u[0]], P0 = [A.x + u[0] * stem, A.z + u[1] * stem], dC = Math.sqrt((r + f) ** 2 - f * f);
   const C = [P0[0] + u[0] * dC, P0[1] + u[1] * dC], F1 = [P0[0] + rv[0] * f, P0[1] + rv[1] * f], F2 = [P0[0] - rv[0] * f, P0[1] - rv[1] * f];
   const rot = (v, t) => [v[0] * Math.cos(t) - v[1] * Math.sin(t), v[0] * Math.sin(t) + v[1] * Math.cos(t)];
@@ -182,7 +184,9 @@ function bezier(p0, p1, p2, p3) {
 }
 
 export function buildNet() {
-  NET.nodes.length = 0; NET.edges.length = 0; NET.gridNode = []; NET.bins.clear(); NET.sections = sectionDefs();
+  NET.nodes.length = 0; NET.edges.length = 0; NET.gridNode = []; NET.bins.clear();
+  if (NEWMAP) { NET.sections = []; buildWorldNet(); binRoads(); NET.built = true; return; }   // the new city (world-net.js)
+  NET.sections = sectionDefs();
   const dropN = new Set(), dropE = new Set();
   const ek = (i, j, i2, j2) => (i < i2 || (i === i2 && j < j2) ? `${i},${j}-${i2},${j2}` : `${i2},${j2}-${i},${j}`);
   const splitE = new Map();   // grid road -> [fraction from the lower junction, name, section]
@@ -246,7 +250,11 @@ export function buildNet() {
   // stage 27.3 hills: the height grid of each hill section (terrain.js), its roads cut and filled into it
   clearHills(); setRoadWidth(ROAD);
   for (const S of NET.sections) if (S.hill) buildHill(S, sectionRect(S), S.edges.map((id) => NET.edges[id]), (id) => NET.nodes[id].y || 0);
-  // spatial bins of road samples (for nearest-road lookups)
+  binRoads();
+  NET.built = true;
+}
+// spatial bins of road samples (for nearest-road lookups)
+function binRoads() {
   for (const e of NET.edges) {
     const n = Math.max(1, Math.ceil(e.len / SAMPLE));
     for (let k = 0; k <= n; k++) {
@@ -257,7 +265,6 @@ export function buildNet() {
       b.add(e.id);
     }
   }
-  NET.built = true;
 }
 const binKey = (bx, bz) => (bx + 500) * 2000 + (bz + 500);
 

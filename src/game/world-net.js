@@ -1,0 +1,115 @@
+// Stage 27 redevelopment: the new city's road network (NET of road-net.js) built from the master layout
+// (world-layout.js). Junctions become nodes and roads edges (with their own width, class and height profile);
+// a dead end gets a node, and a turning circle when the plan asks for one; a roundabout becomes a one-way ring
+// (anticlockwise seen from above, so you keep right) with every road meeting it at its own junction on the ring.
+// Footpaths and the promenade are not in the network (people walk them; cars don't drive them).
+import { NET, addEdge, addNode, bulbPts } from "./road-net.js";
+import { layoutWorld } from "./world-layout.js";
+import { HILLS, clearHills } from "./terrain.js";
+
+export let WORLD = null;   // the whole layout (ground, sites, lots, trees ...) for the builders
+
+const ARC = 2;   // ring sampling (m)
+export function buildWorldNet() {
+  WORLD = layoutWorld();
+  const { edges, nodes, roundabouts } = WORLD;
+  const nodeOf = new Map();
+  for (const n of nodes) { const m = addNode(n.x, n.z); m.y = n.y; m.name = n.id; nodeOf.set(n.id, m); }
+  // roundabouts: cut every road meeting the junction where it reaches the ring
+  const ring = new Map();   // plan node name -> { R, x, z, ends: [{ node, ang }] }
+  for (const R of roundabouts) ring.set(R.node, { R: R.r, x: R.x, z: R.z, ends: [] });
+  const trimmed = edges.filter((e) => !e.noCars).map((e) => {
+    let pts = e.pts, ys = e.y, a = e.a, b = e.b;
+    const cut = (end) => {
+      const name = end === 0 ? a : b, Rg = name && ring.get(name);
+      if (!Rg) return null;
+      const idx = end === 0 ? pts.findIndex(([x, z]) => Math.hypot(x - Rg.x, z - Rg.z) >= Rg.R) : pts.length - 1 - [...pts].reverse().findIndex(([x, z]) => Math.hypot(x - Rg.x, z - Rg.z) >= Rg.R);
+      const [x, z] = pts[idx], ang = Math.atan2(z - Rg.z, x - Rg.x), px = Rg.x + Math.cos(ang) * Rg.R, pz = Rg.z + Math.sin(ang) * Rg.R;
+      const n = addNode(px, pz); n.y = ys[idx]; n.ring = name;
+      Rg.ends.push({ node: n, ang });
+      if (end === 0) { pts = [[px, pz], ...pts.slice(idx + 1)]; ys = [ys[idx], ...ys.slice(idx + 1)]; }
+      else { pts = [...pts.slice(0, idx), [px, pz]]; ys = [...ys.slice(0, idx), ys[idx]]; }
+      return n;
+    };
+    const A = cut(0), B = cut(1);
+    return { e, pts, ys, A, B };
+  });
+  for (const { e, pts, ys, A, B } of trimmed) {
+    let na = A || (e.a ? nodeOf.get(e.a) : null), nb = B || (e.b ? nodeOf.get(e.b) : null);
+    if (!na) { na = addNode(pts[0][0], pts[0][1]); na.y = ys[0]; na.deadEnd = true; }
+    if (!nb) { nb = addNode(pts[pts.length - 1][0], pts[pts.length - 1][1]); nb.y = ys[ys.length - 1]; nb.deadEnd = true; }
+    const E = addEdge(na, nb, pts.map((p) => [p[0], p[1]]), "world");
+    E.w = e.w; E.cls = e.cls; E.lanes = e.lanes; E.walk = e.walk; E.name = e.name; E.ys = ys;
+    if (e.tunnel) E.tunnel = e.tunnel;
+    if (e.cls === "dirt") E.noTraffic = true;
+    if (e.bulb && nb.deadEnd) {   // a cul-de-sac: a one-way loop round a turning circle off the end
+      const L = pts.length - 1, ux = pts[L][0] - pts[L - 1][0], uz = pts[L][1] - pts[L - 1][1], ul = Math.hypot(ux, uz) || 1;
+      const lp = bulbPts(nb, [ux / ul, uz / ul], 3, e.bulb, 8), le = addEdge(nb, nb, lp, "world");
+      le.loop = { x: le._c[0], z: le._c[1], r: e.bulb }; delete le._c;
+      le.oneway = 1; le.w = e.w; le.cls = e.cls; le.lanes = 1; le.walk = e.walk; le.name = e.name; le.ys = lp.map(() => nb.y);
+    }
+  }
+  // the rings: arcs between neighbouring ends, anticlockwise on the map (angle falling, as z grows south)
+  for (const [name, Rg] of ring) {
+    Rg.ends.sort((p, q) => q.ang - p.ang);
+    for (let k = 0; k < Rg.ends.length; k++) {
+      const p = Rg.ends[k], q = Rg.ends[(k + 1) % Rg.ends.length];
+      let span = p.ang - q.ang; if (span <= 0) span += 2 * Math.PI;
+      const n = Math.max(2, Math.ceil((span * Rg.R) / ARC)), pts = [];
+      for (let i = 0; i <= n; i++) { const t = p.ang - (span * i) / n; pts.push([Rg.x + Math.cos(t) * Rg.R, Rg.z + Math.sin(t) * Rg.R]); }
+      pts[0] = [p.node.x, p.node.z]; pts[n] = [q.node.x, q.node.z];
+      const E = addEdge(p.node, q.node, pts, "world");
+      E.oneway = 1; E.w = 9; E.cls = "ring"; E.lanes = 1; E.walk = 0; E.name = ""; E.ring = name; E.ys = pts.map((_, i) => p.node.y + ((q.node.y - p.node.y) * i) / n);
+    }
+    const c = nodeOf.get(name);
+    if (c) c.island = { x: Rg.x, z: Rg.z, r: Rg.R - 5 };   // the plan junction stays as the island's centre, with no roads
+  }
+  NET.world = WORLD;
+  buildWorldGround();
+}
+
+// one height grid over the whole new city (terrain.js reads it: terrainAt): the natural ground of the plan, with every
+// road level across its width and sidewalks at its profile height, blending back to the ground over BLEND metres
+const CELL = 2, BLEND = 10, GB = 8;
+function buildWorldGround() {
+  clearHills();
+  const { BOUNDS } = WORLD.plan, x0 = BOUNDS.x0 - 40, z0 = BOUNDS.z0 - 40;
+  const nx = Math.ceil((BOUNDS.x1 + 40 - x0) / CELL) + 1, nz = Math.ceil((BOUNDS.z1 + 40 - z0) / CELL) + 1;
+  // road samples in bins: [x, z, y, half width incl. sidewalk]
+  const bins = new Map(), key = (i, j) => i * 4096 + j;
+  for (const e of NET.edges) {
+    const half = e.w / 2 + (e.walk || 0) + 0.8;
+    for (let k = 0; k < e.pts.length; k++) {
+      const P = e.pts[k], s = [P[0], P[1], e.ys ? e.ys[k] : 0, half, k > 0 ? e.pts[k - 1] : null, k > 0 ? e.ys[k - 1] : 0];
+      const i = Math.floor(P[0] / GB) + 2048, j = Math.floor(P[1] / GB) + 2048;
+      let b = bins.get(key(i, j)); if (!b) bins.set(key(i, j), (b = [])); b.push(s);
+    }
+  }
+  const T = { id: "world", x0, z0, x1: x0 + (nx - 1) * CELL, z1: z0 + (nz - 1) * CELL, nx, nz, g: new Float32Array(nx * nz), top: 0, world: true, road: new Uint8Array(nx * nz) };   // road: 1 where a road levels the ground (the drawn ground keeps those points exact)
+  const R = Math.ceil((14 + BLEND) / GB);
+  for (let iz = 0; iz < nz; iz++) for (let ix = 0; ix < nx; ix++) {
+    const x = x0 + ix * CELL, z = z0 + iz * CELL;
+    let h = WORLD.ground(x, z);
+    let bw = 0, bh = 0, bd = 1e9;   // strongest road pull, its height, and how far that road is (on a road: the nearest point of it)
+    const bi = Math.floor(x / GB) + 2048, bj = Math.floor(z / GB) + 2048;
+    for (let i = bi - R; i <= bi + R; i++) for (let j = bj - R; j <= bj + R; j++) {
+      const b = bins.get(key(i, j)); if (!b) continue;
+      for (const [px, pz, py, half, prev, pyPrev] of b) {
+        let d, y;
+        if (prev) {   // distance to the segment prev -> p
+          const vx = px - prev[0], vz = pz - prev[1], L2 = vx * vx + vz * vz;
+          const t = L2 > 0 ? Math.max(0, Math.min(1, ((x - prev[0]) * vx + (z - prev[1]) * vz) / L2)) : 0;
+          d = Math.hypot(prev[0] + vx * t - x, prev[1] + vz * t - z); y = pyPrev + (py - pyPrev) * t;
+        } else { d = Math.hypot(px - x, pz - z); y = py; }
+        const w = d <= half ? 1 : d >= half + BLEND ? 0 : 1 - sstep((d - half) / BLEND);
+        if (w > bw || (w === bw && d < bd)) { bw = w; bh = y; bd = d; }
+      }
+    }
+    if (bw > 0) h += (bh - h) * bw;
+    if (bw > 0.02) T.road[iz * nx + ix] = 1;
+    T.g[iz * nx + ix] = Math.abs(h) < 0.005 ? 0 : h;
+  }
+  HILLS.push(T);
+  WORLD.groundGrid = T;
+}
+const sstep = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));

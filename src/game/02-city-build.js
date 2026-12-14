@@ -9,7 +9,9 @@ import { terrainAt } from "./terrain.js";
 import { clearProps, buildProps, dropPropsFrom, PROPS, HAZARDS } from "./street-props.js";
 import { PARK_SPOTS } from "./parking-spots.js";
 import { clearLifts } from "./lifts.js";
-import { fillBlock, parkBlock, resetCityRng, stopLines } from "./city-districts.js";
+import { fillBlock, parkBlock, resetCityRng, seedCityRng, stopLines } from "./city-districts.js";
+import { NEWMAP } from "./map-mode.js";
+import { buildWorld, worldCells, worldLamps } from "./world-build.js";
 import { BLOCK, HALF, N, ROAD, _wc, _wm, addBox, addBuilding, addCollider, addTree, bMesh, bcen, colliders, ghostBlock, buildings, bx0, canopyMesh, lastCollider, nB, nRoof, nTree, nearColliders, nearCross, roadPos, roofMesh, set_nRoof, special, trunkMesh, unitBox, zoneOf } from "./01-city-layout.js";
 import { groundDecal } from "./ground-order.js";
 import { buildMapEdge } from "./map-edge.js";
@@ -126,10 +128,13 @@ export function init() {
   };
   kitInit(HALF);
   resetCityRng();
-  for (let bi = 0; bi < N; bi++)
-    for (let bj = 0; bj < N; bj++) {
-      const zone = zoneOf(bi, bj);   // the arena block ("arena", 38-wrestling.js) matches no branch below, so nothing is built there
-      const x0 = bx0(bi), z0 = bx0(bj), cx = bcen(bi), cz = bcen(bj);
+  // the blocks to fill: the 14 x 14 grid, or in the new city (world-build.js) Downtown's blocks and the sites that
+  // reuse a block design (landmarks, the spire, donut plaza, slalom yard, stunt park), each with its own seed
+  const cells = NEWMAP ? worldCells() : [];
+  if (!NEWMAP) for (let bi = 0; bi < N; bi++) for (let bj = 0; bj < N; bj++) cells.push({ bi, bj, zone: zoneOf(bi, bj), x0: bx0(bi), z0: bx0(bj), cx: bcen(bi), cz: bcen(bj), key: bi + "," + bj });
+  for (const C of cells) {
+      const { bi, bj, zone, x0, z0, cx, cz } = C;   // the arena block ("arena", 38-wrestling.js) matches no branch below, so nothing is built there
+      if (C.seed !== undefined) seedCityRng(C.seed);
       const quads = (fn) => {
         for (let qx = 0; qx < 2; qx++)
           for (let qz = 0; qz < 2; qz++)
@@ -140,7 +145,7 @@ export function init() {
         // numbers run as before and every other block stays the same; the section draws its own (road-draw.js)
         // (stage 24.2: the bank's block too, built as downtown and thrown away: bank.js stands there)
         const mute = sectionOfBlock(bi, bj) || zone === "bank" || zone === "tankyard" ? muteStart() : null;
-        fillBlock(zone === "bank" ? "downtown" : zone === "tankyard" ? "industrial" : zone, cx, cz, buildings, bi + "," + bj);   // city-districts.js: lots, building designs, landmarks
+        fillBlock(zone === "bank" ? "downtown" : zone === "tankyard" ? "industrial" : zone, cx, cz, buildings, C.key);   // city-districts.js: lots, building designs, landmarks
         if (zone === "suburb") {   // street trees on the mid-edges
           addTree(x0 + 17, z0 + 0.8); addTree(x0 + 17, z0 + BLOCK - 0.8);
           addTree(x0 + 0.8, z0 + 17); addTree(x0 + BLOCK - 0.8, z0 + 17);
@@ -190,7 +195,8 @@ export function init() {
   for (const k in special) if (special[k] === "arena") { const [ai, aj] = k.split(",").map(Number); ghostBlock(ai, aj); }   // the arena (38-wrestling.js) stands here
   /* ---------------- parked cars along the curbs ---------------- */
   carCols = [0x7c8896, 0x54606e, 0x8c6a5a, 0x5a6e5f, 0x6e5a72, 0x9aa0a8, 0xd8d8d4, 0x1c1d22];
-  for (let k = 0; k < 380; k++) {
+  if (NEWMAP) buildWorld();   // the new city: ground, sea, lake, roads, lots, trees (world-build.js)
+  for (let k = 0; k < (NEWMAP ? 0 : 380); k++) {
     const vertical = rnd() < 0.5;
     const r = roadPos[1 + Math.floor(rnd() * (roadPos.length - 2))];
     const t = rr(-HALF + 16, HALF - 16);
@@ -245,7 +251,7 @@ export function init() {
     if (im.instanceColor) im.instanceColor.needsUpdate = true;
   }
   scene.add(bMesh, roofMesh, trunkMesh, canopyMesh);
-  stopLines(roadPos, N, ROAD);   // stop lines before every crossing (city-districts.js)
+  if (!NEWMAP) stopLines(roadPos, N, ROAD);   // stop lines before every crossing (city-districts.js)
   kitFinish(scene);   // merged city meshes, one per material per chunk
   buildProps(scene);  // street objects that react when hit (street-props.js)
   /* ---------------- lit windows (downtown gets priority) ---------------- */
@@ -298,8 +304,8 @@ export function init() {
   }
   scene.add(wMesh);
   /* ---------------- streetlights ---------------- */
-  lampPts = [];
-  for (const rx of roadPos)
+  lampPts = NEWMAP ? worldLamps() : [];
+  for (const rx of NEWMAP ? [] : roadPos)
     for (const rz of roadPos)
       for (const [ox, oz] of [[6.6, 6.6], [-6.6, -6.6]]) {
         const x = rx + ox, z = rz + oz;
@@ -315,15 +321,16 @@ export function init() {
   poleMesh.castShadow = true;
   poleMesh.frustumCulled = headMesh.frustumCulled = false;
   lampPts.forEach(([x, z], i) => {
-    _wm.makeTranslation(x, 2.7, z); poleMesh.setMatrixAt(i, _wm);
-    _wm.makeTranslation(x, 5.45, z); headMesh.setMatrixAt(i, _wm);
+    const y = lampPts[i][2] || 0;   // the new city's lamps stand on the road's height
+    _wm.makeTranslation(x, y + 2.7, z); poleMesh.setMatrixAt(i, _wm);
+    _wm.makeTranslation(x, y + 5.45, z); headMesh.setMatrixAt(i, _wm);
   });
   poleMesh.instanceMatrix.needsUpdate = headMesh.instanceMatrix.needsUpdate = true;
   scene.add(poleMesh, headMesh);
   /* ---------------- traffic signals (one head per approach) ---------------- */
   CYCLE = 22;
   signals = [];
-  for (let ii = 0; ii <= N; ii++)
+  for (let ii = 0; ii <= (NEWMAP ? -1 : N); ii++)   // the new city has no traffic lights yet
     for (let jj = 0; jj <= N; jj++)
       for (let d = 0; d < 4; d++) {
         const dx = [0, 1, 0, -1][d], dz = [1, 0, -1, 0][d];
@@ -370,5 +377,5 @@ export function init() {
   /* ---------------- the world past the edge (map-edge.js) ---------------- */
   // the coast, piers, harbour, hills and desert past the playable square, and the low edge line (bollards on the
   // coast, a guardrail on the land) that took the old striped barrier's place. Visual only: no colliders.
-  buildMapEdge();
+  if (!NEWMAP) buildMapEdge();   // the new city has its own coast and sea (world-build.js)
 }

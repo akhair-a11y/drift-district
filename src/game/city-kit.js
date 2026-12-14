@@ -24,6 +24,7 @@ let HALF = 328, CH = 164;
 let bins = new Map();
 let cur = 0;                          // current chunk index
 let F = { ox: 0, oz: 0, r: 0 };       // current local frame
+let ROT = null;   // stage 27: a frame turned by any angle: shapes are built square in local space, then turned here
 const _c = new THREE.Color();
 
 /* ---------------- procedural textures ---------------- */
@@ -216,7 +217,7 @@ export { GB_BASE, GB_STEP, GB_UNITS, GB_TOP, groundBiasUnits } from "./ground-or
 let LAYERS = {};
 export function kitInit(half) {
   HALF = half; CH = (half * 2) / CHUNKS;
-  bins = new Map(); cityMeshes = []; cur = 0; F = { ox: 0, oz: 0, r: 0 };
+  bins = new Map(); cityMeshes = []; cur = 0; F = { ox: 0, oz: 0, r: 0 }; ROT = null;
   SIGNS = SIGN_LIST.map((s) => s[0]);
   FAC = { all: facadeMaterial() };
   MAT = {
@@ -250,11 +251,18 @@ export function setChunkAt(x, z) {
   cur = i * CHUNKS + j;
 }
 // local frame: origin (ox, oz), r quarter turns (local +z turns to: 0 +z, 1 +x, 2 -z, 3 -x)
-export function frame(ox, oz, r = 0) { F = { ox, oz, r: ((r % 4) + 4) % 4 }; }
-export function noFrame() { F = { ox: 0, oz: 0, r: 0 }; OY = 0; }
+export function frame(ox, oz, r = 0) { F = { ox, oz, r: ((r % 4) + 4) % 4 }; ROT = null; }
+// stage 27 redevelopment: a frame turned by any angle (radians; local +x goes along (cos, sin)), for the new city's
+// lots that face curved roads. Shapes are made in the lot's own square space and turned as they are stored (quadW/triW);
+// colliders in such a frame are cut into thin slices (city-designs.js solid/col)
+export function frameAt(ox, oz, ang) { F = { ox: 0, oz: 0, r: 0 }; ROT = { ox, oz, ang, c: Math.cos(ang), s: Math.sin(ang) }; }
+export const frameAngled = () => !!ROT && Math.abs(Math.sin(2 * ROT.ang)) > 0.01;
+export function noFrame() { F = { ox: 0, oz: 0, r: 0 }; ROT = null; OY = 0; }
+const rot = (x, z) => (ROT ? [ROT.ox + x * ROT.c - z * ROT.s, ROT.oz + x * ROT.s + z * ROT.c] : [x, z]);
 // stage 27.3: lift what follows by y metres (a lot on a hill's flat top); noFrame() puts it back to 0
 let OY = 0;
 export function kitLift(y) { OY = y || 0; }
+export const kitY = () => OY;
 function tx(x, z) {
   switch (F.r) {
     case 1: return [F.ox + z, F.oz - x];
@@ -263,12 +271,28 @@ function tx(x, z) {
     default: return [F.ox + x, F.oz + z];
   }
 }
-export function toWorld(x, z) { return tx(x, z); }
+export function toWorld(x, z) { const [a, b] = tx(x, z); return rot(a, b); }
 function tn(nx, nz) { const [a, b] = tx(nx, nz); return [a - F.ox, b - F.oz]; }
-// world-space AABB of a local rectangle
-export function worldRect(x0, z0, x1, z1) {
+// a local rectangle in the (quarter-turned) frame, before any free turn: what the shapes are built from
+function lRect(x0, z0, x1, z1) {
   const [ax, az] = tx(x0, z0), [bx, bz] = tx(x1, z1);
   return [Math.min(ax, bx), Math.min(az, bz), Math.max(ax, bx), Math.max(az, bz)];
+}
+// world-space AABB of a local rectangle (in a freely turned frame, the box round all four corners)
+export function worldRect(x0, z0, x1, z1) {
+  const R = lRect(x0, z0, x1, z1);
+  if (!ROT) return R;
+  const P = [rot(R[0], R[1]), rot(R[2], R[1]), rot(R[2], R[3]), rot(R[0], R[3])];
+  return [Math.min(...P.map((p) => p[0])), Math.min(...P.map((p) => p[1])), Math.max(...P.map((p) => p[0])), Math.max(...P.map((p) => p[1]))];
+}
+// a local rectangle as world boxes for colliders: one box, or in a turned frame a grid of small boxes (each one's
+// world box pokes out past the wall by at most a third of its side, so no wall stands far out in the street)
+export function worldSlices(x0, z0, x1, z1, step = 2.2) {
+  if (!frameAngled()) return [worldRect(x0, z0, x1, z1)];
+  const out = [], nx = Math.max(1, Math.ceil((x1 - x0) / step)), nz = Math.max(1, Math.ceil((z1 - z0) / step));
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++)
+    out.push(worldRect(x0 + ((x1 - x0) * i) / nx, z0 + ((z1 - z0) * j) / nz, x0 + ((x1 - x0) * (i + 1)) / nx, z0 + ((z1 - z0) * (j + 1)) / nz));
+  return out;
 }
 
 function bin(layer) {
@@ -299,6 +323,8 @@ function facesN(p, n) {
   const vx = p[2][0] - p[0][0], vy = p[2][1] - p[0][1], vz = p[2][2] - p[0][2];
   return (uy * vz - uz * vy) * n[0] + (uz * vx - ux * vz) * n[1] + (ux * vy - uy * vx) * n[2] >= 0;
 }
+const turnP = (q) => { const [a, b] = rot(q[0], q[2]); return [a, q[1], b]; };
+const turnN = (n) => [n[0] * ROT.c - n[2] * ROT.s, n[1], n[0] * ROT.s + n[2] * ROT.c];
 function quadW(layer, p, n, rgb, uv) {
   if (RED && RED[layer]) layer = RED[layer];
   if (!facesN(p, n) || !facesN([p[0], p[2], p[3]], n)) {   // wound the wrong way for its normal: flip it (keeps the uv on its corner)
@@ -308,6 +334,7 @@ function quadW(layer, p, n, rgb, uv) {
   if (LAYERS[layer].fixedUV) { const [a, b] = LAYERS[layer].fixedUV; uv = [a, b, a, b, a, b, a, b]; }
   if (!uv && needUV(layer)) uv = [0, 0, 0, 0, 0, 0, 0, 0];
   if (MUTE) return;
+  if (ROT) { p = p.map(turnP); n = turnN(n); }
   const b = bin(layer), base = b.P.length / 3;
   for (let k = 0; k < 4; k++) {
     b.P.push(p[k][0], p[k][1] + OY, p[k][2]); b.N.push(n[0], n[1], n[2]); b.C.push(rgb[0], rgb[1], rgb[2]);
@@ -322,6 +349,7 @@ function triW(layer, p, n, rgb, uv) {
   if (LAYERS[layer].fixedUV) { const [a, b] = LAYERS[layer].fixedUV; uv = [a, b, a, b, a, b]; }
   if (!uv && needUV(layer)) uv = [0, 0, 0, 0, 0, 0];
   if (MUTE) return;
+  if (ROT) { p = p.map(turnP); n = turnN(n); }
   const b = bin(layer), base = b.P.length / 3;
   for (let k = 0; k < 3; k++) {
     b.P.push(p[k][0], p[k][1] + OY, p[k][2]); b.N.push(n[0], n[1], n[2]); b.C.push(rgb[0], rgb[1], rgb[2]);
@@ -348,7 +376,7 @@ function facUV(layer, along0, along1, y0, y1, uo, vo) {
 const LDIR = { n: [0, 1], s: [0, -1], e: [1, 0], w: [-1, 0] };
 function worldSide(k) { const [a, b] = tn(LDIR[k][0], LDIR[k][1]); return a > 0.5 ? "e" : a < -0.5 ? "w" : b > 0.5 ? "n" : "s"; }
 export function box(layer, x0, y0, z0, x1, y1, z1, col, o = {}) {
-  const [X0, Z0, X1, Z1] = worldRect(x0, z0, x1, z1);
+  const [X0, Z0, X1, Z1] = lRect(x0, z0, x1, z1);
   const rgb = hexRGB(col), uo = o.uo || 0, vo = o.vo || 0;
   const faces = [...(o.faces ?? "nsew")].map(worldSide).join("");
   const sides = o.sides ? Object.fromEntries(Object.entries(o.sides).map(([k, v]) => [worldSide(k), v])) : null;
@@ -368,7 +396,7 @@ export function box(layer, x0, y0, z0, x1, y1, z1, col, o = {}) {
 export function cbox(layer, x, y0, z, w, h, d, col, o) { box(layer, x - w / 2, y0, z - d / 2, x + w / 2, y0 + h, z + d / 2, col, o); }
 // flat horizontal rectangle (local) at height y, facing up
 export function flat(layer, x0, z0, x1, z1, y, col) {
-  const [X0, Z0, X1, Z1] = worldRect(x0, z0, x1, z1);
+  const [X0, Z0, X1, Z1] = lRect(x0, z0, x1, z1);
   quadW(layer, [[X0, y, Z1], [X1, y, Z1], [X1, y, Z0], [X0, y, Z0]], [0, 1, 0], hexRGB(col), needUV(layer) ? [0, 0, 1, 0, 1, 1, 0, 1] : null);
 }
 // a sign or picture facing local +z at local z (dir 1) or -z (dir -1), centred on x, from y0 to y0 + h

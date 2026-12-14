@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { rnd, rr, scene } from "./00-scene.js";
 import { buildNet, gridOpen, inSection } from "./road-net.js";
+import { NEWMAP } from "./map-mode.js";
 
 // state owned by this file
 // The style studio's display name (sign, door arch, map, GPS, zone banner, billboard, menu). Internal ids stay
@@ -18,6 +19,7 @@ export let nTree, buildings, _wm, _wc;
 export function set_nRoof(v) { return (nRoof = v); }
 
 export function zoneOf(bi, bj) {
+  if (NEWMAP) return "void";   // the new city has no grid blocks (world-build.js builds it)
   const sp = special[bi + "," + bj];
   if (sp) return sp;
   if (bi >= 11 && bj <= 2) return "industrial";
@@ -258,6 +260,7 @@ export function init() {
     new THREE.MeshStandardMaterial({ color: 0x3b3e50, roughness: 1 })
   );
   asphalt.position.y = 0.005;
+  if (NEWMAP) { asphalt.visible = false; ground.visible = false; }   // the new city draws its own ground (world-build.js)
   asphalt.userData.groundLayer = "asphalt";
   asphalt.receiveShadow = true;
   scene.add(asphalt);
@@ -295,11 +298,13 @@ export function init() {
     let i = 0;
     for (let bi = 0; bi < N; bi++)
       for (let bj = 0; bj < N; bj++) {
+        if (NEWMAP) continue;
         m.makeTranslation(bcen(bi), 0.02, bcen(bj));
         sideMesh.setMatrixAt(i, m);
         sideMesh.setColorAt(i, c.setHex(SLAB_COL[zoneOf(bi, bj)] || 0x5c6072));
         i++;
       }
+    sideMesh.count = i;
     sideMesh.instanceMatrix.needsUpdate = true;
     if (sideMesh.instanceColor) sideMesh.instanceColor.needsUpdate = true;
   }
@@ -322,7 +327,7 @@ export function init() {
     const s = new THREE.Vector3(1, 1, 1);
     const p = new THREE.Vector3();
     let i = 0;
-    for (const r of roadPos)
+    for (const r of NEWMAP ? [] : roadPos)
       for (let t = -HALF + 4; t < HALF - 4; t += 6.5) {
         if (nearCross(t, 4)) continue;
         if (!inSection(r, t)) { p.set(r, 0.03, t); m.compose(p, qz, s); dashMesh.setMatrixAt(i++, m); }   // not on a grid road a section dropped
@@ -332,7 +337,7 @@ export function init() {
     dashMesh.instanceMatrix.needsUpdate = true;
     // zebras on every approach of every intersection
     let k = 0;
-    for (let ii = 0; ii <= N; ii++)
+    for (let ii = 0; ii <= (NEWMAP ? -1 : N); ii++)
       for (let jj = 0; jj <= N; jj++) {
         const cx = roadPos[ii], cz = roadPos[jj];
         for (const [dx, dz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
