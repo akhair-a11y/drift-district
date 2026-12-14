@@ -1,7 +1,7 @@
 // gameApi (what menus call), test hooks
 import { ui } from "./ctx.js";
 import { isGuest, net, remoteTargets, remoteVehs } from "./00-scene.js";
-import { rainOn, set_envBakeT, set_rainOn, set_timeFast, set_tod, set_wet, timeFast, tod, updateEnvironment } from "./03-time-weather.js";
+import { bumpTodEpoch, rainOn, set_envBakeT, set_rainOn, set_timeFast, set_tod, set_wet, timeFast, tod, updateEnvironment } from "./03-time-weather.js";
 import { car, vehicles } from "./04-vehicles.js";
 import { player, session } from "./05-player.js";
 import { keys, resetCar } from "./06-skids-input.js";
@@ -28,7 +28,7 @@ export function init() {
   ui.gameApi.current = {
     state: () => ({ tod, rain: rainOn, ultraOk: gfx.supported, guest: isGuest(), inRace: !!race && race.phase !== "left", ...wheelState() }),
     leaveRace: () => { if (race && race.phase === "lobby") { set_race(null); raceHud(""); flash("YOU LEFT THE RACE", "#ffd38a", 1.6); } else raceLeave("YOU LEFT THE RACE"); },
-    setTod: (h) => { set_tod(h); set_envBakeT(0); updateEnvironment(0); netEvent("tod", { v: h }); },
+    setTod: (h) => { set_tod(h); bumpTodEpoch(); if (isGuest()) net.todHold = performance.now() / 1000 + 2.5; set_envBakeT(0); updateEnvironment(0); netEvent("tod", { v: h }); },
     setRain: (on) => { set_rainOn(on); set_wet(on ? 1 : 0); set_envBakeT(0); updateEnvironment(0); netEvent("rain", { v: on }); },
     netJoin: (room, name) => netJoin(room, name),
     closeMap: () => toggleMap(false),

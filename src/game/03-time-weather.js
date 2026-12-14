@@ -1,7 +1,7 @@
 // time of day clock, sky colours, sun/moon, rain, night length, shadow light
 import * as THREE from "three";
 import { ui } from "./ctx.js";
-import { SUN_DIR, camera, fastNow, gfxFlags, hemi, isGuest, net, rebakeEnv, renderer, rr, scene, skyMat, sun } from "./00-scene.js";
+import { SUN_DIR, camera, fastNow, gfxFlags, hemi, isGuest, net, online, rebakeEnv, renderer, rr, scene, skyMat, sun } from "./00-scene.js";
 import { _wm, asphalt, mountains, sideMat } from "./01-city-layout.js";
 import { beacon, headMesh, lampPts, wMat } from "./02-city-build.js";
 import { cityLights } from "./city-kit.js";
@@ -15,9 +15,12 @@ export let TILT, moonDir, lightDir, Cc, SKY, SUN_LOW, SUN_HIGH, MOON_COL;
 export let _ec, smooth, poolTex, poolMat, poolMesh, RAIN_N, RBOX, rainPos;
 export let drops, rainGeo, rainMat, rainLines, wrap, envBakeT, lastBakeTod, lastBakeWet;
 export let clockT, _lq, _lqLast;
+export let todEpoch = 0, todRate = 1 / 40;   // online: bumped when the host sets the time on purpose; hours per real second now
+let envRealT = 0, followR = 0;
 // setters for other files
 export function set_tod(v) { return (tod = v); }
 export function set_todErr(v) { return (todErr = v); }
+export function bumpTodEpoch() { return ++todEpoch; }
 export function set_timeFast(v) { return (timeFast = v); }
 export function set_rainOn(v) { return (rainOn = v); }
 export function set_wet(v) { return (wet = v); }
@@ -62,15 +65,46 @@ export function clampLight(d) {
   if (d.dot(_lqLast) < 0.99999 || d.dot(_lqLast) < 0) _lqLast.copy(d);
   d.copy(_lqLast);
 }
-export function updateEnvironment(dt) {
-  const flow = isGuest() && performance.now() / 1000 - (net.worldRx || 0) < 3 ? (net.hostFlow ?? 1) : ui.cfgRef.current.timeFlow;
-  const nightK = 1 + 0.43 * (1 - smooth(-0.12, 0.02, SUN_DIR.y));   // night lasts half as long as the day
-  let adv = dt * (fastNow() ? 0.75 : (flow / 40) * nightK);   // 1 game hour = 40 s at normal flow (by day)
-  if (todErr) {   // online guest: ease toward the host's clock without ever stepping back (no shadow jitter)
-    const c = THREE.MathUtils.clamp(todErr * Math.min(1, dt * 0.8), -adv * 0.8, adv * 2 + dt * 0.0004);
-    adv += c; todErr -= c;
+// how fast the clock runs at hour h (hours per real second): 1 game hour = 40 s by day at normal flow, night goes faster
+const _rd = new THREE.Vector3();
+export function todRateAt(h, flow) {
+  if (fastNow()) return 0.75;
+  sunDirAt(h, _rd);
+  return (flow / 40) * (1 + 0.43 * (1 - smooth(-0.12, 0.02, _rd.y)));   // night lasts half as long as the day
+}
+function wrap24(d) { return d > 12 ? d - 24 : d < -12 ? d + 24 : d; }
+/* ONLINE WORLD TIME (fix Dec 14, 2026): the host's clock is the only one.
+   - host: tod runs on real time (performance.now), not the frame time the main loop caps at 0.05 s, so a slow,
+     stuttering or hidden host tab never falls behind; a long gap is caught up in 1 s steps.
+   - guests: follow the host's last sample predicted forward at the host's own rate (net.tw, set in applyWorld).
+     Behind: speed up (up to 3x), or jump forward if far behind. Ahead: slow down, or stand still until the
+     host catches up. Never step back, except when the host changes the time on purpose (todEpoch). */
+function advanceTod(dt) {
+  const flow = ui.cfgRef.current.timeFlow;
+  if (online() && !isGuest() && dt > 0) {            // host: real elapsed time
+    const t = performance.now() / 1000;
+    if (envRealT && t > envRealT) dt = Math.min(t - envRealT, 3600);
+    envRealT = t;
+  } else if (!online()) envRealT = 0;
+  const tw = isGuest() && !(net.todHold > performance.now() / 1000) ? net.tw : null;   // (my own change on its way: run free)
+  if (!tw) {
+    for (let left = dt; left > 0; left -= 1) { const s = Math.min(1, left); todRate = todRateAt(tod, flow); tod = (tod + s * todRate + 24) % 24; }
+    return;
   }
-  tod = (tod + adv + 24) % 24;
+  envRealT = 0;
+  const nowR = performance.now() / 1000;
+  const r = tw.rate;
+  const target = (((tw.tod + r * Math.min(nowR - tw.rx, 30)) % 24) + 24) % 24;   // where the host is now
+  const e = wrap24(target - tod);
+  todRate = r;
+  const away = nowR - followR > 0.5;                  // no frames for a while (tab hidden): nobody saw it, catch up at once
+  followR = nowR;
+  if ((e > 0 && away) || e > Math.max(0.4, r * 12) || e < -3) { tod = target; return; }   // far behind: jump forward
+  const v = THREE.MathUtils.clamp(r + e * 0.8, 0, r * 3 + 0.002);     // ahead: slower, down to standing still
+  tod = (tod + Math.min(v * dt, Math.max(0, e) + r * dt) + 24) % 24;   // and never overshoot past the host
+}
+export function updateEnvironment(dt) {
+  advanceTod(dt);
   wet += ((rainOn ? 1 : 0) - wet) * Math.min(1, dt * 0.35);
   sunDirAt(tod, SUN_DIR);
   moonDir.copy(SUN_DIR).negate();

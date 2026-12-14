@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { hitFeel } from "./melee-feel.js";
 import { ui } from "./ctx.js";
-import { hostFastReq, isGuest, net, netCopId, netShots, online, scene, set_netClockOff, set_netCopId } from "./00-scene.js";
+import { hostFastReq, isGuest, net, netCopId, netShots, online, scene, set_netCopId } from "./00-scene.js";
 import { car, darkTrim, disposeVehicle, glassMat, headLampMat, lampGlowMat, ownCar, shapeGlassMat, vehicles } from "./04-vehicles.js";
 import { applyLook, makeHuman, player, session } from "./05-player.js";
 import { TTYPES, traffic } from "./07-traffic.js";
@@ -124,7 +124,7 @@ export function netLeave(silent) {
   const wasGuest = isGuest();
   if (net.ws) { const ws = net.ws; net.ws = null; try { ws.close(1000, "leave"); } catch (e) { /* closed */ } }
   clearPeers();
-  net.state = "off"; net.host = net.id; set_netClockOff(0);
+  net.state = "off"; net.host = net.id; resetWorldFollow();
   if (wasGuest) becomeHost(true);
   if (!silent) { try { const u = new URL(location.href); u.searchParams.delete("room"); history.replaceState(null, "", u); } catch (e) { /* file:// */ } }
   netUI();
@@ -132,7 +132,7 @@ export function netLeave(silent) {
 export function netMsg(m) {
   switch (m.t) {
     case "hello": {
-      net.id = m.id; net.host = m.host; net.state = "on"; net.err = "";
+      net.id = m.id; net.host = m.host; net.state = "on"; net.err = ""; resetWorldFollow();
       for (const p of m.peers) addPeer(p.id, p.name);
       if (isGuest()) becomeGuest();
       flash(m.peers.length ? `JOINED ROOM ${net.room}` : `ROOM ${net.room} · SHARE THE LINK`, "#9fe8ff", 2.2);
@@ -145,7 +145,9 @@ export function netMsg(m) {
       if (p) flash(`${p.name.toUpperCase()} LEFT`, "#ffd38a", 1.6);
       hostFastReq.delete(m.id);
       removePeer(m.id);
+      const hostWas = net.host;
       net.host = m.host;
+      if (isGuest() && net.host !== hostWas && net.tw) net.tw.adopt = true;   // a new host: carry on from its clock without a jump
       if (wasGuest && !isGuest()) { net.worldT = 0; hostFastReq.clear(); becomeHost(false); }
       netUI();
       break;
@@ -164,8 +166,11 @@ export function becomeGuest() {
   net.ignore.clear();
 }
 // the host left (or we went offline): carry on running the world from where it was
+// the world clock a guest follows (time of day + shared sim clock). The sim clock offset is kept, never zeroed,
+// so leaving or taking over never makes the clock jump (fix Dec 14, 2026)
+export function resetWorldFollow() { net.tw = null; net.clockTarget = null; net.todHold = 0; }
 export function becomeHost(quiet) {
-  if (quiet) set_netClockOff(0);          // taking over mid-session: keep the shared clock running smoothly
+  resetWorldFollow();
   for (const t of traffic) {
     if (t.mode === "ai") { t.cruise = Math.max(9, t.speed || 12); t.waitT = 0; }
     t.sCorr = 0;

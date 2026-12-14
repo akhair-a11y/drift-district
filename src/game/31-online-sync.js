@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { ui } from "./ctx.js";
 import { camera, fastNow, hostFastReq, isGuest, net, netClockOff, online, remoteTargets, remoteVehs, set_guestFast, set_netClockOff } from "./00-scene.js";
-import { rainOn, set_envBakeT, set_rainOn, set_tod, set_todErr, tod } from "./03-time-weather.js";
+import { bumpTodEpoch, rainOn, set_envBakeT, set_rainOn, set_tod, tod, todEpoch, todRate } from "./03-time-weather.js";
 import { buildEmergency, buildFromTraffic, buildHeli, buildOwnCar, car, disposeVehicle, vehicles } from "./04-vehicles.js";
 import { gaitAdvance, poseGait } from "./gait.js";
 import { aimGunHand, gripPoint, protract, supportHand, oneHandAim } from "./gun-hold.js";
@@ -58,20 +58,25 @@ export function sendWorld(now) {
       r2(t.vel.x), r2(t.vel.z), r2(t.speed), t.brake ? 1 : 0, t.pi, t.pj, t.d, t.nd, t.seg, r2(t.s),
       Math.round(t.dmg || 0), t.wreck ? 1 : 0, t.col2 || 0, t.col3 || 0, r2(t.burnT || 0), (t.driverDead ? 1 : 0) | (t.riderGone ? 2 : 0)]);
   }
-  netSend({ t: "w", ck: r2(now), tod: Math.round(tod * 1000) / 1000, r: rainOn ? 1 : 0, f: fastNow() ? 1 : 0, fl: ui.cfgRef.current.timeFlow, tr });
+  netSend({ t: "w", ck: r2(now), tod: Math.round(tod * 1000) / 1000, r: rainOn ? 1 : 0, ff: fastNow() ? 1 : 0,   // (not "f": the server stamps f with the sender id)
+    fl: ui.cfgRef.current.timeFlow, rt: Math.round(todRate * 1e6) / 1e6, te: todEpoch, tr });
 }
 // ---- guest: apply the host's world
 export function applyWorld(m) {
   const myNow = performance.now() / 1000;
   net.worldRx = myNow; net.hostFlow = m.fl ?? 1;
+  // the host's clock is the only one: keep its latest sample; 03-time-weather.js follows it smoothly, never backwards
   const off = m.ck - simClockBase(myNow);
-  set_netClockOff(Math.abs(off - netClockOff) > 1.5 ? off : netClockOff + (off - netClockOff) * 0.2);
-  let d = m.tod - tod;
-  if (d > 12) d -= 24;
-  if (d < -12) d += 24;
-  if (Math.abs(d) > 0.3) { set_tod(m.tod); set_todErr(0); } else set_todErr(d);
+  if (net.clockTarget == null) { net.clockTarget = off; set_netClockOff(off); }   // just joined: take the host's clock once
+  else net.clockTarget += (off - net.clockTarget) * 0.2;                           // then followFrameClock() eases toward it
+  const ep = m.te ?? 0, rate = m.rt ?? (m.ff === 1 ? 0.75 : (m.fl ?? 1) / 40);
+  const mine = net.todHold > myNow && net.tw && ep === net.tw.ep;    // my own time change is on its way to the host
+  if (!mine) {
+    if (!net.tw || (ep !== net.tw.ep && !net.tw.adopt)) { set_tod(((m.tod % 24) + 24) % 24); net.todHold = 0; }   // first sample, or the host set the time on purpose
+    net.tw = { tod: m.tod, rate, rx: myNow, ep };
+  }
   if (!!m.r !== rainOn) set_rainOn(!!m.r);
-  set_guestFast(!!m.f);
+  set_guestFast(m.ff === 1);   // was m.f, which the server overwrites with the host's id: guests ran 30x fast
   const seen = new Set();
   for (const e of m.tr) {
     const [i, mode, ty, col, x, z, h, vx, vz, spd, br, pi, pj, dd, nd, seg, s, dmg, wr, c2, c3, burn, occ] = e;
@@ -114,6 +119,15 @@ export function applyWorld(m) {
   for (const t of traffic) if (!seen.has(t.idx) && !((net.ignore.get(t.idx) || 0) > myNow)) t.mode = "off";
 }
 export function simClockBase(myNow) { return clock.elapsedTime; }
+// guest: the shared sim clock (traffic lights, timers) eases toward the host's, running between half and double
+// speed, so it never runs backwards; only a big gap (host changed) jumps, and then only forward
+export function followFrameClock(dt) {
+  const tg = net.clockTarget;
+  if (tg == null || !isGuest()) return netClockOff;
+  const d = tg - netClockOff;
+  if (d > 3) return set_netClockOff(tg);
+  return set_netClockOff(netClockOff + THREE.MathUtils.clamp(d * 2 * dt, -0.5 * dt, dt));
+}
 // guest: move the host's traffic smoothly between snapshots
 export function guestTraffic(dt) {
   const myNow = performance.now() / 1000;
@@ -177,7 +191,7 @@ export function hostEvent(m) {
       break;
     }
     case "rain": set_rainOn(!!m.v); break;
-    case "tod": set_tod(((+m.v % 24) + 24) % 24); set_envBakeT(0); break;
+    case "tod": set_tod(((+m.v % 24) + 24) % 24); bumpTodEpoch(); set_envBakeT(0); break;
     case "fast": hostFastReq.set(m.f, !!m.v); break;
     default: break;
   }

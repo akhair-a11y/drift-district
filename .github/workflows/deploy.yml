@@ -50,6 +50,7 @@ jobs:
       - run: npm run check:roofs
       - run: npm run check:props
       - run: npm run check:flicker
+      - run: npm run check:nettime
       - run: npm run check:entry
       - run: npm run check:lock
       - run: npm run check:chain

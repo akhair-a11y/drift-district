@@ -1,7 +1,8 @@
 // per-frame start: pause, slow-mo, environment, your driving input, vehicle physics for every car
 import * as THREE from "three";
 import { ui } from "./ctx.js";
-import { netClockOff, online, rr } from "./00-scene.js";
+import { online, rr } from "./00-scene.js";
+import { followFrameClock } from "./31-online-sync.js";
 import { updateEnvironment } from "./03-time-weather.js";
 import { car, set_car, vehicles } from "./04-vehicles.js";
 import { session, spawnP, updateParts } from "./05-player.js";
@@ -25,7 +26,7 @@ export function stepDrive(dt, now) {
   if ((ui.menuOpenRef.current || mapOpen) && !online()) return null;   // paused in the settings menu / map (online the city keeps going)
   const realDt = dt;                                 // the shared clock never slows for local effects
   if (wheelOpen && !online()) dt *= 0.25;          // weapon wheel: slow motion while you pick (solo only)
-  now += netClockOff;                               // online guests share the host's clock (traffic lights match)
+  now += followFrameClock(realDt);                  // online guests share the host's clock (traffic lights match), eased, never backwards
   if (hitStop > 0) { set_hitStop(hitStop - (dt)); dt *= 0.2; }   // a beat of impact on a clean hit
   set_simNow(now);
   if (overlayT > 0) {                      // WASTED / BUSTED: slow-mo, then respawn
