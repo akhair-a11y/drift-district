@@ -140,6 +140,7 @@ export const ROADS = [
   { name: "SUNSET BENDS", cls: "ln", pts: ["L4", [-226, 112], [-262, 132], [-290, 168]], end: "bulb" },
   { name: "ORCHARD COURT", cls: "ln", pts: ["L7", [-80, 80], [-90, 102], [-116, 126]], end: "bulb" },   // leaves Lakeshore square on (R3e: off L5 it was a 143° hairpin)
   { name: "BAYVIEW TERRACE", cls: "ln", pts: ["M6", [6, 210], [-30, 236]], end: "bulb" },
+  { name: "BADGE LANE", cls: "ln", pts: ["D42", [258, -78], [292, -78]], end: "bulb" },   // R3f: Police HQ's own street, off Downtown's east edge
   // dirt tracks in Dry Creek
   { name: "", cls: "dirt", pts: ["C2", [-275, -392], [-290, -414], [-308, -428], [-330, -434], [-362, -430], "C1"] },   // leaves Ridge Road square on (R3e: off C0 it was a hairpin)
   { name: "", cls: "dirt", pts: ["W1", [-352, -10], [-320, -60], [-356, -120], "R9W"] },
@@ -168,7 +169,7 @@ export const SITES = [
   // Midtown: motor row, police, the auto mall
   { id: "garage", name: "AYAN AUTOS", x: -14, z: -108, w: 34, d: 34, face: "e", keep: "Ayan Autos (interior)" },
   { id: "racehq", name: "RACE HQ", x: -14, z: -30, w: 34, d: 34, face: "e", keep: "Race HQ (interior)" },
-  { id: "pd", name: "POLICE HQ", x: 260, z: -60, w: 34, d: 34, face: "w", keep: "Police HQ + helipads" },
+  { id: "pd", name: "POLICE HQ", x: 260, z: -48, w: 34, d: 34, face: "n", keep: "Police HQ + helipads" },   // R3f: its bays open north onto Badge Lane (facing west they stood 25 m from a road)
   { id: "automall", name: "AUTO MALL", x: 86, z: -204, w: 60, d: 30, face: "s", keep: "AUTO MALL" },
   { id: "gas", name: "GAS", x: -4, z: -190, w: 30, d: 24, face: "e", keep: "GAS" },
   { id: "respray", name: "RESPRAY", x: 280, z: -110, w: 34, d: 34, face: "w", keep: "RESPRAY" },
@@ -200,7 +201,7 @@ export const SITES = [
   { id: "observatory", name: "SUMMIT OBSERVATORY", x: -74, z: -404, w: 50, d: 30, face: "s", new: "hilltop observatory, lookout, heli landing" },
   // the docks
   { id: "freight", name: "FREIGHT YARD", x: 290, z: -360, w: 34, d: 34, face: "w", keep: "FREIGHT YARD" },
-  { id: "tankyard", name: "TANK YARD", x: 236, z: -376, w: 80, d: 70, face: "s", new: "tank battle ground (stage 25)" },
+  { id: "tankyard", name: "TANK YARD", x: 212, z: -374, w: 44, d: 44, face: "s", new: "tank battle ground (stage 25)" },   // R3f: west of the docks street (at x 236 the yard stood across it)
   { id: "warehouse", name: "OLD WAREHOUSE", x: 230, z: -270, w: 40, d: 28, face: "s", new: "abandoned warehouse (zombie survival, stage 23.1)" },
   { id: "slalom", name: "SLALOM YARD", x: 286, z: -296, w: 34, d: 34, face: "w", keep: "slalom yard" },
   { id: "containers", name: "CONTAINER YARD", x: 300, z: -238, w: 60, d: 30, face: "w", new: "container stacks and cranes on the quay" },

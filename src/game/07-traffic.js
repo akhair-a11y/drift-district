@@ -244,8 +244,12 @@ export function updateTrafficAI(t, dt, now) {
     blocked = true;
     if (isStatic) blockStatic = true;
   };
+  // (stage 27) a knot in a junction (cars mid-turn crawling or waiting on each other): the one stuck longest, past 8 s,
+  // goes on through the slow cars in the junction that have waited less, so the knot unties instead of standing for good
+  t.knotT = t.seg === 1 && t.speed < 1.5 ? (t.knotT || 0) + dt : 0;
+  const knot = t.knotT > 8;
   for (const o of traffic)
-    if (o !== t && o.mode !== "off") obs(o.pos.x, o.pos.z, 1.8, 3 + o.type.half + t.type.half, Math.sin(o.heading), Math.cos(o.heading), o.mode !== "ai");
+    if (o !== t && o.mode !== "off" && !(knot && o.seg === 1 && o.speed < 1.5 && (o.knotT || 0) < t.knotT)) obs(o.pos.x, o.pos.z, 1.8, 3 + o.type.half + t.type.half, Math.sin(o.heading), Math.cos(o.heading), o.mode !== "ai");
   for (const v of vehicles) obs(v.pos.x, v.pos.z, v.halfW + 0.95, 4 + t.type.half, Math.sin(v.heading), Math.cos(v.heading), v.vel.length() < 0.5);
   if (session.mode === "foot") obs(player.pos.x, player.pos.z, 1.5, 2.2 + t.type.half);
   for (const p of peds) if (p.seat === 0) obs(p.pos.x, p.pos.z, 1.5, 2.2 + t.type.half, undefined, undefined, p.state === "down");

@@ -10,6 +10,7 @@
 import * as THREE from "three";
 import { scene } from "./00-scene.js";
 import { N, WALL, bcen } from "./01-city-layout.js";
+import { NEWMAP } from "./map-mode.js";
 import { car } from "./04-vehicles.js";
 import { player, session } from "./05-player.js";
 import { flash } from "./14-law-loop.js";
@@ -34,14 +35,22 @@ const CRATE_COL = { rifle: 0x3d6ea8, shotgun: 0x3d6ea8, sniper: 0x6a3da8, health
 // the round's random numbers (the same on every screen: seeded)
 function rng(seed) { let x = (seed >>> 0) || 1; return () => { x ^= x << 13; x >>>= 0; x ^= x >> 17; x ^= x << 5; x >>>= 0; return x / 4294967296; }; }
 // the circle plan for a round: [{ t0 hold start, t1 shrink start, t2 shrink end, x0, z0, r0, x1, z1, r1, dps }]
+// Downtown, Midtown and Neon Mile (world-plan.js districts)
+const NEW_CENTRES = [[132, -78], [-10, -70], [110, 120]];
 export function zonePlan(seed) {
   const R = rng(seed * 7919 + 13);
   const mid = Math.floor(N / 2), cand = [];
   for (let i = mid - 3; i <= mid + 2; i++) for (let j = mid - 3; j <= mid + 2; j++) if (plainBlock(i, j)) cand.push([i, j]);
-  const [bi, bj] = cand.length ? cand[Math.floor(R() * cand.length)] : [mid, mid];
-  let x = bcen(bi), z = bcen(bj), r = BR.r0, t = 0;
-  const lim = WALL - 20;
-  x = Math.max(-lim + r * 0.5, Math.min(lim - r * 0.5, x)); z = Math.max(-lim + r * 0.5, Math.min(lim - r * 0.5, z));
+  let x, z, r = BR.r0, t = 0;
+  if (NEWMAP) {   // the redeveloped map (stage 27): the middle of a built-up district, on dry ground
+    const [cx, cz] = NEW_CENTRES[Math.floor(R() * NEW_CENTRES.length)];
+    x = cx; z = cz;
+  } else {
+    const [bi, bj] = cand.length ? cand[Math.floor(R() * cand.length)] : [mid, mid];
+    x = bcen(bi); z = bcen(bj);
+    const lim = WALL - 20;
+    x = Math.max(-lim + r * 0.5, Math.min(lim - r * 0.5, x)); z = Math.max(-lim + r * 0.5, Math.min(lim - r * 0.5, z));
+  }
   const plan = [];
   for (const [hold, shrink, r1, dps] of BR.steps) {
     const a = R() * Math.PI * 2, d = R() * Math.max(0, r - r1) * 0.8;
