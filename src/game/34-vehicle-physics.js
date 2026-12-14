@@ -1,7 +1,7 @@
 // helicopter flight + car physics (simVehicle)
 import * as THREE from "three";
 import { rr } from "./00-scene.js";
-import { HALF, WALL, _cnx, _cnz, circlePush, nearColliders } from "./01-city-layout.js";
+import { HALF, _cnx, _cnz, circlePush, nearColliders } from "./01-city-layout.js";
 import { groundHeightAt, landHeightAt } from "./02-city-build.js";
 import { groundTilt } from "./ground-tilt.js";
 import { wet } from "./03-time-weather.js";
@@ -237,14 +237,7 @@ export function simVehicle(v, dt, inp) {
   /* --- boundary + colliders (three circles along the body) --- */
   if (v.racing) raceBarrier(v);
   else {
-  if (Math.abs(v.pos.x) > WALL) {
-    v.pos.x = THREE.MathUtils.clamp(v.pos.x, -WALL, WALL);
-    v.vel.x *= -0.35; v.vel.z *= 0.8;
-  }
-  if (Math.abs(v.pos.z) > WALL) {
-    v.pos.z = THREE.MathUtils.clamp(v.pos.z, -WALL, WALL);
-    v.vel.z *= -0.35; v.vel.x *= 0.8;
-  }
+  edgeBarrier(v);   // the red and grey barrier at the map edge (beyond the outer road's lanes)
   const R = v.halfW + 0.2, off = Math.max(0, v.halfL - R);
   for (const o of off > 0.05 ? [0, off, -off] : [0]) {
     _cp.set(v.pos.x + fwd.x * o, 0, v.pos.z + fwd.z * o);
@@ -370,4 +363,38 @@ export function init() {
   _cp = new THREE.Vector3();
   G = 22;
   playerInp = { f: false, b: false, hb: false, steer: 0 };
+}
+
+/* The map-edge barrier for cars and bikes. It sits where it is drawn (02-city-build.js,
+   inner face at HALF - 0.95), so the whole outer road stays drivable. The body's real
+   extent along each axis is used, and only the speed INTO the barrier bounces back:
+   speed along it is trimmed once per hit, so scraping along the edge never stops a car
+   (the old clamp at WALL sat on the outer lane and cut 20% of the speed every frame). */
+export const EDGE_IN = 0.95;
+export function edgeBarrier(v) {
+  const face = HALF - EDGE_IN;
+  const ax = Math.abs(fwd.x) * v.halfL + Math.abs(fwd.z) * v.halfW;   // body half-size along x
+  const az = Math.abs(fwd.z) * v.halfL + Math.abs(fwd.x) * v.halfW;   // ... along z
+  const lx = face - ax, lz = face - az;
+  const was = v._edge > 0;   // touched the barrier in the last few frames: still the same scrape
+  if (v._edge > 0) v._edge--;
+  if (Math.abs(v.pos.x) > lx) v.vel.z *= edgeHit(v, "x", lx, was);
+  if (Math.abs(v.pos.z) > lz) v.vel.x *= edgeHit(v, "z", lz, was);
+}
+// keep the body at the barrier; bounce the speed going into it; return the factor for the speed along it:
+// a real knock on first touch, then only a light rub while the car keeps leaning on the barrier
+function edgeHit(v, k, lim, was) {
+  const s = Math.sign(v.pos[k]), out = v.vel[k] * s;
+  v.pos[k] = s * lim;
+  v._edge = 8;
+  if (out <= 0) return 1;
+  v.vel[k] = -s * out * 0.3;
+  // a glancing hit turns the nose along the barrier, like a real car sliding down a wall
+  const f = (k === "x" ? fwd.x : fwd.z) * s, into = Math.asin(Math.min(1, f));
+  if (into > 0 && into < 0.8) {
+    const par = k === "x" ? (fwd.z >= 0 ? 0 : Math.PI) : (fwd.x >= 0 ? Math.PI / 2 : -Math.PI / 2);
+    let d = par - v.heading; d = Math.atan2(Math.sin(d), Math.cos(d));
+    v.heading += d * (was ? 0.12 : 0.35);
+  }
+  return was ? 1 - Math.min(0.02, out * 0.002) : 1 - Math.min(0.3, out * 0.03);
 }
