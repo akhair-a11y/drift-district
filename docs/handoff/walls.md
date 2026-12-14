@@ -37,3 +37,13 @@ Abdallah: "sometimes u go through a wall and its like a glitch, either with a ve
 ## Known, not fixed
 - A helicopter coming down into a gap narrower than itself (between a low wall and a box) ends up overlapping one of
   them: its one 2.4 m circle can't fit. Rare; it isn't going through anything.
+
+## Officers stuck behind walls (found while landing this, Dec 14)
+`check:cops` started failing on this branch: the corner circles park police cars a metre differently, and with the
+default seed every officer ended up pressed against the wall of a walled lot with no clear shot for 75 s (main fails
+the same way with HEADLESS_SEED=9). Cause in `copShoot` (19-melee-npc.js): the sidestep "peek" spots could be on the
+far side of the wall (the officer walked into the wall forever), and when none was clear they never went round.
+Fix: a peek spot must be walkable in a straight line (`canWalkTo`), and if no sidestep clears the shot, the officer
+heads to a spot on a ring round you at a firing distance (20-32 m), a little further round each try (`FLANK`).
+check:cops passes on seeds 1-3, 9, 11-14 (main failed seed 9). Police/stage 20 owners: this is a small step, not the
+living-world AI; replace it freely there.

@@ -434,7 +434,20 @@ export function copShoot(p, d, dt, rt) {
           _lofD.set(tgt.x - _lofO.x, tgt.y + aimY() - _lofO.y, tgt.z - _lofO.z);
           const L2 = _lofD.length(); _lofD.divideScalar(L2 || 1);
           const h2 = rayHit(_lofO, _lofD, L2, p, null);
-          if (!(h2.kind === "wall" && h2.t < L2 - 1)) { p.peek = { x, z }; break; }
+          if (!(h2.kind === "wall" && h2.t < L2 - 1) && canWalkTo(p, x, z)) { p.peek = { x, z }; break; }
+        }
+        // QA (Dec 14): none of those clear it (a long wall or a walled lot between you): head round it to a spot on a
+        // ring around you at a firing distance, a little further round each time, so they don't stay pinned to the wall
+        if (!p.peek) {
+          const r = THREE.MathUtils.clamp(d, 20, 32), b0 = Math.atan2(p.pos.x - tgt.x, p.pos.z - tgt.z);
+          for (const a of FLANK) {
+            const x = tgt.x + Math.sin(b0 + a) * r, z = tgt.z + Math.cos(b0 + a) * r;
+            _lofO.set(x, p.pos.y + 1.4, z);
+            _lofD.set(tgt.x - x, tgt.y + aimY() - _lofO.y, tgt.z - z);
+            const L2 = _lofD.length(); _lofD.divideScalar(L2 || 1);
+            const h2 = rayHit(_lofO, _lofD, L2, p, null);
+            if (!(h2.kind === "wall" && h2.t < L2 - 1)) { p.peek = { x, z }; p.peekT = 4; break; }
+          }
         }
       }
       return;
@@ -451,6 +464,17 @@ export function copShoot(p, d, dt, rt) {
 const _lofO = new THREE.Vector3(), _lofD = new THREE.Vector3();
 // side offset, forward offset (m) to try when an officer's shot is blocked
 const PEEK = [[3, 0], [-3, 0], [5, 0], [-5, 0], [3, -2], [-3, -2], [8, 0], [-8, 0]];
+// QA (Dec 14): a peek spot on the far side of a wall can't be walked to (officers stood pressed to a lot wall for good)
+function canWalkTo(p, x, z) {
+  _lofO.set(p.pos.x, p.pos.y + 0.6, p.pos.z);
+  _lofD.set(x - p.pos.x, 0, z - p.pos.z);
+  const L = _lofD.length(); if (L < 0.01) return true;
+  _lofD.divideScalar(L);
+  const h = rayHit(_lofO, _lofD, L, p, null);
+  return !(h.kind === "wall" && h.t < L - 0.2);
+}
+// angles (radians) round you to try when the officer has to go round a wall to get a shot
+const FLANK = [0.45, -0.45, 0.9, -0.9, 1.35, -1.35, 1.8, -1.8, 2.3, -2.3];
 export function init() {
   // ---- stage 14.2: heavy punch (RMB + LMB out of the guard), front kick and roundhouse (F / middle button).
   // Arms stay in the guard for kicks (online friends see the guard); `leg` is the kicking leg [thigh x, thigh z, knee] at wind-up and impact.
