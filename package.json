@@ -45,7 +45,7 @@
     "check:wrestleai": "node scripts/check-wrestle-ai.mjs",
     "check:walls": "node scripts/check-walls.mjs",
     "check:roofdrop": "node scripts/check-roofdrop.mjs",
-    "check:peercar": "node scripts/check-peercar.mjs && DD_NEWMAP=1 node scripts/check-peercar.mjs",
+    "check:peercar": "node scripts/check-peercar.mjs && DD_NEWMAP=0 node scripts/check-peercar.mjs",
     "check:solid": "node scripts/check-solid.mjs",
     "check:wrnet": "node scripts/check-wrestle-net.mjs",
     "check:city": "node scripts/check-city.mjs",
