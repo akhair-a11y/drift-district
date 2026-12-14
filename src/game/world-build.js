@@ -6,12 +6,12 @@
 // data and per-lot seeds, so every player gets the same city.
 import * as THREE from "three";
 import { scene } from "./00-scene.js";
-import { addCollider, addTree, buildings, lastCollider } from "./01-city-layout.js";
+import { addCollider, addTree, asphalt as oldAsphalt, buildings, lastCollider } from "./01-city-layout.js";
 import * as D from "./city-designs.js";
 import { seedCityRng } from "./city-districts.js";
 import { box, frameAt, kitLift, noFrame, setChunkAt } from "./city-kit.js";
 import { groundDecal } from "./ground-order.js";
-import { NET } from "./road-net.js";
+import { NET, lanePoint } from "./road-net.js";
 import { hash2, inPoly } from "./world-layout.js";
 import { WORLD } from "./world-net.js";
 import { placeSite } from "./world-sites.js";
@@ -134,7 +134,7 @@ function roadMeshes() {
       const [tx0, tz0] = tang(k - 1), [tx1, tz1] = tang(k);
       const p0 = P[k - 1], p1 = P[k], y0 = Y[k - 1], y1 = Y[k], h = e.w / 2;
       const L = (p, t, o, y) => [p[0] - t[1] * o, y, p[1] + t[0] * o];   // o metres to the left of travel... (sign only picks a side)
-      quad(asphalt, L(p0, [tx0, tz0], -h, y0 + 0.04), L(p0, [tx0, tz0], h, y0 + 0.04), L(p1, [tx1, tz1], h, y1 + 0.04), L(p1, [tx1, tz1], -h, y1 + 0.04));
+      quad(asphalt, L(p0, [tx0, tz0], -h, y0 + 0.012), L(p0, [tx0, tz0], h, y0 + 0.012), L(p1, [tx1, tz1], h, y1 + 0.012), L(p1, [tx1, tz1], -h, y1 + 0.012));
       const s0 = e.cum[k - 1], s1 = e.cum[k];
       if (e.walk > 0 && s0 > ca && s1 < e.len - cb) for (const sd of [-1, 1]) {
         const a = h, b = h + e.walk;
@@ -150,7 +150,7 @@ function roadMeshes() {
   for (const n of NET.nodes) {
     if (n.arms.length < 3) continue;
     const r = Math.max(...n.arms.map((m) => NET.edges[m.e].w)) / 2 + 1.5;
-    disc(asphalt, n.x, (n.y || 0) + 0.045, n.z, r);
+    disc(asphalt, n.x, (n.y || 0) + 0.015, n.z, r);
   }
   // roundabout islands: grass with a kerb, and a low wall so cars go round
   const islands = [];
@@ -163,7 +163,10 @@ function roadMeshes() {
     }
     for (let a = 0; a < 3; a++) addTree(n.island.x + Math.cos(a * 2.1) * 2.5, n.island.z + Math.sin(a * 2.1) * 2.5, 0.9, (n.y || 0) + 0.25);
   }
-  mesh(asphalt, groundDecal(new THREE.MeshStandardMaterial({ color: 0x3b3e48, roughness: 0.95 }), 0.04), "asphalt");
+  // draw order (ground-order.js): hills 0 < asphalt 2 < kit ground 4+bias < sidewalks and paint 6+bias;
+  // the asphalt shares the old road material, so rain makes it wet the same way (03-time-weather.js)
+  const am = oldAsphalt.material; am.polygonOffset = true; am.polygonOffsetFactor = -1; am.polygonOffsetUnits = -2;   // ahead of the hills (units 0)
+  mesh(asphalt, am, "asphalt");
   mesh(walk, groundDecal(new THREE.MeshStandardMaterial({ color: 0x8e8c88, roughness: 0.95 }), 0.07), "sidewalk");
   mesh(paint, groundDecal(new THREE.MeshBasicMaterial({ color: 0xe9e2cf, transparent: true, opacity: 0.8 }), 0.06), "road paint");
   mesh(yellow, groundDecal(new THREE.MeshBasicMaterial({ color: 0xe0b04a, transparent: true, opacity: 0.85 }), 0.06), "road paint");
@@ -264,6 +267,32 @@ export function worldLamps() {
       const p = e.pts[Math.max(0, i)], q = e.pts[Math.max(1, i + 1)], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, tx = (q[0] - p[0]) / l, tz = (q[1] - p[1]) / l;
       const sd = k % 2 ? 1 : -1, o = e.w / 2 + e.walk - 0.7;
       out.push([p[0] - tz * o * sd, p[1] + tx * o * sd, (e.ys ? e.ys[Math.max(0, i)] : 0)]);
+    }
+  }
+  return out;
+}
+
+// ---- curbside parked cars (24-parked.js): parallel against the curb of streets and avenues, along the straight
+// stretches that run with the map's axes (a spot's collider is a box), clear of junctions, the start and anything built ----
+export function worldCurbSpots(nearCollider, SPAWN_X = 1e9, SPAWN_Z = 1e9) {
+  const out = [], lp = { x: 0, z: 0, h: 0 };
+  for (const e of NET.edges) {
+    if (!(e.cls === "st" || e.cls === "av") || e.oneway || e.loop || e.tunnel || e.len < 40) continue;
+    const lat = e.w / 2 - 1.1;
+    for (const dir of [1, -1]) {
+      for (let s = 14, k = 0; s < e.len - 14; s += 11, k++) {
+        if (hash2(e.id * 7 + (dir > 0 ? 1 : 2), k, 5) > 0.42) continue;
+        lanePoint(e, dir, s, lat, lp);
+        const h = lp.h, a = ((h % (Math.PI / 2)) + Math.PI / 2) % (Math.PI / 2);
+        if (a > 0.12 && a < Math.PI / 2 - 0.12) continue;   // not with the axes
+        const along = Math.abs(Math.sin(h)) > 0.7;   // runs east-west
+        const hx = along ? 2.15 : 0.95, hz = along ? 0.95 : 2.15;
+        if (Math.hypot(lp.x - SPAWN_X, lp.z - SPAWN_Z) < 30) continue;   // keep the start's curb free
+        if (nearCollider(lp.x - hx - 0.4, lp.x + hx + 0.4, lp.z - hz - 0.4, lp.z + hz + 0.4)) continue;
+        if (out.some((o) => Math.abs(o.x - lp.x) < 5.5 && Math.abs(o.z - lp.z) < 5.5)) continue;
+        const i = Math.min(e.pts.length - 1, Math.max(0, e.cum.findIndex((c) => c >= (dir > 0 ? s : e.len - s))));
+        out.push({ x: lp.x, z: lp.z, y: e.ys ? e.ys[i] : 0, heading: h, hx, hz });
+      }
     }
   }
   return out;

@@ -17,6 +17,8 @@ const fail = (msg) => { bad++; console.log("FAIL " + msg); };
 const P = (x, y, z) => new THREE.Vector3(x, y, z);
 
 const v = V.buildHeli(0x2c8a5a);
+const { NEWMAP } = await import("../src/game/map-mode.js");
+if (NEWMAP) { const pd = V.HELIPADS[0]; v.pos.set(pd.x, pd.y || 0, pd.z); }   // stage 27 new map: the middle of the map is built up, so fly from the main pad
 /* 1. closed shell */
 const ins = [P(0.3, 1.4, 0.5), P(-0.4, 1.5, -0.9), P(0, 1.1, 2.7), P(0.6, 0.8, 1.5), P(0.42, 1.95, 0.83)];
 const outs = [P(0.3, 2.35, 1.5), P(1.15, 1.4, 0.5), P(0, 1.1, 3.0), P(0, 0.4, 0), P(-1.1, 1.0, -0.6), P(0, 1.6, -2.6).setX(0.5)];

@@ -9,6 +9,8 @@
 import * as THREE from "three";
 import { circlePush, nearColliders } from "./01-city-layout.js";
 import { landHeightAt } from "./02-city-build.js";
+import { NEWMAP } from "./map-mode.js";
+import { terrainAt } from "./terrain.js";
 import { colorMerge, vehicles } from "./04-vehicles.js";
 import { player, session } from "./05-player.js";
 import { camState } from "./06-skids-input.js";
@@ -49,7 +51,7 @@ export function dropPropsFrom(n) {
 }
 // register one (world position, world yaw); col: plate colour for signs, body colour for news boxes
 export function addProp(kind, x, z, yaw, col) {
-  const p = { kind, K: KINDS[kind], bx: x, bz: z, byaw: yaw, col, x, y: 0, z, yaw, tilt: 0, tiltT: 0, tiltV: 0, tiltDir: 0,
+  const p = { kind, K: KINDS[kind], bx: x, bz: z, by: 0, byaw: yaw, col, x, y: 0, z, yaw, tilt: 0, tiltT: 0, tiltV: 0, tiltDir: 0,
     vx: 0, vy: 0, vz: 0, spin: 0, state: 0, still: 0, cool: 0, mesh: null, i: 0, cell: 0 };
   PROPS.push(p);
   bucket(p);
@@ -89,6 +91,8 @@ function shapes() {
 // build the instanced meshes once the city has registered its objects (02-city-build.js, after the city meshes)
 export function buildProps(scene) {
   const S = shapes();
+  // stage 27 new map: the ground under each one (hills, pads, plinths); the old map's city is flat at 0
+  if (NEWMAP) for (const p of PROPS) { p.by = landHeightAt(p.bx, p.bz, terrainAt(p.bx, p.bz) + 0.6); if (!p.state) p.y = p.by; }
   const groups = {};
   for (const p of PROPS) {
     const g = p.kind === "sign" ? "sign" + (p.col ?? 0xf2f2f2) : p.kind;
@@ -148,14 +152,14 @@ export function knockProp(p, vx, vz, hx, hz, onFoot = false) {
   return true;
 }
 function stopProp(p) {
-  p.vx = p.vy = p.vz = p.spin = 0;
+  p.vx = p.vy = p.vz = p.spin = 0; p.cool = 0;
   if (p.tiltT > 0) { p.tilt = p.tiltT; p.tiltV = 0; }
   p.state = 2; p.still = 0;
   bucket(p); place(p);
 }
 function home(p) {
-  p.x = p.bx; p.z = p.bz; p.y = 0; p.yaw = p.byaw; p.tilt = p.tiltT = p.tiltV = 0; p.tiltDir = 0;
-  p.vx = p.vy = p.vz = p.spin = 0; p.state = 0; p.still = 0;
+  p.x = p.bx; p.z = p.bz; p.y = p.by; p.yaw = p.byaw; p.tilt = p.tiltT = p.tiltV = 0; p.tiltDir = 0;
+  p.vx = p.vy = p.vz = p.spin = 0; p.state = 0; p.still = 0; p.cool = 0;   // (a cone the cap stopped early can be hit again)
   bucket(p); place(p);
   propStats.resets++;
 }
@@ -235,4 +239,4 @@ export function setPropGone(p, gone) {
   p.gone = gone;
   if (gone) { p.state = 0; place(p); } else home(p);
 }
-export function moveProp(p, x, z) { p.bx = p.x = x; p.bz = p.z = z; p.y = 0; bucket(p); place(p); }
+export function moveProp(p, x, z) { p.bx = p.x = x; p.bz = p.z = z; p.y = p.by = NEWMAP ? landHeightAt(x, z, terrainAt(x, z) + 0.6) : 0; bucket(p); place(p); }

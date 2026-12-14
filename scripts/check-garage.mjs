@@ -21,7 +21,9 @@ const fail = (msg) => { bad++; if (bad < 30) console.log("FAIL " + msg); };
 let t = 0;
 const step = () => { t += 1 / 60; S.step(1 / 60, t); };
 const calm = () => { const W = m["11"].law; W.stars = 0; W.heat = 0; W.reports.length = 0; C18.pl.hp = 100; };
-const cx = L.bcen(5), cz = L.bcen(8), W = (x, z) => [cx + x, cz + z];
+const { landmarkAt } = await import("../src/game/world-sites.js");
+const GL = landmarkAt("5,8"), cx = GL.x, cz = GL.z, W =   // the garage block (stage 27: wherever the new map put it)
+  (x, z) => [cx + x, cz + z];
 const keys = I.keys, cam = I.camState;
 for (let k = 0; k < 30; k++) step();
 const car = V.ownCar; V.set_car(car); P.session.mode = "drive";

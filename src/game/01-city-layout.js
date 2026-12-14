@@ -266,10 +266,10 @@ export function init() {
     new THREE.MeshStandardMaterial({ color: 0x3b3e50, roughness: 1 })
   );
   asphalt.position.y = 0.005;
-  if (NEWMAP) { asphalt.visible = false; ground.visible = false; }   // the new city draws its own ground (world-build.js)
   asphalt.userData.groundLayer = "asphalt";
   asphalt.receiveShadow = true;
-  scene.add(asphalt);
+  if (NEWMAP) scene.remove(ground);   // the new city draws its own ground and roads (world-build.js uses this material)
+  else scene.add(asphalt);
   // distant mountain silhouettes (follow the camera so they read as horizon)
   mountains = new THREE.Group();
   {

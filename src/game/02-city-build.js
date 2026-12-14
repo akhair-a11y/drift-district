@@ -126,7 +126,7 @@ export function init() {
     ring.position.set(cx, 0.04, cz);
     scene.add(ring);
   };
-  kitInit(HALF);
+  kitInit(NEWMAP ? 460 : HALF);   // chunk the whole island on the new map
   resetCityRng();
   // the blocks to fill: the 14 x 14 grid, or in the new city (world-build.js) Downtown's blocks and the sites that
   // reuse a block design (landmarks, the spire, donut plaza, slalom yard, stunt park), each with its own seed

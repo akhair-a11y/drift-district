@@ -18,6 +18,10 @@ import { MM_PX, MM_SIZE } from "../src/ui/hudTheme.js";
 let t = 0, fails = 0;
 performance.now = () => 1e6 + t * 1000;
 const m = await bootGame();
+{   // stage 27 new map: drive from a long straight street (the start's road ends at a crossing after 115 m)
+  const { NEWMAP } = await import("../src/game/map-mode.js");
+  if (NEWMAP) { const S = (await import("./test-spots.mjs")).straightLane(250), c = m["04"].ownCar; c.pos.set(S.x, S.y, S.z); c.heading = S.h; c.group.position.copy(c.pos); }
+}
 globalThis.AudioContext = FakeCtx;
 const LST = [];   // the key listeners the audio code registers (sound starts on the first key press)
 globalThis.addEventListener = (ev, fn) => LST.push([ev, fn]);

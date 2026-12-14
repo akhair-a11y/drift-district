@@ -7,7 +7,7 @@
 // the blast (and chain) like any other car. Online: a spot someone drives off from stays empty in every game (the
 // host keeps the list and sends it with the world, 31-online-sync.js).
 import * as THREE from "three";
-import { pCab, pMesh, props } from "./02-city-build.js";
+import { carCols, pCab, pMesh, props } from "./02-city-build.js";
 import { buildFromTraffic, car, carModelMode, disposeVehicle, lampGlowMat, vehicles } from "./04-vehicles.js";
 import { session } from "./05-player.js";
 import { TTYPES, focusPos, tGlassMatV, tPaintMat, tTrimMat, tWheel } from "./07-traffic.js";
@@ -16,6 +16,10 @@ import { netEvent } from "./23-online.js";
 import { onTrackPos } from "./27-race-track.js";
 import { MODEL_OF, MODELS, lodParts } from "./car-model.js";
 import { PARK_SPOTS, addParkSpot, parkHooks } from "./parking-spots.js";
+import { NEWMAP } from "./map-mode.js";
+import { worldCurbSpots } from "./world-build.js";
+import { addCollider, lastCollider, nearColliders } from "./01-city-layout.js";
+import { SPAWN } from "./06-skids-input.js";
 
 export const LIVE = { max: 8, always: 30, radius: 80, dropAt: 130, perTick: 2, wakeMax: 16, far: 360, farMax: 120, classicNear: 16 };   // (CLASSIC: the nearest 16 far ones in the old shape, the rest light)
 export const parkStats = { live: 0, far: 0, built: 0, woke: 0 };
@@ -201,6 +205,15 @@ export function init() {
   PARK_TYPES = ["sedan", "sedan", "suv", "taxi", "super", "van", "sedan", "suv"].map((n) => TTYPES.find((t) => t.name === n));
   _zeroM = new THREE.Matrix4().makeScale(0, 0, 0), _pm = new THREE.Matrix4();
   // the curbside cars of 02-city-build.js join the lot cars (city-designs.js lotCar) in the one list; their boxes go
+  if (NEWMAP && !PARK_SPOTS.some((o) => o.kind === "curb")) {
+    // stage 27 new map: curb spots along the streets and avenues of the road network (world-build.js)
+    const hit = (x0, x1, z0, z1) => nearColliders((x0 + x1) / 2, (z0 + z1) / 2, 6).some((c) => c.x0 < x1 && c.x1 > x0 && c.z0 < z1 && c.z1 > z0 && (c.y0 || 0) < 3);
+    worldCurbSpots(hit, SPAWN ? SPAWN.x : 1e9, SPAWN ? SPAWN.z : 1e9).forEach((s, i) => {
+      addCollider(s.x - s.hx, s.x + s.hx, s.z - s.hz, s.z + s.hz, s.y + 1.5, s.y);
+      addParkSpot({ x: s.x, z: s.z, y: s.y, heading: s.heading, col: carCols[(i * 5) % carCols.length], kind: "curb", c: lastCollider,
+        ty: PARK_TYPES[(i * 7) % PARK_TYPES.length] });
+    });
+  }
   if (!PARK_SPOTS.some((o) => o.kind === "curb")) {
     for (const o of props) {
       if (o.bar || o.gone || o.ci == null) continue;   // gone: on a road a stage 27 section dropped

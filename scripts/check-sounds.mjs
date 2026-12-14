@@ -16,6 +16,11 @@ import { REC, FakeCtx } from "./fake-audio.mjs";
 let t = 0, fails = 0;
 performance.now = () => 1e6 + t * 1000;
 const m = await bootGame();
+let NEWMAP0 = false;
+{   // stage 27 new map: drive from a long straight street (the start's road ends at a crossing after 115 m)
+  const { NEWMAP } = await import("../src/game/map-mode.js"); NEWMAP0 = NEWMAP;
+  if (NEWMAP) { const S = (await import("./test-spots.mjs")).straightLane(250), c = m["04"].ownCar; c.pos.set(S.x, S.y, S.z); c.heading = S.h; c.group.position.copy(c.pos); }
+}
 globalThis.AudioContext = FakeCtx;
 // keep the key listeners the audio code registers so we can press keys
 const LST = [];
@@ -66,7 +71,9 @@ guard("horn", () => {
   key("keyup", "KeyH");
   // a bus has a deep horn
   const bus = V.buildFromTraffic(T.TTYPES.find((x) => x.name === "bus") || T.TTYPES[T.TTYPES.length - 1], 0xdddddd);
-  bus.pos.copy(car.pos); bus.pos.x += 12; bus.group.position.copy(bus.pos);
+  bus.pos.copy(car.pos); bus.pos.x += 12;
+  if (NEWMAP0) { bus.pos.copy(car.pos); bus.pos.x += Math.sin(car.heading) * 25; bus.pos.z += Math.cos(car.heading) * 25; bus.heading = car.heading; }   // new map: up the same street
+  bus.group.position.copy(bus.pos);
   if (V.vehicles.indexOf(bus) < 0) V.vehicles.push(bus);
   P.session.mode = "drive"; V.set_car(bus); run(0.3);
   key("keydown", "KeyH"); run(0.3);

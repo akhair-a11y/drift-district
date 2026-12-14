@@ -97,11 +97,14 @@ function pegboardMat() {
    AYAN AUTOS: a performance tuning lab. Graphite walls, hex LED ceiling, a turntable bay,
    a diagnostics video wall, tool cabinets, a tyre rack, rims and paint samples, a reception counter.
    ========================================================================================= */
-export function buildAyanInterior(scene, addCollider, o) {
+export function buildAyanInterior(scene, addCollider0, o0) {
+  // stage 27: laid out where the garage stood on the old map (x0 -29, z0 -125), then moved to where it stands now
+  const MX = o0.x0 + 29, MZ = o0.z0 + 125, o = { ...o0, x0: o0.x0 - MX, x1: o0.x1 - MX, z0: o0.z0 - MZ, z1: o0.z1 - MZ, rx: o0.rx - MX, rz: o0.rz - MZ };
+  const addCollider = (a, b, c, d, ...r) => addCollider0(a + MX, b + MX, c + MZ, d + MZ, ...r);
   const { x0, x1, z0, z1, H, t, rx, rz, paints = [] } = o;
   const ix0 = x0 + t, iz0 = z0 + t, iz1 = z1 - t, ix1 = x1;      // inner faces (open to the east)
   const fd = iz1 - iz0, fw = ix1 - ix0, zc = (iz0 + iz1) / 2;
-  const room = makeRoom("ayan", { x0: ix0, x1: ix1, z0: iz0, z1: iz1, H });
+  const room = makeRoom("ayan", { x0: ix0, x1: ix1, z0: iz0, z1: iz1, H }, MX || MZ ? { dx: MX, dz: MZ } : null);
   const TEAL = 0x2ee6d0, PINK = 0xff3fd2;
   const teal = glow(TEAL, 2.4), pink = glow(PINK, 2.2), warm = glow(0xfff1dc, 2.0);
   const lamps = [];
@@ -364,11 +367,14 @@ export function buildAyanInterior(scene, addCollider, o) {
    ========================================================================================= */
 // one parking spot cars come back to after a race (28-race-flow.js raceReturn)
 const raceSpot = (x0, s) => [x0 + 7 + 6.5 * (s % 3), -121 + (6 * Math.floor(s / 3)) % 18];
-export function buildRaceInterior(scene, addCollider, o) {
+export function buildRaceInterior(scene, addCollider0, o0) {
+  // stage 27: laid out where Race HQ stood on the old map (x0 9, z0 -126), then moved to where it stands now
+  const MX = o0.x0 - 9, MZ = o0.z0 + 126, o = { ...o0, x0: o0.x0 - MX, x1: o0.x1 - MX, z0: o0.z0 - MZ, z1: o0.z1 - MZ, rx: o0.rx - MX, rz: o0.rz - MZ };
+  const addCollider = (a, b, c, d, ...r) => addCollider0(a + MX, b + MX, c + MZ, d + MZ, ...r);
   const { x0, x1, z0, z1, H, t, rx, rz, rr, laps = 3, sectors = 8 } = o;
   const ix0 = x0, ix1 = x1 - t, iz0 = z0 + t, iz1 = z1 - t;      // open to the west (door at x0)
   const fw = ix1 - ix0, fd = iz1 - iz0, xc = (ix0 + ix1) / 2, zc = (iz0 + iz1) / 2;
-  const room = makeRoom("race", { x0: ix0, x1: ix1, z0: iz0, z1: iz1, H });
+  const room = makeRoom("race", { x0: ix0, x1: ix1, z0: iz0, z1: iz1, H }, MX || MZ ? { dx: MX, dz: MZ } : null);
   const RED = 0xff2a3a, AMBER = 0xffc23a;
   const red = glow(RED, 2.4), amber = glow(AMBER, 2.2), warm = glow(0xfff1dc, 2.0), white = glow(0xf2f6ff, 2.2);
   const lamps = [];

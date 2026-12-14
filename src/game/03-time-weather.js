@@ -5,6 +5,7 @@ import { ACT_FOG } from "./act-fog.js";
 import { SUN_DIR, camera, fastNow, gfxFlags, hemi, isGuest, net, online, rebakeEnv, renderer, rr, scene, skyMat, sun } from "./00-scene.js";
 import { _wm, asphalt, mountains, sideMat } from "./01-city-layout.js";
 import { beacon, headMesh, lampPts, wMat } from "./02-city-build.js";
+import { NEWMAP } from "./map-mode.js";
 import { cityLights } from "./city-kit.js";
 import { car, coneMat, headLampMat, headRig } from "./04-vehicles.js";
 import { session, spawnP } from "./05-player.js";
@@ -239,10 +240,11 @@ export function init() {
   poolMat = new THREE.MeshBasicMaterial({
     map: poolTex, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false,
   });
-  groundDecal(poolMat, 0.045);   // lies 0.045 m up: drawn above the ground layers under it (no flicker)
+  const PY = NEWMAP ? 0.075 : 0.045;   // new map: above its sidewalks and lot floors (up to 0.07)
+  groundDecal(poolMat, PY);   // lies 0.045 m up: drawn above the ground layers under it (no flicker)
   poolMesh = new THREE.InstancedMesh(
     new THREE.PlaneGeometry(13, 13).rotateX(-Math.PI / 2), poolMat, lampPts.length);
-  lampPts.forEach(([x, z], i) => { _wm.makeTranslation(x, 0.045, z); poolMesh.setMatrixAt(i, _wm); });
+  lampPts.forEach(([x, z, y = 0], i) => { _wm.makeTranslation(x, y + PY, z); poolMesh.setMatrixAt(i, _wm); });
   poolMesh.instanceMatrix.needsUpdate = true;
   poolMesh.frustumCulled = false;
   scene.add(poolMesh);

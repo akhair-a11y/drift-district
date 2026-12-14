@@ -224,6 +224,15 @@ export function updateCop(p, dt) {
   } else if (d > POLICE_GAP.order) step = 5.1;                      // run up to shouting distance
   else if (canCuff) step = d < 1.2 ? 0 : 2.4;                         // you've stopped: walk in to cuff you
   else step = 0;                                                     // you're moving: they hold back and order you to stop
+  // walking in but not getting closer (a parked car or a bollard in the way): step round it for a moment
+  if (!shooting && step > 0 && !side) {
+    if (p.detourT > 0) { p.detourT -= dt; side = p.detour * 2.6; }
+    else {
+      p.stallT = (p.stallD !== undefined && d > p.stallD - 0.25 * dt) ? (p.stallT || 0) + dt : 0;
+      p.stallD = d;
+      if (p.stallT > 0.8) { p.stallT = 0; p.detour = Math.random() < 0.5 ? -1 : 1; p.detourT = 1.2; }
+    }
+  }
   spd = Math.abs(step) + Math.abs(side);
   if (shooting && p.peek && p.blockedT > 0) spd = 3.4;
   if (d > 0.01) {

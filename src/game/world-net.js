@@ -14,7 +14,8 @@ export function buildWorldNet() {
   WORLD = layoutWorld();
   const { edges, nodes, roundabouts } = WORLD;
   const nodeOf = new Map();
-  for (const n of nodes) { const m = addNode(n.x, n.z); m.y = n.y; m.name = n.id; nodeOf.set(n.id, m); }
+  const rbs = new Set(roundabouts.map((R) => R.node));   // a roundabout's centre is no junction: its roads end on the ring
+  for (const n of nodes) { if (rbs.has(n.id)) continue; const m = addNode(n.x, n.z); m.y = n.y; m.name = n.id; nodeOf.set(n.id, m); }
   // roundabouts: cut every road meeting the junction where it reaches the ring
   const ring = new Map();   // plan node name -> { R, x, z, ends: [{ node, ang }] }
   for (const R of roundabouts) ring.set(R.node, { R: R.r, x: R.x, z: R.z, ends: [] });

@@ -99,10 +99,14 @@ export function palUV(g, mat, i) {
 
 /* ---------------- room builder ---------------- */
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(1, 1, 1), _p = new THREE.Vector3();
-export function makeRoom(name, bounds) {
+// shift (stage 27): a room laid out where it stood on the old map, moved by { dx, dz } to where it stands now
+export function makeRoom(name, bounds, shift = null) {
   const bins = new Map();   // material -> geometries (world space, non-indexed, with uv)
+  const SX = shift ? shift.dx : 0, SZ = shift ? shift.dz : 0;
+  if (shift) bounds = { ...bounds, x0: bounds.x0 + SX, x1: bounds.x1 + SX, z0: bounds.z0 + SZ, z1: bounds.z1 + SZ };
   const room = { name, bounds, pieces: [], meshes: [], group: null, tris: 0 };
   const put = (mat, geo, x, y, z, rx = 0, ry = 0, rz = 0, tag = "") => {
+    if (shift) { x += SX; z += SZ; }
     let g = geo.index ? geo.toNonIndexed() : geo;
     if (!g.attributes.uv) g.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
     _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz, "YXZ")), _s);

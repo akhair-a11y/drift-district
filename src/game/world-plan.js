@@ -159,7 +159,7 @@ export const SITES = [
   { id: "spire", name: "THE SPIRE", x: 109, z: -101, w: 34, d: 34, face: "s", keep: "spire" },
   { id: "plaza", name: "CENTRAL PLAZA", x: 155, z: -55, w: 34, d: 34, face: "s", keep: "CENTRAL PLAZA (manhunt)" },
   { id: "hotel", name: "HOTEL ALTAIR", x: 63, z: -55, w: 34, d: 34, face: "s", keep: "HOTEL ALTAIR + roof lift" },
-  { id: "parking", name: "PARKING", x: 63, z: -9, w: 34, d: 34, face: "e", keep: "drivable parking garage" },
+  { id: "parking", name: "PARKING", x: 63, z: -9, w: 34, d: 34, face: "s", keep: "drivable parking garage" },
   { id: "construction", name: "CONSTRUCTION SITE", x: 201, z: -9, w: 34, d: 34, face: "w", keep: "construction site" },
   { id: "mechtower", name: "MECH TOWER", x: 155, z: -147, w: 34, d: 34, face: "s", keep: "mech tower roof lift" },
   { id: "helitower1", name: "HELIPAD TOWER", x: 155, z: -9, w: 34, d: 34, face: "w", keep: "helipad tower (108 m)" },

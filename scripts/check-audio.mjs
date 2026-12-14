@@ -17,6 +17,10 @@ const bad = (msg) => { REC.errors.push(msg); throw new Error(msg); };
 
 /* ---------------- boot ---------------- */
 const m = await bootGame();
+{   // stage 27 new map: drive from a long straight street (the start's road ends at a crossing after 115 m)
+  const { NEWMAP } = await import("../src/game/map-mode.js");
+  if (NEWMAP) { const S = (await import("./test-spots.mjs")).straightLane(250), c = m["04"].ownCar; c.pos.set(S.x, S.y, S.z); c.heading = S.h; c.group.position.copy(c.pos); }
+}
 globalThis.AudioContext = FakeCtx;
 const { ui } = await import("../src/game/ctx.js");
 const AU = await import("../src/game/37-audio.js");

@@ -107,6 +107,13 @@ export function fillBlock(zone, cx, cz, buildings, key = "", opt = {}) {
     LIFT = 0;
     return;
   }
+  if (roofAt && opt.y !== undefined) {   // stage 27 new map: the tower with the reachable roof is always built (the old map's draw put one there)
+    LIFT = opt.y || 0; kitLift(LIFT);
+    place(lots(1)[0], (lot) => D.glassTower(lot, { h: roofAt[1] === "mech" ? rr(80, 100) : key === "7,7" ? 108 : 69 }));
+    curbs(zone, cx, cz);
+    LIFT = 0; kitLift(0);
+    return;
+  }
   if (zone === "downtown") {
     const u = crnd();
     if (u < 0.25) place(lots(1)[0], (lot) => (crnd() < 0.5 ? D.glassTower(lot, { h: rr(75, 118) }) : D.officeTower(lot, { h: rr(70, 115), sign: crnd() < 0.4 ? D.SIGN_ID_OF("MERIDIAN OFFICES") : null })));

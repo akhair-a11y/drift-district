@@ -55,7 +55,26 @@ P.session.mode = "car";
 // a straight stretch of road between two crossings, in a lane: the test object is set there, so only it is in the
 // car's way
 const L = m["01"];
-const lane = { x: (L.roadPos[6] + L.roadPos[7]) / 2, z: L.roadPos[7] + 2.5 };
+let lane = { x: (L.roadPos[6] + L.roadPos[7]) / 2, z: L.roadPos[7] + 2.5 };
+const { NEWMAP } = await import("../src/game/map-mode.js");
+if (NEWMAP) {   // stage 27 new map: an east-west street lane, flat and clear for 50 m
+  const R = await import("../src/game/road-net.js"), o = { x: 0, z: 0, h: 0 };
+  const clear = (x, z) => landHeightAt(x, z, 0.3) === 0 && !nearColliders(x, z, 3).some((c) => Math.hypot(Math.max(c.x0 - x, 0, x - c.x1), Math.max(c.z0 - z, 0, z - c.z1)) < 1.6);
+  lane = null;
+  for (const e of R.NET.edges) {
+    if (e.cls !== "st" || e.tunnel || e.len < 44) continue;
+    for (const dir of [1, -1]) {
+      R.lanePoint(e, dir, e.len / 2, 2.6, o);
+      if (Math.abs(Math.sin(o.h)) < 0.9995) continue;
+      let ok = true;
+      for (let d = -16; d <= 20 && ok; d += 2) ok = clear(o.x + d, o.z);
+      if (ok) { lane = { x: o.x, z: o.z }; break; }
+    }
+    if (lane) break;
+  }
+  if (!lane) { fail("no clear east-west street lane on the new map"); lane = { x: 0, z: 0 }; }
+  else console.log(`  test lane: ${lane.x.toFixed(0)}, ${lane.z.toFixed(0)}`);
+}
 if (nearColliders(lane.x, lane.z, 3).some((c) => Math.hypot(Math.max(c.x0 - lane.x, 0, lane.x - c.x1), Math.max(c.z0 - lane.z, 0, lane.z - c.z1)) < 3) || landHeightAt(lane.x, lane.z, 0.3) !== 0) fail("the test lane isn't clear road");
 function ram(p, speed = 15) {
   const keep = { x: p.bx, z: p.bz };
@@ -94,10 +113,11 @@ for (const kind of ["cone", "sign", "bin", "news", "barrier"]) {
 /* 3. traffic and on foot */
 sendHome();
 {
-  const p = pickOne("cone", 5), tc = traffic.find((x) => x.mode !== "off") || traffic[0];
+  // (new map: a cone standing alone, so the first one the car hits is this one and not a neighbour in a row of cones)
+  const p = (NEWMAP && PROPS.find((q) => q.kind === "cone" && q.state === 0 && !PROPS.some((o) => o !== q && Math.hypot(o.x - q.x, o.z - q.z) < 4))) || pickOne("cone", 5), tc = traffic.find((x) => x.mode !== "off") || traffic[0];
   const save = { mode: tc.mode, x: tc.pos.x, y: tc.pos.y, z: tc.pos.z, h: tc.heading, vx: tc.vel.x, vz: tc.vel.z };
   const h = p.byaw + Math.PI / 2;
-  tc.mode = "free"; tc.pos.set(p.x - Math.sin(h) * 1.5, 0, p.z - Math.cos(h) * 1.5); tc.heading = h; tc.vel.set(Math.sin(h) * 12, 0, Math.cos(h) * 12);
+  tc.mode = "free"; tc.pos.set(p.x - Math.sin(h) * 1.5, p.y, p.z - Math.cos(h) * 1.5); tc.heading = h; tc.vel.set(Math.sin(h) * 12, 0, Math.cos(h) * 12);
   updateProps(1 / 60);
   Object.assign(tc, { mode: save.mode, heading: save.h }); tc.pos.set(save.x, save.y, save.z); tc.vel.set(save.vx, 0, save.vz);
   for (let k = 0; k < 240; k++) updateProps(1 / 60);
