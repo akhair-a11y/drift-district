@@ -1,0 +1,130 @@
+// On foot you can't walk through a friend's car online (his report, Dec 14: standing inside PLAYER42's parked car with
+// the "ride along" prompt showing). Friends' cars are drawn from the network and live in remoteVehs, not in vehicles,
+// so the on-foot push and the "standing on a roof" test never saw them. Headless, real game code: a friend's car
+// (built the way the online code builds one) stands in an open spot, and you walk and sprint into it from 8 sides at
+// 60, 30 and 20 frames a second; then the friend's car drives slowly through where you stand, and last you drop onto
+// its roof. Fails if your centre ends up inside the car's body in any frame, or you can't stand on the roof.
+// A car of your own world gets the same walk-in test, so the shared push still works for both.
+// Exit code 1 on any failure.   npm run check:peercar
+import { bootGame } from "./headless.mjs";
+const m = await bootGame();
+await m["39"].warmupAll();
+const { ui } = await import("../src/game/ctx.js");
+ui.menuCtl.current = { isOpen: false, open: () => {}, close: () => {} };
+const Sc = await import("../src/game/00-scene.js");
+const L = m["01"], CB = m["02"], V = m["04"], P = m["05"], K = m["06"].keys, S = m["35"], W = m["11"], C = m["18"];
+const OS = await import("../src/game/31-online-sync.js");
+C.set_god(true);
+const player = P.player;
+// no traffic for this test: a passing car shoves you too, and could squeeze you back against the parked one
+for (const t of m["07"].traffic) { t.mode = "off"; if (t.group) t.group.visible = false; }
+let bad = 0;
+const fail = (s) => { bad++; console.log("FAIL " + s); };
+const ok = (s) => console.log("ok   " + s);
+
+// an open, flat spot: nothing within 14 m, ground level
+function openSpot() {
+  for (let r = 0; r < 600; r += 12) for (let a = 0; a < 6.28; a += 0.4) {
+    const x = Math.cos(a) * r + 40, z = Math.sin(a) * r + 40;
+    if (Math.abs(x) > L.WALL - 30 || Math.abs(z) > L.WALL - 30) continue;
+    if (L.nearColliders(x, z, 15).some((c) => !c.off && c.x1 > x - 14 && c.x0 < x + 14 && c.z1 > z - 14 && c.z0 < z + 14)) continue;
+    const g = CB.groundHeightAt(x, z);
+    if ([[6, 0], [-6, 0], [0, 6], [0, -6]].some(([dx, dz]) => Math.abs(CB.groundHeightAt(x + dx, z + dz) - g) > 0.05)) continue;
+    if (V.vehicles.some((v) => Math.hypot(v.pos.x - x, v.pos.z - z) < 16)) continue;
+    return { x, z, g };
+  }
+  return null;
+}
+const sp = openSpot();
+if (!sp) { console.log("FAIL no open spot found for the test"); process.exit(1); }
+
+const friend = OS.buildRemoteVehicle({ k: "tr", ty: 0, c: 0x1f7a8a });
+friend.peerId = "test"; friend.peerCar = true;
+const inside = (v, x, z, m = 0.05) => {
+  const dx = x - v.pos.x, dz = z - v.pos.z, c = Math.cos(v.heading), s = Math.sin(v.heading);
+  return Math.abs(dx * c - dz * s) < v.halfW - m && Math.abs(dx * s + dz * c) < v.halfL - m;
+};
+function place(v, x, z, h) { v.pos.set(x, CB.groundHeightAt(x, z), z); v.heading = h; v.vel.set(0, 0, 0); v.group.position.copy(v.pos); v.group.rotation.set(0, h, 0); v.group.visible = true; }
+// the online sync fills remoteVehs every frame (after people move), so the friend's car is in it when you walk
+const frame = (dt, t, remote) => { Sc.remoteVehs.length = 0; if (remote) Sc.remoteVehs.push(remote); C.pl.hp = 100; W.law.stars = 0; W.law.heat = 0; S.step(dt, t); };
+P.session.mode = "foot"; V.set_car(V.ownCar);
+// park your own car well away so it's not in the test
+place(V.ownCar, sp.x + 400 * Math.sign(-sp.x || 1), sp.z, 0);
+let simT = 0;
+function walkIn(v, remote, label) {
+  let worst = 0, n = 0;
+  for (const fps of [60, 30, 20]) for (let side = 0; side < 8; side++) for (const sprint of [false, true]) {
+    const a = side * Math.PI / 4 + 0.2, d = 6;
+    for (const k in K) K[k] = false;
+    player.down = 0; player.air = null; player.getup = null; player.tumble = null; player.climb = null; player.vel.set(0, 0, 0); player.seat = 0;
+    const px = v.pos.x + Math.sin(a) * d, pz = v.pos.z + Math.cos(a) * d;
+    player.pos.set(px, CB.groundHeightAt(px, pz), pz);
+    const h = Math.atan2(v.pos.x - px, v.pos.z - pz);
+    player.heading = h; if (C.set_camYaw) { C.set_camDist(3); C.set_camYaw(h); }
+    K.f = true; K.nitro = sprint;
+    for (let f = 0; f < 3 * fps; f++) {
+      simT += 1 / fps; frame(1 / fps, simT, remote);
+      if (P.session.mode !== "foot") break;
+      if (player.pos.y > v.pos.y + 0.9) continue;   // (climbed up onto it: that's fine)
+      if (inside(v, player.pos.x, player.pos.z)) {
+        n++;
+        const dx = player.pos.x - v.pos.x, dz = player.pos.z - v.pos.z, c = Math.cos(v.heading), s = Math.sin(v.heading);
+        worst = Math.max(worst, Math.min(v.halfW - Math.abs(dx * c - dz * s), v.halfL - Math.abs(dx * s + dz * c)));
+      }
+    }
+  }
+  if (n) fail(`${label}: you walked into it (${n} frames, up to ${worst.toFixed(2)} m inside)`);
+  else ok(`${label}: walking and sprinting into it from 8 sides at 60/30/20 fps, you stop at its side`);
+}
+
+// first: your own world's car: same push as before
+place(V.ownCar, sp.x, sp.z, -0.4);
+walkIn(V.ownCar, null, "a car of your own world");
+place(V.ownCar, sp.x + 400 * Math.sign(-sp.x || 1), sp.z, 0);
+friend.group.visible = true;
+place(friend, sp.x, sp.z, 0.6);
+walkIn(friend, friend, "a friend's parked car");
+
+// their car rolls slowly through where you stand: you get pushed aside, never left inside it
+{
+  for (const k in K) K[k] = false;
+  let n = 0;
+  for (const fps of [60, 20]) {
+    place(friend, sp.x - 8, sp.z, Math.PI / 2);
+    player.pos.set(sp.x, sp.g, sp.z + 0.3); player.vel.set(0, 0, 0); player.heading = 0;
+    for (let f = 0; f < 4 * fps; f++) {
+      friend.pos.x += 4 / fps; friend.vel.set(4, 0, 0); friend.group.position.copy(friend.pos);
+      simT += 1 / fps; frame(1 / fps, simT, friend);
+      if (player.pos.y < friend.pos.y + 0.9 && inside(friend, player.pos.x, player.pos.z)) n++;
+    }
+  }
+  if (n) fail(`a friend's car rolling through where you stand left you inside it (${n} frames)`);
+  else ok("a friend's car rolling through where you stand pushes you aside");
+}
+
+// standing on a friend's car roof works like on any car
+{
+  place(friend, sp.x, sp.z, 0);
+  for (const k in K) K[k] = false;
+  const top = friend.pos.y + P.vehTop(friend);
+  player.pos.set(sp.x, top + 1.2, sp.z); player.vel.set(0, 0, 0);
+  player.air = null;
+  for (let f = 0; f < 90; f++) { simT += 1 / 60; frame(1 / 60, simT, friend); }
+  if (player.pos.y < top - 0.5) fail(`dropping onto a friend's car you fell into it (y ${player.pos.y.toFixed(2)}, roof ${top.toFixed(2)})`);
+  else ok("you can stand on a friend's car roof");
+}
+
+// once their car is gone from the network (not in remoteVehs) it stops blocking you
+{
+  place(friend, sp.x, sp.z, 0);
+  for (const k in K) K[k] = false;
+  player.pos.set(sp.x, sp.g, sp.z); player.vel.set(0, 0, 0); player.air = null;
+  for (let f = 0; f < 10; f++) { simT += 1 / 60; frame(1 / 60, simT, null); }
+  if (Math.hypot(player.pos.x - sp.x, player.pos.z - sp.z) > 0.2) fail("a friend's car that has left still pushes you");
+  else ok("a friend's car that has left no longer blocks you");
+  friend.group.visible = false;
+}
+
+
+console.log(bad ? `\n${bad} problem(s)` : "\nall friend-car checks passed");
+process.exit(bad ? 1 : 0);

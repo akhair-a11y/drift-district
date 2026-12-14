@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { doorSeat } from "./seat-fit.js";
 import * as HM from "./human-model.js";
-import { camera, gfxFlags, scene } from "./00-scene.js";
+import { camera, gfxFlags, remoteVehs, scene } from "./00-scene.js";
 import { PLAY, nearColliders, sweepPush, worldTick } from "./01-city-layout.js";
 import { landHeightAt } from "./02-city-build.js";
 import { attachHeadlights, car, darkTrim, set_car, vehicles } from "./04-vehicles.js";
@@ -302,10 +302,20 @@ export function vehTop(v) {   // roof height above the vehicle's base
   }
   return v.topH;
 }
+// every car you can bump into on foot: your own world's, plus online friends' cars (parked or driving), which the
+// online sync keeps in remoteVehs and which aren't in vehicles (his report: walking straight through a friend's car)
+const _allCars = [];
+function carsAround() {
+  if (!remoteVehs || !remoteVehs.length) return vehicles;
+  _allCars.length = 0;
+  for (const v of vehicles) _allCars.push(v);
+  for (const v of remoteVehs) if (v.group && v.group.visible && v.group.parent && !_allCars.includes(v)) _allCars.push(v);
+  return _allCars;
+}
 // the highest car roof / bonnet under (x, z) you could be standing on (traffic too); remembers which one
 export function vehicleTopAt(x, z, y) {
   let g = -1e9; standOn = null;
-  for (const v of vehicles) {
+  for (const v of carsAround()) {
     if (v.isHeli || v.isBike || !v.group.visible || (v === car && session.mode !== "foot")) continue;
     const dx = x - v.pos.x, dz = z - v.pos.z;
     if (Math.abs(dx) > 7 || Math.abs(dz) > 7) continue;
@@ -337,7 +347,7 @@ export function vehicleTopAt(x, z, y) {
   return g;
 }
 export function pushFromVehicles(ch) {
-  for (const v of vehicles) {
+  for (const v of carsAround()) {
     const dx = ch.pos.x - v.pos.x, dz = ch.pos.z - v.pos.z;
     if (Math.abs(dx) > 7 || Math.abs(dz) > 7 || Math.abs(v.pos.y - ch.pos.y) > 1.6) continue;
     if (ch === player && !v.isHeli && !v.isBike && ch.pos.y > v.pos.y + vehTop(v) - 0.45) continue;   // up on top of it

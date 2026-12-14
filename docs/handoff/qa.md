@@ -60,3 +60,4 @@ if the start-up warm-up (`39-warmup.js`) hasn't run, which the browser does on t
 
 - Dec 14 afternoon: his report, heli through the roofs of Ayan Autos and Race HQ. Shared roof slab colliders (addRoofOf) for all 5 hollow buildings, y0 respected in bullets, LOS, traffic, climbing; new gate check:roofdrop (fails on old game). Also a second heli wedge case (gap narrower than the heli, seed 7). check:interiors and check:ammo taught that a roof slab overhead isn't a blocker (same rule they already used for pieces).
 - Dec 14 evening: his invisible wall next to Sweeney Jeans: four trees planted after the tree pool's count was set (solid, never drawn). addTree/addBox keep counts current; gate check:solid (invisible solids, solids in road lanes). Map drive sweep: nothing else.
+- Dec 14: friend cars online were walk-through (not in vehicles); 05-player carsAround() adds remoteVehs; gate check:peercar.
