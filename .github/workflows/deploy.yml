@@ -86,6 +86,7 @@ jobs:
       - run: npm run check:camera
       - run: npm run check:anim
       - run: npm run check:cockpit
+      - run: npm run check:rampedge
       - run: npm run check:stance
       - run: npm run check:climb
       - run: npm run check:hands

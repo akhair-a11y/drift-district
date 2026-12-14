@@ -144,6 +144,14 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+### Dec 14, 2026 (ramp edge launch fix)
+- Last good `main` before this: `79b6a5a`.
+- Hitting the side of a ramp or the edge of a raised deck could shoot a car straight into the sky: the ground-follow
+  climb speed (ground rise / dt) had no cap outside races, so a 1 m jump in one frame became 60 m/s up. New
+  `rampEdge` in 34-vehicle-physics.js: a rise steeper than any ramp is an edge the car gets onto with a small hop
+  (up to 1.1 m as before, a jolt above 0.3 m), landings never add upward speed, and climbs are capped by speed.
+  Ramp jumps unchanged. Gate: check:rampedge. Notes: docs/handoff/ramp-edge.md.
+
 ### Dec 14, 2026 (realistic hair)
 - Last good `main` before this: `99253d7`.
 - In the NEW character look, hair without a hat is realistic: it grows out of the scalp with a soft hairline (and

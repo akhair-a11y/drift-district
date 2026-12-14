@@ -227,7 +227,7 @@ export function simVehicle(v, dt, inp) {
   v.vel.copy(fwd).multiplyScalar(vF).addScaledVector(right, vR);
 
   /* --- integrate --- */
-  const prevX = v.pos.x, prevZ = v.pos.z;
+  const prevX = v.pos.x, prevZ = v.pos.z, prevY = v.pos.y;
   v.pos.addScaledVector(v.vel, dt);
   v.vy -= G * dt;
   v.pos.y += v.vy * dt;
@@ -241,13 +241,18 @@ export function simVehicle(v, dt, inp) {
     v.pos.x = prevX; v.pos.z = prevZ;
     v.vel.multiplyScalar(-0.25);
     gH = groundHeightAt(v.pos.x, v.pos.z, v.pos.y);
-  }
+  } else if (!v.racing) gH = rampEdge(v, gH, prevX, prevZ, prevY, dt);
   const wasAir = v.airborne;
   const vyBefore = v.vy;
   if (v.pos.y <= gH + 0.02) {
     v.pos.y = gH;
     v.vy = Math.abs(gH - v.lastGH) > 1 ? 0 : (gH - v.lastGH) / dt;   // terrain-follow -> launch off lips (a jump of over 1 m in a step is a car put down, not a lip)
     if (v.racing) v.vy = wasAir ? Math.min(0, v.vy) : Math.min(v.vy, 1.5 + Math.hypot(v.vel.x, v.vel.z) * 0.28);   // only real ramps launch you; steps and landings never do
+    else if (wasAir) v.vy = Math.min(v.vy, Math.max(0, vyBefore));   // a landing never launches you (onto a ramp's side from the air it threw you up at up to 60 m/s)
+    if (!v.racing) {   // a climb is never faster than the steepest ground could lift you at your speed (a push out of a wall or a teleport is no launch)
+      const hs = Math.hypot(v.vel.x, v.vel.z), hill = Math.abs(gH - terrainAt(v.pos.x, v.pos.z)) < 1e-3;
+      v.vy = Math.min(v.vy, 1.5 + hs * (hill ? CLIMB_HILL : CLIMB_RAMP));
+    }
     if (v.vy < -3) v.vy = -3;
     v.airborne = false;
     if (wasAir && vyBefore < -6) {
@@ -427,4 +432,38 @@ function edgeHit(v, k, lim, was) {
     v.heading += d * (was ? 0.12 : 0.35);
   }
   return was ? 1 - Math.min(0.02, out * 0.002) : 1 - Math.min(0.3, out * 0.03);
+}
+
+// Dec 14, 2026 ("on the ramp, sometimes if you hit the edge with a car, the car jumps to the sky straight"): the
+// car follows the ground by setting its climb speed to (ground rise) / dt, which on a slope is the ramp's launch.
+// Driving into the side of a stunt ramp or the edge of a raised deck, the ground under it jumps up to a metre in
+// one step, and that became a climb of up to 60 m/s: straight into the sky. Now a rise steeper than any ramp
+// (EDGE_SLOPE over the last 25 cm) is an edge: up to MOUNT (the old 1.1 m wall limit) the car still gets up onto it
+// as before, but with a small hop (and, above KERB, a jolt that costs some speed) instead of a launch; anything
+// higher is a wall the car slides along (or bounces off, head on). Stage 27.3 hills (terrain) keep their own
+// handling. Gate: check:rampedge.
+export const EDGE_SLOPE = 0.55, KERB = 0.3, MOUNT = 1.1, KERB_VY = 2.2, CLIMB_RAMP = 0.34, CLIMB_HILL = 1.1;
+function rampEdge(v, gH, px, pz, py, dt) {
+  const base = Math.max(py, v.lastGH);   // where the wheels were (on the ground, or above it in the air)
+  const rise = gH - base;
+  if (rise <= 0.02 || gH - v.pos.y < -0.02) return gH;   // not climbing, or still above it (landing on top)
+  if (Math.abs(gH - terrainAt(v.pos.x, v.pos.z)) < 1e-3) return gH;   // a hill, not an edge
+  const d = Math.hypot(v.pos.x - px, v.pos.z - pz);
+  // a slope or a step? judge it over the last 25 cm only, so a fast car covering half a metre a frame still meets a
+  // kerb as a kerb, not as a slope it climbs at full speed (the steepest stunt ramp is 0.28, garage ramps 0.3)
+  let from = base, L = d;
+  if (d > 0.25) { L = 0.25; from = groundHeightAt(v.pos.x - ((v.pos.x - px) / d) * L, v.pos.z - ((v.pos.z - pz) / d) * L, py); }
+  if (gH - from <= L * EDGE_SLOPE + 0.02) return gH;   // a slope
+  if (rise <= MOUNT) {   // a kerb or a low platform: up onto it with a small hop and a jolt, not a launch
+    v.pos.y = gH; v.lastGH = gH - Math.min(rise, KERB_VY * dt); v.vy = Math.min(v.vy, KERB_VY);
+    if (rise > KERB) { const k = 1 - Math.min(0.3, (rise - KERB) * 0.4); v.vel.x *= k; v.vel.z *= k; }
+    return gH;
+  }
+  // a wall: keep the move along whichever axis stays clear (slide along the edge), lose the push into it
+  const ok = (x, z) => { const g = groundHeightAt(x, z, py); return g - base <= Math.hypot(x - px, z - pz) * EDGE_SLOPE + 0.02 || g - base <= MOUNT; };
+  const okX = ok(v.pos.x, pz), okZ = ok(px, v.pos.z);
+  if (okX && (!okZ || Math.abs(v.vel.x) >= Math.abs(v.vel.z))) { v.pos.z = pz; v.vel.z *= -0.2; v.vel.x *= 0.85; }
+  else if (okZ) { v.pos.x = px; v.vel.x *= -0.2; v.vel.z *= 0.85; }
+  else { v.pos.x = px; v.pos.z = pz; v.vel.multiplyScalar(-0.25); }
+  return groundHeightAt(v.pos.x, v.pos.z, v.pos.y);
 }
