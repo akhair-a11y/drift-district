@@ -127,6 +127,10 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+### Dec 14, 2026 (repeatable checks: no more chance failures)
+- Last good `main` before this: `ce96423`.
+- **Seeded checks**: `scripts/headless.mjs` makes `Math.random` a seeded generator (seed 1, `HEADLESS_SEED=<n>` for another), so CI runs are the same every time. Weak spots found by running the flaky checks on 12 to 44 seeds each, and fixed: `check:garage` parks the test car outside before the walk up the ramp (it was left at the ramp top); wrestling AI: a high-flyer with a full meter no longer stands still waiting to dive on a standing opponent (two phantoms froze); `check:wrestle` waits for the next snapshot for the kick-out bar; police: an officer backing off sidesteps for a clear shot without stepping in toward you (`12-police.js`), and `check:cops` retries the walk-at test if its officer gets knocked down; `check:sounds` clean-up ignores sounds the running game starts during its wait; `check:cockpit` also moves cars left on the street out of the speed-needle run. Full suite passed 3 times side by side.
+
 ### Dec 14, 2026 (vehicles on F, cars plough through bikes)
 - Get in / out of vehicles is F (tap: drive / take a friend's car, hold: ride along); E is "use" (shops, lifts,
   wrestlers); kick / fire moved from F to X. Old saves on the old defaults move over (`migrateCfg` ver 5).
