@@ -57,6 +57,7 @@ globalThis.devicePixelRatio = 1;
 globalThis.document = stub({ createElement: fakeEl, createElementNS: (ns, t) => fakeEl(t), body: fakeEl("body"), addEventListener: noop, removeEventListener: noop, exitPointerLock: noop, pointerLockElement: null, hidden: false });
 globalThis.addEventListener = noop; globalThis.removeEventListener = noop;
 globalThis.requestAnimationFrame = () => 0; globalThis.cancelAnimationFrame = noop;
+globalThis.__DD_HEADLESS = true;   // 39-warmup leaves its jobs to the checks (warmupAll / warmTick)
 globalThis.localStorage = { getItem: () => null, setItem: noop, removeItem: noop };
 if (!globalThis.navigator) globalThis.navigator = { userAgent: "node" };
 globalThis.WebSocket = class { constructor() { } send() { } close() { } };

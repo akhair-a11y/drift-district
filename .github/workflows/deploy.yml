@@ -86,6 +86,7 @@ jobs:
       - run: npm run check:airgun
       - run: npm run check:ammo
       - run: npm run check:edge
+      - run: npm run check:start
       - run: npm run check:seats
       - run: npm run check:bikecrash
       - run: npm run check:driveby

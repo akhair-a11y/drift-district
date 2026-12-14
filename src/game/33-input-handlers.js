@@ -1,6 +1,6 @@
 // keyboard + mouse handlers (keys, mouse look, sensitivity)
 import * as THREE from "three";
-import { ui } from "./ctx.js";
+import { boot, ui } from "./ctx.js";
 import { isGuest, mount } from "./00-scene.js";
 import { landHeightAt } from "./02-city-build.js";
 import { rainOn, set_rainOn, set_timeFast } from "./03-time-weather.js";
@@ -38,7 +38,7 @@ export function init() {
     const e = remapEv(ev);
     if (!e) return;
     if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;   // typing a name / code
-    if (!startedFlag) { set_startedFlag(true); ui.setStarted(true); }
+    if (!startedFlag) { if (!boot.ready) return; set_startedFlag(true); ui.setStarted(true); }   // still loading: nothing starts yet
     if (styleOpen) { if (e.code === "Escape" || e.code === "KeyE") { e.preventDefault(); closeStyle(); } return; }
     if (gunOpen) { if (e.code === "Escape" || e.code === "KeyE") { e.preventDefault(); if (!e.repeat) closeGunShop(); } return; }   // P7 gun shop menu
     if (e.code === "F2" && !ui.menuCtl.current.isOpen) { e.preventDefault(); if (!e.repeat) toggleFreeCam(); return; }
@@ -195,7 +195,7 @@ export function init() {
   };
   document.addEventListener("pointerlockchange", onLockChange);
   onMouseDown = (e) => {
-    if (!startedFlag) { set_startedFlag(true); ui.setStarted(true); }
+    if (!startedFlag) { if (!boot.ready) return; set_startedFlag(true); ui.setStarted(true); }
     if (ui.menuOpenRef.current) return;
     if (wheelClick()) return;   // weapon wheel open: a click picks the highlighted weapon
     if (ui.cfgRef.current.mouseCam && !mouseLocked && mount.requestPointerLock) { try { mount.requestPointerLock(); } catch (er) { /* not allowed here */ } }

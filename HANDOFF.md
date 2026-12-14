@@ -74,6 +74,7 @@ npm run build
 Details of what each live stage did are in the `ARCHITECTURE.md` changelog.
 
 ## Follow-up fixes after the stages
+- Smooth start (roadmap P9, owner's report Dec 14): a loading screen covers the start-up warm-up and the game starts only when it's done, so the first seconds run like steady play. Gate `check:start`. If you add something that is built or first shown mid-play (models, effects, interiors), add a warm job in `39-warmup.js`. See `docs/handoff/smooth-start.md`.
 - Helicopters: get in from either door and slide across from the co-pilot's side (live; restore point before it: `6b376ed`).
 - Missile lock: helicopter missiles and the rocket launcher only home after you hold a target in a small window round the crosshair for 0.6 s (ring yellow, then red); otherwise they fly straight. Tuning is `LOCK` in `18-combat-core.js`; `check:lock` tests it (live; restore point before it: `afedb8c`).
 - Interiors upgrade (Ayan Autos, Race HQ, FEEL BLONDE, now named SWEENEY JEANS), owner's ask from Dec 13, all three live: see `docs/handoff/interiors.md` for state and notes.

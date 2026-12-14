@@ -80,6 +80,7 @@ export default function DriftDistrict() {
   const [mode, setMode] = useState(1);
   const [freeCamOn, setFreeCamOn] = useState(false);
   const [started, setStarted] = useState(false);
+  const [load, setLoad] = useState(0);   // warm-up progress (39-warmup.js); the game starts only at 1
   const [garageUI, setGarageUI] = useState(null);
   const garageApi = useRef(null);
   const nitroRef = useRef(null);
@@ -148,7 +149,7 @@ export default function DriftDistrict() {
   // the game: every file in ./game/ is a module; each one sets itself up in order (see ARCHITECTURE.md)
   useEffect(() => {
     if (!mountRef.current) return;
-    Object.assign(ui, { mountRef, speedRef, driftRef, airRef, vignetteRef, promptRef, minimapRef, zoneRef, clockRef, perfRef, starsRef, healthRef, healthWrapRef, msgRef, bigRef, fadeRef, setMode, setFreeCamOn, setStarted, setGarageUI, garageApi, nitroRef, crossRef, hitRef, weapRef, hpRef, godRef, setStyleUI, styleApi, setGunUI, gunApi, armRef, hurtRef, nitroWrapRef, hintRef, stamRef, scopeRef, raceHudRef, raceBigRef, raceResRef, actHudRef, actBigRef, actResRef, mapRef, raceDashRef, raceCtlRef, raceLockRef, wIconRef, driveRef, gearRef, revRef, hpTxtRef, armRowRef, stamRowRef, promptViewRef, gpsRef, setMapOn, setWheel, setNetInfo, wheelSel, setCfg, lookRef, menuTabRef, cfgRef, menuOpenRef, gameApi, menuCtl });
+    Object.assign(ui, { mountRef, speedRef, driftRef, airRef, vignetteRef, promptRef, minimapRef, zoneRef, clockRef, perfRef, starsRef, healthRef, healthWrapRef, msgRef, bigRef, fadeRef, setMode, setFreeCamOn, setStarted, setLoad, setGarageUI, garageApi, nitroRef, crossRef, hitRef, weapRef, hpRef, godRef, setStyleUI, styleApi, setGunUI, gunApi, armRef, hurtRef, nitroWrapRef, hintRef, stamRef, scopeRef, raceHudRef, raceBigRef, raceResRef, actHudRef, actBigRef, actResRef, mapRef, raceDashRef, raceCtlRef, raceLockRef, wIconRef, driveRef, gearRef, revRef, hpTxtRef, armRowRef, stamRowRef, promptViewRef, gpsRef, setMapOn, setWheel, setNetInfo, wheelSel, setCfg, lookRef, menuTabRef, cfgRef, menuOpenRef, gameApi, menuCtl });
     let cleanup;
     for (const init of GAME_INITS) { const r = init(); if (typeof r === "function") cleanup = r; }
     return cleanup;
@@ -514,8 +515,20 @@ export default function DriftDistrict() {
         </div>
       )}
 
+      {/* loading screen: covers the warm-up (shaders, textures, seats, raceway) so the first seconds of play run smooth */}
+      {load < 1 && (
+        <div style={{ position: "absolute", inset: 0, zIndex: 40, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
+          background: "radial-gradient(circle at 50% 40%, #2a1638 0%, #0d0812 70%)", color: "#fff", pointerEvents: "auto" }}>
+          <div style={{ fontStyle: "italic", fontWeight: 900, fontSize: 40, letterSpacing: 4, background: "linear-gradient(90deg,#ff4fd8,#7a5cff)", WebkitBackgroundClip: "text", color: "transparent" }}>DRIFT DISTRICT</div>
+          <div style={{ marginTop: 22, width: 260, height: 6, borderRadius: 3, background: "rgba(255,255,255,0.12)", overflow: "hidden" }}>
+            <div style={{ width: Math.round(Math.max(0.04, load) * 100) + "%", height: "100%", background: "linear-gradient(90deg,#ff4fd8,#7a5cff)", transition: "width 0.2s ease" }} />
+          </div>
+          <div style={{ marginTop: 10, fontSize: 13, fontWeight: 600, letterSpacing: 1, opacity: 0.75 }}>Loading the city… {Math.round(load * 100)}%</div>
+        </div>
+      )}
+
       {/* start hint */}
-      {!started && !(invite && inviteOpen && netInfo.state === "off") && (
+      {load >= 1 && !started && !(invite && inviteOpen && netInfo.state === "off") && (
         <div
           style={{
             ...glassStyle, position: "absolute", left: "50%", top: "58%",

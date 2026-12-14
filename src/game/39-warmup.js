@@ -6,9 +6,16 @@
 //    someone sits in one (60-80 ms per design);
 //  - the raceway (27-race-track.js buildTrack): built the first time you drove within 30 m of Race HQ (300-400 ms);
 //  - shader programs: compiled by the GPU driver the first time a material is drawn (can be 50-300 ms each).
-// Here each runs once, one job per animation frame, right after start-up. warmupAll() runs them all at once
-// (scripts/check-entry.mjs uses it, then checks that getting into each vehicle is quick).
+// Here each runs once, right after start-up, behind the loading screen (a few jobs per animation frame, up to
+// BUDGET ms). Then two more jobs: every texture is sent to the GPU, and one full frame is drawn with every object
+// shown and nothing culled, through the real render path (so every shader is built for the target it is really
+// drawn to, shadows and post effects included). Only then does the loading screen let you start (boot.ready in
+// ctx.js), and the graphics' frame-time history is reset so the slow loading frames don't lower the resolution.
+// warmupAll() runs them all at once (scripts/check-entry.mjs uses it, then checks that getting into each vehicle
+// is quick). check:start plays the first 10 seconds and compares them with steady play.
+import { boot, ui } from "./ctx.js";
 import { camera, renderer, scene } from "./00-scene.js";
+import { gfx, renderFrame, sizeTargets } from "./21-graphics.js";
 import { buildEmergency, buildFromTraffic, disposeVehicle, vehicles } from "./04-vehicles.js";
 import { TTYPES } from "./07-traffic.js";
 import { buildPolice } from "./12-police.js";
@@ -16,7 +23,8 @@ import { buildTrack } from "./27-race-track.js";
 import { doorSeat } from "./seat-fit.js";
 
 // state owned by this file
-export let warm = { jobs: [], done: false, ms: {} };
+export let warm = { jobs: [], done: false, ms: {}, total: 0 };
+const BUDGET = 12;   // ms of warm-up work per animation frame (at least one job)
 
 // the seats you get into by: the driver's door and the front door on the other side (you slide across).
 // The same seats serve carjack victims and pedestrians. (Back-door and passenger seats are fitted only when a
@@ -58,23 +66,77 @@ function makeJobs() {
   jobs.push(["design ambulance", () => warmDesign(() => buildEmergency("ems"))]);
   jobs.push(["design fire truck", () => warmDesign(() => buildEmergency("fire"))]);
   jobs.push(["shaders", compileAll]);
+  jobs.push(["textures", uploadTextures]);
+  jobs.push(["full frame", fullFrame]);
   return jobs;
+}
+// every texture any material uses (maps and shader uniforms), sent to the GPU now rather than on first sight
+function uploadTextures() {
+  const seen = new Set();
+  const add = (t) => { if (t && t.isTexture && !t.isCubeTexture && !t.isRenderTargetTexture && !seen.has(t) && t.image !== undefined) seen.add(t); };
+  scene.traverse((o) => {
+    const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+    for (const m of ms) {
+      for (const k in m) { const v = m[k]; if (v && v.isTexture) add(v); }
+      if (m.uniforms) for (const k in m.uniforms) { const v = m.uniforms[k] && m.uniforms[k].value; if (v && v.isTexture) add(v); }
+    }
+  });
+  try { for (const t of seen) renderer.initTexture(t); } catch (e) { /* no GPU */ }
+  warm.textures = seen.size;
+}
+// one frame through the real render path with every object drawn (hidden ones shown, nothing culled), so each
+// shader is built for the target it's really drawn to (screen, HDR target, reflection cube, shadow map), and
+// every buffer is uploaded. Lights keep their visibility: the number of lights is part of every shader.
+export function fullFrame() {
+  const shown = [], culled = [];
+  scene.traverse((o) => {
+    if (!o.visible && !o.isLight) { shown.push(o); o.visible = true; }
+    if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; }
+  });
+  try { renderFrame(0); } catch (e) { /* no GPU */ } finally {
+    for (const o of shown) o.visible = false;
+    for (const o of culled) o.frustumCulled = true;
+  }
+  warm.drawn = shown.length;
+}
+// the loading frames are slow on purpose: don't let them push the dynamic resolution down
+function settleGraphics() {
+  if (!gfx) return;
+  gfx.ema = 16; gfx.slowT = 0; gfx.fastT = 0; gfx.lastT = 0;
+  if (!gfx.lockScale && gfx.maxScale && gfx.scale < gfx.maxScale) { gfx.scale = gfx.maxScale; if (gfx.ultra) sizeTargets(); }
+}
+function finish() {
+  if (warm.done) return;
+  warm.done = true;
+  settleGraphics();
+  boot.ready = true; boot.progress = 1;
+  if (ui.setLoad) ui.setLoad(1);
 }
 function runOne() {
   const job = warm.jobs.shift();
-  if (!job) { warm.done = true; return false; }
+  if (!job) { finish(); return false; }
   const t0 = performance.now();
   try { job[1](); } catch (e) { console.warn(`[warmup] ${job[0]} failed:`, e); }
   warm.ms[job[0]] = performance.now() - t0;
-  if (!warm.jobs.length) warm.done = true;
+  boot.progress = warm.total ? 1 - warm.jobs.length / warm.total : 1;
+  if (!warm.jobs.length) finish();
   return true;
+}
+// one animation frame's worth: jobs until BUDGET ms are used (at least one). Returns false when all are done.
+export function warmTick(budget = BUDGET) {
+  const t0 = performance.now();
+  while (runOne()) if (performance.now() - t0 > budget) break;
+  if (ui.setLoad && !boot.ready) ui.setLoad(boot.progress);
+  return !warm.done;
 }
 // everything at once (tests)
 export function warmupAll() { while (runOne()); }
 
 export function init() {
-  warm = { jobs: makeJobs(), done: false, ms: {} };
-  if (typeof requestAnimationFrame !== "function") return;
-  const tick = () => { if (runOne()) requestAnimationFrame(tick); else console.info("[warmup] done", Object.values(warm.ms).reduce((a, b) => a + b, 0).toFixed(0), "ms"); };
+  warm = { jobs: makeJobs(), done: false, ms: {}, total: 0 };
+  warm.total = warm.jobs.length;
+  boot.ready = false; boot.progress = 0;
+  if (typeof requestAnimationFrame !== "function" || globalThis.__DD_HEADLESS) { boot.ready = true; return; }   // headless: checks drive it (check:start puts the gate back)
+  const tick = () => { if (warmTick()) requestAnimationFrame(tick); else console.info("[warmup] done", Object.values(warm.ms).reduce((a, b) => a + b, 0).toFixed(0), "ms"); };
   requestAnimationFrame(tick);
 }
