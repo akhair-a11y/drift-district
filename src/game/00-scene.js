@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { ui } from "./ctx.js";
 import { timeFast } from "./03-time-weather.js";
+import { installSafeShade } from "./safe-shade.js";
 
 // state owned by this file
 export let mount, seed, rnd, rr, renderer, gfxFlags, net, netClockOff;
@@ -34,6 +35,7 @@ export function init() {
   };
   rr = (a, b) => a + rnd() * (b - a);
   /* ---------------- renderer / scene ---------------- */
+  installSafeShade();   // before any material compiles: no NaN/inf pixel can poison the reflections
   renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setSize(mount.clientWidth, mount.clientHeight);

@@ -61,6 +61,7 @@ jobs:
       - run: npm run check:look
       - run: npm run check:players
       - run: npm run check:swatch
+      - run: npm run check:reflect
       - run: npm run check:wrestle
       - run: npm run check:wrestleai
       - run: npm run check:city

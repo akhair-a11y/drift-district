@@ -135,3 +135,18 @@ numpy is needed by the glTF exporter). No Draco, no OpenImageDenoise.
 - Start-up: about 40 ms once to read and prepare the model. Building a car: same as before.
 - Per frame: fewer triangles (12,182 vs 14,878) and draws (28 vs 41) than the classic car.
 - A crash dent: about 3 ms on the new body vs 1.7 ms on the classic (crease shading on more vertices); only on hits.
+
+## Reflections going black and white (fixed Dec 14, `check:reflect`)
+- Owner's report: "live reflection bug where suddenly turns black and white". Cause: the live reflection cube
+  (Ultra, `21-graphics.js`) is a 128 px half-float picture. A glancing highlight on glossy paint or glass can come
+  out above 65,504 (three's minimum roughness lets GGX reach about 1e5 or more), which a half float stores as
+  infinity. Mip building spreads it, the maths after it makes NaN, every reflective surface turns black with white
+  bloom round it (bloom clamps), and it stays, because the next cube is drawn from surfaces reflecting the bad one.
+- Fix: `src/game/safe-shade.js`, called first thing in `00-scene.js` init, patches three's shared shader chunks:
+  every material's colour leaves the shader with NaN set to 0 and clamped to 0..512 (`tonemapping_fragment`), and
+  every reflection sample is cleaned the same way (`envmap_physical_pars_fragment`, `envmap_fragment`), so a cube
+  that went bad heals within one cycle. 512 is far above what bloom (clamps at 60) or the screen can show.
+- Rules: a new custom `ShaderMaterial` that reflects or can get very bright should `#include <tonemapping_fragment>`
+  after writing `gl_FragColor` (the water in `map-edge.js` does). Reflective materials in `sharedRefl` /
+  `reflectList` must stay built-in (`check:reflect` fails otherwise). If three is upgraded, the chunk text the patch
+  looks for may change: `check:reflect` reports the guard counts.
