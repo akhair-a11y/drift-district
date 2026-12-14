@@ -51,3 +51,7 @@ if the start-up warm-up (`39-warmup.js`) hasn't run, which the browser does on t
 - Dec 14, check:start (B5) blocking main deploys: it compared the busy start spot with a quieter place (view, not
   start-up); now replays the same route from the same spot. Real part fixed too: the loading screen lets the game run
   90 more frames so the first seconds aren't slower (smooth-start.md). Branch qa-start-check.
+- Dec 14, walls fix live (deploy of 3ff73ad passed on re-run; first try failed on B5 by 0.03 ms).
+- Dec 14, round 2, heli: with heli overlap counted (`HELICLIP=1`) the hunter found helis sinking down into low walls
+  and rails, and wedging into gaps narrower than the rotor circle (up to 2.3 m in). Fixed on branch qa-heli-wedge
+  (`docs/handoff/walls.md`, "Heli pass"); `check:walls` now counts helis and adds two heli-only runs.
