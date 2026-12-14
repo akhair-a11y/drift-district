@@ -51,6 +51,7 @@ jobs:
       - run: npm run check:perf
       - run: npm run check:chase
       - run: npm run check:look
+      - run: npm run check:players
       - run: npm run check:wrestle
       - run: npm run check:city
       - run: npm run check:garage
