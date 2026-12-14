@@ -37,7 +37,9 @@ const step = (n = 1, each) => {
 };
 const give = (id, mag = 30) => { cp.inv[id].owned = true; cp.inv[id].mag = mag; cp.inv[id].res = 90; };
 give("pistol", 12); give("rifle"); give("shotgun", 8);
-const SP = { x: 30, z: 0 }, G0 = landHeightAt(SP.x, SP.z, 0);
+// (stage 27 redeveloped map: (30, 0) stands by buildings; a level open stretch running east, both cars on it)
+const NEWM = (await import("../src/game/map-mode.js")).NEWMAP, OS = NEWM ? (await import("./test-spots.mjs")).openSpot(60, Math.PI / 2) : null;
+const SP = OS ? { x: OS.x + 15, z: OS.z } : { x: 30, z: 0 }, G0 = landHeightAt(SP.x, SP.z, 0);
 const ndc = new THREE.Vector3(), tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
 const cursorAt = (at) => () => { ndc.copy(at).project(cam); if (ndc.z > 1 || Math.abs(ndc.x) > 1 || Math.abs(ndc.y) > 1) return; mouse.in = true; mouse.x = (ndc.x * 0.5 + 0.5) * 1280; mouse.y = (-ndc.y * 0.5 + 0.5) * 720; mouse.r = true; };
 const calm = () => { for (const k of ["f", "b", "l", "r", "hb", "atk", "nitro"]) K[k] = false; mouse.l = mouse.r = false; mouse.in = false; cp.lock = null; };
@@ -58,7 +60,7 @@ calm(); P.session.mode = "foot";
 cp.wi = WI.rifle;
 const car = V.buildFromTraffic(T.TTYPES[0], 0x3366cc);
 if (!V.vehicles.includes(car)) V.vehicles.push(car);
-car.pos.set(SP.x, 0, SP.z); car.heading = 0; car.group.position.copy(car.pos); car.group.rotation.y = 0;
+car.pos.set(SP.x, NEWM ? G0 : 0, SP.z); car.heading = 0; car.group.position.copy(car.pos); car.group.rotation.y = 0;
 pl.pos.set(SP.x + 3, G0, SP.z); pl.seq = { phase: "idle", t: 0 }; pl.seat = 0;
 P.startEnter(car);
 { let k = 0; while (P.session.mode !== "drive" && k++ < 60 * 25) { car.vel.set(0, 0, 0); step(1); } }

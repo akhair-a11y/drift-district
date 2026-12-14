@@ -17,9 +17,12 @@ const bad = (msg) => { REC.errors.push(msg); throw new Error(msg); };
 
 /* ---------------- boot ---------------- */
 const m = await bootGame();
+let startY = 0;
 {   // stage 27 new map: drive from a long straight street (the start's road ends at a crossing after 115 m)
   const { NEWMAP } = await import("../src/game/map-mode.js");
-  if (NEWMAP) { const S = (await import("./test-spots.mjs")).straightLane(250), c = m["04"].ownCar; c.pos.set(S.x, S.y, S.z); c.heading = S.h; c.group.position.copy(c.pos); }
+  if (NEWMAP) { const S = (await import("./test-spots.mjs")).straightLane(250), c = m["04"].ownCar; c.pos.set(S.x, S.y, S.z); c.heading = S.h; startY = S.y;
+    for (const q of m["07"].traffic) if (Math.hypot(q.pos.x - S.x, q.pos.z - S.z) < 300) q.mode = "off";   // a clear run up the street
+    c.group.position.copy(c.pos); }
 }
 globalThis.AudioContext = FakeCtx;
 const { ui } = await import("../src/game/ctx.js");
@@ -55,7 +58,7 @@ const vl0 = voiceLoops();
 calm();
 const car = V.ownCar;
 P.session.mode = "drive"; V.set_car(car);
-car.pos.set(car.pos.x, 0, car.pos.z); car.vel.set(0, 0, 0);
+car.pos.set(car.pos.x, startY, car.pos.z); car.vel.set(0, 0, 0);
 const start = car.pos.clone(), h0 = car.heading;
 guard("driving", () => {
   K.keys.f = true;

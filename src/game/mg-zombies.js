@@ -104,7 +104,8 @@ definePlace({ id: ZB.id + "-endless", name: "FREIGHT YARD", at: () => { const p 
 function waveSize(w, n) { const base = w <= ZB.waves.length ? ZB.waves[w - 1] : ZB.waves[ZB.waves.length - 1] + 4 * (w - ZB.waves.length); return Math.round(base * (1 + ZB.perExtra * (n - 1))); }
 function kindFor(D) {
   const w = D.w, r = Math.random();
-  if (w >= 3 && D.brutes < Math.min(1 + (w - 3), 4) && r < 0.12) { D.brutes++; return "brute"; }
+  // (from wave 3 at least one brute: the wave's last zombie is one if none came by chance)
+  if (w >= 3 && D.brutes < Math.min(1 + (w - 3), 4) && (r < 0.12 || (D.brutes === 0 && D.toSpawn <= 1))) { D.brutes++; return "brute"; }
   if (w >= 2 && r < (w >= 4 ? 0.4 : 0.28)) return "runner";
   return "walker";
 }

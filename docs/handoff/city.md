@@ -96,8 +96,16 @@ About 860 x 820 m of land (old city 656 x 656, so a modest growth), about 9.9 km
   drives at the coast, sea floor under water) and check:laps runs it under NEWMAP; pursuit/wrestling/tank/tankbattle
   ported. Minigame `roadSpot`/`streetStep` (mg-npc.js) follow road-net on the new map (route cache, open ground
   kept when no road is within 20 m); tank battle spawn spots step in if the nearest road lies past the wall.
-  Every check edited in R3 passes on both maps. Still open before R4: police HQ exits face away from roads (25 m),
-  royale zone centres for the new map, edge scenery (boats, lighthouse), hp-hotel roof heliport.
+  Every check edited in R3 passes on both maps. Then: Police HQ site (260,-48) opens north onto BADGE LANE (a bulb
+  off D42); tank yard site (212,-374) west of the docks street (at x 236 it stood across it); royale circles start in
+  Downtown/Midtown/Neon Mile on the new map (`NEW_CENTRES` in mg-royale.js); 07-traffic.js unties junction knots
+  (`knotT`: the car stuck longest mid-turn past 8 s drives through slower junction cars; found by check-world-roads).
+  city-perf (old map) identical to main; new map: fewer draw calls and triangles at every spot, init 4.0 s vs 2.1 s,
+  5,959 colliders vs 2,723 (watch in R6). Full sweep: all 79 check:all gates pass with DD_NEWMAP=1 (scripts/tmp-style
+  runner: each gate's npm command with the env set, 3 at a time; check:start's first-10-s frame test only passes run
+  alone). Sweep fixes: audio (clear street ahead, start height), copnet (open ground east of me), driveby (open level
+  stretch), zombies (wave 3+ always gets a brute: its last zombie is one if none came by chance; it was chance only).
+  Still open before R4: edge scenery (boats, lighthouse), hp-hotel heliport.
   Known site/road overlaps to fix in R5 (scripts/tmp style scan): stadium, amphitheater, skatepark, tank yard, slalom,
   containers, dirt bike track, stunt ramp sit 4-10 m onto a road edge.
 - R4 The switch: new map becomes the default (the big world move; only after the owner has seen the preview).

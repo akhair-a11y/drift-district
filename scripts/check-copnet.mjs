@@ -23,6 +23,9 @@ let t = 0, bad = 0;
 const fail = (msg) => { bad++; console.log("FAIL " + msg); };
 const player = P.player, pl = C.pl;
 const step = () => { t += 1 / 60; S.step(1 / 60, t); };
+// (stage 27 redeveloped map) the respawn point stands by buildings: the chase and watching tests need open ground to the east
+const NEWM = (await import("../src/game/map-mode.js")).NEWMAP, ORG = NEWM ? (await import("./test-spots.mjs")).openSpot(40, Math.PI / 2) : null;
+const respawn = () => { L.respawnPlayer(); if (ORG) { player.pos.set(ORG.x, ORG.y, ORG.z); player.vel.set(0, 0, 0); } };
 for (let i = 0; i < 30; i++) step();
 const me = player.pos.clone();
 
@@ -82,7 +85,7 @@ if (!bad) console.log("rule: nearest and most wanted wins, friends with no stars
 }
 
 /* 4. a real chase: me 3 stars, a 5-star friend 14 m away, both standing */
-L.respawnPlayer(); L.clearPolice();
+respawn(); L.clearPolice();
 for (let i = 0; i < 30; i++) step();
 P.session.mode = "foot";
 const at = player.pos.clone();
@@ -117,7 +120,7 @@ if (worst > 2) fail(`a unit changed target ${worst} times with both players stan
 
 /* 5. receiving a friend's police */
 {
-  L.respawnPlayer(); L.clearPolice(); for (let i = 0; i < 30; i++) step();
+  respawn(); L.clearPolice(); for (let i = 0; i < 30; i++) step();
   for (let i = 0; i < 60 * 6 && (L.overlayT || 0) > 0; i++) step();
   P.session.mode = "foot"; W.law.stars = 2; pl.hp = 100; pl.armor = 0;
   CT.copNetMsg({ k: "copfire", d: 4, x: player.pos.x + 20, z: player.pos.z });
@@ -134,10 +137,11 @@ if (worst > 2) fail(`a unit changed target ${worst} times with both players stan
   // watching
   L.clearPolice();
   W.law.stars = 2;
+  if (ORG) player.pos.set(ORG.x, ORG.y, ORG.z);   // (the bust above sent me back to the respawn point)
   const pos = player.pos.clone();
   put(A, pos.x + 30, pos.z, 2);
   A.copCars.clear(); A.copPeds.clear();
-  A.copCars.set(1, { v: { pos: new THREE.Vector3(pos.x + 25, 0.5, pos.z + 1), wreck: false } });
+  A.copCars.set(1, { v: { pos: new THREE.Vector3(pos.x + 25, pos.y + 0.5, pos.z + 1), wreck: false } });
   if (!CT.friendsCopsSee(pos, 1)) fail("a friend's police car 25 m away in plain sight doesn't count as watching me");
   A.copCars.clear();
   A.copPeds.set(1, { x: pos.x + 200, z: pos.z, proxy: { state: "cop" } });
