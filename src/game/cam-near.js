@@ -12,7 +12,7 @@ import { vehicles } from "./04-vehicles.js";
 import { remoteVehs, remoteTargets } from "./00-scene.js";
 
 export const NEAR_MIN = 0.1, NEAR_MAX = 4;
-const PER_M = 0.05;        // 5 cm of near plane per metre of height
+const PER_M = 0.05;        // 5 cm of near plane per metre of height above 4 m
 const SUBJ = 0.3, SOLID = 0.45;
 function boxDist(x, y, z, c) {
   const dx = Math.max(c.x0 - x, 0, x - c.x1), dz = Math.max(c.z0 - z, 0, z - c.z1);
@@ -25,7 +25,7 @@ export function nearTarget(p, s, close = false) {
   // height above the street (or above the ground under it, if that's lower): on a tall roof the far streets are
   // what flickers, so the roof under you doesn't count; the roof itself is a collider and keeps the plane short
   const air = p.y - Math.min(0, landHeightAt(p.x, p.z, p.y));
-  let n = Math.min(NEAR_MAX, air * PER_M);
+  let n = Math.min(NEAR_MAX, (air - 4) * PER_M);   // street level and a car's or a walker's camera: exactly NEAR_MIN
   if (n <= NEAR_MIN) return NEAR_MIN;
   if (s) n = Math.min(n, SUBJ * Math.hypot(p.x - s.x, p.y - s.y, p.z - s.z));
   const R = n / SOLID + 1;
@@ -42,6 +42,8 @@ export function nearTarget(p, s, close = false) {
 // except that, and first person, the scope and the free camera keep exactly `base`.
 export function updateNear(camera, p, s, close, dt, base = NEAR_MIN) {
   const t = close ? base : Math.max(base, nearTarget(p, s, false));
-  camera.near = t < camera.near ? t : camera.near + (t - camera.near) * Math.min(1, 3 * dt);
+  let n = t < camera.near ? t : camera.near + (t - camera.near) * Math.min(1, 3 * dt);   // down at once, up eased
+  if (camera.near < base || t - n < 0.01) n = t;   // leaving the seat's close near plane, or nearly there: exact
+  camera.near = n;
   return camera.near;
 }
