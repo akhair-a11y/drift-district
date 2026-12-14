@@ -57,8 +57,8 @@ the physics stays good". Cars go in batches, police first; players are another t
   collider; it no longer draws boxes and makes no R() calls, so the city's random layout is unchanged). Stage 27
   (map makeover) moves spots by moving those calls. 348 spots (177 curb, 171 lot) on Dec 14.
 - `24-parked.js`: near you the spot is a real car (`buildFromTraffic`: enter with F, drive, dents, explodes), its
-  collider off. `LIVE`: at most 12 live (plus all within 34 m), 2 built per half second, dropped past 130 m (a wreck
-  or a badly hurt one doesn't come back as new). The rest, up to 170 within 420 m, are instanced: NEW draws the
+  collider off. `LIVE`: at most 8 live (plus all within 30 m; from 80 m), 2 built per half second, dropped past 130 m (a wreck
+  or a badly hurt one doesn't come back as new). The rest, up to 120 within 360 m, are instanced: NEW draws the
   far-away model (`lodParts` in `car-model.js`, built by `tools/blender/lod.py` from the main .glb, about 900
   triangles, parts paint/glass/trim/lamps); CLASSIC draws the nearest 16 in the code-built shape and the rest with
   the far-away model. Far ones cast no shadows.
@@ -107,6 +107,9 @@ numpy is needed by the glTF exporter). No Draco, no OpenImageDenoise.
   (about eight more models) should land the set around 400 KB brotli, well under 1 MB.
 - Batch 2 frame cost (`scripts/tmp/perf-cmp.mjs`, same city and traffic, classic -> new): draws 1484 -> 1467-1475,
   scene triangles 1061k -> 1045k, shadow triangles 486k -> 517k, step 0.67-0.77 ms -> 0.57-0.81 ms (noise).
+- Parked cars (`scripts/tmp/perf-park.mjs`, NEW, whole scene uncounted for culling/fog, parked on vs none at all):
+  draws 1183 -> 1491 (the old parked set, 10 live cars and boxes, was about the same), triangles 1227k -> 1448k
+  (+127k far instanced, the rest the live cars), shadow 440k -> 507k (far ones cast none), step 0.62 -> 0.73 ms.
 - Batch 1 frame cost: draws 1478 -> 1473, scene triangles 1066k -> 1067k, shadow 492k -> 511k, step the same.
 - Download: +217 KB raw / +96 KB gzip / +75 KB brotli in the JS bundle (base64 doesn't compress well; a separate
   fetched .glb would be about 46 KB brotli, but the car would then have to wait for it).

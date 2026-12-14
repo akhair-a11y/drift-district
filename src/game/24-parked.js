@@ -17,7 +17,7 @@ import { onTrackPos } from "./27-race-track.js";
 import { MODEL_OF, MODELS, lodParts } from "./car-model.js";
 import { PARK_SPOTS, addParkSpot, parkHooks } from "./parking-spots.js";
 
-export const LIVE = { max: 12, always: 34, radius: 92, dropAt: 130, perTick: 2, wakeMax: 16, far: 420, farMax: 170, classicNear: 16 };   // (CLASSIC: the nearest 16 far ones in the old shape, the rest light)
+export const LIVE = { max: 8, always: 30, radius: 80, dropAt: 130, perTick: 2, wakeMax: 16, far: 360, farMax: 120, classicNear: 16 };   // (CLASSIC: the nearest 16 far ones in the old shape, the rest light)
 export const parkStats = { live: 0, far: 0, built: 0, woke: 0 };
 export const parkTaken = new Set();   // host: spots taken in any game
 // state owned by this file
