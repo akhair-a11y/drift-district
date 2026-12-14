@@ -25,8 +25,8 @@ const tri = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
 let t;
 
 // 1. the models themselves (budget: the whole car, four wheels included)
-const FILES = { gt: "ayan-gt", sedan: "sedan", suv: "suv", super: "super", van: "van", truck: "truck", bus: "bus", ems: "ems", fire: "fire" };
-const BUDGET = { gt: 13500, sedan: 13000, suv: 13000, super: 13000, van: 13000, truck: 12000, bus: 12000, ems: 12000, fire: 12000 };
+const FILES = { gt: "ayan-gt", sedan: "sedan", suv: "suv", super: "super", van: "van", truck: "truck", bus: "bus", ems: "ems", fire: "fire", bike: "bike" };
+const BUDGET = { gt: 13500, sedan: 13000, suv: 13000, super: 13000, van: 13000, truck: 12000, bus: 12000, ems: 12000, fire: 12000, bike: 9000 };
 for (const key in CM.MODELS) {
   const name = FILES[key];
   if (!name) { fail(`no file name listed for model ${key}`); continue; }
@@ -56,11 +56,12 @@ for (const key in CM.MODELS) {
     else ok(`${name}: compact copy ${(packed.length / 1024).toFixed(0)} KB matches the .glb (normals agree ${(dots / nn).toFixed(3)})`);
   }
   const P = CM.carModel(key);
-  const PARTS = ["Body", "Cabin", "Trim", "Chrome", "Tail", "Dash", "LampL", "LampR", "DoorFL", "DoorFR", "Tyre", "Rim", "Plates"];
+  const PARTS = ["Body", "Cabin", "Trim", "Chrome", "Tail", "Dash", "LampL", "LampR", "Tyre", "Rim", "Plates"];
+  if (key !== "bike") PARTS.push("DoorFL", "DoorFR");   // (a bike has no doors)
   if (P.DoorRL || P.DoorRR) PARTS.push("DoorRL", "DoorRR");
   for (const k of PARTS) if (!P[k] || !P[k].geo || !tri(P[k].geo)) fail(`${name}: model part ${k} is missing or empty`);
   let tris = 0;
-  for (const k of PARTS) if (P[k] && P[k].geo) tris += tri(P[k].geo) * (k === "Tyre" || k === "Rim" ? 4 : 1);
+  for (const k of PARTS) if (P[k] && P[k].geo) tris += tri(P[k].geo) * (k === "Tyre" || k === "Rim" ? (key === "bike" ? 2 : 4) : 1);
   for (const k of PARTS) if (P[k] && P[k].geo) for (const x of P[k].geo.attributes.position.array) if (!Number.isFinite(x)) { fail(`${name}: model part ${k} has broken vertices`); break; }
   if (tris > BUDGET[key]) fail(`${name}: model too heavy: ${tris} triangles (budget ${BUDGET[key]})`);
   if (parseMs > 400) fail(`${name}: model took ${parseMs.toFixed(0)} ms to read (keep it well under the start-up budget)`);
@@ -83,7 +84,7 @@ for (const key in CM.LODS) {
 
 const CARS = [["Ayan GT", () => V.buildOwnCar()], ["Sedan", () => V.buildFromTraffic(T.TTYPES[0], 0x8a8f99)],
   ["Taxi", () => V.buildFromTraffic(T.TTYPES.find((x) => x.taxi), 0xf2c12e)], ["Police Cruiser", () => buildPolice()],
-  ...[["suv", "SUV"], ["super", "Supercar"], ["van", "Van"], ["truck", "Box Truck"], ["bus", "City Bus"]].map(([n, label]) => [label, () => V.buildFromTraffic(T.TTYPES.find((x) => x.name === n), 0x5a7a6e)]),
+  ...[["suv", "SUV"], ["super", "Supercar"], ["van", "Van"], ["truck", "Box Truck"], ["bus", "City Bus"], ["bike", "Motorcycle"]].map(([n, label]) => [label, () => V.buildFromTraffic(T.TTYPES.find((x) => x.name === n), 0x5a7a6e)]),
   ["Ambulance", () => V.buildEmergency("ems")], ["Fire Truck", () => V.buildEmergency("fire")]];
 for (const [label, make] of CARS) {
   // 2. switching
@@ -137,11 +138,11 @@ for (const [label, make] of CARS) {
     if (!drv.ok) fail(`${label} ${mode}: the driver's seat doesn't fit (${drv.why})`);
     if (ms > 1000) fail(`${label} ${mode}: fitting the front seats took ${ms.toFixed(0)} ms (the start-up warm-up does this in one frame)`);
     seats[mode] = PA.rideSeats(c);
-    for (let k = 0; k < seats[mode]; k++) {   // both sides: the fit is worked out on one side and mirrored
+    for (let k = 0; k < (c.isBike ? 0 : seats[mode]); k++) {   // (a bike is ridden astride, open by design) both sides: the fit is worked out on one side and mirrored
       const q = PA.seatLocal(c, k, new THREE.Vector3()), why = SF.seatPokesOut(c, q.x, q.y, q.z, q.rec);
       if (why) fail(`${label} ${mode}: passenger seat ${k} lets the ${why} poke out`);
     }
-    for (const d of c.doors) { const f = SF.doorSeat(c, c.doors.indexOf(d)); if (SF.seatPokesOut(c, f.x, f.y, f.z, f.rec)) fail(`${label} ${mode}: the seat by a door lets someone poke out`); }
+    if (!c.isBike) for (const d of c.doors) { const f = SF.doorSeat(c, c.doors.indexOf(d)); if (SF.seatPokesOut(c, f.x, f.y, f.z, f.rec)) fail(`${label} ${mode}: the seat by a door lets someone poke out`); }
     ok(`${label} ${mode}: driver reclined ${drv.rec}, front seats fitted in ${ms.toFixed(0)} ms, ${seats[mode]} passenger seat(s)`);
     V.disposeVehicle(c);
   }

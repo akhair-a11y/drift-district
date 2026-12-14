@@ -8,9 +8,9 @@
 // host keeps the list and sends it with the world, 31-online-sync.js).
 import * as THREE from "three";
 import { pCab, pMesh, props } from "./02-city-build.js";
-import { buildFromTraffic, car, carModelMode, disposeVehicle, tyreMat, vehicles } from "./04-vehicles.js";
+import { buildFromTraffic, car, carModelMode, disposeVehicle, lampGlowMat, vehicles } from "./04-vehicles.js";
 import { session } from "./05-player.js";
-import { TTYPES, focusPos, tGlassMatV, tPaintMat, tTrimMat } from "./07-traffic.js";
+import { TTYPES, focusPos, tGlassMatV, tPaintMat, tTrimMat, tWheel } from "./07-traffic.js";
 import { isGuest, scene } from "./00-scene.js";
 import { netEvent } from "./23-online.js";
 import { onTrackPos } from "./27-race-track.js";
@@ -122,11 +122,10 @@ export function updateParked(dt) {
 // ---------------------------------------------------------------- the far ones
 function buildFar() {
   const tyreGeo = new THREE.CylinderGeometry(1, 1, 1, 10, 1).rotateZ(Math.PI / 2);
-  farTyre = new THREE.InstancedMesh(tyreGeo, tyreMat, LIVE.farMax * 4);
+  farTyre = new THREE.InstancedMesh(tyreGeo, tWheel.material, LIVE.farMax * 4);   // (materials the traffic already uses: no new shaders to build mid-game)
   farTyre.frustumCulled = false; farTyre.count = 0; farTyre.visible = false;
   scene.add(farTyre);
-  const lampMat = new THREE.MeshBasicMaterial({ vertexColors: true });
-  const mats = { paint: tPaintMat, paint2: tPaintMat, glass: tGlassMatV, trim: tTrimMat, lamps: lampMat };
+  const mats = { paint: tPaintMat, paint2: tPaintMat, glass: tGlassMatV, trim: tTrimMat, lamps: lampGlowMat };
   for (const key of new Set(PARK_TYPES.map(keyOf))) {
     const ty = TTYPES.find((t) => t.name === key) || PARK_TYPES[0], shp = ty.shape || PARK_TYPES[0].shape, L = lodParts(key);
     const F = (FAR[key] = { meshes: {}, lod: {}, n: 0, nl: 0 });

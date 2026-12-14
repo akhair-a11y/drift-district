@@ -17,7 +17,14 @@ the physics stays good". Cars go in batches, police first; players are another t
   lifted onto the new roof.
 - Parked cars (owner, Dec 14: "lots of car around the map that are like blocks and not driveable, make them actual
   cars."): see "Parked cars" below.
-- Next: batch 4 bikes (+ helicopter if it fits).
+- Batch 4 (`tools/blender/bike.py`): the motorcycle, driven and in traffic. Lofted tank, tail and nose fairing,
+  front fender, screen, lamp pods, chrome forks and exhaust, plate under the tail. No doors (`dressCar` skips door
+  parts a car doesn't have). Plates: a model can give `plateAt: [[y, z|null, dir]]` (dir -1 front, +1 rear) and
+  `plateW` instead of the default raycast pair. `check:model` counts 2 wheels for it and skips the seat poke-out test
+  (a rider sits on a bike, not in it).
+- Far parked cars use materials the traffic already draws with (`tWheel.material`, `lampGlowMat`), so no new shader
+  programs get built the first time one comes into view.
+- Next: the helicopter, if it fits.
 - Promises to keep for every batch (owner agreed): a triangle budget per car and no textures; every model read at
   start-up, nothing loaded mid-play; frame cost measured before/after (stop and say so if it gets worse); all cars
   together well under 1 MB of download; physics, seats, doors, damage, paint and online unchanged; CLASSIC selectable.
@@ -101,6 +108,9 @@ numpy is needed by the glTF exporter). No Draco, no OpenImageDenoise.
   `dressCar` that must stay in both modes needs `userData.keep = true`.
 
 ## Cost (measured Dec 14)
+- With the bike: all model files (14, LODs included) 1,022 KB raw / 324 KB gzip / 239 KB brotli; the bike is 11 KB
+  brotli. Frame (`perf-cmp`, classic -> new, bike traffic included): draws 1515 -> 1492, scene triangles 1503k ->
+  1451k, shadow 472k -> 510k, step the same (noise).
 - Model data in the bundle, all five so far (GT, sedan, SUV, supercar, van): 508 KB raw / 180 KB gzip / 134 KB
   brotli, about 30 KB brotli a model since the compact form (`tools/blender/compact.mjs`: delta-coded positions and
   indices, no stored normals). Before it, the base64 .glb copies cost about 50 KB brotli each. The rest of the cars

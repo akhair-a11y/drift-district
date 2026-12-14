@@ -21,6 +21,7 @@ import TRUCK_GLB from "./models/truck.glb.js";
 import BUS_GLB from "./models/bus.glb.js";
 import EMS_GLB from "./models/ems.glb.js";
 import FIRE_GLB from "./models/fire.glb.js";
+import BIKE_GLB from "./models/bike.glb.js";
 import SEDAN_LOD from "./models/sedan-lod.glb.js";
 import SUV_LOD from "./models/suv-lod.glb.js";
 import SUPER_LOD from "./models/super-lod.glb.js";
@@ -158,9 +159,11 @@ export const MODELS = {
   bus: { glb: BUS_GLB, name: "City Bus", wheels: "gt", wr: 0.5, tyreW: 1, wheelX: 1.19, plates: [0.62, 0.8] },
   ems: { glb: EMS_GLB, name: "Ambulance", wheels: "gt", wr: 0.42, tyreW: 1, wheelX: 0.94, plates: [0.6, 0.7] },
   fire: { glb: FIRE_GLB, name: "Fire Truck", wheels: "gt", wr: 0.52, tyreW: 1, wheelX: 1.165, plates: [0.62, 0.8] },
+  // the motorcycle (tools/blender/bike.py): one wheel each end on the centre line, a small plate under the tail only
+  bike: { glb: BIKE_GLB, name: "Motorcycle", wheels: "gt", wr: 0.34, tyreW: 0.45, wheelX: 0, plateAt: [[0.6, -1.136, 1]], plateW: 0.2 },
 };
 // which traffic types wear which model (per car: buildFromTraffic; instanced: 07-traffic.js)
-export const MODEL_OF = { sedan: "sedan", taxi: "sedan", suv: "suv", super: "super", van: "van", truck: "truck", bus: "bus" };
+export const MODEL_OF = { sedan: "sedan", taxi: "sedan", suv: "suv", super: "super", van: "van", truck: "truck", bus: "bus", bike: "bike" };
 export const GT_WHEEL_X = MODELS.gt.wheelX;   // the GT's new body is the same width but its wheels tuck in under it (classic: 0.88)
 const CACHE = {};
 const _rc = new THREE.Raycaster(), _o = new THREE.Vector3(), _d = new THREE.Vector3(0, -1, 0);
@@ -202,20 +205,22 @@ export function carModel(key) {
   // number plates on the new nose and tail: found by casting onto the body, 15 mm proud of it
   const bm = new THREE.Mesh(body, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), rc = new THREE.Raycaster();
   const plate = [], far = Math.max(-body.boundingBox.min.z, body.boundingBox.max.z) + 1;
-  for (const [y, dir] of [[D.plates[0], -1], [D.plates[1], 1]]) {
-    rc.set(new THREE.Vector3(0, y, -dir * far), new THREE.Vector3(0, 0, dir));
-    const h = rc.intersectObject(bm)[0];
-    const z = h ? h.point.z - dir * 0.015 : -dir * 2.12;
-    const g = new THREE.PlaneGeometry(0.52, 0.12);
+  const spots = D.plateAt || [[D.plates[0], null, -1], [D.plates[1], null, 1]];   // [y, z (null: on the body), which end]
+  for (const [y, z0, dir] of spots) {
+    let z = z0;
+    if (z == null) {
+      rc.set(new THREE.Vector3(0, y, -dir * far), new THREE.Vector3(0, 0, dir));
+      const h = rc.intersectObject(bm)[0];
+      z = h ? h.point.z - dir * 0.015 : -dir * 2.12;
+    }
+    const g = new THREE.PlaneGeometry(D.plateW || 0.52, 0.12);
     if (dir > 0) g.rotateY(Math.PI);
     plate.push(g.translate(0, y, z));
   }
   const pg = new THREE.BufferGeometry();
   {
-    const a = plate[0].toNonIndexed(), b = plate[1].toNonIndexed();
-    const pos = new Float32Array([...a.attributes.position.array, ...b.attributes.position.array]);
-    const nor = new Float32Array([...a.attributes.normal.array, ...b.attributes.normal.array]);
-    const uv = new Float32Array([...a.attributes.uv.array, ...b.attributes.uv.array]);
+    const ps = plate.map((g) => g.toNonIndexed()), cat = (k) => new Float32Array(ps.flatMap((g) => [...g.attributes[k].array]));
+    const pos = cat("position"), nor = cat("normal"), uv = cat("uv");
     pg.setAttribute("position", new THREE.BufferAttribute(pos, 3)); pg.setAttribute("normal", new THREE.BufferAttribute(nor, 3)); pg.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
   }
   P.Plates = { geo: pg, mats: ["plate"] };
@@ -263,6 +268,7 @@ export function dressCar(v, key, M) {
   // doors: the new skin goes on the same hinge; the classic panel, door card and handle are swapped out
   for (const d of v.doors) {
     const side = d.side > 0 ? "L" : "R", dk = (d.hingeZ > 0 || !P["DoorR" + side] ? "DoorF" : "DoorR") + side;
+    if (!P[dk]) continue;   // (a bike's door is a stand-in with nothing on it)
     const kids = d.pivot.children.slice();
     const skin = mk(P[dk], d.pivot);
     skin.position.copy(d.pivot.position).multiplyScalar(-1);

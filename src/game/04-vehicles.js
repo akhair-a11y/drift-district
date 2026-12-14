@@ -503,6 +503,9 @@ export function buildBike(v) {
   addWheels(v, 0, 0.68, 0.34, true, 0.5);
   // no doors on a bike: a virtual one keeps the enter/exit sequence happy
   v.doors.push({ pivot: new THREE.Object3D(), side: 1, hingeZ: 0.45, open: 0, target: 0, dummy: true });
+  // the Blender-made bike (car-model.js, tools/blender/bike.py); the code-built one stays for Settings > Car model: CLASSIC
+  dressCar(v, "bike", { paint: v.paint, glass: shapeGlassMat, trim: darkTrim, chrome: chromeMat2, cabin: cabinMat, housing: chromeMat2,
+    lamp_head: headLampMat, lamp_tail: v.tailMat, lamp_glow: lampGlowMat, lamp_amber: lampGlowMat, rim_face: v.hubMat, tyre: tyreMat, plate: plateMat, mode: carModelMode() });
 }
 // emergency vehicles: ambulance + fire truck (crewed by AI, stealable once the crew is out)
 export function buildEmergency(role) {
