@@ -135,7 +135,17 @@ export function stepPeople(dt, now) {
       player.dvel.x *= Math.exp(-14 * dt); player.dvel.z *= Math.exp(-14 * dt);
     }
     player.animSpeed = 0; player.vel.set(0, 0, 0);
+    const kx = player.pos.x, kz = player.pos.z;
     pushWorld(player, 0.35);
+    const ox = player.pos.x - kx, oz = player.pos.z - kz, on = Math.hypot(ox, oz);
+    if (on > 1e-4) {
+      // a wall stopped the slide: the speed into it is gone (it used to keep pushing in every frame), and the ground is
+      // looked up again where the wall left you, so you don't sink into a low box the wall pushed you back over (QA round 3)
+      const vn = (player.dvel.x * ox + player.dvel.z * oz) / on;
+      if (vn < 0) { player.dvel.x -= (vn * ox) / on; player.dvel.z -= (vn * oz) / on; }
+      const gW = landHeightAt(player.pos.x, player.pos.z, player.pos.y);
+      if (player.pos.y < gW) { player.pos.y = gW; if (player.dvel.y < 0) player.dvel.y = 0; }
+    }
     if (player.down <= 0) {
       // a front get-up ends with the feet where the knees were
       if (player.getup != null && !player.getupBack) { player.pos.x += Math.sin(player.heading) * FRONT_SHIFT; player.pos.z += Math.cos(player.heading) * FRONT_SHIFT; pushWorld(player, 0.35); }

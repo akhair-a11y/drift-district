@@ -72,3 +72,11 @@ living-world AI; replace it freely there.
 - `check:walls` now counts heli body overlap (HELICLIP=1) and adds heli-only runs at seeds 10 and 1 (40 trials),
   both of which fail on the old code. `check:heli`, `check:heliswing`, `check:heliroute` pass.
 - The hunt's TRACE now also lists every collider the body overlaps each frame, with its top.
+
+## Knockdown slide into a wall over a low box (QA round 3, Dec 14)
+- Wall hunt seed 31 (`knock/30/10`): knocked flying at 30 m/s over a 0.45 m box into the wall behind it. The ground
+  was looked up before the wall push, out where the wall had stopped you, so you sank into the box for about 0.4 s
+  and then popped up on it; the slide speed also kept pushing into the wall every frame.
+- Fix in the knocked-flat step (35b): after `pushWorld`, the speed into the wall is removed and the ground is looked
+  up again where you were pushed to. `check:walls` adds a knockdown run at seed 31. Wider hunt, seeds 21-32 (all
+  kinds, about 5,900 trials): nothing else found.

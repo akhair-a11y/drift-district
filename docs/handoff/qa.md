@@ -55,3 +55,5 @@ if the start-up warm-up (`39-warmup.js`) hasn't run, which the browser does on t
 - Dec 14, round 2, heli: with heli overlap counted (`HELICLIP=1`) the hunter found helis sinking down into low walls
   and rails, and wedging into gaps narrower than the rotor circle (up to 2.3 m in). Fixed on branch qa-heli-wedge
   (`docs/handoff/walls.md`, "Heli pass"); `check:walls` now counts helis and adds two heli-only runs.
+- Dec 14, round 3: wall hunt seeds 21-32, all kinds (about 5,900 trials). One case: a knockdown slide into a wall
+  over a low box sank you into the box for 0.4 s. Fixed on qa-heli-wedge (walls.md); `check:walls` adds it.

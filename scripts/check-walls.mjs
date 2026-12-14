@@ -10,7 +10,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 const hunt = fileURLToPath(new URL("./qa/wall-hunt.mjs", import.meta.url));
 let bad = 0;
-for (const [seed, n, what] of [[1, 20], [7, 15], [10, 40, "heli"], [1, 40, "heli"]]) {
+for (const [seed, n, what] of [[1, 20], [7, 15], [10, 40, "heli"], [1, 40, "heli"], [31, 20, "knock"]]) {
   const r = spawnSync(process.execPath, [hunt, String(seed), String(n), ...(what ? [what] : [])], { encoding: "utf8", env: { ...process.env, HELICLIP: "1" }, maxBuffer: 64 << 20 });
   const out = (r.stdout || "") + (r.stderr || "");
   const lines = out.split("\n").filter((l) => !l.startsWith("["));
