@@ -132,7 +132,7 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 ## Changelog
 
 ### Dec 14, 2026 (P8 open rooms list in Online)
-- Last good `main` before this: `045aa17`.
+- Last good `main` before this: `2bc8eaa`.
 - **Open rooms**: the Online menu lists public rooms (host, players/8, JOIN / FULL) from `GET /lobby`; new rooms are public by default and the host can switch to private (code only). New `Lobby` Durable Object (`worker/index.js`, migration `v2` in `wrangler.toml`); rooms report on join, leave, switch and a 5-minute alarm; entries unheard for 11 min drop. Touches the shared online files lightly: `23-online.js` (`netJoin` pub param, `net.pub`, `netSetPub`), `22-game-api.js`. `check:wrnet` (wrestling lane, not in check:all) gets an in-memory `storage` in its fake room, since rooms now keep their privacy in storage. Gate `check:lobby`. Details: `docs/handoff/stage-18.md`.
 
 ### Dec 14, 2026 (chain explosions for every car, rockets online)
