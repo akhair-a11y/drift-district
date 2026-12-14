@@ -23,7 +23,10 @@ let pending = null;
 globalThis.WebSocketPair = class { constructor() { this[0] = {}; this[1] = pending; } };
 const { Room } = await import("../worker/index.js");
 const socks = new Set();
-const room = new Room({ getWebSockets: () => [...socks], acceptWebSocket: (w) => socks.add(w) }, {});
+const kv = new Map();   // room storage (privacy for the open rooms list); no LOBBY binding, so nothing is listed here
+const storage = { get: async (k) => (Array.isArray(k) ? new Map(k.filter((x) => kv.has(x)).map((x) => [x, kv.get(x)])) : kv.get(k)),
+  put: async (k, v) => { if (typeof k === "object") for (const [a, b] of Object.entries(k)) kv.set(a, b); else kv.set(k, v); }, setAlarm: async () => {} };
+const room = new Room({ getWebSockets: () => [...socks], acceptWebSocket: (w) => socks.add(w), storage, waitUntil: () => {} }, {});
 const srv = http.createServer();
 const wss = new WebSocketServer({ server: srv });
 wss.on("connection", (raw, req) => {

@@ -77,14 +77,6 @@ export class Room {
     const name = (url.searchParams.get("name") || "Player").replace(/[^\w .\-]/g, "").trim().slice(0, 16) || "Player";
     const list = this.players();
     const code = url.pathname.slice(4).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
-    if (!list.length) {   // creating the room (or the first one back into an empty one): set it up fresh
-      this.pub = url.searchParams.get("pub") === "1";
-      this.code = code;
-      await this.ctx.storage.put({ pub: this.pub, code });
-    } else {
-      await this.load();
-      if (!this.code) { this.code = code; await this.ctx.storage.put("code", code); }   // a room from before the list existed
-    }
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     this.ctx.acceptWebSocket(server);
@@ -95,7 +87,15 @@ export class Room {
     }
     const id = crypto.randomUUID().slice(0, 8);
     const me = { id, name, joined: Date.now() };
-    server.serializeAttachment(me);
+    server.serializeAttachment(me);   // counts as a player from here, before anything waits on storage
+    if (!list.length) {   // creating the room (or the first one back into an empty one): set it up fresh
+      this.pub = url.searchParams.get("pub") === "1";
+      this.code = code;
+      await this.ctx.storage.put({ pub: this.pub, code });
+    } else {
+      await this.load();
+      if (!this.code) { this.code = code; await this.ctx.storage.put("code", code); }   // a room from before the list existed
+    }
     const all = [...list, { ...me, ws: server }];
     const host = this.hostId(all);
     server.send(JSON.stringify({ t: "hello", id, host, pub: !!this.pub, peers: list.map((p) => ({ id: p.id, name: p.name })) }));
