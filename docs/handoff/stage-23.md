@@ -2,6 +2,7 @@
 
 Owner: the original thread. Spec: his "Multiplayer Minigames Expansion" message (Dec 13), roadmap stage 23.
 Order: 23.1 shared enemy / wave system + Zombie survival, then 23.2 Protect the VIP, then 23.3 mini Battle Royale.
+Status: all three LIVE since 5717dc4 (Dec 14). Batch 3 (stage 24) waits for his go-ahead.
 All three run on the stage 22 activity manager (`activity.js`, see `stage-22.md`). Stop after batch 2 and ask before batch 3.
 
 ## 23.1 Shared enemy system (`src/game/mg-npc.js`)
