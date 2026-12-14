@@ -11,16 +11,41 @@
 // 23-online.js leaves those alone). scripts/check-characters.mjs checks every option and combination.
 import * as THREE from "three";
 import { creaseNormals } from "./car-detail.js";
+import { blenderPart, playerModelMeta } from "./player-model.js";
 
+// Two looks (Settings > Graphics > Character model): "new" = realistic parts made in Blender (tools/blender/players.py,
+// read by player-model.js), "classic" = the shapes built in code below. Each look has its own cache; in "new" a part
+// Blender made replaces the code-built one under the same key, and parts laid onto others (buttons, pockets, the
+// print...) are worked out again on the new shapes. The joints are the same in both, so every pose, animation, seat
+// and hitbox is unchanged. 05-player.js setCharModel() switches every character.
+let MODE = "new";
+const MAKERS = new Map();   // key -> make, filled as parts are first asked for
+export function humanMode() { return MODE; }
 const CACHE = new Map();
 function keep(key, make) {
-  let g = CACHE.get(key);
+  const ck = MODE + ":" + key;
+  if (!MAKERS.has(key)) MAKERS.set(key, make);
+  let g = CACHE.get(ck);
   if (!g) {
-    g = make();
-    for (const x of g && g.isBufferGeometry ? [g] : Object.values(g || {})) if (x && x.isBufferGeometry) x.userData.shared = true;
-    CACHE.set(key, g);
+    g = (MODE === "new" && blenderPart(key)) || make();
+    for (const [sub, x] of g && g.isBufferGeometry ? [["", g]] : Object.entries(g || {})) if (x && x.isBufferGeometry) {
+      x.userData.shared = true; x.userData.hmKey = key; x.userData.hmSub = sub;
+      // the new look's materials use vertex colours (Blender's baked shading); a code-built part gets plain white
+      if (MODE === "new" && !x.attributes.color && x.attributes.position) {
+        const c = new Float32Array(x.attributes.position.count * 3).fill(1);
+        x.setAttribute("color", new THREE.BufferAttribute(c, 3));
+      }
+    }
+    CACHE.set(ck, g);
   }
   return g;
+}
+// the same part in the current look (for switching a built character over): key and sub from userData
+export function partByKey(key, sub) {
+  const make = MAKERS.get(key);
+  if (!make) return null;
+  const g = keep(key, make);
+  return g && g.isBufferGeometry ? g : g ? g[sub] || null : null;
 }
 export const EMPTY = new THREE.BufferGeometry();   // stand-in for a part that isn't worn
 EMPTY.setAttribute("position", new THREE.Float32BufferAttribute([], 3));
@@ -142,7 +167,14 @@ const TORSO = {
   m: { a: 0.23, b: 0.105, prof: [[0, -0.27], [0.8, -0.27], [0.86, -0.24], [0.84, -0.15], [0.9, -0.02], [0.98, 0.1], [1.0, 0.16], [0.95, 0.205], [0.8, 0.235], [0.5, 0.255], [0.33, 0.262], [0, 0.262]] },
   f: { a: 0.21, b: 0.1, prof: [[0, -0.27], [0.86, -0.27], [0.88, -0.23], [0.74, -0.12], [0.78, -0.02], [0.93, 0.08], [0.98, 0.14], [0.94, 0.2], [0.8, 0.232], [0.5, 0.252], [0.33, 0.26], [0, 0.26]] },
 };
-export const BUILD = { m: { tw: 0.46, armX: 0.28 }, f: { tw: 0.42, armX: 0.27 } };
+// tw: torso width (the back print is sized to it); armX: the shoulder joints' distance from the middle. The new look has
+// real shoulders (about 0.5 m across the deltoids instead of 0.68), so its shoulder joints sit closer in.
+const BUILDS = { classic: { m: { tw: 0.46, armX: 0.28 }, f: { tw: 0.42, armX: 0.27 } }, new: { m: { tw: 0.36, armX: 0.215 }, f: { tw: 0.33, armX: 0.195 } } };
+export let BUILD = BUILDS.new;
+// the new look's head is real size: the head and everything on it (hair, hats, beards, shades) is scaled by this in
+// its own group (rig.headS); a scale keeps every fit the classic shapes had (hair over the head, hats over the hair)
+export const HEAD_S = { classic: [1, 1, 1], new: [0.6, 0.78, 0.72] };
+export function setHumanMode(m) { MODE = m === "classic" ? "classic" : "new"; BUILD = BUILDS[MODE]; }
 function bust(g, a) {   // the female chest, in front only
   const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
@@ -243,7 +275,11 @@ export function placketGeo(kind, f) {   // the button strip down the front, and 
     strip.push(laidPatch(0.026, yTop - yBot, 0, (yTop + yBot) / 2, (x, y) => torsoZ(f, x, y), 0.0018, 2, steps));
     for (let k = 0; k < n; k++) {
       const y = yTop - 0.022 - (k * (yTop - yBot - 0.04)) / Math.max(1, n - 1);
-      btn.push(outwardFrom(new THREE.SphereGeometry(0.0065, 6, 4).scale(1, 1, 0.45).translate(0, y, torsoZ(f, 0, y) + 0.0045), [0, y, torsoZ(f, 0, y)]));
+      const z0 = torsoZ(f, 0, y), b = new THREE.SphereGeometry(0.0065, 6, 4).scale(1, 1, 0.45);
+      // new (Blender) torso: the button follows the chest's curves under it, so it never sinks into a dip or floats off a slope
+      if (MODE === "new") { const q = b.attributes.position; for (let i = 0; i < q.count; i++) q.setZ(i, q.getZ(i) + torsoZ(f, q.getX(i), y + q.getY(i)) + 0.0045); q.needsUpdate = true; b.translate(0, y, 0); }
+      else b.translate(0, y, z0 + 0.0045);
+      btn.push(outwardFrom(b, [0, y, z0]));
     }
     return { strip: merge(strip), buttons: merge(btn) };
   });
@@ -314,13 +350,19 @@ export const LEG = {
 export const KNEE_Y = -0.43;
 export function splitLeg(name) {
   return keep(`${name}Split`, () => {
-    const g = LEG[name](), P = g.attributes.position.array, N = g.attributes.normal.array;
-    const top = [[], []], low = [[], []];
+    let g = LEG[name]();
+    if (g.index) g = g.toNonIndexed();   // the Blender parts are indexed
+    const P = g.attributes.position.array, N = g.attributes.normal.array, C = g.attributes.color ? g.attributes.color.array : null;
+    const top = [[], [], []], low = [[], [], []];
     for (let f = 0; f < P.length; f += 9) {
       const cy = (P[f + 1] + P[f + 4] + P[f + 7]) / 3, dst = cy > KNEE_Y ? top : low, dy = cy > KNEE_Y ? 0 : -KNEE_Y;
-      for (let k = 0; k < 9; k++) { dst[0].push(P[f + k] + (k % 3 === 1 ? dy : 0)); dst[1].push(N[f + k]); }
+      for (let k = 0; k < 9; k++) { dst[0].push(P[f + k] + (k % 3 === 1 ? dy : 0)); dst[1].push(N[f + k]); if (C) dst[2].push(C[f + k]); }
     }
-    const mk = ([p, n]) => { const o = new THREE.BufferGeometry(); o.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); o.setAttribute("normal", new THREE.Float32BufferAttribute(n, 3)); return o; };
+    const mk = ([p, n, c]) => {
+      const o = new THREE.BufferGeometry(); o.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); o.setAttribute("normal", new THREE.Float32BufferAttribute(n, 3));
+      if (c.length) o.setAttribute("color", new THREE.Float32BufferAttribute(c, 3));
+      return o;
+    };
     return { top: mk(top), low: mk(low) };
   });
 }
@@ -352,6 +394,18 @@ export function faceZ(x, y, f) {
     if (d < bd) { bd = d; best = pz; }
   }
   return best;
+}
+// points on the eyes, the nose and the lips in the head group's frame, in the current look (scripts/check-characters.mjs aims at them)
+export function faceTargets(f) {
+  if (MODE === "new") {
+    const F = playerModelMeta().face?.[f ? "true" : "false"];
+    if (F) {
+      const S = HEAD_S.new, w = (p) => [p[0] * S[0], p[1] * S[1], p[2] * S[2]];
+      return { eye: (s) => w([s * F.eye[0], F.eye[1], F.eye[2]]), nose: w(F.nose), lip: w(F.lip) };
+    }
+  }
+  const z = (x, y) => faceZ(x, y, f);
+  return { eye: (s) => [s * 0.045, 0.02, z(s * 0.045, 0.02)], nose: [0, -0.01, z(0, -0.01) + 0.01], lip: [0, -0.06, z(0, -0.06)] };
 }
 export function faceGeo(f) {   // eye whites, nose, lips (skin-toned parts use their own materials in makeHuman)
   return keep(`face${f}`, () => {

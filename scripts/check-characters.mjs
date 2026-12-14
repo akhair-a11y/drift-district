@@ -17,7 +17,8 @@ const HM = await import("../src/game/human-model.js");
 const P = m["05"];
 let bad = 0;
 const fails = new Map();
-const fail = (key, msg) => { bad++; if (!fails.has(key)) fails.set(key, msg); };
+let LOOK = "";   // "" for the new (Blender) look, "classic look: " for the code-built one
+const fail = (key, msg) => { bad++; if (!fails.has(LOOK + key)) fails.set(LOOK + key, LOOK + msg); };
 const rig = P.makeHuman({ skin: 0xd9a878, hair: 0x20242c, top: 0x002a5c, bottom: 0x2b3a55, shoe: 0xe8e8ea });
 const base = { skin: 0xd9a878, hair: 0x20242c, top: 0x002a5c, bot: 0x2b3a55, shoe: 0xe8e8ea, eyes: 0x3b2a1a, hatCol: 0x1d1d22, back: "UNIVERSITY\nOF TORONTO" };
 const ray = new THREE.Raycaster();
@@ -37,6 +38,9 @@ if (!same(HATS, HM.HATS)) fail("panel-hat", `the panel's hats (${HATS}) don't ma
 if (!same(TOPS, P.TOP_TYPES)) fail("panel-top", `the panel's tops (${TOPS}) don't match the model's (${P.TOP_TYPES})`);
 if (!same(BOTS, P.BOT_TYPES) || !same(SHOES, ["sneakers", "boots"]) || !same(BUILDS, ["m", "f"]) || FACIAL.length !== 6) fail("panel-other", `the panel's builds, bottoms, shoes or facial hair options changed (${BUILDS} / ${BOTS} / ${SHOES} / ${FACIAL}): update this check`);
 
+// both character models (Settings > Graphics > Character model): every check runs on each
+for (const mode of ["new", "classic"]) {
+P.setCharModel(mode); LOOK = mode === "new" ? "" : "classic look: ";
 const headG = rig.headG;
 const firstHit = (from, dir) => {
   ray.set(from, dir); ray.far = 3;
@@ -55,26 +59,26 @@ for (const gender of BUILDS) for (const style of STYLES) for (const hat of HATS)
     const dir = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)).applyQuaternion(wq);
     return firstHit(tgt.clone().addScaledVector(dir, -1), dir);
   };
-  const fz = (x, y) => HM.faceZ(x, y, gender === "f");
+  const FT = HM.faceTargets(gender === "f");   // where the eyes, nose and lips are in this look
   for (const yaw of [0, 0.4, -0.4]) {
     for (const s of [-1, 1]) {
       if (yaw * s > 0.01) continue;   // from the side, the far eye is behind the nose: only the near one counts
-      const o = look(s * 0.045, 0.02, fz(s * 0.045, 0.02), yaw);
+      const o = look(...FT.eye(s), yaw);
       const want = shades ? [P_.shades] : [P_.whites, P_.irises];
       faceN++;
       if (!want.includes(o)) fail(`eye ${gender} ${style} ${hat}`, `${gender === "f" ? "female" : "male"} ${style} hair + ${hat} hat${facial !== "none" ? " + " + facial : ""}${shades ? " + shades" : ""}: the ${s < 0 ? "right" : "left"} eye is covered by ${o === P_.hair ? "the hair" : o === P_.hat ? "the hat" : o ? "another part" : "nothing (it's missing)"} (seen ${yaw ? "from the side" : "from the front"})`);
     }
-    const nose = look(0, -0.01, fz(0, -0.01) + 0.01, yaw);
+    const nose = look(...FT.nose, yaw);
     faceN++;
     if (nose !== P_.nose && !(shades && nose === P_.shades)) fail(`nose ${gender} ${style} ${hat} ${facial}`, `${gender} ${style}/${hat}/${facial}: the nose is covered by ${nose === P_.hair ? "the hair" : nose === P_.hat ? "the hat" : "another part"}`);
     if (facial === "none" || facial === "stubble" || facial === "goatee") {
-      const lip = look(0, -0.06, fz(0, -0.06), yaw * 0.5);
+      const lip = look(...FT.lip, yaw * 0.5);
       faceN++;
       if (lip !== P_.lips) fail(`mouth ${gender} ${style} ${hat} ${facial}`, `${gender} ${style}/${hat}/${facial}: the mouth is covered by ${lip === P_.hair ? "the hair" : lip === P_.hat ? "the hat" : lip ? "another part" : "nothing"}`);
     }
   }
 }
-console.log(`face: ${faceN} views of ${BUILDS.length * STYLES.length * HATS.length * FACIAL.length * 2} looks (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+console.log(`${mode} look: face: ${faceN} views of ${BUILDS.length * STYLES.length * HATS.length * FACIAL.length * 2} looks (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
 
 // ---- 2. nothing pokes through ----
 // inner vertices, seen from a centre (or an axis) outward: where the ray meets the shell, the shell must be farther out
@@ -154,7 +158,7 @@ for (const gender of BUILDS) for (const style of STYLES) for (const hat of HATS)
   chk(P_.hair, P_.hat, "the hair pokes through the hat");
   chk(P_.head, P_.hat, "the head pokes through the hat");
 }
-console.log(`fit: ${pairs} part pairs checked`);
+console.log(`${mode} look: fit: ${pairs} part pairs checked`);
 // cartoon hair: every style without a hat is the detailed stylised cut with painted shading; under a hat the plain cut
 for (const gender of BUILDS) for (const style of STYLES) {
   const f = gender === "f", toon = HM.hairGeo(style, f, false), plain = HM.hairGeo(style, f, true);
@@ -168,6 +172,9 @@ for (const gender of BUILDS) for (const style of STYLES) {
   if (toon.attributes.position.count > 40000) fail(`hair-heavy ${style}`, `${style} hair is too heavy (${toon.attributes.position.count} points)`);
 }
 
+}
+LOOK = "";
+P.setCharModel("new");
 
 // ---- 3. old saved looks ----
 try { P.applyLook(rig, { skin: 0xd9a878, hair: 0x20242c, top: 0x002a5c, bot: 0x2b3a55, shoe: 0xe8e8ea, style: "afro", shades: false, back: "OLD", facial: "beard", eyes: 0x3b2a1a, hat: "cap", hatCol: 0x1d1d22 }); }

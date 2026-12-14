@@ -75,20 +75,25 @@ export function makeHuman(cfg) {
   const headG = new THREE.Group();
   headG.position.y = 0.7;
   hips.add(headG);
-  P.head = mesh(headG, HM.headGeo(false), mats.skin);
-  P.ears = mesh(headG, HM.earGeo(false), mats.skin, 0, false);
-  P.whites = mesh(headG, null, mats.white, 0, false);
-  P.irises = mesh(headG, null, mats.eye, 0, false);
-  P.brows = mesh(headG, null, mats.hair, 0, false);
-  P.lashes = mesh(headG, null, mats.lash, 0, false);
-  P.nose = mesh(headG, null, mats.skin, 0, false);
-  P.lips = mesh(headG, null, mats.lip, 0, false);
+  // the head's meshes hang in headS, scaled to a real head's size in the NEW look (Blender's head is built for that
+  // scale, so the code-built hair, hats and beards keep fitting it); headG itself, the joint, never scales
+  const headS = new THREE.Group();
+  headS.scale.fromArray(HM.HEAD_S[HM.humanMode()]);
+  headG.add(headS);
+  P.head = mesh(headS, HM.headGeo(false), mats.skin);
+  P.ears = mesh(headS, HM.earGeo(false), mats.skin, 0, false);
+  P.whites = mesh(headS, null, mats.white, 0, false);
+  P.irises = mesh(headS, null, mats.eye, 0, false);
+  P.brows = mesh(headS, null, mats.hair, 0, false);
+  P.lashes = mesh(headS, null, mats.lash, 0, false);
+  P.nose = mesh(headS, null, mats.skin, 0, false);
+  P.lips = mesh(headS, null, mats.lip, 0, false);
   const face = {};
-  for (const k of ["stubble", "beard", "goatee", "mustache"]) face[k] = mesh(headG, null, k === "stubble" ? mats.stub : mats.hair, 0, false);
-  P.hair = mesh(headG, null, mats.hairV);   // the hair itself has painted shading (vertex colours); brows and beards don't
-  P.hat = mesh(headG, null, mats.hat);
-  P.shades = mesh(headG, HM.shadesGeo(false), mats.lens, 0, false);
-  const rig = { g, hips, headG, tw, label, P, face, shades: P.shades, mats };
+  for (const k of ["stubble", "beard", "goatee", "mustache"]) face[k] = mesh(headS, null, k === "stubble" ? mats.stub : mats.hair, 0, false);
+  P.hair = mesh(headS, null, mats.hairV);   // the hair itself has painted shading (vertex colours); brows and beards don't
+  P.hat = mesh(headS, null, mats.hat);
+  P.shades = mesh(headS, HM.shadesGeo(false), mats.lens, 0, false);
+  const rig = { g, hips, headG, headS, tw, label, P, face, shades: P.shades, mats, mode: HM.humanMode() };
   for (const s of [-1, 1]) {
     // two-segment arm: shoulder -> elbow -> hand, so guards and punches can bend and extend
     const arm = new THREE.Group();
@@ -124,12 +129,39 @@ export function makeHuman(cfg) {
       shoe: mesh(shin, HM.shoeShin("sneaker"), mats.shoe), sole: mesh(shin, HM.shoeShin("sole"), mats.sole),
     };
   }
+  RIGS.add(rig);
+  dressMode(rig);
   scene.add(g);
   applyLook(rig, { skin: cfg.skin, hair: cfg.hair, top: cfg.top, bot: cfg.bottom, shoe: cfg.shoe, style: cfg.style || (cfg.hairLen ? "long" : "short"),
     gender: cfg.gender || "m", topType: cfg.topType || "tee", botType: cfg.botType || "pants", shoeType: cfg.shoeType || "sneakers", jacket: cfg.jacket,
     facial: "none", hat: "none", shades: !!cfg.shades, back: cfg.backLabel ? cfg.backLabel.join("\n") : "" });   // the print is built here, curved to the shirt
   return rig;
 }
+// Settings > Graphics > Character model: "new" (realistic parts made in Blender) or "classic" (the shapes built in code).
+// The joints, poses, seats and hitboxes are the same in both: only the meshes on them change.
+const RIGS = new Set();
+const LIMB_PARTS = ["partsL", "legPartsL"];
+function dressMode(rig) {
+  const neu = rig.mode === "new";
+  rig.headS.scale.fromArray(HM.HEAD_S[rig.mode]);
+  // Blender built the limbs for the right side of the screen (the thigh leans in, the palm faces the body): mirrored on the left
+  for (const k of LIMB_PARTS) for (const o of Object.values(rig[k])) o.scale.x = neu ? -1 : 1;
+  // its parts carry baked shading in vertex colours (every part gets them in the new look)
+  for (const m of Object.values(rig.mats)) if (m !== rig.mats.hairV && m.vertexColors !== neu) { m.vertexColors = neu; m.needsUpdate = true; }
+}
+export function setCharModel(mode) {
+  mode = mode === "classic" ? "classic" : "new";
+  HM.setHumanMode(mode);
+  for (const rig of RIGS) {
+    if (!rig.g.parent) { RIGS.delete(rig); continue; }   // gone from the world (a friend who left)
+    if (rig.mode === mode) continue;
+    rig.mode = mode;
+    rig.g.traverse((o) => { const u = o.isMesh && o.geometry.userData; if (u && u.hmKey) o.geometry = HM.partByKey(u.hmKey, u.hmSub) || o.geometry; });
+    dressMode(rig);
+    if (rig.look) applyLook(rig, rig.look, true);
+  }
+}
+export function charModelMode() { return HM.humanMode(); }
 export function makeChar(cfg) {
   return {
     rig: makeHuman(cfg), pos: new THREE.Vector3(), heading: 0,
@@ -155,6 +187,7 @@ export function applyLook(rig, L, keepLabel = false) {
   if (!L) return;
   const m = rig.mats, P = rig.P;
   if (!P) return;
+  rig.look = L;
   const f = L.gender === "f", B = HM.BUILD[f ? "f" : "m"];
   m.skin.color.setHex(L.skin); m.hair.color.setHex(L.hair); if (m.hairV) m.hairV.color.setHex(L.hair); m.top.color.setHex(L.top); m.bot.color.setHex(L.bot); m.shoe.color.setHex(L.shoe);
   m.jacket.color.setHex(L.jacket ?? 0x1d1d22);
@@ -212,7 +245,7 @@ export function applyLook(rig, L, keepLabel = false) {
   P.shades.visible = !!L.shades;
   // the print on the back follows the shirt's width
   const text = String(L.back || "").toUpperCase().slice(0, 30);
-  const lkey = `${B.tw}${f}${tt === "jacket"}`;
+  const lkey = `${B.tw}${f}${tt === "jacket"}${HM.humanMode()}`;
   if (text !== rig.backText || rig.labelKey !== lkey) {
     rig.backText = text; rig.labelKey = lkey; rig.labelTw = B.tw; rig.tw = B.tw;
     if (rig.label) { rig.hips.remove(rig.label); rig.label.geometry.dispose(); if (rig.label.material.map) rig.label.material.map.dispose(); rig.label.material.dispose(); rig.label = null; }

@@ -9,6 +9,8 @@ import { stepEHold } from "./25-passengers.js";
 import { stepInteriors } from "./interior.js";
 import { carModelMode, syncCarModels } from "./04-vehicles.js";
 import { syncTrafficModels } from "./07-traffic.js";
+import { charModelMode, setCharModel } from "./05-player.js";
+import { ui } from "./ctx.js";
 import { updateProps } from "./street-props.js";
 
 export function step(dt0, now0) {
@@ -20,12 +22,19 @@ export function step(dt0, now0) {
   stepWorld(dt, now);
   updateProps(dt);                      // street objects knocked about (stage 19.3)
   syncCarModels(); syncTrafficModels(carModelMode());   // Settings > Graphics > Car model
+  syncCharModels();                     // Settings > Graphics > Character model
   stepInteriors(dt);
   stepArena(dt, now);
   const view = stepCamera(dt, now);
   stepHud(dt, now, s.drifting, view);
 }
 
+
+// Settings > Graphics > Character model: switch every person on foot when it changes
+function syncCharModels() {
+  const c = ui.cfgRef && ui.cfgRef.current, want = c && c.charModel === "classic" ? "classic" : "new";
+  if (want !== charModelMode()) setCharModel(want);
+}
 
 export function init() {
 }

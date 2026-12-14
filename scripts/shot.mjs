@@ -198,9 +198,39 @@ const makers = {
   fire: () => V.buildEmergency("fire"),
   heli: () => V.buildHeli(0x2a7bd4),
 };
+// ---------- people (man, woman): the player's rig in a look, front / 3-4 / side / back and a face close-up ----------
+const LOOKS = {
+  man: { gender: "m", skin: 0xc68c62, hair: 0x2a1d14, top: 0xeeeeea, bot: 0x2e4a78, shoe: 0xf2f2f0, style: "short", topType: "tee", botType: "pants", shoeType: "sneakers", facial: "beard", hat: "none", shades: false, eyes: 0x3b2a1a, back: "" },
+  woman: { gender: "f", skin: 0xe0b08c, hair: 0x5a3a22, top: 0x2b2b30, bot: 0x1e2a44, shoe: 0x202022, style: "long", topType: "jacket", jacket: 0x2f2f34, botType: "pants", shoeType: "boots", facial: "none", hat: "none", shades: false, eyes: 0x4a6a3a, back: "" },
+  man2: { gender: "m", skin: 0x8d5a3b, hair: 0x111111, top: 0x7a1f1f, bot: 0x2a2a2a, shoe: 0x222222, style: "buzz", topType: "hoodie", botType: "joggers", shoeType: "sneakers", facial: "stubble", hat: "none", shades: false, eyes: 0x2a1a10, back: "" },
+};
+async function shootPerson(name) {
+  const PM = m["05"];
+  const rig = PM.makeHuman({ skin: 0xd9a878, hair: 0x20242c, top: 0x002a5c, bottom: 0x2b3a55, shoe: 0xe8e8ea });
+  if (process.env.CHARMODEL && PM.setCharModel) PM.setCharModel(process.env.CHARMODEL);   // CHARMODEL=classic: the old code-built body
+  PM.applyLook(rig, process.env.FACE ? { ...LOOKS[name], facial: "none" } : LOOKS[name]);
+  rig.g.position.set(0, 0, 0); rig.g.rotation.set(0, 0, 0);
+  for (const g of [rig.armL, rig.armR, rig.foreL, rig.foreR, rig.legL, rig.legR, rig.shinL, rig.shinR, rig.headG, rig.hips]) g.rotation.set(0, 0, 0);
+  rig.armL.rotation.z = -0.12; rig.armR.rotation.z = 0.12; rig.foreL.rotation.x = rig.foreR.rotation.x = -0.12;
+  let tris = []; collect(rig.g, tris);
+  const hy = rig.headG.getWorldPosition(new THREE.Vector3()).y;
+  const imgs = [];
+  if (process.env.FACE) {   // FACE=1: the face alone, big (front, three-quarter, side)
+    for (const [ex, ez] of [[0, 1], [0.55, 0.83], [1, 0]]) imgs.push(render(tris, new THREE.Vector3(ex * 0.5, hy + 0.01, ez * 0.5), new THREE.Vector3(0, hy - 0.015, 0), null, { W: 480, H: 560, fov: 32 }));
+    sheet(imgs, 3, `${OUT}/${name}-face.png`);
+    return console.log(`${name}: face -> ${OUT}/${name}-face.png`);
+  }
+  const at = new THREE.Vector3(0, 0.9, 0), D = 3.4;
+  for (const [ex, ez] of [[0, 1], [0.6, 0.8], [1, 0], [0, -1]]) imgs.push(render(tris, new THREE.Vector3(ex * D, 1.1, ez * D), at, null, { W: 320, H: 480, fov: 36 }));
+  imgs.push(render(tris, new THREE.Vector3(0.18, hy + 0.04, 0.62), new THREE.Vector3(0, hy - 0.01, 0), null, { W: 320, H: 480, fov: 36 }));
+  imgs.push(render(tris, new THREE.Vector3(0.62, hy + 0.02, 0.1), new THREE.Vector3(0, hy - 0.01, 0), null, { W: 320, H: 480, fov: 36 }));
+  sheet(imgs, 6, `${OUT}/${name}.png`);
+  console.log(`${name}: ${tris.length} triangles -> ${OUT}/${name}.png`);
+}
 const names = want.length ? want : Object.keys(makers);
 for (const name of names) {
   if (name === "traffic") continue;
+  if (LOOKS[name]) { await shootPerson(name); continue; }
   const v = makers[name]();
   if (process.env.CARMODEL && v.cm) setGTMode(v, process.env.CARMODEL);   // CARMODEL=classic: the old code-built body
   v.pos.set(0, 0, 0); v.heading = 0; v.group.position.set(0, 0, 0); v.group.rotation.set(0, 0, 0);
