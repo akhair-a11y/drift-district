@@ -14,6 +14,10 @@ here directly.
 | `police-soak.mjs [seed] [min]` | 5 stars held while you drive round town, go on foot, steal cars: police cars/officers/helis NaN, in buildings, under ground, stuck, counts per minute | `node scripts/qa/police-soak.mjs 4 12` (~50 s) |
 | `boom-storm.mjs [cycles]` | 24 cars round a blast, over and over: frame time, wrecks under ground / in buildings / thrown far, leftover objects | `node --expose-gc scripts/qa/boom-storm.mjs 15` |
 | `fall-fuzz.mjs [seed] [n]` | heli bails from 15-450 m with random skydive controls, car/bike jump-outs at 8-80 m/s; follows the body until standing | `node scripts/qa/fall-fuzz.mjs 1 40` |
+| `race-fuzz.mjs [seed] [n]` | random designs on the raceway: quit, reset spam, stars, blasts, F mid-race; race leftovers, back in the city, rivals gone | `node scripts/qa/race-fuzz.mjs 1 10` |
+| `wrestle-fuzz.mjs [seed] [n]` | challenge random wrestlers, mash every key, walk away, stars, blasts; matches end, look/gun/controls back | `node scripts/qa/wrestle-fuzz.mjs 1 10` |
+| `wall-hunt.mjs [seed] [n] [what] [fps]` | cars, bikes, police cars, helis, running, knockdowns, skydives into thin rails, posts, walls and corners at 60/30/20 fps: pass-through, centre inside, body sinking in (on the walls branch; gate `check:walls`) | `node scripts/qa/wall-hunt.mjs 2 50`; `TRACE=foot/30/0` for one trial |
+| `battery.sh [out] [seed]` | runs all of the above 3 at a time, then the online soak, and prints a summary | `bash scripts/qa/battery.sh /tmp/qa/b1 1` (~6 min) |
 | `gps-fuzz.mjs` | 4000 random routes (also off-map and inside blocks): exceptions, NaN, off-road points, diagonal legs, long routes, time | `node scripts/qa/gps-fuzz.mjs` |
 
 Notes for reading results: a car spawned outside the boundary wall gets pushed in on its first frame (not a bug);
@@ -30,3 +34,11 @@ if the start-up warm-up (`39-warmup.js`) hasn't run, which the browser does on t
   routes: clean, worst 2.4 ms.
   Found B1 (officers pile up in long chases until every pedestrian is an officer): handed to the police thread with
   gate `scripts/check-cop-cap.mjs`.
+- Dec 14, rounds 2-3 (main at 7d370f9..e641e3b): battery x2 (seeds 1-2) clean apart from one officer inside a wall
+  for a single frame (not reproduced in 4 reruns, on bugs.md's watch list). 30-min monkey: heap 65 -> 77 MB, scene
+  back near baseline. Online soak 180 s at 300 ms lag, 250 ms jitter, 8% stalls: clean.
+- Dec 14, `check:wrestle` "phantom vs phantom: no result" flake traced to the AI (about 1 match in 6, not load):
+  full-meter Phantom waited forever (B2). Fixed on main by 885c4fa; QA added the seeded gate `check:wrestleai`.
+- Dec 14, P8 walls: wall hunter found pass-throughs at speed / slow frames, creep through walls and corners on
+  foot, car corners and bus sides sinking into walls, skydive landings pushed into buildings. Fixed on branch
+  qa-walls (`docs/handoff/walls.md`), gate `check:walls`.

@@ -82,7 +82,7 @@ for (let f = 0; f < frames; f++) {
     if (!p.cop) continue;
     if ((p.state === "cop" || p.state === "down" || p.state === "getup") && Math.hypot(p.pos.x - me.x, p.pos.z - me.z) < 150) nc++;
     if (!p.pos || !fin(p.pos.x, p.pos.z)) { note("cop-nan", "officer NaN"); continue; }
-    if (p.state === "cop" && inside({ x: p.pos.x, y: p.pos.y || 0, z: p.pos.z }, 0.3)) note("cop-in-building", `officer inside a building at ${p.pos.x.toFixed(1)},${p.pos.z.toFixed(1)}`);
+    if (p.state === "cop" && inside({ x: p.pos.x, y: p.pos.y || 0, z: p.pos.z }, 0.3)) { const c = inside({ x: p.pos.x, y: p.pos.y || 0, z: p.pos.z }, 0.3); note("cop-in-building", `officer inside a building at ${p.pos.x.toFixed(1)},${p.pos.z.toFixed(1)} y ${(p.pos.y||0).toFixed(2)} collider ${c.x0.toFixed(1)}..${c.x1.toFixed(1)} x ${c.z0.toFixed(1)}..${c.z1.toFixed(1)} y0 ${(c.y0||0).toFixed(1)} h ${c.h.toFixed(1)} state ${p.state} dep ${!!p.copCar}`) };
   }
   const nh = HQ.liveHelis().length;
   for (const h of HQ.helis) if (h.on && h.pos && !fin(h.pos.x, h.pos.y, h.pos.z)) note("heli-nan", "police heli NaN");
