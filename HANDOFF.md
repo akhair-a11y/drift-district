@@ -57,7 +57,7 @@ npm run build
 | 19 | Environment: drivable garage, rooftops, street objects | 19.1 garage, 19.2 rooftops and 19.3 street objects live (stage 19 complete; all three went live in one push): see `docs/handoff/stage-19.md` |
 | B2 | Batch 2: race in your own car + stronger rivals, parachute, hair | all 3 parts live (hair changes `human-model.js` / `05-player.js` visually only): see `docs/handoff/batch2.md` |
 | P1 melee | GTA-style melee overhaul (exaggerated swings, knockback, launches, springy reactions, online) | live: see `docs/handoff/p1-melee.md` |
-| 18 | Audio and interface (sound gaps, radio, HUD, GPS) | done: 18.1 sound gaps, 18.2 radio, the sound mix fixes (engine bass, 30% vehicle volume, soft footsteps), 18.3 HUD redesign and 18.4 GPS all live: see `docs/handoff/stage-18.md` |
+| 18 | Audio and interface (sound gaps, radio, HUD, GPS) | done: 18.1 sound gaps, 18.2 radio, the sound mix fixes (engine bass, 30% vehicle volume, soft footsteps), 18.3 HUD redesign, 18.4 GPS and the bigger minimap all live: see `docs/handoff/stage-18.md` |
 
 Details of what each live stage did are in the `ARCHITECTURE.md` changelog.
 

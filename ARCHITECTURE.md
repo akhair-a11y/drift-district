@@ -123,6 +123,10 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+### Dec 14, 2026 (stage 18: bigger minimap)
+- Last good `main` before this: `89ae6d0`.
+- **Minimap about 16% bigger**: `min(214px, 34vh)` instead of 184 px, shrinking on windows under 630 px tall so it stays clear of the top-left panels; the GPS strip follows it. Sizes in `ui/hudTheme.js` (`MM_PX`, `MM_SIZE`); the drawing already scales from `canvas.width`. Gate: `check:hud`.
+
 ### Dec 13, 2026 (stage 18.4: GPS)
 - Last good `main` before this: `69e94cd` (the last main that passed its deploy checks before this).
 - **GPS on top of the stage 8 waypoint** (`game/gps.js`, `ui/GpsPanel.jsx`): the full map has a list of named places (your car, Race HQ, Ayan Autos, Feel Blonde, Respray, DD Arena, police, helipads, the parking garage, every rooftop lift, city landmarks); picking one routes you there by road. A strip over the minimap shows the next turn ("Left in 120 m"), the place and the distance left; in a helicopter the arrow points straight at it. Arriving says "ARRIVED · <place>" and clears it; CLEAR ROUTE, the pin or right-click clear it. Routes are still planned only when set or when you leave them. Local to each player. Gate: `check:gps`. Details: `docs/handoff/stage-18.md`.

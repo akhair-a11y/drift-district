@@ -9,6 +9,7 @@ Owner's doc items 10 to 13, done in four parts, each on its own branch, each mer
 | mix | Engine bass, vehicle sound 30% by default, softer footsteps (his ask, Dec 13) | live (see below) |
 | 18.3 | HUD redesign (item 12) | live (see below) |
 | 18.4 | GPS to named places (item 13) | live (see below) |
+| minimap | Minimap about 16% bigger (his ask, Dec 14) | live (see below) |
 
 ## 18.1 sound gaps
 Everything the existing sound system (stage 7, `37-audio.js` + `audio-synth.js` + `audio-music.js`) didn't cover yet:
@@ -131,3 +132,13 @@ name, left and right match the game's own right vector on synthetic and real rou
 driving the route with no re-plans and the turn distance falling, arrival named, clear / map click / minimap setting,
 the straight-line arrow, cost (about 1 µs a frame), nothing online, and a server render of the map list.
 Step time headless while driving with a route: 0.54 to 0.61 ms a frame with the strip vs 0.59 to 0.76 before (noise).
+
+## Bigger minimap (his ask, Dec 14)
+"make the mini map slightly bigger too". The minimap box is now `min(214px, 34vh)` (was a fixed 184 px), so it is 214 px
+on any window 630 px tall or more and shrinks on shorter ones so the left column (vitals, minimap, GPS strip) never
+reaches the top-left panels. The canvas draws into a 210 px buffer scaled by CSS. Both sizes live in `ui/hudTheme.js`
+(`MM_PX`, `MM_SIZE`); `DriftDistrict.jsx` uses them for the box, the canvas and the GPS strip (which sits 8 px above the box
+and is at least 184 px wide). The minimap drawing (`35e-step-hud.js`, the N in `hud-dom.js`) already worked from
+`canvas.width`, so it needed no change; the Minimap on/off setting still hides all three.
+Test: `check:hud` checks the size (+12 to 22% of 184), that the buffer matches the box, that the column stays below 60%
+of the window on 540 to 1440 px tall screens, the N on the new rim, and the server render with the new canvas size.
