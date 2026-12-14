@@ -190,7 +190,10 @@ if (roof) {
   pl.pos.set(cx, roof.y, cz); pl.vel.set(0, 0, 0); step(150);
   report(`on the ${roof.y.toFixed(0)} m roof`, pl.pos, 0.5);
 } else fail("no walkable roof");
-pl.pos.set(L.roadPos[7] + 3, 0, L.roadPos[7] + 9); pl.air = null; step(120);
+// (the redeveloped map, stage 27: a straight street of the road network; the old map: a grid street)
+const NEWM = (await import("../src/game/map-mode.js")).NEWMAP, lane = NEWM ? (await import("./test-spots.mjs")).straightLane(60, ["st", "av"]) : null;
+if (lane) pl.pos.set(lane.x, lane.y, lane.z); else pl.pos.set(L.roadPos[7] + 3, 0, L.roadPos[7] + 9);
+pl.air = null; step(120);
 report("on the street", pl.pos, 0);
 if (camera.near > 0.3) fail(`on the street the near plane is ${camera.near.toFixed(2)} m (want about 0.1)`);
 

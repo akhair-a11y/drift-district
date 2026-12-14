@@ -36,7 +36,9 @@ const step = (n = 1, each) => {
     if (!nan && [pl.pos.x, pl.pos.y, r.armL.rotation.x, r.armR.rotation.x, r.foreL.rotation.x, r.hips.rotation.y, C.gunGroup.quaternion.w].some((x) => !Number.isFinite(x))) { nan = true; fail("NaN in the pose"); }
   }
 };
-const SP = { x: 30, z: 0 }, G0 = landHeightAt(SP.x, SP.z, 0);
+// (the redeveloped map, stage 27: an open level spot of its own instead of the old map's middle)
+const NEWM = (await import("../src/game/map-mode.js")).NEWMAP, ORG = NEWM ? (await import("./test-spots.mjs")).openSpot(60) : { x: 0, y: 0, z: 0 };
+const SP = { x: ORG.x + (NEWM ? 0 : 30), z: ORG.z }, G0 = landHeightAt(SP.x, SP.z, 0);
 const give = (id) => { cp.inv[id].owned = true; cp.inv[id].mag = WEAPONS[WI[id]].mag || 1; cp.inv[id].res = 100; };
 function reset(id = "pistol") {
   for (const k of ["f", "b", "l", "r", "hb", "atk", "nitro"]) K[k] = false;
@@ -71,7 +73,7 @@ const lockAt = (v) => { tgt.pos.set(v.x, v.y - 1.15, v.z); cp.lock = { ped: tgt,
     step(120, (i) => { lockAt(new THREE.Vector3(pl.pos.x, 1.25, pl.pos.z + 20)); if (i === 60) z0 = pl.pos.z; });
     d = (pl.pos.z - z0) / (59 / 60); K.f = false; mouse.r = false; cp.lock = null; return d;
   };
-  const sprint = (id) => { reset(id); pl.pos.set(0, landHeightAt(0, 0, 0), 0); K.f = true; K.nitro = true; let p0 = null; step(100, (i) => { if (i === 60) p0 = pl.pos.clone(); }); K.f = K.nitro = false; return Math.hypot(pl.pos.x - p0.x, pl.pos.z - p0.z) / (39 / 60); };
+  const sprint = (id) => { reset(id); pl.pos.set(ORG.x, landHeightAt(ORG.x, ORG.z, 0), ORG.z); K.f = true; K.nitro = true; let p0 = null; step(100, (i) => { if (i === 60) p0 = pl.pos.clone(); }); K.f = K.nitro = false; return Math.hypot(pl.pos.x - p0.x, pl.pos.z - p0.z) / (39 / 60); };
   const swap = (id) => { reset(id === "pistol" ? "rifle" : "pistol"); give(id); WP.selectWeapon(WI[id]); return cp.cool; };
   const r = {};
   for (const id of ["pistol", "rifle"]) r[id] = { aim: aimIn(id), walk: walkAim(id), run: sprint(id), swap: swap(id) };

@@ -35,7 +35,9 @@ const step = (n = 1, each) => {
     if (!nan && [pl.pos.x, pl.pos.y, r.armL.rotation.x, r.armR.rotation.x, r.foreL.rotation.x, r.hips.rotation.y, C.gunGroup.quaternion.w].some((x) => !Number.isFinite(x))) { nan = true; fail("NaN in the pose"); }
   }
 };
-const SP = { x: 30, z: 0 }, G0 = landHeightAt(SP.x, SP.z, 0);
+// (the redeveloped map, stage 27: an open level spot of its own instead of the old map's middle)
+const NEWM = (await import("../src/game/map-mode.js")).NEWMAP, ORG = NEWM ? (await import("./test-spots.mjs")).openSpot(60) : { x: 0, y: 0, z: 0 };
+const SP = { x: ORG.x + (NEWM ? 0 : 30), z: ORG.z }, G0 = landHeightAt(SP.x, SP.z, 0);
 const give = (id) => { cp.inv[id].owned = true; cp.inv[id].mag = WEAPONS[WI[id]].mag || 1; cp.inv[id].res = 300; };
 function reset(id = "pistol", extra = []) {
   for (const k of ["f", "b", "l", "r", "hb", "atk", "nitro"]) K[k] = false;
@@ -166,7 +168,7 @@ const ammo = (id) => cp.inv[id].mag + cp.inv[id].res;
 {
   const pace = (id) => {
     reset(id); if (id === "fists") cp.wi = WI.fists;
-    pl.pos.set(0, landHeightAt(0, 0, 0), 0); K.f = true; let p0 = null;
+    pl.pos.set(ORG.x, landHeightAt(ORG.x, ORG.z, 0), ORG.z); K.f = true; let p0 = null;
     step(120, (i) => { if (i === 60) p0 = pl.pos.clone(); }); K.f = false;
     return Math.hypot(pl.pos.x - p0.x, pl.pos.z - p0.z) / (59 / 60);
   };

@@ -23,10 +23,12 @@ let t = 0, bad = 0, nan = false;
 const fail = (msg) => { bad++; console.log("FAIL " + msg); };
 const calm = () => { W.law.stars = 0; W.law.heat = 0; W.law.reports.length = 0; cp.hp = 100; };
 const keysOff = () => { for (const k of ["f", "b", "l", "r", "hb", "nitro", "atk"]) K[k] = false; };
-const SP = { x: 0, z: 0 };
+// (the redeveloped map, stage 27: an open level spot of its own instead of the old map's middle)
+const NEWM = (await import("../src/game/map-mode.js")).NEWMAP, ORG = NEWM ? (await import("./test-spots.mjs")).openSpot(60) : { x: 0, y: 0, z: 0 };
+const SP = { x: ORG.x, z: ORG.z };
 function reset(x = SP.x, z = SP.z, h = 0) {
   keysOff(); calm(); P.session.mode = "foot"; pl.air = null; pl.down = 0; pl.tumble = null; pl.tilt = 0;
-  pl.pos.set(x, 0, z); pl.vel.set(0, 0, 0); pl.heading = h; cp.stam = 1; cp.stamOut = 0; cp.aimT = 0; cp.dodgeT = 0; cp.dodgeCD = 0; cp.lock = null;
+  pl.pos.set(x, ORG.y, z); pl.vel.set(0, 0, 0); pl.heading = h; cp.stam = 1; cp.stamOut = 0; cp.aimT = 0; cp.dodgeT = 0; cp.dodgeCD = 0; cp.lock = null;
   C.mouse.r = C.mouse.l = false; cp.wi = 0;
   ST.resetStance();
 }

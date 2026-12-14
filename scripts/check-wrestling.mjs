@@ -31,7 +31,13 @@ const press = (code) => WR.arenaKey(code, keys);
 step(30);
 
 /* ---- 1. the arena replaces its block's buildings, nothing else changes ---- */
-{
+const NEWM = (await import("../src/game/map-mode.js")).NEWMAP;
+if (NEWM) {   // the redeveloped map (stage 27): the arena has its own site, and no lot building stands on it
+  const S = (await import("../src/game/world-plan.js")).SITES.find((q) => q.id === "arena");
+  const inSite = (c) => c.x1 > S.x - S.w / 2 + 0.5 && c.x0 < S.x + S.w / 2 - 0.5 && c.z1 > S.z - S.d / 2 + 0.5 && c.z0 < S.z + S.d / 2 - 0.5;
+  const strangers = L.colliders.filter((c) => c.city && !c.off && inSite(c));
+  if (strangers.length) fail(`${strangers.length} lot building collider(s) stand on the arena's site`); else ok("the arena's site holds no lot buildings");
+} else {
   const x0 = L.bx0(WR.ARENA_BLOCK[0]), z0 = L.bx0(WR.ARENA_BLOCK[1]);
   const inBlock = (b) => b.x >= x0 && b.x <= x0 + L.BLOCK && b.z >= z0 && b.z <= z0 + L.BLOCK;
   const ghosts = L.buildings.filter((b) => b.ghost);

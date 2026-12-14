@@ -25,3 +25,23 @@ export function straightLane(len = 250, classes = ["av", "hw", "st"]) {
   }
   return null;
 }
+
+// openSpot(len, h): a level, clear spot to walk len metres straight on at heading h (0 = +z) and 3 m either side,
+// nearest the middle of the map -> { x, y, z } or null. For checks that used to start you at (0, 0) on the old map.
+export function openSpot(len = 40, h = 0) {
+  const sx = Math.sin(h), sz = Math.cos(h);
+  let best = null, bd = Infinity;
+  for (let gx = -300; gx <= 300; gx += 6) for (let gz = -300; gz <= 300; gz += 6) {
+    const d0 = Math.hypot(gx, gz);
+    if (d0 >= bd) continue;
+    const y0 = landHeightAt(gx, gz, 50);
+    if (y0 < 0) continue;
+    let ok = true;
+    for (let d = 0; d <= len && ok; d += 2) for (const s of [-3, 0, 3]) {
+      const x = gx + sx * d + sz * s, z = gz + sz * d - sx * s, y = landHeightAt(x, z, 50);
+      if (Math.abs(y - y0) > 0.15 || blocked(x, z, y)) { ok = false; break; }
+    }
+    if (ok) { best = { x: gx, y: y0, z: gz }; bd = d0; }
+  }
+  return best;
+}

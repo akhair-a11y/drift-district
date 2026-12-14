@@ -98,13 +98,18 @@ Math.random = rnd; cop.cop = false; cop.ko = false;
 const GS = G.GUNSHOP;
 if (!GS) { fail("the gun shop wasn't built"); process.exit(1); }
 const zone = L.zoneAt(GS.x, GS.z), bi = L.blockIdx(GS.x), bj = L.blockIdx(GS.z);
-if (bi !== GS.block[0] || bj !== GS.block[1]) fail(`the shop is not on block ${GS.block}`);
+const NEWM = (await import("../src/game/map-mode.js")).NEWMAP;   // the redeveloped map (stage 27): its own site, no grid blocks
+const RN = await import("../src/game/road-net.js");
+if (NEWM) { const sp = G.shopSpot(); if (Math.hypot(GS.x - sp.x, GS.z - sp.z) > 0.01) fail("the shop is not on its site"); }
+else if (bi !== GS.block[0] || bj !== GS.block[1]) fail(`the shop is not on block ${GS.block}`);
 // nothing else stands on the lot: every collider in or near it is the shop's own (walls, counter, shelves, bench)
 const mine = (c) => c.x0 >= GS.x0 - 0.01 && c.x1 <= GS.x1 + 0.01 && c.z0 >= GS.z0 - 0.01 && c.z1 <= GS.z1 + 0.01
   || ((c.y0 || 0) > 2 && c.x0 >= GS.x0 - 1 && c.x1 <= GS.x1 + 1 && c.z0 >= GS.z0 - 1.5 && c.z1 <= GS.z1 + 1);   // or the shop's own roof slab (it overhangs the walls a little)
 const strangers = L.colliders.filter((c) => !mine(c) && c.x1 > GS.x0 - 0.3 && c.x0 < GS.x1 + 0.3 && c.z1 > GS.z0 - 1.5 && c.z0 < GS.z1 + 0.3);
 if (strangers.length) fail(`${strangers.length} other collider(s) overlap the shop's lot`); else ok(`the shop stands on its own lot (block ${bi},${bj}, ${zone})`);
-const blockZ0 = L.bx0(bj);
+// where the pavement ends in front of the door (the old map: the block's edge; the new map: the street's sidewalk)
+let blockZ0 = L.bx0(bj);
+if (NEWM) for (let z = GS.z0 - 0.5; z > GS.z0 - 40; z -= 0.25) { const q = RN.nearestRoad(GS.x, z, 30); if (q && q.d < RN.NET.edges[q.e].w / 2 + RN.NET.edges[q.e].walk) { blockZ0 = z - 1.5; break; } }
 if (GS.z0 - blockZ0 < 2.9) fail("the shop front reaches into the pavement");
 // walk in from the pavement to the ring: no collider on the way
 const path = [];

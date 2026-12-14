@@ -16,6 +16,15 @@ const S = m["35"], W = m["11"], P = m["05"], L = m["14"], C = m["18"], V = m["04
 let t = 0, bad = 0;
 const fail = (msg) => { bad++; console.log("FAIL " + msg); };
 const pl = C.pl, player = P.player;
+// the old map's grid street i (0-13) as a place; the redeveloped map (stage 27): the same spread over its bounds,
+// on the nearest road (roadAt) or anywhere (gx, gz, for a spot that moves)
+const NEWM = (await import("../src/game/map-mode.js")).NEWMAP;
+const RN = await import("../src/game/road-net.js"), BND = (await import("../src/game/world-plan.js")).BOUNDS;
+const gx = (i) => (NEWM ? BND.x0 + 60 + (i / 13) * (BND.x1 - BND.x0 - 120) : B.roadPos[i]);
+const gz = (i) => (NEWM ? BND.z0 + 60 + (i / 13) * (BND.z1 - BND.z0 - 120) : B.roadPos[i]);
+const { landHeightAt } = await import("../src/game/02-city-build.js");
+const yAt = (x, z) => (NEWM ? landHeightAt(x, z, 50) : 0);
+const roadAt = (i, j) => { if (!NEWM) return [B.roadPos[i], B.roadPos[j]]; const q = RN.nearestRoad(gx(i), gz(j), 400); return [q.x, q.z]; };
 const step = () => { t += 1 / 60; S.step(1 / 60, t); };
 for (let i = 0; i < 30; i++) step();
 const cars = () => V.vehicles.filter((v) => v.kind === "police" && v !== V.car && !v.wreck);
@@ -31,8 +40,8 @@ function reset() {
 // 1 + 2: far corners of the city, standing still
 for (const [bi, bj] of [[0, 0], [0, 13], [13, 13], [12, 1]]) {
   reset();
-  const x = B.roadPos[bi], z = B.roadPos[bj];
-  const hold = () => { player.pos.set(x, 0, z); player.vel.set(0, 0, 0); };
+  const [x, z] = roadAt(bi, bj);
+  const y = yAt(x, z), hold = () => { player.pos.set(x, y, z); player.vel.set(0, 0, 0); };
   hold(); W.addStars(1);
   const t0 = t;
   let seenT = -1, clearT = -1, fate = "";
@@ -51,7 +60,7 @@ for (const [bi, bj] of [[0, 0], [0, 13], [13, 13], [12, 1]]) {
 // 2: once they've found you, getting away still works. Police are pulled off you after contact (as if you lost them).
 {
   reset();
-  player.pos.set(B.roadPos[7], 0, B.roadPos[3]);
+  { const [x, z] = roadAt(7, 3); player.pos.set(x, yAt(x, z), z); }
   W.addStars(2);
   let found = -1;
   for (let i = 0; i < 60 * 60 && found < 0; i++) { player.vel.set(0, 0, 0); step(); pl.hp = 100; if (W.law.seen) found = t; }
@@ -66,7 +75,7 @@ for (const [bi, bj] of [[0, 0], [0, 13], [13, 13], [12, 1]]) {
 
 // 3: helicopters by star level. Cheat keeps the stars on; officers on foot removed so the test isn't a bust.
 reset();
-const spot = new THREE.Vector3(B.roadPos[5], 0, B.roadPos[5]);
+const spot = new THREE.Vector3(...((p) => [p[0], yAt(p[0], p[1]), p[1]])(roadAt(5, 5)));
 const hold = () => { player.pos.copy(spot); player.vel.set(0, 0, 0); P.session.mode = "foot"; };
 const keepStars = (n) => { W.law.stars = n; W.law.heat = W.STAR_HEAT[n]; W.law.lastSeen = t; };
 // ground police removed so this tests the helicopters alone (and a ram or a bust can't end the test early)
@@ -178,7 +187,7 @@ if (!back) fail("no replacement helicopter after they were shot down");
 // outrun it: a fast car (45 m/s) gets away from a 3-star helicopter; police on the ground are kept off you
 {
   reset();
-  const pos = new THREE.Vector3(B.roadPos[2], 0, B.roadPos[1]);
+  const pos = new THREE.Vector3(gx(2), 0, gz(1));
   const run = () => { P.session.mode = "foot"; player.pos.copy(pos); player.vel.set(0, 0, 0); };
   run(); W.addStars(3);
   let up = false;
@@ -186,8 +195,8 @@ if (!back) fail("no replacement helicopter after they were shot down");
   if (!up) fail("no helicopter found you for the outrun test");
   let cleared = -1; const t0 = t;
   for (let i = 0; i < 60 * 70 && cleared < 0; i++) {
-    pos.z = Math.min(B.roadPos[13], pos.z + 45 / 60);
-    if (pos.z >= B.roadPos[13]) pos.x = Math.min(B.roadPos[13], pos.x + 45 / 60);
+    pos.z = Math.min(gz(13), pos.z + 45 / 60);
+    if (pos.z >= gz(13)) pos.x = Math.min(gx(13), pos.x + 45 / 60);
     run(); step(); pl.hp = 100; for (const v of cars()) V.disposeVehicle(v); noFootCops();
     if (W.law.stars === 0) cleared = t - t0;
   }
