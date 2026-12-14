@@ -39,6 +39,16 @@ export function addCollider(x0, x1, z0, z1, h = 60, y0 = 0) {
       arr.push(c);
     }
 }
+// a roof over a hollow building (walls as colliders, open inside): a slab from the roof's underside (y0) to its top,
+// made from the roof mesh as placed. Above it you land on it and can't drop through (helicopters, skydives, a
+// jump); underneath it's out of reach, so people, cars and shots inside the building don't touch it (QA: a heli flew
+// down through the roofs of Ayan Autos and Race HQ). Call it for any building built from walls plus a roof mesh.
+const _rb = new THREE.Box3();
+export function addRoofOf(mesh) {
+  mesh.updateMatrixWorld(true);
+  _rb.setFromObject(mesh);
+  addCollider(_rb.min.x, _rb.max.x, _rb.min.z, _rb.max.z, _rb.max.y, Math.max(0.01, _rb.min.y));
+}
 export function nearColliders(x, z, r) {   // returns a shared array: don't nest calls
   _near.length = 0;
   _stamp++;

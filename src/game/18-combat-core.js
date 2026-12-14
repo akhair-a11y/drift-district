@@ -314,7 +314,8 @@ export function rayHit(o, d, maxD, shooter, skipVeh) {
         else if (o.x < c.x0 || o.x > c.x1) continue;
         if (Math.abs(d.z) > 1e-8) { let a = (c.z0 - o.z) / d.z, b = (c.z1 - o.z) / d.z; if (a > b) [a, b] = [b, a]; t0 = Math.max(t0, a); t1 = Math.min(t1, b); }
         else if (o.z < c.z0 || o.z > c.z1) continue;
-        if (t0 <= t1 && t0 > 0 && t0 < best && o.y + d.y * t0 < c.h) { best = t0; kind = "wall"; obj = c; }
+        // (an entry point under a roof slab or an upper-level rail, y0, passes under it)
+        if (t0 <= t1 && t0 > 0 && t0 < best && o.y + d.y * t0 < c.h && !(o.y + d.y * t0 < (c.y0 || 0))) { best = t0; kind = "wall"; obj = c; }
       }
       if (kind === "wall" && s > best * flat) break;
     }

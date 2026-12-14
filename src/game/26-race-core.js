@@ -1,7 +1,7 @@
 // race settings (laps), Race HQ garage, race bookkeeping on each car (flats)
 import * as THREE from "three";
 import { scene } from "./00-scene.js";
-import { addCollider } from "./01-city-layout.js";
+import { addCollider, addRoofOf } from "./01-city-layout.js";
 import { spawnP, vLocalToWorld } from "./05-player.js";
 import { rr2 } from "./07-traffic.js";
 import { buildRaceInterior } from "./interiors.js";
@@ -121,7 +121,7 @@ export function init() {
     const lintel = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.4, z1 - z0), wallMat);
     lintel.position.set(x0 + 0.3, H - 0.7, (z0 + z1) / 2); scene.add(lintel);
     const roof = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0 + 0.8, 0.4, z1 - z0 + 0.8), wallMat);
-    roof.position.set((x0 + x1) / 2, H + 0.2, (z0 + z1) / 2); roof.castShadow = true; scene.add(roof);
+    roof.position.set((x0 + x1) / 2, H + 0.2, (z0 + z1) / 2); roof.castShadow = true; scene.add(roof); addRoofOf(roof);
     // floor, wall cladding, light trusses, video wall and furniture: interiors.js
     buildRaceInterior(scene, addCollider, { x0, x1, z0, z1, H, t: 0.3, rx: RACE.ring.x, rz: RACE.ring.z, rr: RACE.ringR, laps: RACE.laps, sectors: RACE.sectors });
     const tx = canvasTex(1024, 192, (g) => {

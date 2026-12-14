@@ -14,7 +14,7 @@
 import * as THREE from "three";
 import { ui } from "./ctx.js";
 import { scene } from "./00-scene.js";
-import { addCollider, bcen } from "./01-city-layout.js";
+import { addCollider, addRoofOf, bcen } from "./01-city-layout.js";
 import { car } from "./04-vehicles.js";
 import { player, session } from "./05-player.js";
 import { keys } from "./06-skids-input.js";
@@ -253,7 +253,7 @@ export function buildGunShop() {
   const seg = (W - door) / 2;
   wall(x0 + seg / 2, z0 + t / 2, seg, t); wall(x1 - seg / 2, z0 + t / 2, seg, t);   // front, either side of the door
   const lintel = new THREE.Mesh(new THREE.BoxGeometry(door + 0.3, H - 2.7, t + 0.06), trim); lintel.position.set(X, 2.7 + (H - 2.7) / 2, z0 + t / 2); scene.add(lintel);
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(W + 0.5, 0.3, D + 0.5), steel); roof.position.set(X, H + 0.15, Z); roof.castShadow = true; scene.add(roof);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(W + 0.5, 0.3, D + 0.5), steel); roof.position.set(X, H + 0.15, Z); roof.castShadow = true; scene.add(roof); addRoofOf(roof);
   const awning = new THREE.Mesh(new THREE.BoxGeometry(W + 0.5, 0.12, 1.3), trim); awning.position.set(X, 3.1, z0 - 0.62); awning.castShadow = true; scene.add(awning);
   // barred shop windows either side of the door (glass, a lit back, bars)
   const winLit = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffb47a).multiplyScalar(0.55) });

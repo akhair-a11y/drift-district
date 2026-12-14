@@ -4,11 +4,12 @@
 //   pass-through  the centre crossed into or through a wall within one frame
 //   centre-in     the centre ended up inside a wall
 //   body-clip     the car body sank more than CLIP m into a wall (seen as the car going into the wall)
-// node scripts/qa/wall-hunt.mjs [seed] [trials] [what=car,bike,heli,foot,knock,sky] [fps=60,30,20]
+//   through-roof  (what=roof) a helicopter coming down onto a roof ended up below it with its centre over it
+// node scripts/qa/wall-hunt.mjs [seed] [trials] [what=car,bike,heli,foot,knock,sky,roof] [fps=60,30,20]
 import { bootGame } from "../headless.mjs";
 
 const SEED = +(process.argv[2] || 1), TRIALS = +(process.argv[3] || 60);
-const WHAT = (process.argv[4] || "car,bike,police,heli,foot,knock,sky").split(",");
+const WHAT = (process.argv[4] || "car,bike,police,heli,foot,knock,sky,roof").split(",");
 const FPS = (process.argv[5] || "60,30,20").split(",").map(Number);
 const CLIP = +(process.env.CLIP || 0.3), V_ = !!process.env.V;
 let rs = SEED * 69621 + 3;
@@ -22,6 +23,9 @@ C.set_god(true);
 const player = P.player;
 const cols = L.colliders.filter((c) => !c.off);
 const thin = cols.filter((c) => Math.min(c.x1 - c.x0, c.z1 - c.z0) < 1);
+// roofs a heli can come down on: roof slabs over hollow buildings (addRoofOf) and building tops, 3 m up or more
+const slabs = cols.filter((c) => c.y0 > 2 && c.x1 - c.x0 > 4 && c.z1 - c.z0 > 4);
+const tops3 = cols.filter((c) => !c.y0 && c.h > 3 && c.x1 - c.x0 > 4 && c.z1 - c.z0 > 4);
 const tops = (c) => c.h;                 // the game treats h as the collider's top height
 // (lo, hi: the lowest and highest the body was this frame, so passing under a beam or stepping onto a block isn't a wall)
 const appliesCar = (c, lo, hi) => !(c.y0 && (lo + 1.6 < c.y0 || hi > c.h - 0.15)) && !(!c.y0 && hi > c.h - 0.15);
@@ -78,7 +82,7 @@ function aim(d, r) {
   }
   return null;
 }
-const designs = { car: () => V.ownCar, bike: () => V.buildFromTraffic(T.TTYPES.find((t) => /bike|moto/i.test(t.name)) || T.TTYPES[0], 0x884444), heli: () => V.buildHeli(0x2c8a5a), police: () => m["12"].buildPolice() };
+const designs = { roof: () => V.buildHeli(0x2c8a5a), car: () => V.ownCar, bike: () => V.buildFromTraffic(T.TTYPES.find((t) => /bike|moto/i.test(t.name)) || T.TTYPES[0], 0x884444), heli: () => V.buildHeli(0x2c8a5a), police: () => m["12"].buildPolice() };
 const built = {};
 let trials = 0, worstClip = 0, worstDesc = "";
 const t0 = Date.now();
@@ -88,9 +92,26 @@ for (const what of WHAT) for (const fps of FPS) for (let tr = 0; tr < TRIALS; tr
   rs = (SEED * 69621 + what.length * 7907 + fps * 131 + tr * 7) % 2147483646 + 1; rnd(); rnd();
   for (const k in K) K[k] = false;
   W.law.stars = 0; W.law.heat = 0;
-  const isVeh = what === "car" || what === "bike" || what === "heli" || what === "police";
-  let v = null, spd = 0;
-  if (isVeh) {
+  const isVeh = what === "car" || what === "bike" || what === "heli" || what === "police" || what === "roof";
+  let v = null, spd = 0, roofC = null;
+  if (what === "roof") {   // a heli over a roof (half the time a hollow building's), coming down onto it
+    const pool = rnd() < 0.5 && slabs.length ? slabs : tops3;
+    const c = pool[Math.floor(rnd() * pool.length)]; roofC = c;
+    v = built.roof || (built.roof = designs.roof()); if (!V.vehicles.includes(v)) V.vehicles.push(v);
+    const edge = rnd() < 0.4, u = rnd(), w = rnd();
+    const x = edge ? (u < 0.5 ? c.x0 + 0.3 : c.x1 - 0.3) : c.x0 + 1 + (c.x1 - c.x0 - 2) * u, z = c.z0 + 1 + (c.z1 - c.z0 - 2) * w;
+    const y = c.h + 0.5 + rnd() * 15, vy = -rnd() * 30;
+    let clash = false;   // start clear of anything taller round the heli (a tower standing on this roof)
+    for (const o of L.nearColliders(x, z, 4)) if (o !== c && o.h - 0.3 > y && !(y + 2.8 < o.y0) && x > o.x0 - 2.5 && x < o.x1 + 2.5 && z > o.z0 - 2.5 && z < o.z1 + 2.5) clash = true;
+    if (clash) continue;
+    V.set_car(v); P.session.mode = "drive";
+    v.pos.set(x, y, z); v.heading = rnd() * 6.28; spd = rnd() < 0.5 ? 0 : rnd() * 20;
+    v.vel.set(Math.sin(v.heading) * spd, 0, Math.cos(v.heading) * spd); v.vy = vy; v.steer = 0;
+    v.airborne = true; v.lastGH = y; v.health = 1e9; v.wreck = false; v.burnT = 0; v.roll = 0; v.pitch = 0;
+    v.spool = 1; v.coll = -1; v.group.position.copy(v.pos);
+    K.nitro = true; K.f = spd > 0 && rnd() < 0.5;
+    desc = `roof heli ${fps}fps from y ${y.toFixed(1)} vy ${vy.toFixed(0)} at ${x.toFixed(1)},${z.toFixed(1)} roof ${c.x0.toFixed(1)}..${c.x1.toFixed(1)} x ${c.z0.toFixed(1)}..${c.z1.toFixed(1)} top ${c.h.toFixed(2)}${c.y0 ? ' slab from ' + c.y0.toFixed(2) : ''}`;
+  } else if (isVeh) {
     const veh = what === "car" && rnd() < 0.3 ? "police" : what;
     v = built[veh] || (built[veh] = designs[veh]()); if (!V.vehicles.includes(v)) V.vehicles.push(v);
     const a = aim(6 + rnd() * 20, Math.max(v.halfL, 2) + 0.5); if (!a) continue;
@@ -132,7 +153,11 @@ for (const what of WHAT) for (const fps of FPS) for (let tr = 0; tr < TRIALS; tr
     if (isVeh && (P.session.mode !== "drive" || V.car !== v)) break;
     if (!isVeh && P.session.mode !== "foot") break;
     const p = body(), y = p.y, lo = Math.min(p.y, py), hi = Math.max(p.y, py) + (!isVeh && player.air ? 0.6 : 0);   // (a falling body lands a little low)
-    const fl = isVeh ? (v.isHeli ? (c, l, h) => h <= c.h - 0.3 : appliesCar) : appliesFoot;   // (the heli's own rule: over a roof less 0.3 m it flies)
+    if (roofC) {   // through the roof: the centre is over it and now well below its top, having started above it
+      const c = roofC, over = p.x > c.x0 + 0.05 && p.x < c.x1 - 0.05 && p.z > c.z0 + 0.05 && p.z < c.z1 - 0.05;
+      if (over && y < c.h - 0.35) note("through-roof", `f${f} y ${y.toFixed(2)} at ${p.x.toFixed(2)},${p.z.toFixed(2)} (top ${c.h.toFixed(2)})`);
+    }
+    const fl = isVeh ? (v.isHeli ? (c, l, h) => h <= c.h - 0.3 && !(h + 2.8 < c.y0) : appliesCar) : appliesFoot;   // (the heli's own rule: over a roof less 0.3 m it flies)
     for (const c of L.nearColliders(p.x, p.z, isVeh ? Math.max(v.halfL, 2) + 3 : 3)) {
       if (!fl(c, lo, hi)) continue;
       if (Math.hypot(p.x - px, p.z - pz) < 30 && segHits(c, px, pz, p.x, p.z, 0.02)) {

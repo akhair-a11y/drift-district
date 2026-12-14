@@ -23,6 +23,7 @@ export let fwd, right, tmpV, tmpV2, _cp, G, playerInp;
 // Shift + A / D in the helicopter: top yaw rate of the tail swing (rad/s)
 export const HELI_SWING = 3.8;
 const HELI_R = 2.4;   // the heli's collision circle (body and rotor hub)
+const HELI_H = 2.8;   // rotor height over the heli's position: a roof slab higher than that is out of reach
 function heliDepth(x, z, c) {   // how far the heli circle at x,z sinks into collider c (0 when apart)
   const dx = x - THREE.MathUtils.clamp(x, c.x0, c.x1), dz = z - THREE.MathUtils.clamp(z, c.z0, c.z1);
   if (dx === 0 && dz === 0) return HELI_R + Math.min(x - c.x0, c.x1 - x, z - c.z0, c.z1 - z);
@@ -30,7 +31,7 @@ function heliDepth(x, z, c) {   // how far the heli circle at x,z sinks into col
 }
 function heliOverlap(x, z, y) {   // deepest overlap with any wall the heli is below the roofline of
   let d = 0;
-  for (const c of nearColliders(x, z, 4)) if (y <= c.h - 0.3) d = Math.max(d, heliDepth(x, z, c));
+  for (const c of nearColliders(x, z, 4)) if (y <= c.h - 0.3 && !(y + HELI_H < c.y0)) d = Math.max(d, heliDepth(x, z, c));
   return d;
 }
 export function simHeli(v, dt, inp) {
@@ -86,7 +87,7 @@ export function simHeli(v, dt, inp) {
   // (going down between two rails or beside a low wall used to sink it into them)
   if (v.pos.y < hy0) for (const c of nearColliders(v.pos.x, v.pos.z, 4 + hMove)) {
     const top = c.h - 0.3;
-    if (hy0 < top || v.pos.y >= top || c.y0 > 0.5) continue;
+    if (hy0 < top || v.pos.y >= top) continue;   // (a roof slab over a hollow building too: addRoofOf)
     if (heliDepth(v.pos.x, v.pos.z, c) <= 0.01) continue;
     if (v.vy < -7) damageVehicle(v, (-v.vy - 7) * 5, v.pos.x, v.pos.z);
     v.pos.y = top + 0.001; v.vy = Math.max(0, v.vy);
@@ -95,7 +96,7 @@ export function simHeli(v, dt, inp) {
     // of one wall can land the rotor circle in the next one, in a gap narrower than the heli)
     let moved = false;
     for (const c of nearColliders(v.pos.x, v.pos.z, 4 + (pass ? 0 : hMove))) {
-      if (v.pos.y > c.h - 0.3) continue;
+      if (v.pos.y > c.h - 0.3 || v.pos.y + HELI_H < c.y0) continue;   // over it, or under a roof slab
       if (pass && heliDepth(v.pos.x, v.pos.z, c) <= 0.01) continue;
       const hit = pass ? circlePush(v.pos, v.vel, c, HELI_R, 0.3) : sweepPush(v.pos, v.vel, c, HELI_R, 0.3, hx0, hz0);   // first along the path flown this frame (QA walls)
       moved = true;
@@ -103,9 +104,17 @@ export function simHeli(v, dt, inp) {
     }
     if (!moved) break;
   }
-  // still wedged (the gap is narrower than the heli): it doesn't squeeze in, it stays where it was this frame
+  // still wedged (the gap is narrower than the heli): it doesn't squeeze in, it stays where it was this frame,
+  // and at this frame's start height too when only that kept it over a low wall (sinking into a gap between a wall
+  // and a low box used to wedge it 0.3 m into the box: QA walls, seed 7)
   const dNow = heliOverlap(v.pos.x, v.pos.z, v.pos.y);
-  if (dNow > 0.05 && heliOverlap(hx0, hz0, v.pos.y) < dNow) { v.pos.x = hx0; v.pos.z = hz0; v.vel.x *= -0.2; v.vel.z *= -0.2; }
+  if (dNow > 0.05) {
+    const dA = heliOverlap(hx0, hz0, v.pos.y), dB = v.pos.y < hy0 ? heliOverlap(hx0, hz0, hy0) : dA;
+    if (Math.min(dA, dB) < dNow) {
+      v.pos.x = hx0; v.pos.z = hz0; v.vel.x *= -0.2; v.vel.z *= -0.2;
+      if (dB < dA) { v.pos.y = hy0; v.vy = Math.max(0, v.vy); }
+    }
+  }
   g = landHeightAt(v.pos.x, v.pos.z, v.pos.y);
   if (v.pos.y <= g) {
     if (v.vy < -7) damageVehicle(v, (-v.vy - 7) * 5, v.pos.x, v.pos.z);   // a hard landing

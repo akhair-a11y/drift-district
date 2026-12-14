@@ -80,3 +80,17 @@ living-world AI; replace it freely there.
 - Fix in the knocked-flat step (35b): after `pushWorld`, the speed into the wall is removed and the ground is looked
   up again where you were pushed to. `check:walls` adds a knockdown run at seed 31. Wider hunt, seeds 21-32 (all
   kinds, about 5,900 trials): nothing else found.
+
+## Helicopters through roofs (QA, Dec 14 afternoon)
+- His report: a heli flew down through the roof of Ayan Autos and Race HQ. Cause: hollow buildings (walls with a roof on top)
+  had colliders for the walls only, so above the walls there was nothing to land on and the heli dropped inside.
+- Fix, shared code: `addRoofOf(mesh)` in 01-city-layout.js adds a roof slab collider (y0 = the roof's underside, h = its top)
+  from the roof mesh's box. Called for every hollow building: Ayan Autos and the style studio (17), Race HQ (26), the gun shop,
+  the respray canopy (13). A new hollow building only needs `addRoofOf(roof)`.
+- Code that reads colliders now respects y0 (a slab above you doesn't block you): bullets (18), police heli and wanted line of
+  sight (13, 11), traffic pushes (07), climbing (climb.js). Players, peds, cars, camera, landHeightAt already did.
+- Heli wedge, second case: sinking into a gap between a tall wall and a low box narrower than the heli wedged it 0.3 m into
+  the box. The wedge fallback now also puts it back at the frame's start height when only that kept it over the box.
+- Gate: `npm run check:roofdrop` drops a heli at full descent onto each of those roofs (60/30/20 fps, centre and off centre,
+  8 and 30 m/s); it must stay on the roof. Fails on the old game (59 of 60 drops went through). The wall hunt also has a
+  `roof` mode (random heli drops onto roof slabs and tall tops).

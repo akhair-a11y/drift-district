@@ -100,7 +100,8 @@ if (!GS) { fail("the gun shop wasn't built"); process.exit(1); }
 const zone = L.zoneAt(GS.x, GS.z), bi = L.blockIdx(GS.x), bj = L.blockIdx(GS.z);
 if (bi !== GS.block[0] || bj !== GS.block[1]) fail(`the shop is not on block ${GS.block}`);
 // nothing else stands on the lot: every collider in or near it is the shop's own (walls, counter, shelves, bench)
-const mine = (c) => c.x0 >= GS.x0 - 0.01 && c.x1 <= GS.x1 + 0.01 && c.z0 >= GS.z0 - 0.01 && c.z1 <= GS.z1 + 0.01;
+const mine = (c) => c.x0 >= GS.x0 - 0.01 && c.x1 <= GS.x1 + 0.01 && c.z0 >= GS.z0 - 0.01 && c.z1 <= GS.z1 + 0.01
+  || ((c.y0 || 0) > 2 && c.x0 >= GS.x0 - 1 && c.x1 <= GS.x1 + 1 && c.z0 >= GS.z0 - 1.5 && c.z1 <= GS.z1 + 1);   // or the shop's own roof slab (it overhangs the walls a little)
 const strangers = L.colliders.filter((c) => !mine(c) && c.x1 > GS.x0 - 0.3 && c.x0 < GS.x1 + 0.3 && c.z1 > GS.z0 - 1.5 && c.z0 < GS.z1 + 0.3);
 if (strangers.length) fail(`${strangers.length} other collider(s) overlap the shop's lot`); else ok(`the shop stands on its own lot (block ${bi},${bj}, ${zone})`);
 const blockZ0 = L.bx0(bj);

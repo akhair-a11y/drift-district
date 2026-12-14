@@ -58,7 +58,7 @@ export function hasLOS(a, b) {
   for (let k = 1; k < n; k++) {
     const x = a.x + (dx * k) / n, z = a.z + (dz * k) / n;
     for (const c of nearColliders(x, z, 0.5))
-      if (c.x1 - c.x0 > 2.5 && c.z1 - c.z0 > 2.5 && x > c.x0 && x < c.x1 && z > c.z0 && z < c.z1) return false;
+      if (c.x1 - c.x0 > 2.5 && c.z1 - c.z0 > 2.5 && !(c.y0 > 2) && x > c.x0 && x < c.x1 && z > c.z0 && z < c.z1) return false;   // (a roof slab overhead doesn't block a line at street level)
   }
   return true;
 }

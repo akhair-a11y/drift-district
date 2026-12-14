@@ -290,7 +290,7 @@ export function updateTrafficFree(t, dt) {
   if (t.type.bike && t.riderGone) {   // a riderless bike tips over and scrapes to a stop (bike-fall.js)
     bikeSlide(t, dt);
     for (const c of nearColliders(t.pos.x, t.pos.z, 4))
-      if (circlePush(t.pos, t.vel, c, 1.0, 0.2) > 0) t.ang *= -0.5;
+      if (!(c.y0 > 2) && circlePush(t.pos, t.vel, c, 1.0, 0.2) > 0) t.ang *= -0.5;   // (roof slabs overhead: addRoofOf)
     t.pos.x = THREE.MathUtils.clamp(t.pos.x, -WALL, WALL);
     t.pos.z = THREE.MathUtils.clamp(t.pos.z, -WALL, WALL);
     t.speed = t.vel.length(); t.brake = true;
@@ -309,7 +309,7 @@ export function updateTrafficFree(t, dt) {
   t.vel.set(nfx * vF + nfz * vR, 0, nfz * vF - nfx * vR);
   t.pos.addScaledVector(t.vel, dt);
   for (const c of nearColliders(t.pos.x, t.pos.z, 4))
-    if (circlePush(t.pos, t.vel, c, 1.25, 0.3) > 0) t.ang *= -0.6;
+    if (!(c.y0 > 2) && circlePush(t.pos, t.vel, c, 1.25, 0.3) > 0) t.ang *= -0.6;
   t.pos.x = THREE.MathUtils.clamp(t.pos.x, -WALL, WALL);
   t.pos.z = THREE.MathUtils.clamp(t.pos.z, -WALL, WALL);
   t.speed = t.vel.length();

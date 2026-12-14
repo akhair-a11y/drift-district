@@ -34,7 +34,7 @@ function rayBox(x, z, dx, dz, c) {
 }
 const tallAt = (x, z, y, r) => {   // anything standing more than 0.4 m above y within r of (x, z)?
   for (const c of nearColliders(x, z, r + 0.5))
-    if (c.h > y + 0.4 && x > c.x0 - r && x < c.x1 + r && z > c.z0 - r && z < c.z1 + r) return true;
+    if (c.h > y + 0.4 && !(c.y0 > y + 1.7) && x > c.x0 - r && x < c.x1 + r && z > c.z0 - r && z < c.z1 + r) return true;
   return false;
 };
 // what's ahead to climb: { kind, D (distance to the face), H (top above your feet), dir, depth, far (ground beyond) }

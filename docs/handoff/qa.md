@@ -57,3 +57,5 @@ if the start-up warm-up (`39-warmup.js`) hasn't run, which the browser does on t
   (`docs/handoff/walls.md`, "Heli pass"); `check:walls` now counts helis and adds two heli-only runs.
 - Dec 14, round 3: wall hunt seeds 21-32, all kinds (about 5,900 trials). One case: a knockdown slide into a wall
   over a low box sank you into the box for 0.4 s. Fixed on qa-heli-wedge (walls.md); `check:walls` adds it.
+
+- Dec 14 afternoon: his report, heli through the roofs of Ayan Autos and Race HQ. Shared roof slab colliders (addRoofOf) for all 5 hollow buildings, y0 respected in bullets, LOS, traffic, climbing; new gate check:roofdrop (fails on old game). Also a second heli wedge case (gap narrower than the heli, seed 7). check:interiors and check:ammo taught that a roof slab overhead isn't a blocker (same rule they already used for pieces).

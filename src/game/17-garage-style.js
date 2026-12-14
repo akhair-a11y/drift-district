@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { ui } from "./ctx.js";
 import { scene } from "./00-scene.js";
-import { STYLE_NAME, addCollider, addTree, bcen } from "./01-city-layout.js";
+import { STYLE_NAME, addCollider, addRoofOf, addTree, bcen } from "./01-city-layout.js";
 import { applyMods, car, ownCar, setNeon, vehicles } from "./04-vehicles.js";
 import { player, session } from "./05-player.js";
 import { keys } from "./06-skids-input.js";
@@ -85,6 +85,7 @@ export function init() {
     roof.position.set((gx0 + gx1) / 2, H + 0.17, (gz0 + gz1) / 2);
     roof.castShadow = true;
     scene.add(roof);
+    addRoofOf(roof);
     // floor, wall cladding, ceiling lights, screens and furniture: interiors.js
     buildAyanInterior(scene, addCollider, { x0: gx0, x1: gx1, z0: gz0, z1: gz1, H, t: 0.25, rx: GARAGE.x, rz: GARAGE.z, paints: PAINTS });
     // sign over the door
@@ -129,7 +130,7 @@ export function init() {
     const seg = (W - door) / 2;                                    // front, with the doorway facing Ayan Autos
     wall(X - W / 2 + seg / 2, Z + D / 2, seg, 0.4, accent); wall(X + W / 2 - seg / 2, Z + D / 2, seg, 0.4, accent);
     const lintel = new THREE.Mesh(new THREE.BoxGeometry(door + 0.2, 1.1, 0.45), accent); lintel.position.set(X, H - 0.55, Z + D / 2); scene.add(lintel);
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(W + 0.6, 0.35, D + 0.6), accent); roof.position.set(X, H + 0.17, Z); roof.castShadow = true; scene.add(roof);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(W + 0.6, 0.35, D + 0.6), accent); roof.position.set(X, H + 0.17, Z); roof.castShadow = true; scene.add(roof); addRoofOf(roof);
     // floor, wall finishes, halo lights, styling stations, clothes rails, shelves and mannequins: interiors.js
     const railX = W / 2 - 1.1, rails = [-1, 1].map((sx) => ({ x: X + sx * railX, z0: Z - (D - 4) / 2, z1: Z + (D - 4) / 2 }));
     buildBlondeInterior(scene, addCollider, { x0: X - W / 2, x1: X + W / 2, z0: Z - D / 2, z1: Z + D / 2, H, t: 0.2, rx: X, rz: Z - 1, door, rails });

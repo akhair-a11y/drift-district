@@ -1,7 +1,7 @@
 // police helicopters (chase from 3 stars, can be shot down), respray garage, police stations (HQ + precinct)
 import * as THREE from "three";
 import { scene } from "./00-scene.js";
-import { BLOCK, addCollider, bcen, nearColliders } from "./01-city-layout.js";
+import { BLOCK, addCollider, addRoofOf, bcen, nearColliders } from "./01-city-layout.js";
 import { lightsOn } from "./03-time-weather.js";
 import { darkTrim, glassMat } from "./04-vehicles.js";
 import { cV, spawnP } from "./05-player.js";
@@ -71,7 +71,7 @@ export function heliSees(h) {
   const y1 = focusPos.y + 1.2, dy = y1 - h.pos.y, L = Math.hypot(dx, dy, dz), n = Math.ceil(L / 2.5);
   for (let k = 1; k < n; k++) {
     const u = k / n, x = h.pos.x + dx * u, y = h.pos.y + dy * u, z = h.pos.z + dz * u;
-    for (const c of nearColliders(x, z, 0.5)) if (y < c.h && x > c.x0 && x < c.x1 && z > c.z0 && z < c.z1) return false;
+    for (const c of nearColliders(x, z, 0.5)) if (y < c.h && !(y < (c.y0 || 0)) && x > c.x0 && x < c.x1 && z > c.z0 && z < c.z1) return false;
   }
   return true;
 }
@@ -325,6 +325,7 @@ export function init() {
     roof.position.set(RESPRAY.x, 5.2, RESPRAY.z);
     roof.castShadow = true;
     scene.add(roof);
+    addRoofOf(roof);
     const cv = document.createElement("canvas");
     cv.width = 512; cv.height = 128;
     const g = cv.getContext("2d");

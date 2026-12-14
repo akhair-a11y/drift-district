@@ -75,6 +75,7 @@ function clear(room, zones) {
     let c = 0;
     for (const col of L.colliders) {
       if (col.x0 < r.bounds.x0 - 1 || col.x1 > r.bounds.x1 + 1 || col.z0 < r.bounds.z0 - 1 || col.z1 > r.bounds.z1 + 1) continue;   // only this room's furniture
+      if ((col.y0 || 0) > z.y) continue;   // a roof slab above the zone (y0 = its underside) leaves the zone clear, same rule as the pieces above
       if (hits(col, z)) { c++; if (c < 4) fail(`${room}: a collider blocks the ${z.name} (x ${col.x0.toFixed(2)}..${col.x1.toFixed(2)} z ${col.z0.toFixed(2)}..${col.z1.toFixed(2)})`); }
     }
     if (!n && !c) ok(`${room}: ${z.name} clear`);
@@ -125,10 +126,10 @@ if (rooms.guns) {
   if (ses.mode !== "garage") fail("stopping on the Ayan Autos ring no longer opens the shop"); else ok("Ayan Autos shop opens on the ring");
   G.closeGarage();
   car.pos.set(was.x, 0, was.z); ses.mode = was.mode;
-  // the ring sits on open floor: no collider on it
-  const ringCol = L.colliders.filter((c) => hitsDisc(c, { x: G.GARAGE.x, z: G.GARAGE.z, r: 3.6 }));
+  // the ring sits on open floor: no collider on it (the roof slab overhead, underside above 3 m, doesn't count)
+  const ringCol = L.colliders.filter((c) => (c.y0 || 0) < 3 && hitsDisc(c, { x: G.GARAGE.x, z: G.GARAGE.z, r: 3.6 }));
   if (ringCol.length) fail("a collider sits on the Ayan Autos ring");
-  const S = G.STYLE, sc = L.colliders.filter((c) => hitsDisc(c, { x: S.x, z: S.rz, r: 1.8 }));
+  const S = G.STYLE, sc = L.colliders.filter((c) => (c.y0 || 0) < 3 && hitsDisc(c, { x: S.x, z: S.rz, r: 1.8 }));
   if (sc.length) fail("a collider sits on the SYDNEY SWEENEY JEANS changing spot"); else ok("SYDNEY SWEENEY JEANS changing spot is open floor");
 }
 
