@@ -197,7 +197,7 @@ function oneShot(bus, recipe, x, y, z, opts = {}) {
   const dur = recipe(A, out, t + 0.005, ...args, at.far) || 1;
   stats.played++;
   const tg = tag || key || recipe.name || "?"; stats.by[tg] = (stats.by[tg] || 0) + 1;
-  shots.push([t + dur + 0.6, [out, pn, lp]]);
+  shots.push([t + dur + 0.6, [out, pn, lp], t]);
   return true;
 }
 // --- called from the game
@@ -616,7 +616,7 @@ export function audioDebug() {
   if (!A) return null;
   const g = (n) => n.gain.value, V = voices;
   return {
-    live: shots.length, stats: { ...stats, by: { ...stats.by } }, master: g(A.bus.master), world: g(A.bus.world), music: g(A.bus.music), muffle: A.bus.muffle.frequency.value,
+    live: shots.length, shotStarts: shots.map((sh) => sh[2]), shotEnds: shots.map((sh) => sh[0]), now: A.ctx.currentTime, stats: { ...stats, by: { ...stats.by } }, master: g(A.bus.master), world: g(A.bus.world), music: g(A.bus.music), muffle: A.bus.muffle.frequency.value,
     engine: g(V.engine.out), engineHz: V.engine.f, engineKind: V.engine.cls, gear: V.engine.gear, skid: g(V.skid.out),
     rotorA: g(V.rotorA.out), rotorB: g(V.rotorB.out), sirens: V.sirens.map((s) => g(s.out)), sirenKinds: V.sirens.map((s) => (s.v ? s.v.kind || "car" : null)), sirenGone: V.sirens.map((s) => !!s.v && !vehicles.includes(s.v) && !(remoteVehs || []).includes(s.v)), ai: V.ai.map((s) => g(s.out)),
     rain: g(V.rain.out), wind: g(V.wind.out), traffic: g(V.traffic.out), horn: g(V.horn.out), hornHz: V.horn.o1.frequency.value,

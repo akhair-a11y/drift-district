@@ -216,8 +216,14 @@ guard("messages", () => {
 
 /* 8. clean-up */
 guard("clean-up", () => {
+  // the game keeps running, so a cop or a fight can start a new sound in these 8 s (that's what made this flaky on CI):
+  // what must be gone is every one-shot from before, and anything whose end time has passed
+  const t0 = ctx().currentTime;
   run(8);
-  if (D().live > 0) fail(`${D().live} one-shots still connected 8 s later`);
+  const d = D(), old = d.shotStarts.filter((s) => s < t0).length, over = d.shotEnds.filter((e) => e <= d.now).length;
+  if (old > 0) fail(`${old} one-shots from before still connected 8 s later`);
+  else if (over > 0) fail(`${over} one-shots past their end still connected`);
+  else if (d.live > 0) console.log(`(${d.live} new one-shot(s) the running game started in these 8 s, still sounding)`);
   if (REC.endless.size > loops0 + 2) fail(`looping sources grew from ${loops0} to ${REC.endless.size}`);
   if (REC.errors.length) fail("the browser would have rejected: " + REC.errors.slice(0, 3).join("; "));
   console.log(`${D().stats.played} sounds played, ${D().stats.dropped} skipped, ${REC.endless.size} loops (music notes included)`);
