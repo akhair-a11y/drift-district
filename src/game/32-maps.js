@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { buildRemap, hexCss } from "../config.js";
 import { ui } from "./ctx.js";
 import { net } from "./00-scene.js";
-import { BLOCK, HALF, N, ROAD, bcen, buildings, bx0, zoneOf } from "./01-city-layout.js";
+import { BLOCK, HALF, N, ROAD, STYLE_NAME, bcen, buildings, bx0, zoneOf } from "./01-city-layout.js";
 import { HELIPADS, car, ownCar, vehicles } from "./04-vehicles.js";
 import { player, session } from "./05-player.js";
 import { keys } from "./06-skids-input.js";
@@ -93,7 +93,7 @@ export function drawBigMap() {
   label("RESPRAY", bcen(9), bcen(7), "#ff4fd8", 14);
   label("POLICE HQ", PD.x, PD.z, "#8fb4ff", 14);
   label("PRECINCT", PRECINCT.x, PRECINCT.z, "#8fb4ff", 14);
-  label("SWEENEY JEANS", STYLE.x, STYLE.z, "#e7a8ff", 14);
+  label(STYLE_NAME, STYLE.x, STYLE.z, "#e7a8ff", 14);
   if (GUNSHOP) label("3INCH PUNISHER", GUNSHOP.x, GUNSHOP.z, "#ff6a4a", 14);
   label("HELIPADS", HELIPADS[0].x, (HELIPADS[0].z + HELIPADS[1].z) / 2, "#ffd38a", 18);
   for (const pad of HELIPADS.slice(2)) { dot(pad.x, pad.z, 6, "#ffd38a", "#191430"); label("HELIPORT", pad.x, pad.z, "#ffd38a", 14); }

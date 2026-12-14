@@ -3,7 +3,7 @@
 // destination's name, and the turn-by-turn strip over the minimap: where the route goes next, how far
 // to the next turn and to the destination. Everything stays local to each player.
 import { ui } from "./ctx.js";
-import { bcen } from "./01-city-layout.js";
+import { STYLE_NAME, bcen } from "./01-city-layout.js";
 import { HELIPADS, ownCar } from "./04-vehicles.js";
 import { PD, PRECINCT } from "./13-police-heli-hq.js";
 import { GARAGE, STYLE } from "./17-garage-style.js";
@@ -26,7 +26,7 @@ export function gpsPlaces() {
     { id: "mycar", name: "MY CAR", group: "You", at: () => (ownCar && !ownCar.wreck ? [ownCar.pos.x, ownCar.pos.z] : null) },
     { id: "racehq", name: "RACE HQ", group: "Places", at: () => [RACE.ring.x, RACE.ring.z] },
     { id: "ayan", name: "AYAN AUTOS", group: "Places", at: () => [GARAGE.x, GARAGE.z] },
-    { id: "blonde", name: "SWEENEY JEANS", group: "Places", at: () => [STYLE.x, STYLE.z] },
+    { id: "blonde", name: STYLE_NAME, group: "Places", at: () => [STYLE.x, STYLE.z] },
     { id: "guns", name: "3INCH PUNISHER", group: "Places", at: () => (GUNSHOP ? [GUNSHOP.x, GUNSHOP.z0 - 2] : null) },
     { id: "respray", name: "RESPRAY", group: "Places", at: () => [bcen(9), bcen(7)] },
     { id: "arena", name: "DD ARENA", group: "Places", at: () => [bcen(ARENA_BLOCK[0]), bcen(ARENA_BLOCK[1])] },

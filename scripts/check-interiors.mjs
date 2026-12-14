@@ -1,11 +1,11 @@
-// Interiors (headless, real game code): Ayan Autos, Race HQ and SWEENEY JEANS are fitted out by interiors.js.
+// Interiors (headless, real game code): Ayan Autos, Race HQ and SYDNEY SWEENEY JEANS are fitted out by interiors.js.
 //  1. every room is built, its geometry is sound, and it stays inside its mesh/triangle budget
 //  2. every piece stays inside its room (nothing pokes through a wall, the roof or the floor)
 //  3. the gameplay spaces stay clear: the drive-in path and the shop camera's orbit in Ayan Autos, the doorway,
 //     the start pad and the parking spots in Race HQ, the doorway and the 360 preview around the changing spot
-//     in SWEENEY JEANS. No furniture and no collider may stand in them.
+//     in SYDNEY SWEENEY JEANS. No furniture and no collider may stand in them.
 //     The 3INCH PUNISHER gun shop (P7, gunshop.js): the doorway and the buying spot at the counter.
-//  4. the rooms still work: stopping on the Ayan Autos ring opens the shop, the SWEENEY JEANS ring is reachable.
+//  4. the rooms still work: stopping on the Ayan Autos ring opens the shop, the SYDNEY SWEENEY JEANS ring is reachable.
 // Exit code 1 on any failure.   npm run check:interiors
 import { bootGame } from "./headless.mjs";
 
@@ -129,7 +129,25 @@ if (rooms.guns) {
   const ringCol = L.colliders.filter((c) => hitsDisc(c, { x: G.GARAGE.x, z: G.GARAGE.z, r: 3.6 }));
   if (ringCol.length) fail("a collider sits on the Ayan Autos ring");
   const S = G.STYLE, sc = L.colliders.filter((c) => hitsDisc(c, { x: S.x, z: S.rz, r: 1.8 }));
-  if (sc.length) fail("a collider sits on the SWEENEY JEANS changing spot"); else ok("SWEENEY JEANS changing spot is open floor");
+  if (sc.length) fail("a collider sits on the SYDNEY SWEENEY JEANS changing spot"); else ok("SYDNEY SWEENEY JEANS changing spot is open floor");
+}
+
+// the style studio's name: one shared definition (STYLE_NAME in 01-city-layout.js) used by the zone banner, GPS,
+// map label, billboard, door sign, door arch and the customizer title; no copy of an older name left in the code
+{
+  const fs = await import("node:fs"), path = await import("node:path");
+  const want = "SYDNEY SWEENEY JEANS";
+  if (L.STYLE_NAME !== want) fail(`the studio's name is "${L.STYLE_NAME}", expected "${want}"`); else ok(`the studio is called ${want}`);
+  if (L.ZONE_NAMES.style !== L.STYLE_NAME) fail("the zone banner doesn't use the studio's name");
+  const GPS = await import("../src/game/gps.js");
+  const gp = GPS.gpsPlaces().find((q) => q.id === "blonde");
+  if (!gp || gp.name !== L.STYLE_NAME) fail("the GPS place list doesn't use the studio's name"); else ok("GPS and zone banner use it");
+  const src = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../src");
+  const users = ["game/17-garage-style.js", "game/32-maps.js", "game/city-kit.js", "game/interiors.js", "DriftDistrict.jsx"];
+  for (const f of users) if (!fs.readFileSync(path.join(src, f), "utf8").includes("STYLE_NAME")) fail(`${f} no longer takes the studio's name from STYLE_NAME`);
+  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
+  const stale = walk(src).filter((f) => /\.(js|jsx)$/.test(f)).filter((f) => /["'`](FEEL BLONDE|SWEENEY JEANS|SWEENEY)["'`]/.test(fs.readFileSync(f, "utf8")));
+  if (stale.length) fail("an old studio name is still written out in " + stale.map((f) => path.relative(src, f)).join(", ")); else ok("sign, arch, map, billboard and customizer all take the shared name");
 }
 
 console.log(bad ? `\n${bad} problem(s)` : "\nall interior checks passed");

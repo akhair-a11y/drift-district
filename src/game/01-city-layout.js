@@ -4,6 +4,9 @@ import { rnd, rr, scene } from "./00-scene.js";
 import { buildNet, gridOpen, inSection } from "./road-net.js";
 
 // state owned by this file
+// The style studio's display name (sign, door arch, map, GPS, zone banner, billboard, menu). Internal ids stay
+// `style` / `blonde`, so saves and checks don't depend on it. Change the name here only.
+export const STYLE_NAME = "SYDNEY SWEENEY JEANS";
 export let BLOCK, ROAD, N, CELL, HALF, WALL, bx0, bcen;
 export let roadPos, MID, special, ZONE_NAMES, blockIdx, zoneAt, colliders, GRID;
 export let gridMap, gkey, lastCollider, _near, _stamp, _cnx, _cnz, ground;
@@ -203,7 +206,7 @@ export function init() {
   ZONE_NAMES = {
     downtown: "DOWNTOWN", spire: "DOWNTOWN", midtown: "MIDTOWN",
     suburb: "SUNSET HEIGHTS", industrial: "THE DOCKS", park: "PARKSIDE",
-    donut: "DONUT PLAZA", slalom: "SLALOM YARD", stunt: "STUNT PARK", respray: "RESPRAY", police: "POLICE HQ", precinct: "SUNSET PRECINCT", garage: "AYAN AUTOS", style: "SWEENEY JEANS", racehq: "RACE HQ", heli: "HELIPORT", arena: "DD ARENA", bank: "MERIDIAN TRUST", tankyard: "TANK YARD",
+    donut: "DONUT PLAZA", slalom: "SLALOM YARD", stunt: "STUNT PARK", respray: "RESPRAY", police: "POLICE HQ", precinct: "SUNSET PRECINCT", garage: "AYAN AUTOS", style: STYLE_NAME, racehq: "RACE HQ", heli: "HELIPORT", arena: "DD ARENA", bank: "MERIDIAN TRUST", tankyard: "TANK YARD",
   };
   blockIdx = (v) =>
     THREE.MathUtils.clamp(Math.floor((v - roadPos[0]) / CELL), 0, N - 1);

@@ -203,6 +203,11 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   (brotli; the game keeps a compact copy, `tools/blender/compact-players.mjs`), read at start-up in about 15 ms.
 - New gate `check:players`; `check:look` runs on both looks. Details: docs/handoff/blender-players.md.
 
+### Dec 14, 2026 (SWEENEY JEANS renamed SYDNEY SWEENEY JEANS)
+- The style studio's display name is one constant, `STYLE_NAME` in 01-city-layout.js, now "SYDNEY SWEENEY JEANS"
+  (owner's pick). Sign, door arch, map, GPS, zone banner, billboard and customizer title all read it. Internal ids
+  stay `style` / `blonde`, so saves are unchanged. check:interiors checks every user and that no copy of a name is left.
+
 ### Dec 14, 2026 (FEEL BLONDE renamed SWEENEY JEANS)
 - The style studio's name on its sign, door arch, map, GPS, zone banner, city sign atlas and menu title is SWEENEY
   JEANS (owner's pick). Internal ids stay `style` / `blonde`, so saves and checks are unchanged.

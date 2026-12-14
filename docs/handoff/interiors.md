@@ -60,4 +60,4 @@ dump the room meshes + canvas textures with a real canvas (`@napi-rs/canvas`, in
 rasterise them in Python. It's a rough preview only (no bloom, simple lighting); nothing of it is committed.
 
 ## Renamed (Dec 14, 2026)
-FEEL BLONDE is now SWEENEY JEANS everywhere players see it (owner's pick). Code ids (`style`, `blonde`, room "blonde") are unchanged on purpose.
+FEEL BLONDE became SWEENEY JEANS, then SYDNEY SWEENEY JEANS (Dec 14, owner's pick after the real-name risk was raised; name only, no likeness or photos). The name is one constant, `STYLE_NAME` in `01-city-layout.js`, used by the door sign (17-garage-style.js), door arch (interiors.js, one word per line), map label (32-maps.js), GPS (gps.js), zone banner (ZONE_NAMES), billboard (city-kit.js) and customizer title (DriftDistrict.jsx). check:interiors fails if any of them writes a name out again. When the city redesign moves the store, only STYLE's position moves; the name stays. Code ids (`style`, `blonde`, room "blonde") are unchanged on purpose.

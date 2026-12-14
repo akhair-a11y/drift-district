@@ -10,6 +10,7 @@
 // written facing one street and turned to face any other.
 import * as THREE from "three";
 import { groundBias } from "./ground-order.js";
+import { STYLE_NAME } from "./01-city-layout.js";
 
 export let cityMeshes = [];           // every merged mesh (for tests and stats)
 export let cityStats = null;
@@ -166,7 +167,7 @@ function signAtlas() {
   // billboards: original ads for things in this city
   const ads = [
     ["RACE NIGHT", "every friday at race hq", "#1b1040", "#ffd34d", "#ff4fd8"],
-    ["SWEENEY JEANS", "new looks every season", "#2a0f2e", "#f6d2ff", "#ffe066"],
+    [STYLE_NAME, "new looks every season", "#2a0f2e", "#f6d2ff", "#ffe066"],
     ["AYAN AUTOS", "tune it. paint it. own it.", "#06262a", "#2ee6d0", "#ffffff"],
     ["DRIFT FM", "radio for the night shift", "#2b1206", "#ff9a3a", "#ffe2c0"],
   ];

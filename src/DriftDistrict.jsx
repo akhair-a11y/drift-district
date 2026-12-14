@@ -8,7 +8,7 @@ import React, { useRef, useEffect, useState } from "react";
 import { migrateCfg, MODES, PAINTS, RIMS, NEONS, hexCss, DEFAULT_CFG, DEFAULT_LOOK, LOOK_SWATCH, BIND_DEFS, weaponIcon, BIND_LABEL, DEFAULT_BINDS, keyLabel, buildRemap, CONTROLS, CODE_CHARS, newRoomCode, inviteLink, cleanName, inputStyle } from "./config.js";
 import { ui } from "./game/ctx.js";
 import { init as init00 } from "./game/00-scene.js";
-import { init as init01 } from "./game/01-city-layout.js";
+import { init as init01, STYLE_NAME } from "./game/01-city-layout.js";
 import { init as init02 } from "./game/02-city-build.js";
 import { init as init03 } from "./game/03-time-weather.js";
 import { init as init04 } from "./game/04-vehicles.js";
@@ -413,7 +413,7 @@ export default function DriftDistrict() {
           background: "linear-gradient(90deg, rgba(8,6,20,0.55) 0%, rgba(8,6,20,0.12) 55%, rgba(8,6,20,0) 100%)", animation: "fadeIn 0.25s ease" }}>
           <div style={{ ...glassStyle, pointerEvents: "auto", background: "rgba(18,16,38,0.82)", width: "min(520px, 94vw)", height: "min(580px, 90vh)",
             display: "flex", flexDirection: "column", padding: "18px 22px", boxShadow: "0 24px 70px rgba(0,0,0,0.55)" }}>
-            <div style={{ fontStyle: "italic", fontWeight: 900, fontSize: 20, letterSpacing: 2, background: "linear-gradient(90deg,#ffb3f0,#c79bff)", WebkitBackgroundClip: "text", color: "transparent" }}>SWEENEY JEANS</div>
+            <div style={{ fontStyle: "italic", fontWeight: 900, fontSize: 20, letterSpacing: 2, background: "linear-gradient(90deg,#ffb3f0,#c79bff)", WebkitBackgroundClip: "text", color: "transparent" }}>{STYLE_NAME}</div>
             <div style={{ fontSize: 10.5, letterSpacing: 1.5, opacity: 0.5, marginBottom: 4 }}>NO FIGHTING INSIDE · DRAG BESIDE THE PANEL TO TURN · ESC OR E TO LEAVE</div>
             <div style={{ flex: 1, overflowY: "auto", paddingRight: 4 }}>
               <CharacterPanel look={look} setLook={setLook} head={{ fontSize: 10, letterSpacing: 2.5, opacity: 0.55, fontWeight: 700, marginTop: 16, marginBottom: 2 }}

@@ -1,4 +1,4 @@
-// Interior kit: shared pieces for the walk-in / drive-in interiors (Ayan Autos, Race HQ, SWEENEY JEANS).
+// Interior kit: shared pieces for the walk-in / drive-in interiors (Ayan Autos, Race HQ, SYDNEY SWEENEY JEANS).
 //  - Every room is built once from boxes, cylinders and planes, then merged into one mesh per material,
 //    so a whole room costs about a dozen draw calls and nothing runs per frame.
 //  - "Lighting" is mostly baked: the floor texture carries light pools under the lamps and soft dark edges

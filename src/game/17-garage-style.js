@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { ui } from "./ctx.js";
 import { scene } from "./00-scene.js";
-import { addCollider, addTree, bcen } from "./01-city-layout.js";
+import { STYLE_NAME, addCollider, addTree, bcen } from "./01-city-layout.js";
 import { applyMods, car, ownCar, setNeon, vehicles } from "./04-vehicles.js";
 import { player, session } from "./05-player.js";
 import { keys } from "./06-skids-input.js";
@@ -139,8 +139,8 @@ export function init() {
     // sign over the doorway
     const cv = document.createElement("canvas"); cv.width = 1024; cv.height = 192;
     const g = cv.getContext("2d"); g.fillStyle = "#1a0f22"; g.fillRect(0, 0, 1024, 192);
-    g.font = "italic 900 92px 'Segoe UI', Arial, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
-    g.shadowColor = "#e7a8ff"; g.shadowBlur = 26; g.fillStyle = "#fbe8ff"; g.fillText("SWEENEY JEANS", 512, 100, 960);
+    g.font = "italic 900 78px 'Segoe UI', Arial, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.shadowColor = "#e7a8ff"; g.shadowBlur = 26; g.fillStyle = "#fbe8ff"; g.fillText(STYLE_NAME, 512, 100, 960);
     const tx = new THREE.CanvasTexture(cv); tx.encoding = THREE.sRGBEncoding;
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(10, 1.9), new THREE.MeshBasicMaterial({ map: tx }));
     sign.position.set(X, H + 1.3, Z + D / 2 + 0.3); scene.add(sign);
