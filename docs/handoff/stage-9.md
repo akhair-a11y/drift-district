@@ -63,3 +63,10 @@ THE PHANTOM, THE VIPER and THE SURGEON).
 
 ## How to test
 `npm run check:wrestle` (about 4 minutes), `npm run check:wrnet` for two real online clients (about 70 s). Scratch scripts used while tuning poses lived in `scripts/tmp/` (not committed).
+
+## QA gate (Dec 14)
+- The QA lane traced `check:wrestle`'s "phantom vs phantom: no result" failures to the AI (not machine load): a
+  full-meter Phantom waited for a standing opponent to fall before diving, so two of them stood still forever (about
+  1 match in 6). The fix landed in 885c4fa. `check:wrestleai` (fixed random seed) keeps it from coming back:
+  full-meter AI of every style still comes for a player who stands still, and every AI pairing 3 times always ends
+  with a result.

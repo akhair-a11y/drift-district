@@ -53,6 +53,7 @@ jobs:
       - run: npm run check:look
       - run: npm run check:players
       - run: npm run check:wrestle
+      - run: npm run check:wrestleai
       - run: npm run check:city
       - run: npm run check:garage
       - run: npm run check:roofs
