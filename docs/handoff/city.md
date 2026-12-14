@@ -122,8 +122,15 @@ About 860 x 820 m of land (old city 656 x 656, so a modest growth), about 9.9 km
   Z-fighting rules learned (check:city found 700+ face pairs on the first build): a sign sits 2.5 cm off its board,
   two-sided signs use one board (`twoSign`), rail posts are shared at corners (`POSTS`) and stand 4 cm above the top
   bar, bars are thinner than posts, touching boxes must not share a face (offset by >= 2 cm or butt them end to end).
+  Hotel Coraline: roof jump ledge on the west side (check:roofs wants one above 30 m) and a helicopter on its roof
+  pad (`ROOF_HELIS` in world-places.js, added to HELIPADS in 04-vehicles.js with `roof: true`, so 04 draws no pad
+  of its own). Boats: `col()` keeps a negative bottom for boxes in the water (otherwise the collider is upside down).
+  Look check: `node scripts/place-shot.mjs [ids] --out file.png` (each place from its road side, contact sheet).
   Next in R5: neon/night lights at the hotel and pier, pools and terraces, picnic tables in the parks.
-  R6 polish: full-map style, performance pass (init 4.0 s, about 6.2k colliders), hotel roof heliport spawn.
+- R6 polish (started): headless boot 4.4 s -> 2.8 s with the same world to the bit (world-net.js buildWorldGround
+  skips road samples, pads and coast edges out of reach; world-layout.js lot placement bins road segments; plan stats
+  only when read). Check a speed change with an md5 of the ground grid, sites, lots and colliders (same hash = same
+  world). Left: full-map style pass, about 6.2k colliders.
 
 ## Lanes to coordinate
 - R1 touches shared files (04, 07, 08, 12, 13, 32, 34, gps, activity-places, mg-*): other lanes rebase after each merge.
