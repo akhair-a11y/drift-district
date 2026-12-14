@@ -8,7 +8,10 @@ import * as D from "./city-designs.js";
 import { groundDecal } from "./ground-order.js";
 import { NET, curveDist, nearestRoad, pointAt, sectionRect } from "./road-net.js";
 
-export const ROAD_Y = 0.025, PAINT_Y = 0.035;
+export const ROAD_Y = 0.025, PAINT_Y = 0.035, CURB_Y = 0.04;
+// depth order (ground-order.js): the curved asphalt sits over the filler sidewalk (2 steps) and the grid asphalt (0)
+// but under every paint layer (the grid's paint at 0.031 is 6.8 steps): 4 steps, like the kit ground
+const roadMat = (mat) => { mat.polygonOffset = true; mat.polygonOffsetFactor = -2; mat.polygonOffsetUnits = -4; return mat; };
 export const SECTION_STATS = { houses: 0, trees: 0, lamps: 0, lots: 0 };
 export const SECTION_LAMPS = [];   // [x, z] street lamps along the section roads (02-city-build.js adds them to its lamps)
 // the section's own random numbers (never the city's, so the rest of the city stays as it was)
@@ -100,7 +103,7 @@ export function drawSections(scene) {
     scene.add(m);
   }
   // 2. road surfaces: a ribbon per curved road, a round patch at each new junction
-  const asph = groundDecal(new THREE.MeshStandardMaterial({ color: 0x3b3e50, roughness: 1 }), ROAD_Y);
+  const asph = roadMat(new THREE.MeshStandardMaterial({ color: 0x3b3e50, roughness: 1 }));
   const roadG = curves.map((e) => stripGeo(e.pts, -ROAD / 2, ROAD / 2, ROAD_Y));
   for (const n of NET.nodes) if (n.gi < 0) roadG.push(disc(n.x, n.z, ROAD / 2 + 0.6, ROAD_Y));
   const road = new THREE.Mesh(merge(roadG), asph);
@@ -119,11 +122,11 @@ export function drawSections(scene) {
     }
   }
   if (pg.length) { const m = new THREE.Mesh(merge(pg), paint); m.userData.groundLayer = "road paint"; scene.add(m); }
-  const curbMat = groundDecal(new THREE.MeshStandardMaterial({ color: 0xa9a59c, roughness: 0.9 }), PAINT_Y);
+  const curbMat = groundDecal(new THREE.MeshStandardMaterial({ color: 0xa9a59c, roughness: 0.9 }), CURB_Y);
   const cg = [];
   for (const e of curves) {
     const out = e.pts.filter((p, i) => e.cum[i] > ROAD / 2 + 1 && e.cum[i] < e.len - ROAD / 2 - 1);
-    if (out.length > 1) cg.push(stripGeo(out, ROAD / 2, ROAD / 2 + 0.45, PAINT_Y), stripGeo(out, -ROAD / 2 - 0.45, -ROAD / 2, PAINT_Y));
+    if (out.length > 1) cg.push(stripGeo(out, ROAD / 2, ROAD / 2 + 0.45, CURB_Y), stripGeo(out, -ROAD / 2 - 0.45, -ROAD / 2, CURB_Y));
   }
   if (cg.length) { const m = new THREE.Mesh(merge(cg), curbMat); m.userData.groundLayer = "curb"; m.receiveShadow = true; scene.add(m); }
   // 4. houses on lots around the roads, facing their nearest road
