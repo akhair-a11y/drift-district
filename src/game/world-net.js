@@ -84,6 +84,9 @@ function buildWorldGround() {
     const half = e.w / 2 + (e.walk || 0) + 0.8;
     for (let k = 0; k < e.pts.length; k++) {
       const P = e.pts[k], s = [P[0], P[1], e.ys ? e.ys[k] : 0, half, k > 0 ? e.pts[k - 1] : null, k > 0 ? e.ys[k - 1] : 0];
+      // its box, grown by its reach: a ground point outside it gets no pull from this sample (skipped, same result)
+      const Q = k > 0 ? e.pts[k - 1] : P, reach = half + BLEND;
+      s.push(Math.min(P[0], Q[0]) - reach, Math.max(P[0], Q[0]) + reach, Math.min(P[1], Q[1]) - reach, Math.max(P[1], Q[1]) + reach);
       const i = Math.floor(P[0] / GB) + 2048, j = Math.floor(P[1] / GB) + 2048;
       let b = bins.get(key(i, j)); if (!b) bins.set(key(i, j), (b = [])); b.push(s);
     }
@@ -107,6 +110,7 @@ function buildWorldGround() {
     let h = WORLD.ground(x, z);
     let pw = 0, py = 0;
     for (const S of pads) {
+      if (Math.abs(x - S.x) > S.w / 2 + 1 + PADB || Math.abs(z - S.z) > S.d / 2 + 1 + PADB) continue;   // out of its reach
       const dx = Math.max(0, Math.abs(x - S.x) - S.w / 2 - 1), dz = Math.max(0, Math.abs(z - S.z) - S.d / 2 - 1), d = Math.hypot(dx, dz);
       const w = d <= 0 ? 1 : d >= PADB ? 0 : 1 - sstep(d / PADB);
       if (w > pw) { pw = w; py = S.y; }
@@ -116,7 +120,10 @@ function buildWorldGround() {
     const bi = Math.floor(x / GB) + 2048, bj = Math.floor(z / GB) + 2048;
     for (let i = bi - R; i <= bi + R; i++) for (let j = bj - R; j <= bj + R; j++) {
       const b = bins.get(key(i, j)); if (!b) continue;
-      for (const [px, pz, py, half, prev, pyPrev] of b) {
+      for (let q = 0; q < b.length; q++) {
+        const sm = b[q];
+        if (x < sm[6] || x > sm[7] || z < sm[8] || z > sm[9]) continue;
+        const px = sm[0], pz = sm[1], py = sm[2], half = sm[3], prev = sm[4], pyPrev = sm[5];
         let d, y;
         if (prev) {   // distance to the segment prev -> p
           const vx = px - prev[0], vz = pz - prev[1], L2 = vx * vx + vz * vz;

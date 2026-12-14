@@ -31,7 +31,12 @@ function segDist(x, z, ax, az, bx, bz) {
 }
 export function polyEdgeDist(x, z, P) {
   let d = Infinity;
-  for (let i = 0, j = P.length - 1; i < P.length; j = i++) d = Math.min(d, segDist(x, z, P[j][0], P[j][1], P[i][0], P[i][1]));
+  for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+    const ax = P[j][0], az = P[j][1], bx = P[i][0], bz = P[i][1];
+    // an edge whose box is already further away than the nearest edge so far can't be nearer (same result, faster)
+    if (Math.min(ax, bx) - x >= d || x - Math.max(ax, bx) >= d || Math.min(az, bz) - z >= d || z - Math.max(az, bz) >= d) continue;
+    d = Math.min(d, segDist(x, z, ax, az, bx, bz));
+  }
   return d;
 }
 // centripetal Catmull-Rom through points, sampled about every STEP metres (the ends are kept exactly)
@@ -377,7 +382,9 @@ export function layoutWorld(plan = PLAN) {
     if (hash2(tx, tz, 12) < p) trees.push({ x: tx, z: tz, kind: D.kind === "beach" || D.kind === "waterfront" ? "palm" : D.kind === "countryside" ? "scrub" : "tree", s: 0.8 + 0.5 * hash2(tx, tz, 13) });
   }
   const roundabouts = (plan.ROUNDABOUTS || []).map((R) => ({ ...R, x: plan.NODES[R.node][0], z: plan.NODES[R.node][1] }));
-  return { plan, ground, nodes, edges, sites, parcels, blocks, trees, roundabouts, occ, stats: layoutStats(plan, edges, parcels, sites, blocks) };
+  // stats (for the plan preview only) are worked out when first read: the game never reads them
+  let stats = null;
+  return { plan, ground, nodes, edges, sites, parcels, blocks, trees, roundabouts, occ, get stats() { return stats || (stats = layoutStats(plan, edges, parcels, sites, blocks)); } };
 }
 
 // ---- numbers for the preview and the checks ----
