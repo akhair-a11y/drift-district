@@ -118,7 +118,7 @@ export function drawSections(scene) {
     const trim = (k) => e.pts.filter((p, i) => { const c = e.cum[i]; return c > k && c < e.len - k; });
     const mid = trim(ROAD / 2 + 2);
     if (mid.length > 1) {
-      pg.push(stripGeo(mid, -0.17, 0.17, PAINT_Y, 2.6, 3.9));
+      if (!e.loop) pg.push(stripGeo(mid, -0.17, 0.17, PAINT_Y, 2.6, 3.9));   // a turning circle has no centre line
       pg.push(stripGeo(mid, ROAD / 2 - 0.55, ROAD / 2 - 0.35, PAINT_Y), stripGeo(mid, -ROAD / 2 + 0.35, -ROAD / 2 + 0.55, PAINT_Y));
     }
   }
@@ -129,42 +129,68 @@ export function drawSections(scene) {
     const out = e.pts.filter((p, i) => e.cum[i] > ROAD / 2 + 1 && e.cum[i] < e.len - ROAD / 2 - 1);
     if (out.length > 1) cg.push(stripGeo(out, ROAD / 2, ROAD / 2 + 0.45, CURB_Y), stripGeo(out, -ROAD / 2 - 0.45, -ROAD / 2, CURB_Y));
   }
+  // a cul-de-sac's turning circle: a round island in the middle with a curb ring and a tree
+  const isl = [];
+  for (const e of curves) if (e.loop && e.loop.r - ROAD / 2 > 0.8) {
+    isl.push(disc(e.loop.x, e.loop.z, e.loop.r - ROAD / 2, CURB_Y));
+    addTree(e.loop.x, e.loop.z, 0.8);
+    SECTION_STATS.trees++;
+  }
+  if (isl.length) { const m = new THREE.Mesh(merge(isl), curbMat); m.userData.groundLayer = "curb"; m.receiveShadow = true; scene.add(m); }
   if (cg.length) { const m = new THREE.Mesh(merge(cg), curbMat); m.userData.groundLayer = "curb"; m.receiveShadow = true; scene.add(m); }
   // 4. houses on lots around the roads, facing their nearest road
   for (const S of NET.sections) {
     const r = sectionRect(S);
     const LOT = 13.5, inset = 3;
     const taken = [];
-    for (let x = r.x0 + inset + LOT / 2; x <= r.x1 - inset - LOT / 2 + 0.01; x += LOT + 1.2)
-      for (let z = r.z0 + inset + LOT / 2; z <= r.z1 - inset - LOT / 2 + 0.01; z += LOT + 1.2) {
-        // the whole lot (a 5 x 5 sample of it) must stay 2 m clear of the curved roads' edges: room for the sidewalk
-        let clear = true;
-        for (const fx of [-0.5, -0.25, 0, 0.25, 0.5]) for (const fz of [-0.5, -0.25, 0, 0.25, 0.5])
-          if (clear && curveDist(x + fx * LOT, z + fz * LOT, ROAD) < ROAD / 2 + 2) clear = false;
-        if (!clear) continue;
-        SECTION_STATS.lots++;
-        if (srnd() < 0.12) { taken.push([x, z, false]); continue; }   // left open: a gap between houses
-        // face the nearest road (a curve or the section's outer grid roads)
-        const q = nearestRoad(x, z, 60);
-        const dx = q ? q.x - x : 0, dz = q ? q.z - z : 1;
-        const rq = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 1 : 3) : (dz > 0 ? 0 : 2);
-        D.designCtx(srnd, "suburb", buildings);
-        setChunkAt(x, z);
-        frame(x, z, rq);
-        const ps0 = PARK_SPOTS.length;
-        if (srnd() < 0.78) D.house({ w: LOT, d: LOT }); else D.modernHouse({ w: LOT, d: LOT });
-        noFrame();
-        dropSpotsOnRoads(ps0);
-        SECTION_STATS.houses++;
-        taken.push([x, z, true]);
+    const lotClear = (x, z) => {
+      if (x - LOT / 2 < r.x0 + inset - 0.01 || x + LOT / 2 > r.x1 - inset + 0.01 || z - LOT / 2 < r.z0 + inset - 0.01 || z + LOT / 2 > r.z1 - inset + 0.01) return false;
+      if (taken.some(([lx, lz]) => Math.abs(lx - x) < LOT + 1.2 && Math.abs(lz - z) < LOT + 1.2)) return false;
+      // the whole lot (a 5 x 5 sample of it) must stay 2 m clear of the curved roads' edges: room for the sidewalk
+      for (const fx of [-0.5, -0.25, 0, 0.25, 0.5]) for (const fz of [-0.5, -0.25, 0, 0.25, 0.5])
+        if (curveDist(x + fx * LOT, z + fz * LOT, ROAD) < ROAD / 2 + 2) return false;
+      return true;
+    };
+    const build = (x, z) => {
+      SECTION_STATS.lots++;
+      if (srnd() < 0.12) { taken.push([x, z, false]); return; }   // left open: a garden gap between houses
+      // face the nearest road (a curve or the section's outer grid roads)
+      const q = nearestRoad(x, z, 60);
+      const dx = q ? q.x - x : 0, dz = q ? q.z - z : 1;
+      const rq = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 1 : 3) : (dz > 0 ? 0 : 2);
+      D.designCtx(srnd, "suburb", buildings);
+      setChunkAt(x, z);
+      frame(x, z, rq);
+      const ps0 = PARK_SPOTS.length;
+      if (srnd() < 0.78) D.house({ w: LOT, d: LOT }); else D.modernHouse({ w: LOT, d: LOT });
+      noFrame();
+      dropSpotsOnRoads(ps0);
+      SECTION_STATS.houses++;
+      taken.push([x, z, true]);
+    };
+    // first along the section's own streets, both sides, at varied distances back from the curb, so the houses line
+    // the curves; then the rest of the ground on a loose grid, with open gaps
+    for (const id of S.edges) {
+      const e = NET.edges[id];
+      for (const side of [1, -1]) for (let t = 8; t < e.len - 4; t += 4 + srnd() * 3) {
+        // how far a square lot reaches toward a road at this angle (further on a diagonal: its corner)
+        const p = pointAt(e, t), reach = (LOT / 2) * (Math.abs(p.tx) + Math.abs(p.tz)), back = ROAD / 2 + 2.3 + reach + srnd() * 3;
+        const x = p.x - p.tz * side * back, z = p.z + p.tx * side * back;
+        if (lotClear(x, z)) build(x, z);
       }
+    }
+    for (let x = r.x0 + inset + LOT / 2; x <= r.x1 - inset - LOT / 2 + 0.01; x += LOT + 1.2)
+      for (let z = r.z0 + inset + LOT / 2; z <= r.z1 - inset - LOT / 2 + 0.01; z += LOT + 1.2)
+        if (lotClear(x, z)) { if (srnd() < 0.15) taken.push([x, z, false]); else build(x, z); }
     // 5. trees: loose groups in the open ground (not on roads, lots or too near the outer roads)
-    for (let k = 0; k < 70 && SECTION_STATS.trees < 26; k++) {
+    // about one tree per 250 m2 of the section, the same density as the first section's 26
+    const want = Math.round(((r.x1 - r.x0) * (r.z1 - r.z0)) / 250);
+    for (let k = 0, got = 0; k < want * 3 && got < want; k++) {
       const x = r.x0 + 2 + srnd() * (r.x1 - r.x0 - 4), z = r.z0 + 2 + srnd() * (r.z1 - r.z0 - 4);
       if (curveDist(x, z, ROAD) < ROAD / 2 + 2) continue;
       if (taken.some(([lx, lz, h]) => h && Math.abs(lx - x) < LOT / 2 + 1 && Math.abs(lz - z) < LOT / 2 + 1)) continue;
       addTree(x, z, 0.85 + srnd() * 0.5);
-      SECTION_STATS.trees++;
+      SECTION_STATS.trees++; got++;
     }
     // 6. lamps along the curved roads, alternating sides
     let side = 1;

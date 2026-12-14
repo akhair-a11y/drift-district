@@ -24,6 +24,52 @@ function sectionDefs() {
       { a: "C", b: [6, 13], t0: [0.27, 1], t1: [0, 1], k0: 15, k1: 15 },      // ... then east, back into the junction
       { a: [5, 12], b: "C", t0: [1, 0.3], t1: [1, -0.27], k0: 15, k1: 15 },     // sweeping side road: a T on the bend
     ],
+    probe: [[6, 11], [0, -1], [6, 13], [0, 1]],
+  }, ...sections272(X, Z)];
+}
+// stage 27.2: Sunset Heights' suburbs get winding streets, cul-de-sacs and a diagonal parkway
+function sections272(X, Z) {
+  return [{
+    // north-west corner: a winding street through the trees, a side street in at an angle, a cul-de-sac
+    id: "pine-hollow", name: "PINE HOLLOW",
+    blocks: [[0, 11], [1, 11], [0, 12], [1, 12], [0, 13], [1, 13]],
+    drop: [[1, 12], [1, 13]],
+    nodes: { H: [X(1) + 14, Z(12) + 38] },
+    roads: [
+      { a: [1, 11], b: "H", t0: [0, 1], t1: [0, 1], k0: 30, k1: 30 },          // a lazy S north through the trees
+      { a: "H", b: [1, 14], t0: [0, 1], t1: [0, 1], k0: 22, k1: 22 },
+      { a: [2, 13], b: "H", t0: [-1, -0.1], t1: [-1, -0.15], k0: 10, k1: 10 },     // side street in from the east: a T
+      { a: "H", bulb: { stem: 20, r: 9, f: 10 }, u: [-1, 0] },                 // across, west into a cul-de-sac
+    ],
+    probe: [[1, 11], [0, -1], [2, 13], [1, 0]],
+  }, {
+    // south edge: a long crescent dipping toward the beach, a T in from the north, a cul-de-sac off the cross street
+    id: "willow-crescent", name: "WILLOW CRESCENT",
+    blocks: [[2, 0], [3, 0], [4, 0], [2, 1], [3, 1], [4, 1]],
+    drop: [[3, 1], [4, 1]],
+    nodes: { W: [X(4) - 6, Z(1) - 24] },
+    roads: [
+      { a: [2, 1], b: "W", t0: [1, 0], t1: [1, -0.05], k0: 34, k1: 30 },
+      { a: "W", b: [5, 1], t0: [1, -0.05], t1: [1, 0], k0: 24, k1: 28 },
+      { a: [4, 2], b: "W", t0: [0, -1], t1: [-0.25, -1], k0: 18, k1: 14 },
+      { a: [3, 2], bulb: { stem: 14, r: 9, f: 10 }, u: [0, -1] },
+    ],
+    probe: [[2, 1], [-1, 0], [5, 1], [1, 0]],
+  }, {
+    // east side: Eastridge Parkway, a long sweeping diagonal from one grid road to the next, crossing streets at an angle
+    id: "eastridge", name: "EASTRIDGE",
+    blocks: [[11, 3], [12, 3], [11, 4], [12, 4], [11, 5], [12, 5], [11, 6], [12, 6]],
+    drop: [[12, 4], [12, 5], [12, 6]],
+    split: [[11, 3, 11, 4, 0.5, "S1"], [13, 6, 13, 7, 0.5, "S2"], [13, 3, 13, 4, 0.63, "S3"], [11, 6, 11, 7, 0.37, "S4"]],
+    nodes: { D1: [X(12) - 15, Z(4) + 23], D2: [X(12) + 15, Z(6) - 23] },
+    roads: [
+      { a: "S1", b: "D1", t0: [1, 0.15], t1: [0.55, 0.83], k0: 26, k1: 24 },     // the parkway: a long sweep corner to corner
+      { a: "D1", b: "D2", t0: [0.55, 0.83], t1: [0.55, 0.83], k0: 18, k1: 18 },
+      { a: "D2", b: "S2", t0: [0.55, 0.83], t1: [1, 0.15], k0: 24, k1: 26 },
+      { a: "D1", b: "S3", t0: [0.83, -0.55], t1: [1, -0.3], k0: 24, k1: 24 },     // cross streets meet it square
+      { a: "D2", b: "S4", t0: [-0.83, 0.55], t1: [-1, 0.3], k0: 24, k1: 24 },
+    ],
+    probe: [[11, 3], [-1, 0], [13, 7], [1, 0]],
   }];
 }
 
@@ -38,6 +84,7 @@ function addEdge(a, b, pts, kind) {
   const cum = [0];
   for (let k = 1; k < pts.length; k++) cum.push(cum[k - 1] + Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]));
   const e = { id: NET.edges.length, a: a.id, b: b.id, pts, cum, len: cum[cum.length - 1], kind, w: ROAD, minR: minRadius(pts) };
+  if (pts._c) e._c = pts._c;
   NET.edges.push(e);
   a.arms.push({ e: e.id, end: 0 });
   b.arms.push({ e: e.id, end: 1 });
@@ -52,6 +99,34 @@ function minRadius(P) {
     if (ang > 1e-4) r = Math.min(r, (la + lb) / 2 / ang);
   }
   return r;
+}
+// centre line of a cul-de-sac (see buildNet): stem out, fillet right (radius f), round the circle (radius r) the long
+// way, fillet back, stem home. Sampled every 0.5 m so a heading never steps more than a few degrees
+function bulbPts(A, u, stem, r, f) {
+  const rv = [-u[1], u[0]], P0 = [A.x + u[0] * stem, A.z + u[1] * stem], dC = Math.sqrt((r + f) ** 2 - f * f);
+  const C = [P0[0] + u[0] * dC, P0[1] + u[1] * dC], F1 = [P0[0] + rv[0] * f, P0[1] + rv[1] * f], F2 = [P0[0] - rv[0] * f, P0[1] - rv[1] * f];
+  const rot = (v, t) => [v[0] * Math.cos(t) - v[1] * Math.sin(t), v[0] * Math.sin(t) + v[1] * Math.cos(t)];
+  // the sense (+1 / -1) to turn round centre c, starting at p, so that you set off along direction d
+  const sense = (c, p, d) => { const t = rot([p[0] - c[0], p[1] - c[1]], Math.PI / 2); return t[0] * d[0] + t[1] * d[1] > 0 ? 1 : -1; };
+  const pts = [];
+  const line = (p, q) => { const L = Math.hypot(q[0] - p[0], q[1] - p[1]), n = Math.max(1, Math.round(L / 0.5)); for (let k = pts.length ? 1 : 0; k <= n; k++) pts.push([p[0] + ((q[0] - p[0]) * k) / n, p[1] + ((q[1] - p[1]) * k) / n]); };
+  const arc = (c, from, to, sg) => {
+    const v0 = [from[0] - c[0], from[1] - c[1]], v1 = [to[0] - c[0], to[1] - c[1]], rad = Math.hypot(...v0);
+    let ang = Math.atan2(v1[1], v1[0]) - Math.atan2(v0[1], v0[0]);
+    ang = ((ang * sg) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);   // how far to turn in sense sg
+    const n = Math.max(2, Math.round((ang * rad) / 0.5));
+    for (let k = 1; k <= n; k++) { const v = rot(v0, (sg * ang * k) / n); pts.push([c[0] + v[0], c[1] + v[1]]); }
+  };
+  const tp = (F) => [F[0] + ((C[0] - F[0]) * f) / (f + r), F[1] + ((C[1] - F[1]) * f) / (f + r)];   // where a fillet meets the circle
+  const T1 = tp(F1), T2 = tp(F2);
+  line([A.x, A.z], P0);
+  const s1 = sense(F1, P0, u);
+  arc(F1, P0, T1, s1);
+  arc(C, T1, T2, -s1);
+  arc(F2, T2, P0, s1);
+  line(P0, [A.x, A.z]);
+  pts._c = C;
+  return pts;
 }
 function bezier(p0, p1, p2, p3) {
   // sample by approximate arc length: dense first, then resample every SAMPLE m
@@ -77,10 +152,13 @@ export function buildNet() {
   NET.nodes.length = 0; NET.edges.length = 0; NET.gridNode = []; NET.bins.clear(); NET.sections = sectionDefs();
   const dropN = new Set(), dropE = new Set();
   const ek = (i, j, i2, j2) => (i < i2 || (i === i2 && j < j2) ? `${i},${j}-${i2},${j2}` : `${i2},${j2}-${i},${j}`);
+  const splitE = new Map();   // grid road -> [fraction from the lower junction, name, section]
   for (const S of NET.sections) {
     for (const [i, j] of S.drop || []) dropN.add(i + "," + j);
     for (const [i, j, i2, j2] of S.dropEdges || []) dropE.add(ek(i, j, i2, j2));
+    for (const [i, j, i2, j2, f, name] of S.split || []) splitE.set(ek(i, j, i2, j2), [i < i2 || (i === i2 && j < j2) ? f : 1 - f, name, S]);
   }
+  const splitNodes = new Map();
   // the grid
   for (let i = 0; i <= N; i++) {
     NET.gridNode.push([]);
@@ -93,6 +171,16 @@ export function buildNet() {
       if (i2 > N || j2 > N) continue;
       const b = NET.gridNode[i2][j2];
       if (!b || dropE.has(ek(i, j, i2, j2))) continue;
+      const sp = splitE.get(ek(i, j, i2, j2));
+      if (sp) {
+        // a grid road with a junction part way along it (a section's road comes in there): two grid roads
+        const [f, name, S] = sp, m = addNode(a.x + (b.x - a.x) * f, a.z + (b.z - a.z) * f);
+        m.split = true;
+        splitNodes.set(S.id + ":" + name, m);
+        addEdge(a, m, [[a.x, a.z], [m.x, m.z]], "grid");
+        addEdge(m, b, [[m.x, m.z], [b.x, b.z]], "grid");
+        continue;
+      }
       addEdge(a, b, [[a.x, a.z], [b.x, b.z]], "grid");
     }
   }
@@ -100,9 +188,21 @@ export function buildNet() {
   for (const S of NET.sections) {
     const named = {};
     for (const k in S.nodes || {}) named[k] = addNode(S.nodes[k][0], S.nodes[k][1]);
+    for (const [, , , , , name] of S.split || []) named[name] = splitNodes.get(S.id + ":" + name);
     const nodeOf = (r) => (typeof r === "string" ? named[r] : NET.gridNode[r[0]][r[1]]);
     S.edges = [];
     for (const R of S.roads) {
+      if (R.bulb) {
+        // a cul-de-sac: one road from node a out along u, round a turning circle and back to a. Out on one side of
+        // the street, back on the other; a short swing right, then left round the island (kept on your left), and a
+        // swing right back onto the street, all smooth so traffic and the player can drive it at a steady pace
+        const A = nodeOf(R.a), e = addEdge(A, A, bulbPts(A, norm(...R.u), R.bulb.stem, R.bulb.r, R.bulb.f), "curve");
+        e.loop = { x: e._c[0], z: e._c[1], r: R.bulb.r };
+        delete e._c;
+        e.oneway = 1;
+        S.edges.push(e.id);
+        continue;
+      }
       const A = nodeOf(R.a), B = nodeOf(R.b);
       const t0 = norm(...R.t0), t1 = norm(...R.t1);
       const pts = bezier([A.x, A.z], [A.x + t0[0] * R.k0, A.z + t0[1] * R.k0], [B.x - t1[0] * R.k1, B.z - t1[1] * R.k1], [B.x, B.z]);
@@ -156,7 +256,9 @@ export const otherEnd = (e, nodeId) => (e.a === nodeId ? e.b : e.a);
 // the node you reach driving edge e in direction dir, and the ways out of a node ({ e, dir } you'd drive each in)
 export const endNode = (e, dir) => NET.nodes[dir > 0 ? e.b : e.a];
 export const startNode = (e, dir) => NET.nodes[dir > 0 ? e.a : e.b];
-export const waysOut = (n) => n.arms.map((m) => ({ e: m.e, dir: m.end === 0 ? 1 : -1 }));
+export const waysOut = (n) => n.arms.map((m) => ({ e: m.e, dir: m.end === 0 ? 1 : -1 })).filter((w) => !NET.edges[w.e].oneway || w.dir === NET.edges[w.e].oneway);
+// the ways into a node ({ e, dir } driven to arrive there), one-way roads only their way
+export const waysIn = (n) => n.arms.map((m) => ({ e: m.e, dir: m.end === 1 ? 1 : -1 })).filter((w) => !NET.edges[w.e].oneway || w.dir === NET.edges[w.e].oneway);
 // unit travel direction when leaving the start / arriving at the end of edge e driven in dir
 export function leaveDir(e, dir) { return armDir(e, dir > 0 ? 0 : 1); }
 export function arriveDir(e, dir) { const [x, z] = armDir(e, dir > 0 ? 1 : 0); return [-x, -z]; }
@@ -201,7 +303,14 @@ export function gridOpen(i, j, i2, j2) {
   if (i2 < 0 || j2 < 0 || i2 > N || j2 > N) return false;
   const a = NET.gridNode[i] && NET.gridNode[i][j], b = NET.gridNode[i2] && NET.gridNode[i2][j2];
   if (!a || !b) return false;
-  return a.arms.some((m) => { const e = NET.edges[m.e]; return e.kind === "grid" && otherEnd(e, a.id) === b.id; });
+  return a.arms.some((m) => {
+    const e = NET.edges[m.e];
+    if (e.kind !== "grid") return false;
+    const o = NET.nodes[otherEnd(e, a.id)];
+    if (o.id === b.id) return true;
+    // through a junction a section put part way along the road
+    return !!o.split && o.arms.some((m2) => { const e2 = NET.edges[m2.e]; return e2.kind === "grid" && e2 !== e && otherEnd(e2, o.id) === b.id; });
+  });
 }
 // does a road come into grid junction (i, j) from direction (dx, dz) (a grid road, or a curve leaving that way)?
 export function approachAt(i, j, dx, dz) {
@@ -273,6 +382,7 @@ export function routeBetween(px, pz, tx, tz, hx = null, hz = null) {
     let c = S.d + (dir === 0 ? Es.len - S.s : S.s);
     if (hx !== null) { const p = pointAt(Es, S.s); const sg = dir === 0 ? 1 : -1; if ((p.tx * hx + p.tz * hz) * sg < -0.5) c += UTURN; }
     const st = S.e * 2 + dir;
+    if (Es.oneway && (dir === 0 ? 1 : -1) !== Es.oneway) continue;
     if (c < dist[st]) { dist[st] = c; heapPush(h, c, st); }
   }
   while (h.length) {
@@ -281,6 +391,7 @@ export function routeBetween(px, pz, tx, tz, hx = null, hz = null) {
     const e = NET.edges[st >> 1], at = (st & 1) === 0 ? e.b : e.a;
     for (const m of NET.nodes[at].arms) {
       const E = NET.edges[m.e], ns = m.e * 2 + (m.end === 0 ? 0 : 1);
+      if (E.oneway && (m.end === 0 ? 1 : -1) !== E.oneway) continue;
       const nc = c + E.len + turnCost(at, e.id, m.e);
       if (nc < dist[ns]) { dist[ns] = nc; prev[ns] = st; heapPush(h, nc, ns); }
     }

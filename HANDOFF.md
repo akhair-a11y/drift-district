@@ -64,7 +64,7 @@ npm run build
 | P1 melee | GTA-style melee overhaul (exaggerated swings, knockback, launches, springy reactions, online) | live: see `docs/handoff/p1-melee.md` |
 | FPS / ping | FPS and ping counter on the HUD (his ask, Dec 14) | live: see `docs/handoff/perf-hud.md` |
 | Heli swing | Helicopter sharp turn: Shift + A / D swings the tail round (his ask, Dec 14) | live: see `docs/handoff/heli-swing.md` |
-| 27 | Natural open-world map makeover (curved roads, T-junctions, organic blocks) | 27.1 (road network, curved-road support, test section SUNSET BENDS): see `docs/handoff/stage-27.md`; restore point `restore/before-map-27` |
+| 27 | Natural open-world map makeover (curved roads, T-junctions, organic blocks) | 27.1 (road network, curved-road support, test section SUNSET BENDS) and 27.2 (suburbs: PINE HOLLOW, WILLOW CRESCENT, EASTRIDGE parkway, cul-de-sacs, junctions part way along grid roads): see `docs/handoff/stage-27.md`; restore point `restore/before-map-27`; next 27.3 terrain, hills, park, water |
 | 18 | Audio and interface (sound gaps, radio, HUD, GPS) | done: 18.1 sound gaps, 18.2 radio, the sound mix fixes (engine bass, 30% vehicle volume, soft footsteps), 18.3 HUD redesign, 18.4 GPS and the bigger minimap all live, plus P8 open rooms list in Online (`check:lobby`): see `docs/handoff/stage-18.md` |
 | 22 | Minigames batch 1: 22.1 shared activity manager (all places in `activity-places.js` for stage 27), then Manhunt, Helicopter racing, Obstacle course | 22.1 built: see `docs/handoff/stage-22.md` |
 | 22 | Minigames batch 1: 22.1 shared activity manager (all places in `activity-places.js` for stage 27), then Manhunt, Helicopter racing, Obstacle course | 22.1 manager and 22.2 Manhunt built: see `docs/handoff/stage-22.md` |

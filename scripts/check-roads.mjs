@@ -1,6 +1,7 @@
 // The road network and the stage 27 map sections (natural map makeover, phase 27.1 on), headless, real game code:
 //  1. network: every junction reachable from every other, the grid roads outside sections intact, each section has
-//     its curves and a T-junction, no bend tighter than 40 m;
+//     its curves and a junction of its own (T, angled crossing, cul-de-sac mouth), no bend tighter than 18 m (a
+//     cul-de-sac's turning circle 7.5 m), roads that don't meet 14 m or more apart (centre lines);
 //  2. nothing solid on a curved road: every curved road's full width is free of colliders (houses, fences, trees,
 //     lamps, parked cars), and no parked car or street prop sits on it;
 //  3. driving: the player car drives every way through each section (each road into each other at every junction,
@@ -53,11 +54,27 @@ const curves = NET.edges.filter((e) => e.kind === "curve");
   for (const Sx of NET.sections) {
     const es = Sx.edges.map((id) => NET.edges[id]);
     if (!es.length) fail(`section ${Sx.name} has no roads`);
-    const ts = NET.nodes.filter((n) => n.gi < 0 && n.arms.length === 3 && n.arms.some((a) => Sx.edges.includes(a.e)));
-    if (!ts.length) fail(`section ${Sx.name} has no T-junction`);
-    for (const e of es) if (e.minR < 40) fail(`section ${Sx.name}: a bend of ${e.minR.toFixed(0)} m radius (min 40)`);
+    // a junction of its own off the grid (a T, an angled crossing, a cul-de-sac's mouth)
+    const ts = NET.nodes.filter((n) => n.gi < 0 && n.arms.length >= 3 && n.arms.some((a) => Sx.edges.includes(a.e)));
+    if (!ts.length) fail(`section ${Sx.name} has no junction of its own (a T or an angled crossing)`);
+    // residential streets may wind (18 m bends); a cul-de-sac's turning circle is its own thing (8 m at least)
+    for (const e of es) if (e.minR < (e.loop ? 7.5 : 18)) fail(`section ${Sx.name}: a bend of ${e.minR.toFixed(0)} m radius (min ${e.loop ? 7.5 : 18})`);
   }
-  console.log(`network: ${NET.nodes.length} junctions, ${NET.edges.length} roads (${gridE} grid, ${curves.length} curved), all connected; tightest bend ${Math.min(...curves.map((e) => e.minR)).toFixed(0)} m`);
+  // roads that don't meet keep apart: centre lines 14 m or more apart (two 6 m half-widths and their curbs)
+  let tight = Infinity;
+  for (const e of curves) for (const f of NET.edges) {
+    if (f === e || f.a === e.a || f.a === e.b || f.b === e.a || f.b === e.b) continue;
+    const ends = [NET.nodes[f.a], NET.nodes[f.b]];
+    for (let s = 0; s <= e.len; s += 1) {
+      const p = RN.pointAt(e, s);
+      // a curve coming into a junction near another road's end is that junction's business, not a squeeze
+      if (ends.some((n) => Math.hypot(n.x - p.x, n.z - p.z) < 20) || [NET.nodes[e.a], NET.nodes[e.b]].some((n) => Math.hypot(n.x - p.x, n.z - p.z) < 14)) continue;
+      const d = RN.closestOnEdge(f, p.x, p.z).d;
+      tight = Math.min(tight, d);
+      if (d < 14) { fail(`curved road ${e.id} passes ${d.toFixed(1)} m from road ${f.id} at (${p.x.toFixed(0)}, ${p.z.toFixed(0)})`); break; }
+    }
+  }
+  console.log(`network: ${NET.nodes.length} junctions, ${NET.edges.length} roads (${gridE} grid, ${curves.length} curved), all connected; tightest bend ${Math.min(...curves.filter((e) => !e.loop).map((e) => e.minR)).toFixed(0)} m (cul-de-sac circles aside), roads that don't meet at least ${tight.toFixed(1)} m apart`);
 }
 
 /* ---- 2. nothing solid on a curved road ---- */
@@ -95,7 +112,8 @@ function drive(legs, speed) {
   const [x0, z0] = pts[k0], [x1, z1] = pts[k0 + 1];
   car.pos.set(x0, 0, z0); car.vel.set(0, 0, 0); car.vy = 0; car.heading = Math.atan2(x1 - x0, z1 - z0); car.steer = 0; car.airborne = false;
   let k = k0, f = 0, slowT = 0, maxOff = 0, stop = null;
-  const end = pts.length - 1 - Math.round(NET.edges[legs[legs.length - 1][0]].len) + 25;
+  const lastLen = Math.round(NET.edges[legs[legs.length - 1][0]].len);
+  const end = pts.length - 1 - lastLen + Math.min(25, lastLen - 3);   // 25 m into the last road (less on a short one)
   while (f++ < 900 && k < end) {
     calm();
     const [kk] = nearestK(pts, car.pos.x, car.pos.z, k); k = kk;
@@ -120,7 +138,7 @@ function drive(legs, speed) {
   for (const Sx of NET.sections) {
     const nodes = new Set(); for (const id of Sx.edges) { nodes.add(NET.edges[id].a); nodes.add(NET.edges[id].b); }
     for (const nid of nodes) {
-      const n = NET.nodes[nid], ins = n.arms.map((a) => ({ e: a.e, dir: a.end === 1 ? 1 : -1 })), outs = RN.waysOut(n);
+      const n = NET.nodes[nid], ins = RN.waysIn(n), outs = RN.waysOut(n);
       for (const a of ins) for (const b of outs) {
         if (a.e === b.e) continue;
         if (!Sx.edges.includes(a.e) && !Sx.edges.includes(b.e)) continue;   // grid to grid: check:laps drives those
@@ -144,12 +162,13 @@ function drive(legs, speed) {
   const tc = T.traffic[0];
   let runs = 0, worstOff = 0, worstJump = 0, lights = 0;
   for (const e of curves) for (const dir of [1, -1]) for (let rep = 0; rep < 3; rep++) {
+    if (e.oneway && dir !== e.oneway) continue;
     calm();
     T.spawnTraffic(tc, 0, 1e9, false);
     tc.type = T.TTYPES[0]; tc.cruise = 14; tc.speed = 8; tc.mode = "ai";
     T.startRoad(tc, e.id, dir); T.evalT(tc);
     let lastH = tc.heading, n = 0, went = 0, startE = tc.e, f = 0;
-    while (f++ < 1800 && went < 2) {
+    while (f++ < 3600 && went < 2) {
       for (const q of T.traffic) if (q !== tc) q.mode = "off";
       const prevE = tc.e;
       T.updateTrafficAI(tc, DT, t); t += DT;
@@ -162,7 +181,7 @@ function drive(legs, speed) {
       n++;
     }
     runs++;
-    if (went < 2) fail(`traffic starting on curved road ${e.id} (${dir > 0 ? "a to b" : "b to a"}) didn't drive on through two junctions in 60 s`);
+    if (went < 2) fail(`traffic starting on curved road ${e.id} (${dir > 0 ? "a to b" : "b to a"}) didn't drive on through two junctions in 120 s`);
   }
   if (worstOff > L.ROAD / 2 - 1) fail(`traffic left the road (centre ${worstOff.toFixed(2)} m from a road's centre line)`);
   if (worstJump > 0.25) fail(`traffic heading jumped ${worstJump.toFixed(2)} rad in one step`);
@@ -174,11 +193,10 @@ function drive(legs, speed) {
 /* ---- 5. police, GPS and people ---- */
 {
   for (const Sx of NET.sections) {
-    const es = Sx.edges.map((id) => NET.edges[id]);
-    // from the south end of the first curve's grid junction to the north end of the second (through the bends)
-    const a = NET.nodes[es[0].a], b = NET.nodes[es[1].b];
-    const sx = a.x, sz = a.z - 30, tx = b.x, tz = b.z + 20;
-    const r = WPm.planRoute(sx, sz, tx, tz, 0, 1);
+    // across the section by its probe: from 30 m outside one of its junctions to 20 m outside another
+    const [pa, da, pb, db] = Sx.probe, a = RN.gridNodeAt(pa[0], pa[1]), b = RN.gridNodeAt(pb[0], pb[1]);
+    const sx = a.x + da[0] * 30, sz = a.z + da[1] * 30, tx = b.x + db[0] * 20, tz = b.z + db[1] * 20;
+    const r = WPm.planRoute(sx, sz, tx, tz, -da[0], -da[1]);
     let onCurve = 0, off = 0;
     for (let k = 1; k + 2 < r.pts.length; k++) {
       const [x0, z0] = r.pts[k], [x1, z1] = r.pts[k + 1], len = Math.hypot(x1 - x0, z1 - z0);
@@ -187,7 +205,7 @@ function drive(legs, speed) {
     if (off) fail(`GPS route through ${Sx.name}: ${off} points off the roads`);
     if (onCurve < 20) fail(`GPS route through ${Sx.name} doesn't take the curved road (${onCurve} points on it)`);
     // police / ambulance waypoints: follow planNext from the same start to the same target
-    const v = { pos: { x: sx, z: sz }, heading: 0, ai: {} }, tgt = { x: tx, z: tz };
+    const v = { pos: { x: sx, z: sz }, heading: Math.atan2(-da[0], -da[1]), ai: {} }, tgt = { x: tx, z: tz };
     let hops = 0, offP = 0, curveP = 0;
     while (hops++ < 60 && Math.hypot(v.pos.x - tx, v.pos.z - tz) > 14) {
       POL.planNext(v, tgt);

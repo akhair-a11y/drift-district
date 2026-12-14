@@ -75,8 +75,11 @@ export function startTurn(t) {
   t.seg = 1; t.s = 0;
   t.p0.copy(t.p2);
   lanePoint(NE, t.ndir, trimAt(B), LANE, _lp); t.p2.set(_lp.x, 0, _lp.z);
-  // control point where the two lanes' lines meet (the old grid's corner); straight on: half way
-  const [ax, az] = arriveDir(E, t.dir), [lx, lz] = leaveDir(NE, t.ndir), den = ax * lz - az * lx;
+  // control point where the two lanes' lines meet (the old grid's corner); straight on: half way. The lines run
+  // along the lanes where the move starts and ends (on a bend or a turning circle that isn't the road's end direction)
+  const lx = Math.sin(_lp.h), lz = Math.cos(_lp.h);
+  lanePoint(E, t.dir, t.s0 + t.len, LANE, _lp);
+  const ax = Math.sin(_lp.h), az = Math.cos(_lp.h), den = ax * lz - az * lx;
   const dx = t.p2.x - t.p0.x, dz = t.p2.z - t.p0.z, u = Math.abs(den) > 0.15 ? (dx * lz - dz * lx) / den : -1;
   if (u > 0 && u < 40) t.p1.set(t.p0.x + ax * u, 0, t.p0.z + az * u);
   else t.p1.lerpVectors(t.p0, t.p2, 0.5);
@@ -116,7 +119,7 @@ export function spawnTraffic(t, minR, maxR, hideFromCam) {
   const A = spawnAnchors[Math.floor(Math.random() * spawnAnchors.length)];
   for (let tries = 0; tries < 50; tries++) {
     const E = NET.edges[Math.floor(Math.random() * NET.edges.length)];
-    startRoad(t, E.id, Math.random() < 0.5 ? 1 : -1);
+    startRoad(t, E.id, E.oneway || (Math.random() < 0.5 ? 1 : -1));
     t.s = Math.random() * t.len * 0.85;
     evalT(t);
     const dist = Math.hypot(t.pos.x - A.x, t.pos.z - A.z);

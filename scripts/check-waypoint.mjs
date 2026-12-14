@@ -43,7 +43,9 @@ for (let k = 0; k < 400; k++) {
   }
   const grid = Math.abs(tx - px) + Math.abs(tz - pz);
   worst = Math.max(worst, routeLength(p) / Math.max(grid, 1));
-  if (routeLength(p) > grid + 2 * CELL + 40) fail(`route ${k} is too long: ${routeLength(p).toFixed(0)} m for a ${grid.toFixed(0)} m grid distance`);
+  // a map section (stage 27) drops grid roads, so a route that starts, ends or runs beside one may go round it
+  const nearSec = p.some(([x, z]) => RN.inSection(x, z, 30));
+  if (routeLength(p) > grid + 2 * CELL + 40 + (nearSec ? 3 * CELL : 0)) fail(`route ${k} is too long: ${routeLength(p).toFixed(0)} m for a ${grid.toFixed(0)} m grid distance`);
 }
 console.log(`${n} road routes: longest ${worst.toFixed(2)}x the grid distance, ${blocked} blocked points, ${(ms / 400).toFixed(3)} ms per plan`);
 if (blocked) fail(`${blocked} route points run through buildings`);
