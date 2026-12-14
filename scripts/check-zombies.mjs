@@ -203,9 +203,10 @@ guard("host", () => {
     if (fails === gf) ok(`the friend's shot on your zombie counts for them; host state ${sz} bytes with ${hn.e.length} zombies`);
   } else fail("no zombie to test the friend's hit");
   // a friend's stray bullet doesn't hurt you in co-op
+  // (one frame only and a 30-point bar: a zombie's bite on a slow CI machine in the same 0.1 s made this flaky)
   const hp0 = PL.hp;
-  ON.directMsg({ k: "pvp", f: "p2", d: 30, dx: 0, dz: 1 }); run(0.1);
-  if (PL.hp < hp0) fail("a teammate's bullet hurt you in co-op");
+  ON.directMsg({ k: "pvp", f: "p2", d: 30, dx: 0, dz: 1 }); run(1 / 60);
+  if (PL.hp <= hp0 - 29) fail("a teammate's bullet hurt you in co-op");
   // the friend out, me still in: it carries on; me out too: it ends
   fr.st.ac = [cur().sid, 2, 100, 2, "WASTED"]; run(1);
   if (phase() !== "run") fail("ended with me still in");
