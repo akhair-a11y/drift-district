@@ -264,7 +264,13 @@ function sitePads(W) {
   for (const S of W.sites) {
     if (!S.new) continue;
     const y = Math.max(0, groundAt(S.x, S.z)) + 0.05;
-    quad(pads, [S.x - S.w / 2, y, S.z - S.d / 2], [S.x + S.w / 2, y, S.z - S.d / 2], [S.x + S.w / 2, y, S.z + S.d / 2], [S.x - S.w / 2, y, S.z + S.d / 2]);
+    // in 2 m cells, leaving out any over a road or its sidewalk (a pad never paves over a street)
+    const nx = Math.max(1, Math.round(S.w / 2)), nz = Math.max(1, Math.round(S.d / 2)), cw = S.w / nx, cd = S.d / nz;
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+      const x0 = S.x - S.w / 2 + i * cw, z0 = S.z - S.d / 2 + j * cd, q = nearestRoad(x0 + cw / 2, z0 + cd / 2, 30);
+      if (q && q.d < NET.edges[q.e].w / 2 + NET.edges[q.e].walk + 1.5) continue;
+      quad(pads, [x0, y, z0], [x0 + cw, y, z0], [x0 + cw, y, z0 + cd], [x0, y, z0 + cd]);
+    }
   }
   mesh(pads, groundDecal(new THREE.MeshStandardMaterial({ color: 0x9a968c, roughness: 0.95 }), 0.05), "site pad");
 }
