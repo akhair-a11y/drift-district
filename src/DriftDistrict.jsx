@@ -54,7 +54,7 @@ import { CharacterPanel } from "./ui/CharacterPanel.jsx";
 import { SettingsMenu } from "./ui/SettingsMenu.jsx";
 import { RadioHud } from "./ui/RadioHud.jsx";
 import { GpsPanel } from "./ui/GpsPanel.jsx";
-import { glass, HC, HUD_FONT, HUD_MONO, HUD_CSS, capLabel } from "./ui/hudTheme.js";
+import { glass, HC, HUD_FONT, HUD_MONO, HUD_CSS, capLabel, MM_PX, MM_SIZE } from "./ui/hudTheme.js";
 import { Icon, MeterRow } from "./ui/HudParts.jsx";
 
 export default function DriftDistrict() {
@@ -352,13 +352,13 @@ export default function DriftDistrict() {
           stamina only on foot while it's spent). weapRef is kept for old code; the weapon card is top right */}
       <div style={{ display: cfg.minimap ? "block" : "none" }}>
         {/* GPS strip over the minimap (stage 18.4, gps.js stepGps): next turn and the distance left */}
-        <div ref={gpsRef} style={{ ...glassStyle, position: "absolute", left: 20, bottom: 252, width: 184, boxSizing: "border-box", padding: "7px 10px",
+        <div ref={gpsRef} style={{ ...glassStyle, position: "absolute", left: 20, bottom: `calc(${MM_SIZE} + 68px)`, width: `max(184px, ${MM_SIZE})`, boxSizing: "border-box", padding: "7px 10px",
           display: "none", alignItems: "center", gap: 9, pointerEvents: "none" }} />
-        <div style={{ position: "absolute", left: 20, bottom: 60, width: 184, height: 184, borderRadius: "50%",
+        <div style={{ position: "absolute", left: 20, bottom: 60, width: MM_SIZE, height: MM_SIZE, borderRadius: "50%",
           padding: 2, background: "rgba(16,14,34,0.5)", border: "1px solid rgba(255,255,255,0.2)",
           boxShadow: "0 8px 30px rgba(0,0,0,0.35), inset 0 0 0 1px rgba(255,209,102,0.12)", pointerEvents: "none",
           backdropFilter: "blur(10px)", WebkitBackdropFilter: "blur(10px)" }}>
-          <canvas ref={minimapRef} width={180} height={180} style={{ display: "block", borderRadius: "50%" }} />
+          <canvas ref={minimapRef} width={MM_PX} height={MM_PX} style={{ display: "block", width: "100%", height: "100%", borderRadius: "50%" }} />
         </div>
         <div style={{ ...glassStyle, position: "absolute", left: 20, bottom: 14, width: 162, padding: "6px 11px", display: "flex", flexDirection: "column", gap: 4 }}>
           <div ref={godRef} style={{ display: "none", position: "absolute", right: 6, top: -12, width: 6, height: 6, borderRadius: "50%",

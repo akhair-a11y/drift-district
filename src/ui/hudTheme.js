@@ -24,3 +24,9 @@ export const HUD_CSS = `
     text-align: center; font-weight: 800; font-family: ${HUD_MONO}; color: #15131f; background: ${HC.cream};
     box-shadow: 0 2px 0 rgba(0,0,0,0.35); }
 `;
+
+// minimap size (made ~17% bigger on request, Dec 14): 214 px on normal screens, shrinking with short windows
+// so it never runs into the panels above it. The canvas keeps a 210 px drawing buffer and is scaled by CSS;
+// the minimap drawing (35e-step-hud.js, hud-dom.js) works from canvas.width, so nothing else needs to know.
+export const MM_PX = 210;
+export const MM_SIZE = "min(214px, 34vh)";

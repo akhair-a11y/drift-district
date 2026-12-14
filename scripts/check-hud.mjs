@@ -13,6 +13,7 @@
 // Exit code 1 on any failure.   npm run check:hud
 import { bootGame } from "./headless.mjs";
 import { FakeCtx, REC } from "./fake-audio.mjs";
+import { MM_PX, MM_SIZE } from "../src/ui/hudTheme.js";
 
 let t = 0, fails = 0;
 performance.now = () => 1e6 + t * 1000;
@@ -39,7 +40,7 @@ ui.revRef.current.parentNode = { style: {} };
 // the minimap: a 2D context that records the text drawn on it and ignores the rest
 const texts = [];
 const ctx2d = new Proxy({}, { get: (o, k) => (k === "fillText" ? (s, x, y) => texts.push({ s, x, y }) : k in o ? o[k] : () => {}), set: (o, k, v) => ((o[k] = v), true) });
-ui.minimapRef = { current: { width: 180, height: 180, getContext: () => ctx2d } };
+ui.minimapRef = { current: { width: MM_PX, height: MM_PX, getContext: () => ctx2d } };
 ui.cfgRef.current = { ...ui.cfgRef.current, minimap: true };
 
 AU.stopAudio(); AU.init();
@@ -187,16 +188,31 @@ guard("helicopter", () => {
   V.set_car(V.ownCar); frame();
 });
 
+/* 8b. the minimap is ~15-20% bigger than the old 184 px, and shrinks on short windows so it stays clear */
+guard("minimap size", () => {
+  const big = MM_SIZE.match(/min\((\d+)px,\s*(\d+)vh\)/);
+  if (!big) { fail(`minimap size isn't a min(px, vh): ${MM_SIZE}`); return; }
+  const px = +big[1], vh = +big[2], grow = px / 184 - 1;
+  if (grow < 0.12 || grow > 0.22) fail(`minimap is ${px} px, ${(grow * 100).toFixed(0)}% vs the old 184`);
+  else if (Math.abs(MM_PX - (px - 4)) > 1) fail(`canvas buffer ${MM_PX} doesn't match the ${px} px box`);
+  else {
+    // the left column (vitals 14..~56, minimap from 60, GPS strip above it ~40 tall) must leave the top 40% free
+    const bad = [540, 600, 720, 900, 1080, 1440].filter((h) => 60 + Math.min(px, (vh / 100) * h) + 8 + 40 > 0.6 * h);
+    if (bad.length) fail(`minimap + GPS strip reach too high on ${bad.join(", ")} px tall windows`);
+    else ok(`minimap: ${px} px (+${(grow * 100).toFixed(0)}%), shrinks below ${Math.ceil(px / (vh / 100))} px tall windows, clear of the top on 540 to 1440 px screens`);
+  }
+});
+
 /* 9. the minimap's N */
 guard("minimap N", () => {
   const car = V.ownCar; P.session.mode = "drive"; V.set_car(car); car.vel.set(0, 0, 0);
   const at = (hd) => { car.heading = hd; car.group.rotation.y = hd; run(0.6); frame(); return texts.find((x) => x.s === "N"); };
   const n0 = at(0), n1 = at(Math.PI / 2);
   if (!n0 || !n1) { fail("no N drawn on the minimap"); return; }
-  const r0 = Math.hypot(n0.x - 90, n0.y - 90 - 0.5), r1 = Math.hypot(n1.x - 90, n1.y - 90 - 0.5);
-  if (Math.abs(r0 - 79) > 3 || Math.abs(r1 - 79) > 3) fail(`the N is off the rim (radius ${r0.toFixed(1)}, ${r1.toFixed(1)})`);
+  const C = MM_PX / 2, r0 = Math.hypot(n0.x - C, n0.y - C - 0.5), r1 = Math.hypot(n1.x - C, n1.y - C - 0.5);
+  if (Math.abs(r0 - (C - 11)) > 3 || Math.abs(r1 - (C - 11)) > 3) fail(`the N is off the rim (radius ${r0.toFixed(1)}, ${r1.toFixed(1)})`);
   else if (!(n0.y < 30)) fail(`heading north the N isn't at the top (${n0.x.toFixed(0)}, ${n0.y.toFixed(0)})`);
-  else if (!(n1.x > 150)) fail(`heading the other way round the N didn't turn (${n1.x.toFixed(0)}, ${n1.y.toFixed(0)})`);
+  else if (!(n1.x > MM_PX - 30)) fail(`heading the other way round the N didn't turn (${n1.x.toFixed(0)}, ${n1.y.toFixed(0)})`);
   else ok(`minimap: N on the rim, top when heading north, turns with the car (${n1.x.toFixed(0)}, ${n1.y.toFixed(0)})`);
   car.heading = 0; car.group.rotation.y = 0;
 });
@@ -211,7 +227,7 @@ await (async () => {
       const { renderToString } = await import("react-dom/server");
       const { default: DD } = await vite.ssrLoadModule("/src/DriftDistrict.jsx");
       const html = renderToString((React.default || React).createElement(DD));
-      const want = ["KM/H", "18:18", "CAM", "<canvas", "M12 20.5s-7.2", "E — GET IN", "GEAR", "TYRES"];
+      const want = ["KM/H", "18:18", "CAM", `width="${MM_PX}" height="${MM_PX}"`, "min(214px", "M12 20.5s-7.2", "E — GET IN", "GEAR", "TYRES"];
       const miss = want.filter((w) => !html.includes(w));
       if (miss.length) fail(`the rendered HUD is missing: ${miss.join(", ")}`);
       else ok(`React HUD renders (${(html.length / 1024).toFixed(0)} KB of markup with every redesigned piece)`);
