@@ -9,6 +9,8 @@ import { TTYPES } from "./07-traffic.js";
 import { buildHeliModel, dressHeliDoor } from "./heli-model.js";
 import { bodyDetails, bodyForm, cabinGeo, creaseNormals, densify, glassForm, sculpt } from "./car-detail.js";
 import { groundDecal } from "./ground-order.js";
+import { dressGT, setGTMode } from "./car-model.js";
+import { ui } from "./ctx.js";
 
 // state owned by this file
 export let darkTrim, glassMat, boxMat, reflectList, signMat, headLampMat, tyreMat, hubMat;
@@ -359,7 +361,18 @@ export function buildOwnCar() {
   addLamps(v, shp.lampY, shp.L + 0.01, -shp.L - 0.01, 0.6, true);
   addWheels(v, 0.88, 1.35, 0.38);
   v.owned = true;
+  // the Blender-made body (src/game/car-model.js); the classic one above stays, hidden, for Settings > Car model
+  dressGT(v, { paint: v.paint, glass: shapeGlassMat, trim: darkTrim, chrome: chromeMat2, cabin: cabinMat, housing: chromeMat2,
+    lamp_head: headLampMat, lamp_tail: v.tailMat, lamp_glow: lampGlowMat, rim_face: v.hubMat, tyre: tyreMat, plate: plateMat, mode: carModelMode() });
   return v;
+}
+// Settings > Graphics > Car model: "new" (made in Blender) or "classic" (built in code), for every Ayan GT in the world
+export function carModelMode() { const c = ui.cfgRef && ui.cfgRef.current; return (c && c.carModel) === "classic" ? "classic" : "new"; }
+export function syncCarModels() {
+  const mode = carModelMode();
+  if (mode === syncCarModels.last) return;
+  syncCarModels.last = mode;
+  for (const v of vehicles) if (v.gt) setGTMode(v, mode);
 }
 // ---- helicopter: same vehicle object as a car (door, seat, damage), its own flight model
 export function buildHeli(col) {

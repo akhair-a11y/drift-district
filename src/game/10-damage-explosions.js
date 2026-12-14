@@ -35,6 +35,7 @@ export function dentVehicle(v, lx, lz, amount) {
   const depth = Math.min(0.3, amount * 0.0055);
   if (depth < 0.01) return;
   for (const dm of v.dents) {
+    if (!dm.mesh.visible) continue;              // a hidden body (the Ayan GT's other model) isn't dented
     const pos = dm.geo.attributes.position, o = dm.orig;
     const cx = lx - dm.mesh.position.x, cz = lz - dm.mesh.position.z;
     const cl = Math.hypot(cx, cz) || 1;

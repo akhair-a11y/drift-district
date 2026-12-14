@@ -35,6 +35,7 @@ jobs:
       - run: npm run check:heli
       - run: npm run check:cops
       - run: npm run check:cars
+      - run: npm run check:model
       - run: npm run check:waypoint
       - run: npm run check:audio
       - run: npm run check:sounds

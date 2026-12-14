@@ -17,6 +17,7 @@ mkdirSync(OUT, { recursive: true });
 const m = await bootGame();
 const THREE = await import("three");
 const V = m["04"], T = m["07"];
+const { setGTMode } = await import("../src/game/car-model.js");
 
 // ---------- PNG ----------
 function crc32(buf) { let c, t = crc32.t; if (!t) { t = crc32.t = new Int32Array(256); for (let n = 0; n < 256; n++) { c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c; } } c = -1; for (let i = 0; i < buf.length; i++) c = t[(c ^ buf[i]) & 255] ^ (c >>> 8); return (c ^ -1) >>> 0; }
@@ -183,7 +184,7 @@ function sheet(imgs, cols, file) {   // tile equal-size images into one PNG
 // ---------- the vehicles ----------
 const ty = (n) => T.TTYPES.find((t) => t.name === n);
 const makers = {
-  gt: () => V.ownCar,
+  gt: () => { if (process.env.CARMODEL && V.ownCar.gt) setGTMode(V.ownCar, process.env.CARMODEL); return V.ownCar; },   // CARMODEL=classic: the old code-built body
   sedan: () => V.buildFromTraffic(ty("sedan"), 0x2f5d9c),
   taxi: () => V.buildFromTraffic(ty("taxi"), 0xf2c12e),
   suv: () => V.buildFromTraffic(ty("suv"), 0xe8e8e6),

@@ -10,6 +10,7 @@ export const DEFAULT_CFG = {
   quality: "ultra",            // ultra | classic
   bloom: true, motionBlur: true, sunFx: true, ao: true, refl: true, film: true,
   shadows: "normal",           // off | normal | high
+  carModel: "new",             // your Ayan GT: new (made in Blender) | classic (built in code)
   resScale: "auto",            // auto | 1 | 0.75 | 0.5
   fov: 0,                      // degrees added to every camera
   speedFx: true,               // FOV kick, speed vignette, colour fringe

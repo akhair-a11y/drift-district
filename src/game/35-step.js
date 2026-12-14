@@ -6,6 +6,7 @@ import { stepCamera } from "./35d-step-camera.js";
 import { stepHud } from "./35e-step-hud.js";
 import { stepArena } from "./38-wrestling.js";
 import { stepInteriors } from "./interior.js";
+import { syncCarModels } from "./04-vehicles.js";
 import { updateProps } from "./street-props.js";
 
 export function step(dt0, now0) {
@@ -15,6 +16,7 @@ export function step(dt0, now0) {
   stepPeople(dt, now);
   stepWorld(dt, now);
   updateProps(dt);                      // street objects knocked about (stage 19.3)
+  syncCarModels();
   stepInteriors(dt);
   stepArena(dt, now);
   const view = stepCamera(dt, now);

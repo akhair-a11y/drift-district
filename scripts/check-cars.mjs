@@ -18,14 +18,16 @@ const P = (x, y, z) => new THREE.Vector3(x, y, z);
 const tri = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
 const ray = new THREE.Raycaster();
 
-const cars = [["Ayan GT", () => V.buildOwnCar()]];
+const { setGTMode } = await import("../src/game/car-model.js");
+const cars = [["Ayan GT", () => V.buildOwnCar()], ["Ayan GT classic", () => { const v = V.buildOwnCar(); setGTMode(v, "classic"); return v; }]];
+const isPaint = (o, v) => o.isMesh && o.visible && (Array.isArray(o.material) ? o.material.includes(v.paint) : o.material === v.paint);
 for (const ty of T.TTYPES) if (ty.shape || ty.taxi) cars.push([ty.name, () => V.buildFromTraffic(ty, 0x3366aa)]);
 cars.push(["police", () => m["12"].buildPolice()]);
 
 for (const [name, mk] of cars) {
   const v = mk();
   v.group.updateMatrixWorld(true);
-  const bodyMesh = v.dents[0].mesh, g = bodyMesh.geometry;
+  const bodyMesh = (v.dents.find((d) => d.mesh.visible) || v.dents[0]).mesh, g = bodyMesh.geometry;   // the Ayan GT carries two bodies (Blender and classic); test the one on show
   // 1. normals: each vertex normal agrees with its own triangle (no dark, inside-out patches), and the body as a
   //    whole faces outward from its centre line (concave arches and intakes face in a little, so allow some)
   g.computeBoundingBox();
@@ -61,7 +63,7 @@ for (const [name, mk] of cars) {
   const doors = v.doors.filter((d) => !d.dummy);
   let worstGap = 0;
   for (const d of doors) {
-    const panel = d.pivot.children[0];
+    const panel = d.pivot.children.find((o) => isPaint(o, v)) || d.pivot.children[0];
     panel.geometry.computeBoundingBox();
     const c = panel.geometry.boundingBox.getCenter(new THREE.Vector3());
     for (const [oy, oz] of [[0, 0], [0.3, 0.3], [-0.3, -0.3], [0.3, -0.3], [-0.3, 0.3]]) {
@@ -89,7 +91,7 @@ for (const [name, mk] of cars) {
   // 4. trim attached: every trim/chrome vertex is within 0.25 m of the body's bounding box
   let floating = 0;
   v.body.traverse((o) => {
-    if (!o.isMesh || o === bodyMesh || o.parent !== v.body) return;
+    if (!o.isMesh || !o.visible || o === bodyMesh || o.parent !== v.body) return;
     const ga = o.geometry.attributes.position;
     for (let i = 0; i < ga.count; i += 3) {
       const x = ga.getX(i) + o.position.x, y = ga.getY(i) + o.position.y, z = ga.getZ(i) + o.position.z;

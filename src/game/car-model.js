@@ -1,0 +1,222 @@
+// Blender-made car models (trial: the Ayan GT, your own car).
+//
+// tools/blender/ayan_gt.py builds the model in Blender; tools/blender/build.sh exports it as a .glb and packs it into
+// src/game/models/ayan-gt.glb.js (base64), so it's there the moment the game starts and your car is built (no loading
+// step, and the headless checks see it too). This file reads that .glb with a small reader of its own (no GLTFLoader:
+// only meshes and material names are needed) and dresses a car built by buildOwnCar() with it.
+//
+// The old code-built ("classic") parts stay on the car, hidden, so Settings > Graphics > Car model can switch back
+// and forth for comparison. Physics, seats, doors, damage, paint, rims and online play are the same in both: the model
+// only replaces what you see. Each mode has its own seat-fit key, so nobody pokes out of either body.
+import * as THREE from "three";
+import { creaseNormals } from "./car-detail.js";
+import GT_GLB from "./models/ayan-gt.glb.js";
+
+// ---------------------------------------------------------------- a minimal .glb reader (meshes + material names)
+const COMP = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array };
+const SIZE = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
+function b64bytes(s) {
+  const bin = atob(s), out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+// returns Map(node name -> [{ pos: Float32Array, nor: Float32Array, idx: Uint32Array | null, mat: material name }])
+export function readGLB(bytes) {
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (dv.getUint32(0, true) !== 0x46546c67) throw new Error("car model: not a glb");
+  const jl = dv.getUint32(12, true);
+  const json = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + jl)));
+  const b0 = 20 + jl + 8, bin = bytes.subarray(b0, b0 + dv.getUint32(20 + jl, true));
+  const bdv = new DataView(bin.buffer, bin.byteOffset, bin.byteLength);
+  const get = {
+    5120: (o) => bdv.getInt8(o), 5121: (o) => bdv.getUint8(o), 5122: (o) => bdv.getInt16(o, true),
+    5123: (o) => bdv.getUint16(o, true), 5125: (o) => bdv.getUint32(o, true), 5126: (o) => bdv.getFloat32(o, true),
+  };
+  const read = (ai) => {
+    const a = json.accessors[ai], bv = json.bufferViews[a.bufferView], n = SIZE[a.type], T = COMP[a.componentType];
+    const off = (bv.byteOffset || 0) + (a.byteOffset || 0), stride = bv.byteStride || n * T.BYTES_PER_ELEMENT;
+    const out = new Float32Array(a.count * n), g = get[a.componentType];
+    const norm = a.normalized ? (T === Int8Array ? 127 : T === Uint8Array ? 255 : T === Int16Array ? 32767 : T === Uint16Array ? 65535 : 1) : 1;
+    for (let i = 0; i < a.count; i++) for (let k = 0; k < n; k++) {
+      const x = g(off + i * stride + k * T.BYTES_PER_ELEMENT) / norm;
+      out[i * n + k] = a.normalized && T !== Uint8Array && T !== Uint16Array ? Math.max(-1, x) : x;
+    }
+    return out;
+  };
+  const parts = new Map(), m4 = new THREE.Matrix4(), n3 = new THREE.Matrix3(), v = new THREE.Vector3();
+  for (const node of json.nodes) {
+    if (node.mesh == null) continue;
+    m4.identity();
+    if (node.matrix) m4.fromArray(node.matrix);
+    else m4.compose(new THREE.Vector3().fromArray(node.translation || [0, 0, 0]), new THREE.Quaternion().fromArray(node.rotation || [0, 0, 0, 1]), new THREE.Vector3().fromArray(node.scale || [1, 1, 1]));
+    n3.getNormalMatrix(m4);
+    const list = [];
+    for (const pr of json.meshes[node.mesh].primitives) {
+      const pos = read(pr.attributes.POSITION), nor = read(pr.attributes.NORMAL);
+      for (let i = 0; i < pos.length; i += 3) {
+        v.fromArray(pos, i).applyMatrix4(m4).toArray(pos, i);
+        v.fromArray(nor, i).applyMatrix3(n3).normalize().toArray(nor, i);
+      }
+      const idx = pr.indices != null ? Uint32Array.from(read(pr.indices)) : null;
+      list.push({ pos, nor, idx, mat: pr.material != null ? json.materials[pr.material].name : "" });
+    }
+    parts.set(node.name, list);
+  }
+  return parts;
+}
+// one part as one geometry: its primitives merged, a group per material (in the order given by mats())
+function partGeo(list) {
+  let nv = 0, ni = 0;
+  for (const p of list) { nv += p.pos.length / 3; ni += p.idx ? p.idx.length : p.pos.length / 3; }
+  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), idx = new Uint32Array(ni), mats = [];
+  const g = new THREE.BufferGeometry();
+  let ov = 0, oi = 0;
+  for (const p of list) {
+    const n = p.pos.length / 3, start = oi;
+    pos.set(p.pos, ov * 3); nor.set(p.nor, ov * 3);
+    if (p.idx) for (let i = 0; i < p.idx.length; i++) idx[oi++] = p.idx[i] + ov;
+    else for (let i = 0; i < n; i++) idx[oi++] = ov + i;
+    let mi = mats.indexOf(p.mat); if (mi < 0) { mats.push(p.mat); mi = mats.length - 1; }
+    g.addGroup(start, oi - start, mi);
+    ov += n;
+  }
+  g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  g.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
+  g.setIndex(new THREE.BufferAttribute(nv > 65535 ? idx : Uint16Array.from(idx), 1));
+  g.computeBoundingBox(); g.computeBoundingSphere();
+  return { geo: g, mats };
+}
+// a single geometry's vertex colours from its material groups (for vertex-coloured materials like the rims)
+function tint(geo, mats, cols) {
+  const n = geo.attributes.position.count, c = new Float32Array(n * 3);
+  for (const gr of geo.groups) {
+    const col = cols[mats[gr.materialIndex]] || [1, 1, 1];
+    for (let i = gr.start; i < gr.start + gr.count; i++) { const k = geo.index.getX(i); c[k * 3] = col[0]; c[k * 3 + 1] = col[1]; c[k * 3 + 2] = col[2]; }
+  }
+  geo.setAttribute("color", new THREE.BufferAttribute(c, 3));
+}
+
+// ---------------------------------------------------------------- the Ayan GT parts (shared by every Ayan GT)
+let GT = null;
+export const GT_WHEEL_X = 0.8;   // the new body is the same width but its wheels tuck in under it (classic: 0.88)
+export function gtModel() {
+  if (GT) return GT;
+  const raw = readGLB(b64bytes(GT_GLB));
+  const P = {};
+  for (const [name, list] of raw) P[name] = partGeo(list);
+  // the painted body is dented per car, so it's kept non-indexed with crease normals like the classic body (car-detail.js)
+  const body = P.Body.geo.toNonIndexed();
+  creaseNormals(body, 40);
+  P.Body = { geo: body, mats: P.Body.mats };
+  // rims use the game's rim material (vertex coloured, multiplied by the rim colour you pick in the garage)
+  tint(P.Rim.geo, P.Rim.mats, { rim_face: [1, 1, 1], rim_lip: [1.15, 1.15, 1.15], rim_dark: [0.22, 0.22, 0.24], disc: [0.42, 0.42, 0.44] });
+  // the tail light bar uses the lamp glow material (vertex coloured red); the lenses use the car's own tail material
+  tint(P.Tail.geo, P.Tail.mats, { lamp_glow: [0.85, 0.05, 0.06], lamp_tail: [1, 1, 1] });
+  // headlamps: positioned at their own centre (a crash breaks the one on the side that was hit)
+  for (const k of ["LampL", "LampR"]) {
+    const c = P[k].geo.boundingBox.getCenter(new THREE.Vector3());
+    P[k].geo.translate(-c.x, -c.y, -c.z); P[k].at = c;
+  }
+  // number plates on the new nose and tail: found by casting onto the body, 15 mm proud of it
+  const bm = new THREE.Mesh(body, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), rc = new THREE.Raycaster();
+  const plate = [];
+  for (const [y, dir] of [[0.43, -1], [0.5, 1]]) {
+    rc.set(new THREE.Vector3(0, y, -dir * 4), new THREE.Vector3(0, 0, dir));
+    const h = rc.intersectObject(bm)[0];
+    const z = h ? h.point.z - dir * 0.015 : -dir * 2.12;
+    const g = new THREE.PlaneGeometry(0.52, 0.12);
+    if (dir > 0) g.rotateY(Math.PI);
+    plate.push(g.translate(0, y, z));
+  }
+  const pg = new THREE.BufferGeometry();
+  {
+    const a = plate[0].toNonIndexed(), b = plate[1].toNonIndexed();
+    const pos = new Float32Array([...a.attributes.position.array, ...b.attributes.position.array]);
+    const nor = new Float32Array([...a.attributes.normal.array, ...b.attributes.normal.array]);
+    const uv = new Float32Array([...a.attributes.uv.array, ...b.attributes.uv.array]);
+    pg.setAttribute("position", new THREE.BufferAttribute(pos, 3)); pg.setAttribute("normal", new THREE.BufferAttribute(nor, 3)); pg.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  }
+  P.Plates = { geo: pg, mats: ["plate"] };
+  for (const k in P) P[k].geo.userData.shared = true;
+  P.Body.geo.userData.shared = false;   // only cloned
+  P.bodyMesh = bm;
+  return (GT = P);
+}
+
+// ---------------------------------------------------------------- dressing a car
+// M: the game's materials by name (paint, glass, trim, chrome, cabin, housing, lamp_head, lamp_tail, lamp_glow, rim, tyre, plate)
+export function dressGT(v, M) {
+  const P = gtModel();
+  const mk = (part, parent = v.body, shadow = true) => {
+    const mats = part.mats.map((n) => M[n] || M.trim);
+    const m = new THREE.Mesh(part.geo, mats.length === 1 ? mats[0] : mats);
+    m.castShadow = shadow;
+    parent.add(m);
+    return m;
+  };
+  const classic = { meshes: [], lamps: v.lamps.slice(), wheel: v.wheels.map((w) => ({ x: w.g.position.x, h: w.h.geometry, hs: w.h.scale.clone(), t: w.t.geometry, ts: w.t.scale.clone() })) };
+  const neu = { meshes: [], lamps: [] };
+  for (const c of v.body.children) if (!v.doors.some((d) => d.pivot === c)) classic.meshes.push(c);
+  // body: its own copy (it dents), plus the glasshouse, trim, brightwork, lamps, plates and the dashboard
+  const geo = P.Body.geo.clone();
+  v.geoms.push(geo);
+  const body = mk({ geo, mats: P.Body.mats });
+  body.receiveShadow = true;
+  v.dents.push({ mesh: body, geo, orig: geo.attributes.position.array.slice() });
+  const cab = mk(P.Cabin); cab.renderOrder = 2;
+  const parts = [body, cab, mk(P.Trim), mk(P.Chrome, v.body, false), mk(P.Tail, v.body, false), mk(P.Plates, v.body, false)];
+  const dash = mk(P.Dash, v.body, false); dash.userData.noFit = true; parts.push(dash);
+  for (const k of ["LampL", "LampR"]) {
+    const l = mk(P[k], v.body, false); l.position.copy(P[k].at);
+    neu.lamps.push(l); parts.push(l);
+  }
+  neu.meshes.push(...parts);
+  // doors: the new skin goes on the same hinge; the classic panel, handle and decal are swapped out
+  for (const d of v.doors) {
+    const key = (d.hingeZ > 0 ? "DoorF" : "DoorR") + (d.side > 0 ? "L" : "R");
+    const skin = mk(P[key], d.pivot);
+    skin.position.copy(d.pivot.position).multiplyScalar(-1);
+    skin.userData.doorSkin = true;
+    neu.meshes.push(skin);
+    const [panel, card, handle, decal] = d.pivot.children;
+    classic.meshes.push(panel, handle, card);   // the old inner door card pokes through the slimmer new doors; the new skin has its own inner face
+    if (decal && decal.isMesh && decal.material.map) {   // the "Ayan" door decal: moved onto the new door's surface
+      const rc = new THREE.Raycaster(), wp = new THREE.Vector3(d.pivot.position.x + d.side * 1, d.pivot.position.y, d.pivot.position.z + decal.position.z);
+      rc.set(wp, new THREE.Vector3(-d.side, 0, 0));
+      const h = rc.intersectObject(new THREE.Mesh(P[key].geo, P.bodyMesh.material))[0];
+      d.decalX = { classic: decal.position.x, neu: h ? h.point.x - d.pivot.position.x + d.side * 0.006 : decal.position.x };
+      d.decal = decal;
+    }
+  }
+  v.gt = { classic, neu, mode: null };
+  setGTMode(v, M.mode || "new");
+}
+// switch one car between the Blender model ("new") and the code-built one ("classic")
+export function setGTMode(v, mode) {
+  const G = v.gt;
+  if (!G || G.mode === mode) return;
+  const on = mode !== "classic";
+  G.mode = mode;
+  for (const m of G.classic.meshes) m.visible = !on;
+  for (const m of G.neu.meshes) m.visible = on;
+  for (const m of (on ? G.classic.lamps : G.neu.lamps)) m.visible = false;
+  const lamps = on ? G.neu.lamps : G.classic.lamps;
+  for (const m of lamps) m.visible = !v.wreck;
+  v.lamps = lamps;
+  const P = on ? gtModel() : null;
+  v.wheels.forEach((w, i) => {
+    const c = G.classic.wheel[i], s = Math.sign(c.x) || 1;
+    if (on) {
+      w.h.geometry = P.Rim.geo; w.h.scale.set(s, 1, 1);
+      w.t.geometry = P.Tyre.geo; w.t.scale.set(1, 1, 1);
+      w.g.position.x = s * GT_WHEEL_X;
+    } else {
+      w.h.geometry = c.h; w.h.scale.copy(c.hs);
+      w.t.geometry = c.t; w.t.scale.copy(c.ts);
+      w.g.position.x = c.x;
+    }
+  });
+  for (const d of v.doors) if (d.decal) d.decal.position.x = on ? d.decalX.neu : d.decalX.classic;
+  v.fitKey = on ? "Ayan GT|blender" : undefined;   // seats are fitted (and furnished) per body
+  v.interiorKey = null;
+}
