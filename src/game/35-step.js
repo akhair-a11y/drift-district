@@ -7,7 +7,8 @@ import { stepHud } from "./35e-step-hud.js";
 import { stepArena } from "./38-wrestling.js";
 import { stepEHold } from "./25-passengers.js";
 import { stepInteriors } from "./interior.js";
-import { syncCarModels } from "./04-vehicles.js";
+import { carModelMode, syncCarModels } from "./04-vehicles.js";
+import { syncTrafficModels } from "./07-traffic.js";
 import { updateProps } from "./street-props.js";
 
 export function step(dt0, now0) {
@@ -18,7 +19,7 @@ export function step(dt0, now0) {
   stepPeople(dt, now);
   stepWorld(dt, now);
   updateProps(dt);                      // street objects knocked about (stage 19.3)
-  syncCarModels();
+  syncCarModels(); syncTrafficModels(carModelMode());   // Settings > Graphics > Car model
   stepInteriors(dt);
   stepArena(dt, now);
   const view = stepCamera(dt, now);

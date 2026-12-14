@@ -7,6 +7,7 @@ import { N, ROAD, WALL, _wc, circlePush, nearColliders, roadPos, unitBox } from 
 import { lightState } from "./02-city-build.js";
 import { lightsOn, wet } from "./03-time-weather.js";
 import { heavyTrafficGeos } from "./heavy-detail.js";
+import { MODEL_OF, topAt, trafficParts } from "./car-model.js";
 import { TRUCK_CAB, blobMat, car, carShape, chromeMat2, coneGeo, lampGlowMat, mergeGeos, plateMat, rimGeo, tyreLathe, vehicles } from "./04-vehicles.js";
 import { player, session, spawnP } from "./05-player.js";
 import { camState } from "./06-skids-input.js";
@@ -23,6 +24,8 @@ export let DIRV, DIRH, LANE, STOPD, inGrid, laneX, laneZ, TCOLS;
 export let TTYPES, JACKETS, HELMETS, TRAFFIC, traffic, tWinMatS, tGlassMatV, tBody;
 export let tUp, tWheelGeo, tWheel, tHead, tTail, tSign, tCab, tBeam;
 const WHITE_COL = new THREE.Color(0xffffff);
+const EMPTY_GEO = new THREE.BufferGeometry();
+EMPTY_GEO.setAttribute("position", new THREE.BufferAttribute(new Float32Array(0), 3)); EMPTY_GEO.setAttribute("normal", new THREE.BufferAttribute(new Float32Array(0), 3));
 export const SHAPE_N = {}, SHAPE_COL = [];   // per-frame instance count per shape; each traffic slot's paint
 const HEAVY = {}, HEAVY_N = {}, HEAVY_PARTS = ["paint", "cargo", "trim", "chrome", "light", "glow", "glass"], _hc = new THREE.Color();   // rounded truck and bus bodies + details (stage 12)
 export let SEE_THRU, tPaintMat, tTrimMat, TSHAPE, TPARTS, shapeKey, tRim, tWin;
@@ -379,6 +382,7 @@ export function renderTraffic(dt) {
       const j = SHAPE_N[sk]++, S = TSHAPE[sk], c = SHAPE_COL[k] || WHITE_COL;
       for (const part of TPARTS) if (S[part]) S[part].setMatrixAt(j, _tm);
       S.body.setColorAt(j, c); if (S.roof) S.roof.setColorAt(j, c);
+      if (S.tail) S.tail.setColorAt(j, t.brake ? TAIL_ON : TAIL_OFF);
     }
     const hv = HEAVY[ty.name];
     if (hv) {   // packed like the shaped cars; the paint colour is the slot's tBody colour
@@ -402,7 +406,8 @@ export function renderTraffic(dt) {
       else tPart(tUp, k, 0, u[3], u[4], 0, 0, u[0], u[1], u[2]);
       for (const m of [tWin, tRoof, tDrv, tDHd]) tPart(m, k, 0, -9, 0, 0, 0, 0, 0, 0);
     }
-    if (ty.taxi) tPart(tSign, k, 0, u[3] + u[1] / 2 + 0.12, u[4], 0, 0, 0.6, 0.22, 0.3);
+    const NS = sk && TSHAPE[sk].on ? TSHAPE[sk] : null;   // wearing the Blender-made body
+    if (ty.taxi) tPart(tSign, k, 0, u[3] + u[1] / 2 + 0.12 + (NS ? NS.signLift : 0), u[4], 0, 0, 0.6, 0.22, 0.3);
     else tPart(tSign, k, 0, -9, 0, 0, 0, 0, 0, 0);
     if (ty.box && !hv) tPart(tCab, k, 0, TRUCK_CAB[3], TRUCK_CAB[4], 0, 0, TRUCK_CAB[0], TRUCK_CAB[1], TRUCK_CAB[2]);
     else tPart(tCab, k, 0, -9, 0, 0, 0, 0, 0, 0);
@@ -415,8 +420,8 @@ export function renderTraffic(dt) {
     }
     tPart(tBeam, k, 0, b[3] + 0.05, b[2] / 2, 0.055, 0, ty.bike ? 0.7 : 1.3, 1, 1);
     t.wheel += (t.speed / ty.wr) * dt;
-    const wx = ty.wx ?? b[0] / 2 - 0.06, wz = ty.wz ?? b[2] / 2 - 0.85;
-    const ww = ty.bike ? 0.14 : 0.26;
+    const wx = NS ? NS.neu.wheelX : ty.wx ?? b[0] / 2 - 0.06, wz = ty.wz ?? b[2] / 2 - 0.85;
+    const ww = ty.bike ? 0.14 : NS ? 0.26 * NS.neu.tyreW : 0.26;
     let w = 0;
     for (const sx of [-1, 1])
       for (const sz of [-1, 1]) {
@@ -426,7 +431,7 @@ export function renderTraffic(dt) {
     const lx = ty.lampX ?? 0.6;
     for (let q = 0; q < 2; q++) {
       const sx = q ? lx : -lx;
-      if (ty.bike && q) {
+      if ((ty.bike && q) || NS) {   // (the Blender body has its own lamps, tail lamps lit per car through S.tail)
         tPart(tHead, k * 2 + q, 0, -9, 0, 0, 0, 0, 0, 0);
         tPart(tTail, k * 2 + q, 0, -9, 0, 0, 0, 0, 0, 0);
         continue;
@@ -446,7 +451,7 @@ export function renderTraffic(dt) {
   for (const key in TSHAPE) {
     const S = TSHAPE[key], cnt = SHAPE_N[key];
     for (const part of TPARTS) if (S[part]) { S[part].count = cnt; S[part].visible = cnt > 0; S[part].instanceMatrix.needsUpdate = true; }
-    for (const part of ["body", "roof"]) if (S[part] && S[part].instanceColor) S[part].instanceColor.needsUpdate = true;
+    for (const part of ["body", "roof", "tail"]) if (S[part] && S[part].instanceColor) S[part].instanceColor.needsUpdate = true;
   }
   for (const key in HEAVY) {
     const H = HEAVY[key], cnt = HEAVY_N[key];
@@ -460,6 +465,18 @@ export function renderTraffic(dt) {
   tBeam.visible = lightsOn > 0.02;
 }
 
+// Settings > Graphics > Car model: the Blender-made traffic bodies ("new") or the code-built ones ("classic")
+export function syncTrafficModels(mode) {
+  if (!TSHAPE || mode === syncTrafficModels.last) return;
+  syncTrafficModels.last = mode;
+  const on = mode !== "classic";
+  for (const key in TSHAPE) {
+    const S = TSHAPE[key];
+    if (!S.neu) continue;
+    S.on = on;
+    for (const part in S.classic) if (S[part]) S[part].geometry = (on ? S.neu[part] : S.classic[part]) || EMPTY_GEO;
+  }
+}
 // where a traffic car's driver sits (head centre height hy); scripts/check-seat-fit.mjs checks it stays inside
 export function driverSpot(ty) {
   const b = ty.body, u = ty.up, sy = b[3] + b[1] / 2;
@@ -540,8 +557,21 @@ export function init() {
       chrome: mk(shp.chrome, chromeMat2, false), plate: mk(shp.plate, plateMat, false), blob: mk(shp.blob, blobMat, false), glow: mk(shp.glow, lampGlowMat, false) };
     if (TSHAPE[key].glow) TSHAPE[key].glow.castShadow = false;
     TSHAPE[key].blob.castShadow = false; TSHAPE[key].plate.castShadow = false; TSHAPE[key].blob.renderOrder = 1;
+    if (MODEL_OF[key]) {   // the Blender-made body (car-model.js): its parts swap in for the code-built ones (syncTrafficModels)
+      const S = TSHAPE[key], N = trafficParts(MODEL_OF[key]);
+      if (!S.glow) S.glow = mk(EMPTY_GEO, lampGlowMat, false);
+      S.head = mk(EMPTY_GEO, tHead.material, false);
+      S.tail = mk(EMPTY_GEO, tTail.material, true); S.tail.castShadow = false;
+      S.glow.castShadow = false; S.glass.renderOrder = 2;
+      S.classic = {}; for (const part of ["body", "roof", "glass", "trim", "chrome", "plate", "glow", "head", "tail"]) S.classic[part] = S[part] ? S[part].geometry : EMPTY_GEO;
+      S.neu = { ...N, roof: EMPTY_GEO };
+      // the taxi sign rides on the new roof (its classic height is on the code-built roof)
+      const zt = ty.up[4];
+      S.signLift = topAt([N.body], 0, zt) - topAt([shp.roof || shp.body], 0, zt);
+      if (!Number.isFinite(S.signLift)) S.signLift = 0;
+    }
   }
-  TPARTS = ["body", "roof", "glass", "trim", "chrome", "plate", "blob", "glow"];
+  TPARTS = ["body", "roof", "glass", "trim", "chrome", "plate", "blob", "glow", "head", "tail"];
   for (const key of ["truck", "bus", "bike"]) {   // rounded bodies and the detail kit from heavy-detail.js (stage 12)
     const ty = TTYPES.find((t) => t.name === key), G = heavyTrafficGeos(key, ty), H = (HEAVY[key] = {});
     for (const part of HEAVY_PARTS) {

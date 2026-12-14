@@ -117,7 +117,14 @@ for (const [name, mk] of cars) {
 }
 // all traffic together (instanced): per-shape parts and their triangles
 let ttris = 0;
-for (const ty of T.TTYPES) if (ty.shape) for (const k of ["body", "glass", "roof", "trim", "chrome", "plate"]) if (ty.shape[k]) ttris += tri(ty.shape[k]) * ty.weight * T.TRAFFIC;
+for (const ty of T.TTYPES) {   // the heavier of the code-built and Blender-made bodies (Settings > Car model)
+  const S = ty.shape && T.TSHAPE[T.shapeKey(ty)];
+  if (!S) continue;
+  let a = 0, b = 0;
+  for (const k of ["body", "glass", "roof", "trim", "chrome", "plate"]) if (ty.shape[k]) a += tri(ty.shape[k]);
+  if (S.neu) for (const k of ["body", "glass", "trim", "chrome", "plate", "glow", "head", "tail"]) b += tri(S.neu[k]);
+  ttris += Math.max(a, b) * ty.weight * T.TRAFFIC;
+}
 console.log(`traffic: about ${Math.round(ttris)} triangles for ${T.TRAFFIC} cars of shaped types`);
 if (ttris > 220000) fail(`traffic too heavy: ${Math.round(ttris)} triangles`);
 // traffic draws packed: each shape's instanced meshes hold exactly the active cars of that shape, in their own colour

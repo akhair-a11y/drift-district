@@ -1,16 +1,18 @@
-// Blender-made car models (trial: the Ayan GT, your own car).
+// Blender-made car models: the Ayan GT (your own car) and the sedan body (traffic sedans, taxis, police cruisers).
 //
-// tools/blender/ayan_gt.py builds the model in Blender; tools/blender/build.sh exports it as a .glb and packs it into
-// src/game/models/ayan-gt.glb.js (base64), so it's there the moment the game starts and your car is built (no loading
-// step, and the headless checks see it too). This file reads that .glb with a small reader of its own (no GLTFLoader:
-// only meshes and material names are needed) and dresses a car built by buildOwnCar() with it.
+// tools/blender/ (ayan_gt.py, car_kit.py + cars/*.py) builds each model in Blender; tools/blender/build.sh exports it as
+// a .glb and packs it into src/game/models/<name>.glb.js (base64), so every model is there the moment the game starts
+// (read once, at start-up, before any car is built: nothing loads mid-play, and the headless checks see it too). This
+// file reads those .glb files with a small reader of its own (no GLTFLoader: only meshes and material names are needed)
+// and dresses a car with one (dressCar), or gives instanced traffic its parts (trafficParts).
 //
 // The old code-built ("classic") parts stay on the car, hidden, so Settings > Graphics > Car model can switch back
-// and forth for comparison. Physics, seats, doors, damage, paint, rims and online play are the same in both: the model
-// only replaces what you see. Each mode has its own seat-fit key, so nobody pokes out of either body.
+// and forth. Physics, seats, doors, damage, paint, rims and online play are the same in both: the model only replaces
+// what you see. Each mode has its own seat-fit key, so nobody pokes out of either body.
 import * as THREE from "three";
 import { creaseNormals } from "./car-detail.js";
 import GT_GLB from "./models/ayan-gt.glb.js";
+import SEDAN_GLB from "./models/sedan.glb.js";
 
 // ---------------------------------------------------------------- a minimal .glb reader (meshes + material names)
 const COMP = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array };
@@ -96,12 +98,35 @@ function tint(geo, mats, cols) {
   geo.setAttribute("color", new THREE.BufferAttribute(c, 3));
 }
 
-// ---------------------------------------------------------------- the Ayan GT parts (shared by every Ayan GT)
-let GT = null;
-export const GT_WHEEL_X = 0.8;   // the new body is the same width but its wheels tuck in under it (classic: 0.88)
-export function gtModel() {
-  if (GT) return GT;
-  const raw = readGLB(b64bytes(GT_GLB));
+// ---------------------------------------------------------------- the models
+// name: seat-fit key; wheels: "own", or another model whose rim and tyre this one shares (scaled from its wr to this
+// wr, tyreW narrows it); wheelX: wheel centre x under this body; plates: heights of the front and rear number plates
+export const MODELS = {
+  gt: { glb: GT_GLB, name: "Ayan GT", wheels: "own", wr: 0.38, wheelX: 0.8, plates: [0.43, 0.5] },
+  sedan: { glb: SEDAN_GLB, name: "Sedan", wheels: "gt", wr: 0.36, tyreW: 0.85, wheelX: 0.8, plates: [0.47, 0.6] },
+};
+// which traffic types wear which model (per car: buildFromTraffic; instanced: 07-traffic.js)
+export const MODEL_OF = { sedan: "sedan", taxi: "sedan" };
+export const GT_WHEEL_X = MODELS.gt.wheelX;   // the GT's new body is the same width but its wheels tuck in under it (classic: 0.88)
+const CACHE = {};
+const _rc = new THREE.Raycaster(), _o = new THREE.Vector3(), _d = new THREE.Vector3(0, -1, 0);
+// highest point of some meshes (or geometries) straight above (x, z), in the car's own space
+export function topAt(list, x, z) {
+  _rc.set(_o.set(x, 9, z), _d);
+  let best = -Infinity;
+  for (const m of list) {
+    const t = m.isMesh ? new THREE.Mesh(m.geometry) : new THREE.Mesh(m);
+    if (m.isMesh) { t.position.copy(m.position); t.quaternion.copy(m.quaternion); t.scale.copy(m.scale); }
+    t.updateMatrixWorld();
+    const h = _rc.intersectObject(t)[0];
+    if (h) best = Math.max(best, h.point.y);
+  }
+  return best;
+}
+export function carModel(key) {
+  if (CACHE[key]) return CACHE[key];
+  const D = MODELS[key];
+  const raw = readGLB(b64bytes(D.glb));
   const P = {};
   for (const [name, list] of raw) P[name] = partGeo(list);
   // the painted body is dented per car, so it's kept non-indexed with crease normals like the classic body (car-detail.js)
@@ -109,7 +134,7 @@ export function gtModel() {
   creaseNormals(body, 40);
   P.Body = { geo: body, mats: P.Body.mats };
   // rims use the game's rim material (vertex coloured, multiplied by the rim colour you pick in the garage)
-  tint(P.Rim.geo, P.Rim.mats, { rim_face: [1, 1, 1], rim_lip: [1.15, 1.15, 1.15], rim_dark: [0.22, 0.22, 0.24], disc: [0.42, 0.42, 0.44] });
+  if (P.Rim) tint(P.Rim.geo, P.Rim.mats, { rim_face: [1, 1, 1], rim_lip: [1.15, 1.15, 1.15], rim_dark: [0.22, 0.22, 0.24], disc: [0.42, 0.42, 0.44] });
   // the tail light bar uses the lamp glow material (vertex coloured red); the lenses use the car's own tail material
   tint(P.Tail.geo, P.Tail.mats, { lamp_glow: [0.85, 0.05, 0.06], lamp_tail: [1, 1, 1] });
   // headlamps: positioned at their own centre (a crash breaks the one on the side that was hit)
@@ -120,7 +145,7 @@ export function gtModel() {
   // number plates on the new nose and tail: found by casting onto the body, 15 mm proud of it
   const bm = new THREE.Mesh(body, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), rc = new THREE.Raycaster();
   const plate = [];
-  for (const [y, dir] of [[0.43, -1], [0.5, 1]]) {
+  for (const [y, dir] of [[D.plates[0], -1], [D.plates[1], 1]]) {
     rc.set(new THREE.Vector3(0, y, -dir * 4), new THREE.Vector3(0, 0, dir));
     const h = rc.intersectObject(bm)[0];
     const z = h ? h.point.z - dir * 0.015 : -dir * 2.12;
@@ -140,13 +165,19 @@ export function gtModel() {
   for (const k in P) P[k].geo.userData.shared = true;
   P.Body.geo.userData.shared = false;   // only cloned
   P.bodyMesh = bm;
-  return (GT = P);
+  P.def = D;
+  if (D.wheels !== "own") { const Wm = carModel(D.wheels); P.Rim = Wm.Rim; P.Tyre = Wm.Tyre; P.wheelScale = D.wr / Wm.def.wr; }
+  else P.wheelScale = 1;
+  P.lift = {};
+  return (CACHE[key] = P);
 }
+export function gtModel() { return carModel("gt"); }
 
 // ---------------------------------------------------------------- dressing a car
 // M: the game's materials by name (paint, glass, trim, chrome, cabin, housing, lamp_head, lamp_tail, lamp_glow, rim, tyre, plate)
-export function dressGT(v, M) {
-  const P = gtModel();
+// Body children marked userData.keep (a taxi sign, a light bar) stay in both modes; liftWithRoof() keeps them on the roof.
+export function dressCar(v, key, M) {
+  const P = carModel(key);
   const mk = (part, parent = v.body, shadow = true) => {
     const mats = part.mats.map((n) => M[n] || M.trim);
     const m = new THREE.Mesh(part.geo, mats.length === 1 ? mats[0] : mats);
@@ -156,7 +187,7 @@ export function dressGT(v, M) {
   };
   const classic = { meshes: [], lamps: v.lamps.slice(), wheel: v.wheels.map((w) => ({ x: w.g.position.x, h: w.h.geometry, hs: w.h.scale.clone(), t: w.t.geometry, ts: w.t.scale.clone() })) };
   const neu = { meshes: [], lamps: [] };
-  for (const c of v.body.children) if (!v.doors.some((d) => d.pivot === c)) classic.meshes.push(c);
+  for (const c of v.body.children) if (!v.doors.some((d) => d.pivot === c) && !c.userData.keep) classic.meshes.push(c);
   // body: its own copy (it dents), plus the glasshouse, trim, brightwork, lamps, plates and the dashboard
   const geo = P.Body.geo.clone();
   v.geoms.push(geo);
@@ -171,45 +202,63 @@ export function dressGT(v, M) {
     neu.lamps.push(l); parts.push(l);
   }
   neu.meshes.push(...parts);
-  // doors: the new skin goes on the same hinge; the classic panel, handle and decal are swapped out
+  // doors: the new skin goes on the same hinge; the classic panel, door card and handle are swapped out
   for (const d of v.doors) {
-    const key = (d.hingeZ > 0 ? "DoorF" : "DoorR") + (d.side > 0 ? "L" : "R");
-    const skin = mk(P[key], d.pivot);
+    const side = d.side > 0 ? "L" : "R", dk = (d.hingeZ > 0 || !P["DoorR" + side] ? "DoorF" : "DoorR") + side;
+    const kids = d.pivot.children.slice();
+    const skin = mk(P[dk], d.pivot);
     skin.position.copy(d.pivot.position).multiplyScalar(-1);
     skin.userData.doorSkin = true;
+    d.skin = skin;
     neu.meshes.push(skin);
-    const [panel, card, handle, decal] = d.pivot.children;
-    classic.meshes.push(panel, handle, card);   // the old inner door card pokes through the slimmer new doors; the new skin has its own inner face
-    if (decal && decal.isMesh && decal.material.map) {   // the "Ayan" door decal: moved onto the new door's surface
+    const decal = kids.slice(1).find((c) => c.isMesh && c.material && c.material.map);
+    for (const c of kids) if (c !== decal) classic.meshes.push(c);   // the old inner door card pokes through the slimmer new doors; the new skin has its own inner face
+    if (decal) {   // the "Ayan" door decal: moved onto the new door's surface
       const rc = new THREE.Raycaster(), wp = new THREE.Vector3(d.pivot.position.x + d.side * 1, d.pivot.position.y, d.pivot.position.z + decal.position.z);
       rc.set(wp, new THREE.Vector3(-d.side, 0, 0));
-      const h = rc.intersectObject(new THREE.Mesh(P[key].geo, P.bodyMesh.material))[0];
+      const h = rc.intersectObject(new THREE.Mesh(P[dk].geo, P.bodyMesh.material))[0];
       d.decalX = { classic: decal.position.x, neu: h ? h.point.x - d.pivot.position.x + d.side * 0.006 : decal.position.x };
       d.decal = decal;
     }
   }
-  v.gt = { classic, neu, mode: null };
-  setGTMode(v, M.mode || "new");
+  v.cm = { key, classic, neu, lift: [], mode: null };
+  setCarMode(v, M.mode || "new");
 }
-// switch one car between the Blender model ("new") and the code-built one ("classic")
-export function setGTMode(v, mode) {
-  const G = v.gt;
-  if (!G || G.mode === mode) return;
+export function dressGT(v, M) { dressCar(v, "gt", M); }
+// things on the roof (a police light bar, a taxi sign) ride on whichever roof is showing; z: where they sit
+export function liftWithRoof(v, meshes, z) {
+  const C = v.cm;
+  if (!C) return;
+  const P = carModel(C.key);
+  if (P.lift[z] == null) {
+    const dy = topAt([P.Cabin.geo], 0, z) - topAt(C.classic.meshes, 0, z);
+    P.lift[z] = Number.isFinite(dy) ? dy : 0;
+  }
+  for (const m of meshes) {
+    const L = { m, y0: m.position.y, dy: P.lift[z] };
+    C.lift.push(L);
+    m.position.y = L.y0 + (C.mode === "classic" ? 0 : L.dy);
+  }
+}
+// switch one car between its Blender model ("new") and the code-built one ("classic")
+export function setCarMode(v, mode) {
+  const C = v.cm;
+  if (!C || C.mode === mode) return;
   const on = mode !== "classic";
-  G.mode = mode;
-  for (const m of G.classic.meshes) m.visible = !on;
-  for (const m of G.neu.meshes) m.visible = on;
-  for (const m of (on ? G.classic.lamps : G.neu.lamps)) m.visible = false;
-  const lamps = on ? G.neu.lamps : G.classic.lamps;
+  C.mode = mode;
+  for (const m of C.classic.meshes) m.visible = !on;
+  for (const m of C.neu.meshes) m.visible = on;
+  for (const m of (on ? C.classic.lamps : C.neu.lamps)) m.visible = false;
+  const lamps = on ? C.neu.lamps : C.classic.lamps;
   for (const m of lamps) m.visible = !v.wreck;
   v.lamps = lamps;
-  const P = on ? gtModel() : null;
+  const P = carModel(C.key), D = P.def, k = P.wheelScale, tw = D.tyreW || 1;
   v.wheels.forEach((w, i) => {
-    const c = G.classic.wheel[i], s = Math.sign(c.x) || 1;
+    const c = C.classic.wheel[i], s = Math.sign(c.x) || 1;
     if (on) {
-      w.h.geometry = P.Rim.geo; w.h.scale.set(s, 1, 1);
-      w.t.geometry = P.Tyre.geo; w.t.scale.set(1, 1, 1);
-      w.g.position.x = s * GT_WHEEL_X;
+      w.h.geometry = P.Rim.geo; w.h.scale.set(s * k * tw, k, k);
+      w.t.geometry = P.Tyre.geo; w.t.scale.set(k * tw, k, k);
+      w.g.position.x = s * D.wheelX;
     } else {
       w.h.geometry = c.h; w.h.scale.copy(c.hs);
       w.t.geometry = c.t; w.t.scale.copy(c.ts);
@@ -217,6 +266,52 @@ export function setGTMode(v, mode) {
     }
   });
   for (const d of v.doors) if (d.decal) d.decal.position.x = on ? d.decalX.neu : d.decalX.classic;
-  v.fitKey = on ? "Ayan GT|blender" : undefined;   // seats are fitted (and furnished) per body
+  for (const L of C.lift) L.m.position.y = L.y0 + (on ? L.dy : 0);
+  v.fitKey = on ? D.name + "|blender" : undefined;   // seats are fitted (and furnished) per body
   v.interiorKey = null;
+}
+export const setGTMode = setCarMode;
+
+// ---------------------------------------------------------------- instanced traffic (07-traffic.js)
+// one geometry per instanced part, split by material (r128 tints every material of an instanced mesh with the
+// instance colour, so paint has to be its own mesh), plus where the lamps are
+function pick(list, names) {
+  let n = 0;
+  const src = [];
+  for (const { geo, mats, at } of list) {
+    const g = geo.index ? geo.toNonIndexed() : geo, p = g.attributes.position.array, q = g.attributes.normal.array;
+    for (const gr of (geo.groups.length ? geo.groups : [{ start: 0, count: p.length / 3, materialIndex: 0 }])) {
+      if (!names.includes(mats[gr.materialIndex])) continue;
+      src.push({ p, q, s: gr.start, c: gr.count, at }); n += gr.count;
+    }
+  }
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3);
+  let o = 0;
+  for (const { p, q, s, c, at } of src) {
+    pos.set(p.subarray(s * 3, (s + c) * 3), o * 3); nor.set(q.subarray(s * 3, (s + c) * 3), o * 3);
+    if (at) for (let i = o; i < o + c; i++) { pos[i * 3] += at.x; pos[i * 3 + 1] += at.y; pos[i * 3 + 2] += at.z; }
+    o += c;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
+  g.computeBoundingSphere();
+  return g;
+}
+export function trafficParts(key) {
+  const P = carModel(key);
+  if (P.traffic) return P.traffic;
+  const doors = Object.keys(P).filter((k) => k.startsWith("Door")).map((k) => P[k]);
+  const all = [P.Body, P.Cabin, ...doors];
+  const lamps = ["LampL", "LampR"].map((k) => ({ ...P[k], at: P[k].at }));
+  return (P.traffic = {
+    body: pick(all, ["paint"]),
+    glass: pick([P.Cabin], ["glass"]),
+    trim: pick([...all, P.Trim, P.Dash], ["trim", "cabin", "housing"]),
+    chrome: pick([P.Chrome], ["chrome"]),
+    plate: P.Plates.geo,
+    glow: pick([P.Tail], ["lamp_glow"]),
+    head: pick(lamps, ["lamp_head"]),
+    tail: pick([P.Tail], ["lamp_tail"]),
+    wheelX: P.def.wheelX, tyreW: P.def.tyreW || 1,
+  });
 }

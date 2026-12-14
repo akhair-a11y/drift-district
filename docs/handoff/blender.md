@@ -2,26 +2,53 @@
 
 Owner's ask: "add blender ... so the 3d animations and cars look even better". Trial: one car, the Ayan GT (your own
 car), modelled in Blender and loaded in the game, with the old code-built car kept behind a setting to compare.
+Then (Dec 14, his words): "okay do all the cars, and also do the players really realistic with the blender, make sure
+the physics stays good". Cars go in batches, police first; players are another thread (not this file).
 
 ## State
 - Live: the Ayan GT uses the Blender model by default. Settings > Graphics > Car model: NEW / CLASSIC (switches live).
 - Restore point: `6174dc7` (the `main` before this; tag pushes are refused). CLASSIC also brings back the old look
   without a redeploy.
-- Not done yet: other cars. Traffic is instanced from `07-traffic.js` shapes, so a Blender traffic car would need its
-  parts packed per shape (body, glass, trim...) rather than per car.
+- Batch 1 (sedan body): the police cruiser, taxis and sedans, both the cars you drive and the instanced traffic.
+- Next: batch 2 SUV, supercar, van; batch 3 truck, bus, ambulance, fire truck; batch 4 bikes (+ helicopter if it fits).
+- Promises to keep for every batch (owner agreed): a triangle budget per car and no textures; every model read at
+  start-up, nothing loaded mid-play; frame cost measured before/after (stop and say so if it gets worse); all cars
+  together well under 1 MB of download; physics, seats, doors, damage, paint and online unchanged; CLASSIC selectable.
 
 ## Files
-- `tools/blender/ayan_gt.py`: the bpy script that builds the car (profiles at the top: `W` width, `YB` floor, `YF`
+- `tools/blender/car_kit.py` + `tools/blender/cars/<name>.py`: every car after the GT. The kit is the GT script made
+  generic; a spec file is numbers only (profiles, door cut lines taken from the game's hinges, glasshouse, lamp
+  pockets, CUTS for grilles/intakes, trim slabs, pipes, dash). `blender -b -P tools/blender/car_kit.py -- sedan OUT.glb
+  [PREVIEW.png [width] [views]]`. Specs without `OWN_WHEELS` share the GT's rim and tyre (scaled in the game: `wr`,
+  `tyreW` in `MODELS`), so they ship no wheels.
+- `tools/blender/ayan_gt.py`: the bpy script that builds the GT (kept as it is; it's live) (profiles at the top: `W` width, `YB` floor, `YF`
   shoulder top, `YC` centre line, `SH` shoulder height, `HT`/`BW` glasshouse; `CABIN` squares the shoulders beside the
   seats). Game axes: x = car's left, y = up, z = forward; `G(x, y, z)` converts to Blender.
   `blender -b -P tools/blender/ayan_gt.py -- OUT.glb [PREVIEW.png [width] [views]]` (views: front, rear, side, top,
   nose, tail; Cycles, CPU, no denoiser).
 - `tools/blender/pack-glb.mjs`: quantizes the export (int16 mm positions, int8 normals, u16 indices) into
   `assets/models/ayan-gt.glb` and writes `src/game/models/ayan-gt.glb.js` (base64).
-- `tools/blender/build.sh [preview]`: runs both. Commit the two outputs together (`check:model` compares them).
-- `src/game/car-model.js`: reader + `dressGT` / `setGTMode`. Called from `buildOwnCar` (`04-vehicles.js`, end).
+- `tools/blender/build.sh [preview] [names]`: runs both for every model (or the ones named). Commit the two outputs
+  together (`check:model` compares them).
+- `src/game/car-model.js`: reader, `MODELS` (one entry per model: wheels, wheel x, plate heights), `MODEL_OF` (traffic
+  type -> model), `dressCar(v, key, M)` / `setCarMode` (old names `dressGT` / `setGTMode` still work), `liftWithRoof`
+  (police light bar, taxi sign ride on whichever roof shows) and `trafficParts(key)` (the instanced traffic parts, split
+  by material because r128 tints every material of an instanced mesh). Per car: `buildOwnCar` and `buildFromTraffic`
+  (end) dress the car; `12-police.js` paints the new door skins white (`d.skin`). Traffic: `07-traffic.js` init keeps
+  both part sets per shape (`TSHAPE[key].classic` / `.neu`) plus `head` / `tail` instanced lamps (tail lit per car on
+  braking); `syncTrafficModels(mode)` swaps geometries.
   `carModelMode()` and `syncCarModels()` live in `04-vehicles.js`; `35-step.js` calls `syncCarModels()` each frame
-  (cheap: it only acts when the setting changes). Setting: `carModel` in `src/config.js`, `SettingsMenu.jsx`.
+  and `syncTrafficModels(carModelMode())` each frame (cheap: they only act when the setting changes). Setting:
+`carModel` in `src/config.js`, `SettingsMenu.jsx`.
+
+## Adding the next car
+1. Read the type's hard points from the game (`scripts/tmp/` scratch dump of `buildFromTraffic(type)`: body, doors'
+   hinge z and length, wheel x/z/r, seats). Write `tools/blender/cars/<name>.py` (copy `sedan.py`).
+2. `tools/blender/build.sh preview <name>` and look at `assets/models/<name>-preview-*.png` (don't commit those).
+3. Add it to `MODELS`, `MODEL_OF` and the imports in `car-model.js`, and to `FILES`/`BUDGET`/`CARS` in
+   `scripts/check-model.mjs`. If the type is instanced traffic, `07-traffic.js` picks it up from `MODEL_OF`.
+4. `check:model`, `check:fit`, `check:cars`, `check:glass`, `check:entry`, then `node scripts/shot.mjs <name>` and
+   `TONLY=<name> node scripts/shot.mjs traffic` (both take `CARMODEL=classic`).
 
 ## Installing Blender in a cloud session
 `download.blender.org` is blocked by the proxy. Use apt: `apt-get install -y blender python3-numpy` (Blender 4.0.2;
@@ -37,7 +64,10 @@ numpy is needed by the glTF exporter). No Draco, no OpenImageDenoise.
 - Keep the inner arch cut at x 0.63 or wider, or the driver's feet poke into the wheel arch and seat fitting takes
   seconds (the start-up warm-up allows well under one).
 - The classic inner door cards are hidden in NEW mode (they poke through the slimmer doors).
-- Budget: car 16,000 triangles, 48 draws (`check:cars`); model 13,500 triangles (`check:model`).
+- Budget: car 16,000 triangles, 48 draws (`check:cars`); model with its wheels 13,500 (GT) / 13,000 (sedan)
+  (`check:model`).
+- Roof gear (light bar, taxi sign) is added after the body: call `liftWithRoof(v, meshes, z)`; anything added before
+  `dressCar` that must stay in both modes needs `userData.keep = true`.
 
 ## Cost (measured Dec 14)
 - Download: +217 KB raw / +96 KB gzip / +75 KB brotli in the JS bundle (base64 doesn't compress well; a separate

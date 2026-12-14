@@ -9,7 +9,7 @@ import { TTYPES } from "./07-traffic.js";
 import { buildHeliModel, dressHeliDoor } from "./heli-model.js";
 import { bodyDetails, bodyForm, cabinGeo, creaseNormals, densify, glassForm, sculpt } from "./car-detail.js";
 import { groundDecal } from "./ground-order.js";
-import { dressGT, setGTMode } from "./car-model.js";
+import { MODEL_OF, dressCar, dressGT, liftWithRoof, setCarMode } from "./car-model.js";
 import { ui } from "./ctx.js";
 
 // state owned by this file
@@ -372,7 +372,7 @@ export function syncCarModels() {
   const mode = carModelMode();
   if (mode === syncCarModels.last) return;
   syncCarModels.last = mode;
-  for (const v of vehicles) if (v.gt) setGTMode(v, mode);
+  for (const v of vehicles) if (v.cm) setCarMode(v, mode);
 }
 // ---- helicopter: same vehicle object as a car (door, seat, damage), its own flight model
 export function buildHeli(col) {
@@ -415,7 +415,8 @@ export function buildFromTraffic(type, col) {
   }
   if (type.glass) for (const g of type.glass) vBox(v, g[0], g[1], g[2], glassMat, 0, g[3], g[4]);
   if (type.box) vBox(v, TRUCK_CAB[0], TRUCK_CAB[1], TRUCK_CAB[2], v.paint, 0, TRUCK_CAB[3], TRUCK_CAB[4], true);
-  if (type.taxi) vBox(v, 0.6, 0.22, 0.3, signMat, 0, u[3] + u[1] / 2 + 0.12, u[4]).castShadow = false;
+  let sign = null;
+  if (type.taxi) { sign = vBox(v, 0.6, 0.22, 0.3, signMat, 0, u[3] + u[1] / 2 + 0.12, u[4]); sign.castShadow = false; sign.userData.keep = true; }
   if (type.name === "bus") {
     for (const side of [1, -1]) addDoor(v, side, b[2] / 2 - 0.35, 1.0, 1.9, 1.35, false);
   } else if (type.name === "van") {
@@ -438,6 +439,11 @@ export function buildFromTraffic(type, col) {
   else addLamps(v, b[3] + 0.06, b[2] / 2 + 0.02, -b[2] / 2 - 0.02, type.lampX ?? 0.62);
   addWheels(v, type.wx ?? b[0] / 2 - 0.06, type.wz ?? b[2] / 2 - 0.85, type.wr);
   if (type.name === "truck" || type.name === "bus") dressHeavy(v, type.name);
+  if (MODEL_OF[type.name]) {   // the Blender-made body (car-model.js); the code-built one stays for Settings > Car model: CLASSIC
+    dressCar(v, MODEL_OF[type.name], { paint: v.paint, glass: shapeGlassMat, trim: darkTrim, chrome: chromeMat2, cabin: cabinMat, housing: chromeMat2,
+      lamp_head: headLampMat, lamp_tail: v.tailMat, lamp_glow: lampGlowMat, rim_face: v.hubMat, tyre: tyreMat, plate: plateMat, mode: carModelMode() });
+    if (sign) liftWithRoof(v, [sign], u[4]);
+  }
   return v;
 }
 export function shapedBody(v, shp) {

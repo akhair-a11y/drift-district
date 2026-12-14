@@ -184,7 +184,7 @@ function sheet(imgs, cols, file) {   // tile equal-size images into one PNG
 // ---------- the vehicles ----------
 const ty = (n) => T.TTYPES.find((t) => t.name === n);
 const makers = {
-  gt: () => { if (process.env.CARMODEL && V.ownCar.gt) setGTMode(V.ownCar, process.env.CARMODEL); return V.ownCar; },   // CARMODEL=classic: the old code-built body
+  gt: () => V.ownCar,   // CARMODEL=classic: the old code-built body
   sedan: () => V.buildFromTraffic(ty("sedan"), 0x2f5d9c),
   taxi: () => V.buildFromTraffic(ty("taxi"), 0xf2c12e),
   suv: () => V.buildFromTraffic(ty("suv"), 0xe8e8e6),
@@ -202,6 +202,7 @@ const names = want.length ? want : Object.keys(makers);
 for (const name of names) {
   if (name === "traffic") continue;
   const v = makers[name]();
+  if (process.env.CARMODEL && v.cm) setGTMode(v, process.env.CARMODEL);   // CARMODEL=classic: the old code-built body
   v.pos.set(0, 0, 0); v.heading = 0; v.group.position.set(0, 0, 0); v.group.rotation.set(0, 0, 0);
   if (v.lights) v.lights(night);
   if (!v.isBike && !v.isHeli && v.doors && v.doors.length && !process.env.NOSEATS) {   // fit the seats as the game would once people sit in them, then furnish
@@ -235,6 +236,7 @@ for (const name of names) {
 }
 if (names.includes("traffic")) {
   // every traffic type at once, through the real instanced traffic renderer
+  T.syncTrafficModels(process.env.CARMODEL || "new");
   T.traffic.forEach((t, i) => { t.mode = "off"; });
   const only = process.env.TONLY;   // TONLY=bike: one traffic type, close up
   let x = only ? 0 : -18;

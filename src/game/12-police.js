@@ -7,6 +7,7 @@ import { TTYPES, focusPos, rr2 } from "./07-traffic.js";
 import { pdArm, pdHair, pdLeg, pdPelvis, pdTorso, peds, rejoinWalk, turnToward } from "./08-peds.js";
 import { hasLOS, law } from "./11-wanted.js";
 import { STATIONS } from "./13-police-heli-hq.js";
+import { liftWithRoof } from "./car-model.js";
 import { busted } from "./14-law-loop.js";
 import { copShoot } from "./19-melee-npc.js";
 
@@ -19,9 +20,12 @@ export function buildPolice() {
   v.kind = "police";
   v.spec = v.baseSpec = HANDLING.police;
   v.name = "Police Cruiser";
-  for (const d of v.doors) d.pivot.children[0].material = whiteDoorMat;
+  for (const d of v.doors) {
+    d.pivot.children[0].material = whiteDoorMat;
+    if (d.skin) d.skin.material = [whiteDoorMat, d.skin.material[1]];   // the Blender body's door skin (car-model.js)
+  }
   const u = type.up, y = u[3] + u[1] / 2 + 0.07;
-  vBox(v, 1.25, 0.1, 0.32, darkTrim, 0, y - 0.02, u[4]);
+  const bar = [vBox(v, 1.25, 0.1, 0.32, darkTrim, 0, y - 0.02, u[4])];
   v.lbR = new THREE.MeshBasicMaterial({ color: 0xff2030 });
   v.lbB = new THREE.MeshBasicMaterial({ color: 0x2060ff });
   for (const [mat, x] of [[v.lbR, -0.34], [v.lbB, 0.34]]) {
@@ -30,7 +34,9 @@ export function buildPolice() {
     const m = new THREE.Mesh(g, mat);
     m.position.set(x, y + 0.06, u[4]);
     v.body.add(m);
+    bar.push(m);
   }
+  liftWithRoof(v, bar, u[4]);   // on the Blender roof when that body is showing
   v.ai = { active: true, wp: null, prev: null, stuckT: 0, revT: 0, revSteer: 1, los: false, losT: 0, deployed: false, phase: Math.random() * 6 };
   return v;
 }
