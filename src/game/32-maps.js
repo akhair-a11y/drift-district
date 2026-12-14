@@ -1,4 +1,5 @@
 // minimap background, full map (M)
+import { drawActBig } from "./activity.js";
 import * as THREE from "three";
 import { buildRemap, hexCss } from "../config.js";
 import { ui } from "./ctx.js";
@@ -86,6 +87,7 @@ export function drawBigMap() {
   }
   // places
   dot(RACE.ring.x, RACE.ring.z, 7, "#ffffff", "#15151c"); label("RACE HQ", RACE.ring.x, RACE.ring.z, "#ffd34d");
+  drawActBig(dot, label);   // minigame starts (stage 22, activity-places.js)
   label("AYAN AUTOS", GARAGE.x, GARAGE.z, "#2ee6d0", 14);
   label("RESPRAY", bcen(9), bcen(7), "#ff4fd8", 14);
   label("POLICE HQ", PD.x, PD.z, "#8fb4ff", 14);

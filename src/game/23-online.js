@@ -1,4 +1,5 @@
 // rooms, websocket, peers, name tags, host hand-over, direct messages (PvP, kills)
+import { actNet } from "./activity.js";
 import * as THREE from "three";
 import { hitFeel } from "./melee-feel.js";
 import { onPong } from "./perf-hud.js";
@@ -288,7 +289,8 @@ export function sendState() {
   const bm = takeBooms(); if (bm) m.bm = bm;   // my explosions (chain-boom.js)
   const rq = rocketsOut(); if (rq) m.rq = rq;   // my rockets in the air (net-rockets.js)
   if (riding) m.rd = [riding.id, riding.seat];
-  const wr = wrState(); if (wr) m.wr = wr;   // my wrestling match, for friends watching
+  const wr = wrState(); if (wr) m.wr = wr;
+  const an = actNet(); if (an) { m.ac = an.ac; if (an.ao) m.ao = an.ao; }   // my minigame (stage 22, activity.js)   // my wrestling match, for friends watching
   if (race) {
     m.rc = [race.id, race.prog, race.finishT ? Math.round(race.finishT * 1000) : 0, race.out ? 1 : 0, Math.round(race.dist * 10) / 10];
     if (race.owner === myRaceId() && race.phase !== "post" && race.phase !== "left") {

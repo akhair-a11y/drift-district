@@ -98,6 +98,7 @@ export default function DriftDistrict() {
   const stamRef = useRef(null);
   const scopeRef = useRef(null);
   const raceHudRef = useRef(null), raceBigRef = useRef(null), raceResRef = useRef(null), mapRef = useRef(null), raceDashRef = useRef(null);
+  const actHudRef = useRef(null), actBigRef = useRef(null), actResRef = useRef(null);   // minigames (stage 22, activity.js)
   const raceCtlRef = useRef(null), raceLockRef = useRef(null), wIconRef = useRef(null);
   const [mapOn, setMapOn] = useState(false);
   const [wheel, setWheel] = useState(null);   // weapon wheel contents while TAB is held
@@ -147,7 +148,7 @@ export default function DriftDistrict() {
   // the game: every file in ./game/ is a module; each one sets itself up in order (see ARCHITECTURE.md)
   useEffect(() => {
     if (!mountRef.current) return;
-    Object.assign(ui, { mountRef, speedRef, driftRef, airRef, vignetteRef, promptRef, minimapRef, zoneRef, clockRef, perfRef, starsRef, healthRef, healthWrapRef, msgRef, bigRef, fadeRef, setMode, setFreeCamOn, setStarted, setGarageUI, garageApi, nitroRef, crossRef, hitRef, weapRef, hpRef, godRef, setStyleUI, styleApi, setGunUI, gunApi, armRef, hurtRef, nitroWrapRef, hintRef, stamRef, scopeRef, raceHudRef, raceBigRef, raceResRef, mapRef, raceDashRef, raceCtlRef, raceLockRef, wIconRef, driveRef, gearRef, revRef, hpTxtRef, armRowRef, stamRowRef, promptViewRef, gpsRef, setMapOn, setWheel, setNetInfo, wheelSel, setCfg, lookRef, menuTabRef, cfgRef, menuOpenRef, gameApi, menuCtl });
+    Object.assign(ui, { mountRef, speedRef, driftRef, airRef, vignetteRef, promptRef, minimapRef, zoneRef, clockRef, perfRef, starsRef, healthRef, healthWrapRef, msgRef, bigRef, fadeRef, setMode, setFreeCamOn, setStarted, setGarageUI, garageApi, nitroRef, crossRef, hitRef, weapRef, hpRef, godRef, setStyleUI, styleApi, setGunUI, gunApi, armRef, hurtRef, nitroWrapRef, hintRef, stamRef, scopeRef, raceHudRef, raceBigRef, raceResRef, actHudRef, actBigRef, actResRef, mapRef, raceDashRef, raceCtlRef, raceLockRef, wIconRef, driveRef, gearRef, revRef, hpTxtRef, armRowRef, stamRowRef, promptViewRef, gpsRef, setMapOn, setWheel, setNetInfo, wheelSel, setCfg, lookRef, menuTabRef, cfgRef, menuOpenRef, gameApi, menuCtl });
     let cleanup;
     for (const init of GAME_INITS) { const r = init(); if (typeof r === "function") cleanup = r; }
     return cleanup;
@@ -437,6 +438,15 @@ export default function DriftDistrict() {
         textShadow: "0 4px 30px rgba(0,0,0,0.6), 0 0 40px rgba(255,211,77,0.35)" }} />
       <div ref={raceResRef} className="keep" style={{ ...glassStyle, display: "none", position: "absolute", left: "50%", top: "56%", transform: "translateX(-50%)",
         padding: "14px 22px", fontSize: 14, minWidth: 260, zIndex: 6, pointerEvents: "none" }} />
+
+      {/* minigames (stage 22): lobby / instructions / timer card, countdown, results */}
+      <div ref={actHudRef} className="keep" style={{ ...glassStyle, display: "none", position: "absolute", top: 100, left: "50%", transform: "translateX(-50%)",
+        padding: "8px 18px", fontSize: 13, letterSpacing: 0.5, textAlign: "center", zIndex: 4, minWidth: 240, maxWidth: 460, pointerEvents: "none" }} />
+      <div ref={actBigRef} style={{ position: "absolute", left: "50%", top: "38%", transform: "translate(-50%,-50%)", fontWeight: 900, fontSize: 110,
+        letterSpacing: 4, opacity: 0, transition: "opacity .25s, transform .35s", pointerEvents: "none", zIndex: 6, whiteSpace: "nowrap",
+        textShadow: "0 4px 30px rgba(0,0,0,0.6), 0 0 40px rgba(255,211,77,0.35)" }} />
+      <div ref={actResRef} className="keep" style={{ ...glassStyle, display: "none", position: "absolute", left: "50%", top: "56%", transform: "translateX(-50%)",
+        padding: "14px 22px", fontSize: 14, minWidth: 260, zIndex: 6, pointerEvents: "none", textAlign: "center" }} />
 
       {/* full map */}
       <div style={{ position: "absolute", inset: 0, zIndex: 8, display: mapOn ? "block" : "none", background: "#121119" }}>

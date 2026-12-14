@@ -20,6 +20,7 @@ import { friendRideNear, rideVehicle, riding, seatLocal, updateRide } from "./25
 import { DB, clampDriver, driverTwist, latAccel, leanOut, leanStep, leanTarget, yawIn } from "./driveby.js";
 import { RA, twistSeated } from "./ride-aim.js";
 import { raceCam, raceHint } from "./26-race-core.js";
+import { actHint } from "./activity.js";
 import { liftPrompt, nearLift } from "./lifts.js";
 import { TO } from "./27-race-track.js";
 import { gaitAdvance, poseGait } from "./gait.js";
@@ -576,6 +577,7 @@ export function stepPeople(dt, now) {
     if (overlayT > 0 || raceCam) txt = "";
     else if (session.mode === "foot" && player.air && !player.air.chute && !player.air.noChute) txt = keyLabel(B.jump) + " — OPEN PARACHUTE";
     else if (session.mode === "foot" && player.air && player.air.chute && player.air.openT > 0.4) txt = keyLabel(B.jump) + " — CUT PARACHUTE";
+    else if (actHint()) txt = actHint();   // minigames (stage 22)
     else if (raceHint) txt = raceHint;
     else if (riding) txt = "";
     else if (session.mode === "foot" && friendRideNear()) { const fr = friendRideNear(); txt = `${kE} — TAKE ${fr.name.toUpperCase()}'S ${fr.veh && fr.veh.isHeli ? "HELICOPTER" : "CAR"} · HOLD ${kE} — RIDE ALONG`; }

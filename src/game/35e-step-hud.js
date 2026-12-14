@@ -1,4 +1,5 @@
 // per-frame HUD: speedo, crosshair, weapon icon, health, prompts, minimap, zone names
+import { drawActMini } from "./activity.js";
 import { DEFAULT_BINDS, hexCss, keyLabel, weaponIcon } from "../config.js";
 import { ui } from "./ctx.js";
 import { camera, mount, net, online } from "./00-scene.js";
@@ -97,6 +98,7 @@ export function stepHud(dt, now, drifting, view) {
         }
       }
     }
+    drawActMini(g, fpos.x, fpos.z, MS, mmZoom, (C - 9) / mmZoom);   // minigame starts (stage 22)
     g.restore();
     // you-are-here arrow
     g.fillStyle = "#ffffff";

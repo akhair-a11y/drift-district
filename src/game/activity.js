@@ -1,0 +1,459 @@
+// Stage 22.1: the shared activity manager every minigame runs on (stage 21's sumo/drag/casino/range reuse it too).
+//
+// What it gives an activity (register one with registerActivity):
+//  - a start zone and map marker from its place in activity-places.js (never hardcoded coordinates);
+//  - ENTER in the zone opens it (solo or with friends), friends join by walking or driving into the zone while it's open,
+//    ENTER again starts now, BACKSPACE leaves at any time;
+//  - one shared activity at a time: while a friend's is running, others can't open a second one;
+//  - a synced countdown with the instructions on screen, then a timer or score, win / lose, a results table,
+//    ENTER to play again, BACKSPACE (or waiting) to leave;
+//  - interfering features switched off while it runs (police and wanted level, the cheat, weapons, races) as the
+//    activity asks, and your health, weapons, cheat and vehicle saved before and put back after;
+//  - safe when someone disconnects, the host leaves, you get wasted, or anyone cancels.
+//
+// Online, compact: every member sends ac = [sid, phase, score, done(0 playing, 1 finished, 2 out), extra];
+// the host also sends ao = [sid, activity id, phase, seconds left, members, seed, params]. Times go as
+// "seconds from now", so nobody needs a shared clock (same as the street race).
+import { DEFAULT_BINDS, keyLabel } from "../config.js";
+import { ui } from "./ctx.js";
+import { net, online, scene } from "./00-scene.js";
+import { landHeightAt } from "./02-city-build.js";
+import { attachHeadlights, car, ownCar, set_car, vehicles } from "./04-vehicles.js";
+import { beginSit, chars, player, session, startEnter, updateSeq } from "./05-player.js";
+import { keys } from "./06-skids-input.js";
+import { law } from "./11-wanted.js";
+import { clearPolice, flash, overlayT } from "./14-law-loop.js";
+import { WI, curW, god, mouse, pl, set_god } from "./18-combat-core.js";
+import { selectWeapon } from "./20-weapons.js";
+import { race } from "./26-race-core.js";
+import { inMatch } from "./38-wrestling.js";
+import { allPlaces, exitSpot, inZone, place } from "./activity-places.js";
+
+export const ACT_DEFS = [];          // registered activities, in order
+export const PH = { lobby: 0, count: 1, run: 2, results: 3 };
+const PHN = ["lobby", "count", "run", "results"];
+export const ACT_CFG = { lobby: 15, soloLobby: 0.4, count: 5, results: 10, resync: 0.25 };
+
+let cur = null;                      // my activity (null when none)
+let aT = 0;                          // the manager's clock (seconds, only runs while the game runs)
+let hint = "";                       // start / join prompt over the HUD
+let inviteSeen = "";
+let lastNet = null;                  // what I last told friends (for the check)
+
+export const actNow = () => aT;
+export const actCur = () => cur;
+export const actHint = () => hint;
+export const actBusy = () => !!(cur && cur.phase !== "lobby");          // an activity is running for me
+export const actBlocks = (what) => !!(cur && cur.phase !== "lobby" && cur.def["no" + what]);   // police, cheats, weapons...
+
+export function registerActivity(def) {
+  const d = { min: 1, max: 4, solo: true, noPolice: true, noCheats: true, noWeapons: false, noRaces: true, restore: true,
+    lowWins: true, scoreLabel: "TIME", rules: [], ...def };
+  const k = ACT_DEFS.findIndex((q) => q.id === d.id);
+  if (k >= 0) ACT_DEFS[k] = d; else ACT_DEFS.push(d);
+  return d;
+}
+export const actDef = (id) => ACT_DEFS.find((d) => d.id === id) || null;
+const placeOf = (d) => place(d.place || d.id);
+const myId = () => (online() ? net.id : "me");
+const myName = () => (net.name || "YOU").toUpperCase();
+const fmtS = (s) => { s = Math.max(0, s); const m = Math.floor(s / 60), r = s - m * 60; return m + ":" + (r < 10 ? "0" : "") + r.toFixed(1); };
+export const actFmt = fmtS;
+const r2 = (x) => Math.round(x * 100) / 100;
+const K = (id) => keyLabel((ui.cfgRef.current.binds || DEFAULT_BINDS)[id]);
+const focus = () => (session.mode === "foot" ? player.pos : car.pos);
+
+// which activity's start zone you're standing (or parked) in
+export function zoneHere() {
+  const f = focus();
+  for (const d of ACT_DEFS) { const p = placeOf(d); if (p && inZone(p, f.x, f.z)) return d; }
+  return null;
+}
+// a friend's open or running activity (there can only be one): { p, ao, def }
+export function sharedActivity() {
+  if (!online()) return null;
+  for (const p of net.peers.values()) {
+    const ao = p.st && p.st.ao;
+    if (ao && ao[2] < PH.results) { const def = actDef(ao[1]); if (def) return { p, ao, def }; }
+  }
+  return null;
+}
+
+function newAct(def, sid, owner) {
+  return { def, sid, owner, phase: "lobby", members: [owner], lobbyEnd: 0, goAt: 0, startT: 0, endAt: 0, resT: 0,
+    score: 0, done: 0, finT: 0, seed: 0, params: {}, rows: [], seen: {}, names: {}, snap: null, data: {}, extra: null, msg: "", res: null };
+}
+const isOwner = () => cur && cur.owner === myId();
+
+// ---------------------------------------------------------------- keys
+// ENTER ("race") and BACKSPACE ("quit"). Returns true when the activity used the key (the street race doesn't get it).
+export function actKey(action) {
+  if (action === "quit") {
+    if (!cur) return false;
+    if (cur.phase === "lobby") { flash("LEFT " + cur.def.name, "#ffd38a", 1.6); cur = null; return true; }
+    leave("YOU LEFT " + cur.def.name);
+    return true;
+  }
+  if (action !== "race") return false;
+  if (cur) {
+    if (cur.phase === "lobby" && isOwner()) { cur.lobbyEnd = Math.min(cur.lobbyEnd, aT); return true; }
+    if (cur.phase === "results" && (isOwner() || ownerGone())) { replay(); return true; }
+    return true;   // (no street race from inside an activity)
+  }
+  const d = zoneHere();
+  if (!d) return false;
+  return open(d);
+}
+// try to open an activity (from its zone). Returns true when handled.
+export function open(d) {
+  const why = cantStart(d);
+  if (why) { flash(why, "#ff6b5c", 2.2); return true; }
+  const sh = sharedActivity();
+  if (sh) {
+    if (sh.def === d && sh.ao[2] === PH.lobby) { join(sh); return true; }
+    flash(`${sh.p.name.toUpperCase()} IS PLAYING ${sh.def.name} · ONE ACTIVITY AT A TIME`, "#ffd38a", 2.6);
+    return true;
+  }
+  cur = newAct(d, Math.random().toString(36).slice(2, 8), myId());
+  cur.seed = (Math.random() * 1e6) | 0;
+  const friends = online() && net.peers.size > 0;
+  cur.lobbyEnd = aT + (friends ? ACT_CFG.lobby : ACT_CFG.soloLobby);
+  if (friends) flash(`${d.name} OPEN · FRIENDS HAVE ${ACT_CFG.lobby} s TO JOIN AT ${placeOf(d).name}`, d.col || "#ffd34d", 2.6);
+  return true;
+}
+export function cantStart(d) {
+  if (overlayT > 0) return "NOT NOW";
+  if (law.stars > 0) return "LOSE THE COPS FIRST";
+  if (race && race.phase !== "left" && race.phase !== "post") return "FINISH THE RACE FIRST";
+  if (inMatch()) return "FINISH THE MATCH FIRST";
+  if (d.needs === "foot" && session.mode !== "foot") return "GET OUT OF THE VEHICLE TO START " + d.name;
+  if (d.needs === "car" && (session.mode !== "drive" || car.isHeli || car.wreck)) return "BRING A CAR TO START " + d.name;
+  if (d.min > 1 && (!online() || net.peers.size + 1 < d.min)) return `${d.name} NEEDS ${d.min} PLAYERS`;
+  if (d.canStart) { const w = d.canStart(); if (w) return w; }
+  return "";
+}
+function join(sh) {
+  cur = newAct(sh.def, sh.ao[0], sh.p.id);
+  cur.seed = sh.ao[5] || 0; cur.params = sh.ao[6] || {};
+  cur.names[sh.p.id] = sh.p.name.toUpperCase();
+  flash(`JOINED ${sh.p.name.toUpperCase()}'S ${sh.def.name}`, sh.def.col || "#ffd34d", 2);
+}
+function ownerGone() {
+  if (!cur || isOwner()) return false;
+  const p = net.peers.get(cur.owner);
+  return !online() || !p || !p.st || !p.st.ao || p.st.ao[0] !== cur.sid;
+}
+
+// ---------------------------------------------------------------- save / switch off / put back
+function snapshot() {
+  const inv = {};
+  for (const id in pl.inv) inv[id] = { ...pl.inv[id] };
+  const drv = session.mode === "drive";
+  return { hp: pl.hp, armor: pl.armor, inv, wi: pl.wi, god, mode: session.mode, drv,
+    pos: player.pos.clone(), h: player.heading, car: drv ? car : null, carPos: drv ? car.pos.clone() : null, carH: drv ? car.heading : 0 };
+}
+function switchOff(d) {
+  if (d.noPolice) { law.stars = 0; law.heat = 0; law.reports.length = 0; law.contact = false; }
+  if (d.noCheats && god) set_god(false);
+  if (d.noWeapons) { mouse.l = false; keys.atk = false; if (!curW().melee && WI.fists != null) selectWeapon(WI.fists); }
+}
+// get out of whatever you're in, right now, standing at x, z facing h
+export function dismountNow(x, z, h) {
+  if (session.mode !== "foot") {
+    scene.attach(player.rig.g);
+    for (const ch of chars) { ch.attached = false; ch.seat = 0; ch.lean = 0; ch.reach = 0; ch.seq = { phase: "idle", t: 0 }; }
+    session.mode = "foot";
+    for (const dr of car.doors || []) dr.target = 0;
+  }
+  player.air = null; player.down = 0; player.tumble = null; player.vel.set(0, 0, 0);
+  player.pos.set(x, landHeightAt(x, z, 0.5), z); player.heading = h || 0; player.tilt = 0;
+  player.rig.g.position.copy(player.pos); player.rig.g.rotation.set(0, player.heading, 0, "YXZ");
+}
+// sit in a vehicle at the wheel straight away (no walk to the door)
+export function seatNow(v) {
+  if (session.mode !== "foot") dismountNow(v.pos.x, v.pos.z, v.heading);
+  startEnter(v);
+  for (const ch of chars) {
+    ch.door = 0; ch.path = [[0, 0]];
+    beginSit(ch, v);
+    ch.seq.t = 0.999;
+    updateSeq(ch, 1);
+  }
+  session.mode = "drive";
+}
+function putBack(s, d) {
+  pl.hp = Math.max(1, s.hp); pl.armor = s.armor;
+  if (s.god !== god) set_god(s.god);
+  for (const id in s.inv) if (pl.inv[id]) Object.assign(pl.inv[id], s.inv[id]);
+  if (pl.inv[(curW() || {}).id] && s.wi != null) pl.wi = s.wi;
+  if (!d.restore) return;
+  const p = placeOf(d);
+  const v = s.car;
+  if (v && vehicles.includes(v) && !v.wreck) {
+    v.pos.copy(s.carPos); v.heading = s.carH; v.vel.set(0, 0, 0); v.vy = 0; v.steer = 0; v.airborne = false; v.lastGH = s.carPos.y;
+    v.group.position.copy(v.pos); v.group.rotation.set(0, v.heading, 0);
+    seatNow(v);
+    return;
+  }
+  const [x, z] = s.mode === "foot" ? [s.pos.x, s.pos.z] : exitSpot(p);
+  dismountNow(x, z, s.mode === "foot" ? s.h : p.h);
+  if (car !== ownCar && session.mode === "foot" && !vehicles.includes(car)) { set_car(ownCar); attachHeadlights(ownCar); }
+}
+
+// ---------------------------------------------------------------- the activity's view of things
+function ctxFor() {
+  const c = cur;
+  return {
+    get sid() { return c.sid; }, get seed() { return c.seed; }, get params() { return c.params; }, get data() { return c.data; },
+    get members() { return c.members; }, get slot() { return Math.max(0, c.members.indexOf(myId())); },
+    get solo() { return c.members.length === 1; }, get owner() { return c.owner === myId(); }, get me() { return myId(); },
+    get t() { return aT - c.startT; }, get left() { return c.def.duration ? c.def.duration - (aT - c.startT) : Infinity; },
+    place: placeOf(c.def),
+    finish(score) { if (c.done) return; c.done = 1; c.score = score ?? aT - c.startT; c.finT = aT; },
+    lose(msg) { if (c.done) return; c.done = 2; c.msg = msg || ""; c.finT = aT; },
+    setScore(s) { c.score = s; },
+    setExtra(e) { c.extra = e; },
+    peers() {   // the other members' latest: [{ id, name, phase, score, done, extra }]
+      const out = [];
+      for (const id of c.members) {
+        if (id === myId()) continue;
+        const p = net.peers.get(id), ac = p && p.st && p.st.ac;
+        if (ac && ac[0] === c.sid) c.seen[id] = ac;
+        const a = c.seen[id];
+        out.push({ id, name: (p && p.name.toUpperCase()) || c.names[id] || "PLAYER", gone: !p, phase: a ? a[1] : 0, score: a ? a[2] : 0, done: a ? a[3] : 0, extra: a ? a[4] : null, p });
+      }
+      return out;
+    },
+    hud(html) { c.hudX = html; },
+    big(text, col) { bigFlash(text, col); },
+  };
+}
+
+// ---------------------------------------------------------------- phases
+function begin() {
+  const d = cur.def;
+  cur.phase = "count";
+  cur.snap = snapshot();
+  if (d.noPolice) clearPolice();
+  switchOff(d);
+  cur.ctx = ctxFor();
+  cur.score = 0; cur.done = 0; cur.finT = 0; cur.msg = ""; cur.data = {}; cur.extra = null; cur.seen = {};
+  if (d.setup) d.setup(cur.ctx);
+}
+function go() {
+  cur.phase = "run"; cur.startT = aT;
+  if (cur.def.onGo) cur.def.onGo(cur.ctx);
+  bigFlash("GO!", "#9fe870");
+}
+function rowsNow() {
+  const me = myId(), rows = [{ id: me, name: myName(), me: true, score: cur.score, done: cur.done, msg: cur.msg }];
+  for (const q of cur.ctx ? cur.ctx.peers() : []) rows.push({ id: q.id, name: q.name, score: q.score, done: q.gone && !q.done ? 2 : q.done });
+  if (cur.def.aiRows) for (const r of cur.def.aiRows(cur.ctx) || []) rows.push(r);
+  const lw = cur.def.lowWins;
+  rows.sort((a, b) => ((a.done === 1 ? 0 : a.done === 2 ? 2 : 1) - (b.done === 1 ? 0 : b.done === 2 ? 2 : 1)) || (lw ? a.score - b.score : b.score - a.score));
+  return rows;
+}
+function toResults() {
+  if (cur.phase === "results") return;
+  if (!cur.done) cur.ctx.lose(cur.def.duration && cur.ctx.left <= 0 ? "TIME UP" : "");
+  cur.phase = "results"; cur.resT = aT;
+  cur.rows = rowsNow();
+  const mine = cur.rows.findIndex((r) => r.me), won = cur.def.result ? cur.def.result(cur.ctx, cur.rows) : (cur.done === 1 && mine === 0);
+  cur.res = { won, place: mine + 1 };
+  if (cur.def.onEnd) cur.def.onEnd(cur.ctx, cur.res);
+  bigFlash(won ? (cur.def.winText || "YOU WIN") : cur.done === 1 ? (cur.def.finishText || "FINISHED") : cur.msg || "OUT", won ? "#ffd34d" : cur.done === 1 ? "#9fe870" : "#ff6b5c");
+}
+// tidy up and put everything back (cancel, leave, results over)
+function wrapUp(keepPlace) {
+  if (!cur) return;
+  const d = cur.def;
+  if (cur.ctx && d.cleanup) { try { d.cleanup(cur.ctx); } catch (e) { console.error(e); } }
+  if (cur.snap) putBack(cur.snap, keepPlace ? { ...d, restore: false } : d);
+  cur = null;
+  hud(""); res(""); bigFlash("");
+}
+export function leave(msg) {
+  if (!cur) return;
+  if (cur.phase === "run" && !cur.done) cur.done = 2;
+  if (msg) flash(msg, "#ffd38a", 1.8);
+  wrapUp(false);
+}
+export function cancel(msg) { if (!cur) return; flash(msg || (cur.def.name + " CANCELLED"), "#ff6b5c", 2.2); wrapUp(false); }
+function replay() {
+  const d = cur.def, solo = cur.members.length === 1;
+  wrapUp(false);
+  if (zoneHere() === d || solo) open(d);
+}
+
+// ---------------------------------------------------------------- per frame
+export function stepActivity(dt) {
+  aT += dt;
+  hint = "";
+  const me = myId();
+  const sh = cur ? null : sharedActivity();
+  if (!cur) {
+    const zd = zoneHere();
+    if (sh && sh.ao[2] === PH.lobby && inviteSeen !== sh.ao[0]) {
+      inviteSeen = sh.ao[0];
+      flash(`${sh.p.name.toUpperCase()} OPENED ${sh.def.name} · GO TO ${placeOf(sh.def).name} TO JOIN`, sh.def.col || "#ffd34d", 4);
+    }
+    if (sh && sh.ao[2] === PH.lobby && zd === sh.def && !cantStart(sh.def)) join(sh);   // walk or drive in to join
+    else if (zd) hint = sh ? `${sh.def.name} RUNNING · ONE ACTIVITY AT A TIME` : `${K("race")} — START ${zd.name}${zd.min > 1 ? ` (${zd.min}+ PLAYERS)` : online() && net.peers.size ? " · FRIENDS CAN JOIN" : ""}`;
+    hud(sh && sh.ao[2] === PH.lobby ? `<b style="color:${sh.def.col || "#ffd34d"}">${sh.def.name} OPEN</b> · ${esc(sh.p.name)} · joins close in ${Math.max(0, Math.ceil(sh.ao[3]))}s · ${placeOf(sh.def).name}` : "");
+    if (!cur) return;
+  }
+  const d = cur.def, owner = isOwner();
+  // wasted or busted while playing: out, and the respawn takes over (no teleport back)
+  if ((cur.phase === "count" || cur.phase === "run") && overlayT > 0) { cur.done = 2; flash("OUT OF " + d.name, "#ff6b5c", 2); wrapUp(true); return; }
+  if (online() === false && cur.owner !== "me" && cur.phase !== "results") {   // I lost the connection
+    if (cur.phase === "run" && d.solo) { cur.owner = "me"; cur.members = ["me"]; flash("CONNECTION LOST · CARRYING ON SOLO", "#ffd38a", 2.4); }
+    else { cancel("CONNECTION LOST · " + d.name + " ENDED"); return; }
+  }
+  if (cur.phase === "count" || cur.phase === "run") switchOff(d);
+  if (cur.phase === "lobby") {
+    if (owner) {
+      cur.members = [me];
+      for (const p of net.peers.values()) { const ac = p.st && p.st.ac; if (ac && ac[0] === cur.sid && ac[3] !== 2) { cur.members.push(p.id); cur.names[p.id] = p.name.toUpperCase(); } }
+      if (cur.members.length > d.max) cur.members.length = d.max;
+      if (zoneHere() !== d) { cancel(d.name + " CANCELLED · YOU LEFT THE START"); return; }
+      const left = Math.max(0, cur.lobbyEnd - aT);
+      hint = `${K("race")} — START NOW · ${K("quit")} — CANCEL`;
+      hud(card(d, `${cur.members.length} player${cur.members.length > 1 ? "s" : ""} · starts in ${Math.ceil(left)}s`));
+      if (aT >= cur.lobbyEnd) {
+        if (cur.members.length < d.min) { cancel(`${d.name} NEEDS ${d.min} PLAYERS`); return; }
+        begin(); cur.goAt = aT + ACT_CFG.count;
+      }
+    } else {
+      const p = net.peers.get(cur.owner), ao = p && p.st && p.st.ao;
+      if (!ao || ao[0] !== cur.sid) { cancel(d.name + " CANCELLED"); return; }
+      if (zoneHere() !== d && ao[2] === PH.lobby) { flash("LEFT THE " + d.name + " LOBBY", "#ffd38a", 1.6); cur = null; hud(""); return; }
+      cur.members = ao[4] || cur.members; cur.seed = ao[5] || cur.seed; cur.params = ao[6] || cur.params;
+      hint = `${K("quit")} — LEAVE`;
+      hud(card(d, `${cur.members.length} player${cur.members.length > 1 ? "s" : ""} · ${esc(p.name)} starts it${ao[2] === PH.lobby ? ` · ${Math.ceil(Math.max(0, ao[3]))}s` : ""}`));
+      if (ao[2] >= PH.count) {
+        if (!(ao[4] || []).includes(me)) { flash(d.name + " FULL", "#ff6b5c", 2); cur = null; hud(""); return; }
+        begin(); cur.goAt = aT + (ao[2] === PH.count ? ao[3] : 0);
+      }
+    }
+    return;
+  }
+  if (!owner && cur.phase !== "results") {   // follow the host's clock and phase
+    const p = net.peers.get(cur.owner), ao = p && p.st && p.st.ao;
+    if (ao && ao[0] === cur.sid) {
+      if (cur.phase === "count" && ao[2] === PH.count && Math.abs(aT + ao[3] - cur.goAt) > ACT_CFG.resync) cur.goAt = aT + ao[3];
+      if (cur.phase === "count" && ao[2] >= PH.run) cur.goAt = aT;
+      if (ao[2] === PH.results && cur.phase === "run") toResults();
+    } else if (cur.phase === "count") { cancel(d.name + " CANCELLED · HOST LEFT"); return; }
+  }
+  if (cur.phase === "count") {
+    const left = cur.goAt - aT;
+    hud(card(d, (d.rules || []).map((r) => esc(r)).join("<br>"), true));
+    if (left > 0 && left <= 3) bigFlash(String(Math.ceil(left)), "#ffd34d");
+    else if (left > 3) bigFlash("");
+    if (d.stepCount) d.stepCount(dt, cur.ctx, left);
+    if (left <= 0) go();
+    return;
+  }
+  if (cur.phase === "run") {
+    if (aT - cur.startT > 0.8) bigFlash("");
+    cur.hudX = "";
+    if (!cur.done && d.step) d.step(dt, cur.ctx);
+    if (cur.phase !== "run") return;
+    const tl = d.duration ? d.duration - (aT - cur.startT) : Infinity;
+    if (tl <= 0 && !cur.done) cur.ctx.lose("TIME UP");
+    const sc = cur.done === 1 && d.scoreLabel === "TIME" ? fmtS(cur.score) : d.scoreLabel === "TIME" ? fmtS(aT - cur.startT) : String(Math.round(cur.score));
+    hint = cur.done ? `${K("quit")} — LEAVE` : `${K("quit")} — QUIT`;
+    hud(`<b style="color:${d.col || "#ffd34d"}">${d.name}</b> · ${d.scoreLabel === "TIME" ? "" : d.scoreLabel + " "}${sc}${d.duration ? ` · ${fmtS(Math.max(0, tl))} left` : ""}${cur.done ? ` · <b>${cur.done === 1 ? "FINISHED" : esc(cur.msg || "OUT")}</b> · waiting for the others` : ""}${cur.hudX ? "<br>" + cur.hudX : ""}`);
+    // the end: everyone done, the time limit, or the host says so
+    const others = cur.ctx.peers(), allDone = cur.done && others.every((q) => q.done || q.gone);
+    if ((owner || ownerGone()) && (allDone || tl <= -1)) toResults();
+    else if (cur.members.length === 1 && cur.done) toResults();
+    return;
+  }
+  if (cur.phase === "results") {
+    const left = ACT_CFG.results - (aT - cur.resT);
+    hud("");
+    res(resultsHtml(d, left, owner || ownerGone() || cur.members.length === 1));
+    hint = (owner || ownerGone() || cur.members.length === 1) ? `${K("race")} — PLAY AGAIN · ${K("quit")} — LEAVE` : `${K("quit")} — LEAVE`;
+    if (aT - cur.resT > 0.9) bigFlash("");
+    if (left <= 0) wrapUp(false);
+  }
+}
+
+// ---------------------------------------------------------------- online
+// added to my state message (23-online sendState); compact
+export function actNet() {
+  if (!cur) { lastNet = null; return null; }
+  const o = { ac: [cur.sid, PH[cur.phase], r2(cur.score), cur.done, cur.extra ?? 0] };
+  if (isOwner()) {
+    const tl = cur.phase === "lobby" ? cur.lobbyEnd - aT : cur.phase === "count" ? cur.goAt - aT : cur.phase === "run" && cur.def.duration ? cur.def.duration - (aT - cur.startT) : 0;
+    o.ao = [cur.sid, cur.def.id, PH[cur.phase], r2(tl), cur.members.slice(), cur.seed, cur.params];
+  }
+  lastNet = o;
+  return o;
+}
+export const actLastNet = () => lastNet;
+
+// ---------------------------------------------------------------- map markers
+// minimap (inside its rotated, scaled transform): a ring dot at each start, pinned to the rim while one is open
+export function drawActMini(g, fx, fz, MS, zoom, R) {
+  if (cur && cur.phase !== "lobby") return;
+  const sh = cur ? null : sharedActivity();
+  for (const d of ACT_DEFS) {
+    const p = placeOf(d);
+    if (!p) continue;
+    let dx = (fx - p.x) * MS, dy = (fz - p.z) * MS;
+    const L = Math.hypot(dx, dy), pin = (sh && sh.def === d) || (cur && cur.def === d);
+    if (L > R && !pin) continue;
+    if (L > R) { dx *= R / L; dy *= R / L; }
+    g.fillStyle = d.col || "#ffd34d"; g.strokeStyle = "#15151c"; g.lineWidth = 1.5 / zoom;
+    g.beginPath(); g.arc(dx, dy, 4.6 / zoom, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = "#15151c"; g.beginPath(); g.arc(dx, dy, 1.6 / zoom, 0, Math.PI * 2); g.fill();
+  }
+}
+// full map: label every activity start
+export function drawActBig(dot, label) {
+  for (const d of ACT_DEFS) { const p = placeOf(d); if (!p) continue; dot(p.x, p.z, 6, d.col || "#ffd34d", "#15151c"); label(d.name, p.x, p.z, d.col || "#ffd34d", -14); }
+}
+// GPS list entries
+export function actGpsPlaces() {
+  return ACT_DEFS.filter((d) => placeOf(d)).map((d) => ({ id: "act:" + d.id, name: d.name, group: "Activities", at: () => { const p = placeOf(d); return [p.x, p.z]; } }));
+}
+export { allPlaces };
+
+// ---------------------------------------------------------------- HUD (direct DOM)
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+function card(d, body, big) {
+  return `<div style="font-weight:900;letter-spacing:2px;color:${d.col || "#ffd34d"};font-size:${big ? 16 : 13}px">${esc(d.name)}</div>` +
+    (d.blurb && big ? `<div style="opacity:.8;margin:2px 0 4px">${esc(d.blurb)}</div>` : "") + `<div>${body}</div>`;
+}
+function resultsHtml(d, left, canAgain) {
+  const rows = cur.rows.map((r, k) => `<tr style="${r.me ? "color:#ffd34d;font-weight:700" : ""}"><td>${k + 1}.</td><td style="padding:0 10px">${esc(r.name)}</td><td style="text-align:right">${
+    r.done === 1 ? (d.scoreLabel === "TIME" ? fmtS(r.score) : Math.round(r.score) + (d.scoreUnit ? " " + d.scoreUnit : "")) : r.done === 2 ? esc(r.msg || "OUT") : "—"}</td></tr>`).join("");
+  return `<div style="font-weight:900;letter-spacing:2px;color:${d.col || "#ffd34d"}">${esc(d.name)} · RESULTS</div><table style="margin:6px auto">${rows}</table>` +
+    `<div style="opacity:.75;font-size:12px">${canAgain ? "ENTER play again · " : ""}BACKSPACE leave · back in ${Math.ceil(Math.max(0, left))}s</div>`;
+}
+function hud(html) {
+  const el = ui.actHudRef && ui.actHudRef.current;
+  if (!el) return;
+  if (html) { if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; } el.style.display = "block"; }
+  else if (el.style.display !== "none") { el.style.display = "none"; el.dataset.h = ""; }
+}
+function res(html) {
+  const el = ui.actResRef && ui.actResRef.current;
+  if (!el) return;
+  if (html) { if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; } el.style.display = "block"; }
+  else if (el.style.display !== "none") { el.style.display = "none"; el.dataset.h = ""; }
+}
+function bigFlash(text, col) {
+  const el = ui.actBigRef && ui.actBigRef.current;
+  if (!el) return;
+  if (!text) { if (el.style.opacity !== "0") el.style.opacity = "0"; return; }
+  if (el.textContent !== text) { el.textContent = text; el.style.transform = "translate(-50%,-50%) scale(1.25)"; }
+  else el.style.transform = "translate(-50%,-50%) scale(1)";
+  el.style.color = col || "#ffd34d"; el.style.opacity = "1";
+}
+
+// a fresh game (new session) starts with no activity
+export function resetActivity() { if (cur) wrapUp(false); cur = null; hint = ""; inviteSeen = ""; }
+export const actPhaseName = (i) => PHN[i];

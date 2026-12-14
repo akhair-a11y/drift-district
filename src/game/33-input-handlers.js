@@ -19,6 +19,7 @@ import { toggleGraphics } from "./21-graphics.js";
 import { netEvent } from "./23-online.js";
 import { eRelease, endRide, ePress, friendRideNear, riding } from "./25-passengers.js";
 import { raceKey, raceResetCar } from "./28-race-flow.js";
+import { actKey } from "./activity.js";
 import { nearLift, useLift } from "./lifts.js";
 import { lastShiftT, mapOpen, remapEv, set_lastShiftT, toggleMap } from "./32-maps.js";
 import { toggleStance } from "./stance.js";
@@ -107,8 +108,8 @@ export function init() {
       case "KeyY": if (!e.repeat) { if (isGuest()) netEvent("rain", { v: !rainOn }); else set_rainOn(!rainOn); } break;
       case "KeyG": if (!e.repeat) toggleGraphics(); break;
       case "KeyR": if (!e.repeat) { if (session.mode === "drive" && car.racing) raceResetCar(); else reloadGun(); } break;
-      case "Enter": if (!e.repeat) raceKey("race"); break;
-      case "Backspace": if (!e.repeat) raceKey("quit"); e.preventDefault(); break;
+      case "Enter": if (!e.repeat && !actKey("race")) raceKey("race"); break;
+      case "Backspace": if (!e.repeat && !actKey("quit")) raceKey("quit"); e.preventDefault(); break;
       case "KeyM": if (!e.repeat) toggleMap(); break;
       default: return;
     }

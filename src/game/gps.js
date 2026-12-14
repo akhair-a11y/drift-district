@@ -13,6 +13,7 @@ import { mapView } from "./32-maps.js";
 import { ARENA_BLOCK } from "./38-wrestling.js";
 import { LANDMARKS } from "./city-districts.js";
 import { LIFTS } from "./lifts.js";
+import { actGpsPlaces } from "./activity.js";
 import { WP, WP_COL, clearWaypoint, setWaypoint } from "./waypoint.js";
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -39,6 +40,7 @@ export function gpsPlaces() {
     const nm = l.name === "garage" ? "PARKING GARAGE" : (l.name || "rooftop").toUpperCase() + " ROOF";
     out.push({ id: "lift" + k, name: nm, group: "Rooftops", at: () => [l.x, l.z] });
   });
+  out.push(...actGpsPlaces());   // minigames (stage 22)
   for (const key in LANDMARKS) {
     const lm = LANDMARKS[key];
     if (!lm.label) continue;

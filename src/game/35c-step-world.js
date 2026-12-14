@@ -20,9 +20,11 @@ import { raceUpdate } from "./28-race-flow.js";
 import { netTick } from "./31-online-sync.js";
 
 import { inMatch } from "./38-wrestling.js";
+import { stepActivity } from "./activity.js";
 
 export function stepWorld(dt, now) {
   /* --- world simulation: traffic, pedestrians, police, signals --- */
+  stepActivity(dt);                    // minigames (stage 22): before the law and combat so it can switch them off
   updateTraffic(dt, now);
   updatePeds(dt, now);
   updateLaw(dt);
