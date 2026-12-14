@@ -1,4 +1,4 @@
-# P5 handoff: E controls, seat counts, passengers aim all round
+# P5 handoff: E controls, seat counts, passengers aim out of their own window
 
 Owner: the vehicle thread (stages 12 and 13). Abdallah's ask (Dec 14, 00:03): "e hold will enter as passenger and just
 e will remove passenger if there is any and take the car, for online too with other players, for passenger, should be
@@ -49,3 +49,23 @@ Build on `ride-aim.js` (the passenger turn) and handed.js (`isOneHanded`, `bestO
 - Prompts (35b-step-people.js) show the enter key for vehicles and the use key (`kU`) for shops and lifts.
 - check:seats part 6 presses the real keys: E by a car does nothing, F gets in and out, X is attack, old saves move.
 
+
+## Dec 14: passengers aim only out of their own window (Abdallah: "In the car, the passenger player still can rotate 360 to aim. Fix that bug.")
+This replaces "aim all the way round" above.
+- **The arc** (ride-aim.js `PASS`, `clampRideYaw`, `clampRidePitch`, `clampRidePoint`): from 8° (`arcIn` 0.14) to
+  172° (`arcOut` 3.0) off the car's nose, on the seat's own side only; never across the car, through the driver or
+  straight back. Pitch -29° to +24°. The side comes from the seat (`rideSide(v, seat)` in 25-passengers.js: the sign of
+  `seatLocal().x`, +1 left, -1 right), so front, back and helicopter seats all work the same. A bike's pillion
+  (side 0) has no window: either side from 34° (`bikeIn`) to 160° (`bikeOut`), not forward through the rider.
+  Aiming further round holds you at the nearest edge (behind or across behind: the back edge; ahead or across: the
+  front edge).
+- **Where it's applied**: `updateRide` clamps the aim point (`clampRideAt`), so the body turn (`rideAimStep`), the
+  gun hand, the lean out of the window (35b `stepDriveAim`) and the aim sent to friends (`m.ay` / `m.ap`) all follow;
+  `playerFire` (19) clamps the shot itself; the camera (35d) eases into the arc while you aim (looking round without
+  aiming stays free); 31-online-sync.js clamps a riding friend's `ay` / `ap` by their seat, so an older game's 360
+  aim is drawn on their side too. `TWIST` (the body turn in the seat) is now 2.0 rad (about 115°), was 2.5.
+- **Check**: check:seats part 5c: the arc for every direction and both sides plus the pillion, pitch limits, riding
+  in the front right and back left seats: aiming across swings the camera back, a cursor on a spot through the
+  windscreen and the driver is pulled to your side, the body never turns across, the shot leaves on your side,
+  straight back is held at the back edge, the aim sent online is clamped, a friend sending an aim across is drawn on
+  their own side. Part 5 now aims behind on the seat's own side.

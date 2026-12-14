@@ -17,7 +17,7 @@ import { overlayT } from "./14-law-loop.js";
 import { knockPlayer } from "./16-onfoot-falls.js";
 import { WEAPONS, WI, _aimPt, _d, _o, addTracer, aimPoint, applyHit, buildWeapon, bulletHole, canTarget, curW, ejectCasing, findAuto, godOn, gunGroup, gunModels, hw, lastBrawlAtk, mouse, muzzleFlash, pl, playerHurt, provoke, rayHit, set_hitStop, set_lastBrawlAtk, shotsHeard } from "./18-combat-core.js";
 import { netDirect } from "./23-online.js";
-import { riding } from "./25-passengers.js";
+import { clampRideAt, riding } from "./25-passengers.js";
 import { sfxDryFire, sfxImpact, sfxPunch } from "./37-audio.js";
 import { STANCE, stanceAimY, stanceDrop } from "./stance.js";
 import { AIR, ONE_HAND, airHop, skydive } from "./handed.js";
@@ -234,6 +234,7 @@ export function playerFire() {
   inv.mag--;
   const onFoot = session.mode === "foot";
   aimPoint(_aimPt);
+  if (riding) clampRideAt(_aimPt);   // a passenger shoots only out of their own window (ride-aim.js)
   const oneHand = onFoot && skydive(player.air);   // stage 14.6 / 14.8: skydiving, the gun in one hand
   const hop = onFoot && airHop(player.air);   // stage 14.8: a jump or a drop: both hands, a little wilder
   if (oneHand && !player.air.chute) {

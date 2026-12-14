@@ -88,7 +88,7 @@ function drawDriver(p, s, dt) {
 import { setPack } from "./chute-pack.js";
 import { buildTank, stepTank } from "./tank.js";
 import { canopyTurn, clampArc } from "./handed.js";
-import { twistFor, twistSeated } from "./ride-aim.js";
+import { clampRidePitch, clampRideYaw, twistFor, twistSeated } from "./ride-aim.js";
 
 // state owned by this file
 export let _shA, _shB, _peerA, _seen;
@@ -459,18 +459,21 @@ export function netTick(dt, now) {
           bendKnees(r, 0, 0, true);
           const lg = _seatW.leg ?? 1.5; r.legL.rotation.x = -lg + rec; r.legR.rotation.x = -lg + rec; r.hips.position.y = 0.42; r.hips.rotation.x = -rec;
           r.armL.rotation.x = -0.5 + rec; r.armR.rotation.x = -0.5 + rec; r.headG.rotation.x = rec * 0.7;
-          // P5: a passenger aiming turns in the seat toward it and points the gun (all the way round)
+          // P5: a passenger aiming turns in the seat toward it and points the gun, out of their own side only (Dec 14:
+          // never 360; an old client's aim is pulled into the arc here too)
           r.hips.rotation.y = 0; r.headG.rotation.y = 0; r.legL.rotation.y = r.legL.rotation.z = 0; r.legR.rotation.y = r.legR.rotation.z = 0;
           const wq = WEAPONS[s.w] || WEAPONS[0];
-          if (s.a && s.ay != null && p.gun.children[0] && !wq.melee) {
-            twistSeated(r, twistFor(s.ay), s.ay, 1);
-            const h = p.h + s.ay, cp = Math.cos(s.ap || 0);
-            _pAim.set(p.x + Math.sin(h) * 30 * cp, p.y + 1.0 + Math.sin(s.ap || 0) * 30, p.z + Math.cos(h) * 30 * cp);
+          seatLocal(hv, s.rd[1], _rsL);
+          const rSide = hv.isBike ? 0 : Math.sign(_rsL.x) || 1;
+          const ay = s.ay != null ? clampRideYaw(s.ay, rSide) : null, ap = clampRidePitch(s.ap || 0);
+          if (s.a && ay != null && p.gun.children[0] && !wq.melee) {
+            twistSeated(r, twistFor(ay), ay, 1);
+            const h = p.h + ay, cp = Math.cos(ap);
+            _pAim.set(p.x + Math.sin(h) * 30 * cp, p.y + 1.0 + Math.sin(ap) * 30, p.z + Math.cos(h) * 30 * cp);
           }
           // P4: and leans out of their window to shoot out of their own side
-          seatLocal(hv, s.rd[1], _rsL);
-          const rAim = !!s.a && s.ay != null && !wq.melee;
-          peerLean(p, rAim, s.ay || 0, Math.sign(_rsL.x) || 1, false, hv, dt);
+          const rAim = !!s.a && ay != null && !wq.melee;
+          peerLean(p, rAim, ay || 0, rSide || 1, false, hv, dt);
           leanOut(r, p.db.l, false); p.leaned = true;
           if (s.a && s.ay != null && p.gun.children[0] && !wq.melee) aimGunHand(r, p.gun, wq, _pAim, 0, 1);   // (the arm again, after the lean)
         }

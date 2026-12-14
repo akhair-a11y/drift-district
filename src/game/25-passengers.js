@@ -13,7 +13,7 @@ import { flash } from "./14-law-loop.js";
 import { heliToPad, jumpOut } from "./16-onfoot-falls.js";
 import { buildRemoteVehicle } from "./31-online-sync.js";
 import { aimPoint, curW, pl } from "./18-combat-core.js";
-import { rideAimStep } from "./ride-aim.js";
+import { clampRidePoint, rideAimStep } from "./ride-aim.js";
 import { netDirect } from "./23-online.js";
 
 import { doorSeat, seatFit } from "./seat-fit.js";
@@ -120,9 +120,9 @@ export function updateRide(dt) {
   seatWorld(v, riding.seat, player.pos);
   player.seatRec = _seat.rec || 0; player.seatLeg = _seat.leg ?? 1.5;
   player.heading = v.heading; player.vel.copy(v.vel); player.animSpeed = 0; player.seat = 1;
-  // P5: aiming, you turn in the seat toward the aim, all the way round (ride-aim.js)
+  // P5: aiming, you turn in the seat toward the aim, out of your own side (ride-aim.js)
   const aiming = pl.aimT > 0 && !curW().melee;
-  if (aiming) { aimPoint(_aimR); (pl.aimAt ||= new THREE.Vector3()).copy(_aimR); }
+  if (aiming) { aimPoint(_aimR); clampRideAt(_aimR); (pl.aimAt ||= new THREE.Vector3()).copy(_aimR); }   // only out of your own window
   const ra = rideAimStep(player.pos, v.heading, aiming ? _aimR : null, dt);
   pl.aimYaw = ra.yaw; pl.aimPitch = ra.pitch;
 }
@@ -226,4 +226,17 @@ export function init() {
   pendingSeats = [];
 }
 // P4: the vehicle you're riding in (null when you aren't)
+// which side of the vehicle my seat is on: +1 left (local +x), -1 right, 0 a bike's pillion (ride-aim.js)
+export function rideSide(v, seat) {
+  if (!v || v.isBike) return 0;
+  seatLocal(v, seat, _sideV);
+  return Math.sign(_sideV.x) || 1;
+}
+const _sideV = new THREE.Vector3();
+// riding: pull an aim point into my seat's arc (the shot, the body turn and what friends see all use it)
+export function clampRideAt(pt) {
+  const v = rideVehicle();
+  if (!riding || !v) return false;
+  return clampRidePoint(pt, player.pos, v.heading, rideSide(v, riding.seat));
+}
 export const rideVehicle = () => (riding ? (net.peers.get(riding.id) || {}).veh || null : null);

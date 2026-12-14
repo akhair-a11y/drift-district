@@ -173,9 +173,9 @@ step(10);
     step(20, () => frState());
     if (Math.abs(off1) < 0.6) fail(`A turned a passenger's camera only ${deg(off1).toFixed(0)}° in half a second`);
     if (Math.abs(C.carCamOff) < Math.abs(off1) * 0.8) fail("a passenger's camera snapped back behind the car");
-    // aim behind the car (and a bit to the right) with the cursor, the camera turned round
+    // aim behind the car (and a bit to the left, the seat's own side) with the cursor, the camera turned round
     cp.inv.pistol.owned = true; cp.inv.pistol.mag = 12; cp.wi = WI.pistol;
-    const at = new THREE.Vector3(FCAR.x - 6, 0.6, FCAR.z - 25), ndc = new THREE.Vector3(), cam = m["00"].camera;
+    const at = new THREE.Vector3(FCAR.x + 6, 0.6, FCAR.z - 25), ndc = new THREE.Vector3(), cam = m["00"].camera;
     C.set_carCamOff(Math.PI); step(50, () => frState());   // let the camera swing round first
     const cursor = () => { ndc.copy(at).project(cam); if (ndc.z > 1) return; mouse.in = true; mouse.x = (ndc.x * 0.5 + 0.5) * 1280; mouse.y = (-ndc.y * 0.5 + 0.5) * 720; mouse.r = true; };
     step(40, () => { frState(); cursor(); });
@@ -230,6 +230,90 @@ step(10);
   console.log(`friend riding, aiming 160°: body turned ${deg(by).toFixed(0)}°`);
   if (Math.abs(by) < 1.4) fail(`a friend riding along and aiming behind is drawn turned only ${deg(by).toFixed(0)}°`);
   ON.removePeer("jo");
+}
+
+/* ---- 5c. Dec 14 (Abdallah: "the passenger player still can rotate 360 to aim"): out of your own window only ---- */
+{
+  const FIRE = await import("../src/game/19-melee-npc.js");
+  // the arc itself: every direction lands on the seat's own side, between the front and back edges; inside it, unchanged
+  let arcBad = 0;
+  for (const side of [1, -1, 0]) for (let a = -180; a <= 180; a += 5) {
+    const y = a / 57.2958, c = RA.clampRideYaw(y, side);
+    if (side) {
+      const own = c * side;
+      if (own < RA.PASS.arcIn - 1e-6 || own > RA.PASS.arcOut + 1e-6) arcBad++;
+      if (y * side >= RA.PASS.arcIn && y * side <= RA.PASS.arcOut && Math.abs(c - y) > 1e-6) arcBad++;
+    } else if (Math.abs(c) < RA.PASS.bikeIn - 1e-6 || Math.abs(c) > RA.PASS.bikeOut + 1e-6) arcBad++;
+  }
+  if (arcBad) fail(`passenger aim arc: ${arcBad} directions land outside the seat's own side`);
+  for (const p of [-1.2, -0.3, 0, 0.3, 1.2]) { const c = RA.clampRidePitch(p); if (c < RA.PASS.pitchDown - 1e-6 || c > RA.PASS.pitchUp + 1e-6) fail(`passenger pitch ${p} not limited`); }
+  // riding for real in the front passenger seat (seat 0, the right) and the left back seat (seat 1)
+  cp.inv.pistol.owned = true; cp.inv.pistol.mag = 12; cp.wi = WI.pistol;
+  const cam = m["00"].camera, ndc = new THREE.Vector3();
+  for (const seat of [0, 1]) {
+    footAt(FCAR.x + 2.2, FCAR.z); friendDriving();
+    PS.startRide(fr, seat);
+    if (!PS.riding) { fail(`couldn't ride in seat ${seat}`); continue; }
+    const side = PS.rideSide(fr.veh, seat);
+    if (side !== (seat === 0 ? -1 : 1)) fail(`seat ${seat} is on side ${side}`);
+    const ownSide = (yaw) => yaw * side >= RA.PASS.arcIn - 0.02 && yaw * side <= RA.PASS.arcOut + 0.02;
+    cp.inv.pistol.mag = 12; cp.wi = WI.pistol; cp.reloadT = 0;
+    // a. look across the car (to the far side) and aim: the view swings back to your own side
+    C.set_carCamOff(-side * Math.PI / 2); mouse.in = false; mouse.r = true;
+    step(40, () => frState());
+    const camOff = RA.wrapA(C.carCamOff);
+    if (!ownSide(camOff)) fail(`seat ${seat}: aiming, the camera still looks across the car (${deg(camOff).toFixed(0)}°)`);
+    // b. the cursor on a spot ahead and across (through the windscreen and the driver): the aim is pulled to your side
+    C.set_carCamOff(0); step(2, () => frState());
+    const across = new THREE.Vector3(FCAR.x - side * 8, 0.8, FCAR.z + 14);
+    let yawAim = 0, twMax = 0, wrong = 0;
+    step(40, (i) => {
+      frState();
+      ndc.copy(across).project(cam);
+      if (ndc.z < 1) { mouse.in = true; mouse.x = (ndc.x * 0.5 + 0.5) * 1280; mouse.y = (-ndc.y * 0.5 + 0.5) * 720; }
+      mouse.r = true;
+      if (cp.aimAt) { yawAim = RA.wrapA(Math.atan2(cp.aimAt.x - pl.pos.x, cp.aimAt.z - pl.pos.z) - fr.veh.heading); if (i > 10 && !ownSide(yawAim)) wrong++; }
+      twMax = Math.max(twMax, Math.abs(RA.RA.twist));
+      if (RA.RA.twist * side < -0.05) wrong++;
+    });
+    if (!cp.aimAt) fail(`seat ${seat}: no aim point`);
+    else if (wrong) fail(`seat ${seat}: aiming across the car, the aim or the body turned to the far side (${deg(yawAim).toFixed(0)}°)`);
+    if (twMax > RA.TWIST + 1e-3) fail(`seat ${seat}: the body turned ${deg(twMax).toFixed(0)}° in the seat`);
+    // c. the shot goes where the clamped aim says, never across
+    cp.inv.pistol.mag = 12; cp.reloadT = 0;
+    FIRE.playerFire();
+    const shotYaw = RA.wrapA(pl.heading - fr.veh.heading);
+    if (!ownSide(shotYaw)) fail(`seat ${seat}: the shot went across the car (${deg(shotYaw).toFixed(0)}°)`);
+    // d. straight back over your shoulder: held at the back edge, still your side
+    const back = new THREE.Vector3(FCAR.x, 0.8, FCAR.z - 30);
+    const pt = back.clone(); PS.clampRideAt(pt);
+    const by = RA.wrapA(Math.atan2(pt.x - pl.pos.x, pt.z - pl.pos.z) - fr.veh.heading);
+    if (!ownSide(by)) fail(`seat ${seat}: straight back isn't held at your own side's back edge (${deg(by).toFixed(0)}°)`);
+    // e. my aim sent to friends is the clamped one
+    sent.length = 0; ON.sendState();
+    const st = sent.find((o) => o.t === "s");
+    if (!st || st.ay == null || !ownSide(st.ay)) fail(`seat ${seat}: the aim sent to friends isn't on my side (${st && st.ay})`);
+    console.log(`seat ${seat} (${side > 0 ? "left" : "right"}): camera ${deg(camOff).toFixed(0)}°, aim at a spot across ${deg(yawAim).toFixed(0)}°, shot ${deg(shotYaw).toFixed(0)}°, body turn up to ${deg(twMax).toFixed(0)}°`);
+    mouse.r = false; mouse.in = false;
+    step(30, () => frState());
+    PS.endRide(true);
+  }
+  // f. a friend riding on the left (seat 1) whose (old) game sends an aim across to the right: drawn turned to the left
+  footAt(SP.x, SP.z - 20); friendDriving();
+  ON.addPeer("jo", "Jo");
+  const jo = NET.peers.get("jo");
+  for (let i = 0; i < 30; i++) {
+    frState();
+    if (i % 5 === 0) ON.peerState({ t: "s", f: "jo", m: "f", p: [FCAR.x, G0, FCAR.z], h: 0, sp: 0, w: WI.pistol, a: 1, ay: -2.0, ap: 0, rd: ["fr", 1] });
+    step(1);
+  }
+  jo.rig.g.updateWorldMatrix(true, true);
+  const jf = new THREE.Vector3(0, 0, 1).transformDirection(jo.rig.hips.matrixWorld); jf.y = 0; jf.normalize();
+  const jy = RA.wrapA(Math.atan2(jf.x, jf.z) - fr.veh.heading);
+  console.log(`friend on the left aiming across to the right: drawn turned ${deg(jy).toFixed(0)}°`);
+  if (jy < -0.05) fail(`a friend on the left seat is drawn turned across the car (${deg(jy).toFixed(0)}°)`);
+  ON.removePeer("jo");
+  if (!bad) ok("passengers aim only out of their own window: camera, aim, body, shot, what friends see");
 }
 
 /* ---- 6. keys: F gets in and out, E is "use", X kicks ---- */

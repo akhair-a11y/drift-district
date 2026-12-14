@@ -152,6 +152,13 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+### Dec 14, 2026 (passengers aim out of their own window only)
+- A passenger could turn and aim a full 360° in the seat. Now the aim, the shot, the body turn, the camera while
+  aiming and what friends see are held to the seat's own side (8° to 172° off the nose, small up/down limits; a
+  bike's pillion either side but not through the rider). ride-aim.js `PASS` / `clampRideYaw` / `clampRidePoint`,
+  `rideSide` / `clampRideAt` in 25-passengers.js. Body turn max 115° (was 145°). Gate: check:seats part 5c.
+  Notes: docs/handoff/p5-seats.md.
+
 ### Dec 14, 2026 (sound smooth while moving)
 - Last good `main` before this: `e624cae`.
 - **Audio**: music schedules 0.5 s ahead and skips a step whose moment has passed (`audio-music.js`; a stalled frame used to play them all at once, late); `set()` in `37-audio.js` skips a target the same as the last one (1,200-1,800 automation events a second down to about 90-660); `latencyHint: "balanced"`. Gate `check:audioflow`. Details: `docs/handoff/stage-18.md`.

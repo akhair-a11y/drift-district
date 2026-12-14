@@ -11,7 +11,8 @@ import { blendStart, camState, keys, modeIdx, orbitAng, set_orbitAng } from "./0
 import { camShake, placeSun, set_camShake, simNow } from "./10-damage-explosions.js";
 import { overlayT } from "./14-law-loop.js";
 import { _orb, adsSince, adsWas, camDist, camPitch, camYaw, carCamOff, combatCam, curW, freeCam, lastMouseLook, lookBack, lookBackWas, mouse, mouseLook, pl, scopeFov, scoped, set_adsSince, set_adsWas, set_camPitch, set_camYaw, set_carCamOff, set_combatCam, set_lookBackWas, updateFreeCam } from "./18-combat-core.js";
-import { carSwap, riding, set_carSwap } from "./25-passengers.js";
+import { carSwap, rideSide, riding, set_carSwap } from "./25-passengers.js";
+import { clampRideYaw } from "./ride-aim.js";
 import { raceCam } from "./26-race-core.js";
 import { _rbk, _rvd, raceWinnerPos } from "./28-race-flow.js";
 import { wrestleCam } from "./38-wrestling.js";
@@ -82,6 +83,12 @@ export function stepCamera(dt, now) {
     else if ((pl.aimT > 0 || mouse.r) && Math.abs(ex) > 0.3) { set_carCamOff(carCamOff - Math.sign(ex) * (Math.abs(ex) - 0.3) * 6 * dt); RIDECAM.t = 0; }
     else if (pl.aimT > 0 || mouse.r) RIDECAM.t = 0;
     else if ((RIDECAM.t += dt) > 1.5) set_carCamOff(carCamOff * Math.exp(-1.6 * dt));
+  }
+  // aiming, a passenger's view stays in the arc they can shoot in: out of their own window (ride-aim.js); looking
+  // round without aiming is still free
+  if (carSwap && riding && (pl.aimT > 0 || mouse.r) && !curW().melee) {
+    const want = clampRideYaw(carCamOff, rideSide(car, riding.seat));
+    if (want !== carCamOff) { let d = want - carCamOff; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; set_carCamOff(carCamOff + d * Math.min(1, 10 * dt)); }
   }
   // P4: a driver aiming a one-handed gun pans the camera at the screen's edge too (to about 115° either way), to
   // shoot out of the side windows; stop aiming and it swings back behind the car
