@@ -29,7 +29,9 @@ the physics stays good". Cars go in batches, police first; players are another t
   `blender -b -P tools/blender/ayan_gt.py -- OUT.glb [PREVIEW.png [width] [views]]` (views: front, rear, side, top,
   nose, tail; Cycles, CPU, no denoiser).
 - `tools/blender/pack-glb.mjs`: quantizes the export (int16 mm positions, int8 normals, u16 indices) into
-  `assets/models/ayan-gt.glb` and writes `src/game/models/ayan-gt.glb.js` (base64).
+  `assets/models/<name>.glb` (opens in any glTF viewer) and writes `src/game/models/<name>.glb.js`: base64 of the
+  compact copy (`compact.mjs`), which `readModel()` in `car-model.js` reads (normals worked out at start-up).
+  `check:model` proves the compact copy is the .glb (same points and triangles, normals agree).
 - `tools/blender/build.sh [preview] [names]`: runs both for every model (or the ones named). Commit the two outputs
   together (`check:model` compares them).
 - `src/game/car-model.js`: reader, `MODELS` (one entry per model: wheels, wheel x, plate heights), `MODEL_OF` (traffic
@@ -72,10 +74,10 @@ numpy is needed by the glTF exporter). No Draco, no OpenImageDenoise.
   `dressCar` that must stay in both modes needs `userData.keep = true`.
 
 ## Cost (measured Dec 14)
-- Bundle, all Blender cars so far (GT, sedan, SUV, supercar, van), vs the main before them: +626 KB raw /
-  +275 KB gzip / +186 KB brotli. Each traffic model adds about 45 KB brotli. Before batch 3, look at shrinking
-  them (drop stored normals and work them out at start-up, or ship the .glb files and read them during loading)
-  so the whole set stays well under 1 MB.
+- Model data in the bundle, all five so far (GT, sedan, SUV, supercar, van): 508 KB raw / 180 KB gzip / 134 KB
+  brotli, about 30 KB brotli a model since the compact form (`tools/blender/compact.mjs`: delta-coded positions and
+  indices, no stored normals). Before it, the base64 .glb copies cost about 50 KB brotli each. The rest of the cars
+  (about eight more models) should land the set around 400 KB brotli, well under 1 MB.
 - Batch 2 frame cost (`scripts/tmp/perf-cmp.mjs`, same city and traffic, classic -> new): draws 1484 -> 1467-1475,
   scene triangles 1061k -> 1045k, shadow triangles 486k -> 517k, step 0.67-0.77 ms -> 0.57-0.81 ms (noise).
 - Batch 1 frame cost: draws 1478 -> 1473, scene triangles 1066k -> 1067k, shadow 492k -> 511k, step the same.

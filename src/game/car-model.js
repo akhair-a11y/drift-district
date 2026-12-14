@@ -2,10 +2,10 @@
 // the SUV, supercar and van bodies.
 //
 // tools/blender/ (ayan_gt.py, car_kit.py + cars/*.py) builds each model in Blender; tools/blender/build.sh exports it as
-// a .glb and packs it into src/game/models/<name>.glb.js (base64), so every model is there the moment the game starts
-// (read once, at start-up, before any car is built: nothing loads mid-play, and the headless checks see it too). This
-// file reads those .glb files with a small reader of its own (no GLTFLoader: only meshes and material names are needed)
-// and dresses a car with one (dressCar), or gives instanced traffic its parts (trafficParts).
+// a .glb (assets/models/) and packs a compact copy of it into src/game/models/<name>.glb.js (base64), so every model
+// is there the moment the game starts (read once, at start-up, before any car is built: nothing loads mid-play, and the
+// headless checks see it too). This file reads those with small readers of its own (no GLTFLoader: only meshes and
+// material names are needed) and dresses a car with one (dressCar), or gives instanced traffic its parts (trafficParts).
 //
 // The old code-built ("classic") parts stay on the car, hidden, so Settings > Graphics > Car model can switch back
 // and forth. Physics, seats, doors, damage, paint, rims and online play are the same in both: the model only replaces
@@ -65,6 +65,40 @@ export function readGLB(bytes) {
       }
       const idx = pr.indices != null ? Uint32Array.from(read(pr.indices)) : null;
       list.push({ pos, nor, idx, mat: pr.material != null ? json.materials[pr.material].name : "" });
+    }
+    parts.set(node.name, list);
+  }
+  return parts;
+}
+// the game's compact copy of a packed .glb (tools/blender/compact.mjs): same millimetre positions and triangles, normals
+// worked out here (area-weighted per vertex; the exporter already split vertices at sharp edges). Same shape as readGLB.
+export function readModel(bytes) {
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]) !== "DDM1") throw new Error("car model: not a packed model");
+  const hl = dv.getUint32(4, true), head = JSON.parse(new TextDecoder().decode(bytes.subarray(8, 8 + hl)));
+  let o = 8 + hl;
+  const i16 = () => { const x = dv.getInt16(o, true); o += 2; return x; };
+  const parts = new Map();
+  for (const node of head.nodes) {
+    const list = [];
+    for (const pr of node.prims) {
+      const nv = pr.nv, pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3);
+      for (let k = 0; k < 3; k++) { let q = 0; for (let i = 0; i < nv; i++) { q += i16(); pos[i * 3 + k] = q / 1000; } }
+      let idx = null;
+      if (pr.ni) { idx = new Uint32Array(pr.ni); let hi = 0; for (let i = 0; i < pr.ni; i++) { const x = hi - i16(); idx[i] = x; if (x >= hi) hi = x + 1; } }
+      const nt = idx ? idx.length / 3 : nv / 3;
+      for (let t = 0; t < nt; t++) {
+        const a = (idx ? idx[t * 3] : t * 3) * 3, b = (idx ? idx[t * 3 + 1] : t * 3 + 1) * 3, c = (idx ? idx[t * 3 + 2] : t * 3 + 2) * 3;
+        const ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2];
+        const vx = pos[c] - pos[a], vy = pos[c + 1] - pos[a + 1], vz = pos[c + 2] - pos[a + 2];
+        const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+        for (const j of [a, b, c]) { nor[j] += nx; nor[j + 1] += ny; nor[j + 2] += nz; }
+      }
+      for (let i = 0; i < nor.length; i += 3) {
+        const l = Math.hypot(nor[i], nor[i + 1], nor[i + 2]) || 1;
+        nor[i] /= l; nor[i + 1] /= l; nor[i + 2] /= l;
+      }
+      list.push({ pos, nor, idx, mat: pr.mat >= 0 ? head.mats[pr.mat] : "" });
     }
     parts.set(node.name, list);
   }
@@ -133,7 +167,7 @@ export function topAt(list, x, z) {
 export function carModel(key) {
   if (CACHE[key]) return CACHE[key];
   const D = MODELS[key];
-  const raw = readGLB(b64bytes(D.glb));
+  const raw = readModel(b64bytes(D.glb));
   const P = {};
   for (const [name, list] of raw) P[name] = partGeo(list);
   // the painted body is dented per car, so it's kept non-indexed with crease normals like the classic body (car-detail.js)

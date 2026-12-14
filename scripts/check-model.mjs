@@ -8,6 +8,7 @@
 //  4. dents and repairs reach the body on show;
 //  5. instanced traffic swaps to the model's parts and back.
 // Exit code 1 on any failure.   npm run check:model
+import { compactFromGLB } from "../tools/blender/compact.mjs";
 import { bootGame } from "./headless.mjs";
 import { readFileSync } from "node:fs";
 
@@ -31,10 +32,29 @@ for (const key in CM.MODELS) {
   if (!name) { fail(`no file name listed for model ${key}`); continue; }
   const GLB = (await import(`../src/game/models/${name}.glb.js`)).default;
   const file = readFileSync(new URL(`../assets/models/${name}.glb`, import.meta.url));
-  if (Buffer.from(GLB, "base64").compare(file) !== 0) fail(`src/game/models/${name}.glb.js is not assets/models/${name}.glb (run tools/blender/build.sh)`);
+  const packed = Buffer.from(GLB, "base64");
+  if (packed.compare(compactFromGLB(file)) !== 0) fail(`src/game/models/${name}.glb.js is not assets/models/${name}.glb (run tools/blender/build.sh)`);
   t = performance.now();
-  CM.readGLB(new Uint8Array(file));   // the game reads each once, at start-up (carModel caches it)
+  const got = CM.readModel(new Uint8Array(packed));   // the game reads each once, at start-up (carModel caches it)
   const parseMs = performance.now() - t;
+  {   // the compact copy is the .glb: same points, same triangles, and normals that face the same way
+    const ref = CM.readGLB(new Uint8Array(file));
+    let worst = 0, dots = 0, nn = 0;
+    for (const [node, list] of ref) {
+      const mine = got.get(node);
+      if (!mine || mine.length !== list.length) { fail(`${name}: part ${node} didn't survive packing`); continue; }
+      list.forEach((p, i) => {
+        const q = mine[i];
+        if (q.pos.length !== p.pos.length || String(q.idx && q.idx.length) !== String(p.idx && p.idx.length) || q.mat !== p.mat) { fail(`${name}: part ${node} changed in packing`); return; }
+        for (let k = 0; k < p.pos.length; k++) worst = Math.max(worst, Math.abs(p.pos[k] - q.pos[k]));
+        if (p.idx) for (let k = 0; k < p.idx.length; k++) if (p.idx[k] !== q.idx[k]) { fail(`${name}: part ${node} triangles changed in packing`); break; }
+        for (let k = 0; k < p.nor.length; k += 3) { dots += p.nor[k] * q.nor[k] + p.nor[k + 1] * q.nor[k + 1] + p.nor[k + 2] * q.nor[k + 2]; nn++; }
+      });
+    }
+    if (worst > 1e-6) fail(`${name}: packing moved points by up to ${(worst * 1000).toFixed(2)} mm`);
+    if (dots / nn < 0.97) fail(`${name}: the worked-out normals don't match the model's (mean ${(dots / nn).toFixed(3)})`);
+    else ok(`${name}: compact copy ${(packed.length / 1024).toFixed(0)} KB matches the .glb (normals agree ${(dots / nn).toFixed(3)})`);
+  }
   const P = CM.carModel(key);
   const PARTS = ["Body", "Cabin", "Trim", "Chrome", "Tail", "Dash", "LampL", "LampR", "DoorFL", "DoorFR", "Tyre", "Rim", "Plates"];
   if (P.DoorRL || P.DoorRR) PARTS.push("DoorRL", "DoorRR");

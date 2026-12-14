@@ -134,7 +134,8 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 ### Dec 14, 2026 (Blender cars, batch 2: SUV, supercar, van)
 - Last good `main` before this: the batch 1 merge.
 - **SUVs, supercars and vans now wear Blender-made bodies** (`tools/blender/cars/suv.py`, `super.py`, `van.py`, built by the same kit), driven and in traffic. Original designs: a tall wagon with roof rails and a skid plate; a low mid-engine coupe with a splitter, diffuser and rear wing; a one-box cargo van with a sliding-look side and blank cargo walls. 6,000-6,700 triangles each before wheels (they share the GT's rim and tyre). Same car, same physics, seats, doors, dents, paint and online; NEW/CLASSIC switches them with the rest.
-- `check:model` covers all five models and the three new types (switching, seats both sides both modes, dents). Frame cost: about the same as classic (see docs/handoff/blender.md). Download: about +135 KB brotli for the three.
+- `check:model` covers all five models and the three new types (switching, seats both sides both modes, dents). Frame cost: about the same as classic (see docs/handoff/blender.md).
+- **Smaller models:** the game's copies (`src/game/models/*.glb.js`) are now a compact form of each .glb (`tools/blender/compact.mjs`: delta-coded positions and indices, normals worked out at start-up by `readModel` in `car-model.js`). All five models together: 134 KB brotli, down from about 250 KB; same shapes (`check:model` compares them with the .glb files).
 
 ### Dec 14, 2026 (Blender cars, batch 1: the sedan body, police first)
 - Last good `main` before this: `bef11b1`.
