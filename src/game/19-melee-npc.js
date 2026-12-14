@@ -1,5 +1,6 @@
 // melee combos, NPC brawlers, NPC gunfire, cops on foot
 import * as THREE from "three";
+import { copFireRemote } from "./cop-targets.js";
 import { ui } from "./ctx.js";
 import { net, remoteTargets, scene } from "./00-scene.js";
 import { N, zoneOf } from "./01-city-layout.js";
@@ -410,13 +411,15 @@ export function brawl(p, dt, d, dx, dz) {
   return Math.hypot(mv, strafe);
 }
 // ---- officers on foot: cuff you at one star, open fire from two
-export function copShoot(p, d, dt) {
+export function copShoot(p, d, dt, rt) {
   p.cool = (p.cool || 0) - dt;
-  const tgt = session.mode === "foot" ? player.pos : car.pos;
+  // rt: a friend online this officer is after (P6, cop-targets.js); otherwise me
+  const tgt = rt ? rt.pos : session.mode === "foot" ? player.pos : car.pos;
+  const aimY = () => (rt ? (rt.foot ? 1.15 : 0.8) : session.mode === "foot" ? stanceAimY() : 0.8);
   if (p.cool <= 0 && d < 46 && hasLOS(p.pos, tgt)) {
     // a tree, pole, parked car or wall in the way: don't waste the shot, step out for a clear line (updateCop)
     _lofO.set(p.pos.x + Math.sin(p.heading) * 0.5, p.pos.y + 1.4, p.pos.z + Math.cos(p.heading) * 0.5);
-    _lofD.set(tgt.x - _lofO.x, tgt.y + (session.mode === "foot" ? stanceAimY() : 0.8) - _lofO.y, tgt.z - _lofO.z);
+    _lofD.set(tgt.x - _lofO.x, tgt.y + aimY() - _lofO.y, tgt.z - _lofO.z);
     const L = _lofD.length(); _lofD.divideScalar(L || 1);
     const h = rayHit(_lofO, _lofD, L, p, null);
     if (h.kind === "wall" && h.t < L - 1) {
@@ -428,7 +431,7 @@ export function copShoot(p, d, dt) {
         for (const [sd, fw] of PEEK) {
           const x = p.pos.x - uz * sd + ux * fw, z = p.pos.z + ux * sd + uz * fw;
           _lofO.set(x + ux * 0.5, p.pos.y + 1.4, z + uz * 0.5);
-          _lofD.set(tgt.x - _lofO.x, tgt.y + (session.mode === "foot" ? stanceAimY() : 0.8) - _lofO.y, tgt.z - _lofO.z);
+          _lofD.set(tgt.x - _lofO.x, tgt.y + aimY() - _lofO.y, tgt.z - _lofO.z);
           const L2 = _lofD.length(); _lofD.divideScalar(L2 || 1);
           const h2 = rayHit(_lofO, _lofD, L2, p, null);
           if (!(h2.kind === "wall" && h2.t < L2 - 1)) { p.peek = { x, z }; break; }
@@ -438,8 +441,9 @@ export function copShoot(p, d, dt) {
     }
     p.peek = null;
     p.cool = rr2(1.4, 2.3);
-    const mv = session.mode === "foot" ? player.vel.length() : car.vel.length();
-    npcFire(p, 4, THREE.MathUtils.clamp(0.3 - d * 0.005 - mv * 0.04, 0.05, 0.3));   // they fire from further back; moving targets are hard to hit
+    const mv = rt ? rt.vel.length() : session.mode === "foot" ? player.vel.length() : car.vel.length();
+    const acc = THREE.MathUtils.clamp(0.3 - d * 0.005 - mv * 0.04, 0.05, 0.3);   // they fire from further back; moving targets are hard to hit
+    if (rt) copFireRemote(p, rt, 4, acc); else npcFire(p, 4, acc);
     p.shootT = 0.4;
   }
 }

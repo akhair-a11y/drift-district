@@ -59,6 +59,7 @@ jobs:
       - run: npm run check:entry
       - run: npm run check:lock
       - run: npm run check:chain
+      - run: npm run check:copnet
       - run: npm run check:interiors
       - run: npm run check:glass
       - run: npm run check:race

@@ -47,6 +47,7 @@
     "check:cockpit": "node scripts/check-cockpit.mjs",
     "check:lock": "node scripts/check-lock.mjs",
     "check:chain": "node scripts/check-chain.mjs",
+    "check:copnet": "node scripts/check-copnet.mjs",
     "check:interiors": "node scripts/check-interiors.mjs",
     "check:race": "node scripts/check-race.mjs",
     "check:move": "node scripts/check-movement.mjs",
@@ -62,7 +63,7 @@
     "check:scope": "node scripts/check-scope.mjs",
     "check:airgun": "node scripts/check-airgun.mjs",
     "perf:city": "node scripts/city-perf.mjs",
-    "check:all": "npm run check:fit && npm run check:rig && npm run check:bail && npm run check:dive && npm run check:law && npm run check:heli && npm run check:cops && npm run check:cars && npm run check:model && npm run check:waypoint && npm run check:audio && npm run check:sounds && npm run check:radio && npm run check:mix && npm run check:hud && npm run check:gps && npm run check:chase && npm run check:look && npm run check:wrestle && npm run check:city && npm run check:garage && npm run check:roofs && npm run check:props && npm run check:flicker && npm run check:nettime && npm run check:tilt && npm run check:laps && npm run check:entry && npm run check:lock && npm run check:chain && npm run check:interiors && npm run check:glass && npm run check:race && npm run check:move && npm run check:melee && npm run check:shoot && npm run check:falls && npm run check:meleefx && npm run check:drive && npm run check:camera && npm run check:anim && npm run check:cockpit && npm run check:stance && npm run check:climb && npm run check:hands && npm run check:scope && npm run check:airgun && npm run check:ammo && npm run check:edge && npm run check:steer && npm run check:perf && npm run check:seats && npm run check:bikecrash && npm run check:driveby && npm run check:heliswing",
+    "check:all": "npm run check:fit && npm run check:rig && npm run check:bail && npm run check:dive && npm run check:law && npm run check:heli && npm run check:cops && npm run check:cars && npm run check:model && npm run check:waypoint && npm run check:audio && npm run check:sounds && npm run check:radio && npm run check:mix && npm run check:hud && npm run check:gps && npm run check:chase && npm run check:look && npm run check:wrestle && npm run check:city && npm run check:garage && npm run check:roofs && npm run check:props && npm run check:flicker && npm run check:nettime && npm run check:tilt && npm run check:laps && npm run check:entry && npm run check:lock && npm run check:chain && npm run check:copnet && npm run check:interiors && npm run check:glass && npm run check:race && npm run check:move && npm run check:melee && npm run check:shoot && npm run check:falls && npm run check:meleefx && npm run check:drive && npm run check:camera && npm run check:anim && npm run check:cockpit && npm run check:stance && npm run check:climb && npm run check:hands && npm run check:scope && npm run check:airgun && npm run check:ammo && npm run check:edge && npm run check:steer && npm run check:perf && npm run check:seats && npm run check:bikecrash && npm run check:driveby && npm run check:heliswing",
     "check:seats": "node scripts/check-seats.mjs",
     "check:bikecrash": "node scripts/check-bikecrash.mjs",
     "check:driveby": "node scripts/check-driveby.mjs"

@@ -8,6 +8,7 @@ import { peds, rejoinWalk } from "./08-peds.js";
 import { repairVehicle, simNow } from "./10-damage-explosions.js";
 import { PURSUIT, REPORT_CHANCE, STAR_COPS, STAR_HEAT, addHeat, law } from "./11-wanted.js";
 import { deployOfficers, spawnPolice } from "./12-police.js";
+import { friendsCopsSee, refreshTargets } from "./cop-targets.js";
 import { RESPRAY, SPRAY_COLS, helis, hideHeli, updateHeli, updatePD } from "./13-police-heli-hq.js";
 import { START_AMMO, WEAPONS, WI, curW, godOn, pl } from "./18-combat-core.js";
 
@@ -62,6 +63,7 @@ export function respawnPlayer() {
 }
 /* ---------------- per-frame law + order ---------------- */
 export function updateLaw(dt) {
+  refreshTargets(dt);   // P6: who's wanted right now, me and friends online (cop-targets.js)
   // witness reports arrive a few seconds after the crime
   for (let i = law.reports.length - 1; i >= 0; i--)
     if (simNow >= law.reports[i].t) { const r = law.reports.splice(i, 1)[0]; if (Math.random() < REPORT_CHANCE) addHeat(r.h); }
@@ -85,15 +87,18 @@ export function updateLaw(dt) {
     v.lbR.color.setHex(0xff2030).multiplyScalar(on && ph ? 3.2 : 0.35);
     v.lbB.color.setHex(0x2060ff).multiplyScalar(on && !ph ? 3.2 : 0.35);
     // close enough and you're on foot or stopped: officers get out
+    // (a unit after a friend online goes by where they are, how they move and their stars)
+    const ft = v.ai.lastTg, td = ft ? Math.hypot(v.pos.x - ft.pos.x, v.pos.z - ft.pos.z) : d;
     if (on && !v.ai.deployed && !v.wreck && v.vel.length() < 2.5 &&
-      ((d < 24 && (session.mode === "foot" || car.vel.length() < 2)) || (law.stars >= 2 && d < 36))) deployOfficers(v);
+      ((td < 24 && (ft ? ft.foot || ft.vel.length() < 2 : session.mode === "foot" || car.vel.length() < 2)) || ((ft ? ft.stars : law.stars) >= 2 && td < 36))) deployOfficers(v, ft);
   }
   // is anyone watching you?
   law.seen = false;
   if (law.stars > 0) {
-    for (const v of units) if (v.ai.los && v.pos.distanceTo(focusPos) < 72) { law.seen = true; break; }
+    for (const v of units) if ((v.ai.seeMe ?? v.ai.los) && v.pos.distanceTo(focusPos) < 72) { law.seen = true; break; }
     if (!law.seen) for (const p of peds) if (p.cop && p.state === "cop" && p.pos.distanceTo(focusPos) < 48) { law.seen = true; break; }
     for (const h of helis) if (h.on && !h.dead && !h.leaving && h.sees) law.seen = true;
+    if (!law.seen && friendsCopsSee(focusPos, dt)) law.seen = true;   // a friend's police can see me too (P6)
     if (law.seen) {
       if (!law.contact) { law.contact = true; law.contactT = simNow; }
       law.lastSeen = simNow; law.hideMsg = false;

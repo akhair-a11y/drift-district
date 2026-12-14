@@ -10,6 +10,7 @@ import { TTYPES, traffic } from "./07-traffic.js";
 import { ATK, knockPed, peds } from "./08-peds.js";
 import { camShake, damageVehicle, explodeVehicle, set_camShake } from "./10-damage-explosions.js";
 import { peerBooms, takeBooms } from "./chain-boom.js";
+import { copNetMsg } from "./cop-targets.js";
 import { law } from "./11-wanted.js";
 import { flash, overlayT } from "./14-law-loop.js";
 import { knockPlayer, chutePackState } from "./16-onfoot-falls.js";
@@ -236,7 +237,7 @@ export function directMsg(m) {
   } else if (m.k === "copcar") {
     const v = vehicles.find((o) => o.netId === m.n);
     if (v) damageVehicle(v, m.d, v.pos.x, v.pos.z);
-  }
+  } else copNetMsg(m);   // P6: a friend's officer shot or cuffed me (cop-targets.js)
 }
 export function sendState() {
   const drive = session.mode === "drive" || session.mode === "garage";
@@ -252,6 +253,7 @@ export function sendState() {
     rn: pl.hitN | 0, ra: r2(pl.reactAmp || 1), rs: pl.reactSide || 1,   // P1 melee: a counter per hit so friends rock with every one
   };
   if (player.air && player.air.chute) m.cs = player.air.cs | 0;   // the parachute's colours
+  if (law.stars > 0) m.ws = law.stars;   // P6: my stars, so friends' police can come after me too (cop-targets.js)
   if (STANCE.c > 0.01 || STANCE.p > 0.01) m.stc = [r2(STANCE.c), r2(STANCE.p)];   // P2: crouched / prone (pose and hitbox)
   // stage 14.6: the pack on my back, and where my gun arm points while I shoot under the canopy
   const pk = chutePackState(); if (pk) m.pk = pk;

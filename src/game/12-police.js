@@ -10,6 +10,7 @@ import { STATIONS } from "./13-police-heli-hq.js";
 import { liftWithRoof } from "./car-model.js";
 import { busted } from "./14-law-loop.js";
 import { copShoot } from "./19-melee-npc.js";
+import { COPTEAM, copBustRemote, remoteTarget } from "./cop-targets.js";
 
 // state owned by this file
 export let whiteDoorMat, clampI, _pin, COP_LOOK;
@@ -86,12 +87,20 @@ export function planNext(v, tgt) {
 }
 export function policeInput(v, dt) {
   const ai = v.ai;
-  const onFoot = session.mode === "foot";
-  const tgt = onFoot ? player.pos : car.pos;
-  const tv = onFoot ? player.vel : car.vel;
+  // P6: online, a unit goes after the most wanted player near it (cop-targets.js) and sticks with them
+  const rt = remoteTarget(ai, v.pos.x, v.pos.z, dt);
+  const onFoot = rt ? rt.foot : session.mode === "foot";
+  const tgt = rt ? rt.pos : onFoot ? player.pos : car.pos;
+  const tv = rt ? rt.vel : onFoot ? player.vel : car.vel;
+  const stars = rt ? rt.stars : law.stars;
+  if (ai.lastTg !== (rt || null)) { ai.lastTg = rt || null; ai.wp = null; }   // new target: re-plan the route
   const dx = tgt.x - v.pos.x, dz = tgt.z - v.pos.z, dist = Math.hypot(dx, dz);
   ai.losT -= dt;
-  if (ai.losT <= 0) { ai.losT = 0.25; ai.los = dist < 80 && hasLOS(v.pos, tgt); }
+  if (ai.losT <= 0) {
+    ai.losT = 0.25; ai.los = dist < 80 && hasLOS(v.pos, tgt);
+    // can it still see me while it chases a friend? (evading, 14-law-loop.js)
+    ai.seeMe = rt ? v.pos.distanceTo(focusPos) < COPTEAM.seeCar && hasLOS(v.pos, focusPos) : ai.los;
+  }
   _pin.f = false; _pin.b = false; _pin.hb = false; _pin.steer = 0;
   if (ai.deployed) { _pin.b = true; return _pin; }          // officers are out: parked
   if (ai.revT > 0) {                                          // backing out of a jam
@@ -118,20 +127,20 @@ export function policeInput(v, dt) {
   if (ai.stuckT > 1.6) { ai.revT = 1.2; ai.revSteer = Math.sign(e) || 1; ai.stuckT = 0; ai.wp = null; }
   _pin.steer = THREE.MathUtils.clamp(e * 2.4, -1, 1);
   // close up in a chase: only 4 and 5 stars ram you; below that they tail you at a distance so you can shoot back
-  const ts = tv.length(), ram = law.stars >= 4;
-  const tail = law.stars >= 3 ? 8 : 12;
+  const ts = tv.length(), ram = stars >= 4;
+  const tail = stars >= 3 ? 8 : 12;
   let tgtSpd = direct ? (dist < 14 ? (ram ? Math.max(ts + 3, 7) : dist < tail ? Math.max(0, ts - 2) : ts + 2) : 33) : dist > 120 ? 34 : 27;   // flat out across town
   tgtSpd *= 1 - Math.min(0.75, Math.abs(e) / 1.6);
   // you're on foot or stopped: pull up well short of you (POLICE_GAP) and send the officers out from there
-  const stopD = POLICE_GAP.carStop[Math.min(law.stars, 2)];
+  const stopD = POLICE_GAP.carStop[Math.min(stars, 2)];
   if ((onFoot || ts < 3) && !(ram && !onFoot) && dist < stopD + 12) tgtSpd = Math.min(tgtSpd, Math.max(0, dist - stopD) * 0.9);
-  if (law.stars === 0) tgtSpd = Math.min(tgtSpd, 12);
+  if (stars === 0) tgtSpd = Math.min(tgtSpd, 12);
   _pin.f = vF < tgtSpd;
   _pin.b = vF > tgtSpd + 3;
   _pin.hb = Math.abs(e) > 0.9 && spd > 13;
   return _pin;
 }
-export function deployOfficers(v) {
+export function deployOfficers(v, ft) {
   v.ai.deployed = true;
   for (const di of [0, Math.min(2, v.doors.length - 1)]) {
     let best = null, bd = -1;
@@ -148,6 +157,7 @@ export function deployOfficers(v) {
     best.pos.y = 0;
     best.cop = true; best.state = "cop"; best.bustT = 0; best.tilt = 0; best.lift = 0;
     best.hp = 110; best.armed = true; best.ko = false; best.cool = rr2(1.2, 2.2); best.copT = 0; best.angry = false;
+    best.tg = ft || null; best.tgHold = ft ? COPTEAM.hold : 0;   // P6: they get out after the same player as their car
     best.heading = v.heading;
     best.walkSpd = 1.4;
     const col = (m, i, hex) => m.setColorAt(i, _wc.setHex(hex));
@@ -169,14 +179,18 @@ const canCuffNow = (onFoot) => onFoot ? player.vel.length() < 4.5 && !player.air
 // an officer on foot: run up, order you to stop, cuff you; with guns out, hold a firing distance
 export function updateCop(p, dt) {
   if (law.stars === 0) { p.cop = false; rejoinWalk(p); return 0; }
-  const onFoot = session.mode === "foot";
-  if (onFoot) cV.copy(player.pos);
+  // P6: online, an officer goes after the most wanted player near them (cop-targets.js) and sticks with them
+  const rt = remoteTarget(p, p.pos.x, p.pos.z, dt);
+  const onFoot = rt ? rt.foot : session.mode === "foot";
+  if (rt) cV.copy(rt.pos);
+  else if (onFoot) cV.copy(player.pos);
   else vLocalToWorld(car, car.doors[0].side * (car.halfW + 0.7), car.doors[0].hingeZ - 0.45, cV);
   const dx = cV.x - p.pos.x, dz = cV.z - p.pos.z, d = Math.hypot(dx, dz);
   // two stars and up: close to firing range and open fire (cuff you if you're on the floor)
   p.copT = (p.copT || 0) + dt;
-  // they shout and close in first; guns come out at 3 stars, or once you've attacked an officer
-  const shooting = (law.stars >= 3 || p.angry) && p.copT > 3.5 && !(onFoot && player.down > 0 && d < 4);
+  // they shout and close in first; guns come out at 3 stars (theirs, for a friend), or once you've attacked an officer
+  const shooting = ((rt ? rt.stars : law.stars) >= 3 || p.angry) && p.copT > 3.5 && !(!rt && onFoot && player.down > 0 && d < 4);
+  const canCuff = rt ? rt.vel.length() < (rt.foot ? 4.5 : 1.2) : canCuffNow(onFoot);
   let spd, step = 0, side = 0;
   if (shooting) {
     // they keep a real gunfight distance: close in if you're far, hold their ground in a band, back off if you push in,
@@ -204,9 +218,9 @@ export function updateCop(p, dt) {
         if (step === 0 && d > POLICE_GAP.shootMin - POLICE_GAP.backOff + 2) step = 1.6;
       }
     }
-    copShoot(p, d, dt);
+    copShoot(p, d, dt, rt);
   } else if (d > POLICE_GAP.order) step = 5.1;                      // run up to shouting distance
-  else if (canCuffNow(onFoot)) step = d < 1.2 ? 0 : 2.4;              // you've stopped: walk in to cuff you
+  else if (canCuff) step = d < 1.2 ? 0 : 2.4;                         // you've stopped: walk in to cuff you
   else step = 0;                                                     // you're moving: they hold back and order you to stop
   spd = Math.abs(step) + Math.abs(side);
   if (shooting && p.peek && p.blockedT > 0) spd = 3.4;
@@ -218,9 +232,9 @@ export function updateCop(p, dt) {
     if (side) { p.pos.x += (-dz / d) * side * dt; p.pos.z += (dx / d) * side * dt; }
     turnToward(p, dx, dz, 12, dt);
   }
-  if (!shooting && d < 1.4 && canCuffNow(onFoot)) {
+  if (!shooting && d < 1.4 && canCuff) {
     p.bustT += dt;
-    if (p.bustT > 1.1) busted();
+    if (p.bustT > 1.1) { if (rt) { p.bustT = -3; copBustRemote(rt); } else busted(); }   // a friend: their game busts them
   } else p.bustT = Math.max(0, p.bustT - dt);
   return spd;
 }
