@@ -63,7 +63,12 @@ guard("driving", () => {
   if (engMin < 0.08) fail(`engine too quiet while driving (${engMin})`);
   if (maxGear < 3) fail(`gearbox never got past gear ${maxGear}`);
   if (!(maxHz > hz0 * 1.4)) fail(`engine pitch didn't rise with speed (${hz0} -> ${maxHz})`);
-  // handbrake turn: tyres
+  // handbrake turn: tyres (a slide needs speed: if traffic stopped the car, start again from the start, up to twice;
+  // the traffic is seeded, but any change that makes more or fewer three.js objects moves it, see headless.mjs)
+  for (let tr = 0; tr < 2 && car.vel.length() * 3.6 < 60; tr++) {
+    calm(); car.pos.copy(start); car.heading = h0; car.vel.set(0, 0, 0);
+    K.keys.f = true; run(6, calm); K.keys.f = false;
+  }
   K.keys.hb = true; K.keys.l = true; let sk = 0;
   run(1.5, () => { calm(); sk = Math.max(sk, D().skid); });
   K.keys.hb = false; K.keys.l = false;
