@@ -8,16 +8,17 @@ import * as THREE from "three";
 import { scene } from "./00-scene.js";
 import { addCollider, addTree, asphalt as oldAsphalt, buildings, lastCollider } from "./01-city-layout.js";
 import * as D from "./city-designs.js";
-import { seedCityRng } from "./city-districts.js";
+import { LANDMARKS, seedCityRng } from "./city-districts.js";
 import { box, frameAt, kitLift, noFrame, setChunkAt } from "./city-kit.js";
 import { groundDecal } from "./ground-order.js";
-import { NET, lanePoint } from "./road-net.js";
+import { NET, lanePoint, pointAt } from "./road-net.js";
+import { addDeck } from "./decks.js";
 import { hash2, inPoly } from "./world-layout.js";
 import { WORLD } from "./world-net.js";
 import { placeSite } from "./world-sites.js";
 
 // sites that host a place another file builds (police, respray, shops, arena ...): moved there through world-sites.js
-const OWN = ["respray", "pd", "precinct", "style", "garage", "racehq", "arena", "gunshop"];
+const OWN = ["respray", "pd", "precinct", "style", "garage", "racehq", "arena", "gunshop", "bank"];
 // sites that reuse an old whole-block design: [old block key, zone]
 const BLOCKS = {
   plaza: ["7,6", "downtown"], hotel: ["6,7", "downtown"], parking: ["5,8", "downtown"], construction: ["8,6", "downtown"],
@@ -36,8 +37,11 @@ export function worldCells() {
   for (const S of WORLD.sites) {
     const b = BLOCKS[S.id];
     if (!b) continue;
-    cell(b[1], S.x, S.z, b[0], { r: S.face ? FACE_R[S.face] : undefined, y: S.y || 0 });
-    placeSite("lm:" + b[0], S.x, S.z, 0);   // map labels and the GPS find the landmark at its new place
+    const r = S.face ? FACE_R[S.face] : undefined, lm = LANDMARKS[b[0]];
+    cell(b[1], S.x, S.z, b[0], { r, y: S.y || 0 });
+    // map labels, the GPS and the minigames find the landmark at its new place; rot = the quarter turns it was turned
+    // by from the old map (city-districts.js fillBlock), so points measured on the old block turn with it
+    placeSite("lm:" + b[0], S.x, S.z, lm && r !== undefined ? (((r - (lm.r || 0)) % 4) + 4) % 4 : 0);
   }
   for (const B of WORLD.blocks) if (B.kind === "tower") {
     const cx = (B.poly[0][0] + B.poly[2][0]) / 2, cz = (B.poly[0][1] + B.poly[2][1]) / 2;
@@ -58,10 +62,11 @@ export function buildWorld() {
   groundMesh(W, plan);
   waterMeshes(plan);
   roadMeshes();
+  for (const e of NET.edges) if (e.tunnel) tunnelShell(e, plan);
   triangles(W);
   lots(W);
   sitePads(W);
-  for (const t of W.trees) addTree(t.x, t.z, t.s * (t.kind === "scrub" ? 0.7 : 1), Math.max(0, W.groundGrid ? groundAt(t.x, t.z) : 0));
+  for (const t of W.trees) addTree(t.x, t.z, t.s * (t.kind === "scrub" ? 0.7 : 1), capAt(t.x, t.z) ?? Math.max(0, W.groundGrid ? groundAt(t.x, t.z) : 0));   // (on the hill over a tunnel, not down in its cut)
   noFrame();
 }
 
@@ -296,4 +301,98 @@ export function worldCurbSpots(nearCollider, SPAWN_X = 1e9, SPAWN_Z = 1e9) {
     }
   }
   return out;
+}
+
+// ---- tunnels (Dry Creek Road under the hills): the ground grid is cut down to the road so cars drive through on
+// it; over the cut a cap follows the hill as it was, with a tube inside (walls, ceiling, lights) and a portal face at
+// each end that closes the cut from the tube's roof up to the cap. Decks on the cap let you walk, drive and land on
+// the hill above, and keep the camera under the ceiling inside. ----
+const TUN_H = 6.5;   // inside height
+const CAPS = [];     // { e, a, b, B } for capAt
+function edgeY(e, s) {
+  const C = e.cum, Y = e.ys; if (!Y) return 0;
+  let k = 1; while (k < C.length - 1 && C[k] < s) k++;
+  const t = Math.max(0, Math.min(1, (s - C[k - 1]) / Math.max(1e-6, C[k] - C[k - 1])));
+  return Y[k - 1] + (Y[k] - Y[k - 1]) * t;
+}
+// the cap's height at (x, z) if it is over a tunnel's cut, else null
+function capAt(x, z) {
+  const P = { x: 0, z: 0, tx: 0, tz: 1 };
+  for (const c of CAPS) {
+    for (let s = c.a; s <= c.b; s += 1) {
+      pointAt(c.e, s, P);
+      const dx = x - P.x, dz = z - P.z;
+      if (Math.abs(dx * P.tx + dz * P.tz) < 0.6 && Math.abs(-dx * P.tz + dz * P.tx) < c.B) return Math.max(WORLD.ground(x, z), edgeY(c.e, s) + TUN_H + 0.6);
+    }
+  }
+  return null;
+}
+function tunnelShell(e, plan) {
+  const hw = e.w / 2 + (e.walk || 0) + 0.3;   // inner face of the walls
+  const B = e.w / 2 + (e.walk || 0) + 0.8 + 10 - 0.5;   // the cut's half width (world-net.js: road half + BLEND), just inside it
+  const a = Math.max(0, e.tunnel.from), b = Math.min(e.len, e.tunnel.to);
+  CAPS.push({ e, a, b, B });
+  const P = { x: 0, z: 0, tx: 0, tz: 1 };
+  const at = (s, lat, y) => { pointAt(e, s, P); return [P.x - P.tz * lat, y, P.z + P.tx * lat]; };   // lat > 0: right of travel a -> b
+  const hill = (s, lat) => { const q = at(s, lat, 0); return WORLD.ground(q[0], q[2]); };
+  const cut = (s, lat) => { const q = at(s, lat, 0); return groundAt(q[0], q[2]); };
+  const capY = (s, lat) => Math.max(hill(s, lat), edgeY(e, s) + TUN_H + 0.6, cut(s, lat) + 0.08);
+  const walls = [], ceil = [], cap = [], portal = [], lights = [];
+  const N = Math.max(2, Math.ceil((b - a) / 3));
+  for (let i = 0; i < N; i++) {
+    const s0 = a + ((b - a) * i) / N, s1 = a + ((b - a) * (i + 1)) / N, y0 = edgeY(e, s0), y1 = edgeY(e, s1);
+    for (const sd of [-1, 1]) {
+      quad(walls, at(s0, sd * hw, y0 - 0.2), at(s1, sd * hw, y1 - 0.2), at(s1, sd * hw, y1 + TUN_H), at(s0, sd * hw, y0 + TUN_H));
+      // a wall collider every 3 m (thin boxes along the wall, the roof over them)
+      const p0 = at(s0, sd * (hw + 0.35), 0), p1 = at(s1, sd * (hw + 0.35), 0);
+      addCollider(Math.min(p0[0], p1[0]) - 0.35, Math.max(p0[0], p1[0]) + 0.35, Math.min(p0[2], p1[2]) - 0.35, Math.max(p0[2], p1[2]) + 0.35, Math.max(y0, y1) + TUN_H + 0.5, Math.min(y0, y1) - 1);
+      lastCollider.city = true;
+    }
+    quad(ceil, at(s0, -hw, y0 + TUN_H), at(s1, -hw, y1 + TUN_H), at(s1, hw, y1 + TUN_H), at(s0, hw, y0 + TUN_H));
+    if (i % 2 === 0) quad(lights, at(s0, -0.4, y0 + TUN_H - 0.05), at(s0 + 1.6, -0.4, edgeY(e, s0 + 1.6) + TUN_H - 0.05), at(s0 + 1.6, 0.4, edgeY(e, s0 + 1.6) + TUN_H - 0.05), at(s0, 0.4, y0 + TUN_H - 0.05));
+    // the cap over the whole cut, 2 m across; its outer rim tucks into the hill
+    const L = Math.ceil((2 * B) / 2);
+    for (let k = 0; k < L; k++) {
+      const l0 = -B + (2 * B * k) / L, l1 = -B + (2 * B * (k + 1)) / L;
+      const v = (s, l) => { const q = at(s, l, capY(s, l)); if (Math.abs(l) >= B - 1e-6) q[1] -= 0.6; return q; };
+      quad(cap, v(s0, l0), v(s1, l0), v(s1, l1), v(s0, l1));
+    }
+    // decks on the cap (axis-aligned rectangles, each its middle's height), solid down to the tunnel roof
+    for (let k = 0; k < 4; k++) {
+      const l0 = -hw - 1 + ((2 * hw + 2) * k) / 4, l1 = -hw - 1 + ((2 * hw + 2) * (k + 1)) / 4;
+      const c = [at(s0, l0, 0), at(s1, l0, 0), at(s1, l1, 0), at(s0, l1, 0)];
+      const sm = (s0 + s1) / 2, lm = (l0 + l1) / 2, top = capY(sm, lm), roof = Math.max(y0, y1) + TUN_H + 0.1;
+      if (top - roof > 0.4) addDeck(Math.min(...c.map((q) => q[0])), Math.min(...c.map((q) => q[2])), Math.max(...c.map((q) => q[0])), Math.max(...c.map((q) => q[2])), top, top, false, undefined, top - roof);
+    }
+  }
+  // portal faces: from the ground of the cut (or the tube's roof over the road) up to the cap, across the cut
+  for (const [s, out] of [[a, -1], [b, 1]]) {
+    const y = edgeY(e, s), M = Math.ceil(B);
+    for (let k = 0; k < M; k++) {
+      const l0 = -B + (2 * B * k) / M, l1 = -B + (2 * B * (k + 1)) / M;
+      const bot = (l) => (Math.abs(l) <= hw ? y + TUN_H : Math.min(cut(s, l), y + TUN_H) - 0.3);
+      const so = s + out * 0.05;
+      quad(portal, at(so, l0, bot(l0)), at(so, l1, bot(l1)), at(so, l1, capY(s, l1) + 0.05), at(so, l0, capY(s, l0) + 0.05));
+    }
+    // a lintel band over the opening
+    quad(portal, at(s + out * 0.3, -hw - 1, y + TUN_H - 0.2), at(s + out * 0.3, hw + 1, y + TUN_H - 0.2), at(s + out * 0.3, hw + 1, y + TUN_H + 1.4), at(s + out * 0.3, -hw - 1, y + TUN_H + 1.4));
+  }
+  const solid = (arr, mat, name) => {
+    if (!arr.length) return;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(arr, 3));
+    g.computeVertexNormals();
+    mat.side = THREE.DoubleSide;
+    const m = new THREE.Mesh(g, mat);
+    m.receiveShadow = true; m.castShadow = name === "tunnel portal";
+    m.name = name;
+    scene.add(m);
+    return m;
+  };
+  solid(walls, new THREE.MeshStandardMaterial({ color: 0x8a8578, roughness: 0.9 }), "tunnel walls");
+  solid(ceil, new THREE.MeshStandardMaterial({ color: 0x55524c, roughness: 1 }), "tunnel ceiling");
+  solid(portal, new THREE.MeshStandardMaterial({ color: 0x9a9384, roughness: 0.85 }), "tunnel portal");
+  solid(lights, new THREE.MeshBasicMaterial({ color: 0xffd9a0 }), "tunnel lights");
+  const cm = solid(cap, new THREE.MeshStandardMaterial({ color: new THREE.Color(...(KIND_COL.countryside)), roughness: 1 }), "tunnel cap");
+  if (cm) cm.userData.groundLayer = "terrain";
 }

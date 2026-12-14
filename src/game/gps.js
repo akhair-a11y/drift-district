@@ -69,22 +69,36 @@ export function gpsTo(id) {
 export function gpsClear() { clearWaypoint(); WP.name = ""; WP.placeId = ""; }
 
 // the next turn along the route: { dist (m from you), dir: -1 left / 1 right / 0 none before the end }
-export function nextTurn(route, x, z) {
+export function nextTurn(route, x, z, h = null) {   // h: the way you face, if known
   if (!route || route.length < 2) return { dist: 0, dir: 0 };
-  let d = Math.hypot(route[0][0] - x, route[0][1] - z);
-  for (let k = 1; k < route.length; k++) {
-    const [ax, az] = route[k - 1], [bx, bz] = route[k];
-    d += Math.hypot(bx - ax, bz - az);
-    if (k + 1 >= route.length) break;
-    const [cx, cz] = route[k + 1];
+  // from where you are: if you're already past the route's first point (it trails the car a little), count from
+  // your place along the first leg, so the distance to the turn only ever shrinks as you drive toward it
+  const n = route.length, L01 = Math.hypot(route[1][0] - route[0][0], route[1][1] - route[0][1]);
+  const t0 = L01 > 1e-6 ? ((x - route[0][0]) * (route[1][0] - route[0][0]) + (z - route[0][1]) * (route[1][1] - route[0][1])) / (L01 * L01) : 0;
+  const cum = [t0 > 0 ? -Math.min(1, t0) * L01 : Math.hypot(route[0][0] - x, route[0][1] - z)];
+  for (let k = 1; k < n; k++) cum.push(cum[k - 1] + Math.hypot(route[k][0] - route[k - 1][0], route[k][1] - route[k - 1][1]));
+  // the point L metres along the route from its start (clamped to the ends)
+  const at = (L) => {
+    if (L <= cum[0]) return route[0];
+    for (let k = 1; k < n; k++) if (cum[k] >= L) { const t = (L - cum[k - 1]) / Math.max(1e-6, cum[k] - cum[k - 1]); return [route[k - 1][0] + (route[k][0] - route[k - 1][0]) * t, route[k - 1][1] + (route[k][1] - route[k - 1][1]) * t]; }
+    return route[n - 1];
+  };
+  // a corner is a turn when the way in (over the last WIN m) and the way out (the next WIN m) differ by 35 degrees or
+  // more: a junction corner drawn as a few short bends (stage 27's curved roads) is one turn, a long sweep is none
+  const WIN = 10;
+  for (let k = 1; k + 1 < n; k++) {
+    const [bx, bz] = route[k];
+    // the short step from where you stand onto the road isn't a turn (but a corner just ahead of you while you drive
+    // along the route's first leg is)
+    if (k === 1 && cum[1] - cum[0] < 10 && !(h !== null && L01 > 0.5 && ((route[1][0] - route[0][0]) * Math.sin(h) + (route[1][1] - route[0][1]) * Math.cos(h)) / L01 > 0.7)) continue;
+    const [ax, az] = at(Math.max(cum[0], cum[k] - WIN)), [cx, cz] = at(cum[k] + WIN);
     const ux = bx - ax, uz = bz - az, vx = cx - bx, vz = cz - bz;
     const lu = Math.hypot(ux, uz), lv = Math.hypot(vx, vz);
     if (lu < 0.5 || lv < 0.5) continue;
-    if (k === 1 && lu < 10) continue;   // the short step from where you stand onto the road isn't a turn
     const cross = (-vx * uz + vz * ux) / (lu * lv), dot = (ux * vx + uz * vz) / (lu * lv);   // >0: v turns to the right of u
-    if (dot < Math.cos((35 * Math.PI) / 180)) return { dist: d, dir: cross > 0 ? 1 : -1, back: dot < -0.7 };
+    if (dot < Math.cos((35 * Math.PI) / 180)) return { dist: cum[k], dir: cross > 0 ? 1 : -1, back: dot < -0.7 };
   }
-  return { dist: d, dir: 0 };
+  return { dist: cum[n - 1], dir: 0 };
 }
 
 // turn arrows (24x24): ahead, left, right, turn back, arrived
@@ -101,7 +115,7 @@ export function stepGps(fpos, fhead) {
   if (!el) return;
   const on = WP.on && WP.route && WP.route.length > 0 && ui.cfgRef.current.minimap !== false;
   if (!on) { if (el.style.display !== "none") { el.style.display = "none"; last = ""; } return; }
-  const t = nextTurn(WP.route, fpos.x, fpos.z), total = WP.left;
+  const t = nextTurn(WP.route, fpos.x, fpos.z, fhead), total = WP.left;
   const name = WP.name || "WAYPOINT";
   let icon, line;
   if (WP.direct) {

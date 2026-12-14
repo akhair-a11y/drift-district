@@ -9,13 +9,14 @@
 // place "vip" (activity-places.js), so the map makeover can move it.
 import * as THREE from "three";
 import { camera, scene } from "./00-scene.js";
-import { addCollider, bcen, lastCollider } from "./01-city-layout.js";
+import { addCollider, lastCollider } from "./01-city-layout.js";
 import { car } from "./04-vehicles.js";
 import { player, session } from "./05-player.js";
 import { flash } from "./14-law-loop.js";
 import { WEAPONS, WI, pl } from "./18-combat-core.js";
 import { selectWeapon } from "./20-weapons.js";
 import { actCur, actFmt, onActivityNetTick, onActivityTick, registerActivity } from "./activity.js";
+import { landmarkPoint } from "./world-sites.js";
 import { definePlace, place, toWorld } from "./activity-places.js";
 import { KINDS, NPC, clearHostEnemies, endSquad, hostRigCount, livingEnemies, makeArena, mgHurt, newSquad, playerTargets, showHostEnemies, spawnEnemy, spawnSpot, squadNet, stepHostEnemies, tickSquad } from "./mg-npc.js";
 
@@ -73,7 +74,7 @@ export let VIP = null;
 export const vipYard = () => Y;   // (for the check)
 export const vipSpawns = () => SPAWNS.map(([x, z]) => vw(place(VP.id), x, z));
 export function registerVip() {
-definePlace({ id: VP.id, name: "THE COURTS", at: () => [bcen(8) - CX, bcen(9) - CZ], h: 0, r: 4.5, col: "#f0d060" });
+definePlace({ id: VP.id, name: "THE COURTS", at: () => landmarkPoint("8,9", -CX, -CZ).slice(0, 2), h: () => landmarkPoint("8,9", 0, 0)[2], r: 4.5, col: "#f0d060" });
 
 // ---------------------------------------------------------------- host
 const waveSize = (w, n) => Math.round(VP.waves[w - 1] * (1 + VP.perExtra * (n - 1)));
@@ -106,7 +107,10 @@ function hostTick(dt, ctx) {
     const pts = SPAWNS.map(([x, z]) => vw(P, x, z));
     const s = spawnSpot(pts, (q) => S.T.some((t) => t.alive && Math.hypot(t.x - q[0], t.z - q[1]) < 8));
     const kind = Math.random() < VP.gunShare[Math.min(D.w, VP.gunShare.length) - 1] ? "gunman" : "thug";
-    if (spawnEnemy(S, kind, s[0] + (Math.random() - 0.5) * 2, s[1] + (Math.random() - 0.5) * 2, { goal: Math.random() < VP.vipShare ? "vip" : "players" })) D.toSpawn--;
+    // a wave always has someone coming for the players: the last one goes for them if nobody has yet
+    let goal = Math.random() < VP.vipShare ? "vip" : "players";
+    if (D.toSpawn === 1 && D.plW !== D.w) goal = "players";
+    if (spawnEnemy(S, kind, s[0] + (Math.random() - 0.5) * 2, s[1] + (Math.random() - 0.5) * 2, { goal })) { D.toSpawn--; if (goal === "players") D.plW = D.w; }
     D.spT = VP.spawnGap;
   }
   if (D.toSpawn <= 0 && livingEnemies(S) === 0) {

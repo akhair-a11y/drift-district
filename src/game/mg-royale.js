@@ -16,6 +16,7 @@ import { flash } from "./14-law-loop.js";
 import { WEAPONS, WI, pl, playerHurt } from "./18-combat-core.js";
 import { selectWeapon } from "./20-weapons.js";
 import { actCur, actFmt, dismountNow, onActivityNetTick, onActivityTick, registerActivity } from "./activity.js";
+import { landmarkPoint } from "./world-sites.js";
 import { definePlace } from "./activity-places.js";
 import { clearHostEnemies, endSquad, hostRigCount, mgHurt, newSquad, plainBlock, playerTargets, roadSpot, showHostEnemies, spawnEnemy, squadNet, stepHostEnemies, tickSquad } from "./mg-npc.js";
 
@@ -94,7 +95,7 @@ export let ROYALE = null;
 export const royaleVisuals = () => V;   // (for the check)
 export function registerRoyale() {
 // the start: the gas station's forecourt (the drop puts everyone on the streets round the circle)
-definePlace({ id: BR.id, name: "GAS STATION", at: () => [bcen(9) - 12, bcen(5) + 12], h: 0, r: 5, col: "#3d8bff" });
+definePlace({ id: BR.id, name: "GAS STATION", at: () => landmarkPoint("9,5", -12, 12).slice(0, 2), h: 0, r: 5, col: "#3d8bff" });
 
 function loadout() {
   for (const w of WEAPONS) { const iv = pl.inv[w.id]; if (!iv || w.id === "fists") continue; const L = BR.loadout[w.id]; iv.owned = !!L; if (L) { iv.mag = L[0] || w.mag || 0; iv.res = L[1]; } }

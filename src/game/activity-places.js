@@ -7,7 +7,7 @@
 //   id       stable id (also used by GPS: "act:<id>")
 //   name     shown on the map, the GPS list and the start prompt
 //   at()     the anchor [x, z] in world metres, read lazily (the city layout is ready by then)
-//   h        heading of the anchor in radians (local +z points along it)
+//   h        heading of the anchor in radians (local +z points along it); h and y can be functions, read lazily like at()
 //   r        radius of the start zone in metres (walk or drive in to start or join)
 //   col      marker colour
 //   exit     [lx, lz] local spot where you're put back after an activity that moves you (default: the anchor)
@@ -32,7 +32,7 @@ export function place(id) {
   if (!d) return null;
   const [x, z] = d.at();
   // pieces can be a function of the resolved anchor (read lazily, like at()): routes built from the street grid
-  const p = { id: d.id, name: d.name, x, z, h: d.h || 0, r: d.r || 6, col: d.col || "#ffd34d", exit: d.exit || [0, 0], pieces: {}, y: d.y || 0 };
+  const p = { id: d.id, name: d.name, x, z, h: (typeof d.h === "function" ? d.h() : d.h) || 0, r: d.r || 6, col: d.col || "#ffd34d", exit: d.exit || [0, 0], pieces: {}, y: (typeof d.y === "function" ? d.y() : d.y) || 0 };
   p.pieces = (typeof d.pieces === "function" ? d.pieces(p) : d.pieces) || {};
   CACHE.set(id, p);
   return p;

@@ -164,6 +164,7 @@ export const SITES = [
   { id: "mechtower", name: "MECH TOWER", x: 155, z: -147, w: 34, d: 34, face: "s", keep: "mech tower roof lift" },
   { id: "helitower1", name: "HELIPAD TOWER", x: 155, z: -9, w: 34, d: 34, face: "w", keep: "helipad tower (108 m)" },
   { id: "helitower2", name: "HELIPAD TOWER", x: 109, z: -9, w: 34, d: 34, face: "s", keep: "helipad tower (69 m)" },
+  { id: "bank", name: "MERIDIAN TRUST BANK", x: 63, z: -101, w: 34, d: 34, face: "s", keep: "bank + getaway lot (bank.js builds it; front on the street to the south)" },
   // Midtown: motor row, police, the auto mall
   { id: "garage", name: "AYAN AUTOS", x: -14, z: -108, w: 34, d: 34, face: "e", keep: "Ayan Autos (interior)" },
   { id: "racehq", name: "RACE HQ", x: -14, z: -30, w: 34, d: 34, face: "e", keep: "Race HQ (interior)" },

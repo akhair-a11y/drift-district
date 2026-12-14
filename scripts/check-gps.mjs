@@ -75,7 +75,7 @@ guard("turn sides", () => {
   const r = WP.route;
   for (let k = 1; k + 1 < r.length; k++) {
     const ux = r[k][0] - r[k - 1][0], uz = r[k][1] - r[k - 1][1], vx = r[k + 1][0] - r[k][0], vz = r[k + 1][1] - r[k][1];
-    if (Math.hypot(ux, uz) < 1 || Math.hypot(vx, vz) < 1) continue;
+    if (Math.hypot(ux, uz) < 10 || Math.hypot(vx, vz) < 1 || k + 2 >= r.length) continue;   // (a corner right after a short step, and the last step off the road, aren't turns: see nextTurn)
     const h = Math.atan2(ux, uz), side = vx * -Math.cos(h) + vz * Math.sin(h);
     if (Math.abs(side) / Math.hypot(vx, vz) < 0.6) continue;
     const t2 = G.nextTurn(r.slice(k - 1), r[k - 1][0], r[k - 1][1]);
@@ -108,8 +108,9 @@ guard("drive to a place", () => {
     step(); frames++;
     if (WP.on) {
       lines.add(s.dataset.line.replace(/\d.*/, ""));
+      // (a reading of 10 m or less that jumps up is a turn reached: the next one takes over)
       const m2 = /in ([\d.]+) (k?m)/.exec(s.dataset.line);
-      if (m2) { const d = +m2[1] * (m2[2] === "km" ? 1000 : 1); if (prevTurn != null && d > prevTurn && d - prevTurn < 30) worstUp = Math.max(worstUp, d - prevTurn); prevTurn = d; }
+      if (m2) { const d = +m2[1] * (m2[2] === "km" ? 1000 : 1); if (prevTurn != null && prevTurn > 10 && d > prevTurn && d - prevTurn < 30) worstUp = Math.max(worstUp, d - prevTurn); prevTurn = d; }
     }
   }
   console.log(`     drove ${left0.toFixed(0)} m in ${(frames / 60).toFixed(1)} s: lines seen ${[...lines].join(" / ")}`);

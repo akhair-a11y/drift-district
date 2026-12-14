@@ -7,6 +7,7 @@ import { bcen } from "./01-city-layout.js";
 const BLOCK_OF = {
   respray: [9, 7], pd: [8, 8], precinct: [2, 4], style: [6, 3], garage: [6, 4], racehq: [7, 4],
   arena: [4, 6], gunshop: [8, 5], plaza: [7, 6], stunt: [3, 3], donut: [4, 9], slalom: [9, 4], spire: [6, 6],
+  bank: [5, 7],   // MERIDIAN TRUST (stage 24): on the new map its own Downtown lot, (63, -101), front to the south
 };
 const placed = new Map();   // id -> { x, z, rot } set by the new map; empty means the old block centres
 
@@ -25,6 +26,13 @@ export function landmarkAt(key) {
   if (p) return p;
   const [i, j] = key.split(",").map(Number);
   return { x: bcen(i), z: bcen(j), rot: 0 };
+}
+// a point measured from a landmark block's centre on the old map ([lx, lz]), where it is now (turned with the block),
+// and the heading to give a place anchored there (activity-places.js toWorld turns the same way)
+export function landmarkPoint(key, lx, lz) {
+  const p = landmarkAt(key), r = p.rot || 0;
+  const [x, z] = [[lx, lz], [lz, -lx], [-lx, -lz], [-lz, lx]][r];
+  return [p.x + x, p.z + z, (r * Math.PI) / 2];
 }
 // the new map moves places here (before the world is built)
 export function placeSite(id, x, z, rot = 0) { placed.set(id, { x, z, rot }); }

@@ -9,13 +9,14 @@
 // place "zombies" (activity-places.js), so the map makeover can move the whole thing.
 import * as THREE from "three";
 import { scene } from "./00-scene.js";
-import { addCollider, bcen, lastCollider } from "./01-city-layout.js";
+import { addCollider, lastCollider } from "./01-city-layout.js";
 import { car } from "./04-vehicles.js";
 import { player, session } from "./05-player.js";
 import { flash } from "./14-law-loop.js";
 import { WEAPONS, WI, pl } from "./18-combat-core.js";
 import { selectWeapon } from "./20-weapons.js";
 import { actCur, actFmt, onActivityNetTick, onActivityTick, registerActivity } from "./activity.js";
+import { landmarkPoint } from "./world-sites.js";
 import { definePlace, place, toWorld } from "./activity-places.js";
 import { ACT_FOG } from "./act-fog.js";
 import { NPC, clearHostEnemies, endSquad, hostRigCount, livingEnemies, makeArena, mgHurt, newSquad, playerTargets, showHostEnemies, spawnEnemy, spawnSpot, squadNet, stepHostEnemies, tickSquad } from "./mg-npc.js";
@@ -96,7 +97,7 @@ export const zombieYard = () => Y;   // (for the check)
 export const zombieSpawns = () => SPAWNS.map(([x, z]) => yw(place(ZB.id), x, z));
 export function registerZombies() {
 // two start zones on the yard's open south strip (5 waves on the left, endless on the right); the yard follows "zombies"
-definePlace({ id: ZB.id, name: "FREIGHT YARD", at: () => [bcen(12) - YX, bcen(1) - YZ], h: 0, r: 4, col: "#8fd16a" });
+definePlace({ id: ZB.id, name: "FREIGHT YARD", at: () => landmarkPoint("12,1", -YX, -YZ).slice(0, 2), h: () => landmarkPoint("12,1", 0, 0)[2], r: 4, col: "#8fd16a" });
 definePlace({ id: ZB.id + "-endless", name: "FREIGHT YARD", at: () => { const p = place(ZB.id); return toWorld(p, YX * 2, 0); }, h: 0, r: 4, col: "#5fa83a" });
 
 // ---------------------------------------------------------------- host: the waves

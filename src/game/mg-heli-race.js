@@ -17,6 +17,8 @@ import { session } from "./05-player.js";
 import { flash } from "./14-law-loop.js";
 import { actFmt, dismountNow, registerActivity, seatNow } from "./activity.js";
 import { definePlace, piece, place } from "./activity-places.js";
+import { NEWMAP } from "./map-mode.js";
+import { heliRoute, heliSite } from "./world-heli.js";
 
 export const HR = { ringR: 7, hitR: 8.5, startY: 16, mp: 240, solo: 180, crashT: 1.2 };
 
@@ -29,6 +31,13 @@ const ROUTES = [
 ];
 // hovering start slots over the apron, clear of the parked heli and the tower (local to the heliport's centre)
 const SLOTS = [[-6, 7], [7, -6], [-7, -12], [-13, 6]];
+// the new map (stage 27): each race starts on a heliport and follows the roads past the places it names; rings and
+// heights are worked out from the buildings as built (world-heli.js)
+const NEW_ROUTES = {
+  "heli-skyline": { from: "hp-pd", via: [[205, -55], "plaza", [109, -55], "hotel", "parking", [200, 30], "hp-pd"], base: 34, step: 90, end: "pad" },
+  "heli-hop": { from: "hp-park", via: ["hp-main", "skatepark", "hp-creek", "diner", "hp-park"], base: 26, step: 95, end: "pad" },
+  "heli-ringroad": { from: "hp-docks", via: [[300, -250], [112, -232], [-6, -226], [-122, -224], [-280, -240], "hp-creek"], base: 16, step: 100, end: "pad" },
+};
 
 export const HELI_RACES = [];
 const pbKey = (id) => "dd-heli-pb-" + id;
@@ -70,6 +79,20 @@ export function registerHeliRaces() {
   done = true;
   for (const [id, name, [bi, bj], col, ringsOf] of ROUTES) {
     // the start: the heliport's apron. Rings and slots are stored relative to it (pieces), so moving it moves the route
+    if (NEWMAP) {
+      const spec = NEW_ROUTES[id];
+      let R = null;
+      const route = () => R || (R = heliRoute(spec));
+      definePlace({
+        id, name, at: () => [heliSite(spec.from).x, heliSite(spec.from).z], h: 0, r: 9, col, exit: [6, 6], y: () => heliSite(spec.from).y || 0,
+        pieces: (p) => ({
+          rings: route().rings.map(([x, z, y]) => [x - p.x, z - p.z, y]),
+          slots: SLOTS.map(([x, z]) => [x, z, route().y + HR.startY]),
+        }),
+      });
+      HELI_RACES.push(registerActivity(makeRace(id, name, col)));
+      continue;
+    }
     definePlace({
       id, name, at: () => [bcen(bi), bcen(bj)], h: 0, r: 9, col, exit: [6, 6],
       pieces: (p) => ({
