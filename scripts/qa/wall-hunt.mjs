@@ -141,6 +141,7 @@ for (const what of WHAT) for (const fps of FPS) for (let tr = 0; tr < TRIALS; tr
       }
       if (isVeh && !(v.isHeli && process.env.HELICLIP === "0")) { const d = obbDepth(v, c); if (d > worstClip) { worstClip = d; worstDesc = desc; } if (d > CLIP) note("body-clip", `${d.toFixed(2)} m into ${c.x0.toFixed(1)}..${c.x1.toFixed(1)} x ${c.z0.toFixed(1)}..${c.z1.toFixed(1)}`); }
     }
+    if (trace && isVeh) for (const c of L.nearColliders(p.x, p.z, 6)) { const d = obbDepth(v, c); if (d > 0.05) console.log(`   in ${d.toFixed(2)} ${c.x0.toFixed(1)}..${c.x1.toFixed(1)} x ${c.z0.toFixed(1)}..${c.z1.toFixed(1)} top ${c.h}${c.y0 ? ' y0 ' + c.y0 : ''}`); }
     if (trace) console.log(`f${f} ${p.x.toFixed(3)},${y.toFixed(2)},${p.z.toFixed(3)} h ${(isVeh ? v.heading : player.heading).toFixed(2)}${isVeh ? ' v ' + Math.hypot(v.vel.x, v.vel.z).toFixed(1) : ' st ' + (player.climb ? 'climb ' : '') + (player.down > 0 ? 'down ' : '') + (player.air ? 'air' : '')}`);
     px = p.x; pz = p.z; py = p.y;
   }
