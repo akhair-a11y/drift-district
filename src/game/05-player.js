@@ -272,6 +272,10 @@ export function boxDist(px, pz, x, z, h, hw, hl) {
   const lx = dx * c - dz * s, lz = dx * s + dz * c;
   return Math.hypot(Math.max(Math.abs(lx) - hw, 0), Math.max(Math.abs(lz) - hl, 0));
 }
+// QA walls: where you were when this step began; pushWorld sweeps from here (then from its own last push this step)
+export function markStepStart() {
+  player._wpx = player.pos.x; player._wpz = player.pos.z; player._wpy = player.pos.y; player._wpk = worldTick;
+}
 export function pushWorld(ch, r) {
   ch.pos.x = THREE.MathUtils.clamp(ch.pos.x, -WALL, WALL);
   ch.pos.z = THREE.MathUtils.clamp(ch.pos.z, -WALL, WALL);

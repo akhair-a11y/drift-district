@@ -242,7 +242,8 @@ step(10);
   ui.setStarted ||= () => {}; ui.garageApi ||= { current: null };
   const press = (code, fn = IH.onKeyDown) => fn({ code, key: code.slice(-1).toLowerCase(), repeat: false, shiftKey: false, target: {}, preventDefault() {} });
   const tap = (code) => { press(code); press(code, IH.onKeyUp); };
-  const v = V.vehicles.find((c) => !c.isHeli && !c.isBike && !c.ai && !c.wreck);
+  // not your own car: footAt parks that out of reach (inside a block, where a push now takes you straight out)
+  const v = V.vehicles.find((c) => !c.isHeli && !c.isBike && !c.ai && !c.wreck && c !== V.ownCar);
   const atCar = () => { footAt(v.pos.x + Math.cos(v.heading) * (v.halfW + 0.8), v.pos.z - Math.sin(v.heading) * (v.halfW + 0.8)); v.vel.set(0, 0, 0); step(2); };
   atCar();
   if (!P.nearestVehicle(2.8)) fail("key test: standing next to the car, it isn't in reach");

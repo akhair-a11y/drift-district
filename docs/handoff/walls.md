@@ -55,3 +55,7 @@ living-world AI; replace it freely there.
   at the wall's end (`check:ammo`).
 - The skydive step records where you are for the next step on foot, so a landing slide is swept too.
 - Still known: heli body (one 2.4 m circle) can overlap a box corner; `check:walls` runs with HELICLIP=0.
+- You're swept from where the step began (`markStepStart` in 05, called from 35-step), so a teleport between steps
+  (respawn, a check moving you) is never a path. A centre found inside a box goes straight out its nearest face
+  (it used to move 0.35 m a frame). `check:seats`' key test had picked your own car, which `footAt` parks inside a
+  block, so it now picks another parked car (test setup only; nothing it checks changed).

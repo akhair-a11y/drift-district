@@ -9,7 +9,7 @@ import { stepEHold } from "./25-passengers.js";
 import { stepInteriors } from "./interior.js";
 import { carModelMode, syncCarModels } from "./04-vehicles.js";
 import { syncTrafficModels } from "./07-traffic.js";
-import { charModelMode, setCharModel } from "./05-player.js";
+import { charModelMode, markStepStart, setCharModel } from "./05-player.js";
 import { ui } from "./ctx.js";
 import { updateProps } from "./street-props.js";
 import { tickWorld } from "./01-city-layout.js";
@@ -18,7 +18,8 @@ export function step(dt0, now0) {
   const s = stepDrive(dt0, now0);
   if (!s) return;                       // paused (solo, menu or map open)
   const { dt, now } = s;
-  tickWorld();                          // QA walls: characters sweep from last step's spot (01 sweepPush)
+  tickWorld();                          // QA walls: you're swept against walls from where this step starts (01 sweepPush)
+  markStepStart();                      // (so a jump put in between steps, a respawn or a test's teleport, isn't a path)
   stepEHold(dt);                        // P5: tap E takes a friend's car, holding it rides along
   stepPeople(dt, now);
   stepWorld(dt, now);
