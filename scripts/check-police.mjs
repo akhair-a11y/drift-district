@@ -8,6 +8,7 @@ import { bootGame } from "./headless.mjs";
 const m = await bootGame();
 const S = m["35"], W = m["11"], P = m["05"], L = m["14"], C = m["18"], V = m["04"], PO = m["12"], PD = m["08"];
 const { POLICE_GAP } = PO;
+const { nearColliders } = await import("../src/game/01-city-layout.js");
 let t = 0, bad = 0;
 const fail = (msg) => { bad++; console.log("FAIL " + msg); };
 const pl = C.pl, player = P.player;
@@ -72,6 +73,13 @@ if (hpLost < 5) fail("officers never hit you, so they aren't shooting from their
     }
     const d1 = cop.pos.distanceTo(player.pos);
     at.copy(player.pos);
+    // an officer whose back is to a wall can't back off any further: try another (which officer ends up where moves
+    // with the seeded traffic, and three.js ids draw from Math.random too, so any change to the models can move it)
+    const ax = cop.pos.x - player.pos.x, az = cop.pos.z - player.pos.z, aL = Math.hypot(ax, az) || 1;
+    const bx = cop.pos.x + (ax / aL) * 1.2, bz = cop.pos.z + (az / aL) * 1.2;
+    if (clean && nearColliders(bx, bz, 0.4).some((c) => bx > c.x0 - 0.4 && bx < c.x1 + 0.4 && bz > c.z0 - 0.4 && bz < c.z1 + 0.4)) {
+      console.log(`walked at an officer: he backed into a wall, trying another (${d0.toFixed(1)} -> ${d1.toFixed(1)} m)`); continue;
+    }
     if (!clean) { console.log(`walked at an officer: he went down, trying another (${d0.toFixed(1)} -> ${d1.toFixed(1)} m)`); continue; }
     done = true;
     console.log(`walked at an officer for 4 s: gap ${d0.toFixed(1)} m -> ${d1.toFixed(1)} m`);
