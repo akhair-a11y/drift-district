@@ -284,6 +284,10 @@ const hexRGB = (hex) => { _c.setHex(hex); return [_c.r, _c.g, _c.b]; };
 const STREET = { trim: "strim", dtrim: "strim", metal: "smetal", dmetal: "smetal", glass: "sglass", dglass: "sglass", solid: "strim" };
 let RED = null;
 export function streetMode(on) { RED = on ? STREET : null; }
+// muted: shapes are worked out but not kept (stage 27: a block a road section took over is still "built", so the
+// city's random numbers run exactly as before and every other block stays the same, then thrown away)
+let MUTE = false;
+export function kitMute(on) { MUTE = !!on; }
 // a quad from 4 world points (counter-clockwise seen from the front) with a world normal
 // true when p0,p1,p2 wind counter-clockwise seen from the side the normal n points to
 function facesN(p, n) {
@@ -299,6 +303,7 @@ function quadW(layer, p, n, rgb, uv) {
   }
   if (LAYERS[layer].fixedUV) { const [a, b] = LAYERS[layer].fixedUV; uv = [a, b, a, b, a, b, a, b]; }
   if (!uv && needUV(layer)) uv = [0, 0, 0, 0, 0, 0, 0, 0];
+  if (MUTE) return;
   const b = bin(layer), base = b.P.length / 3;
   for (let k = 0; k < 4; k++) {
     b.P.push(p[k][0], p[k][1], p[k][2]); b.N.push(n[0], n[1], n[2]); b.C.push(rgb[0], rgb[1], rgb[2]);
@@ -312,6 +317,7 @@ function triW(layer, p, n, rgb, uv) {
   if (!facesN(p, n)) { p = [p[0], p[2], p[1]]; if (uv) uv = [uv[0], uv[1], uv[4], uv[5], uv[2], uv[3]]; }
   if (LAYERS[layer].fixedUV) { const [a, b] = LAYERS[layer].fixedUV; uv = [a, b, a, b, a, b]; }
   if (!uv && needUV(layer)) uv = [0, 0, 0, 0, 0, 0];
+  if (MUTE) return;
   const b = bin(layer), base = b.P.length / 3;
   for (let k = 0; k < 3; k++) {
     b.P.push(p[k][0], p[k][1], p[k][2]); b.N.push(n[0], n[1], n[2]); b.C.push(rgb[0], rgb[1], rgb[2]);

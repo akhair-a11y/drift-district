@@ -1,12 +1,14 @@
 // ramps, buildings per district, curbside parked props, lit windows, streetlights, traffic signals, boundary wall
 import * as THREE from "three";
 import { rnd, rr, scene } from "./00-scene.js";
-import { kitInit, kitFinish } from "./city-kit.js";
-import { clearDecks, deckAt } from "./decks.js";
-import { clearProps, buildProps } from "./street-props.js";
+import { kitInit, kitFinish, kitMute } from "./city-kit.js";
+import { approachAt, inSection, sectionOfBlock } from "./road-net.js";
+import { drawSections, SECTION_LAMPS } from "./road-draw.js";
+import { DECKS, clearDecks, deckAt } from "./decks.js";
+import { clearProps, buildProps, dropPropsFrom, PROPS, HAZARDS } from "./street-props.js";
 import { clearLifts } from "./lifts.js";
 import { fillBlock, parkBlock, resetCityRng, stopLines } from "./city-districts.js";
-import { BLOCK, HALF, N, ROAD, _wc, _wm, addBox, addBuilding, addCollider, addTree, bMesh, bcen, ghostBlock, buildings, bx0, canopyMesh, lastCollider, nB, nRoof, nTree, nearColliders, nearCross, roadPos, roofMesh, set_nRoof, special, trunkMesh, unitBox, zoneOf } from "./01-city-layout.js";
+import { BLOCK, HALF, N, ROAD, _wc, _wm, addBox, addBuilding, addCollider, addTree, bMesh, bcen, colliders, ghostBlock, buildings, bx0, canopyMesh, lastCollider, nB, nRoof, nTree, nearColliders, nearCross, roadPos, roofMesh, set_nRoof, special, trunkMesh, unitBox, zoneOf } from "./01-city-layout.js";
 import { groundDecal } from "./ground-order.js";
 import { buildMapEdge } from "./map-edge.js";
 
@@ -72,6 +74,22 @@ export function updateSignals(now) {
   if (sigLamp.instanceColor) sigLamp.instanceColor.needsUpdate = true;
 }
 
+// muting a block's build (see the block loop): note where every pool stands, then drop what was added
+function muteStart() {
+  kitMute(true);
+  return { c: colliders.length, b: buildings.length, p: PROPS.length, h: HAZARDS.length, d: DECKS.length, t: nTree, n: nB };
+}
+function muteEnd(m) {
+  kitMute(false);
+  for (let k = m.c; k < colliders.length; k++) colliders[k].off = true;
+  buildings.splice(m.b);
+  dropPropsFrom(m.p);
+  HAZARDS.splice(m.h);
+  DECKS.splice(m.d);
+  _wm.makeScale(0, 0, 0);
+  for (let k = m.t; k < nTree; k++) { trunkMesh.setMatrixAt(k, _wm); canopyMesh.setMatrixAt(k, _wm); }
+  for (let k = m.n; k < nB; k++) bMesh.setMatrixAt(k, _wm);
+}
 export function init() {
   /* ---------------- ramps (wedges + analytic ground height) ---------------- */
   // ramp: entry edge at (x,z), rises toward local +z (rotated by yaw)
@@ -113,11 +131,15 @@ export function init() {
             fn(x0 + qx * 17 + 8.5 + rr(-0.5, 0.5), z0 + qz * 17 + 8.5 + rr(-0.5, 0.5));
       };
       if (zone === "downtown" || zone === "midtown" || zone === "suburb" || zone === "industrial") {
+        // a block a road section took over (road-net.js) is built muted and thrown away, so the city's random
+        // numbers run as before and every other block stays the same; the section draws its own (road-draw.js)
+        const mute = sectionOfBlock(bi, bj) ? muteStart() : null;
         fillBlock(zone, cx, cz, buildings, bi + "," + bj);   // city-districts.js: lots, building designs, landmarks
         if (zone === "suburb") {   // street trees on the mid-edges
           addTree(x0 + 17, z0 + 0.8); addTree(x0 + 17, z0 + BLOCK - 0.8);
           addTree(x0 + 0.8, z0 + 17); addTree(x0 + BLOCK - 0.8, z0 + 17);
         }
+        if (mute) muteEnd(mute);
       } else if (zone === "spire") {
         // landmark tower with antenna + blinking beacon
         addBuilding(cx, cz, 18, 18, 150, 0x3e5170, zone);
@@ -175,6 +197,7 @@ export function init() {
     props.push({ x, z, sx: vertical ? 1.9 : 4.3, sy: 0.75, sz: vertical ? 4.3 : 1.9,
       col: pick(carCols), vertical });
   }
+  for (const o of props) if (inSection(o.x, o.z, 1)) o.gone = true;   // on a grid road a section dropped
   pMesh = new THREE.InstancedMesh(unitBox, new THREE.MeshStandardMaterial({
     color: 0xffffff, roughness: 0.45, metalness: 0.5, envMapIntensity: 0.6,
   }), props.length);
@@ -187,16 +210,17 @@ export function init() {
   {
     let nc = 0;
     props.forEach((o, i) => {
-      _wm.makeScale(o.sx, o.sy, o.sz);
+      _wm.makeScale(o.gone ? 0 : o.sx, o.gone ? 0 : o.sy, o.gone ? 0 : o.sz);
       _wm.setPosition(o.x, o.bar ? o.sy / 2 : 0.2 + o.sy / 2, o.z);
       pMesh.setMatrixAt(i, _wm);
       pMesh.setColorAt(i, _wc.setHex(o.col));
       if (!o.bar) {
-        _wm.makeScale(o.vertical ? 1.6 : 2.0, 0.55, o.vertical ? 2.0 : 1.6);
+        _wm.makeScale(o.gone ? 0 : o.vertical ? 1.6 : 2.0, o.gone ? 0 : 0.55, o.gone ? 0 : o.vertical ? 2.0 : 1.6);
         _wm.setPosition(o.x, 1.2, o.z);
         o.ci = nc; o.i = i;
         pCab.setMatrixAt(nc++, _wm);
       }
+      if (o.gone) return;
       addCollider(o.x - o.sx / 2, o.x + o.sx / 2, o.z - o.sz / 2, o.z + o.sz / 2, o.bar ? 1.1 : 1.5);
       o.c = lastCollider;
     });
@@ -205,6 +229,7 @@ export function init() {
     if (pMesh.instanceColor) pMesh.instanceColor.needsUpdate = true;
   }
   scene.add(pMesh, pCab);
+  drawSections(scene);   // stage 27 road sections: curved roads, ground, houses, trees (road-draw.js)
   // finalize building/tree/roof pools
   bMesh.count = nB;
  roofMesh.count = nRoof;
@@ -272,8 +297,9 @@ export function init() {
     for (const rz of roadPos)
       for (const [ox, oz] of [[6.6, 6.6], [-6.6, -6.6]]) {
         const x = rx + ox, z = rz + oz;
-        if (Math.abs(x) < HALF - 4 && Math.abs(z) < HALF - 4) lampPts.push([x, z]);
+        if (Math.abs(x) < HALF - 4 && Math.abs(z) < HALF - 4 && !inSection(x, z, 0.5)) lampPts.push([x, z]);
       }
+  for (const p of SECTION_LAMPS) lampPts.push(p);
   poleMesh = new THREE.InstancedMesh(
     new THREE.CylinderGeometry(0.09, 0.13, 5.4, 6),
     new THREE.MeshStandardMaterial({ color: 0x2c2f3a, roughness: 0.7 }), lampPts.length);
@@ -297,6 +323,7 @@ export function init() {
         const dx = [0, 1, 0, -1][d], dz = [1, 0, -1, 0][d];
         const fi = ii - dx, fj = jj - dz;               // approach comes from here
         if (fi < 0 || fi > N || fj < 0 || fj > N) continue;
+        if (!approachAt(ii, jj, -dx, -dz)) continue;   // no road comes in from that side (stage 27 sections)
         const h = [0, Math.PI / 2, Math.PI, -Math.PI / 2][d];
         const rvx = -Math.cos(h), rvz = Math.sin(h);   // driver's right
         signals.push({

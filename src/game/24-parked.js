@@ -203,7 +203,7 @@ export function init() {
   // the curbside cars of 02-city-build.js join the lot cars (city-designs.js lotCar) in the one list; their boxes go
   if (!PARK_SPOTS.some((o) => o.kind === "curb")) {
     for (const o of props) {
-      if (o.bar || o.ci == null) continue;
+      if (o.bar || o.gone || o.ci == null) continue;   // gone: on a road a stage 27 section dropped
       pMesh.setMatrixAt(o.i, _zeroM); pCab.setMatrixAt(o.ci, _zeroM);
       addParkSpot({ x: o.x, z: o.z, y: 0, heading: o.vertical ? ((o.i % 2) ? 0 : Math.PI) : ((o.i % 2) ? Math.PI / 2 : -Math.PI / 2),
         col: o.col, kind: "curb", c: o.c, ty: PARK_TYPES[(o.i * 7) % PARK_TYPES.length] });

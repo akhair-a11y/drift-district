@@ -43,6 +43,10 @@ export function clearProps(scene) {
   meshes = {}; PROPS.length = 0; HAZARDS.length = 0; grid.clear(); moving.length = 0; built = false;
   propStats.hits = propStats.resets = propStats.frozen = 0;
 }
+// forget every object registered from index n on (a muted city block, stage 27)
+export function dropPropsFrom(n) {
+  for (const p of PROPS.splice(n)) { const c = grid.get(p.cell); if (c) { const i = c.indexOf(p); if (i >= 0) c.splice(i, 1); } }
+}
 // register one (world position, world yaw); col: plate colour for signs, body colour for news boxes
 export function addProp(kind, x, z, yaw, col) {
   const p = { kind, K: KINDS[kind], bx: x, bz: z, byaw: yaw, col, x, y: 0, z, yaw, tilt: 0, tiltT: 0, tiltV: 0, tiltDir: 0,

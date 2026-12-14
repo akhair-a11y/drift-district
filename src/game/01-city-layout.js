@@ -1,6 +1,7 @@
 // city grid constants (blocks, roads), districts/special blocks (zoneOf), colliders + spatial hash, ground, sidewalks, road paint, instanced pools
 import * as THREE from "three";
 import { rnd, rr, scene } from "./00-scene.js";
+import { buildNet, gridOpen, inSection } from "./road-net.js";
 
 // state owned by this file
 export let BLOCK, ROAD, N, CELL, HALF, WALL, bx0, bcen;
@@ -132,6 +133,7 @@ export function init() {
   bcen = (b) => bx0(b) + BLOCK / 2;
   roadPos = [];
   for (let j = 0; j <= N; j++) roadPos.push(-HALF + ROAD / 2 + j * CELL);
+  buildNet();   // the road network (road-net.js): the grid plus the curved sections of stage 27
   MID = (N - 1) / 2;
   /* ---------------- districts ---------------- */
   special = {
@@ -245,8 +247,8 @@ export function init() {
     for (const r of roadPos)
       for (let t = -HALF + 4; t < HALF - 4; t += 6.5) {
         if (nearCross(t, 4)) continue;
-        p.set(r, 0.03, t); m.compose(p, qz, s); dashMesh.setMatrixAt(i++, m);
-        p.set(t, 0.03, r); m.compose(p, qx, s); dashMesh.setMatrixAt(i++, m);
+        if (!inSection(r, t)) { p.set(r, 0.03, t); m.compose(p, qz, s); dashMesh.setMatrixAt(i++, m); }   // not on a grid road a section dropped
+        if (!inSection(t, r)) { p.set(t, 0.03, r); m.compose(p, qx, s); dashMesh.setMatrixAt(i++, m); }
       }
     dashMesh.count = i;
     dashMesh.instanceMatrix.needsUpdate = true;
@@ -257,7 +259,7 @@ export function init() {
         const cx = roadPos[ii], cz = roadPos[jj];
         for (const [dx, dz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
           const ni = ii + dx, nj = jj + dz;
-          if (ni < 0 || ni > N || nj < 0 || nj > N) continue;
+          if (!gridOpen(ii, jj, ni, nj)) continue;   // off the map, or a grid road a section dropped
           for (let o = -4.8; o <= 4.81; o += 1.2) {
             if (dx === 0) { p.set(cx + o, 0.031, cz + dz * (ROAD / 2 + 1.7)); m.compose(p, qz, s); }
             else { p.set(cx + dx * (ROAD / 2 + 1.7), 0.031, cz + o); m.compose(p, qx, s); }

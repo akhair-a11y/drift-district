@@ -7,6 +7,7 @@
 import { flat, frame, noFrame, setChunkAt, streetMode } from "./city-kit.js";
 import { addTree } from "./01-city-layout.js";
 import * as D from "./city-designs.js";
+import { gridOpen } from "./road-net.js";
 
 const INSET = 3, INNER = 34 - 2 * INSET;   // 28 m of buildable block
 // city random numbers: its own seed, so the city is the same for every player
@@ -72,10 +73,10 @@ export function stopLines(roadPos, N, ROAD) {
   for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) {
     const x = roadPos[i], z = roadPos[j];
     setChunkAt(x, z);
-    if (j > 0) flat("paint", x - ROAD / 2 + 0.4, z - d0 - 0.45, x - 0.3, z - d0, 0.034, 0xf2f2f2);       // northbound (from -z): right is -x
-    if (j < N) flat("paint", x + 0.3, z + d0, x + ROAD / 2 - 0.4, z + d0 + 0.45, 0.034, 0xf2f2f2);       // southbound: right is +x
-    if (i > 0) flat("paint", x - d0 - 0.45, z + 0.3, x - d0, z + ROAD / 2 - 0.4, 0.034, 0xf2f2f2);       // eastbound (from -x): right is +z
-    if (i < N) flat("paint", x + d0, z - ROAD / 2 + 0.4, x + d0 + 0.45, z - 0.3, 0.034, 0xf2f2f2);       // westbound: right is -z
+    if (gridOpen(i, j, i, j - 1)) flat("paint", x - ROAD / 2 + 0.4, z - d0 - 0.45, x - 0.3, z - d0, 0.034, 0xf2f2f2);       // northbound (from -z): right is -x
+    if (gridOpen(i, j, i, j + 1)) flat("paint", x + 0.3, z + d0, x + ROAD / 2 - 0.4, z + d0 + 0.45, 0.034, 0xf2f2f2);       // southbound: right is +x
+    if (gridOpen(i, j, i - 1, j)) flat("paint", x - d0 - 0.45, z + 0.3, x - d0, z + ROAD / 2 - 0.4, 0.034, 0xf2f2f2);       // eastbound (from -x): right is +z
+    if (gridOpen(i, j, i + 1, j)) flat("paint", x + d0, z - ROAD / 2 + 0.4, x + d0 + 0.45, z - 0.3, 0.034, 0xf2f2f2);       // westbound: right is -z
   }
 }
 
