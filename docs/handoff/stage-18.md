@@ -166,3 +166,19 @@ several players: public listed with host and count, a second player joins from t
 code, only the host switches (also after the room object sleeps), full rooms, host hand-over, last leave removes it,
 re-entered empty room is private, heartbeat and 11-minute sweep, request budget, cleaned names; then the game side
 (join addresses, flags, host-only switch) and a server render of the Online menu.
+
+## Sound smooth while moving (his report, Dec 14: "sound glitch sometimes when moving, muffly or laggy or weird")
+Found headless (`check:audioflow`), two causes, both worst when frames stall as the city streams in around you:
+- Music was scheduled only 0.22 s ahead, from the game's frames. A frame longer than that left notes in the past, and
+  the next frame played them all at once, 50 to 200 ms late and off the beat. Now `LOOK = 0.5` in `audio-music.js`
+  and a step whose moment has passed is skipped (`musicStats.skipped`); stalls over ~0.75 s still resync as before.
+- Every frame sent the sound engine every looping setting again (`set()` in `37-audio.js`), 1,200 to 1,800 automation
+  events a second, mostly "keep this silent voice at 0". `set()` now skips a target the same as the last one
+  (within 0.2%), via a WeakMap of the last target per param; `stats.sets` / `stats.skippedSets` count them. Only
+  `set()` may change those params, or the cache goes stale (the few `.value =` writes are on params `set()` never touches).
+- The audio context asks for `latencyHint: "balanced"` (was "interactive"), a slightly bigger buffer so a busy frame
+  doesn't make it crackle. Can't be heard or measured headless; it's the standard setting for games.
+Test: `npm run check:audioflow`: standing, walking, driving and flying, steady and with 0.3 / 0.45 s stalls, nothing
+starts late; updates a second (now about 90 standing, 180 walking or flying, 660 driving); 0.65 and 1.4 s freezes skip
+or resync without bunching and the music carries on; the engine and music volume still respond; the buffer setting.
+The old code fails it 14 ways.
