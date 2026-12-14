@@ -11,6 +11,9 @@
 // shown and nothing culled, through the real render path (so every shader is built for the target it is really
 // drawn to, shadows and post effects included). Only then does the loading screen let you start (boot.ready in
 // ctx.js), and the graphics' frame-time history is reset so the slow loading frames don't lower the resolution.
+// Last, the loading screen stays up for SETTLE more frames of the real game loop (world, traffic, people, rendering):
+// the browser's JavaScript engine speeds code up only after it has run a while, so without this the first seconds
+// of play ran up to twice as slow on the CPU as the same spot later (QA, Dec 14; check:start).
 // warmupAll() runs them all at once (scripts/check-entry.mjs uses it, then checks that getting into each vehicle
 // is quick). check:start plays the first 10 seconds and compares them with steady play.
 import { boot, ui } from "./ctx.js";
@@ -25,6 +28,8 @@ import { doorSeat } from "./seat-fit.js";
 // state owned by this file
 export let warm = { jobs: [], done: false, ms: {}, total: 0 };
 const BUDGET = 12;   // ms of warm-up work per animation frame (at least one job)
+const SETTLE = 90;   // frames of the game loop after the jobs, still behind the loading screen (about 1.5 s)
+const JOBS_SHARE = 0.9;   // of the loading bar
 
 // the seats you get into by: the driver's door and the front door on the other side (you slide across).
 // The same seats serve carjack victims and pedestrians. (Back-door and passenger seats are fitted only when a
@@ -114,26 +119,31 @@ function finish() {
 }
 function runOne() {
   const job = warm.jobs.shift();
-  if (!job) { finish(); return false; }
+  if (!job) return false;
   const t0 = performance.now();
   try { job[1](); } catch (e) { console.warn(`[warmup] ${job[0]} failed:`, e); }
   warm.ms[job[0]] = performance.now() - t0;
-  boot.progress = warm.total ? 1 - warm.jobs.length / warm.total : 1;
-  if (!warm.jobs.length) finish();
+  boot.progress = warm.total ? (1 - warm.jobs.length / warm.total) * JOBS_SHARE : JOBS_SHARE;
   return true;
 }
-// one animation frame's worth: jobs until BUDGET ms are used (at least one). Returns false when all are done.
+// one animation frame's worth: jobs until BUDGET ms are used (at least one), then one settle frame each.
+// Returns false when all are done.
 export function warmTick(budget = BUDGET) {
   const t0 = performance.now();
-  while (runOne()) if (performance.now() - t0 > budget) break;
+  if (warm.jobs.length) { while (runOne()) if (performance.now() - t0 > budget) break; }
+  else if (!warm.done) {
+    warm.settled = (warm.settled || 0) + 1;
+    boot.progress = JOBS_SHARE + (1 - JOBS_SHARE) * Math.min(1, warm.settled / SETTLE);
+    if (warm.settled >= SETTLE) finish();
+  }
   if (ui.setLoad && !boot.ready) ui.setLoad(boot.progress);
   return !warm.done;
 }
-// everything at once (tests)
-export function warmupAll() { while (runOne()); }
+// everything at once (tests): the jobs, no settle frames (there is no game loop to settle)
+export function warmupAll() { while (runOne()); finish(); }
 
 export function init() {
-  warm = { jobs: makeJobs(), done: false, ms: {}, total: 0 };
+  warm = { jobs: makeJobs(), done: false, ms: {}, total: 0, settled: 0 };
   warm.total = warm.jobs.length;
   boot.ready = false; boot.progress = 0;
   if (typeof requestAnimationFrame !== "function" || globalThis.__DD_HEADLESS) { boot.ready = true; return; }   // headless: checks drive it (check:start puts the gate back)

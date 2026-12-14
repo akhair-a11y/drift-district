@@ -37,3 +37,17 @@ loading; the warm-up finishes and the bar counts up to 100%; enough textures are
 don't lower the resolution; after loading a click starts; in the first 10 s of play no shader is built, at most 4
 textures and 40 buffers are first sent; CPU frame times (step + render) stay close to steady play (95th percentile
 and slowest frame). Real GPU time can't be measured in this sandbox.
+
+## check:start failing main deploys (QA, Dec 14 afternoon)
+- Symptom: "the first 10 s run slower than steady play" failed main deploys by chance (95% 9.81 vs 5.12 ms, and
+  others), more often after the map makeover. Nothing else could go live.
+- Mostly the check: it compared the first 10 s at the start spot (about 650-720 draw calls) with 10 s of driving that
+  ends somewhere quieter (about 300). That measured the view, not the start-up. Now steady play is the same route
+  (walk, car, drive, stop) replayed from the same spot after 10 s more play. Same limit as before.
+- A real part too: at the same spot, the first seconds still ran slower on the CPU (game step up to 2x, render about
+  1.3x), because the JavaScript engine optimises code only after it has run a while. Fix: after the jobs, the loading
+  screen stays up for `SETTLE` = 90 more frames of the real game loop (about 1.5 s); the bar's last 10% is that.
+  `warmupAll()` (tests) skips it. 180 frames measured no better than 90. check:start now also fails if fewer than 60
+  settle frames ran.
+- Timing on the cloud VM is noisy (the same replay's 95th percentile varies 5-12 ms run to run); with both fixes, 1
+  failure in about 20 local runs, all within noise. If it fails, re-run once before blaming a branch.

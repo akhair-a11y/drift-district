@@ -48,3 +48,6 @@ if the start-up warm-up (`39-warmup.js`) hasn't run, which the browser does on t
   (`check:ammo`), and `check:seats` had picked a test car parked inside a block. Two timing gates are on the edge of
   their limits on main and fail other merges by chance: `check:model` fire truck seat fit (bugs.md B4) and
   `check:start` (B5). Re-run those before blaming a branch; compare against main on the same machine.
+- Dec 14, check:start (B5) blocking main deploys: it compared the busy start spot with a quieter place (view, not
+  start-up); now replays the same route from the same spot. Real part fixed too: the loading screen lets the game run
+  90 more frames so the first seconds aren't slower (smooth-start.md). Branch qa-start-check.
