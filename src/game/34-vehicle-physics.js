@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { rr } from "./00-scene.js";
 import { HALF, WALL, _cnx, _cnz, circlePush, nearColliders } from "./01-city-layout.js";
 import { groundHeightAt, landHeightAt } from "./02-city-build.js";
+import { groundTilt } from "./ground-tilt.js";
 import { wet } from "./03-time-weather.js";
 import { car } from "./04-vehicles.js";
 import { spawnP } from "./05-player.js";
@@ -106,7 +107,7 @@ export function simVehicle(v, dt, inp) {
   if (!inp && !v.airborne && v.vel.lengthSq() < 1e-4) {
     v.vel.set(0, 0, 0);
     v.group.position.copy(v.pos);
-    v.group.rotation.y = v.heading;
+    if (v.racing) v.group.rotation.y = v.heading; else groundTilt(v, dt, false);   // parked on a ramp: stays tilted
     if (v.isBike) {   // parked bike rests on its kickstand (or lies where it fell)
       v.roll += ((v.fallen ? 1.45 : 0.17) - v.roll) * Math.min(1, 6 * dt);
       v.pitch *= 0.9; v.wheelie = 0;
@@ -307,7 +308,7 @@ export function simVehicle(v, dt, inp) {
 
   /* --- presentation: body roll/pitch, wheels, brake lights --- */
   v.group.position.copy(v.pos);
-  v.group.rotation.y = v.heading;
+  if (v.racing) v.group.rotation.y = v.heading; else groundTilt(v, dt, v.airborne);   // pitch and roll with the ground (ground-tilt.js)
   if (v.racing) racePose(v, dt);
   if (v.raceSkinOn) raceSkinTick(v, dt, vF, steerAngle);
   let rollT, pitchT = THREE.MathUtils.clamp(-aF * 0.012, -0.06, 0.075);

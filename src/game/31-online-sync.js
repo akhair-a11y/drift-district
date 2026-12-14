@@ -30,6 +30,8 @@ import { RACE, raceSkinTick, setFlats, setRaceSkin } from "./26-race-core.js";
 import { onTrackPos } from "./27-race-track.js";
 import { _seatW } from "./28-race-flow.js";
 import { clock } from "./36-main-loop.js";
+import { groundTilt } from "./ground-tilt.js";
+import { groundHeightAt } from "./02-city-build.js";
 import { poseStance } from "./stance.js";
 const _pPos = new THREE.Vector3();
 const _dsL = new THREE.Vector3(), _dsW = new THREE.Vector3(), _rsL = new THREE.Vector3();
@@ -394,7 +396,9 @@ export function netTick(dt, now) {
       while (dh < -Math.PI) dh += Math.PI * 2;
       p.vh += dh * k;
       v.pos.set(p.vx, p.vy, p.vz); v.heading = p.vh; v.vel.set(sv.vx, 0, sv.vz);
-      v.group.position.copy(v.pos); v.group.rotation.y = v.heading;
+      v.group.position.copy(v.pos);
+      if (v.isHeli) v.group.rotation.y = v.heading;
+      else groundTilt(v, dt, v.pos.y > groundHeightAt(v.pos.x, v.pos.z, v.pos.y) + 0.3);   // tilts on ramps like your own (ground-tilt.js)
       if (!!sv.rs !== !!v.raceSkinOn) setRaceSkin(v, !!sv.rs);
       if (v.raceSkinOn) {
         setFlats(v, sv.tp || 0);
