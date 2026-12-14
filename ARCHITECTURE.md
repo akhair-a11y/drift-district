@@ -140,7 +140,7 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 ## Changelog
 
 ### Dec 14, 2026 (realistic hair)
-- Last good `main` before this: `ba57247`.
+- Last good `main` before this: `99253d7`.
 - In the NEW character look, hair without a hat is realistic: it grows out of the scalp with a soft hairline (and
   sideburns on men), clumps of strands swirl from the crown, long hair has layered ends, curls, buns and braids are
   wound coils, with baked strand shading and a thin highlight. Same 14 styles and cut edges, so the face stays clear;
