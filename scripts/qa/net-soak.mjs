@@ -92,6 +92,7 @@ for (const [k, v] of Object.entries(ghost)) fail(`${k}: friend drawn far from wh
 for (const [k, v] of Object.entries(unseen)) fail(`${k}: friend missing from the screen for ${v} s while both in the room`);
 console.log(`conditions: ${LAT} ms + ${JIT} jitter, ${STALL * 100}% stalls 0.3-1.5 s; ${SECS} s; server msgs ${msgs} (${(bytes / 1024).toFixed(0)} KB)`);
 console.log(`drawn-vs-real error: avg ${(errSum / Math.max(1, errN)).toFixed(2)} m, max ${errMax.toFixed(1)} m over ${pairs} samples`);
+for (const r of R) console.log(`${r.name} scene/heapMB/vehicles over time: ${JSON.stringify(r.scene)}`);
 for (const r of R) console.log(`${r.name}: frames ${r.frames}, host ${r.hostT.toFixed(0)} s, peers max ${r.peersMax}, sent ${r.stats?.sent} recv ${r.stats?.recv}, modes ${[...new Set(r.log.map((l) => l[3]))].join("/")}`);
 console.log(bad ? `${bad} issue(s)` : "no issues");
 process.exit(0);

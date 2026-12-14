@@ -71,7 +71,8 @@ function act() {
   else if (r < 0.87) { down("KeyT"); setTimeout(() => up("KeyT"), 400); }
 }
 // stay near the others (everyone starts round the same spot) so they see each other
-const res = { name, frames: 0, nan: 0, log: [], hostT: 0, peersMax: 0, under: 0, ev: [] };
+const countScene = () => { let n = 0; m["00"].scene.traverse(() => n++); return n; };
+const res = { name, scene: [], frames: 0, nan: 0, log: [], hostT: 0, peersMax: 0, under: 0, ev: [] };
 let t = 0, joined = false, left = false, actT = 0, logT = 0, lastStep = 0;
 function tick() {
   const dt = Math.min(0.05, CLK.getDelta());
@@ -89,6 +90,7 @@ function tick() {
   if (session.mode === "foot" && !player.air && me.y < CB.landHeightAt(me.x, me.z, me.y + 0.5) - 1) res.under++;
   if (net.state === "on" && net.host === net.id) res.hostT += dt;
   res.peersMax = Math.max(res.peersMax, net.peers.size);
+  if (res.frames % 600 === 0) res.scene.push([Math.round(t), countScene(), Math.round(process.memoryUsage().heapUsed / 1048576), m["04"].vehicles.length]);
   if (t > logT) {
     logT = t + 0.25;
     const peers = {};
