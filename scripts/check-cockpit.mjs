@@ -136,6 +136,8 @@ for (const [name, make] of cars) {
   let vsum = 0;
   for (let i = 0; i < 90; i++) {   // half its top speed (the needle reads the speed after each step; average the last few)
     for (const q of TRF.traffic) if (Math.hypot(q.pos.x - v.pos.x, q.pos.z - v.pos.z) < 30) q.pos.x += 400;   // a crossing car isn't a needle fault
+    // nor is a car left on the street by an earlier test (cars taken from traffic stay where they stopped)
+    for (const q of V.vehicles) if (q !== v && Math.hypot(q.pos.x - v.pos.x, q.pos.z - v.pos.z) < 30) q.pos.x += 400;
     v.vel.set(Math.sin(v.heading) * half, 0, Math.cos(v.heading) * half); run(1 / 60);
     if (i >= 70) vsum += Math.abs(v.vel.x * Math.sin(v.heading) + v.vel.z * Math.cos(v.heading));
   }
