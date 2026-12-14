@@ -24,7 +24,10 @@ the physics stays good". Cars go in batches, police first; players are another t
   (a rider sits on a bike, not in it).
 - Far parked cars use materials the traffic already draws with (`tWheel.material`, `lampGlowMat`), so no new shader
   programs get built the first time one comes into view.
-- Next: the helicopter, if it fits.
+- Helicopter: stays as it is (owner, Dec 14: "heli is fine"). It is already a lofted model (`heli-model.js`), shared
+  with the police helicopter.
+- Lane closed Dec 14: every car, truck, bus, emergency vehicle and the motorcycle have Blender bodies, and parked cars
+  are real. New vehicle types follow "Adding the next car" below.
 - Promises to keep for every batch (owner agreed): a triangle budget per car and no textures; every model read at
   start-up, nothing loaded mid-play; frame cost measured before/after (stop and say so if it gets worse); all cars
   together well under 1 MB of download; physics, seats, doors, damage, paint and online unchanged; CLASSIC selectable.
