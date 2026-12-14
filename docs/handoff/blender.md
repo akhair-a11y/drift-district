@@ -12,7 +12,12 @@ the physics stays good". Cars go in batches, police first; players are another t
 - Batch 1 (sedan body): the police cruiser, taxis and sedans, both the cars you drive and the instanced traffic.
 - Batch 2 (`suv.py`, `super.py`, `van.py`): SUVs, supercars and vans, driven and in traffic. The van has one door a
   side (no `DoorR` in its spec; `dressCar` copes).
-- Next: batch 3 truck, bus, ambulance, fire truck; batch 4 bikes (+ helicopter if it fits).
+- Batch 3 (`tools/blender/heavy_kit.py` + `tools/blender/heavy/{truck,bus,ems,fire}.py`): box truck, city bus,
+  ambulance, fire truck, driven and (truck, bus) in traffic. The emergency light bars are kept (`userData.keep`) and
+  lifted onto the new roof.
+- Parked cars (owner, Dec 14: "lots of car around the map that are like blocks and not driveable, make them actual
+  cars."): see "Parked cars" below.
+- Next: batch 4 bikes (+ helicopter if it fits).
 - Promises to keep for every batch (owner agreed): a triangle budget per car and no textures; every model read at
   start-up, nothing loaded mid-play; frame cost measured before/after (stop and say so if it gets worse); all cars
   together well under 1 MB of download; physics, seats, doors, damage, paint and online unchanged; CLASSIC selectable.
@@ -44,6 +49,28 @@ the physics stays good". Cars go in batches, police first; players are another t
   `carModelMode()` and `syncCarModels()` live in `04-vehicles.js`; `35-step.js` calls `syncCarModels()` each frame
   and `syncTrafficModels(carModelMode())` each frame (cheap: they only act when the setting changes). Setting:
 `carModel` in `src/config.js`, `SettingsMenu.jsx`.
+
+## Parked cars
+- One list: `src/game/parking-spots.js` (`PARK_SPOTS`, `addParkSpot`). Curbside spots come from the curb props of
+  `02-city-build.js` (added in `24-parked.js` init; their old boxes are zeroed, their collider stays); car parks,
+  garage decks, house drives and the dealership come from `lotCar()` in `city-designs.js` (it adds the spot and a
+  collider; it no longer draws boxes and makes no R() calls, so the city's random layout is unchanged). Stage 27
+  (map makeover) moves spots by moving those calls. 348 spots (177 curb, 171 lot) on Dec 14.
+- `24-parked.js`: near you the spot is a real car (`buildFromTraffic`: enter with F, drive, dents, explodes), its
+  collider off. `LIVE`: at most 12 live (plus all within 34 m), 2 built per half second, dropped past 130 m (a wreck
+  or a badly hurt one doesn't come back as new). The rest, up to 170 within 420 m, are instanced: NEW draws the
+  far-away model (`lodParts` in `car-model.js`, built by `tools/blender/lod.py` from the main .glb, about 900
+  triangles, parts paint/glass/trim/lamps); CLASSIC draws the nearest 16 in the code-built shape and the rest with
+  the far-away model. Far ones cast no shadows.
+- Explosions: `explodeAt` calls `parkHooks.wake`, which makes the parked cars within 13 m real first (16 at most),
+  so they take the blast and chain like any car.
+- Taken spots: driving a parked car more than 3 m off its spot (or it being removed) empties the spot for good.
+  Online the host keeps `parkTaken` and sends it as `pk` in the world message; a guest's take is a `pk` event to the
+  host (`31-online-sync.js`).
+- Gate `check:parked` (spot list, real car on the spot, far budget, F in and drive, explosion wake, online).
+- LOD files: `build.sh` makes `<name>-lod` for `LODS="sedan suv super van"`. A full `build.sh` rerun rebuilds the
+  main models too and their bytes change (Blender isn't byte-stable), so to remake only the far ones run `lod.py`
+  on the committed `assets/models/<name>.glb` and pack it with `compact.mjs`.
 
 ## Adding the next car
 1. Read the type's hard points from the game (`scripts/tmp/` scratch dump of `buildFromTraffic(type)`: body, doors'

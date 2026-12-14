@@ -29,6 +29,7 @@ import { doorSeat } from "./seat-fit.js";
 import { latAccel, leanOut, leanStep, leanTarget, resetLean, driverTwist, clampDriver } from "./driveby.js";
 import { RACE, raceSkinTick, setFlats, setRaceSkin } from "./26-race-core.js";
 import { onTrackPos } from "./27-race-track.js";
+import { markParkTaken, parkTakenList } from "./24-parked.js";
 import { _seatW } from "./28-race-flow.js";
 import { clock } from "./36-main-loop.js";
 import { groundTilt } from "./ground-tilt.js";
@@ -114,7 +115,7 @@ export function sendWorld(now) {
       Math.round(t.dmg || 0), t.wreck ? 1 : 0, t.col2 || 0, t.col3 || 0, r2(t.burnT || 0), (t.driverDead ? 1 : 0) | (t.riderGone ? 2 : 0)]);
   }
   netSend({ t: "w", ck: r2(now), tod: Math.round(tod * 1000) / 1000, r: rainOn ? 1 : 0, ff: fastNow() ? 1 : 0,   // (not "f": the server stamps f with the sender id)
-    fl: ui.cfgRef.current.timeFlow, rt: Math.round(todRate * 1e6) / 1e6, te: todEpoch, tr });
+    fl: ui.cfgRef.current.timeFlow, rt: Math.round(todRate * 1e6) / 1e6, te: todEpoch, tr, pk: parkTakenList() || undefined });   // pk: parked cars someone drove off in (24-parked.js)
 }
 // ---- guest: apply the host's world
 export function applyWorld(m) {
@@ -131,6 +132,7 @@ export function applyWorld(m) {
     net.tw = { tod: m.tod, rate, rx: myNow, ep };
   }
   if (!!m.r !== rainOn) set_rainOn(!!m.r);
+  if (m.pk) markParkTaken(m.pk);   // parked cars someone drove off in stay gone here too
   set_guestFast(m.ff === 1);   // was m.f, which the server overwrites with the host's id: guests ran 30x fast
   const seen = new Set();
   for (const e of m.tr) {
@@ -247,6 +249,7 @@ export function hostEvent(m) {
   const t = m.i != null ? traffic[m.i] : null;
   switch (m.k) {
     case "tj": if (t) t.mode = "off"; break;                                     // they stole it
+    case "pk": markParkTaken(+m.s); break;                                        // they drove off in a parked car (24-parked.js)
     case "td": if (t && t.mode !== "off") damageTraffic(t, Math.min(400, +m.a || 0)); break;
     case "tk": if (t && t.mode !== "off") { if (t.type.bike) { if (!t.riderGone) killRider(t, { x: 0, z: 0 }); } else { t.driverDead = true; toFree(t); } } break;
     case "stun": if (t && t.mode === "ai") t.stunT = 3.5; break;

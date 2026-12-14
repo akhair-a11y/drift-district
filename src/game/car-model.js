@@ -21,6 +21,10 @@ import TRUCK_GLB from "./models/truck.glb.js";
 import BUS_GLB from "./models/bus.glb.js";
 import EMS_GLB from "./models/ems.glb.js";
 import FIRE_GLB from "./models/fire.glb.js";
+import SEDAN_LOD from "./models/sedan-lod.glb.js";
+import SUV_LOD from "./models/suv-lod.glb.js";
+import SUPER_LOD from "./models/super-lod.glb.js";
+import VAN_LOD from "./models/van-lod.glb.js";
 
 // ---------------------------------------------------------------- a minimal .glb reader (meshes + material names)
 const COMP = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array };
@@ -371,4 +375,24 @@ export function trafficParts(key) {
     tail: pick([P.Tail], ["lamp_tail"]),
     wheelX: P.def.wheelX, tyreW: P.def.tyreW || 1,
   });
+}
+
+// ---------------------------------------------------------------- far away (parked cars, 24-parked.js)
+// tools/blender/lod.py: the whole car in about 900 triangles, as four instanceable parts: paint, glass, trim and
+// the lamps (vertex coloured: white at the front, red at the back)
+export const LODS = { sedan: SEDAN_LOD, suv: SUV_LOD, super: SUPER_LOD, van: VAN_LOD };
+const LOD_CACHE = {};
+export function lodParts(key) {
+  if (LOD_CACHE[key]) return LOD_CACHE[key];
+  if (!LODS[key]) return null;
+  const raw = readModel(b64bytes(LODS[key]));
+  const P = partGeo([...raw.values()].flat());
+  P.mats = P.mats.map((n) => n.replace(/^lod_/, ""));   // (lod.py names its materials lod_*)
+  const L = { mats: P.mats };
+  const one = { geo: P.geo, mats: P.mats };
+  L.paint = pick([one], ["paint"]); L.glass = pick([one], ["glass"]); L.trim = pick([one], ["trim"]);
+  tint(P.geo, P.mats, { lamp_head: [1, 0.97, 0.88], lamp_tail: [0.85, 0.05, 0.06] });
+  L.lamps = pick([one], ["lamp_head", "lamp_tail"]);
+  for (const k of ["paint", "glass", "trim", "lamps"]) L[k].userData.shared = true;
+  return (LOD_CACHE[key] = L);
 }

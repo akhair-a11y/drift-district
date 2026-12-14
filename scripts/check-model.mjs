@@ -67,6 +67,20 @@ for (const key in CM.MODELS) {
   ok(`${name}: ${(file.length / 1024).toFixed(0)} KB, ${tris} triangles with its wheels, read in ${parseMs.toFixed(0)} ms`);
 }
 
+// 1b. the far-away versions (parked cars, 24-parked.js): packed right, light, all four parts there
+for (const key in CM.LODS) {
+  const name = `${FILES[key]}-lod`;
+  const GLB = (await import(`../src/game/models/${name}.glb.js`)).default;
+  const file = readFileSync(new URL(`../assets/models/${name}.glb`, import.meta.url));
+  if (Buffer.from(GLB, "base64").compare(compactFromGLB(file)) !== 0) fail(`src/game/models/${name}.glb.js is not assets/models/${name}.glb (run tools/blender/build.sh)`);
+  const L = CM.lodParts(key);
+  let tris = 0;
+  for (const k of ["paint", "glass", "trim", "lamps"]) { const n = L[k] ? tri(L[k]) : 0; if (!n) fail(`${name}: no ${k} triangles`); tris += n; }
+  if (tris > 1100) fail(`${name}: ${tris} triangles (budget 1100: up to 170 of these are drawn at once)`);
+  if (!L.lamps.attributes.color) fail(`${name}: the lamps have no colours (they'd draw black)`);
+  ok(`${name}: ${(file.length / 1024).toFixed(0)} KB, ${tris} triangles`);
+}
+
 const CARS = [["Ayan GT", () => V.buildOwnCar()], ["Sedan", () => V.buildFromTraffic(T.TTYPES[0], 0x8a8f99)],
   ["Taxi", () => V.buildFromTraffic(T.TTYPES.find((x) => x.taxi), 0xf2c12e)], ["Police Cruiser", () => buildPolice()],
   ...[["suv", "SUV"], ["super", "Supercar"], ["van", "Van"], ["truck", "Box Truck"], ["bus", "City Bus"]].map(([n, label]) => [label, () => V.buildFromTraffic(T.TTYPES.find((x) => x.name === n), 0x5a7a6e)]),

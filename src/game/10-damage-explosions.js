@@ -20,6 +20,7 @@ import { netDirect, netEvent } from "./23-online.js";
 import { sfxBoom, sfxCrash, sfxRocket } from "./37-audio.js";
 import { afterBoom, updateChain } from "./chain-boom.js";
 import { updateNetRockets } from "./net-rockets.js";
+import { parkHooks } from "./parking-spots.js";
 
 // state owned by this file
 export let WRECK_COL, camShake, simNow, crashDmg, massRatio, _sx, _sy, _sc;
@@ -348,6 +349,7 @@ export function updateBoomFx(dt) {
   }
 }
 export function explodeAt(x, z, power, src, byPlayer, y = 0.8) {
+  if (parkHooks.wake) parkHooks.wake(x, z, y, 13);   // parked cars in reach become real ones first (24-parked.js)
   sfxBoom(x, y, z, power);
   boomFx(x, Math.max(0.3, y), z, power);
   for (let i = 0; i < 46; i++) {

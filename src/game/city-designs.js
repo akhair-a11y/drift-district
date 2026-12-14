@@ -6,6 +6,7 @@
 import { addCollider, lastCollider } from "./01-city-layout.js";
 import { box, cbox, flat, sign, gable, cyl, disc, slab, worldRect, toWorld, SIGN_ID } from "./city-kit.js";
 import { addDeck } from "./decks.js";
+import { addParkSpot } from "./parking-spots.js";
 import * as RT from "./rooftops.js";
 import { addHazard, addProp } from "./street-props.js";
 const wpt = (x, z) => toWorld(x, z);
@@ -90,13 +91,15 @@ function tableSet(x, z, umbrella) {
   for (const [a, b] of [[0.6, 0], [-0.6, 0]]) { box("dtrim", x + a - 0.2, 0.42, z + b - 0.2, x + a + 0.2, 0.47, z + b + 0.2, 0x8a5a3a); box("dmetal", x + a - 0.03, 0, z + b - 0.03, x + a + 0.03, 0.42, z + b + 0.03, 0x30333a, { top: false }); }
   if (umbrella) { cyl("dmetal", x, 0.74, z, 0.03, 1.5, 0x30333a, 4, false); cyl("dtrim", x, 2.0, z, 1.3, 0.35, umbrella, 8, true, 0.05); }
 }
-// a parked car as two boxes (body + cabin), for lots and the dealership
-export function lotCar(x, z, alongX, col, layer = "dtrim", y = 0) {   // y: the deck it stands on
-  const L = 4.3, W = 1.85;
-  if (alongX) { box(layer, x - L / 2, y + 0.25, z - W / 2, x + L / 2, y + 0.95, z + W / 2, col); box("dglass", x - 1.1, y + 0.95, z - W / 2 + 0.12, x + 0.9, y + 1.5, z + W / 2 - 0.12, 0x1c2330); }
-  else { box(layer, x - W / 2, y + 0.25, z - L / 2, x + W / 2, y + 0.95, z + L / 2, col); box("dglass", x - W / 2 + 0.12, y + 0.95, z - 1.1, x + W / 2 - 0.12, y + 1.5, z + 0.9, 0x1c2330); }
-  for (const [a, b] of alongX ? [[-1.35, -0.92], [1.35, -0.92], [-1.35, 0.92], [1.35, 0.92]] : [[-0.92, -1.35], [0.92, -1.35], [-0.92, 1.35], [0.92, 1.35]])
-    cbox("dtrim", x + a, y, z + b, alongX ? 0.62 : 0.22, 0.62, alongX ? 0.22 : 0.62, 0x15161a, { top: false });
+// a parked car in a lot, a garage, on a deck or at the dealership: a real car (parking-spots.js, 24-parked.js),
+// with a static collider on its own level until someone gets in or knocks it about
+export function lotCar(x, z, alongX, col, layer = "dtrim", y = 0) {   // y: the deck it stands on (layer: unused now)
+  const [wx, wz] = toWorld(x, z), [ax, az] = toWorld(x + (alongX ? 1 : 0), z + (alongX ? 0 : 1));
+  const flip = (Math.floor(wx * 7.3 + wz * 3.1) & 1) ? Math.PI : 0;   // which way it faces, from its place (no draw from the city's random numbers)
+  const [X0, Z0, X1, Z1] = worldRect(x - (alongX ? 2.15 : 0.93), z - (alongX ? 0.93 : 2.15), x + (alongX ? 2.15 : 0.93), z + (alongX ? 0.93 : 2.15));
+  addCollider(X0, X1, Z0, Z1, y + 1.5, Math.max(0.001, y + 0.01));
+  lastCollider.city = true;
+  addParkSpot({ x: wx, z: wz, y, heading: Math.atan2(ax - wx, az - wz) + flip, col, kind: "lot", c: lastCollider });
 }
 // painted parking bays: n bays of width bw along x from x0, depth dd, front line at z (facing +z)
 function parkingBays(x0, z, n, bw = 2.6, dd = 5.2, dir = 1) {
@@ -886,8 +889,7 @@ export function driveGarage() {
   for (let L = 0; L <= 3; L++) for (const s of [-1, 1]) for (let k = 0; k < 6; k++) {
     if (R() > (L === 3 ? 0.3 : 0.4)) continue;
     const x = s * 5.45, z = -6.5 + k * 2.6, y = L * LV;
-    lotCar(x, z, true, pick(cols), "dtrim", y);
-    col(x - 2.15, z - 0.93, x + 2.15, z + 0.93, y + 0.01, y + 1.5);
+    lotCar(x, z, true, pick(cols), "dtrim", y);   // (with its collider on this level)
   }
   // entrance (green, arrow pointing in) and exit (red, no-entry bar) panels over the openings, PARKING sign
   const panel = (x, c) => { box("dtrim", x - 2.4, LV - 0.25, S, x + 2.4, LV + 0.85, S + 0.04, c, { faces: "n", top: false }); };
