@@ -135,7 +135,7 @@ if (b2.gone) fail(`a blown barrel never came back (${CB.CHAIN.barrelBack} s, you
   D.explodeAt(x0 + 60, z0 + 16, 1, null, false);
   run(3);
   if (!bk.wreck) fail("a bike next to a blast didn't go off in the chain");
-  if (!drv.wreck) fail("the car you're driving, next to a blast, didn't go off in the chain");
+  if (drv.wreck) fail("the car you're driving went off in a chain (a car someone sits in only takes the blast damage)");
   P.session.mode = mode; drv.wreck = false; drv.health = 100; drv.pos.copy(keep); drv.group.position.copy(keep);
   for (let i = 0; i < 60 * 8 && (m["14"].overlayT || 0) > 0; i++) run(dt);
   m["14"].set_overlayT(0);
@@ -143,12 +143,19 @@ if (b2.gone) fail(`a blown barrel never came back (${CB.CHAIN.barrelBack} s, you
   const sent4 = [];
   net.state = "on"; net.id = net.host = "me"; net.ws = { readyState: 1, send: (x) => sent4.push(JSON.parse(x)), close() {} };
   const fc = park(x0 + 90, z0 + 20); fc.remote = true; fc.peerCar = true; fc.peerId = "fr";
+  m["23"].addPeer("fr", "Sam"); net.peers.get("fr").st = { m: "f", p: [x0 + 120, 0, z0] };
   D.explodeAt(x0 + 90, z0 + 15, 1, null, false);
   run(2);
-  if (!sent4.some((o) => o.t === "d" && o.to === "fr" && o.k === "carhit" && o.d >= 300)) fail("a friend's car next to a blast wasn't blown in their game");
+  if (!sent4.some((o) => o.t === "d" && o.to === "fr" && o.k === "carhit" && o.d >= 300)) fail("a friend's parked car next to a blast wasn't blown in their game");
+  quiet(); sent4.length = 0;
+  net.peers.get("fr").st = { m: "d", p: [x0 + 90, 0, z0 + 20] };
+  D.explodeAt(x0 + 90, z0 + 15, 1, null, false);
+  run(2);
+  if (sent4.some((o) => o.t === "d" && o.to === "fr" && o.k === "carhit" && o.d >= 300)) fail("a friend's car they're driving went off in my chain");
+  m["23"].removePeer("fr");
   net.state = "off"; net.ws = null; fc.pos.set(-9000, 0, -9000); fc.group.position.copy(fc.pos);
   CB.takeBooms();
-  if (!bad) console.log("regular vehicles: a bike, the car you're driving and a friend's car all go off in a chain");
+  if (!bad) console.log("regular vehicles: a bike and a friend's parked car go off in a chain; a car someone is driving only takes the blast");
 }
 
 /* 5. online */

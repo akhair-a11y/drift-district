@@ -8,7 +8,7 @@
 // Online: every explosion in my game is sent with my state (netBooms, like gunfire); friends see and hear it, it knocks
 // and hurts them if they're on foot next to it, and a barrel or pump it names is blown in their game too. A received
 // boom never starts a chain there (the game it happened in runs the chain and sends every link).
-import { camera, online } from "./00-scene.js";
+import { camera, net, online } from "./00-scene.js";
 import { car, vehicles } from "./04-vehicles.js";
 import { player, session, spawnP } from "./05-player.js";
 import { rr2, traffic } from "./07-traffic.js";
@@ -36,10 +36,14 @@ function barrelList() {
 const pumps = () => HAZARDS;
 function hazardById(id) { return id >= 1000 ? pumps()[id - 1000] : id >= 0 ? barrelList()[id] : null; }
 
-// every regular vehicle: parked cars and bikes, your own car, the one you're in, police cars, and friends' cars online
-// (theirs blow in their game). Only race cars (mid-race) and cars stored in a garage are left out.
+// every regular vehicle: parked cars and bikes, your own car, police cars, and friends' parked cars and police online
+// (theirs blow in their game). Left out: a car someone is sitting in (yours or a friend's: it takes the normal blast
+// damage instead, so nobody is killed outright by a chain), race cars mid-race and cars stored in a garage.
 function canBlowCar(o) {
-  return !o.wreck && !o.racing && !o.stored && !o.chain;
+  if (o.wreck || o.racing || o.stored || o.chain) return false;
+  if (o === car && session.mode !== "foot") return false;
+  if (o.peerCar) { const p = net.peers.get(o.peerId); if (p && p.st && p.st.m === "d") return false; }
+  return true;
 }
 function link(kind, o, by, k) {
   if (o.chain) return;
@@ -69,7 +73,6 @@ function fire(q) {
     if (o.wreck || o.racing || o.stored) return;
     if (o.remote) { damageVehicle(o, 400, o.pos.x, o.pos.z, q.by); return; }   // a friend's car or a friend's police car: it blows in their game
     if (q.by) o.blameT = simNow;   // the next blast counts as yours (explodeAt reads blameT)
-    if (o === car && session.mode !== "foot") o.health = 0;
     explodeVehicle(o);
   } else if (q.kind === "traffic") {
     if (o.wreck || o.mode === "off") return;

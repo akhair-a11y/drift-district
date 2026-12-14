@@ -132,7 +132,7 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 ## Changelog
 
 ### Dec 14, 2026 (chain explosions for every car, rockets online)
-- **Chain explosions cover every regular vehicle**: the car you're in (it blows with you in it, like any other), friends' cars online (sent as a car hit, so they blow in their game) and friends' police cars, on top of parked cars, bikes, traffic and police helicopters. Only race cars mid-race and cars stored in a garage stay out. Same caps. `check:chain` adds a bike, the car you're driving and a friend's car.
+- **Chain explosions cover every regular vehicle**: parked cars and bikes, traffic, police cars and helicopters, your own parked car, and friends' parked cars and police online (sent as a car hit, so they blow in their game). A car someone is sitting in (yours or a friend's) is left out of the chain and takes the normal blast damage instead, so nobody dies instantly from a chain; it can still catch fire and blow 15 s later. Race cars mid-race and cars stored in a garage stay out too. Same caps. `check:chain` adds a bike, a friend's parked car, and checks that a driven car isn't chained.
 - **Rockets online** (new `net-rockets.js`): friends now see each other's rockets from the launcher and from helicopter and vehicle missiles fly (with smoke trail, glow and launch sound), and the blasts (`m.bm`, from P3) where they land. Hits stay decided by the shooter's game. Touched `10-damage-explosions.js` (one line) and `23-online.js` (send `m.rq`, receive). Gate `check:netrocket`.
 
 ### Dec 14, 2026 (priority edit P6: shared-world wanted)
