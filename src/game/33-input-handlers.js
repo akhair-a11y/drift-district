@@ -74,6 +74,7 @@ export function init() {
       case "BracketLeft": if (scoped) set_scopeFov(Math.max(5, scopeFov / 1.2)); break;
       case "BracketRight": if (scoped) set_scopeFov(Math.min(35, scopeFov * 1.2)); break;
       case "KeyE":   // use: the look shop, the gun shop, rooftop lifts (wrestlers are handled by arenaKey above)
+        if (!e.repeat && actKey("use")) break;   // stage 24: a role pick in a lobby, or the running activity's use key
         if (!e.repeat && nearStyleRing()) { openStyle(); break; }
         if (!e.repeat && nearGunRing()) { openGunShop(); break; }
         if (!e.repeat) { const lf = nearLift(player, session); if (lf) { useLift(lf, player, camState); break; } }

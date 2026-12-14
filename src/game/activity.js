@@ -103,6 +103,18 @@ export function actKey(action) {
     leave("YOU LEFT " + cur.def.name);
     return true;
   }
+  // stage 24: E ("use") picks a role in an open lobby (def.roles), or is the activity's own use key while it runs (def.onUse)
+  if (action === "use") {
+    if (!cur) return false;
+    if (cur.phase === "lobby" && cur.def.roles) {
+      const R = cur.def.roles, k = R.indexOf(cur.extra);
+      cur.extra = R[(k + 1) % R.length];
+      flash("YOU PICKED " + (cur.def.roleNames ? cur.def.roleNames[cur.extra] : cur.extra), cur.def.col || "#ffd34d", 1.4);
+      return true;
+    }
+    if (cur.phase === "run" && cur.def.onUse && cur.ctx && !cur.done) return !!cur.def.onUse(cur.ctx);
+    return false;
+  }
   if (action !== "race") return false;
   if (cur) {
     if (cur.phase === "lobby" && isOwner()) { cur.lobbyEnd = Math.min(cur.lobbyEnd, aT); return true; }
@@ -344,10 +356,11 @@ export function stepActivity(dt, now) {
       if (cur.members.length > d.max) cur.members.length = d.max;
       if (zoneHere() !== d) { cancel(d.name + " CANCELLED · YOU LEFT THE START"); return; }
       const left = Math.max(0, cur.lobbyEnd - aT);
-      hint = `${K("race")} — START NOW · ${K("quit")} — CANCEL`;
-      hud(card(d, `${cur.members.length} player${cur.members.length > 1 ? "s" : ""} · starts in ${Math.ceil(left)}s`));
+      hint = `${K("race")} — START NOW${d.roles ? ` · ${K("use")} — PICK ROLE` : ""} · ${K("quit")} — CANCEL`;
+      hud(card(d, `${cur.members.length} player${cur.members.length > 1 ? "s" : ""} · starts in ${Math.ceil(left)}s${pickLine(d)}`));
       if (aT >= cur.lobbyEnd) {
         if (cur.members.length < d.min) { cancel(`${d.name} NEEDS ${d.min} PLAYERS`); return; }
+        if (d.lobbyAssign) cur.params = { ...(cur.params || {}), ...d.lobbyAssign(lobbyPicks(), cur.members.slice(), cur.params || {}) };
         begin(); cur.goAt = aT + ACT_CFG.count;
       }
     } else {
@@ -355,8 +368,8 @@ export function stepActivity(dt, now) {
       if (!ao || ao[0] !== cur.sid) { cancel(d.name + " CANCELLED"); return; }
       if (zoneHere() !== d && ao[2] === PH.lobby) { flash("LEFT THE " + d.name + " LOBBY", "#ffd38a", 1.6); cur = null; hud(""); return; }
       cur.members = ao[4] || cur.members; cur.seed = ao[5] || cur.seed; cur.params = ao[6] || cur.params;
-      hint = `${K("quit")} — LEAVE`;
-      hud(card(d, `${cur.members.length} player${cur.members.length > 1 ? "s" : ""} · ${esc(p.name)} starts it${ao[2] === PH.lobby ? ` · ${Math.ceil(Math.max(0, ao[3]))}s` : ""}`));
+      hint = `${d.roles ? `${K("use")} — PICK ROLE · ` : ""}${K("quit")} — LEAVE`;
+      hud(card(d, `${cur.members.length} player${cur.members.length > 1 ? "s" : ""} · ${esc(p.name)} starts it${ao[2] === PH.lobby ? ` · ${Math.ceil(Math.max(0, ao[3]))}s` : ""}${pickLine(d)}`));
       if (ao[2] >= PH.count) {
         if (!(ao[4] || []).includes(me)) { flash(d.name + " FULL", "#ff6b5c", 2); cur = null; hud(""); return; }
         begin(); cur.goAt = aT + (ao[2] === PH.count ? ao[3] : 0);
@@ -405,6 +418,22 @@ export function stepActivity(dt, now) {
     if (aT - cur.resT > 0.9) bigFlash("");
     if (left <= 0) wrapUp(cur.keepPlace);
   }
+}
+
+// stage 24: everyone's role pick in the lobby (sent as ac[4]): { id: pick or 0 }
+function lobbyPicks() {
+  const o = { [myId()]: cur.extra || 0 };
+  for (const id of cur.members) {
+    if (id === myId()) continue;
+    const p = net.peers.get(id), ac = p && p.st && p.st.ac;
+    o[id] = ac && ac[0] === cur.sid ? ac[4] || 0 : 0;
+  }
+  return o;
+}
+function pickLine(d) {
+  if (!d.roles) return "";
+  const P = lobbyPicks(), nm = (id) => (id === myId() ? "YOU" : cur.names[id] || (net.peers.get(id) || {}).name || "PLAYER");
+  return "<br>" + cur.members.map((id) => `${esc(String(nm(id)).toUpperCase())}: ${P[id] ? esc(d.roleNames ? d.roleNames[P[id]] : P[id]) : "any"}`).join(" · ");
 }
 
 // ---------------------------------------------------------------- online

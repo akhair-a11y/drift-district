@@ -383,7 +383,7 @@ export function startEnter(v) {
   set_car(v);                       // camera + headlights follow the car you're getting into
   attachHeadlights(v);
   v.lastUsed = performance.now();
-  if (v.kind === "police") { if (v.ai) v.ai.active = false; crime("copcar"); }
+  if (v.kind === "police" && !v.playerCar) { if (v.ai) v.ai.active = false; crime("copcar"); }   // (stage 24: your own cruiser in Police vs Robbers is no crime)
   if ((v.kind === "ems" || v.kind === "fire") && v.ai && v.ai.active) { v.ai.active = false; crime("jack"); }
   v.fallen = false;   // pick the bike back up
   for (const ch of chars) {

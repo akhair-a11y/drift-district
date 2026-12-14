@@ -7,6 +7,7 @@ import { pMesh } from "./02-city-build.js";
 import { lightsOn, nightF, set_lastBakeTod, smooth, wet } from "./03-time-weather.js";
 import { boxMat, car, chromeMat, glassMat, reflectList } from "./04-vehicles.js";
 import { appliedLook, applyLook, player, session, set_appliedLook } from "./05-player.js";
+import { effLook } from "./look-override.js";
 import { camState } from "./06-skids-input.js";
 import { tBody, tGlass, tUp } from "./07-traffic.js";
 import { camShake } from "./10-damage-explosions.js";
@@ -147,7 +148,7 @@ export function renderFrame(dt) {
   // settings from the pause menu
   const S = ui.cfgRef.current;
   if (!S.mouseCam && mouseLocked) { set_unlockQuiet(true); document.exitPointerLock(); }
-  if (ui.lookRef.current !== appliedLook) { set_appliedLook(ui.lookRef.current); applyLook(player.rig, appliedLook); }
+  { const LL = effLook(ui.lookRef.current); if (LL !== appliedLook) { set_appliedLook(LL); applyLook(player.rig, appliedLook); } }   // stage 24: an activity's outfit on top
   if ((ui.menuTabRef.current === "character" || styleOpen) && session.mode === "foot") previewCam(dt); else previewOn = false;
   const wantUltra = S.quality === "ultra" && gfx.supported;
   if (wantUltra !== gfx.ultra) setUltra(wantUltra);

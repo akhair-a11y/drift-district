@@ -33,7 +33,7 @@ export function bigText(text, color) {
 export function wasted() { if (overlayT > 0) return; overlayT = 3.4; lastFate = "wasted"; bigText("wasted", "#d6413b"); }
 export function busted() { if (overlayT > 0) return; overlayT = 3.4; lastFate = "busted"; bigText("busted", "#6aa8ff"); }
 export function clearPolice() {
-  for (const v of vehicles.slice()) if (v.kind === "police" && v !== car) disposeVehicle(v);
+  for (const v of vehicles.slice()) if (v.kind === "police" && v !== car && !v.playerCar) disposeVehicle(v);
   for (const p of peds) if (p.cop) { p.cop = false; p.state = "init"; }
   for (const h of helis) { h.landed = false; hideHeli(h); }
 }
@@ -74,10 +74,10 @@ export function updateLaw(dt) {
   // keep the right number of units on you
   const units = vehicles.filter((v) => v.kind === "police" && v.ai && v.ai.active && !v.ai.deployed && !v.wreck);
   law.spawnT -= dt;
-  const allUnits = vehicles.filter((v) => v.kind === "police" && !v.wreck && v !== car).length;
+  const allUnits = vehicles.filter((v) => v.kind === "police" && !v.wreck && v !== car && !v.playerCar).length;
   if (law.stars > 0 && units.length < STAR_COPS[law.stars] && allUnits < STAR_COPS[law.stars] + 1 && law.spawnT <= 0) { law.spawnT = Math.max(4, 8 - law.stars * 0.8); spawnPolice(); }
   for (const v of vehicles.slice()) {
-    if (v.kind !== "police" || v === car) continue;
+    if (v.kind !== "police" || v === car || v.playerCar) continue;   // (stage 24: a player cop's cruiser is theirs)
     const d = Math.hypot(v.pos.x - focusPos.x, v.pos.z - focusPos.z);
     const gone = (d > 280 && (law.stars === 0 || v.wreck || v.ai.deployed)) || d > 700 || ((law.stars === 0 || v.wreck || v.ai.deployed) && d > 70 && !inView(v.pos.x, v.pos.z, 200));
     if (gone) { disposeVehicle(v); continue; }

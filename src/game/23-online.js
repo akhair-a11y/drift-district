@@ -7,6 +7,7 @@ import { ui } from "./ctx.js";
 import { hostFastReq, isGuest, net, netCopId, netShots, online, scene, set_netCopId } from "./00-scene.js";
 import { car, darkTrim, disposeVehicle, glassMat, headLampMat, lampGlowMat, ownCar, shapeGlassMat, vehicles } from "./04-vehicles.js";
 import { applyLook, makeHuman, player, session } from "./05-player.js";
+import { effLook } from "./look-override.js";
 import { TTYPES, traffic } from "./07-traffic.js";
 import { ATK, knockPed, peds } from "./08-peds.js";
 import { camShake, damageVehicle, explodeVehicle, set_camShake } from "./10-damage-explosions.js";
@@ -271,7 +272,7 @@ export function sendState() {
   if (m.a && (player.air || riding || session.mode === "drive")) { m.ay = r2(pl.aimYaw || 0); m.ap = r2(pl.aimPitch || 0); }   // 14.8: in freefall and hops too; P5: a passenger's aim, from the car's nose; P4: a driver's too
   // my look every couple of seconds (and whenever it changes)
   net.lookT = (net.lookT || 0) - 1 / 12;
-  const L = ui.lookRef.current;
+  const L = effLook(ui.lookRef.current);   // stage 24: friends see an activity's outfit (the police uniform) too
   if (net.lookT <= 0 || L !== net.lookSent) {
     net.lookT = 2; net.lookSent = L;
     m.lk = [L.skin, L.hair, L.top, L.bot, L.shoe, L.style, L.shades ? 1 : 0, L.back, L.facial || "none", L.eyes ?? 0x3b2a1a, L.hat || "none", L.hatCol ?? 0x1d1d22, L.gender || "m", L.topType || "tee", L.jacket ?? 0x1d1d22, L.botType || "pants", L.shoeType || "sneakers"];
@@ -279,7 +280,7 @@ export function sendState() {
   // my police: friends see them and can fight them
   const cc = [], cp = [];
   for (const v of vehicles) {
-    if (v.kind !== "police" || v.remote || v === car || !v.ai) continue;
+    if (v.kind !== "police" || v.remote || v === car || !v.ai || v.playerCar) continue;   // (a player cop's cruiser isn't an NPC unit)
     if (!v.netId) v.netId = set_netCopId(netCopId + 1);
     cc.push([v.netId, r2(v.pos.x), r2(v.pos.z), r2(v.heading), r2(v.vel.x), r2(v.vel.z), law.stars > 0 && v.ai.active ? 1 : 0, v.wreck ? 1 : 0]);
   }
