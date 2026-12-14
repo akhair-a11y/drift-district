@@ -25,7 +25,8 @@ const keySeed = (k) => [...String(k)].reduce((a, c) => (a * 131 + c.charCodeAt(0
 // a collider over a local rectangle from y0 to y1
 function col(x0, z0, x1, z1, y0, y1) {
   const [X0, Z0, X1, Z1] = worldRect(x0, z0, x1, z1);
-  addCollider(X0, X1, Z0, Z1, y1 + Y, Math.max(0.001, y0 + Y));
+  const b = y0 + Y;   // a box down in the water (boats) keeps its real bottom; one on the ground starts just above it
+  addCollider(X0, X1, Z0, Z1, y1 + Y, b < -0.05 ? b : Math.max(0.001, b));
   lastCollider.city = true;
 }
 // a solid box: drawn and collided
@@ -221,7 +222,9 @@ function hotel2(lw, ld) {
   D.hotel({ w: lw, d: ld }, { h: 46, col: 0xe6c8b8, sign: SIGN_ID["HOTEL CORALINE"] });
   const px = lw / 2 - 0.3, pz = ld / 2 - 0.3, H = 46, tx0 = -px + 1.5, tx1 = px - 1.5, tz0 = -pz + 2, tz1 = pz - 4, y = H + 1.2;
   RT.roofFloor(tx0 - 0.2, tz0 - 0.2, tx1 + 0.2, tz1 + 0.2, y + Y, 1.5);
-  RT.roofRail(tx0 - 0.05, tz0 - 0.05, tx1 + 0.05, tz1 + 0.05, y + Y, true);
+  const gc = (tz0 + tz1) / 2 + 2;   // the jump ledge on the west side, away from the lift booth
+  RT.roofRail(tx0 - 0.05, tz0 - 0.05, tx1 + 0.05, tz1 + 0.05, y + Y, true, { side: "w", c: gc, w: 1.8 });
+  RT.jumpLedge("w", gc, tx0 - 0.2, y + Y, 2.0);   // starts where the roof floor ends (no shared top face)
   RT.roofCol(-6, tz1 - 1.3, 6, tz1 - 1.1, y + Y, y + Y + 3);
   RT.helipad(0, (tz0 + tz1) / 2 - 2.2, y, 6);
   const door = RT.liftBooth(tx0 + 0.45, tz0 + 0.45, tx0 + 2.65, tz0 + 2.65, y, "e");
@@ -586,15 +589,15 @@ function diner(lw, ld) {
 
 /* ---------------- 18. Dry Creek lookout: a timber deck with a rail, coin telescopes, a picnic table ---------------- */
 function lookout2(lw, ld) {
-  const hw = lw / 2 - 0.5, hd = ld / 2 - 0.5, DY = 0.5;
+  const hw = lw / 2 - 0.5, hd = ld / 2 - 0.5, DY = 0.25;   // a low deck: the view spot in its middle stays open ground
   flat("dground", -hw, -hd, hw, hd, 0.03, 0x9a8a6a);
   blk("trim", -hw + 1, 0, -hd + 1, hw - 1, DY, hd - 4, 0x8a6a4a, { topCol: 0x9a7a54 });
   rail(-hw + 1.1, -hd + 1.1, hw - 1.1, -hd + 1.1, DY, 1.1, 0x6e523a);
   rail(-hw + 1.1, -hd + 1.1, -hw + 1.1, hd - 4.1, DY, 1.1, 0x6e523a);
   rail(hw - 1.1, -hd + 1.1, hw - 1.1, hd - 4.1, DY, 1.1, 0x6e523a);
   for (const x of [-2.5, 2.5]) { cblk("dmetal", x, DY, -hd + 2, 0.2, 1.1, 0.2, 0x2b4f6e); cbox("dmetal", x, DY + 1.1, -hd + 2.1, 0.3, 0.3, 0.6, 0x2b4f6e); }
-  blk("trim", -1.5, DY, 0, 1.5, DY + 0.75, 1, 0x7a5a3a);
-  for (const s of [-1, 1]) blk("trim", -1.5, DY, 0.5 + s * 1.1 - 0.2, 1.5, DY + 0.45, 0.5 + s * 1.1 + 0.2, 0x7a5a3a);
+  blk("trim", 1.8, DY, -0.5, 4.6, DY + 0.75, 0.5, 0x7a5a3a);   // the picnic table, off the middle (the view spot)
+  for (const s of [-1, 1]) blk("trim", 1.8, DY, s * 1.1 - 0.2, 4.6, DY + 0.45, s * 1.1 + 0.2, 0x7a5a3a);
   postSign("DRY CREEK LOOKOUT", 0, hd - 0.5, 8, 1.1, 1.8);
 }
 
