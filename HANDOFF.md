@@ -54,7 +54,7 @@ npm run build
 | 10 | Police fixes (helicopters, evade bug, second station) | live |
 | 11 | City visual overhaul | live (3 parts) plus the car-entry freeze and glitchy-walls fixes: see `docs/handoff/stage-11.md` |
 | 12 | Vehicle visual pass 2 | done, live: see `docs/handoff/stage-12.md` |
-| 13 | Driving feel, chase camera, body sway and doors, first-person driving | live Dec 14: see `docs/handoff/stage-13.md` |
+| 13 | Driving feel, chase camera, body sway and doors, first-person driving | live Dec 14 (first-person interior fix Dec 14, part 5): see `docs/handoff/stage-13.md` |
 | Bikes | Bike crashes: riderless bikes tip over and scrape to a stop, explosions slide bikes instead of launching them | see `docs/handoff/bike-crash.md` |
 | P4 | Drive-bys: driver one-handed only, leans out of the window (spring), camera pans to the side, friends see it | see `docs/handoff/p4-driveby.md` |
 | P5 | F controls (tap takes a friend's car, hold rides along; E is "use", kick on X), seat counts, passengers aim all round | see `docs/handoff/p5-seats.md` |

@@ -138,6 +138,13 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+### Dec 14, 2026 (first-person interior fix)
+- First person at the wheel looks almost level (`FP_PITCH`), so the dash and wheel sit low; shaped cars get a dark
+  inside lining (`fpInner` in `interior.js`, back faces of the body, only while you sit in first person) so the roof,
+  A-pillars and door tops show from inside; bike and helicopter first person is from your own eyes with your head
+  hidden. `check:cockpit` checks the central view cone, the dash height and the closed cabin (both Ayan GT bodies,
+  bikes, helicopter). Review renders: `scripts/fp-shot.mjs`. See `docs/handoff/stage-13.md` part 5.
+
 ### Dec 14, 2026 (P8 open rooms list in Online)
 - Last good `main` before this: `2bc8eaa`.
 - **Open rooms**: the Online menu lists public rooms (host, players/8, JOIN / FULL) from `GET /lobby`; new rooms are public by default and the host can switch to private (code only). New `Lobby` Durable Object (`worker/index.js`, migration `v2` in `wrangler.toml`); rooms report on join, leave, switch and a 5-minute alarm; entries unheard for 11 min drop. Touches the shared online files lightly: `23-online.js` (`netJoin` pub param, `net.pub`, `netSetPub`), `22-game-api.js`. `check:wrnet` (wrestling lane, not in check:all) gets an in-memory `storage` in its fake room, since rooms now keep their privacy in storage. Gate `check:lobby`. Details: `docs/handoff/stage-18.md`.

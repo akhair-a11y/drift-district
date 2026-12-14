@@ -36,6 +36,31 @@ Phase 1 of Abdallah's "Drift District — Gameplay, Physics and Vehicle Improvem
    solid up to the belt line, so `fpSetup` (once per car, about 50 ms) lifts your eyes clear of it, sits you up in a
    tall cab until you see through the windscreen, brings the wheel and dials up so their top shows, keeps them
    inside the car, and raises the dials if the rim hides them. Check: `npm run check:cockpit` (11 cars).
+5. **First-person interior fix (Dec 14, his "car interior view fix the bug, blocks underneath", screenshot in
+   `refs/bug-car-interior-fp.png`)**. What was wrong: the view looked 0.1 rad down, so the dash and the wheel's top
+   sat in the middle of the screen; the body is drawn facing out, so from inside there was no roof, no A-pillar and
+   you saw the road through the door (the mirror floated). The tall pole in his shot is a street lamp in front of
+   the parked car, not the car. Fixed:
+   - The driver's view looks almost level (`FP_PITCH` 0.03 rad in `35d-step-camera.js`); mouse look as before.
+   - `fpInner(v, on)` in `interior.js`: on entering first person, every opaque body mesh of a shaped car with a
+     glasshouse (`v.form && !v.oneBox`) gets a child sharing its geometry with a dark `BackSide` material (glass,
+     lamp and basic slots invisible), shown only while you sit in first person. So the roof, pillars and door tops
+     read as dark trim from inside. Not for boxy cabs (truck, bus, fire, ambulance) or one-box vans: their window
+     panes sit on a solid painted box, so the lining covered the windscreen. `v.oneBox` is set in `shapedBody`.
+     `fpSetup` ignores the lining. Both Ayan GT bodies (NEW Blender and CLASSIC) work: the lining is built for all
+     meshes and follows their visibility.
+   - Bike and helicopter: first person from your own eyes (`fpEye`), your head hidden, near plane `FP_NEAR`
+     (`fpRide`). On a bike it was the inside of your own head; in the helicopter the canopy's centre bar sat in the
+     middle of the view (from the pilot's seat it is now about 18 degrees off).
+   - Tried and dropped: sitting the view back 0.1 m and lifting it (it raised the dash in the view, and showed
+     your own chest).
+   - `check:cockpit` gained: (6) the central view cone (18 degrees either side, -3 to +10 degrees; 15 for the
+     helicopter) holds only glass and then the world; (6c) the view is almost level, the dash starts at least 12
+     degrees down and the wheel's top at least 6 degrees down straight ahead; (6d) in shaped cars, looking steeply
+     down inside you see the car, not the road through it; plus the Ayan GT CLASSIC body, every bike and the
+     helicopter. Known, not fixed: a boxy cab or a one-box van still shows the road low through its nose.
+   - Review tool (not a gate): `node scripts/fp-shot.mjs gt gtc sedan truck bike heli --out dir` renders the
+     first-person view of each (software render, no lights or shadows).
 
 ## Status
 - **Live** Dec 14 (merged as c16bffd; first successful deploy with it: ca37a68). Stage 13 is done.
