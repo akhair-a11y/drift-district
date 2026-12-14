@@ -88,12 +88,16 @@ for (const name of ["sedan", "super", "bike", "truck"]) {
   // its own fixed dice for this part, so the result doesn't move when unrelated code makes more or fewer three.js
   // objects (their ids use Math.random too). Note: VIPER's lead is thin (about 2 to 6% a lap against the 2% asked here),
   // and some seeds put it under, so the ace's margin is worth a look by the race owner.
-  const _rnd = Math.random; let _s = Number(process.env.RACE_SEED || 7) >>> 0;
+  // Three seeds, two races each, averaged: one seed's two races sit within a percent of the 2% bar either way, so a
+  // change elsewhere in the city (traffic draws from the same dice) could tip it; six races measure the ace properly.
+  const _rnd = Math.random; let _s = 0;
   Math.random = () => { _s = (_s + 0x6d2b79f5) >>> 0; let t = _s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const SEEDS = process.env.RACE_SEED ? [Number(process.env.RACE_SEED)] : [7, 1, 2];
   const v = V.buildFromTraffic(TT.find((x) => x.name === "sedan"), 0x888888);
   let laps = 0;
   const A = { VIPER: [], NOVA: [], RAZOR: [] };
-  for (let run = 0; run < 2; run++) {
+  for (let run = 0; run < 2 * SEEDS.length; run++) {
+    if (run % 2 === 0) _s = SEEDS[run / 2] >>> 0;
     if (!startRace(v)) break;
     const riv = RC.race.rivals.map((r) => r.v);
     const ace = riv.find((x) => x.rival.ace);
