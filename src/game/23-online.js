@@ -43,7 +43,7 @@ export function netEvent(k, o = {}) { if (isGuest()) netSend({ t: "e", k, ...o }
 export function netDirect(to, o) { if (online()) netSend({ t: "d", to, ...o }); }
 export function netUI() {
   ui.setNetInfo({
-    state: net.state, room: net.room, id: net.id, host: net.host, err: net.err, name: net.name,
+    state: net.state, room: net.room, id: net.id, host: net.host, err: net.err, name: net.name, pub: !!net.pub,
     peers: [...net.peers.values()].map((p) => ({ id: p.id, name: p.name })),
   });
 }
@@ -99,7 +99,8 @@ export function removePeer(id) {
 }
 export function clearPeers() { for (const id of [...net.peers.keys()]) removePeer(id); }
 // ---- connect / leave
-export function netJoin(room, name) {
+// pub: only when creating a room: true lists it in the Online menu's open rooms, false keeps it code-only
+export function netJoin(room, name, pub) {
   netLeave(true);
   room = String(room || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
   if (!room) return;
@@ -107,7 +108,9 @@ export function netJoin(room, name) {
   net.state = "connecting"; net.err = ""; netUI();
   const proto = location.protocol === "https:" ? "wss" : "ws";
   let ws;
-  try { ws = new WebSocket(`${proto}://${location.host}/ws/${room}?name=${encodeURIComponent(net.name)}`); }
+  const pq = pub === undefined ? "" : `&pub=${pub ? 1 : 0}`;
+  net.pub = !!pub;
+  try { ws = new WebSocket(`${proto}://${location.host}/ws/${room}?name=${encodeURIComponent(net.name)}${pq}`); }
   catch (e) { net.state = "error"; net.err = "Can't reach the game server"; netUI(); return; }
   net.ws = ws;
   ws.onmessage = (ev) => { if (net.ws === ws) { try { netMsg(JSON.parse(ev.data)); } catch (e) { console.error("net message failed", e); } } };
@@ -123,11 +126,13 @@ export function netJoin(room, name) {
   };
   try { const u = new URL(location.href); u.searchParams.set("room", room); history.replaceState(null, "", u); } catch (e) { /* file:// */ }
 }
+// the host lists the room in the Online menu or makes it code-only (the server only takes it from the host)
+export function netSetPub(on) { if (net.state === "on" && net.host === net.id) netSend({ t: "pub", on: !!on }); }
 export function netLeave(silent) {
   const wasGuest = isGuest();
   if (net.ws) { const ws = net.ws; net.ws = null; try { ws.close(1000, "leave"); } catch (e) { /* closed */ } }
   clearPeers();
-  net.state = "off"; net.host = net.id; resetWorldFollow();
+  net.state = "off"; net.host = net.id; net.pub = false; resetWorldFollow();
   if (wasGuest) becomeHost(true);
   if (!silent) { try { const u = new URL(location.href); u.searchParams.delete("room"); history.replaceState(null, "", u); } catch (e) { /* file:// */ } }
   netUI();
@@ -135,7 +140,7 @@ export function netLeave(silent) {
 export function netMsg(m) {
   switch (m.t) {
     case "hello": {
-      net.id = m.id; net.host = m.host; net.state = "on"; net.err = ""; resetWorldFollow();
+      net.id = m.id; net.host = m.host; net.state = "on"; net.err = ""; net.pub = !!m.pub; resetWorldFollow();
       for (const p of m.peers) addPeer(p.id, p.name);
       if (isGuest()) becomeGuest();
       flash(m.peers.length ? `JOINED ROOM ${net.room}` : `ROOM ${net.room} · SHARE THE LINK`, "#9fe8ff", 2.2);
@@ -156,6 +161,7 @@ export function netMsg(m) {
       break;
     }
     case "full": net.err = "That room is full (8 players)"; netUI(); break;
+    case "pub": net.pub = !!m.on; flash(m.on ? "ROOM IS PUBLIC · LISTED IN ONLINE" : "ROOM IS PRIVATE · CODE ONLY", "#9fe8ff", 1.8); netUI(); break;
     case "s": peerState(m); break;
     case "w": if (isGuest() && m.f === net.host) applyWorld(m); break;
     case "e": if (!isGuest()) hostEvent(m); break;

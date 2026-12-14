@@ -13,6 +13,15 @@ binding = "ASSETS"
 name = "ROOMS"
 class_name = "Room"
 
+# the public room list (one object, "lobby")
+[[durable_objects.bindings]]
+name = "LOBBY"
+class_name = "Lobby"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Room"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["Lobby"]

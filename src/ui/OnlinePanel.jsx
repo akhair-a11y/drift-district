@@ -1,11 +1,39 @@
 import React, { useState, useEffect, useRef } from "react";
 import { newRoomCode, inviteLink, cleanName, inputStyle } from "../config.js";
 
-export function OnlinePanel({ net, api, name, setName, head, btn }) {
+// the open (public) rooms, from the game server's lobby: asked for only while this panel is open and you're not in a
+// room, every LOBBY_POLL_MS (the menu is the only place that asks, so playing costs the server nothing)
+export const LOBBY_POLL_MS = 5000;
+export async function fetchRooms() {
+  const r = await fetch("/lobby", { cache: "no-store" });
+  if (!r.ok) throw new Error("lobby " + r.status);
+  const j = await r.json();
+  return Array.isArray(j.rooms) ? j.rooms : [];
+}
+
+export function OnlinePanel({ net, api, name, setName, head, btn, initialRooms = null }) {
   const [code, setCode] = useState("");
   const [copied, setCopied] = useState(false);
+  const [pub, setPub] = useState(true);              // new rooms are public unless you untick it
+  const [rooms, setRooms] = useState(initialRooms);  // null: still loading; [] none open
+  const [roomsErr, setRoomsErr] = useState(false);
   const on = net.state === "on";
-  const join = (c) => { const r = (c || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); if (r && api.current) api.current.netJoin(r, name); };
+  const join = (c, makePub) => { const r = (c || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); if (r && api.current) api.current.netJoin(r, name, makePub); };
+  const listening = !on && net.state !== "connecting";
+  useEffect(() => {
+    if (!listening) return undefined;
+    let alive = true, timer = 0;
+    const load = () => fetchRooms().then((list) => { if (alive) { setRooms(list); setRoomsErr(false); } }, () => { if (alive) setRoomsErr(true); })
+      .finally(() => { if (alive) timer = setTimeout(load, LOBBY_POLL_MS); });
+    load();
+    return () => { alive = false; clearTimeout(timer); };
+  }, [listening]);
+  const isHost = on && net.host === net.id;
+  const toggle = (onPub) => ({
+    padding: "6px 12px", fontSize: 11, fontWeight: 800, letterSpacing: 1.2, borderRadius: 8, cursor: "pointer",
+    border: "1px solid " + (onPub ? "rgba(159,232,112,0.6)" : "rgba(255,255,255,0.25)"),
+    background: onPub ? "rgba(159,232,112,0.16)" : "rgba(255,255,255,0.06)", color: onPub ? "#c8f5a8" : "#ddd",
+  });
   const copy = () => {
     const link = inviteLink(net.room);
     const done = () => { setCopied(true); setTimeout(() => setCopied(false), 1600); };
@@ -20,16 +48,37 @@ export function OnlinePanel({ net, api, name, setName, head, btn }) {
         <>
           <div style={head}>PLAY WITH FRIENDS</div>
           <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap", alignItems: "center" }}>
-            <button style={btn("linear-gradient(135deg,#ff4fd8,#7a5cff)")} onClick={() => join(newRoomCode())}>CREATE A ROOM</button>
+            <button style={btn("linear-gradient(135deg,#ff4fd8,#7a5cff)")} onClick={() => join(newRoomCode(), pub)}>CREATE A ROOM</button>
+            <button data-pub-new={pub ? "1" : "0"} style={toggle(pub)} onClick={() => setPub(!pub)} title="Public rooms show in everyone's list below; private ones join by code only">
+              {pub ? "PUBLIC" : "PRIVATE · CODE ONLY"}
+            </button>
             <span style={{ opacity: 0.5, fontSize: 12 }}>or join one:</span>
             <input value={code} placeholder="CODE" maxLength={8} onChange={(e) => setCode(e.target.value.toUpperCase())}
               onKeyDown={(e) => { if (e.key === "Enter") join(code); }} style={{ ...inputStyle, width: 90, letterSpacing: 2, textTransform: "uppercase" }} />
             <button style={btn()} onClick={() => join(code)}>JOIN</button>
           </div>
+          <div style={{ ...head, display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
+            <span>OPEN ROOMS</span>
+            {rooms && rooms.length > 0 && <span style={{ fontSize: 10, opacity: 0.5, letterSpacing: 1 }}>{rooms.length} OPEN</span>}
+          </div>
+          <div data-rooms="1" style={{ marginTop: 6, maxHeight: 220, overflowY: "auto" }}>
+            {rooms === null && !roomsErr && <div style={{ fontSize: 12, opacity: 0.55, padding: "8px 0" }}>Looking for rooms…</div>}
+            {roomsErr && !(rooms && rooms.length) && <div style={{ fontSize: 12, opacity: 0.55, padding: "8px 0" }}>Can't load the room list right now. Codes still work.</div>}
+            {rooms && rooms.length === 0 && !roomsErr && <div style={{ fontSize: 12, opacity: 0.55, padding: "8px 0" }}>No open rooms right now. Create one and it shows here for everyone.</div>}
+            {rooms && rooms.map((r) => (
+              <div key={r.code} data-room={r.code} style={{ display: "flex", alignItems: "center", gap: 10, padding: "7px 0", borderBottom: "1px solid rgba(255,255,255,0.07)", fontSize: 13 }}>
+                <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{(r.host || "Someone") + "'s room"}</span>
+                <span style={{ fontSize: 12, opacity: 0.7, fontVariantNumeric: "tabular-nums" }}>{r.n}/{r.max}</span>
+                {r.full
+                  ? <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: 1.5, color: "#ff9a8a", width: 64, textAlign: "center" }}>FULL</span>
+                  : <button data-join={r.code} style={{ ...btn(), padding: "6px 14px", width: 64 }} onClick={() => join(r.code)}>JOIN</button>}
+              </div>
+            ))}
+          </div>
           {net.state === "connecting" && <div style={{ marginTop: 12, fontSize: 13, opacity: 0.8 }}>Connecting to room {net.room}…</div>}
           {net.state === "error" && net.err && <div style={{ marginTop: 12, fontSize: 13, color: "#ff9a8a" }}>{net.err}</div>}
           <div style={{ fontSize: 11.5, opacity: 0.55, marginTop: 14, lineHeight: 1.5 }}>
-            Create a room, then send your friends the invite link. They just open it in a browser and press Join; no accounts needed. Up to 8 players.
+            Public rooms show in everyone's Open rooms list; private ones only take the code or the invite link. No accounts needed. Up to 8 players.
           </div>
         </>
       )}
@@ -41,6 +90,14 @@ export function OnlinePanel({ net, api, name, setName, head, btn }) {
             <button style={btn("linear-gradient(135deg,#ff4fd8,#7a5cff)")} onClick={copy}>{copied ? "LINK COPIED ✓" : "COPY INVITE LINK"}</button>
           </div>
           <div style={{ fontSize: 11, opacity: 0.5, marginTop: 6, wordBreak: "break-all" }}>{inviteLink(net.room)}</div>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 10 }}>
+            {isHost
+              ? <button data-pub-room={net.pub ? "1" : "0"} style={toggle(net.pub)} onClick={() => api.current && api.current.netSetPub && api.current.netSetPub(!net.pub)}>
+                  {net.pub ? "PUBLIC · LISTED" : "PRIVATE · CODE ONLY"}
+                </button>
+              : <span data-pub-room={net.pub ? "1" : "0"} style={{ fontSize: 11, fontWeight: 800, letterSpacing: 1.2, opacity: 0.7 }}>{net.pub ? "PUBLIC ROOM" : "PRIVATE ROOM · CODE ONLY"}</span>}
+            <span style={{ fontSize: 11, opacity: 0.5 }}>{isHost ? "tap to switch" : "the host picks"}</span>
+          </div>
           <div style={head}>PLAYERS · {net.peers.length + 1}/8</div>
           {[{ id: net.id, name: net.name + " (you)" }, ...net.peers].map((p) => (
             <div key={p.id} style={{ display: "flex", justifyContent: "space-between", padding: "8px 0", borderBottom: "1px solid rgba(255,255,255,0.07)", fontSize: 13 }}>

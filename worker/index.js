@@ -2,7 +2,15 @@
   Drift District game server (Cloudflare Worker + Durable Objects).
 
   - Every request that isn't /ws/... is a static file from the built game (dist/).
-  - /ws/<ROOM>?name=<name> opens a WebSocket into that room's Durable Object.
+  - /ws/<ROOM>?name=<name>[&pub=1|0] opens a WebSocket into that room's Durable Object.
+    pub is read only when the room is empty (the player creating it): 1 lists the room
+    publicly, 0 (or none) keeps it code-only.
+  - GET /lobby lists the public rooms ({ rooms: [{ code, host, n, max, full }] }).
+
+  Lobby: one Durable Object ("lobby") keeps the public list. A room tells it when its player
+  count, host or privacy changes, and every 5 minutes while anyone is in it; entries not heard
+  from for 11 minutes are dropped. The game only asks for the list while the Online menu is
+  open, so it costs nothing during play.
 
   A room is a small relay. The first player in is the HOST: their game runs the
   shared world (time, weather, traffic) and streams it to everyone else. If the
@@ -11,12 +19,16 @@
                       { t: "w", ... }  world snapshot     -> relayed (accepted from the host only)
                       { t: "e", ... }  event for the host -> sent to the host only
                       { t: "d", to }   direct message     -> sent to that one player
-    server -> client  { t: "hello", id, host, peers }   on join
+                      { t: "pub", on }    host only: list the room publicly or not
+    server -> client  { t: "hello", id, host, peers, pub }   on join
+                      { t: "pub", on }    the room's privacy changed
                       { t: "join", id, name } / { t: "leave", id, host }
   Relayed messages get the sender's id added as `f`.
 */
 
 const MAX_PLAYERS = 8;
+const BEAT_MS = 5 * 60 * 1000;      // a room re-reports to the lobby this often while anyone is in it
+const STALE_MS = 11 * 60 * 1000;    // the lobby drops a room it hasn't heard from in this long
 
 export class Room {
   constructor(ctx, env) {
@@ -34,11 +46,45 @@ export class Room {
     return best ? best.id : null;
   }
 
+  // privacy and code survive the object sleeping between messages (hibernation)
+  async load() {
+    if (this.code !== undefined) return;
+    const v = await this.ctx.storage.get(["pub", "code"]);
+    this.pub = !!v.get("pub"); this.code = v.get("code") || "";
+  }
+
+  // tell the lobby how this room stands now (a public room with players is listed; anything else is taken off)
+  async report(list = this.players()) {
+    await this.load();
+    if (!this.code || !this.env.LOBBY) return;
+    const host = list.find((p) => p.id === this.hostId(list));
+    const body = { code: this.code, pub: !!this.pub, n: list.length, max: MAX_PLAYERS, host: host ? host.name : "" };
+    try {
+      await this.env.LOBBY.get(this.env.LOBBY.idFromName("lobby")).fetch("https://lobby/update", { method: "POST", body: JSON.stringify(body) });
+    } catch { /* the list is a convenience: a room works without it */ }
+  }
+
+  async alarm() {
+    const list = this.players();
+    if (!list.length) return;   // empty: the last leave already took it off the list
+    await this.report(list);
+    await this.ctx.storage.setAlarm(Date.now() + BEAT_MS);
+  }
+
   async fetch(req) {
     if (req.headers.get("Upgrade") !== "websocket") return new Response("Expected a WebSocket", { status: 426 });
     const url = new URL(req.url);
     const name = (url.searchParams.get("name") || "Player").replace(/[^\w .\-]/g, "").trim().slice(0, 16) || "Player";
     const list = this.players();
+    const code = url.pathname.slice(4).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
+    if (!list.length) {   // creating the room (or the first one back into an empty one): set it up fresh
+      this.pub = url.searchParams.get("pub") === "1";
+      this.code = code;
+      await this.ctx.storage.put({ pub: this.pub, code });
+    } else {
+      await this.load();
+      if (!this.code) { this.code = code; await this.ctx.storage.put("code", code); }   // a room from before the list existed
+    }
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     this.ctx.acceptWebSocket(server);
@@ -52,8 +98,10 @@ export class Room {
     server.serializeAttachment(me);
     const all = [...list, { ...me, ws: server }];
     const host = this.hostId(all);
-    server.send(JSON.stringify({ t: "hello", id, host, peers: list.map((p) => ({ id: p.id, name: p.name })) }));
+    server.send(JSON.stringify({ t: "hello", id, host, pub: !!this.pub, peers: list.map((p) => ({ id: p.id, name: p.name })) }));
     this.broadcast(JSON.stringify({ t: "join", id, name, host }), server);
+    await this.report(all);
+    if (!list.length) await this.ctx.storage.setAlarm(Date.now() + BEAT_MS);
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -82,14 +130,22 @@ export class Room {
       const target = this.players().find((p) => p.id === m.to);
       if (target && target.ws !== ws) try { target.ws.send(JSON.stringify(m)); } catch { /* gone */ }
     } else if (m.t === "ping") ws.send(JSON.stringify({ t: "pong", c: m.c }));
+    else if (m.t === "pub") {   // the host lists the room publicly or makes it code-only
+      if (this.hostId() !== me.id) return;
+      this.pub = !!m.on;
+      this.ctx.waitUntil((async () => { await this.ctx.storage.put("pub", this.pub); await this.report(); })());
+      this.broadcast(JSON.stringify({ t: "pub", on: this.pub }));
+    }
   }
 
   leave(ws) {
     const me = ws.deserializeAttachment();
     if (!me || !me.id) return;
     ws.serializeAttachment({});   // no longer counts as a player
-    const host = this.hostId(this.players().filter((p) => p.ws !== ws));
+    const rest = this.players().filter((p) => p.ws !== ws);
+    const host = this.hostId(rest);
     this.broadcast(JSON.stringify({ t: "leave", id: me.id, host }), ws);
+    this.ctx.waitUntil(this.report(rest));
   }
 
   webSocketClose(ws, code) {
@@ -102,6 +158,41 @@ export class Room {
   }
 }
 
+// the public room list: one object for the whole game
+export class Lobby {
+  constructor(ctx, env) {
+    this.ctx = ctx;
+    this.env = env;
+  }
+
+  async fetch(req) {
+    const url = new URL(req.url);
+    if (req.method === "POST" && url.pathname === "/update") {
+      let r;
+      try { r = await req.json(); } catch { return new Response("bad", { status: 400 }); }
+      const code = String(r.code || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
+      if (!code) return new Response("bad", { status: 400 });
+      if (!r.pub || !(r.n > 0)) await this.ctx.storage.delete("r:" + code);
+      else {
+        const host = String(r.host || "").replace(/[^\w .\-]/g, "").slice(0, 16);
+        await this.ctx.storage.put("r:" + code, { code, host, n: Math.min(r.n | 0, 99), max: r.max | 0 || 8, at: Date.now() });
+      }
+      return new Response("ok");
+    }
+    // the list: newest first, stale ones swept out
+    const now = Date.now(), rooms = [], stale = [];
+    for (const [k, v] of await this.ctx.storage.list({ prefix: "r:" })) {
+      if (now - v.at > STALE_MS) { stale.push(k); continue; }
+      rooms.push({ code: v.code, host: v.host, n: v.n, max: v.max, full: v.n >= v.max, at: v.at });
+    }
+    if (stale.length) await this.ctx.storage.delete(stale);
+    rooms.sort((a, b) => (a.full - b.full) || (b.n - a.n) || (b.at - a.at));
+    return new Response(JSON.stringify({ rooms: rooms.slice(0, 50).map(({ at, ...r }) => r) }), {
+      headers: { "content-type": "application/json", "cache-control": "no-store" },
+    });
+  }
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
@@ -110,6 +201,7 @@ export default {
       if (!room) return new Response("Missing room code", { status: 400 });
       return env.ROOMS.get(env.ROOMS.idFromName(room)).fetch(req);
     }
+    if (url.pathname === "/lobby" && req.method === "GET") return env.LOBBY.get(env.LOBBY.idFromName("lobby")).fetch("https://lobby/list");
     return env.ASSETS.fetch(req);
   },
 };
