@@ -10,7 +10,7 @@ const m = await bootGame();
 const L = m["01"];
 const K = await import("../src/game/city-kit.js");
 let bad = 0;
-const fail = (msg) => { bad++; if (bad < 40) console.log("FAIL " + msg); };
+const fail = (msg) => { bad++; if (bad < 40 || process.env.DD_CITY_ALL) console.log("FAIL " + msg); };
 
 /* ---- 1. geometry: attributes line up, faces point the way their normals say ---- */
 let tris = 0, flipped = 0, degenerate = 0;
@@ -45,9 +45,31 @@ const { BLOCK, bx0, blockIdx, zoneOf, special } = L;
 const INS = 1.5, BAND = 0.4;
 let nCity = 0, tallest = 0, nSec = 0;
 const RN = await import("../src/game/road-net.js");
+const NEW = (await import("../src/game/map-mode.js")).NEWMAP;
+// the redeveloped map (stage 27 R2+): no grid blocks outside Downtown, so the rule is the one sections use, for
+// every road of the network: a city collider stays off every road and its sidewalk
+const roadHit = (c) => {   // the old rule: nothing on the road, and no wall reaching into the ped band 1.1-1.9 m in from its edge
+  let lo = Infinity, hi = -Infinity, le = null;
+  for (let x = c.x0; x <= c.x1 + 0.01; x += Math.max(0.3, (c.x1 - c.x0) / 8))
+    for (let z = c.z0; z <= c.z1 + 0.01; z += Math.max(0.3, (c.z1 - c.z0) / 8)) {
+      const q = RN.nearestRoad(x, z, 20);
+      if (!q) continue;
+      const e = RN.NET.edges[q.e], d = q.d - e.w / 2;
+      if (d < 0 || (d > 1.1 && d < 1.9)) return e;
+      if (d < 4) { lo = Math.min(lo, d); hi = Math.max(hi, d); le = e; }
+    }
+  return lo < 1.1 && hi > 1.9 ? le : null;
+};
 for (const c of L.colliders) {
   if (!c.city || c.off) continue;   // off: switched off (a stage 27 section muted that block)
   nCity++;
+  if (NEW) {
+    const e = c.h > 0.3 && (c.y0 || 0) < 2.5 ? roadHit(c) : null;
+    if (e) fail(`collider on ${e.name || e.cls} or its sidewalk: box x ${c.x0.toFixed(1)}..${c.x1.toFixed(1)} z ${c.z0.toFixed(1)}..${c.z1.toFixed(1)} (h ${c.h.toFixed(1)})`);
+    tallest = Math.max(tallest, c.h);
+    if (c.h > 125) fail(`building taller than 125 m at x ${c.x0.toFixed(0)} z ${c.z0.toFixed(0)} (${c.h.toFixed(0)} m)`);
+    continue;
+  }
   const bi = blockIdx((c.x0 + c.x1) / 2), bj = blockIdx((c.z0 + c.z1) / 2);
   const X0 = bx0(bi), Z0 = bx0(bj), where = `block ${bi},${bj} box x ${c.x0.toFixed(1)}..${c.x1.toFixed(1)} z ${c.z0.toFixed(1)}..${c.z1.toFixed(1)}`;
   // stage 27 sections lay out their own lots along curved roads: there the rule is "off the curved roads and their sidewalks"
@@ -80,7 +102,7 @@ console.log(`colliders: ${nCity} city-built, tallest ${tallest.toFixed(0)} m, ${
 const per = new Map();
 for (const c of L.colliders) if (c.city) { const k = blockIdx((c.x0 + c.x1) / 2) + "," + blockIdx((c.z0 + c.z1) / 2); per.set(k, (per.get(k) || 0) + 1); }
 let empty = 0;
-for (let i = 0; i < L.N; i++) for (let j = 0; j < L.N; j++) {
+for (let i = 0; i < L.N && !NEW; i++) for (let j = 0; j < L.N; j++) {   // (the new map: its lots are checked by check:map)
   const z = zoneOf(i, j);
   if (["downtown", "midtown", "industrial"].includes(z) && !per.get(i + "," + j)) { empty++; fail(`${z} block ${i},${j} has no buildings`); }
 }

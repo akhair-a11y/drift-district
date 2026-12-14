@@ -202,11 +202,16 @@ function mesh(arr, mat, layer) {
 // ---- Downtown's triangle blocks (where Harbor Boulevard cuts across): a stepped "flatiron" of three boxes ----
 function triangles(W) {
   for (const B of W.blocks) if (B.kind === "flatiron") {
-    const [[ax, az], [bx, bz], [cx, cz]] = B.poly;   // a: the square corner
+    const [[ax0, az0], [bx, bz], [cx, cz]] = B.poly;   // a: the square corner
+    // the whole flatiron stands 2.4 m in from all three sides (the sidewalk the people walk stays open): the
+    // triangle shrunk about its incircle, then three boxes, each one's outer corner on the shrunk long side
+    const ux = Math.sign(bx - ax0), uz = Math.sign(cz - az0), Lx = Math.abs(bx - ax0), Lz = Math.abs(cz - az0);
+    const r = (Lx + Lz - Math.hypot(Lx, Lz)) / 2, IN = 2.4, sc = Math.max(0, (r - IN) / r);
+    const ax = ax0 + ux * IN, az = az0 + uz * IN, ex = ux * Lx * sc, ez = uz * Lz * sc;
     for (let k = 0; k < 3; k++) {
-      const f = (k + 0.5) / 3, w = 1 - f;   // boxes stepping toward the cut
-      const x0 = Math.min(ax, ax + (bx - ax) * w), x1 = Math.max(ax, ax + (bx - ax) * w);
-      const z0 = Math.min(az + (cz - az) * (k / 3), az + (cz - az) * ((k + 1) / 3)), z1 = Math.max(az + (cz - az) * (k / 3), az + (cz - az) * ((k + 1) / 3));
+      const w = 1 - (k + 1) / 4;   // boxes stepping toward the cut
+      const x0 = Math.min(ax, ax + ex * w), x1 = Math.max(ax, ax + ex * w);
+      const z0 = Math.min(az + ez * (k / 4), az + ez * ((k + 1) / 4)), z1 = Math.max(az + ez * (k / 4), az + ez * ((k + 1) / 4));
       if (x1 - x0 < 3 || z1 - z0 < 3) continue;
       setChunkAt((x0 + x1) / 2, (z0 + z1) / 2);
       seedCityRng(keySeed("tri" + B.i + B.j + k + bx));
@@ -232,7 +237,9 @@ const DESIGN = {
 function lots(W) {
   for (const p of W.parcels) {
     const [fx, fz] = p.face || [Math.cos(p.ang), Math.sin(p.ang)];
-    const ang = Math.atan2(-fx, fz);   // local +z (the front) toward the road
+    let ang = Math.atan2(-fx, fz);   // local +z (the front) toward the road
+    const q4 = Math.round(ang / (Math.PI / 2)) * (Math.PI / 2);
+    if (Math.abs(ang - q4) < 0.06) ang = q4;   // a lot within 3.4 degrees of square to the axes is built square (no near-flush faces)
     // on a slope the lot gets a stone plinth from its lowest corner to its highest, and the building stands on that
     const c = Math.cos(ang), s = Math.sin(ang), hw = p.w / 2, hd = p.d / 2;
     const ys = [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].map(([u, v]) => groundAt(p.x + u * c - v * s, p.z + u * s + v * c));

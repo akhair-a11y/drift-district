@@ -194,6 +194,17 @@ function makeOcc(plan) {
     rectFree(cx, cz, w, d, ang) { let ok = true; forRect(cx, cz, w, d, ang, (x, z) => { if (ok && this.get(x, z)) ok = false; }, 1.5); return ok; },
   };
 }
+// two turned rectangles closer than m (separating axes): the raster above can let two lots touch at a corner, and
+// two buildings wall to wall flicker (z-fighting), so every lot also keeps m clear of every lot already placed
+function rectsNear(A, B, m) {
+  for (const R of [A, B]) for (const a of [R.ang, R.ang + Math.PI / 2]) {
+    const ux = Math.cos(a), uz = Math.sin(a);
+    const ext = (Q) => (Math.abs(Math.cos(Q.ang) * ux + Math.sin(Q.ang) * uz) * Q.w + Math.abs(-Math.sin(Q.ang) * ux + Math.cos(Q.ang) * uz) * Q.d) / 2;
+    if (Math.abs((B.x - A.x) * ux + (B.z - A.z) * uz) > ext(A) + ext(B) + m) return false;
+  }
+  return true;
+}
+const lotClear = (parcels, q, m = 1) => !parcels.some((p) => Math.abs(p.x - q.x) < 80 && Math.abs(p.z - q.z) < 80 && rectsNear(p, q, m));
 function forRect(cx, cz, w, d, ang, fn, step) {
   const c = Math.cos(ang), s = Math.sin(ang);       // w along (c, s), d along (-s, c)
   for (let u = -w / 2; u <= w / 2 + 1e-6; u += Math.min(step, w / 2)) for (let v = -d / 2; v <= d / 2 + 1e-6; v += Math.min(step, d / 2)) fn(cx + u * c - v * s, cz + u * s + v * c);
@@ -295,7 +306,7 @@ export function layoutWorld(plan = PLAN) {
         const off = e.w / 2 + e.walk + L.back + d / 2 + 1;
         const cx = px + nx * off, cz = pz + nz * off, ang = Math.atan2(tz, tx);
         const D2 = districtAt(cx, cz, plan);
-        if (D2 === D && occ.rectFree(cx, cz, w + L.gap * 0.5, d, ang)) {
+        if (D2 === D && occ.rectFree(cx, cz, w + L.gap * 0.5, d, ang) && lotClear(parcels, { x: cx, z: cz, w, d, ang })) {
           occ.fillRect(cx, cz, w + L.gap * 0.5, d + 2, ang, 2);
           if (!(L.empty && r3 < L.empty)) parcels.push({ x: cx, z: cz, w, d, ang, face: [-nx, -nz], kind: L.b, district: D.id, h: L.h[0] + (L.h[1] - L.h[0]) * hash2(cx, cz, 5), y: Math.max(0, ground(cx, cz)) });
           s += w + L.gap;
@@ -330,7 +341,7 @@ export function layoutWorld(plan = PLAN) {
       for (const [su, sv] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
         const u = su * (w / 2 + 1), v = sv * (d / 2 + 1);
         const cx = x + u * ca - v * sa, cz = z + u * sa + v * ca;
-        if (districtAt(cx, cz, plan) !== D || !occ.rectFree(cx, cz, w + g, d + g, r.ang)) continue;
+        if (districtAt(cx, cz, plan) !== D || !occ.rectFree(cx, cz, w + g, d + g, r.ang) || !lotClear(parcels, { x: cx, z: cz, w, d, ang: r.ang })) continue;
         occ.fillRect(cx, cz, w + g, d + g, r.ang, 2);
         parcels.push({ x: cx, z: cz, w, d, ang: r.ang, kind: L.b, district: D.id, back: true, h: L.h[0] + (L.h[1] - L.h[0]) * hash2(cx, cz, 5) * 0.8, y: Math.max(0, ground(cx, cz)) });
         break found;
