@@ -24,7 +24,8 @@ const tri = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
 let t;
 
 // 1. the models themselves (budget: the whole car, four wheels included)
-const FILES = { gt: "ayan-gt", sedan: "sedan" }, BUDGET = { gt: 13500, sedan: 13000 };
+const FILES = { gt: "ayan-gt", sedan: "sedan", suv: "suv", super: "super", van: "van" };
+const BUDGET = { gt: 13500, sedan: 13000, suv: 13000, super: 13000, van: 13000 };
 for (const key in CM.MODELS) {
   const name = FILES[key];
   if (!name) { fail(`no file name listed for model ${key}`); continue; }
@@ -47,7 +48,8 @@ for (const key in CM.MODELS) {
 }
 
 const CARS = [["Ayan GT", () => V.buildOwnCar()], ["Sedan", () => V.buildFromTraffic(T.TTYPES[0], 0x8a8f99)],
-  ["Taxi", () => V.buildFromTraffic(T.TTYPES.find((x) => x.taxi), 0xf2c12e)], ["Police Cruiser", () => buildPolice()]];
+  ["Taxi", () => V.buildFromTraffic(T.TTYPES.find((x) => x.taxi), 0xf2c12e)], ["Police Cruiser", () => buildPolice()],
+  ...[["suv", "SUV"], ["super", "Supercar"], ["van", "Van"]].map(([n, label]) => [label, () => V.buildFromTraffic(T.TTYPES.find((x) => x.name === n), 0x5a7a6e)])];
 for (const [label, make] of CARS) {
   // 2. switching
   const v = make();

@@ -1,4 +1,5 @@
-// Blender-made car models: the Ayan GT (your own car) and the sedan body (traffic sedans, taxis, police cruisers).
+// Blender-made car models: the Ayan GT (your own car), the sedan body (traffic sedans, taxis, police cruisers), and
+// the SUV, supercar and van bodies.
 //
 // tools/blender/ (ayan_gt.py, car_kit.py + cars/*.py) builds each model in Blender; tools/blender/build.sh exports it as
 // a .glb and packs it into src/game/models/<name>.glb.js (base64), so every model is there the moment the game starts
@@ -13,6 +14,9 @@ import * as THREE from "three";
 import { creaseNormals } from "./car-detail.js";
 import GT_GLB from "./models/ayan-gt.glb.js";
 import SEDAN_GLB from "./models/sedan.glb.js";
+import SUV_GLB from "./models/suv.glb.js";
+import SUPER_GLB from "./models/super.glb.js";
+import VAN_GLB from "./models/van.glb.js";
 
 // ---------------------------------------------------------------- a minimal .glb reader (meshes + material names)
 const COMP = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array };
@@ -104,9 +108,12 @@ function tint(geo, mats, cols) {
 export const MODELS = {
   gt: { glb: GT_GLB, name: "Ayan GT", wheels: "own", wr: 0.38, wheelX: 0.8, plates: [0.43, 0.5] },
   sedan: { glb: SEDAN_GLB, name: "Sedan", wheels: "gt", wr: 0.36, tyreW: 0.85, wheelX: 0.8, plates: [0.47, 0.6] },
+  suv: { glb: SUV_GLB, name: "SUV", wheels: "gt", wr: 0.42, tyreW: 0.9, wheelX: 0.84, plates: [0.67, 0.75] },
+  super: { glb: SUPER_GLB, name: "Supercar", wheels: "gt", wr: 0.36, tyreW: 1, wheelX: 0.84, plates: [0.43, 0.52] },
+  van: { glb: VAN_GLB, name: "Van", wheels: "gt", wr: 0.4, tyreW: 0.9, wheelX: 0.84, plates: [0.7, 0.65] },
 };
 // which traffic types wear which model (per car: buildFromTraffic; instanced: 07-traffic.js)
-export const MODEL_OF = { sedan: "sedan", taxi: "sedan" };
+export const MODEL_OF = { sedan: "sedan", taxi: "sedan", suv: "suv", super: "super", van: "van" };
 export const GT_WHEEL_X = MODELS.gt.wheelX;   // the GT's new body is the same width but its wheels tuck in under it (classic: 0.88)
 const CACHE = {};
 const _rc = new THREE.Raycaster(), _o = new THREE.Vector3(), _d = new THREE.Vector3(0, -1, 0);

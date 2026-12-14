@@ -10,7 +10,9 @@ the physics stays good". Cars go in batches, police first; players are another t
 - Restore point: `6174dc7` (the `main` before this; tag pushes are refused). CLASSIC also brings back the old look
   without a redeploy.
 - Batch 1 (sedan body): the police cruiser, taxis and sedans, both the cars you drive and the instanced traffic.
-- Next: batch 2 SUV, supercar, van; batch 3 truck, bus, ambulance, fire truck; batch 4 bikes (+ helicopter if it fits).
+- Batch 2 (`suv.py`, `super.py`, `van.py`): SUVs, supercars and vans, driven and in traffic. The van has one door a
+  side (no `DoorR` in its spec; `dressCar` copes).
+- Next: batch 3 truck, bus, ambulance, fire truck; batch 4 bikes (+ helicopter if it fits).
 - Promises to keep for every batch (owner agreed): a triangle budget per car and no textures; every model read at
   start-up, nothing loaded mid-play; frame cost measured before/after (stop and say so if it gets worse); all cars
   together well under 1 MB of download; physics, seats, doors, damage, paint and online unchanged; CLASSIC selectable.
@@ -64,12 +66,19 @@ numpy is needed by the glTF exporter). No Draco, no OpenImageDenoise.
 - Keep the inner arch cut at x 0.63 or wider, or the driver's feet poke into the wheel arch and seat fitting takes
   seconds (the start-up warm-up allows well under one).
 - The classic inner door cards are hidden in NEW mode (they poke through the slimmer doors).
-- Budget: car 16,000 triangles, 48 draws (`check:cars`); model with its wheels 13,500 (GT) / 13,000 (sedan)
+- Budget: car 16,000 triangles, 48 draws (`check:cars`); model with its wheels 13,500 (GT) / 13,000 (the rest)
   (`check:model`).
 - Roof gear (light bar, taxi sign) is added after the body: call `liftWithRoof(v, meshes, z)`; anything added before
   `dressCar` that must stay in both modes needs `userData.keep = true`.
 
 ## Cost (measured Dec 14)
+- Bundle, all Blender cars so far (GT, sedan, SUV, supercar, van), vs the main before them: +626 KB raw /
+  +275 KB gzip / +186 KB brotli. Each traffic model adds about 45 KB brotli. Before batch 3, look at shrinking
+  them (drop stored normals and work them out at start-up, or ship the .glb files and read them during loading)
+  so the whole set stays well under 1 MB.
+- Batch 2 frame cost (`scripts/tmp/perf-cmp.mjs`, same city and traffic, classic -> new): draws 1484 -> 1467-1475,
+  scene triangles 1061k -> 1045k, shadow triangles 486k -> 517k, step 0.67-0.77 ms -> 0.57-0.81 ms (noise).
+- Batch 1 frame cost: draws 1478 -> 1473, scene triangles 1066k -> 1067k, shadow 492k -> 511k, step the same.
 - Download: +217 KB raw / +96 KB gzip / +75 KB brotli in the JS bundle (base64 doesn't compress well; a separate
   fetched .glb would be about 46 KB brotli, but the car would then have to wait for it).
 - Start-up: about 40 ms once to read and prepare the model. Building a car: same as before.
