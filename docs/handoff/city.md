@@ -87,8 +87,17 @@ About 860 x 820 m of land (old city 656 x 656, so a modest growth), about 9.9 km
   (coastPush now ignores road surfaces), lamps on other roads, cul-de-sac circles and roundabouts now block lots,
   Downtown grid streets 12 m, Ridge Road / Willow Crescent / dirt track / Orchard Court reshaped (hairpin junction
   moves), curb parking never at another road's mouth. check:map, check:gps, check:waypoint have NEWMAP branches.
-  Still to port before R4: city block colliders, ammo shop spot, flicker street spot, move/stance/hands/airgun/scope
-  (player at 0,0), laps/edge (coast barrier, edge scenery), chase/wrestle/move runs; royale zone plan.
+  R3f (on top of main 37395db): precinct site moved to (-30,64) facing north (its cars were boxed in by lots);
+  bank (`bank.js` at site("bank")) and tank yard (`tank-yard.js` at site("tankyard"), OWN list in world-build.js)
+  stand on their new-map sites; check:city has a NEWMAP branch (every collider against every road + sidewalk);
+  flatirons inset 2.4 m, lots keep 1 m apart (`lotClear`), near-square lots built square. Checks that put the player
+  at the old middle use `openSpot(len)` (scripts/test-spots.mjs): stance, hands, airgun, scope, movement; ammo and
+  flicker use the gun shop and a straight lane; check:edge has `newMapEdge` (standing starts by the shore, runs and
+  drives at the coast, sea floor under water) and check:laps runs it under NEWMAP; pursuit/wrestling/tank/tankbattle
+  ported. Minigame `roadSpot`/`streetStep` (mg-npc.js) follow road-net on the new map (route cache, open ground
+  kept when no road is within 20 m); tank battle spawn spots step in if the nearest road lies past the wall.
+  Every check edited in R3 passes on both maps. Still open before R4: police HQ exits face away from roads (25 m),
+  royale zone centres for the new map, edge scenery (boats, lighthouse), hp-hotel roof heliport.
   Known site/road overlaps to fix in R5 (scripts/tmp style scan): stadium, amphitheater, skatepark, tank yard, slalom,
   containers, dirt bike track, stunt ramp sit 4-10 m onto a road edge.
 - R4 The switch: new map becomes the default (the big world move; only after the owner has seen the preview).
