@@ -17,7 +17,7 @@ export const DEFAULT_CFG = {
   shake: true,
   units: "kmh",                // kmh | mph
   timeFlow: 1,                 // 0 frozen, 0.5 slow, 1 normal, 3 fast
-  minimap: true, clock: true, camChip: true, hints: true,
+  minimap: true, clock: true, camChip: true, hints: true, perfHud: true,
   autoAim: false,              // lock onto targets when you fire / swing (off: free aim)
   mouseCam: true,              // click the game to capture the mouse and look around with it
   sens: 1,                     // mouse-look sensitivity

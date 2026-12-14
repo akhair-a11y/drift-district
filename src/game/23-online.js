@@ -1,6 +1,7 @@
 // rooms, websocket, peers, name tags, host hand-over, direct messages (PvP, kills)
 import * as THREE from "three";
 import { hitFeel } from "./melee-feel.js";
+import { onPong } from "./perf-hud.js";
 import { ui } from "./ctx.js";
 import { hostFastReq, isGuest, net, netCopId, netShots, online, scene, set_netCopId } from "./00-scene.js";
 import { car, darkTrim, disposeVehicle, glassMat, headLampMat, lampGlowMat, ownCar, shapeGlassMat, vehicles } from "./04-vehicles.js";
@@ -157,6 +158,7 @@ export function netMsg(m) {
     case "w": if (isGuest() && m.f === net.host) applyWorld(m); break;
     case "e": if (!isGuest()) hostEvent(m); break;
     case "d": directMsg(m); break;
+    case "pong": onPong(m); break;   // ping counter on the HUD (perf-hud.js)
     default: break;
   }
 }

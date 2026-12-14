@@ -68,6 +68,7 @@ export default function DriftDistrict() {
   const minimapRef = useRef(null);
   const zoneRef = useRef(null);
   const clockRef = useRef(null);
+  const perfRef = useRef(null);
   const starsRef = useRef(null);
   const healthRef = useRef(null);
   const healthWrapRef = useRef(null);
@@ -146,7 +147,7 @@ export default function DriftDistrict() {
   // the game: every file in ./game/ is a module; each one sets itself up in order (see ARCHITECTURE.md)
   useEffect(() => {
     if (!mountRef.current) return;
-    Object.assign(ui, { mountRef, speedRef, driftRef, airRef, vignetteRef, promptRef, minimapRef, zoneRef, clockRef, starsRef, healthRef, healthWrapRef, msgRef, bigRef, fadeRef, setMode, setFreeCamOn, setStarted, setGarageUI, garageApi, nitroRef, crossRef, hitRef, weapRef, hpRef, godRef, setStyleUI, styleApi, setGunUI, gunApi, armRef, hurtRef, nitroWrapRef, hintRef, stamRef, scopeRef, raceHudRef, raceBigRef, raceResRef, mapRef, raceDashRef, raceCtlRef, raceLockRef, wIconRef, driveRef, gearRef, revRef, hpTxtRef, armRowRef, stamRowRef, promptViewRef, gpsRef, setMapOn, setWheel, setNetInfo, wheelSel, setCfg, lookRef, menuTabRef, cfgRef, menuOpenRef, gameApi, menuCtl });
+    Object.assign(ui, { mountRef, speedRef, driftRef, airRef, vignetteRef, promptRef, minimapRef, zoneRef, clockRef, perfRef, starsRef, healthRef, healthWrapRef, msgRef, bigRef, fadeRef, setMode, setFreeCamOn, setStarted, setGarageUI, garageApi, nitroRef, crossRef, hitRef, weapRef, hpRef, godRef, setStyleUI, styleApi, setGunUI, gunApi, armRef, hurtRef, nitroWrapRef, hintRef, stamRef, scopeRef, raceHudRef, raceBigRef, raceResRef, mapRef, raceDashRef, raceCtlRef, raceLockRef, wIconRef, driveRef, gearRef, revRef, hpTxtRef, armRowRef, stamRowRef, promptViewRef, gpsRef, setMapOn, setWheel, setNetInfo, wheelSel, setCfg, lookRef, menuTabRef, cfgRef, menuOpenRef, gameApi, menuCtl });
     let cleanup;
     for (const init of GAME_INITS) { const r = init(); if (typeof r === "function") cleanup = r; }
     return cleanup;
@@ -224,6 +225,9 @@ export default function DriftDistrict() {
 
       {/* top right: camera chip, clock, wanted stars, weapon card (stage 18.3: one stack, no fixed offsets) */}
       <div style={{ position: "absolute", top: 16, right: 16, display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 8, pointerEvents: "none" }}>
+        {/* FPS and ping (perf-hud.js writes it 4 times a second; Settings > Camera & HUD > FPS & ping) */}
+        <div ref={perfRef} style={{ ...glassStyle, display: cfg.perfHud === false ? "none" : "block", padding: "3px 10px", fontSize: 12, fontWeight: 800,
+          fontFamily: HUD_MONO, color: HC.text, whiteSpace: "nowrap" }} />
         <div key={mode} style={{ ...glassStyle, display: cfg.camChip ? "block" : "none", padding: "7px 14px", fontSize: 12.5, fontWeight: 700, letterSpacing: 1,
           animation: "chipPop 0.45s ease" }}>
           <span style={{ ...capLabel, marginRight: 8 }}>CAM</span>

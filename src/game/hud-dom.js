@@ -9,6 +9,7 @@ import { overlayT } from "./14-law-loop.js";
 import { pl } from "./18-combat-core.js";
 import { gb, stepGearbox } from "./gearbox.js";
 import { stepGps } from "./gps.js";
+import { stepPerfHud } from "./perf-hud.js";
 
 // one palette for every HUD piece (the React side uses the same values in src/ui/hudTheme.js)
 export const HC = {
@@ -98,6 +99,8 @@ export function stepHudDom(dt, view) {
     }
     show(ui.promptViewRef, !!txt);
   }
+  // FPS and ping pill, top of the top-right stack (perf-hud.js)
+  stepPerfHud();
   // GPS strip over the minimap (stage 18.4)
   if (view) stepGps(view.fpos, view.fhead);
   // minimap: an N on the rim that turns with the map

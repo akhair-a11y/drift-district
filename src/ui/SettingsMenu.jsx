@@ -127,6 +127,7 @@ export function SettingsMenu({ cfg, setCfg, tab, setTab, api, info, setInfo, onC
             <MToggle c={c} k="hints" title="Control hints" hint="The small key line in the top-left corner" />
             <MToggle c={c} k="minimap" title="Minimap, health & weapon" />
             <MToggle c={c} k="clock" title="Clock" />
+            <MToggle c={c} k="perfHud" title="FPS & ping" hint="Frame rate, and your delay to the game server when online, top right" />
             <MToggle c={c} k="radioHud" title="Radio on HUD" hint="Station and song above the speedometer while you drive" />
             <MToggle c={c} k="camChip" title="Camera mode label" />
           </>}
