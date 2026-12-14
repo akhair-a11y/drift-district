@@ -541,7 +541,7 @@ export function init() {
   hw = { sel: 0, cool: 0, spin: 0, cand: null, candY: 0, lockT: 0, lock: null, lockY: 0, lost: 0, side: 1 };   // cand/lock: the missile lock, shared by both launchers
   wheelHeli = false;
   // starting kit: bat, pistol, SMG, rifle and shotgun with plenty of ammo (revolver + sniper are out in the city)
-  START_AMMO = { pistol: 120, smg: 210, rifle: 180, shotgun: 36, rpg: 24 };
+  START_AMMO = { pistol: 180, smg: 300, rifle: 270, shotgun: 54, rpg: 30 };   // P7: more to start with (was 120 / 210 / 180 / 36 / 24)
   for (const w of WEAPONS) if (START_AMMO[w.id]) { pl.inv[w.id].mag = w.mag; pl.inv[w.id].res = START_AMMO[w.id]; }
   // ---- weapon models (built along the forearm: barrel toward local -y, top of the gun toward +z)
   gunMat = new THREE.MeshStandardMaterial({ color: 0x1b1d22, metalness: 0.7, roughness: 0.35 });

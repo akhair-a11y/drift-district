@@ -11,7 +11,7 @@ const TAU = Math.PI * 2;
 
 // a floor plane covering [x0..x1] x [z0..z1] with a canvas drawn in world metres (draw(g, X, Z, ppm))
 // plus a low-res glow map (light pools, LED inlays) drawn the same way (lit(g, X, Z, ppm))
-function paintedFloor(room, x0, x1, z0, z1, px, draw, lit, o = {}) {
+export function paintedFloor(room, x0, x1, z0, z1, px, draw, lit, o = {}) {
   const w = x1 - x0, d = z1 - z0, ppm = px / Math.max(w, d);
   const [c, g] = cnv(Math.round(w * ppm), Math.round(d * ppm));
   draw(g, (x) => (x - x0) * ppm, (z) => (z - z0) * ppm, ppm, c.width, c.height);
@@ -28,13 +28,13 @@ function paintedFloor(room, x0, x1, z0, z1, px, draw, lit, o = {}) {
   room.flat(mat, w, d, (x0 + x1) / 2, 0.04, (z0 + z1) / 2, false, 0, "floor");
 }
 // soft dark edge along a wall (fake ambient occlusion) in floor canvas space
-function aoEdge(g, x0, y0, x1, y1, dir, len, a = 0.45) {
+export function aoEdge(g, x0, y0, x1, y1, dir, len, a = 0.45) {
   const gr = dir === "x" ? g.createLinearGradient(x0, 0, x0 + len, 0) : g.createLinearGradient(0, y0, 0, y0 + len);
   gr.addColorStop(0, `rgba(0,0,0,${a})`); gr.addColorStop(1, "rgba(0,0,0,0)");
   g.fillStyle = gr;
   if (dir === "x") g.fillRect(Math.min(x0, x0 + len), y0, Math.abs(len), y1 - y0); else g.fillRect(x0, Math.min(y0, y0 + len), x1 - x0, Math.abs(len));
 }
-function aoBox(g, x0, y0, x1, y1, pad, a = 0.5) {
+export function aoBox(g, x0, y0, x1, y1, pad, a = 0.5) {
   g.save(); g.shadowColor = `rgba(0,0,0,${a})`; g.shadowBlur = pad; g.fillStyle = `rgba(0,0,0,${a * 0.6})`;
   g.fillRect(x0, y0, x1 - x0, y1 - y0); g.restore();
 }

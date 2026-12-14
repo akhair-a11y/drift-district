@@ -49,6 +49,7 @@ import { init as init38 } from "./game/38-wrestling.js";
 import { init as init39 } from "./game/39-warmup.js";
 const GAME_INITS = [init00, init01, init02, init03, init04, init05, init06, init07, init08, init09, init10, init11, init12, init13, init14, init15, init16, init17, init18, init19, init20, init21, init22, init23, init24, init25, init26, init27, init28, init29, init30, init31, init32, init33, init34, init35, init36, init37, init38, init39];
 import { GarageMenu } from "./ui/GarageMenu.jsx";
+import { GunShopMenu } from "./ui/GunShopMenu.jsx";
 import { WeaponWheel } from "./ui/WeaponWheel.jsx";
 import { CharacterPanel } from "./ui/CharacterPanel.jsx";
 import { SettingsMenu } from "./ui/SettingsMenu.jsx";
@@ -87,6 +88,8 @@ export default function DriftDistrict() {
   const hpRef = useRef(null), godRef = useRef(null);
   const [styleUI, setStyleUI] = useState(false);
   const styleApi = useRef(null);
+  const [gunUI, setGunUI] = useState(null);   // P7 gun shop menu
+  const gunApi = useRef(null);
   const armRef = useRef(null);
   const hurtRef = useRef(null);
   const nitroWrapRef = useRef(null);
@@ -143,7 +146,7 @@ export default function DriftDistrict() {
   // the game: every file in ./game/ is a module; each one sets itself up in order (see ARCHITECTURE.md)
   useEffect(() => {
     if (!mountRef.current) return;
-    Object.assign(ui, { mountRef, speedRef, driftRef, airRef, vignetteRef, promptRef, minimapRef, zoneRef, clockRef, starsRef, healthRef, healthWrapRef, msgRef, bigRef, fadeRef, setMode, setFreeCamOn, setStarted, setGarageUI, garageApi, nitroRef, crossRef, hitRef, weapRef, hpRef, godRef, setStyleUI, styleApi, armRef, hurtRef, nitroWrapRef, hintRef, stamRef, scopeRef, raceHudRef, raceBigRef, raceResRef, mapRef, raceDashRef, raceCtlRef, raceLockRef, wIconRef, driveRef, gearRef, revRef, hpTxtRef, armRowRef, stamRowRef, promptViewRef, gpsRef, setMapOn, setWheel, setNetInfo, wheelSel, setCfg, lookRef, menuTabRef, cfgRef, menuOpenRef, gameApi, menuCtl });
+    Object.assign(ui, { mountRef, speedRef, driftRef, airRef, vignetteRef, promptRef, minimapRef, zoneRef, clockRef, starsRef, healthRef, healthWrapRef, msgRef, bigRef, fadeRef, setMode, setFreeCamOn, setStarted, setGarageUI, garageApi, nitroRef, crossRef, hitRef, weapRef, hpRef, godRef, setStyleUI, styleApi, setGunUI, gunApi, armRef, hurtRef, nitroWrapRef, hintRef, stamRef, scopeRef, raceHudRef, raceBigRef, raceResRef, mapRef, raceDashRef, raceCtlRef, raceLockRef, wIconRef, driveRef, gearRef, revRef, hpTxtRef, armRowRef, stamRowRef, promptViewRef, gpsRef, setMapOn, setWheel, setNetInfo, wheelSel, setCfg, lookRef, menuTabRef, cfgRef, menuOpenRef, gameApi, menuCtl });
     let cleanup;
     for (const init of GAME_INITS) { const r = init(); if (typeof r === "function") cleanup = r; }
     return cleanup;
@@ -414,6 +417,9 @@ export default function DriftDistrict() {
               onClick={() => styleApi.current && styleApi.current.close()}>DONE</button>
           </div>
         </div>
+      )}
+      {gunUI && gunUI.open && (
+        <GunShopMenu ui={gunUI} api={gunApi} glass={glassStyle} kbd={kbd} />
       )}
       {garageUI && garageUI.open && (
         <GarageMenu ui={garageUI} api={garageApi} glass={glassStyle} kbd={kbd} />

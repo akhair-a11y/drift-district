@@ -10,6 +10,7 @@ import { keys } from "./06-skids-input.js";
 import { peds } from "./08-peds.js";
 import { PD, PRECINCT, liveHelis } from "./13-police-heli-hq.js";
 import { GARAGE, STYLE } from "./17-garage-style.js";
+import { GUNSHOP } from "./gunshop.js";
 import { set_unlockQuiet } from "./18-combat-core.js";
 import { pickups } from "./19-melee-npc.js";
 import { RACE, race, rtNow } from "./26-race-core.js";
@@ -90,6 +91,7 @@ export function drawBigMap() {
   label("POLICE HQ", PD.x, PD.z, "#8fb4ff", 14);
   label("PRECINCT", PRECINCT.x, PRECINCT.z, "#8fb4ff", 14);
   label("FEEL BLONDE", STYLE.x, STYLE.z, "#e7a8ff", 14);
+  if (GUNSHOP) label("3INCH PUNISHER", GUNSHOP.x, GUNSHOP.z, "#ff6a4a", 14);
   label("HELIPADS", HELIPADS[0].x, (HELIPADS[0].z + HELIPADS[1].z) / 2, "#ffd38a", 18);
   for (const pad of HELIPADS.slice(2)) { dot(pad.x, pad.z, 6, "#ffd38a", "#191430"); label("HELIPORT", pad.x, pad.z, "#ffd38a", 14); }
   for (const k in LANDMARKS) { const lm = LANDMARKS[k]; if (!lm.label) continue; const [i, j] = k.split(",").map(Number); label(lm.label, bcen(i), bcen(j), "#d8e6c8", 4); }   // city landmarks (city-districts.js)

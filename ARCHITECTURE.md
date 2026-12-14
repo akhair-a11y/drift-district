@@ -82,6 +82,7 @@ its `import` lines list exactly what it uses from other files, and its `export l
 | `chute-pack.js` | 104 | the parachute bag on your back (packed, or folded after use) (stage 14.6) | setPack |
 | `falls.js` | 104 | getting up from your back or front, arms flailing while knocked over (stage 14.4) | GETUP, FRONT_SHIFT, poseGetup, poseFlail |
 | `stance.js` | — | crouch (C), prone (SHIFT + C) and the body lean on foot (priority edit P2): stance state and easing, speeds, prone room / wall push, spring-damper lean, the stance pose for the player and friends (shoes turned flat), stance hitbox spheres and head test, camera / aim heights | STANCE, toggleStance, standUp, stanceLow, stanceSpeed, stanceDrop, stanceAimY, stepStance, stepLean, poseStance, posePlayerStance, stanceHit, stanceHead |
+| `gunshop.js` | — | priority edit P7: the 3INCH PUNISHER gun shop on block 8,5 (shell, interior room "guns", counter ring, buy menu state, prices, saved guns) and the ammo boxes some downed cops drop | GUNSHOP, buildGunShop, nearGunRing, openGunShop, closeGunShop, buyGun, buyAmmo, gunShopState, restoreGuns, stepGunShop, stepAmmoDrops, AMMO_DROP, GUN_PRICE, AMMO_BOX |
 | `gun-hold.js` | 103 | how a gun is held: arm IK for the gun hand and the support hand, wrist aim, grips per gun (stage 14.3) | GRIP, HAND, wristAim, reachArm, gripPoint, aimGunHand, protract, supportHand |
 | `handed.js` | 65 | one- and two-handed weapons, canopy and in-air shooting rules, weapon weight (stages 14.6, 14.8) | HANDS, handsOf, isOneHanded, HANDLING, handling, WEIGHT, carry, ONE_HAND, CANOPY, AIR, airHop, skydive, skyGun, airFire, bestOneHanded |
 | `move-yaw.js` | 11 | which way W points on foot (aim direction in the scope, camera direction otherwise) (stage 14.7) | moveYaw |
@@ -122,6 +123,10 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 - `scripts/headless.mjs` boots the real game modules in Node (stub DOM + WebGL), for checks like these.
 
 ## Changelog
+
+### Dec 14, 2026 (priority edit P7: ammo economy, 3INCH PUNISHER gun shop)
+- Last good `main` before this: `611dd04`.
+- More starting ammo; 4 in 10 downed cops drop an ammo box (two magazines for the gun in your hands); the 3INCH PUNISHER gun shop on Downtown block 8,5's empty lot sells every gun and ammo boxes for DD Arena cash (`game/gunshop.js`, `ui/GunShopMenu.jsx`). Gate: `check:ammo`. Details: `docs/handoff/ammo.md`.
 
 ### Dec 14, 2026 (stage 18: bigger minimap)
 - Last good `main` before this: `89ae6d0`.

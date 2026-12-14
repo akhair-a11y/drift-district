@@ -1,0 +1,412 @@
+// P7 ammo economy: the "3INCH PUNISHER" gun shop (a walk-in store in Downtown, on the empty north-west lot of
+// block 8,5, across the street from Race HQ) and the ammo boxes some downed cops drop.
+//  - The shop: a dark brick front with a lit sign, barred windows and a red-trimmed doorway; inside, a slate
+//    floor, a slat wall of long guns behind a glass counter of handguns, ammo shelving down both sides, a range
+//    window and red light lines. Built with interior-kit.js (merged meshes, nothing runs per frame but the ring).
+//  - Stand on the red ring at the counter and press E: a menu sells every gun and ammo boxes for in-game cash
+//    (the wallet from DD Arena matches, 38-wrestling.js). Guns you buy are kept between visits (localStorage).
+//    Not while you're wanted.
+//  - Cop drops: about 4 in 10 officers who go down drop an ammo box (not all of them). Walk or drive over it for
+//    two magazines for the gun in your hands (pistol rounds if that's a melee weapon or the rocket launcher).
+//    A box lasts 40 s (it blinks for the last 5).
+// The lot was empty already (the city's random fill leaves it bare), so the rest of the city is unchanged.
+// check:ammo covers all of it; check:interiors covers the room.
+import * as THREE from "three";
+import { ui } from "./ctx.js";
+import { scene } from "./00-scene.js";
+import { addCollider, bcen } from "./01-city-layout.js";
+import { car } from "./04-vehicles.js";
+import { player, session } from "./05-player.js";
+import { keys } from "./06-skids-input.js";
+import { peds } from "./08-peds.js";
+import { law } from "./11-wanted.js";
+import { flash } from "./14-law-loop.js";
+import { START_AMMO, WEAPONS, WI, buildWeapon, curW, mouse, pl, set_unlockQuiet } from "./18-combat-core.js";
+import { addMoney, wallet } from "./38-wrestling.js";
+import { isOneHanded } from "./handed.js";
+import { cnv, toTex, grain, rrect, pool, std, glow, M, makeRoom, palette, palUV } from "./interior-kit.js";
+import { aoBox, aoEdge, paintedFloor } from "./interiors.js";
+import { groundDecal } from "./ground-order.js";
+
+/* ---------------- prices ---------------- */
+// gun prices and ammo boxes [rounds, price]; a DD Arena win pays $500, a loss $50
+export const GUN_PRICE = { bat: 150, pistol: 250, revolver: 600, smg: 900, shotgun: 1000, rifle: 1500, sniper: 2200, rpg: 3500 };
+export const AMMO_BOX = { pistol: [48, 60], revolver: [24, 70], smg: [120, 90], rifle: [90, 110], shotgun: [24, 80], sniper: [15, 120], rpg: [4, 250] };
+const priceOf = (w) => GUN_PRICE[w.id] ?? 2500;                               // a gun added later still shows up
+export const boxOf = (w) => AMMO_BOX[w.id] ?? [Math.max(1, w.mag * 4), 150];
+export const ammoCap = (w) => Math.max(boxOf(w)[0] * 8, ((START_AMMO && START_AMMO[w.id]) || 0) * 2);   // the most spare rounds you can buy up to
+export const forSale = () => WEAPONS.filter((w) => w.id !== "fists");
+
+/* ---------------- cop ammo drops ---------------- */
+export const AMMO_DROP = { chance: 0.4, life: 40, max: 8, mags: 2, reach: 1.3, reachCar: 2.4 };
+export const drops = [];
+let dropKit = null;
+function dropMesh() {
+  if (!dropKit) {
+    const olive = new THREE.MeshStandardMaterial({ color: 0x4e5a32, roughness: 0.6, metalness: 0.2 });
+    const band = new THREE.MeshStandardMaterial({ color: 0xffc83a, emissive: 0x8a5a00, roughness: 0.4 });
+    const brass = new THREE.MeshStandardMaterial({ color: 0xd8a64a, emissive: 0x3a2600, metalness: 0.9, roughness: 0.3 });
+    const ring = groundDecal(new THREE.MeshBasicMaterial({ color: 0xffc83a, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false }), 0.1);
+    dropKit = { olive, band, brass, ring, box: new THREE.BoxGeometry(0.44, 0.22, 0.26), strip: new THREE.BoxGeometry(0.45, 0.05, 0.27),
+      round: new THREE.CylinderGeometry(0.022, 0.022, 0.11, 8), ringG: new THREE.RingGeometry(0.36, 0.5, 24).rotateX(-Math.PI / 2) };
+  }
+  const K = dropKit, g = new THREE.Group();
+  g.add(new THREE.Mesh(K.box, K.olive));
+  const s = new THREE.Mesh(K.strip, K.band); s.position.y = 0.04; g.add(s);
+  for (let k = 0; k < 3; k++) { const r = new THREE.Mesh(K.round, K.brass); r.position.set(-0.08 + k * 0.08, 0.16, 0); g.add(r); }
+  const ring = new THREE.Mesh(K.ringG, K.ring); ring.position.y = -0.48; ring.name = "ring"; g.add(ring);
+  return g;
+}
+function spawnDrop(x, z) {
+  let d = drops.find((q) => !q.on);
+  if (!d) {
+    if (drops.length >= AMMO_DROP.max) d = drops.reduce((a, b) => (a.t < b.t ? a : b));   // the oldest goes
+    else { d = { g: dropMesh(), on: false, t: 0, x: 0, z: 0 }; scene.add(d.g); drops.push(d); }
+  }
+  d.on = true; d.t = AMMO_DROP.life; d.x = x; d.z = z; d.g.visible = true;
+  d.g.position.set(x, 0.5, z);
+}
+// which gun the box feeds: the one in your hands, or the pistol
+export function dropGun() {
+  const w = curW();
+  return !w || w.melee || w.rocket ? WEAPONS[WI.pistol] : w;
+}
+export function stepAmmoDrops(dt, now) {
+  // an officer who goes down rolls once for a drop (friends' officers drop in their own game)
+  for (const p of peds) {
+    if (p.cop && p.ko && p.state === "down" && !p.remote) {
+      if (!p._ammoRoll) { p._ammoRoll = true; if (Math.random() < AMMO_DROP.chance) spawnDrop(p.pos.x + (Math.random() - 0.5) * 0.6, p.pos.z + (Math.random() - 0.5) * 0.6); }
+    } else if (!p.ko) p._ammoRoll = false;
+  }
+  for (const d of drops) {
+    if (!d.on) continue;
+    d.t -= dt;
+    if (d.t <= 0) { d.on = false; d.g.visible = false; continue; }
+    d.g.rotation.y += dt * 1.8;
+    d.g.position.y = 0.5 + Math.sin(now * 3 + d.x) * 0.06;
+    d.g.visible = d.t > 5 || Math.sin(d.t * 18) > -0.2;                                  // blinks before it goes
+    const foot = session.mode === "foot", from = foot ? player.pos : session.mode === "drive" ? car.pos : null;
+    if (!from || Math.hypot(from.x - d.x, from.z - d.z) > (foot ? AMMO_DROP.reach : AMMO_DROP.reachCar)) continue;
+    const w = dropGun(), inv = pl.inv[w.id], n = w.mag * AMMO_DROP.mags;
+    inv.res += n;
+    d.on = false; d.g.visible = false;
+    flash(`+ AMMO: ${w.name} +${n}`, "#ffc83a", 1.2);
+  }
+}
+export function clearDrops() { for (const d of drops) { d.on = false; d.g.visible = false; } }
+
+/* ---------------- the shop ---------------- */
+// block 8,5's north-west lot (13.5 m square, 3 m in from the kerbs); the door faces the street to the north (-z)
+export let GUNSHOP, gunOpen = false;
+const BLOCK = [8, 5];
+export function shopSpot() { return { x: bcen(BLOCK[0]) - 7.25, z: bcen(BLOCK[1]) - 7.25 }; }
+
+export function nearGunRing() {
+  return !!GUNSHOP && session.mode === "foot" && !player.air && Math.hypot(player.pos.x - GUNSHOP.rx, player.pos.z - GUNSHOP.rz) < 1.5;
+}
+export const inGunShop = (x, z) => !!GUNSHOP && x > GUNSHOP.x0 && x < GUNSHOP.x1 && z > GUNSHOP.z0 && z < GUNSHOP.z1;
+
+export function gunShopState() {
+  const cash = wallet || 0;
+  return {
+    open: gunOpen, cash,
+    items: forSale().map((w) => {
+      const inv = pl.inv[w.id], [bn, bp] = boxOf(w);
+      return { id: w.id, name: w.name, melee: !!w.melee, hands: w.melee ? 0 : isOneHanded(w) ? 1 : 2, owned: !!inv.owned, price: priceOf(w),
+        mag: inv.mag, res: inv.res, box: w.melee ? 0 : bn, boxPrice: w.melee ? 0 : bp, full: !w.melee && inv.res + bn > ammoCap(w) };
+    }),
+  };
+}
+const refresh = () => { if (ui.setGunUI) ui.setGunUI(gunOpen ? gunShopState() : null); };
+
+export function openGunShop() {
+  if (!nearGunRing()) return false;
+  if (law.stars > 0) { flash("LOSE THE COPS FIRST", "#ff6b5c", 1.4); return false; }
+  if (typeof document !== "undefined" && document.pointerLockElement && document.exitPointerLock) { set_unlockQuiet(true); document.exitPointerLock(); }
+  gunOpen = true; player.vel.set(0, 0, 0);
+  for (const k in keys) keys[k] = false;
+  mouse.l = mouse.r = false;
+  refresh();
+  return true;
+}
+export function closeGunShop() { if (!gunOpen) return; gunOpen = false; refresh(); }
+
+// guns bought here stay yours between visits
+const SAVE = "dd_guns";
+function savedGuns() { try { const a = JSON.parse(localStorage.getItem(SAVE) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+function saveGun(id) { const a = savedGuns(); if (!a.includes(id)) a.push(id); try { localStorage.setItem(SAVE, JSON.stringify(a)); } catch (e) { /* private mode */ } }
+export function restoreGuns() {
+  for (const id of savedGuns()) {
+    const w = WEAPONS[WI[id]];
+    if (!w || pl.inv[id].owned) continue;
+    pl.inv[id].owned = true;
+    if (!w.melee) { pl.inv[id].mag = w.mag; pl.inv[id].res = Math.max(pl.inv[id].res, boxOf(w)[0]); }
+  }
+}
+
+export function buyGun(id) {
+  const w = WEAPONS[WI[id]];
+  if (!w || w.id === "fists") return false;
+  const inv = pl.inv[id], price = priceOf(w);
+  if (inv.owned) { flash("YOU ALREADY HAVE THE " + w.name, "#ffd27a", 1.2); return false; }
+  if ((wallet || 0) < price) { flash(`NOT ENOUGH CASH · $${price}`, "#ff6b5c", 1.4); return false; }
+  addMoney(-price);
+  inv.owned = true;
+  if (!w.melee) { inv.mag = w.mag; inv.res += boxOf(w)[0]; }                 // comes loaded, with one box of rounds
+  saveGun(id);
+  flash(`BOUGHT: ${w.name}  -$${price}`, "#ff5a3a", 1.4);
+  refresh();
+  return true;
+}
+export function buyAmmo(id) {
+  const w = WEAPONS[WI[id]];
+  if (!w || w.melee) return false;
+  const inv = pl.inv[id], [n, price] = boxOf(w);
+  if (!inv.owned) { flash("BUY THE " + w.name + " FIRST", "#ffd27a", 1.2); return false; }
+  if (inv.res + n > ammoCap(w)) { flash("YOU CAN'T CARRY MORE " + w.name + " AMMO", "#ffd27a", 1.2); return false; }
+  if ((wallet || 0) < price) { flash(`NOT ENOUGH CASH · $${price}`, "#ff6b5c", 1.4); return false; }
+  addMoney(-price);
+  inv.res += n;
+  flash(`+${n} ${w.name} ROUNDS  -$${price}`, "#ffc83a", 1.2);
+  refresh();
+  return true;
+}
+
+let restored = false;
+export function stepGunShop(dt, now) {
+  if (!restored && pl) { restored = true; restoreGuns(); }
+  if (GUNSHOP) GUNSHOP.ring.material.opacity = 0.55 + 0.3 * Math.sin(now * 3);
+  if (gunOpen && (session.mode !== "foot" || pl.hp <= 0 || law.stars > 0 || !nearGunRing())) closeGunShop();
+  stepAmmoDrops(dt, now);
+}
+
+/* ---------------- building ---------------- */
+const RED = 0xff3a2a, AMBER = 0xffb43a;
+function signCanvas() {
+  const [c, g] = cnv(1024, 224);
+  g.fillStyle = "#120c0c"; g.fillRect(0, 0, 1024, 224);
+  g.strokeStyle = "#5a1a14"; g.lineWidth = 10; g.strokeRect(5, 5, 1014, 214);
+  // crosshair logo
+  const cx = 120, cy = 112;
+  g.shadowColor = "#ff3a2a"; g.shadowBlur = 24; g.strokeStyle = "#ff5a3a"; g.lineWidth = 10;
+  g.beginPath(); g.arc(cx, cy, 62, 0, Math.PI * 2); g.stroke();
+  g.lineWidth = 7; g.beginPath(); g.arc(cx, cy, 30, 0, Math.PI * 2); g.stroke();
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { g.beginPath(); g.moveTo(cx + dx * 40, cy + dy * 40); g.lineTo(cx + dx * 84, cy + dy * 84); g.stroke(); }
+  g.textBaseline = "middle"; g.textAlign = "left";
+  g.font = "italic 900 96px 'Segoe UI', Arial, sans-serif"; g.fillStyle = "#ffe9dc"; g.shadowBlur = 20;
+  g.fillText("3INCH", 222, 84);
+  const gap = g.measureText ? g.measureText("3INCH ").width : 300;
+  g.fillStyle = "#ff4a32"; g.fillText("PUNISHER", 222 + (gap > 50 ? gap : 300), 84);
+  g.shadowBlur = 0; g.font = "700 38px 'Segoe UI', Arial, sans-serif"; g.fillStyle = "#d8b49a";
+  g.fillText("GUNS  ·  AMMO  ·  RANGE", 226, 172);
+  return toTex(c);
+}
+function brickTex() {
+  const [c, g] = cnv(512, 512);
+  g.fillStyle = "#2a2524"; g.fillRect(0, 0, 512, 512);
+  const R = (k) => Math.sin(k * 91.7) * 0.5 + 0.5;
+  for (let row = 0; row < 16; row++) for (let k = 0; k < 9; k++) {
+    const x = k * 64 - (row % 2) * 32, y = row * 32, v = 46 + R(row * 17 + k) * 22;
+    g.fillStyle = `rgb(${v + 10},${v - 4},${v - 8})`; g.fillRect(x + 2, y + 2, 60, 28);
+  }
+  grain(g, 512, 512, 10, 77);
+  return toTex(c, { repeat: true });
+}
+// a gun model from the game (18-combat-core buildWeapon), merged into the room: long axis along x,
+// thinnest axis facing the viewer (wall) or up (lying in the counter)
+const _b = new THREE.Box3();
+const olive = () => std("gunolive", { color: 0x4a5634, roughness: 0.6, metalness: 0.3 });
+function placeGun(room, id, x, y, z, s, flat, ry, metal, wood) {
+  const grp = buildWeapon({ id }, metal, wood);
+  grp.updateMatrixWorld(true);
+  _b.setFromObject(grp);
+  const size = _b.getSize(new THREE.Vector3()), mid = _b.getCenter(new THREE.Vector3());
+  const ax = [0, 1, 2].sort((a, b) => size.getComponent(b) - size.getComponent(a));   // long, middle, thin
+  const img = [null, null, null];
+  img[ax[0]] = new THREE.Vector3(1, 0, 0);
+  img[ax[1]] = flat ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(0, 1, 0);
+  img[ax[2]] = flat ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(0, 0, 1);
+  const R = new THREE.Matrix4().makeBasis(img[0], img[1], img[2]);
+  if (R.determinant() < 0) { img[ax[2]].negate(); R.makeBasis(img[0], img[1], img[2]); }   // keep it a turn, not a mirror
+  const T = new THREE.Matrix4().makeRotationY(ry).multiply(new THREE.Matrix4().makeScale(s, s, s)).multiply(R).multiply(new THREE.Matrix4().makeTranslation(-mid.x, -mid.y, -mid.z));
+  grp.traverse((o) => {
+    if (!o.isMesh) return;
+    const g = o.geometry.clone().applyMatrix4(o.matrixWorld).applyMatrix4(T);
+    const own = o.material === metal || o.material === wood;
+    room.geo(own ? o.material : olive(), g, x, y, z, 0, "gun");
+    o.geometry.dispose(); if (!own) o.material.dispose();
+  });
+}
+
+export function buildGunShop() {
+  const S = shopSpot(), X = S.x, Z = S.z, W = 12.4, D = 11.6, H = 4.6, door = 2.6, t = 0.25;
+  const x0 = X - W / 2, x1 = X + W / 2, z0 = Z - D / 2, z1 = Z + D / 2;      // z0 = street front (door)
+  GUNSHOP = { x: X, z: Z, x0, x1, z0, z1, W, D, H, door, rx: X, rz: z1 - 5.4, block: BLOCK };
+  /* ---- shell: brick walls, red trim, roof, sign ---- */
+  const brick = new THREE.MeshStandardMaterial({ map: brickTex(), roughness: 0.85 });
+  brick.map.repeat.set(3, 1.2);
+  const trim = new THREE.MeshStandardMaterial({ color: 0x7a1410, roughness: 0.45, metalness: 0.3 });
+  const steel = new THREE.MeshStandardMaterial({ color: 0x1c1d22, roughness: 0.4, metalness: 0.8 });
+  const wall = (x, z, w, d, mat = brick) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, H, d), mat); m.position.set(x, H / 2, z); m.castShadow = true; m.receiveShadow = true; scene.add(m); addCollider(x - w / 2, x + w / 2, z - d / 2, z + d / 2, H); };
+  wall(X, z1 - t / 2, W, t);                                     // back
+  wall(x0 + t / 2, Z, t, D); wall(x1 - t / 2, Z, t, D);          // sides
+  const seg = (W - door) / 2;
+  wall(x0 + seg / 2, z0 + t / 2, seg, t); wall(x1 - seg / 2, z0 + t / 2, seg, t);   // front, either side of the door
+  const lintel = new THREE.Mesh(new THREE.BoxGeometry(door + 0.3, H - 2.7, t + 0.06), trim); lintel.position.set(X, 2.7 + (H - 2.7) / 2, z0 + t / 2); scene.add(lintel);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(W + 0.5, 0.3, D + 0.5), steel); roof.position.set(X, H + 0.15, Z); roof.castShadow = true; scene.add(roof);
+  const awning = new THREE.Mesh(new THREE.BoxGeometry(W + 0.5, 0.12, 1.3), trim); awning.position.set(X, 3.1, z0 - 0.62); awning.castShadow = true; scene.add(awning);
+  // barred shop windows either side of the door (glass, a lit back, bars)
+  const winLit = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffb47a).multiplyScalar(0.55) });
+  for (const sx of [-1, 1]) {
+    const wx = X + sx * (door / 2 + seg / 2);
+    const back = new THREE.Mesh(new THREE.PlaneGeometry(seg - 1.4, 1.4), winLit); back.position.set(wx, 1.75, z0 - 0.01); back.rotation.y = Math.PI; scene.add(back);
+    const bars = new THREE.Group();
+    for (let k = 0; k < 9; k++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.5, 0.04), steel); b.position.set(wx - (seg - 1.4) / 2 + 0.1 + k * ((seg - 1.6) / 8), 1.75, z0 - 0.06); bars.add(b); }
+    const frameT = new THREE.Mesh(new THREE.BoxGeometry(seg - 1.2, 0.08, 0.1), steel); frameT.position.set(wx, 2.5, z0 - 0.06); bars.add(frameT);
+    const frameB = frameT.clone(); frameB.position.y = 1.0; bars.add(frameB);
+    scene.add(bars);
+  }
+  // the sign over the awning (both sides, so it reads from the street)
+  const signT = signCanvas();
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 1.58), new THREE.MeshBasicMaterial({ map: signT }));
+  sign.position.set(X, 3.95, z0 - 0.03); sign.rotation.y = Math.PI; scene.add(sign);
+  const roofSign = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 1.58), new THREE.MeshBasicMaterial({ map: signT, side: THREE.DoubleSide }));
+  roofSign.position.set(X, H + 1.25, z0 + 1.2); roofSign.rotation.y = Math.PI; scene.add(roofSign);
+  for (const sx of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.9, 0.1), steel); p.position.set(X + sx * 3.2, H + 0.45, z0 + 1.2); scene.add(p); }
+  buildGunInterior({ x0: x0 + t, x1: x1 - t, z0: z0 + t, z1: z1 - t, H, door, rx: GUNSHOP.rx, rz: GUNSHOP.rz, xc: X });
+  // the buying spot at the counter
+  const ring = new THREE.Mesh(new THREE.RingGeometry(1.0, 1.25, 40).rotateX(-Math.PI / 2), groundDecal(new THREE.MeshBasicMaterial({ color: RED, transparent: true, opacity: 0.8 }), 0.06));
+  ring.position.set(GUNSHOP.rx, 0.06, GUNSHOP.rz); scene.add(ring); GUNSHOP.ring = ring;
+  if (!ui.gunApi) ui.gunApi = { current: null };
+  ui.gunApi.current = { buyGun, buyAmmo, close: closeGunShop };
+  gunOpen = false;
+  return GUNSHOP;
+}
+
+/* ---------------- interior ---------------- */
+function buildGunInterior(o) {
+  const { x0, x1, z0, z1, H, door, rx, rz, xc } = o;
+  const room = makeRoom("guns", { x0, x1, z0, z1, H });
+  const red = glow(RED, 2.2), amber = glow(AMBER, 1.8), warm = glow(0xfff0dc, 1.6), soft = glow(0xffe6d0, 1.1);
+  const metal = M.gunmetal(), black = M.matteBlack(), satin = M.satinBlack(), chrome = M.chrome(), glass = M.glass();
+  const wood = std("gunwood", { color: 0x6a3e22, roughness: 0.55 });
+  const slat = std("slatwall", { color: 0x24262b, roughness: 0.7, metalness: 0.2 });
+  const plaster = std("gunplaster", { color: 0x3a3636, roughness: 0.9 });
+  const brickIn = std("gunbrick", { map: brickTex(), roughness: 0.85 });                   // the bare brick inside
+  brickIn.emissiveMap = brickIn.map; brickIn.emissive.setScalar(0.16);
+  const concrete = std("guncrete", { color: 0x55524e, roughness: 0.95 });
+  const cz = z1 - 3.6;                 // the counter line (customer side faces the door)
+  const cw = 7.4, cd = 0.75, ch = 1.0;
+  const shelfX = [x0 + 0.32, x1 - 0.32];
+
+  /* floor: dark slate tiles, a red stripe from the door to the counter, light pools under the lamps */
+  const lamps = [[xc - 3, z0 + 2.5], [xc + 3, z0 + 2.5], [xc - 3, cz - 1], [xc + 3, cz - 1], [xc, cz + 1.4]];
+  paintedFloor(room, x0, x1, z0, z1, 1024, (g, Xp, Zp, p, Wp, Hp) => {
+    g.fillStyle = "#2b2a2c"; g.fillRect(0, 0, Wp, Hp);
+    const R = (k) => Math.sin(k * 12.9898) * 0.5 + 0.5;
+    for (let i = 0, x = x0; x < x1; x += 0.8, i++) for (let j = 0, z = z0; z < z1; z += 0.8, j++) {
+      const v = 38 + R(i * 31 + j) * 14; g.fillStyle = `rgb(${v},${v - 1},${v + 2})`;
+      g.fillRect(Xp(x) + 1.5, Zp(z) + 1.5, 0.8 * p - 3, 0.8 * p - 3);
+    }
+    grain(g, Wp, Hp, 7, 19);
+    for (const [lx, lz] of lamps) pool(g, Xp(lx), Zp(lz), 2.6 * p, "rgba(255,226,200,A)", 0.12);
+    // red runner from the door to the ring, ring decal ground pad
+    g.fillStyle = "rgba(150,24,18,0.55)"; g.fillRect(Xp(xc - 0.7), Zp(z0), 1.4 * p, Zp(rz - 1.3) - Zp(z0));
+    g.strokeStyle = "rgba(255,90,60,0.6)"; g.lineWidth = 0.03 * p; g.strokeRect(Xp(xc - 0.7), Zp(z0), 1.4 * p, Zp(rz - 1.3) - Zp(z0));
+    g.fillStyle = "rgba(20,14,14,0.75)"; g.beginPath(); g.arc(Xp(rx), Zp(rz), 1.55 * p, 0, Math.PI * 2); g.fill();
+    // hazard stripes along the counter foot
+    g.save(); rrect(g, Xp(xc - cw / 2), Zp(cz - cd / 2 - 0.35), cw * p, 0.25 * p, 2); g.clip();
+    for (let k = -2; k < cw / 0.3 + 2; k++) { g.fillStyle = k % 2 ? "#d8a32a" : "#1b1a1c"; g.beginPath(); const sx = Xp(xc - cw / 2) + k * 0.3 * p; g.moveTo(sx, Zp(cz - cd / 2 - 0.1)); g.lineTo(sx + 0.15 * p, Zp(cz - cd / 2 - 0.35)); g.lineTo(sx + 0.45 * p, Zp(cz - cd / 2 - 0.35)); g.lineTo(sx + 0.3 * p, Zp(cz - cd / 2 - 0.1)); g.fill(); }
+    g.restore();
+    aoEdge(g, 0, 0, Wp, Hp, "x", 0.6 * p, 0.35); aoEdge(g, Wp, 0, Wp, Hp, "x", -0.6 * p, 0.35);
+    aoEdge(g, 0, 0, Wp, Hp, "z", 0.6 * p, 0.3); aoEdge(g, 0, Hp, Wp, Hp, "z", -0.6 * p, 0.35);
+    aoBox(g, Xp(xc - cw / 2), Zp(cz - cd / 2), Xp(xc + cw / 2), Zp(cz + cd / 2), 0.3 * p, 0.35);
+    for (const sx of shelfX) aoBox(g, Xp(sx - 0.3), Zp(z0 + 1.4), Xp(sx + 0.3), Zp(cz - 1.2), 0.25 * p, 0.3);
+  }, (g, Xp, Zp, p) => {
+    for (const [lx, lz] of lamps) pool(g, Xp(lx), Zp(lz), 2.4 * p, "rgba(255,226,200,A)", 0.3);
+    pool(g, Xp(rx), Zp(rz), 1.8 * p, "rgba(255,80,50,A)", 0.3);
+  }, { ei: 0.45, rough: 0.35, metal: 0.1, env: 0.35, base: "#262222" });
+
+  /* walls: brick-dark plaster up top, slat panels low; red light line at the ceiling */
+  const fw = x1 - x0, fd = z1 - z0;
+  room.panel(brickIn, fw, H, xc, H / 2, z1 - 0.01, Math.PI, 3.2, "clad");                       // back wall face
+  room.panel(brickIn, fd, H, x0 + 0.01, H / 2, (z0 + z1) / 2, Math.PI / 2, 3.2, "clad");
+  room.panel(brickIn, fd, H, x1 - 0.01, H / 2, (z0 + z1) / 2, -Math.PI / 2, 3.2, "clad");
+  room.panel(brickIn, fw, H, xc, H / 2, z0 + 0.01, 0, 3.2, "clad");                              // front wall, inside face
+  room.box(satin, door + 0.3, H - 2.7, 0.05, xc, 2.7 + (H - 2.7) / 2, z0 + 0.03, 0, "clad");    // over the door
+  room.box(concrete, fw, 0.1, 0.04, xc, 0.05, z1 - 0.03, 0, "clad");                            // skirting
+  for (const sx of [x0 + 0.03, x1 - 0.03]) room.box(concrete, 0.04, 0.1, fd, sx, 0.05, (z0 + z1) / 2, 0, "clad");
+  room.box(red, fw - 0.1, 0.04, 0.04, xc, H - 0.12, z1 - 0.04, 0, "clad");
+  for (const sx of [x0 + 0.04, x1 - 0.04]) room.box(red, 0.04, 0.04, fd - 0.1, sx, H - 0.12, (z0 + z1) / 2, 0, "clad");
+  // ceiling: dark, with two lines of strip lights and lamp heads over the pools
+  room.flat(satin, fw, fd, xc, H - 0.02, (z0 + z1) / 2, true, 0, "ceiling");
+  for (const sx of [-2.6, 2.6]) room.box(warm, 0.12, 0.04, fd - 1.4, xc + sx, H - 0.06, (z0 + z1) / 2, 0, "ceiling-light");
+  for (const [lx, lz] of lamps) { room.cyl(black, 0.16, 0.22, 0.16, lx, H - 0.12, lz, 14, "ceiling-light"); room.cyl(soft, 0.15, 0.15, 0.01, lx, H - 0.205, lz, 14, "ceiling-light"); }
+
+  /* back wall: a slat wall of long guns, lit from above, behind the counter */
+  const bw = fw - 1.6, bz = z1 - 0.06;
+  room.box(slat, bw, 2.5, 0.08, xc, 1.0 + 1.25, bz, 0, "rack");
+  for (let k = 0; k < 10; k++) room.box(black, bw, 0.02, 0.1, xc, 1.05 + k * 0.25, bz - 0.01, 0, "rack");          // slats
+  room.box(red, bw, 0.03, 0.05, xc, 3.53, bz - 0.06, 0, "rack");                                                 // light bar over the rack
+  const signM = std("gunsign", { map: signCanvas(), roughness: 0.5 }); signM.emissiveMap = signM.map; signM.emissive.setScalar(1.1);
+  room.panel(signM, 3.6, 0.79, xc, 3.98, bz - 0.02, Math.PI, 0, "sign");                                         // the shop's name over the rack
+  room.box(red, bw, 0.03, 0.05, xc, 0.98, bz - 0.06, 0, "rack");
+  const rack = [["rifle", -2.9, 3.0], ["sniper", 1.9, 3.0], ["shotgun", -2.9, 2.35], ["rpg", 1.9, 2.3], ["smg", -2.9, 1.7], ["rifle", 1.9, 1.65], ["shotgun", -0.5, 1.55]];
+  for (const [id, dx, y] of rack) {
+    placeGun(room, id, xc + dx, y, bz - 0.12, id === "rpg" ? 1.3 : 1.8, false, 0, metal, wood);
+    room.box(chrome, 0.04, 0.1, 0.1, xc + dx - 0.35, y - 0.1, bz - 0.06, 0, "rack");                               // hooks
+    room.box(chrome, 0.04, 0.1, 0.1, xc + dx + 0.35, y - 0.1, bz - 0.06, 0, "rack");
+    room.box(M.white(), 0.32, 0.12, 0.02, xc + dx, y - 0.32, bz - 0.06, 0, "rack");                                 // price tag
+  }
+  // a range window in the back wall, right of the rack (lit lane, targets)
+  room.box(black, 0.9, 2.0, 0.06, x1 - 0.55, 1.0 + 1.0, bz - 0.01, 0, "range");
+  room.box(soft, 0.7, 1.8, 0.02, x1 - 0.55, 2.0, bz - 0.04, 0, "range");
+  for (let k = 0; k < 3; k++) room.torus(red, 0.08 + k * 0.08, 0.012, x1 - 0.55, 2.3, bz - 0.06, 0, 24, "range");
+
+  /* the counter: dark steel base, glass case with handguns inside, a till and a bell */
+  room.block(satin, cw, ch - 0.25, cd, xc, 0, cz, 0, "counter");
+  room.box(red, cw, 0.03, 0.02, xc, 0.12, cz - cd / 2 - 0.01, 0, "counter");                     // kick light
+  room.box(soft, cw - 0.2, 0.02, cd - 0.15, xc, ch - 0.24, cz, 0, "counter");                     // lit bed of the case
+  room.box(glass, cw, 0.25, cd, xc, ch - 0.125, cz, 0, "counter");
+  room.box(chrome, cw + 0.02, 0.025, cd + 0.02, xc, ch, cz, 0, "counter");
+  const caseGuns = [["pistol", -2.7], ["revolver", -1.5], ["pistol", -0.3], ["revolver", 0.9], ["smg", 2.4]];
+  for (const [id, dx] of caseGuns) placeGun(room, id, xc + dx, ch - 0.19, cz, 1.6, true, 0.25, metal, wood);
+  room.block(black, 0.42, 0.28, 0.34, xc + 3.1, ch + 0.012, cz + 0.08, 0, "counter");             // till
+  room.box(amber, 0.3, 0.12, 0.01, xc + 3.1, ch + 0.2, cz - 0.1, 0, "counter");
+  room.cyl(chrome, 0.06, 0.08, 0.06, xc - 3.3, ch + 0.04, cz - 0.15, 12, "counter");               // bell
+  // behind the counter: a stool and a back bench of ammo crates
+  room.cyl(chrome, 0.03, 0.03, 0.65, xc + 1.2, 0.33, cz + 1.1, 8, "behind");
+  room.cyl(black, 0.2, 0.2, 0.06, xc + 1.2, 0.68, cz + 1.1, 14, "behind");
+
+  /* ammo shelving down both side walls: steel uprights, four shelves of coloured boxes, a light line */
+  const boxes = palette("ammo", [0x4e5a32, 0x8a1c14, 0x1f3a5a, 0xc8a02a, 0x2a2a2e, 0x6a4a2a, 0x3a5a3a]);
+  const s0 = z0 + 1.4, s1 = cz - 1.2, sl = s1 - s0;
+  for (const [i, sx] of shelfX.entries()) {
+    const face = i === 0 ? 1 : -1;
+    for (const z of [s0, s0 + sl / 2, s1]) room.block(metal, 0.5, 2.6, 0.05, sx, 0, z, 0, "shelf");
+    for (let k = 0; k < 4; k++) {
+      const y = 0.35 + k * 0.6;
+      room.block(metal, 0.5, 0.03, sl, sx, y, (s0 + s1) / 2, 0, "shelf");
+      room.box(amber, 0.02, 0.02, sl - 0.1, sx + face * 0.25, y + 0.5, (s0 + s1) / 2, 0, "shelf");
+      let z = s0 + 0.12, n = 0;
+      while (z < s1 - 0.2) {
+        const bwid = 0.22 + ((k * 7 + n * 3) % 4) * 0.05, bh = 0.16 + ((k + n) % 3) * 0.06;
+        room.put(boxes, palUV(new THREE.BoxGeometry(0.32, bh, bwid), boxes, (k * 3 + n) % 7), sx, y + 0.015 + bh / 2, z + bwid / 2, 0, 0, 0, "shelf");
+        z += bwid + 0.04; n++;
+      }
+    }
+  }
+  /* front corners: a target poster board and a range-bag bench */
+  room.box(plaster, 0.04, 1.4, 1.0, x0 + 0.05, 2.0, z0 + 0.75, 0, "poster");
+  room.box(M.white(), 0.02, 1.2, 0.8, x0 + 0.08, 2.0, z0 + 0.75, 0, "poster");
+  for (let k = 0; k < 4; k++) room.put(red, new THREE.TorusGeometry(0.08 + k * 0.09, 0.012, 8, 24), x0 + 0.1, 2.05, z0 + 0.75, 0, Math.PI / 2, 0, "poster");
+  room.block(wood, 0.5, 0.45, 1.1, x1 - 0.4, 0, z0 + 0.85, 0, "bench");
+  room.block(std("rangebag", { color: 0x1f2a1a, roughness: 0.8 }), 0.4, 0.3, 0.6, x1 - 0.4, 0.45, z0 + 0.8, 0, "bench");
+  room.finish(scene);
+  /* colliders: counter, shelves, bench */
+  addCollider(xc - cw / 2, xc + cw / 2, cz - cd / 2, cz + cd / 2, ch);
+  for (const sx of shelfX) addCollider(sx - 0.25, sx + 0.25, s0 - 0.03, s1 + 0.03, 2.6);
+  addCollider(x1 - 0.65, x1 - 0.15, z0 + 0.3, z0 + 1.4, 0.75);
+  GUNSHOP.room = room; GUNSHOP.counter = { x0: xc - cw / 2, x1: xc + cw / 2, z0: cz - cd / 2, z1: cz + cd / 2 };
+  return room;
+}

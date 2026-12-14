@@ -1,0 +1,197 @@
+// Priority edit P7 (ammo economy) in the real game code:
+//  1. more ammo to start with, and a respawn still tops you up to half of it;
+//  2. some downed cops (not all) drop an ammo box; walking or driving over it gives two magazines for the gun in
+//     your hands (pistol rounds for a melee weapon or the rocket launcher); a box goes after its time; a friend's
+//     officers don't drop in your game;
+//  3. the "3INCH PUNISHER" gun shop stands on its own empty lot (no other building or collider in it), its door
+//     faces the street and the walk from the pavement to the counter ring is open;
+//  4. on the ring, E opens the menu (the prompt says so); not while wanted; ESC / E / walking off closes it;
+//  5. buying: not enough cash buys nothing; a gun costs its price, comes loaded with a box of rounds and stays
+//     yours after a reload (saved); ammo boxes add rounds up to a cap; one-handed / two-handed is shown from
+//     the stage 14 weapon split;
+//  6. the shop is on the GPS list and the cost per frame is tiny.
+// Exit code 1 on any failure.   npm run check:ammo
+import { bootGame } from "./headless.mjs";
+
+const m = await bootGame();
+const store = {};
+globalThis.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
+const G = await import("../src/game/gunshop.js");
+const WR = await import("../src/game/38-wrestling.js");
+const H = await import("../src/game/handed.js");
+const GPS = await import("../src/game/gps.js");
+const { ui } = await import("../src/game/ctx.js");
+const P = m["05"], C = m["18"], L = m["01"], LW = m["14"], W = m["11"], S = m["35"], K = m["06"].keys;
+const pl = P.player, cp = C.pl;
+let bad = 0;
+const fail = (msg) => { bad++; console.log("FAIL " + msg); };
+const ok = (msg) => console.log("ok   " + msg);
+m["07"].traffic.length = 0;
+const calm = () => { W.law.stars = 0; W.law.heat = 0; W.law.reports.length = 0; cp.hp = 100; };
+let menu = null; ui.setGunUI = (s) => { menu = s; };
+
+/* ---- 1. starting ammo ---- */
+const want = { pistol: 180, smg: 300, rifle: 270, shotgun: 54, rpg: 30 }, was = { pistol: 120, smg: 210, rifle: 180, shotgun: 36, rpg: 24 };
+for (const id in want) {
+  if (C.START_AMMO[id] < want[id]) fail(`${id}: starts with ${C.START_AMMO[id]} spare rounds (want ${want[id]})`);
+  if (C.START_AMMO[id] <= was[id]) fail(`${id}: no more ammo than before`);
+}
+if (cp.inv.pistol.res !== C.START_AMMO.pistol) fail(`pistol spare rounds ${cp.inv.pistol.res} on a fresh start`);
+cp.inv.smg.mag = 0; cp.inv.smg.res = 10;
+LW.respawnPlayer();
+if (cp.inv.smg.res !== Math.round(C.START_AMMO.smg / 2)) fail(`respawn tops the SMG up to ${cp.inv.smg.res} (want half the start)`); else ok(`more ammo to start (pistol ${C.START_AMMO.pistol}, SMG ${C.START_AMMO.smg}, rifle ${C.START_AMMO.rifle}); a respawn tops up to half`);
+
+/* ---- 2. cop drops ---- */
+let seed = 7; const rnd = Math.random; Math.random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+const peds = m["08"].peds, cop = peds[0];
+P.session.mode = "foot"; pl.pos.set(500, 0, 500);
+let dropsN = 0;
+const live = () => G.drops.filter((d) => d.on).length;
+for (let k = 0; k < 200; k++) {
+  G.clearDrops();
+  cop.cop = true; cop.remote = false; cop.ko = false; cop.state = "cop"; cop.pos.set(40, 0, 40);
+  G.stepAmmoDrops(0.016, 0);
+  cop.ko = true; cop.state = "down";
+  G.stepAmmoDrops(0.016, 0); G.stepAmmoDrops(0.016, 0);    // one roll per takedown, not one per frame
+  dropsN += live();
+}
+const rate = dropsN / 200;
+if (rate < 0.25 || rate > 0.55) fail(`downed cops drop ammo ${Math.round(rate * 100)}% of the time (want some, not all: 25..55%)`); else ok(`${Math.round(rate * 100)}% of downed cops drop an ammo box`);
+// a friend's officer never drops in your game; an ordinary pedestrian never drops
+G.clearDrops();
+cop.remote = true; cop.ko = false; G.stepAmmoDrops(0.016, 0); cop.ko = true; for (let k = 0; k < 30; k++) { cop._ammoRoll = false; G.stepAmmoDrops(0.016, 0); }
+cop.remote = false; cop.cop = false; cop.ko = false; G.stepAmmoDrops(0.016, 0); cop.ko = true; for (let k = 0; k < 30; k++) { cop._ammoRoll = false; G.stepAmmoDrops(0.016, 0); }
+if (live()) fail("a friend's officer or a pedestrian dropped an ammo box"); else ok("only your own downed officers drop boxes");
+Math.random = () => 0;    // force a drop
+cop.cop = true; cop.ko = false; G.stepAmmoDrops(0.016, 0); cop.ko = true; cop.state = "down"; G.stepAmmoDrops(0.016, 0);
+const d = G.drops.find((q) => q.on);
+if (!d) fail("no drop with a sure roll");
+else {
+  // pick it up on foot with the rifle in hand
+  cp.wi = C.WI.rifle; const r0 = cp.inv.rifle.res;
+  pl.pos.set(d.x + 3, 0, d.z); G.stepAmmoDrops(0.016, 1);
+  if (!d.on) fail("the box was picked up from 3 m away");
+  pl.pos.set(d.x + 0.8, 0, d.z); G.stepAmmoDrops(0.016, 1);
+  if (d.on) fail("walking onto the box didn't pick it up");
+  else if (cp.inv.rifle.res !== r0 + C.WEAPONS[C.WI.rifle].mag * 2) fail(`the box gave ${cp.inv.rifle.res - r0} rifle rounds (want two magazines)`);
+  else ok(`walking over a box: +${cp.inv.rifle.res - r0} rifle rounds (two magazines)`);
+  // melee in hand: pistol rounds; in a car: drive over it
+  pl.pos.set(500, 0, 500);
+  cop.ko = false; G.stepAmmoDrops(0.016, 0); cop.ko = true; G.stepAmmoDrops(0.016, 0);
+  const d2 = G.drops.find((q) => q.on);
+  cp.wi = C.WI.bat; const p0 = cp.inv.pistol.res;
+  P.session.mode = "drive"; m["04"].car.pos.set(d2.x + 2, 0, d2.z); G.stepAmmoDrops(0.016, 1);
+  if (d2.on) fail("driving over the box didn't pick it up");
+  else if (cp.inv.pistol.res !== p0 + 24) fail(`with a bat in hand the box gave ${cp.inv.pistol.res - p0} pistol rounds (want 24)`);
+  else ok("driving over a box with a bat in hand: +24 pistol rounds");
+  P.session.mode = "foot";
+  // a box goes after its time
+  cop.ko = false; G.stepAmmoDrops(0.016, 0); cop.ko = true; G.stepAmmoDrops(0.016, 0);
+  pl.pos.set(500, 0, 500);
+  for (let t = 0; t < G.AMMO_DROP.life + 1; t += 0.5) G.stepAmmoDrops(0.5, t);
+  if (live()) fail("an ammo box outlived its time"); else ok(`a box goes after ${G.AMMO_DROP.life} s`);
+}
+Math.random = rnd; cop.cop = false; cop.ko = false;
+
+/* ---- 3. the building ---- */
+const GS = G.GUNSHOP;
+if (!GS) { fail("the gun shop wasn't built"); process.exit(1); }
+const zone = L.zoneAt(GS.x, GS.z), bi = L.blockIdx(GS.x), bj = L.blockIdx(GS.z);
+if (bi !== GS.block[0] || bj !== GS.block[1]) fail(`the shop is not on block ${GS.block}`);
+// nothing else stands on the lot: every collider in or near it is the shop's own (walls, counter, shelves, bench)
+const mine = (c) => c.x0 >= GS.x0 - 0.01 && c.x1 <= GS.x1 + 0.01 && c.z0 >= GS.z0 - 0.01 && c.z1 <= GS.z1 + 0.01;
+const strangers = L.colliders.filter((c) => !mine(c) && c.x1 > GS.x0 - 0.3 && c.x0 < GS.x1 + 0.3 && c.z1 > GS.z0 - 1.5 && c.z0 < GS.z1 + 0.3);
+if (strangers.length) fail(`${strangers.length} other collider(s) overlap the shop's lot`); else ok(`the shop stands on its own lot (block ${bi},${bj}, ${zone})`);
+const blockZ0 = L.bx0(bj);
+if (GS.z0 - blockZ0 < 2.9) fail("the shop front reaches into the pavement");
+// walk in from the pavement to the ring: no collider on the way
+const path = [];
+for (let z = blockZ0 + 1.5; z <= GS.rz; z += 0.25) path.push(z);
+const blocked = path.filter((z) => L.colliders.some((c) => GS.x + 0.35 > c.x0 && GS.x - 0.35 < c.x1 && z > c.z0 - 0.35 && z < c.z1 + 0.35 && (c.y0 || 0) < 1.5));
+if (blocked.length) fail(`the walk from the pavement to the counter is blocked at z ${blocked[0].toFixed(2)}`); else ok("open walk from the pavement through the door to the counter ring");
+// really walk it with the game's own movement
+calm(); P.session.mode = "foot"; pl.air = null; pl.down = 0; pl.vel.set(0, 0, 0);
+pl.pos.set(GS.x, 0, blockZ0 + 1.5); pl.heading = 0; C.mouse.r = false;
+for (const k of ["f", "b", "l", "r", "hb", "nitro", "atk"]) K[k] = false;
+let t = 0;
+const face = () => { pl.heading = Math.atan2(GS.rx - pl.pos.x, GS.rz - pl.pos.z); };
+K.f = true;
+for (let i = 0; i < 600 && Math.hypot(pl.pos.x - GS.rx, pl.pos.z - GS.rz) > 0.6; i++) { face(); S.step(1 / 60, (t += 1 / 60)); }
+K.f = false;
+for (let i = 0; i < 30; i++) S.step(1 / 60, (t += 1 / 60));
+if (!G.nearGunRing()) fail(`walking in stops short of the ring (${Math.hypot(pl.pos.x - GS.rx, pl.pos.z - GS.rz).toFixed(2)} m away)`); else ok("walked from the street onto the counter ring");
+
+/* ---- 4. the menu opens and closes ---- */
+const prompt = ui.promptRef.current && ui.promptRef.current.textContent;
+if (!/BUY GUNS AND AMMO/.test(prompt || "")) fail(`the prompt on the ring says "${prompt}"`); else ok(`prompt on the ring: "${prompt}"`);
+W.law.stars = 2;
+if (G.openGunShop() || G.gunOpen) fail("the shop opened while wanted");
+calm();
+if (!G.openGunShop() || !G.gunOpen || !menu || !menu.open) fail("E on the ring didn't open the shop menu"); else ok("E on the ring opens the shop menu");
+S.step(1 / 60, (t += 1 / 60));
+if (!G.gunOpen) fail("the menu closed by itself while you stood on the ring");
+G.closeGunShop();
+if (G.gunOpen || menu) fail("closing the menu didn't close it");
+G.openGunShop(); pl.pos.x += 4; S.step(1 / 60, (t += 1 / 60));
+if (G.gunOpen) fail("walking off the ring left the menu open"); else ok("ESC closes the menu, and so does leaving the ring");
+pl.pos.set(GS.rx, 0, GS.rz);
+
+/* ---- 5. buying ---- */
+WR.addMoney(-(WR.wallet || 0));
+G.openGunShop();
+const sniper = () => cp.inv.sniper;
+sniper().owned = false; sniper().mag = 0; sniper().res = 0;
+if (G.buyGun("sniper") || sniper().owned || WR.wallet !== 0) fail("a gun was bought with no cash");
+WR.addMoney(10000);
+const cash0 = WR.wallet;
+if (!G.buyGun("sniper") || !sniper().owned) fail("buying the sniper rifle with enough cash failed");
+else {
+  const w = C.WEAPONS[C.WI.sniper];
+  if (WR.wallet !== cash0 - G.GUN_PRICE.sniper) fail(`the sniper cost ${cash0 - WR.wallet} (price ${G.GUN_PRICE.sniper})`);
+  if (sniper().mag !== w.mag || sniper().res !== G.AMMO_BOX.sniper[0]) fail(`the sniper came with ${sniper().mag} / ${sniper().res}`);
+  else ok(`bought the sniper rifle for $${G.GUN_PRICE.sniper}: comes loaded with ${sniper().res} spare rounds`);
+}
+if (G.buyGun("sniper")) fail("bought a gun you already own");
+const r1 = sniper().res, c1 = WR.wallet;
+if (!G.buyAmmo("sniper") || sniper().res !== r1 + G.AMMO_BOX.sniper[0] || WR.wallet !== c1 - G.AMMO_BOX.sniper[1]) fail("an ammo box didn't add its rounds for its price");
+else ok(`ammo box: +${G.AMMO_BOX.sniper[0]} sniper rounds for $${G.AMMO_BOX.sniper[1]}`);
+let n = 0; while (G.buyAmmo("sniper") && n < 50) n++;
+const cap = G.ammoCap(C.WEAPONS[C.WI.sniper]);
+if (sniper().res > cap) fail(`bought past the cap (${sniper().res} > ${cap})`); else ok(`ammo stops at ${cap} spare rounds`);
+cp.inv.revolver.owned = false;
+if (G.buyAmmo("revolver")) fail("bought ammo for a gun you don't own");
+WR.addMoney(-(WR.wallet || 0));
+if (G.buyAmmo("pistol")) fail("bought ammo with no cash");
+// the menu shows every gun with its hands from the stage 14 split, and the cash
+const st = G.gunShopState();
+const every = C.WEAPONS.filter((w) => w.id !== "fists");
+if (st.items.length !== every.length) fail(`the menu lists ${st.items.length} guns (want ${every.length})`);
+for (const it of st.items) {
+  const w = C.WEAPONS[C.WI[it.id]];
+  if (!w.melee && it.hands !== (H.isOneHanded(w) ? 1 : 2)) fail(`${it.id}: shown as ${it.hands}-handed`);
+  if (!(it.price > 0)) fail(`${it.id}: no price`);
+}
+if (st.cash !== (WR.wallet || 0)) fail("the menu shows the wrong cash");
+ok(`the menu lists ${st.items.length} guns with prices and one/two-handed tags`);
+// bought guns are kept: lose them, then restore from the save
+const saved = JSON.parse(store.dd_guns || "[]");
+if (!saved.includes("sniper")) fail("the bought sniper wasn't saved");
+sniper().owned = false; sniper().res = 0;
+G.restoreGuns();
+if (!sniper().owned || sniper().res <= 0) fail("a bought gun didn't come back after a reload"); else ok("bought guns come back after a reload");
+G.closeGunShop();
+
+/* ---- 6. GPS + cost ---- */
+const gp = GPS.gpsPlaces().find((p) => p.name === "3INCH PUNISHER");
+if (!gp || !gp.at()) fail("the gun shop is not on the GPS list"); else ok("the gun shop is on the GPS list");
+Math.random = () => 0;
+for (let k = 0; k < 8; k++) { const q = peds[k + 1]; q.cop = true; q.remote = false; q.ko = true; q.state = "down"; q._ammoRoll = false; q.pos.set(k * 3, 0, 0); }
+G.stepAmmoDrops(0.016, 0);
+Math.random = rnd;
+pl.pos.set(500, 0, 500);
+const t0 = performance.now(); for (let k = 0; k < 2000; k++) G.stepGunShop(0.016, k * 0.016);
+const us = ((performance.now() - t0) / 2000) * 1000;
+if (us > 60) fail(`shop + ${live()} drops cost ${us.toFixed(1)} µs a frame`); else ok(`shop + ${live()} drops cost ${us.toFixed(1)} µs a frame`);
+
+console.log(bad ? `\n${bad} problem(s)` : "\nall ammo and gun shop checks passed");
+process.exit(bad ? 1 : 0);

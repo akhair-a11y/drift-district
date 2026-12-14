@@ -4,6 +4,7 @@
 //  3. the gameplay spaces stay clear: the drive-in path and the shop camera's orbit in Ayan Autos, the doorway,
 //     the start pad and the parking spots in Race HQ, the doorway and the 360 preview around the changing spot
 //     in FEEL BLONDE. No furniture and no collider may stand in them.
+//     The 3INCH PUNISHER gun shop (P7, gunshop.js): the doorway and the buying spot at the counter.
 //  4. the rooms still work: stopping on the Ayan Autos ring opens the shop, the FEEL BLONDE ring is reachable.
 // Exit code 1 on any failure.   npm run check:interiors
 import { bootGame } from "./headless.mjs";
@@ -19,9 +20,10 @@ const SPECS = {
   ayan: { meshes: 30, tris: 30000 },
   race: { meshes: 30, tris: 40000 },
   blonde: { meshes: 32, tris: 40000 },
+  guns: { meshes: 26, tris: 20000 },   // P7: 3INCH PUNISHER gun shop (gunshop.js)
 };
 const rooms = Object.fromEntries(K.INTERIORS.map((r) => [r.name, r]));
-for (const name of ["ayan", "race", "blonde"]) if (!rooms[name]) fail(`room ${name} was not built`);
+for (const name of ["ayan", "race", "blonde", "guns"]) if (!rooms[name]) fail(`room ${name} was not built`);
 
 /* ---- 1. geometry + budget ---- */
 for (const r of K.INTERIORS) {
@@ -99,6 +101,14 @@ if (rooms.blonde) {
   clear("blonde", [
     { name: "doorway path", x0: S.x - 2.0, x1: S.x + 2.0, z0: S.rz, z1: S.z1, y: 2.6 },
     { name: "360 preview orbit", x: S.x, z: S.rz, r: 4.3, y: 3.0 },
+  ]);
+}
+
+if (rooms.guns) {
+  const GS = (await import("../src/game/gunshop.js")).GUNSHOP;
+  clear("guns", [
+    { name: "doorway path", x0: GS.x - GS.door / 2, x1: GS.x + GS.door / 2, z0: GS.z0, z1: GS.rz, y: 2.6 },
+    { name: "buying spot", x: GS.rx, z: GS.rz, r: 1.0, y: 2.6 },
   ]);
 }
 

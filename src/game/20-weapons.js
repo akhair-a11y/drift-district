@@ -19,6 +19,7 @@ import { set_raceLock } from "./26-race-core.js";
 import { bestTyre } from "./30-race-tyres.js";
 import { standUp, stanceDrop, stanceLow } from "./stance.js";
 import { findLedge, startClimb } from "./climb.js";
+import { stepGunShop } from "./gunshop.js";
 import { airFire, aimYaw, bestOneHanded, handling, handsOf, inArc, isOneHanded, skydive, skyGun } from "./handed.js";
 
 // state owned by this file
@@ -183,6 +184,7 @@ export function updateHeliGuns(dt) {
 export function updateCombat(dt) {
   updateFx(dt);
   updatePickups(dt);
+  stepGunShop(dt, simNow);   // P7: gun shop ring + menu guard, cop ammo drops (gunshop.js)
   let w = curW();
   const onFoot = session.mode === "foot";
   pl.cool -= dt; pl.aimT = Math.max(0, pl.aimT - dt); pl.comboT -= dt; pl.guardT -= dt;

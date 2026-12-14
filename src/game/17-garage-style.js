@@ -12,6 +12,7 @@ import { flash } from "./14-law-loop.js";
 import { mouse, set_unlockQuiet } from "./18-combat-core.js";
 import { buildAyanInterior, buildBlondeInterior } from "./interiors.js";
 import { groundDecal } from "./ground-order.js";
+import { buildGunShop } from "./gunshop.js";
 
 // state owned by this file
 export let GARAGE, garage, STYLE, inStyle, nearStyleRing, styleOpen, PAINTS, RIMS;
@@ -148,6 +149,7 @@ export function init() {
   nearStyleRing = () => session.mode === "foot" && !player.air && Math.hypot(player.pos.x - STYLE.x, player.pos.z - STYLE.rz) < 1.8;
   styleOpen = false;
   ui.styleApi.current = { close: closeStyle };
+  buildGunShop();   // P7: the "3INCH PUNISHER" gun shop (gunshop.js)
   RIMS = [0xb9bdc6, 0x1a1a1e, 0xd4a537, 0x2ee6d0, 0xc81e1e];
   NEONS = [null, 0xff3fd2, 0x2ee6d0, 0x3a7bff, 0x7cff3a, 0xffb020];
   ui.garageApi.current = {

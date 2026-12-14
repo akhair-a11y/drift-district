@@ -1,0 +1,59 @@
+import React from "react";
+
+// P7: the "3INCH PUNISHER" gun shop menu (state from gunshop.js gunShopState(), actions through gunApi)
+export function GunShopMenu({ ui, api, glass, kbd }) {
+  const call = (fn, arg) => () => api.current && api.current[fn](arg);
+  const money = (n) => "$" + Math.round(n).toLocaleString("en-US");
+  const head = { marginTop: 14, fontSize: 10, letterSpacing: 2.5, opacity: 0.6, fontWeight: 700 };
+  const row = { display: "flex", alignItems: "center", gap: 10, padding: "8px 10px", marginTop: 6, borderRadius: 10,
+    background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)" };
+  const tag = { fontSize: 9, letterSpacing: 1.4, opacity: 0.55, fontWeight: 700, marginTop: 2 };
+  const btn = (on) => ({
+    minWidth: 96, padding: "8px 10px", borderRadius: 9, fontWeight: 800, fontSize: 12, letterSpacing: 0.8, textAlign: "center",
+    cursor: on ? "pointer" : "default", opacity: on ? 1 : 0.45, color: "#fff", whiteSpace: "nowrap",
+    background: on ? "linear-gradient(135deg,#c81e14,#ff5a2a)" : "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.18)",
+  });
+  const guns = ui.items;
+  const ammo = ui.items.filter((it) => !it.melee && it.owned);
+  const handLabel = (it) => (it.melee ? "MELEE" : it.hands === 1 ? "ONE-HANDED · DRIVER CAN USE" : "TWO-HANDED");
+  return (
+    <div style={{ ...glass, pointerEvents: "auto", position: "absolute", top: "50%", right: 22, transform: "translateY(-50%)", zIndex: 20,
+      width: 380, maxWidth: "94vw", maxHeight: "88vh", overflowY: "auto", padding: "18px 18px 16px", animation: "fadeIn 0.3s ease",
+      background: "rgba(20,12,12,0.86)", boxShadow: "0 20px 60px rgba(0,0,0,0.55), 0 0 40px rgba(255,60,40,0.18)" }}>
+      <div style={{ fontStyle: "italic", fontWeight: 900, fontSize: 22, letterSpacing: 2,
+        background: "linear-gradient(90deg,#ffe2d4,#ff4a32)", WebkitBackgroundClip: "text", color: "transparent" }}>3INCH PUNISHER</div>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginTop: 2 }}>
+        <div style={{ fontSize: 10.5, letterSpacing: 1.5, opacity: 0.55 }}>GUNS · AMMO · ESC OR E TO LEAVE</div>
+        <div style={{ fontWeight: 900, fontSize: 18, color: "#8dff9a" }}>{money(ui.cash)}</div>
+      </div>
+      {ui.cash < 100 && <div style={{ fontSize: 11, opacity: 0.7, marginTop: 6 }}>Earn cash in DD Arena matches: a win pays $500.</div>}
+      <div style={head}>GUNS</div>
+      {guns.map((it) => (
+        <div key={it.id} style={row}>
+          <div style={{ flex: 1 }}>
+            <div style={{ fontWeight: 800, fontSize: 13, letterSpacing: 0.8 }}>{it.name}</div>
+            <div style={tag}>{handLabel(it)}</div>
+          </div>
+          {it.owned
+            ? <div style={{ ...btn(false), background: "transparent" }}>OWNED</div>
+            : <div style={btn(ui.cash >= it.price)} onClick={call("buyGun", it.id)}>BUY {money(it.price)}</div>}
+        </div>
+      ))}
+      <div style={head}>AMMO</div>
+      {ammo.map((it) => (
+        <div key={it.id} style={row}>
+          <div style={{ flex: 1 }}>
+            <div style={{ fontWeight: 800, fontSize: 13, letterSpacing: 0.8 }}>{it.name}</div>
+            <div style={tag}>{it.mag} / {it.res} ROUNDS</div>
+          </div>
+          {it.full
+            ? <div style={{ ...btn(false), background: "transparent" }}>FULL</div>
+            : <div style={btn(ui.cash >= it.boxPrice)} onClick={call("buyAmmo", it.id)}>+{it.box} · {money(it.boxPrice)}</div>}
+        </div>
+      ))}
+      <button style={{ width: "100%", marginTop: 14, padding: "11px 0", borderRadius: 10, fontWeight: 800, fontSize: 13, letterSpacing: 1.2, cursor: "pointer",
+        color: "#fff", background: "linear-gradient(135deg,#3a1a18,#7a2418)", border: "1px solid rgba(255,255,255,0.2)" }}
+        onClick={call("close")}>DONE <span style={{ ...kbd, marginLeft: 8 }}>ESC</span></button>
+    </div>
+  );
+}

@@ -12,6 +12,7 @@ import { nearestTraffic, startJack } from "./09-carjack.js";
 import { flash, overlayT, reloadGun } from "./14-law-loop.js";
 import { heliBail, jumpOut } from "./16-onfoot-falls.js";
 import { closeStyle, nearStyleRing, openStyle, styleOpen } from "./17-garage-style.js";
+import { closeGunShop, gunOpen, nearGunRing, openGunShop } from "./gunshop.js";
 import { HELI_W, WEAPONS, buzzer, camDist, camPitch, camYaw, carCamOff, cheatBuf, curW, freeCam, god, mouse, mouseLocked, mousePitchIn, mouseSteer, pl, scopeFov, scoped, set_camDist, set_camPitch, set_camYaw, set_carCamOff, set_cheatBuf, set_god, set_lastMouseLook, set_lastSteerT, set_lookBack, set_mouseLocked, set_mousePitchIn, set_mouseSteer, set_scopeFov, set_unlockQuiet, toggleFreeCam, unlockQuiet, wheelHeli, wheelVec } from "./18-combat-core.js";
 import { closeWheel, cycleWeapon, heliGun, openWheel, selectWeapon, wheelOpen } from "./20-weapons.js";
 import { toggleGraphics } from "./21-graphics.js";
@@ -38,6 +39,7 @@ export function init() {
     if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;   // typing a name / code
     if (!startedFlag) { set_startedFlag(true); ui.setStarted(true); }
     if (styleOpen) { if (e.code === "Escape" || e.code === "KeyE") { e.preventDefault(); closeStyle(); } return; }
+    if (gunOpen) { if (e.code === "Escape" || e.code === "KeyE") { e.preventDefault(); if (!e.repeat) closeGunShop(); } return; }   // P7 gun shop menu
     if (e.code === "F2" && !ui.menuCtl.current.isOpen) { e.preventDefault(); if (!e.repeat) toggleFreeCam(); return; }
     if (freeCam.on && e.code !== "Escape" && e.code !== "KeyP") { freeCam.keys[e.code] = true; e.preventDefault(); return; }
     if (mapOpen && (e.code === "Escape" || e.code === "KeyM")) { if (!e.repeat) toggleMap(false); e.preventDefault(); return; }
@@ -74,6 +76,7 @@ export function init() {
         if (!e.repeat && riding) { endRide(false); break; }
         if (!e.repeat && session.mode === "foot") { const fr = friendRideNear(); if (fr) { askRide(fr); break; } }
         if (!e.repeat && nearStyleRing()) { openStyle(); break; }
+        if (!e.repeat && nearGunRing()) { openGunShop(); break; }
         if (!e.repeat) { const lf = nearLift(player, session); if (lf) { useLift(lf, player, camState); break; } }   // rooftop lifts
         if (!e.repeat) {
           if (session.mode === "foot" && player.down > 0) { /* still on the ground: get up first */ }

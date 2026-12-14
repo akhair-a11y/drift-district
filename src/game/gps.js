@@ -7,6 +7,7 @@ import { bcen } from "./01-city-layout.js";
 import { HELIPADS, ownCar } from "./04-vehicles.js";
 import { PD, PRECINCT } from "./13-police-heli-hq.js";
 import { GARAGE, STYLE } from "./17-garage-style.js";
+import { GUNSHOP } from "./gunshop.js";
 import { RACE } from "./26-race-core.js";
 import { mapView } from "./32-maps.js";
 import { ARENA_BLOCK } from "./38-wrestling.js";
@@ -24,6 +25,7 @@ export function gpsPlaces() {
     { id: "racehq", name: "RACE HQ", group: "Places", at: () => [RACE.ring.x, RACE.ring.z] },
     { id: "ayan", name: "AYAN AUTOS", group: "Places", at: () => [GARAGE.x, GARAGE.z] },
     { id: "blonde", name: "FEEL BLONDE", group: "Places", at: () => [STYLE.x, STYLE.z] },
+    { id: "guns", name: "3INCH PUNISHER", group: "Places", at: () => (GUNSHOP ? [GUNSHOP.x, GUNSHOP.z0 - 2] : null) },
     { id: "respray", name: "RESPRAY", group: "Places", at: () => [bcen(9), bcen(7)] },
     { id: "arena", name: "DD ARENA", group: "Places", at: () => [bcen(ARENA_BLOCK[0]), bcen(ARENA_BLOCK[1])] },
     { id: "pd", name: "POLICE HQ", group: "Places", at: () => [PD.x, PD.z] },
