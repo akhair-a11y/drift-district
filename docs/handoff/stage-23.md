@@ -45,8 +45,20 @@ All three run on the stage 22 activity manager (`activity.js`, see `stage-22.md`
   them, their kills count, co-op no friendly fire; member: the host's zombies drawn and shootable, claws hurt,
   breather, win, host leaving).
 
-## 23.2 Protect the VIP
-Not started.
+## 23.2 Protect the VIP (`src/game/mg-vip.js`)
+- Place `vip`: THE COURTS, block (8,9), the open park block in Midtown. The block's middle is (0, -12) local to it.
+- While it runs (players only): sandbag ring with gaps round the VIP, concrete barriers, an armoured van, 4 pickups,
+  colliders on; a health bar (two camera-facing planes, no canvas) over the VIP's head for everyone playing.
+- The VIP is a borrowed ped of kind `vip` (white suit, ducks when enemies are near, stays at its spot). Its hit
+  points are the squad's `D.vipHp` (400), hurt only through `squad.vipHurt` by enemies: players' stray shots do
+  nothing (the ped's own hp is pinned in `tickSquad`). Members draw it but can't shoot it (not hostile, not in
+  `remoteTargets`).
+- 4 waves (`VP.waves` 5, 7, 9, 11, x1.35 per extra player) of thugs (fists) and gunmen (more gunmen each wave);
+  45% go for the VIP (flow field `"vip"`), the rest for the players. 8 s breather with health, ammo, pickups.
+- Win: every wave held with the VIP alive; lose: VIP down (host state `v: -1`), or everyone out; out of the area
+  for 10 s = out. Score = waves x 400 + kills x 100 + VIP health left. Loadout pistol, SMG, rifle, bat.
+- Escort mode (optional in the spec) left out.
+- Check: `npm run check:vip`.
 
 ## 23.3 mini Battle Royale
 Not started.

@@ -268,7 +268,7 @@ onActivityTick((dt, now, myDef, myPhase) => {
 onActivityNetTick((dt) => {
   const c = actCur(), ctx = c && c.ctx;
   const mine = c && (c.def === ZOMBIES || c.def === ZOMBIES_ENDLESS) && (c.phase === "count" || c.phase === "run") && ctx && !ctx.owner;
-  if (!mine) { if (hostRigCount()) clearHostEnemies(); return; }
+  if (!mine) { if (c && (c.def === ZOMBIES || c.def === ZOMBIES_ENDLESS) && hostRigCount()) clearHostEnemies(); return; }
   const h = ctx.host();
   if (h && h.d && h.d.e) showHostEnemies(h.d.e, h.p);
   stepHostEnemies(dt);

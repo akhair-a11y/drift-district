@@ -322,7 +322,7 @@ function gunStep(S, p, K, t, d, dx, dz, dt) {
     _o.set(p.pos.x + Math.sin(p.heading) * 0.5, 1.4, p.pos.z + Math.cos(p.heading) * 0.5);
     _d.set(dx, (t.y || 0) + 1.1 - 1.4, dz).normalize();
     const h = rayHit(_o, _d, Math.min(d + 1, K.range + 2), p, null);
-    p.mgLos = d < K.range && (h.t >= d - 1.2 || h.kind === "player" || (h.kind === "veh" && !t.foot) || (h.kind === "ped" && h.obj && h.obj.remote));
+    p.mgLos = d < K.range && (h.t >= d - 1.2 || h.kind === "player" || (h.kind === "veh" && !t.foot) || (h.kind === "ped" && h.obj && (h.obj.remote || h.obj === t.vip)));
   }
   let spd = 0;
   if (!p.mgLos || d > K.range * 0.85) spd = moveTo(S, p, t.x, t.z, K.spd, dt, p.mgGoal);
@@ -376,6 +376,7 @@ export function tickSquad(S, dt) {
   for (let k = S.peds.length - 1; k >= 0; k--) {
     const p = S.peds[k];
     if (p.mg !== S) { S.peds.splice(k, 1); continue; }   // (taken back somehow)
+    if (p.mgK === KINDS.vip) { p.hp = 1e6; p.ko = false; continue; }   // the VIP: only the squad's vipHurt counts (your stray shots don't)
     if (!p.mgDead && (p.ko || p.hp <= 0) && p.mgK !== KINDS.vip) {
       p.mgDead = true; p.mgDeadT = 0; p.mgAim = false;
       if (p.state !== "down") { p.state = "down"; p.timer = 9; p.vel.set(0, 1.5, 0); p.ko = true; p.koT = 0; }
