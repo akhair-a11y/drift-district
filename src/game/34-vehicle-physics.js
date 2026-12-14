@@ -1,7 +1,7 @@
 // helicopter flight + car physics (simVehicle)
 import * as THREE from "three";
 import { rr } from "./00-scene.js";
-import { HALF, _cnx, _cnz, circlePush, nearColliders } from "./01-city-layout.js";
+import { HALF, _cnx, _cnz, circlePush, nearColliders, sweepPush } from "./01-city-layout.js";
 import { groundHeightAt, landHeightAt } from "./02-city-build.js";
 import { groundTilt } from "./ground-tilt.js";
 import { wet } from "./03-time-weather.js";
@@ -65,12 +65,14 @@ export function simHeli(v, dt, inp) {
   } else v.vy -= 9.8 * (1 - sp * 0.8) * dt;            // no pilot / dying engine: it sinks, the rotor slows the fall
   v.vy = THREE.MathUtils.clamp(v.vy, -32, 16);
   if (v.pos.y > 170 && v.vy > 0) v.vy = 0;             // service ceiling
+  const hx0 = v.pos.x, hz0 = v.pos.z;
   v.pos.x += v.vel.x * dt; v.pos.z += v.vel.z * dt; v.pos.y += v.vy * dt;
   v.pos.x = THREE.MathUtils.clamp(v.pos.x, -HALF - 150, HALF + 150);
   v.pos.z = THREE.MathUtils.clamp(v.pos.z, -HALF - 150, HALF + 150);
-  for (const c of nearColliders(v.pos.x, v.pos.z, 4)) {   // buildings: below the roofline you hit the walls
+  const hMove = Math.hypot(v.pos.x - hx0, v.pos.z - hz0);
+  for (const c of nearColliders(v.pos.x, v.pos.z, 4 + hMove)) {   // buildings: below the roofline you hit the walls
     if (v.pos.y > c.h - 0.3) continue;
-    const hit = circlePush(v.pos, v.vel, c, 2.4, 0.3);
+    const hit = sweepPush(v.pos, v.vel, c, 2.4, 0.3, hx0, hz0);   // along the path flown this frame (QA walls)
     if (hit > 3) damageVehicle(v, (hit - 3) * 2.5, v.pos.x - _cnx * 2.4, v.pos.z - _cnz * 2.4);
   }
   g = landHeightAt(v.pos.x, v.pos.z, v.pos.y);
@@ -92,6 +94,26 @@ export function simHeli(v, dt, inp) {
   if (sp > 0.5 && v.pos.y - g < 10 && Math.random() < dt * 25)   // rotor wash kicks up dust
     spawnP(v.pos.x + rr2(-4, 4), g + 0.2, v.pos.z + rr2(-4, 4), rr2(-3, 3), rr2(0.2, 1), rr2(-3, 3), rr2(0.25, 0.5), 0.8, 0xb9a184, 0.6);
   return false;
+}
+// the circles a vehicle meets walls with, as [sideways, along, radius] from its centre: a row down the middle close
+// enough that a long body (a bus) has no gaps along its sides, and for cars and bigger a small one at each corner, so
+// a corner can't sink into a wall when you hit it at an angle or scrape along it (QA walls, Dec 14; the three middle
+// circles alone let a car corner go ~0.35 m and a bus's side ~0.9 m into a wall)
+const _circ = new Map();
+export function bodyCircles(v, R, off) {
+  const key = v.halfW * 1000 + v.halfL + (v.isBike ? 0.5 : 0);
+  let a = _circ.get(key);
+  if (a) return a;
+  a = [];
+  const n = off > 0.05 ? Math.max(2, Math.ceil((2 * off) / (R * 0.9))) : 0;
+  if (!n) a.push([0, 0, R]);
+  else for (let i = 0; i <= n; i++) a.push([0, -off + (2 * off * i) / n, R]);
+  if (!v.isBike && v.halfW > 0.6) {
+    const rc = 0.6, lat = v.halfW + 0.2 - rc, along = v.halfL - Math.sqrt(0.4 * rc - 0.04);   // reaches the corner, 0.2 m to the side like R
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) a.push([sx * lat, sz * along, rc]);
+  }
+  _circ.set(key, a);
+  return a;
 }
 // move x toward target at `rate` per second
 const approach = (x, target, rate, dt) => (x < target ? Math.min(target, x + rate * dt) : Math.max(target, x - rate * dt));
@@ -234,27 +256,31 @@ export function simVehicle(v, dt, inp) {
   } else if (v.pos.y > gH + 0.15) v.airborne = true;
   v.lastGH = gH;
 
-  /* --- boundary + colliders (three circles along the body) --- */
+  /* --- boundary + colliders (circles along the body and at its corners: bodyCircles) --- */
   if (v.racing) raceBarrier(v);
   else {
   edgeBarrier(v);   // the red and grey barrier at the map edge (beyond the outer road's lanes)
   const R = v.halfW + 0.2, off = Math.max(0, v.halfL - R);
-  for (const o of off > 0.05 ? [0, off, -off] : [0]) {
-    _cp.set(v.pos.x + fwd.x * o, 0, v.pos.z + fwd.z * o);
-    for (const c of nearColliders(_cp.x, _cp.z, R + 1)) {
+  // QA walls (Dec 14): each circle meets walls along the path it moved this frame, so a fast car or a slow frame
+  // can't skip past a thin wall or come out its far side (a jump of 12 m+ is a respawn or a teleport: no path)
+  const moved = Math.hypot(v.pos.x - prevX, v.pos.z - prevZ), swept = moved < 12;
+  for (const [lat, o, r] of bodyCircles(v, R, off)) {
+    const ox = fwd.x * o + right.x * lat, oz = fwd.z * o + right.z * lat;
+    _cp.set(v.pos.x + ox, 0, v.pos.z + oz);
+    for (const c of nearColliders(_cp.x, _cp.z, r + 1 + (swept ? moved : 0))) {
       if (c.y0 && (v.pos.y + 1.6 < c.y0 || v.pos.y > c.h - 0.15)) continue;   // a rail on another garage level
-      const hitV = circlePush(_cp, v.vel, c, R, 0.35);
+      const hitV = swept ? sweepPush(_cp, v.vel, c, r, 0.35, prevX + ox, prevZ + oz) : circlePush(_cp, v.vel, c, r, 0.35);
       if (hitV > 0) {
         v.vel.multiplyScalar(0.86);
-        damageVehicle(v, crashDmg(hitV) * (v.kind === "police" ? 0.5 : 0.9), _cp.x - _cnx * R, _cp.z - _cnz * R);
+        damageVehicle(v, crashDmg(hitV) * (v.kind === "police" ? 0.5 : 0.9), _cp.x - _cnx * r, _cp.z - _cnz * r);
         if (v.isBike && hitV > 7) v.bail = true;
         if (hitV > 7)
           for (let i = 0; i < 6; i++)
             spawnP(_cp.x, 0.6, _cp.z, rr(-4, 4), rr(1, 3), rr(-4, 4), rr(0.4, 0.7), 0.5, 0x9aa0aa);
       }
     }
-    v.pos.x = _cp.x - fwd.x * o;
-    v.pos.z = _cp.z - fwd.z * o;
+    v.pos.x = _cp.x - ox;
+    v.pos.z = _cp.z - oz;
   }
   }
 

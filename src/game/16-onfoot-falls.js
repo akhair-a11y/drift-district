@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { DEFAULT_BINDS, keyLabel } from "../config.js";
 import { ui } from "./ctx.js";
 import { scene } from "./00-scene.js";
-import { WALL, circlePush, nearColliders } from "./01-city-layout.js";
+import { WALL, nearColliders, sweepPush } from "./01-city-layout.js";
 import { landHeightAt } from "./02-city-build.js";
 import { HELIPADS, attachHeadlights, car, ownCar, set_car, vehicles } from "./04-vehicles.js";
 import { player, pushFromVehicles, pushWorld, session, spawnP, vLocalToWorld, vehTop, vehicleTopAt } from "./05-player.js";
@@ -146,8 +146,14 @@ export function updateAir(dt) {
       spawnP(player.pos.x + ux * d + rr2(-2.2, 2.2), player.pos.y + 0.9 + uy * d + rr2(-2.2, 2.2), player.pos.z + uz * d + rr2(-2.2, 2.2), 0, 0, 0, rr2(0.05, 0.09), 0.35, 0xe8f2ff, 0.5);
     }
   }
+  const ax0 = player.pos.x, az0 = player.pos.z, ay0 = player.pos.y;
   player.pos.x += a.vx * dt; player.pos.z += a.vz * dt; player.pos.y += a.vy * dt;
-  for (const c of nearColliders(player.pos.x, player.pos.z, 1)) if (c.h > player.pos.y + 0.3 && !(c.y0 > player.pos.y + 1.7)) circlePush(player.pos, null, c, 0.35, 0);
+  // QA walls: met along the path (a fast dive covers metres in a frame), twice for corners; a block you were still
+  // above at the start of the frame is something to land on (below), not a wall to be pushed sideways off (that sent
+  // you into the next building)
+  const yW = Math.max(player.pos.y, ay0) + Math.max(0, airLow(player.tilt) - 0.3);   // (a tipped body lands a little lower: see low below)
+  for (let pass = 0; pass < 2; pass++)
+    for (const c of nearColliders(player.pos.x, player.pos.z, 1 + Math.hypot(a.vx, a.vz) * dt)) if (c.h > yW + 0.3 && !(c.y0 > player.pos.y + 1.7)) sweepPush(player.pos, null, c, 0.35, 0, ax0, az0);
   if (a.jump) pushFromVehicles(player);
   player.pos.x = THREE.MathUtils.clamp(player.pos.x, -WALL, WALL);
   player.pos.z = THREE.MathUtils.clamp(player.pos.z, -WALL, WALL);

@@ -38,6 +38,7 @@ jobs:
       - run: npm run check:manhunt
       - run: npm run check:heliroute
       - run: npm run check:obstacle
+      - run: npm run check:walls
       - run: npm run check:cops
       - run: npm run check:cars
       - run: npm run check:model

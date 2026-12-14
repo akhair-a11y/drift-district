@@ -56,15 +56,23 @@ export function circlePush(pos, vel, c, R, rest) {
   if (d2 >= R * R) return 0;
   let nx, nz;
   if (d2 > 1e-6) { const d = Math.sqrt(d2); nx = dx / d; nz = dz / d; }
-  else {
+  else {   // the centre is inside: out through the nearest face, all the way (it used to move only R, which left a
+    // deep centre inside, so pushing into a wall every frame crept you through it)
     const pl = pos.x - c.x0, pr = c.x1 - pos.x, pt = pos.z - c.z0, pb = c.z1 - pos.z;
     const mn = Math.min(pl, pr, pt, pb);
     nx = mn === pl ? -1 : mn === pr ? 1 : 0;
-    nz = mn === pt ? -1 : mn === pb ? 1 : 0;
+    nz = nx ? 0 : mn === pt ? -1 : 1;
+    const ex = nx < 0 ? c.x0 : nx > 0 ? c.x1 : cx, ez = nz < 0 ? c.z0 : nz > 0 ? c.z1 : cz;
+    pos.x = ex + nx * R; pos.z = ez + nz * R;
+    _cnx = nx; _cnz = nz;
+    return pushVel(vel, nx, nz, rest);
   }
   pos.x = cx + nx * R;
   pos.z = cz + nz * R;
   _cnx = nx; _cnz = nz;
+  return pushVel(vel, nx, nz, rest);
+}
+function pushVel(vel, nx, nz, rest) {   // bounce the velocity off the contact; returns the speed into the wall
   if (!vel) return 0;
   const vn = vel.x * nx + vel.z * nz;
   if (vn < 0) {
@@ -74,6 +82,38 @@ export function circlePush(pos, vel, c, R, rest) {
   }
   return 0;
 }
+// circlePush along the path the circle moved this frame (from px, pz; leave them null after a teleport): a fast move
+// or a slow frame can't skip past a thin wall, and a centre that ended up inside a wall goes back out the side it came
+// in by, never out the far side (QA lane, Dec 14: "you go through a wall", on foot and in vehicles)
+export function sweepPush(pos, vel, c, R, rest, px, pz) {
+  if (px == null || !Number.isFinite(px) || !Number.isFinite(pz)) return circlePush(pos, vel, c, R, rest);
+  const ax = c.x0 - R, bx = c.x1 + R, az = c.z0 - R, bz = c.z1 + R, e = 1e-4;
+  const dx = pos.x - px, dz = pos.z - pz;
+  let nx = 0, nz = 0;
+  if (px <= ax + e || px >= bx - e || pz <= az + e || pz >= bz - e) {   // started clear of it: where did the move come in?
+    let tE = -Infinity, tL = Infinity, ok = true;
+    if (Math.abs(dx) < 1e-9) ok = px > ax && px < bx;
+    else { let t1 = (ax - px) / dx, t2 = (bx - px) / dx, n = -1; if (t1 > t2) { const q = t1; t1 = t2; t2 = q; n = 1; } if (t1 > tE) { tE = t1; nx = n; nz = 0; } tL = Math.min(tL, t2); }
+    if (ok && Math.abs(dz) < 1e-9) ok = pz > az && pz < bz;
+    else if (ok) { let t1 = (az - pz) / dz, t2 = (bz - pz) / dz, n = -1; if (t1 > t2) { const q = t1; t1 = t2; t2 = q; n = 1; } if (t1 > tE) { tE = t1; nx = 0; nz = n; } tL = Math.min(tL, t2); }
+    if (!ok || !(tE <= tL) || tE > 1 || tL < 0 || tE < -0.01 || (!nx && !nz)) return circlePush(pos, vel, c, R, rest);
+  } else if (pos.x > c.x0 && pos.x < c.x1 && pos.z > c.z0 && pos.z < c.z1) {
+    // was touching it and now the centre is inside: out the side the centre was on, the shallowest of those
+    let best = Infinity;
+    if (px <= c.x0 && pos.x - c.x0 < best) { best = pos.x - c.x0; nx = -1; nz = 0; }
+    if (px >= c.x1 && c.x1 - pos.x < best) { best = c.x1 - pos.x; nx = 1; nz = 0; }
+    if (pz <= c.z0 && pos.z - c.z0 < best) { best = pos.z - c.z0; nx = 0; nz = -1; }
+    if (pz >= c.z1 && c.z1 - pos.z < best) { best = c.z1 - pos.z; nx = 0; nz = 1; }
+    if (!nx && !nz) return circlePush(pos, vel, c, R, rest);
+  } else return circlePush(pos, vel, c, R, rest);
+  if (nx) pos.x = nx < 0 ? ax : bx;
+  else pos.z = nz < 0 ? az : bz;
+  _cnx = nx; _cnz = nz;
+  return pushVel(vel, nx, nz, rest);
+}
+// counts game steps, so a character's last pushed position is only used as "where it came from" on the next step
+export let worldTick = 0;
+export function tickWorld() { worldTick++; }
 export function addBox(x, y0, z, w, h, d, col, collide = true) {
   if (nB >= MAXB) return;
   _wm.makeScale(w, h, d);

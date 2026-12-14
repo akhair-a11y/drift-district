@@ -12,11 +12,13 @@ import { syncTrafficModels } from "./07-traffic.js";
 import { charModelMode, setCharModel } from "./05-player.js";
 import { ui } from "./ctx.js";
 import { updateProps } from "./street-props.js";
+import { tickWorld } from "./01-city-layout.js";
 
 export function step(dt0, now0) {
   const s = stepDrive(dt0, now0);
   if (!s) return;                       // paused (solo, menu or map open)
   const { dt, now } = s;
+  tickWorld();                          // QA walls: characters sweep from last step's spot (01 sweepPush)
   stepEHold(dt);                        // P5: tap E takes a friend's car, holding it rides along
   stepPeople(dt, now);
   stepWorld(dt, now);

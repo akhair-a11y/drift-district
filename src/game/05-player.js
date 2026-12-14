@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { doorSeat } from "./seat-fit.js";
 import * as HM from "./human-model.js";
 import { camera, gfxFlags, scene } from "./00-scene.js";
-import { WALL, circlePush, nearColliders } from "./01-city-layout.js";
+import { WALL, nearColliders, sweepPush, worldTick } from "./01-city-layout.js";
 import { landHeightAt } from "./02-city-build.js";
 import { attachHeadlights, car, darkTrim, set_car, vehicles } from "./04-vehicles.js";
 import { traffic } from "./07-traffic.js";
@@ -275,7 +275,15 @@ export function boxDist(px, pz, x, z, h, hw, hl) {
 export function pushWorld(ch, r) {
   ch.pos.x = THREE.MathUtils.clamp(ch.pos.x, -WALL, WALL);
   ch.pos.z = THREE.MathUtils.clamp(ch.pos.z, -WALL, WALL);
-  for (const c of nearColliders(ch.pos.x, ch.pos.z, 2)) if (c.h > ch.pos.y + 0.4 && !(c.y0 > ch.pos.y + 1.7)) circlePush(ch.pos, null, c, r, 0);   // skip what you're standing on
+  // QA walls (Dec 14): walls are met along the way you moved since the last step (a sprint on a slow frame, a
+  // knockdown slide, a dive), not just where you ended up; twice over so a corner of two walls can't push you into one
+  // (only for a character: a body-point probe such as a tumble's head or a prone body's feet is pushed where it is)
+  const d = ch.rig && ch._wpk >= worldTick - 1 && Math.abs(ch.pos.y - ch._wpy) < 1.5 ? Math.hypot(ch.pos.x - ch._wpx, ch.pos.z - ch._wpz) : Infinity;
+  const px = d < 4 ? ch._wpx : null, pz = d < 4 ? ch._wpz : null;
+  for (let pass = 0; pass < 2; pass++)
+    for (const c of nearColliders(ch.pos.x, ch.pos.z, 2 + (d < 4 ? d : 0)))
+      if (c.h > ch.pos.y + 0.4 && !(c.y0 > ch.pos.y + 1.7)) sweepPush(ch.pos, null, c, r, 0, px, pz);   // skip what you're standing on
+  if (ch.rig) { ch._wpx = ch.pos.x; ch._wpz = ch.pos.z; ch._wpy = ch.pos.y; ch._wpk = worldTick; }
 }
 export function vehTop(v) {   // roof height above the vehicle's base
   if (v.topH == null) {
