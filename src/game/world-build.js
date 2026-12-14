@@ -18,7 +18,7 @@ import { WORLD } from "./world-net.js";
 import { placeSite } from "./world-sites.js";
 
 // sites that host a place another file builds (police, respray, shops, arena ...): moved there through world-sites.js
-const OWN = ["respray", "pd", "precinct", "style", "garage", "racehq", "arena", "gunshop", "bank"];
+const OWN = ["respray", "pd", "precinct", "style", "garage", "racehq", "arena", "gunshop", "bank", "tankyard"];
 // sites that reuse an old whole-block design: [old block key, zone]
 const BLOCKS = {
   plaza: ["7,6", "downtown"], hotel: ["6,7", "downtown"], parking: ["5,8", "downtown"], construction: ["8,6", "downtown"],

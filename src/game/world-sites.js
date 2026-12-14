@@ -8,6 +8,7 @@ const BLOCK_OF = {
   respray: [9, 7], pd: [8, 8], precinct: [2, 4], style: [6, 3], garage: [6, 4], racehq: [7, 4],
   arena: [4, 6], gunshop: [8, 5], plaza: [7, 6], stunt: [3, 3], donut: [4, 9], slalom: [9, 4], spire: [6, 6],
   bank: [5, 7],   // MERIDIAN TRUST (stage 24): on the new map its own Downtown lot, (63, -101), front to the south
+  tankyard: [11, 1],   // TANK YARD (stage 25.2): on the new map its own ground at the docks
 };
 const placed = new Map();   // id -> { x, z, rot } set by the new map; empty means the old block centres
 

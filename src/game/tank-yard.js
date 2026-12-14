@@ -18,12 +18,13 @@ import { simNow } from "./10-damage-explosions.js";
 import { crime } from "./11-wanted.js";
 import { actBlocks } from "./activity.js";
 import { definePlace, place } from "./activity-places.js";
+import { siteXZ } from "./world-sites.js";
 import { groundDecal } from "./ground-order.js";
 import { cnv, toTex } from "./interior-kit.js";
 import { TANK, buildTank, clearTank, yardHook } from "./tank.js";
 
 export const YARD_BLOCK = [11, 1];
-definePlace({ id: "tankyard", name: "TANK YARD", at: () => [bcen(YARD_BLOCK[0]), bcen(YARD_BLOCK[1])], h: 0, r: 8, col: "#9fb86a" });
+definePlace({ id: "tankyard", name: "TANK YARD", at: () => siteXZ("tankyard"), h: 0, r: 8, col: "#9fb86a" });
 export let YARD = null;
 const HALF = 14.5, GATE = 4.6;
 const PAINTS = [0x5d6b3d, 0x8a7a55, 0x4f5a4c];

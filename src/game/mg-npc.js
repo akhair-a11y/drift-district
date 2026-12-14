@@ -27,7 +27,10 @@ import { WEAPONS, WI, addTracer, buildWeapon, gunMat, muzzleFlash, pl, playerHur
 import { npcFire } from "./19-melee-npc.js";
 import { disposeGroup, netDirect } from "./23-online.js";
 import { sfxGroan, sfxPunch } from "./37-audio.js";
-import { sectionOfBlock } from "./road-net.js";
+import { NET, routeBetween, nearestRoad as netRoad, sectionOfBlock } from "./road-net.js";
+import { NEWMAP } from "./map-mode.js";
+import { landHeightAt } from "./02-city-build.js";
+import { SEA_Y } from "./world-plan.js";
 
 export const NPC = { maxActive: 12, cell: 0.5, flowEvery: 0.33, bodyR: 0.36, deadFor: 4, groan: [4, 9], sendHz: 12 };
 export const KINDS = {
@@ -141,7 +144,29 @@ function clearLine(A, x0, z0, x1, z1) {
 // no arena: along the street grid (road centre lines between the blocks)
 const roadC = (k) => bx0(k) - ROAD / 2;   // k = 0..N
 const nearestRoad = (v) => { let b = roadC(0); for (let k = 0; k <= N; k++) if (Math.abs(roadC(k) - v) < Math.abs(b - v)) b = roadC(k); return b; };
+// the redeveloped map (stage 27) has no grid: off a road, to its nearest point; on one, along the road route to the
+// target (road-net.js routeBetween, kept a couple of seconds per start road and target spot)
+const _routes = new Map();
+function netStep(x, z, tx, tz) {
+  if (Math.hypot(tx - x, tz - z) < 14) { _wp.x = tx; _wp.z = tz; return _wp; }
+  const q = netRoad(x, z, 120);
+  if (!q) { _wp.x = tx; _wp.z = tz; return _wp; }
+  if (q.d > NET.edges[q.e].w / 2) { _wp.x = q.x; _wp.z = q.z; return _wp; }
+  const key = q.e + ":" + Math.round(tx / 10) + "," + Math.round(tz / 10), now = performance.now();
+  let R = _routes.get(key);
+  if (!R || now - R.t > 2500) {
+    if (_routes.size > 64) _routes.clear();
+    R = { t: now, r: routeBetween(x, z, tx, tz) }; _routes.set(key, R);
+  }
+  const pts = R.r && R.r.pts;
+  if (!pts) { _wp.x = tx; _wp.z = tz; return _wp; }
+  let bi = 0, bd = Infinity;   // the route point nearest us, then the first one at least 5 m on from there
+  for (let k = 0; k < pts.length; k++) { const d = Math.hypot(pts[k][0] - x, pts[k][1] - z); if (d < bd) { bd = d; bi = k; } }
+  for (let k = bi; k < pts.length; k++) if (Math.hypot(pts[k][0] - x, pts[k][1] - z) > 5) { _wp.x = pts[k][0]; _wp.z = pts[k][1]; return _wp; }
+  _wp.x = tx; _wp.z = tz; return _wp;
+}
 export function streetStep(x, z, tx, tz) {
+  if (NEWMAP) return netStep(x, z, tx, tz);
   const rx = nearestRoad(x), rz = nearestRoad(z), onX = Math.abs(z - rz) < 3.5, onZ = Math.abs(x - rx) < 3.5;
   if (!onX && !onZ) { if (Math.abs(x - rx) < Math.abs(z - rz)) { _wp.x = rx; _wp.z = z; } else { _wp.x = x; _wp.z = rz; } return _wp; }
   const trx = nearestRoad(tx), trz = nearestRoad(tz);
@@ -151,7 +176,14 @@ export function streetStep(x, z, tx, tz) {
   _wp.x = tx; _wp.z = tz; return _wp;
 }
 // the nearest point on a road's centre line (an open spot to put someone)
-export function roadSpot(x, z) { const rx = nearestRoad(x), rz = nearestRoad(z); return Math.abs(x - rx) < Math.abs(z - rz) ? [rx, z] : [x, rz]; }
+export function roadSpot(x, z) {
+  if (NEWMAP) {   // the nearest road point; far from any road, the spot itself when it's open dry ground
+    const q = netRoad(x, z, 200);
+    if (q && q.d < 20) return [q.x, q.z];
+    const open = landHeightAt(x, z, 60) > SEA_Y + 0.6 && !nearColliders(x, z, 5).some((c) => !c.off && c.h > 0.4 && x > c.x0 - 2.5 && x < c.x1 + 2.5 && z > c.z0 - 2.5 && z < c.z1 + 2.5);
+    return open || !q ? [x, z] : [q.x, q.z];
+  }
+  const rx = nearestRoad(x), rz = nearestRoad(z); return Math.abs(x - rx) < Math.abs(z - rz) ? [rx, z] : [x, rz]; }
 // a city block that's ordinary (no stage 27 hillside or lake): for spawn spots and the royale's zone
 export function plainBlock(bi, bj) { return bi >= 0 && bj >= 0 && bi < N && bj < N && !sectionOfBlock(bi, bj); }
 export const blockOf = (x) => Math.floor((x - bx0(0)) / (BLOCK + ROAD));

@@ -14,6 +14,10 @@ const AP = await import("../src/game/activity-places.js");
 const TB = await import("../src/game/mg-tank.js");
 const TK = await import("../src/game/tank.js");
 const L = await import("../src/game/01-city-layout.js");
+const { NEWMAP } = await import("../src/game/map-mode.js");
+const CB = await import("../src/game/02-city-build.js");
+// the freight yard: block 12,1 on the old map, its own site on the redeveloped one (world-plan.js)
+const FY = NEWMAP ? (await import("../src/game/world-plan.js")).SITES.find((s) => s.id === "freight") : null;
 const SC = await import("../src/game/00-scene.js");
 const ON = await import("../src/game/23-online.js");
 const V = m["04"], P = m["05"], LW = m["11"];
@@ -53,7 +57,7 @@ guard("place", () => {
   const spots = TB.spawnSpots(st, 7);
   const [zx, zz] = AP.toWorld(st, 23, -20);
   const far = spots.filter((s) => Math.hypot(s.x - zx, s.z - zz) > TB.TB.R - 4), bad = spots.filter((s) => blocked(s.x, s.z));
-  const fy = Math.hypot(L.bcen(12) - zx, L.bcen(1) - zz), ty = Math.hypot(y.x - zx, y.z - zz);
+  const fy = FY ? Math.hypot(FY.x - zx, FY.z - zz) : Math.hypot(L.bcen(12) - zx, L.bcen(1) - zz), ty = Math.hypot(y.x - zx, y.z - zz);
   if (spots.length !== 8 || far.length || bad.length) fail(`spots: ${spots.length}, ${far.length} outside the zone, ${bad.length} blocked`);
   if (fy > TB.TB.R - 15 || ty > TB.TB.R - 15) fail(`the zone misses a yard (freight ${fy.toFixed(0)} m, tank ${ty.toFixed(0)} m from the middle)`);
   else ok(`the start by the tank yard; the zone (r ${TB.TB.R} m) covers both yards; 8 clear spawn spots in it`);
@@ -85,7 +89,13 @@ guard("solo", () => {
 guard("solo zone and loss", () => {
   putAt(st.x, st.z); toRun();
   const me = V.car, Z = D().Z;
-  me.pos.set(Z.x + TB.TB.R + 20, 0, Z.z); me.group.position.copy(me.pos);
+  // just outside the wall, on dry ground (on the redeveloped map east of the docks is the sea)
+  let ox = Z.x + TB.TB.R + 20, oz = Z.z;
+  if (NEWMAP) for (let a = 0; a < Math.PI * 2; a += Math.PI / 16) {
+    const x = Z.x + Math.cos(a) * (TB.TB.R + 20), z = Z.z + Math.sin(a) * (TB.TB.R + 20);
+    if (CB.landHeightAt(x, z, 60) > -1.6 && !blocked(x, z)) { ox = x; oz = z; break; }
+  }
+  me.pos.set(ox, NEWMAP ? CB.landHeightAt(ox, oz, 60) : 0, oz); me.group.position.copy(me.pos);
   const h0 = me.health; run(TB.TB.outGrace + 2);
   if (me.health > h0 - 8) fail(`outside the zone: health ${h0} -> ${me.health.toFixed(0)}`);
   for (let k = 0; k < 3 && phase() === "run"; k++) { V.car.health = 0; run(0.3); run(1.2); }

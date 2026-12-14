@@ -19,6 +19,8 @@ const TY = await import("../src/game/tank-yard.js");
 const AP = await import("../src/game/activity-places.js");
 const L = await import("../src/game/01-city-layout.js");
 const SF = await import("../src/game/seat-fit.js");
+const WS = await import("../src/game/world-sites.js");
+const { NEWMAP } = await import("../src/game/map-mode.js");
 const DX = await import("../src/game/10-damage-explosions.js");
 const OS = await import("../src/game/31-online-sync.js");
 const { keys } = await import("../src/game/06-skids-input.js");
@@ -38,7 +40,7 @@ const Y = () => TY.YARD;
 guard("yard", () => {
   const y = Y(), p = AP.place("tankyard");
   if (!y) { fail("the tank yard wasn't built"); return; }
-  if (Math.abs(y.x - p.x) > 0.01 || L.zoneOf(...TY.YARD_BLOCK) !== "tankyard") fail("the yard isn't on its place / block");
+  if (Math.abs(y.x - p.x) > 0.01 || (NEWMAP ? Math.hypot(p.x - WS.site("tankyard").x, p.z - WS.site("tankyard").z) > 0.01 : L.zoneOf(...TY.YARD_BLOCK) !== "tankyard")) fail("the yard isn't on its place / block");
   if (y.bays.length !== 3) fail(`${y.bays.length} bays`);
   A.dismountNow(y.x, y.z + 22, 0); run(1.5);
   const n = y.bays.filter((b) => b.v).length;

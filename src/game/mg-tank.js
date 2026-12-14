@@ -39,7 +39,9 @@ export function spawnSpots(P, seed) {
   const Z = zoneOf(P), rnd = seeded(((seed || 1) % 2147483646) + 1), a0 = rnd() * Math.PI * 2, out = [];
   for (let k = 0; k < 8; k++) {
     const a = a0 + (k / 8) * Math.PI * 2, r = TB.R * (0.5 + rnd() * 0.12);
-    const [x, z] = roadSpot(Z.x + Math.cos(a) * r, Z.z + Math.sin(a) * r);
+    // (stage 27: on the redeveloped map the nearest road can lie past the wall, by the water: then closer in)
+    let [x, z] = roadSpot(Z.x + Math.cos(a) * r, Z.z + Math.sin(a) * r);
+    for (const f of [0.6, 0.3, 0]) { if (Math.hypot(x - Z.x, z - Z.z) < TB.R - 8) break; [x, z] = roadSpot(Z.x + Math.cos(a) * r * f, Z.z + Math.sin(a) * r * f); }
     out.push({ x, z, h: Math.atan2(Z.x - x, Z.z - z) });
   }
   return out;
