@@ -140,7 +140,7 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 ## Changelog
 
 ### Dec 14, 2026 (realistic Blender players)
-- Last good `main` before this: the commit it was rebased on (see the deploy note in docs/handoff/blender-players.md).
+- Last good `main` before this: `06ca3a9`.
 - **Everyone on foot built by `makeHuman` (you, friends, remote cops, wrestlers) is now modelled in Blender**
   (`tools/blender/players.py`, packed by `pack-players.mjs`): real proportions, a sculpted face with lidded eyes, nose,
   lips, brows and ears, hands with fingers, shirts, jackets, hoodies with a hood and pocket, jeans, joggers with ribbed

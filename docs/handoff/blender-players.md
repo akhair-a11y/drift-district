@@ -5,6 +5,8 @@ Every person built from `makeHuman` (you, friends online, remote cops, wrestlers
 clothes and shoes modelled in Blender. Pedestrians are a separate instanced crowd (`08-peds.js`) and stay as they were.
 
 ## State
+- Live since Dec 14. Restore point: `06ca3a9` (the `main` before this). CLASSIC in the setting also brings back the
+  old look without a redeploy.
 - NEW look is the default. Settings > Graphics > Character model: NEW / CLASSIC (switches everyone live; CLASSIC is
   the old code-built look, so it doubles as a rollback without a redeploy).
 - Hair, hats, beards, sunglasses and the back print are still built in code: hair stays cartoon-style because the
