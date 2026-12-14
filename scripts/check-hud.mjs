@@ -125,7 +125,7 @@ guard("prompt", () => {
   run(0.3);
   const src = R("promptRef"), view = R("promptViewRef");
   if (!/— GET IN|— STEAL CAR/.test(src.textContent) || src.style.opacity !== "1") fail(`next to a car the prompt text is "${src.textContent}" (${src.style.opacity})`);
-  else if (!/class="ddcap">E<\/span>GET IN/.test(view.innerHTML) || view.style.opacity !== "1") fail(`the prompt isn't drawn as a key cap: ${view.innerHTML}`);
+  else if (!/class="ddcap">F<\/span>GET IN/.test(view.innerHTML) || view.style.opacity !== "1") fail(`the prompt isn't drawn as a key cap: ${view.innerHTML}`);
   else ok(`prompt: "${src.textContent}" drawn as a key cap and a label`);
   if (HD.promptHtml("ENGINE ON FIRE — E TO BAIL OUT!").includes("ddcap")) fail("a sentence before the dash was drawn as a key");
   if (!HD.promptHtml("C — CLIMB  ·  HOLD S + C — CLIMB DOWN").includes('ddcap">C<')) fail("a two-part prompt lost its key cap");
