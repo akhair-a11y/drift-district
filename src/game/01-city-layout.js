@@ -3,12 +3,16 @@ import * as THREE from "three";
 import { rnd, rr, scene } from "./00-scene.js";
 import { buildNet, gridOpen, inSection } from "./road-net.js";
 import { NEWMAP } from "./map-mode.js";
+import { BOUNDS } from "./world-plan.js";
 
 // state owned by this file
 // The style studio's display name (sign, door arch, map, GPS, zone banner, billboard, menu). Internal ids stay
 // `style` / `blonde`, so saves and checks don't depend on it. Change the name here only.
 export const STYLE_NAME = "SYDNEY SWEENEY JEANS";
 export let BLOCK, ROAD, N, CELL, HALF, WALL, bx0, bcen;
+// the box people and traffic are kept inside (stage 27): the old square (+-WALL), or the new map's whole island
+// (its coast stops cars and people first: world-edge.js); kept as one object so its values change in place
+export const PLAY = { x0: 0, x1: 0, z0: 0, z1: 0 };
 export let roadPos, MID, special, ZONE_NAMES, blockIdx, zoneAt, colliders, GRID;
 export let gridMap, gkey, lastCollider, _near, _stamp, _cnx, _cnz, ground;
 export let asphalt, mountains, SLAB_COL, sideGeo, sideMat, sideMesh, nearCross, paintMat;
@@ -206,6 +210,8 @@ export function init() {
   HALF = (N * CELL + ROAD) / 2;
     // 328 -> ~656 m square city
   WALL = HALF - 3;
+  if (NEWMAP) Object.assign(PLAY, { x0: BOUNDS.x0 - 20, x1: BOUNDS.x1 + 20, z0: BOUNDS.z0 - 20, z1: BOUNDS.z1 + 20 });
+  else Object.assign(PLAY, { x0: -WALL, x1: WALL, z0: -WALL, z1: WALL });
   bx0 = (b) => -HALF + ROAD + b * CELL;
  // block min edge (x or z)
   bcen = (b) => bx0(b) + BLOCK / 2;

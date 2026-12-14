@@ -2,9 +2,11 @@
 import * as THREE from "three";
 import { doorSeat } from "./seat-fit.js";
 import { scene } from "./00-scene.js";
-import { BLOCK, N, WALL, _wc, bcen, blockIdx, bx0, circlePush, nearColliders, unitBox } from "./01-city-layout.js";
+import { BLOCK, N, PLAY, _wc, bcen, blockIdx, bx0, circlePush, nearColliders, unitBox } from "./01-city-layout.js";
 import { lightState } from "./02-city-build.js";
-import { sectionOfBlock } from "./road-net.js";
+import { NET, lanePoint, nearestRoad, sectionOfBlock } from "./road-net.js";
+import { NEWMAP } from "./map-mode.js";
+import { terrainAt } from "./terrain.js";
 import { car, vehicles } from "./04-vehicles.js";
 import { player, session, spawnP, vLocalToWorld, zeroM } from "./05-player.js";
 import { SPAWN } from "./06-skids-input.js";
@@ -24,7 +26,49 @@ export let _pe, _pv, _pS, GUARD_L, GUARD_R, BLOCK_L, BLOCK_R, ATK;
 export let COMBO, lerp4, ease, easeIO, _pU, _pE, _pG, _aL;
 export let _aR;
 
+// stage 27 new map: people walk the sidewalks of the road network instead of loops round square blocks. There a
+// walker's bi is the road (edge), bj the side (+1 right of the road's own direction, -1 left), k the step along it
+// (about 14 m apart, 0 at its start), and cw the way they walk it (+1 along the road's direction, -1 against)
+const PSTEP = 14, _lw = { x: 0, z: 0, h: 0 };
+let WALKS = null;
+const isWalk = (e) => e.walk > 0 || e.cls === "walk";
+const pSteps = (e) => Math.max(1, Math.round(e.len / PSTEP));
+const sideLat = (e) => (e.cls === "walk" ? 0 : e.w / 2 + e.walk / 2);
+export const pedGround = (x, z) => (NEWMAP ? terrainAt(x, z) : 0);
+function walkEdges() {
+  if (!WALKS) { WALKS = NET.edges.filter(isWalk); WALKS.total = WALKS.reduce((a, e) => a + e.len, 0); }
+  return WALKS;
+}
+function pickWalk() {
+  const W = walkEdges();
+  let r = Math.random() * W.total;
+  for (const e of W) { r -= e.len; if (r <= 0) return e; }
+  return W[W.length - 1];
+}
+function netCorner(bi, bj, k, out) {
+  const e = NET.edges[bi], n = pSteps(e);
+  lanePoint(e, 1, (Math.max(0, Math.min(n, k)) / n) * e.len, bj * sideLat(e), _lw);
+  return out.set(_lw.x, terrainAt(_lw.x, _lw.z), _lw.z);
+}
+// a spot on a sidewalk of the new map from three numbers in 0..1 (the same numbers give the same spot on every
+// machine); near = { x, z, r }: only sidewalks that pass within r of (x, z)
+export function sidewalkSpot(u1, u2, u3, out, near = null) {
+  let W = walkEdges();
+  if (near) {
+    const W2 = W.filter((e) => e.pts.some((p) => Math.hypot(p[0] - near.x, p[1] - near.z) < near.r));
+    if (W2.length) W = W2;
+  }
+  const e = W[Math.min(W.length - 1, Math.floor(u1 * W.length))], n = pSteps(e);
+  let k = Math.floor(u3 * (n + 1));
+  if (near) {   // the step nearest the spot asked for, give or take one
+    let bk = 0, bd = 1e9;
+    for (let i = 0; i <= n; i++) { netCorner(e.id, 1, i, out); const d = Math.hypot(out.x - near.x, out.z - near.z); if (d < bd) { bd = d; bk = i; } }
+    k = Math.max(0, Math.min(n, bk + Math.floor(u3 * 3) - 1));
+  }
+  return netCorner(e.id, u2 < 0.5 ? 1 : -1, k, out);
+}
 export function cornerPos(bi, bj, k, out) {
+  if (NEWMAP) return netCorner(bi, bj, k, out);
   const x0 = bx0(bi), z0 = bx0(bj);
   return out.set(
     k === 0 || k === 3 ? x0 + INS : x0 + BLOCK - INS, 0,
@@ -50,12 +94,21 @@ export function setPedLook(p) {
 }
 export function respawnPed(p, minR, maxR, hide) {
   for (let tries = 0; tries < 40; tries++) {
-    const bi = Math.floor(Math.random() * N), bj = Math.floor(Math.random() * N);
-    if (sectionOfBlock(bi, bj)) continue;   // stage 27 sections have their own lots, no square sidewalk loop (yet)
-    const d = Math.hypot(bcen(bi) - focusPos.x, bcen(bj) - focusPos.z);
-    if (d < minR || d > maxR) continue;
-    const k = Math.floor(Math.random() * 4);
-    cornerPos(bi, bj, k, p.pos);
+    let bi, bj, k;
+    if (NEWMAP) {   // a random spot on a random sidewalk, longer roads more often
+      const e = pickWalk();
+      bi = e.id; bj = Math.random() < 0.5 ? 1 : -1; k = Math.floor(Math.random() * (pSteps(e) + 1));
+      netCorner(bi, bj, k, p.pos);
+      const d = Math.hypot(p.pos.x - focusPos.x, p.pos.z - focusPos.z);
+      if (d < minR || d > maxR) continue;
+    } else {
+      bi = Math.floor(Math.random() * N); bj = Math.floor(Math.random() * N);
+      if (sectionOfBlock(bi, bj)) continue;   // stage 27 sections have their own lots, no square sidewalk loop (yet)
+      const d = Math.hypot(bcen(bi) - focusPos.x, bcen(bj) - focusPos.z);
+      if (d < minR || d > maxR) continue;
+      k = Math.floor(Math.random() * 4);
+      cornerPos(bi, bj, k, p.pos);
+    }
     if (hide && tries < 30 && inView(p.pos.x, p.pos.z, 160)) continue;
     p.bi = bi; p.bj = bj; p.k = k;
     p.cw = Math.random() < 0.5 ? 1 : -1;
@@ -75,11 +128,38 @@ export function respawnPed(p, minR, maxR, hide) {
   }
 }
 export function nextCorner(p) {
+  if (NEWMAP) {
+    const e = NET.edges[p.bi], n = pSteps(e);
+    p.k += p.cw;
+    if (p.k > n || p.k < 0) {   // at a junction: on along another sidewalk (or back, at a dead end)
+      const node = NET.nodes[p.k > n ? e.b : e.a], rel = p.bj * p.cw;   // rel: +1 = walking with the road on the left
+      const opts = node.arms.filter((m) => m.e !== e.id && isWalk(NET.edges[m.e]));
+      if (opts.length) {
+        const m = opts[Math.floor(Math.random() * opts.length)], e2 = NET.edges[m.e];
+        p.bi = e2.id; p.cw = m.end === 0 ? 1 : -1; p.k = m.end === 0 ? 1 : pSteps(e2) - 1; p.bj = rel * p.cw;
+        p.k = Math.max(0, Math.min(pSteps(e2), p.k));
+      } else { p.cw = -p.cw; p.k = Math.max(0, Math.min(n, p.k + 2 * p.cw)); }
+    }
+    netCorner(p.bi, p.bj, p.k, p.target);
+    return;
+  }
   p.k = (p.k + p.cw + 4) % 4;
   cornerPos(p.bi, p.bj, p.k, p.target);
 }
 // walk back onto the sidewalk loop of whatever block they're beside
 export function rejoinWalk(p) {
+  if (NEWMAP) {   // back to the nearest sidewalk, at the nearest step, on the side they're on
+    const q = nearestRoad(p.pos.x, p.pos.z, 400, (id) => !isWalk(NET.edges[id]));
+    if (!q) { respawnPed(p, 0, 1e9, false); return; }
+    const e = NET.edges[q.e], n = pSteps(e);
+    lanePoint(e, 1, q.s, 1, _lw);
+    p.bi = e.id; p.k = Math.round((q.s / e.len) * n);
+    p.bj = Math.hypot(_lw.x - p.pos.x, _lw.z - p.pos.z) < Math.hypot(2 * q.x - _lw.x - p.pos.x, 2 * q.z - _lw.z - p.pos.z) ? 1 : -1;
+    p.cw = p.cw === -1 ? -1 : 1;
+    netCorner(p.bi, p.bj, p.k, p.target);
+    p.state = "walk";
+    return;
+  }
   p.bi = blockIdx(p.pos.x); p.bj = blockIdx(p.pos.z);
   if (sectionOfBlock(p.bi, p.bj)) {   // in a stage 27 section: walk back to the nearest ordinary block's loop
     let bb = null, bdd = 1e9;
@@ -203,7 +283,7 @@ export function updatePeds(dt, now) {
       const dx = p.target.x - p.pos.x, dz = p.target.z - p.pos.z, d = Math.hypot(dx, dz);
       if (d < 0.25) {
         // at a corner: maybe cross the street to a neighboring block
-        const opts = NEIGH[p.k].filter(([a, b]) => p.bi + a >= 0 && p.bi + a < N && p.bj + b >= 0 && p.bj + b < N && !sectionOfBlock(p.bi + a, p.bj + b));
+        const opts = NEWMAP ? [] : NEIGH[p.k].filter(([a, b]) => p.bi + a >= 0 && p.bi + a < N && p.bj + b >= 0 && p.bj + b < N && !sectionOfBlock(p.bi + a, p.bj + b));
         if (opts.length && Math.random() < 0.4) {
           const [a, b, tk] = opts[Math.floor(Math.random() * opts.length)];
           const [oi, oj] = CORNER_IX[p.k];
@@ -256,16 +336,17 @@ export function updatePeds(dt, now) {
       p.timer -= dt;
       p.vel.y -= 22 * dt;
       p.pos.addScaledVector(p.vel, dt);
-      if (p.pos.y <= 0) {
-        p.pos.y = 0;
+      const gy = pedGround(p.pos.x, p.pos.z);   // 0 on the old map
+      if (p.pos.y <= gy) {
+        p.pos.y = gy;
         p.vel.y = Math.abs(p.vel.y) > 3 ? -p.vel.y * 0.25 : 0;
         p.vel.x *= Math.exp(-5 * dt); p.vel.z *= Math.exp(-5 * dt);
       }
       p.tilt += (-Math.PI / 2 - p.tilt) * Math.min(1, 9 * dt);
       p.lift = 0.13;
-      if (p.spinV) { p.heading += p.spinV * dt; p.spinV *= Math.exp(-(p.pos.y > 0.02 ? 2.5 : 10) * dt); if (Math.abs(p.spinV) < 0.05) p.spinV = 0; }   // twists as they fly, skids to a stop
+      if (p.spinV) { p.heading += p.spinV * dt; p.spinV *= Math.exp(-(p.pos.y > gy + 0.02 ? 2.5 : 10) * dt); if (Math.abs(p.spinV) < 0.05) p.spinV = 0; }   // twists as they fly, skids to a stop
       if (p.ko) { p.koT += dt; if (p.koT > 70) p.ko = false; }
-      else if (p.timer <= 0 && p.pos.y <= 0.01) { p.state = "getup"; p.timer = 0.9; }
+      else if (p.timer <= 0 && p.pos.y <= gy + 0.01) { p.state = "getup"; p.timer = 0.9; }
     } else if (p.state === "getup") {
       p.timer -= dt;
       p.tilt += (0 - p.tilt) * Math.min(1, 5 * dt);
@@ -288,10 +369,10 @@ export function updatePeds(dt, now) {
     p.react = Math.max(0, (p.react || 0) - dt);
     if (p.sw && p.sw.on) { if (p.state === "down") p.sw.on = false; else stepSway(p.sw, dt); }   // P1 melee: springy hit reactions
     if (p.state !== "down") {
-      p.pos.y = 0;
+      p.pos.y = pedGround(p.pos.x, p.pos.z);
       for (const c of nearColliders(p.pos.x, p.pos.z, 1.5)) if (!(c.y0 > 1.7)) circlePush(p.pos, null, c, 0.3, 0);
-      p.pos.x = THREE.MathUtils.clamp(p.pos.x, -WALL, WALL);
-      p.pos.z = THREE.MathUtils.clamp(p.pos.z, -WALL, WALL);
+      p.pos.x = THREE.MathUtils.clamp(p.pos.x, PLAY.x0, PLAY.x1);
+      p.pos.z = THREE.MathUtils.clamp(p.pos.z, PLAY.z0, PLAY.z1);
     }
     p.animSpeed += (spd - p.animSpeed) * Math.min(1, 8 * dt);
     p.shootT = Math.max(0, (p.shootT || 0) - dt);
@@ -320,7 +401,7 @@ export function updatePeds(dt, now) {
     }
   }
   // vehicles vs peds
-  for (const v of vehicles) if (v.pos.y < 1.5) vehicleVsPeds(v.pos.x, v.pos.z, v.heading, v.halfW, v.halfL, v.vel, v);
+  for (const v of vehicles) if (v.pos.y - pedGround(v.pos.x, v.pos.z) < 1.5) vehicleVsPeds(v.pos.x, v.pos.z, v.heading, v.halfW, v.halfL, v.vel, v);
   for (const t of traffic)
     if (t.mode !== "off" && t.speed > 0.5)
       vehicleVsPeds(t.pos.x, t.pos.z, t.heading, t.type.body[0] / 2, t.type.body[2] / 2, t.vel);
@@ -380,7 +461,7 @@ export function renderPeds(dt) {
     const eb = -0.22 - (p.animSpeed > 3 ? 0.9 : 0) - p.seat * 0.5;
     _aL[0] = -sw * amp * 0.8 - sprawl * 2.6 - p.seat * 0.7 + rec; _aL[1] = 0; _aL[2] = 0.06 + sprawl * 0.4; _aL[3] = eb;
     _aR[0] = sw * amp * 0.8 - sprawl * 2.6 - p.seat * 0.7 + rec; _aR[1] = 0; _aR[2] = -0.06 - sprawl * 0.4; _aR[3] = eb;
-    if (down && p.pos.y > 0.04) {   // mid-fall: arms thrown up, flailing
+    if (down && p.pos.y - pedGround(p.pos.x, p.pos.z) > 0.04) {   // mid-fall: arms thrown up, flailing
       const f = Math.sin(simNow * 17 + i) * 0.5;
       _aL[0] = -2.5 + f; _aL[2] = -0.5; _aR[0] = -2.5 - f; _aR[2] = 0.5; _aL[3] = _aR[3] = -0.5;
     } else if (aiming) {

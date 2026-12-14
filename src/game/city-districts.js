@@ -4,8 +4,10 @@
 //  Sunset Heights: houses on their own lots (lawns, driveways, garages, fences), some modern houses.
 //  The Docks: warehouses with loading docks, container yards, trailers.
 // A block (34 m) is cut into 1, 2 or 4 lots inside a 3 m border, so the sidewalk loop stays clear.
-import { flat, frame, noFrame, setChunkAt, streetMode } from "./city-kit.js";
-import { addTree } from "./01-city-layout.js";
+import { flat, frame, kitLift, noFrame, setChunkAt, streetMode } from "./city-kit.js";
+import { addTree as addTree0 } from "./01-city-layout.js";
+let LIFT = 0;   // stage 27: a landmark on a raised pad (the new map's hill sites): its trees stand on the pad too
+const addTree = (x, z, s = 1, y = 0) => addTree0(x, z, s, y + LIFT);
 import * as D from "./city-designs.js";
 import { gridOpen } from "./road-net.js";
 
@@ -85,7 +87,8 @@ export function stopLines(roadPos, N, ROAD) {
 // stage 19.2: Downtown towers whose roofs you can reach by lift (block: [lot number, kind]); the design reads
 // lot.roof (glass towers do helipad and mech roofs). check:roofs fails if one of these stops being a glass tower.
 const ROOFS = { "7,7": [0, "helipad"], "7,8": [0, "helipad"], "7,5": [0, "mech"] };
-export function fillBlock(zone, cx, cz, buildings, key = "") {
+// opt (stage 27 new map): r turns a landmark to face its road, y lifts a landmark onto its pad
+export function fillBlock(zone, cx, cz, buildings, key = "", opt = {}) {
   D.designCtx(crnd, zone, buildings);
   setChunkAt(cx, cz);
   const roofAt = ROOFS[key];   // stage 19.2: which lot of this block gets a roof you can reach
@@ -93,9 +96,15 @@ export function fillBlock(zone, cx, cz, buildings, key = "") {
   const place = (L, fn) => { frame(cx + L[0], cz + L[1], L[4]); const roof = roofAt && roofAt[0] === lotN++ ? roofAt[1] : null; fn({ w: L[2], d: L[3], roof }); };
   const lm = LANDMARKS[key];
   if (lm) {
-    if (lm.build) { frame(cx, cz, lm.r); lm.build(); }
-    else for (const L of lm.lots()) { frame(cx + L[0], cz + L[1], L[4]); L[5]({ w: L[2], d: L[3] }); }
+    const r0 = opt.r === undefined ? lm.r || 0 : opt.r, dr = opt.r === undefined ? 0 : opt.r - (lm.r || 0);
+    LIFT = opt.y || 0; kitLift(LIFT);
+    if (lm.build) { frame(cx, cz, r0); lm.build(); }
+    else for (const L of lm.lots()) {   // fixed lots, turned with the block when the new map turns it
+      const [lx, lz] = [[L[0], L[1]], [L[1], -L[0]], [-L[0], -L[1]], [-L[1], L[0]]][((dr % 4) + 4) % 4];
+      frame(cx + lx, cz + lz, (L[4] + dr + 4) % 4); L[5]({ w: L[2], d: L[3] });
+    }
     curbs(key === "8,6" ? "construction" : "landmark", cx, cz);
+    LIFT = 0;
     return;
   }
   if (zone === "downtown") {

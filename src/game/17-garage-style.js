@@ -68,9 +68,12 @@ export function init() {
      engine/brakes, fit nitro, repair, or store the car.
      ===================================================================== */
   PAINTS = [0x17c3b2, 0xb81d24, 0x1f4f9a, 0xe6e6e3, 0x16171b, 0xf2c12e, 0x2c8a5a, 0x6a2a8a, 0xd8641e, 0x8fa6b8, 0xff4fd8, 0x7cff3a];
-  GARAGE = { x: -18, z: -115, slots: [[-35, -126], [-35, -119], [-35, -112], [-35, -105]] };
+  // stage 27: the garage stands at its place in world-sites.js; (ox, oz) is how far that is from where it was built
+  // (0, 0 on the old map, so nothing moves there)
+  const gc = site("garage"), ox = gc.x + 23, oz = gc.z + 115;
+  GARAGE = { x: -18 + ox, z: -115 + oz, slots: [[-35 + ox, -126 + oz], [-35 + ox, -119 + oz], [-35 + ox, -112 + oz], [-35 + ox, -105 + oz]] };
   {
-    const gx0 = -29, gx1 = -9, gz0 = -125, gz1 = -105, H = 4.8;
+    const gx0 = -29 + ox, gx1 = -9 + ox, gz0 = -125 + oz, gz1 = -105 + oz, H = 4.8;
     const wallMat = new THREE.MeshStandardMaterial({ color: 0x2a2633, roughness: 0.8 });
     const wall = (x, z, w, d) => {
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, H, d), wallMat);
@@ -113,7 +116,7 @@ export function init() {
     const lineMat = groundDecal(new THREE.MeshBasicMaterial({ color: 0xe9e2cf, transparent: true, opacity: 0.7 }), 0.04);
     for (let k = 0; k <= 4; k++) {
       const l = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 0.15).rotateX(-Math.PI / 2), lineMat);
-      l.position.set(-35, 0.04, -129.5 + k * 7);
+      l.position.set(-35 + ox, 0.04, -129.5 + oz + k * 7);
       scene.add(l);
     }
   }

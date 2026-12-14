@@ -14,6 +14,8 @@ import { crashDmg, damageVehicle, simNow } from "./10-damage-explosions.js";
 import { heliRotorFx, heliSwingPose } from "./heli-model.js";
 import { raceSkinTick } from "./26-race-core.js";
 import { raceBarrier, raceGround, raceLateral, raceLongitudinal, racePose } from "./29-race-physics.js";
+import { NEWMAP } from "./map-mode.js";
+import { coastPush } from "./world-edge.js";
 
 // state owned by this file
 export let fwd, right, tmpV, tmpV2, _cp, G, playerInp;
@@ -447,6 +449,7 @@ export function init() {
    (the old clamp at WALL sat on the outer lane and cut 20% of the speed every frame). */
 export const EDGE_IN = 0.95;
 export function edgeBarrier(v) {
+  if (NEWMAP) { coastBarrier(v); return; }
   const face = HALF - EDGE_IN;
   const ax = Math.abs(fwd.x) * v.halfL + Math.abs(fwd.z) * v.halfW;   // body half-size along x
   const az = Math.abs(fwd.z) * v.halfL + Math.abs(fwd.x) * v.halfW;   // ... along z
@@ -455,6 +458,21 @@ export function edgeBarrier(v) {
   if (v._edge > 0) v._edge--;
   if (Math.abs(v.pos.x) > lx) v.vel.z *= edgeHit(v, "x", lx, was);
   if (Math.abs(v.pos.z) > lz) v.vel.x *= edgeHit(v, "z", lz, was);
+}
+// stage 27 new map: the edge is the coast (world-edge.js): the body stops at the water's edge, the speed into the
+// water bounces back weakly and the speed along the shore is trimmed once per hit, as at the old barrier
+function coastBarrier(v) {
+  const h = coastPush(v.pos.x, v.pos.z, Math.max(v.halfW, v.halfL) * 0.85);
+  const was = v._edge > 0;
+  if (v._edge > 0) v._edge--;
+  if (!h) return;
+  v.pos.x += h.nx * h.pen; v.pos.z += h.nz * h.pen;
+  const out = -(v.vel.x * h.nx + v.vel.z * h.nz);   // speed toward the water
+  v._edge = 8;
+  if (out <= 0) return;
+  v.vel.x += h.nx * out * 1.3; v.vel.z += h.nz * out * 1.3;
+  const k = was ? 1 - Math.min(0.02, out * 0.002) : 1 - Math.min(0.3, out * 0.03);
+  v.vel.x *= k; v.vel.z *= k;
 }
 // keep the body at the barrier; bounce the speed going into it; return the factor for the speed along it:
 // a real knock on first touch, then only a light rub while the car keeps leaning on the barrier

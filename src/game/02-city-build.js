@@ -145,7 +145,7 @@ export function init() {
         // numbers run as before and every other block stays the same; the section draws its own (road-draw.js)
         // (stage 24.2: the bank's block too, built as downtown and thrown away: bank.js stands there)
         const mute = sectionOfBlock(bi, bj) || zone === "bank" || zone === "tankyard" ? muteStart() : null;
-        fillBlock(zone === "bank" ? "downtown" : zone === "tankyard" ? "industrial" : zone, cx, cz, buildings, C.key);   // city-districts.js: lots, building designs, landmarks
+        fillBlock(zone === "bank" ? "downtown" : zone === "tankyard" ? "industrial" : zone, cx, cz, buildings, C.key, C.opt);   // city-districts.js: lots, building designs, landmarks (opt: the new map turns and lifts a landmark)
         if (zone === "suburb") {   // street trees on the mid-edges
           addTree(x0 + 17, z0 + 0.8); addTree(x0 + 17, z0 + BLOCK - 0.8);
           addTree(x0 + 0.8, z0 + 17); addTree(x0 + BLOCK - 0.8, z0 + 17);

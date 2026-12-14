@@ -84,7 +84,7 @@ export function makeGround(plan = PLAN) {
     else if (dc < 12) shoreK = sstep(0, 12, dc);
     h = h * shoreK + (1 - shoreK) * Math.min(h, 0.5);
     for (const L of LAKES) {
-      if (inPoly(x, z, L.poly) && !(L.island && inPoly(x, z, L.island))) return -1.6 - Math.min(polyEdgeDist(x, z, L.poly) * 0.12, 2.2);
+      if (inPoly(x, z, L.poly) && !(L.island && inPoly(x, z, L.island))) return -0.4 - Math.min(polyEdgeDist(x, z, L.poly) * 0.02, 0.3);   // shallow, like the old park lakes: anyone in it walks or drives out
       const de = polyEdgeDist(x, z, L.poly);
       if (de < 10) h = h * sstep(0, 10, de) + (1 - sstep(0, 10, de)) * Math.min(h, 0.3);
     }

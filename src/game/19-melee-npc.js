@@ -4,11 +4,12 @@ import { copFireRemote } from "./cop-targets.js";
 import { ui } from "./ctx.js";
 import { net, remoteTargets, scene } from "./00-scene.js";
 import { N, zoneOf } from "./01-city-layout.js";
+import { NEWMAP } from "./map-mode.js";
 import { car } from "./04-vehicles.js";
 import { player, session, spawnP, vLocalToWorld } from "./05-player.js";
-import { keys } from "./06-skids-input.js";
+import { SPAWN, keys } from "./06-skids-input.js";
 import { rr2 } from "./07-traffic.js";
-import { ATK, COMBO, GUARD_L, GUARD_R, cornerPos, knockPed, peds, rejoinWalk, scarePed, turnToward } from "./08-peds.js";
+import { ATK, COMBO, GUARD_L, GUARD_R, cornerPos, knockPed, peds, rejoinWalk, scarePed, sidewalkSpot, turnToward } from "./08-peds.js";
 import { exaggerate, hitFeel, newSway, power, swayHit, swayKick } from "./melee-feel.js";
 import { _rkT, camShake, damageVehicle, fireRocket, set_camShake, simNow } from "./10-damage-explosions.js";
 import { crime, hasLOS } from "./11-wanted.js";
@@ -507,13 +508,19 @@ export function init() {
     let s = 4242;
     const prnd = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
     kinds.forEach((kind, i) => {
+      let p;
+      if (NEWMAP) {   // stage 27 new map: on the sidewalks; the spawn ones on the sidewalks round the start
+        const near = i === 0 ? { x: SPAWN.x, z: SPAWN.z, r: 30 } : i >= 14 && i < 21 ? { x: SPAWN.x, z: SPAWN.z, r: 70 } : null;
+        p = sidewalkSpot(prnd(), prnd(), prnd(), new THREE.Vector3(), near);
+      } else {
       let bi, bj;
       do { bi = Math.floor(prnd() * N); bj = Math.floor(prnd() * N); } while (zoneOf(bi, bj) === "garage" || zoneOf(bi, bj) === "racehq" || zoneOf(bi, bj) === "police" || zoneOf(bi, bj) === "precinct" || zoneOf(bi, bj) === "style");
       const k = Math.floor(prnd() * 4);
-      const p = cornerPos(bi, bj, k, new THREE.Vector3());
+      p = cornerPos(bi, bj, k, new THREE.Vector3());
       p.x += (k === 0 || k === 3 ? 1 : -1) * 6; // a few steps along the sidewalk from the corner
       if (i === 0) p.set(-8.4, 0, -108);     // one health right by spawn
       if (i >= 14 && i < 21) p.set(NEAR[i - 14][0], 0, NEAR[i - 14][1]);   // one of each weapon a short walk away
+      }
       const g = new THREE.Group();
       const col = new THREE.Color(PCOL[kind]);
       const mat = new THREE.MeshStandardMaterial({ color: col, emissive: col.clone().multiplyScalar(0.6), roughness: 0.3, metalness: 0.3 });
@@ -534,9 +541,9 @@ export function init() {
         groundDecal(new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false }), 0.1));
       ring.position.y = -0.85;
       g.add(ring);
-      g.position.set(p.x, 0.95, p.z);
+      g.position.set(p.x, 0.95 + p.y, p.z);   // p.y: the ground (0 on the old map)
       scene.add(g);
-      pickups.push({ kind, g, pos: g.position, t: 0, col: PCOL[kind] });
+      pickups.push({ kind, g, pos: g.position, t: 0, col: PCOL[kind], y0: p.y });
     });
   }
 }

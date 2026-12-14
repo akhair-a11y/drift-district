@@ -2,7 +2,7 @@
 // Local to each player (never sent online), kept through respawns, cleared on arrival or from the map.
 import * as THREE from "three";
 import { scene } from "./00-scene.js";
-import { HALF, WALL } from "./01-city-layout.js";
+import { PLAY } from "./01-city-layout.js";
 import { landHeightAt } from "./02-city-build.js";
 import { car } from "./04-vehicles.js";
 import { session } from "./05-player.js";
@@ -17,7 +17,7 @@ const CHECK_EVERY = 0.3;  // seconds between route checks (no per-frame pathfind
 // state: on, target, route (polyline [[x,z]...] from the point you're at to the target), counters for the checks
 export const WP = { on: false, name: "", placeId: "", x: 0, y: 0, z: 0, route: [], direct: false, left: 0, check: 0, plans: 0, reached: 0, beacon: null, t: 0 };
 
-const inCity = (x, z, pad = 0) => Math.abs(x) < HALF + pad && Math.abs(z) < HALF + pad;
+const inCity = (x, z, pad = 0) => x > PLAY.x0 - 3 - pad && x < PLAY.x1 + 3 + pad && z > PLAY.z0 - 3 - pad && z < PLAY.z1 + 3 + pad;   // PLAY = +-(HALF - 3) on the old map
 const clampI = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
 // shortest road route from (px,pz) to (tx,tz); hx,hz = the way you face when driving (null on foot).
@@ -75,7 +75,7 @@ function replan(x, z) {
 
 export function setWaypoint(x, z) {
   // a spot outside the wall goes to the nearest point inside it (the raceway, far away, stays as it is)
-  if (inCity(x, z, 1200)) { x = clampI(x, -WALL + 2, WALL - 2); z = clampI(z, -WALL + 2, WALL - 2); }
+  if (inCity(x, z, 1200)) { x = clampI(x, PLAY.x0 + 2, PLAY.x1 - 2); z = clampI(z, PLAY.z0 + 2, PLAY.z1 - 2); }
   WP.on = true; WP.x = x; WP.z = z; WP.y = landHeightAt(x, z, 60); WP.route = []; WP.check = 0;
   WP.name = ""; WP.placeId = "";   // a named place (gps.js) sets these after
   return WP;

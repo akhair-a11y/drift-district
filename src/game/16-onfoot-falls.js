@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { DEFAULT_BINDS, keyLabel } from "../config.js";
 import { ui } from "./ctx.js";
 import { scene } from "./00-scene.js";
-import { WALL, nearColliders, sweepPush, worldTick } from "./01-city-layout.js";
+import { PLAY, nearColliders, sweepPush, worldTick } from "./01-city-layout.js";
 import { landHeightAt } from "./02-city-build.js";
 import { HELIPADS, attachHeadlights, car, ownCar, set_car, vehicles } from "./04-vehicles.js";
 import { player, pushFromVehicles, pushWorld, session, spawnP, vLocalToWorld, vehTop, vehicleTopAt } from "./05-player.js";
@@ -16,6 +16,8 @@ import { pl, playerHurt } from "./18-combat-core.js";
 import { makeChute, paintChute, pickScheme } from "./chute-model.js";
 import { CANOPY } from "./handed.js";
 import { setPack } from "./chute-pack.js";
+import { NEWMAP } from "./map-mode.js";
+import { coastPush } from "./world-edge.js";
 
 // state owned by this file
 export let myChute, chuteFold;
@@ -157,8 +159,9 @@ export function updateAir(dt) {
   // where the next step on foot (pushWorld) sweeps from: a landing slide can carry metres on the first frame
   player._wpx = player.pos.x; player._wpz = player.pos.z; player._wpy = player.pos.y; player._wpk = worldTick;
   if (a.jump) pushFromVehicles(player);
-  player.pos.x = THREE.MathUtils.clamp(player.pos.x, -WALL, WALL);
-  player.pos.z = THREE.MathUtils.clamp(player.pos.z, -WALL, WALL);
+  player.pos.x = THREE.MathUtils.clamp(player.pos.x, PLAY.x0, PLAY.x1);
+  player.pos.z = THREE.MathUtils.clamp(player.pos.z, PLAY.z0, PLAY.z1);
+  if (NEWMAP) { const h = coastPush(player.pos.x, player.pos.z, 0.4); if (h) { player.pos.x += h.nx * h.pen; player.pos.z += h.nz * h.pen; } }   // stage 27: the coast is the edge
   player.vel.set(a.vx, 0, a.vz);
   player.animSpeed = 0;
   // body pitch: 0 upright, ~1.35 flat on your belly, ~1.85 tracking (head low), ~2.85 head-down

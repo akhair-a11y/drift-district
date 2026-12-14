@@ -31,8 +31,14 @@ const keySeed = (k) => [...String(k)].reduce((a, c) => (a * 131 + c.charCodeAt(0
 export function worldCells() {
   for (const S of WORLD.sites) if (OWN.includes(S.id)) placeSite(S.id, S.x, S.z, 0);
   const cells = [];
-  const cell = (zone, cx, cz, key) => cells.push({ bi: -1, bj: -1, zone, x0: cx - 17, z0: cz - 17, cx, cz, key, seed: keySeed(key) });
-  for (const S of WORLD.sites) { const b = BLOCKS[S.id]; if (b) cell(b[1], S.x, S.z, b[0]); }
+  const cell = (zone, cx, cz, key, opt) => cells.push({ bi: -1, bj: -1, zone, x0: cx - 17, z0: cz - 17, cx, cz, key, seed: keySeed(key), opt });
+  const FACE_R = { s: 0, e: 1, n: 2, w: 3 };
+  for (const S of WORLD.sites) {
+    const b = BLOCKS[S.id];
+    if (!b) continue;
+    cell(b[1], S.x, S.z, b[0], { r: S.face ? FACE_R[S.face] : undefined, y: S.y || 0 });
+    placeSite("lm:" + b[0], S.x, S.z, 0);   // map labels and the GPS find the landmark at its new place
+  }
   for (const B of WORLD.blocks) if (B.kind === "tower") {
     const cx = (B.poly[0][0] + B.poly[2][0]) / 2, cz = (B.poly[0][1] + B.poly[2][1]) / 2;
     cell("downtown", cx, cz, "w" + B.i + "," + B.j);
@@ -107,7 +113,7 @@ function waterMeshes(plan) {
     const sh = new THREE.Shape(L.poly.map(([x, z]) => new THREE.Vector2(x, -z)));
     if (L.island) sh.holes.push(new THREE.Path(L.island.map(([x, z]) => new THREE.Vector2(x, -z))));
     const lake = new THREE.Mesh(new THREE.ShapeGeometry(sh).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x3d7f9f, roughness: 0.1, metalness: 0.3 }));
-    lake.position.y = -0.7;
+    lake.position.y = -0.28;   // a hand's depth over the bed (world-layout.js)
     lake.userData.groundLayer = "lake";
     scene.add(lake);
   }

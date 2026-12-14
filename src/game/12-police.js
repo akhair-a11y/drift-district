@@ -9,6 +9,8 @@ import { pdArm, pdHair, pdLeg, pdPelvis, pdTorso, peds, rejoinWalk, turnToward }
 import { hasLOS, law } from "./11-wanted.js";
 import { STATIONS } from "./13-police-heli-hq.js";
 import { liftWithRoof } from "./car-model.js";
+import { terrainAt } from "./terrain.js";
+import { NEWMAP } from "./map-mode.js";
 import { busted } from "./14-law-loop.js";
 import { copShoot } from "./19-melee-npc.js";
 import { COPTEAM, copBustRemote, remoteTarget } from "./cop-targets.js";
@@ -154,7 +156,7 @@ export function deployOfficers(v, ft) {
     d.target = 1;
     setTimeout(() => { d.target = 0; }, 1600);
     vLocalToWorld(v, d.side * (v.halfW + 0.9), d.hingeZ - 0.45, best.pos);
-    best.pos.y = 0;
+    best.pos.y = NEWMAP ? terrainAt(best.pos.x, best.pos.z) : 0;   // on the ground where it rises (new map hills)
     best.cop = true; best.state = "cop"; best.bustT = 0; best.tilt = 0; best.lift = 0;
     best.hp = 110; best.armed = true; best.ko = false; best.cool = rr2(1.2, 2.2); best.copT = 0; best.angry = false;
     best.tg = ft || null; best.tgHold = ft ? COPTEAM.hold : 0;   // P6: they get out after the same player as their car

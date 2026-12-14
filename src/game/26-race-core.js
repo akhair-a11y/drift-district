@@ -6,6 +6,8 @@ import { spawnP, vLocalToWorld } from "./05-player.js";
 import { rr2 } from "./07-traffic.js";
 import { buildRaceInterior } from "./interiors.js";
 import { groundDecal } from "./ground-order.js";
+import { site } from "./world-sites.js";
+
 
 // state owned by this file
 export let RHQ, RACE, race, raceHint, raceCam, raceInviteSeen, raceBest, raceLock;
@@ -93,8 +95,10 @@ export function init() {
      pickups (nitro, overdrive, repair, ammo), drive-by tyre shooting,
      live positions, results, a winner's lap of honour, then home.
      ===================================================================== */
-  RHQ = { x0: 9, x1: 35, z0: -126, z1: -104, H: 6.5 };
-  RACE = { ring: { x: 25, z: -115 }, ringR: 4.2, laps: 3, lobby: 20, sectors: 8, rivals: 3 };
+  // stage 27: Race HQ stands at its place in world-sites.js ((ox, oz) = 0 on the old map, where nothing moves)
+  const hq = site("racehq"), ox = hq.x - 23, oz = hq.z + 115;
+  RHQ = { x0: 9 + ox, x1: 35 + ox, z0: -126 + oz, z1: -104 + oz, H: 6.5 };
+  RACE = { ring: { x: 25 + ox, z: -115 + oz }, ringR: 4.2, laps: 3, lobby: 20, sectors: 8, rivals: 3 };
   race = null, raceHint = "", raceCam = null, raceInviteSeen = "", raceBest = 0, raceLock = null;
   raceClock = 0, raceReal = 0;
                // real time, minus any pause (a solo game stops while the menu is open)

@@ -8,6 +8,7 @@ import { repairVehicle } from "./10-damage-explosions.js";
 import { heliToPad } from "./16-onfoot-falls.js";
 import { GARAGE } from "./17-garage-style.js";
 import { groundDecal } from "./ground-order.js";
+import { site } from "./world-sites.js";
 
 // state owned by this file
 export let SKID, skGeo, skMat, skMesh, skHead, _e, _skP, keys;
@@ -85,8 +86,10 @@ export function init() {
   modeIdx = 0;
   blendStart = -10;
   startedFlag = false;
-  camState = { pos: new THREE.Vector3(0, 4, -132), look: new THREE.Vector3(0, 1, -120), fov: 64 };
+  // stage 27: the start is outside the garage, wherever world-sites.js puts it (where it always was on the old map)
+  const gc = site("garage"), ox = gc.x + 23, oz = gc.z + 115;
+  camState = { pos: new THREE.Vector3(ox, 4, -132 + oz), look: new THREE.Vector3(ox, 1, -120 + oz), fov: 64 };
   orbitAng = 0;
-  SPAWN = { x: -4.6, z: -120, h: 0 };
+  SPAWN = { x: -4.6 + ox, z: -120 + oz, h: 0 };
   resetCar();
 }

@@ -97,7 +97,7 @@ export function raceReturn(slot = 0) {
     const v = car;
     v.racing = false; v.rr = null;
     setRaceSkin(v, false); setFlats(v, 0);
-    v.pos.set(RHQ.x0 + 7 + 6.5 * (slot % 3), 0, -121 + (6 * Math.floor(slot / 3)) % 18);
+    v.pos.set(RHQ.x0 + 7 + 6.5 * (slot % 3), 0, RHQ.z0 + 5 + (6 * Math.floor(slot / 3)) % 18);   // RHQ.z0 + 5 = -121 on the old map
     v.heading = -Math.PI / 2; v.vel.set(0, 0, 0); v.vy = 0; v.steer = 0; v.airborne = false; v.lastGH = 0;
     v.group.position.copy(v.pos); v.group.rotation.set(0, v.heading, 0);
     set_camYaw(v.heading); set_carCamOff(0); set_blendStart(performance.now() / 1000);

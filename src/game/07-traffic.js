@@ -3,7 +3,7 @@ import * as THREE from "three";
 const _kd = { x: 0, z: 0 };
 import { BIKE_HIT_MASS, KNOCK_KILL, KNOCK_OFF, bikeSlide, ploughShares } from "./bike-fall.js";
 import { isGuest, scene } from "./00-scene.js";
-import { N, ROAD, WALL, _wc, circlePush, nearColliders, roadPos, unitBox } from "./01-city-layout.js";
+import { N, ROAD, PLAY, _wc, circlePush, nearColliders, roadPos, unitBox } from "./01-city-layout.js";
 import { lightState } from "./02-city-build.js";
 import { NET, arriveDir, endNode, lanePoint, leaveDir, startNode, waysOut } from "./road-net.js";
 import { lightsOn, wet } from "./03-time-weather.js";
@@ -19,6 +19,8 @@ import { crime, law } from "./11-wanted.js";
 import { RACE } from "./26-race-core.js";
 import { onTrackPos } from "./27-race-track.js";
 import { guestTraffic, netAnchors } from "./31-online-sync.js";
+import { NEWMAP } from "./map-mode.js";
+import { terrainAt } from "./terrain.js";
 
 // state owned by this file
 export let DIRV, DIRH, LANE, STOPD, inGrid, laneX, laneZ, TCOLS;
@@ -43,7 +45,7 @@ export function pickType() {
 // ---- driving the road network (road-net.js, stage 27.1): a car drives edge t.e in direction t.dir (+1 a->b),
 // t.s metres from its stop line at the start, then a junction curve (seg 1) into the next edge t.ne / t.ndir.
 // Grid roads drive exactly as before; curved roads follow their polyline; lights only at grid junctions.
-const trimAt = (n) => (n.gi >= 0 ? STOPD : ROAD / 2 + 2.2);   // stop line distance back from a junction centre
+const trimAt = (n) => (n.gi >= 0 ? STOPD : n.trim || ROAD / 2 + 2.2);   // n.trim: the new map (world-net.js)   // stop line distance back from a junction centre
 const _lp = { x: 0, z: 0, h: 0 };
 export function startRoad(t, e, dir) {
   const E = NET.edges[e], A = startNode(E, dir), B = endNode(E, dir);
@@ -93,11 +95,12 @@ export function evalT(t) {
   const u = Math.min(t.s / t.len, 1);
   if (t.seg === 0) {
     lanePoint(NET.edges[t.e], t.dir, t.s0 + Math.min(t.s, t.len), LANE, _lp);
-    t.pos.set(_lp.x, 0, _lp.z);
+    t.pos.set(_lp.x, NEWMAP ? terrainAt(_lp.x, _lp.z) : 0, _lp.z);   // stage 27: the new map's roads climb hills
     t.heading = _lp.h;
   } else {
     const a = (1 - u) * (1 - u), b = 2 * (1 - u) * u, c = u * u;
     t.pos.set(a * t.p0.x + b * t.p1.x + c * t.p2.x, 0, a * t.p0.z + b * t.p1.z + c * t.p2.z);
+    if (NEWMAP) t.pos.y = terrainAt(t.pos.x, t.pos.z);
     const dx = 2 * (1 - u) * (t.p1.x - t.p0.x) + 2 * u * (t.p2.x - t.p1.x);
     const dz = 2 * (1 - u) * (t.p1.z - t.p0.z) + 2 * u * (t.p2.z - t.p1.z);
     if (dx * dx + dz * dz > 1e-6) t.heading = Math.atan2(dx, dz);
@@ -291,8 +294,8 @@ export function updateTrafficFree(t, dt) {
     bikeSlide(t, dt);
     for (const c of nearColliders(t.pos.x, t.pos.z, 4))
       if (!(c.y0 > 2) && circlePush(t.pos, t.vel, c, 1.0, 0.2) > 0) t.ang *= -0.5;   // (roof slabs overhead: addRoofOf)
-    t.pos.x = THREE.MathUtils.clamp(t.pos.x, -WALL, WALL);
-    t.pos.z = THREE.MathUtils.clamp(t.pos.z, -WALL, WALL);
+    t.pos.x = THREE.MathUtils.clamp(t.pos.x, PLAY.x0, PLAY.x1);
+    t.pos.z = THREE.MathUtils.clamp(t.pos.z, PLAY.z0, PLAY.z1);
     t.speed = t.vel.length(); t.brake = true;
     if (t.speed > 3 && Math.abs(t.tilt) > 1 && Math.random() < 0.6)   // sparks off the scraping side
       spawnP(t.pos.x, 0.12, t.pos.z, rr2(-1, 1), rr2(0.4, 1.2), rr2(-1, 1), rr2(0.05, 0.09), 0.25, 0xffc061);
@@ -310,8 +313,8 @@ export function updateTrafficFree(t, dt) {
   t.pos.addScaledVector(t.vel, dt);
   for (const c of nearColliders(t.pos.x, t.pos.z, 4))
     if (!(c.y0 > 2) && circlePush(t.pos, t.vel, c, 1.25, 0.3) > 0) t.ang *= -0.6;
-  t.pos.x = THREE.MathUtils.clamp(t.pos.x, -WALL, WALL);
-  t.pos.z = THREE.MathUtils.clamp(t.pos.z, -WALL, WALL);
+  t.pos.x = THREE.MathUtils.clamp(t.pos.x, PLAY.x0, PLAY.x1);
+  t.pos.z = THREE.MathUtils.clamp(t.pos.z, PLAY.z0, PLAY.z1);
   t.speed = t.vel.length();
   t.brake = true;
   // shed sideways tire smoke while sliding
@@ -405,8 +408,10 @@ export function renderTraffic(dt) {
     const dirSign = t.turn > 0 ? 1 : -1;
     const lean = ty.bike && t.riderGone ? 1.4 : turning ? dirSign * (ty.bike ? -0.32 : 0.04) : 0;   // a riderless bike lies on its side
     t.tilt += (lean - t.tilt) * Math.min(1, 6 * dt);
-    _tp.set(t.pos.x, 0, t.pos.z);
-    _tq.setFromEuler(_te.set(t.brake && t.speed > 1 ? 0.025 : 0, t.heading, t.tilt, "YXZ"));
+    _tp.set(t.pos.x, NEWMAP ? t.pos.y : 0, t.pos.z);
+    // stage 27: on the new map's slopes the body follows the road's grade (nose up climbing)
+    const grade = NEWMAP ? Math.atan((terrainAt(t.pos.x + Math.sin(t.heading) * 2, t.pos.z + Math.cos(t.heading) * 2) - terrainAt(t.pos.x - Math.sin(t.heading) * 2, t.pos.z - Math.cos(t.heading) * 2)) / 4) : 0;
+    _tq.setFromEuler(_te.set((t.brake && t.speed > 1 ? 0.025 : 0) - grade, t.heading, t.tilt, "YXZ"));
     _tm.compose(_tp, _tq, ONE);
     const sk = shapeKey(ty);
     if (sk) {   // packed: each shape draws only the cars that use it (instance j), not all TRAFFIC slots

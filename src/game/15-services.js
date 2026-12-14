@@ -2,6 +2,8 @@
 import * as THREE from "three";
 import { N, _wc, roadPos } from "./01-city-layout.js";
 import { NET } from "./road-net.js";
+import { NEWMAP } from "./map-mode.js";
+import { terrainAt } from "./terrain.js";
 import { buildEmergency, car, disposeVehicle, vehicles } from "./04-vehicles.js";
 import { spawnP, vLocalToWorld } from "./05-player.js";
 import { focusPos, inView, rr2, traffic } from "./07-traffic.js";
@@ -71,7 +73,7 @@ export function crewPed(v, look) {
   if (!best) return null;
   const d = v.doors[0];
   vLocalToWorld(v, d.side * (v.halfW + 0.9), d.hingeZ - 0.45, best.pos);
-  best.pos.y = 0;
+  best.pos.y = NEWMAP ? terrainAt(best.pos.x, best.pos.z) : 0;
   best.state = "work"; best.worker = v; best.tilt = 0; best.lift = 0; best.workT = 0;
   d.target = 1;
   setTimeout(() => { d.target = 0; }, 1500);
@@ -147,6 +149,12 @@ export function finishJob(v, p) {
   v.ai.wp = null;
   if (v.ai.subject && !v.ai.subject.traffic && v.ai.role === "ems") v.ai.subject.emsBy = null;
   // head for a far corner of the map
+  if (NEWMAP) {   // new map: the far end of the island's road network
+    let far = NET.nodes[0], fd = -1;
+    for (let k = 0; k < 12; k++) { const n = NET.nodes[Math.floor(Math.random() * NET.nodes.length)]; const d = Math.hypot(n.x - v.pos.x, n.z - v.pos.z); if (d > fd) { fd = d; far = n; } }
+    v.ai.target.set(far.x, 0, far.z);
+    return;
+  }
   v.ai.target.set(roadPos[Math.random() < 0.5 ? 0 : N], 0, roadPos[Math.floor(Math.random() * (N + 1))]);
 }
 export function updateServices(dt) {

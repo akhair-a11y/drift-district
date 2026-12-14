@@ -3,12 +3,14 @@ import * as THREE from "three";
 import { doorSeat } from "./seat-fit.js";
 import * as HM from "./human-model.js";
 import { camera, gfxFlags, scene } from "./00-scene.js";
-import { WALL, nearColliders, sweepPush, worldTick } from "./01-city-layout.js";
+import { PLAY, nearColliders, sweepPush, worldTick } from "./01-city-layout.js";
 import { landHeightAt } from "./02-city-build.js";
 import { attachHeadlights, car, darkTrim, set_car, vehicles } from "./04-vehicles.js";
 import { traffic } from "./07-traffic.js";
 import { crime } from "./11-wanted.js";
 import { MOVING_TOPS } from "./moving-tops.js";
+import { NEWMAP } from "./map-mode.js";
+import { coastPush } from "./world-edge.js";
 
 // state owned by this file
 export let player, chars, appliedLook, session, cV, cV2, seatQ, _vb;
@@ -280,8 +282,9 @@ export function markStepStart() {
   player._wpx = player.pos.x; player._wpz = player.pos.z; player._wpy = player.pos.y; player._wpk = worldTick;
 }
 export function pushWorld(ch, r) {
-  ch.pos.x = THREE.MathUtils.clamp(ch.pos.x, -WALL, WALL);
-  ch.pos.z = THREE.MathUtils.clamp(ch.pos.z, -WALL, WALL);
+  ch.pos.x = THREE.MathUtils.clamp(ch.pos.x, PLAY.x0, PLAY.x1);
+  ch.pos.z = THREE.MathUtils.clamp(ch.pos.z, PLAY.z0, PLAY.z1);
+  if (NEWMAP) { const h = coastPush(ch.pos.x, ch.pos.z, 0.4); if (h) { ch.pos.x += h.nx * h.pen; ch.pos.z += h.nz * h.pen; } }   // stage 27: the coast is the edge
   // QA walls (Dec 14): walls are met along the way you moved since the last step (a sprint on a slow frame, a
   // knockdown slide, a dive), not just where you ended up; twice over so a corner of two walls can't push you into one
   // (only for a character: a body-point probe such as a tumble's head or a prone body's feet is pushed where it is)

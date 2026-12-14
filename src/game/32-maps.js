@@ -153,7 +153,7 @@ export function init() {
     g.fillStyle = "#ff4fd8";
     g.fillRect((HALF - site("respray").x - 5) * MS, (HALF - site("respray").z - 5) * MS, 10 * MS, 10 * MS);
     g.fillStyle = "#2ee6d0";
-    g.fillRect((HALF - (-18) - 5) * MS, (HALF - (-115) - 5) * MS, 10 * MS, 10 * MS);
+    g.fillRect((HALF - (site("garage").x + 5) - 5) * MS, (HALF - site("garage").z - 5) * MS, 10 * MS, 10 * MS);   // Ayan Autos
     g.font = "bold 13px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
     for (const pad of HELIPADS) {
       g.fillStyle = "#ffd38a"; g.beginPath(); g.arc((HALF - pad.x) * MS, (HALF - pad.z) * MS, 6, 0, Math.PI * 2); g.fill();

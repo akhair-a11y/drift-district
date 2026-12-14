@@ -65,6 +65,8 @@ export function buildWorldNet() {
     if (c) c.island = { x: Rg.x, z: Rg.z, r: Rg.R - 5 };   // the plan junction stays as the island's centre, with no roads
   }
   NET.world = WORLD;
+  // how far back from a junction traffic stops: past the widest road meeting it (07-traffic.js trimAt)
+  for (const n of NET.nodes) if (n.arms.length > 2) n.trim = Math.max(...n.arms.map((m) => NET.edges[m.e].w)) / 2 + 2.2;
   buildWorldGround();
 }
 
@@ -87,9 +89,28 @@ function buildWorldGround() {
   }
   const T = { id: "world", x0, z0, x1: x0 + (nx - 1) * CELL, z1: z0 + (nz - 1) * CELL, nx, nz, g: new Float32Array(nx * nz), top: 0, world: true, road: new Uint8Array(nx * nz) };   // road: 1 where a road levels the ground (the drawn ground keeps those points exact)
   const R = Math.ceil((14 + BLEND) / GB);
+  // site pads: each place on land stands on level ground (a kept place at its lowest corner, so nothing is buried;
+  // a new one at its centre's height), blended into the hills; roads are levelled after, so they win where they meet
+  const SEA = WORLD.plan.SEA_Y, PADB = 8;
+  const pads = [];
+  for (const S of WORLD.sites) {
+    const c = WORLD.ground(S.x, S.z);
+    if (c < SEA + 0.5) continue;   // the pier and the marina stand in the water
+    const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => WORLD.ground(S.x + (a * S.w) / 2, S.z + (b * S.d) / 2));
+    S.y = Math.max(0, S.keep ? Math.min(...corners) : c);
+    S.y = Math.round(S.y * 10) / 10;
+    pads.push(S);
+  }
   for (let iz = 0; iz < nz; iz++) for (let ix = 0; ix < nx; ix++) {
     const x = x0 + ix * CELL, z = z0 + iz * CELL;
     let h = WORLD.ground(x, z);
+    let pw = 0, py = 0;
+    for (const S of pads) {
+      const dx = Math.max(0, Math.abs(x - S.x) - S.w / 2 - 1), dz = Math.max(0, Math.abs(z - S.z) - S.d / 2 - 1), d = Math.hypot(dx, dz);
+      const w = d <= 0 ? 1 : d >= PADB ? 0 : 1 - sstep(d / PADB);
+      if (w > pw) { pw = w; py = S.y; }
+    }
+    if (pw > 0) h += (py - h) * pw;
     let bw = 0, bh = 0, bd = 1e9;   // strongest road pull, its height, and how far that road is (on a road: the nearest point of it)
     const bi = Math.floor(x / GB) + 2048, bj = Math.floor(z / GB) + 2048;
     for (let i = bi - R; i <= bi + R; i++) for (let j = bj - R; j <= bj + R; j++) {

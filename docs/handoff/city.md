@@ -57,6 +57,13 @@ About 860 x 820 m of land (old city 656 x 656, so a modest growth), about 9.9 km
   curbs. Old map stays identical (check:map fingerprint unchanged).
 - R2 New world behind a switch (`?map=new`, testing only): coast, sea, terrain, roads (markings, sidewalks, junctions,
   roundabouts, tunnel), Downtown blocks, sites, lots with buildings, trees. Real before/after map shots.
+  Status (Dec 14): R2.1 done on `redev` (4e0691a): `map-mode.js` (NEWMAP), `world-net.js` (NET + one ground grid,
+  roads and site pads levelled into it), `world-build.js` (ground mesh, sea, lake, road ribbons, lots, Downtown
+  blocks via the 02 block loop's `worldCells()`), city-kit `frameAt(x, z, angle)` (shapes turned in quadW/triW,
+  colliders as a grid of small boxes). R2.2: landmarks turned to their site's face and lifted onto its pad
+  (`fillBlock(..., opt)`), garage, spawn and Race HQ moved by site offsets (zero on the old map).
+  Test: `node scripts/map-shot.mjs` with `globalThis.DD_NEWMAP = true` set first; old map must stay pixel-identical.
+  Not done yet: Dry Creek tunnel shell (ground is cut open there for now), coast barrier, traffic/people on NET.
 - R3 Systems on the new world: traffic, police, people, GPS, minimap and full map, spawns, heliports, interiors,
   minigames, edge barrier along the coast; checks moved to the new coordinates; map edge scenery with the interiors lane.
 - R4 The switch: new map becomes the default (the big world move; only after the owner has seen the preview).

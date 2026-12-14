@@ -32,7 +32,7 @@ export function updatePickups(dt) {
   for (const pk of pickups) {
     if (pk.t > 0) { pk.t -= dt; if (pk.t <= 0) pk.g.visible = true; continue; }
     pk.g.rotation.y += dt * 2;
-    pk.g.position.y = 0.95 + Math.sin(simNow * 2.5 + pk.pos.x) * 0.12;
+    pk.g.position.y = (pk.y0 || 0) + 0.95 + Math.sin(simNow * 2.5 + pk.pos.x) * 0.12;   // y0: the ground under it (stage 27 new map)
     const from = session.mode === "foot" ? player.pos : session.mode === "drive" ? car.pos : null;
     if (!from || Math.hypot(from.x - pk.pos.x, from.z - pk.pos.z) > (session.mode === "foot" ? 1.3 : 2.4)) continue;
     let msg = null;
