@@ -25,8 +25,8 @@ const tri = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
 let t;
 
 // 1. the models themselves (budget: the whole car, four wheels included)
-const FILES = { gt: "ayan-gt", sedan: "sedan", suv: "suv", super: "super", van: "van" };
-const BUDGET = { gt: 13500, sedan: 13000, suv: 13000, super: 13000, van: 13000 };
+const FILES = { gt: "ayan-gt", sedan: "sedan", suv: "suv", super: "super", van: "van", truck: "truck", bus: "bus", ems: "ems", fire: "fire" };
+const BUDGET = { gt: 13500, sedan: 13000, suv: 13000, super: 13000, van: 13000, truck: 12000, bus: 12000, ems: 12000, fire: 12000 };
 for (const key in CM.MODELS) {
   const name = FILES[key];
   if (!name) { fail(`no file name listed for model ${key}`); continue; }
@@ -69,7 +69,8 @@ for (const key in CM.MODELS) {
 
 const CARS = [["Ayan GT", () => V.buildOwnCar()], ["Sedan", () => V.buildFromTraffic(T.TTYPES[0], 0x8a8f99)],
   ["Taxi", () => V.buildFromTraffic(T.TTYPES.find((x) => x.taxi), 0xf2c12e)], ["Police Cruiser", () => buildPolice()],
-  ...[["suv", "SUV"], ["super", "Supercar"], ["van", "Van"]].map(([n, label]) => [label, () => V.buildFromTraffic(T.TTYPES.find((x) => x.name === n), 0x5a7a6e)])];
+  ...[["suv", "SUV"], ["super", "Supercar"], ["van", "Van"], ["truck", "Box Truck"], ["bus", "City Bus"]].map(([n, label]) => [label, () => V.buildFromTraffic(T.TTYPES.find((x) => x.name === n), 0x5a7a6e)]),
+  ["Ambulance", () => V.buildEmergency("ems")], ["Fire Truck", () => V.buildEmergency("fire")]];
 for (const [label, make] of CARS) {
   // 2. switching
   const v = make();
@@ -81,7 +82,7 @@ for (const [label, make] of CARS) {
     const G = v.cm, on = mode === "new";
     if (shown(G.neu.meshes) !== (on ? G.neu.meshes.length : 0)) fail(`${label} ${mode}: new parts ${on ? "hidden" : "still showing"}`);
     if (shown(G.classic.meshes) !== (on ? 0 : G.classic.meshes.length)) fail(`${label} ${mode}: classic parts ${on ? "still showing" : "hidden"}`);
-    if (bodyShown().length !== 1) fail(`${label} ${mode}: ${bodyShown().length} bodies on show`);
+    if (bodyShown().length !== (on ? 1 : v.dents.length - 1)) fail(`${label} ${mode}: ${bodyShown().length} bodies on show`);   // (the classic big ones are several dentable boxes)
     if (v.lamps !== (on ? G.neu.lamps : G.classic.lamps) || !v.lamps.every((l) => l.visible)) fail(`${label} ${mode}: the wrong headlights are lit`);
     for (const l of on ? G.classic.lamps : G.neu.lamps) if (l.visible) fail(`${label} ${mode}: the other body's headlights show`);
     v.wheels.forEach((w, i) => {
@@ -155,6 +156,14 @@ for (const mode of ["classic", "new", "classic", "new"]) {
     for (const part in S.classic) {
       const want = mode === "new" ? S.neu[part] : S.classic[part];
       if (S[part] && S[part].geometry !== want) fail(`traffic ${key} ${mode}: the ${part} isn't the ${mode} one`);
+    }
+  }
+  for (const key of ["truck", "bus"]) {   // the big ones' instanced parts (HEAVY)
+    const H = T.HEAVY[key];
+    if (!H || !H.neu) { fail(`traffic ${key}: no Blender parts to swap in`); continue; }
+    for (const part in H.classic) {
+      const want = (mode === "new" ? H.neu[part] : H.classic[part]) || T.EMPTY_GEO;
+      if (H[part] && H[part].geometry !== want) fail(`traffic ${key} ${mode}: the ${part} isn't the ${mode} one`);
     }
   }
 }

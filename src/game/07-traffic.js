@@ -27,7 +27,8 @@ const WHITE_COL = new THREE.Color(0xffffff);
 const EMPTY_GEO = new THREE.BufferGeometry();
 EMPTY_GEO.setAttribute("position", new THREE.BufferAttribute(new Float32Array(0), 3)); EMPTY_GEO.setAttribute("normal", new THREE.BufferAttribute(new Float32Array(0), 3));
 export const SHAPE_N = {}, SHAPE_COL = [];   // per-frame instance count per shape; each traffic slot's paint
-const HEAVY = {}, HEAVY_N = {}, HEAVY_PARTS = ["paint", "cargo", "trim", "chrome", "light", "glow", "glass"], _hc = new THREE.Color();   // rounded truck and bus bodies + details (stage 12)
+const HEAVY = {}, HEAVY_N = {}, HEAVY_PARTS = ["paint", "cargo", "trim", "chrome", "light", "glow", "glass", "plate", "head", "tail"], _hc = new THREE.Color();   // rounded truck and bus bodies + details (stage 12)
+export { HEAVY, EMPTY_GEO };   // (scripts/check-model.mjs)
 export let SEE_THRU, tPaintMat, tTrimMat, TSHAPE, TPARTS, shapeKey, tRim, tWin;
 export let tRoof, tDrv, tDHd, tGlass, tHelm, focusPos, spawnAnchors, camFwd;
 export let rr2, _hit, _tm, _tl, _tq, _tq2, _te, _tp;
@@ -390,6 +391,7 @@ export function renderTraffic(dt) {
       for (const part of HEAVY_PARTS) if (hv[part]) hv[part].setMatrixAt(j, _tm);
       if (tBody.instanceColor) tBody.getColorAt(k, _hc); else _hc.setHex(0xffffff);
       hv.paint.setColorAt(j, _hc);
+      if (hv.on) hv.tail.setColorAt(j, t.brake ? TAIL_ON : TAIL_OFF);
     }
     if (sk || hv) tPart(tBody, k, 0, -9, 0, 0, 0, 0, 0, 0);
     else tPart(tBody, k, 0, b[3], 0, 0, 0, b[0], b[1], b[2]);
@@ -406,7 +408,7 @@ export function renderTraffic(dt) {
       else tPart(tUp, k, 0, u[3], u[4], 0, 0, u[0], u[1], u[2]);
       for (const m of [tWin, tRoof, tDrv, tDHd]) tPart(m, k, 0, -9, 0, 0, 0, 0, 0, 0);
     }
-    const NS = sk && TSHAPE[sk].on ? TSHAPE[sk] : null;   // wearing the Blender-made body
+    const NS = sk && TSHAPE[sk].on ? TSHAPE[sk] : hv && hv.on ? hv : null;   // wearing the Blender-made body
     if (ty.taxi) tPart(tSign, k, 0, u[3] + u[1] / 2 + 0.12 + (NS ? NS.signLift : 0), u[4], 0, 0, 0.6, 0.22, 0.3);
     else tPart(tSign, k, 0, -9, 0, 0, 0, 0, 0, 0);
     if (ty.box && !hv) tPart(tCab, k, 0, TRUCK_CAB[3], TRUCK_CAB[4], 0, 0, TRUCK_CAB[0], TRUCK_CAB[1], TRUCK_CAB[2]);
@@ -457,6 +459,7 @@ export function renderTraffic(dt) {
     const H = HEAVY[key], cnt = HEAVY_N[key];
     for (const part of HEAVY_PARTS) if (H[part]) { H[part].count = cnt; H[part].visible = cnt > 0; H[part].instanceMatrix.needsUpdate = true; }
     if (H.paint.instanceColor) H.paint.instanceColor.needsUpdate = true;
+    if (H.on && H.tail.instanceColor) H.tail.instanceColor.needsUpdate = true;
   }
   if (tTail.instanceColor) tTail.instanceColor.needsUpdate = true;
   tHead.material.color.setScalar(1 + 2.2 * lightsOn);   // headlights flare at night
@@ -475,6 +478,12 @@ export function syncTrafficModels(mode) {
     if (!S.neu) continue;
     S.on = on;
     for (const part in S.classic) if (S[part]) S[part].geometry = (on ? S.neu[part] : S.classic[part]) || EMPTY_GEO;
+  }
+  for (const key in HEAVY) {
+    const H = HEAVY[key];
+    if (!H.neu) continue;
+    H.on = on;
+    for (const part in H.classic) if (H[part]) H[part].geometry = (on ? H.neu[part] : H.classic[part]) || EMPTY_GEO;
   }
 }
 // where a traffic car's driver sits (head centre height hy); scripts/check-seat-fit.mjs checks it stays inside
@@ -580,6 +589,21 @@ export function init() {
       if (part === "paint") m.setColorAt(0, _wc.setHex(0xffffff));   // (before count = 0: the colour buffer is sized by count)
       m.frustumCulled = false; m.castShadow = part !== "glow" && part !== "glass"; if (part === "glass") m.renderOrder = 2; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.count = 0; m.visible = false;
       scene.add(m); H[part] = m;
+    }
+    if (MODEL_OF[key]) {   // the Blender-made truck and bus (car-model.js), swapped in like the shaped cars' parts
+      const N = trafficParts(MODEL_OF[key]);
+      const mk = (part, mat, coloured) => {
+        const m = new THREE.InstancedMesh(EMPTY_GEO, mat, TRAFFIC);
+        if (coloured) m.setColorAt(0, _wc.setHex(0xffffff));
+        m.frustumCulled = false; m.castShadow = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.count = 0; m.visible = false;
+        scene.add(m); H[part] = m;
+      };
+      for (const part of ["cargo", "trim", "chrome", "glow", "glass"]) if (!H[part]) mk(part, G.mats[part], false);
+      mk("plate", plateMat, false); mk("head", tHead.material, false); mk("tail", tTail.material, true);
+      for (const part of ["cargo", "trim", "chrome"]) H[part].castShadow = true;
+      H.glass.renderOrder = 2;
+      H.classic = {}; for (const part of HEAVY_PARTS) H.classic[part] = H[part] ? H[part].geometry : EMPTY_GEO;
+      H.neu = { paint: N.body, cargo: N.cargo, trim: N.trim, chrome: N.chrome, light: EMPTY_GEO, glow: N.glow, glass: N.glass, plate: N.plate, head: N.head, tail: N.tail, wheelX: N.wheelX, tyreW: N.tyreW };
     }
   }
   shapeKey = (ty) => (ty.taxi ? "sedan" : TSHAPE[ty.name] ? ty.name : null);

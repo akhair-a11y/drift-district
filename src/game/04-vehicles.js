@@ -440,8 +440,8 @@ export function buildFromTraffic(type, col) {
   addWheels(v, type.wx ?? b[0] / 2 - 0.06, type.wz ?? b[2] / 2 - 0.85, type.wr);
   if (type.name === "truck" || type.name === "bus") dressHeavy(v, type.name);
   if (MODEL_OF[type.name]) {   // the Blender-made body (car-model.js); the code-built one stays for Settings > Car model: CLASSIC
-    dressCar(v, MODEL_OF[type.name], { paint: v.paint, glass: shapeGlassMat, trim: darkTrim, chrome: chromeMat2, cabin: cabinMat, housing: chromeMat2,
-      lamp_head: headLampMat, lamp_tail: v.tailMat, lamp_glow: lampGlowMat, rim_face: v.hubMat, tyre: tyreMat, plate: plateMat, mode: carModelMode() });
+    dressCar(v, MODEL_OF[type.name], { paint: v.paint, glass: shapeGlassMat, trim: darkTrim, chrome: chromeMat2, cabin: cabinMat, housing: chromeMat2, cargo: boxMat,
+      lamp_head: headLampMat, lamp_tail: v.tailMat, lamp_glow: lampGlowMat, lamp_amber: lampGlowMat, rim_face: v.hubMat, tyre: tyreMat, plate: plateMat, mode: carModelMode() });
     if (sign) liftWithRoof(v, [sign], u[4]);
   }
   return v;
@@ -535,9 +535,9 @@ export function buildEmergency(role) {
     zf = 3.98; dy = 1.55; dh = 1.4;
   }
   for (const side of [1, -1]) addDoor(v, side, zf, 0.95, dh, dy, false);
-  // light bar
-  const lbY = amb ? 2.55 : 2.98, lbZ = amb ? 0.9 : 3.3;
-  vBox(v, 1.3, 0.1, 0.32, darkTrim, 0, lbY - 0.04, lbZ);
+  // light bar (kept in both car models: it flashes)
+  const lbY = amb ? 2.55 : 2.98, lbZ = amb ? 0.9 : 3.3, bar = [];
+  bar.push(vBox(v, 1.3, 0.1, 0.32, darkTrim, 0, lbY - 0.04, lbZ));
   v.lbR = new THREE.MeshBasicMaterial({ color: 0xff2030 });
   v.lbB = new THREE.MeshBasicMaterial({ color: amb ? 0xffffff : 0xff2030 });
   v.lbCols = [0xff2030, amb ? 0xffffff : 0xff6a20];
@@ -546,11 +546,16 @@ export function buildEmergency(role) {
     v.geoms.push(g);
     const m = new THREE.Mesh(g, mat);
     m.position.set(x, lbY + 0.06, lbZ);
-    v.body.add(m);
+    v.body.add(m); bar.push(m);
   }
+  for (const m of bar) m.userData.keep = true;
   addLamps(v, b[3] + 0.08, b[2] / 2 + 0.02, -b[2] / 2 - 0.02, amb ? 0.7 : 0.9);
   addWheels(v, b[0] / 2 - 0.06, amb ? 1.75 : 2.9, amb ? 0.42 : 0.52);
   dressHeavy(v, amb ? "ems" : "fire");
+  // the Blender-made body (car-model.js); the code-built one stays for Settings > Car model: CLASSIC
+  dressCar(v, amb ? "ems" : "fire", { paint: v.paint, glass: shapeGlassMat, trim: darkTrim, chrome: chromeMat2, cabin: cabinMat, housing: chromeMat2, cargo: boxMat, stripe: redMat,
+    lamp_head: headLampMat, lamp_tail: v.tailMat, lamp_glow: lampGlowMat, lamp_amber: lampGlowMat, rim_face: v.hubMat, tyre: tyreMat, plate: plateMat, mode: carModelMode() });
+  liftWithRoof(v, bar, lbZ);
   return v;
 }
 // garage mods → handling

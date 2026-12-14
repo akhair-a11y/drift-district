@@ -17,6 +17,10 @@ import SEDAN_GLB from "./models/sedan.glb.js";
 import SUV_GLB from "./models/suv.glb.js";
 import SUPER_GLB from "./models/super.glb.js";
 import VAN_GLB from "./models/van.glb.js";
+import TRUCK_GLB from "./models/truck.glb.js";
+import BUS_GLB from "./models/bus.glb.js";
+import EMS_GLB from "./models/ems.glb.js";
+import FIRE_GLB from "./models/fire.glb.js";
 
 // ---------------------------------------------------------------- a minimal .glb reader (meshes + material names)
 const COMP = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array };
@@ -145,9 +149,14 @@ export const MODELS = {
   suv: { glb: SUV_GLB, name: "SUV", wheels: "gt", wr: 0.42, tyreW: 0.9, wheelX: 0.84, plates: [0.67, 0.75] },
   super: { glb: SUPER_GLB, name: "Supercar", wheels: "gt", wr: 0.36, tyreW: 1, wheelX: 0.84, plates: [0.43, 0.52] },
   van: { glb: VAN_GLB, name: "Van", wheels: "gt", wr: 0.4, tyreW: 0.9, wheelX: 0.84, plates: [0.7, 0.65] },
+  // the big ones (tools/blender/heavy_kit.py): wheels stay where the classic ones are
+  truck: { glb: TRUCK_GLB, name: "Box Truck", wheels: "gt", wr: 0.44, tyreW: 1, wheelX: 0.99, plates: [0.62, 0.75] },
+  bus: { glb: BUS_GLB, name: "City Bus", wheels: "gt", wr: 0.5, tyreW: 1, wheelX: 1.19, plates: [0.62, 0.8] },
+  ems: { glb: EMS_GLB, name: "Ambulance", wheels: "gt", wr: 0.42, tyreW: 1, wheelX: 0.94, plates: [0.6, 0.7] },
+  fire: { glb: FIRE_GLB, name: "Fire Truck", wheels: "gt", wr: 0.52, tyreW: 1, wheelX: 1.165, plates: [0.62, 0.8] },
 };
 // which traffic types wear which model (per car: buildFromTraffic; instanced: 07-traffic.js)
-export const MODEL_OF = { sedan: "sedan", taxi: "sedan", suv: "suv", super: "super", van: "van" };
+export const MODEL_OF = { sedan: "sedan", taxi: "sedan", suv: "suv", super: "super", van: "van", truck: "truck", bus: "bus" };
 export const GT_WHEEL_X = MODELS.gt.wheelX;   // the GT's new body is the same width but its wheels tuck in under it (classic: 0.88)
 const CACHE = {};
 const _rc = new THREE.Raycaster(), _o = new THREE.Vector3(), _d = new THREE.Vector3(0, -1, 0);
@@ -172,12 +181,15 @@ export function carModel(key) {
   for (const [name, list] of raw) P[name] = partGeo(list);
   // the painted body is dented per car, so it's kept non-indexed with crease normals like the classic body (car-detail.js)
   const body = P.Body.geo.toNonIndexed();
+  body.computeBoundingBox();
   creaseNormals(body, 40);
   P.Body = { geo: body, mats: P.Body.mats };
   // rims use the game's rim material (vertex coloured, multiplied by the rim colour you pick in the garage)
   if (P.Rim) tint(P.Rim.geo, P.Rim.mats, { rim_face: [1, 1, 1], rim_lip: [1.15, 1.15, 1.15], rim_dark: [0.22, 0.22, 0.24], disc: [0.42, 0.42, 0.44] });
   // the tail light bar uses the lamp glow material (vertex coloured red); the lenses use the car's own tail material
   tint(P.Tail.geo, P.Tail.mats, { lamp_glow: [0.85, 0.05, 0.06], lamp_tail: [1, 1, 1] });
+  // the big ones' marker lamps (amber on the sides and cab, red at the back), on the same glow material
+  if (P.Glow) tint(P.Glow.geo, P.Glow.mats, { lamp_amber: [1, 0.55, 0.08], lamp_glow: [0.85, 0.05, 0.06] });
   // headlamps: positioned at their own centre (a crash breaks the one on the side that was hit)
   for (const k of ["LampL", "LampR"]) {
     const c = P[k].geo.boundingBox.getCenter(new THREE.Vector3());
@@ -185,9 +197,9 @@ export function carModel(key) {
   }
   // number plates on the new nose and tail: found by casting onto the body, 15 mm proud of it
   const bm = new THREE.Mesh(body, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), rc = new THREE.Raycaster();
-  const plate = [];
+  const plate = [], far = Math.max(-body.boundingBox.min.z, body.boundingBox.max.z) + 1;
   for (const [y, dir] of [[D.plates[0], -1], [D.plates[1], 1]]) {
-    rc.set(new THREE.Vector3(0, y, -dir * 4), new THREE.Vector3(0, 0, dir));
+    rc.set(new THREE.Vector3(0, y, -dir * far), new THREE.Vector3(0, 0, dir));
     const h = rc.intersectObject(bm)[0];
     const z = h ? h.point.z - dir * 0.015 : -dir * 2.12;
     const g = new THREE.PlaneGeometry(0.52, 0.12);
@@ -238,6 +250,7 @@ export function dressCar(v, key, M) {
   const cab = mk(P.Cabin); cab.renderOrder = 2;
   const parts = [body, cab, mk(P.Trim), mk(P.Chrome, v.body, false), mk(P.Tail, v.body, false), mk(P.Plates, v.body, false)];
   const dash = mk(P.Dash, v.body, false); dash.userData.noFit = true; parts.push(dash);
+  if (P.Glow) parts.push(mk(P.Glow, v.body, false));
   for (const k of ["LampL", "LampR"]) {
     const l = mk(P[k], v.body, false); l.position.copy(P[k].at);
     neu.lamps.push(l); parts.push(l);
@@ -272,7 +285,7 @@ export function liftWithRoof(v, meshes, z) {
   if (!C) return;
   const P = carModel(C.key);
   if (P.lift[z] == null) {
-    const dy = topAt([P.Cabin.geo], 0, z) - topAt(C.classic.meshes, 0, z);
+    const dy = topAt([P.Body.geo, P.Cabin.geo], 0, z) - topAt(C.classic.meshes, 0, z);
     P.lift[z] = Number.isFinite(dy) ? dy : 0;
   }
   for (const m of meshes) {
@@ -317,24 +330,26 @@ export const setGTMode = setCarMode;
 // one geometry per instanced part, split by material (r128 tints every material of an instanced mesh with the
 // instance colour, so paint has to be its own mesh), plus where the lamps are
 function pick(list, names) {
-  let n = 0;
+  let n = 0, coloured = false;
   const src = [];
   for (const { geo, mats, at } of list) {
-    const g = geo.index ? geo.toNonIndexed() : geo, p = g.attributes.position.array, q = g.attributes.normal.array;
+    const g = geo.index ? geo.toNonIndexed() : geo, p = g.attributes.position.array, q = g.attributes.normal.array, cl = g.attributes.color ? g.attributes.color.array : null;
     for (const gr of (geo.groups.length ? geo.groups : [{ start: 0, count: p.length / 3, materialIndex: 0 }])) {
       if (!names.includes(mats[gr.materialIndex])) continue;
-      src.push({ p, q, s: gr.start, c: gr.count, at }); n += gr.count;
+      src.push({ p, q, cl, s: gr.start, c: gr.count, at }); n += gr.count; if (cl) coloured = true;
     }
   }
-  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3);
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = coloured ? new Float32Array(n * 3).fill(1) : null;
   let o = 0;
-  for (const { p, q, s, c, at } of src) {
+  for (const { p, q, cl, s, c, at } of src) {
     pos.set(p.subarray(s * 3, (s + c) * 3), o * 3); nor.set(q.subarray(s * 3, (s + c) * 3), o * 3);
+    if (cl && col) col.set(cl.subarray(s * 3, (s + c) * 3), o * 3);   // (vertex-coloured glow: the red tail bar, amber markers)
     if (at) for (let i = o; i < o + c; i++) { pos[i * 3] += at.x; pos[i * 3 + 1] += at.y; pos[i * 3 + 2] += at.z; }
     o += c;
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
+  if (col) g.setAttribute("color", new THREE.BufferAttribute(col, 3));
   g.computeBoundingSphere();
   return g;
 }
@@ -346,11 +361,12 @@ export function trafficParts(key) {
   const lamps = ["LampL", "LampR"].map((k) => ({ ...P[k], at: P[k].at }));
   return (P.traffic = {
     body: pick(all, ["paint"]),
-    glass: pick([P.Cabin], ["glass"]),
+    glass: pick([P.Cabin, ...doors], ["glass"]),
     trim: pick([...all, P.Trim, P.Dash], ["trim", "cabin", "housing"]),
+    cargo: pick(all, ["cargo"]),
     chrome: pick([P.Chrome], ["chrome"]),
     plate: P.Plates.geo,
-    glow: pick([P.Tail], ["lamp_glow"]),
+    glow: pick(P.Glow ? [P.Tail, P.Glow] : [P.Tail], ["lamp_glow", "lamp_amber"]),
     head: pick(lamps, ["lamp_head"]),
     tail: pick([P.Tail], ["lamp_tail"]),
     wheelX: P.def.wheelX, tyreW: P.def.tyreW || 1,
