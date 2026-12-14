@@ -1,7 +1,8 @@
 // ULTRA pipeline (bloom, god rays, SSAO...), shadows, character preview camera, renderFrame
 import * as THREE from "three";
 import { ui } from "./ctx.js";
-import { SUN_DIR, camera, gfxFlags, renderer, scene, skyMat, sun } from "./00-scene.js";
+import { SUN_DIR, camera, gfxFlags, hemi, renderer, scene, skyMat, sun } from "./00-scene.js";
+import { lookStudio } from "./look-studio.js";
 import { asphalt, nearColliders } from "./01-city-layout.js";
 import { pMesh } from "./02-city-build.js";
 import { lightsOn, nightF, set_lastBakeTod, smooth, wet } from "./03-time-weather.js";
@@ -116,10 +117,30 @@ export function setUltra(on) {
   gfx.lastT = 0; gfx.slowT = gfx.fastT = 0;
   if (gfx.ultra) sizeTargets();
 }
+// turning the preview by hand: drag with the mouse anywhere outside the panel; the slow turn stops while you hold it
+// and picks up again a couple of seconds after you let go (from where you left it)
+const PREVIEW = { auto: 0, yaw: 0, held: false, lastT: -1e9 };
+export function previewGrab(e, onClick) {
+  if (!previewOn || e.button !== 0) { if (onClick) onClick(); return; }
+  e.preventDefault && e.preventDefault();
+  let x = e.clientX, moved = 0;
+  PREVIEW.held = true;
+  const move = (ev) => { const dx = ev.clientX - x; x = ev.clientX; moved += Math.abs(dx); previewTurn(dx); };
+  const up = () => {
+    window.removeEventListener("mousemove", move); window.removeEventListener("mouseup", up);
+    PREVIEW.held = false; PREVIEW.lastT = performance.now();
+    if (moved < 4 && onClick) onClick();   // a plain click keeps doing what it did (the menu's backdrop closes the menu)
+  };
+  window.addEventListener("mousemove", move); window.addEventListener("mouseup", up);
+}
+export function previewTurn(dx) { PREVIEW.yaw -= dx * 0.009; PREVIEW.lastT = performance.now(); }   // drag right: you turn to the right
+export const previewState = PREVIEW;
 export function previewCam(dt) {
-  if (!previewOn) { previewOn = true; previewT = 0; }
+  if (!previewOn) { previewOn = true; previewT = 0; PREVIEW.auto = 0; PREVIEW.yaw = 0; PREVIEW.held = false; PREVIEW.lastT = -1e9; }
   previewT += dt;
-  const a = player.heading + previewT * 0.5;           // one slow turn all the way round (face, sides, back)
+  const idle = !PREVIEW.held && performance.now() - PREVIEW.lastT > 2500;
+  if (idle) PREVIEW.auto += dt * 0.5 * Math.min(1, (performance.now() - PREVIEW.lastT - 2500) / 1000);   // eases back in
+  const a = player.heading + PREVIEW.auto + PREVIEW.yaw;   // one slow turn all the way round (face, sides, back), or your own
   const sx = Math.sin(a), sz = Math.cos(a);
   const dist = 3.6, rx = -sz, rz = sx;
   _camF.set(player.pos.x + sx * dist, player.pos.y + 1.45, player.pos.z + sz * dist);
@@ -150,6 +171,7 @@ export function renderFrame(dt) {
   if (!S.mouseCam && mouseLocked) { set_unlockQuiet(true); document.exitPointerLock(); }
   { const LL = effLook(ui.lookRef.current); if (LL !== appliedLook) { set_appliedLook(LL); applyLook(player.rig, appliedLook); } }   // stage 24: an activity's outfit on top
   if ((ui.menuTabRef.current === "character" || styleOpen) && session.mode === "foot") previewCam(dt); else previewOn = false;
+  lookStudio(player.rig, previewOn, { hemi, sun, exposure: renderer.toneMappingExposure });   // fitting-room light while you change your look
   const wantUltra = S.quality === "ultra" && gfx.supported;
   if (wantUltra !== gfx.ultra) setUltra(wantUltra);
   applyShadows(S.shadows);

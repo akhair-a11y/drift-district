@@ -5,6 +5,7 @@ import { mSeg, MRow, MToggle, MSeg } from "./menuParts.jsx";
 import { OnlinePanel } from "./OnlinePanel.jsx";
 import { CharacterPanel } from "./CharacterPanel.jsx";
 import { AudioPanel } from "./AudioPanel.jsx";
+import { previewGrab } from "../game/21-graphics.js";
 
 export function SettingsMenu({ cfg, setCfg, tab, setTab, api, info, setInfo, onClose, glass, kbd, net, name, setName, look, setLook }) {
   const set = (k, v) => setCfg((c) => ({ ...c, [k]: v }));
@@ -18,12 +19,12 @@ export function SettingsMenu({ cfg, setCfg, tab, setTab, api, info, setInfo, onC
     color: "#fff", background: accent || "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.18)" });
 
   return (
-    <div onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+    <div onMouseDown={(e) => e.target === e.currentTarget && (tab === "character" ? previewGrab(e, onClose) : onClose())}
       style={{ position: "absolute", inset: 0,
         background: tab === "character" ? "linear-gradient(90deg, rgba(8,6,20,0.55) 0%, rgba(8,6,20,0.15) 55%, rgba(8,6,20,0) 100%)" : "rgba(8,6,20,0.45)",
         backdropFilter: tab === "character" ? "none" : "blur(3px)", WebkitBackdropFilter: tab === "character" ? "none" : "blur(3px)",
         display: "flex", alignItems: "center", justifyContent: tab === "character" ? "flex-start" : "center", paddingLeft: tab === "character" ? "3vw" : 0,
-        animation: "fadeIn 0.25s ease", zIndex: 20 }}>
+        animation: "fadeIn 0.25s ease", zIndex: 20, cursor: tab === "character" ? "grab" : "default" }}>
       <div style={{ ...glass, pointerEvents: "auto", background: "rgba(18,16,38,0.78)", width: tab === "character" ? "min(600px, 94vw)" : "min(760px, 94vw)", height: "min(560px, 88vh)",
         display: "flex", overflow: "hidden", boxShadow: "0 24px 70px rgba(0,0,0,0.55), 0 0 40px rgba(122,92,255,0.15)" }}>
         {/* tab rail */}

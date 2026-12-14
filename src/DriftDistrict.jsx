@@ -28,7 +28,7 @@ import { init as init17 } from "./game/17-garage-style.js";
 import { init as init18 } from "./game/18-combat-core.js";
 import { init as init19 } from "./game/19-melee-npc.js";
 import { init as init20 } from "./game/20-weapons.js";
-import { init as init21 } from "./game/21-graphics.js";
+import { init as init21, previewGrab } from "./game/21-graphics.js";
 import { init as init22 } from "./game/22-game-api.js";
 import { init as init23 } from "./game/23-online.js";
 import { init as init24 } from "./game/24-parked.js";
@@ -408,12 +408,13 @@ export default function DriftDistrict() {
 
       {/* AYAN AUTOS menu */}
       {styleUI && (
-        <div style={{ position: "absolute", inset: 0, zIndex: 20, display: "flex", alignItems: "center", paddingLeft: "3vw",
+        <div onMouseDown={(e) => e.target === e.currentTarget && previewGrab(e)}
+          style={{ position: "absolute", inset: 0, zIndex: 20, display: "flex", alignItems: "center", paddingLeft: "3vw", cursor: "grab",
           background: "linear-gradient(90deg, rgba(8,6,20,0.55) 0%, rgba(8,6,20,0.12) 55%, rgba(8,6,20,0) 100%)", animation: "fadeIn 0.25s ease" }}>
           <div style={{ ...glassStyle, pointerEvents: "auto", background: "rgba(18,16,38,0.82)", width: "min(520px, 94vw)", height: "min(580px, 90vh)",
             display: "flex", flexDirection: "column", padding: "18px 22px", boxShadow: "0 24px 70px rgba(0,0,0,0.55)" }}>
             <div style={{ fontStyle: "italic", fontWeight: 900, fontSize: 20, letterSpacing: 2, background: "linear-gradient(90deg,#ffb3f0,#c79bff)", WebkitBackgroundClip: "text", color: "transparent" }}>SWEENEY JEANS</div>
-            <div style={{ fontSize: 10.5, letterSpacing: 1.5, opacity: 0.5, marginBottom: 4 }}>NO FIGHTING INSIDE · ESC OR E TO LEAVE</div>
+            <div style={{ fontSize: 10.5, letterSpacing: 1.5, opacity: 0.5, marginBottom: 4 }}>NO FIGHTING INSIDE · DRAG BESIDE THE PANEL TO TURN · ESC OR E TO LEAVE</div>
             <div style={{ flex: 1, overflowY: "auto", paddingRight: 4 }}>
               <CharacterPanel look={look} setLook={setLook} head={{ fontSize: 10, letterSpacing: 2.5, opacity: 0.55, fontWeight: 700, marginTop: 16, marginBottom: 2 }}
                 btn={(accent) => ({ padding: "10px 16px", borderRadius: 10, fontWeight: 800, fontSize: 12, letterSpacing: 1.2, cursor: "pointer", color: "#fff", background: accent || "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.18)" })} />

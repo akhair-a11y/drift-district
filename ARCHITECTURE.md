@@ -135,6 +135,7 @@ its `import` lines list exactly what it uses from other files, and its `export l
 | `net-rockets.js` | — | rockets online: my rockets in the air go out with player state (`m.rq`: id, position, velocity); a friend's are drawn here with trail and launch sound, moved along between updates and eased onto each one, hit nothing here, and vanish when the id stops (the blast arrives as `m.bm`) | NETROCKET, rocketsOut, peerRockets, updateNetRockets |
 | `player-model.js` | — | Blender-made people: reads the compact packed `models/players.glb.js` (body, head, face, hands, clothes, shoes; 45 parts) and hands each part to `human-model.js` by its cache key; the face target points and head scale come with it (`playerModelMeta`). Source: `tools/blender/players.py` | readPlayersGLB, blenderPart, blenderKeys, playerModelMeta, playerModelStats |
 | `car-model.js` | — | Blender-made car models: the Ayan GT, the sedan body (sedans, taxis, police), the SUV, supercar and van bodies, and the box truck, city bus, ambulance and fire truck (`tools/blender/heavy_kit.py`). `lodParts` gives the far-away versions (about 900 triangles, `tools/blender/lod.py`) used for parked cars. Reads each packed .glb (`models/<name>.glb.js`, base64 so it's there at start-up) with its own small reader, dresses a car built by `buildOwnCar` / `buildFromTraffic` with it (body that dents, glasshouse, trim, lamps, plates, door skins on the same hinges, rims and tyres) and keeps the classic code-built parts hidden on the car, so Settings > Graphics > Car model switches NEW / CLASSIC live (`syncCarModels` in `04-vehicles.js`, `syncTrafficModels` in `07-traffic.js`, both called from `35-step.js`). `trafficParts` gives instanced traffic its parts split by material; `liftWithRoof` keeps roof gear on the roof on show. Each mode has its own seat-fit key. Source: `tools/blender/` | readGLB, MODELS, MODEL_OF, carModel, gtModel, dressCar, dressGT, setCarMode, setGTMode, liftWithRoof, trafficParts, topAt, GT_WHEEL_X |
+| `look-studio.js` | — | fitting-room light for the customizer preview: while the character tab or a style shop is open, your own character's materials get a soft fill (emissive) and a colour rescale worked out from the scene's hemi and sun/moon light and the ACES tone curve, so each part shows on screen at its swatch colour at any time of day or indoors; sky reflections off. Everything goes back when the preview closes. Online players are untouched | lookStudio, studioLightLevel, toneMap, untoneMap |
 | `seat-fit.js` | — | fits every seat so whoever sits there stays fully inside the vehicle (recline, lower, slide, leg angle), cached per design | FIT, seatFit, doorSeat, seatPokesOut, pointsOutside |
 
 Files `35a`–`35e` have no `init()`: they are the parts of the per-frame `step()` in `35-step.js`.
@@ -150,6 +151,16 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 - `scripts/headless.mjs` boots the real game modules in Node (stub DOM + WebGL), for checks like these.
 
 ## Changelog
+
+### Dec 14, 2026 (customizer colours and drag to turn)
+- Last good `main` before this: `fad6db4`.
+- The customizer showed colours darker than their swatches at night and inside shops: the colours were right, but the
+  only light on you there was the dim blue night sky, the moon and the sky reflection. New `look-studio.js`: while the
+  preview is open your character gets a fitting-room light so skin, hair, eyes, clothes, shoes and hats read like
+  their swatches (worst gap 0.055 over 192 views at night, dusk and noon). Restored on close; nothing changes in play.
+- Drag the character to turn it (beside the panel, in Settings > Character and in the style shops). The slow
+  auto-turn stays, waits 2.5 s after a drag and eases back in. A click without a drag still closes as before.
+  `21-graphics.js` `previewGrab`/`previewTurn`. Gate: check:swatch. Notes: docs/handoff/look-studio.md.
 
 ### Dec 14, 2026 (ramp edge launch fix)
 - Last good `main` before this: `79b6a5a`.

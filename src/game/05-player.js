@@ -194,6 +194,8 @@ export function applyLook(rig, L, keepLabel = false) {
   m.jacket.color.setHex(L.jacket ?? 0x1d1d22);
   m.lip.color.copy(_lipC.setHex(L.skin)).lerp(_lipT, f ? 0.55 : 0.4);
   m.eye.color.setHex(L.eyes ?? 0x3b2a1a); m.stub.color.setHex(L.hair); m.hat.color.setHex(L.hatCol ?? 0x1d1d22);
+  // the colours as chosen (the look studio lights you from these while you shop; see look-studio.js)
+  for (const k of ["skin", "hair", "hairV", "top", "bot", "shoe", "jacket", "lip", "eye", "stub", "hat"]) if (m[k]) m[k].userData.base = m[k].color.clone();
   // body build
   P.torso.geometry = HM.torsoGeo(f); P.pelvis.geometry = HM.pelvisGeo(f); P.head.geometry = HM.headGeo(f); P.ears.geometry = HM.earGeo(f);
   const fg = HM.faceGeo(f);
@@ -228,7 +230,7 @@ export function applyLook(rig, L, keepLabel = false) {
     Lp.knee.geometry = HM.kneeGeo(shorts ? "skin" : bt); Lp.knee.material = shorts ? m.skin : m.bot;
     Lp.shoe.geometry = HM.shoeShin(boots ? "boot" : "sneaker");
   }
-  m.sole.color.setHex(boots ? 0x26231f : 0xeeeeea);
+  m.sole.color.setHex(boots ? 0x26231f : 0xeeeeea); m.sole.userData.base = m.sole.color.clone();
   // hair: under a cap, beanie or beret, big styles give way to a cropped cut
   let st = HM.HAIR_STYLES.includes(L.style) ? L.style : "short";
   const hat = HM.HATS.includes(L.hat) ? L.hat : "none";
