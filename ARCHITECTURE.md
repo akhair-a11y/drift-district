@@ -131,6 +131,10 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+### Dec 14, 2026 (P8 open rooms list in Online)
+- Last good `main` before this: `9f0ad73`.
+- **Open rooms**: the Online menu lists public rooms (host, players/8, JOIN / FULL) from `GET /lobby`; new rooms are public by default and the host can switch to private (code only). New `Lobby` Durable Object (`worker/index.js`, migration `v2` in `wrangler.toml`); rooms report on join, leave, switch and a 5-minute alarm; entries unheard for 11 min drop. Touches the shared online files lightly: `23-online.js` (`netJoin` pub param, `net.pub`, `netSetPub`), `22-game-api.js`. Gate `check:lobby`. Details: `docs/handoff/stage-18.md`.
+
 ### Dec 14, 2026 (chain explosions for every car, rockets online)
 - **Chain explosions cover every regular vehicle**: parked cars and bikes, traffic, police cars and helicopters, your own parked car, and friends' parked cars and police online (sent as a car hit, so they blow in their game). A car someone is sitting in (yours or a friend's) is left out of the chain and takes the normal blast damage instead, so nobody dies instantly from a chain; it can still catch fire and blow 15 s later. Race cars mid-race and cars stored in a garage stay out too. Same caps. `check:chain` adds a bike, a friend's parked car, and checks that a driven car isn't chained.
 - **Rockets online** (new `net-rockets.js`): friends now see each other's rockets from the launcher and from helicopter and vehicle missiles fly (with smoke trail, glow and launch sound), and the blasts (`m.bm`, from P3) where they land. Hits stay decided by the shooter's game. Touched `10-damage-explosions.js` (one line) and `23-online.js` (send `m.rq`, receive). Gate `check:netrocket`.

@@ -64,7 +64,7 @@ npm run build
 | P1 melee | GTA-style melee overhaul (exaggerated swings, knockback, launches, springy reactions, online) | live: see `docs/handoff/p1-melee.md` |
 | FPS / ping | FPS and ping counter on the HUD (his ask, Dec 14) | live: see `docs/handoff/perf-hud.md` |
 | Heli swing | Helicopter sharp turn: Shift + A / D swings the tail round (his ask, Dec 14) | live: see `docs/handoff/heli-swing.md` |
-| 18 | Audio and interface (sound gaps, radio, HUD, GPS) | done: 18.1 sound gaps, 18.2 radio, the sound mix fixes (engine bass, 30% vehicle volume, soft footsteps), 18.3 HUD redesign, 18.4 GPS and the bigger minimap all live: see `docs/handoff/stage-18.md` |
+| 18 | Audio and interface (sound gaps, radio, HUD, GPS) | done: 18.1 sound gaps, 18.2 radio, the sound mix fixes (engine bass, 30% vehicle volume, soft footsteps), 18.3 HUD redesign, 18.4 GPS and the bigger minimap all live, plus P8 open rooms list in Online (`check:lobby`): see `docs/handoff/stage-18.md` |
 
 Details of what each live stage did are in the `ARCHITECTURE.md` changelog.
 

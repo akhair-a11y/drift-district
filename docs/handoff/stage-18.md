@@ -142,3 +142,27 @@ and is at least 184 px wide). The minimap drawing (`35e-step-hud.js`, the N in `
 `canvas.width`, so it needed no change; the Minimap on/off setting still hides all three.
 Test: `check:hud` checks the size (+12 to 22% of 184), that the buffer matches the box, that the column stays below 60%
 of the window on 540 to 1440 px tall screens, the N on the new rim, and the server render with the new canvas size.
+
+## Open rooms list (his ask, Dec 14; roadmap priority edit P8)
+"when a player creates a room, any other player in the game if they go to online, they can see an available room ...
+and just click that to join ... by default anyone can join but host also has the option to make it private".
+- Online menu (`ui/OnlinePanel.jsx`): OPEN ROOMS lists public rooms ("Ben's room", 3/8, JOIN, or FULL), full ones last.
+  Next to CREATE A ROOM a PUBLIC / PRIVATE · CODE ONLY toggle (public by default). In a room the host gets a switch
+  (PUBLIC · LISTED / PRIVATE · CODE ONLY); guests see a label. Codes and invite links work for both kinds.
+- The menu asks `GET /lobby` only while it is open and you're not in a room, every 5 s (`LOBBY_POLL_MS`); gameplay
+  never touches it.
+- Server (`worker/index.js`): a `Lobby` Durable Object ("lobby") keeps `r:<code>` entries. A `Room` reports to it when a
+  player joins or leaves, when the host switches, and on a 5-minute alarm while anyone is in it; the lobby drops entries
+  not heard from in 11 min. A room is public only if its creator asked (`/ws/CODE?pub=1`, read only when the room is
+  empty); a room that empties and is re-entered later (old invite link) starts private. `{t:"pub",on}` from the host
+  only; the server tells everyone. Privacy and code are in the room's storage so they survive hibernation.
+  `wrangler.toml` migration `v2` adds the Lobby class.
+- Game (`23-online.js`): `netJoin(room, name, pub)` sends pub only when creating; `net.pub` follows hello / pub
+  messages; `netSetPub(on)` (also on `gameApi`) sends only for the host.
+- Free-plan cost: one lobby request per join, leave, switch and 5-minute heartbeat per room, plus one per open menu
+  every 5 s. Game messages never reach the lobby.
+Test: `npm run check:lobby` (`scripts/check-lobby.mjs`) runs the real worker on a small fake of the Workers runtime with
+several players: public listed with host and count, a second player joins from the list, private hidden but joins by
+code, only the host switches (also after the room object sleeps), full rooms, host hand-over, last leave removes it,
+re-entered empty room is private, heartbeat and 11-minute sweep, request budget, cleaned names; then the game side
+(join addresses, flags, host-only switch) and a server render of the Online menu.
