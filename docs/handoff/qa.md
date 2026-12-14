@@ -16,7 +16,7 @@ here directly.
 | `fall-fuzz.mjs [seed] [n]` | heli bails from 15-450 m with random skydive controls, car/bike jump-outs at 8-80 m/s; follows the body until standing | `node scripts/qa/fall-fuzz.mjs 1 40` |
 | `race-fuzz.mjs [seed] [n]` | random designs on the raceway: quit, reset spam, stars, blasts, F mid-race; race leftovers, back in the city, rivals gone | `node scripts/qa/race-fuzz.mjs 1 10` |
 | `wrestle-fuzz.mjs [seed] [n]` | challenge random wrestlers, mash every key, walk away, stars, blasts; matches end, look/gun/controls back | `node scripts/qa/wrestle-fuzz.mjs 1 10` |
-| `wall-hunt.mjs [seed] [n] [what] [fps]` | cars, bikes, police cars, helis, running, knockdowns, skydives into thin rails, posts, walls and corners at 60/30/20 fps: pass-through, centre inside, body sinking in (on the walls branch; gate `check:walls`) | `node scripts/qa/wall-hunt.mjs 2 50`; `TRACE=foot/30/0` for one trial |
+| `wall-hunt.mjs [seed] [n] [what] [fps]` | cars, bikes, police cars, helis, running, knockdowns, skydives into thin rails, posts, walls and corners at 60/30/20 fps: pass-through, centre inside, body sinking in (gate `check:walls`) | `node scripts/qa/wall-hunt.mjs 2 50`; `TRACE=foot/30/0` for one trial |
 | `battery.sh [out] [seed]` | runs all of the above 3 at a time, then the online soak, and prints a summary | `bash scripts/qa/battery.sh /tmp/qa/b1 1` (~6 min) |
 | `gps-fuzz.mjs` | 4000 random routes (also off-map and inside blocks): exceptions, NaN, off-road points, diagonal legs, long routes, time | `node scripts/qa/gps-fuzz.mjs` |
 
@@ -40,5 +40,11 @@ if the start-up warm-up (`39-warmup.js`) hasn't run, which the browser does on t
 - Dec 14, `check:wrestle` "phantom vs phantom: no result" flake traced to the AI (about 1 match in 6, not load):
   full-meter Phantom waited forever (B2). Fixed on main by 885c4fa; QA added the seeded gate `check:wrestleai`.
 - Dec 14, P8 walls: wall hunter found pass-throughs at speed / slow frames, creep through walls and corners on
-  foot, car corners and bus sides sinking into walls, skydive landings pushed into buildings. Fixed on branch
-  qa-walls (`docs/handoff/walls.md`), gate `check:walls`.
+  foot, car corners and bus sides sinking into walls, skydive landings pushed into buildings. Fixed on main in 3ff73ad
+  (`docs/handoff/walls.md`), gate `check:walls`.
+- Dec 14, landing the walls fix found and fixed four knock-on problems before merge: square box corners stopped cars
+  on kerbside props (`check:laps`), officers pinned to a walled lot never got a shot (`check:cops`, also failed on
+  main with HEADLESS_SEED=9; officers now walk round for a clear line), sliding along a wall stuck at its end
+  (`check:ammo`), and `check:seats` had picked a test car parked inside a block. Two timing gates are on the edge of
+  their limits on main and fail other merges by chance: `check:model` fire truck seat fit (bugs.md B4) and
+  `check:start` (B5). Re-run those before blaming a branch; compare against main on the same machine.
