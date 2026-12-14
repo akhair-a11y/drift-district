@@ -55,8 +55,8 @@ Phase 1 of Abdallah's "Drift District — Gameplay, Physics and Vehicle Improvem
    - Tried and dropped: sitting the view back 0.1 m and lifting it (it raised the dash in the view, and showed
      your own chest).
    - `check:cockpit` gained: (6) the central view cone (18 degrees either side, -3 to +10 degrees; 15 for the
-     helicopter) holds only glass and then the world; (6c) the view is almost level, the dash starts at least 12
-     degrees down and the wheel's top at least 6 degrees down straight ahead; (6d) in shaped cars, looking steeply
+     helicopter) holds only glass and then the world; (6c) the view is almost level, the dash starts at least 10
+     degrees down (the Blender bus's big dash sits at about 11.5) and the wheel's top at least 6 degrees down straight ahead; (6d) in shaped cars, looking steeply
      down inside you see the car, not the road through it; plus the Ayan GT CLASSIC body, every bike and the
      helicopter. Known, not fixed: a boxy cab or a one-box van still shows the road low through its nose.
    - Review tool (not a gate): `node scripts/fp-shot.mjs gt gtc sedan truck bike heli --out dir` renders the

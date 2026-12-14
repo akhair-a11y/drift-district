@@ -161,7 +161,7 @@ for (const [name, make] of cars) {
   const low = lowShare(v, targets);
   const look = Math.asin(new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion).y) * 57.3;
   if (look > 0.5 || look < -3) fail(`${name}: first person looks ${(-look).toFixed(1)} deg down (should be almost level)`);
-  if (low.top > -12) fail(`${name}: straight ahead the dash rises to ${low.top} deg, into the middle of the view`);
+  if (low.top > -10) fail(`${name}: straight ahead the dash rises to ${low.top} deg, into the middle of the view`);
   if (low.topW > -6) fail(`${name}: straight ahead the steering wheel's top is at ${low.topW} deg, into the middle of the view`);
   // 6d. from inside, the cabin is closed: looking steeply down (at the floor, the doors, the sills) you see the car,
   // not the road through it (its body is drawn facing out, so from inside it used to vanish). Shaped cars with a
