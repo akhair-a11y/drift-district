@@ -249,7 +249,8 @@ export function dressCar(v, key, M) {
   };
   const classic = { meshes: [], lamps: v.lamps.slice(), wheel: v.wheels.map((w) => ({ x: w.g.position.x, h: w.h.geometry, hs: w.h.scale.clone(), t: w.t.geometry, ts: w.t.scale.clone() })) };
   const neu = { meshes: [], lamps: [] };
-  for (const c of v.body.children) if (!v.doors.some((d) => d.pivot === c) && !c.userData.keep) classic.meshes.push(c);
+  // (a bike's wheels hang off its body, not the car group: they stay, only their geometry swaps below)
+  for (const c of v.body.children) if (!v.doors.some((d) => d.pivot === c) && !v.wheels.some((w) => w.g === c) && !c.userData.keep) classic.meshes.push(c);
   // body: its own copy (it dents), plus the glasshouse, trim, brightwork, lamps, plates and the dashboard
   const geo = P.Body.geo.clone();
   v.geoms.push(geo);

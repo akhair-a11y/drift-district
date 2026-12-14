@@ -107,6 +107,9 @@ numpy is needed by the glTF exporter). No Draco, no OpenImageDenoise.
 - Seat fitting is about 6 times quicker since Dec 14 (`seat-fit.js` counts ray crossings over a flat triangle list
   instead of three's raycast; same seats to the millimetre on every vehicle, both modes). The fire truck's front seats
   went from about 600-1300 ms to about 150 ms, well under `check:model`'s 1 s.
+- A bike's wheels hang off `v.body` (a car's off `v.group`): `dressCar` leaves every wheel group out of the classic set,
+  or NEW mode hides them (the live bike had no wheels for a few hours on Dec 14). `check:model` now fails if a wheel
+  isn't drawn or any part on show hangs more than 3 cm below the tyres.
 - The classic inner door cards are hidden in NEW mode (they poke through the slimmer doors).
 - Budget: car 16,000 triangles, 48 draws (`check:cars`); model with its wheels 13,500 (GT) / 13,000 (the rest)
   (`check:model`).

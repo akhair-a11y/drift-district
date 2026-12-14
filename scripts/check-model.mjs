@@ -104,7 +104,24 @@ for (const [label, make] of CARS) {
       const c = G.classic.wheel[i];
       if ((w.h.geometry === P.Rim.geo) !== on || (w.t.geometry === P.Tyre.geo) !== on) fail(`${label} ${mode}: wheel ${i} has the wrong rim or tyre`);
       if (!on && (w.g.position.x !== c.x || !w.t.scale.equals(c.ts))) fail(`${label} classic: wheel ${i} isn't back where it was`);
+      // drawn: the rim, the tyre and everything they hang from (a bike's wheels hang off its body)
+      for (const k of ["h", "t"]) for (let o = w[k]; o && o !== v.group.parent; o = o.parent) if (!o.visible) { fail(`${label} ${mode}: wheel ${i} isn't drawn (${k === "h" ? "rim" : "tyre"})`); break; }
     });
+    {   // on its wheels: the tyres touch the ground (within 3 cm) and no part on show hangs below them
+      v.group.updateMatrixWorld(true);
+      const inv = new THREE.Matrix4().copy(v.group.matrixWorld).invert(), box = new THREE.Box3(), low = { tyre: Infinity, part: Infinity, name: "" };
+      v.group.traverse((o) => {
+        if (!o.isMesh) return;
+        for (let p = o; p && p !== v.group.parent; p = p.parent) if (!p.visible) return;
+        o.geometry.computeBoundingBox();
+        box.copy(o.geometry.boundingBox).applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+        const tyre = v.wheels.some((w) => w.t === o);
+        if (tyre) low.tyre = Math.min(low.tyre, box.min.y);
+        else if (box.min.y < low.part) { low.part = box.min.y; low.name = o.name || (o.material && o.material.name) || o.type; }
+      });
+      if (!(low.tyre < Infinity)) fail(`${label} ${mode}: no tyre on show`);
+      else if (low.part < low.tyre - 0.03) fail(`${label} ${mode}: a part (${low.name}) hangs ${((low.tyre - low.part) * 100).toFixed(0)} cm below the tyres`);
+    }
     for (const d of v.doors) if (d.decal && Math.abs(d.decal.position.x - (on ? d.decalX.neu : d.decalX.classic)) > 1e-6) fail(`${label} ${mode}: a door decal is off its door`);
     for (const L of G.lift) {   // roof gear sits on the roof on show (within 4 cm), not sunk into it or floating
       const roof = on ? CM.topAt(G.neu.meshes.filter((x) => !x.userData.doorSkin), 0, L.m.position.z) : CM.topAt(G.classic.meshes, 0, L.m.position.z);
