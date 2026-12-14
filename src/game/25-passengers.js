@@ -225,3 +225,5 @@ export function init() {
   _seat = new THREE.Vector3();
   pendingSeats = [];
 }
+// P4: the vehicle you're riding in (null when you aren't)
+export const rideVehicle = () => (riding ? (net.peers.get(riding.id) || {}).veh || null : null);

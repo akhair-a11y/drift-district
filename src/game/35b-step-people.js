@@ -16,7 +16,8 @@ import { nearStyleRing } from "./17-garage-style.js";
 import { gunOpen, nearGunRing } from "./gunshop.js";
 import { arenaPrompt, hold as wrHold, match as wrMatch, stepHold } from "./38-wrestling.js";
 import { _aimPt, aimPoint, curW, findAuto, godOn, gunGroup, gunModels, isThreat, pl } from "./18-combat-core.js";
-import { friendRideNear, riding, updateRide } from "./25-passengers.js";
+import { friendRideNear, rideVehicle, riding, seatLocal, updateRide } from "./25-passengers.js";
+import { DB, clampDriver, driverTwist, latAccel, leanOut, leanStep, leanTarget, yawIn } from "./driveby.js";
 import { RA, twistSeated } from "./ride-aim.js";
 import { raceCam, raceHint } from "./26-race-core.js";
 import { liftPrompt, nearLift } from "./lifts.js";
@@ -56,6 +57,40 @@ export function stepDoor(d, dt) {
   if (d.open < 0) { d.open = 0; d.vel = d.vel < -0.6 ? -d.vel * 0.25 : 0; }   // shut: bounce off the frame, once
   if (d.open > 1.08) { d.open = 1.08; d.vel = 0; }
   d.pivot.rotation.y = -d.side * d.open * 1.15;
+}
+// P4: drive-bys. Behind the wheel (one-handed guns only) the aim comes from the car; riding with a friend it comes
+// from the passenger turn (ride-aim.js). Either way the lean spring (driveby.js) takes you out of your window.
+const _dbV = new THREE.Vector3();
+function stepDriveAim(dt) {
+  const w = curW();
+  if (session.mode === "drive" && player.attached && car && !car.isHeli) {
+    const aiming = !w.melee && isOneHanded(w) && pl.aimT > 0 && overlayT <= 0;
+    DB.on = true; DB.bike = !!car.isBike;
+    DB.seat = car.isBike ? 0 : car.doors && car.doors[0] ? car.doors[0].side : 1;
+    if (aiming) {
+      aimPoint(_aimPt);
+      const raw = yawIn(car.pos, car.heading, _aimPt), y = DB.bike ? raw : clampDriver(raw, DB.seat);
+      DB.at.copy(_aimPt);
+      if (y !== raw) {   // past the arc (straight back): point at its edge instead
+        const h = car.heading + y, d = Math.max(4, Math.hypot(_aimPt.x - car.pos.x, _aimPt.z - car.pos.z));
+        DB.at.set(car.pos.x + Math.sin(h) * d, _aimPt.y, car.pos.z + Math.cos(h) * d);
+      }
+      DB.yaw = y;
+      (pl.aimAt ||= new THREE.Vector3()).copy(DB.at);
+      pl.aimYaw = y;
+      pl.aimPitch = Math.atan2(DB.at.y - (car.pos.y + (car.bodyY || 0) + 1.0), Math.max(1, Math.hypot(DB.at.x - car.pos.x, DB.at.z - car.pos.z)));
+    }
+    DB.w += ((aiming ? 1 : 0) - DB.w) * Math.min(1, dt * handling(w).aimIn);
+    leanStep(DB, leanTarget(aiming, DB.yaw, DB.seat, DB.bike), latAccel(DB, car.vel, car.heading, dt), dt);
+  } else if (riding && rideVehicle()) {
+    const v = rideVehicle(), aiming = !w.melee && pl.aimT > 0 && RA.w > 0.3;
+    seatLocal(v, riding.seat, _dbV);
+    DB.on = true; DB.bike = false; DB.seat = v.isBike ? 0 : Math.sign(_dbV.x) || 1;
+    DB.yaw = RA.yaw; DB.w = RA.w;
+    leanStep(DB, leanTarget(aiming, RA.yaw, DB.seat, false), latAccel(DB, v.vel, v.heading, dt), dt);
+  } else {
+    DB.on = false; DB.w = 0; DB.l = 0; DB.v = 0; DB.vx = DB.vz = null;
+  }
 }
 export function stepPeople(dt, now) {
   /* --- people + doors --- */
@@ -234,6 +269,7 @@ export function stepPeople(dt, now) {
     }
   } else if (session.mode === "foot") player.animSpeed = 0;
   // P2 stance (crouch / prone) and the body's lean from speeding up, stopping and turning (stance.js)
+  stepDriveAim(dt);
   stepStance(dt, !!riding || overlayT > 0 || !!player.attached || !!wrHold || !!wrMatch, !!pl.atk);   // wrestling, shops, riding: stand
   if (session.mode === "foot") stepLean(dt, player.vel, player.heading, pl.aimT > 0);
   // door hinges ease toward their targets; a battered door hangs loose and flaps
@@ -318,6 +354,8 @@ export function stepPeople(dt, now) {
       if (k < 1) poseFlail(ch.rig, k, simNow, 1 - Math.min(1, Math.abs(ch.tilt) / 1.5));   // gone once you hit the ground
     }
     if (ch === player && riding) twistSeated(ch.rig, RA.twist, RA.yaw, RA.w);   // P5: a passenger turns in the seat to aim
+    if (ch === player && DB.on && ch.attached && !DB.bike) driverTwist(ch.rig, DB.yaw, DB.w);   // P4: the driver's shoulders turn a little
+    if (ch === player) leanOut(ch.rig, DB.on ? DB.l : 0, DB.bike);   // P4: leaning out of the window (else: back in the seat)
     if (ch === player) blendPose(ch, dt);
   }
   // a heavy landing: arms out for balance, chest over the knees, then back up (legs are kept planted by the gait fix)
@@ -381,6 +419,13 @@ export function stepPeople(dt, now) {
   // stage 14.3: the wrist puts the barrel on the aim point and the other hand goes onto the grip / foregrip (gun-hold.js)
   function holdGun(ch, dt, mode) {
     const r = ch.rig, w = curW(), model = gunModels[pl.wi];
+    // P4: behind the wheel: the gun hand goes out of the window (or across the car), the other stays on the wheel
+    if (DB.on && ch.attached && session.mode === "drive") {
+      HOLD.aim = 0; HOLD.carry = 0; HOLD.rel = 0; HOLD.low = 0; protract(r, 0);
+      if (DB.w > 0.01 && model && model.visible && gunGroup.visible) oneHandAim(r, gunGroup, w, DB.at, pl.recoil, DB.w);
+      else gunGroup.quaternion.slerp(_qId, Math.min(1, dt * 12));
+      return;
+    }
     // stage 14.8: a jump or a drop holds the gun as on the ground (both hands)
     const ok = session.mode === "foot" && !w.melee && model && model.visible && gunGroup.visible && !player.down && !player.tumble && (!player.air || airHop(player.air)) && !player.climb && !ch.attached && (!ch.tilt || !!player.air);
     // P2: crouched or prone, a gun is held at the low ready (barrel forward and down) instead of hanging or carried across

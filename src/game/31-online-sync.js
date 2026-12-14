@@ -7,7 +7,7 @@ import { buildEmergency, buildFromTraffic, buildHeli, buildOwnCar, car, disposeV
 import { gaitAdvance, poseGait } from "./gait.js";
 import { aimGunHand, gripPoint, protract, supportHand, oneHandAim } from "./gun-hold.js";
 const _pAim = new THREE.Vector3(), _pGrip = new THREE.Vector3();
-import { bendKnees, boxDist, makeHuman, player, session, vehTop } from "./05-player.js";
+import { bendKnees, boxDist, makeHuman, player, session, vLocalToWorld, vehTop } from "./05-player.js";
 import { inMatch, wrestlePeer } from "./38-wrestling.js";
 import { TTYPES, evalT, focusPos, pairHit, startRoad, startTurn, toFree, traffic } from "./07-traffic.js";
 import { ATK, BLOCK_L, BLOCK_R, GUARD_L, GUARD_R, attackPose, attackTwist, vehicleVsPeds } from "./08-peds.js";
@@ -22,13 +22,63 @@ import { paintChute } from "./chute-model.js";
 import { poseClimbPeer } from "./climb.js";
 import { WEAPONS, WI, buildWeapon, gunMat, woodMat } from "./18-combat-core.js";
 import { disposeGroup, netEvent, netSend, r2, sendState } from "./23-online.js";
-import { riding, seatWorld } from "./25-passengers.js";
+import { riding, seatLocal, seatWorld } from "./25-passengers.js";
+import { doorSeat } from "./seat-fit.js";
+import { latAccel, leanOut, leanStep, leanTarget, resetLean, driverTwist, clampDriver } from "./driveby.js";
 import { RACE, raceSkinTick, setFlats, setRaceSkin } from "./26-race-core.js";
 import { onTrackPos } from "./27-race-track.js";
 import { _seatW } from "./28-race-flow.js";
 import { clock } from "./36-main-loop.js";
 import { poseStance } from "./stance.js";
 const _pPos = new THREE.Vector3();
+const _dsL = new THREE.Vector3(), _dsW = new THREE.Vector3(), _rsL = new THREE.Vector3();
+// the gun in a friend's hand follows what they hold
+function syncPeerGun(p, s) {
+  if (p.gunIdx === s.w) return;
+  const w = WEAPONS[s.w] || WEAPONS[0];
+  p.gunIdx = s.w;
+  for (const c of [...p.gun.children]) { p.gun.remove(c); c.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
+  if (w.id !== "fists") p.gun.add(buildWeapon(w, gunMat, woodMat));
+}
+// the lean spring for a friend (their aim comes in at 12 Hz; the spring runs here every frame)
+function peerLean(p, aiming, yaw, seat, bike, v, dt) {
+  const db = p.db || (p.db = { l: 0, v: 0, w: 0 });
+  return leanStep(db, leanTarget(aiming, yaw, seat, bike), latAccel(db, v.vel, v.heading, dt), dt);
+}
+// P4: a friend driving a car or riding a bike: drawn in the driver's seat; aiming, they lean out of the window
+// (one-handed: the other hand stays on the wheel) like you do (driveby.js)
+function drawDriver(p, s, dt) {
+  const v = p.veh, r = p.rig, wq = WEAPONS[s.w] || WEAPONS[0];
+  syncPeerGun(p, s);
+  const st = v.isBike ? seatLocal(v, 0, _dsL) : doorSeat(v, 0);
+  vLocalToWorld(v, st.x, st.z, _dsW);
+  r.g.visible = true; p.leaned = true;
+  r.g.position.set(_dsW.x, v.pos.y + st.y, _dsW.z); r.g.rotation.set(0, v.heading, 0);
+  p.x = r.g.position.x; p.y = r.g.position.y; p.z = r.g.position.z; p.h = v.heading;
+  const pose = v.isBike && v.pose, rec = pose ? 0 : st.rec || 0;
+  bendKnees(r, 0, 0, true);
+  const lg = (pose ? pose.leg : st.leg ?? 1.5) - rec, pa = (pose ? pose.arm : 0.7) - rec;
+  r.legL.rotation.set(-lg, 0, 0); r.legR.rotation.set(-lg, 0, 0);
+  r.hips.position.y = pose ? pose.hipY : 0.42; r.hips.position.z = 0; r.hips.rotation.set(pose ? pose.lean : -rec, 0, 0);
+  r.armL.rotation.set(-pa, 0, 0.05); r.armR.rotation.set(-pa, 0, -0.05);
+  r.foreL.rotation.set(-0.72, 0, 0); r.foreR.rotation.set(-0.72, 0, 0);
+  r.headG.rotation.set(rec * 0.7, 0, 0);
+  protract(r, 0);
+  const seat = v.isBike ? 0 : v.doors && v.doors[0] ? v.doors[0].side : 1;
+  const aiming = !!s.a && s.ay != null && !!p.gun.children[0] && !wq.melee;
+  const yaw = aiming ? (v.isBike ? s.ay : clampDriver(s.ay, seat)) : (p.db ? p.db.yaw || 0 : 0);
+  const db = p.db || (p.db = { l: 0, v: 0, w: 0 });
+  db.yaw = yaw; db.w += ((aiming ? 1 : 0) - db.w) * Math.min(1, dt * 14);
+  peerLean(p, aiming, yaw, seat, !!v.isBike, v, dt);
+  if (!v.isBike) driverTwist(r, yaw, db.w);
+  leanOut(r, db.l, !!v.isBike);
+  p.gun.visible = db.w > 0.05;
+  if (db.w > 0.01 && p.gun.children[0]) {
+    const h = v.heading + yaw, cp = Math.cos(s.ap || 0), y0 = v.pos.y + (v.bodyY || 0) + 1.0;
+    _pAim.set(r.g.position.x + Math.sin(h) * 30 * cp, y0 + Math.sin(s.ap || 0) * 30, r.g.position.z + Math.cos(h) * 30 * cp);
+    oneHandAim(r, p.gun, wq, _pAim, 0, db.w);
+  } else p.gun.quaternion.identity();
+}
 import { setPack } from "./chute-pack.js";
 import { canopyTurn, clampArc } from "./handed.js";
 import { twistFor, twistSeated } from "./ride-aim.js";
@@ -332,6 +382,8 @@ export function netTick(dt, now) {
     }
     // them on foot
     const r = p.rig;
+    if (p.leaned) { resetLean(r); p.leaned = false; }   // P4: back from a lean out of a window
+    p.gun.visible = true;
     r.g.visible = !driving && s.m !== "x";
     if (r.g.visible) {
       if (Math.hypot(s.p[0] - p.x, s.p[2] - p.z) > 6) { p.x = s.p[0]; p.z = s.p[2]; }
@@ -359,8 +411,13 @@ export function netTick(dt, now) {
             twistSeated(r, twistFor(s.ay), s.ay, 1);
             const h = p.h + s.ay, cp = Math.cos(s.ap || 0);
             _pAim.set(p.x + Math.sin(h) * 30 * cp, p.y + 1.0 + Math.sin(s.ap || 0) * 30, p.z + Math.cos(h) * 30 * cp);
-            aimGunHand(r, p.gun, wq, _pAim, 0, 1);
           }
+          // P4: and leans out of their window to shoot out of their own side
+          seatLocal(hv, s.rd[1], _rsL);
+          const rAim = !!s.a && s.ay != null && !wq.melee;
+          peerLean(p, rAim, s.ay || 0, Math.sign(_rsL.x) || 1, false, hv, dt);
+          leanOut(r, p.db.l, false); p.leaned = true;
+          if (s.a && s.ay != null && p.gun.children[0] && !wq.melee) aimGunHand(r, p.gun, wq, _pAim, 0, 1);   // (the arm again, after the lean)
         }
       }
       if (!p.proxy) p.proxy = { pos: new THREE.Vector3(), seat: 0, state: "pvp", remote: true, pvp: true, peer: p, idx: -1, ko: false, heading: 0, mad: 0 };
@@ -404,6 +461,8 @@ export function netTick(dt, now) {
         if (d < 0.6 && d > 1e-4) { player.pos.x = p.x + (dx / d) * 0.6; player.pos.z = p.z + (dz / d) * 0.6; }
       }
     }
+    if (driving && p.veh && !p.veh.isHeli && s.m !== "x") drawDriver(p, s, dt);   // P4: at the wheel
+    else if (p.db && !s.rd) { p.db.l = 0; p.db.v = 0; p.db.w = 0; p.db.vx = p.db.vz = null; }
     setPack(r, r.g.visible ? s.pk || 0 : 0, dt);   // stage 14.6: their parachute pack
     if (s.ai === 2 && r.g.visible) {
       if (!p.chute) p.chute = makeChute(s.cs ?? 3);
@@ -495,11 +554,7 @@ export function posePeer(p, s, dt, age) {
     poseStance(r, _pPos.set(p.x, p.y, p.z), p.h, p.stcC, p.stcP, p.crawl, Math.min(1, s.sp / 1.2), !!s.a, null, !s.tl);
   }
   // the weapon in their hand
-  if (p.gunIdx !== s.w) {
-    p.gunIdx = s.w;
-    for (const c of [...p.gun.children]) { p.gun.remove(c); c.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
-    if (w.id !== "fists") p.gun.add(buildWeapon(w, gunMat, woodMat));
-  }
+  syncPeerGun(p, s);
   // stage 14.3: a friend aiming holds the gun the way you do (barrel on the line they face, other hand on the grip)
   const gm = p.gun.children[0], hw = s.a && gm && !s.tl && !s.tb && !s.rl ? 1 : 0;
   p.holdW = (p.holdW || 0) + (hw - (p.holdW || 0)) * Math.min(1, dt * 14);

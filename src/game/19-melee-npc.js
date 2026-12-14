@@ -19,6 +19,7 @@ import { riding } from "./25-passengers.js";
 import { sfxDryFire, sfxImpact, sfxPunch } from "./37-audio.js";
 import { STANCE, stanceAimY, stanceDrop } from "./stance.js";
 import { AIR, ONE_HAND, airHop, skydive } from "./handed.js";
+import { DB, clampDriver, driveGunUp, leanKick, yawIn } from "./driveby.js";
 import { groundDecal } from "./ground-order.js";
 
 // state owned by this file
@@ -249,7 +250,11 @@ export function playerFire() {
     const reach = 0.55 + (w.long ? 0.35 : w.id === "smg" || w.id === "revolver" ? 0.15 : 0) + 0.6 * STANCE.p;   // prone: the shoulders are out ahead
     _o.set(player.pos.x + Math.sin(player.heading) * reach, player.pos.y + 1.42 - stanceDrop(), player.pos.z + Math.cos(player.heading) * reach);
   } else {
-    // drive-by: lean out of the window on the side you're aiming
+    // drive-by: lean out of the window on the side you're aiming (P4: the driver can't shoot straight back)
+    if (!car.isBike) {
+      const raw = yawIn(car.pos, car.heading, _aimPt), y = clampDriver(raw, car.doors && car.doors[0] ? car.doors[0].side : 1);
+      if (y !== raw) { const h = car.heading + y, d = Math.max(4, Math.hypot(_aimPt.x - car.pos.x, _aimPt.z - car.pos.z)); _aimPt.set(car.pos.x + Math.sin(h) * d, _aimPt.y, car.pos.z + Math.cos(h) * d); }
+    }
     const lx = _aimPt.x - car.pos.x, lz = _aimPt.z - car.pos.z;
     const side = (lx * Math.cos(car.heading) - lz * Math.sin(car.heading)) >= 0 ? 1 : -1;
     vLocalToWorld(car, side * (car.halfW + 0.35), car.isBike ? 0.2 : 0.4, _o);
@@ -258,9 +263,10 @@ export function playerFire() {
   // stage 14.3: the flash, the tracer's start and the brass come from the gun you can see (the bullet still leaves from
   // the chest-high point above, so what it can hit is unchanged); the flame shoots out along the shot
   _fd.subVectors(_aimPt, _o).normalize();
-  const gm = onFoot && gunModels[pl.wi];
+  const gm = (onFoot || driveGunUp()) && gunModels[pl.wi];
   _fo.copy(_o);
-  if (gm && gm.visible && gunGroup.visible) { gm.userData.muzzle.getWorldPosition(_mz); if (_mz.distanceTo(_o) < 0.8) _fo.copy(_mz); }
+  if (gm && gm.visible && gunGroup.visible) { gm.userData.muzzle.getWorldPosition(_mz); if (_mz.distanceTo(_o) < (onFoot ? 0.8 : 2.2)) _fo.copy(_mz); }   // P4: the driver's gun out of the window
+  if (DB.on) leanKick(DB, w.kick);   // P4: the kick shoves a leaning shooter back in a little
   muzzleFlash(_fo, w.id === "shotgun" || w.id === "sniper" || w.id === "revolver", w.rocket ? "rocket" : w.id, _fd, w.flash);
   pl.recoil = w.kick * (oneHand ? ONE_HAND.kick : hop ? AIR.kick : 1);   // one hand (or no footing) can't hold it down as well
   if (onFoot) {

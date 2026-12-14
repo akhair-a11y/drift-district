@@ -18,6 +18,7 @@ import { wrestleCam } from "./38-wrestling.js";
 import { fpSetup } from "./interior.js";
 import { fwd, tmpV, tmpV2 } from "./34-vehicle-physics.js";
 import { STANCE, stanceDrop } from "./stance.js";
+import { isOneHanded } from "./handed.js";
 const _stP = new THREE.Vector3();
 
 // stage 13.2: what the chase camera follows (to carry it along), its wall pull-in and its reversing view
@@ -54,7 +55,8 @@ function fpHide(on) {
     fpHid = null;
   }
 }
-const RIDECAM = { t: 0 };   // P5: time since a passenger last turned the camera
+const RIDECAM = { t: 0 };
+const DRIVECAM = { on: false, t: 0 };   // P4: the driver panned the camera to aim out of a side window   // P5: time since a passenger last turned the camera
 const approach = (x, t, rate, dt) => (x < t ? Math.min(t, x + rate * dt) : Math.max(t, x - rate * dt));
 export function stepCamera(dt, now) {
   /* --- key light follows you for tight shadows --- */
@@ -79,13 +81,31 @@ export function stepCamera(dt, now) {
     else if (pl.aimT > 0 || mouse.r) RIDECAM.t = 0;
     else if ((RIDECAM.t += dt) > 1.5) set_carCamOff(carCamOff * Math.exp(-1.6 * dt));
   }
+  // P4: a driver aiming a one-handed gun pans the camera at the screen's edge too (to about 115° either way), to
+  // shoot out of the side windows; stop aiming and it swings back behind the car
+  const dbCam = !onFoot && !ml && !carSwap && session.mode === "drive" && !car.isHeli && !car.racing && isOneHanded(curW());
+  if (dbCam) {
+    const ex = mouse.in ? mouse.x / mount.clientWidth - 0.5 : 0, aiming = pl.aimT > 0 || mouse.r;
+    if (aiming && Math.abs(ex) > 0.3) {
+      set_carCamOff(Math.max(-2, Math.min(2, carCamOff - Math.sign(ex) * (Math.abs(ex) - 0.3) * 6 * dt)));
+      DRIVECAM.on = true; DRIVECAM.t = 0;
+    } else if (aiming) DRIVECAM.t = 0;
+    else DRIVECAM.t += dt;
+  }
   if (!onFoot && ml && performance.now() / 1000 - lastMouseLook > 1.3 && !(car.racing && mouse.r) && !carSwap) {   // let go of the mouse: ease back behind the car
     set_carCamOff(carCamOff * (Math.exp(-2.2 * dt)));
     set_camPitch(camPitch + ((0.05 - camPitch) * Math.min(1, 1.5 * dt)));
   }
   while (carCamOff > Math.PI) set_carCamOff(carCamOff - (Math.PI * 2));
   while (carCamOff < -Math.PI) set_carCamOff(carCamOff + (Math.PI * 2));
-  if (!onFoot) { if (!ml && !carSwap) set_carCamOff(0); set_camYaw(car.heading + carCamOff); }
+  if (!onFoot) {
+    if (!ml && !carSwap) {
+      if (DRIVECAM.on && dbCam && DRIVECAM.t < 0.6) { /* still aiming (or just stopped): hold the view */ }
+      else if (DRIVECAM.on && Math.abs(carCamOff) > 0.01) set_carCamOff(carCamOff * Math.exp(-3 * dt));
+      else { DRIVECAM.on = false; set_carCamOff(0); }
+    }
+    set_camYaw(car.heading + carCamOff);
+  }
   if (onFoot && !ml) {
     if (pl.lock || pl.atk || pl.lockFace) {   // locked on: swing the camera round behind you, toward the target
       let dy = player.heading - camYaw;

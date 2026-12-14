@@ -21,6 +21,7 @@ import { standUp, stanceDrop, stanceLow } from "./stance.js";
 import { findLedge, startClimb } from "./climb.js";
 import { stepGunShop } from "./gunshop.js";
 import { airFire, aimYaw, bestOneHanded, handling, handsOf, inArc, isOneHanded, skydive, skyGun } from "./handed.js";
+import { driveGunUp } from "./driveby.js";
 
 // state owned by this file
 export let heliGun, wheelOpen, wheelState, _hgP, _hgN;
@@ -259,6 +260,18 @@ export function updateCombat(dt) {
     const back = pl.canopyPrev; pl.canopyPrev = null;
     if (pl.inv[WEAPONS[back].id].owned && back !== pl.wi) { pl.wi = back; pl.reloadT = 0; pl.cool = handling(WEAPONS[back]).swap; pl.lock = null; }
   }
+  // P4: one hand stays on the wheel, so behind the wheel a two-handed gun is swapped for your best one-handed one
+  // (and handed back when you get out). Picking a two-handed gun while you drive saves it for later the same way.
+  const wheelHand = session.mode === "drive" && !car.isHeli;
+  if (wheelHand && !w.melee && handsOf(w) === 2) {
+    const i = bestOneHanded(pl, WEAPONS, WI);
+    pl.drivePrev = pl.wi;
+    pl.wi = i >= 0 ? i : WI.fists; pl.reloadT = 0; pl.cool = 0.3; pl.lock = null; pl.aimT = 0;
+    flash(i >= 0 ? WEAPONS[i].name + " OUT: ONE HAND ON THE WHEEL" : "ONE HAND ON THE WHEEL: NO PISTOL OR SMG", "#ffd27a", 1.4);
+  } else if (pl.drivePrev != null && onFoot && !riding) {
+    const back = pl.drivePrev; pl.drivePrev = null;
+    if (pl.inv[WEAPONS[back].id].owned && back !== pl.wi && pl.canopyPrev == null) { pl.wi = back; pl.reloadT = 0; pl.cool = handling(WEAPONS[back]).swap; pl.lock = null; }
+  }
   w = curW();
   const canopy = onFoot && skyGun(player.air) && isOneHanded(w);   // one hand free in freefall or under the canopy
   // stage 14.8: guns work in a jump or a drop too (fists and the bat wait for the ground)
@@ -297,7 +310,7 @@ export function updateCombat(dt) {
     if (wantFire || manual) pl.lockHold = 1.2;
     if (pl.lockHold <= 0) pl.lock = null;
     if (!auto) pl.lockHold = 0;
-    if (onFoot && (wantFire || manual || pl.lock)) pl.aimT = 0.6;
+    if ((onFoot || (wheelHand && isOneHanded(w))) && (wantFire || manual || pl.lock)) pl.aimT = 0.6;   // P4: the driver aims too
     // skydiving you can turn your arm (and shoulders) round to about 115° either side, not behind you
     const arcOk = !canopy || !wantFire || inArc(aimYaw(player.pos, player.heading, aimPoint(_aimPt)));
     if (wantFire && pl.cool <= 0 && arcOk) {
@@ -309,7 +322,7 @@ export function updateCombat(dt) {
   set_scoped(onFoot && w.id === "sniper" && mouse.r && canAct && pl.reloadT <= 0);
   if (scoped) pl.lock = null;   // through the scope it's all you
   // show the right weapon in your hand
-  gunModels.forEach((g, i) => { if (g) g.visible = (i === pl.wi && onFoot) || warmFrames > 0; });
+  gunModels.forEach((g, i) => { if (g) g.visible = (i === pl.wi && (onFoot || driveGunUp())) || warmFrames > 0; });
   if (warmFrames > 0) set_warmFrames(warmFrames - 1);
   updateHeliGuns(dt);
   if (gunModels[WI.rpg]) gunModels[WI.rpg].userData.warhead.visible = pl.inv.rpg.mag > 0 && pl.reloadT <= 0;

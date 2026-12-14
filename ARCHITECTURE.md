@@ -126,6 +126,14 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+### Dec 14, 2026 (P4 drive-bys)
+- New `src/game/driveby.js` (lean spring, arc clamp, `leanOut` pose with legs held in the footwell, state `DB`).
+- 35b `stepDriveAim` (driver aim + lean, passenger lean), `holdGun` driver branch (`oneHandAim`); 20 swaps two-handed
+  guns while driving (`pl.drivePrev`), shows the driver's gun while it's up; 19 clamps the driver's shot, kicks the lean.
+- 35d: the driver's camera pans at the screen edge while aiming (`DRIVECAM`). 23 sends `ay`/`ap` while driving.
+- 31: friends driving a car or bike are now drawn in the driver's seat (`drawDriver`), leaning out when they aim.
+- New gate `check:driveby`. Details: docs/handoff/p4-driveby.md.
+
 ### Dec 14, 2026 (bike crashes)
 - Last good `main` before this: `ca37a68`.
 - **Bikes don't fly away.** Shoot a rider off a traffic bike: they come off at about the bike's speed, low over the road; the bike tips onto its side and scrapes to a stop (Coulomb friction, mu 0.55: about 20 m from 54 km/h) instead of rolling on like a free car. Explosions push bikes as if they weighed at least 1.2 (they used to weigh 0.35, so were thrown at up to 40 m/s). A car hitting a ridden bike hard knocks the rider off. New `bike-fall.js`; hooks in `07-traffic.js` (`updateTrafficFree`, car vs traffic) and `10-damage-explosions.js` (`killRider`, `explodeAt`). Gate `check:bikecrash`. Details: `docs/handoff/bike-crash.md`.
