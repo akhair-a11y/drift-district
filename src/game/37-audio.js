@@ -40,7 +40,8 @@ export function unlockAudio() {
   const AC = typeof window !== "undefined" && (window.AudioContext || window.webkitAudioContext);
   if (!AC) return null;
   let ctx;
-  try { ctx = new AC({ latencyHint: "interactive" }); } catch (e) { return null; }
+  // a little more buffer than "interactive", so a busy frame doesn't make it crackle (Dec 14)
+  try { ctx = new AC({ latencyHint: "balanced" }); } catch (e) { return null; }
   A = { ctx, noise: S.noiseBuffers(ctx) };
   build();
   if (ctx.state === "suspended") ctx.resume();
@@ -55,7 +56,16 @@ function panner(to) {
 }
 function loopNoise(kind, to) { const s = S.noiseSrc(A, kind, true); s.connect(to); s.start(0, Math.random() * 1.5); return s; }
 function oscN(type, f, to) { const o = A.ctx.createOscillator(); o.type = type; o.frequency.value = f; if (to) o.connect(to); o.start(); return o; }
-const set = (p, v, tau = 0.05) => p.setTargetAtTime(v, A.ctx.currentTime, tau);
+// Glide a setting toward v. Every frame sets dozens of these; most of the time the target hasn't changed (a silent
+// voice held at 0, a filter left open), and each call still adds an event to the audio thread's timeline (about
+// 1,200 to 1,800 a second). So a target the same as the last one is skipped (fix Dec 14: crackly, laggy sound when busy).
+const lastSet = new WeakMap();
+const set = (p, v, tau = 0.05) => {
+  const was = lastSet.get(p);
+  if (was !== undefined && Math.abs(v - was) <= Math.max(1e-4, Math.abs(was) * 0.002)) { stats.skippedSets++; return; }
+  lastSet.set(p, v); stats.sets++;
+  p.setTargetAtTime(v, A.ctx.currentTime, tau);
+};
 
 function build() {
   const c = A.ctx, B = (A.bus = {});
@@ -585,7 +595,7 @@ export function init() {
   E = { mode: "foot", stars: 0, overlay: 0, reload: 0, wi: null, atkId: 0, walkK: 0, wasAir: false, airVy: 0, slams: 0, menu: false, map: false, unlocked: false,
     horn: false, honkT: 0, scanT: 0, brakeSpd: 0, thunderT: 12, count: 0, racePhase: null, msg: "", selfMsg: "" };
   music = { cur: null, chaseOn: false, calm: 0, skip: false, announce: false, duck: 1 };
-  stats = { played: 0, dropped: 0, frames: 0, by: {} };
+  stats = { played: 0, dropped: 0, frames: 0, by: {}, sets: 0, skippedSets: 0 };
   if (typeof window === "undefined" || !window.addEventListener) return;
   const unlock = () => { if (unlockAudio()) E.unlocked = true; };
   on(window, "pointerdown", (e) => {

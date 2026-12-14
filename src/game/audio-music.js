@@ -272,7 +272,11 @@ function crackle(ctx) {
 }
 
 // ---------- player ----------
-const LOOK = 0.22;   // schedule this far ahead (s)
+// schedule this far ahead (s). The scheduler runs from the game's frames, so a frame that takes longer than this
+// (a hitch while the city streams in as you move) used to leave notes in the past: they then all played at once, late
+// and out of time. 0.5 s covers ordinary hitches, and a note whose time has already gone is skipped (fix Dec 14).
+export const LOOK = 0.5;
+export const musicStats = { skipped: 0 };
 export function makePlayer(A, dest, revDest, station, seed, chase = false) {
   const c = A.ctx, song = COMPOSERS[station.comp](seed, chase);
   const out = g0(c, 0), tone = lp(c, song.lp, 0.5), drums = g0(c, 0.8), pump = g0(c, 1), rev = g0(c, song.rev);
@@ -294,9 +298,10 @@ export function makePlayer(A, dest, revDest, station, seed, chase = false) {
       if (pl.dead) return;
       if (pl.next < now - 0.25) pl.next = now + 0.05;   // we fell behind (tab was hidden): pick up from here
       let n = 0;
-      while (pl.next < now + LOOK && !pl.done && n++ < 64) {
+      while (pl.next < now + LOOK && !pl.done && n++ < 96) {
         const sw = pl.step % 2 ? (song.swing - 0.5) * 2 * stepDur : 0;
-        playStep(A, pl, pl.bar, pl.step, pl.next + sw, stepDur, drums, pump);
+        if (pl.next + sw >= now) playStep(A, pl, pl.bar, pl.step, pl.next + sw, stepDur, drums, pump);
+        else musicStats.skipped++;   // its moment has passed: keep the beat rather than play it late
         pl.next += stepDur;
         if (++pl.step >= 16) { pl.step = 0; if (++pl.bar >= song.total) pl.done = true; }
       }
