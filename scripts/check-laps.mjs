@@ -7,7 +7,10 @@
 //  2. leaning on the edge barrier keeps the speed, and even steering hard into it never stops the car (the old
 //     edge clamp sat on the outer lane and cut 20% of the speed every frame);
 //  3. hitting the edge barrier head-on bounces the car back off it, and it can drive away;
-//  4. the car body stays inside the drawn barrier.
+//  4. the car body stays inside the drawn barrier;
+//  5. stopped beside the barrier (touching it, or a little off it, nose a touch toward it or away), full throttle
+//     pulls the car away along it on all four sides (Dec 14 report: "still gets stuck edge of map", 0 km/h in the
+//     outer lane next to the barrier; the old edge clamp held it at about 4 km/h).
 // Exit code 1 on any failure.   npm run check:laps
 import { bootGame } from "./headless.mjs";
 
@@ -139,6 +142,23 @@ function scrape(aim) {
   keys.b = false;
   if (z0 - car.pos.z < 4) fail(`after the head-on hit the car couldn't reverse away (moved ${(z0 - car.pos.z).toFixed(1)} m)`);
   else console.log(`head-on: bounced back, then reversed ${(z0 - car.pos.z).toFixed(1)} m away`);
+}
+// 5: standing starts beside the barrier, along every side, at the barrier segment joints and between them
+{
+  let n = 0, worst = 99;
+  for (const side of [0, 1, 2, 3]) for (const along of [-220, -150, -75, -20, 0, 33, 90, 160, 250]) for (const gap of [0, 0.3, 1.2]) for (const yaw of [0, 0.15, -0.1]) for (const dir of [1, -1]) {
+    const sx = side === 0 ? 1 : side === 2 ? -1 : 0, sz = side === 1 ? 1 : side === 3 ? -1 : 0, off = face - car.halfW - gap;
+    const baseH = sx ? (dir > 0 ? 0 : Math.PI) : (dir > 0 ? Math.PI / 2 : -Math.PI / 2);
+    let d = Math.atan2(sx, sz) - baseH; d = Math.atan2(Math.sin(d), Math.cos(d));
+    place(sx ? sx * off : along, sz ? sz * off : along, baseH + Math.sign(d) * yaw);
+    for (let k = 0; k < 5; k++) { calm(); step(); }
+    for (let k = 0; k < 90; k++) { calm(); keys.f = true; step(); }
+    keys.f = false;
+    const sp = fwdSpeed();
+    n++; worst = Math.min(worst, sp);
+    if (sp < 8) fail(`stopped beside the ${["east", "north", "west", "south"][side]} barrier at ${along} (gap ${gap} m, nose ${yaw} rad toward it): only ${sp.toFixed(1)} m/s after 3 s full throttle`);
+  }
+  console.log(`standing starts beside the barrier: ${n}, slowest ${worst.toFixed(1)} m/s after 3 s full throttle`);
 }
 console.log(bad ? `laps: ${bad} problem(s)` : "laps: all good");
 process.exit(bad ? 1 : 0);
