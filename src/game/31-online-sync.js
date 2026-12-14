@@ -86,6 +86,7 @@ function drawDriver(p, s, dt) {
   } else p.gun.quaternion.identity();
 }
 import { setPack } from "./chute-pack.js";
+import { buildTank, stepTank } from "./tank.js";
 import { canopyTurn, clampArc } from "./handed.js";
 import { twistFor, twistSeated } from "./ride-aim.js";
 
@@ -96,6 +97,7 @@ export function buildRemoteVehicle(d) {
   let v;
   if (d.k === "own") v = buildOwnCar();
   else if (d.k === "heli") v = buildHeli(d.c);
+  else if (d.k === "tank") v = buildTank(d.c);   // stage 25 (tank.js)
   else if (d.k === "police") v = buildPolice();
   else if (d.k === "ems" || d.k === "fire") v = buildEmergency(d.k);
   else v = buildFromTraffic(TTYPES[d.ty] || TTYPES[0], d.c);
@@ -416,6 +418,7 @@ export function netTick(dt, now) {
       v.tailMat.emissiveIntensity = sv.wr ? 0 : sv.b ? 3.2 : 0.8;
       v.health = sv.hp; v.wreck = !!sv.wr;
       for (const w of v.wheels) if (w.t) w.t.rotation.x += (Math.hypot(sv.vx, sv.vz) / (v.wr || 0.38)) * dt;
+      if (v.turret) { v.turret.want = sv.tu || 0; v.turret.wantE = sv.ge || 0; if (sv.fk) v.turret.kick = 1; stepTank(v, dt); }   // stage 25: a friend's tank turret
       if (v.isHeli) {   // rotors turn while they're flying (and wind down once parked)
         v.spool = THREE.MathUtils.clamp((v.spool || 0) + (driving ? 0.5 : -0.25) * dt, 0, 1);
         v.rotor.rotation.y += v.spool * 30 * dt; v.tailRotor.rotation.x += v.spool * 42 * dt;

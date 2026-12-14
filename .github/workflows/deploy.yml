@@ -43,6 +43,8 @@ jobs:
       - run: npm run check:royale
       - run: npm run check:pvr
       - run: npm run check:heist
+      - run: npm run check:tank
+      - run: npm run check:tankbattle
       - run: npm run check:walls
       - run: npm run check:cops
       - run: npm run check:cars

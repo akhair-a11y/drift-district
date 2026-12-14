@@ -141,7 +141,7 @@ function clearLine(A, x0, z0, x1, z1) {
 // no arena: along the street grid (road centre lines between the blocks)
 const roadC = (k) => bx0(k) - ROAD / 2;   // k = 0..N
 const nearestRoad = (v) => { let b = roadC(0); for (let k = 0; k <= N; k++) if (Math.abs(roadC(k) - v) < Math.abs(b - v)) b = roadC(k); return b; };
-function streetStep(x, z, tx, tz) {
+export function streetStep(x, z, tx, tz) {
   const rx = nearestRoad(x), rz = nearestRoad(z), onX = Math.abs(z - rz) < 3.5, onZ = Math.abs(x - rx) < 3.5;
   if (!onX && !onZ) { if (Math.abs(x - rx) < Math.abs(z - rz)) { _wp.x = rx; _wp.z = z; } else { _wp.x = x; _wp.z = rz; } return _wp; }
   const trx = nearestRoad(tx), trz = nearestRoad(tz);

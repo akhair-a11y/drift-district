@@ -55,6 +55,7 @@ export function stepDrive(dt, now) {
       if (v === car && driving) inp = playerInp;
       else if (v.rival && v.racing) inp = aiRaceInput(v, dt);
       else if (v.kind === "police" && v.ai && v.ai.active && v !== car) inp = policeInput(v, dt);
+      else if (v.tankAI && v !== car) inp = v.tankAI(v, dt);   // stage 25.3: the practice tank (mg-tank.js)
       else if ((v.kind === "ems" || v.kind === "fire") && v.ai && v.ai.active && v !== car) inp = serviceInput(v, dt);
     }
     const dr = v.isHeli ? simHeli(v, dt, inp) : simVehicle(v, dt, inp);

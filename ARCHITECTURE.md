@@ -74,6 +74,9 @@ its `import` lines list exactly what it uses from other files, and its `export l
 | `bank.js` | — | 24.2 MERIDIAN TRUST bank on block 5,7 (place "bank"): shell, getaway lot, interior room, swinging vault door | buildBank, BANK, setVault, stepBank, inBank, inVault |
 | `mg-heist.js` | — | 24.3 THE MERIDIAN JOB co-op heist: host-run drill, alarm, loot bags, safe spot, pay | registerHeist, HEIST |
 | `look-override.js` | — | an activity's outfit on top of your look (effLook) | setLookOverride, effLook |
+| `tank.js` | — | 25.1 the tank: procedural model, scrolling treads, turret aim, cannon (fireRocket), armour, remote turret | buildTank, TANK, fireTank, aimTankAt, stepTank, updateTanks, tankGun, clearTank |
+| `tank-yard.js` | — | 25.2 the TANK YARD on block 11,1 (place "tankyard"): fenced bays, ramps, upkeep of parked tanks | buildTankYard, fillBay |
+| `mg-tank.js` | — | 25.3 TANK BATTLE: zone, spawns, AI practice tank (street following), kills, results | registerTankBattle, TB, npcInput, spawnSpots |
 | `act-fog.js` | — | a minigame's fog request (0 to 1), blended in by 03-time-weather | ACT_FOG |
 | `moving-tops.js` | — | 22.4 moving things you can stand on (read by vehicleTopAt in 05-player.js) | MOVING_TOPS |
 | `activity-places.js` | — | every minigame location in one list with stable ids; pieces are local to an anchor so stage 27 can move an activity | definePlace, place, piece, movePlace, toWorld |
@@ -474,6 +477,7 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 - **Dec 13, batch 2 part 1: race in your own car.** No more swapped-in race body: you (and friends online) race the car, bike or truck you drove into RACE HQ, with its own size as the hitbox, and get it back unchanged. Tyre shooting and flats work on each vehicle's own wheels. AI rivals are stronger, and VIPER is noticeably quicker than the other two. New `check:race` (also in deploy). Restore point: the main commit before it.
 - **Dec 14, obstacle course made doable** (his report): bigger stones, shorter gaps, `pl.course` jump help (late jump grace, capped run-up, sticky landing) only while running the course; `check:obstacle` sweeps 40 person-style jumps.
 - **Dec 14, stage 24 (minigames batch 3):** Police vs Robbers (`mg-pvr.js`; E role picks via `actKey("use")` and `lobbyAssign`; `look-override.js`; `v.playerCar` police skips), MERIDIAN TRUST bank (`bank.js`, block 5,7 muted), THE MERIDIAN JOB heist (`mg-heist.js`). `check:pvr`, `check:heist`; the bank room in `check:interiors`.
+- **Dec 14, stage 25 (tanks):** `tank.js`, `tank-yard.js`, `mg-tank.js`; armour in `damageVehicle`/`blowUp`; pivot turn for `v.isTank` in 34; `v.tankAI` input in 35a; remote tank turret in 23/31; `streetStep` exported from mg-npc; bank lot and floor moved up for check:flicker.
 - `check:city` now tests the pedestrian band exactly (low curb furniture outside it is allowed). `check:wrestle` no longer requires hidden buildings on the arena block, since the city builds nothing there.
 
 ### Dec 13, 2026 (stage 11: city, part 1 of 3: buildings)

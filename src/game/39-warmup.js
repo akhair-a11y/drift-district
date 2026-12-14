@@ -24,6 +24,7 @@ import { TTYPES } from "./07-traffic.js";
 import { buildPolice } from "./12-police.js";
 import { buildTrack } from "./27-race-track.js";
 import { doorSeat } from "./seat-fit.js";
+import { buildTank } from "./tank.js";
 
 // state owned by this file
 export let warm = { jobs: [], done: false, ms: {}, total: 0 };
@@ -70,6 +71,7 @@ function makeJobs() {
   jobs.push(["design police", () => warmDesign(buildPolice)]);
   jobs.push(["design ambulance", () => warmDesign(() => buildEmergency("ems"))]);
   jobs.push(["design fire truck", () => warmDesign(() => buildEmergency("fire"))]);
+  jobs.push(["design tank", () => warmDesign(() => buildTank())]);   // stage 25
   jobs.push(["shaders", compileAll]);
   jobs.push(["textures", uploadTextures]);
   jobs.push(["full frame", fullFrame]);

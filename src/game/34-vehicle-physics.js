@@ -188,6 +188,7 @@ export function simVehicle(v, dt, inp) {
     v.heading += omega * dt;
   } else {
   omega = (vF / sp.wb) * Math.tan(steerAngle);
+  if (v.isTank && inp && !v.airborne && eff > 0) omega += v.steer * 0.85 * Math.max(0, 1 - speed / 7);   // stage 25: a tank turns on the spot (its tracks run opposite ways)
   if (hb) omega *= 1.45;                        // kick the rear out
   if (you && Math.abs(vF) > FAST) {
     // Dec 14: up to 100 km/h your car turns exactly as quick as before stage 13 (the stage 13 grip cap made the steering

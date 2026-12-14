@@ -15,6 +15,7 @@ import { hw } from "./18-combat-core.js";
 import { updateCombat } from "./20-weapons.js";
 import { netEvent } from "./23-online.js";
 import { updateParked } from "./24-parked.js";
+import { updateTanks } from "./tank.js";
 import { riding, updateRide } from "./25-passengers.js";
 import { raceUpdate } from "./28-race-flow.js";
 import { netTick } from "./31-online-sync.js";
@@ -35,6 +36,7 @@ export function stepWorld(dt, now) {
   updateChute(dt);
   updateHelipads(dt);
   updateParked(dt);
+  updateTanks(dt);   // stage 25: turrets, cannon, treads, the tank yard (tank.js, tank-yard.js)
   netTick(dt, now);
   if (riding && session.mode === "foot") {   // re-seat after their car moved this frame (no lag behind it)
     updateRide(0);

@@ -15,6 +15,7 @@ import { closeStyle, nearStyleRing, openStyle, styleOpen } from "./17-garage-sty
 import { closeGunShop, gunOpen, nearGunRing, openGunShop } from "./gunshop.js";
 import { HELI_W, WEAPONS, buzzer, camDist, camPitch, camYaw, carCamOff, cheatBuf, curW, freeCam, god, mouse, mouseLocked, mousePitchIn, mouseSteer, pl, scopeFov, scoped, set_camDist, set_camPitch, set_camYaw, set_carCamOff, set_cheatBuf, set_god, set_lastMouseLook, set_lastSteerT, set_lookBack, set_mouseLocked, set_mousePitchIn, set_mouseSteer, set_scopeFov, set_unlockQuiet, toggleFreeCam, unlockQuiet, wheelHeli, wheelVec } from "./18-combat-core.js";
 import { closeWheel, cycleWeapon, heliGun, openWheel, selectWeapon, wheelOpen } from "./20-weapons.js";
+import { tankGun } from "./tank.js";
 import { toggleGraphics } from "./21-graphics.js";
 import { netEvent } from "./23-online.js";
 import { eRelease, endRide, ePress, friendRideNear, riding } from "./25-passengers.js";
@@ -163,7 +164,7 @@ export function init() {
         freeCam.yaw -= e.movementX * k; freeCam.pitch = THREE.MathUtils.clamp(freeCam.pitch + e.movementY * k * inv, -1.5, 1.5);
         return;
       }
-      if (session.mode === "drive" && !mouse.r && ((C.driveMouse === "vehicle") !== (!!mouse.l && !heliGun()))) {   // mouse steering
+      if (session.mode === "drive" && !mouse.r && ((C.driveMouse === "vehicle") !== (!!mouse.l && !heliGun() && !tankGun()))) {   // mouse steering
         set_mouseSteer(THREE.MathUtils.clamp(mouseSteer + e.movementX * k * 1.6 * (C.steerSens ?? 1), -1, 1));
         if (car.isHeli) set_mousePitchIn(THREE.MathUtils.clamp(mousePitchIn + e.movementY * k * 1.4 * inv, -1, 1));
         set_lastSteerT(performance.now() / 1000);

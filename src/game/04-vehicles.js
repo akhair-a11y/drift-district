@@ -701,6 +701,7 @@ export function init() {
     ambulance: { maxSpd: 52, engine: 5.6, brake: 9, grip: 7.6, hbGrip: 2.6, steer: 0.54, wb: 3.3, mass: 1.8, camD: 9.6, camH: 3.9, seatY: 0.32 },
     firetruck: { maxSpd: 40, engine: 3.6, brake: 7, grip: 7.0, hbGrip: 3.0, steer: 0.66, wb: 5.2, mass: 3.6, camD: 14, camH: 5.6, seatY: 0.75 },
     heli: { maxSpd: 46, engine: 0, brake: 0, grip: 0, hbGrip: 0, steer: 0, wb: 3, mass: 2.2, camD: 13, camH: 4.6, seatY: 0.6 },
+    tank: { maxSpd: 17, engine: 4.2, brake: 9, grip: 13, hbGrip: 7, steer: 0.5, wb: 3.6, mass: 9, camD: 13.5, camH: 5.4, seatY: 0.3 },   // stage 25 (tank.js): slow, very heavy, turns on the spot
     police: { maxSpd: 60, engine: 7.6, brake: 11, grip: 9.2, hbGrip: 2.3, steer: 0.6, wb: 2.7, mass: 1.15, camD: 7.8, camH: 3.0, seatY: 0.05 },
   };
   vehicles = [];

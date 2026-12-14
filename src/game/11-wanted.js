@@ -71,7 +71,7 @@ export function init() {
   law = { stars: 0, lastSeen: -99, seen: false, cd: {}, reports: [], spawnT: 0, sprayCD: 0, heat: 0,
     contact: false, wantedT: -99, contactT: -99 };
   // crimes build HEAT; stars only come once enough of it piles up (it cools off when you behave)
-  HEAT = { jack: 24, hitped: 28, crash: 6, shots: 22, ramcop: 40, copkill: 90, copcar: 65 };
+  HEAT = { jack: 24, hitped: 28, crash: 6, shots: 22, ramcop: 40, copkill: 90, copcar: 65, tank: 75 };   // (tank: firing a tank's cannon, stage 25)
   // lenient police: a single crime rarely earns a star; it takes a few in a row
   STAR_HEAT = [0, 60, 150, 250, 370, 500];
   STAR_COPS = [0, 1, 2, 2, 3, 4];

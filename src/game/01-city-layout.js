@@ -197,12 +197,13 @@ export function init() {
     "6,9": "park", "7,9": "park", "6,10": "park", "7,10": "park",
     "11,11": "park", "2,11": "park", "10,7": "park", "1,6": "park",
     "4,6": "arena",
-    "5,7": "bank",   // stage 24.2: MERIDIAN TRUST (bank.js); the block's usual buildings are built muted
+    "5,7": "bank",
+    "11,1": "tankyard",   // stage 25.2: the TANK YARD (tank-yard.js), built muted like the bank   // stage 24.2: MERIDIAN TRUST (bank.js); the block's usual buildings are built muted
   };
   ZONE_NAMES = {
     downtown: "DOWNTOWN", spire: "DOWNTOWN", midtown: "MIDTOWN",
     suburb: "SUNSET HEIGHTS", industrial: "THE DOCKS", park: "PARKSIDE",
-    donut: "DONUT PLAZA", slalom: "SLALOM YARD", stunt: "STUNT PARK", respray: "RESPRAY", police: "POLICE HQ", precinct: "SUNSET PRECINCT", garage: "AYAN AUTOS", style: "SWEENEY JEANS", racehq: "RACE HQ", heli: "HELIPORT", arena: "DD ARENA", bank: "MERIDIAN TRUST",
+    donut: "DONUT PLAZA", slalom: "SLALOM YARD", stunt: "STUNT PARK", respray: "RESPRAY", police: "POLICE HQ", precinct: "SUNSET PRECINCT", garage: "AYAN AUTOS", style: "SWEENEY JEANS", racehq: "RACE HQ", heli: "HELIPORT", arena: "DD ARENA", bank: "MERIDIAN TRUST", tankyard: "TANK YARD",
   };
   blockIdx = (v) =>
     THREE.MathUtils.clamp(Math.floor((v - roadPos[0]) / CELL), 0, N - 1);
@@ -260,7 +261,7 @@ export function init() {
   /* ---------------- sidewalk / block slabs (instanced, colored by zone) ---------------- */
   SLAB_COL = {
     park: 0x4a6b3c, donut: 0x77685c, slalom: 0x77685c, stunt: 0x7a6a5a,
-    industrial: 0x55575c, suburb: 0x6a6d74, spire: 0x6d6f7c, respray: 0x5d5a66, garage: 0x55525e,
+    industrial: 0x55575c, tankyard: 0x55575c, suburb: 0x6a6d74, spire: 0x6d6f7c, respray: 0x5d5a66, garage: 0x55525e,
   };
   sideGeo = new THREE.PlaneGeometry(BLOCK, BLOCK).rotateX(-Math.PI / 2);
   sideMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });

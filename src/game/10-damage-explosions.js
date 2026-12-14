@@ -68,6 +68,7 @@ export function damageVehicle(v, amount, wx, wz, byPlayer) {
     if (amount >= 300 && v.netId && v.peerId) netDirect(v.peerId, { k: "copcar", n: v.netId, d: 400 });
     return;
   }
+  if (v.armor) amount *= v.armor;   // stage 25: a tank shrugs off most of it (tank.js)
   if (amount <= 0.5 || v.wreck) return;
   sfxCrash(wx, v.pos.y + 0.6, wz, amount);
   const c = Math.cos(v.heading), s = Math.sin(v.heading);
@@ -297,8 +298,10 @@ export function updateRockets(dt) {
   }
 }
 // a rocket (or a blast right next to it) destroys a car on the spot
+const TANK_HIT = 110;   // (tank.js TANK.hitDmg; with the armour, about a third of a tank's health)
 export function blowUp(v) {
   if (v.racing || v.wreck) return;
+  if (v.armor) { damageVehicle(v, TANK_HIT, v.pos.x, v.pos.z, true); return; }   // a tank takes a third of its health per direct hit
   if (v.remote) { damageVehicle(v, 400, v.pos.x, v.pos.z, true); return; }   // a friend's car: their game blows it up
   v.blameT = simNow; v.health = 0;
   explodeVehicle(v);

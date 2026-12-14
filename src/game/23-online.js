@@ -232,7 +232,10 @@ export function directMsg(m) {
     return;
   }
   if (m.k === "carhit") {
-    if (session.mode === "drive") { if (m.d >= 300 && !car.racing && !car.wreck) { car.health = 0; explodeVehicle(car); } else damageVehicle(car, Math.min(60, m.d), car.pos.x, car.pos.z); }
+    if (session.mode === "drive") {
+      if (from) { car.hitBy = from.id; car.hitT = performance.now() / 1000; }   // stage 25.3: who knocked out my tank
+      if (m.d >= 300 && !car.racing && !car.wreck && !car.armor) { car.health = 0; explodeVehicle(car); } else damageVehicle(car, Math.min(car.armor ? 120 : 60, m.d), car.pos.x, car.pos.z);
+    }
     return;
   }
   if (m.k === "cophit") {
@@ -309,7 +312,8 @@ export function sendState() {
       x: r2(car.pos.x), y: r2(car.pos.y), z: r2(car.pos.z), h: r2(car.heading), vx: r2(car.vel.x), vz: r2(car.vel.z),
       b: car.tailMat.emissiveIntensity > 2 ? 1 : 0, hp: Math.round(car.health), wr: car.wreck ? 1 : 0,
     };
-    if (car.isHeli && car.swingK) m.v.sw = r2(car.swingK);   // tail swing (Shift + A / D): friends see the bank and the tail kick
+    if (car.isHeli && car.swingK) m.v.sw = r2(car.swingK);
+    if (car.turret) { m.v.tu = r2(car.turret.yaw); m.v.ge = r2(car.turret.elev); if (car.turret.kick > 0.95) m.v.fk = 1; }   // stage 25: the turret, the gun and a shot   // tail swing (Shift + A / D): friends see the bank and the tail kick
     if (car.racing && car.rr) {
       let tp = 0; if (car.raceSkin) car.raceSkin.userData.wheels.forEach((w, k) => { if (w.flat) tp |= 1 << k; });
       Object.assign(m.v, { rs: 1, tp, pt: r2(car.rr.pitch), rl: r2(car.rr.roll), bo: car.boosting ? 1 : 0 });
