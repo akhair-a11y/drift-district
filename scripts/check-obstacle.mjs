@@ -198,9 +198,9 @@ guard("run", () => {
   // the way round
   const steps = [
     ["stone 1", () => jumpTo(-12, -5.5, 9.3, [-12, -9.4])],
-    ["stone 2", () => jumpTo(-13.5, -0.5, 9.7, [-12.6, -4.3])],
-    ["stone 3", () => jumpTo(-11, 4.5, 10.1, [-12.4, 0.7])],
-    ["walkway", () => walkTo(-11, 6.3) && walkTo(-11, 10.3) && walkTo(-11, 12.5)],
+    ["stone 2", () => jumpTo(-13.5, 0, 9.7, [-12.6, -3.9])],
+    ["stone 3", () => jumpTo(-11.5, 5.5, 10.1, [-12.8, 1.6])],
+    ["walkway", () => walkTo(-11, 7.0) && walkTo(-11, 10.3) && walkTo(-11, 12.5)],
     ["checkpoint 1", () => D().cp === 1 || ((failedAt = `cp ${D().cp}`), false)],
     ["ramp", () => walkTo(-9.5, 13) && walkTo(-0.5, 13, true, 0.3) && (Math.abs(pl.pos.y - 12.5) < 0.1 || ((failedAt = `top of the ramp at y ${pl.pos.y.toFixed(2)} x ${pl.pos.x.toFixed(2)}`), false))],
     ["barriers", () => walkTo(-0.6, 15.3) && crossBars([-0.6, 15.3], [12, 15.3])],
@@ -210,7 +210,7 @@ guard("run", () => {
     ["climb wall", () => climbWall([9.6, -11.5], [6, -11.5], 14.2)],
     ["checkpoint 3", () => D().cp === 3 || ((failedAt = `cp ${D().cp}`), false)],
     ["lift", () => walkTo(2.6, -12) && ride(1, [-0.4, -12], [-1.5, -12])],
-    ["finish", () => jumpTo(-6, -12, 17.5, [-2.2, -12])],
+    ["finish", () => jumpTo(-6.25, -12, 17.5, [-2.2, -12])],
   ];
   for (const [name, fn] of steps) {
     failedAt = "";
@@ -240,6 +240,55 @@ guard("run", () => {
 // ---------------------------------------------------------------- the pieces, one at a time
 function into() { for (let i = 0; i < 5 && cur(); i++) { A.actKey("quit"); run(0.6); } startRun(); for (let i = 0; i < 400 && phase() === "count"; i++) tick(); falls0 = D().falls; return phase() === "run"; }
 const stand = (lx, lz, y) => { const [x, z] = W(lx, lz); pl.pos.set(x, y, z); pl.vel.set(0, 0, 0); pl.air = null; pl.down = 0; CB.pl.onObj = null; };
+// ---------------------------------------------------------------- the jumps the way a person does them (Dec 14: his report)
+// Hold W the whole way (walking or sprinting), press SPACE anywhere in the last 1.5 m before the edge, or a moment
+// after stepping off it, let go of W a quarter second after landing. Every jump must land and stay, every time.
+guard("human", () => {
+  if (!into()) { fail("couldn't start for the human jumps"); return; }
+  const P = L.PLATS;
+  const inside = (k, lx, lz) => { const [cx, cz, , w, l] = P[k]; return Math.abs(lx - cx) <= w / 2 && Math.abs(lz - cz) <= l / 2; };
+  // [name, from platform, to platform, run-up start (local), target (local), lift]
+  const J = [
+    ["start to stone 1", 0, 1, [-12, -12], [-12, -5.5]],
+    ["stone 1 to stone 2", 1, 2, [-11.6, -7], [-13.5, 0]],
+    ["stone 2 to stone 3", 2, 3, [-14, -1.5], [-11.5, 5.5]],
+    ["lift to the finish", null, 9, [1.2, -12], [-6.25, -12], true],
+  ];
+  let tries = 0, bad = [];
+  for (const [name, from, to, a, b, lift] of J) {
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / len, uz = (b[1] - a[1]) / len;
+    let edge = 0;   // how far along the line the edge you jump from is
+    for (let s = 0; s < len; s += 0.01) { const x = a[0] + ux * s, z = a[1] + uz * s; if (lift ? x < -2.4 : !inside(from, x, z)) { edge = s; break; } }
+    for (const sprint of [false, true]) for (const before of [1.5, 1.0, 0.5, 0.1, -0.15]) {
+      tries++;
+      if (!cur() || cur().done || phase() !== "run") { const m0 = cur() && cur().msg; if (!into()) { fail("couldn't restart for the human jumps"); return; } if (m0 && !/TIME/i.test(m0)) fail(`a jump ended the run: ${m0}`); }
+      CB.pl.hp = 100;
+      if (lift) { waitMover(1, 1); stand(a[0], a[1], course().movers[1].top.pos.y); }
+      else stand(a[0], a[1], P[from][2]);
+      run(0.15); falls0 = D().falls;
+      const [tx, tz] = W(b[0], b[1]), [ax, az] = W(a[0], a[1]);
+      keys.f = true; keys.nitro = sprint;
+      let jumped = false, landedT = -1, why = "";
+      for (let i = 0; i < 6 * 60; i++) {
+        CB.set_camYaw(yawTo(tx, tz));
+        const along = (pl.pos.x - ax) * (tx - ax) / Math.hypot(tx - ax, tz - az) + (pl.pos.z - az) * (tz - az) / Math.hypot(tx - ax, tz - az);
+        if (!jumped && along >= edge - before) { keys.hb = true; jumped = true; }
+        tick(); keys.hb = false;
+        if (D().falls !== falls0) { why = "fell"; break; }
+        if (jumped && landedT < 0 && !pl.air && !pl.climb && i > 5) landedT = i;
+        if (landedT >= 0 && i - landedT === 15) keysOff();
+        if (landedT >= 0 && i - landedT > 75) break;
+      }
+      keysOff();
+      const tp = P[to];
+      if (!why && Math.abs(pl.pos.y - tp[2]) > 0.1) why = `ended at y ${pl.pos.y.toFixed(2)}`;
+      if (why) bad.push(`${name} ${sprint ? "sprint" : "walk"} ${before >= 0 ? before + " m before the edge" : "a moment after stepping off"}: ${why}`);
+    }
+  }
+  if (bad.length) fail(`${bad.length} of ${tries} jumps done the way a person does them didn't make it: ${bad.slice(0, 4).join("; ")}`);
+  else ok(`${tries} jumps done the way a person does them (W held, walking or sprinting, SPACE from 1.5 m before the edge to just after stepping off) all land and stay`);
+  for (let i = 0; i < 5 && cur(); i++) { A.actKey("quit"); run(0.6); }
+});
 guard("pieces", () => {
   if (!into()) { fail("couldn't start for the piece checks"); return; }
   // the sliding platform carries you end to end, many times over, never through

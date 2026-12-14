@@ -173,6 +173,7 @@ export function updateAir(dt) {
   if (player.pos.y + low <= g) {
     const impact = -a.vy, hs = Math.hypot(a.vx, a.vz);
     player.pos.y = g; player.air = null; player.tilt = 0;
+    if (a.course) { const hs = Math.hypot(player.vel.x, player.vel.z); if (hs > 2.5) player.vel.multiplyScalar(2.5 / hs); }   // obstacle course: you stick the landing
     if (a.chute) chuteFold = 0.001;
     if (impact > 11) {   // the higher (and faster) the drop the harder you land: ~80 m+ from a standstill is fatal
       const hurt = Math.pow(impact - 10, 1.3) * 1.9;

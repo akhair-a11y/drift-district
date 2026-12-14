@@ -220,7 +220,7 @@ export function stepPeople(dt, now) {
       const gP = Math.max(landHeightAt(player.pos.x, player.pos.z, player.pos.y), vehicleTopAt(player.pos.x, player.pos.z, player.pos.y));
       if (gP - player.pos.y > 0.9) { player.pos.x = pX; player.pos.z = pZ; }
       else if (player.pos.y - gP > 1.0)   // walked off a roof
-        player.air = { vx: player.vel.x, vz: player.vel.z, vy: 0, chute: false, t: 0.4, hbPrev: true, openT: 0, noChute: player.pos.y - gP < 25 };
+        player.air = { vx: player.vel.x, vz: player.vel.z, vy: 0, chute: false, t: 0.4, hbPrev: true, openT: 0, noChute: player.pos.y - gP < 25, walkOff: true };
       else player.pos.y = gP;
     }
     player.animSpeed = psp;

@@ -25,15 +25,15 @@ export const OB = { id: "obstacle", fallY: 7, mp: 240, solo: 180, knock: 5.5, ho
 // platforms: [cx, cz, top, w, l, kind]  kind: 0 start, 1 stone, 2 walkway, 3 checkpoint, 4 plain, 5 climb wall, 6 finish
 const PLATS = [
   [-12, -12, 9, 6, 6, 0],            // start (4 slots)
-  [-12, -5.5, 9.3, 3, 3, 1],         // stepping stones: 2 m jump gaps, zig-zag, each a little higher
-  [-13.5, -0.5, 9.7, 3, 3, 1],
-  [-11, 4.5, 10.1, 3, 3, 1],
-  [-11, 8.25, 10.1, 0.8, 4.5, 2],    // narrow walkway
+  [-12, -5.5, 9.3, 4, 4, 1],         // stepping stones (Dec 14, his report: made doable): 4 m stones, 1.5 m gaps,
+  [-13.5, 0, 9.7, 4, 4, 1],          //   zig-zag, each 0.4 m higher; a walk or sprint jump from anywhere in the
+  [-11.5, 5.5, 10.1, 4, 4, 1],       //   last 1.5 m before the edge lands on the next one (check:obstacle sweeps it)
+  [-11, 9, 10.1, 1, 3, 2],           // narrow walkway
   [-12, 13, 10.1, 6, 5, 3],          // checkpoint 1
   [6, 13, 12.5, 14, 6, 4],           // the barrier deck
   [11.5, -11, 12.5, 5, 6, 3],        // checkpoint 2
   [5.5, -12, 14.2, 7, 6, 5],         // climb wall (1.7 m above checkpoint 2) = checkpoint 3 on top
-  [-6, -12, 17.5, 4, 4, 6],          // finish
+  [-6.25, -12, 17.5, 5, 4, 6],       // finish (1.35 m jump from the lift at the top)
 ];
 // sloped ramp: [x0, x1, z0, z1, from top, to top, steps] rising along +x (stepped colliders under one smooth slab)
 const RAMPS = [[-9, -1, 11.5, 14.5, 10.1, 12.5, 16]];
@@ -214,6 +214,7 @@ function toLocal(x, z) {
 
 // every frame: the moving parts follow the shared clock; on for me while I play, shown to friends while one runs
 function tick(dt, now, myDef, myPhase, friendDef) {
+  pl.course = !!R && myPhase === "run";   // course jumping (20-weapons): a late jump still counts, the run-up is capped
   const mine = !!R, shown = mine || (friendDef && friendDef.id === OB.id);
   if (!shown && !(C && C.group.visible)) return;
   build();
@@ -289,7 +290,7 @@ export function registerObstacle() {
       ctx.hud(`checkpoint ${D.cp} / ${CPS.length - 1}${D.falls ? ` · falls ${D.falls}` : ""}${n > 1 ? ` · ${place}${["st", "nd", "rd"][place - 1] || "th"} of ${n}` : D.best ? ` · best ${actFmt(D.best)}` : ""}`);
     },
     cleanup() {
-      R = null;
+      R = null; pl.course = false;
       if (!C) return;
       C.on = false; for (const c of C.cols) c.off = true; for (const m of C.movers) m.top.on = false;
       C.group.visible = false;

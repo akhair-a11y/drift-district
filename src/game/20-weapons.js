@@ -23,6 +23,7 @@ import { stepGunShop } from "./gunshop.js";
 import { airFire, aimYaw, bestOneHanded, handling, handsOf, inArc, isOneHanded, skydive, skyGun } from "./handed.js";
 import { driveGunUp } from "./driveby.js";
 import { actBlocks } from "./activity.js";
+const COURSE_JUMP = 6;   // m/s: the fastest run-up a jump keeps on the obstacle course (walking is 5.3)
 
 // state owned by this file
 export let heliGun, wheelOpen, wheelState, _hgP, _hgN;
@@ -228,9 +229,14 @@ export function updateCombat(dt) {
     const L = findLedge(player.pos, player.heading, Math.hypot(player.vel.x, player.vel.z), false);
     if (L) { startClimb(player, L, Math.hypot(player.vel.x, player.vel.z)); pl.onObj = null; }
   }
-  if (!stoodUp && onFoot && keys.hb && !pl.hbPrev && player.down <= 0 && overlayT <= 0 && !player.air && !player.climb && pl.dodgeT <= 0 && !riding) {
+  // obstacle course (pl.course, set by mg-obstacle.js while you run it): a jump pressed just after you stepped off an
+  // edge still counts (0.15 s), and the run-up is capped so a sprint jump lands on the next platform, not past it
+  const coyote = pl.course && player.air && player.air.walkOff && player.air.t < 0.55;
+  if (!stoodUp && onFoot && keys.hb && !pl.hbPrev && player.down <= 0 && overlayT <= 0 && (!player.air || coyote) && !player.climb && pl.dodgeT <= 0 && !riding) {
     const ov = pl.onObj && pl.onObj.vel ? pl.onObj.vel : null;
-    player.air = { vx: player.vel.x + (ov ? ov.x : 0), vz: player.vel.z + (ov ? ov.z : 0), vy: 6.3, chute: false, t: 0, hbPrev: true, openT: 0, noChute: true, jump: true };
+    let jx = player.vel.x, jz = player.vel.z;
+    if (pl.course) { const hs = Math.hypot(jx, jz); if (hs > COURSE_JUMP) { jx *= COURSE_JUMP / hs; jz *= COURSE_JUMP / hs; } }
+    player.air = { vx: jx + (ov ? ov.x : 0), vz: jz + (ov ? ov.z : 0), vy: 6.3, chute: false, t: 0, hbPrev: true, openT: 0, noChute: true, jump: true, course: !!pl.course };
     pl.onObj = null;
     player.pos.y += 0.05;
   }

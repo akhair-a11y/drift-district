@@ -126,6 +126,13 @@ wasted, host and member online flows, host leaving, one at a time, lost connecti
 - Solo best time in localStorage `dd-obstacle-pb`; friends: first to the finish wins; place from checkpoint counts.
 - Weapons, police and the cheat off. Came by car: put back in it after.
 - Tuning: `OB` (fall height, time limits 3:00 solo / 4:00 friends, barrier shove and hop).
+- Made doable (Dec 14, his report: "almost feels impossible"): stepping stones 4x4 m with 1.5 m gaps (were 3x3 with
+  2 m), walkway 1 m wide, finish 5 m long. While you run it `pl.course` is on (set in the obstacle world tick):
+  a jump pressed up to 0.15 s after stepping off an edge still counts (walk-off air carries `walkOff`, 35b), the
+  jump's run-up is capped at 6 m/s (`COURSE_JUMP`, 20-weapons) so a sprint jump doesn't fly past the next stone,
+  and a course jump lands at 2.5 m/s at most (16-onfoot-falls) so you don't slide off. Free roam jumping unchanged.
+  `check:obstacle` "human" sweep: 40 jumps with W held, walking or sprinting, SPACE from 1.5 m before the edge to
+  just after stepping off, on every jump including lift to finish; all must land and stay.
 - Check: `npm run check:obstacle` (layout clear of buildings and off when idle, an autopilot runs the whole course
   on the keyboard in about 0:40 with no falls, sliding platform and lift carry you for 40 s / 25 s without falling
   through, barrier knock, fall back to checkpoint unhurt, order, after-finish fall, put back, by car, friend place
