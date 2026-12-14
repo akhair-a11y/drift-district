@@ -111,8 +111,19 @@ About 860 x 820 m of land (old city 656 x 656, so a modest growth), about 9.9 km
 - R4 The switch (done): map-mode.js makes the redeveloped city the default; `?map=old` / `DD_NEWMAP=0` builds the old
   grid city (restore point; every check passed on it before the switch). Before/after full-map shots at the same zoom
   (map-shot.mjs --half 480): drift-district/redev/map-before-old.png and map-after-new.png in the project files.
-- R5 District detail: neon signs and night lights, pools and terraces, pier rides and beach gear, cranes and containers,
-  dirt tracks and stunt ramp, benches and picnic tables. R6 polish: full-map style, performance pass.
+- R5 District detail, part 1 (branch r5-places): `src/game/world-places.js` builds 20 new places on their sites
+  (`buildPlaces(W.sites)` from world-build.js, right after sitePads; a site in `BUILT_PLACES` gets no grey pad). Each
+  builder draws in the site's local frame (`frame(S.x,S.z,FACE_R[S.face])`, `kitLift(S.y)`), local +z = the side facing
+  the road. Places: stadium, amphi, hotel2 (Hotel Coraline, roof helipad + lift "coraline"), pier (Palmera Pier: deck,
+  carousel, surf shack, bait shop), beachcourts, beachlot1/2, marina, lighthouse, skatepark, observatory, warehouse
+  (old warehouse), containers, tanks, terminal, dirtbike, ramp, diner (Route 9), lookout2, farm. Sites moved clear of
+  roads (world-plan.js: stadium, amphi, beachlot1, marina, skatepark, observatory, warehouse, containers, dirtbike,
+  ramp, farm). Sign atlas doubled (1024x2048) for 18 new names (city-kit.js SIGN_LIST; `sigY`).
+  Z-fighting rules learned (check:city found 700+ face pairs on the first build): a sign sits 2.5 cm off its board,
+  two-sided signs use one board (`twoSign`), rail posts are shared at corners (`POSTS`) and stand 4 cm above the top
+  bar, bars are thinner than posts, touching boxes must not share a face (offset by >= 2 cm or butt them end to end).
+  Next in R5: neon/night lights at the hotel and pier, pools and terraces, picnic tables in the parks.
+  R6 polish: full-map style, performance pass (init 4.0 s, about 6.2k colliders), hotel roof heliport spawn.
 
 ## Lanes to coordinate
 - R1 touches shared files (04, 07, 08, 12, 13, 32, 34, gps, activity-places, mg-*): other lanes rebase after each merge.
