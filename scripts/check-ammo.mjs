@@ -4,12 +4,13 @@
 //     your hands (pistol rounds for a melee weapon or the rocket launcher); a box goes after its time; a friend's
 //     officers don't drop in your game;
 //  3. the "3INCH PUNISHER" gun shop stands on its own empty lot (no other building or collider in it), its door
-//     faces the street and the walk from the pavement to the counter ring is open;
+//     faces the street, the walk from the pavement to the counter ring is open and nothing is drawn across the doorway;
 //  4. on the ring, E opens the menu (the prompt says so); not while wanted; ESC / E / walking off closes it;
 //  5. buying: not enough cash buys nothing; a gun costs its price, comes loaded with a box of rounds and stays
 //     yours after a reload (saved); ammo boxes add rounds up to a cap; one-handed / two-handed is shown from
 //     the stage 14 weapon split;
-//  6. the shop is on the GPS list and the cost per frame is tiny.
+//  6. the shop is on the GPS list and the cost per frame is tiny;
+//  7. new players start with $5,000 and older saves below it are topped up to it once.
 // Exit code 1 on any failure.   npm run check:ammo
 import { bootGame } from "./headless.mjs";
 
@@ -121,6 +122,26 @@ K.f = false;
 for (let i = 0; i < 30; i++) S.step(1 / 60, (t += 1 / 60));
 if (!G.nearGunRing()) fail(`walking in stops short of the ring (${Math.hypot(pl.pos.x - GS.rx, pl.pos.z - GS.rz).toFixed(2)} m away)`); else ok("walked from the street onto the counter ring");
 
+// what you see matches where you walk: from the counter, nothing drawn closes the doorway (a wall face drawn
+// across the open door once looked like a wall that you could walk through)
+{
+  const THREE = await import("three");
+  const { scene } = await import("../src/game/00-scene.js");
+  scene.updateMatrixWorld(true);
+  const box = new THREE.Box3(), lot = new THREE.Box3(new THREE.Vector3(GS.x0 - 1, -0.5, GS.z0 - 2), new THREE.Vector3(GS.x1 + 1, GS.H + 3, GS.z1 + 1));
+  const near = [];
+  scene.traverse((o) => { if (o.isMesh && o.visible && !o.isSkinnedMesh && (box.setFromObject(o), lot.intersectsBox(box)) && lot.containsBox(box.expandByScalar(-0.001))) near.push(o); });
+  const ray = new THREE.Raycaster();
+  let shut = null;
+  for (const dx of [-0.8, 0, 0.8]) for (const y of [0.4, 1.2, 2.0]) {
+    ray.set(new THREE.Vector3(GS.x + dx, y, GS.rz), new THREE.Vector3(0, 0, -1)); ray.far = GS.rz - GS.z0 + 1.5;
+    const hit = ray.intersectObjects(near, false).find((h) => h.point.z < GS.rz - 0.8);
+    if (hit && !shut) shut = { dx, y, z: hit.point.z, name: hit.object.name || hit.object.material?.name || "mesh" };
+  }
+  if (shut) fail(`something is drawn across the doorway (${shut.name} at z ${shut.z.toFixed(2)}, height ${shut.y} m)`);
+  else ok(`the doorway is drawn open: ${near.length} shop meshes, nothing between the counter and the street`);
+}
+
 /* ---- 4. the menu opens and closes ---- */
 const prompt = ui.promptRef.current && ui.promptRef.current.textContent;
 if (!/BUY GUNS AND AMMO/.test(prompt || "")) fail(`the prompt on the ring says "${prompt}"`); else ok(`prompt on the ring: "${prompt}"`);
@@ -192,6 +213,24 @@ pl.pos.set(500, 0, 500);
 const t0 = performance.now(); for (let k = 0; k < 2000; k++) G.stepGunShop(0.016, k * 0.016);
 const us = ((performance.now() - t0) / 2000) * 1000;
 if (us > 60) fail(`shop + ${live()} drops cost ${us.toFixed(1)} µs a frame`); else ok(`shop + ${live()} drops cost ${us.toFixed(1)} µs a frame`);
+
+/* ---- 7. starting cash ---- */
+{
+  const keep = { ...store };
+  const load = (saved) => { for (const k of Object.keys(store)) delete store[k]; Object.assign(store, saved); return WR.loadMoney(); };
+  const fresh = load({});
+  const topped = load({ dd_money: "300" });
+  const rich = load({ dd_money: "9000" });
+  const later = load({ dd_money: "300", dd_cash_start: "1" });
+  const again = WR.loadMoney();
+  if (WR.START_CASH !== 5000) fail(`starting cash is $${WR.START_CASH}, not $5,000`);
+  if (fresh !== 5000) fail(`a new player starts with $${fresh}`);
+  else if (topped !== 5000) fail(`an old save with $300 got $${topped}, not a one-time top-up to $5,000`);
+  else if (rich !== 9000) fail(`an old save with $9,000 was changed to $${rich}`);
+  else if (later !== 300 || again !== 300) fail("a player who spent below $5,000 got topped up again");
+  else ok("new players start with $5,000; older saves below it are topped up once, and never again");
+  for (const k of Object.keys(store)) delete store[k]; Object.assign(store, keep);
+}
 
 console.log(bad ? `\n${bad} problem(s)` : "\nall ammo and gun shop checks passed");
 process.exit(bad ? 1 : 0);

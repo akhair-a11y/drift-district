@@ -161,6 +161,11 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   and heavy vehicles' steering wheel turns at the normal rate again. New gate `check:steer` (old vs new turn at
   30/60/100 km/h); check:drive's swerve gate now allows the old turn rate.
 
+### Dec 14, 2026 (gun shop doorway fix, $5,000 starting cash)
+- Last good `main` before this: `6174dc7`.
+- The gun shop's inside front wall face covered the open door (a wall you could walk through); now split either side of the door. `check:ammo` casts rays from the counter out through the door; `check:interiors` doorway zones now count wall cladding, for every room.
+- New players start with $5,000 (`START_CASH` in `38-wrestling.js`); saves below it are topped up once (`dd_cash_start`). Gate: `check:ammo` section 7.
+
 ### Dec 14, 2026 (priority edit P7: ammo economy, 3INCH PUNISHER gun shop)
 - Last good `main` before this: `611dd04`.
 - More starting ammo; 4 in 10 downed cops drop an ammo box (two magazines for the gun in your hands); the 3INCH PUNISHER gun shop on Downtown block 8,5's empty lot sells every gun and ammo boxes for DD Arena cash (`game/gunshop.js`, `ui/GunShopMenu.jsx`). Gate: `check:ammo`. Details: `docs/handoff/ammo.md`.

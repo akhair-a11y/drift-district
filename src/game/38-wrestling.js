@@ -1106,7 +1106,19 @@ export function wrestlePeer(p, s, dt, now = 0) {
 /* =====================================================================================================
    money (there's no shop yet: the prize money is kept and shown on the HUD)
    ===================================================================================================== */
-function loadMoney() { try { return Math.max(0, parseInt(localStorage.getItem("dd_money") || "0", 10) || 0); } catch (e) { return 0; } }
+// starting cash (Dec 14): new players start with START_CASH; a save from before this change is topped up to it once
+// (the dd_cash_start flag stops a player who later spends below it from getting topped up again)
+export const START_CASH = 5000;
+export function loadMoney() {
+  try {
+    let m = Math.max(0, parseInt(localStorage.getItem("dd_money") || "0", 10) || 0);
+    if (!localStorage.getItem("dd_cash_start")) {
+      m = Math.max(m, START_CASH);
+      localStorage.setItem("dd_money", String(m)); localStorage.setItem("dd_cash_start", "1");
+    }
+    return m;
+  } catch (e) { return START_CASH; }
+}
 export function addMoney(n) { wallet = (wallet || 0) + n; try { localStorage.setItem("dd_money", String(wallet)); } catch (e) { /* private mode */ } }
 
 /* =====================================================================================================

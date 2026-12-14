@@ -67,7 +67,8 @@ function clear(room, zones) {
   for (const z of zones) {
     let n = 0;
     for (const p of r.pieces) {
-      if (IGNORE.has(p.tag) || p.y0 > z.y || p.y1 < 0.07) continue;
+      // doorways also count the wall cladding: a wall face drawn across an open doorway looks like a wall you walk through
+      if ((IGNORE.has(p.tag) && !(z.door && p.tag === "clad")) || p.y0 > z.y || p.y1 < 0.07) continue;
       if (hits(p, z)) { n++; if (n < 4) fail(`${room}: ${p.tag || p.mat} stands in the ${z.name} (x ${p.x0.toFixed(2)}..${p.x1.toFixed(2)} z ${p.z0.toFixed(2)}..${p.z1.toFixed(2)})`); }
     }
     let c = 0;
@@ -81,7 +82,7 @@ function clear(room, zones) {
 {
   const gx = G.GARAGE.x, gz = G.GARAGE.z;
   clear("ayan", [
-    { name: "drive-in path", x0: gx, x1: -9, z0: gz - 3.6, z1: gz + 3.6, y: 2.6 },
+    { name: "drive-in path", door: true, x0: gx, x1: -9, z0: gz - 3.6, z1: gz + 3.6, y: 2.6 },
     { name: "shop camera orbit", x: gx, z: gz, r: 8.0, y: 4.3 },
   ]);
 }
@@ -91,7 +92,7 @@ if (rooms.race) {
   // spots 4 and 5 share the pad (cars just come back onto it); the other seven must stay open floor
   const open = spots.filter((z) => Math.hypot((z.x0 + z.x1) / 2 - R.ring.x, (z.z0 + z.z1) / 2 - R.ring.z) > R.ringR + 1);
   clear("race", [
-    { name: "doorway path", x0: x0, x1: R.ring.x, z0: R.ring.z - 4.4, z1: R.ring.z + 4.4, y: 4.8 },
+    { name: "doorway path", door: true, x0: x0, x1: R.ring.x, z0: R.ring.z - 4.4, z1: R.ring.z + 4.4, y: 4.8 },
     { name: "start pad", x: R.ring.x, z: R.ring.z, r: R.ringR + 1.2, y: 4.8 },
     ...open,
   ]);
@@ -99,7 +100,7 @@ if (rooms.race) {
 if (rooms.blonde) {
   const S = G.STYLE;
   clear("blonde", [
-    { name: "doorway path", x0: S.x - 2.0, x1: S.x + 2.0, z0: S.rz, z1: S.z1, y: 2.6 },
+    { name: "doorway path", door: true, x0: S.x - 2.0, x1: S.x + 2.0, z0: S.rz, z1: S.z1, y: 2.6 },
     { name: "360 preview orbit", x: S.x, z: S.rz, r: 4.3, y: 3.0 },
   ]);
 }
@@ -107,7 +108,7 @@ if (rooms.blonde) {
 if (rooms.guns) {
   const GS = (await import("../src/game/gunshop.js")).GUNSHOP;
   clear("guns", [
-    { name: "doorway path", x0: GS.x - GS.door / 2, x1: GS.x + GS.door / 2, z0: GS.z0, z1: GS.rz, y: 2.6 },
+    { name: "doorway path", door: true, x0: GS.x - GS.door / 2 + 0.02, x1: GS.x + GS.door / 2 - 0.02, z0: GS.z0, z1: GS.rz, y: 2.6 },
     { name: "buying spot", x: GS.rx, z: GS.rz, r: 1.0, y: 2.6 },
   ]);
 }

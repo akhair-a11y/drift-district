@@ -42,14 +42,22 @@ bit more ammo by default." (The FEEL BLONDE rename in the same message is on hol
 - `35b-step-people.js`: the "E — BUY GUNS AND AMMO" prompt.
 - `gps.js`, `32-maps.js`: the place and its label. `DriftDistrict.jsx`: `gunUI` / `setGunUI` / `gunApi`.
 - `interiors.js`: `paintedFloor`, `aoEdge`, `aoBox` are exported for the shop.
+- `38-wrestling.js` (Dec 14 fix): `START_CASH` 5000 and `loadMoney` exported; new players start with $5,000 and an
+  older save below it is topped up once (flag `dd_cash_start`).
 
 ## Checks
 `npm run check:ammo` (`scripts/check-ammo.mjs`): starting ammo, drop rate (some, not all), pickup on foot and in a
 car, expiry, friends' officers, the lot is free of other colliders, a real walk from the pavement to the ring,
 prompt, open/close rules, buying with and without cash, ammo cap, the one/two-handed tags, save/restore, GPS,
-cost per frame. `check:interiors` covers the room (budget, nothing through the walls, doorway and ring clear).
+cost per frame, a ray from the counter out through the door (nothing drawn across the doorway), starting cash.
+`check:interiors` covers the room (budget, nothing through the walls, doorway and ring clear; doorway zones now
+count wall cladding too).
+
+## Fixed
+- Dec 14: the room's inside front wall face was one full-width panel, so it drew a wall across the open door
+  that you could walk through. It is now two pieces either side of the door.
 
 ## Not done / ideas
-- Cash still only comes from DD Arena matches. If the owner wants other ways to earn (races, missions), that's
+- Cash still only comes from DD Arena matches (plus the $5,000 start). If the owner wants other ways to earn (races, missions), that's
   separate work.
 - The FEEL BLONDE rename waits for the owner's pick of name.

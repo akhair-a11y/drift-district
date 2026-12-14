@@ -332,7 +332,10 @@ function buildGunInterior(o) {
   room.panel(brickIn, fw, H, xc, H / 2, z1 - 0.01, Math.PI, 3.2, "clad");                       // back wall face
   room.panel(brickIn, fd, H, x0 + 0.01, H / 2, (z0 + z1) / 2, Math.PI / 2, 3.2, "clad");
   room.panel(brickIn, fd, H, x1 - 0.01, H / 2, (z0 + z1) / 2, -Math.PI / 2, 3.2, "clad");
-  room.panel(brickIn, fw, H, xc, H / 2, z0 + 0.01, 0, 3.2, "clad");                              // front wall, inside face
+  // front wall, inside face: two pieces either side of the doorway (one full-width face drew a wall across the open door)
+  const fs = (fw - door) / 2;
+  room.panel(brickIn, fs, H, x0 + fs / 2, H / 2, z0 + 0.01, 0, 3.2, "clad");
+  room.panel(brickIn, fs, H, x1 - fs / 2, H / 2, z0 + 0.01, 0, 3.2, "clad");
   room.box(satin, door + 0.3, H - 2.7, 0.05, xc, 2.7 + (H - 2.7) / 2, z0 + 0.03, 0, "clad");    // over the door
   room.box(concrete, fw, 0.1, 0.04, xc, 0.05, z1 - 0.03, 0, "clad");                            // skirting
   for (const sx of [x0 + 0.03, x1 - 0.03]) room.box(concrete, 0.04, 0.1, fd, sx, 0.05, (z0 + z1) / 2, 0, "clad");
