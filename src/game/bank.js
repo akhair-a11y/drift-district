@@ -12,7 +12,7 @@
 //    matrix updates, nothing else runs per frame) and switches its collider off once it's open.
 import * as THREE from "three";
 import { scene } from "./00-scene.js";
-import { addCollider, bcen, lastCollider } from "./01-city-layout.js";
+import { addCollider, addRoofOf, bcen, lastCollider } from "./01-city-layout.js";
 import { cnv, glow, M, makeRoom, std, toTex } from "./interior-kit.js";
 import { groundDecal } from "./ground-order.js";
 import { definePlace, place } from "./activity-places.js";
@@ -73,7 +73,7 @@ export function buildBank() {
   const seg = (W - DOOR) / 2;
   wall(x0 + seg / 2, z1 - T / 2, seg, T); wall(x1 - seg / 2, z1 - T / 2, seg, T);
   add(new THREE.BoxGeometry(DOOR + 0.2, H - 3, T + 0.1), stone, X, 3 + (H - 3) / 2, z1 - T / 2);          // over the doors
-  add(new THREE.BoxGeometry(W + 0.8, 0.5, D + 0.8), trim, X, H + 0.25, (z0 + z1) / 2);                    // roof slab
+  addRoofOf(add(new THREE.BoxGeometry(W + 0.8, 0.5, D + 0.8), trim, X, H + 0.25, (z0 + z1) / 2));         // roof slab (solid from above: helicopters land on it)
   add(new THREE.BoxGeometry(W + 1.4, 0.7, 1.6), trim, X, H + 0.15, z1 + 0.9);                             // cornice over the columns
   for (const dx of [-7.5, -3, 3, 7.5]) {                                                                   // columns
     add(new THREE.CylinderGeometry(0.42, 0.48, H - 0.2, 14), stone, X + dx, (H - 0.2) / 2, z1 + 1.2);

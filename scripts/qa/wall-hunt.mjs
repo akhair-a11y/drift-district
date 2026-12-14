@@ -22,7 +22,10 @@ const L = m["01"], CB = m["02"], V = m["04"], P = m["05"], K = m["06"].keys, T =
 C.set_god(true);
 const player = P.player;
 const cols = L.colliders.filter((c) => !c.off);
-const thin = cols.filter((c) => Math.min(c.x1 - c.x0, c.z1 - c.z0) < 1);
+// walls to throw things at: standing ones only (a raised piece or roof slab is never aimed at, so roofs added
+// over hollow buildings don't change which walls a seed picks)
+const standing = cols.filter((c) => !(c.y0 > 0.5));
+const thin = standing.filter((c) => Math.min(c.x1 - c.x0, c.z1 - c.z0) < 1);
 // roofs a heli can come down on: roof slabs over hollow buildings (addRoofOf) and building tops, 3 m up or more
 const slabs = cols.filter((c) => c.y0 > 2 && c.x1 - c.x0 > 4 && c.z1 - c.z0 > 4);
 const tops3 = cols.filter((c) => !c.y0 && c.h > 3 && c.x1 - c.x0 > 4 && c.z1 - c.z0 > 4);
@@ -66,8 +69,7 @@ function freeAt(x, z, r) { for (const c of L.nearColliders(x, z, r + 1)) if (x >
 // a start spot `d` m from a random face of a random wall, aimed at a random point on that face, at a random angle
 function aim(d, r) {
   for (let tries = 0; tries < 200; tries++) {
-    const c = rnd() < 0.5 ? thin[Math.floor(rnd() * thin.length)] : cols[Math.floor(rnd() * cols.length)];
-    if (c.y0 > 0.5) continue;
+    const c = rnd() < 0.5 ? thin[Math.floor(rnd() * thin.length)] : standing[Math.floor(rnd() * standing.length)];
     const side = Math.floor(rnd() * 4), u = rnd();
     let px, pz, nx, nz;
     if (side === 0) { px = c.x0; pz = c.z0 + u * (c.z1 - c.z0); nx = -1; nz = 0; }

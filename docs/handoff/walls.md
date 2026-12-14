@@ -105,3 +105,9 @@ living-world AI; replace it freely there.
   (not parked-car spots or roof slabs) meets a drawn surface above knee height; no collider stands in a road's lanes
   (road-net onRoad, 1.5 m in from the edge). Fails on the old game with exactly those four posts.
 - Also checked: the whole map driven in straight lines (about 1000 runs): no other stop with nothing drawn in front.
+
+### Bank roof (Dec 14)
+The Meridian Trust bank (bank.js) is hollow like the garages, so it gets a roof slab too (addRoofOf on its roof trim)
+and a drop spot in check:roofdrop. check:heist's "blocked" test skips roof slabs (y0 >= 2), same rule as the others.
+The wall hunter aims only at standing walls (no y0 > 0.5), so adding a roof slab doesn't reshuffle a seed's trials.
+Known older issue left for the vehicles lane: bugs.md B9 (car corner graze at 90 m/s, 30 fps).

@@ -43,7 +43,7 @@ run(1);
 const putAt = (x, z) => { A.dismountNow(x, z, 0); run(0.1); };
 const stand = (x, z, sec) => { for (let i = 0; i < Math.round(sec * 60); i++) { P.player.pos.x = x; P.player.pos.z = z; P.player.vel.set(0, 0, 0); run(1 / 60); } };
 const toRun = () => { A.actKey("race"); run(0.6); for (let i = 0; i < 400 && phase() === "count"; i++) run(1 / 60); };
-const blocked = (x, z) => L.colliders.some((c) => !c.off && x > c.x0 && x < c.x1 && z > c.z0 && z < c.z1);
+const blocked = (x, z) => L.colliders.some((c) => !c.off && (c.y0 || 0) < 2 && x > c.x0 && x < c.x1 && z > c.z0 && z < c.z1);   // (a roof slab overhead, y0 = its underside, blocks nobody)
 const vaultCol = () => !B().vault.col.off;
 const heistCars = () => V.vehicles.filter((v) => v.heistCar).length;
 
