@@ -197,11 +197,12 @@ export function init() {
     "6,9": "park", "7,9": "park", "6,10": "park", "7,10": "park",
     "11,11": "park", "2,11": "park", "10,7": "park", "1,6": "park",
     "4,6": "arena",
+    "5,7": "bank",   // stage 24.2: MERIDIAN TRUST (bank.js); the block's usual buildings are built muted
   };
   ZONE_NAMES = {
     downtown: "DOWNTOWN", spire: "DOWNTOWN", midtown: "MIDTOWN",
     suburb: "SUNSET HEIGHTS", industrial: "THE DOCKS", park: "PARKSIDE",
-    donut: "DONUT PLAZA", slalom: "SLALOM YARD", stunt: "STUNT PARK", respray: "RESPRAY", police: "POLICE HQ", precinct: "SUNSET PRECINCT", garage: "AYAN AUTOS", style: "SWEENEY JEANS", racehq: "RACE HQ", heli: "HELIPORT", arena: "DD ARENA",
+    donut: "DONUT PLAZA", slalom: "SLALOM YARD", stunt: "STUNT PARK", respray: "RESPRAY", police: "POLICE HQ", precinct: "SUNSET PRECINCT", garage: "AYAN AUTOS", style: "SWEENEY JEANS", racehq: "RACE HQ", heli: "HELIPORT", arena: "DD ARENA", bank: "MERIDIAN TRUST",
   };
   blockIdx = (v) =>
     THREE.MathUtils.clamp(Math.floor((v - roadPos[0]) / CELL), 0, N - 1);

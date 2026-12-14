@@ -135,11 +135,12 @@ export function init() {
           for (let qz = 0; qz < 2; qz++)
             fn(x0 + qx * 17 + 8.5 + rr(-0.5, 0.5), z0 + qz * 17 + 8.5 + rr(-0.5, 0.5));
       };
-      if (zone === "downtown" || zone === "midtown" || zone === "suburb" || zone === "industrial") {
+      if (zone === "downtown" || zone === "midtown" || zone === "suburb" || zone === "industrial" || zone === "bank") {
         // a block a road section took over (road-net.js) is built muted and thrown away, so the city's random
         // numbers run as before and every other block stays the same; the section draws its own (road-draw.js)
-        const mute = sectionOfBlock(bi, bj) ? muteStart() : null;
-        fillBlock(zone, cx, cz, buildings, bi + "," + bj);   // city-districts.js: lots, building designs, landmarks
+        // (stage 24.2: the bank's block too, built as downtown and thrown away: bank.js stands there)
+        const mute = sectionOfBlock(bi, bj) || zone === "bank" ? muteStart() : null;
+        fillBlock(zone === "bank" ? "downtown" : zone, cx, cz, buildings, bi + "," + bj);   // city-districts.js: lots, building designs, landmarks
         if (zone === "suburb") {   // street trees on the mid-edges
           addTree(x0 + 17, z0 + 0.8); addTree(x0 + 17, z0 + BLOCK - 0.8);
           addTree(x0 + 0.8, z0 + 17); addTree(x0 + BLOCK - 0.8, z0 + 17);

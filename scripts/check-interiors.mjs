@@ -21,9 +21,10 @@ const SPECS = {
   race: { meshes: 30, tris: 40000 },
   blonde: { meshes: 32, tris: 40000 },
   guns: { meshes: 26, tris: 20000 },   // P7: 3INCH PUNISHER gun shop (gunshop.js)
+  bank: { meshes: 20, tris: 12000 },   // stage 24.2: MERIDIAN TRUST (bank.js)
 };
 const rooms = Object.fromEntries(K.INTERIORS.map((r) => [r.name, r]));
-for (const name of ["ayan", "race", "blonde", "guns"]) if (!rooms[name]) fail(`room ${name} was not built`);
+for (const name of ["ayan", "race", "blonde", "guns", "bank"]) if (!rooms[name]) fail(`room ${name} was not built`);
 
 /* ---- 1. geometry + budget ---- */
 for (const r of K.INTERIORS) {

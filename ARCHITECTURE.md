@@ -70,6 +70,10 @@ its `import` lines list exactly what it uses from other files, and its `export l
 | `mg-zombies.js` | — | 23.1 zombie survival in the freight yard (5 waves or ENDLESS): yard dressing (barricades, burnt cars, flickering masts, pickups) on only while it runs, fog, waves, breathers, loadout | registerZombies, ZB, ZOMBIES, ZOMBIES_ENDLESS |
 | `mg-vip.js` | — | 23.2 protect the VIP at The Courts: cover ring, VIP with a health bar, waves of brawlers and gunmen going for you or the VIP | registerVip, VP, VIP |
 | `mg-royale.js` | — | 23.3 mini battle royale from the Gas Station: seeded shrinking circle, own drop spots, crates, AI rivals filling to 6, last one standing | registerRoyale, BR, zonePlan, zoneAt, royaleVisuals |
+| `mg-pvr.js` | — | 24.1 Police vs Robbers from Precinct Street: role picks, cop cruiser and uniform, objective then escape, arrest and surrender, team result | registerPvr, PVR, assignRoles, pickSpot |
+| `bank.js` | — | 24.2 MERIDIAN TRUST bank on block 5,7 (place "bank"): shell, getaway lot, interior room, swinging vault door | buildBank, BANK, setVault, stepBank, inBank, inVault |
+| `mg-heist.js` | — | 24.3 THE MERIDIAN JOB co-op heist: host-run drill, alarm, loot bags, safe spot, pay | registerHeist, HEIST |
+| `look-override.js` | — | an activity's outfit on top of your look (effLook) | setLookOverride, effLook |
 | `act-fog.js` | — | a minigame's fog request (0 to 1), blended in by 03-time-weather | ACT_FOG |
 | `moving-tops.js` | — | 22.4 moving things you can stand on (read by vehicleTopAt in 05-player.js) | MOVING_TOPS |
 | `activity-places.js` | — | every minigame location in one list with stable ids; pieces are local to an anchor so stage 27 can move an activity | definePlace, place, piece, movePlace, toWorld |
@@ -469,6 +473,7 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 - **Dec 13, batch 2 part 3: cartoon hair.** Players' hair is a stylised, slightly exaggerated cartoon cut (`hairGeo` in `human-model.js`): chunky swirling locks, extra volume, a pointed fringe and ends, painted shading with a shine band (`paintHair`, vertex colours on `mats.hairV` in `05-player.js`). Under a hat the plain cut is kept so hats still fit. Visual only. Restore point: ab2ae24.
 - **Dec 13, batch 2 part 1: race in your own car.** No more swapped-in race body: you (and friends online) race the car, bike or truck you drove into RACE HQ, with its own size as the hitbox, and get it back unchanged. Tyre shooting and flats work on each vehicle's own wheels. AI rivals are stronger, and VIPER is noticeably quicker than the other two. New `check:race` (also in deploy). Restore point: the main commit before it.
 - **Dec 14, obstacle course made doable** (his report): bigger stones, shorter gaps, `pl.course` jump help (late jump grace, capped run-up, sticky landing) only while running the course; `check:obstacle` sweeps 40 person-style jumps.
+- **Dec 14, stage 24 (minigames batch 3):** Police vs Robbers (`mg-pvr.js`; E role picks via `actKey("use")` and `lobbyAssign`; `look-override.js`; `v.playerCar` police skips), MERIDIAN TRUST bank (`bank.js`, block 5,7 muted), THE MERIDIAN JOB heist (`mg-heist.js`). `check:pvr`, `check:heist`; the bank room in `check:interiors`.
 - `check:city` now tests the pedestrian band exactly (low curb furniture outside it is allowed). `check:wrestle` no longer requires hidden buildings on the arena block, since the city builds nothing there.
 
 ### Dec 13, 2026 (stage 11: city, part 1 of 3: buildings)

@@ -3,6 +3,7 @@
 // casino / range too).
 import { registerHeliRaces } from "./mg-heli-race.js";
 import { registerManhunt } from "./mg-manhunt.js";
+import { registerHeist } from "./mg-heist.js";
 import { registerObstacle } from "./mg-obstacle.js";
 import { registerPvr } from "./mg-pvr.js";
 import { registerRoyale } from "./mg-royale.js";
@@ -20,4 +21,5 @@ export function registerMinigames() {
   registerVip();          // 23.2
   registerRoyale();       // 23.3
   registerPvr();          // 24.1
+  registerHeist();        // 24.3 (the bank itself, 24.2, is bank.js)
 }

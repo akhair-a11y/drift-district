@@ -51,7 +51,7 @@ export function assignRoles(picks, members, params) {
 }
 
 // a road spot on an ordinary block, seeded, between lo and hi metres from (x, z) (and away from avoid)
-function pickSpot(rnd, x, z, lo, hi, avoid) {
+export function pickSpot(rnd, x, z, lo, hi, avoid) {
   let best = null, bs = -1e9;
   for (let k = 0; k < 60; k++) {
     const bi = (rnd() * N) | 0, bj = (rnd() * N) | 0;
