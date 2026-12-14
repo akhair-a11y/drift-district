@@ -8,6 +8,7 @@ import { clearLifts } from "./lifts.js";
 import { fillBlock, parkBlock, resetCityRng, stopLines } from "./city-districts.js";
 import { BLOCK, HALF, N, ROAD, _wc, _wm, addBox, addBuilding, addCollider, addTree, bMesh, bcen, ghostBlock, buildings, bx0, canopyMesh, lastCollider, nB, nRoof, nTree, nearColliders, nearCross, roadPos, roofMesh, set_nRoof, special, trunkMesh, unitBox, zoneOf } from "./01-city-layout.js";
 import { groundDecal } from "./ground-order.js";
+import { buildMapEdge } from "./map-edge.js";
 
 // state owned by this file
 export let ramps, rampMat, PAL, ROOFS, CONTAINERS, pick, props, beacon;
@@ -333,26 +334,8 @@ export function init() {
   LAMP_COL = [new THREE.Color(0.4, 3.0, 1.0), new THREE.Color(3.0, 2.0, 0.3), new THREE.Color(3.2, 0.3, 0.25)];
   LAMP_Y = [3.25, 3.55, 3.85];
   _sp = new THREE.Vector3(), _ss = new THREE.Vector3(1, 1, 1), _sq = new THREE.Quaternion();
-  /* ---------------- boundary barrier ---------------- */
-  {
-    const segs = [];
-    for (let t = -HALF; t < HALF; t += 4)
-      for (const s of [-1, 1]) {
-        segs.push([t + 2, s * (HALF - 0.6), false]);
-        segs.push([s * (HALF - 0.6), t + 2, true]);
-      }
-    const bar = new THREE.InstancedMesh(unitBox,
-      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 }), segs.length);
-    bar.frustumCulled = false;
-    bar.receiveShadow = true;
-    segs.forEach(([x, z, alongZ], k) => {
-      _wm.makeScale(alongZ ? 0.7 : 3.9, 1.1, alongZ ? 3.9 : 0.7);
-      _wm.setPosition(x, 0.55, z);
-      bar.setMatrixAt(k, _wm);
-      bar.setColorAt(k, _wc.setHex(k % 4 < 2 ? 0x9a9690 : 0xb8453a));
-    });
-    bar.instanceMatrix.needsUpdate = true;
-    if (bar.instanceColor) bar.instanceColor.needsUpdate = true;
-    scene.add(bar);
-  }
+  /* ---------------- the world past the edge (map-edge.js) ---------------- */
+  // the coast, piers, harbour, hills and desert past the playable square, and the low edge line (bollards on the
+  // coast, a guardrail on the land) that took the old striped barrier's place. Visual only: no colliders.
+  buildMapEdge();
 }

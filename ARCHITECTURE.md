@@ -41,7 +41,7 @@ its `import` lines list exactly what it uses from other files, and its `export l
 | `ground-order.js` | — | depth order for everything flat at ground level (ground flicker fix): `groundDecal(mat, y)` for a flat at height y, `groundBias(mat)` shader version for the city kit's merged ground and paint | GB_BASE, GB_STEP, GB_UNITS, GB_TOP, groundBiasUnits, groundBias, groundDecal |
 | `cam-near.js` | — | the camera's near plane, raised with height (0.1 m up to 4 m), kept short near what it follows, walls, vehicles and online friends; 0.1 m in first person and the scope | NEAR_MIN, NEAR_MAX, nearTarget, updateNear |
 | `decks.js` | — | floors above the ground (garage levels, ramps, later roofs): addDeck, deckAt (highest floor at or just below a height), ceilingAt (underside of the floor above); used by groundHeightAt when it is given a height | DECKS, addDeck, clearDecks, deckAt, ceilingAt, surfaceY |
-| `02-city-build.js` | 375 | ramps, buildings per district (district blocks come from `city-districts.js`), curbside parked props, lit windows, streetlights, traffic signals, boundary wall | wedgeGeo, addRamp, groundHeightAt, landHeightAt, lightState, updateSignals |
+| `02-city-build.js` | 375 | ramps, buildings per district (district blocks come from `city-districts.js`), curbside parked props, lit windows, streetlights, traffic signals; calls `buildMapEdge()` where the boundary wall was | wedgeGeo, addRamp, groundHeightAt, landHeightAt, lightState, updateSignals |
 | `03-time-weather.js` | 222 | time of day clock, sky colours, sun/moon, rain, night length, shadow light | sunDirAt, skyMix, updateRain, clampLight, updateEnvironment |
 | `04-vehicles.js` | 569 | handling table, vehicle builder, car body kit (shapes, paint, rims, plates), own car, helicopter, motorbike, emergency vehicles, headlights | mergeGeos, roundShape, extrudeSide, carShape, newVehicle, vBox, addDoor, addWheels, addLamps … |
 | `05-player.js` | 528 | character rig (built from `human-model.js`; every part is a swappable mesh in `rig.P`, `rig.partsL/R`, `rig.legPartsL/R` with knees in `rig.shinL/R`, `rig.face`), knee bends (`bendKnees`), look editor apply (build, tops, bottoms, shoes, hair under hats), pushing/collisions, door enter/exit sequences (either front door; slide across from the passenger side), roofs you stand on | makeBackLabel, makeHuman, makeChar, applyLook, vLocalToWorld, boxDist, pushWorld, vehTop, vehicleTopAt … |
@@ -84,6 +84,7 @@ its `import` lines list exactly what it uses from other files, and its `export l
 | `chute-pack.js` | 104 | the parachute bag on your back (packed, or folded after use) (stage 14.6) | setPack |
 | `falls.js` | 104 | getting up from your back or front, arms flailing while knocked over (stage 14.4) | GETUP, FRONT_SHIFT, poseGetup, poseFlail |
 | `stance.js` | — | crouch (C), prone (SHIFT + C) and the body lean on foot (priority edit P2): stance state and easing, speeds, prone room / wall push, spring-damper lean, the stance pose for the player and friends (shoes turned flat), stance hitbox spheres and head test, camera / aim heights | STANCE, toggleStance, standUp, stanceLow, stanceSpeed, stanceDrop, stanceAimY, stepStance, stepLean, poseStance, posePlayerStance, stanceHit, stanceHead |
+| `map-edge.js` | — | the world past the edge: reshaped outskirts ground, sea plane shader, beach and piers (S), harbour and lighthouse (E), hills and forest (N), desert and turbines (W), corner headlands, edge line; scenery only, no colliders | EDGE, buildMapEdge, stepEdge, edgeInfo, edgeHeight, SHORE, WL |
 | `gunshop.js` | — | priority edit P7: the 3INCH PUNISHER gun shop on block 8,5 (shell, interior room "guns", counter ring, buy menu state, prices, saved guns) and the ammo boxes some downed cops drop | GUNSHOP, buildGunShop, nearGunRing, openGunShop, closeGunShop, buyGun, buyAmmo, gunShopState, restoreGuns, stepGunShop, stepAmmoDrops, AMMO_DROP, GUN_PRICE, AMMO_BOX |
 | `gun-hold.js` | 103 | how a gun is held: arm IK for the gun hand and the support hand, wrist aim, grips per gun (stage 14.3) | GRIP, HAND, wristAim, reachArm, gripPoint, aimGunHand, protract, supportHand |
 | `handed.js` | 65 | one- and two-handed weapons, canopy and in-air shooting rules, weapon weight (stages 14.6, 14.8) | HANDS, handsOf, isOneHanded, HANDLING, handling, WEIGHT, carry, ONE_HAND, CANOPY, AIR, airHop, skydive, skyGun, airFire, bestOneHanded |
@@ -126,6 +127,12 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 - `scripts/headless.mjs` boots the real game modules in Node (stub DOM + WebGL), for checks like these.
 
 ## Changelog
+
+### Dec 14, 2026 (map edge: the world carries on past the edge)
+- Beach, piers and Ferris wheel (south), harbour, cranes and lighthouse (east), hills, forest, pylons (north), desert,
+  mesas, turbines, billboard (west), sea to the horizon, headlands at two corners. `map-edge.js`; the striped barrier
+  block in `02-city-build.js` is replaced by `buildMapEdge()`. Scenery only: no colliders, the city lane's clamp still
+  stops you. Gate `check:edge`. docs/handoff/map-edge.md.
 
 ### Dec 14, 2026 (repeatable checks: no more chance failures)
 - Last good `main` before this: `ce96423`.
