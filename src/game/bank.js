@@ -89,10 +89,10 @@ export function buildBank() {
   const roofSign = add(new THREE.PlaneGeometry(8, 1.6), new THREE.MeshBasicMaterial({ map: sign.material.map, side: THREE.DoubleSide }), X, H + 1.45, z1 - 1);
   roofSign.castShadow = false;
   // the getaway lot: four painted bays between the doors and the street
-  const paint = groundDecal(new THREE.MeshBasicMaterial({ color: 0xf2f2f2 }), 0.03);
-  const lot = groundDecal(new THREE.MeshStandardMaterial({ color: 0x33363b, roughness: 0.95 }), 0.02);
-  const lotM = new THREE.Mesh(new THREE.PlaneGeometry(W + 6, 11).rotateX(-Math.PI / 2), lot); lotM.position.set(X, 0.02, z1 + 8.5); lotM.receiveShadow = true; scene.add(lotM);
-  for (const dx of [-12, -6, 0, 6, 12]) { const l = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 5.4).rotateX(-Math.PI / 2), paint); l.position.set(X + dx, 0.03, z1 + 8.5); scene.add(l); }
+  const paint = groundDecal(new THREE.MeshBasicMaterial({ color: 0xf2f2f2 }), 0.055);
+  const lot = groundDecal(new THREE.MeshStandardMaterial({ color: 0x33363b, roughness: 0.95 }), 0.035);
+  const lotM = new THREE.Mesh(new THREE.PlaneGeometry(W + 6, 11).rotateX(-Math.PI / 2), lot); lotM.position.set(X, 0.035, z1 + 8.5); lotM.receiveShadow = true; scene.add(lotM);
+  for (const dx of [-12, -6, 0, 6, 12]) { const l = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 5.4).rotateX(-Math.PI / 2), paint); l.position.set(X + dx, 0.055, z1 + 8.5); scene.add(l); }
   buildInterior({ x0: x0 + T, x1: x1 - T, z0: z0 + T, z1: z1 - T, zp, zt, X });
   buildVaultDoor(X, zp);
   return BANK;
@@ -101,7 +101,7 @@ export function buildBank() {
 function buildInterior(o) {
   const { x0, x1, z0, z1, zp, zt, X } = o;
   const room = makeRoom("bank", { x0, x1, z0, z1, H });
-  const marble = std("bankmarble", { map: marbleTex(), roughness: 0.2, envMapIntensity: 0.6 });
+  const marble = groundDecal(std("bankmarble", { map: marbleTex(), roughness: 0.2, envMapIntensity: 0.6 }), 0.04);   // floor 4 cm up, drawn over the street under it
   marble.map.repeat.set(1, 1);
   const plaster = std("bankplaster", { color: 0xe8e0d0, roughness: 0.85 });
   const wood = std("bankwood", { color: 0x5a3520, roughness: 0.5 });
@@ -111,7 +111,7 @@ function buildInterior(o) {
   const cash = std("bankcash", { color: 0x5f8a4a, roughness: 0.8 });
   const light = glow(0xfff4dc, 1.6), screen = glow(0x5fb4ff, 1.8);
   const w = x1 - x0, d = z1 - z0;
-  room.flat(marble, w, d, (x0 + x1) / 2, 0.01, (z0 + z1) / 2, false, 2, "floor");
+  room.flat(marble, w, d, (x0 + x1) / 2, 0.04, (z0 + z1) / 2, false, 2, "floor");
   room.flat(plaster, w, d, (x0 + x1) / 2, H - 0.01, (z0 + z1) / 2, true, 0, "ceiling");
   for (const lx of [-6, 0, 6]) for (const lz of [zt + 2.5, z1 - 2.2]) room.box(light, 2.2, 0.06, 0.6, X + lx, H - 0.05, lz, 0, "ceiling-light");
   room.box(light, 2.2, 0.06, 0.6, X, H - 0.05, (z0 + zp) / 2, 0, "ceiling-light");
