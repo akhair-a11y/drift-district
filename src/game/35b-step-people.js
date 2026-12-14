@@ -17,6 +17,7 @@ import { gunOpen, nearGunRing } from "./gunshop.js";
 import { arenaPrompt, hold as wrHold, match as wrMatch, stepHold } from "./38-wrestling.js";
 import { _aimPt, aimPoint, curW, findAuto, godOn, gunGroup, gunModels, isThreat, pl } from "./18-combat-core.js";
 import { friendRideNear, riding, updateRide } from "./25-passengers.js";
+import { RA, twistSeated } from "./ride-aim.js";
 import { raceCam, raceHint } from "./26-race-core.js";
 import { liftPrompt, nearLift } from "./lifts.js";
 import { TO } from "./27-race-track.js";
@@ -316,6 +317,7 @@ export function stepPeople(dt, now) {
       const k = (player.downDur - player.down) / 0.55;   // knocked off your feet: arms fly, knees give, then sprawl
       if (k < 1) poseFlail(ch.rig, k, simNow, 1 - Math.min(1, Math.abs(ch.tilt) / 1.5));   // gone once you hit the ground
     }
+    if (ch === player && riding) twistSeated(ch.rig, RA.twist, RA.yaw, RA.w);   // P5: a passenger turns in the seat to aim
     if (ch === player) blendPose(ch, dt);
   }
   // a heavy landing: arms out for balance, chest over the knees, then back up (legs are kept planted by the gait fix)
@@ -531,7 +533,7 @@ export function stepPeople(dt, now) {
     else if (session.mode === "foot" && player.air && player.air.chute && player.air.openT > 0.4) txt = keyLabel(B.jump) + " — CUT PARACHUTE";
     else if (raceHint) txt = raceHint;
     else if (riding) txt = "";
-    else if (session.mode === "foot" && friendRideNear()) txt = `${kE} — RIDE WITH ${friendRideNear().name.toUpperCase()}`;
+    else if (session.mode === "foot" && friendRideNear()) { const fr = friendRideNear(); txt = `${kE} — TAKE ${fr.name.toUpperCase()}'S ${fr.veh && fr.veh.isHeli ? "HELICOPTER" : "CAR"} · HOLD ${kE} — RIDE ALONG`; }
     else if (nearStyleRing()) txt = kE + " — CHANGE YOUR LOOK";
     else if (nearGunRing()) txt = gunOpen ? "" : kE + " — BUY GUNS AND AMMO";
     else if (nearLift(player, session)) txt = liftPrompt(nearLift(player, session), kE);

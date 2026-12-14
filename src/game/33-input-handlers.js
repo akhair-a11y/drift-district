@@ -17,7 +17,7 @@ import { HELI_W, WEAPONS, buzzer, camDist, camPitch, camYaw, carCamOff, cheatBuf
 import { closeWheel, cycleWeapon, heliGun, openWheel, selectWeapon, wheelOpen } from "./20-weapons.js";
 import { toggleGraphics } from "./21-graphics.js";
 import { netEvent } from "./23-online.js";
-import { askRide, endRide, friendRideNear, riding } from "./25-passengers.js";
+import { eRelease, endRide, ePress, friendRideNear, riding } from "./25-passengers.js";
 import { raceKey, raceResetCar } from "./28-race-flow.js";
 import { nearLift, useLift } from "./lifts.js";
 import { lastShiftT, mapOpen, remapEv, set_lastShiftT, toggleMap } from "./32-maps.js";
@@ -74,7 +74,8 @@ export function init() {
       case "BracketRight": if (scoped) set_scopeFov(Math.min(35, scopeFov * 1.2)); break;
       case "KeyE":
         if (!e.repeat && riding) { endRide(false); break; }
-        if (!e.repeat && session.mode === "foot") { const fr = friendRideNear(); if (fr) { askRide(fr); break; } }
+        // P5: next to a friend at the wheel, a tap takes their car and holding E rides along (decided on key-up / in the step)
+        if (!e.repeat && session.mode === "foot") { const fr = friendRideNear(); if (fr) { ePress(fr); break; } }
         if (!e.repeat && nearStyleRing()) { openStyle(); break; }
         if (!e.repeat && nearGunRing()) { openGunShop(); break; }
         if (!e.repeat) { const lf = nearLift(player, session); if (lf) { useLift(lf, player, camState); break; } }   // rooftop lifts
@@ -119,6 +120,7 @@ export function init() {
     arenaKeyUp(e.code);   // let go of block in the ring
     switch (e.code) {
       case "KeyC": set_lookBack(false); break;
+      case "KeyE": eRelease(); break;
       case "KeyW": case "ArrowUp": keys.f = false; break;
       case "KeyS": case "ArrowDown": keys.b = false; break;
       case "KeyA": case "ArrowLeft": keys.l = false; break;

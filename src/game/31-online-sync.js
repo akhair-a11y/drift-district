@@ -31,6 +31,7 @@ import { poseStance } from "./stance.js";
 const _pPos = new THREE.Vector3();
 import { setPack } from "./chute-pack.js";
 import { canopyTurn, clampArc } from "./handed.js";
+import { twistFor, twistSeated } from "./ride-aim.js";
 
 // state owned by this file
 export let _shA, _shB, _peerA, _seen;
@@ -351,6 +352,15 @@ export function netTick(dt, now) {
           bendKnees(r, 0, 0, true);
           const lg = _seatW.leg ?? 1.5; r.legL.rotation.x = -lg + rec; r.legR.rotation.x = -lg + rec; r.hips.position.y = 0.42; r.hips.rotation.x = -rec;
           r.armL.rotation.x = -0.5 + rec; r.armR.rotation.x = -0.5 + rec; r.headG.rotation.x = rec * 0.7;
+          // P5: a passenger aiming turns in the seat toward it and points the gun (all the way round)
+          r.hips.rotation.y = 0; r.headG.rotation.y = 0; r.legL.rotation.y = r.legL.rotation.z = 0; r.legR.rotation.y = r.legR.rotation.z = 0;
+          const wq = WEAPONS[s.w] || WEAPONS[0];
+          if (s.a && s.ay != null && p.gun.children[0] && !wq.melee) {
+            twistSeated(r, twistFor(s.ay), s.ay, 1);
+            const h = p.h + s.ay, cp = Math.cos(s.ap || 0);
+            _pAim.set(p.x + Math.sin(h) * 30 * cp, p.y + 1.0 + Math.sin(s.ap || 0) * 30, p.z + Math.cos(h) * 30 * cp);
+            aimGunHand(r, p.gun, wq, _pAim, 0, 1);
+          }
         }
       }
       if (!p.proxy) p.proxy = { pos: new THREE.Vector3(), seat: 0, state: "pvp", remote: true, pvp: true, peer: p, idx: -1, ko: false, heading: 0, mad: 0 };

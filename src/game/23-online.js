@@ -17,7 +17,7 @@ import { airHop } from "./handed.js";
 import { climbNet } from "./climb.js";
 import { inStyle } from "./17-garage-style.js";
 import { addTracer, curW, gunMat, hitPed, muzzleFlash, pl, playerHurt, woodMat } from "./18-combat-core.js";
-import { rideRequest, riding, startRide } from "./25-passengers.js";
+import { rideRequest, riding, startRide, yankDone, yankRequest } from "./25-passengers.js";
 import { race, rtNow } from "./26-race-core.js";
 import { myRaceId } from "./28-race-flow.js";
 import { punctureLocal } from "./30-race-tyres.js";
@@ -210,6 +210,8 @@ export function directMsg(m) {
   if (m.k === "kill") { if (from) flash(`YOU TOOK DOWN ${from.name.toUpperCase()}`, "#9fe870", 2.4); return; }
   if (m.k === "ride") { if (from) rideRequest(from); return; }
   if (m.k === "seat") { if (from) startRide(from, m.s); return; }
+  if (m.k === "yank") { if (from) yankRequest(from); return; }   // P5: a friend tapped E at my door
+  if (m.k === "yanked") { if (from) yankDone(from, m); return; }
   if (m.k === "tyre") {
     if (session.mode === "drive" && car.racing && car.raceSkin && m.w >= 0 && m.w < car.raceSkin.userData.wheels.length) {
       punctureLocal(car, m.w); set_camShake(Math.max(camShake, 0.2));
@@ -253,7 +255,7 @@ export function sendState() {
   if (STANCE.c > 0.01 || STANCE.p > 0.01) m.stc = [r2(STANCE.c), r2(STANCE.p)];   // P2: crouched / prone (pose and hitbox)
   // stage 14.6: the pack on my back, and where my gun arm points while I shoot under the canopy
   const pk = chutePackState(); if (pk) m.pk = pk;
-  if (m.a && player.air) { m.ay = r2(pl.aimYaw || 0); m.ap = r2(pl.aimPitch || 0); }   // 14.8: in freefall and hops too
+  if (m.a && (player.air || riding)) { m.ay = r2(pl.aimYaw || 0); m.ap = r2(pl.aimPitch || 0); }   // 14.8: in freefall and hops too; P5: a passenger's aim, from the car's nose
   // my look every couple of seconds (and whenever it changes)
   net.lookT = (net.lookT || 0) - 1 / 12;
   const L = ui.lookRef.current;

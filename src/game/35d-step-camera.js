@@ -7,7 +7,7 @@ import { ceilingAt } from "./decks.js";
 import { updateNear } from "./cam-near.js";
 import { car, set_car } from "./04-vehicles.js";
 import { player, session, vehTop } from "./05-player.js";
-import { blendStart, camState, modeIdx, orbitAng, set_orbitAng } from "./06-skids-input.js";
+import { blendStart, camState, keys, modeIdx, orbitAng, set_orbitAng } from "./06-skids-input.js";
 import { camShake, placeSun, set_camShake, simNow } from "./10-damage-explosions.js";
 import { overlayT } from "./14-law-loop.js";
 import { _orb, adsSince, adsWas, camDist, camPitch, camYaw, carCamOff, combatCam, curW, freeCam, lastMouseLook, lookBack, lookBackWas, mouse, mouseLook, pl, scopeFov, scoped, set_adsSince, set_adsWas, set_camPitch, set_camYaw, set_carCamOff, set_combatCam, set_lookBackWas, updateFreeCam } from "./18-combat-core.js";
@@ -54,6 +54,7 @@ function fpHide(on) {
     fpHid = null;
   }
 }
+const RIDECAM = { t: 0 };   // P5: time since a passenger last turned the camera
 const approach = (x, t, rate, dt) => (x < t ? Math.min(t, x + rate * dt) : Math.max(t, x - rate * dt));
 export function stepCamera(dt, now) {
   /* --- key light follows you for tight shadows --- */
@@ -69,13 +70,22 @@ export function stepCamera(dt, now) {
   const fvel = onFoot ? player.vel : car.vel;
   // on foot the camera keeps its own yaw while you aim (no feedback spin), panning at screen edges
   const ml = mouseLook();
-  if (!onFoot && ml && performance.now() / 1000 - lastMouseLook > 1.3 && !(car.racing && mouse.r)) {   // let go of the mouse: ease back behind the car
+  // P5: a passenger turns the camera all the way round (A / D, or the mouse at the screen's edge while aiming) to shoot
+  // any way; let go for a moment and it drifts back behind the car
+  if (carSwap && !ml) {
+    const ex = mouse.in ? mouse.x / mount.clientWidth - 0.5 : 0, turn = (keys.l ? 1 : 0) - (keys.r ? 1 : 0);
+    if (turn) { set_carCamOff(carCamOff + turn * 2.2 * dt); RIDECAM.t = 0; }
+    else if ((pl.aimT > 0 || mouse.r) && Math.abs(ex) > 0.3) { set_carCamOff(carCamOff - Math.sign(ex) * (Math.abs(ex) - 0.3) * 6 * dt); RIDECAM.t = 0; }
+    else if (pl.aimT > 0 || mouse.r) RIDECAM.t = 0;
+    else if ((RIDECAM.t += dt) > 1.5) set_carCamOff(carCamOff * Math.exp(-1.6 * dt));
+  }
+  if (!onFoot && ml && performance.now() / 1000 - lastMouseLook > 1.3 && !(car.racing && mouse.r) && !carSwap) {   // let go of the mouse: ease back behind the car
     set_carCamOff(carCamOff * (Math.exp(-2.2 * dt)));
     set_camPitch(camPitch + ((0.05 - camPitch) * Math.min(1, 1.5 * dt)));
   }
   while (carCamOff > Math.PI) set_carCamOff(carCamOff - (Math.PI * 2));
   while (carCamOff < -Math.PI) set_carCamOff(carCamOff + (Math.PI * 2));
-  if (!onFoot) { if (!ml) set_carCamOff(0); set_camYaw(car.heading + carCamOff); }
+  if (!onFoot) { if (!ml && !carSwap) set_carCamOff(0); set_camYaw(car.heading + carCamOff); }
   if (onFoot && !ml) {
     if (pl.lock || pl.atk || pl.lockFace) {   // locked on: swing the camera round behind you, toward the target
       let dy = player.heading - camYaw;

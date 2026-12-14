@@ -75,6 +75,7 @@ jobs:
       - run: npm run check:scope
       - run: npm run check:airgun
       - run: npm run check:ammo
+      - run: npm run check:seats
       - run: npm run build
       - name: Deploy to Cloudflare
         run: npx wrangler deploy

@@ -347,7 +347,7 @@ export function addLamps(v, y, zf, zr, sx = 0.62, slim = false) {
 // doors are listed driver-first: side +1 is the car's left (local +x)
 export function buildOwnCar() {
   const v = newVehicle("own", HANDLING.sports, 0x17c3b2);
-  v.name = "Ayan GT";
+  v.name = "Ayan GT"; v.twoSeater = true;   // P5: a two-seat coupe
   v.paint.metalness = 0.75; v.paint.roughness = 0.24;
   const shp = carShape("gt", { body: [1.9, 0.5, 4.2, 0.55], up: [1.52, 0.44, 1.85, 0.99, -0.3], wr: 0.38, wz: 1.35, rake: 1.7, rear: 1.4, twinPipe: true });
   shapedBody(v, shp);
@@ -405,7 +405,8 @@ export function buildFromTraffic(type, col) {
   v.halfW = b[0] / 2; v.halfL = b[2] / 2; v.bodyY = b[3]; v.headZ = b[2] / 2; v.half = type.half;
   v.rad = b[0] / 2 + 0.03;
   if (type.bike) { buildBike(v); return v; }
-  if (type.name === "super") v.twoSeater = true;   // no back seat: one passenger at most
+  // no back seat: one passenger at most (P5: the supercar, the box truck's cab and the cargo van seat two in all)
+  if (type.name === "super" || type.name === "truck" || type.name === "van") v.twoSeater = true;
   const shp = SHAPED[type.name] ? (type.shape || (TTYPES.find((t) => t.name === SHAPED[type.name]) || {}).shape || null) : null;
   if (shp) shapedBody(v, shp);
   else {
@@ -502,6 +503,7 @@ export function buildEmergency(role) {
   const amb = role === "ems";
   const v = newVehicle(role, HANDLING[amb ? "ambulance" : "firetruck"], amb ? 0xf4f4f2 : 0xc8161c);
   v.name = amb ? "Ambulance" : "Fire Truck";
+  if (amb) v.twoSeater = true;   // P5: two up front (the back is the patient's)
   const b = amb ? [2.0, 0.85, 5.3, 0.74] : [2.45, 1.0, 8.2, 0.85];
   v.halfW = b[0] / 2; v.halfL = b[2] / 2; v.bodyY = b[3]; v.headZ = b[2] / 2;
   v.half = amb ? 1.6 : 3.2; v.rad = b[0] / 2 + 0.03;

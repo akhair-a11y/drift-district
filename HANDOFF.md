@@ -52,7 +52,9 @@ npm run build
 | 9 | Wrestling minigame (DD Arena) | done, all 3 parts live (arena, NPC matches, friends online + ring extras) plus the Dec 13 online fix (`check:wrnet`): see `docs/handoff/stage-9.md` |
 | 10 | Police fixes (helicopters, evade bug, second station) | live |
 | 11 | City visual overhaul | live (3 parts) plus the car-entry freeze and glitchy-walls fixes: see `docs/handoff/stage-11.md` |
-| 12 | Vehicle visual pass 2 | in progress in another session: see `docs/handoff/stage-12.md` |
+| 12 | Vehicle visual pass 2 | done, live: see `docs/handoff/stage-12.md` |
+| 13 | Driving feel, chase camera, body sway and doors, first-person driving | live Dec 14: see `docs/handoff/stage-13.md` |
+| P5 | E controls (tap takes a friend's car, hold rides along), seat counts, passengers aim all round | see `docs/handoff/p5-seats.md` |
 | 14 | Player and combat polish (movement, melee, shooting feel, falls, climbing, weapon hands, air shooting) | 14.1 to 14.8 live; melee overhaul by the original thread, see `docs/handoff/stage-14.md` |
 | 19 | Environment: drivable garage, rooftops, street objects | 19.1 garage, 19.2 rooftops and 19.3 street objects live (stage 19 complete; all three went live in one push): see `docs/handoff/stage-19.md` |
 | B2 | Batch 2: race in your own car + stronger rivals, parachute, hair | all 3 parts live (hair changes `human-model.js` / `05-player.js` visually only): see `docs/handoff/batch2.md` |

@@ -38,7 +38,8 @@ Phase 1 of Abdallah's "Drift District — Gameplay, Physics and Vehicle Improvem
    inside the car, and raises the dials if the rim hides them. Check: `npm run check:cockpit` (11 cars).
 
 ## Status
-- Parts 1-4 on branch `stage13-drive`, on top of the window fix (775b5df on main). Measured cost: body spring
+- **Live** Dec 14 (merged as c16bffd; first successful deploy with it: ca37a68). Stage 13 is done.
+- Parts 1-4 were built on branch `stage13-drive`, on top of the window fix (775b5df on main). Measured cost: body spring
   about 5 µs per car per step, cockpit about 7 µs per step, first-person setup about 50 ms once per car (CPU,
   headless). GPU FPS can't be measured in this sandbox.
 - Shared core files touched (small changes): `34-vehicle-physics.js` (player only, not racing), `35d-step-camera.js`,

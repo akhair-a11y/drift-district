@@ -4,10 +4,16 @@ import { DEFAULT_BINDS, keyLabel } from "../config.js";
 import { ui } from "./ctx.js";
 import { net, online } from "./00-scene.js";
 import { landHeightAt } from "./02-city-build.js";
-import { car, set_car } from "./04-vehicles.js";
-import { boxDist, nearestVehicle, player, session, vLocalToWorld } from "./05-player.js";
+import { attachHeadlights, car, disposeVehicle, ownCar, set_car, vehicles } from "./04-vehicles.js";
+import { boxDist, nearestVehicle, player, session, startEnter, vLocalToWorld } from "./05-player.js";
+import { SPAWN } from "./06-skids-input.js";
+import { TTYPES } from "./07-traffic.js";
+import { crime } from "./11-wanted.js";
 import { flash } from "./14-law-loop.js";
-import { pl } from "./18-combat-core.js";
+import { heliToPad, jumpOut } from "./16-onfoot-falls.js";
+import { buildRemoteVehicle } from "./31-online-sync.js";
+import { aimPoint, curW, pl } from "./18-combat-core.js";
+import { rideAimStep } from "./ride-aim.js";
 import { netDirect } from "./23-online.js";
 
 import { doorSeat, seatFit } from "./seat-fit.js";
@@ -114,6 +120,92 @@ export function updateRide(dt) {
   seatWorld(v, riding.seat, player.pos);
   player.seatRec = _seat.rec || 0; player.seatLeg = _seat.leg ?? 1.5;
   player.heading = v.heading; player.vel.copy(v.vel); player.animSpeed = 0; player.seat = 1;
+  // P5: aiming, you turn in the seat toward the aim, all the way round (ride-aim.js)
+  const aiming = pl.aimT > 0 && !curW().melee;
+  if (aiming) { aimPoint(_aimR); (pl.aimAt ||= new THREE.Vector3()).copy(_aimR); }
+  const ra = rideAimStep(player.pos, v.heading, aiming ? _aimR : null, dt);
+  pl.aimYaw = ra.yaw; pl.aimPitch = ra.pitch;
+}
+const _aimR = new THREE.Vector3();
+
+/* ---- P5: E next to a friend's car. A tap takes it (they're pulled out through the driver's door),
+   holding E for E_HOLD seconds gets in as a passenger. ---- */
+export const E_HOLD = 0.35, TAKE_MAX = 6;   // seconds to count as a hold; you can't pull anyone out above ~22 km/h
+export let eHold = null, takeAsk = 0;
+// E went down next to friend p: wait and see whether it's a tap or a hold
+export function ePress(p) { eHold = { p, held: 0 }; }
+// E came up: a tap (if it wasn't already a hold)
+export function eRelease() {
+  if (!eHold) return false;
+  const p = eHold.p; eHold = null;
+  takeFromPeer(p);
+  return true;
+}
+// every frame: held long enough = ride along; walked away = forget it
+export function stepEHold(dt) {
+  if (!eHold) return;
+  if (session.mode !== "foot" || riding || friendRideNear() !== eHold.p) { eHold = null; return; }
+  eHold.held += dt;
+  if (eHold.held >= E_HOLD) { const p = eHold.p; eHold = null; askRide(p); }
+}
+const peerSpeed = (p) => (p.st && p.st.v ? Math.hypot(p.st.v.vx || 0, p.st.v.vz || 0) : 0);
+// tap E: ask their game to pull them out; ours builds the same car and gets in once they say it's done
+export function takeFromPeer(p) {
+  if (!p || !p.veh || session.mode !== "foot") return;
+  if (peerSpeed(p) > TAKE_MAX) { flash("TOO FAST TO PULL THEM OUT", "#ffd38a", 1.2); return; }
+  const t = performance.now() / 1000;
+  if (t - takeAsk < 1) return;
+  takeAsk = t;
+  netDirect(p.id, { k: "yank" });
+  flash(`PULLING ${p.name.toUpperCase()} OUT…`, "#ffd38a", 1.2);
+}
+// what a vehicle is, for the friend who takes it (the same fields as my state's m.v)
+export function vehData(v) {
+  const r2 = (x) => Math.round(x * 100) / 100;
+  return { k: v.kind, ty: v.type ? TTYPES.indexOf(v.type) : -1, c: v.col, x: r2(v.pos.x), y: r2(v.pos.y), z: r2(v.pos.z), h: r2(v.heading),
+    vx: r2(v.vel.x), vz: r2(v.vel.z), hp: Math.round(v.health) };
+}
+// my car leaves my world when a friend takes it: my own car goes home, a stored one back to its bay, a helicopter to its pad
+export function sendHome(v) {
+  if (v === ownCar) {
+    v.pos.set(SPAWN.x, 0, SPAWN.z); v.heading = SPAWN.h; v.vel.set(0, 0, 0); v.vy = 0; v.steer = 0; v.airborne = false;
+    v.group.position.copy(v.pos); v.group.rotation.y = v.heading;
+    for (const d of v.doors || []) { d.target = 0; d.open = 0; }
+    return;
+  }
+  if (v.isHeli) { heliToPad(v); return; }
+  if (v.stored) { v.vel.set(0, 0, 0); return; }   // (resetCar puts stored cars back in their bays)
+  if (v.victim) { v.victim.state = "init"; v.victim = null; }
+  disposeVehicle(v);
+  if (car === v) { set_car(ownCar); attachHeadlights(ownCar); }
+}
+// driver side: a friend tapped E at my door
+export function yankRequest(from) {
+  const v = car;
+  if (session.mode !== "drive" || v.racing || v.vel.length() > TAKE_MAX + 2 || (v.isHeli && v.airborne)) { netDirect(from.id, { k: "yanked", ok: 0 }); return; }
+  const d = vehData(v);
+  jumpOut();   // out through the driver's door: a stumble and a roll on the road
+  if (v.stored) { set_car(ownCar); attachHeadlights(ownCar); }
+  sendHome(v);
+  if (v === ownCar) { set_car(ownCar); }
+  netDirect(from.id, { k: "yanked", ok: 1, v: d });
+  flash(`${from.name.toUpperCase()} PULLED YOU OUT AND TOOK YOUR ${v.isHeli ? "HELICOPTER" : v.isBike ? "BIKE" : "CAR"}`, "#ff8a7a", 2.6);
+}
+// my side: they're out, so their car is mine now
+export function yankDone(from, m) {
+  if (!m.ok || !m.v) { flash(`${from.name.toUpperCase()} CAN'T BE PULLED OUT RIGHT NOW`, "#ffd38a", 1.4); return; }
+  if (session.mode !== "foot" || riding) return;
+  const d = m.v, v = buildRemoteVehicle(d);
+  v.remote = false; v.taken = true;
+  if (v.kind === "own") v.kind = "jacked";   // a friend's own car: yours to drive, cleared away like any stolen car
+  if (v.ai) v.ai.active = false;
+  v.pos.set(d.x, d.y || 0, d.z); v.heading = d.h; v.vel.set(d.vx || 0, 0, d.vz || 0);
+  if (d.hp != null) v.health = d.hp;
+  v.group.position.copy(v.pos); v.group.rotation.y = v.heading;
+  if (!vehicles.includes(v)) vehicles.push(v);
+  if (from.veh) from.veh.group.visible = false;   // their copy disappears now, not when their next update comes
+  startEnter(v);
+  crime("jack");
 }
 
 export function init() {
@@ -125,6 +217,7 @@ export function init() {
   riding = null, rideAsk = 0, carSwap = null;
   rideSeats = (v) => {   // passenger seats on offer: a supercar has no back seat, and a seat nobody fits in isn't offered
     if (v._rideSeats != null) return v._rideSeats;
+    // P5: two-seaters (Ayan GT, supercar, box truck, van, ambulance) take one passenger, other cars three, a helicopter two
     let n = v.isHeli ? 2 : v.isBike ? 1 : v.twoSeater ? 1 : 3;
     while (n > 1 && !v.isBike && !seatFit(v, ...seatArgs(v, n - 1)).ok) n--;
     return (v._rideSeats = n);

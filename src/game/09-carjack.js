@@ -59,6 +59,7 @@ export function returnToTraffic(v) {
     set_car(ownCar); attachHeadlights(ownCar);
   }
   if (v.victim) { v.victim.state = "init"; v.victim = null; }
+  if (!v.type) { disposeVehicle(v); return; }   // P5: a friend's own car you took isn't a traffic model
   if (isGuest()) {   // the host puts it back into the shared traffic as a parked car
     netEvent("park", { ty: TTYPES.indexOf(v.type), c: v.col, x: Math.round(v.pos.x * 10) / 10, z: Math.round(v.pos.z * 10) / 10, h: Math.round(v.heading * 100) / 100 });
     disposeVehicle(v);
