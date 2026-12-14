@@ -153,11 +153,11 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 ## Changelog
 
 ### Dec 14, 2026 (sound smooth while moving)
-- Last good `main` before this: `09e50a6`.
+- Last good `main` before this: `e624cae`.
 - **Audio**: music schedules 0.5 s ahead and skips a step whose moment has passed (`audio-music.js`; a stalled frame used to play them all at once, late); `set()` in `37-audio.js` skips a target the same as the last one (1,200-1,800 automation events a second down to about 90-660); `latencyHint: "balanced"`. Gate `check:audioflow`. Details: `docs/handoff/stage-18.md`.
 
 ### Dec 14, 2026 (customizer colours and drag to turn)
-- Last good `main` before this: `09e50a6`.
+- Last good `main` before this: `e624cae`.
 - The customizer showed colours darker than their swatches at night and inside shops: the colours were right, but the
   only light on you there was the dim blue night sky, the moon and the sky reflection. New `look-studio.js`: while the
   preview is open your character gets a fitting-room light so skin, hair, eyes, clothes, shoes and hats read like
