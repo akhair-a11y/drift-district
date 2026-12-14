@@ -66,6 +66,20 @@ About 860 x 820 m of land (old city 656 x 656, so a modest growth), about 9.9 km
   Not done yet: Dry Creek tunnel shell (ground is cut open there for now), coast barrier, traffic/people on NET.
 - R3 Systems on the new world: traffic, police, people, GPS, minimap and full map, spawns, heliports, interiors,
   minigames, edge barrier along the coast; checks moved to the new coordinates; map edge scenery with the interiors lane.
+  Status (Dec 14 evening, on `redev`): R3a/R3b/R3c done. Police and services on hills; minimap and full map draw the
+  island (`drawIsland`, `MH` = map half-size); HUD shows district names; helipads (main pads + 8 heliports, levelled
+  by `freeSpot`/`pad()` in world-layout.js); ground layer order fixed (road asphalt at units 2 under kit ground, lamp
+  pools at 0.075); roundabout centre nodes dropped (were unreachable 0-arm junctions); Ayan Autos / Race HQ interiors
+  built in old coords and shifted (`makeRoom(..., shift)`); 167 curb spots from NET streets (`worldCurbSpots` in
+  world-build.js, used by 24-parked.js); rooftop towers forced in `fillBlock` when `ROOFS[key]` and opt.y is set;
+  street props get `by` (ground under them). Both maps: police step round a car they stall behind (12-police.js
+  `detourT`), a prop stopped by the moving cap can be hit again (`cool` reset).
+  Running checks on the new map: `DD_NEWMAP=1 node scripts/check-X.mjs` (env reaches child boots). Checks that need a
+  place on the new map use `scripts/test-spots.mjs` (`straightLane(len)`); garage/props/heli/audio/sounds/hud ported.
+  Passing on the new map: most checks. Still failing there (to fix or port before R4): waypoint, chase, wrestle zoning,
+  city block colliders, roads (grid edges), ammo shop spot, flicker street spot, move/stance/hands/airgun/scope (player
+  at 0,0), laps, map (HALF-based bounds, named spots), gps (heliport list), edge scenery, heliroute rings and HELIPAD HOP
+  (minigame places need new-map spots). Next: these, then the Dry Creek tunnel shell, coast barrier, then R4.
 - R4 The switch: new map becomes the default (the big world move; only after the owner has seen the preview).
 - R5 District detail: neon signs and night lights, pools and terraces, pier rides and beach gear, cranes and containers,
   dirt tracks and stunt ramp, benches and picnic tables. R6 polish: full-map style, performance pass.
