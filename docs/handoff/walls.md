@@ -118,6 +118,6 @@ from the network (31-online-sync.js builds them and drops them from `vehicles`, 
 them every frame), so the on-foot push (pushFromVehicles) and the roof test (vehicleTopAt) in 05-player.js never saw
 them. Both now loop over carsAround(): your world's cars plus every visible car in remoteVehs. You stop at the side of
 a friend's car (0.37 m out, well inside the 3.2 m ride-along reach), a friend's car rolling into you pushes you aside,
-and you can stand on its roof. Gate: check:peercar (fails on the old code: 0.91 m inside, falls through the roof).
-Note for the test: passing traffic shoves you too (35c-step-world.js), so check:peercar turns traffic off; a traffic
+and you can stand on its roof. Gate: check:peercar, on the old map and the new one (fails on the old code: 0.91 m inside, falls through the roof).
+Note for the test: passing traffic shoves you too (35c-step-world.js), so check:peercar keeps traffic off every frame; a traffic
 car can still squeeze you against a parked car for a frame or two, left as is.

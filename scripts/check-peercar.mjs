@@ -17,16 +17,19 @@ const OS = await import("../src/game/31-online-sync.js");
 C.set_god(true);
 const player = P.player;
 // no traffic for this test: a passing car shoves you too, and could squeeze you back against the parked one
-for (const t of m["07"].traffic) { t.mode = "off"; if (t.group) t.group.visible = false; }
+// (the traffic pool can bring cars back, so it's cleared every frame)
+const noTraffic = () => { for (const t of m["07"].traffic) if (t.mode !== "off") { t.mode = "off"; if (t.group) t.group.visible = false; } };
+noTraffic();
 let bad = 0;
 const fail = (s) => { bad++; console.log("FAIL " + s); };
 const ok = (s) => console.log("ok   " + s);
 
 // an open, flat spot: nothing within 14 m, ground level
 function openSpot() {
-  for (let r = 0; r < 600; r += 12) for (let a = 0; a < 6.28; a += 0.4) {
-    const x = Math.cos(a) * r + 40, z = Math.sin(a) * r + 40;
-    if (Math.abs(x) > L.WALL - 30 || Math.abs(z) > L.WALL - 30) continue;
+  const B = L.PLAY, cx = (B.x0 + B.x1) / 2, cz = (B.z0 + B.z1) / 2;   // the play area of whichever map is built
+  for (let r = 0; r < 900; r += 12) for (let a = 0; a < 6.28; a += 0.4) {
+    const x = Math.cos(a) * r + cx + 40, z = Math.sin(a) * r + cz + 40;
+    if (x < B.x0 + 30 || x > B.x1 - 30 || z < B.z0 + 30 || z > B.z1 - 30) continue;
     if (L.nearColliders(x, z, 15).some((c) => !c.off && c.x1 > x - 14 && c.x0 < x + 14 && c.z1 > z - 14 && c.z0 < z + 14)) continue;
     const g = CB.groundHeightAt(x, z);
     if ([[6, 0], [-6, 0], [0, 6], [0, -6]].some(([dx, dz]) => Math.abs(CB.groundHeightAt(x + dx, z + dz) - g) > 0.05)) continue;
@@ -46,10 +49,10 @@ const inside = (v, x, z, m = 0.05) => {
 };
 function place(v, x, z, h) { v.pos.set(x, CB.groundHeightAt(x, z), z); v.heading = h; v.vel.set(0, 0, 0); v.group.position.copy(v.pos); v.group.rotation.set(0, h, 0); v.group.visible = true; }
 // the online sync fills remoteVehs every frame (after people move), so the friend's car is in it when you walk
-const frame = (dt, t, remote) => { Sc.remoteVehs.length = 0; if (remote) Sc.remoteVehs.push(remote); C.pl.hp = 100; W.law.stars = 0; W.law.heat = 0; S.step(dt, t); };
+const frame = (dt, t, remote) => { noTraffic(); Sc.remoteVehs.length = 0; if (remote) Sc.remoteVehs.push(remote); C.pl.hp = 100; W.law.stars = 0; W.law.heat = 0; S.step(dt, t); };
 P.session.mode = "foot"; V.set_car(V.ownCar);
 // park your own car well away so it's not in the test
-place(V.ownCar, sp.x + 400 * Math.sign(-sp.x || 1), sp.z, 0);
+place(V.ownCar, sp.x + 300 * (sp.x > (L.PLAY.x0 + L.PLAY.x1) / 2 ? -1 : 1), sp.z, 0);
 let simT = 0;
 function walkIn(v, remote, label) {
   let worst = 0, n = 0;
@@ -80,7 +83,7 @@ function walkIn(v, remote, label) {
 // first: your own world's car: same push as before
 place(V.ownCar, sp.x, sp.z, -0.4);
 walkIn(V.ownCar, null, "a car of your own world");
-place(V.ownCar, sp.x + 400 * Math.sign(-sp.x || 1), sp.z, 0);
+place(V.ownCar, sp.x + 300 * (sp.x > (L.PLAY.x0 + L.PLAY.x1) / 2 ? -1 : 1), sp.z, 0);
 friend.group.visible = true;
 place(friend, sp.x, sp.z, 0.6);
 walkIn(friend, friend, "a friend's parked car");
