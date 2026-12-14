@@ -343,3 +343,19 @@ export function horn(A, out, t, kind = "car", taps = 1) {
   }
   return at - t + 0.1;
 }
+
+// ---------- stage 23: a zombie's groan (a low throaty voice through a moving formant, breathy on top) ----------
+export function groan(A, out, t, deep = 0, far = 0) {
+  const len = rnd(0.8, 1.5) * (1 + deep * 0.4), f0 = rnd(78, 112) * (1 - deep * 0.3);
+  const o = A.ctx.createOscillator(), o2 = A.ctx.createOscillator(), b = filt(A, "bandpass", rnd(420, 620), 3.5), lp = filt(A, "lowpass", 1400 - far * 900, 0.6), g = gainN(A);
+  o.type = "sawtooth"; o2.type = "sawtooth";
+  o.frequency.setValueAtTime(f0 * 1.15, t); o.frequency.linearRampToValueAtTime(f0, t + len * 0.4); o.frequency.linearRampToValueAtTime(f0 * 0.82, t + len);
+  o2.frequency.setValueAtTime(f0 * 1.17, t); o2.frequency.linearRampToValueAtTime(f0 * 0.84, t + len);
+  b.frequency.setValueAtTime(rnd(380, 520), t); b.frequency.linearRampToValueAtTime(rnd(650, 900), t + len * 0.5); b.frequency.linearRampToValueAtTime(rnd(350, 450), t + len);
+  const p = g.gain; p.setValueAtTime(0.0001, t); p.linearRampToValueAtTime(0.32, t + 0.12); p.setValueAtTime(0.32, t + len * 0.6); p.linearRampToValueAtTime(0.0001, t + len);
+  o.connect(b); o2.connect(b); b.connect(lp); lp.connect(g); g.connect(out);
+  o.start(t); o2.start(t); o.stop(t + len + 0.05); o2.stop(t + len + 0.05);
+  burst(A, out, t, { kind: "pink", type: "bandpass", f: 900, q: 1.2, peak: 0.08, len: len * 0.9, atk: 0.1 });
+  return len + 0.2;
+}
+

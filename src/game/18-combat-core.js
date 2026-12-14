@@ -620,6 +620,6 @@ export function init() {
   _ndc = new THREE.Vector2(), _aimPt = new THREE.Vector3(), _o = new THREE.Vector3(), _d = new THREE.Vector3(), _scr = new THREE.Vector3();
   // ---- auto-target: whoever is fighting you first, otherwise the nearest person roughly ahead
   _cf = new THREE.Vector3();
-  isThreat = (p) => (p.state === "fight" && p.mad > 0) || (p.cop && p.state === "cop" && law.stars > 0);
+  isThreat = (p) => (p.state === "fight" && p.mad > 0) || (p.cop && p.state === "cop" && law.stars > 0) || (p.state === "mg" && !!p.mgHostile);   // (stage 23: a minigame's enemies)
   canTarget = (p) => p.seat === 0 && p.state !== "down" && p.state !== "getup" && !p.ko;
 }

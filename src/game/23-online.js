@@ -1,5 +1,5 @@
 // rooms, websocket, peers, name tags, host hand-over, direct messages (PvP, kills)
-import { actNet } from "./activity.js";
+import { actDirect, actFriendly, actNet } from "./activity.js";
 import * as THREE from "three";
 import { hitFeel } from "./melee-feel.js";
 import { onPong } from "./perf-hud.js";
@@ -193,6 +193,7 @@ export function directMsg(m) {
   const from = net.peers.get(m.f);
   if (m.k === "pvp") {
     if (session.mode === "foot" && inStyle(player.pos.x, player.pos.z)) return;   // the studio is a safe zone
+    if (actFriendly(m.f)) return;   // stage 23: a teammate in a co-op minigame
     if (from) from.hitMeT = performance.now() / 1000;   // now they're fair game for your auto-aim
     if (overlayT > 0) return;
     const wasAlive = pl.hp > 0;
@@ -215,6 +216,7 @@ export function directMsg(m) {
     if (wasAlive && pl.hp <= 0 && from) { netDirect(from.id, { k: "kill" }); flash(`WASTED BY ${from.name.toUpperCase()}`, "#ff6b5c", 3); }
     return;
   }
+  if (m.k === "mg") { actDirect(m, from); return; }   // stage 23: a minigame host's enemy hit me (activity.js)
   if (m.k === "wr" || m.k === "wi" || m.k === "ws") { wrestleNet(m, from); return; }   // wrestling (38-wrestling.js)
   if (m.k === "kill") { if (from) flash(`YOU TOOK DOWN ${from.name.toUpperCase()}`, "#9fe870", 2.4); return; }
   if (m.k === "ride") { if (from) rideRequest(from); return; }
@@ -234,7 +236,8 @@ export function directMsg(m) {
   }
   if (m.k === "cophit") {
     const p = peds[m.i];
-    if (!p || !p.cop || p.seat > 0) return;
+    if (!p || !(p.cop || p.mg) || p.seat > 0) return;   // (stage 23: or one of my minigame's enemies)
+    if (p.mg) p.mgBy = m.f;
     const wasAngry = p.angry;
     if (m.kb) {   // a punch / bat
       p.hp -= m.d; p.react = 0.42; p.reactKind = m.r || "head"; p.kbx = m.dx * m.kb; p.kbz = m.dz * m.kb;

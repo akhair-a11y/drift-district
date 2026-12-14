@@ -198,6 +198,7 @@ export const CONTROLS = [
     ["MANHUNT", "Central Plaza. With friends: one fugitive with a 20 s head start, hunters get a rough circle every 30 s, catch within 4 m, survive 5:00; roles rotate. Solo: the police hunt you (2 to 4 stars) for 3:00"],
     ["HELI RACES", "Three routes from heliport aprons: SKYLINE SLALOM, HELIPAD HOP, RING ROAD RUSH. You get a race helicopter; fly the glowing rings in order (the faint one is next after). First through the last ring wins; solo is a time trial with your best time saved. Heli guns off"],
     ["OBSTACLE COURSE", "A sky course over the STUNT PARK: walk in and press ENTER. Stepping stones, a narrow walkway, a ramp, two red rotating barriers (jump them or time them), a sliding platform, a wall to climb (SPACE at the wall), a lift, the finish. Fall off and you are back on your last checkpoint. First to the finish wins; solo is a time trial with your best time saved"],
+    ["ZOMBIE SURVIVAL", "The FREIGHT YARD: walk into the left start and press ENTER (the right one is ENDLESS). Fog, barricades, burnt-out cars, flickering lights. Waves of zombies come in from the edges: walkers, fast runners from wave 2, big brutes from wave 3. You get a pistol, SMG, shotgun and bat; health and ammo pickups in the yard and a breather between waves. Survive 5 waves to win (ENDLESS: as long as you can). Down or out of the yard for 10 s and you are out. 1 to 4 players, police off"],
   ]],
   ["World", [
     [["time"], "Fast-forward time (hold)"],

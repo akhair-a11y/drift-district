@@ -119,7 +119,7 @@ export function knockPed(p, vx, vz, spd) {
     spawnP(p.pos.x + rr2(-0.4, 0.4), 0.15, p.pos.z + rr2(-0.4, 0.4), rr2(-1.2, 1.2), rr2(0.2, 0.8), rr2(-1.2, 1.2), rr2(0.12, 0.24), 0.5, 0xb9a184);
 }
 export function scarePed(p, ax, az, dur) {
-  if (p.state === "down" || p.state === "getup" || p.state === "cop" || p.state === "work" || p.state === "fight") return;
+  if (p.state === "down" || p.state === "getup" || p.state === "cop" || p.state === "work" || p.state === "fight" || p.mg) return;
   p.state = "flee";
   p.timer = dur;
   p.flee.set(ax, 0, az).normalize();
@@ -187,7 +187,7 @@ export function updatePeds(dt, now) {
     }
     const far = Math.hypot(p.pos.x - focusPos.x, p.pos.z - focusPos.z);
     const busy = (p.cop && law.stars > 0) || p.worker || p.emsBy;
-    if ((far > 150 && !(busy && far < 220)) || p.state === "init") { respawnPed(p, 55, 135, true); continue; }
+    if ((far > 150 && !(busy && far < 220) && !p.mg) || p.state === "init") { respawnPed(p, 55, 135, true); continue; }   // (a minigame's enemy stays put: stage 23, mg-npc.js)
     // sense a speeding player car coming at them
     if (driving && cspd > 8 && p.state !== "down" && p.state !== "getup" && p.state !== "flee") {
       const dx = p.pos.x - car.pos.x, dz = p.pos.z - car.pos.z;
@@ -249,6 +249,8 @@ export function updatePeds(dt, now) {
       spd = updateWorker(p, dt);
     } else if (p.state === "fight") {
       spd = updateFighter(p, dt);
+    } else if (p.state === "mg") {   // stage 23: run by a minigame (mg-npc.js)
+      spd = p.mg ? p.mg.step(p, dt, now) : 0;
     } else if (p.state === "down") {
       p.timer -= dt;
       p.vel.y -= 22 * dt;
@@ -270,7 +272,8 @@ export function updatePeds(dt, now) {
       if (p.timer <= 0) {
         p.tilt = 0; p.lift = 0;
         p.state = "walk";   // must leave "getup" before scarePed accepts them
-        if (p.cop && law.stars > 0) p.state = "cop";
+        if (p.mg) p.state = "mg";   // stage 23: back to the minigame
+        else if (p.cop && law.stars > 0) p.state = "cop";
         else if (p.revived) { p.revived = false; rejoinWalk(p); }
         else if (p.fighter && p.mad > 0) { p.state = "fight"; p.fightT = 0; }   // gets up swinging
         else scarePed(p, p.pos.x - car.pos.x, p.pos.z - car.pos.z, rr2(4, 6));
@@ -366,8 +369,9 @@ export function renderPeds(dt) {
     const down = p.state === "down" || p.state === "getup";
     const sprawl = down ? -p.tilt / (Math.PI / 2) : 0;
     const tw = p.tw, i = p.idx;
-    const brawl = p.state === "fight" && !p.armed && !down && p.seat === 0;
-    const aiming = !down && (p.shootT > 0 || (p.armed && p.state === "fight") || (p.cop && p.state === "cop" && law.stars >= 2));
+    const brawl = ((p.state === "fight" && !p.armed) || (p.state === "mg" && p.mgBrawl)) && !down && p.seat === 0;
+    const mgp = p.state === "mg" && !down;   // stage 23: a minigame's enemy (mg-npc.js sets the pose fields)
+    const aiming = !down && (p.shootT > 0 || (p.armed && p.state === "fight") || (p.cop && p.state === "cop" && law.stars >= 2) || (mgp && p.mgAim));
     const rec = (p.seatRec || 0) * p.seat;   // reclined seat in a low car (seat-fit.js)
     let lean = p.lean - rec, twist = 0, headX = rec * 0.7, headY = 0;
     let hipY = THREE.MathUtils.lerp(0.94, 0.42, p.seat) + Math.abs(Math.cos(p.walkT)) * 0.05 * amp;
@@ -381,6 +385,12 @@ export function renderPeds(dt) {
     } else if (aiming) {
       _aL[0] = -1.52; _aL[1] = 0; _aL[2] = 0.25; _aL[3] = 0;
       _aR[0] = -1.15; _aR[1] = 0; _aR[2] = -0.55; _aR[3] = -0.7;
+    } else if (mgp && p.reachA > 0) {   // stage 23: a zombie, arms out in front, clawing (and lunging when it strikes)
+      const r = p.reachA, cl = Math.sin(simNow * 7 + i * 1.7) * 0.16, st = p.fs === "strike" ? 1 - p.fsT / (p.fsDur || 0.2) : 0;
+      const wu = p.fs === "windup" ? 1 - p.fsT / (p.fsDur || 0.4) : 0;
+      _aL[0] = -1.35 * r + cl - wu * 0.9 + st * 0.6; _aL[1] = 0; _aL[2] = 0.14; _aL[3] = -0.25 - wu * 0.6 + st * 0.2;
+      _aR[0] = -1.25 * r - cl - wu * 0.9 + st * 0.6; _aR[1] = 0; _aR[2] = -0.14; _aR[3] = -0.3 - wu * 0.6 + st * 0.2;
+      lean += (p.hunch || 0) + st * 0.25; headY = p.headTilt || 0; headX = -0.2 * (p.hunch || 0);
     } else if (brawl) {
       // boxing stance: hands up, knees soft, a little bounce
       hipY -= 0.07 - Math.abs(Math.sin(simNow * 6.5 + i)) * 0.025;

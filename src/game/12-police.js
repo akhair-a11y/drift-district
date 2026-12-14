@@ -145,7 +145,7 @@ export function deployOfficers(v, ft) {
   for (const di of [0, Math.min(2, v.doors.length - 1)]) {
     let best = null, bd = -1;
     for (const p of peds) {
-      if (p.seat > 0 || p.cop || p.state === "down" || p.state === "getup") continue;
+      if (p.seat > 0 || p.cop || p.mg || p.state === "down" || p.state === "getup") continue;
       const d = p.pos.distanceToSquared(focusPos);
       if (d > bd) { bd = d; best = p; }
     }

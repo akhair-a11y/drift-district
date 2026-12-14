@@ -1,0 +1,52 @@
+# Stage 23: Multiplayer minigames, batch 2 (survival and combat)
+
+Owner: the original thread. Spec: his "Multiplayer Minigames Expansion" message (Dec 13), roadmap stage 23.
+Order: 23.1 shared enemy / wave system + Zombie survival, then 23.2 Protect the VIP, then 23.3 mini Battle Royale.
+All three run on the stage 22 activity manager (`activity.js`, see `stage-22.md`). Stop after batch 2 and ask before batch 3.
+
+## 23.1 Shared enemy system (`src/game/mg-npc.js`)
+- Enemies are **city peds borrowed from the pool** (08-peds.js): `spawnEnemy(squad, kind, x, z, { hpMul, goal, home })`
+  takes the free ped farthest from the camera, sets `p.mg = squad`, `p.state = "mg"`, repaints it (instance colours)
+  and its stats. The ped loop calls `squad.step(p, dt)` for state `"mg"`. Police (`deployOfficers`), ambulances and
+  crews (15), carjacks (09), `scarePed` and the far respawn all skip `p.mg`. A dead one is released 4 s later
+  (`p.state = "init"` so the pool respawns it out of sight in normal clothes); `endSquad` releases them all.
+- Kinds (`KINDS`): walker, runner, brute (zombies: arms out, hunch, groans), thug (fists, brawl pose), gunman and rival
+  (pistol, keep distance, need a clear line via `rayHit`), vip (to protect: stays at `home`, ducks when enemies near).
+- Pathing: `makeArena(cx, cz, half, extraColliders)` builds a 0.5 m grid (blocked by colliders over 0.6 m tall,
+  grown by the body radius); `tickSquad` redoes a breadth-first flow field from the living players (and the VIP) about
+  3x a second. Without an arena they follow the street grid (`streetStep`).
+- Targets: `playerTargets(ctx, meAlive)` = me plus the members still playing. Hits: me -> `mgHurt` (block, dodge,
+  knockback; in a car the car takes it), a friend -> direct message `{ k: "mg", a: 1 claw / 2 bullet, d, x, z }`
+  (their `actDirect` -> the activity's `onDirect`), the VIP -> `squad.vipHurt(dmg)`.
+- Kill credit: a friend's hit arrives as `cophit` (23-online) and sets `p.mgBy`; `squad.byKills[id]`.
+- Online: the **host** runs every enemy (in an `onActivityTick` world tick, so it carries on while the host is out).
+  `def.hostNet(ctx)` goes out as `ao[7]` (activity.js); `squadNet` packs each enemy as
+  `[ped, x, z, heading, speed, kind, flags]` (flags 1 down, 2 windup, 4 strike, 8 aim, 16+ shot counter, 128 ducking).
+  Members read it with `ctx.host()` and draw rigs with `showHostEnemies` / `stepHostEnemies` (from
+  `onActivityNetTick`, called by 31 netTick right after `remoteTargets` is cleared): each rig's stand-in goes into
+  `remoteTargets`, so their bullets, punches and auto-aim work and the hit goes to the host.
+- Co-op: `noPvp: true` on the def makes `actFriendly(id)` true, and a teammate's `pvp` hit is ignored (23-online).
+- Limits: `NPC.maxActive` (12) enemies; nothing runs with no squad alive.
+
+## 23.1 Zombie survival (`src/game/mg-zombies.js`)
+- Places: `zombies` (5 waves) and `zombies-endless`, two start zones on the freight yard's open south strip
+  (block 12,1). The yard's middle is (8, -14) local to `zombies`, so moving that place moves the yard and both starts.
+- While it runs (players only): barricades with gaps, 3 burnt-out cars, 5 flickering work-light masts (emissive only,
+  no real lights), 6 pickups (health +40, ammo), colliders switched on (`c.off` false), fog via `ACT_FOG` (act-fog.js,
+  blended in 03-time-weather). All off and hidden otherwise.
+- Flow: 5 s countdown, 8 s prep, waves `ZB.waves` = 6, 9, 12, 16, 20 (x1.35 per extra player), runners from wave 2,
+  brutes from wave 3 (up to 4), spawned at the yard's edges out of view as room frees up. 10 s breather: +25 health,
+  ammo top-up, pickups back. Wave 5 cleared = win; ENDLESS keeps going (+4 a wave, tougher). Wasted, or out of the
+  yard for 10 s = out; it ends when everyone is out. Score = waves survived x 500 + your kills x 100.
+- Loadout pistol, SMG, shotgun, bat (everything else put away; the manager's snapshot gives it all back). Police
+  and the cheat off.
+- Check: `npm run check:zombies` (idle state, spawn reachability, a real wave reaching and clawing you, 5 waves to
+  a win with the score, breathers, the cap, leaving the yard, wasted, ENDLESS, host with a friend: claws reach
+  them, their kills count, co-op no friendly fire; member: the host's zombies drawn and shootable, claws hurt,
+  breather, win, host leaving).
+
+## 23.2 Protect the VIP
+Not started.
+
+## 23.3 mini Battle Royale
+Not started.

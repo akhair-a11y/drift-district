@@ -1,6 +1,7 @@
 // time of day clock, sky colours, sun/moon, rain, night length, shadow light
 import * as THREE from "three";
 import { ui } from "./ctx.js";
+import { ACT_FOG } from "./act-fog.js";
 import { SUN_DIR, camera, fastNow, gfxFlags, hemi, isGuest, net, online, rebakeEnv, renderer, rr, scene, skyMat, sun } from "./00-scene.js";
 import { _wm, asphalt, mountains, sideMat } from "./01-city-layout.js";
 import { beacon, headMesh, lampPts, wMat } from "./02-city-build.js";
@@ -128,6 +129,11 @@ export function updateEnvironment(dt) {
   skyMix(scene.fog.color, SKY.fN, SKY.fD, SKY.fT, dayF, twi, SKY.rF, wet * 0.9);
   scene.fog.near = THREE.MathUtils.lerp(130, 50, wet);
   scene.fog.far = THREE.MathUtils.lerp(540, 240, wet);
+  if (ACT_FOG.k > 0) {   // stage 23: a minigame's own fog (act-fog.js)
+    const k = ACT_FOG.k;
+    scene.fog.near = THREE.MathUtils.lerp(scene.fog.near, ACT_FOG.near, k); scene.fog.far = THREE.MathUtils.lerp(scene.fog.far, ACT_FOG.far, k);
+    scene.fog.color.lerp(ACT_FOG.col, k);
+  }
 
   // key light: the sun by day, the moon by night (both ~0 at the hand-over)
   if (el > -0.04) {

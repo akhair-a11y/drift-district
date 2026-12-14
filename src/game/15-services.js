@@ -64,7 +64,7 @@ export function serviceInput(v, dt) {
 export function crewPed(v, look) {
   let best = null, bd = -1;
   for (const p of peds) {
-    if (p.seat > 0 || p.cop || p.worker || p.state === "down" || p.state === "getup") continue;
+    if (p.seat > 0 || p.cop || p.worker || p.mg || p.state === "down" || p.state === "getup") continue;
     const d = p.pos.distanceToSquared(focusPos);
     if (d > bd) { bd = d; best = p; }
   }
@@ -156,7 +156,7 @@ export function updateServices(dt) {
     svc.t = 2;
     // ambulance for anyone knocked out nearby
     if (!svcVeh.some((v) => v.ai.role === "ems" && v.ai.phase === "go")) {
-      const p = peds.find((q) => q.ko && q.state === "down" && !q.emsBy && q.pos.distanceTo(focusPos) < 160);
+      const p = peds.find((q) => q.ko && q.state === "down" && !q.emsBy && !q.mg && q.pos.distanceTo(focusPos) < 160);
       if (p) { const v = spawnService("ems", p.pos); if (v) { v.ai.subject = p; p.emsBy = v; } }
     }
     // fire truck for anything burning

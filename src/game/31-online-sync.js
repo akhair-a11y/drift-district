@@ -1,5 +1,5 @@
 // world snapshots host->guests, guest events, peer interpolation, remote cars
-import { actHides } from "./activity.js";
+import { actHides, actNetTick } from "./activity.js";
 import * as THREE from "three";
 import { ui } from "./ctx.js";
 import { camera, fastNow, hostFastReq, isGuest, net, netClockOff, online, remoteTargets, remoteVehs, set_guestFast, set_netClockOff } from "./00-scene.js";
@@ -383,6 +383,7 @@ export function updateRemoteCops(p, s, dt, age, k) {
 }
 export function netTick(dt, now) {
   remoteTargets.length = 0; remoteVehs.length = 0;
+  actNetTick(dt);   // stage 23: a minigame host's enemies, drawn and shootable on members' screens (activity.js)
   if (!online()) return;
   const myNow = performance.now() / 1000;
   for (const p of net.peers.values()) {

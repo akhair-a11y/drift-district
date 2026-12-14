@@ -234,6 +234,13 @@ function ctxFor() {
       }
       return out;
     },
+    // stage 23: the host's shared state (def.hostNet) as last received: { d, age } (null for the host, or none yet)
+    host() {
+      if (c.owner === myId()) return null;
+      const p = net.peers.get(c.owner), ao = p && p.st && p.st.ao;
+      if (ao && ao[0] === c.sid && ao[7] != null) { if (ao !== c.hostAo) { c.hostAo = ao; c.hostT = aT; } return { d: ao[7], age: aT - c.hostT, p }; }
+      return c.hostAo && c.hostAo[7] != null ? { d: c.hostAo[7], age: aT - c.hostT, p } : null;
+    },
     hud(html) { c.hudX = html; },
     big(text, col) { bigFlash(text, col); },
   };
@@ -408,11 +415,25 @@ export function actNet() {
   if (isOwner()) {
     const tl = cur.phase === "lobby" ? cur.lobbyEnd - aT : cur.phase === "count" ? cur.goAt - aT : cur.phase === "run" && durOf(cur) ? durOf(cur) - (aT - cur.startT) : 0;
     o.ao = [cur.sid, cur.def.id, PH[cur.phase], r2(tl), cur.members.slice(), cur.seed, cur.params];
+    // stage 23: the host's shared game state (waves, enemies), read by members with ctx.host()
+    if (cur.def.hostNet && cur.ctx && (cur.phase === "count" || cur.phase === "run")) { const hn = cur.def.hostNet(cur.ctx); if (hn != null) o.ao.push(hn); }
   }
   lastNet = o;
   return o;
 }
 export const actLastNet = () => lastNet;
+
+// stage 23: a direct message for the running activity (23-online directMsg, k "mg": hits from the host's enemies)
+export function actDirect(m, from) {
+  if (cur && cur.ctx && cur.def.onDirect && (cur.phase === "count" || cur.phase === "run")) cur.def.onDirect(m, cur.ctx, from);
+}
+// stage 23: a co-op activity (noPvp): a fellow member's shots and punches don't hurt you (checked where they land)
+export const actFriendly = (id) => !!(cur && (cur.phase === "count" || cur.phase === "run") && flag(cur.def, "noPvp") && cur.members.includes(id));
+// stage 23: things to run right after the online tick has cleared the shared target lists (31-online-sync netTick),
+// e.g. a member drawing the host's enemies and making them shootable
+const NET_TICKS = [];
+export function onActivityNetTick(f) { if (!NET_TICKS.includes(f)) NET_TICKS.push(f); }
+export function actNetTick(dt) { for (const f of NET_TICKS) f(dt); }
 
 // ---------------------------------------------------------------- map markers
 // minimap (inside its rotated, scaled transform): a ring dot at each start, pinned to the rim while one is open

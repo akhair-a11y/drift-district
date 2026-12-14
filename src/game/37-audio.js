@@ -228,6 +228,10 @@ export function sfxImpact(kind, p) {
   if (!k || !p || !A) return;
   oneShot(A.bus.sfx, (A2, out, t, kk, far) => S.impact(A2, out, t, kk, far), p.x, p.y, p.z, { ref: 3, max: 70, vol: 0.7, key: "imp", gap: 0.02, args: [k], tag: "impact:" + k });
 }
+// stage 23: a zombie groans (mg-npc.js); deep for the big ones
+export function sfxGroan(x, y, z, deep = 0) {
+  oneShot(A && A.bus.sfx, (A2, out, t, dp, far) => S.groan(A2, out, t, dp, far), x, y, z, { ref: 5, max: 55, vol: 0.85, key: "groan", gap: 0.35, args: [deep] });
+}
 export function sfxDryFire() { if (A) oneShot(A.bus.sfx, S.dryFire, null, 0, 0, { key: "dry", gap: 0.22 }); }
 export function sfxSting(kind) { if (A) oneShot(A.bus.ui, (A2, out, t, k) => S.sting(A2, out, t, k), null, 0, 0, { args: [kind], key: "st" + kind, gap: 0.3 }); }
 export function uiBeep(kind) { if (A) oneShot(A.bus.ui, (A2, out, t, k) => S.uiSound(A2, out, t, k), null, 0, 0, { args: [kind], key: "ui" + kind, gap: 0.03 }); }

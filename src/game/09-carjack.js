@@ -41,7 +41,7 @@ export function nearestTraffic(maxD) {
 export function grabVictimPed() {
   let best = null, bd = -1;
   for (const p of peds) {
-    if (p.state === "down" || p.state === "getup" || p.state === "seated" || p.state === "pulled") continue;
+    if (p.mg || p.state === "down" || p.state === "getup" || p.state === "seated" || p.state === "pulled") continue;
     const d = p.pos.distanceToSquared(focusPos);
     if (d > bd) { bd = d; best = p; }
   }
