@@ -24,7 +24,7 @@ import { stepActivity } from "./activity.js";
 
 export function stepWorld(dt, now) {
   /* --- world simulation: traffic, pedestrians, police, signals --- */
-  stepActivity(dt);                    // minigames (stage 22): before the law and combat so it can switch them off
+  stepActivity(dt, now);               // minigames (stage 22): before the law and combat so it can switch them off
   updateTraffic(dt, now);
   updatePeds(dt, now);
   updateLaw(dt);

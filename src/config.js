@@ -196,6 +196,7 @@ export const CONTROLS = [
     [["quit"], "Quit or leave a minigame. Your health, weapons and car are put back afterwards"],
     ["MANHUNT", "Central Plaza. With friends: one fugitive with a 20 s head start, hunters get a rough circle every 30 s, catch within 4 m, survive 5:00; roles rotate. Solo: the police hunt you (2 to 4 stars) for 3:00"],
     ["HELI RACES", "Three routes from heliport aprons: SKYLINE SLALOM, HELIPAD HOP, RING ROAD RUSH. You get a race helicopter; fly the glowing rings in order (the faint one is next after). First through the last ring wins; solo is a time trial with your best time saved. Heli guns off"],
+    ["OBSTACLE COURSE", "A sky course over the STUNT PARK: walk in and press ENTER. Stepping stones, a narrow walkway, a ramp, two red rotating barriers (jump them or time them), a sliding platform, a wall to climb (SPACE at the wall), a lift, the finish. Fall off and you are back on your last checkpoint. First to the finish wins; solo is a time trial with your best time saved"],
   ]],
   ["World", [
     [["time"], "Fast-forward time (hold)"],

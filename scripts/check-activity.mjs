@@ -285,7 +285,7 @@ guard("cost", () => {
 
 guard("wiring", () => {
   const f = (p) => readFileSync(p, "utf8");
-  const need = [["src/game/35c-step-world.js", /stepActivity\(dt\)/], ["src/game/33-input-handlers.js", /actKey\("race"\)/], ["src/game/33-input-handlers.js", /actKey\("quit"\)/],
+  const need = [["src/game/35c-step-world.js", /stepActivity\(dt(, now)?\)/], ["src/game/33-input-handlers.js", /actKey\("race"\)/], ["src/game/33-input-handlers.js", /actKey\("quit"\)/],
     ["src/game/35b-step-people.js", /actHint\(\)/], ["src/game/23-online.js", /actNet\(\)/], ["src/DriftDistrict.jsx", /ref=\{actHudRef\}/], ["src/DriftDistrict.jsx", /ref=\{actResRef\}/], ["src/DriftDistrict.jsx", /ref=\{actBigRef\}/]];
   const miss = need.filter(([p, re]) => !re.test(f(p))).map(([p]) => p);
   if (miss.length) fail("not wired in: " + miss.join(", "));

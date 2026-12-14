@@ -105,6 +105,32 @@ wasted, host and member online flows, host leaving, one at a time, lost connecti
   in about 1:00 to 1:30, countdown hold, order, guns off, put back on foot and by car, crash, friend placing and
   first-wins, best time, movePlace, map drawing).
 
+## 22.4 Obstacle course (`src/game/mg-obstacle.js`, `src/game/moving-tops.js`, place `obstacle`)
+- Start zone on the ground in the middle of the Stunt Park (block 3,3, r 6). The course floats over the park at
+  9 to 17.5 m (underside 8.4 m+, so stunt cars still jump underneath). Layout in `PLATS`, `RAMPS`, `MOVERS`, `BARS`,
+  `CPS` at the top of the file, all local to the place (`movePlace` rebuilds it in the new spot; quarter turns only,
+  colliders are axis-aligned).
+- The way round: start (4 slots) → 3 stepping stones (2 m gaps, zig-zag, each a bit higher) → narrow walkway
+  (0.8 m) → checkpoint 1 → sloped ramp (16 stepped colliders under one slab) → barrier deck with two red rotating
+  arms (jump them, or time them; a hit shoves you with a hop, usually off) → sliding platform → checkpoint 2 →
+  1.7 m wall (climb or jump; SPACE at the wall) = checkpoint 3 → lift up → jump to the finish.
+- Only exists while it runs: colliders are made once with `off = true` and switched on in setup for the players;
+  friends who aren't playing see it (moving in step) but it isn't solid for them. Idle = hidden, nothing solid,
+  the Stunt Park exactly as before. Visible/solid/moving is handled by a world tick (`onActivityTick` in
+  `activity.js`, new: `stepActivity(dt, now)` gets the shared world clock from `35c-step-world.js`).
+- Moving platforms: entries in `MOVING_TOPS` (moving-tops.js). One small hook in `05-player.js` `vehicleTopAt`
+  treats them like a car roof, so the usual riding code carries you (no new physics). They move on the shared
+  clock (same as traffic lights), so friends see them in the same place.
+- Falls: below 7 m you're put back on your latest checkpoint before you land, unhurt (also after finishing, back on
+  the finish). Checkpoints and the finish only count in order; standing on the platform (not in the air).
+- Solo best time in localStorage `dd-obstacle-pb`; friends: first to the finish wins; place from checkpoint counts.
+- Weapons, police and the cheat off. Came by car: put back in it after.
+- Tuning: `OB` (fall height, time limits 3:00 solo / 4:00 friends, barrier shove and hop).
+- Check: `npm run check:obstacle` (layout clear of buildings and off when idle, an autopilot runs the whole course
+  on the keyboard in about 0:40 with no falls, sliding platform and lift carry you for 40 s / 25 s without falling
+  through, barrier knock, fall back to checkpoint unhurt, order, after-finish fall, put back, by car, friend place
+  and first-wins, a friend's run shown without collisions, movePlace, map drawing).
+
 ### State
-- 22.1, 22.2, 22.3: built, checked (see the changelog for live status).
-- 22.4 Obstacle course: next.
+- Batch 1 (22.1 manager, 22.2 Manhunt, 22.3 Helicopter racing, 22.4 Obstacle course): built and checked (see the
+  changelog for live status). The doc says to stop after batch 1: batch 2 waits for the user's go.

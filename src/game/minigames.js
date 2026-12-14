@@ -3,6 +3,7 @@
 // casino / range too).
 import { registerHeliRaces } from "./mg-heli-race.js";
 import { registerManhunt } from "./mg-manhunt.js";
+import { registerObstacle } from "./mg-obstacle.js";
 
 let done = false;
 export function registerMinigames() {
@@ -10,4 +11,5 @@ export function registerMinigames() {
   done = true;
   registerManhunt();      // 22.2
   registerHeliRaces();    // 22.3
+  registerObstacle();     // 22.4
 }

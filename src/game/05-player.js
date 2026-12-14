@@ -8,6 +8,7 @@ import { landHeightAt } from "./02-city-build.js";
 import { attachHeadlights, car, darkTrim, set_car, vehicles } from "./04-vehicles.js";
 import { traffic } from "./07-traffic.js";
 import { crime } from "./11-wanted.js";
+import { MOVING_TOPS } from "./moving-tops.js";
 
 // state owned by this file
 export let player, chars, appliedLook, session, cV, cV2, seatQ, _vb;
@@ -275,6 +276,12 @@ export function vehicleTopAt(x, z, y) {
     if (Math.abs(lx) > b[0] / 2 || Math.abs(lz) > b[2] / 2) continue;
     const h = (Math.abs(lz - u[4]) < u[2] / 2 && Math.abs(lx) < u[0] / 2) ? u[3] + u[1] / 2 : b[3] + b[1] / 2;
     if (h <= y + 0.6 && h > g) { g = h; standOn = t; }
+  }
+  for (const o of MOVING_TOPS) {   // stage 22.4: the obstacle course's moving platforms (moving-tops.js)
+    if (!o.on) continue;
+    const dx = x - o.pos.x, dz = z - o.pos.z, c = Math.cos(o.heading), s = Math.sin(o.heading);
+    if (Math.abs(dx * c - dz * s) > o.halfW || Math.abs(dx * s + dz * c) > o.halfL) continue;
+    if (o.pos.y <= y + 0.6 && o.pos.y > g) { g = o.pos.y; standOn = o; }
   }
   return g;
 }

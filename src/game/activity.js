@@ -296,12 +296,17 @@ function replay() {
 }
 
 // ---------------------------------------------------------------- per frame
-export function stepActivity(dt) {
+// world ticks (stage 22.4): an activity's place that has to move every frame (moving platforms on the shared clock,
+// shown to friends who aren't playing too) registers one; told my activity and phase and any friend's running one
+const TICKS = [];
+export function onActivityTick(f) { if (!TICKS.includes(f)) TICKS.push(f); }
+export function stepActivity(dt, now) {
   registerMinigames();
   aT += dt;
   hint = "";
   const me = myId();
   const sh = cur ? null : sharedActivity();
+  for (const f of TICKS) f(dt, now ?? aT, cur ? cur.def : null, cur ? cur.phase : null, sh && sh.ao[2] >= PH.count ? sh.def : null);
   if (!cur) {
     const zd = zoneHere();
     if (sh && sh.ao[2] === PH.lobby && inviteSeen !== sh.ao[0]) {
