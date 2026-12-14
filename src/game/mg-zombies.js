@@ -225,7 +225,7 @@ function makeDef(endless) {
     hostNet(ctx) {
       const D = ctx.data;
       if (!D.S) return null;
-      const k = Object.entries(D.S.byKills).map(([id, n]) => [id === "me" ? ctx.me : id, n]);
+      const k = Object.entries(D.S.byKills).filter(([id]) => id !== "world").map(([id, n]) => [id === "me" ? ctx.me : id, n]);
       return { w: D.w, st: D.st, t: Math.round(D.t * 10) / 10, l: livingEnemies(D.S) + D.toSpawn, v: D.won ? 1 : 0, k, e: squadNet(D.S) };
     },
     onDirect(m) { if (m.k === "mg") mgHurt(m); },

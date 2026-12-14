@@ -4,6 +4,7 @@
 import { registerHeliRaces } from "./mg-heli-race.js";
 import { registerManhunt } from "./mg-manhunt.js";
 import { registerObstacle } from "./mg-obstacle.js";
+import { registerRoyale } from "./mg-royale.js";
 import { registerVip } from "./mg-vip.js";
 import { registerZombies } from "./mg-zombies.js";
 
@@ -16,4 +17,5 @@ export function registerMinigames() {
   registerObstacle();     // 22.4
   registerZombies();      // 23.1
   registerVip();          // 23.2
+  registerRoyale();       // 23.3
 }

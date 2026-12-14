@@ -40,6 +40,7 @@ jobs:
       - run: npm run check:obstacle
       - run: npm run check:zombies
       - run: npm run check:vip
+      - run: npm run check:royale
       - run: npm run check:walls
       - run: npm run check:cops
       - run: npm run check:cars

@@ -218,7 +218,7 @@ export function directMsg(m) {
   }
   if (m.k === "mg") { actDirect(m, from); return; }   // stage 23: a minigame host's enemy hit me (activity.js)
   if (m.k === "wr" || m.k === "wi" || m.k === "ws") { wrestleNet(m, from); return; }   // wrestling (38-wrestling.js)
-  if (m.k === "kill") { if (from) flash(`YOU TOOK DOWN ${from.name.toUpperCase()}`, "#9fe870", 2.4); return; }
+  if (m.k === "kill") { actDirect(m, from); if (from) flash(`YOU TOOK DOWN ${from.name.toUpperCase()}`, "#9fe870", 2.4); return; }
   if (m.k === "ride") { if (from) rideRequest(from); return; }
   if (m.k === "seat") { if (from) startRide(from, m.s); return; }
   if (m.k === "yank") { if (from) yankRequest(from); return; }   // P5: a friend tapped E at my door

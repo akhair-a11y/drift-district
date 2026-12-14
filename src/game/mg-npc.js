@@ -150,6 +150,8 @@ function streetStep(x, z, tx, tz) {
   if (onX) { _wp.x = trx; _wp.z = trz; return _wp; }
   _wp.x = tx; _wp.z = tz; return _wp;
 }
+// the nearest point on a road's centre line (an open spot to put someone)
+export function roadSpot(x, z) { const rx = nearestRoad(x), rz = nearestRoad(z); return Math.abs(x - rx) < Math.abs(z - rz) ? [rx, z] : [x, rz]; }
 // a city block that's ordinary (no stage 27 hillside or lake): for spawn spots and the royale's zone
 export function plainBlock(bi, bj) { return bi >= 0 && bj >= 0 && bi < N && bj < N && !sectionOfBlock(bi, bj); }
 export const blockOf = (x) => Math.floor((x - bx0(0)) / (BLOCK + ROAD));
@@ -259,6 +261,10 @@ function pedStep(S, p, dt) {
     p.mgGroanT -= dt;
     if (p.mgGroanT <= 0) { p.mgGroanT = rr2(...NPC.groan); if (Math.hypot(p.pos.x - focusPos.x, p.pos.z - focusPos.z) < 40) sfxGroan(p.pos.x, 1.5, p.pos.z, K.groan || 0); }
     p.headTilt = Math.sin(simNow * 1.3 + p.mgR * 9) * 0.35;
+  }
+  if (K.roam && S.roam) {   // a royale rival: stays in the zone, wanders when nobody's near (mg-royale.js)
+    const g = S.roam(p, t);
+    if (g) { p.mgAim = false; return moveTo(S, p, g.x, g.z, K.spd * (g.run ? 1 : 0.7), dt, p.mgGoal); }
   }
   if (!t) { p.fs = "approach"; return 0; }
   const tp = tgtPos(t), dx = tp.x - p.pos.x, dz = tp.z - p.pos.z, d = Math.hypot(dx, dz);

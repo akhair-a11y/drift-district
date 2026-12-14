@@ -137,6 +137,7 @@ export function vehicleVsPeds(px, pz, heading, halfW, halfL, vel, src) {
     if (spd > 3) {
       const wasUp = p.state !== "down";
       knockPed(p, vel.x, vel.z, spd);
+      if (p.mg && src !== car) p.mgBy = "world";   // stage 23: run over by traffic, nobody's kill (mg-npc.js)
       if (wasUp && src && src === car && session.mode === "drive") crime(p.cop ? "ramcop" : "hitped");
     }
     else if (p.state !== "down") {

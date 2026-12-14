@@ -60,5 +60,21 @@ All three run on the stage 22 activity manager (`activity.js`, see `stage-22.md`
 - Escort mode (optional in the spec) left out.
 - Check: `npm run check:vip`.
 
-## 23.3 mini Battle Royale
-Not started.
+## 23.3 mini Battle Royale (`src/game/mg-royale.js`)
+- Place `royale`: GAS STATION (activity-places.js). The circle is planned from the round's seed (`zonePlan(seed)`),
+  so every screen gets the same circle without sending it: start r 150 m inside the map, then `BR.steps`
+  (hold s, shrink s, next radius, damage a second), each new circle inside the last, down to 0 in about 6 minutes.
+  `zoneAt(plan, t)` gives the live circle; a cylinder wall (one mesh) shows it.
+- Drop: each player gets their own spot (`dropSpots`, 25 m+ apart, on road centre lines via `roadSpot`), out of any
+  car, with fists, pistol, SMG and 50 armour. 16 crates (`cratesFor(seed)`, same on every screen): rifle, shotgun,
+  sniper, armour, health. One life: wasted = out.
+- AI rivals: the host fills the field up to 6 (`aiTotal`), at most 5 (`aiMax`), as `rival` kind enemies with a
+  gun. `S.roam` (mg-npc pedStep hook) walks them toward the circle and crates when no one is in sight.
+  The circle hurts them too (hostTick, credit "zone").
+- Kill credit: friends' hits as before (`cophit` -> `p.mgBy`); PvP kills arrive as `kill` messages, which 23-online
+  now also hands to `actDirect`. Traffic running a rival over sets `p.mgBy = "world"` (08-peds), and "zone" and
+  "world" kills count for nobody.
+- End: last one standing (players and AI) wins, once the round is over 1 s old. Score = your kills. Results list the
+  AI as "(AI)" rows. Friendly fire on (no `noPvp`), police off.
+- Check: `npm run check:royale` (idle, the circle plan, drop and crates, rivals moving, outside damage, a zone kill not
+  yours, win, wasted, host with a friend, member).
