@@ -47,3 +47,11 @@ Fix: a peek spot must be walkable in a straight line (`canWalkTo`), and if no si
 heads to a spot on a ring round you at a firing distance (20-32 m), a little further round each try (`FLANK`).
 check:cops passes on seeds 1-3, 9, 11-14 (main failed seed 9). Police/stage 20 owners: this is a small step, not the
 living-world AI; replace it freely there.
+
+## Second pass (Dec 14, after the full suite)
+- `sweepPush` now only steps in when the centre's path goes within a quarter radius of a box (or across it); a slide
+  along a face or round a corner is left to `circlePush`. The first version used the full-radius box, which made
+  square corners: cars stopped on kerbside props (`check:laps`) and a player sliding along the gun shop front stuck
+  at the wall's end (`check:ammo`).
+- The skydive step records where you are for the next step on foot, so a landing slide is swept too.
+- Still known: heli body (one 2.4 m circle) can overlap a box corner; `check:walls` runs with HELICLIP=0.

@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { DEFAULT_BINDS, keyLabel } from "../config.js";
 import { ui } from "./ctx.js";
 import { scene } from "./00-scene.js";
-import { WALL, nearColliders, sweepPush } from "./01-city-layout.js";
+import { WALL, nearColliders, sweepPush, worldTick } from "./01-city-layout.js";
 import { landHeightAt } from "./02-city-build.js";
 import { HELIPADS, attachHeadlights, car, ownCar, set_car, vehicles } from "./04-vehicles.js";
 import { player, pushFromVehicles, pushWorld, session, spawnP, vLocalToWorld, vehTop, vehicleTopAt } from "./05-player.js";
@@ -154,6 +154,8 @@ export function updateAir(dt) {
   const yW = Math.max(player.pos.y, ay0) + Math.max(0, airLow(player.tilt) - 0.3);   // (a tipped body lands a little lower: see low below)
   for (let pass = 0; pass < 2; pass++)
     for (const c of nearColliders(player.pos.x, player.pos.z, 1 + Math.hypot(a.vx, a.vz) * dt)) if (c.h > yW + 0.3 && !(c.y0 > player.pos.y + 1.7)) sweepPush(player.pos, null, c, 0.35, 0, ax0, az0);
+  // where the next step on foot (pushWorld) sweeps from: a landing slide can carry metres on the first frame
+  player._wpx = player.pos.x; player._wpz = player.pos.z; player._wpy = player.pos.y; player._wpk = worldTick;
   if (a.jump) pushFromVehicles(player);
   player.pos.x = THREE.MathUtils.clamp(player.pos.x, -WALL, WALL);
   player.pos.z = THREE.MathUtils.clamp(player.pos.z, -WALL, WALL);

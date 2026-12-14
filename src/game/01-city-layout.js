@@ -87,62 +87,42 @@ function pushVel(vel, nx, nz, rest) {   // bounce the velocity off the contact; 
 // in by, never out the far side (QA lane, Dec 14: "you go through a wall", on foot and in vehicles)
 export function sweepPush(pos, vel, c, R, rest, px, pz) {
   if (px == null || !Number.isFinite(px) || !Number.isFinite(pz)) return circlePush(pos, vel, c, R, rest);
-  const ax = c.x0 - R, bx = c.x1 + R, az = c.z0 - R, bz = c.z1 + R, e = 1e-4;
   const dx = pos.x - px, dz = pos.z - pz;
   let nx = 0, nz = 0;
-  if (px <= ax + e || px >= bx - e || pz <= az + e || pz >= bz - e) {   // started clear of it: where did the move come in?
-    let tE = -Infinity, tL = Infinity, ok = true;
-    if (Math.abs(dx) < 1e-9) ok = px > ax && px < bx;
-    else { let t1 = (ax - px) / dx, t2 = (bx - px) / dx, n = -1; if (t1 > t2) { const q = t1; t1 = t2; t2 = q; n = 1; } if (t1 > tE) { tE = t1; nx = n; nz = 0; } tL = Math.min(tL, t2); }
-    if (ok && Math.abs(dz) < 1e-9) ok = pz > az && pz < bz;
-    else if (ok) { let t1 = (az - pz) / dz, t2 = (bz - pz) / dz, n = -1; if (t1 > t2) { const q = t1; t1 = t2; t2 = q; n = 1; } if (t1 > tE) { tE = t1; nx = 0; nz = n; } tL = Math.min(tL, t2); }
-    if (!ok || !(tE <= tL) || tE > 1 || tL < 0 || tE < -0.01 || (!nx && !nz)) return circlePush(pos, vel, c, R, rest);
-    const qx = px + dx * tE, qz = pz + dz * tE;
-    if (nx ? qz < c.z0 || qz > c.z1 : qx < c.x0 || qx > c.x1) {
-      // came in past a corner of the box: the real shape is rounded there, so only a move that comes within R of
-      // the corner is a hit (a square corner stopped cars that only glanced past kerbside props)
-      const kx = THREE.MathUtils.clamp(qx, c.x0, c.x1), kz = THREE.MathUtils.clamp(qz, c.z0, c.z1);
-      const fx = px - kx, fz = pz - kz, A = dx * dx + dz * dz, B = fx * dx + fz * dz, C = fx * fx + fz * fz - R * R;
-      const D = B * B - A * C;
-      if (D < 0 || A < 1e-12) return circlePush(pos, vel, c, R, rest);
-      const t = (-B - Math.sqrt(D)) / A;
-      if (t > 1 || t < -0.01) return circlePush(pos, vel, c, R, rest);
-      const hx = px + dx * t - kx, hz = pz + dz * t - kz, hl = Math.hypot(hx, hz) || 1;
-      nx = hx / hl; nz = hz / hl;
-      pos.x = kx + nx * R; pos.z = kz + nz * R;
-      _cnx = nx; _cnz = nz;
-      return pushVel(vel, nx, nz, rest);
-    }
-  } else if (segEnter(px, pz, dx, dz, c)) {
-    // was touching it and the move went into or across the box itself: back out the face it went in by
+  if (segEnter(px, pz, dx, dz, c, R * 0.75)) {
+    // the centre's path went deep into (within a quarter radius) or right across the box: back out the face it went in
+    // by, where it went in (a slide along a face or round a corner is left to circlePush, so you still glide past)
     nx = _sx; nz = _sz;
     const qx = px + dx * _st, qz = pz + dz * _st;
     if (nx) { pos.x = (nx < 0 ? c.x0 : c.x1) + nx * R; pos.z = qz; }
     else { pos.z = (nz < 0 ? c.z0 : c.z1) + nz * R; pos.x = qx; }
     _cnx = nx; _cnz = nz;
     return pushVel(vel, nx, nz, rest);
-  } else if (pos.x > c.x0 && pos.x < c.x1 && pos.z > c.z0 && pos.z < c.z1) {
-    // was touching it and now the centre is inside: out the side the centre was on, the shallowest of those
+  }
+  if (pos.x > c.x0 && pos.x < c.x1 && pos.z > c.z0 && pos.z < c.z1) {
+    // already inside last step too: out the side the centre was nearest to coming in, the shallowest of those
     let best = Infinity;
     if (px <= c.x0 && pos.x - c.x0 < best) { best = pos.x - c.x0; nx = -1; nz = 0; }
     if (px >= c.x1 && c.x1 - pos.x < best) { best = c.x1 - pos.x; nx = 1; nz = 0; }
     if (pz <= c.z0 && pos.z - c.z0 < best) { best = pos.z - c.z0; nx = 0; nz = -1; }
     if (pz >= c.z1 && c.z1 - pos.z < best) { best = c.z1 - pos.z; nx = 0; nz = 1; }
     if (!nx && !nz) return circlePush(pos, vel, c, R, rest);
-  } else return circlePush(pos, vel, c, R, rest);
-  if (nx) pos.x = nx < 0 ? ax : bx;
-  else pos.z = nz < 0 ? az : bz;
-  _cnx = nx; _cnz = nz;
-  return pushVel(vel, nx, nz, rest);
+    if (nx) pos.x = (nx < 0 ? c.x0 : c.x1) + nx * R;
+    else pos.z = (nz < 0 ? c.z0 : c.z1) + nz * R;
+    _cnx = nx; _cnz = nz;
+    return pushVel(vel, nx, nz, rest);
+  }
+  return circlePush(pos, vel, c, R, rest);
 }
 let _st = 0, _sx = 0, _sz = 0;
-function segEnter(px, pz, dx, dz, c) {   // does the move from (px,pz) by (dx,dz) go into the box from outside it? sets _st, _sx, _sz
-  if (px > c.x0 && px < c.x1 && pz > c.z0 && pz < c.z1) return false;
+function segEnter(px, pz, dx, dz, c, e) {   // does the move from (px,pz) by (dx,dz) go into the box grown by e from outside it? sets _st, _sx, _sz
+  const x0 = c.x0 - e, x1 = c.x1 + e, z0 = c.z0 - e, z1 = c.z1 + e;
+  if (px > x0 && px < x1 && pz > z0 && pz < z1) return false;
   let tE = -Infinity, tL = Infinity, sx = 0, sz = 0;
-  if (Math.abs(dx) < 1e-9) { if (px <= c.x0 || px >= c.x1) return false; }
-  else { let t1 = (c.x0 - px) / dx, t2 = (c.x1 - px) / dx, n = -1; if (t1 > t2) { const q = t1; t1 = t2; t2 = q; n = 1; } if (t1 > tE) { tE = t1; sx = n; sz = 0; } tL = Math.min(tL, t2); }
-  if (Math.abs(dz) < 1e-9) { if (pz <= c.z0 || pz >= c.z1) return false; }
-  else { let t1 = (c.z0 - pz) / dz, t2 = (c.z1 - pz) / dz, n = -1; if (t1 > t2) { const q = t1; t1 = t2; t2 = q; n = 1; } if (t1 > tE) { tE = t1; sx = 0; sz = n; } tL = Math.min(tL, t2); }
+  if (Math.abs(dx) < 1e-9) { if (px <= x0 || px >= x1) return false; }
+  else { let t1 = (x0 - px) / dx, t2 = (x1 - px) / dx, n = -1; if (t1 > t2) { const q = t1; t1 = t2; t2 = q; n = 1; } if (t1 > tE) { tE = t1; sx = n; sz = 0; } tL = Math.min(tL, t2); }
+  if (Math.abs(dz) < 1e-9) { if (pz <= z0 || pz >= z1) return false; }
+  else { let t1 = (z0 - pz) / dz, t2 = (z1 - pz) / dz, n = -1; if (t1 > t2) { const q = t1; t1 = t2; t2 = q; n = 1; } if (t1 > tE) { tE = t1; sx = 0; sz = n; } tL = Math.min(tL, t2); }
   if (!(tE < tL) || tE > 1 || tE < 0 || (!sx && !sz)) return false;
   _st = tE; _sx = sx; _sz = sz;
   return true;
