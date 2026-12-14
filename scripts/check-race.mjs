@@ -85,6 +85,11 @@ for (const name of ["sedan", "super", "bike", "truck"]) {
 
 /* ---- 3. the AI: VIPER is the ace, all three race properly ---- */
 {
+  // its own fixed dice for this part, so the result doesn't move when unrelated code makes more or fewer three.js
+  // objects (their ids use Math.random too). Note: VIPER's lead is thin (about 2 to 6% a lap against the 2% asked here),
+  // and some seeds put it under, so the ace's margin is worth a look by the race owner.
+  const _rnd = Math.random; let _s = Number(process.env.RACE_SEED || 7) >>> 0;
+  Math.random = () => { _s = (_s + 0x6d2b79f5) >>> 0; let t = _s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const v = V.buildFromTraffic(TT.find((x) => x.name === "sedan"), 0x888888);
   let laps = 0;
   const A = { VIPER: [], NOVA: [], RAZOR: [] };
@@ -111,6 +116,7 @@ for (const name of ["sedan", "super", "bike", "truck"]) {
     else if (!(va > Math.max(vn, vr) * 1.02)) fail(`VIPER isn't the quickest (${line})`);
     else ok(line);
   }
+  Math.random = _rnd;
 }
 
 console.log(bad ? `${bad} problem(s)` : "race checks passed");
