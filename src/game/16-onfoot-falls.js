@@ -68,7 +68,7 @@ export function heliToPad(v) {
   const pad = HELIPADS.find((o) => o.v === v);
   if (!pad) return;
   repairVehicle(v);
-  v.pos.set(pad.x, 0, pad.z); v.vel.set(0, 0, 0); v.vy = 0; v.heading = pad.h; v.spool = 0; v.airborne = false;
+  v.pos.set(pad.x, pad.y || 0, pad.z); v.vel.set(0, 0, 0); v.vy = 0; v.heading = pad.h; v.spool = 0; v.airborne = false;
   v.pitch = 0; v.roll = 0; v.body.rotation.set(0, 0, 0);
   v.group.position.copy(v.pos); v.group.rotation.y = v.heading;
   if (car === v && session.mode === "foot") { set_car(ownCar); attachHeadlights(ownCar); }

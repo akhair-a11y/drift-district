@@ -3,7 +3,9 @@ import { actHides, drawActMini } from "./activity.js";
 import { DEFAULT_BINDS, hexCss, keyLabel, weaponIcon } from "../config.js";
 import { ui } from "./ctx.js";
 import { camera, mount, net, online } from "./00-scene.js";
-import { HALF, ZONE_NAMES, zoneAt } from "./01-city-layout.js";
+import { ZONE_NAMES, zoneAt } from "./01-city-layout.js";
+import { NEWMAP } from "./map-mode.js";
+import { districtAt } from "./world-layout.js";
 import { car, ownCar, set_car, vehicles } from "./04-vehicles.js";
 import { player, session } from "./05-player.js";
 import { traffic } from "./07-traffic.js";
@@ -18,7 +20,7 @@ import { RACE, race, raceCam, raceLock } from "./26-race-core.js";
 import { TO, TRK, onTrackPos } from "./27-race-track.js";
 import { _lkp } from "./28-race-flow.js";
 import { tyreWorld } from "./30-race-tyres.js";
-import { MS, hintBinds, mmBg, mmZoom, set_hintBinds, set_mmZoom, set_zoneCheck, set_zoneHideAt, set_zoneName, zoneCheck, zoneHideAt, zoneName } from "./32-maps.js";
+import { MH, MS, hintBinds, mmBg, mmZoom, set_hintBinds, set_mmZoom, set_zoneCheck, set_zoneHideAt, set_zoneName, zoneCheck, zoneHideAt, zoneName } from "./32-maps.js";
 import { fwd } from "./34-vehicle-physics.js";
 import { drawWaypointMini, drawWaypointTag, updateWaypoint } from "./waypoint.js";
 import { starsHtml, stepHudDom, weaponHtml } from "./hud-dom.js";
@@ -43,7 +45,7 @@ export function stepHud(dt, now, drifting, view) {
     g.rotate(fhead);
     g.scale(mmZoom, mmZoom);
     if (TRK.bg && onTrackPos(fpos.x, fpos.z)) g.drawImage(TRK.bg, -(TRK.BGH - (fpos.x - TO.x)) * MS, -(TRK.BGH - (fpos.z - TO.z)) * MS);
-    else g.drawImage(mmBg, -(HALF - fpos.x) * MS, -(HALF - fpos.z) * MS);
+    else g.drawImage(mmBg, -(MH - fpos.x) * MS, -(MH - fpos.z) * MS);
     for (const pk of pickups) {
       if (!pk.g.visible) continue;
       g.fillStyle = hexCss(pk.col);
@@ -110,7 +112,7 @@ export function stepHud(dt, now, drifting, view) {
   set_zoneCheck(zoneCheck - (dt));
   if (zoneCheck <= 0) {
     set_zoneCheck(0.4);
-    const zn = onTrackPos(fpos.x, fpos.z) ? "DRIFT DISTRICT RACEWAY" : ZONE_NAMES[zoneAt(fpos.x, fpos.z)];
+    const zn = onTrackPos(fpos.x, fpos.z) ? "DRIFT DISTRICT RACEWAY" : NEWMAP ? (districtAt(fpos.x, fpos.z)?.name || "") : ZONE_NAMES[zoneAt(fpos.x, fpos.z)];
     if (zn !== zoneName && ui.zoneRef.current) {
       set_zoneName(zn);
       ui.zoneRef.current.textContent = zn;

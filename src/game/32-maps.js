@@ -21,12 +21,16 @@ import { onTrack } from "./28-race-flow.js";
 import { clearWaypoint, drawWaypointBig, hitsWaypoint, setWaypoint } from "./waypoint.js";
 import { LANDMARKS } from "./city-districts.js";
 import { NET, sectionRect } from "./road-net.js";
+import { NEWMAP } from "./map-mode.js";
+import { DISTRICTS, LAKES, LAND } from "./world-plan.js";
 
 // state owned by this file
 export let MS, mmBg, mmZoom, zoneName, zoneHideAt, zoneCheck, hintBinds, lastShiftT;
 export let mapOpen, mapView, mapCv, onMapWheel, onMapDown, onMapMove, onMapUp, remapFor;
 export let remap, remapEv, onMapCtx;
 // setters for other files
+// half the width of the map picture: the old 14x14 city, or the whole new island (stage 27)
+export let MH = 460;
 export function set_mmZoom(v) { return (mmZoom = v); }
 export function set_zoneName(v) { return (zoneName = v); }
 export function set_zoneHideAt(v) { return (zoneHideAt = v); }
@@ -42,7 +46,7 @@ export function toggleMap(v) {
     const tr = onTrack();
     mapView.cx = tr ? TO.x + 200 : fp.x * 0.5; mapView.cz = tr ? TO.z - 135 : fp.z * 0.5;
     const cv = ui.mapRef.current;
-    mapView.s = cv ? Math.min(cv.clientWidth || 800, cv.clientHeight || 600) / (tr ? 1000 : HALF * 2) * 0.92 : 1;
+    mapView.s = cv ? Math.min(cv.clientWidth || 800, cv.clientHeight || 600) / (tr ? 1000 : MH * 2) * 0.92 : 1;
     mapView.s0 = mapView.s;
     if (document.pointerLockElement && document.exitPointerLock) { set_unlockQuiet(true); document.exitPointerLock(); }
     for (const k in keys) keys[k] = false;
@@ -73,7 +77,7 @@ export function drawBigMap() {
   g.imageSmoothingEnabled = true;
   const atTrack = onTrack() && TRK.bg;
   if (atTrack) g.drawImage(TRK.bg, X(TO.x + TRK.BGH), Y(TO.z + TRK.BGH), TRK.BGH * 2 * S, TRK.BGH * 2 * S);
-  else g.drawImage(mmBg, X(HALF), Y(HALF), (HALF * 2) * S, (HALF * 2) * S);
+  else g.drawImage(mmBg, X(MH), Y(MH), (MH * 2) * S, (MH * 2) * S);
   const dot = (x, z, r, col, ring) => { g.fillStyle = col; g.beginPath(); g.arc(X(x), Y(z), r, 0, Math.PI * 2); g.fill(); if (ring) { g.strokeStyle = ring; g.lineWidth = 1.5; g.stroke(); } };
   const label = (txt, x, z, col, dy = -12) => {
     g.font = "700 11px ui-sans-serif, system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
@@ -127,41 +131,43 @@ export function drawBigMap() {
 export function init() {
   /* ---------------- minimap background (pre-rendered once) ---------------- */
   MS = 1.0;
+  MH = NEWMAP ? 460 : HALF;
  // px per metre
   mmBg = document.createElement("canvas");
-  mmBg.width = mmBg.height = Math.ceil(HALF * 2 * MS);
+  mmBg.width = mmBg.height = Math.ceil(MH * 2 * MS);
   {
     const g = mmBg.getContext("2d");
     g.fillStyle = "#3a3d4f"; g.fillRect(0, 0, mmBg.width, mmBg.height);
     const MMC = { style: "#7a4f8a", police: "#3a4f8a", precinct: "#3a4f8a", park: "#4f7a45", donut: "#8a7560", slalom: "#8a7560", stunt: "#8f6f55",
       industrial: "#5d5f66", suburb: "#6e7280", arena: "#8a3a44", downtown: "#5d6275", midtown: "#646a7e", spire: "#5d6275" };
-    for (let bi = 0; bi < N; bi++)
+    if (NEWMAP) drawIsland(g, MMC);
+    else for (let bi = 0; bi < N; bi++)
       for (let bj = 0; bj < N; bj++) {
         g.fillStyle = MMC[zoneOf(bi, bj)] || "#646a7e";
-        g.fillRect((HALF - bx0(bi) - BLOCK) * MS, (HALF - bx0(bj) - BLOCK) * MS, BLOCK * MS, BLOCK * MS);
+        g.fillRect((MH - bx0(bi) - BLOCK) * MS, (MH - bx0(bj) - BLOCK) * MS, BLOCK * MS, BLOCK * MS);
       }
     // stage 27 sections: their ground over the dropped grid roads, then their curved roads (road-net.js)
-    for (const S of NET.sections) {
+    for (const S of NEWMAP ? [] : NET.sections) {
       const r = sectionRect(S);
-      g.fillStyle = MMC.suburb; g.fillRect((HALF - r.x1) * MS, (HALF - r.z1) * MS, (r.x1 - r.x0) * MS, (r.z1 - r.z0) * MS);
+      g.fillStyle = MMC.suburb; g.fillRect((MH - r.x1) * MS, (MH - r.z1) * MS, (r.x1 - r.x0) * MS, (r.z1 - r.z0) * MS);
       g.strokeStyle = "#3a3d4f"; g.lineWidth = ROAD * MS; g.lineCap = "round"; g.lineJoin = "round";
       for (const id of S.edges) {
         const P = NET.edges[id].pts;
-        g.beginPath(); P.forEach(([x, z], k) => (k ? g.lineTo : g.moveTo).call(g, (HALF - x) * MS, (HALF - z) * MS)); g.stroke();
+        g.beginPath(); P.forEach(([x, z], k) => (k ? g.lineTo : g.moveTo).call(g, (MH - x) * MS, (MH - z) * MS)); g.stroke();
       }
     }
     g.fillStyle = "#ff4fd8";
-    g.fillRect((HALF - site("respray").x - 5) * MS, (HALF - site("respray").z - 5) * MS, 10 * MS, 10 * MS);
+    g.fillRect((MH - site("respray").x - 5) * MS, (MH - site("respray").z - 5) * MS, 10 * MS, 10 * MS);
     g.fillStyle = "#2ee6d0";
-    g.fillRect((HALF - (site("garage").x + 5) - 5) * MS, (HALF - site("garage").z - 5) * MS, 10 * MS, 10 * MS);   // Ayan Autos
+    g.fillRect((MH - (site("garage").x + 5) - 5) * MS, (MH - site("garage").z - 5) * MS, 10 * MS, 10 * MS);   // Ayan Autos
     g.font = "bold 13px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
     for (const pad of HELIPADS) {
-      g.fillStyle = "#ffd38a"; g.beginPath(); g.arc((HALF - pad.x) * MS, (HALF - pad.z) * MS, 6, 0, Math.PI * 2); g.fill();
-      g.fillStyle = "#191430"; g.fillText("H", (HALF - pad.x) * MS, (HALF - pad.z) * MS + 1);
+      g.fillStyle = "#ffd38a"; g.beginPath(); g.arc((MH - pad.x) * MS, (MH - pad.z) * MS, 6, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#191430"; g.fillText("H", (MH - pad.x) * MS, (MH - pad.z) * MS + 1);
     }
     g.fillStyle = "rgba(20,20,32,0.55)";
     for (const b of buildings)
-      if (!b.ghost) g.fillRect((HALF - b.x - b.w / 2) * MS, (HALF - b.z - b.d / 2) * MS, b.w * MS, b.d * MS);
+      if (!b.ghost) g.fillRect((MH - b.x - b.w / 2) * MS, (MH - b.z - b.d / 2) * MS, b.w * MS, b.d * MS);
   }
   mmZoom = 1.5, zoneName = "", zoneHideAt = 0, zoneCheck = 0, hintBinds = null, lastShiftT = -9;
   /* ---------------- full city map (M): wheel zooms, drag pans ---------------- */
@@ -206,4 +212,23 @@ export function init() {
     if (!code) return null;
     return { code, repeat: ev.repeat, target: ev.target, preventDefault: () => ev.preventDefault() };
   };
+}
+
+// the new island's map picture (stage 27, ?map=new): sea, land by district, the lake, then every road at its width
+const KIND_COL = { downtown: "#5d6275", midtown: "#646a7e", apartments: "#626878", entertainment: "#6e5a78", waterfront: "#5f7182",
+  beach: "#b8a57a", industrial: "#5d5f66", luxury: "#6a7266", park: "#4f7a45", suburb: "#6e7280", countryside: "#7a7450", coast: "#6f7a5c" };
+function drawIsland(g, MMC) {
+  const P = (poly) => { g.beginPath(); poly.forEach(([x, z], k) => (k ? g.lineTo : g.moveTo).call(g, (MH - x) * MS, (MH - z) * MS)); g.closePath(); };
+  g.fillStyle = "#1f3550"; g.fillRect(0, 0, mmBg.width, mmBg.height);   // the sea
+  g.fillStyle = "#c2ae80"; P(LAND); g.fill();   // the shore (sand where no district reaches)
+  g.save(); P(LAND); g.clip();
+  for (const D of DISTRICTS) { g.fillStyle = KIND_COL[D.kind] || MMC.suburb; P(D.poly); g.fill(); }
+  g.restore();
+  for (const L of LAKES) { g.fillStyle = "#2b4a6e"; P(L.poly); g.fill(); if (L.island) { g.fillStyle = MMC.park; P(L.island); g.fill(); } }
+  g.strokeStyle = "#34364a"; g.lineCap = "round"; g.lineJoin = "round";
+  for (const e of NET.edges) {
+    if (!e || !e.pts || e.tunnel) continue;
+    g.lineWidth = Math.max(4, e.w || ROAD) * MS;
+    g.beginPath(); e.pts.forEach(([x, z], k) => (k ? g.lineTo : g.moveTo).call(g, (MH - x) * MS, (MH - z) * MS)); g.stroke();
+  }
 }

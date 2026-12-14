@@ -213,13 +213,15 @@ export const SITES = [
   { id: "farm", name: "CREEK FARM", x: -418, z: -40, w: 30, d: 30, face: "e", new: "small isolated buildings" },
 ];
 // heliports (the helicopter minigames start from these); a roof pad counts when it says roof
+// the pair of helicopter pads a short walk from Ayan Autos (the old map had them in the slalom yard)
+export const MAINPADS = { x: -60, z: -110 };
 export const HELIPORTS = [
   { id: "hp-pd", x: 260, z: -32, note: "Police HQ pads" },
-  { id: "hp-docks", x: 310, z: -330 },
-  { id: "hp-beach", x: 230, z: 280 },
+  { id: "hp-docks", x: 214, z: -310, note: "between the warehouse and the tank yard" },
+  { id: "hp-beach", x: 255, z: 187, note: "Marina Bay, above the beach" },
   { id: "hp-obs", x: -40, z: -410, note: "Summit Observatory" },
   { id: "hp-park", x: -180, z: 50 },
-  { id: "hp-creek", x: -400, z: -330 },
+  { id: "hp-creek", x: -300, z: -312, note: "Dry Creek, at the foot of the ridge" },
   { id: "hp-hotel", x: 250, z: 150, roof: true, note: "Hotel Coraline roof" },
   { id: "hp-sunset", x: -310, z: 230 },
 ];

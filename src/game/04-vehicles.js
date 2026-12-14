@@ -4,6 +4,8 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 import { bikePanels, dressHeavy } from "./heavy-detail.js";
 import { scene } from "./00-scene.js";
 import { BLOCK, addCollider, bcen } from "./01-city-layout.js";
+import { NEWMAP } from "./map-mode.js";
+import { WORLD } from "./world-net.js";
 import { poolTex } from "./03-time-weather.js";
 import { TTYPES } from "./07-traffic.js";
 import { buildHeliModel, dressHeliDoor } from "./heli-model.js";
@@ -741,19 +743,27 @@ export function init() {
   car = ownCar;
   // helipads in the slalom yard, a short walk east of where you start
   HELIPADS = [{ x: 104, z: -122, h: 0, col: 0x1b2a4a }, { x: 104, z: -108, h: 0, col: 0xc8161c }];
+  // new map (stage 27): the pair stands on its own apron near Ayan Autos, the heliports where world-layout.js found room
+  const HP = NEWMAP ? WORLD.sites.filter((S) => S.heli) : null, MP = HP && HP.find((S) => S.id === "hp-main");
+  if (MP) HELIPADS = [{ x: MP.x, z: MP.z - 7, y: MP.y, h: 0, col: 0x1b2a4a }, { x: MP.x, z: MP.z + 7, y: MP.y, h: 0, col: 0xc8161c }];
   {   // heliports: a concrete apron with a pad and a little control tower
     const HCOLS = [0x2c8a5a, 0xf2c12e, 0x2a7bd4, 0x6a2a8a, 0xd8641e, 0xe6e6e3, 0x16171b, 0xb81d24];
     const apron = groundDecal(new THREE.MeshStandardMaterial({ color: 0x6f6d68, roughness: 0.9 }), 0.02), towerM = new THREE.MeshStandardMaterial({ color: 0xd8d4cc, roughness: 0.7 });
     const towerG = new THREE.MeshStandardMaterial({ color: 0x15202c, metalness: 0.6, roughness: 0.15 });
     let k = 0;
-    for (const key of ["1,2", "12,7", "8,12", "2,9", "5,1", "13,10", "10,13", "0,5"]) {
-      const [bi, bj] = key.split(",").map(Number), cx = bcen(bi), cz = bcen(bj);
-      const a = new THREE.Mesh(new THREE.PlaneGeometry(BLOCK - 2, BLOCK - 2).rotateX(-Math.PI / 2), apron);
-      a.position.set(cx, 0.02, cz); a.receiveShadow = true; scene.add(a);
-      const tw = new THREE.Mesh(new THREE.BoxGeometry(4, 9, 4), towerM); tw.position.set(cx + 12, 4.5, cz + 12); tw.castShadow = true; scene.add(tw);
-      const tg = new THREE.Mesh(new THREE.BoxGeometry(4.6, 1.6, 4.6), towerG); tg.position.set(cx + 12, 9.6, cz + 12); scene.add(tg);
-      addCollider(cx + 10, cx + 14, cz + 10, cz + 14, 10.4);
-      HELIPADS.push({ x: cx - 3, z: cz - 3, h: (k * Math.PI) / 2, col: HCOLS[k++] });
+    const spots = HP ? HP.filter((S) => S !== MP).map((S) => [S.x, S.z, S.y || 0, S.w])
+      : ["1,2", "12,7", "8,12", "2,9", "5,1", "13,10", "10,13", "0,5"].map((key) => { const [bi, bj] = key.split(",").map(Number); return [bcen(bi), bcen(bj), 0]; });
+    for (const [cx, cz, y, aw = BLOCK - 2] of spots) {
+      const a = new THREE.Mesh(new THREE.PlaneGeometry(aw, aw).rotateX(-Math.PI / 2), apron);
+      a.position.set(cx, y + 0.02, cz); a.receiveShadow = true; scene.add(a);
+      const tw = new THREE.Mesh(new THREE.BoxGeometry(4, 9, 4), towerM); tw.position.set(cx + 12, y + 4.5, cz + 12); tw.castShadow = true; scene.add(tw);
+      const tg = new THREE.Mesh(new THREE.BoxGeometry(4.6, 1.6, 4.6), towerG); tg.position.set(cx + 12, y + 9.6, cz + 12); scene.add(tg);
+      addCollider(cx + 10, cx + 14, cz + 10, cz + 14, y + 10.4);
+      HELIPADS.push({ x: cx - 3, z: cz - 3, y, h: (k * Math.PI) / 2, col: HCOLS[k++ % HCOLS.length] });
+    }
+    if (MP) {   // the main pair's apron
+      const a = new THREE.Mesh(new THREE.PlaneGeometry(MP.w, MP.d).rotateX(-Math.PI / 2), apron);
+      a.position.set(MP.x, MP.y + 0.02, MP.z); a.receiveShadow = true; scene.add(a);
     }
   }
   {
@@ -766,9 +776,9 @@ export function init() {
     const padMat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -8 });
     for (const pad of HELIPADS) {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(9, 9).rotateX(-Math.PI / 2), padMat);
-      m.position.set(pad.x, 0.03, pad.z); m.receiveShadow = true; scene.add(m);
+      m.position.set(pad.x, (pad.y || 0) + 0.03, pad.z); m.receiveShadow = true; scene.add(m);
       pad.v = buildHeli(pad.col);
-      pad.v.pos.set(pad.x, 0, pad.z); pad.v.heading = pad.h;
+      pad.v.pos.set(pad.x, pad.y || 0, pad.z); pad.v.heading = pad.h;
       pad.v.group.position.copy(pad.v.pos); pad.v.group.rotation.y = pad.h;
     }
   }

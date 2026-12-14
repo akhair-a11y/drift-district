@@ -214,6 +214,23 @@ export function districtAt(x, z, plan = PLAN) {
 }
 
 // ---- the whole layout ----
+// the nearest spot to (x, z) where a w x d rectangle is free, on land, out of the water and nearly level
+function freeSpot(plan, occ, ground, x, z, w, d, maxR = 90) {
+  for (let r = 0; r <= maxR; r += 3) {
+    const n = r ? Math.max(8, Math.round(r * 0.8)) : 1;
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2, cx = x + Math.cos(a) * r, cz = z + Math.sin(a) * r;
+      if (!occ.rectFree(cx, cz, w, d, 0)) continue;
+      let lo = 1e9, hi = -1e9;
+      for (const [u, v] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]]) { const y = ground(cx + (u * w) / 2, cz + (v * d) / 2); lo = Math.min(lo, y); hi = Math.max(hi, y); }
+      if (lo < -0.3) continue;   // down on the beach slope
+      if (hi - lo > 5) continue;   // the pad is levelled; more than this would leave a cliff
+      return [Math.round(cx), Math.round(cz)];
+    }
+  }
+  return null;
+}
+
 export function layoutWorld(plan = PLAN) {
   const ground = makeGround(plan);
   const { nodes, edges } = buildRoads(plan, ground);
@@ -231,6 +248,16 @@ export function layoutWorld(plan = PLAN) {
   }
   const sites = plan.SITES.map((S) => ({ ...S, y: Math.max(0, ground(S.x, S.z)), district: districtAt(S.x, S.z, plan)?.id || null }));
   for (const S of sites) occ.fillRect(S.x, S.z, S.w + 4, S.d + 4, 0, 1);
+  // helicopter pads (stage 27 R3): the nearest free, level, dry spot to each planned one, kept clear of lots and trees
+  const pad = (id, x, z, w, d) => {
+    // best 6 m clear of roads (their levelling then leaves the pad flat), else just clear of them
+    const s = freeSpot(plan, occ, ground, x, z, w + 12, d + 12, 30) || freeSpot(plan, occ, ground, x, z, w + 2, d + 2);
+    if (!s) return;
+    const S = { id, name: "", x: s[0], z: s[1], w, d, face: "s", heli: true, y: Math.max(0, ground(s[0], s[1])), district: districtAt(s[0], s[1], plan)?.id || null };
+    sites.push(S); occ.fillRect(S.x, S.z, w + 2, d + 2, 0, 1);
+  };
+  if (plan.MAINPADS) pad("hp-main", plan.MAINPADS.x, plan.MAINPADS.z, 16, 30);
+  for (const H of plan.HELIPORTS || []) if (!H.roof) pad(H.id, H.x, H.z, 30, 30);
   // lots: walk each road on both sides, putting a lot wherever it fits, facing the road
   const parcels = [];
   for (const e of edges) {
