@@ -54,7 +54,7 @@ on the bend, and a sweeping side road comes in from junction 5,12 to make a T on
   road surface; GPS and police routes take the curved road; people stay off the old loops; a guest copies a host's
   car on a curved road exactly.
 - `check:laps` now drives every grid road's open stretches (cut short where a section dropped the grid) and includes
-  648 standing starts beside the edge barrier.
+  160 standing starts beside the edge barrier.
 - `check:city` checks section colliders against the curved roads instead of the old block rules; `check:waypoint`
   accepts any road (curves too).
 

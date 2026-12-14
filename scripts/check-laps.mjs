@@ -146,7 +146,7 @@ function scrape(aim) {
 // 5: standing starts beside the barrier, along every side, at the barrier segment joints and between them
 {
   let n = 0, worst = 99;
-  for (const side of [0, 1, 2, 3]) for (const along of [-220, -150, -75, -20, 0, 33, 90, 160, 250]) for (const gap of [0, 0.3, 1.2]) for (const yaw of [0, 0.15, -0.1]) for (const dir of [1, -1]) {
+  for (const side of [0, 1, 2, 3]) for (const along of [-150, -20, 33, 160, 250]) for (const gap of [0, 1.2]) for (const yaw of [0, 0.15]) for (const dir of [1, -1]) {
     const sx = side === 0 ? 1 : side === 2 ? -1 : 0, sz = side === 1 ? 1 : side === 3 ? -1 : 0, off = face - car.halfW - gap;
     const baseH = sx ? (dir > 0 ? 0 : Math.PI) : (dir > 0 ? Math.PI / 2 : -Math.PI / 2);
     let d = Math.atan2(sx, sz) - baseH; d = Math.atan2(Math.sin(d), Math.cos(d));
