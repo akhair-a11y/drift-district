@@ -1,0 +1,70 @@
+# City lane: complete map redevelopment (stage 27, new plan)
+
+Owner's spec: message cmsg_01CqXgG77dcF2qxEtxnZq2GRMKJ1p9NtPGUTD66rnAmjwk (Dec 14, 11:12 AM, "Complete City Map Redevelopment", 20 sections).
+It replaces the old 4-phase stage 27 (27.1-27.4 are live: road graph `road-net.js`, Sunset Bends, Pine Hollow, Willow
+Crescent, Vista Ridge hill, Mirror Lake, `check:map`). Their useful parts are folded into the new master layout.
+Refs (feel only, never copy): `/mnt/project-files/drift-district/refs/map-redev-ref-1..3.png`. All names stay original.
+
+## Where things are
+- `src/game/world-plan.js`: THE master layout, pure data in metres (x east, z south, north = -z). Land/coast outline,
+  shore kinds, hills, flat zones, 13 districts, Mirror Lake, junction nodes, every road (class + width), roundabouts,
+  Downtown grid, sites (every place of the game, `keep:` = existing place it hosts, `new:` = added), heliports.
+- `src/game/world-layout.js`: pure generator (no three, no randomness): `layoutWorld()` gives road edges (smooth centre
+  lines split at junctions, height profiles held to 11% grade, tunnel), `ground(x, z)`, sites, building lots facing
+  their roads, Downtown blocks (square = old tower designs, triangles where Harbor Boulevard cuts), trees, roundabouts,
+  stats (grid share, crossings without a junction, steepest road, tunnel cover).
+- `scripts/plan-preview.mjs` + `scripts/plan-preview.py`: top-down preview of the plan.
+  `node scripts/plan-preview.mjs /tmp/plan.json && python3 scripts/plan-preview.py /tmp/plan.json out.png 1600`
+- `scripts/map-shot.mjs`: top-down picture of the REAL 3D scene (software raster, headless):
+  `node scripts/map-shot.mjs --out file.png --px 1200 --half 480` (960 m across, the before/after scale).
+- `scripts/world-inventory.mjs`: lists every place in the current game (special blocks, landmarks, GPS places,
+  minigames, lifts, roof pads, helipads, police stations, sections). Output kept in `docs/handoff/city-inventory.md`.
+- Pictures: `/mnt/project-files/drift-district/redev/` (before-1.png = city now, master-layout-v1.png, before-after-v1.png).
+
+## Master layout v1 (Dec 14)
+About 860 x 820 m of land (old city 656 x 656, so a modest growth), about 9.9 km of paved road (old grid ~19.7 km, so
+24 cars / 44 people feel no thinner). Sea south and east, hills north and west.
+- DOWNTOWN: the only grid, 4 x 4 blocks of 34 m (old size, old designs drop in), Harbor Boulevard diagonal through
+  it to the docks (triangle blocks). Grid = 19% of road length, 17% of built-up land (target <= 25-35%).
+- MIDTOWN (Ayan Autos, Race HQ), NORTHGATE (auto mall, gas), EASTRIDGE (Police HQ, Respray, apartments),
+  NEON MILE (casino, mall, Sweeney Jeans, DD Arena, 3INCH Punisher + range, amphitheater), MARINA BAY (stadium,
+  Hotel Coraline with roof pad, marina), PALMERA BEACH (promenade, pier, courts, parking, 5-arm roundabout),
+  SUNSET HEIGHTS (curved streets, cul-de-sacs, Pine Hollow, Willow Crescent, Sunset Bends, precinct, donut plaza),
+  MIRROR LAKE PARK (irregular lake, island + footbridge, path loop, stunt park, courts, skatepark),
+  VISTA RIDGE (30 m hill, mansions, winding Ridge Road, Summit Observatory + heliport), THE DOCKS (container yard,
+  freight yard, tank yard, old warehouse for zombie survival, slalom yard, freight terminal), DRY CREEK (countryside,
+  dirt tracks, dirt-bike track, Creek Tunnel through the hills, diner, lookout, farm, hidden ramp), LANTERN POINT.
+- Roads: Meridian Avenue (spine N-S), Route 9 (northern bypass highway), Shoreline Drive (coastal, east and south),
+  Ridge Road / Vista Drive (hills), Lakeshore Drive loop, Sunset Boulevard, Neon Way, Casino Row, Arena Street,
+  Dry Creek Road, Dock Road. Roundabouts at the beach (RB), Sunset (S0), Lakeshore (L0).
+
+## Audit: what is tied to the old 14 x 14 grid (to port)
+- Buildings: `02-city-build.js` fills every block by zone (`fillBlock`, `city-districts.js` 34 m designs, LANDMARKS).
+- Positions by block centre `bcen()`: 04 vehicles, 08 peds, 13 police HQ/heli, 17 garage/style, 32 maps, 38 wrestling,
+  activity-places, gps, gunshop, mg-heli-race, mg-manhunt, mg-obstacle, nature.
+- `roadPos` (grid lines): 02, 07 traffic, 12 police, 15 services, city-districts, mg-heli-race, road-net.
+- `zoneOf` (district by distance from centre): 02, 19 melee NPCs, 32 maps. `blockIdx`/`bx0`: 08 peds, 32 maps, road-draw.
+- Map size `HALF`: 02, 32 maps, 34 edge barrier, 35e HUD, city-kit, falls, map-edge, road-net, waypoint.
+- Parked cars: `parking-spots.js` (348 spots, `addParkSpot` / `lotCar`). Street lamps, stop lines: 02 along grid roads.
+- Colliders are axis-aligned boxes only (spatial hash); decks are AABB ramps; city-kit rotates in quarter turns.
+- Map edge scenery (`map-edge.js`, interiors lane) assumes the square map; edge barrier in `34-vehicle-physics.js`.
+
+## Phases (each on its own branch, all checks, deployed, restore point before the switch)
+- R0 Design (done on branch `redev`): plan, generator, preview, audit, inventory. No game change.
+- R1 Groundwork, no visible change: central site registry (`world-sites.js`) that every file above reads instead of
+  `bcen()`; per-edge road widths; buildings and colliders at any angle (oriented boxes as AABB slices); one global
+  `ground(x, z)`; traffic and people take height from road profiles; people walk NET sidewalks; parked cars along NET
+  curbs. Old map stays identical (check:map fingerprint unchanged).
+- R2 New world behind a switch (`?map=new`, testing only): coast, sea, terrain, roads (markings, sidewalks, junctions,
+  roundabouts, tunnel), Downtown blocks, sites, lots with buildings, trees. Real before/after map shots.
+- R3 Systems on the new world: traffic, police, people, GPS, minimap and full map, spawns, heliports, interiors,
+  minigames, edge barrier along the coast; checks moved to the new coordinates; map edge scenery with the interiors lane.
+- R4 The switch: new map becomes the default (the big world move; only after the owner has seen the preview).
+- R5 District detail: neon signs and night lights, pools and terraces, pier rides and beach gear, cranes and containers,
+  dirt tracks and stunt ramp, benches and picnic tables. R6 polish: full-map style, performance pass.
+
+## Lanes to coordinate
+- R1 touches shared files (04, 07, 08, 12, 13, 32, 34, gps, activity-places, mg-*): other lanes rebase after each merge.
+- Minigames batch 2 (zombie survival in the freight yard): register its place through `activity-places.js`; it moves
+  to site `warehouse` / `freight` with the switch. Tank battle (stage 25) gets site `tankyard`.
+- R4 switch: no other merges while it deploys; every lane rebases after it.
