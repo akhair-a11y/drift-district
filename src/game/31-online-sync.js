@@ -10,7 +10,8 @@ import { aimGunHand, gripPoint, protract, supportHand, oneHandAim } from "./gun-
 const _pAim = new THREE.Vector3(), _pGrip = new THREE.Vector3();
 import { bendKnees, boxDist, makeHuman, player, session, vLocalToWorld, vehTop } from "./05-player.js";
 import { inMatch, wrestlePeer } from "./38-wrestling.js";
-import { TTYPES, evalT, focusPos, pairHit, startRoad, startTurn, toFree, traffic } from "./07-traffic.js";
+import { TTYPES, evalT, focusPos, pairHit, setNext, startRoad, startTurn, toFree, traffic } from "./07-traffic.js";
+import { NET } from "./road-net.js";
 import { ATK, BLOCK_L, BLOCK_R, GUARD_L, GUARD_R, attackPose, attackTwist, vehicleVsPeds } from "./08-peds.js";
 import { applyAttackBody, applySway, newSway, stepSway, swayHit } from "./melee-feel.js";
 import { paintTraffic } from "./09-carjack.js";
@@ -111,7 +112,7 @@ export function sendWorld(now) {
   for (const t of traffic) {
     if (t.mode === "off") continue;
     tr.push([t.idx, t.mode === "ai" ? 1 : 2, TTYPES.indexOf(t.type), t.col, r2(t.pos.x), r2(t.pos.z), r2(t.heading),
-      r2(t.vel.x), r2(t.vel.z), r2(t.speed), t.brake ? 1 : 0, t.pi, t.pj, t.d, t.nd, t.seg, r2(t.s),
+      r2(t.vel.x), r2(t.vel.z), r2(t.speed), t.brake ? 1 : 0, t.e, t.dir, t.ne, t.ndir, t.seg, r2(t.s),   // road-net edge + direction (stage 27.1)
       Math.round(t.dmg || 0), t.wreck ? 1 : 0, t.col2 || 0, t.col3 || 0, r2(t.burnT || 0), (t.driverDead ? 1 : 0) | (t.riderGone ? 2 : 0)]);
   }
   netSend({ t: "w", ck: r2(now), tod: Math.round(tod * 1000) / 1000, r: rainOn ? 1 : 0, ff: fastNow() ? 1 : 0,   // (not "f": the server stamps f with the sender id)
@@ -136,7 +137,7 @@ export function applyWorld(m) {
   set_guestFast(m.ff === 1);   // was m.f, which the server overwrites with the host's id: guests ran 30x fast
   const seen = new Set();
   for (const e of m.tr) {
-    const [i, mode, ty, col, x, z, h, vx, vz, spd, br, pi, pj, dd, nd, seg, s, dmg, wr, c2, c3, burn, occ] = e;
+    const [i, mode, ty, col, x, z, h, vx, vz, spd, br, re, rdir, ne, ndir, seg, s, dmg, wr, c2, c3, burn, occ] = e;
     const t = traffic[i];
     if (!t) continue;
     seen.add(i);
@@ -155,13 +156,14 @@ export function applyWorld(m) {
     t.burnT = burn; t.brake = !!br; t.speed = spd;
     t.driverDead = !!((occ || 0) & 1); t.riderGone = !!((occ || 0) & 2);
     if (mode === 1) {
-      if (t.mode !== "ai" || t.pi !== pi || t.pj !== pj || t.d !== dd || t.seg !== seg) {
-        startRoad(t, pi, pj, dd);
-        t.nd = nd;
+      if (!NET.edges[re] || !NET.edges[ne]) continue;   // a host on another map version
+      if (t.mode !== "ai" || t.e !== re || t.dir !== rdir || t.seg !== seg) {
+        startRoad(t, re, rdir);
+        setNext(t, ne, ndir);
         if (seg === 1) startTurn(t);
         t.s = s; t.sCorr = 0;
       } else {
-        t.nd = nd;
+        if (t.ne !== ne || t.ndir !== ndir) setNext(t, ne, ndir);
         const ds = s - t.s;
         if (Math.abs(ds) > 5) { t.s = s; t.sCorr = 0; } else t.sCorr = ds;
       }

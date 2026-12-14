@@ -4,6 +4,7 @@ import { doorSeat } from "./seat-fit.js";
 import { scene } from "./00-scene.js";
 import { BLOCK, N, WALL, _wc, bcen, blockIdx, bx0, circlePush, nearColliders, unitBox } from "./01-city-layout.js";
 import { lightState } from "./02-city-build.js";
+import { sectionOfBlock } from "./road-net.js";
 import { car, vehicles } from "./04-vehicles.js";
 import { player, session, spawnP, vLocalToWorld, zeroM } from "./05-player.js";
 import { SPAWN } from "./06-skids-input.js";
@@ -50,6 +51,7 @@ export function setPedLook(p) {
 export function respawnPed(p, minR, maxR, hide) {
   for (let tries = 0; tries < 40; tries++) {
     const bi = Math.floor(Math.random() * N), bj = Math.floor(Math.random() * N);
+    if (sectionOfBlock(bi, bj)) continue;   // stage 27 sections have their own lots, no square sidewalk loop (yet)
     const d = Math.hypot(bcen(bi) - focusPos.x, bcen(bj) - focusPos.z);
     if (d < minR || d > maxR) continue;
     const k = Math.floor(Math.random() * 4);
@@ -79,6 +81,16 @@ export function nextCorner(p) {
 // walk back onto the sidewalk loop of whatever block they're beside
 export function rejoinWalk(p) {
   p.bi = blockIdx(p.pos.x); p.bj = blockIdx(p.pos.z);
+  if (sectionOfBlock(p.bi, p.bj)) {   // in a stage 27 section: walk back to the nearest ordinary block's loop
+    let bb = null, bdd = 1e9;
+    for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) {
+      const i = p.bi + a, j = p.bj + b;
+      if (i < 0 || j < 0 || i >= N || j >= N || sectionOfBlock(i, j)) continue;
+      const dd = (bcen(i) - p.pos.x) ** 2 + (bcen(j) - p.pos.z) ** 2;
+      if (dd < bdd) { bdd = dd; bb = [i, j]; }
+    }
+    if (bb) { p.bi = bb[0]; p.bj = bb[1]; }
+  }
   let best = 0, bd = 1e9;
   for (let k = 0; k < 4; k++) {
     cornerPos(p.bi, p.bj, k, p.target);
@@ -190,7 +202,7 @@ export function updatePeds(dt, now) {
       const dx = p.target.x - p.pos.x, dz = p.target.z - p.pos.z, d = Math.hypot(dx, dz);
       if (d < 0.25) {
         // at a corner: maybe cross the street to a neighboring block
-        const opts = NEIGH[p.k].filter(([a, b]) => p.bi + a >= 0 && p.bi + a < N && p.bj + b >= 0 && p.bj + b < N);
+        const opts = NEIGH[p.k].filter(([a, b]) => p.bi + a >= 0 && p.bi + a < N && p.bj + b >= 0 && p.bj + b < N && !sectionOfBlock(p.bi + a, p.bj + b));
         if (opts.length && Math.random() < 0.4) {
           const [a, b, tk] = opts[Math.floor(Math.random() * opts.length)];
           const [oi, oj] = CORNER_IX[p.k];

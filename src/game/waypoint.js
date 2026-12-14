@@ -2,55 +2,23 @@
 // Local to each player (never sent online), kept through respawns, cleared on arrival or from the map.
 import * as THREE from "three";
 import { scene } from "./00-scene.js";
-import { CELL, HALF, N, WALL, roadPos } from "./01-city-layout.js";
+import { HALF, WALL } from "./01-city-layout.js";
 import { landHeightAt } from "./02-city-build.js";
 import { car } from "./04-vehicles.js";
 import { session } from "./05-player.js";
 import { flash } from "./14-law-loop.js";
 import { groundDecal } from "./ground-order.js";
+import { routeBetween } from "./road-net.js";
 
 export const WP_COL = "#b36bff";   // route + marker colour (friends are pink, races gold)
-const TURN = 14;          // metres a turn "costs": prefer routes with fewer turns
-const UTURN = 45;         // turning back costs more (and, when driving, setting off against your heading)
 const OFF_ROUTE = 14;     // further than this from the route counts as having left it
 const CHECK_EVERY = 0.3;  // seconds between route checks (no per-frame pathfinding)
-const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];   // +x, -x, +z, -z
-const OPP = [1, 0, 3, 2];
 
 // state: on, target, route (polyline [[x,z]...] from the point you're at to the target), counters for the checks
 export const WP = { on: false, name: "", placeId: "", x: 0, y: 0, z: 0, route: [], direct: false, left: 0, check: 0, plans: 0, reached: 0, beacon: null, t: 0 };
 
 const inCity = (x, z, pad = 0) => Math.abs(x) < HALF + pad && Math.abs(z) < HALF + pad;
 const clampI = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
-const node = (i, j) => i * (N + 1) + j;
-
-// where a point joins the road grid: the nearest road running along x and the nearest along z
-function snaps(x, z) {
-  const r0 = roadPos[0], rN = roadPos[N], out = [];
-  for (const ax of [0, 1]) {   // 0: road along x (fixed z), 1: road along z (fixed x)
-    const along = ax === 0 ? x : z, across = ax === 0 ? z : x;
-    const k = clampI(Math.round((across - r0) / CELL), 0, N);
-    const a = clampI(along, r0, rN);
-    const s = clampI(Math.floor((a - r0) / CELL), 0, N - 1);
-    const sx = ax === 0 ? a : roadPos[k], sz = ax === 0 ? roadPos[k] : a;
-    const lo = ax === 0 ? node(s, k) : node(k, s), hi = ax === 0 ? node(s + 1, k) : node(k, s + 1);
-    out.push({
-      sx, sz, off: Math.hypot(x - sx, z - sz), seg: ax + ":" + k + ":" + s, a,
-      // dir = the way you travel from the snap point to that junction
-      ends: [{ n: lo, d: a - roadPos[s], dir: ax === 0 ? 1 : 3 }, { n: hi, d: roadPos[s + 1] - a, dir: ax === 0 ? 0 : 2 }],
-    });
-  }
-  return out;
-}
-const turnCost = (a, b) => (a < 0 || a === b ? 0 : b === OPP[a] ? UTURN : TURN);
-
-// tiny binary heap of [cost, state]
-function heapPush(h, c, s) { h.push([c, s]); let i = h.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (h[p][0] <= h[i][0]) break; [h[p], h[i]] = [h[i], h[p]]; i = p; } }
-function heapPop(h) {
-  const top = h[0], last = h.pop();
-  if (h.length) { h[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < h.length && h[l][0] < h[m][0]) m = l; if (r < h.length && h[r][0] < h[m][0]) m = r; if (m === i) break; [h[m], h[i]] = [h[i], h[m]]; i = m; } }
-  return top;
-}
 
 // shortest road route from (px,pz) to (tx,tz); hx,hz = the way you face when driving (null on foot).
 // Returns { pts: [[x,z]...], cost, direct }. Straight line when either end is outside the city or they're very close.
@@ -58,54 +26,10 @@ export function planRoute(px, pz, tx, tz, hx = null, hz = null) {
   WP.plans++;
   if (!inCity(px, pz, 2) || !inCity(tx, tz, 2) || Math.hypot(tx - px, tz - pz) < 24)
     return { pts: [[px, pz], [tx, tz]], cost: Math.hypot(tx - px, tz - pz), direct: true };
-  const S = snaps(px, pz), T = snaps(tx, tz);
-  const NN = (N + 1) * (N + 1), dist = new Float64Array(NN * 4).fill(Infinity), prev = new Int32Array(NN * 4).fill(-1);
-  const h = [], startOf = new Map();
-  for (const s of S)
-    for (const e of s.ends) {
-      let c = s.off + e.d;
-      if (hx !== null && DIRS[e.dir][0] * hx + DIRS[e.dir][1] * hz < -0.5) c += UTURN;   // driving: don't set off backwards
-      const st = e.n * 4 + e.dir;
-      if (c < dist[st]) { dist[st] = c; startOf.set(st, s); heapPush(h, c, st); }
-    }
-  while (h.length) {
-    const [c, st] = heapPop(h);
-    if (c > dist[st]) continue;
-    const n = st >> 2, a = st & 3, i = (n / (N + 1)) | 0, j = n % (N + 1);
-    for (let b = 0; b < 4; b++) {
-      const ni = i + DIRS[b][0], nj = j + DIRS[b][1];
-      if (ni < 0 || nj < 0 || ni > N || nj > N) continue;
-      const ns = node(ni, nj) * 4 + b, nc = c + CELL + turnCost(a, b);
-      if (nc < dist[ns]) { dist[ns] = nc; prev[ns] = st; heapPush(h, nc, ns); }
-    }
-  }
-  // best way into the target's road: arrive at a junction, then drive along to the snap point
-  let best = Infinity, bestSt = -1, bestT = null;
-  for (const t of T)
-    for (const e of t.ends)
-      for (let a = 0; a < 4; a++) {
-        const st = e.n * 4 + a;
-        const c = dist[st] + turnCost(a, OPP[e.dir]) + e.d + t.off;
-        if (c < best) { best = c; bestSt = st; bestT = t; }
-      }
-  // same stretch of road: just go along it
-  let directSeg = null;
-  for (const s of S) for (const t of T) if (s.seg === t.seg) {
-    const c = s.off + Math.abs(s.a - t.a) + t.off;
-    if (c <= best) { best = c; directSeg = [s, t]; }
-  }
-  let pts;
-  if (directSeg) pts = [[px, pz], [directSeg[0].sx, directSeg[0].sz], [directSeg[1].sx, directSeg[1].sz], [tx, tz]];
-  else {
-    const chain = [];
-    for (let st = bestSt; st >= 0; st = prev[st]) chain.push(st);
-    chain.reverse();
-    const s0 = startOf.get(chain[0]);
-    pts = [[px, pz], [s0.sx, s0.sz]];
-    for (const st of chain) { const n = st >> 2; pts.push([roadPos[(n / (N + 1)) | 0], roadPos[n % (N + 1)]]); }
-    pts.push([bestT.sx, bestT.sz], [tx, tz]);
-  }
-  return { pts: simplify(pts), cost: best, direct: false };
+  // along the road network (road-net.js, stage 27.1): grid roads and curved roads alike
+  const r = routeBetween(px, pz, tx, tz, hx, hz);
+  if (!r) return { pts: [[px, pz], [tx, tz]], cost: Math.hypot(tx - px, tz - pz), direct: true };
+  return { pts: simplify(r.pts), cost: r.cost, direct: false };
 }
 
 // drop repeated points and points in the middle of a straight line

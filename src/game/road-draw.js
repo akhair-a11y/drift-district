@@ -133,10 +133,10 @@ export function drawSections(scene) {
     const taken = [];
     for (let x = r.x0 + inset + LOT / 2; x <= r.x1 - inset - LOT / 2 + 0.01; x += LOT + 1.2)
       for (let z = r.z0 + inset + LOT / 2; z <= r.z1 - inset - LOT / 2 + 0.01; z += LOT + 1.2) {
-        // the whole lot (corners, edge middles) must stay 1.5 m clear of the curved roads' edges
+        // the whole lot (a 5 x 5 sample of it) must stay 2 m clear of the curved roads' edges: room for the sidewalk
         let clear = true;
-        for (const fx of [-0.5, 0, 0.5]) for (const fz of [-0.5, 0, 0.5])
-          if (curveDist(x + fx * LOT, z + fz * LOT, ROAD) < ROAD / 2 + 1.5) clear = false;
+        for (const fx of [-0.5, -0.25, 0, 0.25, 0.5]) for (const fz of [-0.5, -0.25, 0, 0.25, 0.5])
+          if (clear && curveDist(x + fx * LOT, z + fz * LOT, ROAD) < ROAD / 2 + 2) clear = false;
         if (!clear) continue;
         SECTION_STATS.lots++;
         if (srnd() < 0.12) { taken.push([x, z, false]); continue; }   // left open: a gap between houses

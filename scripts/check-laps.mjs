@@ -36,16 +36,17 @@ function place(x, z, head) {
   car.airborne = false; car.gTP = car.gTR = 0;
 }
 // drive along one road at a fixed lateral offset; returns the stops
-function lap(axisX, r, dir, lat, speed = 20) {
+// from / to: the stretch of the line to drive (stage 27 sections drop some grid roads: those stretches are skipped)
+function lap(axisX, r, dir, lat, speed = 20, from = -(H - 8), to = H - 8) {
   const head = axisX ? (dir > 0 ? Math.PI / 2 : -Math.PI / 2) : (dir > 0 ? 0 : Math.PI);
-  const s0 = -dir * (H - 8);
+  const s0 = dir > 0 ? from : to, sEnd = dir > 0 ? to : -from;
   if (axisX) place(s0, r + lat, head); else place(r + lat, s0, head);
   const stops = [];
   let slowT = 0, f = 0, logged = false, maxOut = 0;
   while (f++ < 1600) {
     calm();
     const along = axisX ? car.pos.x : car.pos.z;
-    if (dir * along > H - 8) break;
+    if (dir * along > sEnd) break;
     const vf = fwdSpeed();
     const ta = along + dir * 14, tx = axisX ? ta : r + lat, tz = axisX ? r + lat : ta;
     let want = Math.atan2(tx - car.pos.x, tz - car.pos.z) - car.heading; want = Math.atan2(Math.sin(want), Math.cos(want));
@@ -71,15 +72,31 @@ function lap(axisX, r, dir, lat, speed = 20) {
 // 1 + 4: every road, both directions, both travel lanes (the curb lane holds the parked cars); the outer ring
 // all the way across, out to the barrier
 let runs = 0, allStops = 0, worstOut = -9;
-for (const r of L.roadPos) for (const ax of [true, false]) for (const d of [1, -1]) {
+// the open stretches of a grid line: runs of grid roads still there (road-net.js gridOpen)
+function stretches(ax, k) {
+  const out = [];
+  let a = null;
+  for (let q = 0; q < L.N; q++) {
+    const open = ax ? RN.gridOpen(q, k, q + 1, k) : RN.gridOpen(k, q, k, q + 1);
+    if (open && a === null) a = q;
+    if (!open && a !== null) { out.push([a, q]); a = null; }
+  }
+  if (a !== null) out.push([a, L.N]);
+  // end 8 m short of the map edge, or 10 m short of a junction where the road stops
+  return out.map(([a, b]) => [a === 0 ? -(H - 8) : L.roadPos[a] + 10, b === L.N ? H - 8 : L.roadPos[b] - 10]);
+}
+const RN = await import("../src/game/road-net.js");
+let skipped = 0;
+for (const [k, r] of L.roadPos.entries()) for (const ax of [true, false]) for (const d of [1, -1]) for (const [from, to] of stretches(ax, k)) {
+  if (from > -(H - 8) || to < H - 8) skipped++;
   const lanes = outer(r) ? [-4.5, -1.5, 1.5, 4.5].map((l) => l * Math.sign(r)).concat([Math.sign(r) * (face - 0.9 - Math.abs(r))]) : [1.5 * -d * (ax ? -1 : 1), 3 * -d * (ax ? -1 : 1)];
   for (const lat of lanes) {
-    const { stops, maxOut } = lap(ax, r, d, lat);
+    const { stops, maxOut } = lap(ax, r, d, lat, 20, from, to);
     runs++; worstOut = Math.max(worstOut, maxOut);
     for (const s of stops) { allStops++; fail(`${ax ? "east-west" : "north-south"} road at ${r.toFixed(0)}, heading ${d > 0 ? "+" : "-"}, lane ${lat.toFixed(1)}: stopped at ${s}`); }
   }
 }
-console.log(`laps: ${runs} runs over ${L.roadPos.length * 2} roads, ${allStops} stops`);
+console.log(`laps: ${runs} runs over ${L.roadPos.length * 2} grid lines (${skipped} cut short where a map section replaced the grid), ${allStops} stops`);
 if (worstOut > 0.05) fail(`a car body went ${worstOut.toFixed(2)} m through the drawn edge barrier`);
 // 2: scrape along the barrier: leaning on it keeps the speed; steering hard into it grinds slower but never stops
 function scrape(aim) {

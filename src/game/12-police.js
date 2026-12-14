@@ -1,6 +1,7 @@
 // police cars: spawn at HQ, driving AI, officers on foot
 import * as THREE from "three";
 import { CELL, N, ROAD, _wc, roadPos } from "./01-city-layout.js";
+import { routeBetween } from "./road-net.js";
 import { HANDLING, buildFromTraffic, car, darkTrim, vBox, vehicles } from "./04-vehicles.js";
 import { cV, player, session, vLocalToWorld } from "./05-player.js";
 import { TTYPES, focusPos, rr2 } from "./07-traffic.js";
@@ -57,33 +58,32 @@ export function spawnPolice() {   // every unit rolls out of a bay at the statio
   }
   return null;
 }
-export function planNext(v, tgt) {
+// next waypoint toward tgt along the road network (road-net.js, stage 27.1): grid roads and curved roads alike.
+// The route is planned once and followed; it's re-planned every few waypoints, when the target has moved on or
+// when the car has been pushed off it (never every frame). ahead: how far up the route the waypoint sits.
+export function planNext(v, tgt, ahead = 12) {
   const ai = v.ai;
-  const fi = (v.pos.x - roadPos[0]) / CELL, fj = (v.pos.z - roadPos[0]) / CELL;
-  const ri = clampI(Math.round(fi)), rj = clampI(Math.round(fj));
-  const onX = Math.abs(v.pos.z - roadPos[rj]) < ROAD / 2 + 1.5;   // on a road running along x
-  const onZ = Math.abs(v.pos.x - roadPos[ri]) < ROAD / 2 + 1.5;   // on a road running along z
-  let cands;
-  if (onX && onZ) cands = [[ri + 1, rj], [ri - 1, rj], [ri, rj + 1], [ri, rj - 1]];
-  else if (onZ) cands = [[ri, Math.floor(fj)], [ri, Math.ceil(fj)]];
-  else if (onX) cands = [[Math.floor(fi), rj], [Math.ceil(fi), rj]];
-  else cands = [[ri, rj]];
-  const ti = clampI(Math.round((tgt.x - roadPos[0]) / CELL)), tj = clampI(Math.round((tgt.z - roadPos[0]) / CELL));
-  const fx = Math.sin(v.heading), fz = Math.cos(v.heading);
-  let best = null, bs = 1e9;
-  for (const [ci, cj] of cands) {
-    if (ci < 0 || ci > N || cj < 0 || cj > N) continue;
-    const cx = roadPos[ci], cz = roadPos[cj];
-    let sc = (Math.abs(ci - ti) + Math.abs(cj - tj)) * CELL;
-    if ((cx - v.pos.x) * fx + (cz - v.pos.z) * fz < 0) sc += 30;   // prefer not to U-turn
-    if (ai.prev && ai.prev[0] === ci && ai.prev[1] === cj) sc += 60;
-    sc += Math.random() * 6;
-    if (sc < bs) { bs = sc; best = [ci, cj]; }
+  let P = ai.route, near = P ? nearOnRoute(P, v.pos.x, v.pos.z) : null;
+  if (!P || --ai.rp <= 0 || Math.hypot(ai.rtx - tgt.x, ai.rtz - tgt.z) > 20 || near.d > 15) {
+    const r = routeBetween(v.pos.x, v.pos.z, tgt.x, tgt.z, Math.sin(v.heading), Math.cos(v.heading));
+    P = ai.route = r ? r.pts : [[v.pos.x, v.pos.z], [tgt.x, tgt.z]];
+    ai.rp = 4; ai.rtx = tgt.x; ai.rtz = tgt.z; ai.plans = (ai.plans || 0) + 1;
+    near = nearOnRoute(P, v.pos.x, v.pos.z);
   }
-  if (!best) best = [ri, rj];
-  ai.prev = ai.cur || null;
-  ai.cur = best;
-  ai.wp = { x: roadPos[best[0]], z: roadPos[best[1]] };
+  // the first route point past the car that's at least `ahead` away (junctions on straight roads, every 2 m on bends)
+  let wp = P[P.length - 1];
+  for (let k = near.k + 1; k < P.length; k++)
+    if (Math.hypot(P[k][0] - v.pos.x, P[k][1] - v.pos.z) >= ahead) { wp = P[k]; break; }
+  ai.wp = { x: wp[0], z: wp[1] };
+}
+function nearOnRoute(P, x, z) {
+  let best = { d: Infinity, k: 0 };
+  for (let k = 0; k + 1 < P.length; k++) {
+    const ax = P[k][0], az = P[k][1], vx = P[k + 1][0] - ax, vz = P[k + 1][1] - az, L2 = vx * vx + vz * vz || 1;
+    const f = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / L2)), d = Math.hypot(x - ax - vx * f, z - az - vz * f);
+    if (d < best.d) best = { d, k };
+  }
+  return best;
 }
 export function policeInput(v, dt) {
   const ai = v.ai;
@@ -124,7 +124,7 @@ export function policeInput(v, dt) {
   const spd = Math.abs(vF);
   // stuck (nose in a wall, wedged on a car): reverse out with opposite lock
   if (spd < 1.0) ai.stuckT += dt; else ai.stuckT = Math.max(0, ai.stuckT - dt * 2);
-  if (ai.stuckT > 1.6) { ai.revT = 1.2; ai.revSteer = Math.sign(e) || 1; ai.stuckT = 0; ai.wp = null; }
+  if (ai.stuckT > 1.6) { ai.revT = 1.2; ai.revSteer = Math.sign(e) || 1; ai.stuckT = 0; ai.wp = null; ai.route = null; }
   _pin.steer = THREE.MathUtils.clamp(e * 2.4, -1, 1);
   // close up in a chase: only 4 and 5 stars ram you; below that they tail you at a distance so you can shoot back
   const ts = tv.length(), ram = stars >= 4;

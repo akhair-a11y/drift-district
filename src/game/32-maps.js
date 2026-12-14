@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { buildRemap, hexCss } from "../config.js";
 import { ui } from "./ctx.js";
 import { net } from "./00-scene.js";
-import { BLOCK, HALF, N, bcen, buildings, bx0, zoneOf } from "./01-city-layout.js";
+import { BLOCK, HALF, N, ROAD, bcen, buildings, bx0, zoneOf } from "./01-city-layout.js";
 import { HELIPADS, car, ownCar, vehicles } from "./04-vehicles.js";
 import { player, session } from "./05-player.js";
 import { keys } from "./06-skids-input.js";
@@ -19,6 +19,7 @@ import { TO, TRK } from "./27-race-track.js";
 import { onTrack } from "./28-race-flow.js";
 import { clearWaypoint, drawWaypointBig, hitsWaypoint, setWaypoint } from "./waypoint.js";
 import { LANDMARKS } from "./city-districts.js";
+import { NET, sectionRect } from "./road-net.js";
 
 // state owned by this file
 export let MS, mmBg, mmZoom, zoneName, zoneHideAt, zoneCheck, hintBinds, lastShiftT;
@@ -96,6 +97,7 @@ export function drawBigMap() {
   if (GUNSHOP) label("3INCH PUNISHER", GUNSHOP.x, GUNSHOP.z, "#ff6a4a", 14);
   label("HELIPADS", HELIPADS[0].x, (HELIPADS[0].z + HELIPADS[1].z) / 2, "#ffd38a", 18);
   for (const pad of HELIPADS.slice(2)) { dot(pad.x, pad.z, 6, "#ffd38a", "#191430"); label("HELIPORT", pad.x, pad.z, "#ffd38a", 14); }
+  for (const S of NET.sections) { const r = sectionRect(S); label(S.name, (r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2, "#d8e6c8", 4); }   // stage 27 sections
   for (const k in LANDMARKS) { const lm = LANDMARKS[k]; if (!lm.label) continue; const [i, j] = k.split(",").map(Number); label(lm.label, bcen(i), bcen(j), "#d8e6c8", 4); }   // city landmarks (city-districts.js)
   for (const pk of pickups) if (pk.g.visible) dot(pk.pos.x, pk.pos.z, 3, hexCss(pk.col));
   for (const v of vehicles) {
@@ -137,6 +139,16 @@ export function init() {
         g.fillStyle = MMC[zoneOf(bi, bj)] || "#646a7e";
         g.fillRect((HALF - bx0(bi) - BLOCK) * MS, (HALF - bx0(bj) - BLOCK) * MS, BLOCK * MS, BLOCK * MS);
       }
+    // stage 27 sections: their ground over the dropped grid roads, then their curved roads (road-net.js)
+    for (const S of NET.sections) {
+      const r = sectionRect(S);
+      g.fillStyle = MMC.suburb; g.fillRect((HALF - r.x1) * MS, (HALF - r.z1) * MS, (r.x1 - r.x0) * MS, (r.z1 - r.z0) * MS);
+      g.strokeStyle = "#3a3d4f"; g.lineWidth = ROAD * MS; g.lineCap = "round"; g.lineJoin = "round";
+      for (const id of S.edges) {
+        const P = NET.edges[id].pts;
+        g.beginPath(); P.forEach(([x, z], k) => (k ? g.lineTo : g.moveTo).call(g, (HALF - x) * MS, (HALF - z) * MS)); g.stroke();
+      }
+    }
     g.fillStyle = "#ff4fd8";
     g.fillRect((HALF - bcen(9) - 5) * MS, (HALF - bcen(7) - 5) * MS, 10 * MS, 10 * MS);
     g.fillStyle = "#2ee6d0";

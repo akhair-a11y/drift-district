@@ -37,11 +37,21 @@ function addNode(x, z, gi = -1, gj = -1) {
 function addEdge(a, b, pts, kind) {
   const cum = [0];
   for (let k = 1; k < pts.length; k++) cum.push(cum[k - 1] + Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]));
-  const e = { id: NET.edges.length, a: a.id, b: b.id, pts, cum, len: cum[cum.length - 1], kind, w: ROAD };
+  const e = { id: NET.edges.length, a: a.id, b: b.id, pts, cum, len: cum[cum.length - 1], kind, w: ROAD, minR: minRadius(pts) };
   NET.edges.push(e);
   a.arms.push({ e: e.id, end: 0 });
   b.arms.push({ e: e.id, end: 1 });
   return e;
+}
+// tightest bend along a polyline (m): Infinity for a straight road (traffic slows for bends by it)
+function minRadius(P) {
+  let r = Infinity;
+  for (let k = 1; k < P.length - 1; k++) {
+    const ax = P[k][0] - P[k - 1][0], az = P[k][1] - P[k - 1][1], bx = P[k + 1][0] - P[k][0], bz = P[k + 1][1] - P[k][1];
+    const la = Math.hypot(ax, az), lb = Math.hypot(bx, bz), ang = Math.abs(Math.atan2(ax * bz - az * bx, ax * bx + az * bz));
+    if (ang > 1e-4) r = Math.min(r, (la + lb) / 2 / ang);
+  }
+  return r;
 }
 function bezier(p0, p1, p2, p3) {
   // sample by approximate arc length: dense first, then resample every SAMPLE m
@@ -143,6 +153,13 @@ export function armDir(e, end) {
   return [x, z];
 }
 export const otherEnd = (e, nodeId) => (e.a === nodeId ? e.b : e.a);
+// the node you reach driving edge e in direction dir, and the ways out of a node ({ e, dir } you'd drive each in)
+export const endNode = (e, dir) => NET.nodes[dir > 0 ? e.b : e.a];
+export const startNode = (e, dir) => NET.nodes[dir > 0 ? e.a : e.b];
+export const waysOut = (n) => n.arms.map((m) => ({ e: m.e, dir: m.end === 0 ? 1 : -1 }));
+// unit travel direction when leaving the start / arriving at the end of edge e driven in dir
+export function leaveDir(e, dir) { return armDir(e, dir > 0 ? 0 : 1); }
+export function arriveDir(e, dir) { const [x, z] = armDir(e, dir > 0 ? 1 : 0); return [-x, -z]; }
 // nearest point on any road: { e, s (from end a), x, z, d }
 export function nearestRoad(x, z, maxD = 60, skip = null) {
   let best = null;

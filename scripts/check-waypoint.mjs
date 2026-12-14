@@ -9,6 +9,7 @@ import { bootGame } from "./headless.mjs";
 
 const m = await bootGame();
 const WPm = await import("../src/game/waypoint.js");
+const RN = await import("../src/game/road-net.js");
 const S = m["35"], L = m["01"], V = m["04"], P = m["05"], W = m["11"], LL = m["14"], C = m["18"], MP = m["32"];
 const { WP, planRoute, setWaypoint, clearWaypoint, routeLength } = WPm;
 const { roadPos, N, CELL, HALF } = L;
@@ -19,7 +20,6 @@ for (let i = 0; i < 30; i++) step();
 
 /* ---- 1. routes follow the roads ---- */
 let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-const onLine = (v) => roadPos.some((r) => Math.abs(v - r) < 0.01);
 let worst = 0, n = 0, blocked = 0, ms = 0;
 for (let k = 0; k < 400; k++) {
   const px = (rnd() * 2 - 1) * (HALF - 8), pz = (rnd() * 2 - 1) * (HALF - 8), tx = (rnd() * 2 - 1) * (HALF - 8), tz = (rnd() * 2 - 1) * (HALF - 8);
@@ -30,13 +30,16 @@ for (let k = 0; k < 400; k++) {
   n++;
   for (let s = 1; s + 2 < p.length; s++) {   // every stretch between joining the road and leaving it
     const [ax, az] = p[s], [bx, bz] = p[s + 1];
-    const alongX = Math.abs(az - bz) < 0.01 && onLine(az), alongZ = Math.abs(ax - bx) < 0.01 && onLine(ax);
-    if (!alongX && !alongZ) { fail(`route ${k} stretch ${s} leaves the road (${ax.toFixed(1)},${az.toFixed(1)} -> ${bx.toFixed(1)},${bz.toFixed(1)})`); break; }
+    // grid roads or curved roads (road-net.js, stage 27): every point of the stretch on a road's centre line
     const len = Math.hypot(bx - ax, bz - az);
+    let off = false;
     for (let f = 0; f <= len; f += 2) {
       const x = ax + (bx - ax) * f / len, z = az + (bz - az) * f / len;
+      const q = RN.nearestRoad(x, z, 20);
+      if (!q || q.d > 0.6) { fail(`route ${k} stretch ${s} leaves the road (${ax.toFixed(1)},${az.toFixed(1)} -> ${bx.toFixed(1)},${bz.toFixed(1)})`); off = true; break; }
       for (const c of L.nearColliders(x, z, 0.5)) if (x > c.x0 && x < c.x1 && z > c.z0 && z < c.z1 && c.h > 0.6) blocked++;
     }
+    if (off) break;
   }
   const grid = Math.abs(tx - px) + Math.abs(tz - pz);
   worst = Math.max(worst, routeLength(p) / Math.max(grid, 1));

@@ -1,6 +1,7 @@
 // ambulance + fire truck AI
 import * as THREE from "three";
 import { N, _wc, roadPos } from "./01-city-layout.js";
+import { NET } from "./road-net.js";
 import { buildEmergency, car, disposeVehicle, vehicles } from "./04-vehicles.js";
 import { spawnP, vLocalToWorld } from "./05-player.js";
 import { focusPos, inView, rr2, traffic } from "./07-traffic.js";
@@ -15,8 +16,8 @@ export let svc, _sin, _fp;
 
 export function spawnService(role, targetPos) {
   for (let tries = 0; tries < 30; tries++) {
-    const i = Math.floor(Math.random() * (N + 1)), j = Math.floor(Math.random() * (N + 1));
-    const x = roadPos[i], z = roadPos[j];
+    const n = NET.nodes[Math.floor(Math.random() * NET.nodes.length)];   // any junction (road-net.js: curves too)
+    const x = n.x, z = n.z;
     const d = Math.hypot(x - focusPos.x, z - focusPos.z);
     if (d < 90 || d > 175 || (tries < 22 && inView(x, z, 220))) continue;
     if (vehicles.some((o) => Math.hypot(o.pos.x - x, o.pos.z - z) < 12)) continue;
@@ -42,7 +43,7 @@ export function serviceInput(v, dt) {
   let tx, tz;
   if (dist < 32 || (ai.phase === "go" && dist < 60 && hasLOS(v.pos, tgt))) { tx = tgt.x; tz = tgt.z; }
   else {
-    if (!ai.wp || Math.hypot(ai.wp.x - v.pos.x, ai.wp.z - v.pos.z) < 8 + v.halfL * 0.8) planNext(v, tgt);
+    if (!ai.wp || Math.hypot(ai.wp.x - v.pos.x, ai.wp.z - v.pos.z) < 8 + v.halfL * 0.8) planNext(v, tgt, 12 + v.halfL * 0.8);
     tx = ai.wp.x; tz = ai.wp.z;
   }
   let e = Math.atan2(tx - v.pos.x, tz - v.pos.z) - v.heading;

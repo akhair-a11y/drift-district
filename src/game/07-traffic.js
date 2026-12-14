@@ -5,6 +5,7 @@ import { BIKE_HIT_MASS, KNOCK_KILL, KNOCK_OFF, bikeSlide, ploughShares } from ".
 import { isGuest, scene } from "./00-scene.js";
 import { N, ROAD, WALL, _wc, circlePush, nearColliders, roadPos, unitBox } from "./01-city-layout.js";
 import { lightState } from "./02-city-build.js";
+import { NET, arriveDir, endNode, lanePoint, leaveDir, startNode, waysOut } from "./road-net.js";
 import { lightsOn, wet } from "./03-time-weather.js";
 import { heavyTrafficGeos } from "./heavy-detail.js";
 import { MODEL_OF, topAt, trafficParts } from "./car-model.js";
@@ -39,36 +40,56 @@ export function pickType() {
   for (const t of TTYPES) { if ((r -= t.weight) <= 0) return t; }
   return TTYPES[0];
 }
-export function startRoad(t, pi, pj, d) {
-  t.pi = pi; t.pj = pj; t.d = d;
-  t.i = pi + DIRV[d][0]; t.j = pj + DIRV[d][1];
-  t.p0.set(roadPos[pi] + DIRV[d][0] * STOPD + laneX(d), 0, roadPos[pj] + DIRV[d][1] * STOPD + laneZ(d));
-  t.p2.set(roadPos[t.i] - DIRV[d][0] * STOPD + laneX(d), 0, roadPos[t.j] - DIRV[d][1] * STOPD + laneZ(d));
-  t.seg = 0; t.s = 0; t.len = t.p0.distanceTo(t.p2);
-  const opts = [];
-  for (let nd = 0; nd < 4; nd++) {
-    if (nd === (d + 2) % 4) continue;
-    if (inGrid(t.i + DIRV[nd][0]) && inGrid(t.j + DIRV[nd][1])) opts.push(nd);
-  }
-  t.nd = opts.includes(d) && Math.random() < 0.55 ? d : opts[Math.floor(Math.random() * opts.length)];
+// ---- driving the road network (road-net.js, stage 27.1): a car drives edge t.e in direction t.dir (+1 a->b),
+// t.s metres from its stop line at the start, then a junction curve (seg 1) into the next edge t.ne / t.ndir.
+// Grid roads drive exactly as before; curved roads follow their polyline; lights only at grid junctions.
+const trimAt = (n) => (n.gi >= 0 ? STOPD : ROAD / 2 + 2.2);   // stop line distance back from a junction centre
+const _lp = { x: 0, z: 0, h: 0 };
+export function startRoad(t, e, dir) {
+  const E = NET.edges[e], A = startNode(E, dir), B = endNode(E, dir);
+  t.e = e; t.dir = dir; t.node = B.id;
+  t.gi = B.gi; t.gj = B.gj;
+  const [ax, az] = arriveDir(E, dir);
+  t.ax = Math.abs(ax) > Math.abs(az) ? 1 : 0;   // which way the lights at the end see us (grid axis)
+  t.s0 = trimAt(A);
+  t.len = Math.max(0.5, E.len - t.s0 - trimAt(B));
+  t.seg = 0; t.s = 0;
+  lanePoint(E, dir, t.s0, LANE, _lp); t.p0.set(_lp.x, 0, _lp.z);
+  lanePoint(E, dir, t.s0 + t.len, LANE, _lp); t.p2.set(_lp.x, 0, _lp.z);
+  // pick the way on at the far junction: straight on 55% of the time, never back the way we came unless it's the only way
+  const outs = waysOut(B).filter((w) => w.e !== e), opts = outs.length ? outs : waysOut(B);
+  let straight = null, bd = 0.9;
+  for (const w of opts) { const [x, z] = leaveDir(NET.edges[w.e], w.dir), d = x * ax + z * az; if (d > bd) { bd = d; straight = w; } }
+  const pick = straight && Math.random() < 0.55 ? straight : opts[Math.floor(Math.random() * opts.length)];
+  setNext(t, pick.e, pick.dir);
+}
+// the junction move after this road: t.turn = 0 straight on, +1 / -1 a turn (sign as the old grid's dirSign)
+export function setNext(t, ne, ndir) {
+  t.ne = ne; t.ndir = ndir;
+  const [ax, az] = arriveDir(NET.edges[t.e], t.dir), [lx, lz] = leaveDir(NET.edges[ne], ndir);
+  const cross = ax * lz - az * lx, dot = ax * lx + az * lz;
+  t.turn = dot > 0.9 ? 0 : cross < 0 ? 1 : -1;
 }
 export function startTurn(t) {
-  const d = t.d, nd = t.nd;
+  const E = NET.edges[t.e], NE = NET.edges[t.ne], B = NET.nodes[t.node];
   t.seg = 1; t.s = 0;
   t.p0.copy(t.p2);
-  t.p2.set(roadPos[t.i] + DIRV[nd][0] * STOPD + laneX(nd), 0, roadPos[t.j] + DIRV[nd][1] * STOPD + laneZ(nd));
-  if (nd === d) t.p1.lerpVectors(t.p0, t.p2, 0.5);
-  else if (DIRV[d][0] === 0) t.p1.set(t.p0.x, 0, t.p2.z);
-  else t.p1.set(t.p2.x, 0, t.p0.z);
+  lanePoint(NE, t.ndir, trimAt(B), LANE, _lp); t.p2.set(_lp.x, 0, _lp.z);
+  // control point where the two lanes' lines meet (the old grid's corner); straight on: half way
+  const [ax, az] = arriveDir(E, t.dir), [lx, lz] = leaveDir(NE, t.ndir), den = ax * lz - az * lx;
+  const dx = t.p2.x - t.p0.x, dz = t.p2.z - t.p0.z, u = Math.abs(den) > 0.15 ? (dx * lz - dz * lx) / den : -1;
+  if (u > 0 && u < 40) t.p1.set(t.p0.x + ax * u, 0, t.p0.z + az * u);
+  else t.p1.lerpVectors(t.p0, t.p2, 0.5);
   const chord = t.p0.distanceTo(t.p2);
   const poly = t.p0.distanceTo(t.p1) + t.p1.distanceTo(t.p2);
-  t.len = (2 * chord + poly) / 3;
+  t.len = Math.max(0.5, (2 * chord + poly) / 3);
 }
 export function evalT(t) {
   const u = Math.min(t.s / t.len, 1);
   if (t.seg === 0) {
-    t.pos.lerpVectors(t.p0, t.p2, u);
-    t.heading = DIRH[t.d];
+    lanePoint(NET.edges[t.e], t.dir, t.s0 + Math.min(t.s, t.len), LANE, _lp);
+    t.pos.set(_lp.x, 0, _lp.z);
+    t.heading = _lp.h;
   } else {
     const a = (1 - u) * (1 - u), b = 2 * (1 - u) * u, c = u * u;
     t.pos.set(a * t.p0.x + b * t.p1.x + c * t.p2.x, 0, a * t.p0.z + b * t.p1.z + c * t.p2.z);
@@ -77,6 +98,8 @@ export function evalT(t) {
     if (dx * dx + dz * dz > 1e-6) t.heading = Math.atan2(dx, dz);
   }
 }
+// lights at the junction ahead: 0 go, 1 amber, 2 red (only grid junctions have signals)
+const lightAhead = (t, now) => (t.gi >= 0 ? lightState(t.gi, t.gj, t.ax, now) : 0);
    // the host spawns traffic around every player in the room
 export function minAnchorDist(x, z) {
   let m = Infinity;
@@ -92,14 +115,13 @@ export function inView(x, z, maxD) {
 export function spawnTraffic(t, minR, maxR, hideFromCam) {
   const A = spawnAnchors[Math.floor(Math.random() * spawnAnchors.length)];
   for (let tries = 0; tries < 50; tries++) {
-    const pi = Math.floor(Math.random() * (N + 1)), pj = Math.floor(Math.random() * (N + 1));
-    const dist = Math.hypot(roadPos[pi] - A.x, roadPos[pj] - A.z);
-    if (dist < minR || dist > maxR) continue;
-    if (spawnAnchors.length > 1 && minAnchorDist(roadPos[pi], roadPos[pj]) < minR) continue;
-    const opts = [0, 1, 2, 3].filter((d) => inGrid(pi + DIRV[d][0]) && inGrid(pj + DIRV[d][1]));
-    startRoad(t, pi, pj, opts[Math.floor(Math.random() * opts.length)]);
+    const E = NET.edges[Math.floor(Math.random() * NET.edges.length)];
+    startRoad(t, E.id, Math.random() < 0.5 ? 1 : -1);
     t.s = Math.random() * t.len * 0.85;
     evalT(t);
+    const dist = Math.hypot(t.pos.x - A.x, t.pos.z - A.z);
+    if (dist < minR || dist > maxR) continue;
+    if (spawnAnchors.length > 1 && minAnchorDist(t.pos.x, t.pos.z) < minR) continue;
     if (hideFromCam && A === focusPos && tries < 40 && inView(t.pos.x, t.pos.z, 230)) continue;
     if (Math.hypot(t.pos.x - car.pos.x, t.pos.z - car.pos.z) < 12) continue;
     if (traffic.some((o) => o !== t && o.pos.distanceToSquared(t.pos) < 100)) continue;
@@ -190,13 +212,15 @@ export function updateTrafficAI(t, dt, now) {
   const fx = Math.sin(t.heading), fz = Math.cos(t.heading);
   if (t.seg === 0) {
     const rem = t.len - t.s;
-    if (t.nd !== t.d && rem < 18) desired = Math.min(desired, 6.5 + rem * 0.45);
-    const ls = lightState(t.i, t.j, t.d % 2, now);
+    if (t.turn && rem < 18) desired = Math.min(desired, 6.5 + rem * 0.45);
+    const E = NET.edges[t.e];
+    if (E.minR < 200) desired = Math.min(desired, Math.sqrt(3.4 * E.minR));   // bends: about 0.35 g sideways at most
+    const ls = lightAhead(t, now);
     if (ls === 2 || (ls === 1 && rem > 7)) {
       desired = Math.min(desired, Math.sqrt(Math.max(0, 12 * (rem - 0.3))));
       if (rem < 0.35) desired = 0;
     }
-  } else if (t.nd !== t.d) desired = Math.min(desired, 7);
+  } else if (t.turn) desired = Math.min(desired, 7);
   // obstacles ahead: cars, the player, pedestrians
   const look = 7 + t.speed * 1.3;
   let blocked = false, blockStatic = false;
@@ -240,11 +264,11 @@ export function updateTrafficAI(t, dt, now) {
   t.s += t.speed * dt;
   if (t.s >= t.len) {
     if (t.seg === 0) {
-      if (lightState(t.i, t.j, t.d % 2, now) === 2) { t.s = t.len; t.speed = 0; t.brake = true; }
+      if (lightAhead(t, now) === 2) { t.s = t.len; t.speed = 0; t.brake = true; }
       else { const over = t.s - t.len; startTurn(t); t.s = over; }
     } else {
       const over = t.s - t.len;
-      startRoad(t, t.i, t.j, t.nd);
+      startRoad(t, t.ne, t.ndir);
       t.s = over;
     }
   }
@@ -371,8 +395,8 @@ export function renderTraffic(dt) {
     }
     const ty = t.type, b = ty.body, u = ty.up;
     // body lean into turns (bikes really lean) / braking dive for weight
-    const turning = t.mode === "ai" && t.seg === 1 && t.nd !== t.d;
-    const dirSign = ((t.nd - t.d + 4) % 4) === 1 ? 1 : -1;
+    const turning = t.mode === "ai" && t.seg === 1 && t.turn !== 0;
+    const dirSign = t.turn > 0 ? 1 : -1;
     const lean = ty.bike && t.riderGone ? 1.4 : turning ? dirSign * (ty.bike ? -0.32 : 0.04) : 0;   // a riderless bike lies on its side
     t.tilt += (lean - t.tilt) * Math.min(1, 6 * dt);
     _tp.set(t.pos.x, 0, t.pos.z);

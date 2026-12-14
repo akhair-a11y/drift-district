@@ -43,12 +43,21 @@ if (tris > 260000) fail(`city has ${tris} triangles (budget 260k)`);
 /* ---- 3. colliders: inside the block, off the ped loop, not on special blocks, under the height cap ---- */
 const { BLOCK, bx0, blockIdx, zoneOf, special } = L;
 const INS = 1.5, BAND = 0.4;
-let nCity = 0, tallest = 0;
+let nCity = 0, tallest = 0, nSec = 0;
+const RN = await import("../src/game/road-net.js");
 for (const c of L.colliders) {
-  if (!c.city) continue;
+  if (!c.city || c.off) continue;   // off: switched off (a stage 27 section muted that block)
   nCity++;
   const bi = blockIdx((c.x0 + c.x1) / 2), bj = blockIdx((c.z0 + c.z1) / 2);
   const X0 = bx0(bi), Z0 = bx0(bj), where = `block ${bi},${bj} box x ${c.x0.toFixed(1)}..${c.x1.toFixed(1)} z ${c.z0.toFixed(1)}..${c.z1.toFixed(1)}`;
+  // stage 27 sections lay out their own lots along curved roads: there the rule is "off the curved roads and their sidewalks"
+  if (RN.inSection((c.x0 + c.x1) / 2, (c.z0 + c.z1) / 2)) {
+    nSec++;
+    for (let x = c.x0; x <= c.x1 + 0.01; x += Math.max(0.5, (c.x1 - c.x0) / 6))
+      for (let z = c.z0; z <= c.z1 + 0.01; z += Math.max(0.5, (c.z1 - c.z0) / 6))
+        if (c.h > 0.3 && RN.curveDist(x, z, 20) < L.ROAD / 2 + 1.5) { fail(`collider on a curved road or its sidewalk: ${where}`); x = 1e9; break; }
+    continue;
+  }
   if (special[bi + "," + bj]) fail(`city collider on special block (${special[bi + "," + bj]}) ${where}`);
   // local inset from each block edge
   const lx0 = c.x0 - X0, lx1 = X0 + BLOCK - c.x1, lz0 = c.z0 - Z0, lz1 = Z0 + BLOCK - c.z1;
