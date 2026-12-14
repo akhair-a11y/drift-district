@@ -454,7 +454,7 @@ const HAIRCUT = {
   pony: [0.152, 1.0, 1.5, 1.85], bun: [0.152, 1.0, 1.5, 1.75], braids: [0.152, 1.0, 1.5, 1.8],
   curly: [0.153, 1.05, 1.55, 1.85], spiky: [0.15, 1.08, 1.5, 1.8], mohawk: [0.1445, 1.1, 1.5, 1.8], afro: null, bald: null,
 };
-// Without a hat the hair is the stylised cartoon cut: chunky locks that swirl out of the crown, a little extra volume on
+// In the classic look, without a hat the hair is the stylised cartoon cut (the new look has realistic hair, below): chunky locks that swirl out of the crown, a little extra volume on
 // top, a fringe cut into points that never reaches the brows, pointed ends at the sides and the back, and a painted
 // shine band (vertex colours). Under a hat (hatted) it's the plain close cut, so every hat still fits over it.
 const tri = (x) => { const q = x - Math.floor(x); return 1 - Math.abs(q * 2 - 1); };   // 0..1..0 every unit
@@ -508,8 +508,209 @@ function paintHair(g, shine = true) {
   g.setAttribute("color", new THREE.BufferAttribute(c, 3));
   return g;
 }
+/* ---------- realistic hair (the new look, no hat) ---------- */
+// The new look's hair is built to read as real hair rather than cartoon locks: the same cuts and hairlines (so the
+// face stays clear and every fit check still holds), but made of fine clumps of strands that flow out of a crown
+// whorl, a soft uneven hairline with small wisps instead of points, and baked strand shading: each strand a little
+// lighter or darker, darker roots and undersides, and a thin broken highlight across the top, the way light catches
+// real hair. Everything stays one mesh and one material, so a person costs the same draw calls.
+const hh = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };   // 0..1 hash
+function vnoise(x, y) {   // smooth value noise
+  const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v);
+  const n = (p, q) => hh(p * 57 + q * 131);
+  return (n(i, j) * (1 - a) + n(i + 1, j) * a) * (1 - b) + (n(i, j + 1) * (1 - a) + n(i + 1, j + 1) * a) * b;
+}
+const wrapN = (x, y, P) => { const k = ((x % P) + P) % P; return vnoise(k, y) * (1 - k / P) + vnoise(k - P, y) * (k / P); };   // seamless round the head
+// the scalp: how far out the head reaches in each direction (from its own mesh), so the hairline can lie right on it
+const SCALP = new Map();
+const SB = [72, 36];   // bins round (azimuth) and down (polar angle)
+function scalp(f, ears = false) {
+  let t = SCALP.get(f + "" + ears);
+  if (t) return t;
+  const raw = new Float32Array(SB[0] * SB[1]);
+  for (const g of ears ? [headGeo(f), earGeo(f)] : [headGeo(f)]) for (let i = 0, p = g.attributes.position; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), R = Math.hypot(x, y, z);
+    if (R < 1e-4) continue;
+    const a = Math.min(SB[0] - 1, Math.floor((Math.atan2(x, z) + Math.PI) / (Math.PI * 2) * SB[0])), b = Math.min(SB[1] - 1, Math.floor(Math.acos(y / R) / Math.PI * SB[1]));
+    raw[b * SB[0] + a] = Math.max(raw[b * SB[0] + a], R);
+  }
+  t = new Float32Array(raw.length);   // each bin: the farthest the head reaches there or next to it
+  for (let b = 0; b < SB[1]; b++) for (let a = 0; a < SB[0]; a++) {
+    let m = 0;
+    for (let db = -1; db <= 1; db++) for (let da = -1; da <= 1; da++) { const bb = b + db; if (bb < 0 || bb >= SB[1]) continue; m = Math.max(m, raw[bb * SB[0] + (a + da + SB[0]) % SB[0]]); }
+    t[b * SB[0] + a] = m;
+  }
+  SCALP.set(f + "" + ears, t);
+  return t;
+}
+const scalpAt = (t, x, y, z) => { const R = Math.hypot(x, y, z) || 1; const a = Math.min(SB[0] - 1, Math.floor((Math.atan2(x, z) + Math.PI) / (Math.PI * 2) * SB[0])), b = Math.min(SB[1] - 1, Math.floor(Math.acos(y / R) / Math.PI * SB[1])); return t[b * SB[0] + a]; };
+// a cap of strands: o.clumps (count round the head), o.twist (how far they swirl from the crown), o.part (side part),
+// o.vol / o.crown (lift), o.wisp (how far wisps hang at the sides and back), o.curl (coil bumps). Toward the
+// hairline it thins down onto the scalp, so the hair grows out of the head instead of sitting on it like a helmet.
+function strandCap(cut, f, o = {}) {
+  const [r, , eS, eB] = cut, eF = Math.min(1.1, cut[1] + (o.low ?? 0.04)), N = o.clumps ?? 26, tw = o.twist ?? 0.9, vol = o.vol ?? 0.009, crown = o.crown ?? 0.012;
+  const sc = scalp(f, o.ears), hug = o.hug ?? 0.0035;
+  const edgeT = (az) => {
+    const w = sstep(0.25, 0.7, Math.cos(az)), u = (az + Math.PI) / (Math.PI * 2);
+    const jag = wrapN(u * 46, 0.5, 46), wisp = Math.max(0, wrapN(u * 23, 3.7, 23) - 0.35) / 0.65;
+    // the front hairline only ever moves up (off the brows); at the sides and back a few wisps hang a little
+    // sideburns in front of the ears (men), a short taper at the nape
+    const burn = f ? 0 : (o.burn ?? 0.2) * Math.exp(-(((Math.abs(az) - 1.25) / 0.12) ** 2));
+    return edge(az, eF, eS, eB) - w * (0.006 + 0.02 * jag) + (1 - w) * (o.wisp ?? 0.04) * wisp ** 1.6 + burn;
+  };
+  const lenAt = (az, th, rr) => { const s = Math.sin(th); const q = headShape(rr * s * Math.sin(az), rr * Math.cos(th) * (o.ys || 1), rr * s * Math.cos(az), f); return q; };
+  return sheet(r, o.nu ?? 96, o.nv ?? 18, (u, v) => { const az = -Math.PI + u * Math.PI * 2; return [az, v * edgeT(az)]; }, f, {
+    rad: (az, th, u, v) => {
+      const flow = az + tw * v + (o.part ?? 0) * (1 - v);
+      const fu = ((flow / (Math.PI * 2)) % 1 + 1) % 1;
+      const clump = wrapN(fu * N, v * 2.2, N);                              // soft clumps of strands, uneven in size
+      let d = vol + crown * (1 - v) ** 2 + (o.amp ?? 0.0065) * clump * sstep(0.08, 0.35, v) * (1 - 0.4 * v);
+      if (o.curl) d += o.curl * vnoise(fu * 60, v * 10) * sstep(0.05, 0.3, v);
+      if (o.lift) d += o.lift(az, v);
+      // how far out the scalp is here: the hair may never sink into it, and near the hairline it lies on it
+      let rr = r;
+      for (let k = 0; k < 2; k++) { const q = lenAt(az, th, rr), R = Math.hypot(...q); rr *= (scalpAt(sc, ...q) + hug) / R; }
+      const dHug = rr - r, e = o.noHug ? 0 : sstep(o.hugFrom ?? 0.55, 1, v);
+      return Math.max(dHug, d * (1 - e) + dHug * e + 0.0025 * clump * e);
+    },
+  });
+}
+// a bundle of strands from a to b (pony tail, spike, braid tuft): round, gently tapered, grooved along its length,
+// the end feathered rather than sharp; bend curls it toward the tip
+function strandBundle(a, b, r0, { flat = 0.85, bend = null, seg = 16, grooves = 9, tip = 0.25, len = 10 } = {}) {
+  const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), L = A.distanceTo(B);
+  const g = new THREE.CylinderGeometry(1, 1, 1, seg, len, false);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const t = p.getY(i) + 0.5, x = p.getX(i), z = p.getZ(i), d = Math.hypot(x, z), ang = Math.atan2(x, z);
+    const body = Math.sin(Math.min(1, t * 6 + 0.2) * Math.PI / 2) * (1 - (1 - tip) * t ** 1.4);   // swells from the tie, then tapers
+    const w = r0 * body * (1 + 0.1 * Math.abs(Math.cos(ang * grooves / 2 + t * 2.5)) ** 0.6) * (d < 1e-3 ? 0 : 1);
+    let X = (d ? x / d : 0) * w, Z = (d ? z / d : 0) * w * flat, Y = (1 - t) * L;
+    if (bend) { const s = (1 - t) ** 2 * L; X += bend[0] * s; Z += bend[1] * s; }
+    p.setXYZ(i, X, Y, Z);
+  }
+  const dir = B.clone().sub(A).normalize();
+  g.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir))).translate(...a);
+  return outwardFrom(g.toNonIndexed(), [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], 80);
+}
+// a coiled ball (curls, a bun): a sphere with a spiral of strands wound round it
+function coil(r, x, y, z, turns = 3, sw = 14, sh = 10, sx = 1, sy = 1, sz = 1) {
+  const g = new THREE.SphereGeometry(r, sw, sh);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const X = p.getX(i), Y = p.getY(i), Z = p.getZ(i), az = Math.atan2(X, Z), th = Math.acos(Math.max(-1, Math.min(1, Y / r)));
+    const k = 1 + 0.12 * Math.abs(Math.sin(az + th * turns * 2)) ** 0.7 - 0.06;
+    p.setXYZ(i, X * k * sx, Y * k * sy, Z * k * sz);
+  }
+  return outwardFrom(g.translate(x, y, z), [x, y, z], 80);
+}
+// baked strand shading for the realistic hair (vertex colours): strands, roots, undersides and a thin highlight
+function paintStrands(g, o = {}) {
+  const p = g.attributes.position, n = g.attributes.normal, c = new Float32Array(p.count * 3), done = new Map();
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i) - 0.01, z = p.getZ(i), L = Math.hypot(x, y, z) || 1;
+    const nx = n.getX(i), ny = n.getY(i), nz = n.getZ(i);
+    const key = (Math.round(x * 1e5) * 73856093) ^ (Math.round(y * 1e5) * 19349663) ^ (Math.round(z * 1e5) * 83492791) ^ (Math.round(nx * 20 + 20) << 4) ^ Math.round(ny * 20 + 20);   // a grid point is in up to six triangles: shade it once
+    const had = done.get(key);
+    if (had !== undefined) { c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = had; continue; }
+    const facing = (nx * x + ny * y + nz * z) / L, el = y / L, az = Math.atan2(x, z), u = (az + Math.PI) / (Math.PI * 2);
+    const fl = u + (o.twist ?? 0.9) * Math.acos(Math.max(-1, Math.min(1, el))) / 1.6 / (Math.PI * 2);   // roughly along the flow from the crown
+    const strand = wrapN(fl * 64, el * 1.2, 64), fine = hh(Math.floor(((fl % 1) + 1) % 1 * 96) + 0.5), clump = wrapN(fl * 26, el * 1.5, 26);
+    let v = 0.6 + 0.18 * strand + 0.06 * fine + 0.08 * clump;
+    v *= 0.78 + 0.22 * Math.max(0, facing) ** 1.2;                                // grooves and the gaps between clumps
+    v *= 0.82 + 0.18 * sstep(-0.6, 0.4, ny);                                        // undersides in shadow
+    v *= 1 - 0.18 * sstep(0.85, 1, el) * (o.part ? 0 : 1);                         // roots at the crown a touch darker
+    const hl = Math.exp(-(((el - (o.band ?? 0.6)) / 0.07) ** 2)) * Math.max(0, facing) * (0.35 + 0.65 * strand ** 2);
+    v += 0.34 * hl;                                                                  // a thin highlight, broken by the strands
+    v *= 1 - 0.2 * sstep(-0.04, -0.2, y);                                            // lengths fall a shade deeper below the head
+    c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = v = Math.min(1.15, v);
+    done.set(key, v);
+  }
+  g.setAttribute("color", new THREE.BufferAttribute(c, 3));
+  return g;
+}
+// how each realistic cut lies (clumps, swirl, side part, wisps, lift, curl)
+const STRANDS = {
+  short: { clumps: 26, wisp: 0.035 }, buzz: { clumps: 40, vol: 0.0016, crown: 0.0015, amp: 0.0012, wisp: 0.01, nv: 14, hugFrom: 0.3 },
+  sidepart: { clumps: 30, twist: 1.4, part: 0.7, wisp: 0.03 }, long: { clumps: 34, wisp: 0.03 }, wavy: { clumps: 28, twist: 1.5, wisp: 0.035 },
+  bob: { clumps: 26, wisp: 0.02, ears: true }, pony: { clumps: 32, twist: 0.35, wisp: 0.015 }, bun: { clumps: 32, twist: 0.25, wisp: 0.015 },
+  braids: { clumps: 28, twist: 0.15, wisp: 0.015 }, curly: { clumps: 22, twist: 2.0, wisp: 0.035, curl: 0.006 }, spiky: { clumps: 28, wisp: 0.03 },
+  mohawk: { clumps: 40, vol: 0.0016, crown: 0.0015, amp: 0.0012, wisp: 0.01, nv: 14, hugFrom: 0.3, burn: 0.15 },
+};
+function realHair(style, f) {
+  const parts = [], cut = HAIRCUT[style], o = STRANDS[style] || {};
+  if (cut) parts.push(strandCap(cut, f, style === "sidepart"
+    ? { ...o, lift: (az, v) => 0.012 * Math.exp(-(((az - 0.35) / 0.8) ** 2)) * (1 - v) * sstep(0, 0.3, v) }   // the swept side stands up a little
+    : o));
+  if (style === "long" || style === "wavy") {   // lengths down the back: fine clumps, layered uneven ends (never longer than before)
+    const len = 0.4, wavy = style === "wavy";
+    const g = new THREE.CylinderGeometry(0.15, 0.125, len, 60, 12, true, Math.PI - 0.95, 1.9);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const y = p.getY(i), t = (len / 2 - y) / len;
+      let x = p.getX(i), z = p.getZ(i), yy = y;
+      const a = Math.atan2(x, z), ua = (a + Math.PI) / (Math.PI * 2);
+      if (wavy) { const w = 1 + 0.05 * Math.sin(t * 13 + a * 3); x *= w; z *= w; }
+      const w = 1 + (0.022 * vnoise(ua * 60, t * 2) + 0.006 * Math.abs(Math.cos(a * 40))) * sstep(0.05, 0.3, t);
+      x *= w; z *= w;
+      if (t > 0.99) yy += 0.05 * vnoise(ua * 40, 9.1) ** 1.3;   // layered ends, cut a little shorter in places
+      p.setXYZ(i, x * (f ? 0.92 : 0.95), yy, z * 0.92);
+    }
+    g.translate(0, 0.0 - len / 2, -0.02);
+    parts.push(outward(g, 80, 0, -0.02));
+  }
+  if (style === "bob") parts.push(strandCap([0.162, 0.9, 1.25, 1.4], f, { clumps: 26, wisp: 0.012, vol: 0.004, crown: 0.005, nu: 72, nv: 12, noHug: true, ears: true, low: 0 }));
+  if (style === "pony") {   // a tie, then the tail: a grooved bundle that swings out and feathers at the end
+    parts.push(coil(0.028, 0, -0.06, -0.142, 2, 12, 8));
+    parts.push(strandBundle([0, -0.05, -0.15], [0, -0.25, -0.2], 0.042, { flat: 0.85, bend: [0, 0.22], grooves: 11, tip: 0.3 }));
+  }
+  if (style === "bun") {   // a wound bun with a band at its base
+    parts.push(coil(0.06, 0, 0.12, -0.115, 3, 22, 16));
+    parts.push(outwardFrom(new THREE.TorusGeometry(0.045, 0.006, 6, 20).rotateX(0.9).translate(0, 0.098, -0.1), [0, 0.1, -0.1]));
+  }
+  if (style === "braids") for (const s of [-1, 1]) {   // three-strand plaits: lobes that cross left and right down each braid
+    for (let k = 0; k < 9; k++) {
+      const yy = -0.02 - k * 0.03, side = k % 2 ? 1 : -1;
+      const g = coil(0.02, 0, 0, 0, 1, 10, 7, 1.15, 1.05, 0.9);
+      g.rotateZ(side * 0.5).translate(s * (0.075 + k * 0.003) + side * 0.006, yy, -0.125 + k * 0.003);
+      parts.push(g);
+    }
+    parts.push(outwardFrom(new THREE.TorusGeometry(0.012, 0.004, 5, 12).rotateX(Math.PI / 2).translate(s * 0.101, -0.272, -0.1), [s * 0.101, -0.272, -0.1]));   // the tie
+    parts.push(strandBundle([s * 0.1, -0.276, -0.1], [s * 0.104, -0.33, -0.095], 0.016, { grooves: 7, tip: 0.45, seg: 10, len: 5 }));
+  }
+  if (style === "curly") {   // tight curls over the crown and sides, none over the forehead
+    const K = 42;
+    for (let k = 0; k < K; k++) {
+      const az = (k / K) * Math.PI * 2 * 3 + hh(k) * 0.3, th = 0.25 + 0.62 * hh(k + 40);
+      if (Math.cos(az) > 0.6 && th > 0.7) continue;
+      const [x, y, z] = headShape(0.15 * Math.sin(th) * Math.sin(az), 0.15 * Math.cos(th), 0.15 * Math.sin(th) * Math.cos(az), f);
+      parts.push(coil(0.024 + 0.008 * hh(k + 9), x, y, z, 2 + (k % 2), 8, 6));
+    }
+    parts.push(coil(0.046, 0, 0.15, -0.01, 3, 12, 9));
+  }
+  if (style === "spiky") for (let k = 0; k < 17; k++) {   // textured, gelled pieces lifting out of the crown
+    const K = 16, az = (k / K) * Math.PI * 2 + hh(k) * 0.25, th = k === 16 ? 0.05 : 0.42 + 0.22 * hh(k + 3);
+    const [x, y, z] = headShape(0.15 * Math.sin(th) * Math.sin(az), 0.15 * Math.cos(th), 0.15 * Math.sin(th) * Math.cos(az), f);
+    const d = new THREE.Vector3(x, y + 0.03, z).normalize(), L = 0.055 + 0.025 * hh(k + 7);
+    const e = d.clone().multiplyScalar(L).add(new THREE.Vector3(0, 0.004, -0.014));
+    parts.push(strandBundle([x - d.x * 0.03, y - d.y * 0.03, z - d.z * 0.03], [x + e.x, y + e.y, z + e.z], 0.026, { flat: 0.75, grooves: 5, tip: 0.12, seg: 10, len: 6 }));
+  }
+  if (style === "mohawk") {   // a crest of gelled strands down the middle, no taller than before
+    for (let k = 0; k < 9; k++) {
+      const z0 = 0.11 - k * 0.03, y0 = 0.1 + 0.02 * Math.cos((k - 4) * 0.35), hgt = 0.085 - Math.abs(k - 4) * 0.007;
+      parts.push(strandBundle([0, y0 - 0.02, z0], [0, y0 + hgt, z0 - 0.04], 0.022, { flat: 0.45, grooves: 6, tip: 0.15, seg: 10, len: 6 }));
+    }
+    parts.push(outwardFrom(new THREE.SphereGeometry(1, 14, 10).scale(0.022, 0.05, 0.15).translate(0, 0.13, -0.01), [0, 0.13, -0.01]));
+  }
+  if (style === "afro") parts.push(sheet(0.2, 64, 26, (u, v) => { const az = -Math.PI + u * Math.PI * 2; return [az, v * edge(az, 1.45, 1.95, 2.15)]; }, false, {
+    // a cloud of tight coils: lots of small bumps, never bigger than the old afro
+    rad: (az, th) => { const u = (az + Math.PI) / (Math.PI * 2); return -0.012 * (1 - wrapN(u * 70, th * 11, 70)) - 0.004 * (1 - wrapN(u * 24, th * 4, 24)); },
+  }).translate(0, 0.07, -0.03));
+  return parts.length ? paintStrands(merge(parts), { part: style === "sidepart", twist: o.twist }) : null;
+}
 export function hairGeo(style, f, hatted = false) {
   return keep(`hair${style}${f}${hatted ? "h" : ""}`, () => {
+    if (MODE === "new" && !hatted) return realHair(style, f);   // the new look: realistic hair (the classic look keeps the cartoon cut)
     const parts = [];
     const cut = HAIRCUT[style];
     const ball = (r, x, y, z, sx = 1, sy = 1, sz = 1, sw = 9, sh = 6) => outwardFrom(new THREE.SphereGeometry(r, sw, sh).scale(sx, sy, sz).translate(x, y, z), [x, y, z]);

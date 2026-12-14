@@ -9,8 +9,9 @@ clothes and shoes modelled in Blender. Pedestrians are a separate instanced crow
   old look without a redeploy.
 - NEW look is the default. Settings > Graphics > Character model: NEW / CLASSIC (switches everyone live; CLASSIC is
   the old code-built look, so it doubles as a rollback without a redeploy).
-- Hair, hats, beards, sunglasses and the back print are still built in code: hair stays cartoon-style because the
-  owner asked for that look on Dec 13. Realistic hair is a possible next step (offered to him, not started).
+- Hair, hats, beards, sunglasses and the back print are still built in code. Hair in the NEW look is realistic
+  (owner's yes, Dec 14: "realistic hair", see Realistic hair below); the CLASSIC look keeps the cartoon cut he asked for
+  on Dec 13.
 - Physics unchanged: the joints the game moves (hips, legs, knees, head) and the foot height are the same in both
   looks, so walking, climbing, seats, ragdoll, fights and hitboxes behave the same. Only the shoulders sit narrower
   (`BUILDS.new` armX 0.215 m / 0.195 m female), which the gun-hold IK reads live. `check:players` tests this.
@@ -44,6 +45,24 @@ clothes and shoes modelled in Blender. Pedestrians are a separate instanced crow
 - `check:look` runs every fit and face check on both looks.
 - `check:players` (new): file loads with all parts, normals and colours; under 34k triangles per person; no more draw
   calls than classic; switching NEW/CLASSIC/NEW works; joints and foot height identical in both looks; no NaN.
+
+## Realistic hair (Dec 14)
+- Owner's yes Dec 14 ("yeah start ... realistic hair"). Built in code in `human-model.js` (`realHair`, `strandCap`,
+  `strandBundle`, `coil`, `paintStrands`, `STRANDS`), used by `hairGeo` in the NEW look when no hat is worn. Under a
+  hat it's still the plain close cut (so every hat fits), and CLASSIC still gets the cartoon cut (`lockCap` etc.).
+- Same 14 styles, same cut edges (`HAIRCUT`), so the face checks hold. What changed: hair grows out of the scalp (near
+  the hairline the cap lies on the head, measured from the Blender head in `scalp()`; the bob also clears the ears),
+  soft uneven hairline, sideburns on men, clumps of strands flowing from the crown, layered ends on long hair,
+  grooved bundles for the pony, spikes, mohawk and braid tufts, wound coils for curls, the bun and plaited braids, a
+  coiled afro. Shading baked into vertex colours: strand streaks, darker roots and undersides, a thin broken highlight.
+  `hairV` roughness is 0.6 in NEW (0.4 in CLASSIC) so the sheen isn't plastic.
+- Cost: 2,700 to 6,800 triangles per style (cartoon was 1,500 to 5,700); heaviest person with no hat about 33,400
+  triangles; still one mesh, so no extra draw calls. Building a style the first time takes about 8 to 17 ms (cartoon
+  5 to 14 ms); it is cached after that.
+- `check:players` part 6 measures it (each style under 7,500 triangles, a person with no hat under 38,000, colours,
+  no NaN, not the cartoon cut, all styles built under 600 ms). `check:look` runs face and fit checks on it.
+- Preview without a browser: `FACE=1 STYLE=curly node scripts/shot.mjs man` (or `woman`).
+- Restore point for this change: see the ARCHITECTURE changelog entry "realistic hair".
 
 ## Changing a part
 Edit `players.py`, run `tools/blender/players.sh` (about 2 minutes), then `npm run check:look` and `check:players`.

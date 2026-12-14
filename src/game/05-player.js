@@ -148,6 +148,7 @@ function dressMode(rig) {
   for (const k of LIMB_PARTS) for (const o of Object.values(rig[k])) o.scale.x = neu ? -1 : 1;
   // its parts carry baked shading in vertex colours (every part gets them in the new look)
   for (const m of Object.values(rig.mats)) if (m !== rig.mats.hairV && m.vertexColors !== neu) { m.vertexColors = neu; m.needsUpdate = true; }
+  rig.mats.hairV.roughness = neu ? 0.6 : 0.4;   // the realistic hair bakes its own thin highlight: a softer sheen, not a plastic shine
 }
 export function setCharModel(mode) {
   mode = mode === "classic" ? "classic" : "new";

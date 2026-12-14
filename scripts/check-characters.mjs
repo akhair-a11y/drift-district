@@ -159,7 +159,8 @@ for (const gender of BUILDS) for (const style of STYLES) for (const hat of HATS)
   chk(P_.head, P_.hat, "the head pokes through the hat");
 }
 console.log(`${mode} look: fit: ${pairs} part pairs checked`);
-// cartoon hair: every style without a hat is the detailed stylised cut with painted shading; under a hat the plain cut
+// hair without a hat: the detailed cut with shading colours (classic look: the cartoon cut; new look: the realistic
+// hair, which check:players also measures); under a hat the plain cut
 for (const gender of BUILDS) for (const style of STYLES) {
   const f = gender === "f", toon = HM.hairGeo(style, f, false), plain = HM.hairGeo(style, f, true);
   if (!toon) continue;

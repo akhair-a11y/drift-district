@@ -108,6 +108,29 @@ for (const mode of ["new", "classic", "new"]) {
   }
 }
 P.setCharModel("new");
+
+// ---- 6. realistic hair (the new look without a hat; under a hat and in the classic look it's the plain or cartoon cut) ----
+const HAIR_TRI = 7500;
+let hairMs = 0, heaviest = 0;
+for (const f of [false, true]) for (const style of HM.HAIR_STYLES) {
+  if (style === "bald") continue;
+  const t0 = performance.now(), g = HM.hairGeo(style, f, false); hairMs += performance.now() - t0;
+  const tag = `realistic ${style} hair (${f ? "female" : "male"})`;
+  if (!g) { fail(`${tag} is missing`); continue; }
+  const tri = g.attributes.position.count / 3;
+  if (tri > HAIR_TRI) fail(`${tag}: ${tri} triangles (budget ${HAIR_TRI})`);
+  if (!g.attributes.color || !g.attributes.normal) fail(`${tag} has no shading colours or normals`);
+  else if ([...g.attributes.position.array, ...g.attributes.color.array].some((v) => !Number.isFinite(v))) fail(`${tag} has NaN in it`);
+  HM.setHumanMode("classic"); const toon = HM.hairGeo(style, f, false); HM.setHumanMode("new");
+  if (toon === g) fail(`${tag} is the classic cartoon cut`);
+  // a whole person wearing it, no hat
+  P.applyLook(rig, { ...look(f ? "f" : "m", "tee", "pants", "sneakers"), style, hat: "none" });
+  rig.g.updateMatrixWorld(true);
+  const c = count(); heaviest = Math.max(heaviest, c.tri);
+  if (c.tri > TRI_BUDGET + 4000) fail(`a person with ${tag} and no hat: ${Math.round(c.tri)} triangles (budget ${TRI_BUDGET + 4000})`);
+}
+if (hairMs > 600) fail(`building every realistic hair style took ${hairMs.toFixed(0)} ms (budget 600)`);
+console.log(`realistic hair: every style under ${HAIR_TRI} triangles, heaviest person with no hat ${Math.round(heaviest)} triangles, all styles built in ${hairMs.toFixed(0)} ms`);
 console.log(`model file: ${keys.length} parts, ${(st.bytes / 1024).toFixed(0)} KB, read in ${st.readMs.toFixed(0)} ms`);
 if (bad) { console.log(`${bad} problem(s)`); process.exit(1); }
 console.log("player model checks passed");

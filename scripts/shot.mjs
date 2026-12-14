@@ -208,7 +208,8 @@ async function shootPerson(name) {
   const PM = m["05"];
   const rig = PM.makeHuman({ skin: 0xd9a878, hair: 0x20242c, top: 0x002a5c, bottom: 0x2b3a55, shoe: 0xe8e8ea });
   if (process.env.CHARMODEL && PM.setCharModel) PM.setCharModel(process.env.CHARMODEL);   // CHARMODEL=classic: the old code-built body
-  PM.applyLook(rig, process.env.FACE ? { ...LOOKS[name], facial: "none" } : LOOKS[name]);
+  const L0 = process.env.STYLE ? { ...LOOKS[name], style: process.env.STYLE } : LOOKS[name];   // STYLE=curly: another hair style
+  PM.applyLook(rig, process.env.FACE ? { ...L0, facial: "none" } : L0);
   rig.g.position.set(0, 0, 0); rig.g.rotation.set(0, 0, 0);
   for (const g of [rig.armL, rig.armR, rig.foreL, rig.foreR, rig.legL, rig.legR, rig.shinL, rig.shinR, rig.headG, rig.hips]) g.rotation.set(0, 0, 0);
   rig.armL.rotation.z = -0.12; rig.armR.rotation.z = 0.12; rig.foreL.rotation.x = rig.foreR.rotation.x = -0.12;

@@ -139,6 +139,15 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+### Dec 14, 2026 (realistic hair)
+- Last good `main` before this: `ba57247`.
+- In the NEW character look, hair without a hat is realistic: it grows out of the scalp with a soft hairline (and
+  sideburns on men), clumps of strands swirl from the crown, long hair has layered ends, curls, buns and braids are
+  wound coils, with baked strand shading and a thin highlight. Same 14 styles and cut edges, so the face stays clear;
+  under a hat it's the plain cut as before; CLASSIC keeps the cartoon hair. One mesh as before (no extra draw calls),
+  2,700 to 6,800 triangles per style. `human-model.js` `realHair`. Gate `check:players` part 6 and `check:look`.
+  docs/handoff/blender-players.md.
+
 ### Dec 14, 2026 (smooth start: loading screen until the game is warm)
 - The first seconds were slow because the start-up warm-up (raceway, seat fitting, shaders) ran while you could
   already play, things first seen were built and uploaded mid-play, and those slow frames made the dynamic
