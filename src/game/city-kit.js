@@ -166,7 +166,7 @@ function signAtlas() {
   // billboards: original ads for things in this city
   const ads = [
     ["RACE NIGHT", "every friday at race hq", "#1b1040", "#ffd34d", "#ff4fd8"],
-    ["FEEL BLONDE", "new looks every season", "#2a0f2e", "#f6d2ff", "#ffe066"],
+    ["SWEENEY JEANS", "new looks every season", "#2a0f2e", "#f6d2ff", "#ffe066"],
     ["AYAN AUTOS", "tune it. paint it. own it.", "#06262a", "#2ee6d0", "#ffffff"],
     ["DRIFT FM", "radio for the night shift", "#2b1206", "#ff9a3a", "#ffe2c0"],
   ];

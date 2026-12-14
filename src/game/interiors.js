@@ -1,4 +1,4 @@
-// The three interiors you can drive or walk into: Ayan Autos (garage), Race HQ and FEEL BLONDE (style studio).
+// The three interiors you can drive or walk into: Ayan Autos (garage), Race HQ and SWEENEY JEANS (style studio).
 // The shells (walls, roof, door sign, gameplay rings) stay in 17-garage-style.js and 26-race-core.js; this file
 // fits them out: floors, wall cladding, ceiling lights, screens and furniture. Built with interior-kit.js,
 // so each room is about a dozen merged meshes. Every room keeps its drive-in path, its ring and (for the garage)
@@ -676,7 +676,7 @@ export function buildRaceInterior(scene, addCollider, o) {
 }
 
 /* =========================================================================================
-   FEEL BLONDE: a luxe, futuristic salon-boutique. White marble floor with a gold-ringed changing spot,
+   SWEENEY JEANS (was FEEL BLONDE): a luxe, futuristic salon-boutique. White marble floor with a gold-ringed changing spot,
    fluted panels under blush plaster, halo pendants, a neon brand arch, two styling stations with ring-light
    mirrors and salon chairs, chrome rails of clothes, wig heads and folded stacks on lit shelves, mannequins,
    a reception podium, a lounge pouf and plants.
@@ -785,8 +785,8 @@ export function buildBlondeInterior(scene, addCollider, o) {
     g.fillStyle = bg; g.fillRect(0, 0, W, Hh);
     g.strokeStyle = "#ffb3f0"; g.lineWidth = 7; g.shadowColor = "#ff4fd8"; g.shadowBlur = 22;
     g.beginPath(); g.moveTo(96, Hh - 20); g.lineTo(96, 190); g.arc(W / 2, 190, W / 2 - 96, Math.PI, 0); g.lineTo(W - 96, Hh - 20); g.stroke();
-    g.font = "italic 900 58px 'Segoe UI', Arial, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#fbe8ff";
-    g.fillText("FEEL", W / 2, 186); g.fillText("BLONDE", W / 2, 246);
+    g.font = "italic 900 52px 'Segoe UI', Arial, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#fbe8ff";
+    g.fillText("SWEENEY", W / 2, 186); g.fillText("JEANS", W / 2, 246);
     g.shadowBlur = 0; g.font = "600 18px 'Segoe UI', Arial, sans-serif"; g.fillStyle = "#e7a8ff"; g.fillText("HAIR · STYLE · LOOKS", W / 2, 300);
   }, 1.2);
   room.box(gold, 4.1, 3.2, 0.06, rx, 2.25, iz0 + 0.04, 0, "brand");

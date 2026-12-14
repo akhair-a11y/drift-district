@@ -25,7 +25,7 @@ export function gpsPlaces() {
     { id: "mycar", name: "MY CAR", group: "You", at: () => (ownCar && !ownCar.wreck ? [ownCar.pos.x, ownCar.pos.z] : null) },
     { id: "racehq", name: "RACE HQ", group: "Places", at: () => [RACE.ring.x, RACE.ring.z] },
     { id: "ayan", name: "AYAN AUTOS", group: "Places", at: () => [GARAGE.x, GARAGE.z] },
-    { id: "blonde", name: "FEEL BLONDE", group: "Places", at: () => [STYLE.x, STYLE.z] },
+    { id: "blonde", name: "SWEENEY JEANS", group: "Places", at: () => [STYLE.x, STYLE.z] },
     { id: "guns", name: "3INCH PUNISHER", group: "Places", at: () => (GUNSHOP ? [GUNSHOP.x, GUNSHOP.z0 - 2] : null) },
     { id: "respray", name: "RESPRAY", group: "Places", at: () => [bcen(9), bcen(7)] },
     { id: "arena", name: "DD ARENA", group: "Places", at: () => [bcen(ARENA_BLOCK[0]), bcen(ARENA_BLOCK[1])] },

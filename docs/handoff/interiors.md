@@ -58,3 +58,6 @@ be in `17-garage-style.js`); the rail positions are still worked out in `17-gara
 The cloud browser can't draw the game. For a look at a room, a scratch renderer was used outside the repo:
 dump the room meshes + canvas textures with a real canvas (`@napi-rs/canvas`, installed outside the repo) and
 rasterise them in Python. It's a rough preview only (no bloom, simple lighting); nothing of it is committed.
+
+## Renamed (Dec 14, 2026)
+FEEL BLONDE is now SWEENEY JEANS everywhere players see it (owner's pick). Code ids (`style`, `blonde`, room "blonde") are unchanged on purpose.

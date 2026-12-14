@@ -143,7 +143,7 @@ export function init() {
   ZONE_NAMES = {
     downtown: "DOWNTOWN", spire: "DOWNTOWN", midtown: "MIDTOWN",
     suburb: "SUNSET HEIGHTS", industrial: "THE DOCKS", park: "PARKSIDE",
-    donut: "DONUT PLAZA", slalom: "SLALOM YARD", stunt: "STUNT PARK", respray: "RESPRAY", police: "POLICE HQ", precinct: "SUNSET PRECINCT", garage: "AYAN AUTOS", style: "FEEL BLONDE", racehq: "RACE HQ", heli: "HELIPORT", arena: "DD ARENA",
+    donut: "DONUT PLAZA", slalom: "SLALOM YARD", stunt: "STUNT PARK", respray: "RESPRAY", police: "POLICE HQ", precinct: "SUNSET PRECINCT", garage: "AYAN AUTOS", style: "SWEENEY JEANS", racehq: "RACE HQ", heli: "HELIPORT", arena: "DD ARENA",
   };
   blockIdx = (v) =>
     THREE.MathUtils.clamp(Math.floor((v - roadPos[0]) / CELL), 0, N - 1);

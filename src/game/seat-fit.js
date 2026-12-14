@@ -9,7 +9,7 @@
 import * as THREE from "three";
 
 // The seated person, in the rig's hips frame (hips pivot at the origin, +y up, +z forward).
-// Probes cover every look FEEL BLONDE offers (afro, mohawk, beanie, cap brim, long hair, beard...).
+// Probes cover every look SWEENEY JEANS offers (afro, mohawk, beanie, cap brim, long hair, beard...).
 // Seated pedestrians are drawn at most full size (08-peds), so this covers them too.
 export const FIT = {
   hipY: 0.42,                      // seated hips height above the seat point (rig + peds)

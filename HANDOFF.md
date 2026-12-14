@@ -76,7 +76,7 @@ Details of what each live stage did are in the `ARCHITECTURE.md` changelog.
 ## Follow-up fixes after the stages
 - Helicopters: get in from either door and slide across from the co-pilot's side (live; restore point before it: `6b376ed`).
 - Missile lock: helicopter missiles and the rocket launcher only home after you hold a target in a small window round the crosshair for 0.6 s (ring yellow, then red); otherwise they fly straight. Tuning is `LOCK` in `18-combat-core.js`; `check:lock` tests it (live; restore point before it: `afedb8c`).
-- Interiors upgrade (Ayan Autos, Race HQ, FEEL BLONDE), owner's ask from Dec 13, all three live: see `docs/handoff/interiors.md` for state and notes.
+- Interiors upgrade (Ayan Autos, Race HQ, FEEL BLONDE, now named SWEENEY JEANS), owner's ask from Dec 13, all three live: see `docs/handoff/interiors.md` for state and notes.
 - Crouch (C), prone (SHIFT + C) and body lean on foot (priority edit P2, owner's ask from Dec 13): see `docs/handoff/stance.md`. Touches shared on-foot files with small hooks (listed there); gate `check:stance`.
 - Ammo economy (priority edit P7, owner's ask from Dec 14): more starting ammo, some downed cops drop ammo boxes, and the 3INCH PUNISHER gun shop (Downtown block 8,5, across from Race HQ) selling guns and ammo for the DD Arena cash (players start with $5,000): see `docs/handoff/ammo.md`. Gate `check:ammo`.
 - Cheat at 0 stars: with `iamgod` on, every crime is charged at once and stars only go up (`check:law` covers it; live; restore point before it: `8b0230b`).

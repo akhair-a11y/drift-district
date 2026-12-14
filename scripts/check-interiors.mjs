@@ -1,11 +1,11 @@
-// Interiors (headless, real game code): Ayan Autos, Race HQ and FEEL BLONDE are fitted out by interiors.js.
+// Interiors (headless, real game code): Ayan Autos, Race HQ and SWEENEY JEANS are fitted out by interiors.js.
 //  1. every room is built, its geometry is sound, and it stays inside its mesh/triangle budget
 //  2. every piece stays inside its room (nothing pokes through a wall, the roof or the floor)
 //  3. the gameplay spaces stay clear: the drive-in path and the shop camera's orbit in Ayan Autos, the doorway,
 //     the start pad and the parking spots in Race HQ, the doorway and the 360 preview around the changing spot
-//     in FEEL BLONDE. No furniture and no collider may stand in them.
+//     in SWEENEY JEANS. No furniture and no collider may stand in them.
 //     The 3INCH PUNISHER gun shop (P7, gunshop.js): the doorway and the buying spot at the counter.
-//  4. the rooms still work: stopping on the Ayan Autos ring opens the shop, the FEEL BLONDE ring is reachable.
+//  4. the rooms still work: stopping on the Ayan Autos ring opens the shop, the SWEENEY JEANS ring is reachable.
 // Exit code 1 on any failure.   npm run check:interiors
 import { bootGame } from "./headless.mjs";
 
@@ -128,7 +128,7 @@ if (rooms.guns) {
   const ringCol = L.colliders.filter((c) => hitsDisc(c, { x: G.GARAGE.x, z: G.GARAGE.z, r: 3.6 }));
   if (ringCol.length) fail("a collider sits on the Ayan Autos ring");
   const S = G.STYLE, sc = L.colliders.filter((c) => hitsDisc(c, { x: S.x, z: S.rz, r: 1.8 }));
-  if (sc.length) fail("a collider sits on the FEEL BLONDE changing spot"); else ok("FEEL BLONDE changing spot is open floor");
+  if (sc.length) fail("a collider sits on the SWEENEY JEANS changing spot"); else ok("SWEENEY JEANS changing spot is open floor");
 }
 
 console.log(bad ? `\n${bad} problem(s)` : "\nall interior checks passed");

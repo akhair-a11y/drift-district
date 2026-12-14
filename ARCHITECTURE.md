@@ -138,6 +138,10 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+### Dec 14, 2026 (FEEL BLONDE renamed SWEENEY JEANS)
+- The style studio's name on its sign, door arch, map, GPS, zone banner, city sign atlas and menu title is SWEENEY
+  JEANS (owner's pick). Internal ids stay `style` / `blonde`, so saves and checks are unchanged.
+
 ### Dec 14, 2026 (first-person interior fix)
 - First person at the wheel looks almost level (`FP_PITCH`), so the dash and wheel sit low; shaped cars get a dark
   inside lining (`fpInner` in `interior.js`, back faces of the body, only while you sit in first person) so the roof,
