@@ -446,7 +446,7 @@ export function copShoot(p, d, dt, rt) {
             _lofD.set(tgt.x - x, tgt.y + aimY() - _lofO.y, tgt.z - z);
             const L2 = _lofD.length(); _lofD.divideScalar(L2 || 1);
             const h2 = rayHit(_lofO, _lofD, L2, p, null);
-            if (!(h2.kind === "wall" && h2.t < L2 - 1)) { p.peek = { x, z }; p.peekT = 4; break; }
+            if (!(h2.kind === "wall" && h2.t < L2 - 1) && passGap(p.pos.x, p.pos.z, x, z, tgt) > 18) { p.peek = { x, z }; p.peekT = 4; break; }
           }
         }
       }
@@ -472,6 +472,12 @@ function canWalkTo(p, x, z) {
   _lofD.divideScalar(L);
   const h = rayHit(_lofO, _lofD, L, p, null);
   return !(h.kind === "wall" && h.t < L - 0.2);
+}
+// closest the walk from (ax,az) to (bx,bz) comes to the target: a flank route mustn't cut in close to you
+function passGap(ax, az, bx, bz, t) {
+  const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz;
+  const k = L2 > 1e-6 ? THREE.MathUtils.clamp(((t.x - ax) * dx + (t.z - az) * dz) / L2, 0, 1) : 0;
+  return Math.hypot(ax + dx * k - t.x, az + dz * k - t.z);
 }
 // angles (radians) round you to try when the officer has to go round a wall to get a shot
 const FLANK = [0.45, -0.45, 0.9, -0.9, 1.35, -1.35, 1.8, -1.8, 2.3, -2.3];
