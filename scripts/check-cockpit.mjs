@@ -150,7 +150,10 @@ for (const [name, make] of cars) {
   // 5. back to third person
   fp(false); run(0.2);
   if (!H.visible) fail(`${name}: your head stays hidden after leaving first person`);
-  if (cam.near !== 0.1) fail(`${name}: the near plane stays at ${cam.near} after first person`);
+  // the near plane eases back up (cam-near.js rises gently so the ground never flickers): give it up to 3 s
+  // (third person it may sit above 0.1 m: it rises with the camera's height, see cam-near.js and check:flicker)
+  for (let t = 0; cam.near < 0.0995 && t < 3; t += 0.1) run(0.1);
+  if (cam.near < 0.0995) fail(`${name}: the near plane stays at ${cam.near} after first person`);
   if ((v.winBacks || []).some((b) => !b.visible)) fail(`${name}: window backings stay hidden after first person`);
   console.log(`  ${name}: nearest thing ${worst.toFixed(2)} m from the eye (${wo}); view ahead ${ahead ? "blocked" : "clear"}; wheel ${rR.toFixed(2)} rad at full right; speed needle ${n0.toFixed(2)} -> ${n1.toFixed(2)}, revs ${r0.toFixed(2)} -> ${r1.toFixed(2)}`);
   P.startExit(); k = 0; while (P.session.mode !== "foot" && k++ < 60 * 10) run(1 / 60);
