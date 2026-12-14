@@ -19,6 +19,7 @@ import { _rh, hitPed, playerHurt, rayHit } from "./18-combat-core.js";
 import { netDirect, netEvent } from "./23-online.js";
 import { sfxBoom, sfxCrash, sfxRocket } from "./37-audio.js";
 import { afterBoom, updateChain } from "./chain-boom.js";
+import { updateNetRockets } from "./net-rockets.js";
 
 // state owned by this file
 export let WRECK_COL, camShake, simNow, crashDmg, massRatio, _sx, _sy, _sc;
@@ -256,6 +257,7 @@ export function updateRockets(dt) {
   boomT = Math.max(0, boomT - dt); boomLight.intensity = boomT * 22;
   updateBoomFx(dt);
   updateChain(dt);   // chain reactions waiting to go off (chain-boom.js)
+  updateNetRockets(dt);   // friends' rockets in the air (net-rockets.js)
   for (let i = rockets.length - 1; i >= 0; i--) {
     const r = rockets[i];
     r.life -= dt;

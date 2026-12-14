@@ -12,7 +12,7 @@ import { camera, online } from "./00-scene.js";
 import { car, vehicles } from "./04-vehicles.js";
 import { player, session, spawnP } from "./05-player.js";
 import { rr2, traffic } from "./07-traffic.js";
-import { boomFx, camShake, damageTraffic, explodeAt, explodeVehicle, set_camShake, simNow } from "./10-damage-explosions.js";
+import { boomFx, camShake, damageTraffic, damageVehicle, explodeAt, explodeVehicle, set_camShake, simNow } from "./10-damage-explosions.js";
 import { damagePoliceHeli, helis } from "./13-police-heli-hq.js";
 import { knockPlayer } from "./16-onfoot-falls.js";
 import { playerHurt } from "./18-combat-core.js";
@@ -36,8 +36,10 @@ function barrelList() {
 const pumps = () => HAZARDS;
 function hazardById(id) { return id >= 1000 ? pumps()[id - 1000] : id >= 0 ? barrelList()[id] : null; }
 
+// every regular vehicle: parked cars and bikes, your own car, the one you're in, police cars, and friends' cars online
+// (theirs blow in their game). Only race cars (mid-race) and cars stored in a garage are left out.
 function canBlowCar(o) {
-  return !o.wreck && !o.racing && !o.remote && !o.stored && !o.chain && !(o === car && session.mode !== "foot");
+  return !o.wreck && !o.racing && !o.stored && !o.chain;
 }
 function link(kind, o, by, k) {
   if (o.chain) return;
@@ -65,7 +67,9 @@ function fire(q) {
   recent.push(clock); chainStats.links++;
   if (q.kind === "car") {
     if (o.wreck || o.racing || o.stored) return;
+    if (o.remote) { damageVehicle(o, 400, o.pos.x, o.pos.z, q.by); return; }   // a friend's car or a friend's police car: it blows in their game
     if (q.by) o.blameT = simNow;   // the next blast counts as yours (explodeAt reads blameT)
+    if (o === car && session.mode !== "foot") o.health = 0;
     explodeVehicle(o);
   } else if (q.kind === "traffic") {
     if (o.wreck || o.mode === "off") return;

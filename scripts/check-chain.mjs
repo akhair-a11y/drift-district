@@ -125,6 +125,32 @@ camera.position.set(b2.bx + 200, 30, b2.bz);
 run(CB.CHAIN.barrelBack + 1);
 if (b2.gone) fail(`a blown barrel never came back (${CB.CHAIN.barrelBack} s, you away)`);
 
+/* 4b. every regular vehicle chains: a bike, the car you're driving, a friend's car online */
+{
+  quiet();
+  const bk = park(x0 + 60, z0 + 20); V.buildBike(bk);
+  const drv = V.car, keep = drv.pos.clone(), mode = P.session.mode;
+  drv.pos.set(x0 + 60, 0, z0 + 25); drv.group.position.copy(drv.pos); drv.wreck = false; drv.health = 100; P.session.mode = "drive";
+  m["14"].set_overlayT(0);
+  D.explodeAt(x0 + 60, z0 + 16, 1, null, false);
+  run(3);
+  if (!bk.wreck) fail("a bike next to a blast didn't go off in the chain");
+  if (!drv.wreck) fail("the car you're driving, next to a blast, didn't go off in the chain");
+  P.session.mode = mode; drv.wreck = false; drv.health = 100; drv.pos.copy(keep); drv.group.position.copy(keep);
+  for (let i = 0; i < 60 * 8 && (m["14"].overlayT || 0) > 0; i++) run(dt);
+  m["14"].set_overlayT(0);
+  quiet();
+  const sent4 = [];
+  net.state = "on"; net.id = net.host = "me"; net.ws = { readyState: 1, send: (x) => sent4.push(JSON.parse(x)), close() {} };
+  const fc = park(x0 + 90, z0 + 20); fc.remote = true; fc.peerCar = true; fc.peerId = "fr";
+  D.explodeAt(x0 + 90, z0 + 15, 1, null, false);
+  run(2);
+  if (!sent4.some((o) => o.t === "d" && o.to === "fr" && o.k === "carhit" && o.d >= 300)) fail("a friend's car next to a blast wasn't blown in their game");
+  net.state = "off"; net.ws = null; fc.pos.set(-9000, 0, -9000); fc.group.position.copy(fc.pos);
+  CB.takeBooms();
+  if (!bad) console.log("regular vehicles: a bike, the car you're driving and a friend's car all go off in a chain");
+}
+
 /* 5. online */
 quiet();
 net.state = "on"; net.id = net.host = "me";

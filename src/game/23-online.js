@@ -11,6 +11,7 @@ import { ATK, knockPed, peds } from "./08-peds.js";
 import { camShake, damageVehicle, explodeVehicle, set_camShake } from "./10-damage-explosions.js";
 import { peerBooms, takeBooms } from "./chain-boom.js";
 import { copNetMsg } from "./cop-targets.js";
+import { peerRockets, rocketsOut } from "./net-rockets.js";
 import { law } from "./11-wanted.js";
 import { flash, overlayT } from "./14-law-loop.js";
 import { knockPlayer, chutePackState } from "./16-onfoot-falls.js";
@@ -279,6 +280,7 @@ export function sendState() {
   if (cp.length) m.cp = cp;
   if (netShots.length) { m.sh = netShots.slice(); netShots.length = 0; }
   const bm = takeBooms(); if (bm) m.bm = bm;   // my explosions (chain-boom.js)
+  const rq = rocketsOut(); if (rq) m.rq = rq;   // my rockets in the air (net-rockets.js)
   if (riding) m.rd = [riding.id, riding.seat];
   const wr = wrState(); if (wr) m.wr = wr;   // my wrestling match, for friends watching
   if (race) {
@@ -313,6 +315,7 @@ export function peerState(m) {
     addTracer(_shA, _shB, true); muzzleFlash(_shA, false);
   }
   if (m.bm) peerBooms(m.bm);   // their explosions
+  peerRockets(m.f, m.rq || []);   // a friend's rockets in the air (net-rockets.js)
   if (m.lk) {
     const key = m.lk.join("|");
     if (key !== p.lkKey) {
