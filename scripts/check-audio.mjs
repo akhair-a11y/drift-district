@@ -30,6 +30,7 @@ const AU = await import("../src/game/37-audio.js");
 const MU = await import("../src/game/audio-music.js");
 const SY = await import("../src/game/audio-synth.js");
 const V = m["04"], P = m["05"], S = m["35"], W = m["11"], L = m["14"], C = m["18"], H = m["13"], TW = m["03"], K = m["06"];
+const PD = await import("../src/game/08-peds.js");
 let t = 0, fails = 0;
 const fail = (msg) => { fails++; console.log("FAIL " + msg); };
 const ctx = () => AU.A && AU.A.ctx;
@@ -153,9 +154,15 @@ guard("switch vehicles", () => {
 });
 guard("respawn", () => {
   P.session.mode = "drive"; K.keys.f = true; run(1, calm); K.keys.f = false;
+  // an ambulance or fire truck out on a call of its own (someone traffic knocked down before the respawn) is the
+  // world's sound, not one respawning should stop: only those are left out; your car and police still count
+  // (owner's OK, Dec 14)
+  const downBefore = new Set(PD.peds.filter((p) => p.ko));
+  const onCall = new Set(V.vehicles.filter((v) => (v.kind === "ems" || v.kind === "fire") && v.ai && v.ai.active).map((v) => v.kind));
   L.respawnPlayer(); run(1.2, calm);
+  for (const v of V.vehicles) if (v.kind === "ems" && v.ai && v.ai.active && downBefore.has(v.ai.subject)) onCall.add("ems");
   const d = D();
-  if (d.engine > 0.01 || d.skid > 0.01 || d.sirens.some((x) => x > 0.01)) fail(`sound left over after respawning (${JSON.stringify({ e: d.engine, s: d.skid, si: d.sirens })})`);
+  if (d.engine > 0.01 || d.skid > 0.01 || d.sirens.some((x, i) => x > 0.01 && !onCall.has(d.sirenKinds[i]))) fail(`sound left over after respawning (${JSON.stringify({ e: d.engine, s: d.skid, si: d.sirens })})`);
 });
 /* 4. sirens: police come for you, then go away */
 guard("sirens", () => {
