@@ -6,6 +6,7 @@ import { scene } from "./00-scene.js";
 import { BLOCK, addCollider, bcen } from "./01-city-layout.js";
 import { NEWMAP } from "./map-mode.js";
 import { WORLD } from "./world-net.js";
+import { ROOF_HELIS } from "./world-places.js";
 import { poolTex } from "./03-time-weather.js";
 import { TTYPES } from "./07-traffic.js";
 import { buildHeliModel, dressHeliDoor } from "./heli-model.js";
@@ -761,6 +762,7 @@ export function init() {
       addCollider(cx + 10, cx + 14, cz + 10, cz + 14, y + 10.4);
       HELIPADS.push({ x: cx - 3, z: cz - 3, y, h: (k * Math.PI) / 2, col: HCOLS[k++ % HCOLS.length] });
     }
+    if (NEWMAP) for (const r of ROOF_HELIS) HELIPADS.push({ ...r, roof: true });   // roof pads (Hotel Coraline): drawn by the roof itself
     if (MP) {   // the main pair's apron
       const a = new THREE.Mesh(new THREE.PlaneGeometry(MP.w, MP.d).rotateX(-Math.PI / 2), apron);
       a.position.set(MP.x, MP.y + 0.02, MP.z); a.receiveShadow = true; scene.add(a);
@@ -775,8 +777,7 @@ export function init() {
     const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
     const padMat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -8 });
     for (const pad of HELIPADS) {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(9, 9).rotateX(-Math.PI / 2), padMat);
-      m.position.set(pad.x, (pad.y || 0) + 0.03, pad.z); m.receiveShadow = true; scene.add(m);
+      if (!pad.roof) { const m = new THREE.Mesh(new THREE.PlaneGeometry(9, 9).rotateX(-Math.PI / 2), padMat); m.position.set(pad.x, (pad.y || 0) + 0.03, pad.z); m.receiveShadow = true; scene.add(m); }
       pad.v = buildHeli(pad.col);
       pad.v.pos.set(pad.x, pad.y || 0, pad.z); pad.v.heading = pad.h;
       pad.v.group.position.copy(pad.v.pos); pad.v.group.rotation.y = pad.h;

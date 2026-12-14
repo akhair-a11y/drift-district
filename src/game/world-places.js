@@ -227,6 +227,7 @@ function hotel2(lw, ld) {
   RT.jumpLedge("w", gc, tx0 - 0.2, y + Y, 2.0);   // starts where the roof floor ends (no shared top face)
   RT.roofCol(-6, tz1 - 1.3, 6, tz1 - 1.1, y + Y, y + Y + 3);
   RT.helipad(0, (tz0 + tz1) / 2 - 2.2, y, 6);
+  { const [hx, hz] = toWorld(0, (tz0 + tz1) / 2 - 2.2); ROOF_HELIS.push({ x: hx, z: hz, y: y + Y, h: 0, col: 0xb81d24, name: "HOTEL CORALINE" }); }   // a helicopter waits on it
   const door = RT.liftBooth(tx0 + 0.45, tz0 + 0.45, tx0 + 2.65, tz0 + 2.65, y, "e");
   RT.liftPost(5.8, pz - 1.15);
   RT.linkLift({ x: 0, z: pz - 0.8, h: 0 }, door, y + Y, "coraline");
@@ -628,9 +629,12 @@ function farm(lw, ld) {
 
 const PLACES = { stadium, amphi, hotel2, pier, beachcourts, beachlot1: beachlot, beachlot2: beachlot, marina, lighthouse, skatepark, observatory, warehouse, containers, tanks, terminal, dirtbike, ramp, diner, lookout2, farm };
 // sites built here (world-build.js leaves them out of the plain pads)
+// helicopters parked on roofs (04-vehicles.js adds them to HELIPADS): world x, z, roof height, heading
+export const ROOF_HELIS = [];
 export const BUILT_PLACES = new Set(Object.keys(PLACES));
 
 export function buildPlaces(sites) {
+  ROOF_HELIS.length = 0;
   for (const S of sites) {
     const fn = PLACES[S.id];
     if (!fn) continue;

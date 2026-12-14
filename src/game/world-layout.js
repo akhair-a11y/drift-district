@@ -320,15 +320,26 @@ export function layoutWorld(plan = PLAN) {
     }
   }
   // second rows: fill what's left inside the busy districts, each lot turned to the nearest road
-  const near = (x, z) => {
-    let best = Infinity, bt = null;
+  // road segments binned by their start (80 m cells): only those starting within 80 m count, and on equal distance
+  // the first in road order wins, as when every road was walked in turn
+  const NB = 80, segBins = new Map();
+  { let idx = 0;
     for (const e of edges) {
       if (e.noCars) continue;
-      for (let k = 1; k < e.pts.length; k++) {
-        const [ax, az] = e.pts[k - 1], [bx, bz] = e.pts[k];
+      for (let k = 1; k < e.pts.length; k++, idx++) {
+        const [ax, az] = e.pts[k - 1], [bx, bz] = e.pts[k], key = Math.floor(ax / NB) * 4099 + Math.floor(az / NB);
+        let a = segBins.get(key); if (!a) segBins.set(key, (a = [])); a.push([ax, az, bx, bz, idx]);
+      }
+    } }
+  const near = (x, z) => {
+    let best = Infinity, bi = Infinity, bt = null;
+    const cx = Math.floor(x / NB), cz = Math.floor(z / NB);
+    for (let i = cx - 1; i <= cx + 1; i++) for (let j = cz - 1; j <= cz + 1; j++) {
+      const a = segBins.get(i * 4099 + j); if (!a) continue;
+      for (const [ax, az, bx, bz, idx] of a) {
         if (Math.abs(ax - x) > 80 || Math.abs(az - z) > 80) continue;
         const d = segDist(x, z, ax, az, bx, bz);
-        if (d < best) { best = d; bt = [bx - ax, bz - az]; }
+        if (d < best || (d === best && idx < bi)) { best = d; bi = idx; bt = [bx - ax, bz - az]; }
       }
     }
     return bt && { d: best, ang: Math.atan2(bt[1], bt[0]) };
