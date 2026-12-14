@@ -1,11 +1,13 @@
 // The realistic people made in Blender (tools/blender/players.sh -> src/game/models/players.glb.js), in the real game code:
-//  1. the model file loads: every body part the game asks for is in it, each has normals and colours, and it reads quickly
+//  1. the model file loads: every body part the game asks for is in it, each has normals and colours, and it reads quickly;
+//     the game's compact copy (src/game/models/players.glb.js) matches assets/models/players.glb exactly
 //  2. a person stays light: triangles per person under budget, and no more draw calls than the classic look
 //  3. Settings > Graphics > Character model swaps everyone on foot (NEW <-> CLASSIC) and back, with the head scaled to fit
 //  4. the physics doesn't change: the joints the game moves (hips, legs, knees, head, sole height) sit in the same place
 //     in both looks, so walking, climbing, seats, fights and the hitbox behave the same; only the arms sit narrower
 //  5. the face targets (eyes, nose, mouth) from the model are inside the head, and no NaN anywhere
 // Exit code 1 on any failure.   npm run check:players
+import { readFileSync } from "node:fs";
 import { bootGame } from "./headless.mjs";
 
 const m = await bootGame();
@@ -31,8 +33,29 @@ for (const k of keys) {
   for (let i = 0; i < a.length; i++) if (!Number.isFinite(a[i])) nanV++;
 }
 if (nanV) fail(`${nanV} NaN coordinates in the model file`);
+// the compact copy matches the .glb: same parts, positions, triangles and shading; normals within 3 degrees
+{
+  const G = PM.readPlayersGLB(new Uint8Array(readFileSync(new URL("../assets/models/players.glb", import.meta.url))));
+  if (G.size !== keys.length) fail(`the game's copy has ${keys.length} parts, assets/models/players.glb has ${G.size}: re-run tools/blender/players.sh`);
+  let pos = 0, nor = 0, col = 0, idx = 0;
+  for (const [k, g] of G) {
+    const c = PM.blenderPart(k);
+    if (!c || !c.isBufferGeometry) { fail(`part ${k} is missing from the game's copy`); continue; }
+    const a = g.attributes, b = c.attributes;
+    if (a.position.count !== b.position.count || g.index.count !== c.index.count) { fail(`part ${k}: the game's copy has a different mesh: re-run tools/blender/players.sh`); continue; }
+    for (let i = 0; i < a.position.array.length; i++) if (Math.abs(a.position.array[i] - b.position.array[i]) > 1e-6) pos++;
+    for (let i = 0; i < a.normal.count; i++) {
+      const ax = a.normal.getX(i), ay = a.normal.getY(i), az = a.normal.getZ(i), L = Math.hypot(ax, ay, az) || 1;
+      if ((ax * b.normal.getX(i) + ay * b.normal.getY(i) + az * b.normal.getZ(i)) / L < Math.cos((3 * Math.PI) / 180)) nor++;
+    }
+    if (!!a.color !== !!b.color) col++;
+    else if (a.color) for (let i = 0; i < a.color.array.length; i++) if (Math.abs(a.color.array[i] - b.color.array[i]) > 1e-6) col++;
+    for (let i = 0; i < g.index.count; i++) if (g.index.array[i] !== c.index.array[i]) idx++;
+  }
+  if (pos + nor + col + idx) fail(`the game's copy differs from assets/models/players.glb (${pos} positions, ${nor} normals, ${col} colours, ${idx} indices): re-run tools/blender/players.sh`);
+}
 const st = PM.playerModelStats;
-if (st.bytes > 900000) fail(`the model file grew to ${st.bytes} bytes (budget 900 KB)`);
+if (st.bytes > 700000) fail(`the game's copy of the model grew to ${st.bytes} bytes (budget 700 KB)`);
 if (st.readMs > 400) fail(`reading the model file took ${st.readMs.toFixed(0)} ms (budget 400)`);
 const meta = PM.playerModelMeta();
 if (!meta || !meta.face || !meta.headS) fail("the model file has no face targets or head scale");

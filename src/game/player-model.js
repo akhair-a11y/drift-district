@@ -2,7 +2,7 @@
 //
 // tools/blender/players.py builds every body part, garment, shoe and face part in Blender (on the same joints as the
 // code-built "classic" shapes in human-model.js) and bakes soft shading into vertex colours; tools/blender/players.sh
-// packs the export into src/game/models/players.glb.js (base64), so the parts are there the moment the game starts
+// packs the export into src/game/models/players.glb.js (base64 of a compact form, tools/blender/compact-players.mjs), so the parts are there the moment the game starts
 // (no loading step, and the headless checks see them too). This file reads it once, the first time a part is asked
 // for. Each part is a node named by the human-model.js cache key it replaces ("headtrue", "hand", "legPants" ...);
 // a key with several parts (the face) has nodes "key.sub".
@@ -62,13 +62,50 @@ export function readPlayersGLB(bytes) {
   return parts;
 }
 
+// the compact copy the game ships (tools/blender/compact-players.mjs has the layout)
+export function readPlayersCompact(bytes) {
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]) !== "DDP1") throw new Error("player model: not the compact form");
+  const hl = dv.getUint32(4, true), head = JSON.parse(new TextDecoder().decode(bytes.subarray(8, 8 + hl)));
+  let o = 8 + hl + (hl % 2);
+  const parts = new Map();
+  parts.meta = head.meta || {};
+  for (const p of head.parts) {
+    const nv = p.nv, pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3);
+    for (let k = 0; k < 3; k++) { let v = 0; for (let i = 0; i < nv; i++, o += 2) { v = ((v + dv.getUint16(o, true)) << 16) >> 16; pos[i * 3 + k] = v / head.Q; } }
+    for (let i = 0; i < nv; i++) {
+      let x = dv.getInt8(o + i) / 127, y = dv.getInt8(o + nv + i) / 127, z = 1 - Math.abs(x) - Math.abs(y);
+      if (z < 0) { const ox = x; x = (1 - Math.abs(y)) * Math.sign(ox || 1); y = (1 - Math.abs(ox)) * Math.sign(y || 1); }
+      const L = Math.hypot(x, y, z) || 1;
+      nor[i * 3] = x / L; nor[i * 3 + 1] = y / L; nor[i * 3 + 2] = z / L;
+    }
+    o += nv * 2;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    g.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
+    if (p.col) {
+      const c = new Float32Array(nv * 3);
+      for (let i = 0; i < nv; i++) c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = bytes[o + i] / 255;
+      o += nv + (nv % 2);
+      g.setAttribute("color", new THREE.BufferAttribute(c, 3));
+    }
+    const I = nv > 65535 ? new Uint32Array(p.ni) : new Uint16Array(p.ni);
+    let hi = 0;
+    for (let i = 0; i < p.ni; i++, o += 2) { const x = (hi - dv.getUint16(o, true)) & 0xffff; I[i] = x; if (x + 1 > hi) hi = x + 1; }
+    g.setIndex(new THREE.BufferAttribute(I, 1));
+    g.computeBoundingBox(); g.computeBoundingSphere();
+    parts.set(p.name, g);
+  }
+  return parts;
+}
+
 let PARTS = null;
 export const playerModelStats = { readMs: 0, parts: 0, bytes: 0 };
 function parts() {
   if (PARTS) return PARTS;
   const t = typeof performance !== "undefined" ? performance.now() : 0;
   const bytes = b64bytes(PLAYERS_GLB);
-  PARTS = readPlayersGLB(bytes);
+  PARTS = bytes[0] === 0x44 ? readPlayersCompact(bytes) : readPlayersGLB(bytes);   // "D": the compact form
   playerModelStats.readMs = (typeof performance !== "undefined" ? performance.now() : 0) - t;
   playerModelStats.parts = PARTS.size; playerModelStats.bytes = bytes.length;
   return PARTS;

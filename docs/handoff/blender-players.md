@@ -13,8 +13,8 @@ clothes and shoes modelled in Blender. Pedestrians are a separate instanced crow
   looks, so walking, climbing, seats, ragdoll, fights and hitboxes behave the same. Only the shoulders sit narrower
   (`BUILDS.new` armX 0.215 m / 0.195 m female), which the gun-hold IK reads live. `check:players` tests this.
 - Cost (measured headless): about 28,000 to 30,000 triangles per person (classic about 9,000), the same draw calls
-  (35 to 39 per person); the model file is 659 KB (about 400 KB more in the download after compression), read in
-  about 15 ms at startup. The headless checks can't measure GPU frame time; with 4 friends and a few wrestlers on
+  (35 to 39 per person); the game's copy of the model is 468 KB of base64 (about 320 KB more in the download after
+  brotli compression), read in about 15 ms at startup. The headless checks can't measure GPU frame time; with 4 friends and a few wrestlers on
   screen that is roughly 250,000 extra triangles at most.
 
 ## Files
@@ -25,7 +25,9 @@ clothes and shoes modelled in Blender. Pedestrians are a separate instanced crow
   y up, z forward; `g2b`/`b2g` convert. `blender -b -P tools/blender/players.py -- OUT_DIR [preview]` (preview renders
   three people and three faces with Cycles).
 - `tools/blender/pack-players.mjs`: quantizes (int16 positions, int8 normals, uint8 colours) into
-  `assets/models/players.glb` and `src/game/models/players.glb.js` (base64).
+  `assets/models/players.glb`, and writes `src/game/models/players.glb.js` as base64 of a compact form
+  (`tools/blender/compact-players.mjs`: delta-coded positions and indices, 2-byte normals, grey shading; about 25%
+  smaller over the wire than base64 of the .glb). `check:players` proves the two match.
 - `tools/blender/players.sh`: runs both. Commit both outputs together. Blender install: see `blender.md`.
 - `src/game/player-model.js`: reader; `blenderPart(key)`, `playerModelMeta()`, `playerModelStats`.
 - `src/game/human-model.js`: `keep(key, make)` is keyed by mode; in NEW it takes the Blender part with the same key
