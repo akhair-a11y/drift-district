@@ -468,6 +468,8 @@ function friendMatch(theirStyle) {
     face(1.2); b.hp = 4; b.st = "down"; b.down = 30;
     press2("KeyX"); stepF(2);
     if (mt.phase !== "pin") fail(`X on the downed friend didn't pin (${mt.phase})`);
+    // snapshots go out ~15 a second, so the first one with the bar can be up to 4 frames away (2 frames was a coin toss)
+    for (let i = 0; i < 8 && mt.phase === "pin" && !snaps.some((q) => q.kk); i++) stepF(1);
     if (!snaps.some((q) => q.kk)) fail("the friend didn't get the kick-out bar");
     for (let i = 0; i < 300 && mt.phase !== "end"; i++) stepF(1);
     if (mt.phase !== "end" || mt.winner !== "a") fail(`pinning the friend didn't win (${mt.phase} ${mt.winner})`);

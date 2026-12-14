@@ -381,7 +381,9 @@ function aiIntent(f) {
     let plan = "approach";
     if (oDown) plan = d < 1.6 && hurt && Math.random() < 0.7 ? "pin" : f.mom >= 100 && S.fin === "splash" ? "finish" : Math.random() < 0.5 ? "ground" : Math.random() < 0.3 ? "taunt" : "wait";
     else if (tired && Math.random() < 0.5) plan = "retreat";
-    else if (f.mom >= 100) plan = "finish";
+    // (a diving finisher needs them down first, so with a full meter a high-flyer keeps fighting until they are;
+    //  planning "finish" here stood both phantoms still forever)
+    else if (f.mom >= 100 && MOVES[S.fin].kind !== "dive") plan = "finish";
     else if (d > 3.4 && Math.random() < (S.key === "phantom" || S.key === "titan" ? 0.45 : 0.25)) plan = "run";
     else if (d < 1.5) {
       const r = Math.random();
