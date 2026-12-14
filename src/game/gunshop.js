@@ -15,6 +15,7 @@ import * as THREE from "three";
 import { ui } from "./ctx.js";
 import { scene } from "./00-scene.js";
 import { addCollider, addRoofOf, bcen } from "./01-city-layout.js";
+import { site } from "./world-sites.js";
 import { car } from "./04-vehicles.js";
 import { player, session } from "./05-player.js";
 import { keys } from "./06-skids-input.js";
@@ -99,7 +100,7 @@ export function clearDrops() { for (const d of drops) { d.on = false; d.g.visibl
 // block 8,5's north-west lot (13.5 m square, 3 m in from the kerbs); the door faces the street to the north (-z)
 export let GUNSHOP, gunOpen = false;
 const BLOCK = [8, 5];
-export function shopSpot() { return { x: bcen(BLOCK[0]) - 7.25, z: bcen(BLOCK[1]) - 7.25 }; }
+export function shopSpot() { const s = site("gunshop"); return { x: s.x - 7.25, z: s.z - 7.25 }; }
 
 export function nearGunRing() {
   return !!GUNSHOP && session.mode === "foot" && !player.air && Math.hypot(player.pos.x - GUNSHOP.rx, player.pos.z - GUNSHOP.rz) < 1.5;

@@ -4,7 +4,8 @@ import * as THREE from "three";
 import { buildRemap, hexCss } from "../config.js";
 import { ui } from "./ctx.js";
 import { net } from "./00-scene.js";
-import { BLOCK, HALF, N, ROAD, STYLE_NAME, bcen, buildings, bx0, zoneOf } from "./01-city-layout.js";
+import { bcen, BLOCK, buildings, bx0, HALF, N, ROAD, STYLE_NAME, zoneOf } from "./01-city-layout.js";
+import { landmarkAt, site } from "./world-sites.js";
 import { HELIPADS, car, ownCar, vehicles } from "./04-vehicles.js";
 import { player, session } from "./05-player.js";
 import { keys } from "./06-skids-input.js";
@@ -90,7 +91,7 @@ export function drawBigMap() {
   dot(RACE.ring.x, RACE.ring.z, 7, "#ffffff", "#15151c"); label("RACE HQ", RACE.ring.x, RACE.ring.z, "#ffd34d");
   drawActBig(dot, label, (x, z, r, col) => { g.strokeStyle = col; g.fillStyle = col + "33"; g.lineWidth = 2; g.beginPath(); g.arc(X(x), Y(z), r * S, 0, Math.PI * 2); g.fill(); g.stroke(); });   // minigame starts (stage 22, activity-places.js)
   label("AYAN AUTOS", GARAGE.x, GARAGE.z, "#2ee6d0", 14);
-  label("RESPRAY", bcen(9), bcen(7), "#ff4fd8", 14);
+  label("RESPRAY", site("respray").x, site("respray").z, "#ff4fd8", 14);
   label("POLICE HQ", PD.x, PD.z, "#8fb4ff", 14);
   label("PRECINCT", PRECINCT.x, PRECINCT.z, "#8fb4ff", 14);
   label(STYLE_NAME, STYLE.x, STYLE.z, "#e7a8ff", 14);
@@ -98,7 +99,7 @@ export function drawBigMap() {
   label("HELIPADS", HELIPADS[0].x, (HELIPADS[0].z + HELIPADS[1].z) / 2, "#ffd38a", 18);
   for (const pad of HELIPADS.slice(2)) { dot(pad.x, pad.z, 6, "#ffd38a", "#191430"); label("HELIPORT", pad.x, pad.z, "#ffd38a", 14); }
   for (const S of NET.sections) { const r = sectionRect(S); label(S.name, (r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2, "#d8e6c8", 4); }   // stage 27 sections
-  for (const k in LANDMARKS) { const lm = LANDMARKS[k]; if (!lm.label) continue; const [i, j] = k.split(",").map(Number); label(lm.label, bcen(i), bcen(j), "#d8e6c8", 4); }   // city landmarks (city-districts.js)
+  for (const k in LANDMARKS) { const lm = LANDMARKS[k]; if (!lm.label) continue; const L = landmarkAt(k); label(lm.label, L.x, L.z, "#d8e6c8", 4); }   // city landmarks (city-districts.js)
   for (const pk of pickups) if (pk.g.visible) dot(pk.pos.x, pk.pos.z, 3, hexCss(pk.col));
   for (const v of vehicles) {
     if (v === car && session.mode === "drive") continue;
@@ -150,7 +151,7 @@ export function init() {
       }
     }
     g.fillStyle = "#ff4fd8";
-    g.fillRect((HALF - bcen(9) - 5) * MS, (HALF - bcen(7) - 5) * MS, 10 * MS, 10 * MS);
+    g.fillRect((HALF - site("respray").x - 5) * MS, (HALF - site("respray").z - 5) * MS, 10 * MS, 10 * MS);
     g.fillStyle = "#2ee6d0";
     g.fillRect((HALF - (-18) - 5) * MS, (HALF - (-115) - 5) * MS, 10 * MS, 10 * MS);
     g.font = "bold 13px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";

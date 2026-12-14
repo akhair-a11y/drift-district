@@ -2,7 +2,8 @@
 import * as THREE from "three";
 import { ui } from "./ctx.js";
 import { scene } from "./00-scene.js";
-import { STYLE_NAME, addCollider, addRoofOf, addTree, bcen } from "./01-city-layout.js";
+import { addCollider, addRoofOf, addTree, bcen, STYLE_NAME } from "./01-city-layout.js";
+import { site } from "./world-sites.js";
 import { applyMods, car, ownCar, setNeon, vehicles } from "./04-vehicles.js";
 import { player, session } from "./05-player.js";
 import { keys } from "./06-skids-input.js";
@@ -118,7 +119,7 @@ export function init() {
   }
   garage = { cd: 0, inRing: false };
   /* ---- STYLE STUDIO: walk in, stand on the ring, change your look (no PvP inside) ---- */
-  STYLE = { x: bcen(6), z: bcen(3) + 2 };
+  STYLE = { x: site("style").x, z: site("style").z + 2 };
   {
     const X = STYLE.x, Z = STYLE.z, W = 18, D = 13, H = 5, door = 4.4;
     STYLE.x0 = X - W / 2; STYLE.x1 = X + W / 2; STYLE.z0 = Z - D / 2; STYLE.z1 = Z + D / 2;

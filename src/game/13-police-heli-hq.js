@@ -1,7 +1,8 @@
 // police helicopters (chase from 3 stars, can be shot down), respray garage, police stations (HQ + precinct)
 import * as THREE from "three";
 import { scene } from "./00-scene.js";
-import { BLOCK, addCollider, addRoofOf, bcen, nearColliders } from "./01-city-layout.js";
+import { addCollider, addRoofOf, bcen, BLOCK, nearColliders } from "./01-city-layout.js";
+import { site } from "./world-sites.js";
 import { lightsOn } from "./03-time-weather.js";
 import { darkTrim, glassMat } from "./04-vehicles.js";
 import { cV, spawnP } from "./05-player.js";
@@ -310,7 +311,7 @@ export function init() {
   heliStartT = -1; heliNextT = -99;
   _down = new THREE.Vector3(0, -1, 0), _hq = new THREE.Quaternion();
   /* ---------------- respray garage: lose the heat, fix the car ---------------- */
-  RESPRAY = { x: bcen(9), z: bcen(7) };
+  RESPRAY = { x: site("respray").x, z: site("respray").z };
   {
     const post = new THREE.BoxGeometry(0.4, 5, 0.4);
     const pm = new THREE.MeshStandardMaterial({ color: 0x3a3d48, roughness: 0.6 });
@@ -349,8 +350,8 @@ export function init() {
   }
   /* ---------------- police stations: every unit rolls out of the one nearest you ---------------- */
   // HQ in the middle of town, and a smaller precinct out west so the far side of the city isn't a long drive
-  PD = buildStation({ x: bcen(8), z: bcen(8), roofY: 10.5 }, 30);
-  PRECINCT = buildStation({ x: bcen(PRECINCT_BLOCK[0]), z: bcen(PRECINCT_BLOCK[1]), roofY: 9, sign: "PRECINCT" }, 22);
+  PD = buildStation({ x: site("pd").x, z: site("pd").z, roofY: 10.5 }, 30);
+  PRECINCT = buildStation({ x: site("precinct").x, z: site("precinct").z, roofY: 9, sign: "PRECINCT" }, 22);
   STATIONS = [PD, PRECINCT];
   SPRAY_COLS = [0xb81d24, 0x1f4f9a, 0xe6e6e3, 0x16171b, 0xf2c12e, 0x2c8a5a, 0x6a2a8a, 0xd8641e, 0x8fa6b8];
 }

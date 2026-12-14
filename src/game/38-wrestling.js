@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import { ui } from "./ctx.js";
 import { net, online, scene } from "./00-scene.js";
-import { bcen } from "./01-city-layout.js";
+import { site } from "./world-sites.js";
 import { landHeightAt } from "./02-city-build.js";
 import { applyLook, makeHuman, player, session } from "./05-player.js";
 import { keys } from "./06-skids-input.js";
@@ -1248,6 +1248,6 @@ export function stepArena(dt, now = 0) {
 
 export function init() {
   hold = null; glow = 0; match = null; hud = null; wallet = loadMoney();
-  arena = buildArena(scene, bcen(ARENA_BLOCK[0]), bcen(ARENA_BLOCK[1]));
+  arena = buildArena(scene, site("arena").x, site("arena").z);
   wrestlers = makeWrestlers();
 }

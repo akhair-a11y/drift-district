@@ -11,7 +11,8 @@
 // Every piece is local to the place "obstacle" (activity-places.js), so the map makeover can move the course.
 import * as THREE from "three";
 import { scene } from "./00-scene.js";
-import { addCollider, bcen, lastCollider } from "./01-city-layout.js";
+import { addCollider, lastCollider } from "./01-city-layout.js";
+import { siteXZ } from "./world-sites.js";
 import { player, session } from "./05-player.js";
 import { flash } from "./14-law-loop.js";
 import { pl } from "./18-combat-core.js";
@@ -235,7 +236,7 @@ export function registerObstacle() {
   if (done) return;
   done = true;
   // the start: on the ground in the middle of the Stunt Park; the course floats above it (pieces are local)
-  definePlace({ id: OB.id, name: "OBSTACLE COURSE", at: () => [bcen(3), bcen(3)], h: 0, r: 6, col: "#5ad17a",
+  definePlace({ id: OB.id, name: "OBSTACLE COURSE", at: () => siteXZ("stunt"), h: 0, r: 6, col: "#5ad17a",
     pieces: { plats: PLATS, ramps: RAMPS, movers: MOVERS, bars: BARS, checkpoints: CPS, slots: SLOTS } });
   onActivityTick(tick);
   OBSTACLE = registerActivity({

@@ -6,7 +6,8 @@
 // Weapons and police are off, so it's a chase, not a shoot-out.
 // Solo: you're the fugitive and the police hunt you: your wanted level climbs from 2 to 4 stars and never clears.
 // Hold out for 3 minutes; busted or wasted is a loss.
-import { ZONE_NAMES, bcen, zoneAt } from "./01-city-layout.js";
+import { ZONE_NAMES, zoneAt } from "./01-city-layout.js";
+import { site } from "./world-sites.js";
 import { net } from "./00-scene.js";
 import { car } from "./04-vehicles.js";
 import { player, session } from "./05-player.js";
@@ -21,7 +22,7 @@ export const MH = { head: 20, ping: 30, pingR: 70, pingOff: 45, catchR: 4, catch
 export let MANHUNT = null;
 export function registerManhunt() {
 // the start: Central Plaza, the middle of the city (stage 27 can move it here)
-definePlace({ id: "manhunt", name: "CENTRAL PLAZA", at: () => [bcen(7), bcen(6) + 9], h: 0, r: 7, col: "#ff6a4a" });
+definePlace({ id: "manhunt", name: "CENTRAL PLAZA", at: () => [site("plaza").x, site("plaza").z + 9], h: 0, r: 7, col: "#ff6a4a" });
 
 // the same pseudo-random offset on every hunter's screen (seeded by the round and the ping number)
 function pingOffset(seed, k) {
