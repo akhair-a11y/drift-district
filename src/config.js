@@ -30,7 +30,7 @@ export const DEFAULT_CFG = {
   // audio (Settings > Audio): volumes 0..1, music mode always | vehicle | off, radio station index
   volMaster: 0.8, volMusic: 0.6, volSfx: 0.9, volVeh: 0.3, volEnv: 0.75, volUi: 0.7,
   musicMode: "always", station: 0, radioOff: false, radioHud: true, chaseMusic: true, bgMute: true,
-  ver: 4,
+  ver: 5,
 };
 // bring settings saved by an older version up to date (called on load, before they're merged over DEFAULT_CFG)
 export function migrateCfg(sv) {
@@ -41,6 +41,10 @@ export function migrateCfg(sv) {
   if (sv.ver < 4) {   // vehicle sound now starts at 30%: a save still on the old default (85%) moves to it, a changed one is kept
     if (sv.volVeh == null || Math.abs(sv.volVeh - 0.85) < 0.001) sv.volVeh = 0.3;
     sv.ver = 4;
+  }
+  if (sv.ver < 5) {   // F now gets you in and out of vehicles, E is "use" and the kick key moved to X: saved keys still on the old defaults move with them
+    if (sv.binds) { if (sv.binds.enter === "KeyE") delete sv.binds.enter; if (sv.binds.attack === "KeyF") delete sv.binds.attack; }
+    sv.ver = 5;
   }
   return sv;
 }
@@ -61,7 +65,7 @@ export const LOOK_SWATCH = {
 export const BIND_DEFS = [
   ["fwd", "Forward · throttle", "KeyW"], ["back", "Back · brake / reverse", "KeyS"], ["left", "Left", "KeyA"], ["right", "Right", "KeyD"],
   ["jump", "Dodge · handbrake · climb · parachute", "Space"], ["shift", "Sprint · nitro · descend", "ShiftLeft"],
-  ["enter", "Enter / exit vehicle · jump out", "KeyE"], ["attack", "Fire · kick (fists) · bat swing", "KeyF"], ["cycle", "Next weapon", "KeyQ"],
+  ["enter", "Get in / out of a vehicle · jump out (hold: ride with a friend)", "KeyF"], ["use", "Use: shops, the look shop, lifts, wrestlers", "KeyE"], ["attack", "Fire · kick (fists) · bat swing", "KeyX"], ["cycle", "Next weapon", "KeyQ"],
   ["wheel", "Weapon wheel (hold)", "Tab"], ["camera", "Camera view", "KeyV"], ["lookback", "Crouch / prone on foot · look behind (hold) in a vehicle", "KeyC"],
   ["freecam", "Free camera", "F2"], ["map", "Full map", "KeyM"], ["reset", "Reload (racing: back on track)", "KeyR"], ["time", "Fast-forward time (hold)", "KeyT"],
   ["rain", "Toggle rain", "KeyY"], ["radio", "Next radio station (SHIFT: previous)", "KeyN"], ["horn", "Horn (hold, in a car)", "KeyH"], ["graphics", "Graphics mode", "KeyG"], ["race", "Start / join a street race", "Enter"], ["quit", "Leave the race", "Backspace"],
@@ -111,7 +115,8 @@ export const CONTROLS = [
   ["On foot", [
     [["fwd", "left", "back", "right"], "Walk · turn (arrow keys work too)"],
     [["enter"], "Get in a car · steal one from traffic or a parked one"],
-    [["enter"], "Online: next to a friend's car or helicopter, ride with them (3 seats in a car, 2 in a heli); again to get out"],
+    [["enter"], "Online, next to a friend's car or helicopter: tap to take it (they're pulled out), hold to ride along as a passenger; again to get out"],
+    [["use"], "Use: the look shop, the 3INCH PUNISHER gun shop, rooftop lifts, challenge a wrestler"],
     [["shift"], "Sprint (hold; uses stamina: the yellow bar under your health)"],
     [["jump"], "Jump"],
     ["SHIFT ×2", "Dash: double-tap sprint for a quick burst (slips punches)"],

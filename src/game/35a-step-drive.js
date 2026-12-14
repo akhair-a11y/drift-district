@@ -10,6 +10,7 @@ import { keys } from "./06-skids-input.js";
 import { pairHit, traffic } from "./07-traffic.js";
 import { crashDmg, damageVehicle, massRatio, set_simNow, vehicleFx } from "./10-damage-explosions.js";
 import { crime } from "./11-wanted.js";
+import { BIKE_HIT_E, BIKE_HIT_MASS, KNOCK_OFF } from "./bike-fall.js";
 import { policeInput } from "./12-police.js";
 import { overlayT, respawnPlayer, set_overlayT } from "./14-law-loop.js";
 import { serviceInput } from "./15-services.js";
@@ -66,12 +67,14 @@ export function stepDrive(dt, now) {
       if (Math.abs(A.pos.x - B.pos.x) > 8 || Math.abs(A.pos.z - B.pos.z) > 8 || Math.abs(A.pos.y - B.pos.y) > 2) continue;
       const h = pairHit(A.pos.x, A.pos.z, A.heading, A.half, B.pos.x, B.pos.z, B.heading, B.half, A.rad, B.rad);
       if (!h) continue;
-      const ma = A.spec.mass, mb = B.spec.mass;
+      // car vs bike: the bike (and rider) count as a seventh of a car, so the car ploughs on and the bike is shoved away
+      const plough = A.isBike !== !!B.isBike && !A.isHeli && !B.isHeli;
+      const ma = plough && A.isBike ? BIKE_HIT_MASS : A.spec.mass, mb = plough && B.isBike ? BIKE_HIT_MASS : B.spec.mass;
       A.pos.x += (h.nx * h.pen * mb) / (ma + mb); A.pos.z += (h.nz * h.pen * mb) / (ma + mb);
       B.pos.x -= (h.nx * h.pen * ma) / (ma + mb); B.pos.z -= (h.nz * h.pen * ma) / (ma + mb);
       const vn = (A.vel.x - B.vel.x) * h.nx + (A.vel.z - B.vel.z) * h.nz;
       if (vn < 0) {
-        const J = (-1.3 * vn) / (1 / ma + 1 / mb);
+        const J = (-(plough ? 1 + BIKE_HIT_E : 1.3) * vn) / (1 / ma + 1 / mb);
         A.vel.x += (J / ma) * h.nx; A.vel.z += (J / ma) * h.nz;
         B.vel.x -= (J / mb) * h.nx; B.vel.z -= (J / mb) * h.nz;
         // cops are trained drivers: their own bumps cost them far less
@@ -79,8 +82,8 @@ export function stepDrive(dt, now) {
         const youHit = driving && (A === car || B === car);
         damageVehicle(A, crashDmg(-vn, massRatio(mb, ma)) * copPile * (A.kind === "police" ? 0.7 : 1), h.cx, h.cz, youHit);
         damageVehicle(B, crashDmg(-vn, massRatio(ma, mb)) * copPile * (B.kind === "police" ? 0.7 : 1), h.cx, h.cz, youHit);
-        if (A.isBike && -vn > 6) A.bail = true;
-        if (B.isBike && -vn > 6) B.bail = true;
+        if (A.isBike && -vn > (plough ? KNOCK_OFF : 6)) A.bail = true;
+        if (B.isBike && -vn > (plough ? KNOCK_OFF : 6)) B.bail = true;
         if (-vn > 3 && driving && (A === car || B === car) && (A.kind === "police" || B.kind === "police"))
           crime("ramcop");
         if (-vn > 5)

@@ -126,6 +126,13 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+### Dec 14, 2026 (vehicles on F, cars plough through bikes)
+- Get in / out of vehicles is F (tap: drive / take a friend's car, hold: ride along); E is "use" (shops, lifts,
+  wrestlers); kick / fire moved from F to X. Old saves on the old defaults move over (`migrateCfg` ver 5).
+  docs/handoff/p5-seats.md.
+- A car hitting a bike ploughs on (loses about 13% of the closing speed), the bike is shoved off spinning and the
+  rider is knocked off; same online for guests and friends' bikes. docs/handoff/bike-crash.md.
+
 ### Dec 14, 2026 (P4 drive-bys)
 - New `src/game/driveby.js` (lean spring, arc clamp, `leanOut` pose with legs held in the footwell, state `DB`).
 - 35b `stepDriveAim` (driver aim + lean, passenger lean), `holdGun` driver branch (`oneHandAim`); 20 swaps two-handed

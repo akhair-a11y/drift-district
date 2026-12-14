@@ -16,6 +16,7 @@ import { paintTraffic } from "./09-carjack.js";
 import { heliRotorFx } from "./heli-model.js";
 import { crashDmg, damageTraffic, damageVehicle, killRider, massRatio, simNow, tintTraffic, trafficFx, vehicleFx } from "./10-damage-explosions.js";
 import { crime } from "./11-wanted.js";
+import { BIKE_HIT_MASS, KNOCK_KILL, KNOCK_OFF, ploughShares } from "./bike-fall.js";
 import { COP_LOOK, buildPolice } from "./12-police.js";
 import { airLimbs, hipPivot, hitByVehicle, makeChute, tumbleLift, tumbleQuat } from "./16-onfoot-falls.js";
 import { paintChute } from "./chute-model.js";
@@ -209,6 +210,22 @@ export function guestTraffic(dt) {
       const h = pairHit(v.pos.x, v.pos.z, v.heading, v.half, t.pos.x, t.pos.z, t.heading, t.type.half, v.rad, t.type.rad);
       if (!h) continue;
       const relN = (v.vel.x - t.vel.x) * h.nx + (v.vel.z - t.vel.z) * h.nz;
+      if (t.type.bike && !v.isBike) {   // a car ploughs through the host's bike: only a little speed lost here, the host shoves the bike and knocks the rider off
+        const S = ploughShares(v.spec.mass);
+        v.pos.x += h.nx * h.pen * S.pos; v.pos.z += h.nz * h.pen * S.pos;
+        if (relN < 0 && performance.now() - (t.lastPlough || 0) > 250) {
+          t.lastPlough = performance.now();
+          v.vel.x -= relN * S.car * h.nx; v.vel.z -= relN * S.car * h.nz;
+          const hs = -relN;
+          if (hs > 2) {
+            damageVehicle(v, crashDmg(hs, massRatio(BIKE_HIT_MASS, v.spec.mass)), h.cx, h.cz);
+            damageTraffic(t, crashDmg(hs, massRatio(v.spec.mass, t.type.mass)));
+            netEvent("tp", { i: t.idx, vx: r2(relN * S.bike * h.nx), vz: r2(relN * S.bike * h.nz), kn: hs > KNOCK_KILL ? 2 : hs > KNOCK_OFF ? 1 : 0 });
+            if (hs > 6 && v === car && session.mode === "drive") crime("crash");
+          }
+        }
+        continue;
+      }
       v.pos.x += h.nx * h.pen; v.pos.z += h.nz * h.pen;
       if (relN < 0) {
         v.vel.x -= relN * h.nx * 1.25; v.vel.z -= relN * h.nz * 1.25;
@@ -230,7 +247,10 @@ export function hostEvent(m) {
     case "td": if (t && t.mode !== "off") damageTraffic(t, Math.min(400, +m.a || 0)); break;
     case "tk": if (t && t.mode !== "off") { if (t.type.bike) { if (!t.riderGone) killRider(t, { x: 0, z: 0 }); } else { t.driverDead = true; toFree(t); } } break;
     case "stun": if (t && t.mode === "ai") t.stunT = 3.5; break;
-    case "tp": if (t && t.mode !== "off") { toFree(t); t.vel.x += +m.vx || 0; t.vel.z += +m.vz || 0; t.ang += (Math.random() - 0.5) * 1.5; } break;
+    case "tp": if (t && t.mode !== "off") {
+      toFree(t); const px = +m.vx || 0, pz = +m.vz || 0; t.vel.x += px; t.vel.z += pz; t.ang += (Math.random() - 0.5) * 1.5;
+      if (t.type.bike && m.kn && !t.riderGone) { const s = Math.hypot(px, pz) || 1; killRider(t, { x: px / s, z: pz / s }, m.kn === 2, { x: px, z: pz }); }   // a guest's car knocked the rider off
+    } break;
     case "park": {                                                                // they left a stolen car somewhere
       const slot = traffic.find((o) => o.mode === "off");
       if (!slot) break;
@@ -263,11 +283,25 @@ export function remoteVehContact(v, moving) {
     const h = pairHit(car.pos.x, car.pos.z, car.heading, car.half, v.pos.x, v.pos.z, v.heading, v.half, car.rad, v.rad);
     if (h) {
       const relN = (car.vel.x - v.vel.x) * h.nx + (car.vel.z - v.vel.z) * h.nz;
+      if (v.isBike !== !!car.isBike && !v.isHeli && !car.isHeli) {   // car vs bike: the car ploughs on, the bike is shoved and its rider comes off (each game does its own side)
+        const S = ploughShares(v.isBike ? car.spec.mass : (v.spec ? v.spec.mass : 1));
+        const mine = car.isBike ? 1 - S.pos : S.pos;
+        car.pos.x += h.nx * h.pen * mine; car.pos.z += h.nz * h.pen * mine;
+        if (v.isBike) { v.pos.x -= h.nx * h.pen * (1 - mine); v.pos.z -= h.nz * h.pen * (1 - mine); }   // their bike moves aside here too until their next update
+        if (relN < 0 && performance.now() - (v.lastPlough || 0) > 400) {   // one shove per hit (their bike only moves when their game says so)
+          v.lastPlough = performance.now();
+          const k = car.isBike ? S.bike : S.car;
+          car.vel.x -= relN * k * h.nx; car.vel.z -= relN * k * h.nz;
+          if (car.isBike && -relN > KNOCK_OFF) car.bail = true;   // you come off your bike
+          if (-relN > 3 && performance.now() - (v.lastRam || 0) > 500) { v.lastRam = performance.now(); damageVehicle(car, crashDmg(-relN) * (car.isBike ? 0.6 : 0.2), h.cx, h.cz); }
+        }
+      } else {
       car.pos.x += h.nx * h.pen; car.pos.z += h.nz * h.pen;
       if (relN < 0) {
         car.vel.x -= relN * h.nx * 1.2; car.vel.z -= relN * h.nz * 1.2;
         if (-relN > 3) damageVehicle(car, crashDmg(-relN) * 0.6, h.cx, h.cz);
         if (-relN > 4 && performance.now() - (v.lastRam || 0) > 500) { v.lastRam = performance.now(); damageVehicle(v, crashDmg(-relN) * 0.6, h.cx, h.cz); }
+      }
       }
     }
   }

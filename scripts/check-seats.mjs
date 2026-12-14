@@ -10,7 +10,9 @@
 //  5. riding along: A / D turn the camera round the car (it doesn't snap back behind), aiming behind the car turns
 //     your body in the seat with the legs left in the footwell and the gun pointing at the aim; my aim is sent to
 //     friends, and a friend riding with someone is drawn turned toward their aim;
-//  6. no NaN.
+//  6. keys: F gets you into a parked car and out again, E next to a car doesn't, X is the kick / fire key, and a save
+//     still on the old E / F defaults moves to the new ones (a changed key is kept);
+//  7. no NaN.
 // Exit code 1 on any failure.   npm run check:seats
 import { bootGame } from "./headless.mjs";
 
@@ -230,7 +232,37 @@ step(10);
   ON.removePeer("jo");
 }
 
-ON.removePeer("fr");
+/* ---- 6. keys: F gets in and out, E is "use", X kicks ---- */
+{
+  ON.removePeer("fr"); NET.state = "off"; NET.ws = null;
+  const IH = await import("../src/game/33-input-handlers.js");
+  const CF = await import("../src/config.js");
+  const { ui } = await import("../src/game/ctx.js");
+  ui.menuCtl ||= {}; ui.menuCtl.current = { isOpen: false, open() {}, close() {} };
+  ui.setStarted ||= () => {}; ui.garageApi ||= { current: null };
+  const press = (code, fn = IH.onKeyDown) => fn({ code, key: code.slice(-1).toLowerCase(), repeat: false, shiftKey: false, target: {}, preventDefault() {} });
+  const tap = (code) => { press(code); press(code, IH.onKeyUp); };
+  const v = V.vehicles.find((c) => !c.isHeli && !c.isBike && !c.ai && !c.wreck);
+  const atCar = () => { footAt(v.pos.x + Math.cos(v.heading) * (v.halfW + 0.8), v.pos.z - Math.sin(v.heading) * (v.halfW + 0.8)); v.vel.set(0, 0, 0); step(2); };
+  atCar();
+  if (!P.nearestVehicle(2.8)) fail("key test: standing next to the car, it isn't in reach");
+  tap("KeyE"); step(2);
+  if (P.session.mode !== "foot") fail(`E next to a car should do nothing now, but you're ${P.session.mode}`);
+  else ok("E next to a car doesn't get you in");
+  tap("KeyF"); let k = 0; while (P.session.mode !== "drive" && k++ < 60 * 10) { v.vel.set(0, 0, 0); step(1); }
+  if (P.session.mode !== "drive") fail(`F next to a car didn't get you in (${P.session.mode})`); else ok("F gets you in");
+  tap("KeyF"); k = 0; while (P.session.mode !== "foot" && k++ < 60 * 10) { v.vel.set(0, 0, 0); step(1); }
+  if (P.session.mode !== "foot") fail(`F in a stopped car didn't get you out (${P.session.mode})`); else ok("F gets you out");
+  press("KeyX"); const atk = K.atk; press("KeyX", IH.onKeyUp);
+  if (!atk || K.atk) fail("X isn't the kick / fire key"); else ok("X is the kick / fire key");
+  const old = CF.migrateCfg({ ver: 4, binds: { ...CF.DEFAULT_BINDS, enter: "KeyE", attack: "KeyF", jump: "KeyJ" } });
+  const B = { ...CF.DEFAULT_BINDS, ...old.binds };
+  if (B.enter !== "KeyF" || B.attack !== "KeyX" || B.use !== "KeyE" || B.jump !== "KeyJ") fail(`old saved keys didn't move: enter ${B.enter}, attack ${B.attack}, use ${B.use}, jump ${B.jump}`);
+  else ok("a save on the old defaults moves to F / E / X and keeps a changed key");
+  const mine = CF.migrateCfg({ ver: 4, binds: { enter: "KeyR", attack: "KeyL" } });
+  if (mine.binds.enter !== "KeyR" || mine.binds.attack !== "KeyL") fail("a changed enter / kick key was reset");
+}
+
 NET.state = "off"; NET.ws = null;
 console.log(bad ? `\n${bad} seat check(s) failed` : "seats OK");
 process.exit(bad ? 1 : 0);

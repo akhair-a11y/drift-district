@@ -56,7 +56,7 @@ npm run build
 | 13 | Driving feel, chase camera, body sway and doors, first-person driving | live Dec 14: see `docs/handoff/stage-13.md` |
 | Bikes | Bike crashes: riderless bikes tip over and scrape to a stop, explosions slide bikes instead of launching them | see `docs/handoff/bike-crash.md` |
 | P4 | Drive-bys: driver one-handed only, leans out of the window (spring), camera pans to the side, friends see it | see `docs/handoff/p4-driveby.md` |
-| P5 | E controls (tap takes a friend's car, hold rides along), seat counts, passengers aim all round | see `docs/handoff/p5-seats.md` |
+| P5 | F controls (tap takes a friend's car, hold rides along; E is "use", kick on X), seat counts, passengers aim all round | see `docs/handoff/p5-seats.md` |
 | 14 | Player and combat polish (movement, melee, shooting feel, falls, climbing, weapon hands, air shooting) | 14.1 to 14.8 live; melee overhaul by the original thread, see `docs/handoff/stage-14.md` |
 | 19 | Environment: drivable garage, rooftops, street objects | 19.1 garage, 19.2 rooftops and 19.3 street objects live (stage 19 complete; all three went live in one push): see `docs/handoff/stage-19.md` |
 | B2 | Batch 2: race in your own car + stronger rivals, parachute, hair | all 3 parts live (hair changes `human-model.js` / `05-player.js` visually only): see `docs/handoff/batch2.md` |

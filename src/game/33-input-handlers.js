@@ -72,13 +72,15 @@ export function init() {
         break;
       case "BracketLeft": if (scoped) set_scopeFov(Math.max(5, scopeFov / 1.2)); break;
       case "BracketRight": if (scoped) set_scopeFov(Math.min(35, scopeFov * 1.2)); break;
-      case "KeyE":
-        if (!e.repeat && riding) { endRide(false); break; }
-        // P5: next to a friend at the wheel, a tap takes their car and holding E rides along (decided on key-up / in the step)
-        if (!e.repeat && session.mode === "foot") { const fr = friendRideNear(); if (fr) { ePress(fr); break; } }
+      case "KeyE":   // use: the look shop, the gun shop, rooftop lifts (wrestlers are handled by arenaKey above)
         if (!e.repeat && nearStyleRing()) { openStyle(); break; }
         if (!e.repeat && nearGunRing()) { openGunShop(); break; }
-        if (!e.repeat) { const lf = nearLift(player, session); if (lf) { useLift(lf, player, camState); break; } }   // rooftop lifts
+        if (!e.repeat) { const lf = nearLift(player, session); if (lf) { useLift(lf, player, camState); break; } }
+        break;
+      case "KeyF":   // vehicles: get in / out, steal, jump out; next to a friend tap takes their car, hold rides along
+        if (!e.repeat && riding) { endRide(false); break; }
+        // P5: next to a friend at the wheel, a tap takes their car and holding F rides along (decided on key-up / in the step)
+        if (!e.repeat && session.mode === "foot") { const fr = friendRideNear(); if (fr) { ePress(fr); break; } }
         if (!e.repeat) {
           if (session.mode === "foot" && player.down > 0) { /* still on the ground: get up first */ }
           else if (session.mode === "foot") {
@@ -93,7 +95,7 @@ export function init() {
         }
         break;
       case "KeyT": if (!e.repeat) { set_timeFast(true); netEvent("fast", { v: true }); } break;
-      case "KeyF": keys.atk = true; break;
+      case "KeyX": keys.atk = true; break;
       case "KeyQ": if (!e.repeat) cycleWeapon(); break;
       case "Tab": if (!e.repeat) openWheel(); e.preventDefault(); break;
       case "Digit1": case "Digit2": case "Digit3": case "Digit4": case "Digit5": case "Digit6": case "Digit7": case "Digit8": case "Digit9":
@@ -120,7 +122,7 @@ export function init() {
     arenaKeyUp(e.code);   // let go of block in the ring
     switch (e.code) {
       case "KeyC": set_lookBack(false); break;
-      case "KeyE": eRelease(); break;
+      case "KeyF": eRelease(); break;
       case "KeyW": case "ArrowUp": keys.f = false; break;
       case "KeyS": case "ArrowDown": keys.b = false; break;
       case "KeyA": case "ArrowLeft": keys.l = false; break;
@@ -128,7 +130,7 @@ export function init() {
       case "Space": keys.hb = false; break;
       case "KeyT": set_timeFast(false); netEvent("fast", { v: false }); break;
       case "Tab": closeWheel(); break;
-      case "KeyF": keys.atk = false; break;
+      case "KeyX": keys.atk = false; break;
       case "ShiftLeft": case "ShiftRight": keys.nitro = false; break;
       default: break;
     }

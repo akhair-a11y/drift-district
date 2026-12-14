@@ -4,7 +4,11 @@
 //     (12 to 30 m, within 5 s), not the slow 25 m+ roll of a free car;
 //  2. an explosion 2 m from a parked riderless bike slides it (no more than 13 m/s, stops within 20 m), not launched;
 //     a bike you can ride (not traffic) gets the same limit;
-//  3. a car hitting a ridden bike hard knocks the rider off;
+//  3. a car hitting a ridden bike hard knocks the rider off, and ploughs through (Abdallah, Dec 14: "you bounce off when
+//     you hit a biker"): the car keeps going forward with most of its speed, the bike is shoved away faster than it was
+//     going and spins; a slow nudge into a bike doesn't throw the car back either;
+//  3b. online: my car into a friend's bike keeps most of its speed; on the bike, a friend's car shoves me and knocks me
+//     off; a guest's car into the host's bike keeps going and tells the host to knock the rider off;
 //  4. no NaN.
 // Exit code 1 on any failure.   npm run check:bikecrash
 import { bootGame } from "./headless.mjs";
@@ -95,16 +99,74 @@ const run = (t, sec, each) => {
   const keep = T.traffic.map((o) => o.mode);
   for (const o of T.traffic) if (o !== t) o.mode = "off";
   const spawn = T.traffic.map((o) => o);
-  for (let i = 0; i < 20 && !t.riderGone; i++) {
+  let minVz = 99;
+  for (let i = 0; i < 40; i++) {
     for (const o of T.traffic) if (o !== t) { o.mode = "off"; o.pos.set(9999, 0, 9999); }
     v.pos.z += v.vel.z / 60;
     T.updateTraffic(1 / 60, 100 + i / 60);
+    minVz = Math.min(minVz, v.vel.z);
   }
+  const bsp = Math.hypot(t.vel.x, t.vel.z);
+  console.log(`car 22 m/s into a bike at 8 m/s: car slowed to ${minVz.toFixed(1)} m/s, bike shoved to ${bsp.toFixed(1)} m/s, spin ${Math.abs(t.ang).toFixed(2)}`);
   if (!t.riderGone) fail("a car at 79 km/h into a bike at 29 km/h didn't knock the rider off");
   else ok("a hard hit from a car knocks the rider off");
+  if (minVz < 22 * 0.85) fail(`hitting a bike slowed the car from 22 to ${minVz.toFixed(1)} m/s: it bounced off`);
+  else ok("the car ploughs through, losing only a little speed");
+  if (bsp < 12) fail(`the bike was only shoved to ${bsp.toFixed(1)} m/s by a car at 22 m/s`);
+  // a slow nudge into a stopped bike: the car doesn't spring back
+  {
+    const t2 = bike(0); t2.tilt = 0; t2.riderGone = false;
+    v.pos.set(X0, 0, Z0 - 1.9); v.heading = 0; v.vel.set(0, 0, 3); v.group.position.copy(v.pos);
+    let back = 99;
+    for (let i = 0; i < 30; i++) {
+      for (const o of T.traffic) if (o !== t2) { o.mode = "off"; o.pos.set(9999, 0, 9999); }
+      v.pos.z += v.vel.z / 60; T.updateTraffic(1 / 60, 200 + i / 60); back = Math.min(back, v.vel.z);
+    }
+    console.log(`car at 3 m/s into a standing bike: lowest car speed ${back.toFixed(2)} m/s`);
+    if (back < 2.2) fail(`a slow nudge into a bike knocked the car back (${back.toFixed(2)} m/s)`);
+    else ok("a slow nudge pushes the bike aside, the car rolls on");
+  }
   V.disposeVehicle(v);
   T.traffic.forEach((o, i) => { if (o !== t) o.mode = keep[i]; });
   void spawn; void b0;
+}
+
+/* ---- 3b. online ---- */
+{
+  const ON = await import("../src/game/31-online-sync.js");
+  const NET = m["00"].net, P = m["05"];
+  const mine = V.buildFromTraffic(T.TTYPES.find((ty) => ty.name === "sedan"), 0x888888);
+  const theirs = ON.buildRemoteVehicle({ k: "t", ty: T.TTYPES.indexOf(BT), c: 0x2244aa });
+  V.set_car(mine); P.session.mode = "drive";
+  mine.pos.set(X0, 0, Z0 - 2.5); mine.heading = 0; mine.vel.set(0, 0, 20);
+  theirs.pos.set(X0, 0, Z0); theirs.heading = Math.PI / 2; theirs.vel.set(0, 0, 0);
+  for (let i = 0; i < 20; i++) { mine.pos.z += mine.vel.z / 60; ON.remoteVehContact(theirs, true); }
+  console.log(`my car 20 m/s into a friend's bike: ${mine.vel.z.toFixed(1)} m/s after`);
+  if (mine.vel.z < 17) fail(`my car bounced off a friend's bike (${mine.vel.z.toFixed(1)} m/s)`);
+  else ok("online: my car ploughs through a friend's bike");
+  // now I'm the one on the bike, a friend's car hits me
+  const myBike = V.buildFromTraffic(BT, 0x22aa44);
+  const theirCar = ON.buildRemoteVehicle({ k: "t", ty: T.TTYPES.findIndex((ty) => ty.name === "sedan"), c: 0x777777 });
+  V.set_car(myBike); myBike.bail = false;
+  myBike.pos.set(X0 + 30, 0, Z0); myBike.heading = Math.PI / 2; myBike.vel.set(0, 0, 0);
+  theirCar.pos.set(X0 + 30, 0, Z0 - 2.4); theirCar.heading = 0; theirCar.vel.set(0, 0, 18);
+  for (let i = 0; i < 10; i++) { theirCar.pos.z += 18 / 60; ON.remoteVehContact(theirCar, true); }
+  console.log(`on my bike, a friend's car at 18 m/s: shoved to ${myBike.vel.length().toFixed(1)} m/s, knocked off ${!!myBike.bail}`);
+  if (!myBike.bail) fail("a friend's car hitting my bike didn't knock me off");
+  if (myBike.vel.length() < 10) fail("a friend's car barely moved my bike");
+  else ok("online: a friend's car shoves my bike and knocks me off");
+  // a guest's car into the host's bike
+  const sent = []; NET.state = "on"; NET.host = "h"; NET.id = "g"; NET.ws = { readyState: 1, send: (x) => sent.push(JSON.parse(x)) };
+  const t = bike(0); t.tilt = 0; t.riderGone = false; t.mode = "free"; t.nx = X0; t.nz = Z0; t.nh = 0; t.nt = 0;
+  V.set_car(mine); mine.pos.set(X0, 0, Z0 - 2.5); mine.heading = 0; mine.vel.set(0, 0, 20);
+  for (const o of T.traffic) if (o !== t) { o.mode = "off"; o.pos.set(9999, 0, 9999); }
+  for (let i = 0; i < 12; i++) { mine.pos.z += mine.vel.z / 60; try { ON.guestTraffic(1 / 60); } catch (e) { fail("guestTraffic: " + e.message); break; } }
+  const tp = sent.find((x) => x.k === "tp" || x.t === "tp" || (x.e && x.e.k === "tp"));
+  console.log(`guest car into the host's bike: ${mine.vel.z.toFixed(1)} m/s after, told host: ${JSON.stringify(tp || null)}`);
+  if (mine.vel.z < 17) fail(`a guest's car bounced off the host's bike (${mine.vel.z.toFixed(1)} m/s)`);
+  if (!tp || !(tp.kn >= 1 || (tp.e && tp.e.kn >= 1))) fail("a guest's car into the host's bike didn't tell the host to knock the rider off");
+  else ok("online guest: the car keeps going, the host is told to knock the rider off");
+  NET.state = "off"; NET.ws = null; P.session.mode = "foot";
 }
 
 console.log(bad ? `\n${bad} bike crash check(s) failed` : "bikecrash OK");

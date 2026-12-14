@@ -159,7 +159,7 @@ export function dumpBody(t) {   // the dead driver ends up on the road by the do
   knockPed(p, c * 1.5, -sn * 1.5, 2);
   p.hp = 0; p.ko = true; p.koT = 0;
 }
-export function killRider(t, dir, kill = true) {   // kill false: knocked off in a crash, they get back up
+export function killRider(t, dir, kill = true, push = null) {   // kill false: knocked off in a crash, they get back up; push: a car's shove, they go with it
   t.riderGone = true; toFree(t);
   // the bike keeps nearly all its speed (it falls over and scrapes to a stop, bike-fall.js) and starts to slew round
   t.vel.x *= 0.95; t.vel.z *= 0.95;
@@ -169,6 +169,7 @@ export function killRider(t, dir, kill = true) {   // kill false: knocked off in
   if (!p) return;
   p.pos.set(t.pos.x, 1.1, t.pos.z); p.heading = t.heading;
   const th = riderThrow(t.heading, t.speed, dir);   // off the bike at about its speed, low over the road
+  if (push) { th.vx += push.x * 0.85; th.vz += push.z * 0.85; }   // hit by a car: carried along with the shove
   knockPed(p, th.vx, th.vz, th.spd);
   if (kill) { p.hp = 0; p.ko = true; p.koT = 0; }
 }

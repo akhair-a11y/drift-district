@@ -37,3 +37,15 @@ online, turn eases back; a friend riding and aiming behind is drawn turned.
 ## Next (P4 drive-bys, same thread)
 Driver one-handed only, passengers two-handed allowed; lean out of the window with some body physics; works online.
 Build on `ride-aim.js` (the passenger turn) and handed.js (`isOneHanded`, `bestOneHanded`, `oneHandAim`).
+
+## Dec 14: vehicles are on F now (Abdallah: "default get in and out vehicles should be F")
+- `BIND_DEFS` (src/config.js): `enter` default `KeyF` (get in / out, steal, jump out, tap / hold next to a friend),
+  new `use` default `KeyE` (the look shop, the gun shop, rooftop lifts; wrestlers stay on E through `arenaKey`),
+  `attack` (kick / fire) moved from F to `KeyX`. The game logic listens for the defaults, so in
+  33-input-handlers.js `case "KeyF"` is the vehicle key, `case "KeyE"` is use, `case "KeyX"` sets `keys.atk`;
+  `eRelease()` is on F up. Everything written "E" above about P5 means the enter key, now F.
+- `migrateCfg` ver 5: a save whose `binds.enter` is still "KeyE" or `binds.attack` still "KeyF" drops them, so old
+  players get the new defaults; a key they changed to something else is kept.
+- Prompts (35b-step-people.js) show the enter key for vehicles and the use key (`kU`) for shops and lifts.
+- check:seats part 6 presses the real keys: E by a car does nothing, F gets in and out, X is attack, old saves move.
+

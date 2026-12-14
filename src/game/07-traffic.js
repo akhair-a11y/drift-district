@@ -1,7 +1,7 @@
 // traffic types, instanced traffic rendering, lane AI, turns, collisions
 import * as THREE from "three";
 const _kd = { x: 0, z: 0 };
-import { bikeSlide } from "./bike-fall.js";
+import { BIKE_HIT_MASS, KNOCK_KILL, KNOCK_OFF, bikeSlide, ploughShares } from "./bike-fall.js";
 import { isGuest, scene } from "./00-scene.js";
 import { N, ROAD, WALL, _wc, circlePush, nearColliders, roadPos, unitBox } from "./01-city-layout.js";
 import { lightState } from "./02-city-build.js";
@@ -156,6 +156,30 @@ export function impulse(aV, mA, t, h, crashFx) {
         rr2(0.15, 0.4), 0.45, i % 3 ? 0x9aa0aa : 0xffb347);
   return -vn;
 }
+// a car (or truck, bus...) hits a traffic bike: the car keeps going, the bike is shoved off tumbling and the rider comes off
+const _push = { x: 0, z: 0 };
+export function carHitsBike(v, t, h, relN) {
+  if (t.mode === "ai" && (relN < -0.5 || v.vel.length() > 1.5)) toFree(t);
+  const S = ploughShares(v.spec.mass);
+  if (t.mode === "ai") { v.pos.x += h.nx * h.pen; v.pos.z += h.nz * h.pen; }   // a bare touch at walking pace: it holds its line
+  else {
+    v.pos.x += h.nx * h.pen * S.pos; v.pos.z += h.nz * h.pen * S.pos;
+    t.pos.x -= h.nx * h.pen * (1 - S.pos); t.pos.z -= h.nz * h.pen * (1 - S.pos);
+  }
+  if (relN >= 0 || t.mode === "ai") return 0;
+  const hs = -relN;
+  v.vel.x -= relN * S.car * h.nx; v.vel.z -= relN * S.car * h.nz;
+  _push.x = relN * S.bike * h.nx; _push.z = relN * S.bike * h.nz;
+  t.vel.x += _push.x; t.vel.z += _push.z;
+  const rx = h.cx - t.pos.x, rz = h.cz - t.pos.z;
+  t.ang += THREE.MathUtils.clamp((rz * h.nx - rx * h.nz) * hs * 0.35, -4, 4);   // hit off-centre, it spins away
+  if (!t.riderGone && hs > KNOCK_OFF) { _kd.x = -h.nx; _kd.z = -h.nz; killRider(t, _kd, hs > KNOCK_KILL, _push); }
+  damageVehicle(v, crashDmg(hs, massRatio(BIKE_HIT_MASS, v.spec.mass)), h.cx, h.cz);
+  damageTraffic(t, crashDmg(hs, massRatio(v.spec.mass, t.type.mass)));
+  if (hs > 5) for (let i = 0; i < Math.min(10, hs); i++) spawnP(h.cx, 0.6, h.cz, rr2(-3, 3), rr2(1, 3), rr2(-3, 3), rr2(0.12, 0.3), 0.4, i % 3 ? 0x9aa0aa : 0xffb347);
+  if (hs > 6 && v === car && session.mode === "drive") crime("crash");
+  return hs;
+}
 export function updateTrafficAI(t, dt, now) {
   let desired = t.cruise * (1 - 0.18 * wet);   // drivers ease off in the rain
   if (t.stunT > 0) { t.stunT -= dt; desired = 0; }   // they hit someone: they stop
@@ -284,6 +308,7 @@ export function updateTraffic(dt, now) {
       const h = pairHit(v.pos.x, v.pos.z, v.heading, v.half, t.pos.x, t.pos.z, t.heading, t.type.half, v.rad, t.type.rad);
       if (!h) continue;
       const relN = (v.vel.x - t.vel.x) * h.nx + (v.vel.z - t.vel.z) * h.nz;
+      if (t.type.bike && !v.isBike) { carHitsBike(v, t, h, relN); continue; }   // a car ploughs through a bike, no bounce
       if (t.mode === "ai" && (relN < -2.2 || v.vel.length() > 5)) toFree(t);
       if (t.mode === "ai") {
         v.pos.x += h.nx * h.pen; v.pos.z += h.nz * h.pen;

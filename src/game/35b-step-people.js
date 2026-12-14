@@ -571,7 +571,7 @@ export function stepPeople(dt, now) {
     stepSway(pl.sw ||= newSway(), dt); applySway(r, pl.sw);   // P1 melee: the body rocks with each hit and wobbles back
   }
   if (ui.promptRef.current) {
-    const B = ui.cfgRef.current.binds || DEFAULT_BINDS, kE = keyLabel(B.enter);
+    const B = ui.cfgRef.current.binds || DEFAULT_BINDS, kE = keyLabel(B.enter), kU = keyLabel(B.use || "KeyE");
     let txt = "";
     if (overlayT > 0 || raceCam) txt = "";
     else if (session.mode === "foot" && player.air && !player.air.chute && !player.air.noChute) txt = keyLabel(B.jump) + " — OPEN PARACHUTE";
@@ -579,9 +579,9 @@ export function stepPeople(dt, now) {
     else if (raceHint) txt = raceHint;
     else if (riding) txt = "";
     else if (session.mode === "foot" && friendRideNear()) { const fr = friendRideNear(); txt = `${kE} — TAKE ${fr.name.toUpperCase()}'S ${fr.veh && fr.veh.isHeli ? "HELICOPTER" : "CAR"} · HOLD ${kE} — RIDE ALONG`; }
-    else if (nearStyleRing()) txt = kE + " — CHANGE YOUR LOOK";
-    else if (nearGunRing()) txt = gunOpen ? "" : kE + " — BUY GUNS AND AMMO";
-    else if (nearLift(player, session)) txt = liftPrompt(nearLift(player, session), kE);
+    else if (nearStyleRing()) txt = kU + " — CHANGE YOUR LOOK";
+    else if (nearGunRing()) txt = gunOpen ? "" : kU + " — BUY GUNS AND AMMO";
+    else if (nearLift(player, session)) txt = liftPrompt(nearLift(player, session), kU);
     else if (session.mode === "foot" && arenaPrompt("C")) txt = arenaPrompt("C");
     else if (session.mode === "foot") {
       if (nearestVehicle(2.8)) txt = kE + " — GET IN";

@@ -21,3 +21,17 @@ export function riderThrow(heading, speed, dir) {
   const sp = Math.max(2, speed);
   return { vx: Math.sin(heading) * sp * 1.2 + dir.x * 1.5, vz: Math.cos(heading) * sp * 1.2 + dir.z * 1.5, spd: 3 };
 }
+
+// Car vs bike (Abdallah, Dec 14: "you bounce off when you hit a biker with ur car"). A bike and its rider weigh about a
+// seventh of a car, and the rider comes off, so a car ploughs through: it loses only a little speed (about an eighth of
+// the closing speed), the bike takes nearly all the push and is shoved away tumbling, the rider is knocked off.
+// n points from the bike to the car; vn = (car vel - bike vel) . n is negative while they close.
+export const BIKE_HIT_MASS = 0.14, BIKE_HIT_E = 0.1, KNOCK_OFF = 3.5, KNOCK_KILL = 14;
+export function ploughShares(mCar, mBike = BIKE_HIT_MASS) {
+  const s = mCar + mBike;
+  return {
+    pos: mBike / s,                          // the car's share of pushing them apart (the bike takes the rest)
+    car: ((1 + BIKE_HIT_E) * mBike) / s,     // car dv = -vn * car  along n
+    bike: ((1 + BIKE_HIT_E) * mCar) / s,     // bike dv = vn * bike along n (away from the car)
+  };
+}
