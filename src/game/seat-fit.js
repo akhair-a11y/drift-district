@@ -70,13 +70,47 @@ function inside(list, pt) {
   return false;
 }
 const _hits = [];
+// the part's triangles in the body frame, once per stand-in (a flat list: 9 numbers a triangle)
+function tris(s) {
+  if (s.tri) return s.tri;
+  const g = s.geometry, pos = g.attributes.position, idx = g.index, e = s.matrixWorld.elements;
+  const start = Math.max(0, g.drawRange.start), end = Math.min(idx ? idx.count : pos.count, g.drawRange.start + g.drawRange.count);
+  const n = Math.floor((end - start) / 3), out = new Float64Array(n * 9);
+  for (let t = 0; t < n; t++) for (let k = 0; k < 3; k++) {
+    const i = idx ? idx.getX(start + t * 3 + k) : start + t * 3 + k, x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), o = t * 9 + k * 3;
+    out[o] = e[0] * x + e[4] * y + e[8] * z + e[12];
+    out[o + 1] = e[1] * x + e[5] * y + e[9] * z + e[13];
+    out[o + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+  }
+  return (s.tri = out);
+}
+// how many times the ray in _rc crosses part s (both faces count). The same test as three.js Ray.intersectTriangle
+// with no back-face culling, written out over a flat triangle list: the seat fit asks this tens of thousands of times
+// per vehicle, and three's raycast builds a hit object (uv, face, point) for every crossing
 function countHits(s) {
+  const T = tris(s), o = _rc.ray.origin, d = _rc.ray.direction, ox = o.x, oy = o.y, oz = o.z, dx = d.x, dy = d.y, dz = d.z, far = _rc.far, near = _rc.near;
   _hits.length = 0;
-  s.raycast(_rc, _hits);
+  for (let i = 0; i < T.length; i += 9) {
+    const ax = T[i], ay = T[i + 1], az = T[i + 2];
+    const e1x = T[i + 3] - ax, e1y = T[i + 4] - ay, e1z = T[i + 5] - az, e2x = T[i + 6] - ax, e2y = T[i + 7] - ay, e2z = T[i + 8] - az;
+    const nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x;
+    let DdN = dx * nx + dy * ny + dz * nz, sign;
+    if (DdN > 0) sign = 1; else if (DdN < 0) { sign = -1; DdN = -DdN; } else continue;
+    const qx = ox - ax, qy = oy - ay, qz = oz - az;
+    const DdQxE2 = sign * (dx * (qy * e2z - qz * e2y) + dy * (qz * e2x - qx * e2z) + dz * (qx * e2y - qy * e2x));
+    if (DdQxE2 < 0) continue;
+    const DdE1xQ = sign * (dx * (e1y * qz - e1z * qy) + dy * (e1z * qx - e1x * qz) + dz * (e1x * qy - e1y * qx));
+    if (DdE1xQ < 0 || DdQxE2 + DdE1xQ > DdN) continue;
+    const QdN = -sign * (qx * nx + qy * ny + qz * nz);
+    if (QdN < 0) continue;
+    const t = QdN / DdN;
+    if (t < near || t > far) continue;
+    _hits.push(t);
+  }
   // drop duplicate hits where the ray crosses a shared edge
-  _hits.sort((a, b) => a.distance - b.distance);
+  _hits.sort((a, b) => a - b);
   let n = 0, last = -1;
-  for (const h of _hits) { if (h.distance - last > 1e-4) n++; last = h.distance; }
+  for (const h of _hits) { if (h - last > 1e-4) n++; last = h; }
   return n;
 }
 // world point of a probe for a seat (x, y = seat height, z) reclined by rec.
