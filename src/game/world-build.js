@@ -16,6 +16,7 @@ import { addDeck } from "./decks.js";
 import { hash2, inPoly } from "./world-layout.js";
 import { WORLD } from "./world-net.js";
 import { placeSite } from "./world-sites.js";
+import { BUILT_PLACES, buildPlaces } from "./world-places.js";
 
 // sites that host a place another file builds (police, respray, shops, arena ...): moved there through world-sites.js
 const OWN = ["respray", "pd", "precinct", "style", "garage", "racehq", "arena", "gunshop", "bank", "tankyard"];
@@ -66,6 +67,7 @@ export function buildWorld() {
   triangles(W);
   lots(W);
   sitePads(W);
+  buildPlaces(W.sites);   // R5: the new places themselves (world-places.js)
   for (const t of W.trees) addTree(t.x, t.z, t.s * (t.kind === "scrub" ? 0.7 : 1), capAt(t.x, t.z) ?? Math.max(0, W.groundGrid ? groundAt(t.x, t.z) : 0));   // (on the hill over a tunnel, not down in its cut)
   noFrame();
 }
@@ -262,7 +264,7 @@ function seeded(s) { return () => ((s = (s * 16807) % 2147483647) - 1) / 2147483
 function sitePads(W) {
   const pads = [];
   for (const S of W.sites) {
-    if (!S.new) continue;
+    if (!S.new || BUILT_PLACES.has(S.id)) continue;
     const y = Math.max(0, groundAt(S.x, S.z)) + 0.05;
     // in 2 m cells, leaving out any over a road or its sidewalk (a pad never paves over a street)
     const nx = Math.max(1, Math.round(S.w / 2)), nz = Math.max(1, Math.round(S.d / 2)), cw = S.w / nx, cd = S.d / nz;

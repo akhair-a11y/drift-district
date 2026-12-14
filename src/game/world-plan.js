@@ -179,40 +179,40 @@ export const SITES = [
   { id: "mall", name: "SUNDOWN MALL", x: 120, z: 50, w: 56, d: 40, face: "s", keep: "SUNDOWN MALL" },
   { id: "style", name: "SYDNEY SWEENEY JEANS", x: 70, z: 50, w: 34, d: 34, face: "s", keep: "Sweeney Jeans (interior)" },
   { id: "gunshop", name: "3INCH PUNISHER", x: 166, z: 118, w: 34, d: 26, face: "n", keep: "gun shop (+ range, stage 21.4)" },
-  { id: "stadium", name: "STADIUM", x: 200, z: 196, w: 70, d: 56, face: "w", new: "sports complex" },
-  { id: "amphi", name: "AMPHITHEATER", x: 60, z: 206, w: 40, d: 36, face: "e", new: "outdoor amphitheater" },
+  { id: "stadium", name: "STADIUM", x: 226, z: 200, w: 60, d: 48, face: "w", new: "sports complex" },
+  { id: "amphi", name: "AMPHITHEATER", x: 70, z: 200, w: 40, d: 36, face: "e", new: "outdoor amphitheater" },
   { id: "hotel2", name: "HOTEL CORALINE", x: 250, z: 150, w: 34, d: 34, face: "w", new: "luxury hotel with a rooftop helipad" },
   // the beach
   { id: "pier", name: "PALMERA PIER", x: 62, z: 360, w: 16, d: 90, face: "n", new: "beachfront pier (deck, rides, café)" },
   { id: "beachcourts", name: "BEACH COURTS", x: -40, z: 306, w: 36, d: 20, face: "n", new: "beach volleyball and decorative beach gear" },
-  { id: "beachlot1", name: "BEACH PARKING", x: 150, z: 282, w: 40, d: 16, face: "n", new: "beach parking" },
+  { id: "beachlot1", name: "BEACH PARKING", x: 150, z: 285, w: 40, d: 16, face: "n", new: "beach parking" },
   { id: "beachlot2", name: "BEACH PARKING", x: -110, z: 284, w: 40, d: 16, face: "n", new: "beach parking" },
-  { id: "marina", name: "MARINA", x: 316, z: 66, w: 26, d: 44, face: "w", new: "boat slips and moored boats (decor)" },
+  { id: "marina", name: "MARINA", x: 318, z: 66, w: 24, d: 44, face: "w", new: "boat slips and moored boats (decor)" },
   { id: "lighthouse", name: "LANTERN POINT", x: -360, z: 276, w: 20, d: 20, face: "n", new: "lighthouse viewpoint" },
   // the park
   { id: "courts", name: "COURTS", x: -97, z: 34, w: 34, d: 34, face: "w", keep: "COURTS (basketball)" },
   { id: "stunt", name: "STUNT PARK", x: -250, z: 0, w: 34, d: 34, face: "e", keep: "STUNT PARK + obstacle course" },
-  { id: "skatepark", name: "SKATEPARK", x: -240, z: -150, w: 30, d: 26, face: "s", new: "small skatepark" },
+  { id: "skatepark", name: "SKATEPARK", x: -222, z: -134, w: 30, d: 26, face: "s", new: "small skatepark" },
   // Sunset Heights
   { id: "precinct", name: "SUNSET PRECINCT", x: -30, z: 64, w: 34, d: 34, face: "n", keep: "precinct" },   // R3e: its bays open north onto Garden Street (at z 128 it stood 36 m from any road)
   { id: "donut", name: "DONUT PLAZA", x: -210, z: 136, w: 34, d: 34, face: "s", keep: "donut plaza" },
   { id: "mansion", name: "MANSION", x: 110, z: -340, w: 34, d: 34, face: "s", keep: "MANSION (now on Vista Ridge)" },
   // Vista Ridge
-  { id: "observatory", name: "SUMMIT OBSERVATORY", x: -74, z: -404, w: 50, d: 30, face: "s", new: "hilltop observatory, lookout, heli landing" },
+  { id: "observatory", name: "SUMMIT OBSERVATORY", x: -70, z: -420, w: 50, d: 30, face: "s", new: "hilltop observatory, lookout, heli landing" },
   // the docks
   { id: "freight", name: "FREIGHT YARD", x: 290, z: -360, w: 34, d: 34, face: "w", keep: "FREIGHT YARD" },
   { id: "tankyard", name: "TANK YARD", x: 212, z: -374, w: 44, d: 44, face: "s", new: "tank battle ground (stage 25)" },   // R3f: west of the docks street (at x 236 the yard stood across it)
-  { id: "warehouse", name: "OLD WAREHOUSE", x: 230, z: -270, w: 40, d: 28, face: "s", new: "abandoned warehouse (zombie survival, stage 23.1)" },
+  { id: "warehouse", name: "OLD WAREHOUSE", x: 222, z: -274, w: 40, d: 28, face: "s", new: "abandoned warehouse (zombie survival, stage 23.1)" },
   { id: "slalom", name: "SLALOM YARD", x: 286, z: -296, w: 34, d: 34, face: "w", keep: "slalom yard" },
-  { id: "containers", name: "CONTAINER YARD", x: 300, z: -238, w: 60, d: 30, face: "w", new: "container stacks and cranes on the quay" },
+  { id: "containers", name: "CONTAINER YARD", x: 304, z: -192, w: 28, d: 40, face: "e", new: "container stacks and cranes on the quay" },
   { id: "tanks", name: "", x: 214, z: -218, w: 26, d: 14, face: "s", new: "storage tanks" },
   { id: "terminal", name: "FREIGHT TERMINAL", x: 230, z: -428, w: 110, d: 16, face: "s", new: "decorative train and freight terminal" },
   // Dry Creek
-  { id: "dirtbike", name: "DIRT TRACK", x: -340, z: -400, w: 70, d: 50, face: "e", new: "dirt-bike track" },
-  { id: "ramp", name: "", x: -330, z: -100, w: 12, d: 30, face: "n", new: "hidden stunt ramp" },
+  { id: "dirtbike", name: "DIRT TRACK", x: -335, z: -391, w: 70, d: 50, face: "e", new: "dirt-bike track" },
+  { id: "ramp", name: "", x: -314, z: -100, w: 12, d: 30, face: "n", new: "hidden stunt ramp" },
   { id: "diner", name: "ROUTE 9 DINER", x: -300, z: -170, w: 24, d: 16, face: "s", new: "roadside diner and gas pumps" },
   { id: "lookout2", name: "DRY CREEK LOOKOUT", x: -420, z: -300, w: 14, d: 14, face: "e", new: "hilltop viewpoint" },
-  { id: "farm", name: "CREEK FARM", x: -418, z: -40, w: 30, d: 30, face: "e", new: "small isolated buildings" },
+  { id: "farm", name: "CREEK FARM", x: -420, z: -40, w: 30, d: 30, face: "e", new: "small isolated buildings" },
 ];
 // heliports (the helicopter minigames start from these); a roof pad counts when it says roof
 // the pair of helicopter pads a short walk from Ayan Autos (the old map had them in the slalom yard)

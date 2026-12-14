@@ -152,14 +152,22 @@ export const SIGN_LIST = [
   ["CAFE NINE", "#2d1e14", "#f3d7b0"], ["24/7 MART", "#0e5a2c", "#ffffff"], ["STARLIGHT CINEMA", "#1a0f30", "#ffe066"], ["SLICE PIZZA", "#b84a12", "#fff4dc"],
   ["TACO STOP", "#d9a21b", "#2b1606"], ["DISTRICT ARENA", "#101820", "#ff7a3a"], ["PARKING", "#1d4fa8", "#ffffff"], ["MERIDIAN OFFICES", "#262a33", "#dfe6f0"],
   ["DINER", "#1a6a73", "#fff6d6"], ["LAUNDRY", "#e8eef4", "#2b5a8a"], ["PHARMACY", "#f2f6f2", "#1c8a4a"], ["PORT 7 CARGO", "#28323a", "#ffb02e"],
+  // stage 27 R5: the new city's places (world-places.js); from 20 on they sit in the atlas's lower half
+  ["STADIUM", "#0f2a4a", "#ffffff"], ["AMPHITHEATER", "#3a1a12", "#ffd9a0"], ["HOTEL CORALINE", "#123a3a", "#ffd0b8"], ["PALMERA PIER", "#0e4a6a", "#fff1c4"],
+  ["SURF SHACK", "#f2c23c", "#123a5a"], ["BAIT & TACKLE", "#2a3a1a", "#e8f0c8"], ["BEACH COURTS", "#e8d6a8", "#1d4f7a"], ["MARINA", "#f4f6f8", "#16466e"],
+  ["LANTERN POINT", "#1a2430", "#ffe08a"], ["SKATEPARK", "#1a1a1a", "#7dff6a"], ["SUMMIT OBSERVATORY", "#10182a", "#bfe0ff"], ["OLD WAREHOUSE", "#3a3632", "#c9b89a"],
+  ["CONTAINER YARD", "#28323a", "#ffb02e"], ["FREIGHT TERMINAL", "#1d2a3a", "#f2f2ee"], ["DIRT TRACK", "#5a3a1e", "#ffd34d"], ["ROUTE 9 DINER", "#b3261e", "#fff6d6"],
+  ["CREEK FARM", "#6a2a1e", "#f6ead0"], ["DRY CREEK LOOKOUT", "#2e3a24", "#f0e6c8"],
 ];
 export const BILLBOARDS = 4;
 export const SIGN_ID = Object.fromEntries(SIGN_LIST.map((s, i) => [s[0], i]));
+// (stage 27 R5: 1024 x 2048: signs 20 on go under the billboards, from y 1024; the white strip is at the very bottom)
+const sigY = (i) => (i < 20 ? ((i / 2) | 0) * 64 : 1024 + (((i - 20) / 2) | 0) * 64);
 function signAtlas() {
-  const [c, g] = canvas(1024, 1024);
-  g.fillStyle = "#222"; g.fillRect(0, 0, 1024, 1024);
+  const [c, g] = canvas(1024, 2048);
+  g.fillStyle = "#222"; g.fillRect(0, 0, 1024, 2048);
   SIGN_LIST.forEach(([txt, bg, fg], i) => {
-    const x = (i % 2) * 512, y = ((i / 2) | 0) * 64;
+    const x = (i % 2) * 512, y = sigY(i);
     g.fillStyle = bg; g.fillRect(x, y, 512, 64);
     g.strokeStyle = fg; g.globalAlpha = 0.5; g.lineWidth = 3; g.strokeRect(x + 5, y + 5, 502, 54); g.globalAlpha = 1;
     g.fillStyle = fg; g.font = "bold 40px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
@@ -181,15 +189,15 @@ function signAtlas() {
     g.fillStyle = c2; g.font = "28px sans-serif"; g.fillText(small, x + 256, y + 148, 470);
     g.fillStyle = c1; g.fillRect(x + 40, y + 120, 432, 4);
   });
-  g.fillStyle = "#ffffff"; g.fillRect(0, 1008, 1024, 16);     // white strip: lamps and light bars use it
+  g.fillStyle = "#ffffff"; g.fillRect(0, 2032, 1024, 16);     // white strip: lamps and light bars use it (glow's fixed uv)
   const t = new THREE.CanvasTexture(c);
   t.encoding = THREE.sRGBEncoding; t.anisotropy = 4;
   return t;
 }
 function signUV(id) {           // [u0, v0, u1, v1] in the atlas (v up)
-  if (id >= 100) { const i = id - 100, x = (i % 2) * 512, y = 640 + ((i / 2) | 0) * 184; return [(x + 2) / 1024, 1 - (y + 182) / 1024, (x + 510) / 1024, 1 - (y + 2) / 1024]; }
-  const x = (id % 2) * 512, y = ((id / 2) | 0) * 64;
-  return [(x + 2) / 1024, 1 - (y + 62) / 1024, (x + 510) / 1024, 1 - (y + 2) / 1024];
+  if (id >= 100) { const i = id - 100, x = (i % 2) * 512, y = 640 + ((i / 2) | 0) * 184; return [(x + 2) / 1024, 1 - (y + 182) / 2048, (x + 510) / 1024, 1 - (y + 2) / 2048]; }
+  const x = (id % 2) * 512, y = sigY(id);
+  return [(x + 2) / 1024, 1 - (y + 62) / 2048, (x + 510) / 1024, 1 - (y + 2) / 2048];
 }
 
 /* ---------------- layers ---------------- */
@@ -235,7 +243,7 @@ export function kitInit(half) {
     solid: { mat: MAT.solid, shadow: true, surf: true },
     trim: { alias: "solid", surf: [0.82, 0.04, 0] }, metal: { alias: "solid", surf: [0.4, 0.65, 0] }, glass: { alias: "solid", surf: [0.08, 0.6, 1] },
     ground: { mat: MAT.ground, shadow: false, recvOnly: true }, paint: { mat: MAT.paint, shadow: false, detail: true, noRecv: true },
-    sign: { mat: MAT.sign, shadow: false, uvRaw: true, noRecv: true }, glow: { alias: "sign", fixedUV: [0.5, 8 / 1024] },
+    sign: { mat: MAT.sign, shadow: false, uvRaw: true, noRecv: true }, glow: { alias: "sign", fixedUV: [0.5, 8 / 2048] },
     // small details share the main meshes (fewer draw calls beat skipping a few triangles far away)
     dtrim: { alias: "solid", surf: [0.82, 0.04, 0] }, dmetal: { alias: "solid", surf: [0.4, 0.65, 0] }, dglass: { alias: "solid", surf: [0.08, 0.6, 1] }, dsign: { alias: "sign" }, dground: { alias: "ground" },
     // street furniture: same material, its own mesh per chunk that casts no shadow and hides far away
