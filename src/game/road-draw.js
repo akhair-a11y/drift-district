@@ -6,6 +6,7 @@ import { BLOCK, ROAD, addTree, buildings, bx0, sideMat, SLAB_COL } from "./01-ci
 import { frame, noFrame, setChunkAt } from "./city-kit.js";
 import * as D from "./city-designs.js";
 import { groundDecal } from "./ground-order.js";
+import { PARK_SPOTS } from "./parking-spots.js";
 import { NET, curveDist, nearestRoad, pointAt, sectionRect } from "./road-net.js";
 
 export const ROAD_Y = 0.025, PAINT_Y = 0.035, CURB_Y = 0.04;
@@ -150,8 +151,10 @@ export function drawSections(scene) {
         D.designCtx(srnd, "suburb", buildings);
         setChunkAt(x, z);
         frame(x, z, rq);
+        const ps0 = PARK_SPOTS.length;
         if (srnd() < 0.78) D.house({ w: LOT, d: LOT }); else D.modernHouse({ w: LOT, d: LOT });
         noFrame();
+        dropSpotsOnRoads(ps0);
         SECTION_STATS.houses++;
         taken.push([x, z, true]);
       }
@@ -177,4 +180,18 @@ export function drawSections(scene) {
       }
     }
   }
+}
+
+// a house's driveway car (city-designs.js lotCar: a parked-car spot with a collider) can poke out of its lot; one
+// that reaches a curved road or its curb is left out (collider off, spot removed, ids kept in list order)
+function dropSpotsOnRoads(from) {
+  for (let k = PARK_SPOTS.length - 1; k >= from; k--) {
+    const sp = PARK_SPOTS[k], c = sp.c;
+    const hit = c ? [[c.x0, c.z0], [c.x1, c.z0], [c.x0, c.z1], [c.x1, c.z1], [sp.x, sp.z]].some(([x, z]) => curveDist(x, z, ROAD) < ROAD / 2 + 0.6)
+      : curveDist(sp.x, sp.z, ROAD) < ROAD / 2 + 3;
+    if (!hit) continue;
+    if (c) c.off = true;
+    PARK_SPOTS.splice(k, 1);
+  }
+  for (let k = from; k < PARK_SPOTS.length; k++) PARK_SPOTS[k].id = k;
 }

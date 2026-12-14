@@ -6,6 +6,7 @@ import { approachAt, inSection, sectionOfBlock } from "./road-net.js";
 import { drawSections, SECTION_LAMPS } from "./road-draw.js";
 import { DECKS, clearDecks, deckAt } from "./decks.js";
 import { clearProps, buildProps, dropPropsFrom, PROPS, HAZARDS } from "./street-props.js";
+import { PARK_SPOTS } from "./parking-spots.js";
 import { clearLifts } from "./lifts.js";
 import { fillBlock, parkBlock, resetCityRng, stopLines } from "./city-districts.js";
 import { BLOCK, HALF, N, ROAD, _wc, _wm, addBox, addBuilding, addCollider, addTree, bMesh, bcen, colliders, ghostBlock, buildings, bx0, canopyMesh, lastCollider, nB, nRoof, nTree, nearColliders, nearCross, roadPos, roofMesh, set_nRoof, special, trunkMesh, unitBox, zoneOf } from "./01-city-layout.js";
@@ -77,11 +78,13 @@ export function updateSignals(now) {
 // muting a block's build (see the block loop): note where every pool stands, then drop what was added
 function muteStart() {
   kitMute(true);
-  return { c: colliders.length, b: buildings.length, p: PROPS.length, h: HAZARDS.length, d: DECKS.length, t: nTree, n: nB };
+  return { c: colliders.length, s: PARK_SPOTS.length, b: buildings.length, p: PROPS.length, h: HAZARDS.length, d: DECKS.length, t: nTree, n: nB };
 }
 function muteEnd(m) {
   kitMute(false);
-  for (let k = m.c; k < colliders.length; k++) colliders[k].off = true;
+  for (let k = m.c; k < colliders.length; k++) colliders[k].off = true;   // (the spatial hash keeps them, switched off)
+  colliders.splice(m.c);   // and out of the list, so nothing that walks every collider finds a wall that isn't there
+  PARK_SPOTS.splice(m.s);   // lot and driveway cars (city-designs.js lotCar) of the muted block
   buildings.splice(m.b);
   dropPropsFrom(m.p);
   HAZARDS.splice(m.h);

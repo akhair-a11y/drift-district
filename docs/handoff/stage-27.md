@@ -26,6 +26,11 @@ reset main to it, or revert the stage 27 commits.
   identical everywhere else) but muted: `muteStart` / `muteEnd` switch their colliders off and drop their geometry,
   buildings, props, trees and decks (`kitMute` in `city-kit.js`, `dropPropsFrom` in `street-props.js`). Parked cars
   inside a section are marked `gone`. Signals and lamps skip dropped approaches.
+  Shared core change (small): `muteEnd` also takes the muted block's colliders out of `colliders` (still off in the
+  spatial hash) and its lot / driveway cars out of `PARK_SPOTS` (`city-designs.js lotCar` makes a parked-car spot
+  with a collider since the Blender parked cars; without this, `24-parked.js` switched those colliders back on in the
+  middle of a curved road). `road-draw.js dropSpotsOnRoads` leaves out a section house's driveway car that reaches a
+  curved road.
 - `01-city-layout.js`: builds the network right after `roadPos`; no lane dashes or zebras on dropped roads.
 - `city-districts.js`: stop lines only on roads that are still there.
 - Traffic (`07-traffic.js`): drives edges, not grid indices: `t.e`, `t.dir` (+1 a to b), `t.s0`/`t.len` (stop line
