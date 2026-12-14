@@ -123,6 +123,13 @@ export function buildRoads(plan = PLAN, ground = makeGround(plan)) {
       const C = ROAD_CLASS[R.cls];
       const e = { id: edges.length, road: ri, name: R.name, cls: R.cls, w: C.w, walk: C.walk, lanes: C.lanes, noCars: !!R.noCars, pts: seg, len: lengthOf(seg), a: startName, b: endName };
       if (i === pts.length - 1 && R.end === "bulb") e.bulb = 9;
+      // Downtown's grid streets are the old 12 m streets between the 34 m blocks: a wider road (an avenue) narrows
+      // to that along a grid line, so the blocks' edges stay off it (the diagonal boulevard keeps its width)
+      const isD = (n) => n && /^D\d\d$/.test(n);
+      if (plan.DOWNTOWN && isD(startName) && isD(endName) && e.w > plan.DOWNTOWN.street) {
+        const [ax, az] = seg[0], [bx, bz] = seg[seg.length - 1];
+        if (Math.abs(ax - bx) < 0.5 || Math.abs(az - bz) < 0.5) { e.w = plan.DOWNTOWN.street; e.lanes = 1; }
+      }
       edges.push(e);
       if (startName) node(startName).edges.push(e.id);
       if (endName) node(endName).edges.push(e.id);
@@ -244,7 +251,17 @@ export function layoutWorld(plan = PLAN) {
   for (const e of edges) {
     const r = e.w / 2 + e.walk + 0.5;
     for (const [x, z] of e.pts) for (let dx = -r; dx <= r; dx += 1.5) for (let dz = -r; dz <= r; dz += 1.5) if (dx * dx + dz * dz <= r * r) occ.set(x + dx, z + dz, 1);
-    if (e.bulb) { const [x, z] = e.pts[e.pts.length - 1], R = e.bulb + e.walk; for (let dx = -R; dx <= R; dx += 1.5) for (let dz = -R; dz <= R; dz += 1.5) if (dx * dx + dz * dz <= R * R) occ.set(x + dx, z + dz, 1); }
+    if (e.bulb) {   // the turning circle (world-net.js / road-net.js bulbPts): a loop of radius bulb round a centre past the end
+      const P = e.pts, [ex, ez] = P[P.length - 1], [qx, qz] = P[P.length - 2], ul = Math.hypot(ex - qx, ez - qz) || 1, ux = (ex - qx) / ul, uz = (ez - qz) / ul;
+      const dC = 3 + Math.sqrt((e.bulb + 8) ** 2 - 64), x = ex + ux * dC, z = ez + uz * dC, R = e.bulb + e.w / 2 + e.walk + 1;
+      for (let dx = -R; dx <= R; dx += 1.5) for (let dz = -R; dz <= R; dz += 1.5) if (dx * dx + dz * dz <= R * R) occ.set(x + dx, z + dz, 1);
+      for (let f = 0; f <= dC; f += 1.5) for (let dx = -r; dx <= r; dx += 1.5) for (let dz = -r; dz <= r; dz += 1.5) if (dx * dx + dz * dz <= r * r) occ.set(ex + ux * f + dx, ez + uz * f + dz, 1);
+    }
+  }
+  // roundabouts: the whole ring (9 m one-way carriageway round its centre) and a verge
+  for (const RB of plan.ROUNDABOUTS || []) {
+    const [x, z] = plan.NODES[RB.node], R = RB.r + 4.5 + 3;
+    for (let dx = -R; dx <= R; dx += 1.5) for (let dz = -R; dz <= R; dz += 1.5) if (dx * dx + dz * dz <= R * R) occ.set(x + dx, z + dz, 1);
   }
   const sites = plan.SITES.map((S) => ({ ...S, y: Math.max(0, ground(S.x, S.z)), district: districtAt(S.x, S.z, plan)?.id || null }));
   for (const S of sites) occ.fillRect(S.x, S.z, S.w + 4, S.d + 4, 0, 1);
@@ -342,6 +359,8 @@ export function layoutWorld(plan = PLAN) {
   for (let z = plan.BOUNDS.z0 + 4; z < plan.BOUNDS.z1; z += 8) for (let x = plan.BOUNDS.x0 + 4; x < plan.BOUNDS.x1; x += 8) {
     const tx = x + (hash2(x, z, 10) - 0.5) * 7, tz = z + (hash2(x, z, 11) - 0.5) * 7;
     if (occ.get(tx, tz) === 1) continue;
+    // a 5 m clear ring round every site (its frontage, start zones and minigame spawns stand there)
+    if (sites.some((S) => Math.abs(tx - S.x) < S.w / 2 + 5 && Math.abs(tz - S.z) < S.d / 2 + 5)) continue;
     const D = districtAt(tx, tz, plan); if (!D) continue;
     const p = TREES[D.kind] || 0;
     if (hash2(tx, tz, 12) < p) trees.push({ x: tx, z: tz, kind: D.kind === "beach" || D.kind === "waterfront" ? "palm" : D.kind === "countryside" ? "scrub" : "tree", s: 0.8 + 0.5 * hash2(tx, tz, 13) });

@@ -11,7 +11,7 @@ import * as D from "./city-designs.js";
 import { LANDMARKS, seedCityRng } from "./city-districts.js";
 import { box, frameAt, kitLift, noFrame, setChunkAt } from "./city-kit.js";
 import { groundDecal } from "./ground-order.js";
-import { NET, lanePoint, pointAt } from "./road-net.js";
+import { NET, lanePoint, nearestRoad, pointAt } from "./road-net.js";
 import { addDeck } from "./decks.js";
 import { hash2, inPoly } from "./world-layout.js";
 import { WORLD } from "./world-net.js";
@@ -270,7 +270,9 @@ export function worldLamps() {
     for (let s = 12, k = 0; s < e.len - 12; s += 34, k++) {
       const i = Math.min(e.pts.length - 2, e.cum.findIndex((c) => c >= s));
       const p = e.pts[Math.max(0, i)], q = e.pts[Math.max(1, i + 1)], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, tx = (q[0] - p[0]) / l, tz = (q[1] - p[1]) / l;
-      const sd = k % 2 ? 1 : -1, o = e.w / 2 + e.walk - 0.7;
+      const sd = k % 2 ? 1 : -1, o = e.w / 2 + Math.max(0.6, e.walk - 0.7), lx = p[0] - tz * o * sd, lz = p[1] + tx * o * sd;
+      const nr = nearestRoad(lx, lz, 20);   // not on another road (near a junction met at an angle)
+      if (nr && nr.d < NET.edges[nr.e].w / 2 + 0.6) continue;
       out.push([p[0] - tz * o * sd, p[1] + tx * o * sd, (e.ys ? e.ys[Math.max(0, i)] : 0)]);
     }
   }
@@ -293,6 +295,11 @@ export function worldCurbSpots(nearCollider, SPAWN_X = 1e9, SPAWN_Z = 1e9) {
         const along = Math.abs(Math.sin(h)) > 0.7;   // runs east-west
         const hx = along ? 2.15 : 0.95, hz = along ? 0.95 : 2.15;
         if (Math.hypot(lp.x - SPAWN_X, lp.z - SPAWN_Z) < 30) continue;   // keep the start's curb free
+        // never where another road comes in (a lane's mouth beside the curb): no corner of the car on another road
+        if ([[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]].some(([a, b]) => {
+          const q = nearestRoad(lp.x + a * (hx + 0.5), lp.z + b * (hz + 0.5), 20);
+          return q && NET.edges[q.e] !== e && q.d < NET.edges[q.e].w / 2 + NET.edges[q.e].walk;
+        })) continue;
         if (nearCollider(lp.x - hx - 0.4, lp.x + hx + 0.4, lp.z - hz - 0.4, lp.z + hz + 0.4)) continue;
         if (out.some((o) => Math.abs(o.x - lp.x) < 5.5 && Math.abs(o.z - lp.z) < 5.5)) continue;
         const i = Math.min(e.pts.length - 1, Math.max(0, e.cum.findIndex((c) => c >= (dir > 0 ? s : e.len - s))));

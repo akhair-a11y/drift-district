@@ -27,6 +27,9 @@ const strip = () => ui.gpsRef.current;
 const step = () => { t += 1 / 60; S.step(1 / 60, t); C.pl.hp = 100; W.law.stars = 0; W.law.heat = 0; LL.clearPolice && LL.clearPolice(); };
 for (let i = 0; i < 30; i++) step();
 const { HALF, roadPos } = L;
+const WP_ = await import("../src/game/world-plan.js"), MM = await import("../src/game/map-mode.js");
+// inside the city: the old map's square (plus its edge), or the new map's bounds
+const inCity = (x, z) => (MM.NEWMAP ? x > WP_.BOUNDS.x0 && x < WP_.BOUNDS.x1 && z > WP_.BOUNDS.z0 && z < WP_.BOUNDS.z1 : Math.abs(x) < HALF + 40 && Math.abs(z) < HALF + 40);
 const car = V.car;
 P.session.mode = "drive";
 const park = (x, z, h = 0) => { car.pos.set(x, 0, z); car.vel.set(0, 0, 0); car.heading = h; car.group.position.copy(car.pos); };
@@ -44,7 +47,7 @@ guard("places", () => {
     if (!p.name) fail(`place ${p.id} has no name`);
     if (!xz) { if (p.id !== "mycar") fail(`${p.name} has no spot`); continue; }
     if (p.id === "mycar") continue;   // you're sitting in it here, so it's reached at once
-    if (!(Math.abs(xz[0]) < HALF + 40 && Math.abs(xz[1]) < HALF + 40)) fail(`${p.name} is outside the city (${xz.map((v) => v.toFixed(0))})`);
+    if (!inCity(xz[0], xz[1])) fail(`${p.name} is outside the city (${xz.map((v) => v.toFixed(0))})`);
     park(roadPos[2] + 0.5, roadPos[2] + 20);
     if (!G.gpsTo(p.id)) { fail(`picking ${p.name} did nothing`); continue; }
     step();

@@ -3,6 +3,7 @@
 // coastPush(x, z, r) says how to move a body of radius r at (x, z) back so it stays r inside the coast, or null.
 import { inPoly } from "./world-layout.js";
 import { LAND } from "./world-plan.js";
+import { NET, nearestRoad } from "./road-net.js";
 
 const SEG = [];   // [ax, az, bx, bz] per coast segment
 const CELLS = new Map(), CS = 40;   // segments by 40 m cell (a body only looks at the cells round it)
@@ -29,6 +30,9 @@ export function coastPush(x, z, r) {
     if (d < best) { best = d; qx = px; qz = pz; }
   }
   if (inside && best >= r) return null;
+  // a road (or its sidewalk) is land, whatever the outline says: a quay road by the marina never stops you
+  const q = nearestRoad(x, z, 12);
+  if (q && q.d < NET.edges[q.e].w / 2 + (NET.edges[q.e].walk || 0)) return null;
   const d = Math.max(best, 1e-4);
   OUT.nx = inside ? (x - qx) / d : (qx - x) / d;   // toward the land
   OUT.nz = inside ? (z - qz) / d : (qz - z) / d;

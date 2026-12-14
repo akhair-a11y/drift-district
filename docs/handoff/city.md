@@ -76,10 +76,21 @@ About 860 x 820 m of land (old city 656 x 656, so a modest growth), about 9.9 km
   `detourT`), a prop stopped by the moving cap can be hit again (`cool` reset).
   Running checks on the new map: `DD_NEWMAP=1 node scripts/check-X.mjs` (env reaches child boots). Checks that need a
   place on the new map use `scripts/test-spots.mjs` (`straightLane(len)`); garage/props/heli/audio/sounds/hud ported.
-  Passing on the new map: most checks. Still failing there (to fix or port before R4): waypoint, chase, wrestle zoning,
-  city block colliders, roads (grid edges), ammo shop spot, flicker street spot, move/stance/hands/airgun/scope (player
-  at 0,0), laps, map (HALF-based bounds, named spots), gps (heliport list), edge scenery, heliroute rings and HELIPAD HOP
-  (minigame places need new-map spots). Next: these, then the Dry Creek tunnel shell, coast barrier, then R4.
+  R3d (13b6da8): heli races on new routes (`world-heli.js` heliRoute), Dry Creek tunnel shell, GPS turn rewrite, bank
+  lot (site `bank`, 63,-101, for the heist lane), minigame spots turn with their landmark (`landmarkPoint` in
+  world-sites.js), activity-places h/y may be functions.
+  R3e (after 13b6da8): `world-gps.js` (named sites + lake shore in the GPS list); `scripts/check-world-roads.mjs` = the
+  new-map road check (check:roads delegates to it under NEWMAP): every road reachable, bends >= 15 m (lanes/dirt 10),
+  grade <= 14%, nothing solid across any road's width (only parked cars in the outer metres), every junction move
+  driven at 13 m/s with no stop and no run-off, traffic 120 s on the road. Invisible-wall fixes found by it: Sweeney
+  Jeans canopy posts stood on Meridian Avenue (site moved to x 70), coast barrier cut the Shoreline/Marina junction
+  (coastPush now ignores road surfaces), lamps on other roads, cul-de-sac circles and roundabouts now block lots,
+  Downtown grid streets 12 m, Ridge Road / Willow Crescent / dirt track / Orchard Court reshaped (hairpin junction
+  moves), curb parking never at another road's mouth. check:map, check:gps, check:waypoint have NEWMAP branches.
+  Still to port before R4: city block colliders, ammo shop spot, flicker street spot, move/stance/hands/airgun/scope
+  (player at 0,0), laps/edge (coast barrier, edge scenery), chase/wrestle/move runs; royale zone plan.
+  Known site/road overlaps to fix in R5 (scripts/tmp style scan): stadium, amphitheater, skatepark, tank yard, slalom,
+  containers, dirt bike track, stunt ramp sit 4-10 m onto a road edge.
 - R4 The switch: new map becomes the default (the big world move; only after the owner has seen the preview).
 - R5 District detail: neon signs and night lights, pools and terraces, pier rides and beach gear, cranes and containers,
   dirt tracks and stunt ramp, benches and picnic tables. R6 polish: full-map style, performance pass.

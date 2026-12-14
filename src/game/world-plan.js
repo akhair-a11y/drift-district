@@ -94,9 +94,9 @@ export const NODES = {
   N1: [224, 92], N2: [168, 168],                                           // along Neon Way
   H1: [300, -250],                                                          // Harbor Boulevard at the docks
   R0: [-122, -224], R9W: [-398, -138], R9E: [330, -300], R9N: [112, -232], // Route 9
-  L0: [-52, -172], L1: [-130, -190], L2: [-270, -128], L3: [-282, 32], L4: [-200, 74], L5: [-62, 44], L6: [-46, -62],
+  L0: [-52, -172], L1: [-130, -190], L2: [-270, -128], L3: [-282, 32], L4: [-200, 74], L5: [-62, 44], L6: [-46, -62], L7: [-91, 62],
   S0: [-148, 160], S1: [-60, 196], S2: [-268, 198],                         // Sunset Heights
-  W0: [-344, 214], W1: [-408, 32], C0: [-372, -300], C1: [-400, -400],     // the west coast and Dry Creek
+  W0: [-344, 214], W1: [-408, 32], C0: [-372, -300], C1: [-400, -400], C2: [-265, -366],     // the west coast and Dry Creek
   V0: [-62, -332], OBS: [-74, -392], V1: [60, -306],                        // Vista Ridge
   Q0: [330, -200], Q1: [324, -400], Q2: [250, -300], Q3: [250, -400],      // the docks
   E1: [350, -120], E2: [316, 16],                                           // Eastridge and the marina
@@ -117,10 +117,10 @@ export const ROADS = [
   { name: "ROUTE 9", cls: "hw", pts: ["R9W", [-330, -190], [-230, -222], "R0", "M0", "R9N", [200, -246], "H1", "R9E"] },
   { name: "EASTRIDGE ROAD", cls: "st", pts: ["D40", [280, -150], "E1"] },
   { name: "MARINA LANE", cls: "st", pts: ["D44", [270, 24], "E2"] },
-  { name: "RIDGE ROAD", cls: "ln", pts: ["R0", [-150, -258], [-96, -280], [-146, -306], "V0", [-110, -350], [-60, -368], "OBS"] },
-  { name: "RIDGE ROAD", cls: "ln", pts: ["OBS", [-150, -404], [-230, -380], [-300, -352], "C0"] },
+  { name: "RIDGE ROAD", cls: "ln", pts: ["R0", [-140, -240], [-152, -253], [-157, -267], [-154, -281], [-145, -293], [-130, -303], [-108, -313], "V0", [-58, -350], [-60, -368], [-66, -382], "OBS"] },   // a wide bend, then down off V0 to the summit (R3d: was zigzag kinks)
+  { name: "RIDGE ROAD", cls: "ln", pts: ["OBS", [-150, -404], [-230, -380], "C2", [-300, -352], "C0"] },
   { name: "VISTA DRIVE", cls: "ln", pts: ["V0", [-10, -324], "V1", [100, -284], "R9N"] },
-  { name: "LAKESHORE DRIVE", cls: "st", pts: ["L0", "L1", [-212, -176], "L2", [-298, -52], "L3", "L4", [-120, 80], "L5", [-44, -10], "L6", [-40, -120], "L0"] },
+  { name: "LAKESHORE DRIVE", cls: "st", pts: ["L0", "L1", [-212, -176], "L2", [-298, -52], "L3", "L4", [-120, 80], "L7", "L5", [-44, -10], "L6", [-40, -120], "L0"] },
   { name: "", cls: "st", pts: ["L1", "R0"] },
   { name: "PARK AVENUE", cls: "st", pts: ["L6", [-2, -76], "D02"] },
   { name: "OLD MILL ROAD", cls: "st", pts: ["L0", [-6, -150], "D01"] },
@@ -136,12 +136,12 @@ export const ROADS = [
   { name: "", cls: "st", pts: ["R9N", [158, -206], "D30"] },
   // Sunset Heights' residential streets: loops, a crescent and cul-de-sacs (end: "bulb" makes a turning circle)
   { name: "PINE HOLLOW", cls: "ln", pts: ["S0", [-150, 210], [-188, 232], [-230, 226]], end: "bulb" },
-  { name: "WILLOW CRESCENT", cls: "ln", pts: ["S1", [-40, 222], [-90, 236], [-130, 224], [-118, 196]] , join: "S0" },
+  { name: "WILLOW CRESCENT", cls: "ln", pts: ["S1", [-40, 206], [-36, 220], [-44, 232], [-62, 238], [-90, 237], [-112, 232], [-126, 220], [-134, 202], [-142, 182]], join: "S0" },
   { name: "SUNSET BENDS", cls: "ln", pts: ["L4", [-226, 112], [-262, 132], [-290, 168]], end: "bulb" },
-  { name: "ORCHARD COURT", cls: "ln", pts: ["L5", [-82, 96], [-116, 126]], end: "bulb" },
+  { name: "ORCHARD COURT", cls: "ln", pts: ["L7", [-80, 80], [-90, 102], [-116, 126]], end: "bulb" },   // leaves Lakeshore square on (R3e: off L5 it was a 143° hairpin)
   { name: "BAYVIEW TERRACE", cls: "ln", pts: ["M6", [6, 210], [-30, 236]], end: "bulb" },
   // dirt tracks in Dry Creek
-  { name: "", cls: "dirt", pts: ["C0", [-330, -380], [-300, -420], [-360, -428], "C1"] },
+  { name: "", cls: "dirt", pts: ["C2", [-275, -392], [-290, -414], [-308, -428], [-330, -434], [-362, -430], "C1"] },   // leaves Ridge Road square on (R3e: off C0 it was a hairpin)
   { name: "", cls: "dirt", pts: ["W1", [-352, -10], [-320, -60], [-356, -120], "R9W"] },
   // walks: the promenade along the beach and the paths round the lake (no cars; people and players on foot)
   { name: "PALMERA PROMENADE", cls: "walk", pts: [[-130, 290], [-40, 296], [60, 298], [160, 290], [250, 262]], noCars: true },
@@ -176,7 +176,7 @@ export const SITES = [
   { id: "arena", name: "DD ARENA", x: 96, z: 124, w: 46, d: 46, face: "n", keep: "DD ARENA (wrestling)" },
   { id: "casino", name: "CASINO", x: 172, z: 40, w: 48, d: 36, face: "s", new: "casino (stage 21.3)" },
   { id: "mall", name: "SUNDOWN MALL", x: 120, z: 50, w: 56, d: 40, face: "s", keep: "SUNDOWN MALL" },
-  { id: "style", name: "SWEENEY JEANS", x: 60, z: 50, w: 34, d: 34, face: "s", keep: "Sweeney Jeans (interior)" },
+  { id: "style", name: "SWEENEY JEANS", x: 70, z: 50, w: 34, d: 34, face: "s", keep: "Sweeney Jeans (interior)" },
   { id: "gunshop", name: "3INCH PUNISHER", x: 166, z: 118, w: 34, d: 26, face: "n", keep: "gun shop (+ range, stage 21.4)" },
   { id: "stadium", name: "STADIUM", x: 200, z: 196, w: 70, d: 56, face: "w", new: "sports complex" },
   { id: "amphi", name: "AMPHITHEATER", x: 60, z: 206, w: 40, d: 36, face: "e", new: "outdoor amphitheater" },
@@ -189,11 +189,11 @@ export const SITES = [
   { id: "marina", name: "MARINA", x: 316, z: 66, w: 26, d: 44, face: "w", new: "boat slips and moored boats (decor)" },
   { id: "lighthouse", name: "LANTERN POINT", x: -360, z: 276, w: 20, d: 20, face: "n", new: "lighthouse viewpoint" },
   // the park
-  { id: "courts", name: "COURTS", x: -86, z: 52, w: 34, d: 34, face: "w", keep: "COURTS (basketball)" },
+  { id: "courts", name: "COURTS", x: -97, z: 34, w: 34, d: 34, face: "w", keep: "COURTS (basketball)" },
   { id: "stunt", name: "STUNT PARK", x: -250, z: 0, w: 34, d: 34, face: "e", keep: "STUNT PARK + obstacle course" },
   { id: "skatepark", name: "SKATEPARK", x: -240, z: -150, w: 30, d: 26, face: "s", new: "small skatepark" },
   // Sunset Heights
-  { id: "precinct", name: "SUNSET PRECINCT", x: -40, z: 128, w: 34, d: 34, face: "s", keep: "precinct" },
+  { id: "precinct", name: "SUNSET PRECINCT", x: -30, z: 64, w: 34, d: 34, face: "n", keep: "precinct" },   // R3e: its bays open north onto Garden Street (at z 128 it stood 36 m from any road)
   { id: "donut", name: "DONUT PLAZA", x: -210, z: 136, w: 34, d: 34, face: "s", keep: "donut plaza" },
   { id: "mansion", name: "MANSION", x: 110, z: -340, w: 34, d: 34, face: "s", keep: "MANSION (now on Vista Ridge)" },
   // Vista Ridge

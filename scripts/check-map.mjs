@@ -18,6 +18,13 @@ const RN = await import("../src/game/road-net.js");
 const TR = await import("../src/game/terrain.js");
 const NA = await import("../src/game/nature.js");
 const DK = await import("../src/game/decks.js");
+// stage 27 R3: the new map (DD_NEWMAP=1) has its own lookout (Dry Creek), lake shore (Mirror Lake) and bounds
+const MM = await import("../src/game/map-mode.js"), NEW = MM.NEWMAP;
+const WPL = NEW ? await import("../src/game/world-plan.js") : null, WG = NEW ? await import("../src/game/world-gps.js") : null;
+const WL = NEW ? await import("../src/game/world-layout.js") : null, WN = NEW ? await import("../src/game/world-net.js") : null;
+const MIRROR = NEW ? WPL.LAKES.find((L) => L.id === "mirror") : null;
+const inMap = (x, z) => (NEW ? x > WPL.BOUNDS.x0 && x < WPL.BOUNDS.x1 && z > WPL.BOUNDS.z0 && z < WPL.BOUNDS.z1 : Math.abs(x) <= B.HALF && Math.abs(z) <= B.HALF);
+const inLakeAt = (L, x, z, pad = 0) => (NEW ? WL.inPoly(x, z, L.poly) || (pad > 0 && WL.polyEdgeDist(x, z, L.poly) < pad) : NA.inLake(L, x, z, pad));
 
 /* ---- the map's fingerprint ---- */
 function fingerprint() {
@@ -55,7 +62,11 @@ const ok = (msg) => console.log("ok   " + msg);
 const GPS = await import("../src/game/gps.js");
 const AP = await import("../src/game/activity-places.js");
 const SEC = Object.fromEntries(RN.NET.sections.map((S) => [S.id, S]));
-const spots = [["the Vista Ridge lookout", SEC["vista-ridge"]?.gps], ["the Mirror Lake beach", SEC["mirror-lake"]?.gps]];
+const LK2 = NEW ? WN.WORLD.sites.find((S) => S.id === "lookout2") : null;
+const spots = NEW ? [["the Dry Creek lookout", [LK2.x, LK2.z]], ["the Mirror Lake shore", WG.lakeShore(MIRROR)]]
+  : [["the Vista Ridge lookout", SEC["vista-ridge"]?.gps], ["the Mirror Lake beach", SEC["mirror-lake"]?.gps]];
+// flat start: the old map's starts are on level ground; the new map levels each place's pad (it may sit up a hill)
+const flatAt = (x, z) => { if (!NEW) return TR.terrainAt(x, z) === 0; const h = [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]].map(([a, b]) => TR.terrainAt(x + a, z + b)); return Math.max(...h) - Math.min(...h) < 0.4; };
 for (const [nm, p] of spots) if (!p) fail(`${nm} has no named spot`);
 const inSolid = (x, z) => B.colliders.find((c) => x > c.x0 + 0.05 && x < c.x1 - 0.05 && z > c.z0 + 0.05 && z < c.z1 - 0.05 && (c.y0 || 0) < G.groundHeightAt(x, z) + 1.5 && c.h > G.groundHeightAt(x, z) + 0.3);
 {
@@ -65,9 +76,9 @@ const inSolid = (x, z) => B.colliders.find((c) => x > c.x0 + 0.05 && x < c.x1 - 
   for (const p of GPS.gpsPlaces()) { const xz = p.at(); if (xz && p.id !== "mycar") places.push({ name: p.name, x: xz[0], z: xz[1], gps: p.id }); }
   let flat = 0, routes = 0;
   for (const p of places) {
-    if (Math.abs(p.x) > B.HALF || Math.abs(p.z) > B.HALF) { fail(`${p.name} is outside the map`); continue; }
+    if (!inMap(p.x, p.z)) { fail(`${p.name} is outside the map`); continue; }
     if (p.act) {
-      if (TR.terrainAt(p.x, p.z) !== 0) fail(`activity ${p.name} sits on a slope`);
+      if (!flatAt(p.x, p.z)) fail(`activity ${p.name} sits on a slope`);
       else flat++;
       const c = inSolid(p.x, p.z);
       if (c) fail(`activity ${p.name} starts inside a solid (${c.x0.toFixed(1)}..${c.x1.toFixed(1)} x ${c.z0.toFixed(1)}..${c.z1.toFixed(1)})`);
@@ -82,17 +93,17 @@ const inSolid = (x, z) => B.colliders.find((c) => x > c.x0 + 0.05 && x < c.x1 - 
   if (flat < 5) fail(`only ${flat} minigame places checked`);
   if (!bad) ok(`${places.length} places (${flat} minigame starts flat and clear of buildings), ${routes} road routes to and from the lookout and the beach`);
   // the new areas are in the GPS list and on the full map
-  for (const id of ["sec:vista-ridge", "sec:mirror-lake"]) if (!GPS.gpsPlaces().some((p) => p.id === id)) fail(`${id} isn't in the GPS list`);
+  for (const id of NEW ? ["site:lookout2", "lake:mirror"] : ["sec:vista-ridge", "sec:mirror-lake"]) if (!GPS.gpsPlaces().some((p) => p.id === id)) fail(`${id} isn't in the GPS list`);
   // the lookout spot is on the hill's top pad, the beach next to the water and both outside every solid
   for (const [nm, s] of spots) {
     if (!s) continue;
     const c = inSolid(s[0], s[1]);
     if (c) fail(`${nm} spot is inside a solid`);
   }
-  const lk = SEC["vista-ridge"]?.gps;
+  const lk = spots[0][1];
   if (lk && TR.terrainAt(lk[0], lk[1]) < 5) fail(`the lookout spot isn't on the hill top (ground ${TR.terrainAt(lk[0], lk[1]).toFixed(2)} m)`);
-  const L = SEC["mirror-lake"]?.lake, bc = SEC["mirror-lake"]?.gps;
-  if (L && bc && (NA.inLake(L, bc[0], bc[1]) || !NA.inLake(L, bc[0], bc[1], 8))) fail("the beach spot isn't on the shore");
+  const L = NEW ? MIRROR : SEC["mirror-lake"]?.lake, bc = spots[1][1];
+  if (L && bc && (inLakeAt(L, bc[0], bc[1]) || !inLakeAt(L, bc[0], bc[1], 8))) fail("the beach spot isn't on the shore");
 }
 
 /* ---- 3. police on the hill and at the lake ---- */
@@ -123,6 +134,7 @@ const inSolid = (x, z) => B.colliders.find((c) => x > c.x0 + 0.05 && x < c.x1 - 
         if (d < -0.3) { under++; worstUnder = Math.min(worstUnder, d); }
         if (Math.abs(v.roll || 0) > 1.2) onSide++;
       }
+      if (process.env.DD_MAP_DEBUG && i % 300 === 0) console.log("t", (t - t0).toFixed(0), cs.map((v) => `${v.pos.x.toFixed(0)},${v.pos.z.toFixed(0)} v${(v.speed || 0).toFixed(1)} ${v.ai?.mode || v.mode || ""}`).join(" | "));
     }
     console.log(`police, 1 star at ${nm}: found you after ${seen.toFixed(1)} s (${maxCars} cars out)`);
     if (seen < 0) fail(`police never reached you at ${nm}`);
@@ -134,8 +146,10 @@ const inSolid = (x, z) => B.colliders.find((c) => x > c.x0 + 0.05 && x < c.x1 - 
 
   /* ---- 4. people on foot ---- */
   const peds = m["08"].peds;
-  const hill = SEC["vista-ridge"], hr = hill && RN.sectionRect(hill), L = SEC["mirror-lake"]?.lake;
-  player.pos.set(B.roadPos[7], 0, B.roadPos[7]);
+  // (the new map has lots up its hills, so only the old map's hill is kept clear of people)
+  const hill = NEW ? null : SEC["vista-ridge"], hr = hill && RN.sectionRect(hill), L = NEW ? MIRROR : SEC["mirror-lake"]?.lake;
+  if (NEW) player.pos.set(m["06"].SPAWN.x, 0, m["06"].SPAWN.z);
+  else player.pos.set(B.roadPos[7], 0, B.roadPos[7]);
   let pUnder = 0, pLake = 0, pHill = 0, samples = 0;
   for (let i = 0; i < 60 * 60; i++) {
     step(); pl.hp = 100;
@@ -145,7 +159,7 @@ const inSolid = (x, z) => B.colliders.find((c) => x > c.x0 + 0.05 && x < c.x1 - 
       samples++;
       const g = TR.terrainAt(p.pos.x, p.pos.z);
       if (p.pos.y < g - 0.3) pUnder++;
-      if (L && NA.inLake(L, p.pos.x, p.pos.z)) pLake++;
+      if (L && inLakeAt(L, p.pos.x, p.pos.z)) pLake++;
       if (hr && p.pos.x > hr.x0 && p.pos.x < hr.x1 && p.pos.z > hr.z0 && p.pos.z < hr.z1 && g > 0.5 && !p.cop) pHill++;
     }
   }
@@ -158,9 +172,10 @@ const inSolid = (x, z) => B.colliders.find((c) => x > c.x0 + 0.05 && x < c.x1 - 
 /* ---- 5. size and counts ---- */
 {
   const T = m["07"];
-  if (B.HALF !== 328) fail(`the map changed size (HALF ${B.HALF}, was 328)`);
+  if (NEW) { const W = WPL.BOUNDS.x1 - WPL.BOUNDS.x0, D = WPL.BOUNDS.z1 - WPL.BOUNDS.z0; if (W !== 860 || D !== 820) fail(`the new map changed size (${W} x ${D} m, planned 860 x 820)`); }
+  else if (B.HALF !== 328) fail(`the map changed size (HALF ${B.HALF}, was 328)`);
   const nTraffic = T.traffic.length, nPeds = m["08"].peds.length;
-  console.log(`size: ${2 * B.HALF} m across; ${nTraffic} traffic cars, ${nPeds} people (pools)`);
+  console.log(`size: ${NEW ? `${WPL.BOUNDS.x1 - WPL.BOUNDS.x0} x ${WPL.BOUNDS.z1 - WPL.BOUNDS.z0}` : 2 * B.HALF} m across; ${nTraffic} traffic cars, ${nPeds} people (pools)`);
   // before the makeover (8a731e8): 24 traffic cars and 44 people; the makeover keeps both (the brief)
   if (nTraffic !== 24) fail(`${nTraffic} traffic cars (24 before the makeover)`);
   if (nPeds !== 44) fail(`${nPeds} people (44 before the makeover)`);

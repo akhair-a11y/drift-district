@@ -15,6 +15,7 @@ import { LANDMARKS } from "./city-districts.js";
 import { LIFTS } from "./lifts.js";
 import { actGpsPlaces } from "./activity.js";
 import { NET, sectionRect } from "./road-net.js";
+import { worldGpsPlaces } from "./world-gps.js";
 import { WP, WP_COL, clearWaypoint, setWaypoint } from "./waypoint.js";
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -53,6 +54,7 @@ export function gpsPlaces() {
     const [i, j] = key.split(",").map(Number);
     out.push({ id: "lm" + key, name: lm.label, group: "City", at: () => { const L = landmarkAt(key); return [L.x, L.z]; } });
   }
+  out.push(...worldGpsPlaces(out.map((p) => p.name.toUpperCase())));   // the new map's other named places (stage 27)
   return out;
 }
 

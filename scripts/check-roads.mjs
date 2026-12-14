@@ -18,6 +18,9 @@
 //     lake is shallow, open to walk or drive out on its beach side and has no wall inside it.
 // Exit code 1 on any failure.   npm run check:roads
 import { bootGame } from "./headless.mjs";
+import { NEWMAP } from "../src/game/map-mode.js";
+// The redeveloped map (stage 27 R3+) has its own road check: same promises, its own roads.
+if (NEWMAP) await import("./check-world-roads.mjs");   // exits with its own code
 
 const m = await bootGame();
 const V = m["04"], P = m["05"], S = m["35"], I = m["06"], L = m["01"], T = m["07"], N8 = m["08"];

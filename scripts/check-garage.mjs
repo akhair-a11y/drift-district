@@ -26,6 +26,7 @@ const GL = landmarkAt("5,8"), cx = GL.x, cz = GL.z, W =   // the garage block (s
   (x, z) => [cx + x, cz + z];
 const keys = I.keys, cam = I.camState;
 for (let k = 0; k < 30; k++) step();
+m["07"].traffic.length = 0; m["08"].peds.length = 0;   // an empty street: a passer-by at the entrance isn't the garage's fault
 const car = V.ownCar; V.set_car(car); P.session.mode = "drive";
 function place(x, z, y, head) { const [X, Z] = W(x, z); car.pos.set(X, y, Z); car.vel.set(0, 0, 0); car.vy = 0; car.heading = head; car.lastGH = y; car.steer = 0; car.airborne = false; car.health = 100; car.wreck = false; }
 // the floor a car should be on at (x, z) given where it was: the surface within reach below
