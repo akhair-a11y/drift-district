@@ -1,5 +1,7 @@
 // traffic types, instanced traffic rendering, lane AI, turns, collisions
 import * as THREE from "three";
+const _kd = { x: 0, z: 0 };
+import { bikeSlide } from "./bike-fall.js";
 import { isGuest, scene } from "./00-scene.js";
 import { N, ROAD, WALL, _wc, circlePush, nearColliders, roadPos, unitBox } from "./01-city-layout.js";
 import { lightState } from "./02-city-build.js";
@@ -10,7 +12,7 @@ import { player, session, spawnP } from "./05-player.js";
 import { camState } from "./06-skids-input.js";
 import { peds } from "./08-peds.js";
 import { paintTraffic } from "./09-carjack.js";
-import { crashDmg, damageTraffic, damageVehicle, massRatio, trafficFx } from "./10-damage-explosions.js";
+import { crashDmg, damageTraffic, damageVehicle, killRider, massRatio, trafficFx } from "./10-damage-explosions.js";
 import { crime, law } from "./11-wanted.js";
 import { RACE } from "./26-race-core.js";
 import { onTrackPos } from "./27-race-track.js";
@@ -227,6 +229,17 @@ export function updateTrafficAI(t, dt, now) {
 }
 export function updateTrafficFree(t, dt) {
   t.freeT += dt;
+  if (t.type.bike && t.riderGone) {   // a riderless bike tips over and scrapes to a stop (bike-fall.js)
+    bikeSlide(t, dt);
+    for (const c of nearColliders(t.pos.x, t.pos.z, 4))
+      if (circlePush(t.pos, t.vel, c, 1.0, 0.2) > 0) t.ang *= -0.5;
+    t.pos.x = THREE.MathUtils.clamp(t.pos.x, -WALL, WALL);
+    t.pos.z = THREE.MathUtils.clamp(t.pos.z, -WALL, WALL);
+    t.speed = t.vel.length(); t.brake = true;
+    if (t.speed > 3 && Math.abs(t.tilt) > 1 && Math.random() < 0.6)   // sparks off the scraping side
+      spawnP(t.pos.x, 0.12, t.pos.z, rr2(-1, 1), rr2(0.4, 1.2), rr2(-1, 1), rr2(0.05, 0.09), 0.25, 0xffc061);
+    return;
+  }
   const fx = Math.sin(t.heading), fz = Math.cos(t.heading);
   let vF = t.vel.x * fx + t.vel.z * fz;
   let vR = t.vel.x * fz - t.vel.z * fx;
@@ -281,6 +294,7 @@ export function updateTraffic(dt, now) {
       t.pos.x -= h.nx * h.pen * 0.5; t.pos.z -= h.nz * h.pen * 0.5;
       const hs = impulse(v.vel, v.spec.mass, t, h, true);
       if (v.isBike && hs > 6) v.bail = true;
+      if (t.type.bike && !t.riderGone && hs > 5) { _kd.x = -h.nx; _kd.z = -h.nz; killRider(t, _kd, hs > 12); }   // a hard hit knocks the rider off
       damageVehicle(v, crashDmg(hs, massRatio(t.type.mass, v.spec.mass)), h.cx, h.cz);
       damageTraffic(t, crashDmg(hs, massRatio(v.spec.mass, t.type.mass)));
       if (hs > 6 && v === car && session.mode === "drive") crime("crash");

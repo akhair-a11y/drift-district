@@ -1,5 +1,6 @@
 // dents, smoke/fire, traffic damage + wreck tint, rockets, fireball/smoke FX, explodeAt
 import * as THREE from "three";
+import { BIKE_PUSH_MASS, riderThrow } from "./bike-fall.js";
 import { camera, isGuest, remoteVehs, scene, sun } from "./00-scene.js";
 import { _wc } from "./01-city-layout.js";
 import { reshade } from "./car-detail.js";
@@ -158,16 +159,18 @@ export function dumpBody(t) {   // the dead driver ends up on the road by the do
   knockPed(p, c * 1.5, -sn * 1.5, 2);
   p.hp = 0; p.ko = true; p.koT = 0;
 }
-export function killRider(t, dir) {
+export function killRider(t, dir, kill = true) {   // kill false: knocked off in a crash, they get back up
   t.riderGone = true; toFree(t);
-  t.vel.x *= 0.8; t.vel.z *= 0.8;
+  // the bike keeps nearly all its speed (it falls over and scrapes to a stop, bike-fall.js) and starts to slew round
+  t.vel.x *= 0.95; t.vel.z *= 0.95;
+  t.ang += rr2(-1, 1) * Math.min(1.5, t.speed / 10);
   let p = null, far = 0;
   for (const q of peds) { if (q.seat || q.cop || q.worker || q.state === "fight") continue; const d = q.pos.distanceTo(focusPos); if (d > far) { far = d; p = q; } }
   if (!p) return;
   p.pos.set(t.pos.x, 1.1, t.pos.z); p.heading = t.heading;
-  const sp = Math.max(4, t.speed * 0.8);
-  knockPed(p, Math.sin(t.heading) * sp + dir.x * 3, Math.cos(t.heading) * sp + dir.z * 3, sp + 4);
-  p.hp = 0; p.ko = true; p.koT = 0;
+  const th = riderThrow(t.heading, t.speed, dir);   // off the bike at about its speed, low over the road
+  knockPed(p, th.vx, th.vz, th.spd);
+  if (kill) { p.hp = 0; p.ko = true; p.koT = 0; }
 }
 export function tintTraffic(t) {   // damage darkens the paint; a wreck is burnt black all over
   const w = t.wreck, k = Math.max(0.4, 1 - (t.dmg || 0) / 230);
@@ -362,7 +365,7 @@ export function explodeAt(x, z, power, src, byPlayer, y = 0.8) {
     const dx = t.pos.x - x, dz = t.pos.z - z, d = Math.hypot(dx, dz);
     if (d < R && d > 0.1) {
       toFree(t);
-      const k = (14 * (1 - d / R)) / t.type.mass / d;
+      const k = (14 * (1 - d / R)) / (t.type.bike ? Math.max(t.type.mass, BIKE_PUSH_MASS) : t.type.mass) / d;   // a bike slides off, it isn't launched
       t.vel.x += dx * k; t.vel.z += dz * k; t.ang += rr2(-2, 2);
       damageTraffic(t, byPlayer && d < 5.5 ? 400 : 60 * (1 - d / R));
     }
@@ -371,7 +374,7 @@ export function explodeAt(x, z, power, src, byPlayer, y = 0.8) {
     if (o === src) continue;
     const dx = o.pos.x - x, dz = o.pos.z - z, d = Math.hypot(dx, dz);
     if (d < R && d > 0.1) {
-      const k = (12 * (1 - d / R)) / o.spec.mass / d;
+      const k = (12 * (1 - d / R)) / (o.isBike ? Math.max(o.spec.mass, BIKE_PUSH_MASS) : o.spec.mass) / d;
       o.vel.x += dx * k; o.vel.z += dz * k;
       if (byPlayer && d < 5.5 && !o.wreck && o !== car) blowUp(o);
       else damageVehicle(o, 55 * (1 - d / R), x, z, byPlayer || (src && simNow - (src.blameT ?? -99) < 15));

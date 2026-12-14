@@ -126,6 +126,10 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+### Dec 14, 2026 (bike crashes)
+- Last good `main` before this: `ca37a68`.
+- **Bikes don't fly away.** Shoot a rider off a traffic bike: they come off at about the bike's speed, low over the road; the bike tips onto its side and scrapes to a stop (Coulomb friction, mu 0.55: about 20 m from 54 km/h) instead of rolling on like a free car. Explosions push bikes as if they weighed at least 1.2 (they used to weigh 0.35, so were thrown at up to 40 m/s). A car hitting a ridden bike hard knocks the rider off. New `bike-fall.js`; hooks in `07-traffic.js` (`updateTrafficFree`, car vs traffic) and `10-damage-explosions.js` (`killRider`, `explodeAt`). Gate `check:bikecrash`. Details: `docs/handoff/bike-crash.md`.
+
 ### Dec 14, 2026 (P5: E controls, seat counts, passengers aim all round)
 - Last good `main` before this: `09f45f3`.
 - **Next to a friend at the wheel, a tap of E takes their car and holding E rides along** (online). The tap asks their game to pull them out (`yank`); their game throws them out through the driver's door (`jumpOut`), sends their car home (own car to the spawn, helicopter to its pad, a stolen one out of their world) and answers `yanked` with the car's kind, colour, spot and damage; yours builds the same car and you get in. Not above about 22 km/h, never mid-race. Held 0.35 s it asks for a seat as before. **Seats**: the Ayan GT, supercar, box truck, van and ambulance seat two; other cars four; helicopters three. **Riding along**: A / D (or the mouse at the screen's edge while aiming) turns the camera all round the car, and it drifts back when you stop; aiming turns your body up to 145° in the seat (legs stay put) and the gun arm reaches the rest; friends see the turn and the aim. New `ride-aim.js`; hooks in 04, 09 (a car with no traffic model is disposed, not parked), 23 (`yank`, `yanked`, aim sent while riding), 25, 31, 33 (E down / up), 35, 35b, 35d. Gate `check:seats`. Details: `docs/handoff/p5-seats.md`.
