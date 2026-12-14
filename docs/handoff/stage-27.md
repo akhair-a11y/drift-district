@@ -164,13 +164,38 @@ standing starts), ramps (tilt), parked cars in the curb lane (laps prints them),
 (roads). When 27.2 to 27.4 move the edge, the coastline or the outer road, re-point `check:laps` at the new edge road
 and keep the standing-start test. See also the QA lane's `/mnt/project-files/drift-district/bugs.md`.
 
+## Phase 27.4: whole-map check (Dec 14, 2026)
+What it is: verification of the whole made-over map, plus two small fixes it turned up. No new scenery.
+- New gate `check:map` (scripts/check-map.mjs, in check:all and deploy.yml):
+  1. Same map on every boot (so every player online stands on the same ground): a second boot in a child process
+     must give the same fingerprint of road nodes, roads, ground heights (every 4 m), solids, decks and scenery.
+  2. Every minigame start and every GPS place: inside the map; minigame starts flat and outside every solid; a road
+     route to and from the Vista Ridge lookout and the Mirror Lake beach (both ways).
+  3. Police: 1 star standing at the lookout and at the beach; units must reach you within 45 s (today 21 s and
+     11.5 s), never go under the ground, never roll onto their side.
+  4. People: 60 s of the city, nobody under the ground, in the lake or wandering on the hill's lots.
+  5. Map size 656 m (HALF 328), 24 traffic cars and 44 people, the same as before the makeover (8a731e8).
+- GPS: each stage 27 section is now a named GPS place in the "City" group (`gps.js`, the sound/HUD lane's file: a
+  four-line loop, nothing else touched). A section can name its spot with `gps: [x, z]` in `sectionDefs()`
+  (Vista Ridge: the lookout pad; Mirror Lake: the beach); otherwise its middle. The full map already labels sections.
+- Fix in my own gate: `check:roads` part 7 checked "every activity spot flat" against an empty list (the minigames
+  register their places only when the activity list is first read). It now registers them first and fails if fewer
+  than 5 places are checked.
+- Already covered elsewhere (not repeated): police and ambulance waypoints and the GPS through every section, a guest
+  copying a host's car on curved roads (`check:roads` 5 and 6), the edge barrier and laps (`check:laps`), flicker
+  (`check:flicker`), coplanar faces (`check:city`).
+- Frame cost against before the makeover (`perf:city`, 8a731e8 vs 27.3, same machine): draw calls +5 to +11 per
+  view (1029 to 1035 in the busiest), triangles the same or lower (1625k to 1621k), city meshes the same (54), step
+  time within noise (1.4 to 1.7 ms alone).
+- Automated tests only: nobody has play-tested the made-over map by hand.
+
 ## Coordination
 - Interiors thread is building map-edge coastline scenery: the map size and edge barrier are unchanged in 27.1
   (barrier inner face `HALF - EDGE_IN`). Phases that reshape the outer road must agree the waterfront with it first.
 - Activity locations live in central definitions (stage 22 minigames); 27.2+ moves them there, not in code.
 
-## Next (27.4)
+## After 27.4 (not in the agreed scope)
 27.3 left out, to keep it modest (the brief allows simplifying): a scenic outer coast road (needs the map-edge lane),
-a roundabout, street lamps on the hill. 27.4: the whole-map check (every relocated place, traffic, police, people, online, GPS / map, performance). Same map size, traffic and ped counts, frame cost.
+a roundabout, street lamps on the hill. Stage 27 is done after 27.4.
 Sections are added in `sectionDefs()`; everything above follows them automatically. Peds on curved sidewalks are
 still to do (they skip sections for now).

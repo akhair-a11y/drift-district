@@ -49,12 +49,14 @@ function sections273(X, Z) {
       { a: "E1", b: "N1", t0: [0.8, 0.6], t1: [0, 1], k0: 14, k1: 14 },               // ... and north, a T into the street below
     ],
     probe: [[6, 1], [-1, 0], [10, 2], [1, 0]],
+    gps: [45, -254.5],                                                            // the lookout (GPS / map list, 27.4)
   }, {
     id: "mirror-lake", name: "MIRROR LAKE",
     blocks: [[0, 0], [1, 0], [0, 1], [1, 1]],
     drop: [[1, 1]],
     park: true,
     lake: { x: X(1), z: Z(1), rx: 25, rz: 19 },
+    gps: [X(1) + Math.cos(0.37 * Math.PI) * 30, Z(1) + Math.sin(0.37 * Math.PI) * 24],   // the beach (27.4)
     roads: [],
   }];
 }

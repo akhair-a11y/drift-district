@@ -184,6 +184,12 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 - **Shared files touched, kept small**: `12-police.js` (`policeInput`, `updateCop`, `deployOfficers` use the unit's target), `14-law-loop.js` (wanted list each frame, deploy and evade checks), `19-melee-npc.js` (`copShoot` takes an optional friend target), `23-online.js` (`m.ws` out, `copNetMsg` in). Offline nothing changes.
 - `check:copnet`: offline police only go after you; the rule picks nearest and most wanted and never a friend with no stars or over 90 m away; no switching while a friend paces 10 to 30 m, one switch to a 5-star friend after the hold, dropped when their stars go; a real chase with a 5-star friend next to you sends units after both and hits to the friend, with no unit flipping; a friend's officer hurts and busts you (only while wanted); a friend's police in sight count as watching; stars go out with player state.
 
+### Dec 14, 2026 (stage 27.4: whole-map check)
+- `check:map` (scripts/check-map.mjs): two boots must build the identical map (roads, ground, solids, decks,
+  scenery), every minigame and GPS place is reachable from the hill and the lake, police reach you there, people stay
+  on the ground and out of the lake, and traffic/people counts and map size match before the makeover.
+- GPS lists every stage 27 section (`gps.js`); a section names its spot with `gps: [x, z]` in `sectionDefs()`.
+
 ### Dec 14, 2026 (stage 27.3: Vista Ridge and Mirror Lake)
 - Terrain (`terrain.js`, new): a section can carry a hill, a height grid over its own rectangle built once from fixed numbers (mound, flat top, flat pads, its roads cut and filled in at an even grade, 0 at the rectangle's edge). `groundHeightAt` adds `terrainAt`, so every car, the player, landings and ground tilt follow it; Downtown and every activity spot stay flat. VISTA RIDGE (blocks 6..9 x 0..1): a 6 m hill with a road over the top, five villas with pools on stone terraces, a lookout over Downtown; no traffic on its roads (`noTraffic`), same traffic count. MIRROR LAKE (blocks 0..1 x 0..1): a park with a shallow decorative lake, beach, boulders, pier, benches, trees. Drawn by `nature.js` (new) from `road-draw.js`. A car or person found under a hill is lifted onto it. `check:roads` part 7 covers it; details in `docs/handoff/stage-27.md`.
 

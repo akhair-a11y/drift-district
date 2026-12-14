@@ -295,6 +295,8 @@ function drive(legs, speed) {
   }
   // Downtown and every activity spot stay flat
   const AP = await import("../src/game/activity-places.js");
+  (await import("../src/game/activity.js")).actGpsPlaces();   // registers every minigame (and so its place) first
+  if (AP.allPlaces().length < 5) fail(`only ${AP.allPlaces().length} activity places to check`);
   for (const pl of AP.allPlaces()) if (TR.terrainAt(pl.x, pl.z) > 0) fail(`activity ${pl.name} sits on a hill`);
   for (let x = -60; x <= 60; x += 4) for (let z = -60; z <= 60; z += 4) if (TR.terrainAt(x, z) > 0) { fail("Downtown isn't flat"); x = z = 1e9; }
   // nothing floating or buried: every tree's trunk on the ground under it (a slope may sink it a little)

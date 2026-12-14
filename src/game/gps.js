@@ -14,6 +14,7 @@ import { ARENA_BLOCK } from "./38-wrestling.js";
 import { LANDMARKS } from "./city-districts.js";
 import { LIFTS } from "./lifts.js";
 import { actGpsPlaces } from "./activity.js";
+import { NET, sectionRect } from "./road-net.js";
 import { WP, WP_COL, clearWaypoint, setWaypoint } from "./waypoint.js";
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -41,6 +42,11 @@ export function gpsPlaces() {
     out.push({ id: "lift" + k, name: nm, group: "Rooftops", at: () => [l.x, l.z] });
   });
   out.push(...actGpsPlaces());   // minigames (stage 22)
+  // the map makeover's named areas (stage 27): the spot a section names (a lookout, a beach), else its middle
+  for (const S of NET.sections || []) {
+    const r = sectionRect(S);
+    out.push({ id: "sec:" + S.id, name: S.name, group: "City", at: () => S.gps || [(r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2] });
+  }
   for (const key in LANDMARKS) {
     const lm = LANDMARKS[key];
     if (!lm.label) continue;

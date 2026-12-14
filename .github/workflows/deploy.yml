@@ -64,6 +64,7 @@ jobs:
       - run: npm run check:tilt
       - run: npm run check:laps
       - run: npm run check:roads
+      - run: npm run check:map
       - run: npm run check:entry
       - run: npm run check:lock
       - run: npm run check:chain
