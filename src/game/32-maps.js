@@ -1,5 +1,5 @@
 // minimap background, full map (M)
-import { drawActBig } from "./activity.js";
+import { actHides, drawActBig } from "./activity.js";
 import * as THREE from "three";
 import { buildRemap, hexCss } from "../config.js";
 import { ui } from "./ctx.js";
@@ -87,7 +87,7 @@ export function drawBigMap() {
   }
   // places
   dot(RACE.ring.x, RACE.ring.z, 7, "#ffffff", "#15151c"); label("RACE HQ", RACE.ring.x, RACE.ring.z, "#ffd34d");
-  drawActBig(dot, label);   // minigame starts (stage 22, activity-places.js)
+  drawActBig(dot, label, (x, z, r, col) => { g.strokeStyle = col; g.fillStyle = col + "33"; g.lineWidth = 2; g.beginPath(); g.arc(X(x), Y(z), r * S, 0, Math.PI * 2); g.fill(); g.stroke(); });   // minigame starts (stage 22, activity-places.js)
   label("AYAN AUTOS", GARAGE.x, GARAGE.z, "#2ee6d0", 14);
   label("RESPRAY", bcen(9), bcen(7), "#ff4fd8", 14);
   label("POLICE HQ", PD.x, PD.z, "#8fb4ff", 14);
@@ -107,7 +107,7 @@ export function drawBigMap() {
   for (const p of peds) if (p.cop && p.state === "cop") dot(p.pos.x, p.pos.z, 2.5, "#5aa0ff");
   for (const h of liveHelis()) dot(h.pos.x, h.pos.z, 5, Math.sin(rtNow() * 13) > 0 ? "#ff3040" : "#3070ff", "#ffffff");   // police helicopters
   for (const p of net.peers.values()) {
-    if (!p.st) continue;
+    if (!p.st || actHides(p.id)) continue;   // (a hidden fugitive in Manhunt)
     const px = p.st.m === "d" && p.veh ? p.veh.pos.x : p.x, pz = p.st.m === "d" && p.veh ? p.veh.pos.z : p.z;
     dot(px, pz, 6, "#ff4fd8", "#ffffff"); label(p.name, px, pz, "#ffb8f0", -14);
   }

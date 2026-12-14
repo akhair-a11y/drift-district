@@ -34,6 +34,7 @@ export function place(id) {
   CACHE.set(id, p);
   return p;
 }
+export const hasPlace = (id) => DEFS.some((d) => d.id === id);   // without resolving it (safe before the city is laid out)
 export function allPlaces() { return DEFS.map((d) => place(d.id)); }
 
 // move an activity (anchor and heading); everything built from local pieces follows

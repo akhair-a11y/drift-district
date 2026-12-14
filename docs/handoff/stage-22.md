@@ -59,6 +59,27 @@ onEnd?(ctx, res), cleanup(ctx), winText?, finishText? })`.
 won't start while wanted, solo flow, police / cheat / weapons off, everything put back, the car restore, BACKSPACE,
 wasted, host and member online flows, host leaving, one at a time, lost connection, relocation and idle cost.
 
+- Minigames register themselves from `minigames.js` (`registerMinigames()`, called by the manager the first time it
+  runs, so there's no import-order trouble). Stage 21 adds its activities there too.
+- More hooks an activity can use: `duration`, `rules`, `noPolice`, `noWeapons`, `noCheats` may be functions of the
+  ctx (e.g. different solo); `hidePeer(id, ctx)` hides a friend's minimap dot, map pin and name tag
+  (`actHides`, used in `35e-step-hud.js`, `32-maps.js`, `31-online-sync.js`); `drawMini(g, fx, fz, MS, zoom, R, ctx)`
+  and `drawBig(dot, label, ring, ctx)` draw on the minimap and the full map while it runs; `nextParams(params)` for
+  "play again" (e.g. rotating roles); `ctx.done`.
+- Wasted or busted mid-run: a loss (WASTED / BUSTED) on the results, and nothing teleports you back afterwards.
+- No prompt while an activity runs (so "get in" and the other prompts still show); quitting is on the HUD card.
+
+## 22.2 Manhunt (`src/game/mg-manhunt.js`, place `manhunt` = Central Plaza)
+- With friends (2 to 4): one fugitive (`members[round % n]`, rotating each "play again"), the rest hunt.
+  20 s head start (hunters held at the start), then every 30 s hunters get a sighting: a 70 m circle on the minimap
+  and the map, centred up to 45 m off the fugitive's real spot (seeded, so every hunter sees the same circle).
+  The fugitive's dot and name tag are hidden from hunters. A hunter within 4 m (and 3 m height) catches them
+  (the fugitive's game decides). Survive 5:00 to win. Weapons and police off. Fugitive leaving ends it for hunters;
+  every hunter leaving is a win for the fugitive.
+- Solo: you're the fugitive and the real police hunt you: 2 stars at GO, 3 at 1:00, 4 at 2:00, no evading
+  (they always know roughly where you are). Hold out 3:00. Busted or wasted loses. Weapons allowed.
+- Tuning: `MH` in `mg-manhunt.js`. Check: `npm run check:manhunt` (shortened timings).
+
 ### State
-- 22.1: built, checked (see the changelog for live status).
-- 22.2 Manhunt, 22.3 Helicopter racing, 22.4 Obstacle course: next.
+- 22.1 and 22.2: built, checked (see the changelog for live status).
+- 22.3 Helicopter racing, 22.4 Obstacle course: next.

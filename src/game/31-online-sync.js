@@ -1,4 +1,5 @@
 // world snapshots host->guests, guest events, peer interpolation, remote cars
+import { actHides } from "./activity.js";
 import * as THREE from "three";
 import { ui } from "./ctx.js";
 import { camera, fastNow, hostFastReq, isGuest, net, netClockOff, online, remoteTargets, remoteVehs, set_guestFast, set_netClockOff } from "./00-scene.js";
@@ -518,7 +519,7 @@ export function netTick(dt, now) {
     // name tag over their head (or their car)
     if (driving && p.veh) p.tag.position.set(p.veh.pos.x, p.veh.pos.y + p.veh.bodyY + 1.9, p.veh.pos.z);
     else p.tag.position.set(p.x, p.y + 2.35, p.z);
-    p.tag.visible = s.m !== "x" || !!p.veh;
+    p.tag.visible = (s.m !== "x" || !!p.veh) && !actHides(p.id);   // (no name tag over a hidden fugitive)
     const dc = p.tag.position.distanceTo(camera.position);
     const ts = THREE.MathUtils.clamp(dc * 0.085, 0.55, 4.5);   // roughly constant size on screen
     p.tag.scale.set(1.9 * ts, 0.48 * ts, 1);

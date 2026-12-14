@@ -22,12 +22,13 @@ import { attachHeadlights, car, ownCar, set_car, vehicles } from "./04-vehicles.
 import { beginSit, chars, player, session, startEnter, updateSeq } from "./05-player.js";
 import { keys } from "./06-skids-input.js";
 import { law } from "./11-wanted.js";
-import { clearPolice, flash, overlayT } from "./14-law-loop.js";
+import { clearPolice, flash, lastFate, overlayT } from "./14-law-loop.js";
 import { WI, curW, god, mouse, pl, set_god } from "./18-combat-core.js";
 import { selectWeapon } from "./20-weapons.js";
 import { race } from "./26-race-core.js";
 import { inMatch } from "./38-wrestling.js";
-import { allPlaces, exitSpot, inZone, place } from "./activity-places.js";
+import { allPlaces, exitSpot, hasPlace, inZone, place } from "./activity-places.js";
+import { registerMinigames } from "./minigames.js";
 
 export const ACT_DEFS = [];          // registered activities, in order
 export const PH = { lobby: 0, count: 1, run: 2, results: 3 };
@@ -44,7 +45,10 @@ export const actNow = () => aT;
 export const actCur = () => cur;
 export const actHint = () => hint;
 export const actBusy = () => !!(cur && cur.phase !== "lobby");          // an activity is running for me
-export const actBlocks = (what) => !!(cur && cur.phase !== "lobby" && cur.def["no" + what]);   // police, cheats, weapons...
+const flag = (d, k) => (typeof d[k] === "function" ? !!(cur && cur.ctx && d[k](cur.ctx)) : !!d[k]);
+export const actBlocks = (what) => !!(cur && cur.phase !== "lobby" && flag(cur.def, "no" + what));   // police, cheats, weapons...
+// a friend the activity hides from me (a hidden fugitive): no minimap dot, map pin or name tag
+export const actHides = (id) => !!(cur && cur.phase === "run" && cur.def.hidePeer && cur.ctx && cur.def.hidePeer(id, cur.ctx));
 
 export function registerActivity(def) {
   const d = { min: 1, max: 4, solo: true, noPolice: true, noCheats: true, noWeapons: false, noRaces: true, restore: true,
@@ -65,12 +69,14 @@ const focus = () => (session.mode === "foot" ? player.pos : car.pos);
 
 // which activity's start zone you're standing (or parked) in
 export function zoneHere() {
+  registerMinigames();
   const f = focus();
   for (const d of ACT_DEFS) { const p = placeOf(d); if (p && inZone(p, f.x, f.z)) return d; }
   return null;
 }
 // a friend's open or running activity (there can only be one): { p, ao, def }
 export function sharedActivity() {
+  registerMinigames();
   if (!online()) return null;
   for (const p of net.peers.values()) {
     const ao = p.st && p.st.ao;
@@ -84,10 +90,13 @@ function newAct(def, sid, owner) {
     score: 0, done: 0, finT: 0, seed: 0, params: {}, rows: [], seen: {}, names: {}, snap: null, data: {}, extra: null, msg: "", res: null };
 }
 const isOwner = () => cur && cur.owner === myId();
+// the time limit (a number, or a function of the ctx, e.g. shorter solo)
+const durOf = (c) => { const du = c.def.duration; return typeof du === "function" ? (c.ctx ? du(c.ctx) : 0) : du || 0; };
 
 // ---------------------------------------------------------------- keys
 // ENTER ("race") and BACKSPACE ("quit"). Returns true when the activity used the key (the street race doesn't get it).
 export function actKey(action) {
+  registerMinigames();
   if (action === "quit") {
     if (!cur) return false;
     if (cur.phase === "lobby") { flash("LEFT " + cur.def.name, "#ffd38a", 1.6); cur = null; return true; }
@@ -129,6 +138,7 @@ export function cantStart(d) {
   if (d.needs === "foot" && session.mode !== "foot") return "GET OUT OF THE VEHICLE TO START " + d.name;
   if (d.needs === "car" && (session.mode !== "drive" || car.isHeli || car.wreck)) return "BRING A CAR TO START " + d.name;
   if (d.min > 1 && (!online() || net.peers.size + 1 < d.min)) return `${d.name} NEEDS ${d.min} PLAYERS`;
+  if (!d.solo && (!online() || !net.peers.size)) return `${d.name} NEEDS FRIENDS ONLINE`;
   if (d.canStart) { const w = d.canStart(); if (w) return w; }
   return "";
 }
@@ -153,9 +163,9 @@ function snapshot() {
     pos: player.pos.clone(), h: player.heading, car: drv ? car : null, carPos: drv ? car.pos.clone() : null, carH: drv ? car.heading : 0 };
 }
 function switchOff(d) {
-  if (d.noPolice) { law.stars = 0; law.heat = 0; law.reports.length = 0; law.contact = false; }
-  if (d.noCheats && god) set_god(false);
-  if (d.noWeapons) { mouse.l = false; keys.atk = false; if (!curW().melee && WI.fists != null) selectWeapon(WI.fists); }
+  if (flag(d, "noPolice")) { law.stars = 0; law.heat = 0; law.reports.length = 0; law.contact = false; }
+  if (flag(d, "noCheats") && god) set_god(false);
+  if (flag(d, "noWeapons")) { mouse.l = false; keys.atk = false; if (!curW().melee && WI.fists != null) selectWeapon(WI.fists); }
 }
 // get out of whatever you're in, right now, standing at x, z facing h
 export function dismountNow(x, z, h) {
@@ -206,11 +216,11 @@ function ctxFor() {
   return {
     get sid() { return c.sid; }, get seed() { return c.seed; }, get params() { return c.params; }, get data() { return c.data; },
     get members() { return c.members; }, get slot() { return Math.max(0, c.members.indexOf(myId())); },
-    get solo() { return c.members.length === 1; }, get owner() { return c.owner === myId(); }, get me() { return myId(); },
-    get t() { return aT - c.startT; }, get left() { return c.def.duration ? c.def.duration - (aT - c.startT) : Infinity; },
+    get solo() { return c.members.length === 1; }, get done() { return c.done; }, get owner() { return c.owner === myId(); }, get me() { return myId(); },
+    get t() { return aT - c.startT; }, get left() { const du = durOf(c); return du ? du - (aT - c.startT) : Infinity; },
     place: placeOf(c.def),
     finish(score) { if (c.done) return; c.done = 1; c.score = score ?? aT - c.startT; c.finT = aT; },
-    lose(msg) { if (c.done) return; c.done = 2; c.msg = msg || ""; c.finT = aT; },
+    lose(msg) { if (c.done) return; c.done = 2; c.msg = msg || ""; c.finT = aT; if (c.extra == null && msg) c.extra = String(msg).slice(0, 16); },
     setScore(s) { c.score = s; },
     setExtra(e) { c.extra = e; },
     peers() {   // the other members' latest: [{ id, name, phase, score, done, extra }]
@@ -234,10 +244,10 @@ function begin() {
   const d = cur.def;
   cur.phase = "count";
   cur.snap = snapshot();
-  if (d.noPolice) clearPolice();
-  switchOff(d);
+  cur.score = 0; cur.done = 0; cur.finT = 0; cur.msg = ""; cur.data = {}; cur.extra = null; cur.seen = {}; cur.keepPlace = false;
   cur.ctx = ctxFor();
-  cur.score = 0; cur.done = 0; cur.finT = 0; cur.msg = ""; cur.data = {}; cur.extra = null; cur.seen = {};
+  if (flag(d, "noPolice")) clearPolice();
+  switchOff(d);
   if (d.setup) d.setup(cur.ctx);
 }
 function go() {
@@ -247,7 +257,7 @@ function go() {
 }
 function rowsNow() {
   const me = myId(), rows = [{ id: me, name: myName(), me: true, score: cur.score, done: cur.done, msg: cur.msg }];
-  for (const q of cur.ctx ? cur.ctx.peers() : []) rows.push({ id: q.id, name: q.name, score: q.score, done: q.gone && !q.done ? 2 : q.done });
+  for (const q of cur.ctx ? cur.ctx.peers() : []) rows.push({ id: q.id, name: q.name, score: q.score, done: q.gone && !q.done ? 2 : q.done, msg: q.gone && !q.done ? "LEFT" : typeof q.extra === "string" ? q.extra : "" });
   if (cur.def.aiRows) for (const r of cur.def.aiRows(cur.ctx) || []) rows.push(r);
   const lw = cur.def.lowWins;
   rows.sort((a, b) => ((a.done === 1 ? 0 : a.done === 2 ? 2 : 1) - (b.done === 1 ? 0 : b.done === 2 ? 2 : 1)) || (lw ? a.score - b.score : b.score - a.score));
@@ -255,7 +265,7 @@ function rowsNow() {
 }
 function toResults() {
   if (cur.phase === "results") return;
-  if (!cur.done) cur.ctx.lose(cur.def.duration && cur.ctx.left <= 0 ? "TIME UP" : "");
+  if (!cur.done) cur.ctx.lose(durOf(cur) && cur.ctx.left <= 0 ? "TIME UP" : "");
   cur.phase = "results"; cur.resT = aT;
   cur.rows = rowsNow();
   const mine = cur.rows.findIndex((r) => r.me), won = cur.def.result ? cur.def.result(cur.ctx, cur.rows) : (cur.done === 1 && mine === 0);
@@ -276,17 +286,18 @@ export function leave(msg) {
   if (!cur) return;
   if (cur.phase === "run" && !cur.done) cur.done = 2;
   if (msg) flash(msg, "#ffd38a", 1.8);
-  wrapUp(false);
+  wrapUp(cur.keepPlace);
 }
 export function cancel(msg) { if (!cur) return; flash(msg || (cur.def.name + " CANCELLED"), "#ff6b5c", 2.2); wrapUp(false); }
 function replay() {
-  const d = cur.def, solo = cur.members.length === 1;
-  wrapUp(false);
-  if (zoneHere() === d || solo) open(d);
+  const d = cur.def, solo = cur.members.length === 1, prm = d.nextParams ? d.nextParams(cur.params, cur.ctx) : {};
+  wrapUp(cur.keepPlace);
+  if ((zoneHere() === d || solo) && open(d) && cur && cur.def === d) cur.params = prm;
 }
 
 // ---------------------------------------------------------------- per frame
 export function stepActivity(dt) {
+  registerMinigames();
   aT += dt;
   hint = "";
   const me = myId();
@@ -304,7 +315,11 @@ export function stepActivity(dt) {
   }
   const d = cur.def, owner = isOwner();
   // wasted or busted while playing: out, and the respawn takes over (no teleport back)
-  if ((cur.phase === "count" || cur.phase === "run") && overlayT > 0) { cur.done = 2; flash("OUT OF " + d.name, "#ff6b5c", 2); wrapUp(true); return; }
+  if ((cur.phase === "count" || cur.phase === "run") && overlayT > 0) {
+    cur.keepPlace = true;   // the respawn takes you; nothing teleports you back after
+    if (cur.phase === "count") { cur.done = 2; flash("OUT OF " + d.name, "#ff6b5c", 2); wrapUp(true); return; }
+    if (!cur.done) { cur.ctx.lose(lastFate === "busted" ? "BUSTED" : "WASTED"); if (d.onOut) d.onOut(cur.ctx); }
+  }
   if (online() === false && cur.owner !== "me" && cur.phase !== "results") {   // I lost the connection
     if (cur.phase === "run" && d.solo) { cur.owner = "me"; cur.members = ["me"]; flash("CONNECTION LOST · CARRYING ON SOLO", "#ffd38a", 2.4); }
     else { cancel("CONNECTION LOST · " + d.name + " ENDED"); return; }
@@ -347,7 +362,7 @@ export function stepActivity(dt) {
   }
   if (cur.phase === "count") {
     const left = cur.goAt - aT;
-    hud(card(d, (d.rules || []).map((r) => esc(r)).join("<br>"), true));
+    hud(card(d, ((typeof d.rules === "function" ? d.rules(cur.ctx) : d.rules) || []).map((r) => esc(r)).join("<br>"), true));
     if (left > 0 && left <= 3) bigFlash(String(Math.ceil(left)), "#ffd34d");
     else if (left > 3) bigFlash("");
     if (d.stepCount) d.stepCount(dt, cur.ctx, left);
@@ -359,11 +374,11 @@ export function stepActivity(dt) {
     cur.hudX = "";
     if (!cur.done && d.step) d.step(dt, cur.ctx);
     if (cur.phase !== "run") return;
-    const tl = d.duration ? d.duration - (aT - cur.startT) : Infinity;
+    const du = durOf(cur), tl = du ? du - (aT - cur.startT) : Infinity;
     if (tl <= 0 && !cur.done) cur.ctx.lose("TIME UP");
     const sc = cur.done === 1 && d.scoreLabel === "TIME" ? fmtS(cur.score) : d.scoreLabel === "TIME" ? fmtS(aT - cur.startT) : String(Math.round(cur.score));
-    hint = cur.done ? `${K("quit")} — LEAVE` : `${K("quit")} — QUIT`;
-    hud(`<b style="color:${d.col || "#ffd34d"}">${d.name}</b> · ${d.scoreLabel === "TIME" ? "" : d.scoreLabel + " "}${sc}${d.duration ? ` · ${fmtS(Math.max(0, tl))} left` : ""}${cur.done ? ` · <b>${cur.done === 1 ? "FINISHED" : esc(cur.msg || "OUT")}</b> · waiting for the others` : ""}${cur.hudX ? "<br>" + cur.hudX : ""}`);
+    // (no prompt while it runs: the usual ones, like getting into a car, still show; quitting is on the card)
+    hud(`<b style="color:${d.col || "#ffd34d"}">${d.name}</b> · ${d.scoreLabel === "TIME" ? "" : d.scoreLabel + " "}${sc}${du ? ` · ${fmtS(Math.max(0, tl))} left` : ""}${cur.done ? ` · <b>${cur.done === 1 ? "FINISHED" : esc(cur.msg || "OUT")}</b> · waiting for the others` : ""}${cur.hudX ? "<br>" + cur.hudX : ""}<div style="opacity:.6;font-size:11px">${K("quit")} ${cur.done ? "leave" : "quit"}</div>`);
     // the end: everyone done, the time limit, or the host says so
     const others = cur.ctx.peers(), allDone = cur.done && others.every((q) => q.done || q.gone);
     if ((owner || ownerGone()) && (allDone || tl <= -1)) toResults();
@@ -376,7 +391,7 @@ export function stepActivity(dt) {
     res(resultsHtml(d, left, owner || ownerGone() || cur.members.length === 1));
     hint = (owner || ownerGone() || cur.members.length === 1) ? `${K("race")} — PLAY AGAIN · ${K("quit")} — LEAVE` : `${K("quit")} — LEAVE`;
     if (aT - cur.resT > 0.9) bigFlash("");
-    if (left <= 0) wrapUp(false);
+    if (left <= 0) wrapUp(cur.keepPlace);
   }
 }
 
@@ -386,7 +401,7 @@ export function actNet() {
   if (!cur) { lastNet = null; return null; }
   const o = { ac: [cur.sid, PH[cur.phase], r2(cur.score), cur.done, cur.extra ?? 0] };
   if (isOwner()) {
-    const tl = cur.phase === "lobby" ? cur.lobbyEnd - aT : cur.phase === "count" ? cur.goAt - aT : cur.phase === "run" && cur.def.duration ? cur.def.duration - (aT - cur.startT) : 0;
+    const tl = cur.phase === "lobby" ? cur.lobbyEnd - aT : cur.phase === "count" ? cur.goAt - aT : cur.phase === "run" && durOf(cur) ? durOf(cur) - (aT - cur.startT) : 0;
     o.ao = [cur.sid, cur.def.id, PH[cur.phase], r2(tl), cur.members.slice(), cur.seed, cur.params];
   }
   lastNet = o;
@@ -397,7 +412,8 @@ export const actLastNet = () => lastNet;
 // ---------------------------------------------------------------- map markers
 // minimap (inside its rotated, scaled transform): a ring dot at each start, pinned to the rim while one is open
 export function drawActMini(g, fx, fz, MS, zoom, R) {
-  if (cur && cur.phase !== "lobby") return;
+  registerMinigames();
+  if (cur && cur.phase !== "lobby") { if (cur.def.drawMini && cur.ctx) cur.def.drawMini(g, fx, fz, MS, zoom, R, cur.ctx); return; }
   const sh = cur ? null : sharedActivity();
   for (const d of ACT_DEFS) {
     const p = placeOf(d);
@@ -412,12 +428,15 @@ export function drawActMini(g, fx, fz, MS, zoom, R) {
   }
 }
 // full map: label every activity start
-export function drawActBig(dot, label) {
+export function drawActBig(dot, label, ring) {
+  registerMinigames();
+  if (cur && cur.phase !== "lobby" && cur.def.drawBig && cur.ctx && ring) cur.def.drawBig(dot, label, ring, cur.ctx);
   for (const d of ACT_DEFS) { const p = placeOf(d); if (!p) continue; dot(p.x, p.z, 6, d.col || "#ffd34d", "#15151c"); label(d.name, p.x, p.z, d.col || "#ffd34d", -14); }
 }
 // GPS list entries
 export function actGpsPlaces() {
-  return ACT_DEFS.filter((d) => placeOf(d)).map((d) => ({ id: "act:" + d.id, name: d.name, group: "Activities", at: () => { const p = placeOf(d); return [p.x, p.z]; } }));
+  registerMinigames();
+  return ACT_DEFS.filter((d) => hasPlace(d.place || d.id)).map((d) => ({ id: "act:" + d.id, name: d.name, group: "Activities", at: () => { const p = placeOf(d); return [p.x, p.z]; } }));
 }
 export { allPlaces };
 

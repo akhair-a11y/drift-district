@@ -190,6 +190,12 @@ export const CONTROLS = [
     ["Shortcuts", "Yellow signs: DIRT JUMPS (rough, kicker ramps) and RIVER JUMP (go fast or land in the water)"],
     [["quit"], "Leave the race (or LEAVE RACE in the pause menu)"],
   ]],
+  ["Minigames", [
+    ["Starts", "Coloured rings on the minimap and map (GPS: Activities). Walk or drive into one"],
+    [["race"], "In a start ring: open it (solo, or friends online get 15 s to join by walking in) · press again to start now · at the results: play again"],
+    [["quit"], "Quit or leave a minigame. Your health, weapons and car are put back afterwards"],
+    ["MANHUNT", "Central Plaza. With friends: one fugitive with a 20 s head start, hunters get a rough circle every 30 s, catch within 4 m, survive 5:00; roles rotate. Solo: the police hunt you (2 to 4 stars) for 3:00"],
+  ]],
   ["World", [
     [["time"], "Fast-forward time (hold)"],
     [["rain"], "Toggle rain"],

@@ -1,5 +1,5 @@
 // per-frame HUD: speedo, crosshair, weapon icon, health, prompts, minimap, zone names
-import { drawActMini } from "./activity.js";
+import { actHides, drawActMini } from "./activity.js";
 import { DEFAULT_BINDS, hexCss, keyLabel, weaponIcon } from "../config.js";
 import { ui } from "./ctx.js";
 import { camera, mount, net, online } from "./00-scene.js";
@@ -73,7 +73,7 @@ export function stepHud(dt, now, drifting, view) {
     }
     // friends online: pink dots (pinned to the rim when they're off the map)
     for (const p of net.peers.values()) {
-      if (!p.st) continue;
+      if (!p.st || actHides(p.id)) continue;   // (a hidden fugitive in Manhunt)
       const px = p.st.m === "d" && p.veh ? p.veh.pos.x : p.x, pz = p.st.m === "d" && p.veh ? p.veh.pos.z : p.z;
       let dx = (fpos.x - px) * MS, dy = (fpos.z - pz) * MS;
       const L = Math.hypot(dx, dy), R = C - 9;

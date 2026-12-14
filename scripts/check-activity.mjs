@@ -101,6 +101,7 @@ guard("solo", () => {
   else ok(`lobby, countdown with the rules (${[...seen].join(" ")}), GO!`);
   CB.pl.hp = 40; inv.mag = 1; inv.res = 0;
   run(1);
+  if (A.actHint()) fail(`a prompt covers the usual ones while it runs: "${A.actHint()}"`);
   if (!/TEST RUN.*0:0?1\.\d/.test(card())) fail(`no running timer: "${card()}"`);
   run(1.3);
   if (phase() !== "results") fail(`after finishing: ${phase()}`);
@@ -158,10 +159,15 @@ guard("wasted", () => {
   if (phase() !== "run") { fail(`not running (${phase()})`); return; }
   const n0 = cleanN;
   LL.wasted(); run(0.1);
-  if (A.actCur()) fail("still in the activity after being wasted");
+  const me = A.actCur() && A.actCur().rows.find((r) => r.me);
+  if (phase() !== "results" || !me || me.done !== 2 || me.msg !== "WASTED") fail(`wasted mid-way: ${phase()} ${JSON.stringify(me)}`);
+  run(6);   // the respawn moves me (the WASTED screen runs in slow motion)
+  const at = P.player.pos.clone();
+  for (let i = 0; i < 15 * 60 && A.actCur(); i++) run(1 / 60);
+  if (A.actCur()) fail("results never closed after being wasted");
   else if (cleanN !== n0 + 1) fail("no cleanup after being wasted");
-  else ok("wasted mid-way: out of it, cleaned up, the respawn takes over");
-  run(4);
+  else if (P.player.pos.distanceTo(at) > 2) fail("teleported back after being wasted (the respawn should keep me)");
+  else ok("wasted mid-way: a loss (WASTED) on the results, cleaned up, no teleport back (the respawn keeps me)");
 });
 
 // ---------------------------------------------------------------- online, with a fake friend

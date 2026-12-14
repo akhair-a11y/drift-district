@@ -35,6 +35,7 @@ jobs:
       - run: npm run check:heli
       - run: npm run check:heliswing
       - run: npm run check:activity
+      - run: npm run check:manhunt
       - run: npm run check:cops
       - run: npm run check:cars
       - run: npm run check:model
