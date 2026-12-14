@@ -35,8 +35,8 @@ Abdallah: "sometimes u go through a wall and its like a glitch, either with a ve
   frame, `V=1` prints as it finds things.
 
 ## Known, not fixed
-- A helicopter coming down into a gap narrower than itself (between a low wall and a box) ends up overlapping one of
-  them: its one 2.4 m circle can't fit. Rare; it isn't going through anything.
+- (Heli wedge: fixed in the heli pass below.) A heli box corner can still sit up to 0.22 m into a wall (its 2.4 m
+  circle doesn't quite reach the 1.05 x 2.4 m box corners); under the 0.3 m limit.
 
 ## Officers stuck behind walls (found while landing this, Dec 14)
 `check:cops` started failing on this branch: the corner circles park police cars a metre differently, and with the
@@ -54,8 +54,21 @@ living-world AI; replace it freely there.
   square corners: cars stopped on kerbside props (`check:laps`) and a player sliding along the gun shop front stuck
   at the wall's end (`check:ammo`).
 - The skydive step records where you are for the next step on foot, so a landing slide is swept too.
-- Still known: heli body (one 2.4 m circle) can overlap a box corner; `check:walls` runs with HELICLIP=0.
+- (Heli overlap was skipped here with HELICLIP=0; the heli pass below turned it back on.)
 - You're swept from where the step began (`markStepStart` in 05, called from 35-step), so a teleport between steps
   (respawn, a check moving you) is never a path. A centre found inside a box goes straight out its nearest face
   (it used to move 0.35 m a frame). `check:seats`' key test had picked your own car, which `footAt` parks inside a
   block, so it now picks another parked car (test setup only; nothing it checks changed).
+
+## Heli pass (QA round 2, Dec 14)
+- Found with `HELICLIP=1 node scripts/qa/wall-hunt.mjs <seed> 80 heli`: up to 2.3 m of heli body inside low walls.
+  Two causes. (1) Sinking: a heli over a rail or low wall (above `top - 0.3`, so it ignored it) drifted down past the
+  top while its circle still covered it, and from then on it was inside it (between two rails 3 m apart it can't be
+  pushed out of either). (2) Wedging: in a gap narrower than its 4.8 m circle, the one push pass moved it out of one
+  wall into the next.
+- Fix in `simHeli` (34): sinking past a wall's `top - 0.3` while the circle overlaps it stops it there (vy 0, hard
+  landing damage as on the ground); horizontal pushes run up to 3 passes; if it still overlaps it goes back to where
+  it was this frame (`heliOverlap` / `heliDepth`, `HELI_R`).
+- `check:walls` now counts heli body overlap (HELICLIP=1) and adds heli-only runs at seeds 10 and 1 (40 trials),
+  both of which fail on the old code. `check:heli`, `check:heliswing`, `check:heliroute` pass.
+- The hunt's TRACE now also lists every collider the body overlaps each frame, with its top.
