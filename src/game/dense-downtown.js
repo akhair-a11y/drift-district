@@ -1,9 +1,10 @@
-// Stage 29.1 (city density): Downtown and the commercial streets. Fills the empty frontage round Downtown's grid
-// (its outer street sides), Midtown and Northgate with buildings that line both sides of the streets, close to the
-// sidewalk: connected rows of 2 to 4 storey shops with awnings and named shop fronts, cafes and corner stores, flats
-// over shops, offices and towers on the streets facing Downtown, a hotel with a roof terrace (lift from the lobby),
-// two multi-storey car parks, a car showroom with its forecourt, two pedestrian plazas, alleys through the rows, and
-// pocket plazas with a kiosk in the triangles Harbor Boulevard cuts out of Downtown's blocks.
+// Stage 29.1 (city density): Downtown and the commercial streets. Fills the frontage that is still open round
+// Downtown's grid (its outer street sides), in Midtown and Northgate with buildings that line the streets close to the
+// sidewalk: 2 to 4 storey shops with awnings and named shop fronts, cafes, corner stores, flats over shops, mid-rises
+// and offices on the streets facing Downtown. Special buildings (a car showroom with its forecourt, two multi-storey
+// car parks, a hotel with a roof terrace, two pedestrian plazas) go first, each where it fits; and pocket plazas with
+// a kiosk fill the triangles Harbor Boulevard cuts out of Downtown's blocks. Every site, lot, place and parking spot
+// stays clear (dense-plan.js makeClearMap), so what gets built is what the stage 27 layout left open.
 // Everything is laid out by dense-plan.js (keep-clear raster, frontage walker, profiles) and drawn with dense-kit.js
 // (the city's building designs), merged into the city kit's meshes. Called once from world-build.js (buildWorld).
 // Deterministic: sizes, types and names come from hashes of positions, the designs from per-lot seeds.
@@ -22,7 +23,8 @@ export const AREA_291 = { x0: -110, z0: -270, x1: 300, z1: 110 };
 const GAP_BOX = { x0: -60, x1: 240, z0: -240, z1: 60 };   // ground between the district outlines here counts as commercial
 const DT = /^D\d\d$/;   // Downtown's grid junctions (world-plan.js NODES)
 const nodeName = (id) => NET.nodes[id].name || "";
-// special buildings: one of each on its street (the first spot along it that fits), in this order
+// special buildings, in this order: each on its own street if it fits there, else on the first commercial street
+// that has room (none is built if nowhere fits)
 const SPECIAL = [
   { type: "dealer", on: (e) => e.name === "MERIDIAN AVENUE" && Math.min(e.pts[0][1], e.pts[e.pts.length - 1][1]) < -200 },
   { type: "garage", on: (e) => e.name === "OLD MILL ROAD" },
@@ -45,6 +47,7 @@ function profileAt(e, x, z) {
 
 export function buildDowntown291(W) {
   if (!DENSE_ON) return DENSE;
+  const t0 = performance.now();
   const M = makeClearMap(W, AREA_291);
   DENSE.map = M; DENSE.area = AREA_291;
   const lots = [];
@@ -115,6 +118,7 @@ export function buildDowntown291(W) {
     D.designCtx(seeded(keySeed("pocket" + ax + "," + az)), "downtown", buildings);
     const kiosk = DENSE.pockets.length % 2 === 0, c0 = colliders.length;
     K.pocketPlaza(ax, az, ux, uz, L, 3.6, { kiosk, sign: K.bizSign("food", DENSE.pockets.length) });
+    for (let k = c0; k < colliders.length; k++) colliders[k].dense = true;
     DENSE.pockets.push({ x: ax + ux * 6, z: az + uz * 6, ax, az, ux, uz, L, kiosk, cols: [c0, colliders.length] });
   }
   noFrame();
@@ -125,7 +129,7 @@ export function buildDowntown291(W) {
     const k = M.idx(t.x, t.z);
     if (k >= 0 && (M.a[k] === KEEP.NEW || DENSE.lots.some((L) => insideRect(L, t.x, t.z, 1.2)))) W.trees.splice(i, 1);
   }
-  DENSE.stats = { lots: DENSE.lots.length, alleys: DENSE.alleys.length, pockets: DENSE.pockets.length, byType: DENSE.lots.reduce((m, L) => ((m[L.type] = (m[L.type] || 0) + 1), m), {}) };
+  DENSE.stats = { ms: Math.round(performance.now() - t0), lots: DENSE.lots.length, alleys: DENSE.alleys.length, pockets: DENSE.pockets.length, byType: DENSE.lots.reduce((m, L) => ((m[L.type] = (m[L.type] || 0) + 1), m), {}) };
   return DENSE;
 }
 function insideRect(R, x, z, m = 0) {
@@ -156,7 +160,7 @@ function buildLot(W, L, n, prevSign) {
   const o = { seed: n };
   switch (L.type) {
     case "shop": case "shops": case "corner":
-      o.floors = L.type === "shop" ? (L.prof === "core" ? 3 : 1) + Math.floor(h(1) * 3) : 3 + Math.floor(h(1) * (2 + near * 2));
+      o.floors = L.type === "shop" ? (L.prof === "core" ? 3 : 2) + Math.floor(h(1) * 3) : 3 + Math.floor(h(1) * (2 + near * 2));
       o.sign = K.bizSign("shop", Math.floor(h(2) * 97), prevSign);
       o.awning = [0x2f6a4a, 0x8a2a2a, 0x1f3a6a, 0xc47a2a, 0x5a3a6a, 0x2a6a7a][Math.floor(h(3) * 6)];
       K.shop(lot, o); break;
