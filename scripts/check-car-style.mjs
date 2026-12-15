@@ -7,7 +7,9 @@
 //  4. handling upgrade: bounded (+15% grip at most), kept when engine or brakes change;
 //  5. online: the look packs into one number and a friend's copy of the car shows the same finish, rims, neon,
 //     tint and spoiler; a changed look is applied, an unchanged one does nothing;
-//  6. saving: your car (paint, look, upgrades) comes back after a reload; the garage menu buttons all work.
+//  6. saving: your car (paint, look, upgrades) comes back after a reload; the garage menu buttons all work;
+//  7. Ayan Autos spotlight (R18): with the garage menu open a spotlight above the car shines on all of it, and it
+//     fades out when the menu closes. MATTE is a satin wrap (R18): softer than gloss, a soft clear coat, not flat.
 // Exit code 1 on any failure.   npm run check:carstyle
 const mem = new Map();
 globalThis.localStorage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
@@ -37,20 +39,24 @@ const shared = [V.glassMat, V.shapeGlassMat], snap = (x) => [x.opacity, x.color.
   const seen = [];
   for (let f = 1; f < CS.FINISHES.length; f++) {
     CS.setFinish(v, f); D.vehicleFx(v, 0.016);
-    seen.push([v.paint.roughness, v.paint.metalness, v.paint.clearcoat]);
+    seen.push([v.paint.roughness, v.paint.metalness, v.paint.clearcoat, v.paint.clearcoatRoughness]);
     const r0 = v.paint.roughness;
     hurt(v, 55);
-    if (!(v.paint.roughness > r0 + 0.02 || CS.FINISHES[f] === "MATTE")) fail(`${CS.FINISHES[f]}: damage doesn't wear the paint`);
+    if (!(v.paint.roughness > r0 + 0.02)) fail(`${CS.FINISHES[f]}: damage doesn't wear the paint`);
     reset(v);
     if (!near(v.paint.roughness, r0)) fail(`${CS.FINISHES[f]}: repair doesn't bring the finish back (${v.paint.roughness.toFixed(3)} vs ${r0.toFixed(3)})`);
   }
   const [gl, me, ma] = seen;
   if (!(gl[0] < me[0] && me[0] < ma[0])) fail(`finishes aren't gloss < metallic < matte in roughness: ${seen.map((x) => x[0]).join(", ")}`);
   if (!(me[1] > gl[1] && me[1] > ma[1])) fail("metallic isn't the most metallic finish");
-  if (ma[2] !== 0) fail("matte still has a clear coat");
+  // R18: MATTE reads as a satin vinyl wrap: a soft sheen (rougher than metallic, far from the old flat 0.78) under a
+  // thin, soft clear coat (some, but less and blurrier than gloss)
+  if (!(ma[0] >= 0.38 && ma[0] <= 0.55)) fail(`matte isn't a satin wrap: roughness ${ma[0].toFixed(2)} (want 0.38..0.55)`);
+  if (!(ma[2] >= 0.2 && ma[2] <= 0.5)) fail(`matte wrap has no soft clear coat (${ma[2]})`);
+  if (!(ma[3] > gl[3] + 0.15)) fail(`matte wrap's clear coat isn't softer than gloss (${ma[3]} vs ${gl[3]})`);
   CS.setFinish(v, 0); D.vehicleFx(v, 0.016);
   if (!near(v.paint.roughness, stock.r) || !near(v.paint.metalness, stock.m)) fail("STOCK doesn't put the car's own paint back");
-  if (!failed) ok("finishes: gloss, metallic, matte differ; damage wears from them; repair and STOCK restore");
+  if (!failed) ok(`finishes: gloss, metallic, matte (satin wrap, roughness ${ma[0].toFixed(2)}, clear coat ${ma[2].toFixed(2)}) differ; damage wears from them; repair and STOCK restore`);
 }
 
 /* 2. tint */
@@ -181,6 +187,44 @@ const shared = [V.glassMat, V.shapeGlassMat], snap = (x) => [x.opacity, x.color.
   if (CS.loadCar(z)) fail("a broken save was used"); V.disposeVehicle(z);
   api.finish(0); api.tint(0); api.spoiler(0); api.engine(0); api.brakes(0); api.handling(0); api.nitro(false); api.neon(null); api.rim(CS.RIMS[0]);
   if (!failed) ok("saving: paint, look and upgrades come back on a fresh car; a broken save is ignored; every garage button works");
+}
+
+/* 7. Ayan Autos spotlight (R18: "ayans autos needs a spotlight") */
+{
+  const R = m["21"], Z = m["00"], P = m["05"], GS = await import("../src/game/garage-spot.js");
+  const v = V.car; reset(v);
+  v.pos.set(G.GARAGE.x, 0, G.GARAGE.z); v.group.position.copy(v.pos); v.group.updateMatrixWorld(true);
+  const cam = Z.camera, frame = () => { cam.position.set(v.pos.x + 6.5, 2.3, v.pos.z + 3); R.renderFrame(1 / 60); };
+  for (let i = 0; i < 5; i++) frame();
+  const spot = () => Z.scene.getObjectByName("garage-spot");
+  if (!spot()) fail("there is no Ayan Autos spotlight in the scene");
+  else if (spot().intensity > 0.01) fail(`the garage spotlight is on while you're out driving (${spot().intensity.toFixed(2)})`);
+  G.openGarage(); for (let i = 0; i < 60; i++) frame();
+  const s = spot();
+  if (s && P.session.mode === "garage") {
+    if (s.intensity < GS.CAR_SPOT.intensity * 0.95) fail(`in Ayan Autos the spotlight didn't come on (${s.intensity.toFixed(2)})`);
+    const up = s.position.y - v.pos.y;
+    if (up < 3 || up > 4.7) fail(`the spotlight isn't just under the garage ceiling (${up.toFixed(2)} m over the car)`);
+    if (s.castShadow) fail("the garage spotlight casts shadows (costs a shadow map)");
+    const tz = s.target.position;
+    if (Math.hypot(tz.x - v.pos.x, tz.z - v.pos.z) > 0.05) fail("the spotlight isn't aimed at the car");
+    // the whole car (every corner of its body, low and high) is inside the bright part of the cone
+    const box = new THREE.Box3().setFromObject(v.body || v.group), aim = new THREE.Vector3().subVectors(tz, s.position).normalize();
+    const inner = s.angle * (1 - s.penumbra);
+    let worst = 0;
+    for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) {
+      const d = new THREE.Vector3(x, y, z).sub(s.position).normalize();
+      worst = Math.max(worst, Math.acos(Math.min(1, d.dot(aim))));
+    }
+    if (worst > s.angle) fail(`part of the car is outside the spotlight (${worst.toFixed(2)} rad, cone ${s.angle.toFixed(2)})`);
+    if (!failed) ok(`in Ayan Autos a spotlight shines on the car (${s.intensity.toFixed(2)}, ${up.toFixed(1)} m up, whole car inside the cone: ${worst.toFixed(2)} of ${s.angle.toFixed(2)} rad, bright core ${inner.toFixed(2)})`);
+  } else fail(`the garage didn't open (mode ${P.session.mode})`);
+  G.closeGarage(); for (let i = 0; i < 90; i++) frame();
+  if (spot() && spot().intensity > 0) fail(`the garage spotlight stays on after you leave (${spot().intensity.toFixed(3)})`);
+  else if (!failed) ok("the spotlight fades out when you leave the garage menu");
+  const nSpots = []; Z.scene.traverse((o) => { if (o.isSpotLight && o.name === "garage-spot") nSpots.push(o); });
+  if (nSpots.length !== 1) fail(`${nSpots.length} garage spotlights in the scene (want 1)`);
+  reset(v);
 }
 
 console.log(failed ? `\n${failed} car style check(s) failed` : "\ncheck:carstyle passed");

@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { ui } from "./ctx.js";
 import { SUN_DIR, camera, gfxFlags, hemi, renderer, scene, skyMat, sun } from "./00-scene.js";
 import { lookStudio, makeStudioSpot, updateStudioSpot } from "./look-studio.js";
+import { updateGarageSpot } from "./garage-spot.js";
 import { asphalt, nearColliders } from "./01-city-layout.js";
 import { pMesh } from "./02-city-build.js";
 import { lightsOn, nightF, set_lastBakeTod, smooth, wet } from "./03-time-weather.js";
@@ -171,6 +172,7 @@ export function renderFrame(dt) {
   if ((ui.menuTabRef.current === "character" || styleOpen) && session.mode === "foot") previewCam(dt); else previewOn = false;
   if (!studioSpot) studioSpot = makeStudioSpot(scene);   // SWEENEY JEANS spotlight (off until you change your look there)
   updateStudioSpot(studioSpot, previewOn && styleOpen, player.pos, camera.position, dt);
+  updateGarageSpot(scene, session.mode === "garage", car.pos, camera.position, dt);   // Ayan Autos spotlight on your car (R18)
   lookStudio(player.rig, previewOn, { hemi, sun, exposure: renderer.toneMappingExposure, spot: studioSpot });   // fitting-room light while you change your look
   const wantUltra = S.quality === "ultra" && gfx.supported;
   if (wantUltra !== gfx.ultra) setUltra(wantUltra);

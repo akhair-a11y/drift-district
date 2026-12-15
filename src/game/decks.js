@@ -29,6 +29,7 @@ export function addDeck(x0, z0, x1, z1, ya, yb = ya, alongX = false, from = alon
   return d;
 }
 export function surfaceY(d, x, z) {
+  if (d.fn) return d.fn(x, z);   // a shaped deck (addShapedDeck): -Infinity where it isn't
   if (d.ya === d.yb) return d.ya;
   let t = ((d.alongX ? x : z) - d.from) / (d.to - d.from);
   t = t < 0 ? 0 : t > 1 ? 1 : t;
@@ -37,6 +38,14 @@ export function surfaceY(d, x, z) {
 const near = (x, z) => grid.get(key(Math.floor(x / GRID), Math.floor(z / GRID)));
 const inside = (d, x, z) => x >= d.x0 && x <= d.x1 && z >= d.z0 && z <= d.z1;
 
+// A shaped deck: a surface that isn't flat or a straight ramp, such as the hill over a tunnel. fn(x, z) is its height
+// (-Infinity where it isn't there) and base(x, z) the bottom of the solid under it there; box is its bounding
+// rectangle [x0, z0, x1, z1] and top/low the highest and lowest the surface gets.
+export function addShapedDeck(box, low, top, fn, base) {
+  const d = addDeck(box[0], box[1], box[2], box[3], top, top, false, undefined, Math.max(STEP, top - low));
+  d.low = low; d.fn = fn; d.base = base;
+  return d;
+}
 // highest deck surface at (x, z) that is no more than STEP above y (or y is inside the solid under it); -Infinity if none
 export function deckAt(x, z, y) {
   const list = near(x, z);
@@ -45,7 +54,7 @@ export function deckAt(x, z, y) {
   for (const d of list) {
     if (d.low > y + d.reach || !inside(d, x, z)) continue;
     const s = surfaceY(d, x, z);
-    if (s <= y + d.reach && s > g) g = s;
+    if (s <= y + (d.base ? Math.max(STEP, s - d.base(x, z)) : d.reach) && s > g) g = s;
   }
   return g;
 }
@@ -57,7 +66,9 @@ export function ceilingAt(x, z, y) {
   for (const d of list) {
     if (d.top < y + d.reach || !inside(d, x, z)) continue;
     const s = surfaceY(d, x, z);
-    if (s > y + d.reach && s - d.under < c) c = s - d.under;
+    if (s === -Infinity) continue;
+    const r = d.base ? Math.max(STEP, s - d.base(x, z)) : d.reach, u = d.base ? s - d.base(x, z) : d.under;
+    if (s > y + r && s - u < c) c = s - u;
   }
   return c;
 }

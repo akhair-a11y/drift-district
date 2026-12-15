@@ -144,3 +144,29 @@ His report Dec 14 22:00Z. Friends' cars (remoteVehs) were missing from the on-fo
 - His screenshot: driving in first person, the view filled by the back of a dark torso and two arms.
 - Cause: fpInner (interior.js) lines the cabin with dark back-face copies of the car's meshes, and it walked into the people sitting in the car. A copy of a skinned BASE body is drawn unbent, standing, round the driver's eyes.
 - Fix: fpInner skips rigs (userData.isRig) and skinned meshes. BASE head: in first person the head joint is folded (headG.scale) since hiding the head group leaves the skinned head drawn; fpEye corrects for it.
+
+## B16. Cars and trucks sink into the road at sloping junctions  (FIXED on `fix-junction-ground`, Dec 15, A-city; gate check:roadground)
+- His report Dec 15 03:47Z with two screenshots: near the east coast by a hillside house (Shoreline Drive at Eastridge
+  Road), his car, a box truck and traffic sat sunk into a flat grey surface over the road.
+- Cause: in `world-build.js` the junction patch was drawn as a flat disc at the junction's height while the roads
+  slope away from it, and each road ribbon was drawn level across its width, so on a slope it floated over the next
+  road where two meet. Cars and people stand on the terrain (terrainAt), so they showed up to 1.26 m under the drawn
+  asphalt. 720 spots map-wide: Shoreline Drive / Eastridge Road, Route 9 and Ridge Road near (-128,-224), Dry Creek Road
+  (-397,-129), Ridge Road (-65,-329), (-270,-364), (-367,-303), junction (-398,-138) and more.
+- Fix: on the ground, junction patches and road ribbons (with sidewalks and paint) follow the terrain point by point;
+  a ribbon is cut into strips (2 m, 1 m near junctions) only where the ground bends under it. Bridges keep their height.
+- Gate: `check:roadground` casts down over every road point and a 1 m grid over every junction: the drawn road may be
+  at most 0.2 m above where cars and people stand. Main: 720 failures, worst 1.26 m. Fix: none, worst 0.11 m.
+
+## B17. The "bridge" over Dry Creek Road (the tunnel's hill) has ledges on top and a fall into the hill  (FIXED on `fix-junction-ground`, Dec 15, A-city; gate check:roadground)
+- His report Dec 15 06:22Z with a screenshot: the short tunnel on Dry Creek Road looks like a bridge; he wants to
+  drive and walk smoothly both on top and underneath.
+- Cause (`world-build.js` tunnelShell): the hill over the tube was drawn as one surface but you stood on 4 flat
+  axis-aligned boxes per 3 m over the tube only, so on top you stepped up and down, and beside the tube (over the
+  cut) there was nothing under the drawn hill: you dropped up to 9 m into it. Round the portals the main ground mesh
+  (4 m, kept low by roads) was up to 2.7 m under where you stood, and the sidewalks there didn't bend with the cut.
+- Fix: one shaped deck (`addShapedDeck` in `decks.js`, a small addition: a surface function and the solid's bottom)
+  exactly the drawn hill's shape, solid down to the tube's roof over the tube and to the ground beside it; a 1 m
+  ground patch round the portals that follows where you stand; sidewalks cut as finely as the road beside them.
+- Gate: `check:roadground` also casts down over the tunnel's hill and 25 m of approach each side (what you see is
+  where you stand, within 0.25 m either way) and checks the road and roof inside. Main: 2385 spots, worst 9.2 m. Fix: none, worst 0.24 m.
