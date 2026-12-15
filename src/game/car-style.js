@@ -1,5 +1,5 @@
 // stage 15.3: more Ayan Autos customization, built on the existing garage (paint, rims, neon, engine, brakes, nitro).
-//   paint finish   STOCK, GLOSS, METALLIC, MATTE (the wear of damage-look.js works from the chosen finish)
+//   paint finish   STOCK, GLOSS, METALLIC, MATTE (a satin vinyl wrap; the wear of damage-look.js works from the chosen finish)
 //   rims, neon     more colours (RIMS, NEONS)
 //   window tint    STOCK, LIGHT, DARK, LIMO (shared tinted glass copies, see damage-look.js)
 //   spoiler        NONE, LIP, WING, GT WING, on sports cars only; sits on the car's own rear deck (found by a ray)
@@ -15,7 +15,7 @@ export const FINISHES = ["STOCK", "GLOSS", "METALLIC", "MATTE"];
 const FINISH = [null,
   { r: 0.16, m: 0.25, cc: 1, ccr: 0.03 },    // gloss: deep wet shine
   { r: 0.3, m: 0.9, cc: 1, ccr: 0.1 },       // metallic: flake, bright highlights
-  { r: 0.78, m: 0.08, cc: 0, ccr: 0.6 },     // matte: flat, no clear coat
+  { r: 0.46, m: 0.1, cc: 0.35, ccr: 0.4 },    // matte (R18): a satin vinyl wrap, a soft sheen under a soft, thin clear coat
 ];
 export const RIMS = [0xb9bdc6, 0x1a1a1e, 0xd4a537, 0x2ee6d0, 0xc81e1e, 0xf2f2f0, 0x4a4f57, 0x8c5a2b, 0x2f6fe0, 0xff4fd8, 0x9cff3a];
 export const NEONS = [null, 0xff3fd2, 0x2ee6d0, 0x3a7bff, 0x7cff3a, 0xffb020, 0xff2a2a, 0x9a4dff, 0xf4f4ff, 0xff7a1a, 0x5ff2ff];
