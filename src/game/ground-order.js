@@ -14,7 +14,7 @@ export function groundBiasUnits(y) { return y >= GB_TOP ? 0 : Math.max(0, (y - G
 export function groundBias(mat) {
   mat.userData.groundBias = true;
   mat.onBeforeCompile = (sh) => {
-    sh.vertexShader = sh.vertexShader.replace("#include project_vertex", `#include project_vertex
+    sh.vertexShader = sh.vertexShader.replace("#include <project_vertex>", `#include <project_vertex>
       { float gy = (modelMatrix * vec4(transformed, 1.0)).y;
         if (gy < ${GB_TOP.toFixed(3)}) gl_Position.z -= max(0.0, (gy - ${GB_BASE.toFixed(3)}) / ${GB_STEP.toFixed(4)}) * ${GB_UNITS.toFixed(1)} * ${DEPTH_UNIT.toExponential(6)} * gl_Position.w; }`);
   };

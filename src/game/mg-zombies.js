@@ -106,14 +106,15 @@ function kindFor(D) {
   const w = D.w, r = Math.random();
   // (from wave 3 at least one brute: the wave's last zombie is one if none came by chance)
   if (w >= 3 && D.brutes < Math.min(1 + (w - 3), 4) && (r < 0.12 || (D.brutes === 0 && D.toSpawn <= 1))) { D.brutes++; return "brute"; }
-  if (w >= 2 && r < (w >= 4 ? 0.4 : 0.28)) return "runner";
+  // (from wave 2 at least one runner: the wave's last zombie is one if none came by chance)
+  if (w >= 2 && (r < (w >= 4 ? 0.4 : 0.28) || (!D.runners && D.toSpawn <= 1))) { D.runners = (D.runners || 0) + 1; return "runner"; }
   return "walker";
 }
 const arenaCenter = () => yw(place(ZB.id), 0, 0);   // the yard's middle
 function hostStart(ctx) {
   const D = ctx.data, [cx, cz] = arenaCenter();
   D.arena = makeArena(cx, cz, ZB.half);
-  D.w = 0; D.st = "prep"; D.t = ZB.prep; D.toSpawn = 0; D.spT = 0; D.brutes = 0; D.won = false; D.over = false;
+  D.w = 0; D.st = "prep"; D.t = ZB.prep; D.toSpawn = 0; D.spT = 0; D.brutes = 0; D.runners = 0; D.won = false; D.over = false;
   D.S = newSquad({ arena: D.arena, targets: () => playerTargets(ctx, !ctx.done) });
 }
 function hostTick(dt, ctx) {
@@ -127,7 +128,7 @@ function hostTick(dt, ctx) {
   if (D.st === "prep" || D.st === "rest") {
     D.t -= dt;
     if (D.t <= 0) {
-      D.w++; D.st = "wave"; D.toSpawn = waveSize(D.w, ctx.members.length); D.brutes = 0; D.spT = 0;
+      D.w++; D.st = "wave"; D.toSpawn = waveSize(D.w, ctx.members.length); D.brutes = 0; D.runners = 0; D.spT = 0;
       flash(`WAVE ${D.w}${ctx.data.endless ? "" : "/" + ZB.waves.length}`, "#8fd16a", 2);
     }
     return;

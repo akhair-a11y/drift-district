@@ -167,7 +167,7 @@ export const SITES = [
   { id: "helitower2", name: "HELIPAD TOWER", x: 109, z: -9, w: 34, d: 34, face: "s", keep: "helipad tower (69 m)" },
   { id: "bank", name: "MERIDIAN TRUST BANK", x: 63, z: -101, w: 34, d: 34, face: "s", keep: "bank + getaway lot (bank.js builds it; front on the street to the south)" },
   // Midtown: motor row, police, the auto mall
-  { id: "garage", name: "AYAN AUTOS", x: -14, z: -108, w: 34, d: 34, face: "e", keep: "Ayan Autos (interior)" },
+  { id: "garage", name: "AYAN AUTOS", x: 63, z: -147, w: 34, d: 34, face: "e", keep: "Ayan Autos (interior)" },   // R17 (Sir): moved from between two buildings in Midtown to a Downtown cell, door onto the street of towers (the start follows it)
   { id: "racehq", name: "RACE HQ", x: -14, z: -30, w: 34, d: 34, face: "e", keep: "Race HQ (interior)" },
   { id: "pd", name: "POLICE HQ", x: 260, z: -48, w: 34, d: 34, face: "n", keep: "Police HQ + helipads" },   // R3f: its bays open north onto Badge Lane (facing west they stood 25 m from a road)
   { id: "automall", name: "AUTO MALL", x: 86, z: -204, w: 60, d: 30, face: "s", keep: "AUTO MALL" },
@@ -179,6 +179,7 @@ export const SITES = [
   { id: "mall", name: "SUNDOWN MALL", x: 120, z: 50, w: 56, d: 40, face: "s", keep: "SUNDOWN MALL" },
   { id: "style", name: "SYDNEY SWEENEY JEANS", x: 70, z: 50, w: 34, d: 34, face: "s", keep: "Sweeney Jeans (interior)" },
   { id: "gunshop", name: "3INCH PUNISHER", x: 166, z: 118, w: 34, d: 26, face: "n", keep: "gun shop (+ range, stage 21.4)" },
+  { id: "gunshop2", name: "3INCH PUNISHER", x: -149, z: -161, w: 34, d: 26, face: "n", new: "second weapons store, the same as the first (R17, Sir), on Lakeshore Drive by the park" },
   { id: "stadium", name: "STADIUM", x: 226, z: 200, w: 60, d: 48, face: "w", new: "sports complex" },
   { id: "amphi", name: "AMPHITHEATER", x: 70, z: 200, w: 40, d: 36, face: "e", new: "outdoor amphitheater" },
   { id: "hotel2", name: "HOTEL CORALINE", x: 250, z: 150, w: 34, d: 34, face: "w", new: "luxury hotel with a rooftop helipad" },

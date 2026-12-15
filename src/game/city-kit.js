@@ -214,6 +214,51 @@ function surfMaterial() {
   m.customProgramCacheKey = () => "city-surf";
   return m;
 }
+/* ---- house roofs: a real photo-scanned roof tile texture (R17, CC0 ambientCG RoofingTiles008, public/tex/roof) ----
+   The roof keeps its own colour per house; the photo adds the tile rows (brightness) and their relief (normal map),
+   laid along the slope (uv: u along the ridge, v up the slope, in metres / ROOF_TILE). */
+export const ROOF_TILE = 2.2;
+const ROOF_TEX = { tex: null };
+function roofTexture() {
+  if (ROOF_TEX.tex) return ROOF_TEX.tex;
+  const d = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1, THREE.RGBAFormat);
+  d.needsUpdate = true;
+  ROOF_TEX.tex = d;
+  if (typeof document === "undefined") return d;      // headless checks: no images, the plain colour stays
+  let base = "/";
+  try { base = import.meta.env.BASE_URL || "/"; } catch (e) { /* not under vite */ }
+  new THREE.TextureLoader().load(base + "tex/roof/tiles.webp", (t) => {
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
+    ROOF_TEX.uni.value = t; ROOF_TEX.tex = t;
+  });
+  return d;
+}
+function roofMaterial() {
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.82, metalness: 0, envMapIntensity: 0.45 });
+  m.defines = { USE_UV: "" };
+  m.extensions = { derivatives: true };
+  ROOF_TEX.uni = ROOF_TEX.uni || { value: roofTexture() };
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.roofT = ROOF_TEX.uni;
+    sh.fragmentShader = "uniform sampler2D roofT;\nvec3 roofD = vec3(0.5); float roofF = 1.0;\n" + sh.fragmentShader
+      .replace("#include <color_fragment>", `#include <color_fragment>
+        roofD = texture2D(roofT, vUv).rgb;
+        roofF = clamp(1.5 - length(vViewPosition) / 160.0, 0.35, 1.0);
+        diffuseColor.rgb *= 1.0 + (roofD.r - 0.5) * 2.0 * 0.62 * roofF;`)
+      .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+        {
+          vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition);
+          vec2 s0 = dFdx(vUv), s1 = dFdy(vUv);
+          vec3 q1p = cross(q1, normal), q0p = cross(normal, q0);
+          vec3 T = q1p * s0.x + q0p * s1.x, B = q1p * s0.y + q0p * s1.y;
+          float dt = max(dot(T, T), dot(B, B)), sc = dt == 0.0 ? 0.0 : inversesqrt(dt);
+          vec2 d = (roofD.gb - 0.5) * 2.0 * 0.9 * roofF;
+          normal = normalize(normal + (T * d.x + B * d.y) * sc);
+        }`);
+  };
+  m.customProgramCacheKey = () => "city-roof";
+  return m;
+}
 /* ---- ground flicker fix: layered ground draws in order of height, at any distance ----
    Lot floors, paths, yards, pools and markings are flats a few millimetres apart (0.035, 0.04, 0.045 ... m). Far away
    the depth buffer can't tell 5 mm apart, so from up high they flickered through each other. Here every ground-level
@@ -235,12 +280,14 @@ export function kitInit(half) {
     ground: groundBias(new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.97, metalness: 0, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -4 })),
     paint: groundBias(new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, transparent: true, opacity: 0.8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 })),
     sign: new THREE.MeshBasicMaterial({ color: 0xffffff, map: signAtlas(), vertexColors: true }),   // signs + lamps
+    roof: roofMaterial(),   // house roofs: photo roof tiles (R17)
   };
   LAYERS = {};
   LAYERS.facade = { mat: FAC.all, shadow: true, surf: true, uvRaw: true };
   Object.keys(PAT).forEach((k, i) => { LAYERS[k] = { alias: "facade", uv: PAT[k], surf: [i, 0, 0] }; });
   Object.assign(LAYERS, {
     solid: { mat: MAT.solid, shadow: true, surf: true },
+    roof: { mat: MAT.roof, shadow: true, uvRaw: true },
     trim: { alias: "solid", surf: [0.82, 0.04, 0] }, metal: { alias: "solid", surf: [0.4, 0.65, 0] }, glass: { alias: "solid", surf: [0.08, 0.6, 1] },
     ground: { mat: MAT.ground, shadow: false, recvOnly: true }, paint: { mat: MAT.paint, shadow: false, detail: true, noRecv: true },
     sign: { mat: MAT.sign, shadow: false, uvRaw: true, noRecv: true }, glow: { alias: "sign", fixedUV: [0.5, 8 / 2048] },
@@ -415,6 +462,33 @@ export function sign(layer, id, x, y0, z, w, h, dir = 1) {
   const [nx, nz] = tn(0, dir);
   quadW(layer, [[p0x, y0, p0z], [p1x, y0, p1z], [p1x, y0 + h, p1z], [p0x, y0 + h, p0z]], [nx, 0, nz], [1, 1, 1], [a0, b0, a1, b0, a1, b1, a0, b1]);
 }
+// R17 roof finish (B-map, Sir: "fine tuning some mini house roofs"): a roof had no thickness, so the eaves were
+// see-through from below and the edges read as paper. Adds, for every gable: an underside a board's depth below each
+// slope (dark, so the eaves have a shadowed soffit), a fascia board along both eaves, barge boards up both gable ends
+// and a ridge cap. Houses (a wall layer given) get light painted trim, sheds and canopies trim in a darker roof tone.
+// About 20 triangles a roof, all in the roof's own layer (same mesh, no extra draw calls).
+const ROOF_T = 0.14, RIDGE_S = 0.24;
+const shade = (rgb, k) => [rgb[0] * k, rgb[1] * k, rgb[2] * k];
+function roofEdges(layer, xa, xb, zm, hw, y, h, ov, rgb, wallLayer, P) {
+  const ye = y - (ov * h) / hw, t = ROOF_T, sl = Math.hypot(hw, h);
+  const trim = wallLayer ? hexRGB(0xf1ede3) : shade(rgb, 0.72), under = shade(trim, 0.62);
+  for (const s of [1, -1]) {
+    // underside: the slope again, a board lower, facing down and out
+    let [ux, uz] = tn(0, -s * h / sl);
+    quadW(layer, [P(xa, ye - t, zm + s * hw), P(xb, ye - t, zm + s * hw), P(xb, y + h - t, zm), P(xa, y + h - t, zm)], [ux, -hw / sl, uz], under, null);
+    // fascia along the eave
+    const [fx, fz] = tn(0, s);
+    quadW(layer, [P(xa, ye - t, zm + s * hw), P(xb, ye - t, zm + s * hw), P(xb, ye + 0.02, zm + s * hw), P(xa, ye + 0.02, zm + s * hw)], [fx, 0, fz], trim, null);
+    // ridge cap: a shallow raised strip each side of the ridge
+    const [rx, rz] = tn(0, (s * h) / sl);
+    quadW(layer, [P(xa, y + h - (RIDGE_S * h) / hw + 0.04, zm + s * RIDGE_S), P(xb, y + h - (RIDGE_S * h) / hw + 0.04, zm + s * RIDGE_S), P(xb, y + h + 0.07, zm), P(xa, y + h + 0.07, zm)], [rx, hw / sl, rz], shade(rgb, 0.68), null);
+    // barge boards up each gable end, on this side of the ridge
+    for (const [xe, d] of [[xa, -1], [xb, 1]]) {
+      const [bx, bz] = tn(d, 0);
+      quadW(layer, [P(xe, ye - t, zm + s * hw), P(xe, y + h - t, zm), P(xe, y + h + 0.02, zm), P(xe, ye + 0.02, zm + s * hw)], [bx, 0, bz], trim, null);
+    }
+  }
+}
 // gable roof over a local rectangle, ridge along local x (alongX) or z, eaves at y, ridge at y + h, overhang ov
 export function gable(layer, x0, z0, x1, z1, y, h, col, alongX, ov = 0.4, wallLayer = null, wallCol = 0xffffff) {
   const rgb = hexRGB(col);
@@ -422,8 +496,12 @@ export function gable(layer, x0, z0, x1, z1, y, h, col, alongX, ov = 0.4, wallLa
   if (alongX) {
     const zm = (z0 + z1) / 2, hw = (z1 - z0) / 2 + ov, xa = x0 - ov, xb = x1 + ov, sl = Math.hypot(hw, h);
     const ny = hw / sl, nz = h / sl;
-    let [nx1, nz1] = tn(0, nz); quadW(layer, [P(xa, y - ov * h / hw, zm + hw), P(xb, y - ov * h / hw, zm + hw), P(xb, y + h, zm), P(xa, y + h, zm)], [nx1, ny, nz1], rgb, null);
-    [nx1, nz1] = tn(0, -nz); quadW(layer, [P(xb, y - ov * h / hw, zm - hw), P(xa, y - ov * h / hw, zm - hw), P(xa, y + h, zm), P(xb, y + h, zm)], [nx1, ny, nz1], rgb, null);
+    // house roofs get the photo tile layer, laid eave to ridge (u along the ridge, v up the slope)
+    const rl = wallLayer === "house" && layer === "trim" ? "roof" : layer, T = ROOF_TILE;
+    const u0 = xa / T, u1 = xb / T, v1 = sl / T;
+    let [nx1, nz1] = tn(0, nz); quadW(rl, [P(xa, y - ov * h / hw, zm + hw), P(xb, y - ov * h / hw, zm + hw), P(xb, y + h, zm), P(xa, y + h, zm)], [nx1, ny, nz1], rgb, rl === "roof" ? [u0, 0, u1, 0, u1, v1, u0, v1] : null);
+    [nx1, nz1] = tn(0, -nz); quadW(rl, [P(xb, y - ov * h / hw, zm - hw), P(xa, y - ov * h / hw, zm - hw), P(xa, y + h, zm), P(xb, y + h, zm)], [nx1, ny, nz1], rgb, rl === "roof" ? [u1, 0, u0, 0, u0, v1, u1, v1] : null);
+    roofEdges(layer, xa, xb, zm, hw, y, h, ov, rgb, wallLayer, P);
     if (wallLayer) {
       const wr = hexRGB(wallCol), hz = (z1 - z0) / 2;
       let [gx, gz] = tn(1, 0); triW(wallLayer, [P(x1, y, zm + hz), P(x1, y, zm - hz), P(x1, y + h, zm)], [gx, 0, gz], wr, needUV(wallLayer) ? [0, 0, 0.3, 0, 0.15, 0.2] : null);

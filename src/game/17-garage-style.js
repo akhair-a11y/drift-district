@@ -161,6 +161,10 @@ export function init() {
   styleOpen = false;
   ui.styleApi.current = { close: closeStyle };
   buildGunShop();   // P7: the "3INCH PUNISHER" gun shop (gunshop.js)
+  // R17 (Sir): a second, identical store where the new map places one (Lakeshore Drive); the old map has none
+  let second = true;
+  try { site("gunshop2"); } catch (e) { second = false; }
+  if (second) buildGunShop("gunshop2");
   buildBank();      // stage 24.2: MERIDIAN TRUST, the bank (bank.js)
   buildTankYard();  // stage 25.2: the TANK YARD at the docks (tank-yard.js)
   RIMS = CS.RIMS;     // stage 15.3: more rim and neon colours (car-style.js)

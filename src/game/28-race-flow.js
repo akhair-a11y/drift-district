@@ -308,7 +308,7 @@ export function raceUpdate(dt) {
     const lob = openLobbyNearby();
     if (lob && raceInviteSeen !== lob.ro[0]) {
       set_raceInviteSeen(lob.ro[0]);
-      flash(`${lob.p.name.toUpperCase()} OPENED A STREET RACE · DRIVE INTO RACE HQ (ACROSS FROM AYAN AUTOS)`, "#ffd34d", 4);
+      flash(`${lob.p.name.toUpperCase()} OPENED A STREET RACE · DRIVE INTO RACE HQ (WEST OF DOWNTOWN)`, "#ffd34d", 4);
     }
     if (inRing()) set_raceHint(lob ? `${K} — JOIN ${lob.p.name.toUpperCase()}'S RACE` : `${K} — START A STREET RACE (${RACE.laps} LAPS)`);
     else if (session.mode === "foot" && Math.hypot(player.pos.x - RACE.ring.x, player.pos.z - RACE.ring.z) < RACE.ringR + 1) set_raceHint("STREET RACE — DRIVE IN WITH A CAR");
