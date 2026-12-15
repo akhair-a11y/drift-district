@@ -27,3 +27,11 @@ friend's gunfire still makes your crowd react (fofNetShot).
 ## Next
 - When the mocap gait (B-gait, gait.js) lands it applies to the street bodies with no change here (same exports).
 - New ped states (A-qa s20-peds: sit, chat...) stay box people until added to `RIG_STATES` with a pose.
+
+## With stage 20.1 (ped-life.js)
+- Street bodies stay on during everyday life: walking to and from a bench or bus stop, sitting (p.sitB eases the
+  hips down, thighs forward, shins hanging), standing about (phone, browsing, chatting, gawking, taking in the view,
+  the same arm poses the box people use) and scuffles (the brawl guard and punches). check:npccrowd section 6.
+- Dressing and posing bodies runs on its own random stream (ownDice in npc-crowd.js), and whether someone is armed is
+  the game's own roll from respawnPed, so the crowd changes the shared seeded Math.random as little as it can. Three.js
+  object ids still draw from it (THREE.generateUUID), so seed-sensitive checks can shift: see BUGS B18.
