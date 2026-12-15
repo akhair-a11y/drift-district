@@ -34,6 +34,12 @@ export function slotKind(id) {
   return isOneHanded(w) ? "hol" : "long";
 }
 const PLACES = { hol: ["holR", "holL"], long: ["sling", "back"] };
+// online: where you carry what, as weapon numbers (-1: empty) in SLOTS order, and back again for a friend's body
+export function carryNet(C) { return C ? SLOTS.map((s) => (C[s] && WI[C[s]] != null ? WI[C[s]] : -1)) : 0; }
+export function carryFromNet(a, out = {}) {
+  SLOTS.forEach((s, i) => { const w = Array.isArray(a) && WEAPONS[a[i]]; out[s] = w && !w.melee && w.id !== "fists" ? w.id : null; });
+  return out;
+}
 export function loadout(pl) {
   if (!pl.carry) pl.carry = { holR: null, holL: null, sling: null, back: null, seen: null };
   return pl.carry;

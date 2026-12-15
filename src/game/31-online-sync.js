@@ -25,6 +25,7 @@ import { paintChute } from "./chute-model.js";
 import { applyLook as applyCarLook } from "./car-style.js";
 import { poseClimbPeer } from "./climb.js";
 import { WEAPONS, WI, buildWeapon, gunMat, woodMat } from "./18-combat-core.js";
+import { carryFromNet, updateCarry } from "./holsters.js";
 import { disposeGroup, netEvent, netSend, r2, sendState } from "./23-online.js";
 import { riding, seatLocal, seatWorld } from "./25-passengers.js";
 import { doorSeat } from "./seat-fit.js";
@@ -615,6 +616,8 @@ export function posePeer(p, s, dt, age) {
   }
   // the weapon in their hand
   syncPeerGun(p, s);
+  // R15: the guns they carry, on their thighs and back (no swap motion: the gun goes from its place to the hand)
+  if (s.cr) updateCarry(r, carryFromNet(s.cr, p.carry || (p.carry = {})), (WEAPONS[s.w] || WEAPONS[0]).id, s.ai === 2 || !!s.pk, dt, { level: p.stcP || 0 });
   // stage 14.3: a friend aiming holds the gun the way you do (barrel on the line they face, other hand on the grip)
   const gm = p.gun.children[0], hw = s.a && gm && !s.tl && !s.tb && !s.rl ? 1 : 0;
   p.holdW = (p.holdW || 0) + (hw - (p.holdW || 0)) * Math.min(1, dt * 14);

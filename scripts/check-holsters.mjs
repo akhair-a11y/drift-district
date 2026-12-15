@@ -230,6 +230,34 @@ K.f = K.nitro = false; step(30);
   if (H.swapping()) fail("a swap motion runs in the car");
   P.session.mode = "foot"; step(30);
 }
+// 4. online: my snapshot says where I carry what; a friend's body shows those guns in those places (not the one in their hand)
+{
+  reset(); WP.selectKey(1); step(30);
+  const net = m["00"].net, ON = m["23"], sent = [];
+  net.state = "on"; net.id = "me"; net.host = "me"; net.name = "Abby";
+  net.ws = { readyState: 1, send: (x) => sent.push(JSON.parse(x)), close() {} };
+  step(20);
+  const mine = sent.filter((o) => o.t === "s").pop() || {};
+  const want = H.SLOTS.map((sl) => (C0()[sl] ? C.WI[C0()[sl]] : -1));
+  if (JSON.stringify(mine.cr) !== JSON.stringify(want)) fail(`my snapshot carries ${JSON.stringify(mine.cr)}, should be ${JSON.stringify(want)}`);
+  ON.addPeer("fr", "Sam");
+  const fr = net.peers.get("fr");
+  const at = [pl.pos.x + 6, pl.pos.y, pl.pos.z];
+  const cr = [C.WI.pistol, C.WI.smg, C.WI.rifle, C.WI.shotgun];
+  for (let i = 0; i < 40; i++) { if (i % 5 === 0) ON.peerState({ t: "s", f: "fr", m: "f", p: at, h: 0.3, sp: i < 20 ? 0 : 4.5, w: C.WI.rifle, a: 0, cr }); step(1); }
+  const V = fr.rig.carryV, got = [];
+  if (!V) fail("a friend shows no guns on the body");
+  else for (const sl of H.SLOTS) {
+    const S = V.slots[sl], shown = !!(S && S.gun && S.gun.visible && S.g.visible);
+    got.push(`${sl} ${S ? S.id : "-"}${shown ? "" : " (in hand / hidden)"}`);
+    const inHand = sl === "sling";
+    if (!S || S.id !== { holR: "pistol", holL: "smg", sling: "rifle", back: "shotgun" }[sl]) fail(`a friend's ${sl} holds ${S && S.id}`);
+    else if (shown === inHand) fail(`a friend's ${sl} gun ${inHand ? "shows on the back while in their hand" : "doesn't show"}`);
+  }
+  console.log("friend: " + got.join(", "));
+  ON.removePeer("fr");
+  net.state = "off"; net.ws = null;
+}
 if (nan) fail("NaN");
 console.log(bad ? `\n${bad} holster check(s) failed` : "holsters OK");
 process.exit(bad ? 1 : 0);

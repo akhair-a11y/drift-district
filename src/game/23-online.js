@@ -21,6 +21,7 @@ import { airHop } from "./handed.js";
 import { climbNet } from "./climb.js";
 import { inStyle } from "./17-garage-style.js";
 import { addTracer, curW, gunMat, hitPed, muzzleFlash, pl, playerHurt, woodMat } from "./18-combat-core.js";
+import { carryNet } from "./holsters.js";
 import { rideRequest, riding, startRide, yankDone, yankRequest } from "./25-passengers.js";
 import { race, rtNow } from "./26-race-core.js";
 import { myRaceId } from "./28-race-flow.js";
@@ -273,6 +274,7 @@ export function sendState() {
   if (STANCE.c > 0.01 || STANCE.p > 0.01) m.stc = [r2(STANCE.c), r2(STANCE.p)];   // P2: crouched / prone (pose and hitbox)
   // stage 14.6: the pack on my back, and where my gun arm points while I shoot under the canopy
   const pk = chutePackState(); if (pk) m.pk = pk;
+  if (pl.carry) m.cr = carryNet(pl.carry);   // R15: the guns on my body (holsters.js), so friends see them where I carry them
   if (m.a && (player.air || riding || session.mode === "drive")) { m.ay = r2(pl.aimYaw || 0); m.ap = r2(pl.aimPitch || 0); }   // 14.8: in freefall and hops too; P5: a passenger's aim, from the car's nose; P4: a driver's too
   // my look every couple of seconds (and whenever it changes)
   net.lookT = (net.lookT || 0) - 1 / 12;
