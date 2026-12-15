@@ -1,5 +1,5 @@
 // check:seats — P5 seats and E, in the real game code:
-//  1. seat counts: two-seaters (Ayan GT, supercar, box truck, van, ambulance) take one passenger, the other cars three,
+//  1. seat counts: two-seaters (Ayan GT, supercar, box truck, van, ambulance, muscle car, pickup) take one passenger, the other cars three,
 //     the helicopter two (3 people in all);
 //  2. online, next to a friend at the wheel: a tap of E asks their game to pull them out ("yank"), not for a seat; when
 //     their game says they're out, you get into the same car (its kind, colour, spot and damage), and they don't
@@ -46,7 +46,7 @@ const step = (n = 1, each) => {
 
 /* ---- 1. seat counts ---- */
 {
-  const want = { "Ayan GT": 1, Police: 3, Ambulance: 1, "Fire Truck": 3, Helicopter: 2, sedan: 3, suv: 3, truck: 1, taxi: 3, super: 1, van: 1, bus: 3 };
+  const want = { "Ayan GT": 1, Police: 3, Ambulance: 1, "Fire Truck": 3, Helicopter: 2, sedan: 3, suv: 3, truck: 1, taxi: 3, super: 1, van: 1, bus: 3, muscle: 1, pickup: 1 };
   const cars = [["Ayan GT", V.ownCar], ["Police", m["12"].buildPolice()], ["Ambulance", V.buildEmergency("ems")], ["Fire Truck", V.buildEmergency("fire")],
     ["Helicopter", V.buildHeli(0xffffff)], ...T.TTYPES.filter((ty) => !ty.bike).map((ty) => [ty.name, V.buildFromTraffic(ty, 0x888888)])];
   const got = [];
