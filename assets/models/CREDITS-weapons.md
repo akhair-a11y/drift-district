@@ -39,3 +39,22 @@ from the CC0 mirror https://github.com/zuujis-cc0/polyhaven-models-leisure (comm
 
 Changes: turned so the handle runs through the gun hand, packed to float32 / int8 / uint16 buffers, the two maps
 re-encoded to 512 px WebP. The two hands on its handle are the same generic hand as above, curled round it.
+## Leather gear (R15.8)
+
+The thigh holsters, thigh bands, drop straps and slings (built in code in `src/game/holsters.js`) take their leather
+grain and brass from two ambientCG materials, public domain (CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/).
+No attribution is required; credited anyway. They were taken from the zuujis-cc0 GitHub mirrors of ambientCG
+(https://github.com/zuujis-cc0/ambientcg-materials-leather and https://github.com/zuujis-cc0/ambientcg-materials-metal)
+and packed by `tools/leather/pack-leather.py`, which checks each file's SHA-256 before using it.
+
+| Material | Source page | Files used (1K-JPG) | SHA-256 | Game file |
+| --- | --- | --- | --- | --- |
+| Leather022 | https://ambientcg.com/a/Leather022 | `Leather022_1K-JPG_Color.jpg` | `f5322a2bb7c5852fcbfb1d11d39a8c3786bb80055ed661bec76959047261c5ce` | `public/tex/weapons/leather-col.webp` |
+| Leather022 | https://ambientcg.com/a/Leather022 | `Leather022_1K-JPG_NormalGL.jpg` | `2800e3a74d90e26631b0fe821db9f124a065d9d1cf5abede7964cefa571aedee` | `public/tex/weapons/leather-nor.webp` |
+| Leather022 | https://ambientcg.com/a/Leather022 | `Leather022_1K-JPG_Roughness.jpg` (its mean only, 0.6) | `37aae497e38ed84bf1d271ef71cc14a081f3c33bae7a07f720132f34dab6cb80` | none (a number in the code) |
+| Metal008 (aged brass) | https://ambientcg.com/a/Metal008 | `Metal008_1K-JPG_Color.jpg` | `89e08ccdd93901f03556b37d6361e39dee1ce614b13a10a13c73030ba6375c59` | `public/tex/weapons/brass-col.webp` |
+| Metal008 (aged brass) | https://ambientcg.com/a/Metal008 | `Metal008_1K-JPG_Roughness.jpg` (its mean only, about 0.25) | `29009aec9ca06b0e7a5699e1e78dd65f16583aeb12d6d597c6324ec50bf23c51` | none (a number in the code) |
+
+Changes: resized (leather 512 px, brass 128 px) and saved as WebP; the two colour maps turned into neutral grey detail
+round a mean of 200 (the leather's very faint grain raised 8x, the brass 1.5x) and tinted back to brown leather and aged
+brass in the game. The stitching, welts, buckles, keepers, rivets and sling rings are modelled in code.

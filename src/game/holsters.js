@@ -90,14 +90,40 @@ export function slotKey(pl, n) {   // number keys: 1 fists, 2 right holster, 3 l
 }
 
 // ------------------------------------------------------------------------------------------------ materials, shapes
+// R15.8 (minimalistic but detailed): the leather is real: ambientCG Leather022 (CC0) colour and normal maps, the
+// buckles and rivets ambientCG Metal008 aged brass (CC0), packed by tools/leather/pack-leather.py into
+// public/tex/weapons/ as grey detail the colours below tint back to the old browns (map mean 200 is 0.59 linear, so each
+// colour is the old one / 0.59). Credits: assets/models/CREDITS-weapons.md. Headless (no document): plain colours, no maps.
+const TILE = 0.15;   // metres of leather per texture tile: every strap, band and holster carries UVs in metres / TILE
+let _T = null;
+function texs() {
+  if (_T !== null) return _T;
+  if (typeof document === "undefined") return (_T = false);
+  const base = (typeof import.meta !== "undefined" && import.meta.env && import.meta.env.BASE_URL) || "/";
+  const L = new THREE.TextureLoader();
+  const ld = (f, srgb) => {
+    const t = L.load(base + "tex/weapons/" + f);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
+    if (srgb) t.encoding = THREE.sRGBEncoding;
+    return t;
+  };
+  return (_T = { col: ld("leather-col.webp", true), nor: ld("leather-nor.webp", false), brass: ld("brass-col.webp", true) });
+}
 let _M = null;
 function mats() {
   if (_M) return _M;
+  const T = texs(), lea = (color, plain, extra = {}) => new THREE.MeshStandardMaterial(T
+    ? { color, map: T.col, normalMap: T.nor, normalScale: new THREE.Vector2(0.9, 0.9), roughness: 0.6, metalness: 0.02, ...extra }
+    : { color: plain, roughness: 0.62, metalness: 0.02, ...extra });
   _M = {
-    leather: new THREE.MeshStandardMaterial({ color: 0x4a2f1c, roughness: 0.62, metalness: 0.02 }),
-    dark: new THREE.MeshStandardMaterial({ color: 0x2a1c12, roughness: 0.7 }),
-    strap: new THREE.MeshStandardMaterial({ color: 0x3a2618, roughness: 0.75, side: THREE.DoubleSide }),
-    buckle: new THREE.MeshStandardMaterial({ color: 0x9a8a6a, roughness: 0.3, metalness: 0.8 }),
+    leather: lea(0x7d4f30, 0x4a2f1c),                                       // the holster: worn mid brown
+    dark: lea(0x48301e, 0x2a1c12),                                          // drop straps, welts
+    strap: lea(0x624029, 0x3a2618, { side: THREE.DoubleSide }),             // belts and slings, a shade darker
+    edge: new THREE.MeshStandardMaterial({ color: 0x1e140c, roughness: 0.55 }),   // burnished edges and welts
+    stitch: new THREE.MeshStandardMaterial({ color: 0xcbb184, roughness: 0.85 }), // waxed linen thread
+    buckle: new THREE.MeshStandardMaterial(T
+      ? { color: 0xffd8ac, map: T.brass, roughness: 0.32, metalness: 0.9 }
+      : { color: 0xab8366, roughness: 0.32, metalness: 0.9 }),            // Metal008's mean colour
   };
   return _M;
 }
@@ -119,44 +145,145 @@ function gunBox(id) {   // the gun's size in gun space (barrel -y, top +z, grip 
   m.traverse((o) => { if (o.isMesh) o.geometry.dispose(); });
   return (_bb[id] = { box, low, half: Math.max(-box.min.x, box.max.x) });
 }
-// a flat strap through points (in one space), w wide, lying on the surface whose outward side is `out(p)`
+// a flat strap through points (in one space), w wide, lying on the surface whose outward side is `out(p)`; UVs in
+// metres / TILE (u across, v along), so the grain runs along the strap. geo.userData.path: the centre line samples
+// [point, tangent, across] for the stitching
 function ribbon(pts, w, out) {
-  const c = new THREE.CatmullRomCurve3(pts), n = Math.max(8, pts.length * 6), pos = [], idx = [];
-  const t = new THREE.Vector3(), s = new THREE.Vector3(), o = new THREE.Vector3();
+  const c = new THREE.CatmullRomCurve3(pts), n = Math.max(8, pts.length * 6), pos = [], uv = [], idx = [], path = [];
+  const t = new THREE.Vector3(), s = new THREE.Vector3(), o = new THREE.Vector3(), prev = new THREE.Vector3();
+  let along = 0;
   for (let i = 0; i <= n; i++) {
     const p = c.getPoint(i / n);
+    if (i) along += p.distanceTo(prev);
+    prev.copy(p);
     c.getTangent(i / n, t);
-    out(p, o); s.crossVectors(t, o).normalize().multiplyScalar(w / 2);
-    pos.push(p.x - s.x, p.y - s.y, p.z - s.z, p.x + s.x, p.y + s.y, p.z + s.z);
+    out(p, o); s.crossVectors(t, o).normalize();
+    path.push([p.clone(), t.clone(), s.clone(), along]);
+    pos.push(p.x - s.x * w / 2, p.y - s.y * w / 2, p.z - s.z * w / 2, p.x + s.x * w / 2, p.y + s.y * w / 2, p.z + s.z * w / 2);
+    uv.push(0, along / TILE, w / TILE, along / TILE);
     if (i < n) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
   }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx); g.computeVertexNormals();
+  g.userData.path = path;
+  return g;
+}
+// a band round an ellipse (cx, cz, rx, rz) at height y, w tall (UVs: u round it, v across, metres / TILE)
+function band(cx, cz, rx, rz, y, w) {
+  const n = 28, pos = [], uv = [], idx = [];
+  let along = 0, px = cx + rx, pz = cz;
+  for (let i = 0; i <= n; i++) {
+    const a = (i / n) * Math.PI * 2, x = cx + Math.cos(a) * rx, z = cz + Math.sin(a) * rz;
+    along += Math.hypot(x - px, z - pz); px = x; pz = z;
+    pos.push(x, y - w / 2, z, x, y + w / 2, z);
+    uv.push(along / TILE, 0, along / TILE, w / TILE);
+    if (i < n) { const b = i * 2; idx.push(b, b + 1, b + 2, b + 2, b + 1, b + 3); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
+// stitching: short dashes of thread (4 mm on, 3 mm off) along a path of samples [point, tangent, across, along], each
+// dash `lat` across from the centre line and lifted `lift` along `out(p)`. One geometry for the whole run.
+function stitches(path, lat, lift, out) {
+  const pos = [], idx = [], c = new THREE.CatmullRomCurve3(path.map((q) => q[0]));
+  const L = path[path.length - 1][3], ON = 0.004, OFF = 0.003, W = 0.0012;
+  const p = new THREE.Vector3(), t = new THREE.Vector3(), o = new THREE.Vector3(), a = new THREE.Vector3(), q = new THREE.Vector3();
+  const at = (d, outP) => {   // the sample at distance d along (piecewise between the samples)
+    let i = 1; while (i < path.length - 1 && path[i][3] < d) i++;
+    const A = path[i - 1], B = path[i], k = (d - A[3]) / Math.max(1e-6, B[3] - A[3]);
+    outP.copy(A[0]).lerp(B[0], k); t.copy(A[1]).lerp(B[1], k).normalize(); a.copy(A[2]).lerp(B[2], k).normalize();
+  };
+  for (let d = 0.004; d + ON < L - 0.003; d += ON + OFF) {
+    for (const e of [d, d + ON]) {
+      at(e, p); out(p, o); q.copy(p).addScaledVector(a, lat).addScaledVector(o, lift);
+      const side = new THREE.Vector3().crossVectors(t, o).normalize().multiplyScalar(W / 2);
+      pos.push(q.x - side.x, q.y - side.y, q.z - side.z, q.x + side.x, q.y + side.y, q.z + side.z);
+    }
+    const b = pos.length / 3 - 4; idx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3);
+  }
+  void c;
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   g.setIndex(idx); g.computeVertexNormals();
   return g;
 }
-// a band round an ellipse (cx, cz, rx, rz) at height y, w tall
-function band(cx, cz, rx, rz, y, w) {
-  const n = 28, pos = [], idx = [];
+// samples round an ellipse at height y (for a band's stitching)
+function ringPath(cx, cz, rx, rz, y) {
+  const out = [], n = 56;
+  let along = 0, prev = null;
   for (let i = 0; i <= n; i++) {
-    const a = (i / n) * Math.PI * 2, x = cx + Math.cos(a) * rx, z = cz + Math.sin(a) * rz;
-    pos.push(x, y - w / 2, z, x, y + w / 2, z);
-    if (i < n) { const b = i * 2; idx.push(b, b + 1, b + 2, b + 2, b + 1, b + 3); }
+    const a = (i / n) * Math.PI * 2, p = new THREE.Vector3(cx + Math.cos(a) * rx, y, cz + Math.sin(a) * rz);
+    if (prev) along += p.distanceTo(prev);
+    prev = p;
+    out.push([p, new THREE.Vector3(-Math.sin(a) * rx, 0, Math.cos(a) * rz).normalize(), new THREE.Vector3(0, 1, 0), along]);
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  g.setIndex(idx); g.computeVertexNormals();
+  return out;
+}
+// a roller buckle: a brass frame round the strap with a centre bar and tongue, the strap's tail through a keeper.
+// Built in its own space: x out of the strap, y across the strap (its width w), z along it.
+function buckleGroup(w, M) {
+  const g = new THREE.Group(), T = 0.0024, L = 0.022, H = w + 0.006;
+  const box = (sx, sy, sz, x, y, z, m = M.buckle) => { const b = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), m); b.position.set(x, y, z); b.castShadow = true; g.add(b); return b; };
+  box(T, T, L, 0.003, H / 2, 0); box(T, T, L, 0.003, -H / 2, 0);              // the frame's long sides
+  box(T, H + T, T, 0.003, 0, L / 2); box(T, H + T, T, 0.003, 0, -L / 2);      // its ends
+  box(T * 0.9, H, T * 0.9, 0.003, 0, 0);                                       // the centre bar
+  box(T * 0.7, T * 0.8, L * 0.55, 0.0045, 0, L * 0.2);                         // the tongue, through a hole
+  box(0.0025, w, 0.03, 0.0024, 0, -L / 2 - 0.015, M.strap);                    // the strap's tail past the buckle
+  box(0.0034, w + 0.004, 0.007, 0.004, 0, -L / 2 - 0.022, M.edge);             // its keeper loop
   return g;
+}
+function rivet(M, r = 0.0028) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), M.buckle);
+  m.castShadow = true;
+  return m;
 }
 // the holster: an open leather sheath round the gun below the trigger, in gun space
 function sheathGeo(id) {
   const { low, half } = gunBox(id);
   const top = (SHEATH_FROM[id] || -0.03) + 0.015, bot = low.min.y - 0.012, len = top - bot;
   const zc = (low.min.z + low.max.z) / 2, rz = (low.max.z - low.min.z) / 2 + 0.008, rx = half + 0.007;
-  const g = new THREE.CylinderGeometry(1, 0.86, 1, 10, 1, true);
+  const g = new THREE.CylinderGeometry(1, 0.86, 1, 14, 1, true);
+  // UVs in metres / TILE: u round the holster, v down it
+  const per = Math.PI * (3 * (rx + rz) - Math.sqrt((3 * rx + rz) * (rx + 3 * rz))), uv = g.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * per / TILE, uv.getY(i) * len / TILE);
   g.scale(rx, len, rz); g.translate(0, (top + bot) / 2, zc);
-  const cap = new THREE.CircleGeometry(1, 10); cap.rotateX(Math.PI / 2); cap.scale(rx * 0.86, 1, rz * 0.86); cap.translate(0, bot, zc);
-  return [g, cap];
+  const cap = new THREE.CircleGeometry(1, 14); cap.rotateX(Math.PI / 2); cap.scale(rx * 0.86, 1, rz * 0.86); cap.translate(0, bot, zc);
+  return [g, cap, { top, bot, len, zc, rz, rx }];
+}
+// the holster's details, in gun space: a burnished welt round the mouth, a seam of stitching down both faces along the
+// front and back edges, a stitched mouth and brass rivets at the corners
+function sheathDetail(D, M, parent) {
+  const { top, bot, len, zc, rz, rx } = D;
+  const add = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.castShadow = true; m.userData.noFit = true; parent.add(m); return m; };
+  const welt = new THREE.CylinderGeometry(rx + 0.0016, rx + 0.0014, 0.007, 14, 1, true);
+  welt.scale(1, 1, (rz + 0.0016) / (rx + 0.0016)); welt.translate(0, top - 0.0035, zc);
+  add(welt, M.edge).material.side = THREE.DoubleSide;
+  const rAt = (y) => 0.86 + 0.14 * (y - bot) / len;   // the taper
+  for (const fx of [-1, 1]) for (const fz of [-1, 1]) {
+    // a seam 6 mm in from the front / back edge, on each face
+    const k = 1 - 0.006 / rz, path = [];
+    let along = 0, prev = null;
+    for (let i = 0; i <= 12; i++) {
+      const y = top - 0.012 - (len - 0.02) * (i / 12), r = rAt(y);
+      const p = new THREE.Vector3(fx * rx * r * Math.sqrt(1 - k * k), y, zc + fz * rz * r * k);
+      if (prev) along += p.distanceTo(prev);
+      prev = p;
+      path.push([p, new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 0, 1), along]);
+    }
+    add(stitches(path, 0, 0.0009, (q, o) => o.set(q.x / (rx * rx), 0, (q.z - zc) / (rz * rz)).normalize()), M.stitch);
+    const rv = rivet(M); rv.userData.noFit = true; parent.add(rv);
+    const p0 = path[0][0];
+    rv.position.copy(p0).add(new THREE.Vector3(0, -0.004, 0));
+    rv.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(p0.x / (rx * rx), 0, (p0.z - zc) / (rz * rz)).normalize());
+  }
+  // stitching round the mouth, under the welt
+  const ring = ringPath(0, zc, rx * rAt(top - 0.012) + 0.0004, rz * rAt(top - 0.012) + 0.0004, top - 0.012);
+  add(stitches(ring, 0, 0.0005, (q, o) => o.set(q.x, 0, q.z - zc).normalize()), M.stitch);
 }
 
 // ------------------------------------------------------------------------------------------------ fitting to the body
@@ -298,8 +425,8 @@ function slotView(rig, s) {
   return (V.slots[s] = { g, extra, pivot, inner, turn: 0, id: null, gun: null, sheath: null, key: "" });
 }
 function clearExtra(S) {
-  for (const o of S.extra.children.slice()) { S.extra.remove(o); if (o.geometry) o.geometry.dispose(); }
-  if (S.sheath) { S.g.remove(S.sheath); for (const m of S.sheath.children) m.geometry.dispose(); S.sheath = null; }
+  for (const o of S.extra.children.slice()) { S.extra.remove(o); o.traverse((c) => { if (c.geometry && c.geometry.dispose) c.geometry.dispose(); }); }
+  if (S.sheath) { S.g.remove(S.sheath); S.sheath.traverse((c) => { if (c.geometry && c.geometry.dispose) c.geometry.dispose(); }); S.sheath = null; }
 }
 function place(rig, s, S, id, F) {
   const M = mats(), B = gunBox(id);
@@ -328,21 +455,45 @@ function place(rig, s, S, id, F) {
     S.g.position.set(side * x0, yGrip, zG);
     S.g.rotation.set(0, 0, th);   // the lower end comes in with the thigh
     S.sheath = new THREE.Group(); S.sheath.userData.noFit = true;
-    const [sh, cap] = sheathGeo(id);
+    const [sh, cap, D] = sheathGeo(id);
     mesh(sh, M.leather, S.sheath).material.side = THREE.DoubleSide;
     mesh(cap, M.leather, S.sheath);
+    sheathDetail(D, M, S.sheath);
     S.g.add(S.sheath);
     // drop strap from under the belt to the holster's mouth, and two bands round the thigh
     S.g.updateWorldMatrix(true, true);   // through the pivot and its inner group (new ones have stale matrices)
     const top = rig[leg].worldToLocal(S.g.localToWorld(new THREE.Vector3(0, -0.02, (B.low.min.z + B.low.max.z) / 2)));
     const dropLen = 0.02 - top.y;
-    const d = mesh(new THREE.BoxGeometry(0.006, dropLen, 0.03), M.dark, S.extra);
+    // (R15.8: a thin drop strap, stitched down both edges, a brass rivet at each end; each detail a child of the
+    // piece it is on, so the pieces stay one mesh each)
+    const DW = 0.02, dropGeo = new THREE.BoxGeometry(0.004, dropLen, DW), duv = dropGeo.attributes.uv;
+    for (let i = 0; i < duv.count; i++) duv.setXY(i, duv.getX(i) * DW / TILE, duv.getY(i) * dropLen / TILE);
+    const d = mesh(dropGeo, M.dark, S.extra);
     d.position.set(top.x + side * (B.half + 0.01), top.y + dropLen / 2, top.z);
+    {
+      const path = [];
+      for (let i = 0; i <= 4; i++) { const y = dropLen / 2 - 0.006 - (dropLen - 0.012) * (i / 4); path.push([new THREE.Vector3(side * 0.002, y, 0), new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 0, 1), (dropLen - 0.012) * (i / 4)]); }
+      for (const l of [-1, 1]) { const st = new THREE.Mesh(stitches(path, l * (DW / 2 - 0.0028), 0.0004, (q, o) => o.set(side, 0, 0)), M.stitch); st.userData.noFit = true; d.add(st); }
+      for (const y of [dropLen / 2 - 0.007, -dropLen / 2 + 0.007]) {
+        const rv = rivet(M); rv.position.set(side * 0.002, y, 0); rv.rotation.z = -side * Math.PI / 2; rv.userData.noFit = true; d.add(rv);
+      }
+    }
     for (const h of RING) {
       const R = thighRing(F.ring[leg], h);
       if (!R) continue;
-      mesh(band(R.cx, R.cz, R.rx, R.rz, h, 0.026), M.strap, S.extra);
-      const bk = mesh(new THREE.BoxGeometry(0.008, 0.03, 0.024), M.buckle, S.extra); bk.position.set(R.cx + side * (R.rx + 0.004), h, R.cz + R.rz * 0.45);
+      const BW = 0.02;   // a thin band (was 2.6 cm)
+      const b = mesh(band(R.cx, R.cz, R.rx, R.rz, h, BW), M.strap, S.extra);
+      // stitched along both edges, 2.5 mm in
+      const ring = ringPath(R.cx, R.cz, R.rx + 0.0008, R.rz + 0.0008, h);
+      for (const l of [-1, 1]) { const st = new THREE.Mesh(stitches(ring, l * (BW / 2 - 0.0025), 0, (q, o) => o.set(q.x - R.cx, 0, q.z - R.cz).normalize()), M.stitch); st.userData.noFit = true; b.add(st); }
+      // the buckle on the outside front of the thigh, flat on the band
+      const a = Math.atan2(0.45, side * 0.9), bp = new THREE.Vector3(R.cx + Math.cos(a) * R.rx, h, R.cz + Math.sin(a) * R.rz);
+      const nrm = new THREE.Vector3(Math.cos(a) / R.rx, 0, Math.sin(a) / R.rz).normalize(), tan = new THREE.Vector3(-Math.sin(a) * R.rx, 0, Math.cos(a) * R.rz).normalize();
+      const bk = buckleGroup(BW, M);
+      bk.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(nrm, new THREE.Vector3().crossVectors(tan, nrm).normalize(), tan));
+      bk.position.copy(bp);
+      bk.traverse((o) => { o.userData.noFit = true; });
+      b.add(bk);
     }
     return;
   }
@@ -391,7 +542,29 @@ function place(rig, s, S, id, F) {
     new THREE.Vector3(-sx * 0.13, 0.09, zIn * 0.9),
     rr];
   const outward = (p, o) => o.set(p.x * 0.5, Math.max(0, p.y - 0.45) * 2, p.z).normalize();
-  mesh(ribbon(pts, s === "sling" ? 0.036 : 0.032, outward), M.strap, S.extra);
+  // R15.8: a slim sling (3 cm, was 3.6), stitched down both edges, a brass buckle on the chest piece and brass rings
+  // where it meets the gun's swivels
+  const SW = s === "sling" ? 0.03 : 0.027;
+  const rb = mesh(ribbon(pts, SW, outward), M.strap, S.extra), path = rb.geometry.userData.path;
+  const kids = [];
+  for (const l of [-1, 1]) kids.push(new THREE.Mesh(stitches(path, l * (SW / 2 - 0.003), 0.0008, outward), M.stitch));
+  {
+    const L = path[path.length - 1][3], d = L * 0.52;
+    let i = 1; while (i < path.length - 1 && path[i][3] < d) i++;
+    const [p, t, a] = path[i], o = new THREE.Vector3();
+    outward(p, o);
+    const bk = buckleGroup(SW, M);
+    bk.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(o, a, new THREE.Vector3().crossVectors(o, a).normalize()));
+    bk.position.copy(p).addScaledVector(o, 0.001);
+    kids.push(bk);
+    void t;
+  }
+  for (const e of [path[0], path[path.length - 1]]) {
+    const ringM = new THREE.Mesh(new THREE.TorusGeometry(0.008, 0.0016, 6, 14), M.buckle);
+    ringM.position.copy(e[0]); ringM.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), e[2]);
+    kids.push(ringM);
+  }
+  for (const k of kids) { k.traverse((o) => { o.userData.noFit = true; if (o.isMesh) o.castShadow = true; }); rb.add(k); }
 }
 // update the carried guns on a rig. C: the loadout ({holR, holL, sling, back}); hand: the gun id shown in the hand
 // (not in its place); hideBack: the long guns stay off the body (seated in a car, a parachute pack on)
