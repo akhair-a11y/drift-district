@@ -142,7 +142,11 @@ function buildWorldGround() {
         if (prev) {   // distance to the segment prev -> p
           const vx = px - prev[0], vz = pz - prev[1], L2 = vx * vx + vz * vz;
           const tr = L2 > 0 ? ((x - prev[0]) * vx + (z - prev[1]) * vz) / L2 : 0;
-          if ((sm[10] & 1 && tr > 1) || (sm[10] & 2 && tr < 0)) continue;   // past an abutment: over the water
+          // past an abutment: over the water, except a shelf one grid cell deep under the deck's first metres (the
+          // ground meets the deck at the abutment's height; without it the cell there takes the road behind and
+          // the road dips just before the deck: a 0.3 m lip a car or tank drives into)
+          const over = sm[10] & 1 && tr > 1 ? (tr - 1) : sm[10] & 2 && tr < 0 ? -tr : 0;
+          if (over && over * Math.sqrt(L2) > ABUT) continue;
           const t = Math.max(0, Math.min(1, tr));
           d = Math.hypot(prev[0] + vx * t - x, prev[1] + vz * t - z); y = pyPrev + (py - pyPrev) * t;
         } else { d = Math.hypot(px - x, pz - z); y = py; }
@@ -160,4 +164,5 @@ function buildWorldGround() {
   setOutside(SEA - 7.5);   // past the grid: the open sea's bed (world-layout.js ground reaches it 40 m out)
   WORLD.groundGrid = T;
 }
+const ABUT = 2.6;   // the abutment shelf (m), a little more than one ground cell
 const sstep = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));

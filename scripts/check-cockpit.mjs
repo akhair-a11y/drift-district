@@ -35,6 +35,7 @@ const calm = () => { const L = m["11"].law; L.stars = 0; L.heat = 0; L.reports.l
 const run = (sec) => { for (let i = 0; i < Math.round(sec * 60); i++) { t += 1 / 60; S.step(1 / 60, t); } };
 const fp = (on) => { CC.set_camDist(on ? 3 : 0); IN.set_modeIdx(on ? 1 : 0); IN.set_blendStart(-10); };
 run(0.5);
+const ownHome = V.ownCar.pos.clone(), ownYaw = V.ownCar.heading;   // (where your car starts: dry ground, see part 7b)
 // Settings > Graphics > Character model (35-step.js switches every person to it)
 const UI = (await import("../src/game/ctx.js")).ui, BB = await import("../src/game/base-body.js");
 const CHAR = process.env.DD_CHAR || "new";
@@ -378,6 +379,8 @@ if (nr < 2) fail(`only ${nr} bikes / helicopters tried`);
   // b. every BASE body and build, in a tee, hoodie and jacket: at the wheel of three cars, on a bike, in a helicopter
   const UIc = UI.cfgRef.current, was = UIc.charModel, look0 = { ...UI.lookRef.current };
   UIc.charModel = "base"; BB.setBaseBodies(true); await BB.baseReady(); run(0.2);
+  // (stage 28: the earlier parts drive your car about, and it can end up in the sea at the east edge; put it back home)
+  V.ownCar.pos.copy(ownHome); V.ownCar.vel.set(0, 0, 0); V.ownCar.heading = ownYaw;
   const rides7 = [["Ayan GT", () => V.ownCar], ["sedan", () => V.buildFromTraffic(T.TTYPES.find((ty) => ty.name === "sedan"), 0x888888)],
     ["bus", () => V.buildFromTraffic(T.TTYPES.find((ty) => ty.name === "bus"), 0x888888)], ["Helicopter", () => V.buildHeli(0x3a6ea5)],
     ["bike", () => V.buildFromTraffic(T.TTYPES.find((ty) => ty.bike), 0x888888)]];

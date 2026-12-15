@@ -112,8 +112,18 @@ export function heliRest(v, out, land) {
   if (hf == null || hb == null) hf = hb = y;
   if (hl == null || hr == null) hl = hr = y;
   // (the skid ends are about 1.65 m either side of the middle)
-  out.p = Math.max(-TILT_MAX, Math.min(TILT_MAX, -Math.atan(restSlope(hb, y, hf, (ZF - ZB) / 2, hill))));
-  out.r = Math.max(-TILT_MAX, Math.min(TILT_MAX, Math.atan(restSlope(hr, y, hl, W, hill))));
+  // over a rounded crest (a hill's edge) with the helicopter's middle on it, it balances on the ground under its
+  // middle: tangent to the slope there (Dec 15, stage 28 shifted which hillsides check:slopes lands on, and on the
+  // edge of a plateau the flatter-side rule left it nearly level with a skid end 1.4 m in the air)
+  const tan = (dx, dz, lo, hi, d) => {
+    const ch = (hi - lo) / (2 * d), up = (hi - y) / d, dn = (y - lo) / d;
+    if (!hill || y - (hi + lo) / 2 < 0.05) return restSlope(lo, y, hi, d, hill);
+    const D = 0.6, a = g(dx * D, dz * D), b = g(-dx * D, -dz * D);
+    if (a == null || b == null) return restSlope(lo, y, hi, d, hill);
+    return Math.max(Math.min(up, dn, ch), Math.min(Math.max(up, dn, ch), (a - b) / (2 * D)));
+  };
+  out.p = Math.max(-TILT_MAX, Math.min(TILT_MAX, -Math.atan(tan(0, 1, hb, hf, (ZF - ZB) / 2))));
+  out.r = Math.max(-TILT_MAX, Math.min(TILT_MAX, Math.atan(tan(1, 0, hr, hl, W))));
   const sp = Math.sin(out.p), sr = Math.sin(out.r) * Math.cos(out.p);
   let lift = 0;
   for (const [x, z, s] of [[W, ZF, fl], [-W, ZF, fr], [W, ZB, bl], [-W, ZB, br]]) if (s != null) lift = Math.max(lift, s - (y + x * sr - z * sp));
