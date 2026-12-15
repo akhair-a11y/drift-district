@@ -11,7 +11,7 @@ export const DEFAULT_CFG = {
   bloom: true, motionBlur: true, sunFx: true, ao: true, refl: true, film: true,
   shadows: "normal",           // off | normal | high
   carModel: "new",             // your Ayan GT: new (made in Blender) | classic (built in code)
-  charModel: "new",            // people: new (realistic, made in Blender) | classic (built in code) | base (cartoon base bodies, R6)
+  charModel: "base",           // people: base (the free fitted MakeHuman body with sliders, the default) | new (realistic, made in Blender) | classic (built in code)
   resScale: "auto",            // auto | 1 | 0.75 | 0.5
   fov: 0,                      // degrees added to every camera
   speedFx: true,               // FOV kick, speed vignette, colour fringe
@@ -31,7 +31,7 @@ export const DEFAULT_CFG = {
   // audio (Settings > Audio): volumes 0..1, music mode always | vehicle | off, radio station index
   volMaster: 0.8, volMusic: 0.6, volSfx: 0.9, volVeh: 0.3, volEnv: 0.75, volUi: 0.7,
   musicMode: "always", station: 0, radioOff: false, radioHud: true, chaseMusic: true, bgMute: true,
-  ver: 5,
+  ver: 6,
 };
 // bring settings saved by an older version up to date (called on load, before they're merged over DEFAULT_CFG)
 export function migrateCfg(sv) {
@@ -47,11 +47,16 @@ export function migrateCfg(sv) {
     if (sv.binds) { if (sv.binds.enter === "KeyE") delete sv.binds.enter; if (sv.binds.attack === "KeyF") delete sv.binds.attack; }
     sv.ver = 5;
   }
+  if (sv.ver < 6) {   // BASE (the free fitted body) is the default character model now: a save still on the old default moves to it
+    if (!sv.charModel || sv.charModel === "new") sv.charModel = "base";
+    sv.ver = 6;
+  }
   return sv;
 }
 export const DEFAULT_LOOK = { skin: 0xd9a878, hair: 0x20242c, top: 0x002a5c, bot: 0x2b3a55, shoe: 0xe8e8ea, style: "short", shades: false, back: "UNIVERSITY\nOF TORONTO",
   facial: "none", eyes: 0x3b2a1a, hat: "none", hatCol: 0x1d1d22,
-  gender: "m", topType: "tee", jacket: 0x1d1d22, botType: "pants", shoeType: "sneakers", build: "skinny" };
+  gender: "m", topType: "tee", jacket: 0x1d1d22, botType: "pants", shoeType: "sneakers", build: "skinny",
+  mh: { mus: 0.5, fat: 0.45 } };   // BASE body: a regular build (the rest of the BASE look comes from base-body.js mhLook)
 export const LOOK_SWATCH = {
   skin: [0xf3d2b3, 0xe8bc96, 0xd9a878, 0xc68e62, 0x8d5a3b, 0x5c3a24],
   hair: [0x0d0d0f, 0x20242c, 0x5a3a22, 0xb88a4a, 0xe3c27a, 0xb03a2e, 0x8a8f99, 0x2f6fd8],

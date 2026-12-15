@@ -51,7 +51,7 @@ const GAME_INITS = [init00, init01, init02, init03, init04, init05, init06, init
 import { GarageMenu } from "./ui/GarageMenu.jsx";
 import { GunShopMenu } from "./ui/GunShopMenu.jsx";
 import { WeaponWheel } from "./ui/WeaponWheel.jsx";
-import { CharacterPanel } from "./ui/CharacterPanel.jsx";
+import { StyleMenu } from "./ui/StyleMenu.jsx";
 import { SettingsMenu } from "./ui/SettingsMenu.jsx";
 import { RadioHud } from "./ui/RadioHud.jsx";
 import { GpsPanel } from "./ui/GpsPanel.jsx";
@@ -411,18 +411,7 @@ export default function DriftDistrict() {
         <div onMouseDown={(e) => e.target === e.currentTarget && previewGrab(e)}
           style={{ position: "absolute", inset: 0, zIndex: 20, display: "flex", alignItems: "center", paddingLeft: "3vw", cursor: "grab",
           background: "linear-gradient(90deg, rgba(8,6,20,0.55) 0%, rgba(8,6,20,0.12) 55%, rgba(8,6,20,0) 100%)", animation: "fadeIn 0.25s ease" }}>
-          <div style={{ ...glassStyle, pointerEvents: "auto", background: "rgba(18,16,38,0.82)", width: "min(520px, 94vw)", height: "min(580px, 90vh)",
-            display: "flex", flexDirection: "column", padding: "18px 22px", boxShadow: "0 24px 70px rgba(0,0,0,0.55)" }}>
-            <div style={{ fontStyle: "italic", fontWeight: 900, fontSize: 20, letterSpacing: 2, background: "linear-gradient(90deg,#ffb3f0,#c79bff)", WebkitBackgroundClip: "text", color: "transparent" }}>{STYLE_NAME}</div>
-            <div style={{ fontSize: 10.5, letterSpacing: 1.5, opacity: 0.5, marginBottom: 4 }}>NO FIGHTING INSIDE · DRAG BESIDE THE PANEL TO TURN · ESC OR E TO LEAVE</div>
-            <div style={{ flex: 1, overflowY: "auto", paddingRight: 4 }}>
-              <CharacterPanel look={look} setLook={setLook} head={{ fontSize: 10, letterSpacing: 2.5, opacity: 0.55, fontWeight: 700, marginTop: 16, marginBottom: 2 }}
-                btn={(accent) => ({ padding: "10px 16px", borderRadius: 10, fontWeight: 800, fontSize: 12, letterSpacing: 1.2, cursor: "pointer", color: "#fff", background: accent || "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.18)" })} />
-            </div>
-            <button style={{ marginTop: 10, padding: "11px 16px", borderRadius: 10, fontWeight: 800, fontSize: 13, letterSpacing: 1.4, cursor: "pointer", color: "#fff",
-              background: "linear-gradient(135deg,#ff4fd8,#7a5cff)", border: "1px solid rgba(255,255,255,0.2)" }}
-              onClick={() => styleApi.current && styleApi.current.close()}>DONE</button>
-          </div>
+          <StyleMenu look={look} setLook={setLook} cfg={cfg} setCfg={setCfg} title={STYLE_NAME} onDone={() => styleApi.current && styleApi.current.close()} />
         </div>
       )}
       {gunUI && gunUI.open && (

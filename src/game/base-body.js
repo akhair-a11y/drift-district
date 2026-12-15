@@ -28,6 +28,8 @@ const OLD_HAIR = { short: "short02", buzz: "short04", sidepart: "short01", long:
 const OLD_HAT = { cap: "mindfront_patrol_cap", beanie: "mindfront_knitted_hat_01", beret: "elvs_slouchy_beanie1", headband: "punkduck_sun_visor_sports_visor" };
 
 // a look's body and outfit for the base bodies, filled in from the old fields where the look has no picks yet
+const DEF = { m: { hair: "culturalibre_hair_02", outfit: "male_casualsuit01", shoes: "shoes05" },
+  f: { hair: "toigo_curled_under_bob", outfit: "female_sportsuit01_racer", shoes: "punkduck_running_shoes_01" } };
 export function mhLook(L = {}) {
   const g = L.gender === "f" ? "f" : "m", m = L.mh || {};
   const [mu, fa] = BUILD_SLIDERS[L.build] || BUILD_SLIDERS.skinny;
@@ -36,9 +38,13 @@ export function mhLook(L = {}) {
   return {
     g, mus: num(m.mus, mu), fat: num(m.fat, fa),
     chest: num(m.chest, g === "f" ? 0.72 : 0.5), hips: num(m.hips, g === "f" ? 0.62 : 0.5), butt: num(m.butt, g === "f" ? 0.7 : 0.5),
-    hair: pick("hair", m.hair, OLD_HAIR[L.style] || "short02"),
-    outfit: pick("outfit", m.outfit, g === "f" ? "female_casualsuit01" : "male_casualsuit01"),
-    shoes: pick("shoes", m.shoes, L.shoeType === "boots" ? (g === "f" ? "toigo_ankle_boots_female" : "toigo_ankle_boots_male") : "shoes01"),
+    // the default look (owner, Dec 15: BASE is the default model, best hair and clothes by default): him in a
+    // denim shirt, jeans and white sneakers with a short textured cut (the field jacket folds at the hem on the heaviest
+    // seated build, so it waits for a fit fix); her in a black sport set, running shoes and a bob.
+    // An old pick other than the default short hair still maps to the nearest free hairstyle.
+    hair: pick("hair", m.hair, L.style && L.style !== "short" ? OLD_HAIR[L.style] || DEF[g].hair : DEF[g].hair),
+    outfit: pick("outfit", m.outfit, DEF[g].outfit),
+    shoes: pick("shoes", m.shoes, L.shoeType === "boots" ? (g === "f" ? "toigo_ankle_boots_female" : "toigo_ankle_boots_male") : DEF[g].shoes),
     hat: pick("hat", m.hat, OLD_HAT[L.hat] || "none"),
     glasses: pick("glasses", m.glasses, L.shades ? "punkduck_sport-sunglasses" : "none"),
     ears: pick("ears", m.ears, "none"), neck: pick("neck", m.neck, "none"), wrist: pick("wrist", m.wrist, "none"),

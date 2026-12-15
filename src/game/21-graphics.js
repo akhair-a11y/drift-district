@@ -120,7 +120,12 @@ export function setUltra(on) {
 }
 // turning the preview by hand: drag with the mouse anywhere outside the panel. The camera never turns by itself
 // (owner, Dec 15: "stop the unnecessary spin of the camera in sweeny jeans"); it stays where you left it
-const PREVIEW = { auto: 0, yaw: 0, held: false, lastT: -1e9 };
+const PREVIEW = { auto: 0, yaw: 0, held: false, lastT: -1e9, focus: "full", f: null };
+// where the camera looks while you dress (the clothing menu sets it: head for hair and hats, feet for shoes...):
+// [distance, camera height, look height, fov, turn round you]; it glides between them
+export const PREVIEW_FOCUS = { full: [3.6, 1.45, 1.02, 42, 0], head: [1.25, 1.66, 1.58, 34, 0], torso: [2.2, 1.42, 1.15, 40, 0],
+  legs: [2.4, 0.95, 0.62, 40, 0], feet: [1.55, 0.5, 0.14, 38, 0], back: [2.4, 1.42, 1.2, 40, Math.PI] };
+export function setPreviewFocus(f) { PREVIEW.focus = PREVIEW_FOCUS[f] ? f : "full"; }
 export function previewGrab(e, onClick) {
   if (!previewOn || e.button !== 0) { if (onClick) onClick(); return; }
   e.preventDefault && e.preventDefault();
@@ -137,18 +142,23 @@ export function previewGrab(e, onClick) {
 export function previewTurn(dx) { PREVIEW.yaw -= dx * 0.009; PREVIEW.lastT = performance.now(); }   // drag right: you turn to the right
 export const previewState = PREVIEW;
 export function previewCam(dt) {
-  if (!previewOn) { previewOn = true; previewT = 0; PREVIEW.auto = 0; PREVIEW.yaw = 0; PREVIEW.held = false; PREVIEW.lastT = -1e9; }
+  if (!previewOn) { previewOn = true; previewT = 0; PREVIEW.auto = 0; PREVIEW.yaw = 0; PREVIEW.held = false; PREVIEW.lastT = -1e9; PREVIEW.f = null; }
   previewT += dt;
-  const a = player.heading + PREVIEW.yaw;   // in front of you, or where your drag put it
+  const want = PREVIEW_FOCUS[PREVIEW.focus] || PREVIEW_FOCUS.full;
+  if (!PREVIEW.f) PREVIEW.f = want.slice();
+  const kf = 1 - Math.exp(-7 * dt);
+  for (let i = 0; i < 5; i++) PREVIEW.f[i] += (want[i] - PREVIEW.f[i]) * kf;
+  const [dist, camY, lookY, fov, turn] = PREVIEW.f;
+  const a = player.heading + PREVIEW.yaw + turn;   // in front of you, or where your drag put it
   const sx = Math.sin(a), sz = Math.cos(a);
-  const dist = 3.6, rx = -sz, rz = sx;
-  _camF.set(player.pos.x + sx * dist, player.pos.y + 1.45, player.pos.z + sz * dist);
+  const rx = -sz, rz = sx, side = dist * 0.32;
+  _camF.set(player.pos.x + sx * dist, player.pos.y + camY, player.pos.z + sz * dist);
   camState.pos.lerp(_camF, previewT < 0.6 ? 1 - Math.exp(-8 * dt) : 1);
   // look a little to the left of you so you stand in the open right half of the screen, beside the menu
-  camState.look.set(player.pos.x + rx * 1.15, player.pos.y + 1.02, player.pos.z + rz * 1.15);
+  camState.look.set(player.pos.x + rx * side, player.pos.y + lookY, player.pos.z + rz * side);
   camera.position.copy(camState.pos);
   camera.lookAt(camState.look);
-  camera.fov = 42; camera.updateProjectionMatrix();
+  camera.fov = fov; camera.updateProjectionMatrix();
 }
 export function applyShadows(m) {
   if (m === shadowMode) return;
