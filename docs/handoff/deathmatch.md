@@ -41,3 +41,10 @@ shots down onto a top stop there.
 `check:deathmatch`: mesh = collider for every box, every open face stops a shot, over/through/down/up shots,
 walking into walls, vaulting all three heights on classic and BASE bodies, solo 5-round flow with AI vs AI,
 host with a friend, member. `ONLY=<part>` runs one part.
+
+## Props (CC0)
+Two wrecked cars, two generators and two barrel clusters (Kenney Car Kit and Space Kit, CC0; credits in
+`assets/models/CREDITS-deathmatch.md`) are baked by `tools/dm-props/bake.mjs` into `src/game/models/dm-props.js`
+(vertex colours, no textures). `prop()` in `dm-arena.js` fits each model to its spot and builds its hitboxes from the
+model's own vertices (a wreck: body box plus cabin box). `check:deathmatch` part `props` checks every vertex is inside
+its boxes, every box face touches the model, and no prop sits on a spawn, a pickup or other cover.

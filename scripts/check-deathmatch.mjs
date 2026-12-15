@@ -95,6 +95,44 @@ guard("boxes", () => {
   if (fails === gf) ok(`${n} boxes: mesh = collider to ${(worst * 1000).toFixed(2)} mm; nothing else solid in the yard; its trees gone`);
 });
 
+// ---------------------------------------------------------------- 1b. props: the hitbox follows the model
+// every vertex of a prop's model inside its boxes, every face of a box touching the model (no air to stand on), the
+// drawn model's bounds = its boxes' bounds, and no prop on a spawn, a pickup or another box
+guard("props", () => {
+  const box3 = new THREE.Box3();
+  let worstOut = 0, worstFace = 0, worstB = 0, n = 0;
+  if (Ar.props.length !== AR.PROP_PLACES.length || Ar.props.length < 6) fail(`${Ar.props.length} props drawn, ${AR.PROP_PLACES.length} placed`);
+  AR.PROP_PLACES.forEach((P, k) => {
+    const B = P.boxes.map((i) => AR.ARENA_BOXES[i]), p = P.pos, touch = B.map(() => [9, 9, 9, 9, 9, 9]);
+    for (let i = 0; i < p.length; i += 3) {
+      const [x, y, z] = [p[i], p[i + 1], p[i + 2]];
+      let out = 9;
+      B.forEach((b, j) => {
+        const o = Math.max(b.x0 - x, x - b.x1, b.z0 - z, z - b.z1, b.y0 - y, y - b.h, 0);
+        out = Math.min(out, o);
+        if (o < 1e-3) [b.x0 - x, x - b.x1, b.z0 - z, z - b.z1, b.y0 - y, y - b.h].forEach((d, f) => { touch[j][f] = Math.min(touch[j][f], Math.abs(d)); });
+      });
+      worstOut = Math.max(worstOut, out);
+    }
+    // (a box's bottom at the body's top is a seam inside the model, not a face you can reach)
+    touch.forEach((t, j) => t.forEach((d, f) => { if (!(f === 4 && j > 0)) worstFace = Math.max(worstFace, d); }));
+    const m = Ar.props[k]; m.updateWorldMatrix(true, false); box3.setFromObject(m);
+    const u = { x0: Math.min(...B.map((b) => b.x0)), x1: Math.max(...B.map((b) => b.x1)), z0: Math.min(...B.map((b) => b.z0)), z1: Math.max(...B.map((b) => b.z1)), h: Math.max(...B.map((b) => b.h)) };
+    const want = [DM.cx + u.x0, DM.cx + u.x1, G, G + u.h, DM.cz + u.z0, DM.cz + u.z1], got = [box3.min.x, box3.max.x, box3.min.y, box3.max.y, box3.min.z, box3.max.z];
+    for (let i = 0; i < 6; i++) worstB = Math.max(worstB, Math.abs(got[i] - want[i]));
+    if (!m.visible || B.some((b, j) => Ar.meshes[P.boxes[j]].visible)) fail(`${P.key}: the model should be drawn and its boxes hidden`);
+    const near = (x, z, r) => x > u.x0 - r && x < u.x1 + r && z > u.z0 - r && z < u.z1 + r;
+    for (const [sx, sz] of AR.SPAWNS) if (near(sx, sz, 1.5)) fail(`${P.key} at ${P.x},${P.z} is on a spawn`);
+    for (const q of AR.PICKUPS) if (near(q.x, q.z, 1)) fail(`${P.key} at ${P.x},${P.z} is on a pickup`);
+    AR.ARENA_BOXES.forEach((b, i) => { if (!P.boxes.includes(i) && b.x0 < u.x1 + 0.3 && b.x1 > u.x0 - 0.3 && b.z0 < u.z1 + 0.3 && b.z1 > u.z0 - 0.3) fail(`${P.key} at ${P.x},${P.z} is up against box ${i} (${b.kind})`); });
+    n += B.length;
+  });
+  if (worstOut > 0.001) fail(`a prop's model sticks ${(worstOut * 1000).toFixed(1)} mm out of its hitbox`);
+  if (worstFace > 0.001) fail(`a prop's hitbox face is ${(worstFace * 1000).toFixed(1)} mm off the model (air you could stand on)`);
+  if (worstB > 0.001) fail(`a drawn prop and its hitboxes differ by ${(worstB * 1000).toFixed(1)} mm`);
+  if (fails === gf) ok(`${AR.PROP_PLACES.length} CC0 props (wrecks, generators, barrels) on ${n} hitboxes: every vertex inside, every face on the model, drawn = hitbox to ${(worstB * 1000).toFixed(2)} mm; none on a spawn, pickup or other cover`);
+});
+
 // ---------------------------------------------------------------- 2. bullets
 const ray = (ox, oy, oz, tx, ty, tz) => {
   const o = new THREE.Vector3(ox, oy, oz), d = new THREE.Vector3(tx - ox, ty - oy, tz - oz);

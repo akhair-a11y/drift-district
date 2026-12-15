@@ -14,6 +14,7 @@
 import * as THREE from "three";
 import { scene } from "./00-scene.js";
 import * as CL from "./01-city-layout.js";
+import { DM_PROPS } from "./models/dm-props.js";
 import { addCollider, nearColliders } from "./01-city-layout.js";
 import { groundHeightAt, ramps } from "./02-city-build.js";
 
@@ -39,6 +40,40 @@ export const PICKUPS = [
 export const ARENA_BOXES = [];
 const box = (x, z, w, d, h, kind, y0 = 0) => ARENA_BOXES.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, y0, h, kind });
 const pair = (x, z, w, d, h, kind, y0 = 0) => { box(x, z, w, d, h, kind, y0); box(-x, -z, w, d, h, kind, y0); };
+
+// ---------------------------------------------------------------- props (CC0 models, assets/models/CREDITS-deathmatch.md)
+// A prop is a model fitted to a size (w across, h tall, l long; turned a quarter round when rot is set) and stands on
+// boxes worked out from its own vertices, so the hitbox follows the shape: a wreck gets two (the body up to the highest
+// point outside the cabin, then the cabin), a block-shaped prop one. Every vertex lies inside its boxes and every box
+// face touches a vertex (check:deathmatch tests both), so you can't stand on air or shoot through metal.
+const b64 = (s, T) => { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new T(u.buffer); };
+export const PROP_PLACES = [];   // { key, x, z, rot, size, pos (local, fitted), boxes: [indexes into ARENA_BOXES] }
+function prop(key, x, z, rot, size, tiers, flip = 1) {
+  const P = DM_PROPS[key], raw = b64(P.p, Float32Array), [w, h, l] = size, pos = new Float32Array(raw.length);
+  for (let i = 0; i < raw.length; i += 3) {
+    const u = flip * ((raw[i] - P.lo[0]) / (P.hi[0] - P.lo[0]) - 0.5) * w, y = (raw[i + 1] - P.lo[1]) / (P.hi[1] - P.lo[1]) * h;
+    const v = flip * ((raw[i + 2] - P.lo[2]) / (P.hi[2] - P.lo[2]) - 0.5) * l;
+    pos[i] = x + (rot ? v : u); pos[i + 1] = y; pos[i + 2] = z + (rot ? -u : v);
+  }
+  const bounds = (pick) => { const b = { x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9, y0: 1e9, h: -1e9 };
+    for (let i = 0; i < pos.length; i += 3) if (pick(i)) { b.x0 = Math.min(b.x0, pos[i]); b.x1 = Math.max(b.x1, pos[i]); b.z0 = Math.min(b.z0, pos[i + 2]); b.z1 = Math.max(b.z1, pos[i + 2]); b.y0 = Math.min(b.y0, pos[i + 1]); b.h = Math.max(b.h, pos[i + 1]); }
+    return b; };
+  const r4 = (b) => { for (const k of ["x0", "x1", "z0", "z1", "y0", "h"]) b[k] = Math.round(b[k] * 1e4) / 1e4; return b; };
+  const boxes = [];
+  if (tiers === 2) {
+    // the cabin: what stands above 60% of the height; the body: up to the highest point outside the cabin's length
+    const cab = bounds((i) => pos[i + 1] > 0.6 * h), along = rot ? 0 : 2, c0 = rot ? cab.x0 : cab.z0, c1 = rot ? cab.x1 : cab.z1;
+    let top = 0;
+    for (let i = 0; i < pos.length; i += 3) if (pos[i + along] < c0 - 1e-4 || pos[i + along] > c1 + 1e-4) top = Math.max(top, pos[i + 1]);
+    const body = bounds(() => true); body.h = top; body.y0 = 0;
+    const upper = bounds((i) => pos[i + 1] > top); upper.y0 = top;
+    boxes.push(r4(body), r4(upper));
+  } else { const b = bounds(() => true); b.y0 = 0; boxes.push(r4(b)); }
+  const ix = boxes.map((b) => ARENA_BOXES.push(Object.assign(b, { kind: "prop", prop: key })) - 1);
+  PROP_PLACES.push({ key, x, z, rot, size, pos, boxes: ix });
+}
+// (the second of a pair is turned half round with the layout)
+const propPair = (key, x, z, rot, size, tiers) => { prop(key, x, z, rot, size, tiers); prop(key, -x, -z, rot, size, tiers, -1); };
 {
   const H = DM.half, T = DM.thick, W = DM.wall, [g0, g1] = DM.gate;
   // perimeter (corners overlap so there's no gap)
@@ -84,6 +119,11 @@ const pair = (x, z, w, d, h, kind, y0 = 0) => { box(x, z, w, d, h, kind, y0); bo
   pair(-8, -12, 6, 0.6, 3.0, "tall");
   pair(-14, 4.5, 0.6, 5, 3.0, "tall");
   pair(14, 17.5, 0.6, 5, 3.0, "tall");
+  // standout cover from CC0 models: a wrecked car between the middle and the side spawns, a generator by the end low
+  // walls, a cluster of barrels near the side wall (heights 1.45, 1.0 and 1.05: mantle up, or crouch behind)
+  propPair("wreck", 9.5, -1, false, [1.9, 1.45, 4.2], 2);
+  propPair("generator", 4.5, 14.5, false, [1.5, 1.0, 1.9], 1);
+  propPair("barrels", 17, 8, true, [1.6, 1.05, 1.4], 1);
   // the spectator stand: a solid block to stand on, glass round it (and over the north wall)
   const S = DM.stand, sx = (S.x0 + S.x1) / 2, sw = S.x1 - S.x0, sd = S.z1 - S.z0;
   box(sx, (S.z0 + S.z1) / 2, sw, sd, S.top, "stand");
@@ -110,9 +150,11 @@ export function buildArena() {
   for (const k in COL) mats[k] = k === "glass"
     ? new THREE.MeshStandardMaterial({ color: COL[k], transparent: true, opacity: 0.22, roughness: 0.1, depthWrite: false })
     : new THREE.MeshStandardMaterial({ color: COL[k], roughness: k === "crate" ? 0.85 : 0.95 });
+  mats.prop = mats.wall;   // (a prop's boxes are drawn by the prop itself: their meshes stay hidden)
   const mk = (b) => {
     const w = b.x1 - b.x0, d = b.z1 - b.z0, h = b.h - b.y0;
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mats[b.kind]);
+    if (b.kind === "prop") m.visible = false;
     m.position.set(DM.cx + (b.x0 + b.x1) / 2, y + b.y0 + h / 2, DM.cz + (b.z0 + b.z1) / 2);
     m.castShadow = b.kind !== "glass"; m.receiveShadow = true; m.userData.dm = b;
     g.add(m);
@@ -122,6 +164,20 @@ export function buildArena() {
     meshes.push(mk(b));
     addCollider(DM.cx + b.x0, DM.cx + b.x1, DM.cz + b.z0, DM.cz + b.z1, y + b.h, y + b.y0);
     cols.push(lastCol());
+  }
+  // the props: one geometry each, a colour per vertex (the model's sRGB bytes made linear; the wreck burnt darker)
+  const propMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0.1 }), props = [];
+  for (const P of PROP_PLACES) {
+    const D = DM_PROPS[P.key], cb = b64(D.c, Uint8Array), col = new Float32Array(cb.length), dark = P.key === "wreck" ? 0.5 : 1;
+    for (let i = 0; i < cb.length; i++) col[i] = Math.pow(cb[i] / 255, 2.2) * dark;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(P.pos, 3));
+    geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    geo.setIndex(new THREE.BufferAttribute(b64(D.i, Uint16Array), 1));
+    geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, propMat);
+    m.position.set(DM.cx, y, DM.cz); m.castShadow = m.receiveShadow = true; m.userData.dmProp = P;
+    g.add(m); props.push(m);
   }
   // a hazard stripe on top of every low wall and crate edge (reads at a glance: you can vault this)
   const stripe = new THREE.MeshStandardMaterial({ color: 0xe0a020, roughness: 0.8 });
@@ -145,7 +201,7 @@ export function buildArena() {
   // a sign over the gate
   g.add(sign(y));
   scene.add(g);
-  A = { g, meshes, cols, gateMesh, gateCol, y };
+  A = { g, meshes, cols, gateMesh, gateCol, y, props };
   return A;
 }
 // (lastCollider, nTree and the tree meshes are live bindings: read them through the module)
