@@ -7,8 +7,8 @@
 //     lights, fill and the game's tone curve (ACES with the time of day's exposure, then sRGB) computed per vertex the
 //     way three's standard material lights it (hemisphere sky + ground, the sun or moon, the fill), within a tolerance;
 //  3. closing the preview puts every material back as it was (the colours, no fill, the sky's reflection);
-//  4. you can turn the preview by hand: a drag turns the camera round you, the slow turn waits while you drag and
-//     picks up again a couple of seconds later.
+//  4. you can turn the preview by hand: a drag turns the camera round you, and the camera never turns by itself
+//     (owner, Dec 15: no spin), right after a drag or long after it.
 // It computes the light (no GPU here); the tone curve is the game's own. Exit code 1 on any failure.   npm run check:swatch
 import { bootGame } from "./headless.mjs";
 const m = await bootGame();
@@ -98,17 +98,20 @@ if (rig.mats.skin.color.getHex() !== look.skin) fail("after the preview, the ski
 C.ui.menuTabRef.current = "character"; frame();
 const ang = () => Math.atan2(Z.camera.position.x - P.player.pos.x, Z.camera.position.z - P.player.pos.z);
 for (let i = 0; i < 60; i++) frame();
+const q0 = ang(); for (let i = 0; i < 120; i++) frame();
+const dS = Math.abs(Math.atan2(Math.sin(ang() - q0), Math.cos(ang() - q0)));
+if (dS > 0.01) fail(`the preview camera turns by itself (${dS.toFixed(3)} rad in 2 s)`); else ok("the preview camera stays still until you drag");
 const a0 = ang(); G.previewTurn(-120); frame();
 const a1 = ang();
 let dA = Math.abs(Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)));
 if (dA < 0.5) fail(`dragging didn't turn the preview (${dA.toFixed(2)} rad)`); else ok(`a drag turns the preview (${dA.toFixed(2)} rad for 120 px)`);
 for (let i = 0; i < 30; i++) frame();
 dA = Math.abs(Math.atan2(Math.sin(ang() - a1), Math.cos(ang() - a1)));
-if (dA > 0.02) fail(`the slow turn kept going right after a drag (${dA.toFixed(3)} rad)`); else ok("the slow turn waits after a drag");
+if (dA > 0.02) fail(`the preview kept turning right after a drag (${dA.toFixed(3)} rad)`); else ok("the preview stays where the drag left it");
 G.previewState.lastT = performance.now() - 5000;
-const a2 = ang(); for (let i = 0; i < 60; i++) frame();
+const a2 = ang(); for (let i = 0; i < 120; i++) frame();
 dA = Math.abs(Math.atan2(Math.sin(ang() - a2), Math.cos(ang() - a2)));
-if (dA < 0.1) fail("the slow turn didn't pick up again after a drag"); else ok("the slow turn picks up again later");
+if (dA > 0.01) fail(`the preview started turning by itself after a drag (${dA.toFixed(3)} rad)`); else ok("the preview stays still long after a drag too");
 C.ui.menuTabRef.current = null; frame();
 
 // 5: the SWEENEY JEANS spotlight (owner, Dec 15: "add a spotlight inside sweeny jeans")

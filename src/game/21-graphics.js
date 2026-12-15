@@ -117,8 +117,8 @@ export function setUltra(on) {
   gfx.lastT = 0; gfx.slowT = gfx.fastT = 0;
   if (gfx.ultra) sizeTargets();
 }
-// turning the preview by hand: drag with the mouse anywhere outside the panel; the slow turn stops while you hold it
-// and picks up again a couple of seconds after you let go (from where you left it)
+// turning the preview by hand: drag with the mouse anywhere outside the panel. The camera never turns by itself
+// (owner, Dec 15: "stop the unnecessary spin of the camera in sweeny jeans"); it stays where you left it
 const PREVIEW = { auto: 0, yaw: 0, held: false, lastT: -1e9 };
 export function previewGrab(e, onClick) {
   if (!previewOn || e.button !== 0) { if (onClick) onClick(); return; }
@@ -138,9 +138,7 @@ export const previewState = PREVIEW;
 export function previewCam(dt) {
   if (!previewOn) { previewOn = true; previewT = 0; PREVIEW.auto = 0; PREVIEW.yaw = 0; PREVIEW.held = false; PREVIEW.lastT = -1e9; }
   previewT += dt;
-  const idle = !PREVIEW.held && performance.now() - PREVIEW.lastT > 2500;
-  if (idle) PREVIEW.auto += dt * 0.5 * Math.min(1, (performance.now() - PREVIEW.lastT - 2500) / 1000);   // eases back in
-  const a = player.heading + PREVIEW.auto + PREVIEW.yaw;   // one slow turn all the way round (face, sides, back), or your own
+  const a = player.heading + PREVIEW.yaw;   // in front of you, or where your drag put it
   const sx = Math.sin(a), sz = Math.cos(a);
   const dist = 3.6, rx = -sz, rz = sx;
   _camF.set(player.pos.x + sx * dist, player.pos.y + 1.45, player.pos.z + sz * dist);
