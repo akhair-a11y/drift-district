@@ -22,6 +22,7 @@ import { DOCKS } from "./boat-docks.js";
 import { buildBridges } from "./world-bridges.js";
 import { buildWaterLook } from "./water-look.js";
 import { buildDowntown291 } from "./dense-downtown.js";
+import { buildResidential292 } from "./dense-residential.js";
 
 // sites that host a place another file builds (police, respray, shops, arena ...): moved there through world-sites.js
 const OWN = ["respray", "pd", "precinct", "style", "garage", "racehq", "arena", "gunshop", "gunshop2", "bank", "tankyard"];
@@ -76,6 +77,7 @@ export function buildWorld() {
   buildPlaces(W.sites);   // R5: the new places themselves (world-places.js)
   if (W.plan.CHANNELS) buildDocks(DOCKS);   // stage 28.2: the boat docks (boat-docks.js)
   buildDowntown291(W);   // stage 29.1: Downtown's frontage and the commercial streets (dense-downtown.js)
+  buildResidential292(W);   // stage 29.2: the residential districts and the luxury hills (dense-residential.js)
   for (const t of W.trees) addTree(t.x, t.z, t.s * (t.kind === "scrub" ? 0.7 : 1), capAt(t.x, t.z) ?? Math.max(0, W.groundGrid ? groundAt(t.x, t.z) : 0));   // (on the hill over a tunnel, not down in its cut)
   noFrame();
 }
