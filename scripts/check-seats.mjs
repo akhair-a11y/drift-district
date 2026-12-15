@@ -10,6 +10,9 @@
 //  5. riding along: A / D turn the camera round the car (it doesn't snap back behind), aiming behind the car turns
 //     your body in the seat with the legs left in the footwell and the gun pointing at the aim; my aim is sent to
 //     friends, and a friend riding with someone is drawn turned toward their aim;
+//     5c. (Dec 15) passengers aim and shoot all the way round, across the car too;
+//     5d. (Dec 15) a passenger stays with the vehicle they got into: the driver taking another vehicle drops them out
+//     of the old one (both sides: my ride, and a friend drawn in my car);
 //  6. keys: F gets you into a parked car and out again, E next to a car doesn't, X is the kick / fire key, and a save
 //     still on the old E / F defaults moves to the new ones (a changed key is kept);
 //  7. no NaN.
@@ -232,20 +235,18 @@ step(10);
   ON.removePeer("jo");
 }
 
-/* ---- 5c. Dec 14 (Abdallah: "the passenger player still can rotate 360 to aim"): out of your own window only ---- */
+/* ---- 5c. Dec 15 (Abdallah, online: "the other player (as passenger) cant rotate other directions and shoot"): a
+   passenger aims and shoots all the way round, out of any window, across the car included (the Dec 14 own-window
+   limit is off, ride-aim.js PASS.full) ---- */
 {
   const FIRE = await import("../src/game/19-melee-npc.js");
-  // the arc itself: every direction lands on the seat's own side, between the front and back edges; inside it, unchanged
+  // every direction is kept as it is, on either side and on a bike's pillion; the up / down limits stay
   let arcBad = 0;
   for (const side of [1, -1, 0]) for (let a = -180; a <= 180; a += 5) {
     const y = a / 57.2958, c = RA.clampRideYaw(y, side);
-    if (side) {
-      const own = c * side;
-      if (own < RA.PASS.arcIn - 1e-6 || own > RA.PASS.arcOut + 1e-6) arcBad++;
-      if (y * side >= RA.PASS.arcIn && y * side <= RA.PASS.arcOut && Math.abs(c - y) > 1e-6) arcBad++;
-    } else if (Math.abs(c) < RA.PASS.bikeIn - 1e-6 || Math.abs(c) > RA.PASS.bikeOut + 1e-6) arcBad++;
+    if (Math.abs(RA.wrapA(c - y)) > 1e-6) arcBad++;
   }
-  if (arcBad) fail(`passenger aim arc: ${arcBad} directions land outside the seat's own side`);
+  if (arcBad) fail(`passenger aim: ${arcBad} directions are still pulled round instead of aimed at`);
   for (const p of [-1.2, -0.3, 0, 0.3, 1.2]) { const c = RA.clampRidePitch(p); if (c < RA.PASS.pitchDown - 1e-6 || c > RA.PASS.pitchUp + 1e-6) fail(`passenger pitch ${p} not limited`); }
   // riding for real in the front passenger seat (seat 0, the right) and the left back seat (seat 1)
   cp.inv.pistol.owned = true; cp.inv.pistol.mag = 12; cp.wi = WI.pistol;
@@ -256,49 +257,49 @@ step(10);
     if (!PS.riding) { fail(`couldn't ride in seat ${seat}`); continue; }
     const side = PS.rideSide(fr.veh, seat);
     if (side !== (seat === 0 ? -1 : 1)) fail(`seat ${seat} is on side ${side}`);
-    const ownSide = (yaw) => yaw * side >= RA.PASS.arcIn - 0.02 && yaw * side <= RA.PASS.arcOut + 0.02;
     cp.inv.pistol.mag = 12; cp.wi = WI.pistol; cp.reloadT = 0;
-    // a. look across the car (to the far side) and aim: the view swings back to your own side
-    C.set_carCamOff(-side * Math.PI / 2); mouse.in = false; mouse.r = true;
+    // a. look across the car (out of the far side) and aim: the view stays there
+    const acrossOff = -side * Math.PI / 2;
+    C.set_carCamOff(acrossOff); mouse.in = false; mouse.r = true;
     step(40, () => frState());
     const camOff = RA.wrapA(C.carCamOff);
-    if (!ownSide(camOff)) fail(`seat ${seat}: aiming, the camera still looks across the car (${deg(camOff).toFixed(0)}°)`);
-    // b. the cursor on a spot ahead and across (through the windscreen and the driver): the aim is pulled to your side
+    if (Math.abs(RA.wrapA(camOff - acrossOff)) > 0.2) fail(`seat ${seat}: aiming across the car, the camera swings away to ${deg(camOff).toFixed(0)}°`);
+    // b. the cursor on a spot ahead and across (out of the far window): the aim goes there and the body turns to it
     C.set_carCamOff(0); step(2, () => frState());
     const across = new THREE.Vector3(FCAR.x - side * 8, 0.8, FCAR.z + 14);
-    let yawAim = 0, twMax = 0, wrong = 0;
-    step(40, (i) => {
+    let yawAim = 0, twMax = 0, twTo = 0;
+    step(40, () => {
       frState();
       ndc.copy(across).project(cam);
       if (ndc.z < 1) { mouse.in = true; mouse.x = (ndc.x * 0.5 + 0.5) * 1280; mouse.y = (-ndc.y * 0.5 + 0.5) * 720; }
       mouse.r = true;
-      if (cp.aimAt) { yawAim = RA.wrapA(Math.atan2(cp.aimAt.x - pl.pos.x, cp.aimAt.z - pl.pos.z) - fr.veh.heading); if (i > 10 && !ownSide(yawAim)) wrong++; }
-      twMax = Math.max(twMax, Math.abs(RA.RA.twist));
-      if (RA.RA.twist * side < -0.05) wrong++;
+      if (cp.aimAt) yawAim = RA.wrapA(Math.atan2(cp.aimAt.x - pl.pos.x, cp.aimAt.z - pl.pos.z) - fr.veh.heading);
+      twMax = Math.max(twMax, Math.abs(RA.RA.twist)); twTo = RA.RA.twist;
     });
+    const wantYaw = RA.wrapA(Math.atan2(across.x - pl.pos.x, across.z - pl.pos.z) - fr.veh.heading);
     if (!cp.aimAt) fail(`seat ${seat}: no aim point`);
-    else if (wrong) fail(`seat ${seat}: aiming across the car, the aim or the body turned to the far side (${deg(yawAim).toFixed(0)}°)`);
+    else if (Math.abs(RA.wrapA(yawAim - wantYaw)) > 0.2) fail(`seat ${seat}: the cursor on a spot across the car aims at ${deg(yawAim).toFixed(0)}°, not at it (${deg(wantYaw).toFixed(0)}°)`);
+    if (twTo * Math.sign(wantYaw) < 0.3) fail(`seat ${seat}: aiming across the car, the body doesn't turn toward the aim (${deg(twTo).toFixed(0)}°)`);
     if (twMax > RA.TWIST + 1e-3) fail(`seat ${seat}: the body turned ${deg(twMax).toFixed(0)}° in the seat`);
-    // c. the shot goes where the clamped aim says, never across
+    // c. the shot goes where you aim, across the car too
     cp.inv.pistol.mag = 12; cp.reloadT = 0;
     FIRE.playerFire();
     const shotYaw = RA.wrapA(pl.heading - fr.veh.heading);
-    if (!ownSide(shotYaw)) fail(`seat ${seat}: the shot went across the car (${deg(shotYaw).toFixed(0)}°)`);
-    // d. straight back over your shoulder: held at the back edge, still your side
+    if (Math.abs(RA.wrapA(shotYaw - wantYaw)) > 0.3) fail(`seat ${seat}: the shot went ${deg(shotYaw).toFixed(0)}°, the aim was ${deg(wantYaw).toFixed(0)}°`);
+    // d. straight back over the car: kept, not pulled round
     const back = new THREE.Vector3(FCAR.x, 0.8, FCAR.z - 30);
     const pt = back.clone(); PS.clampRideAt(pt);
-    const by = RA.wrapA(Math.atan2(pt.x - pl.pos.x, pt.z - pl.pos.z) - fr.veh.heading);
-    if (!ownSide(by)) fail(`seat ${seat}: straight back isn't held at your own side's back edge (${deg(by).toFixed(0)}°)`);
-    // e. my aim sent to friends is the clamped one
+    if (pt.distanceTo(back) > 0.01) fail(`seat ${seat}: aiming straight back is pulled ${pt.distanceTo(back).toFixed(1)} m round`);
+    // e. my aim sent to friends is the one I aim at
     sent.length = 0; ON.sendState();
     const st = sent.find((o) => o.t === "s");
-    if (!st || st.ay == null || !ownSide(st.ay)) fail(`seat ${seat}: the aim sent to friends isn't on my side (${st && st.ay})`);
-    console.log(`seat ${seat} (${side > 0 ? "left" : "right"}): camera ${deg(camOff).toFixed(0)}°, aim at a spot across ${deg(yawAim).toFixed(0)}°, shot ${deg(shotYaw).toFixed(0)}°, body turn up to ${deg(twMax).toFixed(0)}°`);
+    if (!st || st.ay == null || Math.abs(RA.wrapA(st.ay - yawAim)) > 0.2) fail(`seat ${seat}: the aim sent to friends isn't where I aim (${st && st.ay})`);
+    console.log(`seat ${seat} (${side > 0 ? "left" : "right"}): camera across ${deg(camOff).toFixed(0)}°, aim at a spot across ${deg(yawAim).toFixed(0)}°, shot ${deg(shotYaw).toFixed(0)}°, body turn up to ${deg(twMax).toFixed(0)}°`);
     mouse.r = false; mouse.in = false;
     step(30, () => frState());
     PS.endRide(true);
   }
-  // f. a friend riding on the left (seat 1) whose (old) game sends an aim across to the right: drawn turned to the left
+  // f. a friend riding on the left (seat 1) aiming across to the right: drawn turned that way, toward their aim
   footAt(SP.x, SP.z - 20); friendDriving();
   ON.addPeer("jo", "Jo");
   const jo = NET.peers.get("jo");
@@ -311,9 +312,63 @@ step(10);
   const jf = new THREE.Vector3(0, 0, 1).transformDirection(jo.rig.hips.matrixWorld); jf.y = 0; jf.normalize();
   const jy = RA.wrapA(Math.atan2(jf.x, jf.z) - fr.veh.heading);
   console.log(`friend on the left aiming across to the right: drawn turned ${deg(jy).toFixed(0)}°`);
-  if (jy < -0.05) fail(`a friend on the left seat is drawn turned across the car (${deg(jy).toFixed(0)}°)`);
+  if (jy > -1.0) fail(`a friend on the left seat aiming across the car is drawn turned only ${deg(jy).toFixed(0)}° toward it`);
   ON.removePeer("jo");
-  if (!bad) ok("passengers aim only out of their own window: camera, aim, body, shot, what friends see");
+  if (!bad) ok("passengers aim all round, across the car too: camera, aim, body, shot, what friends see");
+}
+
+/* ---- 5d. Dec 15 (his report: his friend rode in his car; when he got into a helicopter, the friend was suddenly his
+   passenger in it, without doing anything): a passenger stays with the vehicle they got into ---- */
+{
+  const bad0 = bad;
+  // my side: riding in Sam's car, Sam gets into a helicopter (their state says a heli now)
+  footAt(FCAR.x + 2.2, FCAR.z); friendDriving();
+  PS.startRide(fr, 0);
+  if (!PS.riding) fail("couldn't ride along for the switch test");
+  step(10, () => frState());
+  const HX = FCAR.x + 25, HZ = FCAR.z + 10;
+  const heliState = () => ON.peerState({ t: "s", f: "fr", m: "d", p: [HX, G0, HZ], h: 1, sp: 0, w: 0,
+    v: { k: "heli", ty: -1, c: 0x6a2a8a, x: HX, y: 0, z: HZ, h: 1, vx: 0, vz: 0, b: 0, hp: 100, wr: 0 } });
+  let inHeli = 0;
+  step(40, () => { heliState(); if (PS.riding && fr.veh && fr.veh.isHeli && pl.pos.distanceTo(fr.veh.pos) < 4) inHeli++; });
+  if (PS.riding) fail("Sam switched to a helicopter and I'm still riding with them");
+  if (inHeli) fail(`Sam switched to a helicopter and I was put in it for ${inHeli} frames`);
+  if (Math.hypot(pl.pos.x - FCAR.x, pl.pos.z - FCAR.z) > 5) fail(`out of Sam's old car I'm ${Math.hypot(pl.pos.x - FCAR.x, pl.pos.z - FCAR.z).toFixed(1)} m from it, not beside it`);
+  console.log(`Sam swapped car for heli: riding ${!!PS.riding}, ${Math.hypot(pl.pos.x - FCAR.x, pl.pos.z - FCAR.z).toFixed(1)} m from the old car`);
+  // my state names the vehicle I got into
+  footAt(FCAR.x + 2.2, FCAR.z); friendDriving(); PS.startRide(fr, 0);
+  sent.length = 0; ON.sendState();
+  const st = sent.find((o) => o.t === "s");
+  if (!st || !st.rd || st.rd[2] !== fr.vehKey) fail(`riding, my state doesn't say which of Sam's vehicles I'm in (${st && st.rd})`);
+  PS.endRide(true);
+  // the driver's side: Jo rode in my car (their state still says so for a moment); I'm now flying my helicopter
+  footAt(SP.x, SP.z - 20);
+  const myCarKey = PS.myVehKey(V.ownCar);
+  const heli = V.vehicles.find((v) => v.isHeli && !v.remote) || V.buildHeli(0x553388);
+  if (!V.vehicles.includes(heli)) V.vehicles.push(heli);
+  heli.pos.set(SP.x + 30, 0, SP.z - 20); heli.heading = 0; heli.group.position.copy(heli.pos);
+  V.set_car(heli); P.session.mode = "drive";
+  ON.addPeer("jo", "Jo");
+  const jo = NET.peers.get("jo");
+  let joInHeli = 0;
+  for (let i = 0; i < 30; i++) {
+    if (i % 5 === 0) ON.peerState({ t: "s", f: "jo", m: "f", p: [SP.x - 40, G0, SP.z - 20], h: 0, sp: 0, w: 0, rd: [NET.id, 0, myCarKey] });
+    step(1);
+    if (jo.rig.g.position.distanceTo(heli.pos) < 4) joInHeli++;
+  }
+  if (joInHeli) fail(`a friend who rode in my car is drawn in my helicopter (${joInHeli} frames)`);
+  if (PS.myRiders().length) fail("a friend who rode in my car counts as riding in my helicopter (their seat stays taken)");
+  // and a friend in my helicopter with its key is drawn in it
+  let joSeated = 0;
+  for (let i = 0; i < 30; i++) {
+    if (i % 5 === 0) ON.peerState({ t: "s", f: "jo", m: "f", p: [SP.x - 40, G0, SP.z - 20], h: 0, sp: 0, w: 0, rd: [NET.id, 0, PS.myVehKey(heli)] });
+    step(1);
+    if (jo.rig.g.position.distanceTo(heli.pos) < 4) joSeated++;
+  }
+  if (joSeated < 20) fail(`a friend riding in my helicopter isn't drawn in it (${joSeated} of 30 frames)`);
+  ON.removePeer("jo");
+  P.session.mode = "foot"; V.set_car(V.ownCar);
+  if (bad === bad0) ok("a passenger stays with the vehicle they got into: switching vehicles drops them out, never takes them along");
 }
 
 /* ---- 6. keys: F gets in and out, E is "use", X kicks ---- */

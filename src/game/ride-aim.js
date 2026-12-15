@@ -1,4 +1,7 @@
 // P5: a passenger (riding in a friend's car or helicopter) turns in the seat and aims.
+// Dec 15, 2026 (Abdallah, playing online: "the other player (as passenger) cant rotate other directions and shoot"):
+// a passenger aims all the way round again, any direction, out of any window (PASS.full). The Dec 14 limit below
+// (own window only) read his earlier message the other way; it stays in the code, off, in case he wants it back.
 // Dec 14, 2026 (Abdallah: "In the car, the passenger player still can rotate 360 to aim. Fix that bug."): a passenger
 // aims only out of their own side, through their own window (PASS.arcIn..arcOut off the nose, on the seat's side;
 // never across the car, through the driver or straight back), with small up / down limits. A bike's pillion has no
@@ -10,7 +13,7 @@ import * as THREE from "three";
 
 export const TWIST = 2.0;   // radians the body turns in the seat (about 115 degrees, toward your own window); the arm and the lean cover the rest
 // the arc a passenger may aim in, radians off the car's nose on their own side; bike pillion: either side past bikeIn
-export const PASS = { arcIn: 0.14, arcOut: 3.0, bikeIn: 0.6, bikeOut: 2.8, pitchDown: -0.5, pitchUp: 0.42 };
+export const PASS = { full: true, arcIn: 0.14, arcOut: 3.0, bikeIn: 0.6, bikeOut: 2.8, pitchDown: -0.5, pitchUp: 0.42 };
 export const RA = { w: 0, yaw: 0, pitch: 0, twist: 0 };   // my own: aim weight (0..1), yaw / pitch from the car's nose, body turn
 
 const _q = new THREE.Quaternion(), _y = new THREE.Vector3(0, 1, 0);
@@ -19,6 +22,7 @@ export const twistFor = (yaw) => Math.max(-TWIST, Math.min(TWIST, yaw));
 // side: +1 = a seat on the car's left (local +x), -1 = right, 0 = a bike's pillion (no window)
 export function clampRideYaw(yaw, side) {
   yaw = wrapA(yaw);
+  if (PASS.full) return yaw;   // all round (Dec 15)
   if (!side) {   // the pillion: not forward through the rider, not quite straight back
     const s = yaw >= 0 ? 1 : -1, a = Math.abs(yaw);
     return s * Math.max(PASS.bikeIn, Math.min(PASS.bikeOut, a));

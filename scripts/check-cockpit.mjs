@@ -9,6 +9,12 @@
 //  6. the central view cone (about 18 degrees either side of straight ahead, from just under the horizon to 10
 //     degrees above it) is clear of anything car-shaped: only glass, then the world (the wheel and dials sit below
 //     it). In both Ayan GT bodies (NEW and CLASSIC), every car, and on a bike and flying a helicopter.
+//  7. (Dec 15, "pov glitch") your own body never fills the view: no dark copy of a person is made for the cabin's inside
+//     (a copy of a skinned BASE body was drawn standing round the driver's eyes), and from the eyes the middle of the
+//     view is clear of your body and clothes, in every BASE body (him and her, every build), in a tee, hoodie and
+//     jacket, at the wheel, on a bike, in a helicopter and with a friend in the seat beside you.
+// The whole check runs with the character model DD_CHAR (new, the default; classic; base): check:cockpit runs it with
+// new and with base.
 import { bootGame } from "./headless.mjs";
 const TRF = await import("../src/game/07-traffic.js");   // (live binding: the traffic list is made at boot)
 
@@ -29,6 +35,16 @@ const calm = () => { const L = m["11"].law; L.stars = 0; L.heat = 0; L.reports.l
 const run = (sec) => { for (let i = 0; i < Math.round(sec * 60); i++) { t += 1 / 60; S.step(1 / 60, t); } };
 const fp = (on) => { CC.set_camDist(on ? 3 : 0); IN.set_modeIdx(on ? 1 : 0); IN.set_blendStart(-10); };
 run(0.5);
+// Settings > Graphics > Character model (35-step.js switches every person to it)
+const UI = (await import("../src/game/ctx.js")).ui, BB = await import("../src/game/base-body.js");
+const CHAR = process.env.DD_CHAR || "new";
+UI.cfgRef.current.charModel = CHAR;
+if (CHAR === "base") { BB.setBaseBodies(true); await BB.baseReady(); }
+run(0.2);
+if (CHAR === "base" && !(P.player.rig.base && P.player.rig.base.mesh.visible)) fail("DD_CHAR=base, but your BASE body isn't showing");
+console.log(`character model: ${CHAR}`);
+// a skinned body's ray test starts from its standing bounds, which a seated body can leave: give it room to be found
+const roomy = (rig) => rig.g.traverse((o) => { if (o.isSkinnedMesh) o.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 50); });
 const { setGTMode } = await import("../src/game/car-model.js");
 const cars = [["Ayan GT", () => { setGTMode(V.ownCar, "new"); return V.ownCar; }], ["Ayan GT classic", () => { setGTMode(V.ownCar, "classic"); return V.ownCar; }], ["Police Cruiser", () => m["12"].buildPolice()], ["Ambulance", () => V.buildEmergency("ems")],
   ["Fire Truck", () => V.buildEmergency("fire")], ...T.TTYPES.map((ty) => [ty.name, () => V.buildFromTraffic(ty, 0x888888)])];
@@ -121,7 +137,7 @@ for (const [name, make] of cars) {
   let k = 0; while (P.session.mode !== "drive" && k++ < 60 * 25) { v.vel.set(0, 0, 0); if (k % 30 === 0) calm(); run(1 / 60); }
   if (P.session.mode !== "drive") { fail(`${name}: never got in`); continue; }
   n++;
-  fp(true); v.vel.set(0, 0, 0); run(0.6);
+  fp(true); v.vel.set(0, 0, 0); run(0.6); roomy(P.player.rig);
   const H = P.player.rig.headG;
   if (H.visible) fail(`${name}: your own head is still drawn in first person`);
   CAM.fpEye(eye);
@@ -267,7 +283,7 @@ for (const [name, make] of rides) {
   if (P.player.rig.headG.visible) fail(`${name}: your own head is still drawn in first person`);
   CAM.fpEye(eye);
   if (cam.position.distanceTo(eye) > 0.05) fail(`${name}: the first-person camera is ${cam.position.distanceTo(eye).toFixed(2)} m from your eyes`);
-  v.group.updateMatrixWorld(true); P.player.rig.g.updateMatrixWorld(true);
+  v.group.updateMatrixWorld(true); P.player.rig.g.updateMatrixWorld(true); roomy(P.player.rig);
   const targets = [];
   const add = (o) => { if (o.isMesh && o.visible && o !== P.player.rig.label) { for (let p = o; p; p = p.parent) if (!p.visible) return; targets.push(o); } };
   v.group.traverse(add); P.player.rig.g.traverse(add);
@@ -281,7 +297,116 @@ for (const [name, make] of rides) {
   P.startExit(); k = 0; while (P.session.mode !== "foot" && k++ < 60 * 10) run(1 / 60);
 }
 if (nr < 2) fail(`only ${nr} bikes / helicopters tried`);
-if (n < 5) fail(`only ${n} cars tried`);
+
+// 7. your own body never fills the view, in every BASE body, build and top (and the model DD_CHAR picked)
+{
+  // every drawn triangle of your body and clothes, where it is now (skinned meshes bent by their bones), skipping the
+  // ones folded to nothing (your head in first person): its corners, world space
+  const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _ab = new THREE.Vector3(), _ac = new THREE.Vector3();
+  const bodyPoints = (root) => {
+    root.updateMatrixWorld(true);
+    const pts = [];
+    root.traverse((o) => {
+      if (!o.isMesh || !o.visible) return;
+      for (let p = o; p; p = p.parent) if (!p.visible) return;
+      const mats = [].concat(o.material);
+      if (mats.every((q) => q.visible === false)) return;
+      const pos = o.geometry.attributes.position; if (!pos) return;
+      if (o.isSkinnedMesh) o.skeleton.update();
+      const at = (i, out) => { out.fromBufferAttribute(pos, i); if (o.isSkinnedMesh) o.boneTransform(i, out); return out.applyMatrix4(o.matrixWorld); };
+      const idx = o.geometry.index, n = idx ? idx.count : pos.count;
+      const groups = o.geometry.groups.length ? o.geometry.groups : [{ start: 0, count: n, materialIndex: 0 }];
+      const cache = new Map(), get = (i) => { let v = cache.get(i); if (!v) { v = at(i, new THREE.Vector3()); cache.set(i, v); } return v; };
+      for (const gr of groups) {
+        const mt = mats[gr.materialIndex] || mats[0];
+        if (!mt || mt.visible === false) continue;
+        for (let t = gr.start; t + 2 < Math.min(n, gr.start + gr.count); t += 3) {
+          const ia = idx ? idx.getX(t) : t, ib = idx ? idx.getX(t + 1) : t + 1, ic = idx ? idx.getX(t + 2) : t + 2;
+          _a.copy(get(ia)); _b.copy(get(ib)); _c.copy(get(ic));
+          if (_ab.subVectors(_b, _a).cross(_ac.subVectors(_c, _a)).lengthSq() < 1e-12) continue;   // folded away
+          pts.push(get(ia), get(ib), get(ic));
+        }
+      }
+    });
+    return pts;
+  };
+  // from the eyes: what of your body is within 1 m in the middle of the view (30 degrees either side, 12 down to
+  // 10 up; your arms reach down to the wheel, below it), and the nearest any of it ahead of your eyes comes (the near
+  // plane would cut it open)
+  const look = (v, rig) => {
+    const pts = bodyPoints(rig.g), e = cam.position, f = new THREE.Vector3(Math.sin(v.heading), 0, Math.cos(v.heading)), r = new THREE.Vector3(f.z, 0, -f.x);
+    let inMid = 0, near = 9, mid = null;
+    const d = new THREE.Vector3();
+    for (const p of pts) {
+      d.subVectors(p, e); const L = d.length();
+      const fw = d.dot(f); if (fw <= 0) continue;   // (behind your eyes is your neck, round the folded head)
+      near = Math.min(near, L);
+      if (L > 1) continue;
+      const yd = Math.atan2(d.dot(r), fw) * 57.3, pd = Math.atan2(d.y, Math.hypot(fw, d.dot(r))) * 57.3;
+      if (Math.abs(yd) <= 30 && pd >= -12 && pd <= 10) { inMid++; if (!mid || L < mid.d) mid = { d: L, at: `${yd.toFixed(0)} deg round, ${pd.toFixed(0)} deg up` }; }
+    }
+    return { inMid, near, mid, n: pts.length };
+  };
+  const copies = (root) => { let c = 0; root.traverse((o) => { if (o.userData.fpInner) c++; }); return c; };
+  const drive = (v) => {
+    if (!V.vehicles.includes(v)) V.vehicles.push(v);
+    calm(); fp(false); P.session.mode = "foot";
+    P.player.pos.set(v.pos.x + 3, 0, v.pos.z); P.player.seq = { phase: "idle", t: 0 }; P.player.seat = 0;
+    P.startEnter(v);
+    let k = 0; while (P.session.mode !== "drive" && k++ < 60 * 25) { v.vel.set(0, 0, 0); if (k % 30 === 0) calm(); run(1 / 60); }
+    return P.session.mode === "drive" && P.player.veh === v;
+  };
+  const out = () => { fp(false); P.startExit(); let k = 0; while (P.session.mode !== "foot" && k++ < 60 * 10) run(1 / 60); };
+  const report = (what, L) => {
+    if (L.inMid) fail(`${what}: ${L.inMid} points of your own body are in the middle of the first-person view, the nearest ${L.mid.d.toFixed(2)} m away looking ${L.mid.at}`);
+    if (L.near < NEAR) fail(`${what}: your own body comes ${L.near.toFixed(3)} m from your eyes: the camera would cut it open`);
+  };
+  // a. a friend in the passenger seat when first person lines the cabin: neither of you is copied
+  {
+    const v = V.buildFromTraffic(T.TTYPES.find((ty) => ty.name === "sedan"), 0x888888);
+    const friend = P.makeHuman({ skin: 0x8d5a3b, hair: 0x111522, top: 0x224466, bottom: 0x333333, shoe: 0x111111 });
+    if (drive(v)) {
+      v.body.add(friend.g); friend.g.position.set(-0.42, 0.3, 0.1);
+      fp(true); run(0.4);
+      if (!v.fpInner || !v.fpInner.length) fail("sedan: first person didn't line the cabin, so the friend test means nothing");
+      const c = copies(P.player.rig.g) + copies(friend.g);
+      if (c) fail(`first person made ${c} dark copies of the people in the car (you or your friend): a copy is drawn unbent, round your eyes`);
+      report(`sedan (${CHAR}) with a friend beside you`, look(v, P.player.rig));
+      v.body.remove(friend.g); out();
+    } else fail("sedan: never got in");
+  }
+  // b. every BASE body and build, in a tee, hoodie and jacket: at the wheel of three cars, on a bike, in a helicopter
+  const UIc = UI.cfgRef.current, was = UIc.charModel, look0 = { ...UI.lookRef.current };
+  UIc.charModel = "base"; BB.setBaseBodies(true); await BB.baseReady(); run(0.2);
+  const rides7 = [["Ayan GT", () => V.ownCar], ["sedan", () => V.buildFromTraffic(T.TTYPES.find((ty) => ty.name === "sedan"), 0x888888)],
+    ["bus", () => V.buildFromTraffic(T.TTYPES.find((ty) => ty.name === "bus"), 0x888888)], ["Helicopter", () => V.buildHeli(0x3a6ea5)],
+    ["bike", () => V.buildFromTraffic(T.TTYPES.find((ty) => ty.bike), 0x888888)]];
+  let tried = 0, nearest = 9;
+  for (const [name, make] of rides7) {
+    const v = make();
+    if (!drive(v)) { fail(`${name}: never got in (BASE body)`); continue; }
+    fp(true); run(0.4);
+    for (const g of ["m", "f"]) for (const b of BB.BASE_BUILDS) for (const top of ["tee", "hoodie", "jacket"]) {
+      P.applyLook(P.player.rig, { ...look0, gender: g, build: b, topType: top, hat: "none" });
+      for (let i = 0; i < 4; i++) { v.vel.set(0, 0, 0); calm(); run(1 / 60); }
+      tried++;
+      const rig = P.player.rig;
+      if (!(rig.base && rig.base.mesh.visible)) { fail(`${name} ${g}_${b}: the BASE body isn't showing`); continue; }
+      if (copies(rig.g)) fail(`${name} ${g}_${b} ${top}: first person made a dark copy of your body`);
+      CAM.fpEye(eye);
+      if (cam.position.distanceTo(eye) > 0.05) fail(`${name} ${g}_${b} ${top}: the camera is ${cam.position.distanceTo(eye).toFixed(2)} m from your eyes`);
+      const L = look(v, rig);
+      if (process.env.DBG) console.log(`   ${name} ${g}_${b} ${top}: ${L.n} points, ${L.inMid} in the middle, nearest ${L.near.toFixed(3)}`);
+      report(`${name} ${g}_${b} ${top}`, L); nearest = Math.min(nearest, L.near);
+    }
+    out();
+    P.applyLook(P.player.rig, look0); run(0.1);
+    if (P.player.rig.headG.scale.x !== 1) fail(`${name}: after first person your head stays folded away`);
+  }
+  UIc.charModel = was; run(0.2);
+  if (tried < 100) fail(`only ${tried} BASE bodies tried in first person`);
+  ok(`your own body stays out of the first-person view: ${tried} BASE bodies, builds and tops in 5 rides (nearest ${nearest.toFixed(2)} m), and with a friend in the car`);
+}
 if (failed) { console.error(`cockpit: ${failed} problem(s)`); process.exit(1); }
 console.log(`cockpit: all good (${n} cars)`);
 process.exit(0);

@@ -27,7 +27,7 @@ import { poseClimbPeer } from "./climb.js";
 import { WEAPONS, WI, buildWeapon, gunMat, woodMat } from "./18-combat-core.js";
 import { carryFromNet, updateCarry } from "./holsters.js";
 import { disposeGroup, netEvent, netSend, r2, sendState } from "./23-online.js";
-import { riding, seatLocal, seatWorld } from "./25-passengers.js";
+import { myVehKey, riding, seatLocal, seatWorld } from "./25-passengers.js";
 import { doorSeat } from "./seat-fit.js";
 import { latAccel, leanOut, leanStep, leanTarget, resetLean, driverTwist, clampDriver } from "./driveby.js";
 import { RACE, raceSkinTick, setFlats, setRaceSkin } from "./26-race-core.js";
@@ -35,8 +35,8 @@ import { onTrackPos } from "./27-race-track.js";
 import { markParkTaken, parkTakenList } from "./24-parked.js";
 import { _seatW } from "./28-race-flow.js";
 import { clock } from "./36-main-loop.js";
-import { groundTilt } from "./ground-tilt.js";
-import { groundHeightAt } from "./02-city-build.js";
+import { groundTilt, heliRest } from "./ground-tilt.js";
+import { groundHeightAt, landHeightAt } from "./02-city-build.js";
 import { poseStance } from "./stance.js";
 const _pPos = new THREE.Vector3();
 const _dsL = new THREE.Vector3(), _dsW = new THREE.Vector3(), _rsL = new THREE.Vector3();
@@ -91,6 +91,7 @@ import { setPack } from "./chute-pack.js";
 import { buildTank, stepTank } from "./tank.js";
 import { canopyTurn, clampArc } from "./handed.js";
 import { clampRidePitch, clampRideYaw, twistFor, twistSeated } from "./ride-aim.js";
+const _hrR = { p: 0, r: 0, l: 0 };   // a friend's helicopter resting on the ground (heliRest)
 
 // state owned by this file
 export let _shA, _shB, _peerA, _seen;
@@ -430,8 +431,13 @@ export function netTick(dt, now) {
         const sw = sv.sw || 0;
         v.swingK = (v.swingK || 0) + (sw - (v.swingK || 0)) * Math.min(1, 8 * dt);
         heliSwingPose(v, v.swingK, dt);
-        v.roll = (v.roll || 0) + (-v.swingK * 0.16 - (v.roll || 0)) * Math.min(1, 3 * dt);
-        v.body.rotation.set(Math.abs(v.swingK) * 0.06, v.tailKick, v.roll);
+        // standing on the ground: skids on the slope, like my own (ground-tilt.js heliRest, Dec 15)
+        const rest = v.pos.y - landHeightAt(v.pos.x, v.pos.z, v.pos.y) < 0.3 ? heliRest(v, _hrR, landHeightAt) : null, kT = rest ? 8 : 3;
+        v.roll = (v.roll || 0) + ((rest ? rest.r : -v.swingK * 0.16) - (v.roll || 0)) * Math.min(1, kT * dt);
+        v.pitch = (v.pitch || 0) + ((rest ? rest.p : Math.abs(v.swingK) * 0.06) - (v.pitch || 0)) * Math.min(1, kT * dt);
+        v.restL = (v.restL || 0) + ((rest ? rest.l : 0) - (v.restL || 0)) * Math.min(1, 8 * dt);
+        if (v.restL > 0.002) v.group.position.y += v.restL;
+        v.body.rotation.set(v.pitch, v.tailKick, v.roll);
         v.tailRotor.rotation.x += v.spool * 70 * Math.abs(v.swingK) * dt;
       }
       remoteVehs.push(v);
@@ -453,7 +459,10 @@ export function netTick(dt, now) {
       p.h += dh * k;
       if (!wrestlePeer(p, s, dt, now)) posePeer(p, s, dt, age);   // wrestling: their match pose (38-wrestling.js)
       if (s.rd) {   // a passenger: sit them in the vehicle they're riding in
-        const hv = s.rd[0] === net.id ? (session.mode === "drive" ? car : null) : (net.peers.get(s.rd[0]) || {}).veh;
+        // only in the vehicle they got into: a friend who rode in my car isn't drawn in my helicopter (Dec 15)
+        const rk = s.rd[2], hp = s.rd[0] === net.id ? null : net.peers.get(s.rd[0]);
+        const hv = s.rd[0] === net.id ? (session.mode === "drive" && (rk == null || rk === myVehKey(car)) ? car : null)
+          : hp && hp.veh && (rk == null || rk === hp.vehKey) ? hp.veh : null;
         if (hv) {
           seatWorld(hv, s.rd[1], _seatW);
           p.x = _seatW.x; p.y = _seatW.y; p.z = _seatW.z; p.h = hv.heading;
@@ -462,8 +471,7 @@ export function netTick(dt, now) {
           bendKnees(r, 0, 0, true);
           const lg = _seatW.leg ?? 1.5; r.legL.rotation.x = -lg + rec; r.legR.rotation.x = -lg + rec; r.hips.position.y = 0.42; r.hips.rotation.x = -rec;
           r.armL.rotation.x = -0.5 + rec; r.armR.rotation.x = -0.5 + rec; r.headG.rotation.x = rec * 0.7;
-          // P5: a passenger aiming turns in the seat toward it and points the gun, out of their own side only (Dec 14:
-          // never 360; an old client's aim is pulled into the arc here too)
+          // P5: a passenger aiming turns in the seat toward it and points the gun, any direction (Dec 15; ride-aim.js)
           r.hips.rotation.y = 0; r.headG.rotation.y = 0; r.legL.rotation.y = r.legL.rotation.z = 0; r.legR.rotation.y = r.legR.rotation.z = 0;
           const wq = WEAPONS[s.w] || WEAPONS[0];
           seatLocal(hv, s.rd[1], _rsL);

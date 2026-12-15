@@ -269,14 +269,18 @@ export function fpInner(v, on) {
     innerMat ||= new THREE.MeshStandardMaterial({ color: 0x1c1e23, roughness: 0.92, metalness: 0, side: THREE.BackSide });
     skipMat ||= new THREE.MeshBasicMaterial({ visible: false });
     const ck = v.cockpit, list = [];
-    v.body.traverse((o) => {
+    // people are never copied (Dec 15, "pov glitch"): the driver, or a friend in the seat beside you, sits inside the
+    // car's body when this is built, and a copy of a skinned body is drawn unbent, standing up round your eyes
+    const walk = (o) => { if (o.userData.isRig || o.isSkinnedMesh) return; visit(o); for (const c of o.children) walk(c); };
+    const visit = (o) => {
       if (!o.isMesh || o.userData.noFit || o.userData.fpInner || o === v.interior) return;
       if (ck && (o === ck.rim || o === ck.binn || ck.needles.includes(o))) return;
       const mats = [].concat(o.material);
       const solid = (mt) => mt && !mt.transparent && mt.type !== "MeshBasicMaterial" && !(mt.emissiveIntensity > 0.5 && mt.emissive && mt.emissive.getHex());
       if (!mats.some(solid)) return;
       list.push([o, Array.isArray(o.material) ? o.material.map((mt) => (solid(mt) ? innerMat : skipMat)) : innerMat]);
-    });
+    };
+    walk(v.body);
     v.fpInner = [];
     for (const [o, mt] of list) {
       const m = new THREE.Mesh(o.geometry, mt);

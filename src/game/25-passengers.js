@@ -73,7 +73,7 @@ export function askRide(p) {
 // driver side: who's riding with me
 export function myRiders() {
   const out = [];
-  for (const p of net.peers.values()) if (p.st && p.st.rd && p.st.rd[0] === net.id) out.push(p);
+  for (const p of net.peers.values()) if (p.st && p.st.rd && p.st.rd[0] === net.id && (p.st.rd[2] == null || p.st.rd[2] === myVehKey(car))) out.push(p);
   return out;
 }
 export function rideRequest(from) {
@@ -89,14 +89,16 @@ export function rideRequest(from) {
 export function startRide(p, s) {
   if (s < 0) { flash(`NO SPACE IN ${p.name.toUpperCase()}'S ${p.veh && p.veh.isHeli ? "HELICOPTER" : "RIDE"}`, "#ffd38a", 1.6); return; }
   if (!p.veh || session.mode !== "foot") return;
-  riding = { id: p.id, seat: s, lost: 0 };
+  // the vehicle I got into: if they get out and into another one, I don't go with them (Dec 15, his report: riding in
+  // his car, his friend was put into his helicopter as his passenger the moment he took one, without doing anything)
+  riding = { id: p.id, seat: s, lost: 0, veh: p.veh, key: p.vehKey };
   player.seat = 1; player.vel.set(0, 0, 0); player.animSpeed = 0;
   pl.atk = null; pl.block = false;
   flash(`RIDING WITH ${p.name.toUpperCase()} · ${keyLabel((ui.cfgRef.current.binds || DEFAULT_BINDS).enter)} TO GET OUT`, "#9fe870", 2);
 }
 export function endRide(jump) {
   if (!riding) return;
-  const p = net.peers.get(riding.id), v = p && p.veh;
+  const p = net.peers.get(riding.id), v = riding.veh || (p && p.veh);   // out of the one I was in, where it was
   riding = null; player.seat = 0;
   if (carSwap) { set_car(carSwap); carSwap = null; }
   if (v) {
@@ -112,7 +114,9 @@ export function endRide(jump) {
   if (!jump) flash("OUT", "#9fe8ff", 0.8);
 }
 export function updateRide(dt) {
-  const p = net.peers.get(riding.id), v = p && p.veh;
+  const p = net.peers.get(riding.id);
+  if (p && p.veh !== riding.veh) { endRide(false); return; }   // they're in a different vehicle now: I'm out of the old one
+  const v = p && p.veh;
   const ok = p && v && p.st && p.st.m === "d" && !(p.st.v && p.st.v.rs);
   riding.lost = ok ? 0 : riding.lost + dt;
   if (riding.lost > 0.8 || !online()) { endRide(false); return; }
@@ -240,3 +244,6 @@ export function clampRideAt(pt) {
   return clampRidePoint(pt, player.pos, v.heading, rideSide(v, riding.seat));
 }
 export const rideVehicle = () => (riding ? (net.peers.get(riding.id) || {}).veh || null : null);
+// the key of the vehicle I drive, as friends know it (23-online.js builds their copy from the same three fields): a
+// friend riding with me sends the key of the one they got into, and is only drawn in mine while it matches
+export const myVehKey = (v) => `${v.kind}:${v.type ? TTYPES.indexOf(v.type) : -1}:${v.col}`;

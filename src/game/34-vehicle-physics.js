@@ -4,7 +4,7 @@ import { rr } from "./00-scene.js";
 import { HALF, _cnx, _cnz, circlePush, nearColliders, sweepPush } from "./01-city-layout.js";
 import { groundHeightAt, landHeightAt } from "./02-city-build.js";
 import { terrainAt } from "./terrain.js";
-import { groundTilt } from "./ground-tilt.js";
+import { groundTilt, heliRest } from "./ground-tilt.js";
 import { wet } from "./03-time-weather.js";
 import { car } from "./04-vehicles.js";
 import { spawnP } from "./05-player.js";
@@ -24,6 +24,7 @@ export let fwd, right, tmpV, tmpV2, _cp, G, playerInp;
 // or null (nobody driving: brakes on, still collides so traffic can shunt it).
 // Shift + A / D in the helicopter: top yaw rate of the tail swing (rad/s)
 export const HELI_SWING = 3.8;
+const _hr = { p: 0, r: 0, l: 0 };
 const HELI_R = 2.4;   // the heli's collision circle (body and rotor hub)
 const HELI_H = 2.8;   // rotor height over the heli's position: a roof slab higher than that is out of reach
 function heliDepth(x, z, c) {   // how far the heli circle at x,z sinks into collider c (0 when apart)
@@ -123,11 +124,17 @@ export function simHeli(v, dt, inp) {
     v.pos.y = g; v.vy = Math.max(0, v.vy);
   }
   v.airborne = v.pos.y > g + 0.3;
-  const pitchT = v.airborne ? thr * 0.2 - THREE.MathUtils.clamp(v.vy * 0.004, -0.06, 0.06) + Math.abs(swK) * 0.06 : 0;
-  const rollT = v.airborne ? (swing ? 0 : yaw) * -0.18 - swK * 0.16 : 0;   // a swing banks it into the turn, nose dipping
-  v.pitch += (pitchT - v.pitch) * Math.min(1, 3 * dt);
-  v.roll += (rollT - v.roll) * Math.min(1, 3 * dt);
+  // on the ground it rests on its skids, tilted to the slope and raised over a dip (ground-tilt.js heliRest; Dec 15:
+  // it used to stand level with its uphill skid buried in the hillside)
+  const rest = v.pos.y <= g + 0.05 ? heliRest(v, _hr, landHeightAt) : null;
+  const pitchT = rest ? rest.p : v.airborne ? thr * 0.2 - THREE.MathUtils.clamp(v.vy * 0.004, -0.06, 0.06) + Math.abs(swK) * 0.06 : 0;
+  const rollT = rest ? rest.r : v.airborne ? (swing ? 0 : yaw) * -0.18 - swK * 0.16 : 0;   // a swing banks it into the turn, nose dipping
+  const kT = rest ? 8 : 3;
+  v.pitch += (pitchT - v.pitch) * Math.min(1, kT * dt);
+  v.roll += (rollT - v.roll) * Math.min(1, kT * dt);
+  v.restL = (v.restL || 0) + ((rest ? rest.l : 0) - (v.restL || 0)) * Math.min(1, 8 * dt);
   v.group.position.copy(v.pos); v.group.rotation.y = v.heading;
+  if (v.restL > 0.002) v.group.position.y += v.restL;
   heliSwingPose(v, swK, dt);
   v.body.rotation.set(v.pitch, v.tailKick, v.roll);
   v.rotor.rotation.y += sp * 30 * dt;

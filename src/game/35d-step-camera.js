@@ -32,7 +32,7 @@ const _up = new THREE.Vector3(), _inv = new THREE.Matrix4();
 export function fpEye(out) {
   const h = player.rig.headG;
   h.updateWorldMatrix(true, false);
-  out.copy(EYE).applyMatrix4(h.matrixWorld);
+  out.copy(EYE).divideScalar(h.scale.x).applyMatrix4(h.matrixWorld);   // (the head is folded small in first person, below)
   if (car.cockpit && player.veh === car) {   // lifted clear of the belt line where the seat sits low (worked out once per car)
     let dy = car.cockpit.eyeDy;
     if (dy === null) { car.body.updateWorldMatrix(true, false); dy = fpSetup(car, _up.copy(out).applyMatrix4(_inv.copy(car.body.matrixWorld).invert()), player.rig.g); }
@@ -347,7 +347,12 @@ export function stepCamera(dt, now) {
   updateNear(camera, camera.position, fpos, modeIdx === 1 || scoped || freeCam.on, dt, nearT);
   camera.updateProjectionMatrix();
   // first person / scope: hide your own head (and your whole body behind the scope)
-  player.rig.headG.visible = !(fpSeat || fpRide || (onFoot && (modeIdx === 1 || scoped) && !raceCam));
+  const noHead = fpSeat || fpRide || (onFoot && (modeIdx === 1 || scoped) && !raceCam);
+  player.rig.headG.visible = !noHead;
+  // the BASE bodies' head is part of one skinned mesh, so hiding the head's group leaves it drawn round your eyes
+  // (Dec 15, "pov glitch"): in first person the head's joint is folded down to nothing instead, which takes it away
+  const hs = noHead && player.rig.base && player.rig.base.mesh.visible ? 1e-4 : 1;
+  if (player.rig.headG.scale.x !== hs) player.rig.headG.scale.setScalar(hs);
   player.rig.hips.visible = !(onFoot && scoped);
   if (ui.scopeRef.current) ui.scopeRef.current.style.display = scoped ? "block" : "none";
   if (freeCam.on) updateFreeCam(dt);

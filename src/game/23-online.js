@@ -298,7 +298,7 @@ export function sendState() {
   if (netShots.length) { m.sh = netShots.slice(); netShots.length = 0; }
   const bm = takeBooms(); if (bm) m.bm = bm;   // my explosions (chain-boom.js)
   const rq = rocketsOut(); if (rq) m.rq = rq;   // my rockets in the air (net-rockets.js)
-  if (riding) m.rd = [riding.id, riding.seat];
+  if (riding) m.rd = [riding.id, riding.seat, riding.key];   // (the key: which of their vehicles I'm in, Dec 15)
   const wr = wrState(); if (wr) m.wr = wr;
   const an = actNet(); if (an) { m.ac = an.ac; if (an.ao) m.ao = an.ao; }   // my minigame (stage 22, activity.js)   // my wrestling match, for friends watching
   if (race) {
