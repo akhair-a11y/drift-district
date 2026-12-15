@@ -2,14 +2,17 @@ import React, { useState, useEffect, useRef } from "react";
 import { hexCss, inputStyle } from "../config.js";
 import { buildCats, navKey, canStop, rowFocus } from "./style-cats.js";
 import { setPreviewFocus } from "../game/21-graphics.js";
+import { HUD_FONT } from "./hudTheme.js";
 
 // SWEENEY JEANS clothing menu: categories down the side, the category's items with pictures on the right. Moving
 // through a list tries each item on; ENTER keeps it, ESC puts back what you had and goes back to the categories
 // (ESC there leaves the shop). Mouse: click a category, click an item to wear it. Drag beside the menu to turn.
 const BASE_URL = (import.meta.env && import.meta.env.BASE_URL) || "/";
-const ACC = "#ff6fe0";
-const ICON = { body: "◉", hair: "✂", brows: "〰", outfit: "👕", shoes: "👟", hat: "🎩", glasses: "👓", jewel: "💍", bag: "👜", reset: "↺",
-  tops: "👕", bottoms: "👖", hats: "🧢", print: "✎" };
+// the game's one menu look (Sir, Dec 15: clean and minimal, same as the rest of the game): smoked glass, thin lines,
+// one light accent, no glows. Same values as B-ui's R25 theme tokens (T in hudTheme.js).
+const T = { panel: "rgba(15,16,19,0.92)", line: "rgba(255,255,255,0.09)", lineStrong: "rgba(255,255,255,0.18)", text: "#F2F2EF",
+  dim: "rgba(242,242,239,0.58)", faint: "rgba(242,242,239,0.34)", hover: "rgba(255,255,255,0.05)", sel: "rgba(255,255,255,0.09)",
+  accent: "#F2F2EF", onAccent: "#121316", radius: 10, radiusSm: 7, blur: "blur(16px) saturate(115%)" };
 
 export function StyleMenu({ look, setLook, cfg, setCfg, title, onDone }) {
   const lookRef = useRef(look); lookRef.current = look;
@@ -53,17 +56,16 @@ export function StyleMenu({ look, setLook, cfg, setCfg, title, onDone }) {
   };
   const keep = (nl, row) => { setLook(nl); setSt((s) => ({ ...s, col: "items", row, kept: nl })); };
 
-  const colors = { panel: "rgba(14,12,30,0.86)", line: "rgba(255,255,255,0.08)", hi: "rgba(255,111,224,0.16)" };
-  const catBtn = (on, hl) => ({ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", borderRadius: 9, cursor: "pointer", fontWeight: 800, fontSize: 12.5,
-    letterSpacing: 1.3, color: on ? "#fff" : "rgba(255,255,255,0.72)", background: on ? (hl ? "linear-gradient(90deg,rgba(255,79,216,0.55),rgba(122,92,255,0.35))" : "rgba(255,255,255,0.1)") : "transparent",
-    borderLeft: on ? `3px solid ${ACC}` : "3px solid transparent" });
-  const rowBox = (hl) => ({ display: "flex", alignItems: "center", gap: 12, padding: "7px 10px", borderRadius: 9, cursor: "pointer", minHeight: 30,
-    background: hl ? colors.hi : "transparent", outline: hl ? `1px solid ${ACC}` : "none" });
+  const colors = { panel: T.panel, line: T.line, hi: T.sel };
+  const catBtn = (on, hl) => ({ display: "flex", alignItems: "center", gap: 10, padding: "9px 12px", borderRadius: T.radiusSm, cursor: "pointer", fontWeight: 600, fontSize: 12,
+    letterSpacing: 1.2, color: on ? (hl ? T.onAccent : T.text) : T.dim, background: on ? (hl ? T.accent : T.sel) : "transparent" });
+  const rowBox = (hl) => ({ display: "flex", alignItems: "center", gap: 12, padding: "7px 10px", borderRadius: T.radiusSm, cursor: "pointer", minHeight: 30,
+    background: hl ? colors.hi : "transparent", outline: hl ? `1px solid ${T.lineStrong}` : "none" });
   const arrows = (r, i, val) => (
     <div style={{ display: "flex", alignItems: "center", gap: 8, marginLeft: "auto" }}>
-      <span style={{ cursor: "pointer", opacity: 0.7, padding: "0 6px" }} onClick={(e) => { e.stopPropagation(); step(r, i, -1); }}>◀</span>
-      <span style={{ minWidth: 92, textAlign: "center", fontWeight: 800, fontSize: 12, letterSpacing: 1 }}>{val}</span>
-      <span style={{ cursor: "pointer", opacity: 0.7, padding: "0 6px" }} onClick={(e) => { e.stopPropagation(); step(r, i, 1); }}>▶</span>
+      <span style={{ cursor: "pointer", color: T.dim, padding: "0 6px" }} onClick={(e) => { e.stopPropagation(); step(r, i, -1); }}>‹</span>
+      <span style={{ minWidth: 92, textAlign: "center", fontWeight: 600, fontSize: 12, letterSpacing: 0.6 }}>{val}</span>
+      <span style={{ cursor: "pointer", color: T.dim, padding: "0 6px" }} onClick={(e) => { e.stopPropagation(); step(r, i, 1); }}>›</span>
     </div>
   );
   const step = (r, i, d) => {
@@ -75,50 +77,50 @@ export function StyleMenu({ look, setLook, cfg, setCfg, title, onDone }) {
 
   const renderRow = (r, i) => {
     const hl = st.col === "items" && st.row === i;
-    if (r.kind === "head") return <div key={i} style={{ fontSize: 10, letterSpacing: 2.5, opacity: 0.5, fontWeight: 800, margin: "14px 4px 4px" }}>{r.label}</div>;
+    if (r.kind === "head") return <div key={i} style={{ fontSize: 10.5, letterSpacing: 1.6, color: T.faint, fontWeight: 600, margin: "14px 4px 4px" }}>{r.label}</div>;
     if (r.kind === "choice") {
       const on = r.on(st.col === "items" ? st.kept || look : look);
       return (
         <div key={i} data-row={i} style={rowBox(hl)} onClick={() => keep(r.apply(look), i)}>
-          <div style={{ width: 52, height: 52, borderRadius: 8, flex: "0 0 52px", background: "rgba(255,255,255,0.06)", overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center",
+          <div style={{ width: 52, height: 52, borderRadius: 8, flex: "0 0 52px", background: "rgba(255,255,255,0.04)", overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center",
             border: `1px solid ${colors.line}` }}>
             {r.thumb ? <img src={BASE_URL + r.thumb} alt="" loading="lazy" style={{ width: 52, height: 52, objectFit: "cover" }} />
-              : <span style={{ fontSize: 18, opacity: r.id === "none" || r.label.startsWith("NO ") ? 0.35 : 0.8 }}>{r.id === "none" || r.label.startsWith("NO ") ? "⊘" : ICON[cat.id] || "•"}</span>}
+              : <span style={{ fontSize: 18, opacity: r.id === "none" || r.label.startsWith("NO ") ? 0.35 : 0.8 }}>{r.id === "none" || r.label.startsWith("NO ") ? "⊘" : "•"}</span>}
           </div>
-          <div style={{ fontWeight: 700, fontSize: 12.5, letterSpacing: 0.8, flex: 1, lineHeight: 1.25 }}>{r.label}</div>
-          {on && <span style={{ color: ACC, fontWeight: 900, fontSize: 15 }}>✓</span>}
+          <div style={{ fontWeight: 500, fontSize: 12.5, letterSpacing: 0.4, flex: 1, lineHeight: 1.25 }}>{r.label}</div>
+          {on && <span style={{ color: T.text, fontWeight: 600, fontSize: 13 }}>✓</span>}
         </div>
       );
     }
     if (r.kind === "swatch") return (
       <div key={i} data-row={i} style={{ ...rowBox(hl), flexWrap: "wrap" }} onClick={() => setSt((s) => ({ ...s, col: "items", row: i }))}>
-        <div style={{ fontWeight: 800, fontSize: 11, letterSpacing: 1.5, opacity: 0.8, width: "100%" }}>{r.label}</div>
+        <div style={{ fontWeight: 600, fontSize: 11, letterSpacing: 1.5, color: T.dim, width: "100%" }}>{r.label}</div>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>
           {r.opts.map((h) => <div key={h} onClick={(e) => { e.stopPropagation(); keep(r.set(look, h), i); }} style={{ width: 26, height: 26, borderRadius: 7, cursor: "pointer", background: hexCss(h),
-            border: r.get(look) === h ? "2px solid #fff" : "1px solid rgba(255,255,255,0.25)", boxShadow: r.get(look) === h ? `0 0 10px ${ACC}` : "none" }} />)}
+            border: r.get(look) === h ? `2px solid ${T.text}` : `1px solid ${T.lineStrong}` }} />)}
         </div>
       </div>
     );
     if (r.kind === "cycle") {
       const o = r.opts.find((x) => x[0] === r.get(look));
       return <div key={i} data-row={i} style={rowBox(hl)} onClick={() => setSt((s) => ({ ...s, col: "items", row: i }))}>
-        <div style={{ fontWeight: 800, fontSize: 11.5, letterSpacing: 1.4, opacity: 0.85 }}>{r.label}</div>{arrows(r, i, o ? o[1] : "—")}</div>;
+        <div style={{ fontWeight: 600, fontSize: 11.5, letterSpacing: 1.4, color: T.dim }}>{r.label}</div>{arrows(r, i, o ? o[1] : "—")}</div>;
     }
     if (r.kind === "slider") return (
       <div key={i} data-row={i} style={rowBox(hl)} onClick={() => setSt((s) => ({ ...s, col: "items", row: i }))}>
-        <div style={{ fontWeight: 800, fontSize: 11.5, letterSpacing: 1.4, opacity: 0.85, width: 64 }}>{r.label}</div>
+        <div style={{ fontWeight: 600, fontSize: 11.5, letterSpacing: 1.4, color: T.dim, width: 64 }}>{r.label}</div>
         <input type="range" min={0} max={100} value={Math.round(r.get(look) * 100)} onChange={(e) => keep(r.set(look, +e.target.value / 100), i)}
-          style={{ flex: 1, accentColor: ACC, cursor: "pointer" }} />
+          style={{ flex: 1, accentColor: "#D9D9D4", cursor: "pointer" }} />
         <div style={{ width: 30, textAlign: "right", fontSize: 11.5, opacity: 0.7 }}>{Math.round(r.get(look) * 100)}</div>
       </div>
     );
     if (r.kind === "action") return (
-      <div key={i} data-row={i} style={{ ...rowBox(hl), justifyContent: "center", fontWeight: 900, letterSpacing: 1.5, fontSize: 12.5, border: `1px solid ${colors.line}` }}
+      <div key={i} data-row={i} style={{ ...rowBox(hl), justifyContent: "center", fontWeight: 600, letterSpacing: 1, fontSize: 12.5, border: `1px solid ${T.lineStrong}` }}
         onClick={() => keep(r.run(look), i)}>{r.label}</div>
     );
     if (r.kind === "text") return (
       <div key={i} data-row={i} style={{ padding: "6px 10px" }}>
-        <div style={{ fontWeight: 800, fontSize: 11, letterSpacing: 1.5, opacity: 0.8, marginBottom: 8 }}>{r.label}</div>
+        <div style={{ fontWeight: 600, fontSize: 11, letterSpacing: 1.5, color: T.dim, marginBottom: 8 }}>{r.label}</div>
         <textarea value={look.back || ""} rows={2} maxLength={29} onChange={(e) => setLook((l) => ({ ...l, back: e.target.value.toUpperCase().split("\n").slice(0, 2).join("\n") }))}
           style={{ ...inputStyle, width: "100%", boxSizing: "border-box", resize: "none", letterSpacing: 1, lineHeight: 1.4 }} />
       </div>
@@ -127,17 +129,17 @@ export function StyleMenu({ look, setLook, cfg, setCfg, title, onDone }) {
   };
 
   return (
-    <div style={{ pointerEvents: "auto", background: colors.panel, width: "min(660px, 96vw)", height: "min(620px, 92vh)", borderRadius: 16,
-      border: "1px solid rgba(255,255,255,0.12)", backdropFilter: "blur(10px)", display: "flex", flexDirection: "column", boxShadow: "0 24px 70px rgba(0,0,0,0.55)", color: "#fff", overflow: "hidden" }}>
+    <div style={{ pointerEvents: "auto", background: colors.panel, width: "min(660px, 96vw)", height: "min(620px, 92vh)", borderRadius: T.radius + 4, fontFamily: HUD_FONT,
+      border: `1px solid ${T.line}`, backdropFilter: T.blur, WebkitBackdropFilter: T.blur, display: "flex", flexDirection: "column", boxShadow: "0 8px 24px rgba(0,0,0,0.22)", color: T.text, overflow: "hidden" }}>
       <div style={{ padding: "16px 20px 10px", borderBottom: `1px solid ${colors.line}`, display: "flex", alignItems: "baseline", gap: 14 }}>
-        <div style={{ fontStyle: "italic", fontWeight: 900, fontSize: 20, letterSpacing: 2, background: "linear-gradient(90deg,#ffb3f0,#c79bff)", WebkitBackgroundClip: "text", color: "transparent" }}>{title}</div>
-        <div style={{ fontWeight: 900, fontSize: 13, letterSpacing: 2.5, opacity: 0.8 }}>{cat.label}</div>
+        <div style={{ fontWeight: 600, fontSize: 16, letterSpacing: 1.4, color: T.text }}>{title}</div>
+        <div style={{ fontWeight: 600, fontSize: 11, letterSpacing: 1.6, color: T.faint }}>{cat.label}</div>
       </div>
       <div style={{ flex: 1, display: "flex", minHeight: 0 }}>
         <div style={{ width: 178, padding: "10px 8px", borderRight: `1px solid ${colors.line}`, overflowY: "auto", display: "flex", flexDirection: "column", gap: 2 }}>
           {cats.map((c, i) => (
             <div key={c.id} style={catBtn(i === st.cat, st.col === "cats")} onClick={() => openCat(i)}>
-              <span style={{ width: 20, textAlign: "center", fontSize: 14 }}>{ICON[c.id] || "•"}</span>{c.label}
+              {c.label}
             </div>
           ))}
         </div>
@@ -146,11 +148,11 @@ export function StyleMenu({ look, setLook, cfg, setCfg, title, onDone }) {
         </div>
       </div>
       <div style={{ padding: "9px 16px", borderTop: `1px solid ${colors.line}`, display: "flex", alignItems: "center", gap: 12 }}>
-        <div style={{ fontSize: 10.5, letterSpacing: 1.2, opacity: 0.6, flex: 1, lineHeight: 1.5 }}>
+        <div style={{ fontSize: 10.5, letterSpacing: 1, color: T.faint, flex: 1, lineHeight: 1.5 }}>
           ↑↓ MOVE · ←→ CHANGE · ENTER {st.col === "cats" ? "OPEN" : "KEEP"} · ESC {st.col === "cats" ? "LEAVE" : "UNDO & BACK"} · DRAG BESIDE TO TURN
         </div>
-        <button style={{ padding: "10px 18px", borderRadius: 10, fontWeight: 800, fontSize: 13, letterSpacing: 1.4, cursor: "pointer", color: "#fff",
-          background: "linear-gradient(135deg,#ff4fd8,#7a5cff)", border: "1px solid rgba(255,255,255,0.2)" }} onClick={onDone}>DONE</button>
+        <button style={{ padding: "9px 18px", borderRadius: T.radiusSm, fontWeight: 600, fontSize: 12.5, letterSpacing: 0.6, cursor: "pointer", fontFamily: HUD_FONT,
+          color: T.onAccent, background: T.accent, border: `1px solid ${T.accent}` }} onClick={onDone}>DONE</button>
       </div>
     </div>
   );
