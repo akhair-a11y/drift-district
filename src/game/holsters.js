@@ -15,6 +15,9 @@
 //    same spot, turned the same way, so nothing jumps.
 // Rig names: the gun hand is rig.armL / foreL (on -x, the character's right); rig.legL is the right thigh.
 import * as THREE from "three";
+// three r128 has no BufferAttribute.getComponent: read a skin index / weight by its component
+const GET = ["getX", "getY", "getZ", "getW"];
+const comp = (a, i, k) => a[GET[k]](i);
 import { WEAPONS, WI, buildWeapon, gunMat, woodMat } from "./18-combat-core.js";
 import { reachArm } from "./gun-hold.js";
 import { isOneHanded } from "./handed.js";
@@ -203,7 +206,7 @@ function eachBodyPoint(rig, fn) {
       let ow = own0;
       if (armBone && idx && wt) {   // the vertex's strongest joint
         let bj = 0, bw = -1;
-        for (let k = 0; k < 4; k++) { const ww = wt.getComponent(i, k); if (ww > bw) { bw = ww; bj = idx.getComponent(i, k); } }
+        for (let k = 0; k < 4; k++) { const ww = comp(wt, i, k); if (ww > bw) { bw = ww; bj = comp(idx, i, k); } }
         if (armBone[bj]) continue;
         ow = own[bj];
       }
@@ -223,9 +226,9 @@ function skinned(o, i, out, keep) {   // three r128 boneTransform, taking an alr
   _sb.copy(_sp).applyMatrix4(o.bindMatrix);
   out.set(0, 0, 0);
   for (let k = 0; k < 4; k++) {
-    const ww = wt.getComponent(i, k);
+    const ww = comp(wt, i, k);
     if (ww === 0) continue;
-    const b = idx.getComponent(i, k);
+    const b = comp(idx, i, k);
     _sm.multiplyMatrices(sk.bones[b].matrixWorld, sk.boneInverses[b]);
     out.addScaledVector(_sv.copy(_sb).applyMatrix4(_sm), ww);
   }
@@ -347,7 +350,7 @@ function place(rig, s, S, id, F) {
     const ux = ca * dx + sa * dy, uy = -sa * dx + ca * dy;   // un-tilted
     const gy = -uy, gz = ux;
     if (gy < B.box.min.y - pad || gy > B.box.max.y + pad || gz < B.box.min.z - pad || gz > B.box.max.z + pad) return 9;
-    return z - B.box.max.x - 0.012;
+    return z - B.box.max.x - 0.008;   // 8 mm off the cloth
   };
   let z = -0.1;
   const BP = F.back;

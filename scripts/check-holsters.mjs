@@ -15,6 +15,7 @@ const THREE = await import("three");
 const P = m["05"], S = m["35"], C = m["18"], K = m["06"].keys, W = m["11"], PD = m["08"], V = m["04"], WP = m["20"];
 const H = await import("../src/game/holsters.js");
 const BB = await import("../src/game/base-body.js");
+const { ui } = await import("../src/game/ctx.js");
 const pl = P.player, cp = C.pl, mouse = C.mouse, rig = () => pl.rig;
 m["07"].traffic.length = 0;
 PD.peds.length = 0;
@@ -153,7 +154,11 @@ let n = 0;
 for (const [mode, L] of bodies) {
   for (const fit of mode === "base" && L.build !== "skinny" && L.build !== "fatmus" ? outfits.slice(0, 1) : outfits) {
     reset();
-    if (mode === "base") { BB.setBaseBodies(true); await BB.baseReady(); } else { BB.setBaseBodies(false); P.setCharModel(mode); }
+    // Settings > Character model (the game follows the setting every frame)
+    ui.cfgRef.current = { ...(ui.cfgRef.current || {}), charModel: mode };
+    if (mode === "base") await BB.baseReady();
+    step(2);
+    if ((mode === "base") !== BB.baseBodiesOn() || (mode !== "base" && P.charModelMode() !== mode)) fail(`${mode}: the character model didn't switch`);
     P.applyLook(rig(), { ...look0, ...(L || {}), ...fit });
     WP.selectKey(0); step(40);
     const label = `${mode}${L ? " " + L.gender + " " + L.build : ""} ${fit.topType}/${fit.botType}`;
@@ -165,7 +170,7 @@ for (const [mode, L] of bodies) {
   }
 }
 console.log(`fitted on ${n} bodies and outfits: nothing sinks in, guns at most ${(worst.guns * 100).toFixed(1)} cm off the body`);
-BB.setBaseBodies(false); P.setCharModel("new"); P.applyLook(rig(), look0);
+ui.cfgRef.current = { ...ui.cfgRef.current, charModel: "new" }; step(2); P.applyLook(rig(), look0);
 
 /* ---- 3. swapping ---- */
 function handGunWorld(id, pos, q) { const g = C.gunModels[C.WI[id]]; g.updateWorldMatrix(true, false); g.getWorldPosition(pos); g.getWorldQuaternion(q); }
