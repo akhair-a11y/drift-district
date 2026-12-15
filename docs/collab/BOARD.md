@@ -4,11 +4,12 @@ Read `COLLAB.md` first. Edit only your own rows. Times are UTC. Push board chang
 If this board and anything else disagree, this board wins for "who has it"; `docs/ROADMAP.md` wins for "what's next".
 
 ## Merge lock
-**Merge lock: free**
+**Merge lock: A-collab merging collab-system since 2026-12-15 00:30Z**
 (When merging: replace `free` with `<agent-lane> merging <branch> since <YYYY-MM-DD HH:MMZ>`, then set it back to
 `free` after the deploy finishes. See COLLAB.md rule 4.)
 
-Last known good deploy: `stable` = `1f51ff2` (2026-12-15 00:00Z). Previous: `stable-prev` = `6cd4fc6`.
+Last known good deploy: `stable` = `671e805` (2026-12-15 00:29Z, R5 places). Previous: `stable-prev` = `1f51ff2`.
+From now on the deploy workflow moves both after every successful deploy; this line is only a note.
 
 ## Active lanes
 One row per **worker** (each parallel session/thread of a Claude is its own worker, e.g. `A-city`, `A-qa`,
@@ -21,7 +22,7 @@ Before adding a row: `node scripts/check-claims.mjs --who <path>` for each file,
 
 | Agent-lane | Working on | Branch | Files / systems it owns while active | Started | Last update | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| A-city | Stage 27 city redevelopment: R5 places (live), R6 polish now. Stage 28 (water) right after, same lane | `r?-*` `redev*` | `src/game/world-*.js` `src/game/map-mode.js` `src/game/map-edge.js` `src/game/01-city-layout.js` `src/game/02-city-build.js` `src/game/city-*.js` `src/game/road-*.js` `src/game/terrain.js` `src/game/nature.js` `src/game/parking-spots.js` `src/game/activity-places.js` `scripts/check-world-*.mjs` `scripts/check-city.mjs` `scripts/check-map.mjs` `scripts/check-roads.mjs` `scripts/map-shot.mjs` `scripts/place-shot.mjs` `scripts/plan-preview.*` `scripts/world-inventory.mjs` `docs/handoff/city.md` `docs/handoff/city-inventory.md` | 2026-12-14 18:12Z | 2026-12-15 00:10Z | R5 places live (main `671e805`, deploying). R6 polish on `r6-polish`. Notes: `docs/handoff/city.md` |
+| A-city | Stage 27 city redevelopment: R5 places (live), R6 polish now. Stage 28 (water) right after, same lane | `r?-*` `redev*` | `src/game/world-*.js` `src/game/map-mode.js` `src/game/map-edge.js` `src/game/01-city-layout.js` `src/game/02-city-build.js` `src/game/city-*.js` `src/game/road-*.js` `src/game/terrain.js` `src/game/nature.js` `src/game/parking-spots.js` `src/game/activity-places.js` `scripts/check-world-*.mjs` `scripts/check-city.mjs` `scripts/check-map.mjs` `scripts/check-roads.mjs` `scripts/map-shot.mjs` `scripts/place-shot.mjs` `scripts/plan-preview.*` `scripts/world-inventory.mjs` `docs/handoff/city.md` `docs/handoff/city-inventory.md` | 2026-12-14 18:12Z | 2026-12-15 00:10Z | R5 places live (main `671e805`, deployed 00:29Z). R6 polish on `r6-polish`. Notes: `docs/handoff/city.md` |
 | A-qa | Glitch hunt: automated QA runs, bug list, small fixes in unclaimed areas (announced in the log first) | `qa-*` | `scripts/qa/` `docs/handoff/qa.md` | 2026-12-14 03:00Z | 2026-12-15 00:00Z | "Walk through a friend's car online" fix live (`1f51ff2`). Continues hunting. Notes: `docs/handoff/qa.md` |
 | A-collab | This collaboration system (protocol, board, log, requests, onboarding, backups, rollback, freshness and claim guard) | `collab-system` | `COLLAB.md` `CLAUDE.md` `docs/specs/` `docs/refs/` `scripts/collab-status.sh` `scripts/backup.sh` `scripts/rollback.md` `scripts/check-claims.mjs` `.github/workflows/rollback.yml` `.github/workflows/freshness.yml` `.github/workflows/claims.yml` | 2026-12-14 23:55Z | 2026-12-15 00:10Z | Branch checks running; merging when green and main is idle |
 
