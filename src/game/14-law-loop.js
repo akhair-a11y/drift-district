@@ -49,7 +49,7 @@ export function respawnPlayer() {
   repairVehicle(ownCar);
   pl.hp = 100; pl.armor = 0; pl.flash = 0; pl.lock = null; pl.reloadT = 0;
   // you always walk out with at least the starting kit
-  for (const w of WEAPONS) if (START_AMMO[w.id] !== undefined || w.id === "bat") {
+  for (const w of WEAPONS) if (START_AMMO[w.id] !== undefined) {   // (R15.7: not the bat: that is off the street only)
     const inv = pl.inv[w.id];
     inv.owned = true;
     if (START_AMMO[w.id] && inv.mag + inv.res < START_AMMO[w.id] / 2) { inv.mag = w.mag; inv.res = Math.round(START_AMMO[w.id] / 2); }

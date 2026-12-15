@@ -26,6 +26,7 @@ import { actBlocks } from "./activity.js";
 import { SLOT_NAME, carryOrder, finishSwap, handShows, loadout, slotKey, slotOf, startSwap, swapPose, swapState, syncLoadout, updateCarry } from "./holsters.js";
 import { buildWeapon, gunGroup, gunMat, woodMat } from "./18-combat-core.js";
 import { scene } from "./00-scene.js";
+import { dropArms, holdingHeldOnly, stepDrops } from "./weapon-drop.js";
 const COURSE_JUMP = 6;   // m/s: the fastest run-up a jump keeps on the obstacle course (walking is 5.3)
 
 // state owned by this file
@@ -58,6 +59,8 @@ export function updatePickups(dt) {
 export function selectWeapon(i) {
   if (heliGun()) { if (i >= 0 && i < HELI_W.length && i !== hw.sel) { hw.sel = i; hw.cool = 0.25; hw.lock = hw.cand = null; hw.lockT = 0; } return; }
   if (i < 0 || i >= WEAPONS.length || !pl.inv[WEAPONS[i].id].owned || i === pl.wi) return;
+  // R15.7: the bat (and the axe) have no place on the body: drop it (B) to use anything else
+  if (holdingHeldOnly()) { flash("DROP THE " + WEAPONS[pl.wi].name + " FIRST (B)", "#ffd27a", 1.1); return; }
   // stage 14.6 / 14.8: skydiving (freefall or under a canopy) leaves one hand free, so only one-handed guns
   if (session.mode === "foot" && skydive(player.air) && handsOf(WEAPONS[i]) === 2) { flash(player.air.chute ? "ONE-HANDED WEAPONS ONLY UNDER THE CANOPY" : "ONE-HANDED WEAPONS ONLY WHILE SKYDIVING", "#ffd27a", 1.2); return; }
   const prev = WEAPONS[pl.wi].id;
@@ -207,6 +210,7 @@ export function updateHeliGuns(dt) {
 export function updateCombat(dt) {
   updateFx(dt);
   updatePickups(dt);
+  stepDrops(dt);   // R15.7 things dropped on the ground (weapon-drop.js)
   stepGunShop(dt, simNow);   // P7: gun shop ring + menu guard, cop ammo drops (gunshop.js)
   // R15: two handguns and two long guns carried at most (holsters.js); the gun in your hand always has its place
   syncLoadout(pl, curW().id, simNow);
@@ -376,6 +380,7 @@ export function swapArms(rig, dt) {
   for (const k in _tmpG) _tmpG[k].visible = k === id;
   if (id && !_tmpG[id]) { const g = buildWeapon(WEAPONS[WI[id]], gunMat, woodMat); g.traverse((o) => { if (o.isMesh) o.castShadow = true; }); _tmp.add(g); _tmpG[id] = g; }
   swapPose(rig, dt, gunGroup, _tmp);
+  dropArms(rig, dt);   // R15.7 the let-go after a drop, the crouch and reach of a pick-up
 }
 export function init() {
   heliGun = () => session.mode === "drive" && car.isHeli && !riding && overlayT <= 0 && !car.wreck && !actBlocks("Weapons");   // (stage 22: no heli guns in a minigame that turns weapons off)

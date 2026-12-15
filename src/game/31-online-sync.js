@@ -90,6 +90,7 @@ function drawDriver(p, s, dt) {
 import { setPack } from "./chute-pack.js";
 import { buildTank, stepTank } from "./tank.js";
 import { canopyTurn, clampArc } from "./handed.js";
+import { peerDrops, peerPickupPose } from "./weapon-drop.js";
 import { clampRidePitch, clampRideYaw, twistFor, twistSeated } from "./ride-aim.js";
 const _hrR = { p: 0, r: 0, l: 0 };   // a friend's helicopter resting on the ground (heliRest)
 
@@ -626,6 +627,9 @@ export function posePeer(p, s, dt, age) {
   syncPeerGun(p, s);
   // R15: the guns they carry, on their thighs and back (no swap motion: the gun goes from its place to the hand)
   if (s.cr) updateCarry(r, carryFromNet(s.cr, p.carry || (p.carry = {})), (WEAPONS[s.w] || WEAPONS[0]).id, s.ai === 2 || !!s.pk, dt, { level: p.stcP || 0 });
+  // R15.7: what they dropped, lying where it fell, and them reaching down to pick something up
+  peerDrops(p, s.dr);
+  if (s.pu) peerPickupPose(r, s.pu, p.h);
   // stage 14.3: a friend aiming holds the gun the way you do (barrel on the line they face, other hand on the grip)
   const gm = p.gun.children[0], hw = s.a && gm && !s.tl && !s.tb && !s.rl ? 1 : 0;
   p.holdW = (p.holdW || 0) + (hw - (p.holdW || 0)) * Math.min(1, dt * 14);

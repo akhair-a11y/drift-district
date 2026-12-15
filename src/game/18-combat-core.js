@@ -529,7 +529,7 @@ export function init() {
   pl = {
     hp: 100, armor: 0, hurtT: 9, flash: 0, wi: WI.pistol, cool: 0, reloadT: 0, aimT: 0, recoil: 0,
     // you start with fists and a loaded pistol in hand
-    inv: Object.fromEntries(WEAPONS.map((w) => [w.id, { owned: w.id !== "revolver" && w.id !== "sniper", mag: 0, res: 0 }])),
+    inv: Object.fromEntries(WEAPONS.map((w) => [w.id, { owned: w.id !== "revolver" && w.id !== "sniper" && w.id !== "bat", mag: 0, res: 0 }])),   // R15.7: the bat only off the street
     lock: null, lockHold: 0, lockGone: 0, manualT: 0, hitMark: 0,
     atk: null, atkId: 0, combo: 0, comboT: 0, queued: false, block: false, guardT: 0,
     dodgeT: 0, dodgeCD: 0, dvx: 0, dvz: 0, hbPrev: false,

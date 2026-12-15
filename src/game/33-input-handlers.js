@@ -23,6 +23,7 @@ import { raceKey, raceResetCar } from "./28-race-flow.js";
 import { actKey } from "./activity.js";
 import { nearLift, useLift } from "./lifts.js";
 import { lastShiftT, mapOpen, remapEv, set_lastShiftT, toggleMap } from "./32-maps.js";
+import { dropHeld, pickupKey } from "./weapon-drop.js";
 import { toggleStance } from "./stance.js";
 
 // state owned by this file
@@ -76,6 +77,7 @@ export function init() {
       case "BracketRight": if (scoped) set_scopeFov(Math.min(35, scopeFov * 1.2)); break;
       case "KeyE":   // use: the look shop, the gun shop, rooftop lifts (wrestlers are handled by arenaKey above)
         if (!e.repeat && actKey("use")) break;   // stage 24: a role pick in a lobby, or the running activity's use key
+        if (!e.repeat && pickupKey()) break;     // R15.7 something dropped at your feet (weapon-drop.js)
         if (!e.repeat && nearStyleRing()) { openStyle(); break; }
         if (!e.repeat && nearGunRing()) { openGunShop(); break; }
         if (!e.repeat) { const lf = nearLift(player, session); if (lf) { useLift(lf, player, camState); break; } }
@@ -100,6 +102,7 @@ export function init() {
       case "KeyT": if (!e.repeat) { set_timeFast(true); netEvent("fast", { v: true }); } break;
       case "KeyX": keys.atk = true; break;
       case "KeyQ": if (!e.repeat) cycleWeapon(); break;
+      case "KeyB": if (!e.repeat && session.mode === "foot") dropHeld(); break;   // R15.7 drop what is in your hand
       case "Tab": if (!e.repeat) openWheel(); e.preventDefault(); break;
       case "Digit1": case "Digit2": case "Digit3": case "Digit4": case "Digit5": case "Digit6": case "Digit7": case "Digit8": case "Digit9":
         if (wheelOpen) closeWheel(+e.code.slice(5) - 1); else selectKey(+e.code.slice(5) - 1);   // R15: 1 fists, 2-5 where you carry guns, 6 bat

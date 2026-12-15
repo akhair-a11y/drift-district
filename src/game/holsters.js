@@ -75,18 +75,17 @@ export function syncLoadout(pl, held, now = 0) {
   }
   return took;
 }
-// what the number keys and Q go through: fists, the two holsters, the two long guns, then the bat if you have it
+// what the number keys and Q go through: fists, the two holsters, the two long guns (R15.7: the bat and the axe are
+// held only, never carried: you get them off the street or the store and drop them to use anything else)
 export function carryOrder(pl) {
   const C = loadout(pl), out = [WI.fists];
   for (const s of SLOTS) if (C[s] != null) out.push(WI[C[s]]);
-  if (WI.bat != null && pl.inv.bat && pl.inv.bat.owned) out.push(WI.bat);
   return out;
 }
-export function slotKey(pl, n) {   // number keys: 1 fists, 2 right holster, 3 left holster, 4 shoulder, 5 back, 6 bat
+export function slotKey(pl, n) {   // number keys: 1 fists, 2 right holster, 3 left holster, 4 shoulder, 5 back
   const C = loadout(pl);
   if (n === 0) return WI.fists;
   if (n >= 1 && n <= 4) { const id = C[SLOTS[n - 1]]; return id ? WI[id] : -1; }
-  if (n === 5) return WI.bat != null && pl.inv.bat && pl.inv.bat.owned ? WI.bat : -1;
   return -1;
 }
 

@@ -29,6 +29,7 @@ import { punctureLocal } from "./30-race-tyres.js";
 import { _shA, _shB, applyWorld, buildRemoteVehicle, hostEvent } from "./31-online-sync.js";
 import { applyLook as applyCarLook, packLook } from "./car-style.js";
 import { wrState, wrestleNet } from "./38-wrestling.js";
+import { clearPeerDrops, dropNet, pickupNet } from "./weapon-drop.js";
 import { STANCE } from "./stance.js";
 
 // state owned by this file
@@ -99,6 +100,7 @@ export function removePeer(id) {
   for (const c of p.copCars.values()) disposeVehicle(c.v);
   for (const c of p.copPeds.values()) disposeGroup(c.rig.g);
   if (p.chute) disposeGroup(p.chute);
+  clearPeerDrops(p);
   net.peers.delete(id);
 }
 export function clearPeers() { for (const id of [...net.peers.keys()]) removePeer(id); }
@@ -274,6 +276,8 @@ export function sendState() {
   if (STANCE.c > 0.01 || STANCE.p > 0.01) m.stc = [r2(STANCE.c), r2(STANCE.p)];   // P2: crouched / prone (pose and hitbox)
   // stage 14.6: the pack on my back, and where my gun arm points while I shoot under the canopy
   const pk = chutePackState(); if (pk) m.pk = pk;
+  const dr = dropNet(); if (dr) m.dr = dr;            // R15.7 what I dropped, lying where it fell (weapon-drop.js)
+  const pu = pickupNet(); if (pu) m.pu = pu;         // and me reaching down for it
   if (pl.carry) m.cr = carryNet(pl.carry);   // R15: the guns on my body (holsters.js), so friends see them where I carry them
   if (m.a && (player.air || riding || session.mode === "drive")) { m.ay = r2(pl.aimYaw || 0); m.ap = r2(pl.aimPitch || 0); }   // 14.8: in freefall and hops too; P5: a passenger's aim, from the car's nose; P4: a driver's too
   // my look every couple of seconds (and whenever it changes)

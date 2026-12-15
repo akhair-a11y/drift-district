@@ -33,6 +33,7 @@ import { applyAttackBody, applySway, newSway, stepSway } from "./melee-feel.js";
 import { findLedge, poseClimb, startClimb, updateClimb } from "./climb.js";
 import { camShake, set_camShake } from "./10-damage-explosions.js";
 import { moveYaw } from "./move-yaw.js";
+import { dropPrompt } from "./weapon-drop.js";
 import { airHop, aimYaw, canopyTurn, carry, clampArc, handling, isOneHanded, skyGun } from "./handed.js";
 
 // stage 14.1: the player's gait (planted feet, leg IK), turn rate for on-the-spot shuffles, the landing dip
@@ -598,6 +599,7 @@ export function stepPeople(dt, now) {
     else if (nearStyleRing()) txt = kU + " — CHANGE YOUR LOOK";
     else if (nearGunRing()) txt = gunOpen ? "" : kU + " — TAKE FREE GUNS AND AMMO";
     else if (nearLift(player, session)) txt = liftPrompt(nearLift(player, session), kU);
+    else if (dropPrompt(kU)) txt = dropPrompt(kU);   // R15.7 something dropped at your feet
     else if (session.mode === "foot" && arenaPrompt("C")) txt = arenaPrompt("C");
     else if (session.mode === "foot") {
       if (nearestVehicle(2.8)) txt = kE + " — GET IN";
