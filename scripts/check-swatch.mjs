@@ -111,6 +111,46 @@ dA = Math.abs(Math.atan2(Math.sin(ang() - a2), Math.cos(ang() - a2)));
 if (dA < 0.1) fail("the slow turn didn't pick up again after a drag"); else ok("the slow turn picks up again later");
 C.ui.menuTabRef.current = null; frame();
 
+// 5: the SWEENEY JEANS spotlight (owner, Dec 15: "add a spotlight inside sweeny jeans")
+{
+  const S17 = m["17"] || (await import("../src/game/17-garage-style.js"));
+  const spot = () => Z.scene.getObjectByName("studio-spot");
+  C.ui.menuTabRef.current = "character"; for (let i = 0; i < 40; i++) frame();
+  if (!spot()) fail("there is no spotlight in the scene");
+  else if (spot().intensity > 0.01) fail(`the shop's spotlight is on in the menu's character tab (${spot().intensity.toFixed(2)})`);
+  else ok("the menu's character tab doesn't turn the shop's spotlight on");
+  C.ui.menuTabRef.current = null; frame();
+  S17.openStyle(); for (let i = 0; i < 60; i++) frame();
+  const s = spot(), pp = P.player.pos;
+  if (s) {
+    if (s.intensity < ST.SPOT.intensity * 0.95) fail(`in the shop the spotlight didn't come on (${s.intensity.toFixed(2)})`);
+    else ok(`in the shop a spotlight shines on you (${s.intensity.toFixed(2)})`);
+    const up = s.position.y - pp.y;
+    if (up < 2.6) fail(`the spotlight isn't above you (${up.toFixed(2)} m)`);
+    const tz = s.target.position;
+    if (Math.hypot(tz.x - pp.x, tz.z - pp.z) > 0.05 || Math.abs(tz.y - pp.y - 1) > 0.2) fail("the spotlight isn't aimed at you");
+    // your whole body (feet to the top of the head) sits inside the bright part of the cone
+    const L = s.position, aim = new THREE.Vector3().subVectors(tz, L).normalize();
+    let worst = 0;
+    for (const y of [0.05, 0.6, 1.1, 1.75]) for (const [ox, oz] of [[0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]]) {
+      const v = new THREE.Vector3(pp.x + ox, pp.y + y, pp.z + oz).sub(L).normalize();
+      worst = Math.max(worst, Math.acos(Math.min(1, v.dot(aim))));
+    }
+    const inner = s.angle * (1 - s.penumbra);
+    if (worst > s.angle) fail(`part of you is outside the spotlight (${worst.toFixed(2)} > ${s.angle.toFixed(2)} rad)`);
+    else ok(`you're inside the spotlight from feet to head (${worst.toFixed(2)} of ${s.angle.toFixed(2)} rad, full beam to ${inner.toFixed(2)})`);
+    // the side you see gets it: the light sits between you and the camera
+    const cd = Math.atan2(Z.camera.position.x - pp.x, Z.camera.position.z - pp.z), sd = Math.atan2(L.x - pp.x, L.z - pp.z);
+    if (Math.abs(Math.atan2(Math.sin(cd - sd), Math.cos(cd - sd))) > 0.2) fail("the spotlight isn't on the camera's side of you");
+    else ok("the spotlight follows the camera round you");
+    // the fitting-room colours count the spotlight, so a colour still shows as its swatch under it
+    const Lw = ST.studioLightLevel(Z.hemi, Z.sun), Ls = ST.studioLightLevel(Z.hemi, Z.sun, s);
+    if (!(Ls[0] > Lw[0] + 0.1)) fail("the fitting-room light level leaves the spotlight out"); else ok("the fitting-room colours allow for the spotlight");
+    S17.closeStyle(); for (let i = 0; i < 90; i++) frame();
+    if (s.intensity !== 0) fail(`the spotlight stays on after you leave the mirror (${s.intensity.toFixed(3)})`); else ok("the spotlight fades out when you're done");
+  }
+}
+
 if (fails) { console.log(`\n${fails} problem(s)`); process.exit(1); }
 console.log("all look colour checks passed");
 process.exit(0);

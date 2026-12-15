@@ -37,11 +37,35 @@ export function untoneMap(s, exposure) {
 // ---- the light a vertical surface on you gets from the scene, on average as the camera goes round ----
 const FORM = 0.25;   // this share of the brightness comes from the scene's lights (so you keep your shape); the rest is fill
 const _h = new THREE.Color(), _g = new THREE.Color();
-export function studioLightLevel(hemi, sun) {
+export function studioLightLevel(hemi, sun, spot) {
   _h.copy(hemi.color).multiplyScalar(hemi.intensity); _g.copy(hemi.groundColor).multiplyScalar(hemi.intensity);
   // the key light (sun or moon), averaged over you all the way round (sides, tops of the head and shoulders, a cap)
   const s = sun.intensity * 0.24;
-  return [0.5 * (_h.r + _g.r) + sun.color.r * s, 0.5 * (_h.g + _g.g) + sun.color.g * s, 0.5 * (_h.b + _g.b) + sun.color.b * s];
+  const L = [0.5 * (_h.r + _g.r) + sun.color.r * s, 0.5 * (_h.g + _g.g) + sun.color.g * s, 0.5 * (_h.b + _g.b) + sun.color.b * s];
+  // the shop's spotlight (in SWEENEY JEANS): above you and a little toward the camera, so the side you see gets it
+  if (spot && spot.intensity > 0) { const k = spot.intensity * SPOT.share; L[0] += spot.color.r * k; L[1] += spot.color.g * k; L[2] += spot.color.b * k; }
+  return L;
+}
+
+// ---- SWEENEY JEANS spotlight: while you change your look in the shop, a warm spotlight shines on you from above,
+// a little toward the camera, so you are lit well (the BASE bodies and their clothes too, which use their own
+// materials). It follows the camera round you and fades in and out. No shadows and no distance falloff. ----
+export const SPOT = { intensity: 1.6, color: 0xfff1e4, angle: 0.6, penumbra: 0.5, up: 3.3, toward: 1.3, aim: 1.0, share: 0.3, fade: 6 };
+export function makeStudioSpot(scene) {
+  const s = new THREE.SpotLight(SPOT.color, 0, 0, SPOT.angle, SPOT.penumbra, 1);
+  s.name = "studio-spot"; s.castShadow = false; s.target.name = "studio-spot-target";
+  scene.add(s); scene.add(s.target);
+  return s;
+}
+export function updateStudioSpot(s, on, pos, cam, dt) {
+  if (!s) return;
+  s.intensity += ((on ? SPOT.intensity : 0) - s.intensity) * Math.min(1, dt * SPOT.fade);
+  if (!on && s.intensity < 0.01) s.intensity = 0;
+  let dx = cam.x - pos.x, dz = cam.z - pos.z; const d = Math.hypot(dx, dz);
+  if (d > 1e-4) { dx /= d; dz /= d; } else { dx = 0; dz = 1; }
+  s.position.set(pos.x + dx * SPOT.toward, pos.y + SPOT.up, pos.z + dz * SPOT.toward);
+  s.target.position.set(pos.x, pos.y + SPOT.aim, pos.z);
+  s.updateMatrixWorld(); s.target.updateMatrixWorld();
 }
 // mean vertex shading of a geometry (the realistic hair is painted darker in its grooves)
 function meanShade(g) {
@@ -53,7 +77,7 @@ function meanShade(g) {
 }
 // put one character into the studio (on = true, every frame while the preview is open) or take it out
 const _t = [0, 0, 0];
-export function lookStudio(rig, on, { hemi, sun, exposure }) {
+export function lookStudio(rig, on, { hemi, sun, exposure, spot }) {
   if (!rig || !rig.mats) return;
   if (!on) {
     if (!rig.studio) return;
@@ -62,7 +86,7 @@ export function lookStudio(rig, on, { hemi, sun, exposure }) {
     return;
   }
   rig.studio = true;
-  const L = studioLightLevel(hemi, sun);
+  const L = studioLightLevel(hemi, sun, spot);
   for (const [k, m] of Object.entries(rig.mats)) {
     const base = m.userData.base || (m.userData.base = m.color.clone());
     const shade = k === "hairV" ? meanShade(rig.P.hair.geometry) : 1;

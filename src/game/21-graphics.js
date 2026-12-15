@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { ui } from "./ctx.js";
 import { SUN_DIR, camera, gfxFlags, hemi, renderer, scene, skyMat, sun } from "./00-scene.js";
-import { lookStudio } from "./look-studio.js";
+import { lookStudio, makeStudioSpot, updateStudioSpot } from "./look-studio.js";
 import { asphalt, nearColliders } from "./01-city-layout.js";
 import { pMesh } from "./02-city-build.js";
 import { lightsOn, nightF, set_lastBakeTod, smooth, wet } from "./03-time-weather.js";
@@ -23,7 +23,7 @@ export let sceneRT, down, up, raysRT, ldrRT, aoRT, aoRT2, mkCube;
 export let cubes, cubeR, cubeCam, sharedRefl, fsCam, fsScene, fsQuad, VS;
 export let mkPass, prefilterMat, downMat, upMat, raysMat, aoMat, aoBlurMat, compositeMat;
 export let fxaaMat, dbs, rtW, rtH, _vp, _prevVP, _sunP, _camF;
-export let havePrev, gfxTime, previewT, blockedAt, previewOn, shadowMode;
+export let havePrev, gfxTime, previewT, blockedAt, previewOn, shadowMode, studioSpot;
 
 // Not every GPU / browser can render to float targets or copy multisampled depth (some Macs,
 // Safari). Actually try each setup on a tiny target and keep the best one that really works.
@@ -171,7 +171,9 @@ export function renderFrame(dt) {
   if (!S.mouseCam && mouseLocked) { set_unlockQuiet(true); document.exitPointerLock(); }
   { const LL = effLook(ui.lookRef.current); if (LL !== appliedLook) { set_appliedLook(LL); applyLook(player.rig, appliedLook); } }   // stage 24: an activity's outfit on top
   if ((ui.menuTabRef.current === "character" || styleOpen) && session.mode === "foot") previewCam(dt); else previewOn = false;
-  lookStudio(player.rig, previewOn, { hemi, sun, exposure: renderer.toneMappingExposure });   // fitting-room light while you change your look
+  if (!studioSpot) studioSpot = makeStudioSpot(scene);   // SWEENEY JEANS spotlight (off until you change your look there)
+  updateStudioSpot(studioSpot, previewOn && styleOpen, player.pos, camera.position, dt);
+  lookStudio(player.rig, previewOn, { hemi, sun, exposure: renderer.toneMappingExposure, spot: studioSpot });   // fitting-room light while you change your look
   const wantUltra = S.quality === "ultra" && gfx.supported;
   if (wantUltra !== gfx.ultra) setUltra(wantUltra);
   applyShadows(S.shadows);
