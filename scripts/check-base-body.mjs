@@ -6,6 +6,8 @@
 //  3. the joints bend it cleanly: in rest, a raised gun arm, a seated pose and a punch, every body stays in one piece
 //     (no edge stretches more than 2.6x or shrinks to nothing) and the hands follow the forearms
 //  4. hair sits on the head: every style stays clear of the scalp and face for every build
+//  5. clothes: every top on every build, every outfit on two; the garments show, the body under them is hidden,
+//     and they stay in one piece in a gun hold, a seat and a punch
 // Exit code 1 on any failure.   npm run check:basebody
 import { readFileSync } from "node:fs";
 import { bootGame } from "./headless.mjs";
@@ -71,19 +73,20 @@ for (const [k, g] of geos.entries()) {
     if (Math.abs(p[i * 3] + p[j * 3]) > 1e-6 || p[i * 3 + 1] !== p[j * 3 + 1]) { fail(`${ids[k]}'s halves don't mirror`); break; }
   }
 }
-const tris = nIdx / 3;
+const tris = M.nTri * 2;   // the whole body (an outfit draws fewer: what the clothes cover is hidden)
 if (tris > 16000) fail(`the body has ${tris} triangles (keep it under 16000: 3 to 4 friends in a browser)`);
 
 // ---- 3. joints ----
 const v = new THREE.Vector3();
-function skinned(g) {
+function skinned(g) { return skinnedOf(st.mesh, g); }
+function skinnedOf(mesh, g = mesh.geometry) {
   rig.g.updateMatrixWorld(true);
   st.skel.update();
   const p = g.attributes.position, out = new Float32Array(p.count * 3);
   const inv = new THREE.Matrix4().copy(rig.g.matrixWorld).invert();
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i);
-    st.mesh.boneTransform(i, v);
+    mesh.boneTransform(i, v);
     v.applyMatrix4(inv);
     out.set([v.x, v.y, v.z], i * 3);
   }
@@ -155,6 +158,36 @@ rig.g.traverse((o) => {
   for (const mt of [].concat(o.material)) if (mt.skinning !== true) fail(`${o.name || "a skinned mesh"}: material without skinning: true, the game would draw it rigid`);
 });
 
+// ---- 5. clothes ----
+const tops = opts("topType"), bots = opts("botType"), shoes = opts("shoeType");
+function opts(key) { const line = panel.split("\n").find((l) => l.includes(`(look.${key} ||`)); return line ? [...line.matchAll(/\["([a-z]+)", "/g)].map((x) => x[1]) : []; }
+if (tops.join() !== BB.BASE_TOPS.join() || bots.join() !== BB.BASE_BOTTOMS.join() || shoes.join() !== BB.BASE_SHOES.join())
+  fail(`the panel's clothes (${tops} / ${bots} / ${shoes}) don't match the base bodies' (${BB.BASE_TOPS} / ${BB.BASE_BOTTOMS} / ${BB.BASE_SHOES})`);
+let outfits = 0;
+for (const id of ids) for (const topType of tops) for (const botType of bots) for (const shoeType of shoes) {
+  if (id !== "m_skinny" && id !== "f_fatmus" && (botType !== "pants" || shoeType !== "sneakers")) continue;   // every top on every build; every combo on two
+  P.applyLook(rig, { ...look, gender: id[0], build: id.slice(2), topType, botType, shoeType });
+  outfits++;
+  const C = st.cloth, worn = [C.top, C.jacket, C.bot, C.shoe].filter((c) => c.mesh.visible);
+  if (worn.length !== (topType === "jacket" ? 4 : 3)) { fail(`${id} ${topType}/${botType}/${shoeType}: ${worn.length} garments show`); continue; }
+  const bodyTris = st.mesh.geometry.index.count / 3;
+  if (bodyTris > tris * 0.8) fail(`${id} ${topType}/${botType}: the body under the clothes isn't hidden (${bodyTris} of ${tris} triangles drawn)`);
+  for (const c of worn) {
+    const g = c.mesh.geometry, p = g.attributes.position.array;
+    if (!g.index || g.index.count < 300) { fail(`${id} ${c.name} is nearly empty`); continue; }
+    if (p.some((v) => !Number.isFinite(v))) fail(`${id} ${c.name} has a position that isn't a number`);
+  }
+  // a gun, a seat, a punch: the clothes stay in one piece like the body
+  if (botType === "pants" && shoeType === "sneakers") for (const pn of ["gun", "seated", "punch"]) {
+    parts.forEach((o, i) => o.rotation.copy(keep[i])); POSES[pn]();
+    for (const c of worn) {
+      const g = c.mesh.geometry, b = skinnedOf(c.mesh), s = stretch(g.attributes.position.array, b, g.index.array);
+      if (s.worst > 2.6 || s.tiny) fail(`${id} ${pn}: the ${c.name} tears (worst edge x${s.worst.toFixed(2)}, ${s.tiny} collapsed)`);
+    }
+    parts.forEach((o, i) => o.rotation.copy(keep[i]));
+  }
+}
+
 // ---- 4. hair ----
 for (const [style, e] of Object.entries(H.styles)) {
   if (style !== "bald" && !e.t) fail(`hair style ${style} is empty`);
@@ -182,5 +215,5 @@ if (Object.values(rig.mats).some((x) => !x.visible)) fail("BASE off, but the old
 if (st.mesh.visible || st.hair.visible) fail("BASE off, but the base body still shows");
 if (Math.abs(rig.armR.position.x - armX0) > 1e-6) fail(`BASE off, but the shoulders stay at ${rig.armR.position.x.toFixed(3)} (were ${armX0.toFixed(3)})`);
 
-console.log(bad ? `check:basebody FAILED (${bad})` : `check:basebody ok: 8 bodies x ${Object.keys(POSES).length} poses, ${tris} triangles, ${Object.keys(H.styles).length} hair styles`);
+console.log(bad ? `check:basebody FAILED (${bad})` : `check:basebody ok: 8 bodies x ${Object.keys(POSES).length} poses, ${tris} triangles, ${outfits} outfits, ${Object.keys(H.styles).length} hair styles`);
 process.exit(bad ? 1 : 0);

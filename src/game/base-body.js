@@ -77,6 +77,19 @@ function decode(M, data, HM, hdata) {
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.35);
     geos[id] = g;
   });
+  // clothes: each garment is a set of the body's triangles pushed out along the normal (thickness per vertex)
+  const gbits = new Uint32Array(buf, M.offsets.garment, M.nTri);
+  const garments = {};
+  (M.garments || []).forEach((name, gi) => {
+    if (name === "sole") return;
+    const th = new Uint8Array(buf, M.offsets["th_" + name], nh), t = new Float32Array(n);
+    for (let i = 0; i < n; i++) t[i] = th[i < nh ? i : i - ns] * M.thQ;
+    garments[name] = { bit: 1 << gi, t };
+  });
+  const soleBit = 1 << (M.garments || []).indexOf("sole");
+  // per full triangle (half, then mirrored) the garment bits
+  const fullBits = new Uint32Array(M.nTri * 2);
+  fullBits.set(gbits); fullBits.set(gbits, M.nTri);
   // hair: rigid on the head, positions relative to its pivot
   const hbuf = bytes(hdata), hair = {};
   for (const [st, e] of Object.entries(HM.styles)) {
@@ -97,7 +110,102 @@ function decode(M, data, HM, hdata) {
     g.computeBoundingSphere();
     hair[st] = g;
   }
-  return { M, geos, hair, eyeGeo: new THREE.SphereGeometry(1, 12, 8) };
+  return { M, geos, hair, eyeGeo: new THREE.SphereGeometry(1, 12, 8), index, groups, fullBits, garments, soleBit, n, cloth: {}, bodyIdx: {}, skinIndex, skinWeight };
+}
+
+// ---------------------------------------------------------------- clothes
+// A garment's triangles (from the body's index), the rim where it ends (a band from the cloth back to the skin, or a
+// standing collar at the neck), and its skin weights; positions per build: the body's, pushed out along its normals.
+const COLLARS = new Set(["polo", "shirt", "jacket"]);
+function garmentMesh(name) {
+  const C = models.cloth;
+  if (C[name]) return C[name];
+  const { index, fullBits, garments, soleBit, n, skinIndex, skinWeight, geos } = models;
+  const G = garments[name], tris = [], sole = [];
+  for (let t = 0; t < fullBits.length; t++) if (fullBits[t] & G.bit) (fullBits[t] & soleBit ? sole : tris).push(t);
+  const all = tris.concat(sole);
+  // boundary edges: used by one triangle of the garment
+  const cnt = new Map(), key = (a, b) => (a < b ? a * 1e6 + b : b * 1e6 + a);
+  for (const t of all) for (let e = 0; e < 3; e++) { const k = key(index[t * 3 + e], index[t * 3 + (e + 1) % 3]); cnt.set(k, (cnt.get(k) || 0) + 1); }
+  const rim = [];   // [a, b] in winding order
+  for (const t of all) for (let e = 0; e < 3; e++) { const a = index[t * 3 + e], b = index[t * 3 + (e + 1) % 3]; if (cnt.get(key(a, b)) === 1) rim.push([a, b]); }
+  const rest = geos.m_skinny.attributes.position.array;
+  const extra = new Map(), src = [], kind = [];   // rim vertex -> its body vertex and kind (0 skin band, 1 collar)
+  const rimV = (v, k) => { const kk = v * 2 + k; if (!extra.has(kk)) { extra.set(kk, n + src.length); src.push(v); kind.push(k); } return extra.get(kk); };
+  const idx = [];
+  for (const t of tris) idx.push(index[t * 3], index[t * 3 + 1], index[t * 3 + 2]);
+  const nMain = idx.length;
+  for (const t of sole) idx.push(index[t * 3], index[t * 3 + 1], index[t * 3 + 2]);
+  const nSole = idx.length - nMain;
+  for (const [a, b] of rim) {
+    const neck = COLLARS.has(name) && rest[a * 3 + 1] > 1.44 && rest[b * 3 + 1] > 1.44 && Math.abs(rest[a * 3]) < 0.15;
+    const k = neck ? 1 : 0, a2 = rimV(a, k), b2 = rimV(b, k);
+    idx.push(b, a, a2, b, a2, b2);
+  }
+  const N = n + src.length;
+  const si = new Uint16Array(N * 4), sw = new Float32Array(N * 4);
+  si.set(skinIndex.subarray(0, n * 4)); sw.set(skinWeight.subarray(0, n * 4));
+  src.forEach((v, i) => { si.set(skinIndex.subarray(v * 4, v * 4 + 4), (n + i) * 4); sw.set(skinWeight.subarray(v * 4, v * 4 + 4), (n + i) * 4); });
+  const g = {
+    idx: new THREE.BufferAttribute(N > 65535 ? new Uint32Array(idx) : new Uint16Array(idx), 1),
+    si: new THREE.Uint16BufferAttribute(si, 4), sw: new THREE.BufferAttribute(sw, 4),
+    src, kind, N, nMain, nSole, t: G.t, byBuild: {},
+  };
+  return (C[name] = g);
+}
+function garmentGeo(name, id) {
+  const g = garmentMesh(name);
+  if (g.byBuild[id]) return g.byBuild[id];
+  const body = models.geos[id], P = body.attributes.position.array, Nn = body.attributes.normal.array, n = models.n, t = g.t;
+  const pos = new Float32Array(g.N * 3);
+  for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) pos[i * 3 + c] = P[i * 3 + c] + Nn[i * 3 + c] * t[i];
+  g.src.forEach((v, i) => {
+    const o = (n + i) * 3, up = g.kind[i] ? 0.024 : 0, out = g.kind[i] ? t[v] + 0.007 : 0.0008;
+    for (let c = 0; c < 3; c++) pos[o + c] = P[v * 3 + c] + Nn[v * 3 + c] * out + (c === 1 ? up : 0);
+  });
+  const geo = new THREE.BufferGeometry();
+  geo.setIndex(g.idx);
+  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute("skinIndex", g.si); geo.setAttribute("skinWeight", g.sw);
+  geo.addGroup(0, g.nMain, 0); geo.addGroup(g.nMain, g.nSole, 1); geo.addGroup(g.nMain + g.nSole, g.idx.count - g.nMain - g.nSole, 0);
+  geo.computeVertexNormals();
+  geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.35);
+  return (g.byBuild[id] = geo);
+}
+// the body's triangles that no worn garment covers (cached per outfit), in the body's own groups
+function bodyIndex(worn) {
+  const key = worn.join("|");
+  if (models.bodyIdx[key]) return models.bodyIdx[key];
+  const { index, groups, fullBits, garments } = models;
+  let mask = 0;
+  for (const w of worn) mask |= garments[w].bit;
+  const out = [], gr = [];
+  for (const [s, c, m] of groups) {
+    const start = out.length;
+    for (let i = s; i < s + c; i += 3) if (!(fullBits[i / 3] & mask)) out.push(index[i], index[i + 1], index[i + 2]);
+    gr.push([start, out.length - start, m]);
+  }
+  return (models.bodyIdx[key] = { idx: new THREE.BufferAttribute(new Uint32Array(out), 1), groups: gr });
+}
+// the body for this build and outfit: the build's vertices, the outfit's triangles (shared by everyone wearing it)
+function bodyGeo(id, worn) {
+  const key = id + "|" + worn.join("|"), C = models.bodyGeos || (models.bodyGeos = {});
+  if (C[key]) return C[key];
+  const src = models.geos[id], B = bodyIndex(worn), g = new THREE.BufferGeometry();
+  for (const k of Object.keys(src.attributes)) g.setAttribute(k, src.attributes[k]);
+  g.setIndex(B.idx);
+  for (const [s0, c, m] of B.groups) g.addGroup(s0, c, m);
+  g.boundingSphere = src.boundingSphere;
+  return (C[key] = g);
+}
+export const BASE_TOPS = ["tee", "polo", "shirt", "long", "tank", "hoodie", "jacket"];
+export const BASE_BOTTOMS = ["pants", "joggers", "shorts"];
+export const BASE_SHOES = ["sneakers", "boots"];
+function outfit(L) {
+  const top = BASE_TOPS.includes(L.topType) ? L.topType : "tee";
+  const bot = BASE_BOTTOMS.includes(L.botType) ? L.botType : "pants";
+  const shoe = BASE_SHOES.includes(L.shoeType) ? L.shoeType : "sneakers";
+  return top === "jacket" ? { top: "tee", jacket: "jacket", bot, shoe } : { top, jacket: null, bot, shoe };
 }
 
 // ---------------------------------------------------------------- per rig
@@ -163,6 +271,17 @@ function build(rig) {
   mesh.name = "base-body"; mesh.castShadow = true; mesh.userData.baseBody = true;
   mesh.bind(skel, new THREE.Matrix4());
   rig.g.add(mesh);
+  // clothes: top, jacket, bottoms, shoes (sole is the shoes' second material); each on the body's skeleton
+  const cm = (r) => new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: r, side: THREE.DoubleSide, skinning: true });
+  const cloth = {};
+  for (const [slot, r] of [["top", 0.85], ["jacket", 0.7], ["bot", 0.9], ["shoe", 0.6]]) {
+    const mats = [cm(r), cm(0.8)];
+    const m = new THREE.SkinnedMesh(new THREE.BufferGeometry(), mats);
+    m.name = "base-" + slot; m.castShadow = true; m.visible = false;
+    m.bind(skel, new THREE.Matrix4());
+    rig.g.add(m);
+    cloth[slot] = { mesh: m, mats, name: null };
+  }
   const hairMat = new THREE.MeshStandardMaterial({ color: 0x20242c, roughness: 0.55, vertexColors: true });
   const hair = new THREE.Mesh(models.hair.short || new THREE.BufferGeometry(), hairMat);
   hair.castShadow = true; hair.name = "base-hair";
@@ -175,7 +294,7 @@ function build(rig) {
     rig.headG.add(e);
     return e;
   });
-  return { mesh, skel, B, mats, hair, hairMat, eyes, eyeMat, id: null, grip: { R: -1, L: -1 } };
+  return { mesh, skel, B, mats, hair, hairMat, eyes, eyeMat, cloth, id: null, worn: null, grip: { R: -1, L: -1 } };
 }
 
 // fingers close round a grip when the arm is raised forward (a gun, a steering wheel), relaxed otherwise;
@@ -200,7 +319,8 @@ function refresh(rig) {
   for (const m of Object.values(rig.mats)) m.visible = !on;
   if (rig.label) rig.label.visible = !on;
   if (!on) { if (rig.base) {
-    if (rig._armX0 != null) { rig.armL.position.x = -rig._armX0; rig.armR.position.x = rig._armX0; } rig.base.mesh.visible = rig.base.hair.visible = false; for (const e of rig.base.eyes) e.visible = false; }
+    if (rig._armX0 != null) { rig.armL.position.x = -rig._armX0; rig.armR.position.x = rig._armX0; } rig.base.mesh.visible = rig.base.hair.visible = false; for (const e of rig.base.eyes) e.visible = false;
+    for (const c of Object.values(rig.base.cloth)) c.mesh.visible = false; }
     return; }
   if (!rig.base) rig.base = build(rig);
   const st = rig.base, M = models.M;
@@ -223,6 +343,24 @@ function refresh(rig) {
   }
   // the shoulders sit where this build's mesh has them (gun-hold.js reads the arms' x live)
   rig.armL.position.x = -M.armX[id]; rig.armR.position.x = M.armX[id];
+  // the outfit: the garments' meshes for this build, and the body without the triangles they cover
+  const O = outfit(L), wornKey = id + "|" + O.top + "|" + O.jacket + "|" + O.bot + "|" + O.shoe;
+  if (st.worn !== wornKey) {
+    st.worn = wornKey;
+    const worn = [O.top, O.jacket, O.bot, O.shoe].filter(Boolean);
+    st.mesh.geometry = bodyGeo(id, worn);
+    for (const [slot, name] of [["top", O.top], ["jacket", O.jacket], ["bot", O.bot], ["shoe", O.shoe]]) {
+      const c = st.cloth[slot];
+      c.name = name; c.mesh.visible = !!name;
+      if (name) c.mesh.geometry = garmentGeo(name, id);
+    }
+  }
+  for (const c of Object.values(st.cloth)) c.mesh.visible = !!c.name;
+  st.cloth.top.mats[0].color.setHex(L.top ?? 0x002a5c);
+  st.cloth.jacket.mats[0].color.setHex(L.jacket ?? 0x1d1d22);
+  st.cloth.bot.mats[0].color.setHex(L.bot ?? 0x2b3a55);
+  st.cloth.shoe.mats[0].color.setHex(L.shoe ?? 0xe8e8ea);
+  st.cloth.shoe.mats[1].color.setHex(O.shoe === "boots" ? 0x2a2420 : 0xf4f4f2);
   st.mesh.visible = true; for (const e of st.eyes) e.visible = true;
   st.mats[0].color.setHex(L.skin ?? 0xd9a878);
   st.mats[1].color.setHex(L.bot ?? 0x1d2130);

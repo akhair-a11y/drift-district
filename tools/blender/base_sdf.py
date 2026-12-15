@@ -26,7 +26,7 @@ BUILDS = {"skinny": (0.0, 0.0), "fat": (1.0, 0.0), "muscular": (0.0, 1.0), "fatm
 
 def arm_x(f, fat, mus):
     """the shoulder joint's distance from the middle: wide enough that a hanging arm clears the torso and hips"""
-    return (0.23 - 0.024 * f) + 0.047 * fat + 0.042 * mus + 0.005 * fat * mus
+    return (0.23 - 0.024 * f) + 0.047 * fat + 0.042 * mus + 0.005 * fat * mus + 0.024 * f * fat * (1 - mus)   # her wide hips
 
 # ---------------------------------------------------------------- primitives (P: (..., 3) array)
 def _len(v): return np.sqrt(np.sum(v * v, -1))

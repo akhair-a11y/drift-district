@@ -26,7 +26,8 @@ OUT = os.path.join(ROOT, "src/game/models/base-bodies.js")
 TMP = "/tmp/base-bodies"
 os.makedirs(TMP, exist_ok=True)
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-TARGET_TRIS = int(os.environ.get("BASE_TRIS", "6500"))      # the +x half
+TARGET_TRIS = int(os.environ.get("BASE_TRIS", "6000"))     # per half (the clothes lines add about 1500 more)
+CUT_SNAP = float(os.environ.get("BASE_SNAP", "0.006"))   # a vertex this close to a clothing line joins it (no slivers)
 HAND_TRIS = 1400                                               # of those, one hand
 
 BUILD_LIST = [(g, b) for g in ("m", "f") for b in ("skinny", "fat", "muscular", "fatmus")]
@@ -210,10 +211,16 @@ def morph(V0, F, lab, target, steps=8):
     L = np.array(LABELS)[lab]
     armv = np.isin(L, ("armR", "armL", "handR", "handL")); handv = np.isin(L, ("handR", "handL"))
     sx = np.sign(V0[:, 0])
+    # how much of the shoulder's sideways move each vertex takes: all of it down the arm, and over the shoulder cap a
+    # ramp across from the neck to the arm, so the core and the arm don't fold into each other at the seam
+    sm = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
+    ax0 = S.arm_x(*MID); ax_, y_ = np.abs(V0[:, 0]), V0[:, 1]
+    wy = sm(1.26, 1.38, y_)
+    wsh = (1 - wy) * armv + wy * sm(ax0 - 0.13, ax0 - 0.02, ax_) * ((armv) | (y_ > 1.26))
     def guide(p):
         G = np.zeros_like(V0)
         dax = S.arm_x(*p) - S.arm_x(*MID)
-        G[armv, 0] = sx[armv] * dax
+        G[:, 0] = sx * dax * wsh
         W0 = np.array(S.hand_joints(*MID)["W"]); sc0 = 1 - 0.08 * MID[0]; sc = 1 - 0.08 * p[0]
         Q = V0[handv] * np.array([1.0, 1.0, 1.0]); Q[:, 0] = np.abs(Q[:, 0])
         G[handv] += (Q - W0) * (sc / sc0 - 1) * np.stack([sx[handv], np.ones(handv.sum()), np.ones(handv.sum())], 1)
@@ -358,12 +365,18 @@ def cut_underwear(Vh, Fh):
             ((0.02, 0.80, 0), tuple(nb), lambda p: p[0] < 0.21 and p[1] > 0.74 and p[1] < 1.0),          # leg openings
             ((0, 1.205, 0), (0, 1, 0), lambda p: p[0] < 0.19 and p[1] > 1.1 and p[1] < 1.3),             # her band top
             ((0, 1.345, 0), (0, 1, 0), lambda p: p[0] < 0.17 and p[1] > 1.25 and p[1] < 1.42)]
+    cuts += [c for i, c in enumerate(garment_cuts()) if str(i) not in os.environ.get('BASE_SKIP', '').split(',')]
     for co, no, pred in cuts:
         geom = region(pred)
         if not geom: continue
         edges = list({e for fc in geom for e in fc.edges}); verts = list({v for fc in geom for v in fc.verts})
         cog = g2b(np.array([co]))[0]; nob = g2b(np.array([no]))[0]
-        bmesh.ops.bisect_plane(bm, geom=verts + edges + geom, dist=1e-6, plane_co=tuple(cog), plane_no=tuple(nob))
+        bmesh.ops.bisect_plane(bm, geom=verts + edges + geom, dist=CUT_SNAP, plane_co=tuple(cog), plane_no=tuple(nob))
+        nn = nob / np.linalg.norm(nob)                                  # the vertices it took as on the line go onto it
+        for v in verts:
+            if not v.is_valid: continue
+            d = float(np.dot(np.array(v.co) - cog, nn))
+            if abs(d) < CUT_SNAP and v.co.x > 1e-5: v.co -= __import__("mathutils").Vector(tuple(d * nn))
     bmesh.ops.triangulate(bm, faces=bm.faces[:])
     bm.to_mesh(ob.data); bm.free()
     V, F = read_object(ob)
@@ -379,6 +392,83 @@ def underwear_faces(V, F, lab):
     brief = body & (y < 0.985) & (y > 0.80 + 0.55 * np.maximum(0, x - 0.02))
     top = np.all(L == "core", 1) & (y > 1.205) & (y < 1.345)
     return brief, top
+
+# ---------------------------------------------------------------- 4b. clothes (R6 part 2)
+# Every garment is a set of the body's own triangles, pushed out along the normal by a thickness per vertex, so
+# it fits all 8 bodies and bends with the same skin weights. Its lines are cut into the mesh like the underwear's.
+NECK_N = np.array((0, 1.0, 0.25)) / np.linalg.norm((0, 1.0, 0.25)); NECK_P = np.array((0, 1.50, 0.06))        # crew
+COLL_N = np.array((0, 1.0, 0.2)) / np.linalg.norm((0, 1.0, 0.2)); COLL_P = np.array((0, 1.515, 0.06))          # collars
+SCOOP_N = np.array((0, 1.0, 0.6)) / np.linalg.norm((0, 1.0, 0.6)); SCOOP_P = np.array((0, 1.45, 0.07))         # tank
+Y_TEE_SLEEVE, Y_LONG_SLEEVE, Y_HEM, Y_WAIST = 1.29, 1.005, 0.93, 0.985
+Y_SHORTS, Y_HEM_LEG, Y_BOOT, Y_SOLE = 0.56, 0.115, 0.21, 0.025
+GARMENTS = ["tee", "polo", "shirt", "long", "tank", "hoodie", "jacket", "pants", "joggers", "shorts", "sneakers",
+            "boots", "sole"]
+
+def strap_x():
+    return S.arm_x(*MID) - 0.075
+
+def garment_cuts():
+    ax = S.arm_x(*MID)
+    arm = lambda p: p[0] > ax - 0.09 and p[1] < 1.4
+    leg = lambda lo, hi: (lambda p: p[1] > lo and p[1] < hi and p[0] > 0.02)
+    return [
+        (tuple(NECK_P), tuple(NECK_N), lambda p: p[0] < 0.14 and 1.42 < p[1] < 1.6),
+        (tuple(COLL_P), tuple(COLL_N), lambda p: p[0] < 0.14 and 1.43 < p[1] < 1.6),
+        (tuple(SCOOP_P), tuple(SCOOP_N), lambda p: p[0] < 0.12 and 1.36 < p[1] < 1.56 and p[2] > -0.02),
+        ((0, Y_TEE_SLEEVE, 0), (0, 1, 0), lambda p: arm(p) and 1.2 < p[1] < 1.36),
+        ((0, Y_LONG_SLEEVE, 0), (0, 1, 0), lambda p: arm(p) and 0.95 < p[1] < 1.06),
+        ((0, Y_HEM, 0), (0, 1, 0), lambda p: p[0] < ax - 0.07 and 0.88 < p[1] < 0.97),
+        ((strap_x(), 0, 0), (1, 0, 0), lambda p: 1.3 < p[1] < 1.56 and p[0] < ax - 0.03 and p[0] > ax - 0.13),
+        ((0.05, 0, 0), (1, 0, 0), lambda p: p[2] > 0.02 and 0.925 < p[1] < 1.56 and p[0] < 0.1),
+        ((0, Y_SHORTS, 0), (0, 1, 0), leg(0.5, 0.62)),
+        ((0, Y_HEM_LEG, 0), (0, 1, 0), leg(0.07, 0.16)),
+        ((0, Y_BOOT, 0), (0, 1, 0), leg(0.16, 0.26)),
+        ((0, Y_SOLE, 0), (0, 1, 0), leg(-0.01, 0.06)),
+    ]
+
+def garment_faces(V, F, lab):
+    """per triangle, a bit for each garment that covers it"""
+    c = V[F].mean(1)
+    L = np.array(LABELS)[labels_of(c, MID)]
+    x, y, z = np.abs(c[:, 0]), c[:, 1], c[:, 2]
+    ax = S.arm_x(*MID)
+    core = L == "core"; arm = (L == "armR") | (L == "armL"); leg = (L == "legR") | (L == "legL")
+    below = lambda P, N: ((c - P) @ N) < 0
+    crew = core & below(NECK_P, NECK_N); coll = core & below(COLL_P, COLL_N)
+    def top(neck, sleeve_y, hem=Y_HEM):
+        return (neck & (y > hem)) | (arm & (y > sleeve_y))
+    g = {}
+    g["tee"] = top(crew, Y_TEE_SLEEVE)
+    g["polo"] = top(coll, Y_TEE_SLEEVE)
+    g["shirt"] = top(coll, Y_TEE_SLEEVE)
+    g["long"] = top(crew, Y_LONG_SLEEVE)
+    g["tank"] = core & below(SCOOP_P, SCOOP_N) & (y > Y_HEM) & ~((x > strap_x()) & (y > 1.3))
+    g["hoodie"] = top(crew, Y_LONG_SLEEVE)
+    g["jacket"] = top(coll, Y_LONG_SLEEVE) & ~((x < 0.05) & (z > 0.02) & core)
+    pants = core & (y < Y_WAIST) | leg & (y > Y_HEM_LEG)
+    g["pants"] = pants; g["joggers"] = pants
+    g["shorts"] = core & (y < Y_WAIST) | leg & (y > Y_SHORTS)
+    g["sneakers"] = leg & (y < Y_HEM_LEG)
+    g["boots"] = leg & (y < Y_BOOT)
+    g["sole"] = leg & (y < Y_SOLE)
+    bits = np.zeros(len(F), np.uint32)
+    for i, k in enumerate(GARMENTS): bits |= g[k].astype(np.uint32) << i
+    return bits
+
+def garment_thickness(V, lab):
+    """thickness (m) of each garment at each vertex of the mid body"""
+    x, y, z = np.abs(V[:, 0]), V[:, 1], V[:, 2]
+    hem = sstep(1.0, Y_HEM, y)                      # tops hang a little loose at the hem
+    toe = sstep(0.0, 0.07, z) * sstep(0.12, 0.05, y)
+    t = {
+        "tee": 0.0055 + 0.0035 * hem, "polo": 0.006 + 0.0035 * hem, "shirt": 0.0065 + 0.004 * hem,
+        "long": 0.0055 + 0.0035 * hem, "tank": 0.0045 + 0.003 * hem, "hoodie": 0.012 + 0.004 * hem,
+        "jacket": 0.017 + 0.004 * hem,
+        "pants": 0.0058 + 0.0025 * sstep(0.5, 0.2, y), "joggers": 0.009 + 0.003 * sstep(0.5, 0.25, y),
+        "shorts": 0.007 + 0.008 * sstep(0.7, Y_SHORTS, y),
+        "sneakers": 0.010 + 0.012 * toe, "boots": 0.011 + 0.01 * toe, "sole": 0.0,
+    }
+    return {k: np.clip(v * np.ones(len(V)), 0, 0.0255) for k, v in t.items()}
 
 # ---------------------------------------------------------------- 5. ambient occlusion (cheap, on the mid body)
 def ambient(V, Nn, lab, p):
@@ -415,14 +505,17 @@ def main():
     half_tris = F[: len(F) // 2]
     brief, top = underwear_faces(V0, half_tris, lab)
     idx, wb = weights(V0[:nh], lab[:nh], nc, half_tris)
+    gbits = garment_faces(V0, half_tris, lab)
+    gth = garment_thickness(V0[:nh], lab[:nh])
+    log("garments", " ".join("%s:%d" % (k, int(((gbits >> i) & 1).sum())) for i, k in enumerate(GARMENTS)))
     Nn = normals_of(V0, F)
     ao = ambient(V0[:nh], Nn[:nh], lab[:nh], MID)
     np.savez(os.path.join(TMP, "out.npz"), poses=np.array(poses), F=F, nc=nc, ns=ns, lab=lab, idx=idx, wb=wb, ao=ao,
-             brief=brief, top=top)
-    write_js(poses, half_tris, nc, ns, idx, wb, ao, brief, top)
+             brief=brief, top=top, V0=V0)
+    write_js(poses, half_tris, nc, ns, idx, wb, ao, brief, top, gbits, gth)
     if "preview" in ARGS: preview(poses, F, brief, top, nh)
 
-def write_js(poses, T, nc, ns, idx, wb, ao, brief, top):
+def write_js(poses, T, nc, ns, idx, wb, ao, brief, top, gbits, gth):
     nh = nc + ns
     Qs = 1 / 16000.0
     # triangles: skin first, then briefs, then the band top (his band top faces are skin)
@@ -441,13 +534,16 @@ def write_js(poses, T, nc, ns, idx, wb, ao, brief, top):
         put("pos%d" % i, np.round(Vb[:nh] / Qs).astype("<i2"))
     put("tri", T.astype("<u2"))
     put("bone", idx); put("weight", wb); put("ao", np.round(ao * 255).astype(np.uint8))
+    put("garment", gbits[order].astype("<u4"))
+    for k in GARMENTS:
+        if k != "sole": put("th_" + k, np.round(gth[k] * 10000).astype(np.uint8))
     data = base64.b64encode(b"".join(chunks)).decode()
     f, fat, mus = MID
     meta = {
         "q": Qs, "nCenter": int(nc), "nSide": int(ns), "nTri": int(len(T)), "skin": nSkin, "brief": nBrief, "top": nTop,
         "builds": [g + "_" + b for g, b in BUILD_LIST], "offsets": offs, "bones": BONES, "mirrorBone": MIRROR_BONE,
         "armX": {g + "_" + b: round(S.arm_x(*params(g, b)), 4) for g, b in BUILD_LIST},
-        "handScale": {"m": 1.0, "f": 0.92},
+        "handScale": {"m": 1.0, "f": 0.92}, "garments": GARMENTS, "thQ": 1e-4,
         "eyes": {"x": 0.034, "y": 1.676, "z": round(float(eye_z()), 4)},
     }
     with open(OUT, "w") as fh:
@@ -497,4 +593,4 @@ def preview(poses, F, brief, top, nh):
     # wireframe-ish check of topology: one body close up
     shoot("closeup", (-2.625 + 0.6, -1.6, 1.5), (-2.625, 0, 1.3), 800, 800, 0.9)
 
-main()
+if __name__ == "__main__": main()
