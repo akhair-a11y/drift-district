@@ -68,7 +68,7 @@ export function init() {
       case "KeyD": case "ArrowRight": keys.r = true; break;
       case "Space": keys.hb = true; break;
       // on foot: C crouches, SHIFT + C lies prone (again: stand up); in a vehicle: hold to look behind
-      case "KeyC": if (session.mode === "foot") { if (!e.repeat) toggleStance(keys.nitro); } else set_lookBack(true); break;
+      case "KeyC": keys.dive = true; if (session.mode === "foot") { if (!e.repeat && !player.swim) toggleStance(keys.nitro); } else set_lookBack(true); break;   // (stage 28: in the water C dives, swim.js)
       case "KeyV":
         if (!e.repeat) {
           set_camDist((camDist + 1) % 4);
@@ -134,7 +134,7 @@ export function init() {
     if (freeCam.on) freeCam.keys[e.code] = false;
     arenaKeyUp(e.code);   // let go of block in the ring
     switch (e.code) {
-      case "KeyC": set_lookBack(false); break;
+      case "KeyC": keys.dive = false; set_lookBack(false); break;
       case "KeyF": eRelease(); break;
       case "KeyW": case "ArrowUp": keys.f = false; break;
       case "KeyS": case "ArrowDown": keys.b = false; break;

@@ -42,6 +42,7 @@ import { groundTilt, heliRest } from "./ground-tilt.js";
 import { groundHeightAt, landHeightAt } from "./02-city-build.js";
 import { poseStance } from "./stance.js";
 import { poseAxe } from "./axe.js";
+import { poseSwimRemote } from "./swim.js";
 const _pPos = new THREE.Vector3();
 const _dsL = new THREE.Vector3(), _dsW = new THREE.Vector3(), _rsL = new THREE.Vector3();
 // the gun in a friend's hand follows what they hold
@@ -655,6 +656,7 @@ export function posePeer(p, s, dt, age) {
   // stage 14.5: a friend climbing (their position comes over the network; the body replays the climb locally)
   if (s.cl && !s.tl && !s.tb) poseClimbPeer(p, r, s.cl, dt, age || 0); else p.climb = null;
   posePeerNades(p, r, s, dt);   // R20: their tactical belt, and their arms taking, arming and throwing a grenade (grenades.js)
+  if (!s.tl && !s.tb && !s.cl) poseSwimRemote(p, r, dt, s.sp);   // stage 28: a friend in deep water swims (swim.js)
 }
 
 export function init() {

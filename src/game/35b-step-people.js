@@ -37,6 +37,7 @@ import { moveYaw } from "./move-yaw.js";
 import { dropPrompt, pickingUp } from "./weapon-drop.js";
 import { batArms } from "./bat-hold.js";
 import { swapping } from "./holsters.js";
+import { poseSwim, swimStep } from "./swim.js";
 import { airHop, aimYaw, canopyTurn, carry, clampArc, handling, isOneHanded, skyGun } from "./handed.js";
 import { poseAxe } from "./axe.js";
 
@@ -161,6 +162,8 @@ export function stepPeople(dt, now) {
     // scripted ring move (climbing through the ropes)
   } else if (session.mode === "foot" && riding) {
     updateRide(dt);
+  } else if (session.mode === "foot" && overlayT <= 0 && swimStep(dt)) {
+    // stage 28: in deep water you swim, dive and come up (swim.js)
   } else if (session.mode === "foot" && player.air && overlayT <= 0) {
     const vy0 = player.air.vy;
     // stage 14.5: a jump that meets a ledge within reach catches it and climbs on
@@ -376,6 +379,7 @@ export function stepPeople(dt, now) {
     if (ch === player && DB.on && ch.attached && !DB.bike) driverTwist(ch.rig, DB.yaw, DB.w);   // P4: the driver's shoulders turn a little
     if (ch === player) leanOut(ch.rig, DB.on ? DB.l : 0, DB.bike);   // P4: leaning out of the window (else: back in the seat)
     if (ch === player) blendPose(ch, dt);
+    if (ch === player && player.swim) poseSwim(ch, dt);   // stage 28: swimming or treading water (swim.js)
   }
   // a heavy landing: arms out for balance, chest over the knees, then back up (legs are kept planted by the gait fix)
   function landBrace(ch) {

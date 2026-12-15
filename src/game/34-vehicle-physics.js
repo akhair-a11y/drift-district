@@ -16,6 +16,7 @@ import { raceSkinTick } from "./26-race-core.js";
 import { raceBarrier, raceGround, raceLateral, raceLongitudinal, racePose } from "./29-race-physics.js";
 import { NEWMAP } from "./map-mode.js";
 import { coastPush } from "./world-edge.js";
+import { vehicleWater } from "./water.js";
 
 // state owned by this file
 export let fwd, right, tmpV, tmpV2, _cp, G, playerInp;
@@ -194,7 +195,7 @@ export function simVehicle(v, dt, inp) {
   const speed = Math.abs(vF);
   const hb = !!(inp && inp.hb);
   // a damaged engine loses power; a dead one gives none
-  const eff = v.wreck || v.health <= 0 ? 0 : v.health < 50 ? 0.45 + (0.55 * v.health) / 50 : 1;
+  const eff = v.wreck || v.health <= 0 || v.flooded ? 0 : v.health < 50 ? 0.45 + (0.55 * v.health) / 50 : 1;
 
   /* --- longitudinal forces (real-world ballpark: m/s²) --- */
   let aF = 0;
@@ -313,6 +314,7 @@ export function simVehicle(v, dt, inp) {
     }
   } else if (v.pos.y > gH + 0.15) v.airborne = true;
   v.lastGH = gH;
+  vehicleWater(v, dt);   // stage 28: deep water slows it, brakes a fall and floods the engine (water.js)
 
   /* --- boundary + colliders (circles along the body and at its corners: bodyCircles) --- */
   if (v.racing) raceBarrier(v);
@@ -466,8 +468,8 @@ export function edgeBarrier(v) {
   if (Math.abs(v.pos.x) > lx) v.vel.z *= edgeHit(v, "x", lx, was);
   if (Math.abs(v.pos.z) > lz) v.vel.x *= edgeHit(v, "z", lz, was);
 }
-// stage 27 new map: the edge is the coast (world-edge.js): the body stops at the water's edge, the speed into the
-// water bounces back weakly and the speed along the shore is trimmed once per hit, as at the old barrier
+// new map: the edge is the outer ocean boundary (world-edge.js; stage 27 had it at the coast): the body stops there, the
+// speed into it bounces back weakly and the speed along it is trimmed once per hit, as at the old barrier
 function coastBarrier(v) {
   const h = coastPush(v.pos.x, v.pos.z, Math.max(v.halfW, v.halfL) * 0.85);
   const was = v._edge > 0;

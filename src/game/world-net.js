@@ -4,7 +4,7 @@
 // (anticlockwise seen from above, so you keep right) with every road meeting it at its own junction on the ring.
 // Footpaths and the promenade are not in the network (people walk them; cars don't drive them).
 import { NET, addEdge, addNode, bulbPts } from "./road-net.js";
-import { layoutWorld } from "./world-layout.js";
+import { channelAt, layoutWorld } from "./world-layout.js";
 import { HILLS, clearHills, setOutside } from "./terrain.js";
 
 export let WORLD = null;   // the whole layout (ground, sites, lots, trees ...) for the builders
@@ -95,11 +95,14 @@ function buildWorldGround() {
       if (bk && (bk[k] || (k > 0 && bk[k - 1]))) continue;
       const P = e.pts[k], s = [P[0], P[1], e.ys ? e.ys[k] : 0, half, k > 0 ? e.pts[k - 1] : null, k > 0 ? e.ys[k - 1] : 0];
       // its box, grown by its reach: a ground point outside it gets no pull from this sample (skipped, same result)
-      const Q = k > 0 ? e.pts[k - 1] : P, reach = half + BLEND;
+      // a raised approach to a bridge gets a wider, gentler embankment (a steep side would throw a car that hits it)
+      const yTop = Math.max(s[2], s[5]), bl = bk ? Math.min(26, BLEND + 4 * Math.max(0, yTop - 0.5)) : BLEND;
+      const Q = k > 0 ? e.pts[k - 1] : P, reach = half + bl;
       s.push(Math.min(P[0], Q[0]) - reach, Math.max(P[0], Q[0]) + reach, Math.min(P[1], Q[1]) - reach, Math.max(P[1], Q[1]) + reach);
       s.push(bk ? (k + 1 < bk.length && bk[k + 1] ? 1 : 0) | (k > 1 && bk[k - 2] ? 2 : 0) : 0);   // 1: P abuts a span, 2: prev does
-      const i = Math.floor(P[0] / GB) + 2048, j = Math.floor(P[1] / GB) + 2048;
-      let b = bins.get(key(i, j)); if (!b) bins.set(key(i, j), (b = [])); b.push(s);
+      s.push(bl);
+      const i = Math.floor(P[0] / GB) + 2048, j = Math.floor(P[1] / GB) + 2048, ex = Math.ceil((bl - BLEND) / GB);   // a wider one reaches more bins
+      for (let a = i - ex; a <= i + ex; a++) for (let c = j - ex; c <= j + ex; c++) { let b = bins.get(key(a, c)); if (!b) bins.set(key(a, c), (b = [])); b.push(s); }
     }
   }
   const T = { id: "world", x0, z0, x1: x0 + (nx - 1) * CELL, z1: z0 + (nz - 1) * CELL, nx, nz, g: new Float32Array(nx * nz), top: 0, world: true, road: new Uint8Array(nx * nz) };   // road: 1 where a road levels the ground (the drawn ground keeps those points exact)
@@ -143,12 +146,14 @@ function buildWorldGround() {
           const t = Math.max(0, Math.min(1, tr));
           d = Math.hypot(prev[0] + vx * t - x, prev[1] + vz * t - z); y = pyPrev + (py - pyPrev) * t;
         } else { d = Math.hypot(px - x, pz - z); y = py; }
-        const w = d <= half ? 1 : d >= half + BLEND ? 0 : 1 - sstep((d - half) / BLEND);
+        const bl = sm[11], w = d <= half ? 1 : d >= half + bl ? 0 : 1 - sstep((d - half) / bl);
         if (w > bw || (w === bw && d < bd)) { bw = w; bh = y; bd = d; }
       }
     }
     if (bw > 0) h += (bh - h) * bw;
     if (bw > 0.02) T.road[iz * nx + ix] = 1;
+    // stage 28: a channel keeps its full width and depth past a bridge's abutments (their levelling reaches 10 m out)
+    if (bw > 0) { const c = channelAt(x, z, WORLD.plan, 30); if (c && c.d < c.C.w / 2) h = Math.min(h, SEA - 0.1 - Math.min((c.C.w / 2 - c.d) * 0.6, c.C.depth - 0.1)); }
     T.g[iz * nx + ix] = Math.abs(h) < 0.005 ? 0 : h;
   }
   HILLS.push(T);

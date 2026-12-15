@@ -16,7 +16,8 @@ import * as THREE from "three";
 import { bootGame } from "./headless.mjs";
 
 const m = await bootGame();
-// the redeveloped map (stage 27): an island in the sea, so the edge is the coast: its own check below, then out
+// the redeveloped map (stage 27): an island in the sea; stage 28 opened its coast (you go on into the water), so its own
+// check below (the water itself: check:water), then out
 if ((await import("../src/game/map-mode.js")).NEWMAP) { await newMapEdge(m); }
 async function newMapEdge(m) {
   const V = m["04"], P = m["05"], S = m["35"], K = m["06"].keys;
@@ -33,13 +34,16 @@ async function newMapEdge(m) {
   // 1. the sea is drawn
   let sea = null; m["00"].scene.traverse((o) => { if (o.userData && o.userData.groundLayer === "sea") sea = o; });
   if (!sea) fail("no sea"); else ok("the sea is drawn round the island");
-  // 2. from every side, run and drive at the coast: you stop on the land (or at most 1.5 m into the shallows)
+  // 2. stage 28 opened the coast: from every side, run and drive at it and you go into the water (you swim; the car
+  //    floods and stops) instead of meeting a wall at the shore, and nobody gets past the outer ocean boundary (PLAY)
   const cx = (B.x0 + B.x1) / 2, cz = (B.z0 + B.z1) / 2;
-  let runs = 0, worst = -1e9;
+  const { PLAY } = await import("../src/game/01-city-layout.js");
+  const { waterAt } = await import("../src/game/water.js");
+  let runs = 0, wetRuns = 0;
   for (let k = 0; k < 16; k++) {
     const a = (k / 16) * Math.PI * 2, dx = Math.sin(a), dz = Math.cos(a);
     let r = 20; while (r < 900 && inLand(cx + dx * r, cz + dz * r)) r += 1;   // the coast along this ray
-    let s0 = null;
+    let s0 = 0;
     for (let back = 24; back < 140 && !s0; back += 4) {   // a clear 24 m run-up ending at the coast
       let okRun = true;
       for (let d = back; d >= 2 && okRun; d -= 2) { const x = cx + dx * (r - d), z = cz + dz * (r - d); okRun = inLand(x, z) && clear(x, z); }
@@ -48,58 +52,30 @@ async function newMapEdge(m) {
     if (!s0) continue;
     for (const mode of ["foot", "drive"]) {
       const x0 = cx + dx * (r - s0), z0 = cz + dz * (r - s0), y0 = landHeightAt(x0, z0, 50);
-      for (const q of ["f", "b", "l", "r", "hb", "nitro", "atk", "sprint"]) K[q] = false;
+      for (const q of ["f", "b", "l", "r", "hb", "nitro", "atk", "sprint", "dive"]) K[q] = false;
       const pl = P.player, car = V.ownCar;
-      if (mode === "foot") { P.session.mode = "foot"; pl.air = null; pl.down = 0; pl.tumble = null; pl.vel.set(0, 0, 0); pl.pos.set(x0, y0, z0); pl.heading = a; K.f = true; K.sprint = true; }
-      else { V.set_car(car); P.session.mode = "drive"; car.wreck = false; car.health = 100; car.airborne = false; car.vy = 0; car.pos.set(x0, y0, z0); car.lastGH = y0; car.heading = a; car.vel.set(dx * 30, 0, dz * 30); car.steer = 0; }
-      let out = -1e9;
-      for (let i = 0; i < 60 * 6; i++) {
-        if (mode === "drive" && i < 40) { car.vel.x = dx * 30; car.vel.z = dz * 30; car.heading = a; } else if (mode === "foot") pl.heading = a;
+      if (mode === "foot") { P.session.mode = "foot"; pl.air = null; pl.swim = null; pl.down = 0; pl.tumble = null; pl.vel.set(0, 0, 0); pl.pos.set(x0, y0, z0); pl.heading = a; K.f = true; K.sprint = true; }
+      else { V.set_car(car); P.session.mode = "drive"; car.wreck = false; car.health = 100; car.airborne = false; car.flooded = false; car.vy = 0; car.pos.set(x0, y0, z0); car.lastGH = y0; car.heading = a; car.vel.set(dx * 30, 0, dz * 30); car.steer = 0; }
+      let wet = false, outside = false;
+      for (let i = 0; i < 60 * 8; i++) {
+        if (mode === "drive" && i < 40) { car.vel.x = dx * 30; car.vel.z = dz * 30; car.heading = a; }
+        else if (mode === "foot") { pl.heading = a; m["06"].camState.pos.set(pl.pos.x - dx * 6, pl.pos.y + 3, pl.pos.z - dz * 6); }
         step();
-        const o = mode === "foot" ? pl.pos : car.pos;
-        const past = (o.x - cx) * dx + (o.z - cz) * dz - r;   // how far past the coast along the ray
-        if (!inLand(o.x, o.z)) out = Math.max(out, WLY.polyEdgeDist(o.x, o.z, LAND));
-        if (o.x < B.x0 - 1 || o.x > B.x1 + 1 || o.z < B.z0 - 1 || o.z > B.z1 + 1) out = Math.max(out, 99);
-        worst = Math.max(worst, past);
+        const o = mode === "foot" ? pl.pos : car.pos, w = waterAt(o.x, o.z);
+        if (mode === "foot" ? !!pl.swim : car.flooded || (w && w.y - o.y > 0.5)) wet = true;
+        if (o.x < PLAY.x0 - 1 || o.x > PLAY.x1 + 1 || o.z < PLAY.z0 - 1 || o.z > PLAY.z1 + 1) outside = true;
+        if (wet && i > 60) break;
       }
       K.f = K.sprint = false;
-      runs++;
-      if (out > 1.5) fail(`${mode === "foot" ? "running" : "driving at 30 m/s"} ${(a * 180 / Math.PI).toFixed(0)}° from the middle got ${out.toFixed(1)} m out past the coast`);
+      runs++; if (wet) wetRuns++;
+      if (!wet) fail(`${mode === "foot" ? "running" : "driving at 30 m/s"} ${(a * 180 / Math.PI).toFixed(0)}° from the middle never got into the water past the coast (a wall at the shore?)`);
+      if (outside) fail(`${mode} ${(a * 180 / Math.PI).toFixed(0)}° got past the outer ocean boundary`);
     }
   }
-  // 2b. stopped right beside the shore (touching the barrier or a little off it, nose a touch toward the sea or along
-  // it), full throttle pulls the car away along the shore (the Dec 14 "still gets stuck edge of map" report)
-  let tries = 0, slow = Infinity;
-  const sd = (x, z) => (inLand(x, z) ? 1 : -1) * WLY.polyEdgeDist(x, z, LAND);   // + on the land
-  for (let k = 0; k < 16; k++) {
-    const a = (k / 16) * Math.PI * 2, dx = Math.sin(a), dz = Math.cos(a);
-    let r = 20; while (r < 900 && inLand(cx + dx * r, cz + dz * r)) r += 1;
-    const qx = cx + dx * (r - 1), qz = cz + dz * (r - 1);
-    if (qx < B.x0 + 25 || qx > B.x1 - 25 || qz < B.z0 + 25 || qz > B.z1 - 25) continue;   // the north and west hills: no shore
-    const gx = (sd(qx + 0.5, qz) - sd(qx - 0.5, qz)), gz = (sd(qx, qz + 0.5) - sd(qx, qz - 0.5)), gl = Math.hypot(gx, gz) || 1;
-    const nx = gx / gl, nz = gz / gl;   // inland
-    const car = V.ownCar;
-    for (const gap of [0, 1.2]) for (const toe of [0, 0.15]) for (const side of [1, -1]) {
-      const off = car.halfW + gap + 0.2 - sd(qx, qz);   // car's side that far from the shore line
-      const x = qx + nx * off, z = qz + nz * off;
-      if (!clear(x, z)) continue;
-      // a cliff (a hill running into the sea, like Lantern Point) is a slope to climb, not the shore: skipped
-      const hs = [[0, 0], [nx * 6, nz * 6], [-nz * 6, nx * 6], [nz * 6, -nx * 6]].map(([u, w]) => landHeightAt(x + u, z + w, 50));   // here, inland, either way along
-      if (Math.max(...hs) - Math.min(...hs) > 2) continue;
-      const along = Math.atan2(-nz * side, nx * side) , h = along + (side > 0 ? toe : -toe) * 1;   // along the shore, nose toward the sea by toe
-      for (const q of ["f", "b", "l", "r", "hb", "nitro", "atk"]) K[q] = false;
-      V.set_car(car); P.session.mode = "drive"; car.wreck = false; car.health = 100; car.airborne = false; car.vy = 0;
-      const y = landHeightAt(x, z, 50); car.pos.set(x, y, z); car.lastGH = y; car.heading = h; car.vel.set(0, 0, 0); car.steer = 0;
-      for (let i = 0; i < 10; i++) step();
-      K.f = true; for (let i = 0; i < 180; i++) step(); K.f = false;
-      const v = Math.hypot(car.vel.x, car.vel.z);
-      tries++; slow = Math.min(slow, v);
-      if (v < 5) fail(`stopped beside the shore at (${qx.toFixed(0)}, ${qz.toFixed(0)}) (gap ${gap} m, nose ${toe} rad toward the sea): only ${v.toFixed(1)} m/s after 3 s full throttle`);
-    }
-  }
-  if (tries < 16) fail(`only ${tries} standing starts by the shore (want 16+)`); else ok(`${tries} standing starts beside the shore: slowest ${slow.toFixed(1)} m/s after 3 s full throttle`);
+  pl0Reset();
   if (runs < 16) fail(`only ${runs} coast runs found a clear run-up (want 16+)`);
-  if (!bad) ok(`${runs} runs and drives at the coast from every side: everyone stops on the shore`);
+  else if (wetRuns === runs) ok(`${runs} runs and drives at the coast from every side: all went on into the water (no wall at the shore)`);
+  function pl0Reset() { const pl = P.player; pl.swim = null; P.session.mode = "foot"; for (const q of ["f", "b", "l", "r", "hb", "nitro", "atk", "sprint", "dive"]) K[q] = false; }
   // 3. past the coast the sea floor stays under the water, and nothing solid stands in the sea
   let dry = 0, solid = 0;
   for (let k = 0; k < 400; k++) {

@@ -6,7 +6,7 @@
 // data and per-lot seeds, so every player gets the same city.
 import * as THREE from "three";
 import { scene } from "./00-scene.js";
-import { addCollider, addTree, asphalt as oldAsphalt, buildings, lastCollider } from "./01-city-layout.js";
+import { PLAY, addCollider, addTree, asphalt as oldAsphalt, buildings, colliders, lastCollider } from "./01-city-layout.js";
 import * as D from "./city-designs.js";
 import { LANDMARKS, seedCityRng } from "./city-districts.js";
 import { box, frameAt, kitLift, noFrame, setChunkAt } from "./city-kit.js";
@@ -19,6 +19,7 @@ import { WORLD } from "./world-net.js";
 import { placeSite } from "./world-sites.js";
 import { BUILT_PLACES, buildPlaces } from "./world-places.js";
 import { buildBridges } from "./world-bridges.js";
+import { buildWaterLook } from "./water-look.js";
 
 // sites that host a place another file builds (police, respray, shops, arena ...): moved there through world-sites.js
 const OWN = ["respray", "pd", "precinct", "style", "garage", "racehq", "arena", "gunshop", "gunshop2", "bank", "tankyard"];
@@ -114,6 +115,7 @@ function groundMesh(W, plan) {
 }
 
 function waterMeshes(plan) {
+  if (plan.CHANNELS) { buildWaterLook(plan, PLAY); return; }   // stage 28: one water surface with depth, waves and foam (water-look.js)
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(5000, 5000).rotateX(-Math.PI / 2),
     new THREE.MeshStandardMaterial({ color: 0x2a6f9a, roughness: 0.15, metalness: 0.2 }));
   sea.position.y = plan.SEA_Y;
@@ -303,15 +305,19 @@ function lots(W) {
     // on a slope the lot gets a stone plinth from its lowest corner to its highest, and the building stands on that
     const c = Math.cos(ang), s = Math.sin(ang), hw = p.w / 2, hd = p.d / 2;
     const ys = [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].map(([u, v]) => groundAt(p.x + u * c - v * s, p.z + u * s + v * c));
-    const y = Math.max(0, Math.min(...ys)), top = Math.max(...ys);
+    const low = Math.min(...ys), y = Math.max(0, low), top = Math.max(...ys);
+    const sink = low < y - 0.3 ? low - y - 0.3 : -0.2;   // stage 28: on the beach's slope (ground under 0) the plinth goes down to the sand
     setChunkAt(p.x, p.z);
     frameAt(p.x, p.z, ang);
     kitLift(y);
     const r = hash2(p.x, p.z, 31);
     seedCityRng(keySeed(p.x.toFixed(1) + "," + p.z.toFixed(1)));
     D.designCtx(seeded(keySeed(p.x + ":" + p.z)), p.district === "docks" ? "industrial" : p.kind === "house" || p.kind === "mansion" || p.kind === "barn" ? "suburb" : "midtown", buildings);
-    if (top - y > 0.3) { box("trim", -p.w / 2, -0.2, -p.d / 2, p.w / 2, top - y, p.d / 2, 0x8a8478); kitLift(top); }   // a stone plinth up to the high side, the building on top
+    if (top - y > 0.3) { box("trim", -p.w / 2, sink, -p.d / 2, p.w / 2, top - y, p.d / 2, 0x8a8478); kitLift(top); }   // a stone plinth up to the high side, the building on top
+    else if (sink < -0.2) box("trim", -p.w / 2, sink, -p.d / 2, p.w / 2, 0, p.d / 2, 0x8a8478);
+    const nc = colliders.length;
     (DESIGN[p.kind] || DESIGN.block)({ w: p.w, d: p.d }, r);
+    if (sink < -0.2) for (let k = nc; k < colliders.length; k++) if (!colliders[k].y0) colliders[k].y0 = low - 0.3;   // solid down to the sand (y0 0 is a base at 0, not the ground)
     kitLift(0);
   }
   noFrame();

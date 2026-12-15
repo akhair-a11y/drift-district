@@ -252,7 +252,7 @@ export function updateCombat(dt) {
   // SPACE on foot: jump (keeps your run-up)
   let stoodUp = false;
   if (onFoot && keys.hb && !pl.hbPrev && stanceLow()) { standUp(); stoodUp = true; }   // crouched or prone: SPACE gets you back up first
-  if (!stoodUp && onFoot && keys.hb && !pl.hbPrev && player.down <= 0 && overlayT <= 0 && !player.air && !player.climb && pl.dodgeT <= 0 && !riding) {
+  if (!stoodUp && onFoot && keys.hb && !pl.hbPrev && player.down <= 0 && overlayT <= 0 && !player.air && !player.climb && !player.swim && pl.dodgeT <= 0 && !riding) {
     // stage 14.5: facing something climbable, SPACE climbs it (step up, vault, mantle or jump-and-grab)
     const L = findLedge(player.pos, player.heading, Math.hypot(player.vel.x, player.vel.z), false);
     if (L) { startClimb(player, L, Math.hypot(player.vel.x, player.vel.z)); pl.onObj = null; }
@@ -260,7 +260,7 @@ export function updateCombat(dt) {
   // obstacle course (pl.course, set by mg-obstacle.js while you run it): a jump pressed just after you stepped off an
   // edge still counts (0.15 s), and the run-up is capped so a sprint jump lands on the next platform, not past it
   const coyote = pl.course && player.air && player.air.walkOff && player.air.t < 0.55;
-  if (!stoodUp && onFoot && keys.hb && !pl.hbPrev && player.down <= 0 && overlayT <= 0 && (!player.air || coyote) && !player.climb && pl.dodgeT <= 0 && !riding) {
+  if (!stoodUp && onFoot && keys.hb && !pl.hbPrev && player.down <= 0 && overlayT <= 0 && (!player.air || coyote) && !player.climb && !player.swim && pl.dodgeT <= 0 && !riding) {
     const ov = pl.onObj && pl.onObj.vel ? pl.onObj.vel : null;
     let jx = player.vel.x, jz = player.vel.z;
     if (pl.course) { const hs = Math.hypot(jx, jz); if (hs > COURSE_JUMP) { jx *= COURSE_JUMP / hs; jz *= COURSE_JUMP / hs; } }
@@ -310,7 +310,7 @@ export function updateCombat(dt) {
   w = curW();
   const canopy = onFoot && skyGun(player.air) && isOneHanded(w);   // one hand free in freefall or under the canopy
   // stage 14.8: guns work in a jump or a drop too (fists and the bat wait for the ground)
-  const canAct = overlayT <= 0 && !wheelOpen && (onFoot ? player.down <= 0 && pl.dodgeT <= 0.1 && airFire(player.air, w) && !player.climb : session.mode === "drive" && !w.melee && !car.isHeli && !car.isTank);   // (stage 25: in a tank you fire its cannon, tank.js)
+  const canAct = overlayT <= 0 && !wheelOpen && (onFoot ? player.down <= 0 && pl.dodgeT <= 0.1 && airFire(player.air, w) && !player.climb && !player.swim : session.mode === "drive" && !w.melee && !car.isHeli && !car.isTank);   // (stage 25: in a tank you fire its cannon, tank.js)
   // stay in a fighting stance while someone is squaring up to you
   if (onFoot && w.melee) for (const p of peds)
     if (p.state === "fight" && !p.armed && Math.abs(p.pos.x - player.pos.x) < 6 && Math.abs(p.pos.z - player.pos.z) < 6) { pl.guardT = Math.max(pl.guardT, 1); break; }

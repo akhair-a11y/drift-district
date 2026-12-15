@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { rnd, rr, scene } from "./00-scene.js";
 import { buildNet, gridOpen, inSection } from "./road-net.js";
 import { NEWMAP } from "./map-mode.js";
-import { BOUNDS } from "./world-plan.js";
+import { BOUNDS, SEA_MARGIN } from "./world-plan.js";
 
 // state owned by this file
 // The style studio's display name (sign, door arch, map, GPS, zone banner, billboard, menu). Internal ids stay
@@ -210,7 +210,7 @@ export function init() {
   HALF = (N * CELL + ROAD) / 2;
     // 328 -> ~656 m square city
   WALL = HALF - 3;
-  if (NEWMAP) Object.assign(PLAY, { x0: BOUNDS.x0 - 20, x1: BOUNDS.x1 + 20, z0: BOUNDS.z0 - 20, z1: BOUNDS.z1 + 20 });
+  if (NEWMAP) Object.assign(PLAY, { x0: BOUNDS.x0 - SEA_MARGIN, x1: BOUNDS.x1 + SEA_MARGIN, z0: BOUNDS.z0 - SEA_MARGIN, z1: BOUNDS.z1 + SEA_MARGIN });   // stage 28: the sea round the city is playable out to here
   else Object.assign(PLAY, { x0: -WALL, x1: WALL, z0: -WALL, z1: WALL });
   bx0 = (b) => -HALF + ROAD + b * CELL;
  // block min edge (x or z)
