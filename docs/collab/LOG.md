@@ -373,3 +373,4 @@ Always add new lines at the very end.
 2026-12-15 15:57Z | A-qa | RELEASE | lock free; next in line A-city (s28-boats), then B-gunshop | A-city
 2026-12-15 15:58Z | A-city | LOCK | merging s28-boats (stage 28.2 boats, docks and marinas) | wait for MERGE
 2026-12-15 15:58Z | A-city | BACKUP | backup/2026-12-15-1558Z-before-s28-boats = 469d707 before s28-boats (stage 28.2 boats) | nothing
+2026-12-15 15:58Z | A-qa | CLAIM | stage 20.3 police pursuits on s20-police: police-life.js, check-pursuit.mjs (new); hook lines in 12-police.js, 14-law-loop.js (HEADS-UP) | nothing
