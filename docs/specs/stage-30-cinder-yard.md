@@ -4,21 +4,25 @@ Owner's ask: Abdallah, 2026-12-15 08:31Z ("ask claude b do this to its deathmatc
 `B-dm` (it built Cinder Yard, R12 and R16). Request R21. Four phases (his section 18); report to the humans after
 each phase, and verify each phase before starting the next.
 
-Everything under "His words" is his message copied word for word (only the two reference screenshots are left out,
-see below).
+Everything under "His words" is his message copied word for word. His two reference images are below.
 
-## The look he pointed at (his two reference images, described in words)
+## The look he pointed at (his reference images)
 
-He attached two reference sheets. They are screenshots from real commercial games (one carries a game's logo), so
-they are not committed to this public repo. What they show, for feel only:
+Abdallah attached two reference sheets and asked for them to be used; he says they are AI generated. They are in
+`docs/refs/deathmatch/`, split into one picture per panel. The game logo printed in the corner of the first panel
+is cropped out, and the panels' captions (which named real maps) are left off. For feel only:
 
-- A compact industrial yard with several parallel lanes, shipping containers and plenty of hard cover.
-- An indoor facility with raised walkways, accessible buildings and several fighting heights.
-- A scrapyard with wrecked vehicles and large fuselage-like hulks, industrial buildings and natural cover.
-- Connected lanes with flanking routes and recognizable landmarks, so players always know where they are.
+- `ref-1-industrial-yard.png`: a compact industrial yard with several lanes, shipping containers and plenty of cover.
+- `ref-2-indoor-walkways.png`: an indoor facility with raised walkways, accessible buildings and several fighting
+  heights.
+- `ref-3-scrapyard.png`: a scrapyard with wrecked vehicles and fuselage-like hulks, industrial buildings and
+  natural cover.
+- `ref-4-connected-lanes.png`: connected lanes with flanking routes and recognizable landmarks, so players always
+  know where they are.
 
 **The arena stays original** (standing rule, `COLLAB.md` rule 10): inspiration only. No copied maps, layouts, names,
-logos, signs or characters from any real game. Bot names, signage and the yard's layout are our own.
+logos, signs or text from any real game, including any sign or writing visible in these pictures. Bot names,
+signage and the yard's layout are our own.
 
 ## His words
 
