@@ -72,6 +72,7 @@ export function gaitParams(v) {
   return { run: 1 - w[0], w, step, duty, freq, chord: 2 * step * duty };
 }
 // advance the phase. turnRate (rad/s) lets a standing character shuffle its feet when it turns on the spot
+let IT_SEED = 7;
 export function gaitAdvance(st, v, dt, turnRate = 0) {
   const shuffle = v < 0.6 ? sstep(1.4, 3, Math.abs(turnRate)) * 1.1 : 0;
   const ve = Math.max(v, shuffle);
@@ -79,7 +80,9 @@ export function gaitAdvance(st, v, dt, turnRate = 0) {
   const g = gaitParams(ve);
   st.p = ((st.p || 0) + g.freq * dt) % 1;
   st.walkT = (st.walkT || 0) + g.freq * TAU * dt;
-  if (st.it == null) st.it = Math.random() * 50;   // the idle's own clock: no two people breathe in step
+  // the idle's own clock: no two people breathe in step (its own little sequence: the game's random numbers stay
+  // untouched, so anything seeded, like the zombie waves, plays out the same)
+  if (st.it == null) { IT_SEED = (IT_SEED * 9301 + 49297) % 233280; st.it = (IT_SEED / 233280) * 50; }
   st.it += dt * (0.93 + 0.07 * Math.sin(st.it * 0.21));
   // smoothed "how much stepping" so starting and stopping blend instead of popping
   st.k = (st.k || 0) + (sstep(0.08, 0.9, ve) - (st.k || 0)) * Math.min(1, 10 * dt);
