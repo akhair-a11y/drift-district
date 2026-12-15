@@ -118,6 +118,7 @@ function downhill(A, F, x, z) {
     if (bk < 0) return null;
     k = bk;
   }
+  const path = [k];
   for (let s = 0; s < 4; s++) {
     if (d[k] === 0) break;
     const i = k % n, j = (k - i) / n;
@@ -129,11 +130,13 @@ function downhill(A, F, x, z) {
       if (d[kk] < bd) { bd = d[kk]; bk = kk; }
     }
     if (bk === k) break;
-    k = bk;
+    k = bk; path.push(k);
   }
-  const i = k % n, j = (k - i) / n;
-  _wp.x = A.x0 + (i + 0.5) * A.cell; _wp.z = A.z0 + (j + 0.5) * A.cell;
-  return _wp;
+  // the farthest of those cells you can walk straight to (a line past a wall's corner would leave you pushing
+  // into the corner, stuck: the nearer cell goes round it)
+  const at = (kk) => { const i = kk % n; _wp.x = A.x0 + (i + 0.5) * A.cell; _wp.z = A.z0 + ((kk - i) / n + 0.5) * A.cell; return _wp; };
+  for (let s = path.length - 1; s > 1; s--) { at(path[s]); if (clearLine(A, x, z, _wp.x, _wp.z)) return _wp; }
+  return at(path[Math.min(1, path.length - 1)]);
 }
 // a straight walk with nothing blocking (checked on the grid)
 function clearLine(A, x0, z0, x1, z1) {
