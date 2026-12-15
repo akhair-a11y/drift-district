@@ -15,7 +15,7 @@ import { NEWMAP } from "./map-mode.js";
 import { landHeightAt } from "./02-city-build.js";
 import { player, pushFromVehicles, pushWorld, session } from "./05-player.js";
 import { keys } from "./06-skids-input.js";
-import { gunGroup, pl, playerHurt } from "./18-combat-core.js";
+import { gunGroup, mouse, pl, playerHurt } from "./18-combat-core.js";
 import { STANCE } from "./stance.js";
 import { findLedge, startClimb } from "./climb.js";
 import { moveYaw } from "./move-yaw.js";
@@ -63,6 +63,9 @@ export function swimStep(dt) {
   STANCE.want = "stand"; STANCE.c = 0; STANCE.p = 0;
   if (gunGroup) gunGroup.visible = false;
   pl.aimT = 0;
+  // no jump, climb, shot or punch from the water (updateCombat runs after this, in the same frame): SPACE counts as
+  // already held there, and a held fire button is let go (press it again once you're out)
+  pl.hbPrev = true; if (mouse) mouse.l = false; keys.atk = false;
   // where the water and the floor are here
   // your feet's height when you float at the surface: head and shoulders out treading water, the back just under the
   // surface swimming flat

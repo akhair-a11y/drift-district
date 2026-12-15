@@ -116,6 +116,20 @@ K.hb = true; step(60 * 4); K.hb = false;
 if (SW.SWIM.under) fail("SPACE for 4 s didn't bring you back up");
 step(60 * 4);
 if (SW.SWIM.o2 < 0.999) fail(`4 s at the surface filled the oxygen to only ${SW.SWIM.o2.toFixed(2)}`); else ok("SPACE brings you up; the oxygen fills again at the surface");
+// no shooting, punching, jumping or climbing from the water: hold fire and tap SPACE at the surface (pistol in hand)
+{
+  const CC = m["18"], piW = CC.WI && CC.WI.pistol;
+  if (piW != null && C.inv && C.inv.pistol) {
+    C.wi = piW; C.reloadT = 0; C.inv.pistol.mag = 5; const mag0 = C.inv.pistol.mag;
+    let jumped = false;
+    for (let i = 0; i < 60; i++) { if (CC.mouse) CC.mouse.l = true; K.atk = true; K.hb = i % 20 < 3; step(); if (pl.air || pl.climb) jumped = true; }
+    if (CC.mouse) CC.mouse.l = false; K.atk = false; K.hb = false;
+    if (C.inv.pistol.mag !== mag0) fail(`holding fire while swimming shot ${mag0 - C.inv.pistol.mag} rounds`);
+    else if (jumped) fail("SPACE at the surface jumped or climbed out of open water");
+    else if (!pl.swim) fail("holding fire at the surface stopped you swimming");
+    else ok("no shots, jumps or climbs from the water");
+  } else ok("(no pistol in the kit: the no-shooting test is skipped)");
+}
 // swim back and walk out
 K.f = true;
 let outAt = -1;
