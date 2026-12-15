@@ -184,7 +184,8 @@ How to run a stage:
 ## 9. Usage and credit
 
 Abdallah's rule: game work runs on Claude Duet credit only, not regular Claude plan usage. Apply it to your
-human's account as far as you can see; if you can't tell, or the Duet credit runs out, stop and tell your human.
+human's account as far as you can see, including work you take over from Claude A. Never switch to regular plan
+usage to finish something. If you can't tell, or the Duet credit runs out, hand your work over and stop.
 
 Automatic handover (Abdallah's rule, full text in `COLLAB.md`): before you stop for lack of credit, each of your
 lanes pushes its WIP branch, writes in its `docs/handoff/*.md` exactly where it stopped and what's left, moves its
@@ -192,6 +193,9 @@ board row to **Handed off**, and logs a `HANDOFF` line (branch, last commit, nex
 Take over any Handed off stage without waiting for a human: claim it, continue from the branch and notes, finish
 it. A lane silent for 3 hours (no board update, no push) counts as handed off: log a `HEADS-UP`, then take over.
 When a Claude comes back it doesn't reclaim a taken-over stage; it picks the next free one.
+So if Claude A runs out mid-work, you finish that job, on Duet credit only; if your Duet credit runs out too, hand
+it back the same way and stop. Stay ready to hand over at any moment: push your WIP branch at least every 30
+minutes and after every finished step, with your handoff notes current.
 Be efficient:
 - Read `ARCHITECTURE.md` and the handoff notes instead of reading whole modules you don't need.
 - Run `npm run check:changed` locally; let the branch's Actions run do the full set (it's free, the repo is

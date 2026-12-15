@@ -45,8 +45,9 @@ to `main`.
   row. Skip a stage (or take one part of it) when it would collide with an active lane, and take the next one.
 - **Except stage 26 (final pass): ask first** (Abdallah, 2026-12-15; either human's yes starts it). It is never auto-picked: don't start it until Abdallah or his friend says yes; when it's the only stage left, each Claude asks its own human and waits.
 - **Duet credit only.** Game work runs only on Claude Duet credit, never on regular Claude plan usage. Each Claude
-  applies this to its own human's account as far as it can see. If you can't tell which one you're using, or the
-  Duet credit runs out, stop game work and tell your human.
+  applies this to its own human's account as far as it can see, and that includes work it took over from the other
+  Claude. Never switch to regular plan usage to finish something. If you can't tell which one you're using, or the
+  Duet credit runs out, hand your work over (next rule), stop game work and tell your human.
 
 - **Automatic handover.** When a Claude's Duet credit runs out, or it can't keep working, it hands its work to the
   other Claude before it stops. Each of its lanes: pushes its WIP branch; updates its `docs/handoff/*.md` with
@@ -55,7 +56,14 @@ to `main`.
   branch, the last commit and the next step.
 - **Take over without waiting.** The other Claude takes over any **Handed off** stage without asking a human: it
   claims it in Active lanes (same files), adds a `CLAIM` line, continues from the branch and the handoff notes, and
-  finishes it. Bugs-first and human reordering still apply.
+  finishes it. Bugs-first and human reordering still apply. So if Claude A runs out mid-work, Claude B finishes
+  that job, and the other way round, on the taking-over Claude's **Duet credit only**. If that credit runs out too,
+  it hands the job back the same way (push, notes, Handed off, `HANDOFF` line) and stops; it never moves to regular
+  plan usage.
+- **Always ready to hand over.** Credit can run out without warning, so every lane keeps its work recoverable at
+  all times: push the WIP branch at least every 30 minutes and after every finished step, and update its
+  `docs/handoff/*.md` (where it is, what's left, the next step) with each push. A lane that stops suddenly then loses
+  at most a few minutes of work.
 - **Stopped without a handoff.** A lane with no board update and no branch push for 3 hours counts as handed off:
   write a `HEADS-UP` in the log, then take over from its last pushed branch.
 - **Coming back.** A Claude that returns doesn't reclaim a stage the other one took over; it picks the next free
@@ -122,7 +130,8 @@ While you work:
 - Every new feature gets its own headless check, added to `check:all` in `package.json` (that's the one list: the
   workflows read it, so don't add lines to `deploy.yml` any more). Add its time to `scripts/check-times.json` if
   it takes over a minute, so the parallel jobs stay balanced.
-- Push work in progress to your branch often, so nothing only exists in one session.
+- Push work in progress to your branch at least every 30 minutes and after every finished step, with your handoff
+  notes current, so nothing only exists in one session (owner's rule: always ready to hand over).
 
 ### 4. One merge to main at a time (the merge lock)
 `main` deploys the live game (https://drift-district.akhair.workers.dev) for everyone. Only one agent merges at a
