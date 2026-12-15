@@ -23,6 +23,9 @@ import { stepGunShop } from "./gunshop.js";
 import { airFire, aimYaw, bestOneHanded, handling, handsOf, inArc, isOneHanded, skydive, skyGun } from "./handed.js";
 import { driveGunUp } from "./driveby.js";
 import { actBlocks } from "./activity.js";
+import { SLOT_NAME, carryOrder, finishSwap, handShows, loadout, slotKey, slotOf, startSwap, swapPose, swapState, syncLoadout, updateCarry } from "./holsters.js";
+import { buildWeapon, gunGroup, gunMat, woodMat } from "./18-combat-core.js";
+import { scene } from "./00-scene.js";
 const COURSE_JUMP = 6;   // m/s: the fastest run-up a jump keeps on the obstacle course (walking is 5.3)
 
 // state owned by this file
@@ -44,8 +47,9 @@ export function updatePickups(dt) {
       if (w.melee && !fresh) continue;
       inv.owned = true;
       if (!w.melee) inv.res += w.mag * 3;
-      if (fresh) { if (!w.melee) inv.mag = w.mag; selectWeapon(WI[pk.kind]); }
-      msg = (fresh ? "NEW: " : "+ AMMO: ") + w.name + (fresh ? "  ·  TAB TO SWITCH" : "");
+      if (fresh) { if (!w.melee) inv.mag = w.mag; selectWeapon(WI[pk.kind]); syncLoadout(pl, curW().id, simNow); }
+      const s = fresh && slotOf(loadout(pl), pk.kind);
+      msg = (fresh ? "NEW: " : "+ AMMO: ") + w.name + (s ? "  ·  " + SLOT_NAME[s] : "");
     }
     pk.g.visible = false; pk.t = 45;
     flash(msg, hexCss(pk.col), 1.3);
@@ -56,24 +60,40 @@ export function selectWeapon(i) {
   if (i < 0 || i >= WEAPONS.length || !pl.inv[WEAPONS[i].id].owned || i === pl.wi) return;
   // stage 14.6 / 14.8: skydiving (freefall or under a canopy) leaves one hand free, so only one-handed guns
   if (session.mode === "foot" && skydive(player.air) && handsOf(WEAPONS[i]) === 2) { flash(player.air.chute ? "ONE-HANDED WEAPONS ONLY UNDER THE CANOPY" : "ONE-HANDED WEAPONS ONLY WHILE SKYDIVING", "#ffd27a", 1.2); return; }
+  const prev = WEAPONS[pl.wi].id;
+  if (i !== WI.fists && i !== WI.bat) pl.lastGun = WEAPONS[i].id;
+  pl.prevWi = pl.wi;
   pl.wi = i; pl.reloadT = 0; pl.cool = handling(WEAPONS[i]).swap; pl.atk = null; pl.lock = null;   // two-handed guns take longer to bring round
+  // R15: on your feet the gun hand puts the old gun away and takes the new one from where you carry it (holsters.js)
+  syncLoadout(pl, WEAPONS[i].id, simNow);   // a gun you weren't carrying takes its place first
+  if (swapOk()) { const T = startSwap(loadout(pl), prev, WEAPONS[i].id); if (T > 0) pl.cool = Math.max(pl.cool, T - 0.1); }
+  else finishSwap();
   if (isOneHanded(WEAPONS[i])) pl.oneLast = WEAPONS[i].id;
   const inv = pl.inv[WEAPONS[i].id];
   if (!WEAPONS[i].melee && inv.mag <= 0 && inv.res > 0) pl.reloadT = WEAPONS[i].reload;
 }
+// R15: no wheel. Q and the mouse wheel go through what you carry (fists, right holster, left holster, shoulder, back,
+// bat); 1-6 pick those directly; TAB swaps back to the weapon you had before. A helicopter's guns go round the same way.
 export function cycleWeapon(dir = 1) {
-  if (heliGun()) { selectWeapon((hw.sel + 1) % HELI_W.length); return; }
-  for (let k = 1; k <= WEAPONS.length; k++) {
-    const i = (pl.wi + dir * k + WEAPONS.length * 2) % WEAPONS.length;
+  if (heliGun()) { selectWeapon((hw.sel + (dir < 0 ? HELI_W.length - 1 : 1)) % HELI_W.length); return; }
+  const order = carryOrder(pl), n = order.length;
+  const at = Math.max(0, order.indexOf(pl.wi));
+  for (let k = 1; k <= n; k++) {
+    const i = order[(at + dir * k + n * 4) % n];
     if (pl.inv[WEAPONS[i].id].owned && !(session.mode === "foot" && skydive(player.air) && handsOf(WEAPONS[i]) === 2)) { selectWeapon(i); return; }
   }
 }
-export function openWheel() {
-  if (wheelOpen || overlayT > 0 || !(session.mode === "foot" || session.mode === "drive")) return;
-  wheelOpen = true; mouse.l = false; keys.atk = false;
-  set_wheelHeli(heliGun());
-  ui.wheelSel.current = wheelHeli ? hw.sel : pl.wi; wheelVec.x = 0; wheelVec.y = 0;
-  ui.setWheel(wheelState());
+export function selectKey(n) {
+  if (heliGun()) { selectWeapon(n); return; }
+  const i = slotKey(pl, n);
+  if (i >= 0) selectWeapon(i);
+}
+export function openWheel() {   // TAB: back to the weapon you held before (a quick swap)
+  if (overlayT > 0 || !(session.mode === "foot" || session.mode === "drive")) return;
+  if (heliGun()) { cycleWeapon(1); return; }
+  const b = pl.prevWi;
+  if (b != null && b !== pl.wi && pl.inv[WEAPONS[b].id].owned) selectWeapon(b);
+  else cycleWeapon(1);
 }
 export function closeWheel(pick) {
   if (!wheelOpen) return;
@@ -188,6 +208,8 @@ export function updateCombat(dt) {
   updateFx(dt);
   updatePickups(dt);
   stepGunShop(dt, simNow);   // P7: gun shop ring + menu guard, cop ammo drops (gunshop.js)
+  // R15: two handguns and two long guns carried at most (holsters.js); the gun in your hand always has its place
+  syncLoadout(pl, curW().id, simNow);
   let w = curW();
   const onFoot = session.mode === "foot";
   pl.cool -= dt; pl.aimT = Math.max(0, pl.aimT - dt); pl.comboT -= dt; pl.guardT -= dt;
@@ -328,13 +350,33 @@ export function updateCombat(dt) {
   }
   set_scoped(onFoot && w.id === "sniper" && mouse.r && canAct && pl.reloadT <= 0);
   if (scoped) pl.lock = null;   // through the scope it's all you
-  // show the right weapon in your hand
-  gunModels.forEach((g, i) => { if (g) g.visible = (i === pl.wi && (onFoot || driveGunUp())) || warmFrames > 0; });
+  // show the right weapon in your hand (R15: mid-swap, the one the hand holds right now); the rest on the body
+  if (!swapOk()) finishSwap();
+  const up = onFoot || driveGunUp(), shown = handShows(w.id);
+  gunModels.forEach((g, i) => { if (g) g.visible = (WEAPONS[i].id === shown && up) || warmFrames > 0; });
+  const pack = player.rig.chutePack && player.rig.chutePack.visible;
+  updateCarry(player.rig, loadout(pl), up ? shown : null, !onFoot || !!pack, dt);
   if (warmFrames > 0) set_warmFrames(warmFrames - 1);
   updateHeliGuns(dt);
   if (gunModels[WI.rpg]) gunModels[WI.rpg].userData.warhead.visible = pl.inv.rpg.mag > 0 && pl.reloadT <= 0;
 }
 
+// a swap is shown as a motion only on your feet, upright and free
+function swapOk() {
+  return session.mode === "foot" && !player.air && !(player.down > 0) && !player.tumble && !player.climb && !player.attached && overlayT <= 0;
+}
+// the arms' part of a swap, after the pose is set for the frame (35b-step-people blendPose); the gun the left hand
+// carries across to the gun hand is its own model, kept here
+let _tmp = null;
+const _tmpG = {};
+export const swapTmp = () => _tmp;
+export function swapArms(rig, dt) {
+  if (!_tmp) { _tmp = new THREE.Group(); _tmp.visible = false; scene.add(_tmp); }
+  const id = swapState.on ? swapState.tmp : null;
+  for (const k in _tmpG) _tmpG[k].visible = k === id;
+  if (id && !_tmpG[id]) { const g = buildWeapon(WEAPONS[WI[id]], gunMat, woodMat); g.traverse((o) => { if (o.isMesh) o.castShadow = true; }); _tmp.add(g); _tmpG[id] = g; }
+  swapPose(rig, dt, gunGroup, _tmp);
+}
 export function init() {
   heliGun = () => session.mode === "drive" && car.isHeli && !riding && overlayT <= 0 && !car.wreck && !actBlocks("Weapons");   // (stage 22: no heli guns in a minigame that turns weapons off)
   // ---- weapon wheel (hold TAB): time slows while you pick

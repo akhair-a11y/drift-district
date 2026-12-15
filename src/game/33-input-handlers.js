@@ -14,7 +14,7 @@ import { heliBail, jumpOut } from "./16-onfoot-falls.js";
 import { closeStyle, nearStyleRing, openStyle, styleOpen } from "./17-garage-style.js";
 import { closeGunShop, gunOpen, nearGunRing, openGunShop } from "./gunshop.js";
 import { HELI_W, WEAPONS, buzzer, camDist, camPitch, camYaw, carCamOff, cheatBuf, curW, freeCam, god, mouse, mouseLocked, mousePitchIn, mouseSteer, pl, scopeFov, scoped, set_camDist, set_camPitch, set_camYaw, set_carCamOff, set_cheatBuf, set_god, set_lastMouseLook, set_lastSteerT, set_lookBack, set_mouseLocked, set_mousePitchIn, set_mouseSteer, set_scopeFov, set_unlockQuiet, toggleFreeCam, unlockQuiet, wheelHeli, wheelVec } from "./18-combat-core.js";
-import { closeWheel, cycleWeapon, heliGun, openWheel, selectWeapon, wheelOpen } from "./20-weapons.js";
+import { closeWheel, cycleWeapon, heliGun, openWheel, selectKey, selectWeapon, wheelOpen } from "./20-weapons.js";
 import { tankGun } from "./tank.js";
 import { toggleGraphics } from "./21-graphics.js";
 import { netEvent } from "./23-online.js";
@@ -102,7 +102,7 @@ export function init() {
       case "KeyQ": if (!e.repeat) cycleWeapon(); break;
       case "Tab": if (!e.repeat) openWheel(); e.preventDefault(); break;
       case "Digit1": case "Digit2": case "Digit3": case "Digit4": case "Digit5": case "Digit6": case "Digit7": case "Digit8": case "Digit9":
-        if (wheelOpen) closeWheel(+e.code.slice(5) - 1); else selectWeapon(+e.code.slice(5) - 1);
+        if (wheelOpen) closeWheel(+e.code.slice(5) - 1); else selectKey(+e.code.slice(5) - 1);   // R15: 1 fists, 2-5 where you carry guns, 6 bat
         break;
       case "ShiftLeft": case "ShiftRight":
         if (!e.repeat) { const tn = performance.now() / 1000; if (tn - lastShiftT < 0.3 && session.mode === "foot") pl.dashReq = true; set_lastShiftT(tn); }

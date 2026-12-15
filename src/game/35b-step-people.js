@@ -26,6 +26,7 @@ import { liftPrompt, nearLift } from "./lifts.js";
 import { TO } from "./27-race-track.js";
 import { gaitAdvance, poseGait } from "./gait.js";
 import { STANCE, posePlayerStance, sprintStand, stanceDrop, stanceLow, stanceSpeed, stepLean, stepStance } from "./stance.js";
+import { swapArms } from "./20-weapons.js";
 import { GRIP, aimGunHand, gripPoint, protract, supportHand, oneHandAim } from "./gun-hold.js";
 import { FRONT_SHIFT, GETUP, poseFlail, poseGetup } from "./falls.js";
 import { applyAttackBody, applySway, newSway, stepSway } from "./melee-feel.js";
@@ -414,6 +415,7 @@ export function stepPeople(dt, now) {
       if (!BLEND.keepY) r.hips.position.y = BLEND.fromY + (r.hips.position.y - BLEND.fromY) * k;
     }
     holdGun(ch, dt, mode);
+    swapArms(ch.rig, dt);   // R15: putting a gun away and taking one out (holsters.js)
     const L = BLEND.last; L.length = 0;
     for (const j of J) L.push(j.rotation.x, j.rotation.y, j.rotation.z);
     BLEND.lastY = r.hips.position.y;
