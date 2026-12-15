@@ -37,6 +37,7 @@ const inSolid = (p) => { for (const c of L.nearColliders(p.pos.x, p.pos.z, 0.1))
 const N0 = peds.length;
 const seen = { browse: 0, phone: 0, chat: 0, look: 0, gawk: 0, sit: 0, cross: 0, park: 0 };
 const firstOf = new Map();   // ped -> sim time they entered a life state (this stretch)
+const wetBy = {}; let wetAt = null;
 let lifeFrames = 0, allFrames = 0, longest = 0, solidT = new Map(), worstSolid = 0, wet = 0, nan = 0, dbl = 0;
 const watch = () => {
   for (const p of peds) {
@@ -50,7 +51,7 @@ const watch = () => {
     if (p.state === "xcross" && !p._x) { seen.cross++; p._x = true; } else if (p.state !== "xcross") p._x = false;
     if (p.lpath && !p._pk) { seen.park++; p._pk = true; } else if (!p.lpath) p._pk = false;
     if (p.state !== "down" && p.seat === 0 && inSolid(p)) { const t = (solidT.get(p) || 0) + 1 / 60; solidT.set(p, t); worstSolid = Math.max(worstSolid, t); } else solidT.delete(p);
-    if (NEWM && p.state !== "down" && terrainAt(p.pos.x, p.pos.z) < -0.6) wet++;
+    if (NEWM && p.state !== "down" && terrainAt(p.pos.x, p.pos.z) < -0.6) { wet++; wetBy[p.state + (p.lpose ? "/" + p.lpose : "") + (p.lpath ? "/park" : "")] = (wetBy[p.state + (p.lpose ? "/" + p.lpose : "") + (p.lpath ? "/park" : "")] || 0) + 1; if (!wetAt) wetAt = [p.pos.x.toFixed(0), p.pos.z.toFixed(0), terrainAt(p.pos.x, p.pos.z).toFixed(2)].join(","); }
   }
   const by = new Set();
   for (const s of PL.SPOTS) if (s.by) { if (by.has(s.by) || s.by.lspot !== s) dbl++; by.add(s.by); }
@@ -66,7 +67,7 @@ if (miss.length) fail("never seen: " + miss.join(", ")); else ok("seen: " + need
 if (share < 0.03 || share > 0.3) fail(`share of people stopped ${(share * 100).toFixed(1)}% (want 3-30%)`); else ok(`most people keep walking (${(share * 100).toFixed(1)}% stopped at a time)`);
 if (longest > 120) fail(`someone stayed stopped ${longest.toFixed(0)} s`); else ok(`nobody stopped for ever (longest ${longest.toFixed(0)} s)`);
 if (worstSolid > 1) fail(`someone stood inside a wall for ${worstSolid.toFixed(1)} s`); else ok("nobody inside a wall");
-if (wet) fail(`people in deep water ${wet} times`); else ok("nobody in the lake or the sea");
+if (wet) fail(`people in deep water ${wet} times ${JSON.stringify(wetBy)} first at ${wetAt}`); else ok("nobody in the lake or the sea");
 if (nan) fail(`NaN positions ${nan}`);
 if (dbl) fail(`seats taken twice ${dbl} times`); else ok("no seat taken twice");
 

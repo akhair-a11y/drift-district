@@ -102,8 +102,9 @@ function turnTo(p, ang, rate, dt) { turnToward(p, Math.sin(ang), Math.cos(ang), 
 function walkAt(p, x, z, spd, dt) {
   const dx = x - p.pos.x, dz = z - p.pos.z, d = Math.hypot(dx, dz);
   if (d < 0.2) return -1;
-  const s = Math.min(spd * dt, d);
-  p.pos.x += (dx / d) * s; p.pos.z += (dz / d) * s;
+  const s = Math.min(spd * dt, d), nx = p.pos.x + (dx / d) * s, nz = p.pos.z + (dz / d) * s;
+  if (NEWMAP && terrainAt(nx, nz) < -0.3 && terrainAt(nx, nz) < terrainAt(p.pos.x, p.pos.z)) { p.lstuck = 99; return spd; }   // not into the lake or the sea
+  p.pos.x = nx; p.pos.z = nz;
   turnToward(p, dx, dz, 8, dt);
   // not getting there (a wall, a car parked across the way): give up
   if (d < p.lbest - 0.05) { p.lbest = d; p.lstuck = 0; } else p.lstuck += dt;
