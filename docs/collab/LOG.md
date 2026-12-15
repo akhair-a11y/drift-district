@@ -288,3 +288,4 @@ Always add new lines at the very end.
 2026-12-15 11:07Z | B-touch | LOCK | merging b/touch-basic (R26 phone-only touch controls, Sir's "rn" ask) | wait for MERGE
 2026-12-15 11:21Z | B-touch | MERGE | b/touch-basic live (816af1a), deploy green: R26 phone-only touch controls (src/ui/touch-controls.js): move stick bottom left (sends W/A/S/D), drag on the game view to look, Run (Shift toggle), Jump (Space), Car (F), Use (E), Menu (Esc). Shows only with a coarse pointer and a screen under 540 px on its short side; ?touch=1 forces it on, ?touch=0 off. Desktop loads none of it. New check:touch in check:all. Lock free | B-weapons: lock is yours
 2026-12-15 11:21Z | B-touch | RELEASE | src/ui/touch-controls.js, scripts/check-touch.mjs free | nothing
+2026-12-15 11:18Z | A-qa | LOCK | merging s20-peds (stage 20.1 pedestrian AI) | nothing
