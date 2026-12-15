@@ -23,6 +23,8 @@ import { sfxShot } from "./37-audio.js";
 import { shotHazards } from "./chain-boom.js";
 import { STANCE, stanceHead, stanceHit } from "./stance.js";
 import { shootGlass } from "./glass-break.js";
+import { shootTrafficGlass } from "./traffic-glass.js";
+import { NEWMAP } from "./map-mode.js";
 const _pst = { stc: [0, 0], heading: 0 };   // the player's stance, for the hit test
 
 // state owned by this file
@@ -305,7 +307,8 @@ export function rayHit(o, d, maxD, shooter, skipVeh) {
     if (tr.mode === "off") continue;
     if (Math.abs(tr.pos.x - o.x) > maxD + 6 || Math.abs(tr.pos.z - o.z) > maxD + 6) continue;
     const b = tr.type.body, u = tr.type.up;
-    const t = rayBox(o, d, tr.pos.x, tr.pos.z, tr.heading, b[0] / 2, 0, Math.max(b[3] + b[1] / 2, u[3] + u[1] / 2), b[2] / 2);
+    const y0 = NEWMAP ? tr.pos.y || 0 : 0;   // (stage 27 hills: the box sits where the car is drawn)
+    const t = rayBox(o, d, tr.pos.x, tr.pos.z, tr.heading, b[0] / 2, y0, y0 + Math.max(b[3] + b[1] / 2, u[3] + u[1] / 2), b[2] / 2);
     if (t < best) { best = t; kind = "traffic"; obj = tr; }
   }
   // buildings / props: march the ray through the collider grid
@@ -405,6 +408,7 @@ export function applyHit(h, dmg, dir, byPlayer) {
   } else if (h.kind === "traffic") {
     trafficOccupantHit(h.obj, h.point, dir, byPlayer);
     damageTraffic(h.obj, dmg * 0.1);
+    shootTrafficGlass(h.obj, h.point, dir);   // stage 15.5b: traffic windows break too (traffic-glass.js)
   } else if (h.kind === "wall" || h.kind === "ground") impactFx(h, dir, dmg);
   if (h.kind === "veh" || h.kind === "traffic") metalFx(h, dir, dmg);
 }

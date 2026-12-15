@@ -21,6 +21,7 @@ import { onTrackPos } from "./27-race-track.js";
 import { guestTraffic, netAnchors } from "./31-online-sync.js";
 import { NEWMAP } from "./map-mode.js";
 import { terrainAt } from "./terrain.js";
+import { glassBegin, glassBoxGone, glassEnd, glassPut, initTrafficGlass } from "./traffic-glass.js";
 
 // state owned by this file
 export let DIRV, DIRH, LANE, STOPD, inGrid, laneX, laneZ, TCOLS;
@@ -141,7 +142,7 @@ export function spawnTraffic(t, minR, maxR, hideFromCam) {
     t.cruise = rr2(11, 15.5) * (t.type.box ? 0.82 : t.type.name === "bus" ? 0.72 : t.type.bike ? 1.12 : 1);
     t.speed = t.cruise * 0.6;
     t.mode = "ai"; t.waitT = 0; t.freeT = 0; t.ang = 0; t.tilt = 0; t.pass = 0; t.off = 0;
-    t.dmg = 0; t.wreck = false; t.burnT = 0; t.yieldT = 0; t.driverDead = false; t.riderGone = false; t.stunT = 0;
+    t.dmg = 0; t.wreck = false; t.burnT = 0; t.yieldT = 0; t.driverDead = false; t.riderGone = false; t.stunT = 0; t.glassZ = 0;
     t.vel.set(0, 0, 0);
     paintTraffic(t);
     return true;
@@ -400,6 +401,7 @@ export function tPart(mesh, idx, x, y, z, rx, ry, sx, sy, sz) {
 export function renderTraffic(dt) {
   for (const key in TSHAPE) SHAPE_N[key] = 0;
   for (const key in HEAVY) HEAVY_N[key] = 0;
+  glassBegin();   // stage 15.5b: traffic windows break (traffic-glass.js draws the glass)
   for (const t of traffic) {
     const k = t.idx;
     if (t.mode === "off") {
@@ -424,6 +426,7 @@ export function renderTraffic(dt) {
     if (sk) {   // packed: each shape draws only the cars that use it (instance j), not all TRAFFIC slots
       const j = SHAPE_N[sk]++, S = TSHAPE[sk], c = SHAPE_COL[k] || WHITE_COL;
       for (const part of TPARTS) if (S[part]) S[part].setMatrixAt(j, _tm);
+      glassPut(S, t, _tm);
       S.body.setColorAt(j, c); if (S.roof) S.roof.setColorAt(j, c);
       if (S.tail) S.tail.setColorAt(j, t.brake ? TAIL_ON : TAIL_OFF);
     }
@@ -431,6 +434,7 @@ export function renderTraffic(dt) {
     if (hv) {   // packed like the shaped cars; the paint colour is the slot's tBody colour
       const j = HEAVY_N[ty.name]++;
       for (const part of HEAVY_PARTS) if (hv[part]) hv[part].setMatrixAt(j, _tm);
+      glassPut(hv, t, _tm);
       if (tBody.instanceColor) tBody.getColorAt(k, _hc); else _hc.setHex(0xffffff);
       hv.paint.setColorAt(j, _hc);
       if (hv.on) hv.tail.setColorAt(j, t.brake ? TAIL_ON : TAIL_OFF);
@@ -459,7 +463,7 @@ export function renderTraffic(dt) {
     else tPart(tHelm, k, 0, -9, 0, 0, 0, 0, 0, 0);
     for (let q = 0; q < 3; q++) {
       const g = ty.glass && ty.glass[q];
-      if (g) tPart(tGlass, k * 3 + q, 0, g[3], g[4], 0, 0, g[0], g[1], g[2]);
+      if (g && !glassBoxGone(t, g)) tPart(tGlass, k * 3 + q, 0, g[3], g[4], 0, 0, g[0], g[1], g[2]);
       else tPart(tGlass, k * 3 + q, 0, -9, 0, 0, 0, 0, 0, 0);
     }
     tPart(tBeam, k, 0, b[3] + 0.05, b[2] / 2, 0.055, 0, ty.bike ? 0.7 : 1.3, 1, 1);
@@ -504,6 +508,7 @@ export function renderTraffic(dt) {
     if (H.on && H.tail.instanceColor) H.tail.instanceColor.needsUpdate = true;
   }
   if (tTail.instanceColor) tTail.instanceColor.needsUpdate = true;
+  glassEnd();
   tHead.material.color.setScalar(1 + 2.2 * lightsOn);   // headlights flare at night
   lampGlowMat.color.setScalar(0.75 + 0.7 * lightsOn);   // tail-lamp lenses and light bars glow brighter after dark
   tBeam.material.opacity = 0.09 * lightsOn;
@@ -649,6 +654,7 @@ export function init() {
     }
   }
   shapeKey = (ty) => (ty.taxi ? "sedan" : TSHAPE[ty.name] ? ty.name : null);
+  initTrafficGlass(TSHAPE, HEAVY);   // stage 15.5b: each glass mesh is cut into four breakable zones
   tRim = new THREE.InstancedMesh(rimGeo, new THREE.MeshStandardMaterial({ color: 0xc4c8d0, metalness: 0.9, roughness: 0.28, vertexColors: true }), TRAFFIC * 4);
   tRim.frustumCulled = false;
  tRim.instanceMatrix.setUsage(THREE.DynamicDrawUsage);

@@ -8,6 +8,7 @@ import { peds, setPedLook } from "./08-peds.js";
 import { damageTraffic, dumpBody, tintTraffic } from "./10-damage-explosions.js";
 import { crime } from "./11-wanted.js";
 import { netEvent } from "./23-online.js";
+import { glassFromVehicle, glassToVehicle } from "./traffic-glass.js";
 
 /* =====================================================================
    CARJACKING — the traffic car is swapped for an identical drivable
@@ -84,6 +85,7 @@ export function returnToTraffic(v) {
       slot.wreck = true; slot.dmg = 100; slot.burnT = 30;
       tintTraffic(slot);
     } else damageTraffic(slot, 100 - v.health);
+    glassFromVehicle(v, slot);   // stage 15.5b: its broken windows stay broken
   }
   disposeVehicle(v);
 }
@@ -95,6 +97,7 @@ export function startJack(t) {
   v.vel.copy(t.vel);
   v.group.position.copy(v.pos);
   v.group.rotation.y = v.heading;
+  glassToVehicle(t, v);            // stage 15.5b: windows shot out in traffic stay out
   t.mode = "off";                  // the instanced twin disappears the same frame
   if (isGuest()) { netEvent("tj", { i: t.idx }); net.ignore.set(t.idx, performance.now() / 1000 + 3); }
   if (t.riderGone || t.driverDead) {   // nobody at the wheel any more: just get on / in
