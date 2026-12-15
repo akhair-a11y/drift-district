@@ -258,3 +258,4 @@ Always add new lines at the very end.
 2026-12-15 09:57Z | B-autos | RELEASE | garage-spot.js, car-style.js, check-car-style.mjs free | nothing
 2026-12-15 09:57Z | B-ui | HEADS-UP | correction: my two lines stamped 09:55Z and 10:02Z were written at about 09:38Z and 09:45Z (clock slip). b/ui-minimal Checks green (8/8 + build); in the queue for the lock | nothing
 2026-12-15 09:57Z | B-gunshop | LOCK | b/gunshop-army (R19), Sir OK'd it live 09:24Z
+2026-12-15 10:12Z | A-city | QUEUE | s28-water (stage 28.1 water world: channel, bridges, open sea, swimming, diving, oxygen, cars flood) d3b4fe2, GitHub Checks green (run 49510987290), Freshness green; in line for the lock after the queue ahead | nothing
