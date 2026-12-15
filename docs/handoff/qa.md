@@ -66,3 +66,9 @@ if the start-up warm-up (`39-warmup.js`) hasn't run, which the browser does on t
 - Cause: your-car-vs-traffic was skipped when `v.pos.y > 2.5` (height above sea level). On the new map every hill road is higher than that, so traffic was a ghost. Same test in the guest copy in 31-online-sync.js.
 - Fix: compare height difference (`|v.y - t.y| > 2.5`) in 07-traffic.js and 31-online-sync.js; knocked-loose traffic now follows terrainAt on the new map; friend's car vs people uses height above pedGround.
 - Gate: check:carhit (both maps): stopped and driving traffic, forwards and reversing, 3 speeds x 3 frame rates; loose traffic stays on the slope; your car vs your parked car.
+
+## B12-B15 owner's batch (Dec 15, branch qa-seats)
+- B12 passenger aim all round (ride-aim.js PASS.full; check:seats 5c). B13 ride tied to the vehicle (25-passengers.js riding.veh/key, rd[2] vehicle key, 31-online-sync draws riders only in that vehicle; check:seats 5d).
+- B14 slopes: ground-tilt.js restSlope/restLift/heliRest, heli rest in simHeli and the friend copy; gate check:slopes (both maps, ~50 s).
+- B15 first person: interior.js fpInner skips people; 35d-step-camera.js folds the BASE head via headG.scale (fpEye divides EYE by it). check:cockpit section 7 + DD_CHAR=base run.
+- If B-chars' MakeHuman BASE (b/chars-mh) lands first: rerun check:cockpit; section 7 uses BB.BASE_BUILDS, applyLook gender/build/topType and rig.base.mesh.

@@ -126,3 +126,21 @@ His report Dec 14 22:00Z. Friends' cars (remoteVehs) were missing from the on-fo
   loose traffic follows the ground on the new map; friend's car vs people uses the ground under it.
 - Second part, same fix: the body didn't bend in the game (rigid, sliding). three r128 skins a SkinnedMesh on the GPU only
   when its material has skinning: true; the CPU pose check (boneTransform) bent it anyway. Gate: check:basebody 3c.
+
+## B12. Online passenger can't turn and shoot across the car  (FIXED on qa-seats, Dec 15, A-qa; gate check:seats 5c)
+- His report: "the other player (as passenger) cant rotate other directions and shoot". The Dec 14 rule only let a passenger aim out of their own side's window.
+- Fix: ride-aim.js `PASS.full`: a passenger aims all round (camera, cursor, body turn, shot and the sent aim agree); pitch is still limited. Easy to put back if he wants the own-window limit.
+
+## B13. A friend riding in your car is put into your heli when you switch  (FIXED on qa-seats, Dec 15, A-qa; gate check:seats 5d)
+- Cause: a ride was tied to the driver, not the vehicle, so a new vehicle key on the driver carried the passenger along.
+- Fix: the ride keeps the vehicle it started in; when the driver's vehicle changes the ride ends beside the old one. The passenger's state carries the vehicle key (rd[2]) and the driver only draws or counts riders whose key matches.
+
+## B14. Heli parked on a hillside sinks in; not every vehicle tilts with slopes  (FIXED on qa-seats, Dec 15, A-qa; new gate check:slopes, both maps)
+- Heli: no ground tilt at all on the ground (1.3 m of skid under a hillside). Now rests on its four skid corners (heliRest in ground-tilt.js), own and friend's copy.
+- Tank sank 0.57 m (car axles); bus, bike and tank dipped into a flat-to-bank kink or floated on a crest. ground-tilt.js: tank axles, lift so no contact point is under the ground at the eased angle, crest rule.
+- check:slopes: 12 steepest dry spots x 8 headings for heli, car, bus, bike, tank; heli landing and take-off; friend's heli; car and tank driven down the steepest hill road.
+
+## B15. First-person car view shows a dark copy of your own body  (FIXED on qa-seats, Dec 15, A-qa; gate check:cockpit 7, and check:cockpit runs with DD_CHAR=base)
+- His screenshot: driving in first person, the view filled by the back of a dark torso and two arms.
+- Cause: fpInner (interior.js) lines the cabin with dark back-face copies of the car's meshes, and it walked into the people sitting in the car. A copy of a skinned BASE body is drawn unbent, standing, round the driver's eyes.
+- Fix: fpInner skips rigs (userData.isRig) and skinned meshes. BASE head: in first person the head joint is folded (headG.scale) since hiding the head group leaves the skinned head drawn; fpEye corrects for it.
