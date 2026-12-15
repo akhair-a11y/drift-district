@@ -108,12 +108,17 @@ export function clearDrops() { for (const d of drops) { d.on = false; d.g.visibl
 // block 8,5's north-west lot (13.5 m square, 3 m in from the kerbs); the door faces the street to the north (-z)
 export let GUNSHOP, gunOpen = false;
 const BLOCK = [8, 5];
-export function shopSpot() { const s = site("gunshop"); return { x: s.x - 7.25, z: s.z - 7.25 }; }
+// R19: the store can stand at more than one place. Every place id passed to buildGunShop gets the same store
+// (shell, interior, buying ring); GUNSHOP stays the first one (map label, GPS, checks), GUNSHOPS lists them all.
+// The door faces north (-z), so give a second place rot 0 in world-sites.
+export const GUNSHOPS = [];
+export function shopSpot(id = "gunshop") { const s = site(id); return { x: s.x - 7.25, z: s.z - 7.25 }; }
+const ringOf = () => GUNSHOPS.find((g) => Math.hypot(player.pos.x - g.rx, player.pos.z - g.rz) < 1.5);
 
 export function nearGunRing() {
-  return !!GUNSHOP && session.mode === "foot" && !player.air && Math.hypot(player.pos.x - GUNSHOP.rx, player.pos.z - GUNSHOP.rz) < 1.5;
+  return GUNSHOPS.length > 0 && session.mode === "foot" && !player.air && !!ringOf();
 }
-export const inGunShop = (x, z) => !!GUNSHOP && x > GUNSHOP.x0 && x < GUNSHOP.x1 && z > GUNSHOP.z0 && z < GUNSHOP.z1;
+export const inGunShop = (x, z) => GUNSHOPS.some((g) => x > g.x0 && x < g.x1 && z > g.z0 && z < g.z1);
 
 export function gunShopState() {
   const cash = wallet || 0;
@@ -193,7 +198,7 @@ export function takeAll() {
 let restored = false;
 export function stepGunShop(dt, now) {
   if (!restored && pl) { restored = true; restoreGuns(); }
-  if (GUNSHOP) GUNSHOP.ring.material.opacity = 0.55 + 0.3 * Math.sin(now * 3);
+  for (const g of GUNSHOPS) if (g.ring) g.ring.material.opacity = 0.55 + 0.3 * Math.sin(now * 3);
   if (gunOpen && (session.mode !== "foot" || pl.hp <= 0 || law.stars > 0 || !nearGunRing())) closeGunShop();
   stepAmmoDrops(dt, now);
 }
@@ -328,10 +333,12 @@ function placeGun(room, id, x, y, z, s, flat, ry, metal, wood) {
   }
 }
 
-export function buildGunShop() {
-  const S = shopSpot(), X = S.x, Z = S.z, W = 12.4, D = 11.6, H = 4.6, door = 2.6, t = 0.25;
+export function buildGunShop(id = "gunshop") {
+  const S = shopSpot(id), X = S.x, Z = S.z, W = 12.4, D = 11.6, H = 4.6, door = 2.6, t = 0.25;
   const x0 = X - W / 2, x1 = X + W / 2, z0 = Z - D / 2, z1 = Z + D / 2;      // z0 = street front (door)
-  GUNSHOP = { x: X, z: Z, x0, x1, z0, z1, W, D, H, door, rx: X, rz: z1 - 5.4, block: BLOCK };
+  const shop = { id, x: X, z: Z, x0, x1, z0, z1, W, D, H, door, rx: X, rz: z1 - 5.4, block: BLOCK };
+  const n = GUNSHOPS.push(shop);
+  if (n === 1) GUNSHOP = shop;
   /* ---- shell: brick walls, red trim, roof, sign ---- */
   const brick = new THREE.MeshStandardMaterial({ map: brickTex(), roughness: 0.85 });
   brick.map.repeat.set(3, 1.2);
@@ -375,20 +382,20 @@ export function buildGunShop() {
   const roofSign = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 1.58), new THREE.MeshBasicMaterial({ map: signT, side: THREE.DoubleSide }));
   roofSign.position.set(X, H + 1.25, z0 + 1.2); roofSign.rotation.y = Math.PI; scene.add(roofSign);
   for (const sx of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.9, 0.1), steel); p.position.set(X + sx * 3.2, H + 0.45, z0 + 1.2); scene.add(p); }
-  buildGunInterior({ x0: x0 + t, x1: x1 - t, z0: z0 + t, z1: z1 - t, H, door, rx: GUNSHOP.rx, rz: GUNSHOP.rz, xc: X });
+  buildGunInterior({ shop, name: n === 1 ? "guns" : "guns" + n, x0: x0 + t, x1: x1 - t, z0: z0 + t, z1: z1 - t, H, door, rx: shop.rx, rz: shop.rz, xc: X });
   // the buying spot at the counter
   const ring = new THREE.Mesh(new THREE.RingGeometry(1.0, 1.25, 40).rotateX(-Math.PI / 2), groundDecal(new THREE.MeshBasicMaterial({ color: RED, transparent: true, opacity: 0.8 }), 0.06));
-  ring.position.set(GUNSHOP.rx, 0.06, GUNSHOP.rz); scene.add(ring); GUNSHOP.ring = ring;
+  ring.position.set(shop.rx, 0.06, shop.rz); scene.add(ring); shop.ring = ring;
   if (!ui.gunApi) ui.gunApi = { current: null };
   ui.gunApi.current = { buyGun: (id) => buyGun(id), buyAmmo: (id) => buyAmmo(id), takeAll, close: closeGunShop };
   gunOpen = false;
-  return GUNSHOP;
+  return shop;
 }
 
 /* ---------------- interior ---------------- */
 function buildGunInterior(o) {
   const { x0, x1, z0, z1, H, door, rx, rz, xc } = o;
-  const room = makeRoom("guns", { x0, x1, z0, z1, H });
+  const room = makeRoom(o.name || "guns", { x0, x1, z0, z1, H });
   const red = glow(RED, 2.2), amber = glow(AMBER, 1.8), warm = glow(0xfff0dc, 1.6), soft = glow(0xffe6d0, 1.1);
   const metal = M.gunmetal(), black = M.matteBlack(), satin = M.satinBlack(), chrome = M.chrome(), glass = M.glass();
   const wood = std("gunwood", { color: 0x6a3e22, roughness: 0.55 });
@@ -591,6 +598,6 @@ function buildGunInterior(o) {
     const kx = xc + s * (cw / 2 + 0.85);
     addCollider(kx - crate.w / 2, kx + crate.w / 2, crZ - crate.d / 2, crZ + crate.d / 2, crate.h + 0.2);                     // ammo crates
   }
-  GUNSHOP.room = room; GUNSHOP.counter = { x0: xc - cw / 2, x1: xc + cw / 2, z0: cz - cd / 2, z1: cz + cd / 2 };
+  o.shop.room = room; o.shop.counter = { x0: xc - cw / 2, x1: xc + cw / 2, z0: cz - cd / 2, z1: cz + cd / 2 };
   return room;
 }
