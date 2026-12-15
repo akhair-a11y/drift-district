@@ -12,7 +12,7 @@ import { LANDMARKS, seedCityRng } from "./city-districts.js";
 import { box, frameAt, kitLift, noFrame, setChunkAt } from "./city-kit.js";
 import { groundDecal } from "./ground-order.js";
 import { NET, lanePoint, nearestRoad, pointAt } from "./road-net.js";
-import { addDeck } from "./decks.js";
+import { addShapedDeck } from "./decks.js";
 import { terrainAt } from "./terrain.js";
 import { hash2, inPoly } from "./world-layout.js";
 import { WORLD } from "./world-net.js";
@@ -128,15 +128,7 @@ function waterMeshes(plan) {
 }
 
 // ---- roads: a ribbon per road (asphalt), sidewalk ribbons (stopped short of junctions), paint, junction patches ----
-// junction patches' centres and reach (built once per world): roads are drawn finer near them (roadMeshes)
-let JN = null;
-function nearJunction(x, z) {
-  if (!JN) JN = NET.nodes.filter((n) => n.arms.length >= 3).map((n) => [n.x, n.z, Math.max(...n.arms.map((m) => NET.edges[m.e].w)) / 2 + 5]);
-  for (const [jx, jz, r] of JN) if ((x - jx) ** 2 + (z - jz) ** 2 < r * r) return true;
-  return false;
-}
 function roadMeshes() {
-  JN = null;
   const asphalt = [], walk = [], paint = [], yellow = [];
   const node = (id) => NET.nodes[id];
   // how far a sidewalk stops short of a junction: past the widest road meeting it
@@ -163,20 +155,22 @@ function roadMeshes() {
         let tx = tx0 + (tx1 - tx0) * u, tz = tz0 + (tz1 - tz0) * u; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
         const x = px - tz * o, z = pz + tx * o, yc = y0 + (y1 - y0) * u;
         const g = terrainAt(x, z), v0 = onG0 ? g : yc, v1 = onG1 ? g : yc;
-        return [x, v0 + (v1 - v0) * u + 0.012, z];
+        return [x, v0 + (v1 - v0) * u + lift, z];
       };
+      let lift = 0.012;
       // the ground can bend under a wide road (a slope across it, a junction): there the ribbon is cut into strips of
-      // at most 2 m (1 m where roads meet) so it follows the ground; where the ground is flat enough, one quad
-      let NA = 1, NL = 1;
+      // at most 2 m (1 m where it bends hard) so it follows the ground;
+      // where the ground is flat enough, one quad
+      let NA = 1, NL = 1, st = 2;
       if (onG0 || onG1) {
-        const c00 = at(0, -h)[1], c01 = at(0, h)[1], c10 = at(1, -h)[1], c11 = at(1, h)[1];
+        const H = h + (e.walk || 0), c00 = at(0, -H)[1], c01 = at(0, H)[1], c10 = at(1, -H)[1], c11 = at(1, H)[1];   // road and sidewalks
         let bend = 0;
-        for (const u of [0, 0.5, 1]) for (const f of [0, 0.25, 0.5, 0.75, 1]) {
+        for (const u of [0, 0.5, 1]) for (const f of [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1]) {
           const flat = (c00 * (1 - f) + c01 * f) * (1 - u) + (c10 * (1 - f) + c11 * f) * u;
-          bend = Math.max(bend, Math.abs(at(u, -h + 2 * h * f)[1] - flat));
+          bend = Math.max(bend, Math.abs(at(u, -H + 2 * H * f)[1] - flat));
         }
-        const nj = nearJunction(p0[0], p0[1]) || nearJunction(p1[0], p1[1]), st = nj ? 1 : 2;   // finer where roads meet
-        if (bend > 0.04 || nj) {
+        st = bend > 0.3 ? 1 : 2;   // finer where the ground bends hard (a cut's side, a steep junction)
+        if (bend > 0.1) {
           NA = Math.max(1, Math.ceil((2 * h) / st));
           NL = Math.max(1, Math.ceil(Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) / st));
         }
@@ -187,8 +181,12 @@ function roadMeshes() {
       }
       const s0 = e.cum[k - 1], s1 = e.cum[k];
       if (e.walk > 0 && s0 > ca && s1 < e.len - cb) for (const sd of [-1, 1]) {
-        const a = h, b = h + e.walk;
-        quad(walk, L(p0, [tx0, tz0], sd * a, y0 + 0.07), L(p0, [tx0, tz0], sd * b, y0 + 0.07), L(p1, [tx1, tz1], sd * b, y1 + 0.07), L(p1, [tx1, tz1], sd * a, y1 + 0.07));
+        const a = h, b = h + e.walk, NW = NA > 1 ? Math.max(1, Math.ceil(e.walk / st)) : 1;   // cut as finely as the road beside it
+        lift = 0.07;
+        for (let j = 0; j < NL; j++) for (let q = 0; q < NW; q++) {
+          const ua = j / NL, ub = (j + 1) / NL, oa = sd * (a + ((b - a) * q) / NW), ob = sd * (a + ((b - a) * (q + 1)) / NW);
+          quad(walk, at(ua, oa), at(ua, ob), at(ub, ob), at(ub, oa));
+        }
       }
       // centre line: dashes on streets, a solid yellow pair on avenues and the highway; none near junctions
       if (e.cls === "dirt" || e.cls === "ring" || e.cls === "ln" || s0 < ca + 4 || s1 > e.len - cb - 4) continue;
@@ -226,9 +224,9 @@ function roadMeshes() {
   mesh(islands, groundDecal(new THREE.MeshStandardMaterial({ color: 0x4f7a3a, roughness: 1 }), 0.25), "island");
 }
 function quad(arr, a, b, c, d) { arr.push(...a, ...b, ...c, ...a, ...c, ...d); }
-// a disc draped over the ground (terrainAt): rings every 0.75 m, so it bends with a slope the way the road does
-function groundDisc(arr, x, z, r, lift, seg = 40) {
-  const nr = Math.max(2, Math.ceil(r / 0.75)), P = (k, j) => {
+// a disc draped over the ground (terrainAt): rings every 1.25 m, so it bends with a slope the way the road does
+function groundDisc(arr, x, z, r, lift, seg = 28) {
+  const nr = Math.max(2, Math.ceil(r / 1.25)), P = (k, j) => {
     const t = (k / seg) * Math.PI * 2, rr = (j / nr) * r, px = x + Math.cos(t) * rr, pz = z + Math.sin(t) * rr;
     return [px, terrainAt(px, pz) + lift, pz];
   };
@@ -417,7 +415,7 @@ function tunnelShell(e, plan) {
   const hill = (s, lat) => { const q = at(s, lat, 0); return WORLD.ground(q[0], q[2]); };
   const cut = (s, lat) => { const q = at(s, lat, 0); return groundAt(q[0], q[2]); };
   const capY = (s, lat) => Math.max(hill(s, lat), edgeY(e, s) + TUN_H + 0.6, cut(s, lat) + 0.08);
-  const walls = [], ceil = [], cap = [], portal = [], lights = [];
+  const walls = [], ceil = [], cap = [], portal = [], lights = [], side = [];
   const N = Math.max(2, Math.ceil((b - a) / 3));
   for (let i = 0; i < N; i++) {
     const s0 = a + ((b - a) * i) / N, s1 = a + ((b - a) * (i + 1)) / N, y0 = edgeY(e, s0), y1 = edgeY(e, s1);
@@ -437,13 +435,46 @@ function tunnelShell(e, plan) {
       const v = (s, l) => { const q = at(s, l, capY(s, l)); if (Math.abs(l) >= B - 1e-6) q[1] -= 0.6; return q; };
       quad(cap, v(s0, l0), v(s1, l0), v(s1, l1), v(s0, l1));
     }
-    // decks on the cap (axis-aligned rectangles, each its middle's height), solid down to the tunnel roof
-    for (let k = 0; k < 4; k++) {
-      const l0 = -hw - 1 + ((2 * hw + 2) * k) / 4, l1 = -hw - 1 + ((2 * hw + 2) * (k + 1)) / 4;
-      const c = [at(s0, l0, 0), at(s1, l0, 0), at(s1, l1, 0), at(s0, l1, 0)];
-      const sm = (s0 + s1) / 2, lm = (l0 + l1) / 2, top = capY(sm, lm), roof = Math.max(y0, y1) + TUN_H + 0.1;
-      if (top - roof > 0.4) addDeck(Math.min(...c.map((q) => q[0])), Math.min(...c.map((q) => q[2])), Math.max(...c.map((q) => q[0])), Math.max(...c.map((q) => q[2])), top, top, false, undefined, top - roof);
+  }
+  // the hill over the tube (his report Dec 15: bumps and ledges on top, a fall into the hill beside the road): one shaped
+  // deck exactly the drawn cap's shape (the same corners, between them a straight line), solid down to the tube's
+  // roof over the tube and down to the cut beside it, so nothing can stand inside the hill
+  const NS = N, NL = Math.ceil((2 * B) / 2);
+  const corner = (i, k) => { const s = a + ((b - a) * i) / NS, l = -B + (2 * B * k) / NL; return capY(s, l) - (k === 0 || k === NL ? 0.6 : 0); };
+  const CY = []; for (let i = 0; i <= NS; i++) { CY.push([]); for (let k = 0; k <= NL; k++) CY[i].push(corner(i, k)); }
+  const SMP = []; for (let s = a - 1; s <= b + 1; s += 0.5) { pointAt(e, s, P); SMP.push([s, P.x, P.z, P.tx, P.tz]); }
+  const local = (x, z) => {   // (s, lat) of the point: the nearest centre sample, then along its tangent
+    let bi = 0, bd = Infinity;
+    for (let i = 0; i < SMP.length; i += 8) { const q = SMP[i], d = (x - q[1]) ** 2 + (z - q[2]) ** 2; if (d < bd) { bd = d; bi = i; } }
+    for (let i = Math.max(0, bi - 8); i < Math.min(SMP.length, bi + 9); i++) { const q = SMP[i], d = (x - q[1]) ** 2 + (z - q[2]) ** 2; if (d < bd) { bd = d; bi = i; } }
+    const q = SMP[bi], dx = x - q[1], dz = z - q[2];
+    return [q[0] + dx * q[3] + dz * q[4], -dx * q[4] + dz * q[3]];
+  };
+  const top = (x, z) => {
+    const [s, l] = local(x, z);
+    if (s < a || s > b || l < -B || l > B) return -Infinity;
+    const fi = ((s - a) / (b - a)) * NS, fk = ((l + B) / (2 * B)) * NL, i = Math.min(NS - 1, Math.floor(fi)), k = Math.min(NL - 1, Math.floor(fk)), u = fi - i, v = fk - k;
+    return (CY[i][k] * (1 - v) + CY[i][k + 1] * v) * (1 - u) + (CY[i + 1][k] * (1 - v) + CY[i + 1][k + 1] * v) * u;
+  };
+  const base = (x, z) => { const [s, l] = local(x, z); return Math.abs(l) <= hw + 0.7 ? edgeY(e, s) + TUN_H + 0.1 : terrainAt(x, z); };
+  {
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity, lo = Infinity, hi = -Infinity;
+    for (let i = 0; i <= NS; i++) for (let k = 0; k <= NL; k++) {
+      const q = at(a + ((b - a) * i) / NS, -B + (2 * B * k) / NL, 0);
+      x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[2]); z1 = Math.max(z1, q[2]);
+      lo = Math.min(lo, CY[i][k]); hi = Math.max(hi, CY[i][k]);
     }
+    addShapedDeck([x0, z0, x1, z1], lo, hi, top, base);
+  }
+  // the ground beside the cut and round the portals, drawn at full detail (1 m) the way cars and people stand on it:
+  // the main ground mesh is 4 m and stays low by the roads, so on the cut's steep sides it was up to 2.7 m under you
+  const SIDE = e.w / 2 + (e.walk || 0) + 0.2, A0 = Math.max(0, a - 30), A1 = Math.min(e.len, b + 30);
+  for (let s0 = A0; s0 < A1; s0 += 1) for (let l0 = -B - 4; l0 < B + 4; l0 += 1) {
+    const s1 = s0 + 1, l1 = l0 + 1, lm = (l0 + l1) / 2, sm = (s0 + s1) / 2;
+    if (Math.abs(lm) < SIDE) continue;   // the road and its sidewalks
+    if (sm > a && sm < b && Math.abs(lm) < B - 0.6) continue;   // under the cap (its rim tucks under this)
+    const v = (ss, ll) => { const q = at(ss, ll, 0); q[1] = terrainAt(q[0], q[2]) + 0.03; return q; };
+    quad(side, v(s0, l0), v(s1, l0), v(s1, l1), v(s0, l1));
   }
   // portal faces: from the ground of the cut (or the tube's roof over the road) up to the cap, across the cut
   for (const [s, out] of [[a, -1], [b, 1]]) {
@@ -475,4 +506,6 @@ function tunnelShell(e, plan) {
   solid(lights, new THREE.MeshBasicMaterial({ color: 0xffd9a0 }), "tunnel lights");
   const cm = solid(cap, new THREE.MeshStandardMaterial({ color: new THREE.Color(...(KIND_COL.countryside)), roughness: 1 }), "tunnel cap");
   if (cm) cm.userData.groundLayer = "terrain";
+  const sm = solid(side, new THREE.MeshStandardMaterial({ color: new THREE.Color(...(KIND_COL.countryside)), roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), "tunnel approach ground");
+  if (sm) { sm.userData.groundLayer = "terrain"; sm.castShadow = false; }
 }

@@ -142,3 +142,13 @@ About 860 x 820 m of land (old city 656 x 656, so a modest growth), about 9.9 km
 - Minigames batch 2 (zombie survival in the freight yard): register its place through `activity-places.js`; it moves
   to site `warehouse` / `freight` with the switch. Tank battle (stage 25) gets site `tankyard`.
 - R4 switch: no other merges while it deploys; every lane rebases after it.
+
+## Dec 15 bug fixes (A-city, branch `fix-junction-ground`, BUGS.md B16 and B17)
+- Roads on the ground follow the terrain point by point (`roadMeshes` in world-build.js: `at(u, o)`); a segment is cut
+  into 2 m strips (1 m where the ground bends hard) only where the ground bends under it. Junction patches on the
+  ground are draped (`groundDisc`). Bridges and decks keep their own height (`onG0/onG1`: the road's height is the
+  terrain's at its centre).
+- The tunnel's hill is one shaped deck (`addShapedDeck`, decks.js: `fn` surface, `base` solid bottom) matching the
+  drawn cap; a 1 m "tunnel approach ground" mesh follows terrainAt round the portals.
+- Gate: `check:roadground` (every road point, every junction on a 1 m grid, the tunnel's hill and approaches).
+- Cost: asphalt 9.9k -> 38k triangles, +5k approach ground; check:start passes locally.
