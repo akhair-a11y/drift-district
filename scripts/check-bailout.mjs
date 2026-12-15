@@ -40,8 +40,11 @@ function insideCollider(x, z, y) {
 /* ---- 1. bail out at speed ---- */
 const car = V.ownCar;
 const results = [];
+// every speed starts from the car's own spot: not wherever the empty car rolled to after the last bail (that depended
+// on what it ran into on the way, so new scenery up the street moved the next test next to a building)
+const home = { x: car.pos.x, z: car.pos.z, h: car.heading };
 for (const kmh of [30, 60, 100, 140]) {
-  car.pos.set(car.pos.x, 0, car.pos.z);
+  car.pos.set(home.x, 0, home.z); car.heading = home.h; car.vel.set(0, 0, 0);
   pl.hp = 100; C.pl.hp = 100;
   if (!getIn(car, 3)) { fail(`couldn't get into the GT for the ${kmh} km/h bail`); continue; }
   const sp = kmh / 3.6;
