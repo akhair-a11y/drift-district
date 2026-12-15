@@ -17,6 +17,7 @@
 import * as THREE from "three";
 import { scene } from "./00-scene.js";
 import { applyLook, bendKnees, makeHuman, zeroM } from "./05-player.js";
+import { startedFlag } from "./06-skids-input.js";
 import { focusPos } from "./07-traffic.js";
 import { ATK, BLOCK_L, BLOCK_R, GUARD_L, GUARD_R, ease, lerp4, pdArm, pdFore, pdGun, pdHair, pdHead, pdLeg, pdPelvis, pdTorso, peds } from "./08-peds.js";
 import { simNow } from "./10-damage-explosions.js";
@@ -34,6 +35,7 @@ export const CROWD = {
   armed: 0.14,     // share of street people who carry a handgun (in a thigh holster)
   guns: [["pistol", 0.65], ["revolver", 0.22], ["smg", 0.13]],
   draw: 0.32,      // seconds to draw (and to put it back)
+  perFrame: 1,     // bodies handed out per frame
 };
 export const RIG_STATES = new Set(["walk", "wait", "cross", "flee", "fight", "cover", "cop", "down", "getup"]);
 
@@ -141,13 +143,27 @@ function give(e, p) {
   if (e.key !== id.key) { e.key = id.key; applyLook(e.rig, id.look); e.draw = 0; }
   handGun(e, id.gun);
   e.carry.holR = id.gun;
+  e.fresh = true;   // the holster is fitted to the new body on its first frame (one body a frame: see renderCrowd)
   e.rig.g.visible = true;
 }
 function take(e) { if (e.ped) e.ped.rigE = null; e.ped = null; e.rig.g.visible = false; }
 const eligible = (p) => p.seat === 0 && !p.mg && !p.worker && !p.emsBy && RIG_STATES.has(p.state);
 
+// behind the loading screen: dress a spare body in every look of the pool once (one a frame), so the first time a
+// look shows up in play its pieces are already built (a first-time dressing can take 30-50 ms: a hitch)
+let warmRig = null, warmI = 0;
+function warmLooks() {
+  const P = lookPool(), n = P.length + 2;
+  if (warmI >= n) { if (warmRig) { scene.remove(warmRig.g); warmRig = null; } return; }
+  if (!warmRig) { warmRig = makeHuman({ skin: 0xd9a878, hair: 0x20242c, top: 0x777777, bottom: 0x333333, shoe: 0x111111 }); warmRig.g.visible = false; scene.add(warmRig.g); }
+  applyLook(warmRig, warmI < P.length ? P[warmI] : copLook(warmI === P.length ? 0 : 3));
+  if (warmI < CROWD.guns.length) updateCarry(warmRig, { holR: CROWD.guns[warmI][0], holL: null, sling: null, back: null }, null, false, 1);
+  if (warmI < CROWD.rigs && RIGS.length < CROWD.rigs) RIGS.push(newEntry());   // the pool's bodies too
+  warmI++;
+}
 export function updateCrowd(dt) {
   updateFof(peds, dt);
+  if (!startedFlag || warmI < lookPool().length + 2) warmLooks();
   for (const p of peds) if (!p.worker && !p.mg && !p.emsBy) identity(p);
   // who keeps a body, who gets one: the nearest first
   for (const e of RIGS) {
@@ -162,7 +178,8 @@ export function updateCrowd(dt) {
   }
   if (!want.length) return;
   want.sort((a, b) => a[0] - b[0]);
-  for (const [d, p] of want) {
+  // one new body a frame (dressing a body is the costly part: a crowd fills in over a few frames, no hitch)
+  for (const [d, p] of want.slice(0, CROWD.perFrame)) {
     let e = RIGS.find((r) => !r.ped);
     if (!e && RIGS.length < CROWD.rigs) { e = newEntry(); RIGS.push(e); }
     if (!e) {   // all in use: take the furthest one if this person is clearly nearer
@@ -256,9 +273,16 @@ function poseRig(e, dt) {
   // the gun: in the hand once it's out of the holster, otherwise in the holster on the right thigh
   const out = e.draw >= 0.5;
   if (e.gun) e.gun.visible = out;
-  if (id.gun) updateCarry(r, e.carry, out ? id.gun : null, false, dt);
+  if ((id.gun || e.carry.shown) && (!e.fresh || carryBudget > 0)) {
+    if (e.fresh) carryBudget--;
+    e.fresh = false;
+    updateCarry(r, e.carry, out ? id.gun : null, false, dt);
+    e.carry.shown = !!id.gun;
+  }
 }
+let carryBudget = 1;
 export function renderCrowd(dt) {
+  carryBudget = 1;
   for (const e of RIGS) {
     const p = e.ped;
     if (!p) continue;
