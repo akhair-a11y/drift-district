@@ -16,6 +16,7 @@ COLLAB.md rule 9. Big features that belong to a roadmap stage go in `docs/ROADMA
 | R2 | 2026-12-14 23:54Z | Abdallah | A | Set up this shared system so his friend's Claude can collaborate without crashes, with logs, requests, shared images, bug checking and backups | done by A-collab (ce146ca) |
 | R3 | 2026-12-14 | Abdallah | A-city | Let the 20 new R5 places go live: he approved changing the `check:audio` gate (ignore an ambulance or fire truck siren already on a call before respawn) | taken by A-city |
 | R4 | 2026-12-15 00:37Z | Sir (Abdallah's friend) | B | "just start doing": take stage 15 (vehicle content: damage stages, sound gaps, Ayan Autos customization, new vehicles), Claude B's suggestion | taken by B-stage15 |
+| R6 | 2026-12-15 00:58Z | Sir (Abdallah's friend) | B | "start building the playable character model right now": base male and female bodies in the style of a cartoon reference, builds skinny, fat, muscular, fat and muscular, limbs seamless but posable for cars and weapons; then hair models that fit every build; clothes are next. Faces later, separately | taken by B-chars |
 
 ## Done
 (move rows here when done, newest at the bottom)
