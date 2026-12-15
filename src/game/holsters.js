@@ -273,7 +273,7 @@ function thighRing(P, y) {
   const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
   let rx = Math.max(0.03, (x1 - x0) / 2), rz = Math.max(0.03, (z1 - z0) / 2), k = 1;
   for (let i = 0; i < P.length; i += 3) if (Math.abs(P[i + 1] - y) < 0.015) k = Math.max(k, Math.hypot((P[i] - cx) / rx, (P[i + 2] - cz) / rz));
-  return { cx, cz, rx: rx * k + 0.006, rz: rz * k + 0.006 };
+  return { cx, cz, rx: rx * k + 0.016, rz: rz * k + 0.016 };   // 1.6 cm slack: the skin slides with the stride (fuller BASE thighs)
 }
 const RING = [-0.19, -0.31];
 

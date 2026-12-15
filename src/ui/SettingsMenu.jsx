@@ -68,7 +68,7 @@ export function SettingsMenu({ cfg, setCfg, tab, setTab, api, info, setInfo, onC
                 </div>
               ))}
             </div>
-            <div style={{ fontSize: 11, opacity: 0.5, marginTop: 12 }}>Find more weapons at the glowing rings around the city. In game: hold TAB for the weapon wheel, or press 1–8.</div>
+            <div style={{ fontSize: 11, opacity: 0.5, marginTop: 12 }}>Find more weapons at the glowing rings around the city. In game: Q or 1 to 6 pick a weapon, TAB swaps back to your last one.</div>
             <div style={{ marginTop: 10 }}>
               <MToggle c={c} k="autoAim" title="Aim assist" hint="On: firing or holding RMB locks onto the nearest threat, fists home in. Off: bullets go exactly where the crosshair is, RMB just aims" />
             </div>
