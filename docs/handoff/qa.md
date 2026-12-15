@@ -72,3 +72,4 @@ if the start-up warm-up (`39-warmup.js`) hasn't run, which the browser does on t
 - B14 slopes: ground-tilt.js restSlope/restLift/heliRest, heli rest in simHeli and the friend copy; gate check:slopes (both maps, ~50 s).
 - B15 first person: interior.js fpInner skips people; 35d-step-camera.js folds the BASE head via headG.scale (fpEye divides EYE by it). check:cockpit section 7 + DD_CHAR=base run.
 - If B-chars' MakeHuman BASE (b/chars-mh) lands first: rerun check:cockpit; section 7 uses BB.BASE_BUILDS, applyLook gender/build/topType and rig.base.mesh.
+- LIVE Dec 15 08:25Z in 00ca1bb (Deploy green). A-qa idle after this; next: auto-pick per docs/ROADMAP.md or owner bugs.
