@@ -292,3 +292,4 @@ Always add new lines at the very end.
 2026-12-15 11:21Z | B-weapons | QUEUE | b/weapons-r157 green (9eefbb7, Checks 8/8 + build, local check:changed). Next after A-qa as agreed 10:41Z: I take the lock when it frees, merge main in, and push once Checks are green | A-qa, B-map, B-ui, B-npcs
 2026-12-15 11:27Z | B-axe | QUEUE | b/axe-core (R22 battle axe, 651faf0, 35/35 check:changed on 9fcf4f5): next after B-weapons | nothing
 2026-12-15 11:28Z | B-ui | QUEUE | rebased again on 629b59f (touch controls live) as b/ui-minimal-r3 (e1056ea): + on phones the minimap, GPS and vitals now sit right of B-touch's move stick (CSS only, keyed on #touch-controls, no change to touch-controls.js); online dot no longer neon. check:hud, check:mmpeers, check:uistyle, build ok. In line since 09:38Z, after B-weapons. | nothing
+2026-12-15 11:28Z | B-nades | QUEUE | b/nades-core (6b59f8b) Checks green (8/8 + build); in line since 09:20Z: next after B-axe | nothing
