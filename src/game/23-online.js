@@ -11,6 +11,7 @@ import { applyLook, makeHuman, player, session } from "./05-player.js";
 import { effLook } from "./look-override.js";
 import { TTYPES, traffic } from "./07-traffic.js";
 import { ATK, knockPed, peds } from "./08-peds.js";
+import { fofNetShot } from "./npc-fof.js";
 import { camShake, damageVehicle, explodeVehicle, set_camShake } from "./10-damage-explosions.js";
 import { peerBooms, takeBooms } from "./chain-boom.js";
 import { copNetMsg } from "./cop-targets.js";
@@ -342,6 +343,7 @@ export function peerState(m) {
   if (m.sh) for (let i = 0; i + 5 < m.sh.length; i += 6) {   // their gunfire
     _shA.set(m.sh[i], m.sh[i + 1], m.sh[i + 2]); _shB.set(m.sh[i + 3], m.sh[i + 4], m.sh[i + 5]);
     addTracer(_shA, _shB, true); muzzleFlash(_shA, false);
+    fofNetShot(peds, _shA, _shB);   // R24: my street people react to a friend's gunfire too (npc-fof.js)
   }
   if (m.bm) peerBooms(m.bm);   // their explosions
   peerRockets(m.f, m.rq || []);   // a friend's rockets in the air (net-rockets.js)

@@ -5,6 +5,7 @@ import { car, vehicles } from "./04-vehicles.js";
 import { boxDist, player, session, tTop, vehTop } from "./05-player.js";
 import { focusPos, renderTraffic, traffic, updateTraffic } from "./07-traffic.js";
 import { renderPeds, updatePeds } from "./08-peds.js";
+import { renderCrowd, updateCrowd } from "./npc-crowd.js";
 import { returnToTraffic } from "./09-carjack.js";
 import { updateRockets } from "./10-damage-explosions.js";
 import { updateLaw } from "./14-law-loop.js";
@@ -28,6 +29,7 @@ export function stepWorld(dt, now) {
   stepActivity(dt, now);               // minigames (stage 22): before the law and combat so it can switch them off
   updateTraffic(dt, now);
   updatePeds(dt, now);
+  updateCrowd(dt);   // R24: street people on player bodies, fight or flight (npc-crowd.js, npc-fof.js)
   updateLaw(dt);
   updateServices(dt);
   updateGarage(dt);
@@ -81,6 +83,7 @@ export function stepWorld(dt, now) {
       Math.hypot(v.pos.x - focusPos.x, v.pos.z - focusPos.z) > 230) returnToTraffic(v);
   renderTraffic(dt);
   renderPeds(dt);
+  renderCrowd(dt);
   updateSignals(now);
   if (beacon) beacon.visible = Math.sin(now * 3.2) > 0.2;
 

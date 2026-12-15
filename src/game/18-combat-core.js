@@ -27,6 +27,7 @@ import { shootGlass } from "./glass-break.js";
 import { shootTrafficGlass } from "./traffic-glass.js";
 import { NEWMAP } from "./map-mode.js";
 import { buildAxeModel } from "./axe.js";
+import { fofProvoke, fofShots } from "./npc-fof.js";
 const _pst = { stc: [0, 0], heading: 0 };   // the player's stance, for the hit test
 
 // state owned by this file
@@ -359,6 +360,7 @@ export function provoke(p) {
   if (p.seat > 0 || p.worker || p.state === "down" || p.state === "getup") return;
   if (p.cop) { p.angry = true; if (law.stars > 0) p.state = "cop"; return; }
   p.mad = 12;
+  if (fofProvoke(p)) return;   // R24: street people fight or flee (npc-fof.js)
   if (p.fighter) { if (p.state !== "fight") { p.state = "fight"; p.fightT = 0; p.fs = "approach"; } }
   else scarePed(p, p.pos.x - player.pos.x, p.pos.z - player.pos.z, rr2(4, 7));
 }
@@ -438,6 +440,7 @@ export function shotsHeard(x, z, byPlayer) {
     if (p.seat > 0 || p.cop || p.worker || p.state === "down" || p.state === "fight") continue;
     const d = Math.hypot(p.pos.x - x, p.pos.z - z);
     if (d > 28) continue;
+    if (fofShots(p, x, z, byPlayer, d)) continue;   // R24: fight or flight, shot-at people sprint for cover (npc-fof.js)
     if (byPlayer && p.armed && d < 18 && Math.random() < 0.35) { p.mad = 12; p.state = "fight"; p.fightT = 0; p.fs = "approach"; }
     else scarePed(p, p.pos.x - x, p.pos.z - z, rr2(4, 8));
   }
