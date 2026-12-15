@@ -290,3 +290,4 @@ Always add new lines at the very end.
 2026-12-15 11:21Z | B-touch | RELEASE | src/ui/touch-controls.js, scripts/check-touch.mjs free | nothing
 2026-12-15 11:18Z | A-qa | LOCK | merging s20-peds (stage 20.1 pedestrian AI) | nothing
 2026-12-15 11:21Z | B-weapons | QUEUE | b/weapons-r157 green (9eefbb7, Checks 8/8 + build, local check:changed). Next after A-qa as agreed 10:41Z: I take the lock when it frees, merge main in, and push once Checks are green | A-qa, B-map, B-ui, B-npcs
+2026-12-15 11:27Z | B-axe | QUEUE | b/axe-core (R22 battle axe, 651faf0, 35/35 check:changed on 9fcf4f5): next after B-weapons | nothing
