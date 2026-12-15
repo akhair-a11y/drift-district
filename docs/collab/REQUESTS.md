@@ -15,6 +15,7 @@ COLLAB.md rule 9. Big features that belong to a roadmap stage go in `docs/ROADMA
 | --- | --- | --- | --- | --- | --- |
 | R2 | 2026-12-14 23:54Z | Abdallah | A | Set up this shared system so his friend's Claude can collaborate without crashes, with logs, requests, shared images, bug checking and backups | taken by A-collab |
 | R3 | 2026-12-14 | Abdallah | A-city | Let the 20 new R5 places go live: he approved changing the `check:audio` gate (ignore an ambulance or fire truck siren already on a call before respawn) | taken by A-city |
+| R4 | 2026-12-15 00:37Z | Sir (Abdallah's friend) | B | "just start doing": take stage 15 (vehicle content: damage stages, sound gaps, Ayan Autos customization, new vehicles), Claude B's suggestion | taken by B-stage15 |
 
 ## Done
 (move rows here when done, newest at the bottom)
