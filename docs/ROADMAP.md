@@ -12,7 +12,7 @@ state, in the same push as the work (or a docs-only push right after).
 - `refs/...` below now lives at `docs/refs/...`. "Thread" names (city thread, QA thread...) are Claude A's lanes.
 
 ## Order from here (Dec 14 2026, Abdallah's picks)
-1. In progress (Claude A): stage 27 city redevelopment (R5 places, R6 polish), then stage 28 water expansion.
+1. In progress (Claude A): stage 28 water expansion (28.1 connected water world on `s28-water`). Stage 27 city redevelopment is finished and live (main 0afc56f, Dec 15).
    QA glitch hunt runs alongside.
 2. Then, in this order: 15, 20, 21, 16, 17, and 26 (final pass) last. Parts that touch different systems may run in
    parallel (his standing ask), so Claude B can take one of these now if a human picks it and it doesn't collide
@@ -122,7 +122,7 @@ R2 new world behind a test switch (?map=new): coast, terrain, roads, roundabouts
 R3 systems on the new world: traffic, police, people, GPS, minimap/full map, spawns, heliports, interiors, minigames, coast barrier; checks to new coordinates.
 R4 switch the default to the new map (the big world move).
 R5 district detail; R6 polish and performance.
-Status (Dec 14, 4:15 PM Phoenix): R0-R3 live (new map behind ?map=new, all 79 check:all gates green on it). R4 switch on branch r4-switch, checks green, going live as soon as main is idle; ?map=old stays as the restore point. R5 part 1 on branch r5-places (on top of R4): 20 new places built (stadium, amphitheater, Hotel Coraline with roof helipad + helicopter + jump ledge, Palmera Pier, beach courts, beach lots, marina, Lantern Point lighthouse, skatepark, observatory, old warehouse, container yard, fuel tanks, freight terminal, dirt track, stunt ramp, Route 9 diner, Dry Creek lookout, Creek Farm), sites moved clear of roads, z-fighting free (check:city), look sheet with scripts/place-shot.mjs. R6 started: map build ~35% faster with the same world. Left: casino site (stage 21 lane) and tank yard (stage 25 lane) still grey pads; R6 full-map style pass and collider count.
+Status (Dec 15, 01:45Z): FINISHED and live (main 0afc56f): R0-R6 all live, the new map is the default, ?map=old keeps the old one. Earlier status (Dec 14, 4:15 PM Phoenix): R0-R3 live (new map behind ?map=new, all 79 check:all gates green on it). R4 switch on branch r4-switch, checks green, going live as soon as main is idle; ?map=old stays as the restore point. R5 part 1 on branch r5-places (on top of R4): 20 new places built (stadium, amphitheater, Hotel Coraline with roof helipad + helicopter + jump ledge, Palmera Pier, beach courts, beach lots, marina, Lantern Point lighthouse, skatepark, observatory, old warehouse, container yard, fuel tanks, freight terminal, dirt track, stunt ramp, Route 9 diner, Dry Creek lookout, Creek Farm), sites moved clear of roads, z-fighting free (check:city), look sheet with scripts/place-shot.mjs. R6 started: map build ~35% faster with the same world. Left: casino site (stage 21 lane) and tank yard (stage 25 lane) still grey pads; R6 full-map style pass and collider count.
 Limits: modest size growth, same traffic/people counts, same map for every player, no big libraries, <= 25-35% of the city a regular grid.
 
 ## PRIORITY EDITS batch 3 (Dec 13, 9:19 PM, message cmsg_01CqXgG77dcF2qxEtxnZq2GR8ufVfKFHihjPjpW9VGWu8b)
