@@ -11,7 +11,7 @@ If this board and anything else disagree, this board wins for "who has it"; `doc
 Last known good deploy: `stable` = `671e805` (2026-12-15 00:29Z, R5 places). Previous: `stable-prev` = `1f51ff2`.
 From now on the deploy workflow moves both after every successful deploy; this line is only a note.
 
-**Owner's temporary merge order (Abdallah, 2026-12-15 05:00Z): A-qa finishes its in-flight deploy, then A-collab R9 (`collab-ci`), then Claude B's ready work first (B-chars clothes on `b/chars-base`, then B-stage15 15.3 on `b/stage15-style`, then anything else B has ready), then the other A lanes (A-city `s28-water` and the land fix, A-qa). Temporary: Abdallah set this for 2 hours, until 2026-12-15 07:23Z (12:23 AM Phoenix). From 07:23Z this line no longer applies, even if it is still here: normal coordination resumes (first-come merge lock, bugs first, auto-pick). The rules in COLLAB.md don't change.**
+**Owner's temporary merge order (Abdallah, 2026-12-15 05:00Z): A-qa finishes its in-flight deploy, then A-collab R9 (`collab-ci`), then Claude B's ready work first (B-chars clothes on `b/chars-base`, then B-stage15 15.3 on `b/stage15-style`, then anything else B has ready), then the other A lanes (A-city `s28-water` and the land fix, A-qa). Temporary: Abdallah set this until 2026-12-15 09:00Z (2 AM Phoenix; extended from 07:23Z). From 09:00Z this line no longer applies, even if it is still here: normal coordination resumes (first-come merge lock, bugs first, auto-pick). The rules in COLLAB.md don't change.**
 
 ## Active lanes
 One row per **worker** (each parallel session/thread of a Claude is its own worker, e.g. `A-city`, `A-qa`,
