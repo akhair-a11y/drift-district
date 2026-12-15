@@ -3,10 +3,10 @@
 //     not sunk into the body: every pouch and the sheath sit outside the waist outline), 5 grenades in pouches
 //     behind on the character's right, the knife's sheath behind on the left;
 //  2. the weapons store: the belt row is there and free; taking it fills 5; TAKE EVERYTHING refills it; FULL when full;
-//  3. a throw: hold B (the arc preview shows), let go: one grenade leaves the hand, the belt shows 4, the fuse runs,
+//  3. a throw: hold Z (the arc preview shows), let go: one grenade leaves the hand, the belt shows 4, the fuse runs,
 //     one blast; damage falls off with distance (lethal close, none past the radius); a person near it is hurt;
 //     the gun comes back after;
-//  4. cooking: holding B past the cook point lets the spoon go and the fuse runs in the hand;
+//  4. cooking: holding Z past the cook point lets the spoon go and the fuse runs in the hand;
 //  5. the knife (K): drawn from the sheath into the right hand (the sheath shows empty), 3 attacks each hit a person
 //     in front, K again sheathes it (the knife back in the sheath), no NaN in the arms;
 //  6. online: my state carries the belt (gb), the knife (kf), a grenade in the air (gq); a friend's state draws
@@ -87,7 +87,7 @@ const pinFoe = (x, z) => { foe.pos.set(x, 0, z); if (foe.vel) foe.vel.set(0, 0, 
 const booms0 = G.nadeStats.booms;
 G.nadeKey(true); let arc = false;
 for (let i = 0; i < 120; i++) { pinFoe(80, 80); step(1); if (G.arcInfo.on && G.arcInfo.n > 3) arc = true; }
-ok(arc, "throw: the arc preview shows while B is held");
+ok(arc, "throw: the arc preview shows while Z is held");
 G.nadeKey(false);
 let land = null, minN = 9;
 for (let i = 0; i < 360; i++) {
@@ -105,7 +105,7 @@ ok(C.WEAPONS[cp.wi].id === gun0, "throw: the gun comes back after");
 /* 4. cooking */
 G.nadeKey(true); let cooked = false;
 for (let i = 0; i < 160; i++) { step(1); if (G.act.cook >= 0 && G.act.cook < G.NADE.fuse) cooked = true; }
-ok(cooked, "cook: holding B lets the spoon go and the fuse runs");
+ok(cooked, "cook: holding Z lets the spoon go and the fuse runs");
 G.nadeKey(false); step(400);
 ok(G.nadeState().n === 3, "cook: that grenade came off the belt too");
 

@@ -35,7 +35,7 @@ export function GunShopMenu({ ui, api, glass, kbd }) {
         <div style={row}>
           <div style={{ flex: 1 }}>
             <div style={{ fontWeight: 800, fontSize: 13, letterSpacing: 0.8 }}>{belt.name}</div>
-            <div style={tag}>{belt.owned ? `${belt.n} / ${belt.cap} GRENADES · HOLD B` : `${belt.cap} GRENADES · HOLD B`} · KNIFE · K</div>
+            <div style={tag}>{belt.owned ? `${belt.n} / ${belt.cap} GRENADES · HOLD Z` : `${belt.cap} GRENADES · HOLD Z`} · KNIFE · K</div>
           </div>
           {belt.full
             ? <div style={{ ...btn(false), background: "transparent" }}>FULL</div>

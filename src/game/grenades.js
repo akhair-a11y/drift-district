@@ -1,4 +1,4 @@
-// R20 (Sir): GRENADES, thrown from the TACTICAL BELT (grenade-belt.js). Hold B to get one ready, aim with the arc,
+// R20 (Sir): GRENADES, thrown from the TACTICAL BELT (grenade-belt.js). Hold Z to get one ready, aim with the arc,
 // let go to throw. Every step is a motion of the body, in third and first person, and friends online see it:
 //  1. the gun in your hand goes back to its holster first (holsters.js does that motion), so the right hand is free;
 //  2. the right hand reaches back to the belt (the pouches at the back on the right), takes the next grenade and
@@ -7,7 +7,7 @@
 //  4. while B is held the arm cocks back over the shoulder and the arc shows where it will land (a dotted line and a
 //     ring on the ground). Keep holding past COOK_AT and you let the spoon go: the grenade is cooking, the fuse runs
 //     in your hand (the countdown shows); hold it to the end and it goes off in your hand;
-//  5. let go of B: the arm swings over and through, the grenade leaves the hand on the arc you saw (the spoon flies
+//  5. let go of Z: the arm swings over and through, the grenade leaves the hand on the arc you saw (the spoon flies
 //     off if it was still on), the arm follows through and the gun you had comes back out.
 // The grenade bounces off the ground, walls, roofs, cars and people, rolls to a stop, and goes off when its fuse runs
 // out (NADE.fuse from the moment the spoon goes). The blast: damage that falls off with distance (much less behind a
@@ -36,7 +36,7 @@ import { MOTION } from "./models/nade-motion.js";
 import { clearKnife, dropPeerKnife, knifeNet, knifeOut, knifeSheathed, posePeerKnife, stepKnife } from "./knife.js";
 
 export const NADE = {
-  key: "B", fuse: 3.6, speed: 17, lift: 4.6, g: 13, bounce: 0.34, slide: 0.55, roll: 7,
+  key: "Z", fuse: 3.6, speed: 17, lift: 4.6, g: 13, bounce: 0.34, slide: 0.55, roll: 7,
   R: 9, dmg: 175, lethal: 4.2, wallK: 0.3, power: 0.85,
   draw: 0.46, pin: 0.4, cock: 0.22, cookAt: 0.75, throwT: 0.34, release: 0.13, follow: 0.46,
   max: 8, peerMax: 6, stale: 0.8,
