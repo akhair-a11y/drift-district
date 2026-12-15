@@ -162,6 +162,15 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 - Not done: flat tyres outside races (only the race skin has squashable wheels), traffic cars (instanced) keep the
   existing darkening tint only.
 
+### Dec 15, 2026 (stage 15.2: vehicle sound gaps, Claude B)
+- `37-audio.js`: friends' cars online now get an engine voice (the two nearest-car voices take `remoteVehs` too, a
+  friend's car a little ahead of a stranger's); a soft gearbox clunk on every upshift; sports, super, bike and muscle
+  engines pop on a shift and crackle when you lift off at speed; getting out switches the engine off (a shudder, then
+  hot metal ticking; not after a wreck or WASTED); the tyre loop is zeroed with the engine, so it can't stay on.
+- New `muscle` engine profile (deep, lumpy V8). A car picks a profile with `spec.sound` (for the stage 15.4 cars);
+  otherwise mass and top speed decide as before.
+- `audio-synth.js`: `exhaustPop`, `gearClunk`, `engineOff`. Gate `check:vehsound`.
+
 ### Dec 14, 2026 (passengers aim out of their own window only)
 - A passenger could turn and aim a full 360° in the seat. Now the aim, the shot, the body turn, the camera while
   aiming and what friends see are held to the seat's own side (8° to 172° off the nose, small up/down limits; a

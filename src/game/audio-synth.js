@@ -179,6 +179,29 @@ export function starter(A, out, t) {
   thump(A, out, t + 0.45, { f: 70, f2: 40, peak: 0.6, len: 0.3, type: "triangle" });
   return 0.9;
 }
+// stage 15.2: exhaust pops when a sporty engine shifts up or lifts off at high revs (deep = muscle car, lower and
+// fatter), a soft gearbox clunk on a shift, and the engine switching off when you get out (then hot metal ticking)
+export function exhaustPop(A, out, t, n = 2, deep = 0) {
+  let at = t;
+  for (let i = 0; i < n; i++) {
+    thump(A, out, at, { f: 150 - 60 * deep, f2: 50, peak: rnd(0.3, 0.55), len: 0.06 });
+    burst(A, out, at, { kind: "brown", type: "bandpass", f: rnd(550, 950) * (1 - 0.35 * deep), q: 1.3, peak: rnd(0.45, 0.75), len: rnd(0.03, 0.06) });
+    at += rnd(0.045, 0.1);
+  }
+  return at - t + 0.12;
+}
+export function gearClunk(A, out, t) {
+  burst(A, out, t, { type: "bandpass", f: 900, q: 3, peak: 0.18, len: 0.03 });
+  thump(A, out, t, { f: 130, f2: 80, peak: 0.12, len: 0.05 });
+  return 0.1;
+}
+export function engineOff(A, out, t) {
+  thump(A, out, t, { f: 55, f2: 28, peak: 0.45, len: 0.4, type: "triangle", drop: 0.3 });
+  burst(A, out, t + 0.02, { kind: "brown", f: 380, peak: 0.28, len: 0.3 });
+  let at = t + 1;
+  for (let i = 0; i < 3; i++) { burst(A, out, at, { type: "bandpass", f: rnd(3600, 5200), q: 22, peak: 0.07, len: 0.05 }); at += rnd(0.5, 0.9); }
+  return at - t + 0.1;
+}
 // ---------- HUD stings ----------
 export function sting(A, out, t, kind) {
   if (kind === "wasted") {

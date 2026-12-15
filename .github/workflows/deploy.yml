@@ -110,6 +110,7 @@ jobs:
       - run: npm run check:lobby
       - run: npm run check:audioflow
       - run: npm run check:damagelook
+      - run: npm run check:vehsound
       - run: npm run build
       - name: Deploy to Cloudflare
         run: npx wrangler deploy

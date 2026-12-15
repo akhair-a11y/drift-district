@@ -16,6 +16,15 @@ Spec: `docs/specs/stage-15-vehicle-content.md`. Parts in order, each deployed al
 - Gate: `check:damagelook`.
 - Left out: flat tyres outside races (only `setFlats` on the race skin exists), per-car damage on instanced traffic.
 
+## 15.2 vehicle sound gaps (Dec 15)
+- Most of the spec's sound list already existed (starter, idle/rev from `gearbox.js`, skids, handbrake, hard braking,
+  horns, crashes, air brakes, distance fade, 2-voice cap, volume sliders). Added only the gaps, all in `37-audio.js`:
+  friends' cars online (`remoteVehs`) in `updateAiEngines`; upshift clunk (`gearClunk`); exhaust pops and lift-off
+  crackle for `SPORTY` engines (`exhaustPop`, keys `pop`/`crackle` with gaps); engine-off on leaving the driver's seat
+  (`engineOff`, key `off`); skid loop zeroed in `updateEngine`'s early return.
+- `ENGINE.muscle` + `spec.sound` override in `engineKind`: 15.4 cars set `sound: "muscle"` etc.
+- Gate: `check:vehsound` (note: the test pushes friends' cars into `remoteVehs` after `S.step`, which clears it).
+
 ## Next
-15.2 sound gaps (`37-audio.js`), 15.3 Ayan Autos customization (`17-garage-style.js`, `v.mods`), 15.4 new vehicles
+15.3 Ayan Autos customization (`17-garage-style.js`, `v.mods`), 15.4 new vehicles
 (Blender pipeline, `docs/handoff/blender.md`). Claim files on the board before each.

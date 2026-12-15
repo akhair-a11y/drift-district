@@ -310,7 +310,9 @@ const ENGINE = {
   van:    { f0: 38, f1: 250, roll: 1.5, half: 0.15, c0: 550, c1: 2600, bodyF: 280, bodyG: 3, nz: 0.04 },
   diesel: { f0: 30, f1: 120, roll: 1.25, half: 0.2, c0: 450, c1: 1900, bodyF: 180, bodyG: 5, nz: 0.08 },    // truck / bus / fire truck
   bike:   { f0: 46, f1: 440, roll: 1.1, half: 0.05, c0: 1000, c1: 6500, bodyF: 700, bodyG: 3, nz: 0.05 },
+  muscle: { f0: 34, f1: 300, roll: 1.25, half: 0.55, c0: 600, c1: 3800, bodyF: 240, bodyG: 6, nz: 0.04 },   // stage 15.2: big lumpy V8, deep and loud
 };
+const SPORTY = { sports: 0, super: 0, bike: 0, muscle: 1 };   // engines that pop on a shift or lift-off (value: deeper pops)
 // A waveform at half the firing frequency: the even harmonics are the firing harmonics (falling off smoothly),
 // the odd ones are the softer half-order pulses. Fixed scattered phases keep the wave round instead of spiky.
 function engineWave(c, P) {
@@ -326,6 +328,7 @@ function engineWave(c, P) {
 function engineKind(v) {
   if (v.isBike) return "bike";
   const s = v.baseSpec || v.spec || {};
+  if (s.sound && ENGINE[s.sound]) return s.sound;   // a vehicle can name its engine sound (stage 15.4 cars)
   if (s.mass >= 2.2) return "diesel";
   if (s.mass >= 1.5) return "van";
   if (s.mass >= 1.3) return "suv";
@@ -336,7 +339,7 @@ function engineKind(v) {
 function updateEngine(dt) {
   const V = voices.engine, on = session.mode === "drive" && car && !car.isHeli && !car.wreck && overlayT <= 0;
   V.on += ((on ? 1 : 0) - V.on) * Math.min(1, dt * (on ? 2.5 : 4));
-  if (V.on < 0.003) { set(V.out.gain, 0, 0.05); return; }
+  if (V.on < 0.003) { set(V.out.gain, 0, 0.05); set(voices.skid.out.gain, 0, 0.06); V.pg = 1; V.pthr = 0; return; }
   const v = car, kind = engineKind(v), P = ENGINE[kind], fx = Math.sin(v.heading), fz = Math.cos(v.heading);
   if (V.cls !== kind) {
     V.cls = kind; V.a.setPeriodicWave(A.waves[kind]); V.b.setPeriodicWave(A.waves[kind]);
@@ -348,6 +351,17 @@ function updateEngine(dt) {
   const r = 0.06 + 0.94 * V.rpm, f = P.f0 + (P.f1 - P.f0) * r, boost = v.boosting ? 1 : 0;
   const load = (thr ? 1 : 0.2) * (1 - 0.7 * V.cut);
   V.f = f;
+  // stage 15.2: a soft clunk on every upshift; sporty engines also pop, and crackle when you lift off at high revs
+  if (on && V.on > 0.5 && !v.airborne) {
+    const deep = SPORTY[kind], ax = v.pos.x, ay = v.pos.y + 0.5, az = v.pos.z;
+    if (gb.gear > (V.pg || 1)) {
+      oneShot(A.bus.veh, S.gearClunk, ax, ay, az, { ref: 4, max: 30, key: "clunk", gap: 0.2, vol: 0.8 });
+      if (deep !== undefined) oneShot(A.bus.veh, (A2, out, t, n, d) => S.exhaustPop(A2, out, t, n, d), ax, ay, az, { ref: 5, max: 70, key: "pop", gap: 0.25, args: [1 + (Math.random() < 0.5 ? 1 : 0), deep] });
+    }
+    if (deep !== undefined && V.pthr && !thr && V.rpm > 0.5 && Math.abs(vF) > 8)
+      oneShot(A.bus.veh, (A2, out, t, n, d) => S.exhaustPop(A2, out, t, n, d), ax, ay, az, { ref: 5, max: 70, key: "crackle", gap: 1.2, args: [3 + Math.floor(Math.random() * 3), deep] });
+  }
+  V.pg = gb.gear; V.pthr = thr;
   // the waveform runs at half the firing frequency (so the half-order burble fits in)
   set(V.a.frequency, f / 2, 0.03); set(V.b.frequency, (f / 2) * 1.0035, 0.03); set(V.sub.frequency, f, 0.03);
   set(V.hissBp.frequency, 500 + f * 4, 0.06); set(V.hiss.gain, P.nz * (0.4 + load + boost) * (0.5 + r), 0.08);
@@ -418,16 +432,19 @@ function updateSirens(now, dt) {
 }
 function updateAiEngines() {
   const cand = [];
-  for (const v of vehicles) {
+  // parked cars someone drives, and (stage 15.2) friends' cars online, which used to be silent; a friend's car counts as
+  // a little nearer, so it wins a voice over a stranger's at the same distance
+  for (const list of [vehicles, remoteVehs || []]) for (const v of list) {
     if (v === car || v.isHeli || v.wreck || v.stored) continue;
     const spd = v.vel.length(); if (spd < 1) continue;
-    const d = Math.hypot(v.pos.x - L.x, v.pos.z - L.z); if (d < 70) cand.push([d, v, spd]);
+    const d = Math.hypot(v.pos.x - L.x, v.pos.z - L.z); if (d < 70) cand.push([list === vehicles ? d : d * 0.8, v, spd]);
   }
   cand.sort((a, b) => a[0] - b[0]);
   voices.ai.forEach((s, i) => {
     const c = cand[i];
-    if (!c) { set(s.out.gain, 0, 0.2); return; }
-    const [, v, spd] = c, kind = engineKind(v), P = ENGINE[kind], r = clamp(spd / Math.max(1, v.spec.maxSpd) * 1.4) * 0.6 + 0.1;
+    if (!c) { set(s.out.gain, 0, 0.2); s.v = null; return; }
+    const [, v, spd] = c; s.v = v;
+    const kind = engineKind(v), P = ENGINE[kind], r = clamp(spd / Math.max(1, (v.spec || {}).maxSpd || 50) * 1.4) * 0.6 + 0.1;
     if (s.cls !== kind) { s.cls = kind; s.o1.setPeriodicWave(A.waves[kind]); }
     const at = place(v.pos.x, 0.6, v.pos.z, 6, 90);
     set(s.o1.frequency, (P.f0 + (P.f1 - P.f0) * r) / 2, 0.05);
@@ -483,6 +500,8 @@ function pollEvents(dt) {
     if (!bike && (mode === "drive" && E.mode === "enter" || mode === "foot" && E.mode === "exit")) oneShot(B.veh, (A2, out, t) => S.door(A2, out, t, true), ax, ay, az, { ref: 4, max: 40 });
     if (!bike && mode === "exit") oneShot(B.veh, (A2, out, t) => S.door(A2, out, t, false), ax, ay, az, { ref: 4, max: 40 });
     if (mode === "drive" && !car.isHeli && E.mode !== "drive") { oneShot(B.veh, S.starter, ax, ay, az, { ref: 5, max: 40 }); resetGearbox(); }
+    // stage 15.2: getting out switches the engine off (not after a wreck or WASTED, when it's already dead)
+    if (E.mode === "drive" && mode !== "drive" && !car.isHeli && !car.wreck && overlayT <= 0) oneShot(B.veh, S.engineOff, ax, ay, az, { ref: 4, max: 40, key: "off", gap: 1 });
   }
   E.mode = mode;
   // stars and evading
@@ -632,7 +651,7 @@ export function audioDebug() {
   return {
     live: shots.length, shotStarts: shots.map((sh) => sh[2]), shotEnds: shots.map((sh) => sh[0]), now: A.ctx.currentTime, stats: { ...stats, by: { ...stats.by } }, master: g(A.bus.master), world: g(A.bus.world), music: g(A.bus.music), muffle: A.bus.muffle.frequency.value,
     engine: g(V.engine.out), engineHz: V.engine.f, engineKind: V.engine.cls, gear: V.engine.gear, skid: g(V.skid.out),
-    rotorA: g(V.rotorA.out), rotorB: g(V.rotorB.out), sirens: V.sirens.map((s) => g(s.out)), sirenKinds: V.sirens.map((s) => (s.v ? s.v.kind || "car" : null)), sirenGone: V.sirens.map((s) => !!s.v && !vehicles.includes(s.v) && !(remoteVehs || []).includes(s.v)), ai: V.ai.map((s) => g(s.out)),
+    rotorA: g(V.rotorA.out), rotorB: g(V.rotorB.out), sirens: V.sirens.map((s) => g(s.out)), sirenKinds: V.sirens.map((s) => (s.v ? s.v.kind || "car" : null)), sirenGone: V.sirens.map((s) => !!s.v && !vehicles.includes(s.v) && !(remoteVehs || []).includes(s.v)), ai: V.ai.map((s) => g(s.out)), aiVeh: V.ai.map((s) => s.v),
     rain: g(V.rain.out), wind: g(V.wind.out), traffic: g(V.traffic.out), horn: g(V.horn.out), hornHz: V.horn.o1.frequency.value,
     song: music.cur ? { station: music.cur.station.id, title: music.cur.title, bar: music.cur.bar, chase: music.cur.chase } : null,
   };
