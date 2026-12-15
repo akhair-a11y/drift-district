@@ -4,7 +4,7 @@ Read `COLLAB.md` first. Edit only your own rows. Times are UTC. Push board chang
 If this board and anything else disagree, this board wins for "who has it"; `docs/ROADMAP.md` wins for "what's next".
 
 ## Merge lock
-**Merge lock: B-npcs merging b/npcs-crowd since 2026-12-15 13:34Z**
+**Merge lock: free**
 (When merging: replace `free` with `<agent-lane> merging <branch> since <YYYY-MM-DD HH:MMZ>`, then set it back to
 `free` after the deploy finishes. See COLLAB.md rule 4.)
 
@@ -33,7 +33,6 @@ Before adding a row: `node scripts/check-claims.mjs --who <path>` for each file,
 | B-map | R17 map polish (Sir): road and street look, light street dressing that keeps drivers on the roads (kerb edges, corner bollards), sidewalk/overlap audit of the new map, ground texture, house roof tidy-ups. Changes inside A-city's files only with A-city's OK | `b/map-*` | `src/game/street-dress.js` `src/game/ground-tex.js` `scripts/check-street-dress.mjs` `scripts/map-audit.mjs` `docs/handoff/street-dress.md` `public/tex/ground/` `tools/ground-tex/` `public/tex/roof/` `tools/roof-tex/` `src/game/models/hydrant.js` `tools/street-props/` `assets/models/CREDITS-street.md` | 2026-12-15 07:40Z | 2026-12-15 09:30Z | Queued: `b/map-street` (sidewalks, kerbs, CC0 Poly Haven fire hydrants at town corners, real CC0 photo ground textures; rebased on 2cd12e6), `b/map-roofs` (house roof trim + CC0 photo roof tiles, groundBias include; A-city OK), `b/map-places` (Ayan Autos + start to Downtown, waiting A-city OK). Second weapons store after `b/gunshop-army` lands |
 | B-gunshop | R19 weapons store army makeover: brighter lights, olive green and camo, camo netting, military crates, ammo cans, sandbags | `b/gunshop-*` | `src/game/gunshop.js` `src/ui/GunShopMenu.jsx` `scripts/check-ammo.mjs` `assets/models/CREDITS-gunshop.md` | 2026-12-15 08:24Z | 2026-12-15 10:24Z | R19 live (c7dbf8f). Next: shop look to docs/design-language.md (store + deathmatch family); a real CC0 camo texture if a texture site becomes reachable (ambientCG and OpenGameArt are blocked in this session) |
 | B-gait | R23 natural posture and motion (Sir): idle stance, walk, run and sprint retargeted from real CC0 mocap (Quaternius Universal Animation Library), blended by speed, hip sway, shoulder counter-turn, foot roll; body weight (fat, muscle sliders) changes stance and gait; all bodies, first person, online | `b/gait-*` | `src/game/gait.js` `src/game/mocap.js` `src/game/models/mocap-cycles.js` `tools/mocap/` `scripts/check-mocap.mjs` `docs/handoff/gait.md` `assets/models/CREDITS-motion.md` | 2026-12-15 09:00Z | 2026-12-15 09:00Z | Building on `b/gait-mocap`. Small HEADS-UP edit: `35b-step-people.js` idleLife (unclaimed) |
-| B-npcs | R24 NPC bodies and fight or flight (Sir): street people near you drawn on the playable bodies (classic, new or BASE, whichever is set), random male or female, simple random outfits, a visible thigh holster on armed ones (drawn to fight); fight or flight that favours fight; shot-at people sprint to the nearest cover (walls, buildings, cars). Box people stay as the far-away stand-in | `b/npcs-*` | `src/game/npc-crowd.js` `src/game/npc-fof.js` `scripts/check-npc-crowd.mjs` `docs/handoff/npcs.md` | 2026-12-15 09:10Z | 2026-12-15 09:10Z | Building on `b/npcs-crowd`. Small HEADS-UP edits: `18-combat-core.js` (provoke, shotsHeard: one hook each), `35c-step-world.js` (two calls after updatePeds / renderPeds) (not claimed) |
 
 ## Handed off (free to take over now)
 A lane that stopped (credit ran out) moves its row here with its branch, last commit, handoff notes and next step.
@@ -57,6 +56,7 @@ with A-city through REQUESTS.md first).
 ## Recently finished
 | Agent-lane | What | Finished | Main commit |
 | --- | --- | --- | --- |
+| B-npcs | R24 street people (Sir): the nearest 10 drawn on the playable bodies (classic, new or BASE), random man or woman in plain everyday clothes, armed ones with a visible thigh holster; fight or flight (about 2 in 3 fight back, the rest and anyone shot at sprint to cover); they sit and stand about with stage 20.1; gate `check:npccrowd` | 2026-12-15 13:52Z | `32682b7` |
 | B-ui | R25 minimal UI (Sir 09:08Z): 340 px minimap with every online friend always shown (far ones pinned to the rim with name + distance), settings menu, panels and HUD restyled calm (Inter, Lucide, no neon), phone layout clear of the touch stick, design language tokens + docs/design-language.md. Files released | 2026-12-15 13:32Z | 997c872 |
 | B-axe | R22 battle axe (Sir): two-handed BATTLE AXE free in the weapons store, heavy swings, shove + bail tumble online, faint edge glow, CC0 Quaternius/Kenney assets; bail tumble toned down; gate `check:axe` | 2026-12-15 12:39Z | 2bad655 |
 | B-touch | R26 phone-only touch controls (Sir 09:25Z): live 816af1a | `b/touch-basic` | (released) | 2026-12-15 09:35Z | 2026-12-15 11:21Z | Done, live |
