@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { T } from "./hudTheme.js";
 import { BIND_DEFS, BIND_LABEL, DEFAULT_BINDS, keyLabel, CONTROLS } from "../config.js";
 import { mSeg } from "./menuParts.jsx";
 
@@ -27,7 +28,8 @@ export function ControlsPanel({ cfg, setCfg, head, btn, kbd }) {
   const chip = (id) => (
     <span key={id} title={BIND_LABEL[id] + " — click, then press a key"} onClick={() => setListen(listen === id ? null : id)}
       style={{ ...kbd, cursor: "pointer", marginRight: 4, display: "inline-block",
-        background: listen === id ? "linear-gradient(135deg,#ff4fd8,#7a5cff)" : binds[id] !== DEFAULT_BINDS[id] ? "rgba(255,79,216,0.22)" : kbd.background,
+        background: listen === id ? T.accent : binds[id] !== DEFAULT_BINDS[id] ? "rgba(233,196,106,0.16)" : kbd.background,
+        color: listen === id ? T.onAccent : undefined,
         outline: listen === id ? "none" : "1px dashed rgba(255,255,255,0.28)", outlineOffset: 1 }}>
       {listen === id ? "PRESS A KEY…" : keyLabel(binds[id])}
     </span>

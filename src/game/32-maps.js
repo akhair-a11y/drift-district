@@ -1,4 +1,5 @@
 // minimap background, full map (M)
+import { T as UI_T } from "../ui/hudTheme.js";
 import { actHides, drawActBig } from "./activity.js";
 import * as THREE from "three";
 import { buildRemap, hexCss } from "../config.js";
@@ -52,6 +53,7 @@ export function toggleMap(v) {
     for (const k in keys) keys[k] = false;
   }
 }
+const FRIEND_COL = UI_T.friend;
 // full-map screen <-> world (same orientation as the minimap: +x and +z point left and up)
 function mapXY(cv) {
   const W = cv.clientWidth, H = cv.clientHeight, S = mapView.s;
@@ -116,7 +118,7 @@ export function drawBigMap() {
   for (const p of net.peers.values()) {
     if (!p.st || actHides(p.id)) continue;   // (a hidden fugitive in Manhunt)
     const px = p.st.m === "d" && p.veh ? p.veh.pos.x : p.x, pz = p.st.m === "d" && p.veh ? p.veh.pos.z : p.z;
-    dot(px, pz, 6, "#ff4fd8", "#ffffff"); label(p.name, px, pz, "#ffb8f0", -14);
+    dot(px, pz, 6, FRIEND_COL, "#ffffff"); label(p.name, px, pz, FRIEND_COL, -14);   // R25 friend colour (hudTheme.js T.friend)
   }
   // you
   const fp = session.mode === "drive" ? car.pos : player.pos, hd = session.mode === "drive" ? car.heading : player.heading;

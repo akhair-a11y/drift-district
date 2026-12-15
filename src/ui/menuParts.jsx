@@ -1,16 +1,22 @@
 import React, { useState, useEffect, useRef } from "react";
+import { T, HUD_FONT } from "./hudTheme.js";
 
+// R25 minimal menu parts: quiet rows on hairlines, a light pill for the chosen option, a plain switch.
 export const mSeg = (on) => ({
-  padding: "6px 11px", borderRadius: 8, cursor: "pointer", fontSize: 11, fontWeight: 700, letterSpacing: 0.5, whiteSpace: "nowrap",
-  background: on ? "linear-gradient(135deg,#ff4fd8,#7a5cff)" : "rgba(255,255,255,0.07)",
-  border: "1px solid rgba(255,255,255,0.16)", color: "#fff",
+  padding: "6px 12px", borderRadius: T.radiusSm, cursor: "pointer", fontSize: 12, fontWeight: on ? 600 : 500, letterSpacing: 0.3, whiteSpace: "nowrap",
+  fontFamily: HUD_FONT, transition: "background 0.15s, color 0.15s",
+  background: on ? T.accent : "transparent", color: on ? T.onAccent : T.dim,
+  border: `1px solid ${on ? T.accent : T.line}`,
 });
 export function MRow({ title, hint, dim, children }) {
   return (
-    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, padding: "9px 0",
-      borderBottom: "1px solid rgba(255,255,255,0.07)", opacity: dim ? 0.38 : 1, pointerEvents: dim ? "none" : "auto" }}>
-      <div><div style={{ fontSize: 13, opacity: 0.92 }}>{title}</div>{hint && <div style={{ fontSize: 11, opacity: 0.5, marginTop: 1 }}>{hint}</div>}</div>
-      <div style={{ display: "flex", gap: 5, flexShrink: 0, alignItems: "center" }}>{children}</div>
+    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, padding: "11px 0", flexWrap: "wrap",
+      borderBottom: `1px solid ${T.line}`, opacity: dim ? 0.38 : 1, pointerEvents: dim ? "none" : "auto" }}>
+      <div style={{ minWidth: 0, flex: "1 1 180px" }}>
+        <div style={{ fontSize: 13.5, fontWeight: 500, color: T.text }}>{title}</div>
+        {hint && <div style={{ fontSize: 11.5, color: T.faint, marginTop: 2, lineHeight: 1.35 }}>{hint}</div>}
+      </div>
+      <div style={{ display: "flex", gap: 5, flexShrink: 0, alignItems: "center", flexWrap: "wrap" }}>{children}</div>
     </div>
   );
 }
@@ -18,10 +24,10 @@ export function MToggle({ c, k, title, hint, dim }) {
   const on = c.cfg[k];
   return (
     <MRow title={title} hint={hint} dim={dim}>
-      <div onClick={() => c.set(k, !on)} style={{ width: 40, height: 22, borderRadius: 11, cursor: "pointer", position: "relative",
-        background: on ? "linear-gradient(135deg,#ff4fd8,#7a5cff)" : "rgba(255,255,255,0.14)", transition: "background 0.2s" }}>
-        <div style={{ position: "absolute", top: 3, left: on ? 21 : 3, width: 16, height: 16, borderRadius: 8,
-          background: "#fff", transition: "left 0.2s", boxShadow: "0 1px 4px rgba(0,0,0,0.4)" }} />
+      <div role="switch" aria-checked={!!on} onClick={() => c.set(k, !on)} style={{ width: 36, height: 20, borderRadius: 10, cursor: "pointer", position: "relative",
+        background: on ? T.accent : "rgba(255,255,255,0.12)", transition: "background 0.18s" }}>
+        <div style={{ position: "absolute", top: 3, left: on ? 19 : 3, width: 14, height: 14, borderRadius: 7,
+          background: on ? T.onAccent : "rgba(242,242,239,0.75)", transition: "left 0.18s, background 0.18s" }} />
       </div>
     </MRow>
   );

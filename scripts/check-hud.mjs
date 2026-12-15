@@ -56,7 +56,7 @@ const run = (sec, each) => { for (let i = 0; i < Math.round(sec * 60); i++) { fr
 const calm = () => { W.law.stars = 0; W.law.heat = 0; W.law.reports.length = 0; C.pl.hp = 100; L.clearPolice && L.clearPolice(); };
 const R = (k) => ui[k].current;
 const vis = (k) => R(k).style.opacity === "1" && R(k).style.display !== "none";
-const golds = (html) => (html.match(/fill="#ffd166"/g) || []).length;
+const golds = (html) => html.split(`fill="${HD.HC.gold}"`).length - 1;   // R25: colours come from the HUD theme
 const svgs = (html) => (html.match(/<svg/g) || []).length;
 
 run(1); calm(); run(0.2);
@@ -107,9 +107,9 @@ guard("weapon card", () => {
   if (!h.includes("PISTOL") || !/>9<span[^>]*> \/ 24</.test(h)) fail(`the card doesn't show PISTOL 9 / 24: ${h.slice(0, 300)}`);
   else ok("weapon card: PISTOL 9 / 24");
   C.pl.inv.pistol.mag = 2; frame(); h = R("wIconRef").innerHTML;
-  if (!h.includes("#f2c14e")) fail("2 rounds left isn't shown as low");
+  if (!h.includes(HD.HC.warn)) fail("2 rounds left isn't shown as low");
   C.pl.inv.pistol.mag = 0; C.pl.inv.pistol.res = 0; frame(); h = R("wIconRef").innerHTML;
-  if (!h.includes("#ff5a4a")) fail("an empty gun isn't shown red");
+  if (!h.includes(HD.HC.bad)) fail("an empty gun isn't shown red");
   C.pl.inv.pistol.mag = 0; C.pl.inv.pistol.res = 24; C.pl.reloadT = w.reload; frame(); run(w.reload * 0.5);
   h = R("wIconRef").innerHTML;
   const pct = parseInt(rl.style.width, 10);
@@ -192,18 +192,22 @@ guard("helicopter", () => {
   V.set_car(V.ownCar); frame();
 });
 
-/* 8b. the minimap is ~15-20% bigger than the old 184 px, and shrinks on short windows so it stays clear */
+/* 8b. the minimap is much bigger (R25, Sir Dec 15: "make the minimap much larger"; was 214 px, before that 184),
+   and shrinks on short or narrow windows so it stays clear of the panels above it and fits a phone */
 guard("minimap size", () => {
-  const big = MM_SIZE.match(/min\((\d+)px,\s*(\d+)vh\)/);
-  if (!big) { fail(`minimap size isn't a min(px, vh): ${MM_SIZE}`); return; }
-  const px = +big[1], vh = +big[2], grow = px / 184 - 1;
-  if (grow < 0.12 || grow > 0.22) fail(`minimap is ${px} px, ${(grow * 100).toFixed(0)}% vs the old 184`);
+  const big = MM_SIZE.match(/min\((\d+)px,\s*(\d+)vh(?:,\s*(\d+)vw)?\)/);
+  if (!big) { fail(`minimap size isn't a min(px, vh[, vw]): ${MM_SIZE}`); return; }
+  const px = +big[1], vh = +big[2], vw = big[3] ? +big[3] : 100, grow = px / 214 - 1;
+  if (grow < 0.45) fail(`minimap is ${px} px, only ${(grow * 100).toFixed(0)}% bigger than the old 214`);
   else if (Math.abs(MM_PX - (px - 4)) > 1) fail(`canvas buffer ${MM_PX} doesn't match the ${px} px box`);
   else {
     // the left column (vitals 14..~56, minimap from 60, GPS strip above it ~40 tall) must leave the top 40% free
     const bad = [540, 600, 720, 900, 1080, 1440].filter((h) => 60 + Math.min(px, (vh / 100) * h) + 8 + 40 > 0.6 * h);
+    // and on a 360 px wide phone it must leave room beside it (left 20 + box <= 60% of the width)
+    const narrow = 20 + Math.min(px, (vw / 100) * 360) > 0.6 * 360;
     if (bad.length) fail(`minimap + GPS strip reach too high on ${bad.join(", ")} px tall windows`);
-    else ok(`minimap: ${px} px (+${(grow * 100).toFixed(0)}%), shrinks below ${Math.ceil(px / (vh / 100))} px tall windows, clear of the top on 540 to 1440 px screens`);
+    else if (narrow) fail(`minimap takes most of a 360 px wide screen`);
+    else ok(`minimap: ${px} px (+${(grow * 100).toFixed(0)}% vs 214), shrinks below ${Math.ceil(px / (vh / 100))} px tall windows, clear of the top on 540 to 1440 px screens`);
   }
 });
 
@@ -231,7 +235,7 @@ await (async () => {
       const { renderToString } = await import("react-dom/server");
       const { default: DD } = await vite.ssrLoadModule("/src/DriftDistrict.jsx");
       const html = renderToString((React.default || React).createElement(DD));
-      const want = ["KM/H", "18:18", "CAM", `width="${MM_PX}" height="${MM_PX}"`, "min(214px", "M12 20.5s-7.2", "E — GET IN", "GEAR", "TYRES"];
+      const want = ["KM/H", "18:18", "CAM", `width="${MM_PX}" height="${MM_PX}"`, MM_SIZE.split(",")[0], "M12 20.5s-7.2", "E — GET IN", "GEAR", "TYRES"];
       const miss = want.filter((w) => !html.includes(w));
       if (miss.length) fail(`the rendered HUD is missing: ${miss.join(", ")}`);
       else ok(`React HUD renders (${(html.length / 1024).toFixed(0)} KB of markup with every redesigned piece)`);

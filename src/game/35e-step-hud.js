@@ -25,6 +25,7 @@ import { fwd } from "./34-vehicle-physics.js";
 import { drawWaypointMini, drawWaypointTag, updateWaypoint } from "./waypoint.js";
 import { starsHtml, stepHudDom, weaponHtml } from "./hud-dom.js";
 import { airFire } from "./handed.js";
+import { drawPeerMarks, peerMarks } from "./minimap-peers.js";
 
 export function stepHud(dt, now, drifting, view) {
   const { onFoot, fpos, fvel, fhead, speed01 } = view;
@@ -40,7 +41,7 @@ export function stepHud(dt, now, drifting, view) {
     g.clearRect(0, 0, W, W);
     g.save();
     g.beginPath(); g.arc(C, C, C - 2, 0, Math.PI * 2); g.clip();
-    g.fillStyle = "#1b1a26"; g.fillRect(0, 0, W, W);
+    g.fillStyle = "#16171b"; g.fillRect(0, 0, W, W);
     g.translate(C, C);
     g.rotate(fhead);
     g.scale(mmZoom, mmZoom);
@@ -73,16 +74,7 @@ export function stepHud(dt, now, drifting, view) {
       g.fillRect(-v.halfW * 1.6, -v.halfL * 1.35, v.halfW * 3.2, v.halfL * 2.7);
       g.restore();
     }
-    // friends online: pink dots (pinned to the rim when they're off the map)
-    for (const p of net.peers.values()) {
-      if (!p.st || actHides(p.id)) continue;   // (a hidden fugitive in Manhunt)
-      const px = p.st.m === "d" && p.veh ? p.veh.pos.x : p.x, pz = p.st.m === "d" && p.veh ? p.veh.pos.z : p.z;
-      let dx = (fpos.x - px) * MS, dy = (fpos.z - pz) * MS;
-      const L = Math.hypot(dx, dy), R = C - 9;
-      if (L > R) { dx *= R / L; dy *= R / L; }
-      g.fillStyle = "#ff4fd8"; g.strokeStyle = "#ffffff"; g.lineWidth = 1.5;
-      g.beginPath(); g.arc(dx, dy, 4.2, 0, Math.PI * 2); g.fill(); g.stroke();
-    }
+    // friends online are drawn after the map, in screen space (minimap-peers.js, R25)
     if (!racing) drawWaypointMini(g, fpos.x, fpos.z, MS, mmZoom, (C - 9) / mmZoom);
     for (const r of race ? race.rivals : []) { g.fillStyle = "#ff9a3a"; g.strokeStyle = "#fff"; g.lineWidth = 1.2 / mmZoom; g.beginPath(); g.arc((fpos.x - r.v.pos.x) * MS, (fpos.z - r.v.pos.z) * MS, 3.6 / mmZoom, 0, Math.PI * 2); g.fill(); g.stroke(); }
     // race: next checkpoint (pinned to the rim), or the start ring nearby
@@ -102,6 +94,8 @@ export function stepHud(dt, now, drifting, view) {
     }
     drawActMini(g, fpos.x, fpos.z, MS, mmZoom, (C - 9) / mmZoom);   // minigame starts (stage 22)
     g.restore();
+    // friends online: always shown, pinned to the rim pointing their way when they're off the map (R25)
+    drawPeerMarks(g, peerMarks(net.peers.values(), fpos, fhead, MS, mmZoom, C, actHides), W);
     // you-are-here arrow
     g.fillStyle = "#ffffff";
     g.strokeStyle = "rgba(0,0,0,0.6)"; g.lineWidth = 1.5;

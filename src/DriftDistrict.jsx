@@ -55,7 +55,7 @@ import { StyleMenu } from "./ui/StyleMenu.jsx";
 import { SettingsMenu } from "./ui/SettingsMenu.jsx";
 import { RadioHud } from "./ui/RadioHud.jsx";
 import { GpsPanel } from "./ui/GpsPanel.jsx";
-import { glass, HC, HUD_FONT, HUD_MONO, HUD_CSS, capLabel, MM_PX, MM_SIZE } from "./ui/hudTheme.js";
+import { glass, HC, HUD_FONT, HUD_MONO, HUD_CSS, capLabel, MM_PX, MM_SIZE, T, btnStyle } from "./ui/hudTheme.js";
 import { Icon, MeterRow } from "./ui/HudParts.jsx";
 
 export default function DriftDistrict() {
@@ -159,8 +159,8 @@ export default function DriftDistrict() {
   const glassStyle = glass;   // one panel style for the HUD and the menus (src/ui/hudTheme.js)
   const kbd = {
     display: "inline-block", minWidth: 20, textAlign: "center",
-    padding: "1px 6px", marginRight: 6, borderRadius: 6,
-    background: "rgba(255,255,255,0.12)", border: "1px solid rgba(255,255,255,0.2)",
+    padding: "1px 6px", marginRight: 6, borderRadius: 5,
+    background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.18)",
     fontSize: 11, fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
   };
 
@@ -168,8 +168,8 @@ export default function DriftDistrict() {
     <div
       style={{
         position: "relative", width: "100%", height: "100vh", overflow: "hidden",
-        background: "#191430",
-        fontFamily: HUD_FONT,
+        background: "#111214",
+        fontFamily: HUD_FONT, color: T.text,
       }}
     >
       <style>{`
@@ -177,8 +177,8 @@ export default function DriftDistrict() {
         @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
         @keyframes starBlink { 0% { opacity: 1; } 100% { opacity: 0.3; } }
         .ddk { display: inline-block; padding: 0 5px; margin-right: 5px; border-radius: 5px; font-size: 10px; line-height: 16px;
-          font-family: ui-monospace, SFMono-Regular, Menlo, monospace; background: rgba(18,16,38,0.55);
-          border: 1px solid rgba(255,255,255,0.25); }
+          font-family: ui-monospace, SFMono-Regular, Menlo, monospace; background: rgba(14,15,18,0.55);
+          border: 1px solid rgba(255,255,255,0.18); }
         ${HUD_CSS}
       `}</style>
 
@@ -279,7 +279,7 @@ export default function DriftDistrict() {
             <div ref={gearRef} style={{ display: "none", marginRight: "auto", padding: "2px 8px", borderRadius: 8, border: "1px solid rgba(255,209,102,0.5)",
               fontFamily: HUD_MONO, fontWeight: 900, fontSize: 18, color: HC.gold, lineHeight: "24px", minWidth: 16, textAlign: "center" }}>1</div>
             <span ref={speedRef} style={{ fontSize: 44, fontWeight: 800, lineHeight: 1, fontFamily: HUD_MONO, color: HC.cream,
-              textShadow: "0 0 18px rgba(255,190,120,0.4)" }}>0</span>
+              textShadow: "none" }}>0</span>
             <span style={{ ...capLabel, alignSelf: "flex-end", marginBottom: 4 }}>{cfg.units === "mph" ? "MPH" : "KM/H"}</span>
           </div>
           <div style={{ marginTop: 8, height: 4, borderRadius: 2, background: HC.track, overflow: "hidden" }}>
@@ -289,7 +289,7 @@ export default function DriftDistrict() {
             <MeterRow icon="car" barRef={healthRef} fill="#7be08a" height={5} barStyle={{ transition: "width 0.25s, background 0.4s" }} />
           </div>
           <div ref={nitroWrapRef} style={{ marginTop: 5, opacity: 0, transition: "opacity 0.4s" }}>
-            <MeterRow icon="flame" iconColor={HC.cyan} barRef={nitroRef} fill="linear-gradient(90deg,#3a7bff,#9fe8ff)" height={5} barStyle={{ boxShadow: "0 0 8px #4aa8ff", transition: "none" }} />
+            <MeterRow icon="flame" iconColor={HC.cyan} barRef={nitroRef} fill="#9CC9E8" height={5} barStyle={{ transition: "none" }} />
           </div>
         </div>
       </div>
@@ -300,8 +300,8 @@ export default function DriftDistrict() {
         style={{
           position: "absolute", bottom: 34, left: "50%", transform: "translateX(-50%)",
           pointerEvents: "none", opacity: 0, transition: "opacity 0.15s",
-          fontSize: 15, fontWeight: 800, letterSpacing: 8, color: "#ffd166",
-          textShadow: "0 0 16px rgba(255,180,80,0.8)",
+          fontSize: 14, fontWeight: 600, letterSpacing: 8, color: "#E9C46A",
+          textShadow: "0 1px 8px rgba(0,0,0,0.55)",
         }}
       >
         DRIFT
@@ -311,8 +311,8 @@ export default function DriftDistrict() {
         style={{
           position: "absolute", bottom: 62, left: "50%", transform: "translateX(-50%)",
           pointerEvents: "none", opacity: 0, transition: "opacity 0.15s",
-          fontSize: 12, fontWeight: 700, letterSpacing: 6, color: "#9fd8ff",
-          textShadow: "0 0 14px rgba(120,190,255,0.8)",
+          fontSize: 12, fontWeight: 600, letterSpacing: 6, color: "#9CC9E8",
+          textShadow: "0 1px 8px rgba(0,0,0,0.55)",
         }}
       >
         AIR
@@ -324,8 +324,8 @@ export default function DriftDistrict() {
         style={{
           position: "absolute", top: "26%", left: "50%", transform: "translateX(-50%)",
           pointerEvents: "none", opacity: 0, transition: "opacity 0.4s",
-          fontSize: 20, fontWeight: 900, letterSpacing: 6, whiteSpace: "nowrap", padding: "8px 34px",
-          background: "radial-gradient(ellipse at center, rgba(10,8,24,0.62) 0%, rgba(10,8,24,0.35) 55%, rgba(10,8,24,0) 78%)",
+          fontSize: 19, fontWeight: 700, letterSpacing: 6, whiteSpace: "nowrap", padding: "8px 34px",
+          background: "radial-gradient(ellipse at center, rgba(8,9,11,0.6) 0%, rgba(8,9,11,0.32) 55%, rgba(8,9,11,0) 78%)",
           textShadow: "0 2px 14px rgba(0,0,0,0.75)",
         }}
       />
@@ -364,18 +364,18 @@ export default function DriftDistrict() {
         <div ref={gpsRef} style={{ ...glassStyle, position: "absolute", left: 20, bottom: `calc(${MM_SIZE} + 68px)`, width: `max(184px, ${MM_SIZE})`, boxSizing: "border-box", padding: "7px 10px",
           display: "none", alignItems: "center", gap: 9, pointerEvents: "none" }} />
         <div style={{ position: "absolute", left: 20, bottom: 60, width: MM_SIZE, height: MM_SIZE, borderRadius: "50%",
-          padding: 2, background: "rgba(16,14,34,0.5)", border: "1px solid rgba(255,255,255,0.2)",
-          boxShadow: "0 8px 30px rgba(0,0,0,0.35), inset 0 0 0 1px rgba(255,209,102,0.12)", pointerEvents: "none",
-          backdropFilter: "blur(10px)", WebkitBackdropFilter: "blur(10px)" }}>
+          padding: 2, background: T.panel, border: `1px solid ${T.lineStrong}`,
+          boxShadow: "0 8px 24px rgba(0,0,0,0.28)", pointerEvents: "none",
+          backdropFilter: T.blur, WebkitBackdropFilter: T.blur }}>
           <canvas ref={minimapRef} width={MM_PX} height={MM_PX} style={{ display: "block", width: "100%", height: "100%", borderRadius: "50%" }} />
         </div>
         <div style={{ ...glassStyle, position: "absolute", left: 20, bottom: 14, width: 162, padding: "6px 11px", display: "flex", flexDirection: "column", gap: 4 }}>
           <div ref={godRef} style={{ display: "none", position: "absolute", right: 6, top: -12, width: 6, height: 6, borderRadius: "50%",
-            background: HC.gold, boxShadow: "0 0 6px " + HC.gold, animation: "fadeIn 0.4s ease" }} />
-          <MeterRow icon="heart" iconColor="#ff7a8a" barRef={hpRef} txtRef={hpTxtRef} fill="#7be08a" height={6} />
-          <MeterRow icon="shield" iconColor={HC.blue} rowRef={armRowRef} barRef={armRef} fill="linear-gradient(90deg,#2f6bff,#8fc4ff)" height={4}
+            background: HC.gold, animation: "fadeIn 0.4s ease" }} />
+          <MeterRow icon="heart" iconColor="#E58C8A" barRef={hpRef} txtRef={hpTxtRef} fill="#7BD389" height={5} />
+          <MeterRow icon="shield" iconColor={HC.blue} rowRef={armRowRef} barRef={armRef} fill="#7AA7E0" height={4}
             rowStyle={{ display: "none", opacity: 0, paddingRight: 31 }} barStyle={{ width: "0%" }} />
-          <MeterRow icon="run" iconColor={HC.gold} rowRef={stamRowRef} barRef={stamRef} fill="linear-gradient(90deg,#e0a321,#ffe08a)" height={3}
+          <MeterRow icon="run" iconColor={HC.gold} rowRef={stamRowRef} barRef={stamRef} fill="#E9C46A" height={3}
             rowStyle={{ display: "none", opacity: 0, paddingRight: 31 }} barStyle={{ transition: "none" }} />
         </div>
         <div ref={weapRef} style={{ display: "none" }}>FISTS</div>
@@ -387,9 +387,9 @@ export default function DriftDistrict() {
         style={{
           position: "absolute", top: 70, left: "50%", transform: "translateX(-50%)",
           pointerEvents: "none", opacity: 0, transition: "opacity 0.8s ease",
-          fontSize: 26, fontWeight: 800, letterSpacing: 10, color: "#fff3df",
-          textShadow: "0 2px 18px rgba(255,160,90,0.55), 0 0 2px rgba(0,0,0,0.6)",
-          fontStyle: "italic", whiteSpace: "nowrap",
+          fontSize: 22, fontWeight: 500, letterSpacing: 9, color: "#F2F2EF",
+          textShadow: "0 1px 12px rgba(0,0,0,0.6)",
+          whiteSpace: "nowrap", textTransform: "uppercase",
         }}
       />
 
@@ -426,7 +426,7 @@ export default function DriftDistrict() {
         padding: "8px 18px", fontSize: 13, letterSpacing: 0.5, textAlign: "center", zIndex: 4, minWidth: 220, pointerEvents: "none" }} />
       <div ref={raceBigRef} style={{ position: "absolute", left: "50%", top: "38%", transform: "translate(-50%,-50%)", fontWeight: 900, fontSize: 120,
         letterSpacing: 4, opacity: 0, transition: "opacity .25s, transform .35s", pointerEvents: "none", zIndex: 6, whiteSpace: "nowrap",
-        textShadow: "0 4px 30px rgba(0,0,0,0.6), 0 0 40px rgba(255,211,77,0.35)" }} />
+        textShadow: "0 4px 24px rgba(0,0,0,0.55)" }} />
       <div ref={raceResRef} className="keep" style={{ ...glassStyle, display: "none", position: "absolute", left: "50%", top: "56%", transform: "translateX(-50%)",
         padding: "14px 22px", fontSize: 14, minWidth: 260, zIndex: 6, pointerEvents: "none" }} />
 
@@ -435,7 +435,7 @@ export default function DriftDistrict() {
         padding: "8px 18px", fontSize: 13, letterSpacing: 0.5, textAlign: "center", zIndex: 4, minWidth: 240, maxWidth: 460, pointerEvents: "none" }} />
       <div ref={actBigRef} style={{ position: "absolute", left: "50%", top: "38%", transform: "translate(-50%,-50%)", fontWeight: 900, fontSize: 110,
         letterSpacing: 4, opacity: 0, transition: "opacity .25s, transform .35s", pointerEvents: "none", zIndex: 6, whiteSpace: "nowrap",
-        textShadow: "0 4px 30px rgba(0,0,0,0.6), 0 0 40px rgba(255,211,77,0.35)" }} />
+        textShadow: "0 4px 24px rgba(0,0,0,0.55)" }} />
       <div ref={actResRef} className="keep" style={{ ...glassStyle, display: "none", position: "absolute", left: "50%", top: "56%", transform: "translateX(-50%)",
         padding: "14px 22px", fontSize: 14, minWidth: 260, zIndex: 6, pointerEvents: "none", textAlign: "center" }} />
 
@@ -446,7 +446,7 @@ export default function DriftDistrict() {
           CITY MAP · pick a place or click the map for GPS · click the pin or right-click to clear · wheel zooms · drag to pan · <span style={kbd}>M</span> / <span style={kbd}>ESC</span> close
         </div>
         <div className="keep" style={{ ...glassStyle, position: "absolute", bottom: 14, left: 14, padding: "8px 12px", fontSize: 11, lineHeight: 1.7 }}>
-          <div><span style={{ color: "#ffffff" }}>▲</span> You &nbsp; <span style={{ color: "#ff4fd8" }}>●</span> Friends &nbsp; <span style={{ color: "#2ee6d0" }}>●</span> Your cars</div>
+          <div><span style={{ color: "#ffffff" }}>▲</span> You &nbsp; <span style={{ color: T.friend }}>●</span> Friends &nbsp; <span style={{ color: "#2ee6d0" }}>●</span> Your cars</div>
           <div><span style={{ color: "#ff3040" }}>●</span> Police &nbsp; <span style={{ color: "#ffd34d" }}>- -</span> Race route &nbsp; <span style={{ color: "#9fe870" }}>●</span> Pickups &nbsp; <span style={{ color: "#b36bff" }}>━</span> Waypoint route</div>
         </div>
         <div className="keep" style={{ ...glassStyle, position: "absolute", top: 14, right: 14, padding: "8px 14px", fontSize: 11, fontWeight: 700, letterSpacing: 1, cursor: "pointer" }}
@@ -497,10 +497,8 @@ export default function DriftDistrict() {
             style={{ ...inputStyle, width: "100%", boxSizing: "border-box", marginTop: 6 }} />
           <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
             <button onClick={() => { if (gameApi.current) gameApi.current.netJoin(invite, playerName); setInviteOpen(false); }}
-              style={{ flex: 1, padding: "11px 0", borderRadius: 10, border: "1px solid rgba(255,255,255,0.2)", color: "#fff", fontWeight: 800,
-                letterSpacing: 1.5, cursor: "pointer", background: "linear-gradient(135deg,#ff4fd8,#7a5cff)" }}>JOIN</button>
-            <button onClick={() => setInviteOpen(false)} style={{ padding: "11px 14px", borderRadius: 10, border: "1px solid rgba(255,255,255,0.2)",
-              color: "#fff", fontWeight: 700, cursor: "pointer", background: "rgba(255,255,255,0.08)" }}>Play solo</button>
+              style={{ ...btnStyle("primary"), flex: 1, padding: "11px 0", letterSpacing: 1.2 }}>JOIN</button>
+            <button onClick={() => setInviteOpen(false)} style={{ ...btnStyle(), padding: "11px 14px" }}>Play solo</button>
           </div>
         </div>
       )}
@@ -508,12 +506,12 @@ export default function DriftDistrict() {
       {/* loading screen: covers the warm-up (shaders, textures, seats, raceway) so the first seconds of play run smooth */}
       {load < 1 && (
         <div style={{ position: "absolute", inset: 0, zIndex: 40, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
-          background: "radial-gradient(circle at 50% 40%, #2a1638 0%, #0d0812 70%)", color: "#fff", pointerEvents: "auto" }}>
-          <div style={{ fontStyle: "italic", fontWeight: 900, fontSize: 40, letterSpacing: 4, background: "linear-gradient(90deg,#ff4fd8,#7a5cff)", WebkitBackgroundClip: "text", color: "transparent" }}>DRIFT DISTRICT</div>
-          <div style={{ marginTop: 22, width: 260, height: 6, borderRadius: 3, background: "rgba(255,255,255,0.12)", overflow: "hidden" }}>
-            <div style={{ width: Math.round(Math.max(0.04, load) * 100) + "%", height: "100%", background: "linear-gradient(90deg,#ff4fd8,#7a5cff)", transition: "width 0.2s ease" }} />
+          background: "radial-gradient(circle at 50% 40%, #1b1c20 0%, #0c0d0f 72%)", color: T.text, pointerEvents: "auto" }}>
+          <div style={{ fontWeight: 600, fontSize: 30, letterSpacing: 10, color: T.text }}>DRIFT DISTRICT</div>
+          <div style={{ marginTop: 26, width: 240, height: 2, borderRadius: 1, background: "rgba(255,255,255,0.12)", overflow: "hidden" }}>
+            <div style={{ width: Math.round(Math.max(0.04, load) * 100) + "%", height: "100%", background: T.accent, transition: "width 0.2s ease" }} />
           </div>
-          <div style={{ marginTop: 10, fontSize: 13, fontWeight: 600, letterSpacing: 1, opacity: 0.75 }}>Loading the city… {Math.round(load * 100)}%</div>
+          <div style={{ marginTop: 12, fontSize: 12.5, fontWeight: 500, letterSpacing: 0.5, color: T.dim }}>Loading the city… {Math.round(load * 100)}%</div>
         </div>
       )}
 

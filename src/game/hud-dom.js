@@ -13,8 +13,8 @@ import { stepPerfHud } from "./perf-hud.js";
 
 // one palette for every HUD piece (the React side uses the same values in src/ui/hudTheme.js)
 export const HC = {
-  text: "rgba(255,255,255,0.94)", dim: "rgba(255,255,255,0.6)", gold: "#ffd166", cream: "#ffe9c9",
-  good: "#6ee38a", warn: "#f2c14e", bad: "#ff5a4a", blue: "#5aa8ff", mono: "ui-monospace,SFMono-Regular,Menlo,monospace",
+  text: "#F2F2EF", dim: "rgba(242,242,239,0.58)", gold: "#E9C46A", cream: "#F2F2EF",
+  good: "#7BD389", warn: "#E2A365", bad: "#EF6461", blue: "#7AA7E0", mono: "ui-monospace,SFMono-Regular,Menlo,monospace",
 };
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
@@ -25,7 +25,7 @@ export function starsHtml(n) {
   for (let i = 0; i < 5; i++) {
     const on = i < n;
     h += `<svg width="21" height="21" viewBox="0 0 24 24" style="display:block"><path d="${STAR}" fill="${on ? HC.gold : "none"}" ` +
-      `stroke="${on ? "rgba(60,30,0,0.55)" : "rgba(255,255,255,0.42)"}" stroke-width="${on ? 1.2 : 1.6}" stroke-linejoin="round"/></svg>`;
+      `stroke="${on ? "rgba(40,30,0,0.45)" : "rgba(255,255,255,0.35)"}" stroke-width="${on ? 1 : 1.3}" stroke-linejoin="round"/></svg>`;
   }
   return h;
 }
@@ -33,13 +33,13 @@ export function starsHtml(n) {
 /* ---------- weapon and ammo card ---------- */
 // icon: the weapon's SVG body (config.js weaponIcon). ammo: null for melee, "inf" for helicopter guns, else {mag, res, reloading}
 export function weaponHtml(icon, name, ammo) {
-  let right = `<div style="font-size:10px;font-weight:700;letter-spacing:1.6px;color:${HC.dim}">${esc(name)}</div>`;
-  if (ammo === "inf") right += `<div style="font-family:${HC.mono};font-size:17px;font-weight:800;color:${HC.text}">∞</div>`;
+  let right = `<div style="font-size:10px;font-weight:600;letter-spacing:1.4px;color:${HC.dim}">${esc(name)}</div>`;
+  if (ammo === "inf") right += `<div style="font-family:${HC.mono};font-size:17px;font-weight:600;color:${HC.text}">∞</div>`;
   else if (ammo) {
     const low = ammo.mag === 0 ? HC.bad : ammo.lowMag ? HC.warn : HC.text;
     right += ammo.reloading
-      ? `<div style="font-size:11px;font-weight:800;letter-spacing:2px;color:${HC.gold};margin-top:2px">RELOADING</div>`
-      : `<div style="font-family:${HC.mono};font-size:17px;font-weight:800;color:${low};line-height:1.15">${ammo.mag}` +
+      ? `<div style="font-size:11px;font-weight:600;letter-spacing:1.4px;color:${HC.gold};margin-top:2px">RELOADING</div>`
+      : `<div style="font-family:${HC.mono};font-size:17px;font-weight:600;color:${low};line-height:1.15">${ammo.mag}` +
         `<span style="font-size:12px;font-weight:700;color:${HC.dim}"> / ${ammo.res}</span></div>`;
     right += `<div style="height:3px;border-radius:2px;margin-top:3px;background:rgba(255,255,255,0.12);overflow:hidden">` +
       `<div data-k="rl" style="height:100%;width:${ammo.reloading ? 0 : Math.round(ammo.fill * 100)}%;background:${ammo.reloading ? HC.gold : low}"></div></div>`;
@@ -95,7 +95,7 @@ export function stepHudDom(dt, view) {
     if (txt && (txt !== lastPrompt || src.style.color !== lastPromptCol)) {
       lastPrompt = txt; lastPromptCol = src.style.color;
       view.innerHTML = promptHtml(txt); view.style.color = src.style.color || HC.text;
-      view.style.borderColor = /FIRE/.test(txt) ? "rgba(255,120,90,0.6)" : "rgba(255,255,255,0.16)";
+      view.style.borderColor = /FIRE/.test(txt) ? "rgba(239,100,97,0.5)" : "rgba(255,255,255,0.09)";
     }
     show(ui.promptViewRef, !!txt);
   }
@@ -109,9 +109,9 @@ export function stepHudDom(dt, view) {
     const g = mm.getContext("2d"), C = mm.width / 2, R = C - 11, a = view.fhead;
     const x = C + Math.sin(a) * R, y = C - Math.cos(a) * R;
     g.save();
-    g.fillStyle = "rgba(18,16,38,0.85)"; g.strokeStyle = "rgba(255,255,255,0.55)"; g.lineWidth = 1;
-    g.beginPath(); g.arc(x, y, 7.5, 0, Math.PI * 2); g.fill(); g.stroke();
-    g.fillStyle = HC.gold; g.font = "bold 10px ui-sans-serif, system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillStyle = "rgba(14,15,18,0.88)"; g.strokeStyle = "rgba(255,255,255,0.28)"; g.lineWidth = 1;
+    g.beginPath(); g.arc(x, y, 8, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = HC.text; g.font = "600 10px 'Inter Variable', Inter, ui-sans-serif, system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
     g.fillText("N", x, y + 0.5);
     g.restore();
   }
