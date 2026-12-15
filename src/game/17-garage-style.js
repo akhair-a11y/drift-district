@@ -4,7 +4,7 @@ import { ui } from "./ctx.js";
 import { scene } from "./00-scene.js";
 import { addCollider, addRoofOf, addTree, bcen, STYLE_NAME } from "./01-city-layout.js";
 import { site } from "./world-sites.js";
-import { applyMods, car, ownCar, setNeon, vehicles } from "./04-vehicles.js";
+import { car, ownCar, setNeon, vehicles } from "./04-vehicles.js";
 import { player, session } from "./05-player.js";
 import { keys } from "./06-skids-input.js";
 import { repairVehicle, simNow } from "./10-damage-explosions.js";
@@ -16,6 +16,7 @@ import { groundDecal } from "./ground-order.js";
 import { buildGunShop } from "./gunshop.js";
 import { buildBank } from "./bank.js";
 import { buildTankYard } from "./tank-yard.js";
+import * as CS from "./car-style.js";
 
 // state owned by this file
 export let GARAGE, garage, STYLE, inStyle, nearStyleRing, styleOpen, PAINTS, RIMS;
@@ -35,6 +36,9 @@ export function garageState() {
     open: session.mode === "garage", name: v.name || "Car", health: Math.round(v.wreck ? 0 : v.health),
     paint: v.col, rim: v.mods.rim ?? RIMS[0], neon: v.mods.neon ?? null,
     engine: v.mods.engine, brakes: v.mods.brakes, nitro: v.mods.nitro,
+    // stage 15.3 (car-style.js): finish, tint, spoiler, handling, and the colour lists the menu shows
+    finish: v.mods.finish | 0, tint: v.mods.tint | 0, spoiler: v.mods.spoiler | 0, handling: v.mods.handling | 0,
+    canSpoiler: CS.canSpoiler(v), rims: RIMS, neons: NEONS, finishes: CS.FINISHES, tints: CS.TINTS, spoilers: CS.SPOILERS,
     stored: vehicles.filter((o) => o.stored).length, isStored: !!v.stored, own: v === ownCar,
   };
 }
@@ -159,15 +163,21 @@ export function init() {
   buildGunShop();   // P7: the "3INCH PUNISHER" gun shop (gunshop.js)
   buildBank();      // stage 24.2: MERIDIAN TRUST, the bank (bank.js)
   buildTankYard();  // stage 25.2: the TANK YARD at the docks (tank-yard.js)
-  RIMS = [0xb9bdc6, 0x1a1a1e, 0xd4a537, 0x2ee6d0, 0xc81e1e];
-  NEONS = [null, 0xff3fd2, 0x2ee6d0, 0x3a7bff, 0x7cff3a, 0xffb020];
+  RIMS = CS.RIMS;     // stage 15.3: more rim and neon colours (car-style.js)
+  NEONS = CS.NEONS;
+  CS.loadCar(ownCar);   // your car as you left it (saved in the browser)
+  const done = () => { CS.saveCar(car); ui.setGarageUI(garageState()); };
   ui.garageApi.current = {
-    paint(c) { car.col = c; car.baseCol.setHex(c); car.paint.color.copy(car.baseCol).multiplyScalar(0.45 + 0.55 * car.health / 100); ui.setGarageUI(garageState()); },
-    rim(c) { car.mods.rim = c; car.hubMat.color.setHex(c); car.hubMat.emissive.setHex(c === 0x2ee6d0 ? 0x0e5a52 : 0x000000); ui.setGarageUI(garageState()); },
-    neon(c) { setNeon(car, c); ui.setGarageUI(garageState()); },
-    engine(l) { car.mods.engine = l; applyMods(car); ui.setGarageUI(garageState()); },
-    brakes(l) { car.mods.brakes = l; applyMods(car); ui.setGarageUI(garageState()); },
-    nitro(on) { car.mods.nitro = on; car.nitroFuel = 1; ui.setGarageUI(garageState()); },
+    paint(c) { car.col = c; car.baseCol.setHex(c); car.paint.color.copy(car.baseCol).multiplyScalar(0.45 + 0.55 * car.health / 100); done(); },
+    rim(c) { CS.setRim(car, c); done(); },
+    neon(c) { setNeon(car, c); done(); },
+    finish(f) { CS.setFinish(car, f); done(); },
+    tint(l) { CS.setTint(car, l); done(); },
+    spoiler(k) { CS.setSpoiler(car, k); done(); },
+    engine(l) { car.mods.engine = l; CS.applyStyleMods(car); done(); },
+    brakes(l) { car.mods.brakes = l; CS.applyStyleMods(car); done(); },
+    handling(l) { CS.setHandling(car, l); done(); },
+    nitro(on) { car.mods.nitro = on; car.nitroFuel = 1; done(); },
     repair() { repairVehicle(car); ui.setGarageUI(garageState()); },
     store() {
       if (car.stored || car === ownCar) return;

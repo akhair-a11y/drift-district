@@ -22,6 +22,7 @@ import { BIKE_HIT_MASS, KNOCK_KILL, KNOCK_OFF, ploughShares } from "./bike-fall.
 import { COP_LOOK, buildPolice } from "./12-police.js";
 import { airLimbs, hipPivot, hitByVehicle, makeChute, tumbleLift, tumbleQuat } from "./16-onfoot-falls.js";
 import { paintChute } from "./chute-model.js";
+import { applyLook as applyCarLook } from "./car-style.js";
 import { poseClimbPeer } from "./climb.js";
 import { WEAPONS, WI, buildWeapon, gunMat, woodMat } from "./18-combat-core.js";
 import { disposeGroup, netEvent, netSend, r2, sendState } from "./23-online.js";
@@ -105,6 +106,7 @@ export function buildRemoteVehicle(d) {
   if (i >= 0) vehicles.splice(i, 1);   // drawn only: their own game simulates it
   v.remote = true;
   if (d.c != null && d.k !== "police" && d.k !== "ems" && d.k !== "fire") { v.col = d.c; v.baseCol.setHex(d.c); v.paint.color.setHex(d.c); }
+  if (d.lk != null) applyCarLook(v, d.lk);   // stage 15.3: their finish, rims, neon, tint and spoiler
   if (v.ai) v.ai.active = false;
   return v;
 }

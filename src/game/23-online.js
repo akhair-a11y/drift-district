@@ -26,6 +26,7 @@ import { race, rtNow } from "./26-race-core.js";
 import { myRaceId } from "./28-race-flow.js";
 import { punctureLocal } from "./30-race-tyres.js";
 import { _shA, _shB, applyWorld, buildRemoteVehicle, hostEvent } from "./31-online-sync.js";
+import { applyLook as applyCarLook, packLook } from "./car-style.js";
 import { wrState, wrestleNet } from "./38-wrestling.js";
 import { STANCE } from "./stance.js";
 
@@ -311,6 +312,7 @@ export function sendState() {
       k: car.kind, ty: car.type ? TTYPES.indexOf(car.type) : -1, c: car.col,
       x: r2(car.pos.x), y: r2(car.pos.y), z: r2(car.pos.z), h: r2(car.heading), vx: r2(car.vel.x), vz: r2(car.vel.z),
       b: car.tailMat.emissiveIntensity > 2 ? 1 : 0, hp: Math.round(car.health), wr: car.wreck ? 1 : 0,
+      lk: packLook(car),   // stage 15.3: finish, rims, neon, tint, spoiler in one number
     };
     if (car.isHeli && car.swingK) m.v.sw = r2(car.swingK);
     if (car.turret) { m.v.tu = r2(car.turret.yaw); m.v.ge = r2(car.turret.elev); if (car.turret.kick > 0.95) m.v.fk = 1; }   // stage 25: the turret, the gun and a shot   // tail swing (Shift + A / D): friends see the bank and the tail kick
@@ -350,6 +352,7 @@ export function peerState(m) {
       p.veh.peerId = p.id; p.veh.peerCar = true;
       p.vx = m.v.x; p.vz = m.v.z; p.vh = m.v.h; p.vy = m.v.y;
     }
+    if (p.veh && m.v.lk != null) applyCarLook(p.veh, m.v.lk);   // stage 15.3: only does work when their look changes
   }
 }
 

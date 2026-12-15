@@ -147,6 +147,46 @@ export function resetDamageLook(v) {
   swapGlass(v, null);
   v.dmgLook.stage = 0;
 }
+// stage 15.3 (Ayan Autos): the paint finish sets the undamaged base that the wear above works from, and window tint
+// swaps each window for a shared tinted copy (one per source and level), which cracks and burns like any other glass
+export function setPaintBase(v, b) {
+  if (!v.dmgLook) v.dmgLook = { stage: 0 };
+  v.dmgLook.base = { r: b.r, m: b.m, cc: b.cc, ccr: b.ccr };
+  paintFor(v, v.dmgLook.stage);
+}
+export function paintBase(v) { if (!v.dmgLook) v.dmgLook = { stage: 0 }; return { ...basePaint(v) }; }
+export const TINT = [0, 0.45, 0.7, 0.86];   // stock, light, dark, limo: how far the glass goes toward near-black
+const tinted = new Map();
+export function tintOf(m, level) {
+  let row = tinted.get(m);
+  if (!row) tinted.set(m, (row = []));
+  let c = row[level];
+  if (!c) {
+    c = m.clone();
+    c.color = m.color.clone().lerp(new THREE.Color(0x07090c), TINT[level]);
+    c.opacity = Math.min(0.92, m.opacity + 0.3 * TINT[level]);
+    c.userData = { tint: level, tsrc: m };
+    row[level] = c;
+  }
+  return c;
+}
+export function setGlassTint(v, level) {
+  level = Math.max(0, Math.min(TINT.length - 1, level | 0));
+  v.group.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh) return;
+    const one = (m) => {
+      const dmg = isDamaged(m) ? m.userData.damaged : null, src = dmg ? m.userData.src : m;
+      if (!dmg && !isWindow(m)) return m;
+      const orig = (src.userData && src.userData.tsrc) || src, t = level ? tintOf(orig, level) : orig;
+      return dmg === "cracked" ? crackedOf(t) : dmg === "sooty" ? sootyOf(t) : t;
+    };
+    if (Array.isArray(o.material)) {
+      const next = o.material.map(one);
+      if (next.some((m, i) => m !== o.material[i])) o.material = next;
+    } else o.material = one(o.material);
+  });
+  v.tint = level;
+}
 // hidden tiny copies so the cracked and sooty glass shaders are compiled behind the loading screen, not on the
 // first crash (the same trick as the rocket's warm copy in 10-damage-explosions.js)
 export function warmDamageLook(parent, glassMats) {

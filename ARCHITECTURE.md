@@ -171,6 +171,14 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   otherwise mass and top speed decide as before.
 - `audio-synth.js`: `exhaustPop`, `gearClunk`, `engineOff`. Gate `check:vehsound`.
 
+### Dec 15, 2026 (stage 15.3: Ayan Autos customization, Claude B)
+- Ayan Autos now has paint finishes (gloss, metallic, matte), window tint (light, dark, limo), spoilers (lip, wing,
+  GT wing; sports cars only, sat on each car's own rear deck), a bounded handling upgrade (up to +15% grip) and more
+  rim and neon colours. New module `car-style.js`; `17-garage-style.js` and `GarageMenu.jsx` call it.
+- Damage wears from the chosen finish and repair restores it; tinted glass still cracks (`damage-look.js` tint cache).
+- Friends see your look online (one packed number, `lk`); your own car's paint, look and upgrades are saved in the
+  browser. Races are unchanged (their own physics). Gate `check:carstyle`.
+
 ### Dec 14, 2026 (passengers aim out of their own window only)
 - A passenger could turn and aim a full 360° in the seat. Now the aim, the shot, the body turn, the camera while
   aiming and what friends see are held to the seat's own side (8° to 172° off the nose, small up/down limits; a

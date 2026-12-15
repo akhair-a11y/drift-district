@@ -25,6 +25,20 @@ Spec: `docs/specs/stage-15-vehicle-content.md`. Parts in order, each deployed al
 - `ENGINE.muscle` + `spec.sound` override in `engineKind`: 15.4 cars set `sound: "muscle"` etc.
 - Gate: `check:vehsound` (note: the test pushes friends' cars into `remoteVehs` after `S.step`, which clears it).
 
+## 15.3 Ayan Autos customization (Dec 15)
+- `car-style.js` (new) holds the looks; `17-garage-style.js` only wires the menu to it. Paint finish (STOCK, GLOSS,
+  METALLIC, MATTE: roughness/metalness/clearcoat on `v.paint`, set as the damage look's base via `setPaintBase` so
+  damage wears from it and repair restores it), 11 rim colours, 11 neon colours, window tint (STOCK, LIGHT, DARK,
+  LIMO: shared tinted copies of the glass from `damage-look.js` `tintOf`, cracks and soot wrap the tinted glass),
+  spoilers (LIP, WING, GT WING) on sports cars only (`canSpoiler`), placed on the car's own rear deck by a raycast
+  (`rearDeck`); the Ayan GT's built-in ducktail is hidden while one is fitted.
+- Handling upgrade L1 to L3: grip +5% a level (+15% max), steering +3% a level, on top of engine and brakes
+  (`applyStyleMods`). Races use their own model, so none of the upgrades change a race.
+- Online: the look is one number, `lk` in the car snapshot (`packLook`/`applyLook`, 23-online.js and
+  31-online-sync.js); a friend's copy only rebuilds what changed. Older clients ignore the field.
+- Saving: your own car (paint, look, upgrades) is kept in the browser (`localStorage` `dd_car`), loaded at start.
+- Gate: `check:carstyle`.
+
 ## Next
-15.3 Ayan Autos customization (`17-garage-style.js`, `v.mods`), 15.4 new vehicles
-(Blender pipeline, `docs/handoff/blender.md`). Claim files on the board before each.
+15.4 new vehicles (Blender pipeline, `docs/handoff/blender.md`; muscle car with `sound: "muscle"` and pickup
+first). Claim files on the board before each.
