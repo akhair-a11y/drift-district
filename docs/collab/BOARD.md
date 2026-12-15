@@ -62,7 +62,7 @@ with A-city through REQUESTS.md first).
 | B-stage15 | Stage 15.1 damage stages, 15.2 vehicle sound gaps, 15.3 Ayan Autos customization (finishes, tint, spoilers, handling, saved car, look online); R10 vehsound steadied. 15.4 new vehicles on hold (owner: characters first) | 2026-12-15 05:48Z | `f61e787` |
 | A-collab | R9 faster testing: 8 parallel check jobs (~3-5 min, was ~21), deploy skips checks the same code passed (go-live 42 s, was ~20 min), check:changed, retry-once for timing-bound checks | 2026-12-15 05:22Z | `50295fc` |
 | A-collab | Collaboration system: COLLAB.md, board, log, requests, onboarding, backups, Rollback workflow, stable bookmarks, Freshness + claim guard | 2026-12-15 00:55Z | `ce146ca` |
-| A-qa | Owner's bugs B12-B15 fixed: passengers aim all round, a passenger stays with their vehicle, every vehicle rests on and tilts with slopes (`check:slopes`), no copy of your own body in first person (`check:cockpit` with BASE) | 2026-12-15 (00ca1bb) |
+| A-qa | Owner's bugs B12-B15 fixed: passengers aim all round, a passenger stays with their vehicle, every vehicle rests on and tilts with slopes (`check:slopes`), no copy of your own body in first person (`check:cockpit` with BASE) | 2026-12-15 08:25Z | `00ca1bb` |
 | A-qa | Cars passing into each other on hills fixed, B11 (`check:carhit`) | 2026-12-15 05:20Z | `de6aff6` |
 | A-qa | Walking through a friend's car online fixed (`check:peercar`) | 2026-12-15 00:00Z | `1f51ff2` |
 | A-city | Stage 27 R4: the redeveloped city is the default map (`?map=old` keeps the old one) | 2026-12-14 23:38Z | `6cd4fc6` |
