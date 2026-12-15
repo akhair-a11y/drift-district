@@ -86,6 +86,7 @@ export function buildAxeModel(mat, wood, own) {
   muzzle.position.set(0, AXE_MODEL.lo[1] * AXE.scale, 0);
   g.add(muzzle);
   g.userData.muzzle = muzzle;
+  if (own) pivot.quaternion.copy(_qCarry);   // in hand: start on the shoulder, not hanging below the hand (hidden models still count in bounds)
   g.userData.axe = { pivot, glow, boost: 0 };
   return g;
 }

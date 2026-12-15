@@ -70,7 +70,7 @@ let glowCarry = 0, glowSwing = 0;
   if (!colours) fail("the axe in your hands has no vertex colours");
   let shopCol = false; shop.traverse((o) => { if (o.isMesh && o.geometry.attributes.color) shopCol = true; });
   if (shopCol) fail("the store's axe has vertex colours (the store merges plain metal / wood)");
-  const box = new THREE.Box3().setFromObject(own), size = box.getSize(new THREE.Vector3());
+  const box = new THREE.Box3().setFromObject(shop), size = box.getSize(new THREE.Vector3());
   if (size.y < 1.0 || size.y > 1.5) fail(`the axe is ${size.y.toFixed(2)} m long`);
   // carried vs swinging
   const held = C.gunModels[axe];
