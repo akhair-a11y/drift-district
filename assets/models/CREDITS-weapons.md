@@ -39,6 +39,7 @@ from the CC0 mirror https://github.com/zuujis-cc0/polyhaven-models-leisure (comm
 
 Changes: turned so the handle runs through the gun hand, packed to float32 / int8 / uint16 buffers, the two maps
 re-encoded to 512 px WebP. The two hands on its handle are the same generic hand as above, curled round it.
+
 ## Leather gear (R15.8)
 
 The thigh holsters, thigh bands, drop straps and slings (built in code in `src/game/holsters.js`) take their leather
