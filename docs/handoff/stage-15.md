@@ -96,6 +96,30 @@ Spec: `docs/specs/stage-15-vehicle-content.md`. Parts in order, each deployed al
 - Gate: `check:carstyle` 1 (matte is a satin wrap: roughness 0.38..0.55, clear coat 0.2..0.5 and blurrier than gloss)
   and 7 (spotlight off while driving, on in the garage, above the car, whole car inside the cone, fades out after).
 
+## 15.4 Muscle car and pickup (B-stage15, Dec 15)
+- Sir dropped the Rodin AI cars ("fk the rodin cars find something else"); both cars are now real CC0 models from
+  "Rally Cars Low Poly 3D Models" by Kayque Rotondo (github.com/kayquer/rally-cars-low-poly-3d-models), credited in
+  `assets/models/CREDITS-cars.md`: `rally_coupe_brasa` (rear-drive coupe, x1.12) is the Muscle Car,
+  `rally_pickup_ticao` (rear-drive sports pickup, x1.06) the Pickup.
+- `tools/cars/pack-car.mjs SRC.glb NAME --scale S` (no dependencies but three's ConvexHull): reads the pack's .glb,
+  regroups it by node and material into the game's parts (Body paint, Cabin glass, Trim, Chrome, Tail, LampL/LampR,
+  Dash, DoorFL/DoorFR with their own windows, Liner = the cabin lining), drops the livery, seats, wheels and shadow,
+  adds a plain dash where a model has none (the pickup), and a `Hull` (convex hull of the lining and every window,
+  material `fit`), then runs `tools/blender/pack-glb.mjs`.
+- `car-model.js`: `MODELS.muscle` / `MODELS.pickup` (gt wheels scaled to the pack's 0.30/0.315 m wheels), `MODEL_OF`.
+  `dressCar` adds `Liner` if a model has one, and `Hull` with `HULL_MAT` (no colour, no depth, "transparent" so
+  `shootGlass` ignores it, opacity 1 so `seat-fit.js` counts it): the pack's cabins aren't closed meshes, and the seat
+  fit keeps people inside closed parts. `trafficParts` adds the lining to traffic trim.
+- `07-traffic.js` TTYPES `muscle` and `pickup` (4% of spawns each, the sedan went 35% -> 27%; axles `wz` from the
+  models, own colour lists), `twoDoor: [door front z, length, front seat z]`, `seatX` (pickup 0.36: narrow cab).
+  Both are TSHAPE keys (instanced traffic wears the model; breakable traffic glass comes with that). `04-vehicles.js`:
+  `HANDLING.muscle` (maxSpd 74, engine 10.5, loose rear, `sound: "muscle"`, the 15.2 V8) and `HANDLING.pickup`
+  (mass 1.4), names, `SHAPED`, two seaters, and the `twoDoor` branch: one door a side on the model's real hinge, with
+  `hingeZ` set to seat z + 0.52 afterwards (seats, getting in and out go by `hingeZ - 0.52`).
+- Gates: `check:newcars` (new), and both cars added to `check:model`, `check:glassbreak` and `check:trafficglass`.
+  `scripts/shot.mjs muscle pickup` draws them (it now skips meshes drawn with `colorWrite: false`).
+- Not done: far-away parked versions (`LODS`; parked cars don't use the two types), a classic code-built pickup bed
+  (CLASSIC mode shows the coupe-style shaped body).
+
 ## Next
-15.4 new vehicles (Blender pipeline, `docs/handoff/blender.md`; muscle car with `sound: "muscle"` and pickup
-first). Claim files on the board before each.
+More vehicles the same way (tools/cars/pack-car.mjs takes any car of the pack). Claim files on the board before each.

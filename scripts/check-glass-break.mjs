@@ -29,6 +29,8 @@ const makers = {
   police: () => m["12"].buildPolice(),
   ems: () => V.buildEmergency("ems"),
   fire: () => V.buildEmergency("fire"),
+  muscle: () => V.buildFromTraffic(ty("muscle"), 0xd2461a),
+  pickup: () => V.buildFromTraffic(ty("pickup"), 0x1c2a52),
 };
 const triArea = (a, i) => {
   const ux = a[i + 3] - a[i], uy = a[i + 4] - a[i + 1], uz = a[i + 5] - a[i + 2];

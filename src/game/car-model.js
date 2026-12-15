@@ -22,6 +22,8 @@ import BUS_GLB from "./models/bus.glb.js";
 import EMS_GLB from "./models/ems.glb.js";
 import FIRE_GLB from "./models/fire.glb.js";
 import BIKE_GLB from "./models/bike.glb.js";
+import MUSCLE_GLB from "./models/muscle.glb.js";
+import PICKUP_GLB from "./models/pickup.glb.js";
 import SEDAN_LOD from "./models/sedan-lod.glb.js";
 import SUV_LOD from "./models/suv-lod.glb.js";
 import SUPER_LOD from "./models/super-lod.glb.js";
@@ -161,9 +163,13 @@ export const MODELS = {
   fire: { glb: FIRE_GLB, name: "Fire Truck", wheels: "gt", wr: 0.52, tyreW: 1, wheelX: 1.165, plates: [0.62, 0.8] },
   // the motorcycle (tools/blender/bike.py): one wheel each end on the centre line, a small plate under the tail only
   bike: { glb: BIKE_GLB, name: "Motorcycle", wheels: "gt", wr: 0.34, tyreW: 0.45, wheelX: 0, plateAt: [[0.6, -1.136, 1]], plateW: 0.2 },
+  // stage 15.4: two cars from the CC0 "Rally Cars Low Poly 3D Models" pack (Kayque Rotondo; assets/models/CREDITS-cars.md), split into
+  // the parts above by tools/cars/pack-car.mjs: a rear-drive coupe as the muscle car and a sports pickup
+  muscle: { glb: MUSCLE_GLB, name: "Muscle Car", wheels: "gt", wr: 0.336, tyreW: 0.95, wheelX: 0.795, plates: [0.5, 0.6] },
+  pickup: { glb: PICKUP_GLB, name: "Pickup", wheels: "gt", wr: 0.334, tyreW: 0.95, wheelX: 0.753, plates: [0.52, 0.62] },
 };
 // which traffic types wear which model (per car: buildFromTraffic; instanced: 07-traffic.js)
-export const MODEL_OF = { sedan: "sedan", taxi: "sedan", suv: "suv", super: "super", van: "van", truck: "truck", bus: "bus", bike: "bike" };
+export const MODEL_OF = { sedan: "sedan", taxi: "sedan", suv: "suv", super: "super", van: "van", truck: "truck", bus: "bus", bike: "bike", muscle: "muscle", pickup: "pickup" };
 export const GT_WHEEL_X = MODELS.gt.wheelX;   // the GT's new body is the same width but its wheels tuck in under it (classic: 0.88)
 const CACHE = {};
 const _rc = new THREE.Raycaster(), _o = new THREE.Vector3(), _d = new THREE.Vector3(0, -1, 0);
@@ -236,6 +242,8 @@ export function carModel(key) {
 export function gtModel() { return carModel("gt"); }
 
 // ---------------------------------------------------------------- dressing a car
+// draws nothing (no colour, no depth); "transparent" so bullets go through it (glass-break.js), opacity 1 so the seat fit counts it
+const HULL_MAT = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, transparent: true, opacity: 1 });
 // M: the game's materials by name (paint, glass, trim, chrome, cabin, housing, lamp_head, lamp_tail, lamp_glow, rim, tyre, plate)
 // Body children marked userData.keep (a taxi sign, a light bar) stay in both modes; liftWithRoof() keeps them on the roof.
 export function dressCar(v, key, M) {
@@ -261,6 +269,12 @@ export function dressCar(v, key, M) {
   const parts = [body, cab, mk(P.Trim), mk(P.Chrome, v.body, false), mk(P.Tail, v.body, false), mk(P.Plates, v.body, false)];
   const dash = mk(P.Dash, v.body, false); dash.userData.noFit = true; parts.push(dash);
   if (P.Glow) parts.push(mk(P.Glow, v.body, false));
+  if (P.Liner) parts.push(mk(P.Liner, v.body, false));   // stage 15.4 models: the cabin lining
+  if (P.Hull) {   // ...and the cabin's closed hull, never drawn: it's what the seat fit (seat-fit.js) keeps people inside
+    const h = new THREE.Mesh(P.Hull.geo, HULL_MAT);
+    h.userData.fitHull = true; h.castShadow = false; h.renderOrder = -1;
+    v.body.add(h); parts.push(h);
+  }
   for (const k of ["LampL", "LampR"]) {
     const l = mk(P[k], v.body, false); l.position.copy(P[k].at);
     neu.lamps.push(l); parts.push(l);
@@ -373,7 +387,7 @@ export function trafficParts(key) {
   return (P.traffic = {
     body: pick(all, ["paint"]),
     glass: pick([P.Cabin, ...doors], ["glass"]),
-    trim: pick([...all, P.Trim, P.Dash], ["trim", "cabin", "housing"]),
+    trim: pick([...all, P.Trim, P.Dash, ...(P.Liner ? [P.Liner] : [])], ["trim", "cabin", "housing"]),
     cargo: pick(all, ["cargo"]),
     chrome: pick([P.Chrome], ["chrome"]),
     plate: P.Plates.geo,

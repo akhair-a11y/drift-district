@@ -409,7 +409,7 @@ export function buildFromTraffic(type, col) {
   v.rad = b[0] / 2 + 0.03;
   if (type.bike) { buildBike(v); return v; }
   // no back seat: one passenger at most (P5: the supercar, the box truck's cab and the cargo van seat two in all)
-  if (type.name === "super" || type.name === "truck" || type.name === "van") v.twoSeater = true;
+  if (type.name === "super" || type.name === "truck" || type.name === "van" || type.name === "muscle" || type.name === "pickup") v.twoSeater = true;
   const shp = SHAPED[type.name] ? (type.shape || (TTYPES.find((t) => t.name === SHAPED[type.name]) || {}).shape || null) : null;
   if (shp) shapedBody(v, shp);
   else {
@@ -424,6 +424,13 @@ export function buildFromTraffic(type, col) {
     for (const side of [1, -1]) addDoor(v, side, b[2] / 2 - 0.35, 1.0, 1.9, 1.35, false);
   } else if (type.name === "van") {
     for (const side of [1, -1]) addDoor(v, side, u[4] + u[2] / 2 + 0.05, 0.92, 1.4, b[3] + 0.38, false);
+  } else if (shp && type.twoDoor) {   // stage 15.4 coupes and pickups: one long door a side, hinged where the model's is
+    const [hz, dl, seatZ] = type.twoDoor, top = shp.yb + 0.04, bot = shp.yS + 0.02;
+    if (type.seatX) v.seatX = type.seatX;
+    for (const side of [1, -1]) {
+      addDoor(v, side, hz, dl, top - bot, (top + bot) / 2, false);
+      v.doors[v.doors.length - 1].hingeZ = seatZ + 0.52;   // (seats, getting in and out go by hingeZ - 0.52; the pivot stays on the real hinge)
+    }
   } else if (shp) {   // doors fit between the wheel arches
     const span = 2 * (shp.wz - shp.ar) - 0.08, dl = span / 2 - 0.02, top = shp.yb + 0.04, bot = shp.yS + 0.02;
     for (const side of [1, -1]) {
@@ -705,12 +712,14 @@ export function init() {
     firetruck: { maxSpd: 40, engine: 3.6, brake: 7, grip: 7.0, hbGrip: 3.0, steer: 0.66, wb: 5.2, mass: 3.6, camD: 14, camH: 5.6, seatY: 0.75 },
     heli: { maxSpd: 46, engine: 0, brake: 0, grip: 0, hbGrip: 0, steer: 0, wb: 3, mass: 2.2, camD: 13, camH: 4.6, seatY: 0.6 },
     tank: { maxSpd: 17, engine: 4.2, brake: 9, grip: 13, hbGrip: 7, steer: 0.5, wb: 3.6, mass: 9, camD: 13.5, camH: 5.4, seatY: 0.3 },   // stage 25 (tank.js): slow, very heavy, turns on the spot
+    muscle: { maxSpd: 74, engine: 10.5, brake: 10, grip: 8.4, hbGrip: 1.8, steer: 0.58, wb: 2.7, mass: 1.15, camD: 8.0, camH: 3.0, seatY: 0.02, sound: "muscle" },   // stage 15.4: big V8, loose rear
+    pickup: { maxSpd: 52, engine: 6.2, brake: 9, grip: 7.8, hbGrip: 2.4, steer: 0.55, wb: 3.1, mass: 1.4, camD: 9.0, camH: 3.5, seatY: 0.25 },
     police: { maxSpd: 60, engine: 7.6, brake: 11, grip: 9.2, hbGrip: 2.3, steer: 0.6, wb: 2.7, mass: 1.15, camD: 7.8, camH: 3.0, seatY: 0.05 },
   };
   vehicles = [];
   trafficReady = false;
   tyreGeoV = null;
-  TYPE_NAMES = { sedan: "Sedan", suv: "SUV", truck: "Box Truck", taxi: "Taxi", super: "Supercar", van: "Van", bus: "City Bus", bike: "Motorcycle" };
+  TYPE_NAMES = { sedan: "Sedan", suv: "SUV", truck: "Box Truck", taxi: "Taxi", super: "Supercar", van: "Van", bus: "City Bus", bike: "Motorcycle", muscle: "Muscle Car", pickup: "Pickup" };
   shapeGlassMat = new THREE.MeshStandardMaterial({ color: 0x0f151d, metalness: 0.6, roughness: 0.04, envMapIntensity: 1.5, transparent: true, opacity: 0.8, depthWrite: false });   // smoky tint you can see the cabin through
   // lamp lenses: rounded, bevelled shapes instead of flat slabs
   const lens = (w, h, r) => { const sh = new THREE.Shape(), x = w / 2, y = h / 2; sh.moveTo(-x + r, -y); sh.lineTo(x - r, -y); sh.quadraticCurveTo(x, -y, x, -y + r); sh.lineTo(x, y - r); sh.quadraticCurveTo(x, y, x - r, y); sh.lineTo(-x + r, y); sh.quadraticCurveTo(-x, y, -x, y - r); sh.lineTo(-x, -y + r); sh.quadraticCurveTo(-x, -y, -x + r, -y); return new THREE.ExtrudeGeometry(sh, { depth: 0.02, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.01, bevelSegments: 2, curveSegments: 4 }).translate(0, 0, -0.02); };
@@ -721,7 +730,7 @@ export function init() {
   slimTailGeo = mergeGeos([lens(0.46, 0.022, 0.01).translate(0, 0.044, 0), lens(0.46, 0.022, 0.01).translate(0, -0.044, 0), lens(0.022, 0.11, 0.01).translate(-0.219, 0, 0), lens(0.022, 0.11, 0.01).translate(0.219, 0, 0), lens(0.12, 0.03, 0.012)]);
   lampGlowMat = new THREE.MeshBasicMaterial({ vertexColors: true });
   cabinMat = new THREE.MeshStandardMaterial({ color: 0x1b1d22, roughness: 0.75, metalness: 0.1 });
-  SHAPED = { sedan: "sedan", taxi: "sedan", suv: "suv", super: "super", van: "van" };
+  SHAPED = { sedan: "sedan", taxi: "sedan", suv: "suv", super: "super", van: "van", muscle: "muscle", pickup: "pickup" };
   // motorcycle: frame, tank, seat, forks, bars — wheels ride on the leaning body
   chromeMat = new THREE.MeshStandardMaterial({ color: 0xd8dce4, metalness: 1, roughness: 0.18 });
   // one pair of real headlights that rides on whichever car you're driving

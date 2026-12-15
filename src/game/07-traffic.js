@@ -555,7 +555,7 @@ export function init() {
     0x9e1c22, 0x1f3d7a, 0x234c3a, 0xbfae92, 0x6a2a4a, 0x2c6f8a];
   // body [w,h,l,y], up [w,h,l,y,z]; glass = extra dark-glass boxes; wx/wz override axle placement
   TTYPES = [
-    { name: "sedan", body: [1.84, 0.55, 4.2, 0.56], up: [1.58, 0.5, 2.0, 1.07, -0.2], wr: 0.36, half: 1.2, mass: 1.0, weight: 0.35 },
+    { name: "sedan", body: [1.84, 0.55, 4.2, 0.56], up: [1.58, 0.5, 2.0, 1.07, -0.2], wr: 0.36, half: 1.2, mass: 1.0, weight: 0.27 },
     { name: "suv", body: [1.96, 0.78, 4.6, 0.68], up: [1.82, 0.66, 2.7, 1.38, -0.45], wr: 0.42, half: 1.35, mass: 1.35, weight: 0.16 },
     { name: "truck", body: [2.1, 0.72, 5.6, 0.62], up: [2.14, 1.9, 3.6, 1.95, -0.95], wr: 0.44, half: 1.8, mass: 2.3, weight: 0.07, box: true,
       glass: [[2.04, 0.5, 0.9, 1.9, 1.85], [1.8, 0.55, 0.05, 1.9, 2.56]] },
@@ -568,6 +568,13 @@ export function init() {
       glass: [[2.53, 0.75, 9.4, 2.25, -0.4], [2.3, 0.95, 0.05, 2.1, 5.51]], cols: [0xf2b531, 0xd9452b, 0x2a7bd4, 0xeaeaea], lampX: 0.95, wz: 3.6 },
     { name: "bike", body: [0.34, 0.42, 1.95, 0.62], up: [0.44, 0.62, 0.32, 1.3, -0.12], wr: 0.34, half: 0.7, mass: 0.35, weight: 0.13,
       bike: true, wx: 0, wz: 0.68, lampX: 0, glass: [[0.42, 0.42, 0.62, 0.92, -0.02]] },
+    // stage 15.4: the muscle car and the pickup (CC0 models, car-model.js); sizes and axles from the models;
+    // twoDoor: [front edge z, length] of the model's one door a side, and the z the front seat sits at; seatX: how far
+    // off the middle the front seats are (the pickup's cab is narrow)
+    { name: "muscle", body: [1.9, 0.6, 4.7, 0.62], up: [1.6, 0.43, 2.1, 1.16, -0.45], wr: 0.336, half: 1.3, mass: 1.15, weight: 0.04, wz: 1.355, twoDoor: [0.627, 1.21, -0.38],
+      cols: [0xd2461a, 0x16171b, 0x9e1c22, 0x1f3d7a, 0xf2c200, 0x234c3a, 0xe6e6e3, 0x5a5f68] },
+    { name: "pickup", body: [1.82, 0.72, 5.5, 0.7], up: [1.7, 0.48, 1.5, 1.28, 0.15], wr: 0.334, half: 1.6, mass: 1.4, weight: 0.04, wz: 1.537, twoDoor: [0.817, 1.146, -0.02], seatX: 0.36,
+      cols: [0x1c2a52, 0xe6e6e3, 0x8a1c1c, 0x16171b, 0x5a5f68, 0x3e5a3a, 0xbfae92, 0xa7abb2] },
   ];
   for (const ty of TTYPES) ty.rad = ty.body[0] / 2 + 0.03;
   JACKETS = [0x1a1a1f, 0x3a2a20, 0x2a3550, 0x5a1a1a, 0x2a2a2a];
@@ -599,12 +606,12 @@ export function init() {
     depthWrite: false, side: THREE.DoubleSide,
   }), TRAFFIC);
                                                           // night headlight beams
-  SEE_THRU = { sedan: 1, suv: 1, taxi: 1, super: 1 };
+  SEE_THRU = { sedan: 1, suv: 1, taxi: 1, super: 1, muscle: 1, pickup: 1 };
   // shaped bodies for the common types (one instanced set per shape; index = traffic slot)
   tPaintMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, metalness: 0.55, roughness: 0.34, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.1 });
   tTrimMat = new THREE.MeshStandardMaterial({ color: 0x17191f, metalness: 0, roughness: 0.62 });
   TSHAPE = {};
-  for (const key of ["sedan", "suv", "super", "van"]) {
+  for (const key of ["sedan", "suv", "super", "van", "muscle", "pickup"]) {
     const ty = TTYPES.find((t) => t.name === key);
     const shp = carShape(key, { ...ty, wz: ty.wz ?? ty.body[2] / 2 - 0.85, oneBox: key === "van", rails: key === "suv", twinPipe: key === "super", rake: key === "super" ? 2.0 : key === "suv" ? 0.9 : key === "van" ? 0.5 : 1.25, rear: key === "suv" ? 0.25 : key === "super" ? 1.3 : 0.8 });
     ty.shape = shp;

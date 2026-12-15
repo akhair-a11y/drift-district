@@ -2,7 +2,7 @@
 // Not a game check and not part of the deploy. It's for eyeballing models from the front, rear and sides,
 // by day or by night, when no browser can draw the game.
 //   node scripts/shot.mjs [names...] [--night] [--out dir]
-//   names: gt sedan taxi suv super van truck bus bike police ems fire heli traffic   (default: all)
+//   names: gt sedan taxi suv super van truck bus bike police ems fire heli muscle pickup traffic   (default: all)
 import { bootGame } from "./headless.mjs";
 import { deflateSync } from "node:zlib";
 import { writeFileSync, mkdirSync } from "node:fs";
@@ -50,6 +50,7 @@ function collect(root, tris) {
     let vis = true; for (let p = o; p; p = p.parent) if (!p.visible) vis = false;
     if (!vis) return;
     const g = o.geometry; if (!g || !g.attributes.position) return;
+    if (!Array.isArray(o.material) && o.material.colorWrite === false) return;   // drawn by nobody (a seat-fit hull)
     if (process.env.NOPAINT && !Array.isArray(o.material) && o.material.clearcoat > 0) return;   // cutaway: no painted panels
     if (process.env.NOGLASS && (Array.isArray(o.material) || (o.material.transparent && o.material.opacity > 0.4 && o.material.opacity < 0.95))) return;   // cutaway: no glasshouse
     const mats = Array.isArray(o.material) ? o.material : [o.material];
@@ -197,6 +198,8 @@ const makers = {
   ems: () => V.buildEmergency("ems"),
   fire: () => V.buildEmergency("fire"),
   heli: () => V.buildHeli(0x2a7bd4),
+  muscle: () => V.buildFromTraffic(ty("muscle"), 0xd2461a),
+  pickup: () => V.buildFromTraffic(ty("pickup"), 0x1c2a52),
 };
 // ---------- people (man, woman): the player's rig in a look, front / 3-4 / side / back and a face close-up ----------
 const LOOKS = {
