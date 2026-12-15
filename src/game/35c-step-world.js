@@ -65,6 +65,7 @@ export function stepWorld(dt, now) {
       const dx = player.pos.x - t.pos.x, dz = player.pos.z - t.pos.z;
       if (Math.abs(dx) > 7 || Math.abs(dz) > 7) continue;
       if (player.pos.y > tTop(t) - 0.45 && !t.type.bike) continue;   // on the roof (or clearing it)
+      if (t.type.bike && player.pos.y > (t.pos.y || 0) + 2) continue;   // a bike only hits you near the ground (not under a parachute)
       const c = Math.cos(t.heading), s = Math.sin(t.heading);
       let lx = dx * c - dz * s, lz = dx * s + dz * c;
       const hw = t.type.body[0] / 2 + 0.35, hl = t.type.body[2] / 2 + 0.35;
