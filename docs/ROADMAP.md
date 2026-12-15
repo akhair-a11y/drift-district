@@ -14,7 +14,10 @@ state, in the same push as the work (or a docs-only push right after).
 ## Order from here (Dec 14 2026, Abdallah's picks)
 1. In progress (Claude A): stage 28 water expansion (28.1 connected water world on `s28-water`). Stage 27 city redevelopment is finished and live (main 0afc56f, Dec 15).
    QA glitch hunt runs alongside.
-2. Then, in this order: 15, 20, 21, 16, 17, and 26 (final pass) last. Parts that touch different systems may run in
+2. Stage 29 city density makeover (his new spec Dec 15, "prioritize this stage quite highly"): runs NOW in parallel
+   with stage 28 as a second A-city worker (branches `s29-*`), parts in his district order; 29.4 (waterfront) waits
+   for stage 28's coastal work.
+3. Then, in this order: 15, 20, 21, 16, 17, and 26 (final pass) last. Parts that touch different systems may run in
    parallel (his standing ask), so Claude B can take one of these now if a human picks it and it doesn't collide
    with a claimed lane on the board.
 
@@ -140,3 +143,17 @@ Phases (finish and verify each, report after each):
 28.3 [ ] Multiplayer boating and combat: seats, walking on decks (boat-relative), climbing aboard from water, one-handed shooting while driving, all weapons standing on deck, sync.
 28.4 [ ] Coast Guard and polish: patrol boats in the existing wanted system, land-to-water pursuit handoff, boat damage/sinking, full acceptance list from the spec, perf before/after.
 Simplify optional parts that cost too much credit (his words).
+
+## Stage 29 — City density, road purpose and environmental makeover (Dec 15, 03:39Z, message cmsg_01CqXgG77dcF2qxEtxnZq2GR7YyqCUraMvyLJJw5xZyFRo, full 18-section spec in `docs/specs/stage-29-city-density.md`)
+His words: "I'd prioritize this stage quite highly." ORDER: right after stage 28 (and alongside it, where files
+don't collide), ahead of 20, 21, 16, 17, 26. Owner: A-city (second worker, branches `s29-*`). Refs:
+`refs/density/` (third-party feel references and his "road purpose" diagram; map, buildings and businesses stay
+original, no real brands). Keep the stage 27 road layout and every functional location; reuse building templates,
+instancing, simple colliders; no invisible walls; FPS before/after; before-and-after aerial and street-level shots;
+minimap updated; identical scenery online; recoverable version and regression checks. Report after each part.
+29.1 [~] Downtown and commercial streets (dense blocks on both sides, alleys, garages, plazas, fictional businesses).
+29.2 [ ] Residential neighborhoods and luxury hills (plots, driveways, fences, hedges, gardens, pools, retaining walls).
+29.3 [ ] Entertainment and industrial areas (activity surroundings, warehouses, yards, containers, passages).
+29.4 [ ] Waterfront and natural areas (after stage 28's coast work: boats, swimmers and bridges keep clearance).
+29.5 [ ] Roadside details, roundabouts and intersections, shortcuts and discoveries, final optimization.
+

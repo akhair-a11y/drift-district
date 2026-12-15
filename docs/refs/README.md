@@ -41,6 +41,14 @@ with a line here.
 | `water/water-plan-sketch.svg` | Abdallah's plan with 7 numbered spots (lake marina, channel + bridges, west dock, pier, east marina, Coast Guard, ocean route) |
 | `water/ref-channels-marinas.png`, `water/ref-cruiser-coastguard.png`, `water/ref-pier-underwater.png` | third-party feel references |
 
+## Stage 29 city density (Abdallah, Dec 15, third-party plus his diagram)
+| File | What |
+| --- | --- |
+| `density/ref-urban-streets-residential.png` | dense urban street; proper residential properties (third-party) |
+| `density/ref-hillside-commercial.png` | hillside road with retaining walls; commercial neighborhood (third-party) |
+| `density/ref-industrial-waterfront.png` | industrial street; developed waterfront (third-party) |
+| `density/diagram-road-purpose.png` | his diagram: empty surroundings make a road pointless vs buildings and plots that give it purpose |
+
 ## Bug screenshots (from playing the live game)
 | File | Bug | State |
 | --- | --- | --- |
