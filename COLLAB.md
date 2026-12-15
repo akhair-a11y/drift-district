@@ -98,6 +98,8 @@ time:
 3. If this merge is major (see 7), make a backup branch first: `bash scripts/backup.sh <what>`.
 4. Rebase your branch on `main` (it now includes the lock commit), make sure its Checks run is green, then
    fast-forward: `git push origin <branch>:main`. Never force-push `main`.
+   (GitHub enforces this: the "Project main" ruleset, set by Abdallah on 2026-12-15, blocks force-pushes
+   and deletion of `main`. Normal pushes still work, with no PR, review or status-check requirement.)
 5. Watch the Deploy run until it finishes. Success: add a `MERGE` line to `LOG.md` and set the lock back to `free`
    in the same docs-only push. Failure: the live game keeps the previous version; fix forward on your branch or
    revert your commit, then deploy again, and only then free the lock.
