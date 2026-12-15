@@ -121,5 +121,30 @@ ok(peer.drops.length === net.length - 1, "a friend's picked-up gun stays drawn")
 D.clearPeerDrops(peer);
 ok(peer.drops.length === 0, "a friend leaving leaves their guns drawn");
 
+
+// ---- the carry panel: choose which guns stay on your body
+const CP = await import("../src/game/carry-panel.js");
+reset(); D.clearDrops();
+for (const id of ["pistol", "revolver", "smg", "rifle", "shotgun"]) { cp.inv[id].owned = true; cp.inv[id].mag = W_(id).mag; }
+if (D.holdingHeldOnly()) D.dropHeld();
+WP.selectWeapon(C.WI.fists); step(60);
+H.syncLoadout(cp, null, t);
+const L = H.loadout(cp);
+ok(CP.openCarry() && CP.carryOpen, "L doesn't open the carry panel on foot");
+const before = L.holR;
+ok(CP.carryChoices("holR").every((id) => id == null || H.slotKind(id) === "hol"), "a long gun is offered for a thigh holster");
+ok(!CP.carryChoices("holR").includes(L.holL) || L.holL == null, "the gun in the other holster is offered again");
+ok(CP.setCarry("holR", null) && L.holR == null && !H.carryOrder(cp).includes(C.WI[before]), "emptying the right holster doesn't take the gun off the body");
+ok(cp.inv[before].owned && CP.storedGuns().includes(before), "a gun taken off the body isn't kept as stored");
+ok(CP.carryKey("Digit1") && L.holR != null, "1 in the panel doesn't put a gun back in the right holster");
+CP.setCarry("back", null); ok(L.back == null, "the back place won't empty");
+CP.cycleCarry("back"); ok(L.back != null && L.back !== L.sling && H.slotKind(L.back) === "long", "the back place doesn't take a long gun");
+CP.carryKey("KeyL"); ok(!CP.carryOpen, "L doesn't close the panel");
+// the gun in your hand keeps its place
+WP.selectWeapon(C.WI[L.sling]); step(90);
+const inHand = C.WEAPONS[cp.wi].id, its = H.slotOf(L, inHand);
+ok(its && !CP.setCarry(its, null) && L[its] === inHand, "the gun in your hand can be taken off the body");
+P.session.mode = "drive"; ok(!CP.openCarry(), "the carry panel opens in a car"); P.session.mode = "foot";
+
 console.log(bad ? `drop checks: ${bad} failed, ${n - bad} passed` : `all drop checks passed (${n})`);
 process.exit(bad ? 1 : 0);

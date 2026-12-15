@@ -24,6 +24,7 @@ import { actKey } from "./activity.js";
 import { nearLift, useLift } from "./lifts.js";
 import { lastShiftT, mapOpen, remapEv, set_lastShiftT, toggleMap } from "./32-maps.js";
 import { dropHeld, pickupKey } from "./weapon-drop.js";
+import { carryKey, carryOpen, openCarry } from "./carry-panel.js";
 import { toggleStance } from "./stance.js";
 
 // state owned by this file
@@ -43,6 +44,7 @@ export function init() {
     if (!startedFlag) { if (!boot.ready) return; set_startedFlag(true); ui.setStarted(true); }   // still loading: nothing starts yet
     if (styleOpen) { if (e.code === "Escape" || e.code === "KeyE") { e.preventDefault(); closeStyle(); } return; }
     if (gunOpen) { if (e.code === "Escape" || e.code === "KeyE") { e.preventDefault(); if (!e.repeat) closeGunShop(); } return; }   // P7 gun shop menu
+    if (carryOpen) { e.preventDefault(); if (!e.repeat) carryKey(e.code); return; }   // R15.7 what you carry (carry-panel.js)
     if (e.code === "F2" && !ui.menuCtl.current.isOpen) { e.preventDefault(); if (!e.repeat) toggleFreeCam(); return; }
     if (freeCam.on && e.code !== "Escape" && e.code !== "KeyP") { freeCam.keys[e.code] = true; e.preventDefault(); return; }
     if (mapOpen && (e.code === "Escape" || e.code === "KeyM")) { if (!e.repeat) toggleMap(false); e.preventDefault(); return; }
@@ -103,6 +105,7 @@ export function init() {
       case "KeyX": keys.atk = true; break;
       case "KeyQ": if (!e.repeat) cycleWeapon(); break;
       case "KeyB": if (!e.repeat && session.mode === "foot") dropHeld(); break;   // R15.7 drop what is in your hand
+      case "KeyL": if (!e.repeat) openCarry(); break;   // R15.7 choose which guns stay on your body
       case "Tab": if (!e.repeat) openWheel(); e.preventDefault(); break;
       case "Digit1": case "Digit2": case "Digit3": case "Digit4": case "Digit5": case "Digit6": case "Digit7": case "Digit8": case "Digit9":
         if (wheelOpen) closeWheel(+e.code.slice(5) - 1); else selectKey(+e.code.slice(5) - 1);   // R15: 1 fists, 2-5 where you carry guns, 6 bat

@@ -27,6 +27,7 @@ import { SLOT_NAME, carryOrder, finishSwap, handShows, loadout, slotKey, slotOf,
 import { buildWeapon, gunGroup, gunMat, woodMat } from "./18-combat-core.js";
 import { scene } from "./00-scene.js";
 import { dropArms, holdingHeldOnly, stepDrops } from "./weapon-drop.js";
+import { carryOpen, closeCarry } from "./carry-panel.js";
 const COURSE_JUMP = 6;   // m/s: the fastest run-up a jump keeps on the obstacle course (walking is 5.3)
 
 // state owned by this file
@@ -211,6 +212,7 @@ export function updateCombat(dt) {
   updateFx(dt);
   updatePickups(dt);
   stepDrops(dt);   // R15.7 things dropped on the ground (weapon-drop.js)
+  if (carryOpen && session.mode !== "foot") closeCarry();
   stepGunShop(dt, simNow);   // P7: gun shop ring + menu guard, cop ammo drops (gunshop.js)
   // R15: two handguns and two long guns carried at most (holsters.js); the gun in your hand always has its place
   syncLoadout(pl, curW().id, simNow);
