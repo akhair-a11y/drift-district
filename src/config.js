@@ -66,7 +66,7 @@ export const LOOK_SWATCH = {
 export const BIND_DEFS = [
   ["fwd", "Forward · throttle", "KeyW"], ["back", "Back · brake / reverse", "KeyS"], ["left", "Left", "KeyA"], ["right", "Right", "KeyD"],
   ["jump", "Dodge · handbrake · climb · parachute", "Space"], ["shift", "Sprint · nitro · descend", "ShiftLeft"],
-  ["enter", "Get in / out of a vehicle · jump out (hold: ride with a friend)", "KeyF"], ["use", "Use: shops, the look shop, lifts, wrestlers · pick up a weapon", "KeyE"], ["drop", "Drop the weapon in your hand", "KeyB"], ["carry", "Choose which guns stay on your body", "KeyL"], ["attack", "Fire · kick (fists) · bat swing", "KeyX"], ["cycle", "Next weapon", "KeyQ"],
+  ["enter", "Get in / out of a vehicle · jump out (hold: ride with a friend)", "KeyF"], ["use", "Use: shops, the look shop, lifts, wrestlers", "KeyE"], ["attack", "Fire · kick (fists) · bat swing", "KeyX"], ["cycle", "Next weapon", "KeyQ"],
   ["wheel", "Weapon wheel (hold)", "Tab"], ["camera", "Camera view", "KeyV"], ["lookback", "Crouch / prone on foot · look behind (hold) in a vehicle", "KeyC"],
   ["freecam", "Free camera", "F2"], ["map", "Full map", "KeyM"], ["reset", "Reload (racing: back on track)", "KeyR"], ["time", "Fast-forward time (hold)", "KeyT"],
   ["rain", "Toggle rain", "KeyY"], ["radio", "Next radio station (SHIFT: previous)", "KeyN"], ["horn", "Horn (hold, in a car)", "KeyH"], ["graphics", "Graphics mode", "KeyG"], ["race", "Start / join a street race", "Enter"], ["quit", "Leave the race", "Backspace"],
