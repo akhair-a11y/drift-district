@@ -147,6 +147,14 @@ for (const id of ids) {
   if (!k || sum / k < 0.6) fail(`${id}: the skin faces into the body (chest normals ${(sum / Math.max(k, 1)).toFixed(2)}), it would draw inside out`);
 }
 
+// ---- 3c. the GPU bends it ----
+// three r128 skins a SkinnedMesh on the GPU only when its material says skinning: true; the CPU math above (boneTransform)
+// works either way, so without this the poses pass here while the game draws a rigid body
+rig.g.traverse((o) => {
+  if (!o.isSkinnedMesh) return;
+  for (const mt of [].concat(o.material)) if (mt.skinning !== true) fail(`${o.name || "a skinned mesh"}: material without skinning: true, the game would draw it rigid`);
+});
+
 // ---- 4. hair ----
 for (const [style, e] of Object.entries(H.styles)) {
   if (style !== "bald" && !e.t) fail(`hair style ${style} is empty`);

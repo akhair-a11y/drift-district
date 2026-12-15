@@ -154,9 +154,10 @@ function build(rig) {
     for (const s of ["R", "L"]) B["hand" + s].updateMatrixWorld(true);   // the grip changed the fingers this frame
     update();
   };
+  // skinning: true is what makes three r128 bend a SkinnedMesh on the GPU; without it the body stays rigid
   const mats = [
-    new THREE.MeshStandardMaterial({ color: 0xd9a878, roughness: 0.72, vertexColors: true }),
-    new THREE.MeshStandardMaterial({ color: 0x1d2130, roughness: 0.9, vertexColors: true }),
+    new THREE.MeshStandardMaterial({ color: 0xd9a878, roughness: 0.72, vertexColors: true, skinning: true }),
+    new THREE.MeshStandardMaterial({ color: 0x1d2130, roughness: 0.9, vertexColors: true, skinning: true }),
   ];
   const mesh = new THREE.SkinnedMesh(models.geos.m_skinny, [mats[0], mats[1], mats[1]]);
   mesh.name = "base-body"; mesh.castShadow = true; mesh.userData.baseBody = true;
