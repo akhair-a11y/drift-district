@@ -232,9 +232,12 @@ guard("one-shots", () => {
   console.log(`300 shots in one frame: ${d.live} sounds alive (cap 40), ${d.stats.dropped} skipped`);
   if (d.live > 40) fail(`one-shot cap broken (${d.live})`);
   if (d.stats.played <= before) fail("shots made no sound");
+  const tBurst = D().now;
   run(4, calm);   // the audio clock moves on and the shots finish
-  if (D().live !== 0) fail(`${D().live} one-shots still connected after they ended`);
-  console.log(`4 s later: ${D().live} one-shots still connected`);
+  // (only the burst's sounds count: a car in the traffic may honk in these 4 s, and that one is still going)
+  const left = D().shotStarts.filter((t) => t <= tBurst + 1e-6).length;
+  if (left !== 0) fail(`${left} one-shots still connected after they ended`);
+  console.log(`4 s later: ${left} of the burst's one-shots still connected (${D().live} sounds playing now)`);
 });
 /* 8. stings and doors through the real game state */
 guard("stings", () => {
