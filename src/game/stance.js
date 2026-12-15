@@ -178,12 +178,12 @@ function poseStanceBody(r, pos, heading, c, p, crawl, moving, aiming, lean, plan
 // there is no ankle joint: the shoe turns with the shin. Crouched, turn the shoe back flat on the ground (about the
 // ankle); prone, point the toes back along the ground. Standing, the shoes are left exactly as the rig built them.
 const ANK_Y = -0.4;
-// roll: on planted-feet gait (gait.js r.footRoll, + = toes up): flat while a foot is down, heel strike and toe off
-// as captured; crouching and lying down take over from it
+// roll: on planted-feet gait (gait.js r.footRoll, + = toes up; r.footK = how much it's striding): flat while a foot is
+// down, heel strike and toe off as captured; crouching and lying down take over from it; standing still, as it was
 function shoes(r, c, p, roll) {
   const B = r.base && r.base.shown && r.base.B;
   for (const [P, leg, shin, i] of [[r.legPartsL, r.legL, r.shinL, 0], [r.legPartsR, r.legR, r.shinR, 1]]) {
-    const g = roll ? (1 - c) * (1 - p) : 0, flat = -(r.hips.rotation.x + leg.rotation.x + shin.rotation.x);
+    const g = roll && r.footK > 0.02 ? (1 - c) * (1 - p) * Math.min(1, r.footK) : 0, flat = -(r.hips.rotation.x + leg.rotation.x + shin.rotation.x);
     const a = c > 0.001 || p > 0.001 || g ? flat * (c * (1 - p) + g) - (g ? roll[i] * g : 0) + 1.15 * p : 0;
     const F = B && B[i ? "footR" : "footL"];
     if (F) F.rotation.x = a;   // BASE: its foot bones turn about the ankle the same way

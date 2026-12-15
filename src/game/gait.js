@@ -29,9 +29,13 @@ const wrap = (x) => ((x % 1) + 1) % 1;
 // speeds (m/s) at which each clip plays as captured: an easy walk, the game's run (5.3) and its sprint (8.7)
 const CLIPS = [MOCAP.walk, MOCAP.jog, MOCAP.sprint];
 const V_AT = [1.3, 5.3, 8.7];
-// cycles per second at those speeds, from human cadence (about 1.7, 2.9 and 3.9 steps a second): the game's run is a
+// people stop walking and break into a jog at about 2 m/s: the walk hands over to the jog between these speeds
+const TROT = [1.6, 3];
+// cycles per second at those speeds, from human cadence (about 1.7, 2.9 and 4.3 steps a second): the game's run is a
 // fast one, so the clips play a little quicker than captured and the strides stay a person's length, not a deer's
-const F_AT = [0.85, 1.45, 1.95];
+const F_AT = [0.93, 1.45, 2.15];
+// the cadence (cycles a second) through the walk-to-jog change: about 2 steps a second at a brisk walk, 2.6 at a jog
+const F_V = [1.3, 1.6, 3, 5.3, 8.7], F_F = [0.93, 1, 1.32, 1.45, 2.15];
 const LIFT = [0.72, 0.9, 1];   // the walk's captured knee lift reads a little like marching on a short-legged rig
 // share of the cycle each foot is down: as captured for the run and sprint, a touch longer for the walk; the captured
 // stance and swing are stretched to fit (a planted foot can only travel as far as the leg reaches)
@@ -48,8 +52,8 @@ for (const c of CLIPS) c.mean = { armL: avg(c.tab.map((t) => t.armL[0])), armR: 
 // [walk, jog, sprint] weights for a speed
 function weights(v, out) {
   out[0] = out[1] = out[2] = 0;
-  if (v <= V_AT[0]) out[0] = 1;
-  else if (v <= V_AT[1]) { const k = sstep(V_AT[0], V_AT[1], v); out[0] = 1 - k; out[1] = k; }
+  if (v <= TROT[0]) out[0] = 1;
+  else if (v <= V_AT[1]) { const k = sstep(TROT[0], TROT[1], v); out[0] = 1 - k; out[1] = k; }
   else if (v <= V_AT[2]) { const k = sstep(V_AT[1], V_AT[2], v); out[1] = 1 - k; out[2] = k; }
   else out[2] = 1;
   return out;
@@ -60,8 +64,7 @@ export function gaitParams(v) {
   const w = weights(v, [0, 0, 0]);
   let freq;
   if (v <= V_AT[0]) freq = F_AT[0] * (0.62 + 0.38 * Math.max(0, v) / V_AT[0]);
-  else if (v <= V_AT[1]) freq = mix(F_AT[0], F_AT[1], (v - V_AT[0]) / (V_AT[1] - V_AT[0]));
-  else if (v <= V_AT[2]) freq = mix(F_AT[1], F_AT[2], (v - V_AT[1]) / (V_AT[2] - V_AT[1]));
+  else if (v <= V_AT[2]) { let i = 1; while (v > F_V[i]) i++; freq = mix(F_F[i - 1], F_F[i], (v - F_V[i - 1]) / (F_V[i] - F_V[i - 1])); }
   else freq = F_AT[2] * (1 + 0.22 * sstep(V_AT[2], 13, v));
   let duty = 0;
   for (let c = 0; c < 3; c++) duty += w[c] * DUTY[c];
@@ -148,8 +151,8 @@ function footPath(s, p, g, k, ux, uz, half, liftMul, dutyAdd) {
   let along = 0, lift = 0, side = 0;
   if (u < D) {   // down: slides back at exactly the body's speed (lands in front, leaves behind)
     along = 1 - (2 * u) / D;
-    for (let c = 0; c < 3; c++) if (w[c]) { const F = CLIPS[c].feet[key], uc = (u / D) * F.duty; lift += w[c] * LIFT[c] * at(F.lift, uc); side += w[c] * F.side0; }
-    lift *= sstep(0.5, 1, u / D);   // only the heel comes up, as the foot rolls off its toes
+    for (let c = 0; c < 3; c++) if (w[c]) { const F = CLIPS[c].feet[key], uc = (u / D) * F.duty; lift += w[c] * at(F.lift, uc); side += w[c] * F.side0; }
+    lift *= sstep(0.4, 1, u / D);   // only the heel comes up, as the foot rolls off its toes
   } else {       // in the air: the captured swing
     const sw = (u - D) / (1 - D);
     for (let c = 0; c < 3; c++) if (w[c]) {
@@ -157,11 +160,14 @@ function footPath(s, p, g, k, ux, uz, half, liftMul, dutyAdd) {
       along += w[c] * at(F.along, uc); lift += w[c] * LIFT[c] * at(F.lift, uc); side += w[c] * F.side0;
     }
     // the foot peels off the ground where it stood, and comes down already moving back with the ground (no skids)
-    const e0 = 1 - sstep(0, 0.3, sw), e1 = sstep(0.6, 1, sw);
-    along = mix(along, -1 - (2 * sw * (1 - D)) / D, e0 * e0);
-    along = mix(along, 1 + (2 * (1 - sw) * (1 - D)) / D, e1);
+    // (only just before and after: further out the ground's path runs beyond what a leg reaches, and the knee would snap)
+    const e0 = 1 - sstep(0, 0.15, sw), e1 = sstep(0.8, 1, sw);
+    along = mix(along, -1 - Math.min(0.3, (2 * sw * (1 - D)) / D), e0 * e0);
+    along = mix(along, 1 + Math.min(0.3, (2 * (1 - sw) * (1 - D)) / D), e1);
   }
-  const a = along * g.step * D * k;   // half this foot's planted chord: it slides back at exactly the body's speed
+  // half this foot's planted chord: it slides back at exactly the body's speed. A runner lands close under the body and
+  // pushes off well behind it (no reaching heel strike out in front), so the run's chord sits a little back
+  const a = (along - 0.3 * g.run) * g.step * D * k;
   _foot[0] = (s ? 1 : -1) * half + side * REACH * 0.6 * k + a * ux;
   _foot[1] = lift * REACH * liftMul * k;
   _foot[2] = a * uz;
@@ -172,9 +178,13 @@ function footPath(s, p, g, k, ux, uz, half, liftMul, dutyAdd) {
 // lx/lz: the velocity in the body's own frame (x to the body's left, z forward); v: its length.
 // hipDrop lowers the hips (a landing's dip, a crouch) and the planted feet bend the knees to suit.
 // calm (0..1) steadies the chest and head (aiming down a gun). Returns the hips height.
-const _w = [0, 0, 0], _bw = {}, _ft = [[0, 0, 0], [0, 0, 0]];
+const _w = [0, 0, 0], _wc = [0, 0, 0], _gc = {}, _bw = {}, _ft = [[0, 0, 0], [0, 0, 0]], _h2 = [0, 0], _rr = [0, 0];
 export function poseGait(r, st, g, lx, lz, v, hipDrop = 0, calm = 0) {
-  const k = st.k || 0, w = g.w || weights(v, _w), p = st.p || 0;
+  const k = st.k || 0, p = st.p || 0;
+  let w = g.w || weights(v, _w);
+  // crouched (a big hipDrop), people creep with a long, walking foot contact rather than breaking into a jog
+  const crouch = sstep(0.12, 0.3, hipDrop);
+  if (crouch > 0) { w = weights((st.ve == null ? v : st.ve) * (1 - 0.5 * crouch), _wc); _gc.w = w; _gc.run = 1 - w[0]; _gc.step = g.step; g = _gc; }
   const ux = v > 0.05 ? lx / v : 0, uz = v > 0.05 ? lz / v : 1;
   const { fat, mus } = bodyWeight(r, _bw);
   // the moving cycles, blended by speed
@@ -218,14 +228,23 @@ export function poseGait(r, st, g, lx, lz, v, hipDrop = 0, calm = 0) {
   const iw = (0.55 + 0.3 * fat) * REACH;   // idle stance: the capture's stagger, narrowed to this rig's hips
   const cy = Math.cos(yaw), sy = Math.sin(yaw), cr = Math.cos(roll), sr = Math.sin(roll), cp = Math.cos(P0), sp = Math.sin(P0);
   const roll_ = r.footRoll || (r.footRoll = [0, 0]);
+  r.footK = K;   // how much the shoes follow the stride (stance.js); none standing still
   const FT = _ft;
   for (let s = 0; s < 2; s++) {
     const f = footPath(s, p, g, k, ux, uz, half, liftMul, 0.04 * fat), I = IFEET[s], sg = s ? 1 : -1;
     FT[s][0] = mix(sg * HIP_X + I[0] * iw, f[0], K); FT[s][1] = mix(Math.max(0, I[2]) * REACH, f[1], K); FT[s][2] = mix(I[1] * REACH * 0.7, f[2], K);
-    // a planted foot far out in front or behind pulls the hips down to it (the leg is only so long)
-    const dx = FT[s][0] - sg * HIP_X, h2 = (REACH * 0.995) ** 2 - dx * dx - FT[s][2] * FT[s][2], wc = 1 - sstep(0.03, 0.14, FT[s][1]);
-    if (wc > 0 && h2 > 0) hipY = Math.min(hipY, mix(hipY, FT[s][1] + PIVOT + Math.sqrt(h2), wc));
+    // a planted foot far out in front or behind pulls the hips down a little (the leg is only so long) ...
+    const dx = FT[s][0] - sg * HIP_X, h2 = (REACH * 0.995) ** 2 - dx * dx - FT[s][2] * FT[s][2], wc = 1 - sstep(0.02, 0.24, FT[s][1]);
+    // (only the foot coming down in front: a foot leaving behind just peels up off its toes, the hips stay up)
+    const ahead = sstep(-0.12, 0.06, (FT[s][0] * ux + FT[s][2] * uz) * K + (1 - K) * 0.06);
+    // the foot behind keeps a little bend in the knee as the heel comes up, ready to swing through (no locked leg)
+    const rr = _rr[s] = REACH * mix(0.965, 0.995, ahead);
+    _h2[s] = rr * rr - dx * dx - FT[s][2] * FT[s][2];
+    if (wc > 0 && h2 > 0) hipY = Math.min(hipY, mix(hipY, FT[s][1] + PIVOT + Math.sqrt(h2), 0.45 * wc * ahead));
   }
+  // ... and the rest is the heel coming up behind and the toes leading in front, as a person's foot rolls over the
+  // ground, instead of the hips dropping into a crouch at every step
+  for (let s = 0; s < 2; s++) if (_h2[s] > 0) FT[s][1] = Math.max(FT[s][1], hipY - PIVOT - Math.sqrt(_h2[s]));
   for (let s = 0; s < 2; s++) {
     const sg = s ? 1 : -1, fx = FT[s][0], fy = FT[s][1], fz = FT[s][2];
     // into the hips' frame (Euler XYZ: undo the lean, the twist, then the roll)
@@ -234,6 +253,9 @@ export function poseGait(r, st, g, lx, lz, v, hipDrop = 0, calm = 0) {
     t = cy * x - sy * z; z = sy * x + cy * z; x = t;
     t = cr * x + sr * y; y = -sr * x + cr * y; x = t;
     x -= sg * HIP_X; y += PIVOT;
+    // still past that reach in the hips' turned and leaning frame: lift the foot the last bit rather than lock the knee
+    const q = _rr[s] * _rr[s] - x * x - z * z;
+    if (q > 0 && y < -Math.sqrt(q)) y = -Math.sqrt(q);
     const leg = s ? r.legR : r.legL, shin = s ? r.shinR : r.shinL;
     solveLeg(x, y, z);
     leg.rotation.x = _sol[0] + P0; leg.rotation.z = _sol[1]; leg.rotation.y = 0;   // + P0: the caller takes the lean back off

@@ -157,6 +157,16 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+### Dec 15, 2026 (R23: natural posture and running from real motion capture, Claude B-gait)
+- Last good `main` before this: `4346a95`.
+- Idle, walk, jog and sprint now play CC0 motion capture (Quaternius Universal Animation Library) baked onto the rig
+  (`tools/mocap/bake.mjs` -> `game/models/mocap-cycles.js`); `game/gait.js` rewritten (same exports) to blend it by
+  speed with planted feet, an exact leg solve, heel rise and toe lead, and body weight from the fat/muscle sliders
+  (wider stance and track, arms out, more sway, lower step when heavy; flared arms when muscular).
+- Shared edits: `35b-step-people.js` (aim calms the chest, old sprint lean and most of idleLife gone), `31-online-sync.js`
+  (peers get the same gait, crouch and aim), `stance.js` (shoes roll heel to toe while moving).
+- New gate `check:mocap` (in check:all). Handoff: `docs/handoff/gait.md`. Credits: `assets/models/CREDITS-motion.md`.
+
 ### Dec 15, 2026 (R24: street people on player bodies, fight or flight, Claude B)
 - Last good `main` before this: see LOG.md MERGE line for b/npcs-crowd.
 - `game/npc-crowd.js`: the nearest 10 street people (within 40 m) are drawn on the player rig (classic, new or BASE),
