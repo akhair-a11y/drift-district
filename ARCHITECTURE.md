@@ -157,6 +157,11 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+### Dec 15, 2026 (R18: Ayan Autos spotlight, MATTE as a satin wrap, Claude B)
+- New `game/garage-spot.js`: a showroom spotlight on your car while the Ayan Autos menu is open (1 line in
+  `renderFrame`); `car-style.js` MATTE is now a satin vinyl wrap (roughness 0.46, soft clear coat). Gate
+  `check:carstyle` (sections 1 and 7). Notes: `docs/handoff/stage-15.md`.
+
 ### Dec 15, 2026 (R14: weapons store decked out, everything free, Claude B)
 - Last good `main` before this: `383b5db`.
 - 3INCH PUNISHER (`game/gunshop.js`, `ui/GunShopMenu.jsx`): every gun and ammo box is free (price 0, no cash check, the

@@ -85,6 +85,17 @@ Spec: `docs/specs/stage-15-vehicle-content.md`. Parts in order, each deployed al
   zone a shot, paint below and the roof don't, drawn without the broken zones, wreck draws none, classic truck box,
   recycled slot whole, carjack keeps the windows on the same side and back to traffic).
 
+## R18 Ayan Autos spotlight and satin wrap (B-autos, Dec 15)
+- Sir's ask: "ayans autos needs a spotlight. the matte paint should have more sheen to it it should look like a wrap."
+- `src/game/garage-spot.js` (new): `CAR_SPOT`, `updateGarageSpot(scene, on, pos, cam, dt)`; a white spotlight 4.4 m
+  over the car (under the 4.8 m ceiling), 1.6 m toward the turntable camera, aimed 0.55 m up the car, cone 0.78 rad,
+  penumbra 0.4, no shadows, no falloff, fades in and out (`fade` 5). On while `session.mode === "garage"`. Hook: one
+  line in `renderFrame` (21-graphics.js) beside the SWEENEY JEANS `studio-spot`.
+- MATTE finish (`FINISH[3]` in `car-style.js`): r 0.78, no clear coat -> r 0.46, metalness 0.1, clear coat 0.35 with
+  clear coat roughness 0.4: a satin vinyl wrap. Damage now visibly wears it too (wear lerps from these bases).
+- Gate: `check:carstyle` 1 (matte is a satin wrap: roughness 0.38..0.55, clear coat 0.2..0.5 and blurrier than gloss)
+  and 7 (spotlight off while driving, on in the garage, above the car, whole car inside the cone, fades out after).
+
 ## Next
 15.4 new vehicles (Blender pipeline, `docs/handoff/blender.md`; muscle car with `sound: "muscle"` and pickup
 first). Claim files on the board before each.
