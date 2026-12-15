@@ -157,6 +157,13 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+### Dec 15, 2026 (R19b: weapons store in the tactical design family, Claude B)
+- Follows `docs/design-language.md` section 3 (store + deathmatch): the street signs, the EVERYTHING FREE boards and
+  FREE tags in `game/gunshop.js` are bone `#ECE8DC` on olive `#3B4030` with a coyote-tan `#C8B48A` rule, upright
+  Inter caps, no neon glow (text shrinks to fit its board); the entry ring is tan. `ui/GunShopMenu.jsx`: olive panel,
+  hairline rows, outline buttons, one tan primary (TAKE EVERYTHING), counts in the mono stack. Colours from
+  `familyFor("gunshop")` in `ui/hudTheme.js`; the R20 GEAR (Tactical Belt) row keeps its place.
+
 ### Dec 15, 2026 (R23: natural posture and running from real motion capture, Claude B-gait)
 - Last good `main` before this: `64c5cc6`.
 - Idle, walk, jog and sprint now play CC0 motion capture (Quaternius Universal Animation Library) baked onto the rig
