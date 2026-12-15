@@ -165,8 +165,11 @@ const propPair = (key, x, z, rot, size, tiers) => { prop(key, x, z, rot, size, t
 export const GATE_BOX = { x0: DM.hx, x1: DM.hx + DM.thick, z0: DM.gate[0], z1: DM.gate[1], y0: 0, h: DM.wall, kind: "gate" };
 
 // ---------------------------------------------------------------- building it
-const COL = { wall: 0x8c867a, pillar: 0x7a756b, crate: 0x9a6b3a, shed: 0x4f6a75, sill: 0x4f6a75, roof: 0x34434b, low: 0x6d685d, tall: 0x857f73, stand: 0x77726a, glass: 0x9fd0ff, gate: 0x5a3a2a,
-  block: 0x6f6a62, bridge: 0x55524c, parapet: 0x6d685d, step: 0x7a756b, tower: 0x7a756b, container: 0x8a3b2e };
+// the tactical family's colours (docs/design-language.md section 3, shared with 3 Inch Punisher): olive and coyote
+// surfaces, weathered concrete for the big structure, no neon
+export const TAC = { olive: 0x4a5139, oliveDark: 0x3b4030, coyote: 0xa8895c, bone: 0xece8dc, concrete: 0x7c7a6c };
+const COL = { wall: 0x6e6f5c, pillar: 0x5c5f4b, crate: TAC.coyote, shed: TAC.olive, sill: TAC.olive, roof: TAC.oliveDark, low: 0x6a6a58, tall: 0x77776a, stand: 0x6a6a5e, glass: 0x9fc4c8, gate: TAC.oliveDark,
+  block: TAC.concrete, bridge: 0x55574a, parapet: 0x6a6a58, step: 0x727060, tower: 0x6e6f5c, container: TAC.olive };
 let A = null;   // { g, meshes, cols, gateMesh, gateCol, y }
 export const arenaBuilt = () => A;
 // the arena once the city is laid out (null before: a GPS list can register the minigames first)
@@ -236,7 +239,7 @@ export function buildArena() {
     g.add(m); props.push(m);
   }
   // a hazard stripe on top of every low wall and crate edge (reads at a glance: you can vault this)
-  const stripe = new THREE.MeshStandardMaterial({ color: 0xe0a020, roughness: 0.8 });
+  const stripe = new THREE.MeshStandardMaterial({ color: 0xd9b44a, roughness: 0.85 });   // muted hazard yellow
   for (const b of ARENA_BOXES) if (b.kind === "low") {
     const s = new THREE.Mesh(new THREE.BoxGeometry(b.x1 - b.x0 + 0.02, 0.06, b.z1 - b.z0 + 0.02), stripe);
     s.position.set(DM.cx + (b.x0 + b.x1) / 2, y + b.h - 0.03, DM.cz + (b.z0 + b.z1) / 2);
@@ -290,14 +293,17 @@ function sign(y) {
   const g = new THREE.Group();
   const [x, z] = toWorld(DM.hx + DM.thick + 0.05, (DM.gate[0] + DM.gate[1]) / 2);
   const post = new THREE.MeshStandardMaterial({ color: 0x3a3a3a });
-  let mat = new THREE.MeshStandardMaterial({ color: 0xc23b3b });
+  let mat = new THREE.MeshStandardMaterial({ color: TAC.oliveDark });
   if (cv && cv.getContext) {
     cv.width = 512; cv.height = 128;
     const c = cv.getContext("2d");
     if (c) {
-      c.fillStyle = "#1c1c1c"; c.fillRect(0, 0, 512, 128);
-      c.fillStyle = "#e0a020"; c.font = "bold 64px sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
-      c.fillText("CINDER YARD", 256, 66);
+      // tactical sign: bone stencil caps on olive with a coyote tan rule (docs/design-language.md)
+      c.fillStyle = "#3B4030"; c.fillRect(0, 0, 512, 128);
+      c.fillStyle = "#C8B48A"; c.fillRect(56, 100, 400, 4);
+      c.fillStyle = "#ECE8DC"; c.font = "600 58px Inter, ui-sans-serif, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
+      if ("letterSpacing" in c) c.letterSpacing = "6px";
+      c.fillText("CINDER YARD", 256, 58);
       const tex = new THREE.CanvasTexture(cv);
       mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 });   // (a plain map: an emissive map would need a shader of its own)
     }

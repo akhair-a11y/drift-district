@@ -64,3 +64,12 @@ Four burnt-out wrecks, two generators and two barrel clusters (Kenney Car Kit an
 (vertex colours, no textures). `prop()` in `dm-arena.js` fits each model to its spot and builds its hitboxes from the
 model's own vertices (a wreck: body box plus cabin box). `check:deathmatch` part `props` checks every vertex is inside
 its boxes, every box face touches the model, and no prop sits on a spawn, a pickup or other cover.
+
+## Look (tactical family, docs/design-language.md section 3)
+Cinder Yard shares the tactical look with 3 Inch Punisher (Sir, 09:20Z): the HUD card is an olive panel
+(`rgba(30,33,25,0.94)`) with bone text, a coyote tan left rule and accent, stencil-style labels and mono numbers
+(`TC`, `tacHud` in `mg-deathmatch.js`); the activity colour (map marker, start ring, names, results) is coyote tan
+`#C8B48A`; the gate sign is bone on olive with a tan rule; arena colours come from `TAC` in `dm-arena.js` (olive
+sheds and containers, coyote crates, olive-grey concrete). The yellow vault stripe stays (muted) because the rules
+point at it. When `familyFor("deathmatch")` lands in `src/ui/hudTheme.js`, swap `TC` for it.
+
