@@ -112,3 +112,15 @@ His report Dec 14 22:00Z. Friends' cars (remoteVehs) were missing from the on-fo
   front-side material draws the inside of the body (hollow face, dark sides). Hair and the classic models are fine.
 - Fix: decode() in src/game/base-body.js reverses the stored winding. Gate: check:basebody section 3b (the chest's
   normals must point out of the body for all 8 builds); it fails on 55f6425 and passes on the fix.
+
+## B11. Cars pass into each other on hills  (OPEN, owner: A-qa, branch qa-carclip)
+- His report Dec 15 03:49Z with a screenshot: on a hillside road at night his car and a blue traffic SUV sat half
+  inside each other while reversing at 6 km/h.
+- Cause: in `07-traffic.js` (and the guest copy in `31-online-sync.js`) your cars vs traffic is skipped when your car
+  is more than 2.5 m above sea level (`v.pos.y > 2.5`, meant for helicopters). On the new map's hills that is most
+  roads, so traffic there is a ghost to you. Also a traffic car knocked loose (free mode) never updates its height,
+  so sliding on a slope it floats or sinks. A friend's car (online) doesn't knock people over above 1.5 m either.
+- Repro / gate: `check:carhit` (new map and old map). On main today: 1.87 m deep into a stopped traffic car on a road
+  27 m up, never shoved; loose traffic 0.43 m off a slope. Old map passes.
+- Fix: compare heights with each other (body within 2.5 m of the traffic car's height) instead of with sea level;
+  loose traffic follows the ground on the new map; friend's car vs people uses the ground under it.
