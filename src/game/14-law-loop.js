@@ -1,14 +1,17 @@
 // busted/wasted, per-frame law update (evading, respray, cheat star fade)
 import { ui } from "./ctx.js";
 import { car, disposeVehicle, ownCar, vehicles } from "./04-vehicles.js";
-import { session } from "./05-player.js";
+import { player, session } from "./05-player.js";
 import { resetCar } from "./06-skids-input.js";
 import { focusPos, inView } from "./07-traffic.js";
 import { peds, rejoinWalk } from "./08-peds.js";
 import { repairVehicle, simNow } from "./10-damage-explosions.js";
 import { PURSUIT, REPORT_CHANCE, STAR_COPS, STAR_HEAT, addHeat, law } from "./11-wanted.js";
 import { hiddenDiver } from "./cop-targets.js";
-import { deployOfficers, spawnPolice } from "./12-police.js";
+import { roadY, wetStep } from "./road-surface.js";
+import { NEWMAP } from "./map-mode.js";
+import { buildPolice, deployOfficers, spawnPolice } from "./12-police.js";
+import { PLIFE, noteSeen, roadblockSpot } from "./police-life.js";   // stage 20.3
 import { friendsCopsSee, refreshTargets } from "./cop-targets.js";
 import { RESPRAY, SPRAY_COLS, helis, hideHeli, updateHeli, updatePD } from "./13-police-heli-hq.js";
 import { START_AMMO, WEAPONS, WI, curW, godOn, pl } from "./18-combat-core.js";
@@ -76,11 +79,26 @@ export function updateLaw(dt) {
   const units = vehicles.filter((v) => v.kind === "police" && v.ai && v.ai.active && !v.ai.deployed && !v.wreck);
   law.spawnT -= dt;
   const allUnits = vehicles.filter((v) => v.kind === "police" && !v.wreck && v !== car && !v.playerCar).length;
-  if (law.stars > 0 && units.length < STAR_COPS[law.stars] && allUnits < STAR_COPS[law.stars] + 1 && law.spawnT <= 0) { law.spawnT = Math.max(4, 8 - law.stars * 0.8); spawnPolice(); }
+  let dispatched = false;
+  if (law.stars > 0 && units.length < STAR_COPS[law.stars] && allUnits < STAR_COPS[law.stars] + 1 && law.spawnT <= 0) { law.spawnT = Math.max(4, 8 - law.stars * 0.8); dispatched = !!spawnPolice(); }
+  // stage 20.3: now and then at 4-5 stars, a cruiser parked across the road ahead of you (within the usual number of units)
+  PLIFE.blockT -= dt;
+  if (!dispatched && law.stars >= 4 && law.contact && session.mode === "drive" && !car.isHeli && !car.isBoat && !car.airborne && allUnits < STAR_COPS[law.stars] + 1 && PLIFE.blockT <= 0) {
+    PLIFE.blockT = 5;
+    const sp = roadblockSpot(car.pos, car.vel, focusPos);
+    if (sp && (!NEWMAP || !wetStep(sp.x, sp.z)) && !vehicles.some((o) => Math.hypot(o.pos.x - sp.x, o.pos.z - sp.z) < 7)) {
+      const v = buildPolice();
+      v.pos.set(sp.x, NEWMAP ? roadY(sp.x, sp.z) : 0, sp.z); v.lastGH = v.pos.y; v.heading = sp.h; v.vel.set(0, 0, 0);
+      v.group.position.copy(v.pos); v.group.rotation.y = v.heading;
+      v.ai.block = true; v.ai.blockT = simNow;
+      PLIFE.blockT = 45; PLIFE.stats.roadblock++;
+    }
+  }
   for (const v of vehicles.slice()) {
     if (v.kind !== "police" || v === car || v.playerCar) continue;   // (stage 24: a player cop's cruiser is theirs)
     const d = Math.hypot(v.pos.x - focusPos.x, v.pos.z - focusPos.z);
-    const gone = (d > 280 && (law.stars === 0 || v.wreck || v.ai.deployed)) || d > 700 || ((law.stars === 0 || v.wreck || v.ai.deployed) && d > 70 && !inView(v.pos.x, v.pos.z, 200));
+    const done = v.ai.giveUp || (v.ai.block && (v.ai.blockNear || simNow - v.ai.blockT > 60));   // stage 20.3: gave up on walls / a passed roadblock
+    const gone = (d > 280 && (law.stars === 0 || v.wreck || v.ai.deployed)) || d > 700 || ((law.stars === 0 || v.wreck || v.ai.deployed || done) && d > 70 && !inView(v.pos.x, v.pos.z, 200));
     if (gone) { disposeVehicle(v); continue; }
     // light bar
     const on = law.stars > 0 && v.ai.active;
@@ -111,6 +129,7 @@ export function updateLaw(dt) {
     // once they've found you they stay on you for a while before you can shake them
     const chasing = law.contact && simNow - law.contactT < PURSUIT.chaseMin(law.stars);
     if (chasing) law.lastSeen = simNow;   // the out-of-sight clock starts after that
+    noteSeen(simNow, focusPos, session.mode === "foot" ? player.vel : car.vel);   // stage 20.3: where they last saw you
     if (!law.seen && !responding && !chasing && !god && !law.hideMsg && simNow - law.lastSeen > 1.5) { law.hideMsg = true; flash("OUT OF SIGHT — STAY HIDDEN", "#ffd38a", 1.6); }
     if (!god && !law.seen && !responding && !chasing && simNow - law.lastSeen > 5 + law.stars * 2.5) {
       law.stars = 0; law.heat = 0;
