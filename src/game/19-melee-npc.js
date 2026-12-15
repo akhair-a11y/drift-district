@@ -23,6 +23,7 @@ import { STANCE, stanceAimY, stanceDrop } from "./stance.js";
 import { AIR, ONE_HAND, airHop, skydive } from "./handed.js";
 import { DB, clampDriver, driveGunUp, leanKick, yawIn } from "./driveby.js";
 import { groundDecal } from "./ground-order.js";
+import { shootGlass } from "./glass-break.js";
 
 // state owned by this file
 export let pickups;
@@ -336,6 +337,7 @@ export function npcFire(p, dmg, accuracy) {
   if (h.kind === "player") playerHurt(dmg, p.pos.x, p.pos.z);
   else if (h.kind === "veh" && h.obj === car && session.mode !== "foot") {
     damageVehicle(car, dmg * 0.07, h.point.x, h.point.z);
+    shootGlass(car, h.point, _d);   // stage 15.5: they can shoot your windows out
     if (!car.isBike) playerHurt(dmg * 0.12, p.pos.x, p.pos.z);     // glass and doors stop most of it
     else playerHurt(dmg * 0.8, p.pos.x, p.pos.z);                   // nothing between you and them on a bike
   } else applyHit(h, dmg, _d, false);

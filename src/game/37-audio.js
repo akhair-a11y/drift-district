@@ -223,6 +223,10 @@ export function sfxCrash(x, y, z, amount) {
   if (amount < 0.8) return;
   oneShot(A && A.bus.sfx, (A2, out, t, a) => S.crash(A2, out, t, a), x, y, z, { ref: 8, max: 140, vol: amount < 3 ? 0.4 : clamp(0.5 + amount / 40, 0, 1.3), key: "crash", gap: amount > 12 ? 0.03 : 0.09, args: [amount] });
 }
+// stage 15.5: a car window shatters (glass-break.js); size = the pane's area in m2
+export function sfxGlass(x, y, z, size = 0.4) {
+  oneShot(A && A.bus.sfx, (A2, out, t, s, far) => S.glassShatter(A2, out, t, s, far), x, y, z, { ref: 6, max: 90, vol: 0.9, key: "glass", gap: 0.04, args: [size], tag: "glass" });
+}
 export function sfxPunch(x, y, z, heavy, bat) {
   oneShot(A && A.bus.sfx, (A2, out, t, h, b) => S.punch(A2, out, t, h, b), x, y, z, { ref: 5, max: 60, key: "punch", gap: 0.04, args: [heavy, bat] });
 }

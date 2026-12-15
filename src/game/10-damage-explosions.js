@@ -21,6 +21,7 @@ import { sfxBoom, sfxCrash, sfxRocket } from "./37-audio.js";
 import { afterBoom, updateChain } from "./chain-boom.js";
 import { updateNetRockets } from "./net-rockets.js";
 import { resetDamageLook, updateDamageLook, warmDamageLook } from "./damage-look.js";
+import { crashGlass, restoreGlass, shatterAll, warmGlass } from "./glass-break.js";
 import { parkHooks } from "./parking-spots.js";
 
 // state owned by this file
@@ -77,6 +78,7 @@ export function damageVehicle(v, amount, wx, wz, byPlayer) {
   const lx = dx * c - dz * s, lz = dx * s + dz * c;
   v.health = Math.max(0, v.health - amount);
   dentVehicle(v, lx, lz, amount);
+  crashGlass(v, amount, wx, wz);   // stage 15.5: a hard crash or a blast breaks the windows nearest it
   if (amount > 12) {   // stage 15.1: sparks off the metal where a hard hit lands
     const n = Math.min(10, Math.round(amount / 4)), y = v.pos.y + v.bodyY + 0.2;
     for (let i = 0; i < n; i++)
@@ -105,6 +107,7 @@ export function repairVehicle(v, newCol) {
   v.health = 100; v.wreck = false; v.burnT = 0;
   v.tailMat.emissiveIntensity = 0.8;
   resetDamageLook(v);   // stage 15.1: shine and clean glass back
+  restoreGlass(v);      // stage 15.5: broken windows back
 }
 // smoke from the bonnet, then flames, then a burnt-out shell that smoulders
 export function vehicleFx(v, dt) {
@@ -418,6 +421,7 @@ export function explodeVehicle(v) {
   v.paint.color.copy(WRECK_COL);
   v.lamps.forEach((m) => { m.visible = false; });
   v.tailMat.emissiveIntensity = 0;
+  shatterAll(v);   // stage 15.5: the blast takes every window out
   v.vy = 7; v.airborne = true; v.pos.y += 0.05;
   v.vel.x += rr2(-2, 2); v.vel.z += rr2(-2, 2);
   if (v.ai) v.ai.active = false;
@@ -455,6 +459,7 @@ export function init() {
   rocketWarm.scale.setScalar(0.001);
   player.rig.hips.add(rocketWarm);
   warmDamageLook(rocketWarm, [glassMat, shapeGlassMat]);   // stage 15.1: cracked and sooty glass compiled before the first crash
+  warmGlass(rocketWarm);   // stage 15.5: the falling window shards too
   rocketWarm.add(new THREE.Sprite(new THREE.SpriteMaterial({ map: null, transparent: true, opacity: 0.01, blending: THREE.AdditiveBlending, depthWrite: false })));
   warmFrames = 5;
   _rkD = new THREE.Vector3(), _rkT = new THREE.Vector3();

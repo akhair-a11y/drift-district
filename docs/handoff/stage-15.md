@@ -39,6 +39,27 @@ Spec: `docs/specs/stage-15-vehicle-content.md`. Parts in order, each deployed al
 - Saving: your own car (paint, look, upgrades) is kept in the browser (`localStorage` `dd_car`), loaded at start.
 - Gate: `check:carstyle`.
 
+## 15.5 Breakable windows (Dec 15, lane B-glass)
+- `glass-break.js` (new). The first time a full vehicle's glass is hit, each showing glass mesh gets its own copy of
+  its geometry (model glass is shared between cars; the copy goes on `v.geoms`) and its window triangles are split
+  into panes: by facing in car space (front, rear, left, right, top; side from where a triangle sits, so the inner
+  skin goes with the outer), then pieces that touch or lie within 3 cm, then long side glass cut into ~1 m panes,
+  slivers merged into the nearest pane. State: `v.glass` (`byMesh`, `panes`).
+- Bullets: `applyHit` (18-combat-core.js) and NPC fire at your car (19-melee-npc.js) call `shootGlass(v, point, dir)`:
+  a ray against the car's own showing meshes breaks the first pane it meets, unless paint is in front of it. A broken
+  pane's triangles collapse to points, so the next bullet goes into the car (and can break the far window).
+- Crashes and blasts: `damageVehicle` calls `crashGlass` (amount over 14, about 75 km/h into a wall; two panes over
+  35) for the panes nearest the hit; hits at the car's centre (landings, relayed hits) break none. `explodeVehicle`
+  calls `shatterAll`. `repairVehicle` calls `restoreGlass` (the shared geometry goes back, the copies are disposed).
+- Shards: one instanced mesh of 240 flakes that fall and lie on the road for 2-4 s, stepped in its own
+  `onBeforeRender` (no main-loop hook); warmed with the rocket warm group. Sound: `sfxGlass` (`glassShatter` synth).
+- Not covered: instanced traffic (no per-car windows), parked cars until they wake into real cars, and online (a
+  friend's car isn't broken locally; your broken windows aren't sent). Cracked/sooty/tinted glass still applies to
+  the panes that are left.
+- Gate: `check:glassbreak` (every design in its model and classic look: panes found, a shot breaks exactly one pane,
+  windscreen, both sides and door glass break, paint below the windows stops a bullet, crash side and thresholds,
+  wreck clears all, repair restores, shared geometry never changed, shards land and go).
+
 ## Next
 15.4 new vehicles (Blender pipeline, `docs/handoff/blender.md`; muscle car with `sound: "muscle"` and pickup
 first). Claim files on the board before each.

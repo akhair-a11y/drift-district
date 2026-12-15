@@ -21,6 +21,7 @@ import { raceShot, tyreWorld } from "./30-race-tyres.js";
 import { sfxShot } from "./37-audio.js";
 import { shotHazards } from "./chain-boom.js";
 import { STANCE, stanceHead, stanceHit } from "./stance.js";
+import { shootGlass } from "./glass-break.js";
 const _pst = { stc: [0, 0], heading: 0 };   // the player's stance, for the hit test
 
 // state owned by this file
@@ -393,6 +394,7 @@ export function applyHit(h, dmg, dir, byPlayer) {
   else if (h.kind === "veh" && h.obj.raceSkinOn && raceShot(h.obj, h.point)) { /* tyres / bodywork on the raceway */ }
   else if (h.kind === "veh") {
     damageVehicle(h.obj, dmg * 0.04, h.point.x, h.point.z, byPlayer);
+    shootGlass(h.obj, h.point, dir);   // stage 15.5: the window it really hits shatters (glass-break.js)
     if (byPlayer && h.obj.kind === "police") crime("ramcop");
   } else if (h.kind === "pheli") {
     damagePoliceHeli(h.obj, dmg, byPlayer, h.point.x, h.point.y, h.point.z);

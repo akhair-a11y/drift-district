@@ -130,6 +130,16 @@ export function crash(A, out, t, amount = 10) {
     burst(A, out, t + rnd(0.02, 0.35), { type: "highpass", f: rnd(4000, 7500), peak: rnd(0.08, 0.2), len: rnd(0.02, 0.08) });
   return 1;
 }
+// stage 15.5: a car window shattering: a sharp crack, then a shower of glass bits tinkling down
+export function glassShatter(A, out, t, size = 0.4, far = 0) {
+  const k = Math.min(1, 0.45 + size);
+  burst(A, out, t, { type: "highpass", f: 2600, peak: 0.9 * k, len: 0.07 });
+  burst(A, out, t, { type: "bandpass", f: 3600 * (1 - far * 0.5), q: 1.2, peak: 0.6 * k, len: 0.22 });
+  const bits = Math.round(8 + 8 * k);
+  for (let i = 0; i < bits; i++)
+    burst(A, out, t + rnd(0.03, 0.55), { type: "bandpass", f: rnd(4200, 8500), q: rnd(8, 20), peak: rnd(0.08, 0.28) * k, len: rnd(0.02, 0.07) });
+  return 0.8;
+}
 export function bodyThud(A, out, t, hard = 0.5) {
   thump(A, out, t, { f: 95, f2: 45, peak: 0.5 + 0.6 * hard, len: 0.18 });
   burst(A, out, t, { f: 700, peak: 0.35 + 0.4 * hard, len: 0.08 });
