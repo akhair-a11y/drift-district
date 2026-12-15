@@ -69,3 +69,21 @@ export const HUD_CSS = `
 // drawing (35e-step-hud.js, hud-dom.js, minimap-peers.js) works from canvas.width, so nothing else needs to know.
 export const MM_PX = 336;
 export const MM_SIZE = "min(340px, 40vh, 46vw)";
+
+// Design language (Sir, Dec 15 09:20Z: "race hq and ayan auto will have similar design language", "3 inch punisher and
+// deathmatch will have similar", "sweeny jeans will have same design language ... clean minimalistic").
+// Everything starts from T above (the base, also Sydney Sweeney Jeans). Two place families change only the accent,
+// the panel tint and the signage colours; layout, type, spacing, icons and controls stay the base ones.
+// Full write-up: docs/design-language.md
+export const FAMILY = {
+  base: { name: "Base", panel: T.panelSolid, accent: T.accent, onAccent: T.onAccent, signal: T.text, text: T.text, line: T.line },
+  // Race HQ + Ayan Autos: motorsport. Graphite, one signal red, tabular numbers.
+  motorsport: { name: "Motorsport", panel: "rgba(22,23,26,0.94)", accent: "#F2F2EF", onAccent: "#16171A", signal: "#E5484D", text: "#F2F2EF", line: "rgba(255,255,255,0.10)",
+    sign: { bg: "#1C1D21", text: "#F2F2EF", stripe: "#E5484D" }, metal: "#B9BCC2" },
+  // 3 Inch Punisher + deathmatch (Cinder Yard): tactical. Olive drab, coyote tan, bone text.
+  tactical: { name: "Tactical", panel: "rgba(30,33,25,0.94)", accent: "#C8B48A", onAccent: "#1D2017", signal: "#C8B48A", text: "#ECE8DC", line: "rgba(236,232,220,0.12)",
+    sign: { bg: "#3B4030", text: "#ECE8DC", stripe: "#C8B48A" }, olive: "#4A5139", coyote: "#A8895C" },
+};
+// places -> family (any place not listed uses base)
+export const PLACE_FAMILY = { racehq: "motorsport", garage: "motorsport", gunshop: "tactical", gunshop2: "tactical", deathmatch: "tactical", style: "base" };
+export const familyFor = (place) => FAMILY[PLACE_FAMILY[place] || "base"];
