@@ -64,8 +64,26 @@ function spline(pts) {
 const lengthOf = (pts) => pts.reduce((L, p, i) => (i ? L + Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0), 0);
 
 // ---- natural ground (no roads): hills, the flat districts, the lake bowl, the shore ----
+// the nearest channel (stage 28) to (x, z): its distance from the centre line (chanHit.d), or null if none within r
+const chanHit = { d: 0, C: null };
+export function channelAt(x, z, plan = PLAN, r = 60) {
+  let best = Infinity, bc = null;
+  for (const C of plan.CHANNELS || []) {
+    const P = C.pts;
+    for (let k = 1; k < P.length; k++) {
+      const ax = P[k - 1][0], az = P[k - 1][1], bx = P[k][0], bz = P[k][1];
+      if (Math.min(ax, bx) - r > x || Math.max(ax, bx) + r < x || Math.min(az, bz) - r > z || Math.max(az, bz) + r < z) continue;
+      const d = segDist(x, z, ax, az, bx, bz);
+      if (d < best) { best = d; bc = C; }
+    }
+  }
+  if (!bc || best > r) return null;
+  chanHit.d = best; chanHit.C = bc;
+  return chanHit;
+}
 export function makeGround(plan = PLAN) {
   const { HILLS, FLAT, LAND, LAKES, SEA_Y, SHORE } = plan;
+  const WET = SEA_Y - 0.1;   // the ground at a water's edge: just under the surface
   const hills = HILLS.map((H) => ({ ...H, c: Math.cos(H.rot || 0), s: Math.sin(H.rot || 0) }));
   return function ground(x, z) {
     let h = 0;
@@ -82,19 +100,35 @@ export function makeGround(plan = PLAN) {
     h *= 1 - flat;
     // the shore: the land ends at the coast; the beach slopes into the sea, quays drop straight
     const inLand = inPoly(x, z, LAND), dc = polyEdgeDist(x, z, LAND);
-    if (!inLand) return SEA_Y - 1.5 - Math.min(dc * 0.08, 6);
+    if (!inLand) return channelBed(x, z, SEA_Y - 1.5 - Math.min(dc * 0.15, 6));
     let shoreK = 1, beachy = false;
     for (const S of SHORE) if (S.kind === "beach" && segDist(x, z, S.from[0], S.from[1], S.to[0], S.to[1]) < 80) beachy = true;
     if (beachy) h = Math.min(h, SEA_Y + 0.3 + dc * 0.06);   // sand: about 3 m rise over the 45 m beach
     else if (dc < 12) shoreK = sstep(0, 12, dc);
     h = h * shoreK + (1 - shoreK) * Math.min(h, 0.5);
     for (const L of LAKES) {
-      if (inPoly(x, z, L.poly) && !(L.island && inPoly(x, z, L.island))) return -0.4 - Math.min(polyEdgeDist(x, z, L.poly) * 0.02, 0.3);   // shallow, like the old park lakes: anyone in it walks or drives out
+      // stage 28: the lake's water is the sea's level; the bed shelves from the edge to about 4.5 m deep
+      if (inPoly(x, z, L.poly)) {
+        const di = L.island ? polyEdgeDist(x, z, L.island) : Infinity;
+        if (L.island && inPoly(x, z, L.island)) { if (di < 7) h = WET + (h - WET) * sstep(0, 7, di); }   // the island's beach
+        else return channelBed(x, z, WET - Math.min(polyEdgeDist(x, z, L.poly) * 0.3, Math.min(di * 0.3, 4.5)));
+        continue;
+      }
       const de = polyEdgeDist(x, z, L.poly);
-      if (de < 10) h = h * sstep(0, 10, de) + (1 - sstep(0, 10, de)) * Math.min(h, 0.3);
+      if (de < 10) h = WET + (h - WET) * sstep(0, 10, de);   // the bank: up out of the water over 10 m
     }
-    return h;
+    return channelBed(x, z, h);
   };
+  // the channel: a bed C.depth under the water in the middle, shelving to the edge (half width), then the bank
+  // climbing back to the ground over C.bank m. Only ever lowers the ground.
+  function channelBed(x, z, h) {
+    const c = channelAt(x, z, plan, 40);
+    if (!c) return h;
+    const C = c.C, half = C.w / 2;
+    if (c.d < half) return Math.min(h, WET - Math.min((half - c.d) * 0.6, C.depth - 0.1));
+    if (c.d < half + C.bank) return Math.min(h, WET + (h - WET) * sstep(0, C.bank, c.d - half));
+    return h;
+  }
 }
 
 // ---- roads: resolve the plan into a graph (junction nodes, edges with sampled centre lines and a height profile) ----
@@ -175,6 +209,7 @@ export function buildRoads(plan = PLAN, ground = makeGround(plan)) {
       y[0] = ya;
     }
     const R = ROADS[e.road];
+    if (R.bridge) bridgeProfile(e, s, y, ground, plan);
     if (R.tunnel) {   // through a hill: straight grade from end to end, the hill stays above (cover = ground - road)
       y = s.map((v) => ya + ((yb - ya) * v) / e.len);
       e.tunnel = R.tunnel;
@@ -184,6 +219,35 @@ export function buildRoads(plan = PLAN, ground = makeGround(plan)) {
     e.maxGrade = Math.max(0, ...y.slice(1).map((v, i) => Math.abs(v - y[i]) / Math.max(1e-6, s[i + 1] - s[i])));
   }
   return { nodes: [...nodes.values()], edges };
+}
+
+// stage 28: a road over water. Where its centre line is over water the deck is held BRIDGE.CLEAR (walks:
+// WALKCLEAR) over the sea level, plus the deck's thickness, and the road climbs to it and back at a gentle grade;
+// e.bridge lists the spans [i0, i1] (sample indices, BMARGIN m onto each bank: the abutments stand there). The ground
+// under a span is never levelled to the road (world-net.js), so the water stays under it.
+const BMARGIN = 5;
+function bridgeProfile(e, s, y, ground, plan) {
+  const B = plan.BRIDGE, wetY = plan.SEA_Y + 0.3, n = s.length;
+  const wet = e.pts.map(([x, z]) => ground(x, z) < wetY);
+  if (!wet.some(Boolean)) return;
+  const top = plan.SEA_Y + (e.cls === "walk" ? B.WALKCLEAR : B.CLEAR) + B.DECK, G = MAXGRADE * 0.75;
+  const spans = [];
+  for (let i = 0; i < n; i++) {
+    if (!wet[i]) continue;
+    let j = i; while (j + 1 < n && wet[j + 1]) j++;
+    let i0 = i, i1 = j;
+    while (i0 > 0 && s[i] - s[i0 - 1] <= BMARGIN) i0--;
+    while (i1 < n - 1 && s[i1 + 1] - s[j] <= BMARGIN) i1++;
+    if (spans.length && i0 <= spans[spans.length - 1][1] + 1) spans[spans.length - 1][1] = i1; else spans.push([i0, i1]);
+    i = j;
+  }
+  for (let i = 0; i < n; i++) {
+    let f = -Infinity;
+    for (const [i0, i1] of spans) f = Math.max(f, top - G * (i < i0 ? s[i0] - s[i] : i > i1 ? s[i] - s[i1] : 0));
+    if (f > y[i]) y[i] = f;
+  }
+  e.bridge = spans;
+  e.deckTop = top;
 }
 
 // ---- a raster of what's taken (roads, water, sites, lots), for placing lots without overlaps ----
@@ -263,6 +327,8 @@ export function layoutWorld(plan = PLAN) {
     const x = occ.x0 + (i + 0.5) * occ.C, z = occ.z0 + (j + 0.5) * occ.C;
     if (!inPoly(x, z, plan.LAND) || polyEdgeDist(x, z, plan.LAND) < 6) occ.a[j * occ.W + i] = 1;
     else for (const L of plan.LAKES) if (inPoly(x, z, L.poly) || polyEdgeDist(x, z, L.poly) < 6) occ.a[j * occ.W + i] = 1;
+    const c = channelAt(x, z, plan, 40);
+    if (c && c.d < c.C.w / 2 + c.C.bank) occ.a[j * occ.W + i] = 1;
   }
   for (const e of edges) {
     const r = e.w / 2 + e.walk + 0.5;

@@ -5,7 +5,7 @@
 // Footpaths and the promenade are not in the network (people walk them; cars don't drive them).
 import { NET, addEdge, addNode, bulbPts } from "./road-net.js";
 import { layoutWorld } from "./world-layout.js";
-import { HILLS, clearHills } from "./terrain.js";
+import { HILLS, clearHills, setOutside } from "./terrain.js";
 
 export let WORLD = null;   // the whole layout (ground, sites, lots, trees ...) for the builders
 
@@ -42,6 +42,12 @@ export function buildWorldNet() {
     const E = addEdge(na, nb, pts.map((p) => [p[0], p[1]]), "world");
     E.w = e.w; E.cls = e.cls; E.lanes = e.lanes; E.walk = e.walk; E.name = e.name; E.ys = ys;
     if (e.tunnel) E.tunnel = e.tunnel;
+    if (e.bridge) {   // stage 28: the samples on a bridge (over water: the ground under them is never levelled)
+      const on = new Uint8Array(e.pts.length);
+      for (const [i0, i1] of e.bridge) for (let i = i0; i <= i1; i++) on[i] = 1;
+      E.bridgeK = pts.map((p) => { const i = e.pts.indexOf(p); return i >= 0 ? on[i] : 0; });
+      E.deckTop = e.deckTop;
+    }
     if (e.cls === "dirt") E.noTraffic = true;
     if (e.bulb && nb.deadEnd) {   // a cul-de-sac: a one-way loop round a turning circle off the end
       const L = pts.length - 1, ux = pts[L][0] - pts[L - 1][0], uz = pts[L][1] - pts[L - 1][1], ul = Math.hypot(ux, uz) || 1;
@@ -82,11 +88,16 @@ function buildWorldGround() {
   const bins = new Map(), key = (i, j) => i * 4096 + j;
   for (const e of NET.edges) {
     const half = e.w / 2 + (e.walk || 0) + 0.8;
+    const bk = e.bridgeK;
     for (let k = 0; k < e.pts.length; k++) {
+      // stage 28: a bridge span levels nothing (the water stays under it); the segment leading onto a span levels
+      // only up to its end (the abutment), not round past it into the water
+      if (bk && (bk[k] || (k > 0 && bk[k - 1]))) continue;
       const P = e.pts[k], s = [P[0], P[1], e.ys ? e.ys[k] : 0, half, k > 0 ? e.pts[k - 1] : null, k > 0 ? e.ys[k - 1] : 0];
       // its box, grown by its reach: a ground point outside it gets no pull from this sample (skipped, same result)
       const Q = k > 0 ? e.pts[k - 1] : P, reach = half + BLEND;
       s.push(Math.min(P[0], Q[0]) - reach, Math.max(P[0], Q[0]) + reach, Math.min(P[1], Q[1]) - reach, Math.max(P[1], Q[1]) + reach);
+      s.push(bk ? (k + 1 < bk.length && bk[k + 1] ? 1 : 0) | (k > 1 && bk[k - 2] ? 2 : 0) : 0);   // 1: P abuts a span, 2: prev does
       const i = Math.floor(P[0] / GB) + 2048, j = Math.floor(P[1] / GB) + 2048;
       let b = bins.get(key(i, j)); if (!b) bins.set(key(i, j), (b = [])); b.push(s);
     }
@@ -127,7 +138,9 @@ function buildWorldGround() {
         let d, y;
         if (prev) {   // distance to the segment prev -> p
           const vx = px - prev[0], vz = pz - prev[1], L2 = vx * vx + vz * vz;
-          const t = L2 > 0 ? Math.max(0, Math.min(1, ((x - prev[0]) * vx + (z - prev[1]) * vz) / L2)) : 0;
+          const tr = L2 > 0 ? ((x - prev[0]) * vx + (z - prev[1]) * vz) / L2 : 0;
+          if ((sm[10] & 1 && tr > 1) || (sm[10] & 2 && tr < 0)) continue;   // past an abutment: over the water
+          const t = Math.max(0, Math.min(1, tr));
           d = Math.hypot(prev[0] + vx * t - x, prev[1] + vz * t - z); y = pyPrev + (py - pyPrev) * t;
         } else { d = Math.hypot(px - x, pz - z); y = py; }
         const w = d <= half ? 1 : d >= half + BLEND ? 0 : 1 - sstep((d - half) / BLEND);
@@ -139,6 +152,7 @@ function buildWorldGround() {
     T.g[iz * nx + ix] = Math.abs(h) < 0.005 ? 0 : h;
   }
   HILLS.push(T);
+  setOutside(SEA - 7.5);   // past the grid: the open sea's bed (world-layout.js ground reaches it 40 m out)
   WORLD.groundGrid = T;
 }
 const sstep = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));

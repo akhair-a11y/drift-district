@@ -74,11 +74,23 @@ export const DISTRICTS = [
   { id: "lantern", name: "LANTERN POINT", kind: "coast", poly: [[-440, 250], [-330, 190], [-260, 250], [-200, 318], [-300, 322], [-440, 270]] },
 ];
 
-// ---- the lake: an irregular outline (its bed is a shallow bowl; nothing swims) ----
+// ---- the lake: an irregular outline. Stage 28: its water is the sea's (SEA_Y, joined to it by the channel below), its
+// bed a bowl about 4.5 m deep in the middle that shelves up at the shore ----
 export const LAKES = [
   { id: "mirror", name: "MIRROR LAKE", poly: [[-205, -112], [-168, -128], [-128, -118], [-98, -92], [-92, -58], [-110, -30], [-104, -4], [-132, 14], [-170, 8], [-196, -16], [-226, -30], [-238, -62], [-228, -94]],
     island: [[-150, -64], [-138, -70], [-128, -58], [-134, -46], [-148, -48]] },
 ];
+
+// ---- stage 28: the channel from the lake's west end out to the sea (a real waterway: bed DEPTH under the sea level,
+// banks shelving up over BANK m each side). Roads that cross water carry bridge: their deck is held CLEAR m over the
+// water (walks: WALKCLEAR), with straight approach grades; the water stays under them. ----
+export const CHANNELS = [
+  { id: "cut", name: "WESTWATER CUT", w: 30, depth: 4.6, bank: 9,
+    pts: [[-226, -64], [-246, -60], [-268, -53], [-298, -50], [-334, -58], [-366, -68], [-396, -66], [-426, -56], [-462, -50], [-500, -48]] },
+];
+export const BRIDGE = { CLEAR: 5.6, WALKCLEAR: 2.8, DECK: 0.55 };   // clearance over SEA_Y to the deck's underside; deck thickness
+// the play area reaches this far past the land on every side, all of it sea: boats and swimmers can go round the city
+export const SEA_MARGIN = 150;
 
 // ---- roads: each is a chain of points; a string is a named junction (shared with other roads), an [x, z] pair is a
 // shape point (the road bends there). Curves are smoothed through the points. ----
@@ -120,7 +132,7 @@ export const ROADS = [
   { name: "RIDGE ROAD", cls: "ln", pts: ["R0", [-140, -240], [-152, -253], [-157, -267], [-154, -281], [-145, -293], [-130, -303], [-108, -313], "V0", [-58, -350], [-60, -368], [-66, -382], "OBS"] },   // a wide bend, then down off V0 to the summit (R3d: was zigzag kinks)
   { name: "RIDGE ROAD", cls: "ln", pts: ["OBS", [-150, -404], [-230, -380], "C2", [-300, -352], "C0"] },
   { name: "VISTA DRIVE", cls: "ln", pts: ["V0", [-10, -324], "V1", [100, -284], "R9N"] },
-  { name: "LAKESHORE DRIVE", cls: "st", pts: ["L0", "L1", [-212, -176], "L2", [-298, -52], "L3", "L4", [-120, 80], "L7", "L5", [-44, -10], "L6", [-40, -120], "L0"] },
+  { name: "LAKESHORE DRIVE", cls: "st", bridge: true, pts: ["L0", "L1", [-212, -176], "L2", [-298, -52], "L3", "L4", [-120, 80], "L7", "L5", [-44, -10], "L6", [-40, -120], "L0"] },
   { name: "", cls: "st", pts: ["L1", "R0"] },
   { name: "PARK AVENUE", cls: "st", pts: ["L6", [-2, -76], "D02"] },
   { name: "OLD MILL ROAD", cls: "st", pts: ["L0", [-6, -150], "D01"] },
@@ -128,7 +140,7 @@ export const ROADS = [
   { name: "SUNSET BOULEVARD", cls: "st", pts: ["L4", [-180, 120], "S0", [-100, 186], "S1", [-10, 176], "M6"] },
   { name: "", cls: "st", pts: ["S0", [-210, 186], "S2"] },
   { name: "", cls: "st", pts: ["L3", [-318, 120], "W0"] },
-  { name: "DRY CREEK ROAD", cls: "st", pts: ["W1", [-392, -40], "R9W"] },
+  { name: "DRY CREEK ROAD", cls: "st", bridge: true, pts: ["W1", [-392, -40], "R9W"] },
   { name: "DRY CREEK ROAD", cls: "st", pts: ["R9W", [-384, -230], "C0"], tunnel: { from: 40, to: 130 } },   // Creek Tunnel under the hills
   { name: "DRY CREEK ROAD", cls: "st", pts: ["C0", [-392, -350], "C1"] },
   { name: "DOCK ROAD", cls: "st", pts: ["Q0", [334, -250], "R9E", "Q1"] },
@@ -143,10 +155,12 @@ export const ROADS = [
   { name: "BADGE LANE", cls: "ln", pts: ["D42", [258, -78], [292, -78]], end: "bulb" },   // R3f: Police HQ's own street, off Downtown's east edge
   // dirt tracks in Dry Creek
   { name: "", cls: "dirt", pts: ["C2", [-275, -392], [-290, -414], [-308, -428], [-330, -434], [-362, -430], "C1"] },   // leaves Ridge Road square on (R3e: off C0 it was a hairpin)
-  { name: "", cls: "dirt", pts: ["W1", [-352, -10], [-320, -60], [-356, -120], "R9W"] },
+  // (stage 28: the channel cuts this old track in two: each half runs out to its bank and stops there)
+  { name: "", cls: "dirt", pts: ["W1", [-374, 8], [-346, -20]] },
+  { name: "", cls: "dirt", pts: ["R9W", [-378, -126], [-352, -96]] },
   // walks: the promenade along the beach and the paths round the lake (no cars; people and players on foot)
   { name: "PALMERA PROMENADE", cls: "walk", pts: [[-130, 290], [-40, 296], [60, 298], [160, 290], [250, 262]], noCars: true },
-  { name: "", cls: "walk", noCars: true, pts: [[-80, -96], [-82, -60], [-92, -20], [-118, 4], [-150, 26], [-196, 12], [-238, -12], [-252, -60], [-244, -100], [-212, -128], [-170, -144], [-126, -136], [-96, -116], [-80, -96]] },
+  { name: "", cls: "walk", noCars: true, bridge: true, pts: [[-80, -96], [-82, -60], [-92, -20], [-118, 4], [-150, 26], [-196, 12], [-238, -12], [-252, -60], [-244, -100], [-212, -128], [-170, -144], [-126, -136], [-96, -116], [-80, -96]] },
   { name: "", cls: "walk", noCars: true, bridge: true, pts: [[-92, -60], [-112, -58], [-130, -58]] },          // footbridge to the island
   { name: "", cls: "walk", noCars: true, pts: [[-150, 26], [-170, 50], [-180, 70]] },
 ];
