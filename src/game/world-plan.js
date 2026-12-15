@@ -167,7 +167,7 @@ export const SITES = [
   { id: "helitower2", name: "HELIPAD TOWER", x: 109, z: -9, w: 34, d: 34, face: "s", keep: "helipad tower (69 m)" },
   { id: "bank", name: "MERIDIAN TRUST BANK", x: 63, z: -101, w: 34, d: 34, face: "s", keep: "bank + getaway lot (bank.js builds it; front on the street to the south)" },
   // Midtown: motor row, police, the auto mall
-  { id: "garage", name: "AYAN AUTOS", x: -14, z: -108, w: 34, d: 34, face: "e", keep: "Ayan Autos (interior)" },
+  { id: "garage", name: "AYAN AUTOS", x: 63, z: -147, w: 34, d: 34, face: "e", keep: "Ayan Autos (interior)" },   // R17 (Sir): moved from between two buildings in Midtown to a Downtown cell, door onto the street of towers (the start follows it)
   { id: "racehq", name: "RACE HQ", x: -14, z: -30, w: 34, d: 34, face: "e", keep: "Race HQ (interior)" },
   { id: "pd", name: "POLICE HQ", x: 260, z: -48, w: 34, d: 34, face: "n", keep: "Police HQ + helipads" },   // R3f: its bays open north onto Badge Lane (facing west they stood 25 m from a road)
   { id: "automall", name: "AUTO MALL", x: 86, z: -204, w: 60, d: 30, face: "s", keep: "AUTO MALL" },
