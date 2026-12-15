@@ -29,6 +29,7 @@ COLLAB.md rule 9. Big features that belong to a roadmap stage go in `docs/ROADMA
 | R15 | 2026-12-15 06:02Z | Sir (Abdallah's friend) | B | "make weapons so that it isnt a wheel you should have 2 holsters for both legs for handguns and 2 big guns can be carried at a time one hung from the shoulder the other across the body. improve all weapon models as well by lifting from somewhere." Then: guns must look good on the body, smooth equip animations, nothing buggy (feel like a western open-world game, no copied assets) | taken by B-weapons |
 | R16 | 2026-12-15 06:40Z | Sir (Abdallah's friend) | B | "make the deathmatch much bigger and copy the map from somewhere this is okay but sucks" | done by B-dm (9c607ce): 76 x 56 m yard, classic three-lane layout (own build, no copied map), upper walkway, centre tower |
 | R17 | 2026-12-15 07:14Z | Sir (Abdallah's friend) | B | "looking at the map and fine tuning the roads and any overlaps and bugs, make the streets beautiful and roads fine tuned. dont add too much but just enough to sort of guide the players to use the roads instead of driving all over, fine tuning some mini house roofs and basically improving the map and the QOL" | taken by B-map (street dressing in its own file; fixes inside A-city's files go to A-city as HEADS-UP asks) |
+| R18 | 2026-12-15 07:54Z | Sir (Abdallah's friend) | B | "ayans autos needs a spotlight. the matte paint should have more sheen to it it should look like a wrap." | taken by B-autos |
 
 ## Done
 (move rows here when done, newest at the bottom)
