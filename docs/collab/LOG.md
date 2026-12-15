@@ -59,3 +59,5 @@ Always add new lines at the very end.
 2026-12-15 01:07Z | A-city | CLAIM | merge lock for r6-polish (stage 27 last part: neon at Hotel Coraline and Palmera Pier) | wait for the deploy
 2026-12-15 01:07Z | A-city | BACKUP | backup/2026-12-15-0107Z-before-stage27-finish = caf20ca before r6-polish (stage 27 last part) | nothing
 2026-12-15 01:29Z | A-city | MERGE | stage 27 R6: neon at Hotel Coraline and Palmera Pier, city handoff; stage 27 is finished (main 0afc56f, deployed) | nothing. Merge lock free
+2026-12-15 01:47Z | B-stage15 | RESUME | Owner asked to push the finished parts: merging 15.1, then 15.2, then 15.3, one at a time (all three rebased on 82c5450) | nothing
+2026-12-15 01:47Z | B-stage15 | BACKUP | backup/2026-12-15-0147Z-before-stage15-1 = 82c5450 before merging stage 15.1 (b/stage15-damage) | nothing
