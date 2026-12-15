@@ -2,7 +2,13 @@
 // into the parts the game's car system wants (src/game/car-model.js): Body (paint, dents), Cabin (the glass), Trim, Chrome, Tail, LampL,
 // LampR, Dash and the doors (DoorFL/DoorFR on their own, so they swing, hang loose and keep their windows), then hands
 // the result to tools/blender/pack-glb.mjs. No dependencies: it reads the pack's .glb itself.
-//   node tools/cars/pack-car.mjs SRC.glb NAME --scale 1.12
+//   node tools/cars/pack-car.mjs SRC.glb NAME --scale 1.12 [--eye Y,Z]
+// --eye: where the driver's eye ends up in the game (car space, after the seat fit); the cabin lining and dash in front
+// of it are flattened under a line 11 degrees below level (check:cockpit wants the dash 10 degrees down), so a low
+// rally cabin's gauge hood doesn't fill the first-person view.
+// Door windows and their frames (everything of the door above its window's bottom edge) go on their own part
+// (DoorFLWin, DoorFRWin) on the same hinge, and the body's inner panels (a pickup
+// bed's walls, wheel tubs: faces turned in towards the car's centre line) on Inner, painted but not dented.
 // The pack is in metres with +y up, the front at +z and the left side at +x, the same as the game. Its wheels, flat
 // shadow and seats are left out (the game puts its own wheels and seats in), and the body's printed livery is dropped
 // so the paint is one colour you can change (traffic colours, the garage).
@@ -17,6 +23,7 @@ const args = process.argv.slice(2);
 const [src, name] = args;
 const opt = (k, d) => { const i = args.indexOf(k); return i > 0 ? Number(args[i + 1]) : d; };
 const S = opt("--scale", 1);
+const eyeArg = args.indexOf("--eye") > 0 ? args[args.indexOf("--eye") + 1].split(",").map(Number) : null;
 if (!src || !name) { console.error("usage: node tools/cars/pack-car.mjs SRC.glb NAME [--scale S]"); process.exit(2); }
 
 // ---------------------------------------------------------------- read the .glb (nodes, meshes, materials)
@@ -60,7 +67,7 @@ function route(node, pr, cz, cx) {
   const part = n === "Door_L" ? "DoorFL" : n === "Door_R" ? "DoorFR" : n === "Door_RL" ? "DoorRL" : n === "Door_RR" ? "DoorRR" : "Body";
   switch (m) {
     case "Body": case "Paint": return [part, "paint"];
-    case "Glass": return [part === "Body" ? "Cabin" : part, "glass"];
+    case "Glass": return [part === "Body" ? "Cabin" : part + "Win", "glass"];
     case "Housing": return [part, "trim"];   // (black plastic here: arch liners, panel gaps; the game's housing is lamp chrome)
     case "Black": return [part === "Body" ? "Trim" : part, "trim"];
     case "Secondary": return light(pr) ? [part === "Body" ? "Chrome" : part, "chrome"] : [part === "Body" ? "Trim" : part, "trim"];
@@ -91,6 +98,14 @@ for (const [ni, W] of world) {
     const b = box(wp), cx0 = (b[0] + b[3]) / 2, cz0 = (b[2] + b[5]) / 2;
     for (let t = 0; t < idx.length; t += 3) {
       const tri = [idx[t], idx[t + 1], idx[t + 2]];
+      {   // the pack's materials are two-sided and some triangles are wound backwards: wind each one the way its own
+        // normals face (the game works normals out from the winding and draws one side only)
+        const q = (v, k) => wp[v * 3 + k], e1 = [0, 1, 2].map((k) => q(tri[1], k) - q(tri[0], k)), e2 = [0, 1, 2].map((k) => q(tri[2], k) - q(tri[0], k));
+        const fn = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+        let d = 0;
+        for (const v of tri) for (let k = 0; k < 3; k++) d += fn[k] * wn[v * 3 + k];
+        if (d < 0) tri.reverse();
+      }
       const cx = (wp[tri[0] * 3] + wp[tri[1] * 3] + wp[tri[2] * 3]) / 3, cz = (wp[tri[0] * 3 + 2] + wp[tri[1] * 3 + 2] + wp[tri[2] * 3 + 2]) / 3;
       const r = route(node.name || "", pr, node.name === "Headlights" || node.name === "Taillights" ? cz : cz0 * 0 + cz, cx);
       if (!r) continue;
@@ -121,12 +136,69 @@ if (!parts.has("Dash")) {
   }
   parts.set("Dash", new Map([["cabin", g]]));
 }
+// a part's triangles one by one: keep(tri corners) -> true to keep; moved ones go to part `to` (same material)
+const sift = (part, mat, move) => {
+  const g = parts.get(part) && parts.get(part).get(mat);
+  if (!g) return;
+  const keep = { pos: [], nor: [], idx: [], key: new Map() }, moved = { pos: [], nor: [], idx: [], key: new Map() };
+  const nrm = (vi) => [0, 1, 2].map((k) => vi.reduce((a, v) => a + g.nor[v * 3 + k], 0));
+  for (let t = 0; t < g.idx.length; t += 3) {
+    const vi = [g.idx[t], g.idx[t + 1], g.idx[t + 2]], c = vi.map((v) => [g.pos[v * 3], g.pos[v * 3 + 1], g.pos[v * 3 + 2]]);
+    const o = move(c, nrm(vi)) ? moved : keep;
+    for (const v of vi) {   // (shared corners stay shared, normals as they were, so smooth shading stays smooth)
+      let n = o.key.get(v);
+      if (n == null) { n = o.pos.length / 3; o.key.set(v, n); o.pos.push(g.pos[v * 3], g.pos[v * 3 + 1], g.pos[v * 3 + 2]); o.nor.push(g.nor[v * 3], g.nor[v * 3 + 1], g.nor[v * 3 + 2]); }
+      o.idx.push(n);
+    }
+  }
+  return moved.idx.length ? { keep, moved } : null;
+};
+// each door's window frame: the door's triangles above the bottom of its window move to the window's part
+for (const d of ["DoorFL", "DoorFR", "DoorRL", "DoorRR"]) {
+  const w = parts.get(d + "Win"), wg = w && w.get("glass");
+  if (!wg) continue;
+  const belt = box(wg.pos)[1] - 0.03;
+  for (const mat of [...parts.get(d).keys()]) {
+    const r = sift(d, mat, (c) => c.every((p) => p[1] >= belt));
+    if (r) { parts.get(d).set(mat, r.keep); w.set(mat, r.moved); }
+  }
+}
+// the body's inner panels: faces turned in towards the car's centre line (the measure check:cars uses), whatever
+// their material (a bed's liner is the pack's black housing)
+{
+  const b = box([...parts.get("Body").values()].flatMap((g) => g.pos)), cy = (b[1] + b[4]) / 2, inner = new Map();
+  for (const mat of [...parts.get("Body").keys()]) {
+    const r = sift("Body", mat, (c, n) => {   // (n: the pack's own normals, summed over the corners)
+      const l = Math.hypot(...n);
+      if (l < 1e-9) return false;
+      const m = [0, 1, 2].map((k) => (c[0][k] + c[1][k] + c[2][k]) / 3), zc = Math.max(b[2] + 0.9, Math.min(b[5] - 0.9, m[2]));
+      return (m[0] * n[0] + (m[1] - cy) * n[1] + (m[2] - zc) * n[2]) / l < -0.02;
+    });
+    if (r) { parts.get("Body").set(mat, r.keep); inner.set(mat, r.moved); }
+  }
+  if (inner.size) parts.set("Inner", inner);
+}
+// the driver's view: lining and dash in front of the eye pressed down under an 11 degree line (roof left alone)
+if (eyeArg) {
+  const [ey, ez] = eyeArg, slope = Math.tan((11 * Math.PI) / 180);
+  for (const p of ["Liner", "Dash"]) for (const g of parts.has(p) ? parts.get(p).values() : []) {
+    for (let i = 0; i < g.pos.length; i += 3) {
+      const y = g.pos[i + 1], z = g.pos[i + 2];
+      if (z < ez + 0.2 || y > ey + 0.08) continue;
+      g.pos[i + 1] = Math.min(y, ey - slope * (z - ez));
+    }
+  }
+}
 // the cabin as one closed shape for the seat fit (src/game/seat-fit.js keeps people inside closed parts): the convex
 // hull of the lining and every window. The game never draws it (car-model.js gives it an invisible material).
 {
   const pts = [];
   const grab = (p, m) => { const g = parts.get(p) && parts.get(p).get(m); if (g) for (let i = 0; i < g.pos.length; i += 3) pts.push(new THREE.Vector3(g.pos[i], g.pos[i + 1], g.pos[i + 2])); };
-  grab("Liner", "cabin"); for (const p of ["Cabin", "DoorFL", "DoorFR", "DoorRL", "DoorRR"]) grab(p, "glass");
+  grab("Liner", "cabin"); for (const p of ["Cabin", "DoorFLWin", "DoorFRWin", "DoorRLWin", "DoorRRWin"]) grab(p, "glass");
+  {   // down to under the cabin floor: the seats' frames sit on the floor pan, not on top of the lining
+    const y0 = Math.min(...pts.map((q) => q.y));
+    for (const q of pts.slice()) if (q.y < y0 + 0.06) pts.push(new THREE.Vector3(q.x, y0 - 0.16, q.z));
+  }
   const H = new ConvexHull().setFromPoints(pts), g = { pos: [], nor: [], idx: [], key: new Map() };
   for (const f of H.faces) {
     let e = f.edge;

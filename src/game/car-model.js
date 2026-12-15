@@ -270,6 +270,7 @@ export function dressCar(v, key, M) {
   const dash = mk(P.Dash, v.body, false); dash.userData.noFit = true; parts.push(dash);
   if (P.Glow) parts.push(mk(P.Glow, v.body, false));
   if (P.Liner) parts.push(mk(P.Liner, v.body, false));   // stage 15.4 models: the cabin lining
+  if (P.Inner) parts.push(mk(P.Inner, v.body, false));   // ...and the body's inner panels (bed walls, wheel tubs: painted, not dented)
   if (P.Hull) {   // ...and the cabin's closed hull, never drawn: it's what the seat fit (seat-fit.js) keeps people inside
     const h = new THREE.Mesh(P.Hull.geo, HULL_MAT);
     h.userData.fitHull = true; h.castShadow = false; h.renderOrder = -1;
@@ -290,6 +291,11 @@ export function dressCar(v, key, M) {
     skin.userData.doorSkin = true;
     d.skin = skin;
     neu.meshes.push(skin);
+    if (P[dk + "Win"]) {   // stage 15.4 models: the door's window and its frame as their own mesh on the same hinge
+      const gl = mk(P[dk + "Win"], d.pivot, false);
+      gl.position.copy(skin.position); gl.renderOrder = 2;
+      neu.meshes.push(gl);
+    }
     const decal = kids.slice(1).find((c) => c.isMesh && c.material && c.material.map);
     for (const c of kids) if (c !== decal) classic.meshes.push(c);   // the old inner door card pokes through the slimmer new doors; the new skin has its own inner face
     if (decal) {   // the "Ayan" door decal: moved onto the new door's surface
@@ -382,7 +388,7 @@ export function trafficParts(key) {
   const P = carModel(key);
   if (P.traffic) return P.traffic;
   const doors = Object.keys(P).filter((k) => k.startsWith("Door")).map((k) => P[k]);
-  const all = [P.Body, P.Cabin, ...doors];
+  const all = [P.Body, P.Cabin, ...doors, ...(P.Inner ? [P.Inner] : [])];
   const lamps = ["LampL", "LampR"].map((k) => ({ ...P[k], at: P[k].at }));
   return (P.traffic = {
     body: pick(all, ["paint"]),

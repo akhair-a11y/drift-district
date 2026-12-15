@@ -101,7 +101,7 @@ Spec: `docs/specs/stage-15-vehicle-content.md`. Parts in order, each deployed al
   "Rally Cars Low Poly 3D Models" by Kayque Rotondo (github.com/kayquer/rally-cars-low-poly-3d-models), credited in
   `assets/models/CREDITS-cars.md`: `rally_coupe_brasa` (rear-drive coupe, x1.12) is the Muscle Car,
   `rally_pickup_ticao` (rear-drive sports pickup, x1.06) the Pickup.
-- `tools/cars/pack-car.mjs SRC.glb NAME --scale S` (no dependencies but three's ConvexHull): reads the pack's .glb,
+- `tools/cars/pack-car.mjs SRC.glb NAME --scale S [--eye Y,Z]` (no dependencies but three's ConvexHull): reads the pack's .glb,
   regroups it by node and material into the game's parts (Body paint, Cabin glass, Trim, Chrome, Tail, LampL/LampR,
   Dash, DoorFL/DoorFR with their own windows, Liner = the cabin lining), drops the livery, seats, wheels and shadow,
   adds a plain dash where a model has none (the pickup), and a `Hull` (convex hull of the lining and every window,
@@ -116,6 +116,12 @@ Spec: `docs/specs/stage-15-vehicle-content.md`. Parts in order, each deployed al
   `HANDLING.muscle` (maxSpd 74, engine 10.5, loose rear, `sound: "muscle"`, the 15.2 V8) and `HANDLING.pickup`
   (mass 1.4), names, `SHAPED`, two seaters, and the `twoDoor` branch: one door a side on the model's real hinge, with
   `hingeZ` set to seat z + 0.52 afterwards (seats, getting in and out go by `hingeZ - 0.52`).
+- Full-gate fixes (pack-car.mjs): the body's inner panels (pickup bed walls and liner, wheel tubs: faces turned in
+  towards the centre line) go on `Inner` (painted or black, not dented) so `check:cars` sees an outward body; each
+  door's window and its frame (everything above the window's bottom) go on `DoorFLWin` / `DoorFRWin`, a second mesh
+  on the door's hinge; `--eye 1.21,-0.40` (muscle) presses the lining and the gauge hood in front of the driver's eye
+  under an 11 degree line (`check:cockpit`); the never-drawn hull reaches 16 cm under the cabin floor (seat frames,
+  `check:fit`).
 - Gates: `check:newcars` (new), and both cars added to `check:model`, `check:glassbreak` and `check:trafficglass`.
   `scripts/shot.mjs muscle pickup` draws them (it now skips meshes drawn with `colorWrite: false`).
 - Not done: far-away parked versions (`LODS`; parked cars don't use the two types), a classic code-built pickup bed
