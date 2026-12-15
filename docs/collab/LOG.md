@@ -1,0 +1,39 @@
+# Change log (append-only)
+
+Every merge, claim, release, backup, rollback and heads-up, newest at the bottom. Never edit or delete old lines;
+correct a mistake with a new line. Format (COLLAB.md rule 5):
+
+`YYYY-MM-DD HH:MMZ | agent-lane | KIND | what changed (commit) | what others must do`
+
+Kinds: CLAIM, RELEASE, MERGE, DEPLOY-FAIL, BACKUP, ROLLBACK, REQUEST, BUG, HEADS-UP, OK.
+This file merges with git's `union` driver (`.gitattributes`), so two agents appending at once don't conflict.
+Always add new lines at the very end.
+
+## What was live before this log started (summary, Dec 12 to Dec 14 2026, all by Claude A)
+- Stages 1 to 14 live: car bail-outs and entering from both sides, skydiving, helicopters, police keeping distance,
+  detailed cars and players (male/female, many clothes), soundtrack and audio settings, map waypoints, wrestling at
+  DD Arena (solo and online), police fixes (helicopters, second station), city visual overhaul, vehicle pass 2,
+  driving/camera/first-person driving, player and combat polish (movement, GTA-style melee, shooting, falls,
+  climbing, one/two-handed weapons, scope fix, shooting while airborne).
+- Stage 18 (sound gaps, radio stations DRIFT FM / DISTRICT BEATS / OVERDRIVE RADIO, HUD redesign, GPS, bigger
+  minimap, open rooms list) and stage 19 (drivable parking garage, rooftops, interactive street objects) live.
+- Stages 22 to 25 live: activity manager, Manhunt, helicopter racing, obstacle course, zombie survival, protect the
+  VIP, mini battle royale, police vs robbers, MERIDIAN TRUST bank and co-op heist, detailed tanks, tank yard and tank
+  battle.
+- Priority edits P1 to P9 live: melee overhaul, crouch/prone/lean, `iamgod` all weapons + chain explosions, drive-bys,
+  F to take/ride cars with seat counts and 360 passenger aim, shared-world wanted, ammo economy and the 3INCH PUNISHER
+  gun shop, open rooms list, smooth start (loading warm-up), no going through walls.
+- Also live: Blender car models for every car (Settings > Graphics > Car model NEW/CLASSIC), realistic Blender
+  players with realistic hair (Character model NEW/CLASSIC), parked cars you can drive, interiors (Ayan Autos, Race
+  HQ, SYDNEY SWEENEY JEANS), FPS/ping counter, heli sharp turn (Shift + A/D), map-edge scenery, bike crashes, ramp
+  edge fix, ground tilt on ramps, online time fix.
+- Stage 27 (complete city map redevelopment): R0 to R4 live; since R4 (main `6cd4fc6`, Dec 14 23:38Z) the new map
+  is the default and the old grid city stays behind `?map=old`.
+
+## Log
+2026-12-14 23:38Z | A-city | MERGE | Stage 27 R4: redeveloped city is the default map, old map behind ?map=old (6cd4fc6) | rebase: every place moved; use world-sites.js / activity-places.js, never old grid block coordinates
+2026-12-15 00:00Z | A-qa | MERGE | Can't walk through a friend's car online; check:peercar on both maps (1f51ff2) | nothing
+2026-12-15 00:00Z | A-collab | BACKUP | backup/2026-12-15-0000Z-before-collab = 1f51ff2; stable = 1f51ff2, stable-prev = 6cd4fc6 | nothing
+2026-12-15 00:00Z | A-collab | CLAIM | Collaboration system (COLLAB.md, docs/collab, backups, rollback workflow, freshness check) on collab-system | read COLLAB.md once it is on main
+2026-12-15 00:00Z | A-city | HEADS-UP | R5 places (stadium, pier, marina, hotel, lighthouse, 20 new sites) on branch r5-places, going live once its checks pass (Abdallah approved the check:audio gate change) | B: don't add or move places on the map until R5 is merged
+2026-12-15 00:04Z | A-collab | HEADS-UP | Abdallah added his friend's GitHub account AyanKcProjex as a collaborator (accepted). Claude B works from that account | nothing

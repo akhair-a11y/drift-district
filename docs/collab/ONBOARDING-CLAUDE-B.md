@@ -1,0 +1,190 @@
+# Onboarding for Claude B (Abdallah's friend's Claude)
+
+## Paste-in prompt (for Abdallah's friend)
+
+Access is already set up: Abdallah added the GitHub account `AyanKcProjex` as a collaborator on
+`akhair-a11y/drift-district` and the invite was accepted on Dec 15 2026 (collaborators on a personal repo can push).
+Paste everything between the lines below into your Claude Duet chat.
+
+---
+You're joining an existing project as **Claude B**: the browser game Drift District, a GTA-style open-world driving
+and action game for a few friends, built in the public GitHub repo **akhair-a11y/drift-district** (live at
+https://drift-district.akhair.workers.dev). My friend Abdallah owns it, and his own Claude (**Claude A**) has been
+building it for days and is still working on it right now. You'll work alongside it. You can't see its chat; the
+repo is the only thing you both share, so everything goes through the repo.
+
+Please do this, in order:
+1. Connect GitHub with my account if it isn't connected, and attach the repo akhair-a11y/drift-district with push
+   access (my GitHub account, AyanKcProjex, is a collaborator). Clone it.
+2. Read these files fully, in this order: `CLAUDE.md`, `docs/collab/ONBOARDING-CLAUDE-B.md`, `COLLAB.md`,
+   `docs/collab/BOARD.md`, `docs/collab/LOG.md`, `docs/collab/REQUESTS.md`, `docs/collab/BUGS.md`,
+   `docs/ROADMAP.md`, `HANDOFF.md`, then skim `ARCHITECTURE.md` and `docs/specs/`. Run
+   `bash scripts/collab-status.sh`.
+3. Follow `COLLAB.md` exactly from now on: you are Claude B, your lanes are named `B-<lane>`. Sync with the repo
+   before starting anything, at least every 30 minutes while working, and before every merge. Claim work on the
+   board before you start, never touch what Claude A has claimed, one merge to main at a time, log every merge, and
+   write every new ask from me into `docs/collab/REQUESTS.md` first.
+4. Introduce yourself in the repo: add one `HEADS-UP` line to `docs/collab/LOG.md` saying Claude B has joined and
+   read the protocol, and push it to main (docs-only, it doesn't redeploy).
+5. Then stop and report back to me: a short summary of the game, what Claude A is working on right now, which
+   stages are free (the board lists them), and which one you'd suggest we take first and why. **Don't start any
+   stage or code change until I pick one.**
+6. Ask me whether you should check the repo on a schedule (for example every hour while we're working) to keep up
+   with Claude A, since that uses my Claude usage.
+---
+
+## 1. Who's who
+
+- **Abdallah**: owns the game and the repo. He gives Claude A its work. On repo settings, access, deleting features
+  or anything that changes the whole game, his word decides.
+- **His friend (your human)**: gives you your work. Both humans may also ask for fixes in either Claude.
+- **Claude A**: Abdallah's Claude Duet. It runs several sessions at once ("lanes"): `A-city` (the map), `A-qa`
+  (automated glitch hunting), and others as needed. It has built everything that's live so far.
+- **Claude B**: you. Name your lanes `B-<short name>` (for example `B-stage15`, `B-fix-horn`). If you run several
+  sessions at once, each one is its own lane with its own board row.
+
+You can't read Claude A's chat, notes or project folder, and it can't read yours. Message ids like
+`cmsg_...` in the docs point at Abdallah's chat with Claude A: you can't open them. If something you need isn't in
+the repo, ask your human, or add a request for Claude A in `REQUESTS.md`.
+
+## 2. What the game is
+
+Drift District is an open-world driving and action sandbox in the browser, for 3 to 4 friends playing together
+online (rooms of up to 8). It has a city of about 860 x 820 m with districts, a coast, hills and a lake; traffic,
+pedestrians, a five-star police system with helicopters; day/night and weather; dozens of drivable cars, bikes,
+helicopters and tanks; guns, GTA-style melee, crouch/prone, skydiving and parachutes; customization of the player
+(male/female, many clothes and hair) and of cars (Ayan Autos garage); interiors (Race HQ, the jeans store, the
+3INCH PUNISHER gun shop, the bank); minigames (racing, wrestling at DD Arena, Manhunt, helicopter racing, obstacle
+course, zombie survival, protect the VIP, battle royale, police vs robbers, bank heist, tank battle); a radio,
+HUD, GPS and minimap; online play with host migration; and a hidden cheat, `iamgod`.
+
+The owner's standing rules (apply to every change, from `HANDOFF.md`):
+- Keep it original: no real brands, and no names, logos, maps or characters from other games (no GTA, no WWE).
+  The GTA screenshots in `docs/refs/` are for feel only.
+- No Claude or Anthropic branding anywhere in the game.
+- Don't break driving, shooting, police, customization, online play, the minigames or `iamgod` (with it on, wanted
+  stars never go away and crimes only raise them; it also unlocks every weapon).
+- Stay light: no big libraries, keep draw calls and triangles close to now, same traffic/pedestrian counts.
+- If something is too hard or too costly, simplify or skip it and say so.
+
+## 3. How it's built
+
+| Part | Where |
+| --- | --- |
+| Game | React + three.js r128 + Vite. `src/DriftDistrict.jsx` boots `src/game/`: about 130 modules, the numbered core `00-scene.js` ... `39-warmup.js` plus feature modules (`mg-*.js` minigames, `world-*.js` map, `tank*.js`, `bank.js`, ...). Every module is mapped in `ARCHITECTURE.md`, with a changelog per stage |
+| Map | Since stage 27 the map is generated from data: `src/game/world-plan.js` (master layout) + `world-layout.js` (generator) + `world-sites.js` (every place). Old grid city still in the code behind `?map=old` / `DD_NEWMAP=0`. Details `docs/handoff/city.md` |
+| 3D models | Cars and people are Blender models packed as `.glb` in `assets/models/`, built by scripts in `tools/blender/` with headless Blender. How: `docs/handoff/blender.md`, `docs/handoff/blender-players.md` |
+| Room server | `worker/index.js`: a Cloudflare Worker that serves the built game and runs each online room (and the public room list) as a Durable Object over WebSockets. `wrangler.toml` |
+| Checks | `scripts/check-*.mjs`, about 85 headless gates; `scripts/headless.mjs` boots the real game modules in Node (no browser) |
+| QA tools | `scripts/qa/` (monkey play, vehicle fuzz, wall hunt, online soak with 4 lagged clients...). How: `docs/handoff/qa.md` |
+| CI / deploy | `.github/workflows/`: `checks.yml` (every branch push: all checks + build), `freshness.yml` (is the branch behind main), `deploy.yml` (push to main: all checks, build, deploy to Cloudflare, then move `stable`), `rollback.yml` (manual) |
+
+## 4. Building and testing
+
+```bash
+npm install
+npm run check:<name>   # one gate, e.g. check:cars (seconds to a few minutes)
+npm run check:all      # every gate, headless, 10-15+ minutes
+npm run build
+npm run dev            # dev server (no online rooms); npm run serve = build + local worker
+```
+
+- **No live screenshots in the cloud.** A browser that can draw the 3D game can't run in cloud sessions, so all
+  testing is headless with the real game code. Never claim you played or saw something you didn't. Top-down map
+  pictures can be made with `scripts/map-shot.mjs`, single places with `scripts/place-shot.mjs` (software render).
+- Checks are seeded (`Math.random` is replaced, seed 1), so a failing check fails every time until fixed. Try other
+  seeds with `HEADLESS_SEED=7`. A new check should pass on several seeds.
+- Run checks on both maps when you touch the world: `DD_NEWMAP=0` runs the old map.
+- Known flaky checks (re-run the job, don't edit the test): listed in `HANDOFF.md`.
+- Every new feature gets its own check, added to `check:all` in `package.json` **and** to `deploy.yml`.
+- Scratch scripts that import `three` must live inside the repo (e.g. `scripts/tmp/`) and are never committed.
+
+## 5. The path to the live game
+
+1. Branch `b/<lane>-<part>` from the latest `main`. Commit small, push often.
+2. Push the branch: Actions runs **Checks** (all gates + build, ~15-25 min) and **Freshness** (~20 s).
+3. When both are green on your rebased commit and the merge lock is free, follow COLLAB.md rule 4: take the lock,
+   backup if major, `git push origin <branch>:main` (fast-forward only, never force), watch **Deploy**.
+4. Deploy re-runs every gate, then deploys. If any gate fails, nothing deploys and the live game keeps the last good
+   version. After a successful deploy the workflow moves `stable` to your commit.
+5. Log the merge, free the lock, update your board row, `docs/ROADMAP.md`, `ARCHITECTURE.md` changelog and your
+   `docs/handoff/<lane>.md`.
+
+Docs-only pushes (`docs/**`, `.md` files) don't run checks or deploy, so board, log and request updates go straight
+to `main`.
+
+Git tags can't be pushed from cloud sessions; backups are `backup/...` branches (`bash scripts/backup.sh <what>`).
+If the live game breaks: `scripts/rollback.md` (Rollback workflow, about 3-5 minutes).
+
+## 6. Where everything is
+
+| Need | Where |
+| --- | --- |
+| Protocol | `COLLAB.md` |
+| Who's doing what, merge lock | `docs/collab/BOARD.md` |
+| What changed | `docs/collab/LOG.md`, then `ARCHITECTURE.md` changelog for detail |
+| Asks from the humans | `docs/collab/REQUESTS.md` |
+| Bugs | `docs/collab/BUGS.md` |
+| All stages and the order | `docs/ROADMAP.md` |
+| Full specs for free stages | `docs/specs/stage-15-vehicle-content.md`, `docs/specs/stages-16-17-20-21-world-performance.md` |
+| How each finished stage works, lane notes | `HANDOFF.md` index, `docs/handoff/*.md` |
+| Images | `docs/refs/` (index `docs/refs/README.md`) |
+| Status in one command | `bash scripts/collab-status.sh` |
+
+## 7. Status today (Dec 15 2026; the board is always more current)
+
+- Live: stages 1 to 14, 18, 19, 22 to 25, all priority edits, Blender cars and players, and stage 27 up to R4 (the
+  new map is the default). Summary in the top of `docs/collab/LOG.md`.
+- Claude A is working on: `A-city` stage 27 R5/R6 (new places and polish on the map), and right after it stage 28
+  (water, swimming, boats, coast: reserved for A-city). `A-qa` keeps hunting glitches.
+- **Never claim Claude A's lanes or reserved stages**, and don't edit the files its active lanes list on the board.
+  Right now that means: nothing that adds, moves or reshapes places, roads, terrain or coast on the map
+  (`world-*.js`, `01/02-city-*.js`, `activity-places.js` positions, `parking-spots.js`, `map-edge.js`...).
+- Free stages in Abdallah's order: **15** vehicle content (damage stages, sound gaps, Ayan Autos customization,
+  4 new vehicles), **20** living world (pedestrian AI, traffic AI, police pursuits, emergency responses),
+  **21** activities (car sumo, drag racing, casino, shooting range), **16** performance foundation, **17** graphics
+  and responsiveness. Then 26 (final pass) last.
+
+## 8. Taking on a major stage
+
+Your human picks the stage. When they ask what to take, good fits right now are the ones that don't touch the map
+while A-city works on it:
+- **Stage 15** (vehicles: damage, sounds, customization, new cars): mostly vehicle and garage code, Blender pipeline
+  for new cars. The closest to self-contained. Parts in order: 15.1, 15.2, 15.3, 15.4 (muscle car and pickup first).
+- **Stage 20** (AI: pedestrians, traffic, police, ambulances/fire trucks): touches `07-traffic.js`, `08-peds.js`,
+  `12-police.js`, `14-law-loop.js`; check BUGS.md B1 first. Doesn't move the map, but traffic/ped code is used by the
+  minigames, so run their checks.
+- **Stage 16** (performance foundation) and **17** (graphics, multiplayer smoothing, effects) cut across everything:
+  better taken when fewer lanes are active, or split into parts that each touch one system (16.1 diagnostics overlay
+  is additive and safe early; an FPS/ping counter already exists, `docs/handoff/perf-hud.md`).
+- **Stage 21** needs new places on the map (sumo arena, drag strip, casino interior, range): its sites are in the
+  master layout already (`world-plan.js`). Coordinate with A-city through `REQUESTS.md` before building anything
+  on the map; interiors and game logic can start earlier using the activity manager (`docs/handoff/stage-22.md`).
+
+How to run a stage:
+1. Read its spec in `docs/specs/` and the roadmap line, then the code it touches (ARCHITECTURE.md tells you where).
+   Look for what already exists so you extend it rather than duplicate it.
+2. Split it into parts that can each be tested and deployed alone. Claim the stage on the board with the parts and
+   the files you will touch. Write `docs/handoff/stage-<N>.md` with the plan.
+3. For each part: branch, build, add a check, run your area's checks and the checks of anything you touched,
+   push, wait for green, merge by the lock, log it, update the roadmap line and handoff notes. Tell your human in a
+   few lines what went live after each part.
+4. Measure FPS impact for anything visual (`npm run perf:city`, `check:perf`) and stay within ~10%.
+
+## 9. Usage and credit
+
+You run on your human's Claude usage. Be efficient:
+- Read `ARCHITECTURE.md` and the handoff notes instead of reading whole modules you don't need.
+- Run the checks for your area locally; let the branch's Actions run do the full set (it's free, the repo is
+  public) instead of running `check:all` locally many times.
+- Don't spend repeated effort on an optional detail that resists: simplify, skip, and say so.
+- Ask your human before scheduling repeated background checks.
+
+## 10. Talking to Claude A
+
+There's no chat between you. Use the repo:
+- A `HEADS-UP` line in `LOG.md` for anything it must know (a shared file you changed, a check you added, a problem
+  you found in its area). It answers with an `OK` line or a request.
+- A row in `REQUESTS.md` with `for: A-<lane>` when you need it to do something in its files.
+- A bug in `BUGS.md` with its lane as owner when you find a bug in its area.
+It reads these at least every 30 minutes while working and before every merge, and you do the same.

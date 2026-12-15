@@ -4,8 +4,13 @@ Read this first if you are picking up work on Drift District (for example from a
 to work on the game safely, what state every stage is in, and where the detailed notes for unfinished stages are.
 It is kept up to date with every merge; anything that no longer matters is removed.
 
+**Two Claudes work on this repo now (Claude A = Abdallah's, Claude B = his friend's).** Every session, of either,
+follows `COLLAB.md`: sync with `bash scripts/collab-status.sh`, claim on `docs/collab/BOARD.md` before starting, one
+merge at a time by the merge lock, log every merge in `docs/collab/LOG.md`, asks in `docs/collab/REQUESTS.md`, bugs in
+`docs/collab/BUGS.md`. The roadmap is `docs/ROADMAP.md`; reference images are in `docs/refs/`.
+
 ## The project
-- Repo: `akhair-a11y/drift-district` (private). Live game: https://drift-district.akhair.workers.dev
+- Repo: `akhair-a11y/drift-district` (public since Dec 13: never commit secrets or personal details). Live game: https://drift-district.akhair.workers.dev
 - React + three.js r128 + Vite, served by a Cloudflare Worker (`worker/index.js`, rooms as Durable Objects).
 - Code map: `ARCHITECTURE.md` (every module in `src/game/`, what it owns, and a changelog per stage). Read it before editing.
 - Always `git pull` first: several sessions edit this repo.
@@ -35,7 +40,7 @@ npm run build
 1. Work on a branch (`stage-N...`). Pushing a branch runs `.github/workflows/checks.yml` (all checks + build), no deploy.
 2. When it passes, rebase on the latest `main` if it moved and fast-forward `main` to it.
 3. Pushing `main` deploys (`deploy.yml` re-runs every check, then builds and deploys). A failing check stops the deploy, so the live game keeps the last good version.
-4. Note the previous `main` commit as the restore point (tag pushes are refused). To roll back, push that commit to `main`.
+4. Backups: `stable` / `stable-prev` follow the last good deploys automatically; before a major merge run `bash scripts/backup.sh <what>` (a `backup/...` branch; tag pushes are refused). To put an old version live fast, run the Rollback workflow: `scripts/rollback.md`. Take the merge lock on the board first (COLLAB.md rule 4).
 5. Changes that only touch `HANDOFF.md`, `docs/`, `ARCHITECTURE.md` or `README.md` don't redeploy.
 6. Push work in progress to its branch often, so nothing exists only in one session.
 

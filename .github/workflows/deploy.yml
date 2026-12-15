@@ -15,6 +15,9 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    # write: only to move the stable / stable-prev bookmarks after a successful deploy (last step)
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -111,3 +114,12 @@ jobs:
         run: npx wrangler deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      # backups (COLLAB.md rule 7): stable = this commit, the last one that deployed; stable-prev = the one before.
+      # The Rollback workflow puts either back live in a few minutes. Keep this the last step.
+      - name: Mark this commit as the last good deploy (stable)
+        run: |
+          if git fetch --no-tags --depth=1 origin stable:refs/remotes/origin/stable 2>/dev/null \
+             && [ "$(git rev-parse origin/stable)" != "$(git rev-parse HEAD)" ]; then
+            git push --force origin refs/remotes/origin/stable:refs/heads/stable-prev
+          fi
+          git push --force origin HEAD:refs/heads/stable

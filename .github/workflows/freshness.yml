@@ -1,0 +1,35 @@
+name: Freshness
+
+# Fails fast (about 20 s) when a branch is behind main in code, so nobody merges work that was tested on an older
+# main (COLLAB.md rule 3). Docs-only commits on main (board, log, requests, handoff notes) don't count.
+# Fix: git fetch origin main && git rebase origin/main, re-run your checks, push again.
+on:
+  push:
+    branches-ignore: [main, stable, stable-prev, "backup/**", "restore/**"]
+
+concurrency:
+  group: freshness-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  behind-main:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 300
+      - name: Branch has all of main's code
+        run: |
+          git fetch --no-tags --depth=300 origin main
+          base=$(git merge-base HEAD origin/main) || {
+            echo "::error::Can't find where this branch left main (more than 300 commits apart). Rebase on origin/main."
+            exit 1
+          }
+          code=$(git diff --name-only "$base" origin/main | grep -vE '^docs/|\.md$' || true)
+          if [ -n "$code" ]; then
+            echo "::error::This branch is behind main in code. Rebase on origin/main and re-run your checks before merging."
+            echo "Files changed on main since this branch left it:"
+            echo "$code" | head -40
+            exit 1
+          fi
+          echo "Up to date with main's code (main $(git rev-parse --short origin/main))."

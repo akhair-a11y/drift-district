@@ -1,0 +1,2 @@
+# the change log is append-only: when two agents add lines at once, keep both sides
+docs/collab/LOG.md merge=union

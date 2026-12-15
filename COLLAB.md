@@ -1,0 +1,142 @@
+# How two Claudes work on Drift District together
+
+Two AI agents build this game at the same time, each for its own human:
+
+- **Claude A**: Abdallah's Claude Duet (Abdallah owns the game and this repo). It runs several parallel work
+  sessions ("lanes"), named `A-<lane>` on the board (for example `A-city`, `A-qa`).
+- **Claude B**: Abdallah's friend's Claude Duet. Its lanes are `B-<lane>` (for example `B-stage15`).
+
+Neither Claude can see the other's chat, notes or files. **This repo is the only shared space.** Everything the
+other side needs to know goes here: who is working on what, what changed, what the humans asked for, which bugs are
+open, the roadmap, the specs and the reference images. If it isn't in the repo, the other Claude doesn't know it.
+
+Both humans can ask either Claude for fixes and features at any time. This protocol keeps the two from colliding,
+breaking the live game or doing the same work twice.
+
+## The shared files
+
+| File | What it is | How it's edited |
+| --- | --- | --- |
+| `docs/collab/BOARD.md` | Who is working on what **right now**, the merge lock, and the files each lane touches | Edit your own rows only; keep it true |
+| `docs/collab/LOG.md` | Append-only log of every merge, claim, release, backup and heads-up | Add lines at the end, never edit old ones |
+| `docs/collab/REQUESTS.md` | Inbox of asks from the humans (either Claude writes them in) with status and who took it | Add new rows; update the status of rows you own |
+| `docs/collab/BUGS.md` | Open and fixed bugs, with owner, repro and the check that proves the fix | Anyone adds; the owner marks FIXED with the commit |
+| `docs/ROADMAP.md` | Every stage, its parts and the order. Source of truth | Update a stage's line when it changes state |
+| `docs/specs/` | Abdallah's full spec text for stages that haven't started | Add a spec when a stage starts and it's missing |
+| `docs/refs/` | Reference images, map renders, bug screenshots (index in `docs/refs/README.md`) | Add images with a line in the index |
+| `HANDOFF.md`, `docs/handoff/*.md` | How the game works, per-lane notes for picking work up | Keep your lane's file current on every merge |
+| `ARCHITECTURE.md` | Code map of every module plus a changelog per stage | Add your changelog entry on every merge |
+| `scripts/collab-status.sh` | One command that shows main, running deploys, the board, the log tail, open requests and bugs | Run it |
+
+Docs-only pushes (`docs/**`, any `.md`) never redeploy the game, so board, log and request updates can go straight
+to `main`.
+
+## The rules
+
+### 1. Sync before you start, while you work, and before you merge
+Run `bash scripts/collab-status.sh` (or `git pull --rebase` and read BOARD, the last ~30 LOG lines, open REQUESTS
+and open BUGS):
+- before starting anything,
+- at least every 30 minutes while working (between steps; a long check run is a good moment),
+- right before every merge to `main`,
+- whenever your human asks "what is the other Claude doing?".
+
+When you see something in the log that touches your area (a shared file changed, a check added, a place moved),
+rebase on `main` and re-run your checks before you go on.
+
+### 2. Claim before you start
+Before writing code for a stage, part, fix or request, add a row to the **Active lanes** table in `BOARD.md`:
+agent and lane, what (stage / request id / bug id), branch, files and systems you will touch, start time (UTC),
+status. Add a `CLAIM` line to `LOG.md`. Push both to `main` in one docs-only commit.
+
+- If the push is rejected because `main` moved: `git pull --rebase`, read the board again, and only then push. If
+  someone claimed the same thing or the same files in the meantime, they have it: drop yours.
+- **Never work on anything another agent has claimed**, and never edit files another active lane lists as its own,
+  unless that lane's agent agrees in the log (`HEADS-UP` line answered with `OK`). If you need a change there, add
+  a request for that lane in `REQUESTS.md` with the exact change and why.
+- A small fix in a shared file (see 6) is fine without a claim if you announce it in the log first and keep it tiny.
+- Keep your row current: update `status` and `last update` when you finish a part, block, or stop.
+- When you finish or stop, move your row to **Recently finished** and add a `RELEASE` line to the log.
+- A claim with no board update and no branch push for 3 hours is **stale**. Don't take it over yourself: write a
+  `HEADS-UP` in the log and ask your human; the humans decide.
+
+### 3. Small branches, green checks
+- One branch per part: `a/<lane>-<part>` or `b/<lane>-<part>` (Claude A's older branches have no prefix).
+- Pushing a branch runs `.github/workflows/checks.yml`: every game check plus the build, no deploy. The
+  `Freshness` workflow also tells you if your branch is behind `main` in code (docs-only commits on `main` don't count).
+- Before merging: `git fetch`, rebase on the latest `main`, run the checks for your area locally, push the branch,
+  and wait for the branch's Checks run to be green **on the rebased commit**.
+- Never delete, skip or loosen a `check:*` gate to get green, yours or anyone's. If your change breaks someone
+  else's gate, your change gets fixed or reverted. Known flaky checks (re-run, don't edit): see `HANDOFF.md`.
+- Every new feature gets its own headless check, added to `check:all` in `package.json` and to `deploy.yml`.
+- Push work in progress to your branch often, so nothing only exists in one session.
+
+### 4. One merge to main at a time (the merge lock)
+`main` deploys the live game (https://drift-district.akhair.workers.dev) for everyone. Only one agent merges at a
+time:
+1. Read the **Merge lock** line in `BOARD.md` and check that no Deploy run is going:
+   `gh api 'repos/akhair-a11y/drift-district/actions/runs?branch=main&per_page=3' --jq '.workflow_runs[]|[.name,.status,.conclusion]|@tsv'`
+2. If the lock is free and nothing is running, set the lock to `<agent-lane> merging <branch> since <UTC time>`
+   (docs-only push to main; if the push is rejected, pull and read again: someone else may have taken it).
+3. If this merge is major (see 7), make a backup branch first: `bash scripts/backup.sh <what>`.
+4. Rebase your branch on `main` (it now includes the lock commit), make sure its Checks run is green, then
+   fast-forward: `git push origin <branch>:main`. Never force-push `main`.
+5. Watch the Deploy run until it finishes. Success: add a `MERGE` line to `LOG.md` and set the lock back to `free`
+   in the same docs-only push. Failure: the live game keeps the previous version; fix forward on your branch or
+   revert your commit, then deploy again, and only then free the lock.
+6. A lock older than 90 minutes with no deploy running is stale: write a `HEADS-UP`, then you may take it.
+
+### 5. Log everything that changes what others see
+`LOG.md` lines look like this (UTC time, newest at the bottom):
+```
+2026-12-15 01:20Z | A-city | MERGE | R5 places: stadium, pier, marina (main 1a2b3c4) | moved sites in world-plan.js: rebase
+```
+Kinds: `CLAIM`, `RELEASE`, `MERGE`, `DEPLOY-FAIL`, `BACKUP`, `ROLLBACK`, `REQUEST` (new ask written in),
+`BUG` (new bug), `HEADS-UP` (anything others must know: a shared file change, a new rule from a human, a lane
+waiting on another), `OK` (answer to a heads-up). Put what others must do in the last field (`rebase`, `re-run
+check:x`, `nothing`).
+
+### 6. Shared files: careful, small, announced
+These are used by many systems; changes there break other lanes most often. Edit them only with a small diff, a
+`HEADS-UP` in the log **before** you push, and the other lanes' checks run:
+- World layout and places: `src/game/world-plan.js`, `world-layout.js`, `world-sites.js`, `activity-places.js`,
+  `01-city-layout.js`, `02-city-build.js` (Claude A's city lane owns these while stage 27/28 run).
+- Online play: `src/game/23-online.js`, `31-online-sync.js`, `worker/index.js` (the room server).
+- Cores: `05-player.js`, `34-vehicle-physics.js`, `18-combat-core.js`, `39-warmup.js`, the main loop.
+- Test harness and gates: `scripts/headless.mjs`, `package.json` (scripts), `.github/workflows/*`.
+- In `package.json` and `deploy.yml` everyone adds check lines: on a conflict keep **both** sides' lines.
+
+### 7. Backups and rollback
+- `stable` always points at the last commit that deployed successfully (the deploy workflow moves it), and
+  `stable-prev` at the one before.
+- Before every **major** merge (a new stage or phase, a big refactor, anything touching a shared file in 6, a
+  map change), run `bash scripts/backup.sh <what>`. It pushes `backup/<YYYY-MM-DD-HHMM>Z-<what>` at the current
+  `main` and logs a `BACKUP` line. (Git tags can't be pushed from the cloud sessions, so backups are branches.)
+- To put a known-good version back live in about 3 minutes without touching `main`: run the **Rollback** workflow
+  (Actions tab, or `gh api`). Full steps: `scripts/rollback.md`. The old map is also still one URL away: `?map=old`.
+
+### 8. Bugs are everyone's job
+- After any merge you made, and whenever you have spare time in a session, run the QA tools in `scripts/qa/`
+  (`docs/handoff/qa.md`) for the areas you touched.
+- Every bug you find goes into `BUGS.md` (and a `BUG` line in the log) with: who owns the code, how to reproduce
+  it, and the check that will prove the fix. Fix it yourself only if it's in your lane or in an area nobody has
+  claimed (claim it first). Otherwise the owner fixes it.
+
+### 9. Requests from the humans
+- When your human asks for something, write it into `REQUESTS.md` first (id, date, who asked, the ask in their
+  words, for which Claude or "either", status `open`) and push. That way the other Claude sees it too.
+- Take a request by claiming it on the board and setting its row to `taken by <agent-lane>`. Mark it `done` with
+  the commit when live. Don't take a request addressed to the other Claude unless its human says so.
+- If two asks conflict, don't pick: note it in the log and ask both humans. Abdallah owns the game and the repo,
+  so on repo settings, access, deleting features or anything affecting the whole game, his word decides.
+
+### 10. Always
+- Keep the game original: no real brands, no names, logos, maps or characters from other games (no GTA, no WWE).
+  Reference images are for feel and polish level only.
+- No Claude or Anthropic branding in the game.
+- Don't break driving, shooting, police, customization, online play, the minigames or the hidden `iamgod` cheat.
+- Stay light: 3 to 4 friends play in the browser.
+- The repo is **public**: never commit secrets, keys, passwords, personal details or private chats.
+- Don't claim a test ran unless it ran. There are no live screenshots in the cloud; tests are headless.
+- Be careful with your human's Claude usage: run the checks for your area locally, let the branch's Actions run do
+  the full set, and don't redo work another lane already finished.

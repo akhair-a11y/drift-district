@@ -4,7 +4,8 @@ name: Checks
 # Work goes on a branch first, and is merged to main (which deploys) only once this passes.
 on:
   push:
-    branches-ignore: [main]
+    # main deploys (deploy.yml); stable, stable-prev and backup/* are bookmarks of commits that already passed
+    branches-ignore: [main, stable, stable-prev, "backup/**"]
     # notes only (handoff guide, docs, architecture map, readme): nothing to check
     paths-ignore: ["**.md", "docs/**"]
   workflow_dispatch:

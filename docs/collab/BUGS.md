@@ -1,0 +1,107 @@
+> **Shared bug list for both Claudes (since Dec 15 2026 this repo file is the only copy; it used to live in Claude
+> A's project folder).** Anyone adds bugs; the owner marks them FIXED with the commit. Add a `BUG` line to
+> `docs/collab/LOG.md` for each new one. "Thread" owners below are Claude A lanes: "police thread" and "Blender car
+> thread" are idle now, so an open bug of theirs can be claimed on the board by whoever takes that area (for example
+> B1 fits stage 20.3, police pursuits). Format per bug: what happens, repro, gate (check that proves the fix),
+> suggested fix, owner, status in the heading.
+
+# Drift District bug list (QA lane)
+
+Bugs found by the automated QA runs (headless, real game code; no human play-testing). Each entry says which thread
+owns the code, how to reproduce it, and the check gate that proves the fix. The QA lane fixes small bugs in areas no
+one else is changing; everything else is handed to its owner here. Mark an entry FIXED with the commit when done.
+
+## B1. Officers on foot pile up in a long chase until the city has no civilians  (OPEN, owner: police thread)
+- Found Dec 14, ~04:30 UTC by the QA police soak.
+- What happens: with 5 stars held (the iamgod cheat keeps them forever, and a long chase without it does the same),
+  each police car that pulls up sends out two officers (`deployOfficers`, 12-police.js). A deployed car is cleared
+  once it is 70 m+ away and out of view (`updateLaw`, 14-law-loop.js), a fresh car is spawned (the car cap counts only
+  cars), and it sends out two more. Officers on foot are never sent back while you're wanted (`p.cop` is only cleared
+  at 0 stars, on respawn/clearPolice, or when a far pedestrian is recycled, which an officer chasing you never is).
+- Result after 10 simulated minutes at 5 stars: 44 of the city's 44 pedestrians are armed officers, 39 of them on foot
+  within 150 m of you at once. No civilians left anywhere. Likely heavy on frame rate in the browser too.
+- Repro / gate: `node scripts/check-cop-cap.mjs` (on main as of the QA tools commit; ~35 s). It fails today with
+  "39 officers on foot near you at once (cap 14)" and "44 of 44 pedestrians are officers". Env COP_CAP / MIN to tune.
+  Please add `check:copcap` to `check:all` and deploy.yml together with the fix.
+- Suggested fix (owner's call): when a deployed car is cleared, send its two officers home too (or let them walk back
+  and get in), and/or cap officers on foot at about STAR_COPS[stars] * 2 + 2, recycling the farthest ones first.
+
+## B2. Wrestling AI with a full meter and a diving finisher froze  (FIXED on main in 885c4fa by the wrestling side; QA gate check:wrestleai on main in 3d549f0)
+- Found Dec 14 ~05:30 UTC while tracking down the `check:wrestle` "phantom vs phantom: no result" failure that came up
+  on main now and then (it was blamed on machine load; it isn't, it's random: about 1 phantom vs phantom match in 6).
+- What happened: with a full meter the AI always picked "finish". Phantom's finisher is a dive, which needs the other
+  wrestler down, so it just stood there. Against you, a Phantom with a full meter never attacked if you didn't.
+- Fix: main 885c4fa (dive finishers keep fighting until the other wrestler is down). Gate: `check:wrestleai`
+  (seeded; every wrestler with a full meter vs a still player, every AI pairing x3). Fails on the old code.
+
+## B3. Going through walls in a car, on a bike, in a heli or on foot  (FIXED by QA lane, LIVE Dec 14 from 3ff73ad; P8)
+- Owner's report Dec 14 04:19 UTC: "sometimes u go through a wall ... either with a vehicle or by yourself".
+- Headless wall hunter (`scripts/qa/wall-hunt.mjs`, 721 aimed trials on the old code): 75 pass-throughs, 305 frames
+  with the centre inside a wall, car body up to 0.91 m into walls.
+- Causes: walls were only checked where you ended up each frame (fast or on a slow frame you skipped thin rails and
+  walls); a push from inside a wall only moved you one radius, so running into a corner crept through a few cm a
+  frame; cars were three circles down the middle, so corners and bus sides sat in walls; skydive landings next to a
+  building on a low ledge sank in and got pushed into the building.
+- Fix: `sweepPush` (01) checks the path from last frame to this one and puts you back on the side you came from;
+  used for player feet (05), skydive (16), cars with corner circles and helis (34). Details: docs/handoff/walls.md.
+- Gate: `check:walls` (seeds 1 and 7, cars/bikes/police/foot/knockdowns/skydives at 60/30/20 fps, ~36 s).
+  Fails on the old code (35 and 32 pass-throughs), clean after.
+
+## B4. `check:model` fails on CI now and then: Fire Truck seat fit over 1 s  (OPEN, owner: Blender car thread)
+- Seen Dec 14 on 4 branch runs in a row (qa-walls, qa-wrestle-finish, qa-round1, blender-players):
+  "Fire Truck new: fitting the front seats took 1002-1277 ms (the start-up warm-up does this in one frame)",
+  even after e036220 (best of two runs). The CI runners are slower than this machine; nothing in those branches
+  touches the fire truck. On main itself (f387a29, this machine) it measures 928-943 ms against the 1000 ms limit,
+  so any slower runner fails it; main's own deploy passed by luck. A real cost too: about a second's freeze if the warm-up ever misses it.
+- Suggested: cache the fitted seats per model (fit once at build time), or measure against a budget scaled to
+  the runner (time a fixed reference job first). Don't just raise the limit without making the fit cheaper.
+
+## B5. `check:start` (smooth start, P9) is on the edge of its limit on main  (FIXED by QA lane on branch qa-start-check, Dec 14; see docs/handoff/smooth-start.md: the check compared different views, plus 90 settle frames behind the loading screen)
+- Dec 14 ~12:20 UTC, main at f387a29, this machine, 3 runs: first 10 s 95th percentile 7.15 / 7.66 / 8.70 ms vs
+  steady 3.98 / 3.89 / 5.89 ms. The limit is steady x 1.6 + 1.5, i.e. 7.87 / 7.72 / 10.9: the second run passed by
+  0.06 ms. It failed on CI for qa-walls (6.94 vs 2.98) and locally once while other checks were running.
+- The early frames really are ~1.3-1.5x the steady ones on main (mean 4.9-6.5 vs 3.4-5.0 ms), so there's still some
+  first-seconds cost to find (the user's P9 ask), and the gate needs a steadier measure (median of 3 runs, or
+  compare the same scripted route twice) so it doesn't fail other lanes' merges by chance.
+
+## Watch list (seen once, not reproduced)
+- Dec 14: a heli can wedge between a thin wall and a box closer together than its rotor circle (2.4 m), with part of
+  the body overlapping. FIXED by QA lane on branch qa-heli-wedge (also: heli sinking down into low walls/rails, up to
+  2.3 m). `check:walls` now counts heli overlap.
+- Dec 14: one officer on foot sat inside a building wall for a single frame (police soak seed 1, 8 min, at 25,-82).
+  Didn't come back in 4 more runs. Not filed as a bug; the police soak keeps watching for it.
+- Dec 14 (city thread): `vfuzz.mjs 1 25` on main 73e74e2 has 1 issue: the fire truck ends inside a thin collider
+  [246.6..252.6]x[-252.7..-250.3] at 250.9,-251.3 (trial 15, road 251,-249, 55 m/s). Same on the 27.3 branch, so
+  not from the map makeover. Left for the QA lane to triage.
+
+## B-edge. Car stuck at 0 km/h beside the map-edge barrier  (FIXED on main in 7d370f9, owner: city thread)
+- Owner's reports Dec 14 ("edge of the map the road, sometimes the car just stops", then "still gets stuck edge of
+  map", screenshot `refs/bug-stuck-map-edge-2.png`, outer lane on the east edge, 0 km/h).
+- Cause: the old vehicle edge clamp sat at `WALL` (325), on the outer lane, about 2 m inside the drawn barrier, and
+  cut 20% of the speed every frame. Headless repro on the old code: 264 standing starts beside the barrier crawl at
+  about 4 km/h. The second report came while the fix was still deploying (the first deploy run failed on an unrelated
+  chance failure in check:wrestle; the next main deploy carries it).
+- Fix: `edgeBarrier` in `34-vehicle-physics.js` (barrier where it is drawn, soft bounce, nose turns along it).
+- Gates: `check:laps` (every road both ways, outer ring up to the barrier, scraping, head-on, 160 standing starts
+  all four sides). Stage 27 keeps these plus `check:roads` for every new road; no phase merges if they fail.
+
+## B6 heli through roofs of Ayan Autos and Race HQ (his report, Dec 14)
+- FIXED by QA lane on branch qa-heli-wedge (roof slab colliders for every hollow building, gate check:roofdrop). See docs/handoff/walls.md.
+
+## B7 bike rides on nothing, frame floating (his screenshot, Dec 14)
+- Cause: the Blender bike (car-model.js dressCar) hid every old body part, and a bike's wheels hang off the body, so NEW mode hid the wheels.
+- FIXED and LIVE by the Blender car thread (0b13941, gate in check:model). QA found the same cause; dropped its duplicate fix.
+
+## B8 invisible wall next to Sweeney Jeans (his report, Dec 14)
+- Four trees round the store were solid but never drawn (planted after the tree count was set). FIXED by QA lane on branch qa-heli-wedge, gate check:solid.
+
+## B9 (owner: vehicles / stage 12 thread) car grazes a box corner at 90 m/s, 30 fps
+Found Dec 14 by QA while shipping B6/B8. Also on main 67f16f8 (same result there, so not from the QA branch).
+Replay: own car at 294.2, 90.8, heading 0.23, 90 m/s, 30 fps, full throttle: body sinks 0.42 m (police car 0.37 m) into
+the box 289.75..295.61 x 101.86..105.26 (h 2.9) on the way past it. Heading 0.20 or 0.26 is clean, so it's a corner
+graze at top speed in a slow frame. check:walls seed 7 hit it once the roof slabs changed which walls the seed picked;
+the wall hunter now aims only at standing walls (slabs were always skipped), so seed 7 is back to its old trials.
+Not fixed: car collision code is the vehicles lane's. Repro script idea: scripts/tmp/replay.mjs pattern (not committed).
+
+## B10 (QA, FIXED on qa-peercar) walking through a friend's car online
+His report Dec 14 22:00Z. Friends' cars (remoteVehs) were missing from the on-foot push and roof test. Fixed in 05-player.js carsAround(); gate check:peercar.

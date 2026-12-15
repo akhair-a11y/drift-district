@@ -1,0 +1,38 @@
+name: Rollback
+
+# Emergency: put a known-good version of the game back live without touching main (COLLAB.md rule 7,
+# scripts/rollback.md). Run it from the Actions tab ("Rollback" > "Run workflow") or with gh api.
+# It builds and deploys the given branch or commit as it is (those already passed every check when they went live).
+# The next push to main deploys main again, so fix or revert main afterwards.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "What to put live: stable (last good deploy), stable-prev (the one before), a backup/... branch or a commit"
+        required: true
+        default: stable
+
+# same group as deploy.yml: never two deploys at once (this one waits for a running deploy to finish)
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+      - name: Deploy the old version to Cloudflare
+        run: npx wrangler deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - name: Summary
+        run: echo "Rolled back the live game to $(git rev-parse --short HEAD) ($(git log -1 --format=%s))" >> "$GITHUB_STEP_SUMMARY"

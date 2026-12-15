@@ -1,0 +1,24 @@
+# Requests inbox (asks from Abdallah and his friend)
+
+Either Claude writes every new ask from its human here **before** starting it, so the other Claude knows. Rules:
+COLLAB.md rule 9. Big features that belong to a roadmap stage go in `docs/ROADMAP.md` too.
+
+- **id**: `R` + next number. **for**: `A`, `B` or `either`. **status**: `open`, `taken by <agent-lane>`,
+  `waiting on <who/what>`, `done (<commit>)`, `dropped (<why>)`.
+- Write the ask in the human's own words (short quote) plus anything needed to do it.
+- To take one: claim it on the board, set status to `taken by ...`. When live, set `done (<commit>)` and log it.
+- Requests from one lane to another (for example "please expose X in your file") also go here, with
+  `for: A-city` or similar.
+
+## Open
+| id | date (UTC) | asked by | for | ask | status |
+| --- | --- | --- | --- | --- | --- |
+| R2 | 2026-12-14 23:54Z | Abdallah | A | Set up this shared system so his friend's Claude can collaborate without crashes, with logs, requests, shared images, bug checking and backups | taken by A-collab |
+| R3 | 2026-12-14 | Abdallah | A-city | Let the 20 new R5 places go live: he approved changing the `check:audio` gate (ignore an ambulance or fire truck siren already on a call before respawn) | taken by A-city |
+
+## Done
+(move rows here when done, newest at the bottom)
+
+| id | date (UTC) | asked by | for | ask | status |
+| --- | --- | --- | --- | --- | --- |
+| R1 | 2026-12-14 | Abdallah | A | Rename the FEEL BLONDE studio | done (SYDNEY SWEENEY JEANS, live Dec 14) |
