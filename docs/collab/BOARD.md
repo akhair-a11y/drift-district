@@ -4,7 +4,7 @@ Read `COLLAB.md` first. Edit only your own rows. Times are UTC. Push board chang
 If this board and anything else disagree, this board wins for "who has it"; `docs/ROADMAP.md` wins for "what's next".
 
 ## Merge lock
-**Merge lock: B-ui merging b/ui-minimal-r4 since 2026-12-15 13:05Z**
+**Merge lock: free**
 (When merging: replace `free` with `<agent-lane> merging <branch> since <YYYY-MM-DD HH:MMZ>`, then set it back to
 `free` after the deploy finishes. See COLLAB.md rule 4.)
 
@@ -34,7 +34,6 @@ Before adding a row: `node scripts/check-claims.mjs --who <path>` for each file,
 | B-gunshop | R19 weapons store army makeover: brighter lights, olive green and camo, camo netting, military crates, ammo cans, sandbags | `b/gunshop-*` | `src/game/gunshop.js` `src/ui/GunShopMenu.jsx` `scripts/check-ammo.mjs` `assets/models/CREDITS-gunshop.md` | 2026-12-15 08:24Z | 2026-12-15 10:24Z | R19 live (c7dbf8f). Next: shop look to docs/design-language.md (store + deathmatch family); a real CC0 camo texture if a texture site becomes reachable (ambientCG and OpenGameArt are blocked in this session) |
 | B-gait | R23 natural posture and motion (Sir): idle stance, walk, run and sprint retargeted from real CC0 mocap (Quaternius Universal Animation Library), blended by speed, hip sway, shoulder counter-turn, foot roll; body weight (fat, muscle sliders) changes stance and gait; all bodies, first person, online | `b/gait-*` | `src/game/gait.js` `src/game/mocap.js` `src/game/models/mocap-cycles.js` `tools/mocap/` `scripts/check-mocap.mjs` `docs/handoff/gait.md` `assets/models/CREDITS-motion.md` | 2026-12-15 09:00Z | 2026-12-15 09:00Z | Building on `b/gait-mocap`. Small HEADS-UP edit: `35b-step-people.js` idleLife (unclaimed) |
 | B-npcs | R24 NPC bodies and fight or flight (Sir): street people near you drawn on the playable bodies (classic, new or BASE, whichever is set), random male or female, simple random outfits, a visible thigh holster on armed ones (drawn to fight); fight or flight that favours fight; shot-at people sprint to the nearest cover (walls, buildings, cars). Box people stay as the far-away stand-in | `b/npcs-*` | `src/game/npc-crowd.js` `src/game/npc-fof.js` `scripts/check-npc-crowd.mjs` `docs/handoff/npcs.md` | 2026-12-15 09:10Z | 2026-12-15 09:10Z | Building on `b/npcs-crowd`. Small HEADS-UP edits: `18-combat-core.js` (provoke, shotsHeard: one hook each), `35c-step-world.js` (two calls after updatePeds / renderPeds) (not claimed) |
-| B-ui | R25 UI refinement (Sir 09:08Z): much bigger minimap with every online friend always shown (far ones pinned to the rim, pointing their way, with names); settings menu and HUD redone minimal (calm palette, Inter font, Lucide icons, thin lines, no neon gradients) | `b/ui-*` | `src/ui/hudTheme.js` `src/ui/menuParts.jsx` `src/ui/HudParts.jsx` `src/ui/ui-icons.jsx` `src/ui/AudioPanel.jsx` `src/ui/ControlsPanel.jsx` `src/ui/OnlinePanel.jsx` `src/game/minimap-peers.js` `scripts/check-ui-style.mjs` `scripts/check-minimap-peers.mjs` `docs/handoff/ui.md` `assets/CREDITS-ui.md` | 2026-12-15 09:20Z | 2026-12-15 09:55Z | `b/ui-minimal-r3` (rebased on main 629b59f incl. touch controls; r2 and b/ui-minimal retired) pushed, Checks running, queued for the lock. Small HEADS-UP edits (not claimed): `DriftDistrict.jsx` (minimap frame, HUD and loading-screen colours), `35e-step-hud.js` (friends on the minimap), `hud-dom.js` (minimap N), `32-maps.js` (full-map friend colour), `scripts/check-hud.mjs` (new minimap size), `main.jsx` (font import). Asked B-chars for an OK on `SettingsMenu.jsx` |
 
 ## Handed off (free to take over now)
 A lane that stopped (credit ran out) moves its row here with its branch, last commit, handoff notes and next step.
@@ -58,6 +57,7 @@ with A-city through REQUESTS.md first).
 ## Recently finished
 | Agent-lane | What | Finished | Main commit |
 | --- | --- | --- | --- |
+| B-ui | R25 minimal UI (Sir 09:08Z): 340 px minimap with every online friend always shown (far ones pinned to the rim with name + distance), settings menu, panels and HUD restyled calm (Inter, Lucide, no neon), phone layout clear of the touch stick, design language tokens + docs/design-language.md. Files released | 2026-12-15 13:32Z | 997c872 |
 | B-axe | R22 battle axe (Sir): two-handed BATTLE AXE free in the weapons store, heavy swings, shove + bail tumble online, faint edge glow, CC0 Quaternius/Kenney assets; bail tumble toned down; gate `check:axe` | 2026-12-15 12:39Z | 2bad655 |
 | B-touch | R26 phone-only touch controls (Sir 09:25Z): live 816af1a | `b/touch-basic` | (released) | 2026-12-15 09:35Z | 2026-12-15 11:21Z | Done, live |
 | B-autos | R18 Ayan Autos: showroom spotlight on your car in the garage menu (garage-spot.js), MATTE finish now a satin vinyl wrap (soft sheen, soft clear coat); gate `check:carstyle` | 2026-12-15 09:57Z | `a0dd8a2` |
