@@ -415,6 +415,33 @@ export function sign(layer, id, x, y0, z, w, h, dir = 1) {
   const [nx, nz] = tn(0, dir);
   quadW(layer, [[p0x, y0, p0z], [p1x, y0, p1z], [p1x, y0 + h, p1z], [p0x, y0 + h, p0z]], [nx, 0, nz], [1, 1, 1], [a0, b0, a1, b0, a1, b1, a0, b1]);
 }
+// R17 roof finish (B-map, Sir: "fine tuning some mini house roofs"): a roof had no thickness, so the eaves were
+// see-through from below and the edges read as paper. Adds, for every gable: an underside a board's depth below each
+// slope (dark, so the eaves have a shadowed soffit), a fascia board along both eaves, barge boards up both gable ends
+// and a ridge cap. Houses (a wall layer given) get light painted trim, sheds and canopies trim in a darker roof tone.
+// About 20 triangles a roof, all in the roof's own layer (same mesh, no extra draw calls).
+const ROOF_T = 0.14, RIDGE_S = 0.24;
+const shade = (rgb, k) => [rgb[0] * k, rgb[1] * k, rgb[2] * k];
+function roofEdges(layer, xa, xb, zm, hw, y, h, ov, rgb, wallLayer, P) {
+  const ye = y - (ov * h) / hw, t = ROOF_T, sl = Math.hypot(hw, h);
+  const trim = wallLayer ? hexRGB(0xf1ede3) : shade(rgb, 0.72), under = shade(trim, 0.62);
+  for (const s of [1, -1]) {
+    // underside: the slope again, a board lower, facing down and out
+    let [ux, uz] = tn(0, -s * h / sl);
+    quadW(layer, [P(xa, ye - t, zm + s * hw), P(xb, ye - t, zm + s * hw), P(xb, y + h - t, zm), P(xa, y + h - t, zm)], [ux, -hw / sl, uz], under, null);
+    // fascia along the eave
+    const [fx, fz] = tn(0, s);
+    quadW(layer, [P(xa, ye - t, zm + s * hw), P(xb, ye - t, zm + s * hw), P(xb, ye + 0.02, zm + s * hw), P(xa, ye + 0.02, zm + s * hw)], [fx, 0, fz], trim, null);
+    // ridge cap: a shallow raised strip each side of the ridge
+    const [rx, rz] = tn(0, (s * h) / sl);
+    quadW(layer, [P(xa, y + h - (RIDGE_S * h) / hw + 0.04, zm + s * RIDGE_S), P(xb, y + h - (RIDGE_S * h) / hw + 0.04, zm + s * RIDGE_S), P(xb, y + h + 0.07, zm), P(xa, y + h + 0.07, zm)], [rx, hw / sl, rz], shade(rgb, 0.68), null);
+    // barge boards up each gable end, on this side of the ridge
+    for (const [xe, d] of [[xa, -1], [xb, 1]]) {
+      const [bx, bz] = tn(d, 0);
+      quadW(layer, [P(xe, ye - t, zm + s * hw), P(xe, y + h - t, zm), P(xe, y + h + 0.02, zm), P(xe, ye + 0.02, zm + s * hw)], [bx, 0, bz], trim, null);
+    }
+  }
+}
 // gable roof over a local rectangle, ridge along local x (alongX) or z, eaves at y, ridge at y + h, overhang ov
 export function gable(layer, x0, z0, x1, z1, y, h, col, alongX, ov = 0.4, wallLayer = null, wallCol = 0xffffff) {
   const rgb = hexRGB(col);
@@ -424,6 +451,7 @@ export function gable(layer, x0, z0, x1, z1, y, h, col, alongX, ov = 0.4, wallLa
     const ny = hw / sl, nz = h / sl;
     let [nx1, nz1] = tn(0, nz); quadW(layer, [P(xa, y - ov * h / hw, zm + hw), P(xb, y - ov * h / hw, zm + hw), P(xb, y + h, zm), P(xa, y + h, zm)], [nx1, ny, nz1], rgb, null);
     [nx1, nz1] = tn(0, -nz); quadW(layer, [P(xb, y - ov * h / hw, zm - hw), P(xa, y - ov * h / hw, zm - hw), P(xa, y + h, zm), P(xb, y + h, zm)], [nx1, ny, nz1], rgb, null);
+    roofEdges(layer, xa, xb, zm, hw, y, h, ov, rgb, wallLayer, P);
     if (wallLayer) {
       const wr = hexRGB(wallCol), hz = (z1 - z0) / 2;
       let [gx, gz] = tn(1, 0); triW(wallLayer, [P(x1, y, zm + hz), P(x1, y, zm - hz), P(x1, y + h, zm)], [gx, 0, gz], wr, needUV(wallLayer) ? [0, 0, 0.3, 0, 0.15, 0.2] : null);
