@@ -10,7 +10,7 @@ favouring fight more often. npcs will run faster when shot at and try to run to 
   applies to them. A fixed pool of rigs is handed from person to person; nobody else changes (box people,
   08-peds.js). Box parts of a rigged person are hidden after `renderPeds`. Looks come from a pool of 24 plain looks
   (tee, polo, shirt, hoodie, jeans, joggers, shorts, trainers; BASE: casual/sport/work suits, plain shoes, at most
-  one extra), each person in their own colours. Cops get a uniform look. 14% carry a handgun (pistol, revolver or
+  one extra), each person in their own colours. Cops get a uniform look. About 1 in 11 carry a handgun (the game's own roll when a person appears) (pistol, revolver or
   smg) in the right thigh holster (`holsters.js updateCarry`), drawn over 0.32 s when they fight or aim.
 - `src/game/npc-fof.js`: fight or flight. `FOF` holds every number (fight 0.66 when shot at, sprint 7.2 m/s, near
   miss 3.2 m...). New ped state `"cover"`: run to a spot a wall, a tall prop or a stopped car hides from the

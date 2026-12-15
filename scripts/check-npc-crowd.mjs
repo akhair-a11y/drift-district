@@ -6,6 +6,7 @@
 //  4. fight or flight: shot at from range, about two in three fight (FOF.fight), the rest run to cover; people who
 //     run for cover sprint faster than the old 4.6 m/s scatter and end up where a wall or car hides them from the shooter
 //  5. with BASE on, the bodies are the base bodies; no NaN anywhere
+//  6. everyday life (ped-life.js): someone on a bench or standing about keeps the body and sits or stands sensibly
 // Exit code 1 on any failure.   npm run check:npccrowd
 import { bootGame } from "./headless.mjs";
 
@@ -145,6 +146,26 @@ step(10);
   }
   console.log(`cover found at ${found} of ${tries} street spots`);
   if (found < tries / 3) fail("cover is hard to find on the streets");
+}
+
+/* ---- 6. everyday life: benches, phones, chats ---- */
+{
+  const e = NC.crowdRigs().find((x) => x.ped && !x.ped.cop && x.ped.state !== "down");
+  if (!e) fail("no street body to sit down");
+  else {
+    const p = e.ped, r = e.rig;
+    const hold = (st, extra) => step(40, () => { p.state = st; Object.assign(p, extra); p.vel.set(0, 0, 0); p.animSpeed = 0; });
+    hold("lsit", { sitB: 1, ltimer: 30 });
+    const sitHip = r.hips.position.y, thigh = r.legL.rotation.x;
+    console.log(`on a bench: hips ${sitHip.toFixed(2)}, thigh ${thigh.toFixed(2)}`);
+    if (e.ped !== p) fail("someone sitting down lost their body");
+    if (!(sitHip < 0.6 && thigh < -1)) fail("someone on a bench isn't drawn sitting");
+    hold("lstand", { sitB: 0, lpose: "phone", ltimer: 30 });
+    if (e.ped !== p) fail("someone standing about lost their body");
+    if (!(r.armR.rotation.x < -0.9 && r.foreR.rotation.x < -1.5)) fail("on the phone without a hand at the ear");
+    for (const x of [r.hips.position.y, r.armR.rotation.x, r.legL.rotation.x, r.headG.rotation.y]) if (!Number.isFinite(x)) fail("NaN standing about");
+    p.state = "walk"; p.lpose = null; p.sitB = 0; step(5);
+  }
 }
 
 /* ---- 5. BASE bodies ---- */

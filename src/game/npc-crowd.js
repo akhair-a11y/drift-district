@@ -32,12 +32,13 @@ export const CROWD = {
   rigs: 10,        // full bodies at once (the nearest people)
   near: 40,        // a person gets a body inside this (metres from the camera's focus)
   far: 48,         // ... and keeps it until further than this
-  armed: 0.14,     // share of street people who carry a handgun (in a thigh holster)
   guns: [["pistol", 0.65], ["revolver", 0.22], ["smg", 0.13]],
   draw: 0.32,      // seconds to draw (and to put it back)
   perFrame: 1,     // bodies handed out per frame
 };
-export const RIG_STATES = new Set(["walk", "wait", "cross", "flee", "fight", "cover", "cop", "down", "getup"]);
+export const RIG_STATES = new Set(["walk", "wait", "cross", "flee", "fight", "cover", "cop", "down", "getup",
+  "lgo", "lsit", "lstand", "lback", "xwait", "xcross", "spar"]);   // the last row: everyday life (ped-life.js, stage 20.1)
+const CALM = new Set(["walk", "wait", "cross", "lgo", "lsit", "lstand", "lback", "xwait", "xcross"]);
 
 // ---------------------------------------------------------------- looks
 const pick = (a) => a[Math.floor(rnd() * a.length)];
@@ -102,18 +103,17 @@ function copLook(i) {
 // who a ped is: a new person each time it respawns (it jumps far in one step) or becomes an officer
 function identity(p) {
   // a respawn puts the ped somewhere else, walking (a check or a script that moves someone mid-fight isn't a new person)
-  const calmNow = p.state === "walk" || p.state === "wait" || p.state === "cross";
+  const calmNow = CALM.has(p.state);
   const jumped = p._cx != null && calmNow && Math.hypot(p.pos.x - p._cx, p.pos.z - p._cz) > 12;
   p._cx = p.pos.x; p._cz = p.pos.z;
   const id = p.npc;
   if (id && !jumped && id.cop === !!p.cop) return id;
   if (p.cop) { p.npc = { cop: true, look: copLook(p.idx), gun: "pistol", key: "cop" + p.idx }; return p.npc; }
   // a new person on the street
-  let armed = !!p.armed;
-  if (calmNow) {   // fight or flight is decided when trouble comes (npc-fof.js), not at birth
-    armed = rnd() < CROWD.armed;
-    p.armed = armed; p.fighter = false; p.fof = null; p.fofDec = null; p.fofCrouch = 0;
-  }
+  // armed or not is the game's own roll when the ped is born (08-peds.js respawnPed, about 1 in 11); fight or flight is
+  // decided when trouble comes (npc-fof.js), not at birth
+  const armed = !!p.armed;
+  if (calmNow) { p.fof = null; p.fofDec = null; p.fofCrouch = 0; }
   p.npc = { cop: false, look: npcLook(), gun: armed ? wpick(CROWD.guns) : null, key: "n" + rnd() };
   return p.npc;
 }
@@ -161,7 +161,14 @@ function warmLooks() {
   if (warmI < CROWD.rigs && RIGS.length < CROWD.rigs) RIGS.push(newEntry());   // the pool's bodies too
   warmI++;
 }
-export function updateCrowd(dt) {
+// dressing and posing bodies (makeHuman, applyLook, holsters, gait) draws random numbers: give that work its own stream,
+// so the game's shared Math.random (seeded in checks) runs the same with or without the crowd
+let _cs = 0x0c40d5 >>> 0;
+function crowdRand() { _cs = (_cs + 0x6d2b79f5) >>> 0; let t = _cs; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
+function ownDice(fn, dt) { const R = Math.random; Math.random = crowdRand; try { fn(dt); } finally { Math.random = R; } }
+export function updateCrowd(dt) { ownDice(stepCrowd, dt); }
+export function renderCrowd(dt) { ownDice(drawCrowd, dt); }
+function stepCrowd(dt) {
   updateFof(peds, dt);
   if (!startedFlag || warmI < lookPool().length + 2) warmLooks();
   for (const p of peds) if (!p.worker && !p.mg && !p.emsBy) identity(p);
@@ -201,7 +208,7 @@ function poseRig(e, dt) {
   const p = e.ped, r = e.rig, id = p.npc;
   const down = p.state === "down" || p.state === "getup";
   const sprawl = down ? -p.tilt / (Math.PI / 2) : 0;
-  const brawl = p.state === "fight" && !p.armed && !down;
+  const brawl = ((p.state === "fight" && !p.armed) || p.state === "spar") && !down;
   const wantsGun = !!id.gun && !down && (p.shootT > 0 || (p.armed && p.state === "fight") || (p.cop && p.state === "cop" && law.stars >= 2) || p.fofAim > 0);
   e.draw = THREE.MathUtils.clamp(e.draw + (wantsGun ? 1 : -1) * dt / CROWD.draw, 0, 1);
   // the body: where the ped is, tipped over when it's down
@@ -230,6 +237,28 @@ function poseRig(e, dt) {
     }
   }
   let lean = (p.lean || 0) + 0.25 * (p.fofCrouch || 0) * (1 - e.draw), twist = 0, headX = 0, headY = 0;
+  // on a bench (ped-life.js eases p.sitB in and out): hips down, thighs forward, shins hanging, hands in the lap
+  const sit = down ? 0 : p.sitB || 0;
+  if (sit > 0) {
+    r.hips.position.y = THREE.MathUtils.lerp(r.hips.position.y, 0.42, sit);
+    for (const L of [r.legL, r.legR]) L.rotation.x = THREE.MathUtils.lerp(L.rotation.x, -1.5, sit);
+    if (r.shinL) for (const S of [r.shinL, r.shinR]) S.rotation.x = THREE.MathUtils.lerp(S.rotation.x, 1.45, sit);
+    for (const [A, F] of [[r.armL, r.foreL], [r.armR, r.foreR]]) { A.rotation.x = THREE.MathUtils.lerp(A.rotation.x, -0.7, sit); F.rotation.x = THREE.MathUtils.lerp(F.rotation.x, -0.72, sit); }
+  }
+  // standing about (ped-life.js): on the phone, looking in a window, chatting, staring at a crash, taking in the view
+  if (p.state === "lstand" && p.lpose && !down && e.draw === 0) {
+    const t = simNow + p.idx * 1.37;
+    aL[0] = r.armL.rotation.x; aL[1] = 0; aL[2] = r.armL.rotation.z; aL[3] = r.foreL.rotation.x;
+    aR[0] = r.armR.rotation.x; aR[1] = 0; aR[2] = r.armR.rotation.z; aR[3] = r.foreR.rotation.x;
+    if (p.lpose === "phone") { aR[0] = -1.25; aR[2] = -0.45; aR[3] = -2.0; headX = 0.12; headY = -0.12 + Math.sin(t * 0.7) * 0.08; }
+    else if (p.lpose === "browse") { headX = 0.1; headY = Math.sin(t * 0.55) * 0.4; aL[0] = 0.25; aR[0] = 0.25; aL[3] = aR[3] = -0.35; }
+    else if (p.lpose === "chat") {
+      if ((p.ltalk || 0) > 0) { aR[0] = -0.55 + Math.sin(t * 3.1) * 0.25; aR[2] = -0.2; aR[3] = -1.25 + Math.sin(t * 2.2) * 0.2; aL[0] = -0.3 + Math.sin(t * 2.4) * 0.18; aL[3] = -0.9; headX = Math.sin(t * 4.2) * 0.07; }
+      else { aL[2] = 0.5; aL[3] = -1.55; aR[2] = -0.5; aR[3] = -1.55; headX = 0.05 + Math.max(0, Math.sin(t * 1.9)) * 0.1; }
+    } else if (p.lpose === "gawk") { aR[0] = -1.05; aR[2] = -0.12; aR[3] = -1.95; headX = -0.06; lean -= 0.05; }
+    else headY = Math.sin(t * 0.45) * 0.5;
+    setArm(r.armL, r.foreL, aL); setArm(r.armR, r.foreR, aR);
+  }
   // arms: a fighter's guard and punches (as 08-peds.js draws them)
   if (brawl && GUARD_L) {
     const blocking = p.fs === "block";
@@ -281,7 +310,7 @@ function poseRig(e, dt) {
   }
 }
 let carryBudget = 1;
-export function renderCrowd(dt) {
+function drawCrowd(dt) {
   carryBudget = 1;
   for (const e of RIGS) {
     const p = e.ped;
