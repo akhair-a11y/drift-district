@@ -7,7 +7,7 @@
 //     so a sidewalk now runs right up to the crossing road's edge and fills the corner, and never across a road.
 //     The new geometry replaces the old one inside the same mesh (same material, same draw order).
 //  2. kerbs: a pale kerb stone along the road edge of every sidewalk piece, with a low face down to the asphalt.
-//  3. bollards (on the first frame, finishStreetDress): short steel posts round town junction corners, so cars keep to the road instead of cutting
+//  3. bollards (on the first frame, finishStreetDress): a short steel post at each town junction corner, so cars keep to the road instead of cutting
 //     across the corner; spaced so people on foot still walk between them.
 import * as THREE from "three";
 import { addCollider, nearColliders } from "./01-city-layout.js";
@@ -18,7 +18,7 @@ import { applyGroundTextures } from "./ground-tex.js";
 
 export const DRESS = { built: false, pieces: 0, kept: 0, cut: 0, bollards: [], kerbLen: 0 };
 const CELL = 16, STEP = 1, FINE = 0.25;
-const KERB_W = 0.3, BOLLARD_R = 0.13, BOLLARD_H = 0.9, BOLLARD_GAP = 1.5;
+const KERB_W = 0.3, BOLLARD_R = 0.13, BOLLARD_H = 0.9, BOLLARD_GAP = 1.2;
 let segBins = null;
 
 // ---- a grid of every road's centre-line segments, to ask "is this point on some other road's asphalt?" ----
@@ -127,11 +127,7 @@ function bollardSpots() {
       // the corner: oa off road A's line and ob off road B's line, on the side between them
       const cx = n.x + A.ux * (ob / s) + B.ux * (oa / s), cz = n.z + A.uz * (ob / s) + B.uz * (oa / s);
       const y = (n.y || 0) + 0.07;
-      spots.push([cx, cz, y]);
-      for (const k of [1, 2]) {
-        spots.push([cx + A.ux * BOLLARD_GAP * k, cz + A.uz * BOLLARD_GAP * k, y]);
-        spots.push([cx + B.ux * BOLLARD_GAP * k, cz + B.uz * BOLLARD_GAP * k, y]);
-      }
+      spots.push([cx, cz, y]);   // one post at the corner itself: lot driveways and garage lanes start a couple of metres along
     }
   }
   // keep the ones clear of every road (with half a metre to spare), of buildings and of each other

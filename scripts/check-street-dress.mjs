@@ -67,7 +67,7 @@ else if (kerb) ok(`kerbs: ${(DRESS.kerbLen / 1000).toFixed(1)} km`);
 
 // 3: bollards
 const B = DRESS.bollards;
-if (B.length < 50) fail(`only ${B.length} bollards`);
+if (B.length < 30) fail(`only ${B.length} bollards`);
 let onRoad = 0, inside = 0, notSolid = 0;
 for (const b of B) {
   if (onOtherRoad(b.x, b.z, b.y - 0.07, -1, 0.2)) onRoad++;
@@ -78,7 +78,7 @@ for (const b of B) {
 if (onRoad) fail(`${onRoad} bollards on a road`);
 if (inside) fail(`${inside} bollards inside a building`);
 if (notSolid) fail(`${notSolid} bollards have no collider`);
-if (!onRoad && !inside && !notSolid && B.length >= 50) ok(`bollards: ${B.length}, all off the roads, out of buildings, solid`);
+if (!onRoad && !inside && !notSolid && B.length >= 30) ok(`bollards: ${B.length}, all off the roads, out of buildings, solid`);
 
 // 4: ground texture hooks
 const { readFileSync } = await import("node:fs");
