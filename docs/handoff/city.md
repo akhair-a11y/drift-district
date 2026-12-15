@@ -153,10 +153,13 @@ About 860 x 820 m of land (old city 656 x 656, so a modest growth), about 9.9 km
 - Gate: `check:roadground` (every road point, every junction on a 1 m grid, the tunnel's hill and approaches).
 - Cost: asphalt 9.9k -> 38k triangles, +5k approach ground; check:start passes locally.
 
-## A-city branch stack (Dec 15, 11:35Z): merge in this order, one at a time
-1. `s28-water` (28.1 water world) 8430f53: rebased on 816af1a, Checks green on the earlier base (run 49510987290).
-   Only package.json conflicts on a rebase: keep main's, add `"check:water"` and `npm run check:water && ` after
-   check:edge in check:all.
+## A-city branch stack (Dec 15, 13:50Z): merge in this order, one at a time
+1. `s28-water` (28.1 water world) 2f9ad94: rebased on 7dbdac9; local 49/49 plus walls/solid/slopes/heli after the last fix.
+   Rebase conflicts: package.json (keep main's, add `"check:water"` and `npm run check:water && ` after check:edge in
+   check:all); 31-online-sync.js posePeer (keep both lines: posePeerNades and poseSwimRemote).
+   Extra fixes on it: swim guard lives in swim.js; 08-peds.js isWalk skips bridge edges (needs A-qa's OK, then a
+   `Claim-OK: src/game/08-peds.js by A-qa` trailer; Freshness fails until then); world-bridges.js side colliders reach
+   down to the ground where a deck is under 2.1 m above it (check:walls seed 1 police car under a parapet).
 2. `s28-boats` (28.2 boats, docks) 77532bd on top of s28-water: local 78/78; adds `check:boats` after check:water.
 3. `s29-downtown` (29.1) 7a84f80 on top of s28-boats: local 79/80 then the zombie-runner fix (mg-zombies.js) made it
    pass; adds `check:dense` after check:boats.
