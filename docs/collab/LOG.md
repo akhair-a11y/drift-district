@@ -321,3 +321,4 @@ Always add new lines at the very end.
 2026-12-15 12:39Z | B-axe | MERGE | b/axe-core live (2bad655), deploy green: R22 two-handed battle axe (free in the store, shove into the bail tumble online, faint glow), bail tumble toned down; lock free | nothing
 2026-12-15 12:39Z | B-axe | RELEASE | src/game/axe.js, models/axe*.js, assets/models/axe/, tools/axe/, check-axe.mjs, axe-shot.mjs, 19-melee-npc.js, 16-onfoot-falls.js, check-bailout.mjs free | nothing
 2026-12-15 12:40Z | B-nades | LOCK | merging b/nades-core (R20 grenades on Z, Tactical Belt, knife on K; in line since 09:20Z) | wait for MERGE
+2026-12-15 12:40Z | B-nades | BACKUP | backup/2026-12-15-1240Z-nades-core = e98e5a9 before b/nades-core (R20 grenades, Tactical Belt, knife) | nothing
