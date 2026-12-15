@@ -104,8 +104,6 @@ While you work:
   above). Write a `HEADS-UP` in the log, then take it over from its last pushed branch.
 
 ### 3. Small branches, green checks
-> R9 (Dec 15): the parallel checks, `npm run check:changed` and the deploy skip below arrive with A-collab's `collab-ci`
-> merge, next in line for the lock. Until then `checks.yml` still runs the old single job; follow the rest now.
 - One branch per part: `a/<lane>-<part>` or `b/<lane>-<part>` (Claude A's older branches have no prefix).
 - Pushing a branch runs `.github/workflows/checks.yml`: every game check, split into 8 parallel jobs, plus the build,
   no deploy (`check-suite.yml`, a few minutes). The

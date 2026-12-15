@@ -2,6 +2,8 @@ name: Checks
 
 # test branches: run every game check and the build on any branch except main, without deploying.
 # Work goes on a branch first, and is merged to main (which deploys) only once this passes.
+# The checks run as 8 parallel jobs (check-suite.yml). When all pass, the "passed" job records this code's hash, so
+# deploy.yml can skip running them again when exactly this code reaches main (docs and .md files don't count).
 on:
   push:
     # main deploys (deploy.yml); stable, stable-prev and backup/* are bookmarks of commits that already passed
@@ -16,18 +18,21 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  checks:
+  suite:
+    uses: ./.github/workflows/check-suite.yml
+
+  passed:
+    needs: suite
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Hash of the code (every file except docs/ and .md)
+        id: code
+        run: echo "hash=$(bash scripts/code-hash.sh)" >> "$GITHUB_OUTPUT"
+      - run: echo "${{ github.sha }} passed every check" > passed.txt
+      - uses: actions/upload-artifact@v4
         with:
-          node-version: 22
-          cache: npm
-      - uses: actions/cache@v4
-        with:
-          path: node_modules
-          key: node-modules-${{ runner.os }}-node22-${{ hashFiles('package-lock.json') }}
-      - run: npm install --no-audit --no-fund
-      - run: npm run check:all
-      - run: npm run build
+          name: passed-${{ steps.code.outputs.hash }}
+          path: passed.txt
+          retention-days: 7
+          overwrite: true

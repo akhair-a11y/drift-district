@@ -97,7 +97,8 @@
     "check:driveby": "node scripts/check-driveby.mjs",
     "check:lobby": "node scripts/check-lobby.mjs",
     "check:audioflow": "node scripts/check-audioflow.mjs",
-    "check:vehsound": "node scripts/check-veh-sound.mjs"
+    "check:vehsound": "node scripts/check-veh-sound.mjs",
+    "check:changed": "node scripts/check-changed.mjs"
   },
   "dependencies": {
     "react": "19.3.1",

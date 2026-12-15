@@ -13,7 +13,40 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Did exactly this code (all files except docs/ and .md) already pass every check on a branch (checks.yml)?
+  # Merges are fast-forwards of a branch that passed, so usually yes, and the checks don't run a second time.
+  gate:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      passed: ${{ steps.find.outputs.passed }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          h=$(bash scripts/code-hash.sh)
+          n=$(gh api "repos/${{ github.repository }}/actions/artifacts?name=passed-$h" --jq '[.artifacts[] | select(.expired == false)] | length')
+          if [ "$n" -gt 0 ] && [ "${{ github.event_name }}" = push ]; then
+            echo "passed=true" >> "$GITHUB_OUTPUT"
+            echo "This code ($h) already passed every check on a branch: not running them again." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "passed=false" >> "$GITHUB_OUTPUT"
+            echo "No branch run passed this exact code ($h): running every check first." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
+  # otherwise every check, as 8 parallel jobs (check-suite.yml); a failure stops the deploy, the live game stays
+  suite:
+    needs: gate
+    if: needs.gate.outputs.passed != 'true'
+    uses: ./.github/workflows/check-suite.yml
+
   deploy:
+    needs: [gate, suite]
+    if: ${{ !cancelled() && needs.gate.result == 'success' && (needs.suite.result == 'success' || needs.suite.result == 'skipped') }}
     runs-on: ubuntu-latest
     # write: only to move the stable / stable-prev bookmarks after a successful deploy (last step)
     permissions:
@@ -29,93 +62,6 @@ jobs:
           path: node_modules
           key: node-modules-${{ runner.os }}-node22-${{ hashFiles('package-lock.json') }}
       - run: npm install --no-audit --no-fund
-      # nobody may poke out of any vehicle (head through the roof, feet through the floor...): see ARCHITECTURE.md
-      - run: npm run check:fit
-      - run: npm run check:rig
-      - run: npm run check:bail
-      - run: npm run check:dive
-      - run: npm run check:law
-      - run: npm run check:heli
-      - run: npm run check:heliswing
-      - run: npm run check:activity
-      - run: npm run check:manhunt
-      - run: npm run check:heliroute
-      - run: npm run check:obstacle
-      - run: npm run check:zombies
-      - run: npm run check:vip
-      - run: npm run check:royale
-      - run: npm run check:pvr
-      - run: npm run check:heist
-      - run: npm run check:tank
-      - run: npm run check:tankbattle
-      - run: npm run check:walls
-      - run: npm run check:cops
-      - run: npm run check:cars
-      - run: npm run check:model
-      - run: npm run check:waypoint
-      - run: npm run check:audio
-      - run: npm run check:sounds
-      - run: npm run check:radio
-      - run: npm run check:mix
-      - run: npm run check:hud
-      - run: npm run check:gps
-      - run: npm run check:perf
-      - run: npm run check:chase
-      - run: npm run check:look
-      - run: npm run check:basebody
-      - run: npm run check:players
-      - run: npm run check:swatch
-      - run: npm run check:reflect
-      - run: npm run check:wrestle
-      - run: npm run check:wrestleai
-      - run: npm run check:city
-      - run: npm run check:garage
-      - run: npm run check:roofs
-      - run: npm run check:props
-      - run: npm run check:flicker
-      - run: npm run check:nettime
-      - run: npm run check:tilt
-      - run: npm run check:laps
-      - run: npm run check:roads
-      - run: npm run check:map
-      - run: npm run check:entry
-      - run: npm run check:lock
-      - run: npm run check:chain
-      - run: npm run check:copnet
-      - run: npm run check:netrocket
-      - run: npm run check:interiors
-      - run: npm run check:glass
-      - run: npm run check:race
-      - run: npm run check:move
-      - run: npm run check:melee
-      - run: npm run check:shoot
-      - run: npm run check:falls
-      - run: npm run check:meleefx
-      - run: npm run check:drive
-      - run: npm run check:steer
-      - run: npm run check:camera
-      - run: npm run check:anim
-      - run: npm run check:cockpit
-      - run: npm run check:rampedge
-      - run: npm run check:stance
-      - run: npm run check:climb
-      - run: npm run check:hands
-      - run: npm run check:scope
-      - run: npm run check:airgun
-      - run: npm run check:ammo
-      - run: npm run check:edge
-      - run: npm run check:start
-      - run: npm run check:seats
-      - run: npm run check:bikecrash
-      - run: npm run check:driveby
-      - run: npm run check:lobby
-      - run: npm run check:audioflow
-      - run: npm run check:damagelook
-      - run: npm run check:vehsound
-      - run: npm run check:roofdrop
-      - run: npm run check:solid
-      - run: npm run check:peercar
-      - run: npm run check:carhit
       - run: npm run build
       - name: Deploy to Cloudflare
         run: npx wrangler deploy

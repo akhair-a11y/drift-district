@@ -1,0 +1,44 @@
+name: Check suite
+
+# Every game check (check:all in package.json) split into 8 parallel jobs, plus the build as its own job.
+# Called by checks.yml (branches) and deploy.yml (main, only when the same code hasn't already passed).
+# The split is balanced by scripts/check-times.json; see scripts/check-suite.mjs. Public repo: Actions minutes are free.
+on:
+  workflow_call:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-node22-${{ hashFiles('package-lock.json') }}
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+
+  checks:
+    runs-on: ubuntu-latest
+    strategy:
+      # run every shard to the end, so one flaky check doesn't hide other failures (re-run just the failed job)
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    name: checks ${{ matrix.shard }}/8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-node22-${{ hashFiles('package-lock.json') }}
+      - run: npm install --no-audit --no-fund
+      - run: node scripts/check-suite.mjs --shard ${{ matrix.shard }}/8
