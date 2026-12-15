@@ -102,7 +102,10 @@ function stateOf(rig, gunGroup) {
   return s;
 }
 function skinOf(rig) {   // the material the body's hands wear now (BASE: its skin), for colour and vertex tone
-  if (rig.base && rig.base.mesh && rig.base.mesh.visible) return { mat: rig.base.mats[0], tone: 0.92 };
+  if (rig.base && rig.base.mesh && rig.base.mesh.visible) {
+    const m = rig.base.skinMat || (Array.isArray(rig.base.mats) ? rig.base.mats[0] : null);
+    if (m) return { mat: m, tone: 0.92 };
+  }
   const h = rig.partsL && rig.partsL.hand;
   if (!h) return null;
   let tone = 1;
