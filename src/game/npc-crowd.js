@@ -99,15 +99,19 @@ function copLook(i) {
 
 // who a ped is: a new person each time it respawns (it jumps far in one step) or becomes an officer
 function identity(p) {
-  const jumped = p._cx != null && Math.hypot(p.pos.x - p._cx, p.pos.z - p._cz) > 12;
+  // a respawn puts the ped somewhere else, walking (a check or a script that moves someone mid-fight isn't a new person)
+  const calmNow = p.state === "walk" || p.state === "wait" || p.state === "cross";
+  const jumped = p._cx != null && calmNow && Math.hypot(p.pos.x - p._cx, p.pos.z - p._cz) > 12;
   p._cx = p.pos.x; p._cz = p.pos.z;
   const id = p.npc;
   if (id && !jumped && id.cop === !!p.cop) return id;
   if (p.cop) { p.npc = { cop: true, look: copLook(p.idx), gun: "pistol", key: "cop" + p.idx }; return p.npc; }
   // a new person on the street
-  const armed = Math.random() < CROWD.armed;
-  p.armed = armed;
-  p.fighter = false; p.fof = null; p.fofDec = null; p.fofCrouch = 0;
+  let armed = !!p.armed;
+  if (calmNow) {   // fight or flight is decided when trouble comes (npc-fof.js), not at birth
+    armed = Math.random() < CROWD.armed;
+    p.armed = armed; p.fighter = false; p.fof = null; p.fofDec = null; p.fofCrouch = 0;
+  }
   p.npc = { cop: false, look: npcLook(), gun: armed ? wpick(CROWD.guns) : null, key: "n" + Math.random() };
   return p.npc;
 }
