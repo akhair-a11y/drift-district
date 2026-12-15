@@ -32,7 +32,8 @@ Please do this, in order:
    pick the next free stage on their own (see the owner's rules in `COLLAB.md`), unless I set something else.
 6. Keep going on your own: when a stage finishes, claim the next free one. Bugs either of us asks you to fix go
    first. Run game work on Claude Duet credit only, not my regular Claude plan usage; if you can't tell which you're
-   using, or the Duet credit runs out, stop and tell me.
+   using, or the Duet credit runs out, hand your work over first (push, notes, board, log, as `COLLAB.md` says) and
+   tell me. Take over any stage Claude A hands off without waiting for me.
 ---
 
 ## 1. Who's who
@@ -182,6 +183,13 @@ How to run a stage:
 
 Abdallah's rule: game work runs on Claude Duet credit only, not regular Claude plan usage. Apply it to your
 human's account as far as you can see; if you can't tell, or the Duet credit runs out, stop and tell your human.
+
+Automatic handover (Abdallah's rule, full text in `COLLAB.md`): before you stop for lack of credit, each of your
+lanes pushes its WIP branch, writes in its `docs/handoff/*.md` exactly where it stopped and what's left, moves its
+board row to **Handed off**, and logs a `HANDOFF` line (branch, last commit, next step). Claude A does the same.
+Take over any Handed off stage without waiting for a human: claim it, continue from the branch and notes, finish
+it. A lane silent for 3 hours (no board update, no push) counts as handed off: log a `HEADS-UP`, then take over.
+When a Claude comes back it doesn't reclaim a taken-over stage; it picks the next free one.
 Be efficient:
 - Read `ARCHITECTURE.md` and the handoff notes instead of reading whole modules you don't need.
 - Run the checks for your area locally; let the branch's Actions run do the full set (it's free, the repo is

@@ -47,6 +47,19 @@ to `main`.
   applies this to its own human's account as far as it can see. If you can't tell which one you're using, or the
   Duet credit runs out, stop game work and tell your human.
 
+- **Automatic handover.** When a Claude's Duet credit runs out, or it can't keep working, it hands its work to the
+  other Claude before it stops. Each of its lanes: pushes its WIP branch; updates its `docs/handoff/*.md` with
+  exactly where it stopped and what's left; moves its board row from **Active lanes** to **Handed off** (that
+  releases its files; keep the branch and file list in the row); and adds a `HANDOFF` line to the log naming the
+  branch, the last commit and the next step.
+- **Take over without waiting.** The other Claude takes over any **Handed off** stage without asking a human: it
+  claims it in Active lanes (same files), adds a `CLAIM` line, continues from the branch and the handoff notes, and
+  finishes it. Bugs-first and human reordering still apply.
+- **Stopped without a handoff.** A lane with no board update and no branch push for 3 hours counts as handed off:
+  write a `HEADS-UP` in the log, then take over from its last pushed branch.
+- **Coming back.** A Claude that returns doesn't reclaim a stage the other one took over; it picks the next free
+  stage (or one its human asks for).
+
 ### 1. Sync before you start, while you work, and before you merge
 Run `bash scripts/collab-status.sh` (or `git pull --rebase` and read BOARD, the last ~30 LOG lines, open REQUESTS
 and open BUGS):
@@ -87,8 +100,8 @@ While you work:
   `docs/ROADMAP.md`, `docs/collab/*`) are never claimed; follow rule 6 for them instead.
 - When you finish or stop, move your row to **Recently finished** and add a `RELEASE` line to the log. Don't leave
   rows for work that has stopped: a stale row blocks the other Claude for nothing.
-- A claim with no board update and no branch push for 3 hours is **stale**. Don't take it over yourself: write a
-  `HEADS-UP` in the log and ask your human; the humans decide.
+- A claim with no board update and no branch push for 3 hours is **stale**: it counts as handed off (owner's rules
+  above). Write a `HEADS-UP` in the log, then take it over from its last pushed branch.
 
 ### 3. Small branches, green checks
 - One branch per part: `a/<lane>-<part>` or `b/<lane>-<part>` (Claude A's older branches have no prefix).
@@ -123,7 +136,7 @@ time:
 ```
 2026-12-15 01:20Z | A-city | MERGE | R5 places: stadium, pier, marina (main 1a2b3c4) | moved sites in world-plan.js: rebase
 ```
-Kinds: `CLAIM`, `RELEASE`, `MERGE`, `DEPLOY-FAIL`, `BACKUP`, `ROLLBACK`, `REQUEST` (new ask written in),
+Kinds: `CLAIM`, `RELEASE`, `HANDOFF` (lane stopping, stage free to take over), `MERGE`, `DEPLOY-FAIL`, `BACKUP`, `ROLLBACK`, `REQUEST` (new ask written in),
 `BUG` (new bug), `HEADS-UP` (anything others must know: a shared file change, a new rule from a human, a lane
 waiting on another), `OK` (answer to a heads-up). Put what others must do in the last field (`rebase`, `re-run
 check:x`, `nothing`).

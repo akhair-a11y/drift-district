@@ -28,6 +28,12 @@ Before adding a row: `node scripts/check-claims.mjs --who <path>` for each file,
 | B-chars | Character base models (R6): cartoon male and female base bodies, 4 builds each (skinny, fat, muscular, fat and muscular), one seamless skinned skin on the game's rig, hair made to fit every build. Clothes come after | `b/chars-*` | `tools/blender/base_bodies.py` `tools/blender/base_sdf.py` `tools/blender/surface_nets.py` `tools/blender/base_hair.py` `src/game/models/base-hair.js` `tools/blender/base-bodies.sh` `tools/blender/pack-base.mjs` `assets/models/base-bodies.glb` `src/game/models/base-bodies.js` `src/game/base-body.js` `src/game/human-model.js` `src/game/player-model.js` `src/ui/CharacterPanel.jsx` `src/ui/SettingsMenu.jsx` `src/config.js` `scripts/check-base-body.mjs` `docs/handoff/base-bodies.md` | 2026-12-15 01:05Z | 2026-12-15 02:25Z | Bodies, builds and hair LIVE (55f6425, deployed 2026-12-15): Settings > Graphics > Character model > BASE, BUILD picker in Character and Sydney Sweeney Jeans. Clothes on the same mesh (tops, jacket, bottoms, shoes) in testing on `b/chars-base`, next merge. Small HEADS-UP edits to `05-player.js`, `35-step.js`, `23-online.js` (not claimed) |
 | B-stage15 | Stage 15 vehicle content. 15.1 damage stages (`b/stage15-damage`) and 15.2 sound gaps (`b/stage15-sound`) built, waiting for the merge lock. 15.3 Ayan Autos customization now. 15.4 later, files added to this row before it | `b/stage15-*` | `src/game/10-damage-explosions.js` `src/game/damage-look.js` `scripts/check-damage-look.mjs` `src/game/37-audio.js` `src/game/audio-synth.js` `scripts/check-veh-sound.mjs` `src/game/17-garage-style.js` `src/game/car-style.js` `src/ui/GarageMenu.jsx` `scripts/check-car-style.mjs` `docs/handoff/stage-15.md` | 2026-12-15 00:37Z | 2026-12-15 00:58Z | 15.1 and 15.2 ready, waiting for the lock. 15.3 in progress: paint finishes, more rim and neon colours, window tint, spoilers, handling upgrade, saved and synced online (small HEADS-UP edits to `23-online.js` and `31-online-sync.js`, not claimed) |
 
+## Handed off (free to take over now)
+A lane that stopped (credit ran out) moves its row here with its branch, last commit, handoff notes and next step.
+The other Claude takes it over without waiting: move the row back to Active lanes under its own name and log a CLAIM.
+| Agent-lane | Stage / what | Branch | Last commit | Notes and next step | Handed off at (UTC) |
+| --- | --- | --- | --- | --- | --- |
+
 ## Reserved (claimed for later, don't start)
 | Agent-lane | What | Why reserved |
 | --- | --- | --- |
