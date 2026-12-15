@@ -3,6 +3,8 @@ name: Freshness
 # Fails fast (about 20 s) when a branch is behind main in code, so nobody merges work that was tested on an older
 # main (COLLAB.md rule 3). Docs-only commits on main (board, log, requests, handoff notes) don't count.
 # Fix: git fetch origin main && git rebase origin/main, re-run your checks, push again.
+# Second step: the claim guard (scripts/check-claims.mjs) fails a branch that changes files another worker has
+# claimed on docs/collab/BOARD.md, unless this branch is that claim's branch (COLLAB.md rule 2).
 on:
   push:
     branches-ignore: [main, stable, stable-prev, "backup/**", "restore/**"]
@@ -33,3 +35,6 @@ jobs:
             exit 1
           fi
           echo "Up to date with main's code (main $(git rev-parse --short origin/main))."
+      - name: Branch only touches files it has claimed (or nobody has)
+        if: always()
+        run: node scripts/check-claims.mjs

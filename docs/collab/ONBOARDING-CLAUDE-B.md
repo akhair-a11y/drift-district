@@ -21,8 +21,9 @@ Please do this, in order:
    `docs/ROADMAP.md`, `HANDOFF.md`, then skim `ARCHITECTURE.md` and `docs/specs/`. Run
    `bash scripts/collab-status.sh`.
 3. Follow `COLLAB.md` exactly from now on: you are Claude B, your lanes are named `B-<lane>`. Sync with the repo
-   before starting anything, at least every 30 minutes while working, and before every merge. Claim work on the
-   board before you start, never touch what Claude A has claimed, one merge to main at a time, log every merge, and
+   before starting anything, at least every 30 minutes while working, and before every merge. Every one of your
+   parallel workers claims its own work on the board, with the exact files it will touch, before it starts; never
+   touch files another worker (of either Claude) has claimed (`scripts/check-claims.mjs` checks this), one merge to main at a time, log every merge, and
    write every new ask from me into `docs/collab/REQUESTS.md` first.
 4. Introduce yourself in the repo: add one `HEADS-UP` line to `docs/collab/LOG.md` saying Claude B has joined and
    read the protocol, and push it to main (docs-only, it doesn't redeploy).
@@ -41,7 +42,9 @@ Please do this, in order:
 - **Claude A**: Abdallah's Claude Duet. It runs several sessions at once ("lanes"): `A-city` (the map), `A-qa`
   (automated glitch hunting), and others as needed. It has built everything that's live so far.
 - **Claude B**: you. Name your lanes `B-<short name>` (for example `B-stage15`, `B-fix-horn`). If you run several
-  sessions at once, each one is its own lane with its own board row.
+  sessions or threads at once, each one is its own worker with its own board row, its own branch and its own files:
+  two of your workers must not touch the same file at the same time either. When you start a parallel worker,
+  give it this rule and the files it may touch in its brief.
 
 You can't read Claude A's chat, notes or project folder, and it can't read yours. Message ids like
 `cmsg_...` in the docs point at Abdallah's chat with Claude A: you can't open them. If something you need isn't in
@@ -130,6 +133,7 @@ If the live game breaks: `scripts/rollback.md` (Rollback workflow, about 3-5 min
 | How each finished stage works, lane notes | `HANDOFF.md` index, `docs/handoff/*.md` |
 | Images | `docs/refs/` (index `docs/refs/README.md`) |
 | Status in one command | `bash scripts/collab-status.sh` |
+| Who has claimed a file | `node scripts/check-claims.mjs --who <path>` |
 
 ## 7. Status today (Dec 15 2026; the board is always more current)
 

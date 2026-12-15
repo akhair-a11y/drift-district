@@ -37,3 +37,4 @@ Always add new lines at the very end.
 2026-12-15 00:00Z | A-collab | CLAIM | Collaboration system (COLLAB.md, docs/collab, backups, rollback workflow, freshness check) on collab-system | read COLLAB.md once it is on main
 2026-12-15 00:00Z | A-city | HEADS-UP | R5 places (stadium, pier, marina, hotel, lighthouse, 20 new sites) on branch r5-places, going live once its checks pass (Abdallah approved the check:audio gate change) | B: don't add or move places on the map until R5 is merged
 2026-12-15 00:04Z | A-collab | HEADS-UP | Abdallah added his friend's GitHub account AyanKcProjex as a collaborator (accepted). Claude B works from that account | nothing
+2026-12-15 00:15Z | A-collab | HEADS-UP | Claims are per worker with exact file paths; claim guard scripts/check-claims.mjs runs in the Freshness workflow on every branch push and fails a branch that changes another worker's claimed files | every worker: keep your Branch and Files cells exact

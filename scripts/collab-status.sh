@@ -35,6 +35,11 @@ if command -v gh >/dev/null 2>&1; then
 fi
 
 echo
+echo "=== claim guard (scripts/check-claims.mjs)"
+node scripts/check-claims.mjs 2>&1 | sed 's/^/  /'
+node scripts/check-claims.mjs --board main 2>&1 | sed 's/^/  /'
+
+echo
 echo "=================== BOARD (docs/collab/BOARD.md) ==================="
 show docs/collab/BOARD.md | sed -n '/^## Merge lock/,$p'
 echo

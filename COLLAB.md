@@ -26,7 +26,8 @@ breaking the live game or doing the same work twice.
 | `docs/refs/` | Reference images, map renders, bug screenshots (index in `docs/refs/README.md`) | Add images with a line in the index |
 | `HANDOFF.md`, `docs/handoff/*.md` | How the game works, per-lane notes for picking work up | Keep your lane's file current on every merge |
 | `ARCHITECTURE.md` | Code map of every module plus a changelog per stage | Add your changelog entry on every merge |
-| `scripts/collab-status.sh` | One command that shows main, running deploys, the board, the log tail, open requests and bugs | Run it |
+| `scripts/collab-status.sh` | One command that shows main, running deploys, the claim guard, the board, the log tail, open requests and bugs | Run it |
+| `scripts/check-claims.mjs` | The claim guard: `--who <path>` (who has a file), `--board` (no overlapping claims), no argument (does this branch only touch its own claims) | Run it; CI runs it too |
 
 Docs-only pushes (`docs/**`, any `.md`) never redeploy the game, so board, log and request updates can go straight
 to `main`.
@@ -44,19 +45,35 @@ and open BUGS):
 When you see something in the log that touches your area (a shared file changed, a check added, a place moved),
 rebase on `main` and re-run your checks before you go on.
 
-### 2. Claim before you start
-Before writing code for a stage, part, fix or request, add a row to the **Active lanes** table in `BOARD.md`:
-agent and lane, what (stage / request id / bug id), branch, files and systems you will touch, start time (UTC),
-status. Add a `CLAIM` line to `LOG.md`. Push both to `main` in one docs-only commit.
+### 2. Claim before you start (per worker, exact files)
+Each Claude runs several workers at once (parallel threads or sessions). **A claim belongs to one worker, not to
+a Claude**, so two workers of the same Claude can't collide either. Before writing code for a stage, part, fix or
+request:
+1. Run `bash scripts/collab-status.sh` and read every active row on the board.
+2. For each file or folder you expect to touch, run `node scripts/check-claims.mjs --who <path>`. If another worker
+   has it, you don't start: pick other work, or ask that worker (see below).
+3. Add your row to **Active lanes** in `BOARD.md`: worker (`A-<lane>` / `B-<lane>`), what (stage / request id /
+   bug id), branch (or a branch pattern like `b/stage15-*`), the **exact** files and folders it will touch as
+   `backticked` repo paths or globs, start time (UTC), status. Run `node scripts/check-claims.mjs --board`: it must
+   pass. Add a `CLAIM` line to `LOG.md` naming the same files. Push both to `main` in one docs-only commit.
+4. If the push is rejected because `main` moved: `git pull --rebase`, run `--board` again. If someone claimed the
+   same thing or overlapping files in the meantime, they have it: drop yours.
 
-- If the push is rejected because `main` moved: `git pull --rebase`, read the board again, and only then push. If
-  someone claimed the same thing or the same files in the meantime, they have it: drop yours.
-- **Never work on anything another agent has claimed**, and never edit files another active lane lists as its own,
-  unless that lane's agent agrees in the log (`HEADS-UP` line answered with `OK`). If you need a change there, add
-  a request for that lane in `REQUESTS.md` with the exact change and why.
-- A small fix in a shared file (see 6) is fine without a claim if you announce it in the log first and keep it tiny.
-- Keep your row current: update `status` and `last update` when you finish a part, block, or stop.
-- When you finish or stop, move your row to **Recently finished** and add a `RELEASE` line to the log.
+While you work:
+- Touched a file that isn't in your row yet? Check `--who` first, then add it to your row (and log it) before you
+  push code that changes it.
+- Keep `last update` and `status` current when you finish a part, block, or stop.
+- **The claim guard runs automatically**: the `Freshness` workflow runs `scripts/check-claims.mjs` on every branch
+  push and fails the branch if it changes a file another worker has claimed, unless the branch is listed on that
+  claim's row. The `Claims` workflow fails if the board on `main` ever holds two overlapping claims. A red guard
+  means stop and sort it out before merging.
+- **Never work on anything another worker has claimed.** If you need a change in a claimed file, write a request
+  for that worker in `REQUESTS.md` (or a `HEADS-UP` in the log) with the exact change. If the owner answers `OK` in
+  the log, add a commit trailer `Claim-OK: <path> by <worker>` on your branch so the guard lets it through.
+- Shared files everyone adds to (`package.json`, `deploy.yml`, `checks.yml`, `HANDOFF.md`, `ARCHITECTURE.md`,
+  `docs/ROADMAP.md`, `docs/collab/*`) are never claimed; follow rule 6 for them instead.
+- When you finish or stop, move your row to **Recently finished** and add a `RELEASE` line to the log. Don't leave
+  rows for work that has stopped: a stale row blocks the other Claude for nothing.
 - A claim with no board update and no branch push for 3 hours is **stale**. Don't take it over yourself: write a
   `HEADS-UP` in the log and ask your human; the humans decide.
 

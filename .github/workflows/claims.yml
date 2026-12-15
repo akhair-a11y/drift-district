@@ -1,0 +1,16 @@
+name: Claims
+
+# Safety net for the board (COLLAB.md rule 2): when docs/collab/BOARD.md changes on main, fail visibly if two active
+# claims list overlapping files. Everyone should also run `node scripts/check-claims.mjs --board` before pushing a claim.
+on:
+  push:
+    branches: [main]
+    paths: ["docs/collab/BOARD.md"]
+
+jobs:
+  board:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: No two active claims share a file
+        run: node scripts/check-claims.mjs --board

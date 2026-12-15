@@ -11,11 +11,19 @@ If this board and anything else disagree, this board wins for "who has it"; `doc
 Last known good deploy: `stable` = `1f51ff2` (2026-12-15 00:00Z). Previous: `stable-prev` = `6cd4fc6`.
 
 ## Active lanes
+One row per **worker** (each parallel session/thread of a Claude is its own worker, e.g. `A-city`, `A-qa`,
+`B-stage15`). The Branch and Files cells are read by `scripts/check-claims.mjs`, so write them as `backticked` items:
+branches (globs allowed: `qa-*`) and exact repo paths or globs (`src/game/world-*.js`, folders end with `/`).
+Never list files everyone edits (`package.json`, `.github/workflows/deploy.yml`, `checks.yml`, `HANDOFF.md`,
+`ARCHITECTURE.md`, `docs/ROADMAP.md`, `docs/collab/*`): add to those with care instead (COLLAB.md rule 6).
+Before adding a row: `node scripts/check-claims.mjs --who <path>` for each file, and after editing the board
+`node scripts/check-claims.mjs --board` must pass.
+
 | Agent-lane | Working on | Branch | Files / systems it owns while active | Started | Last update | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| A-city | Stage 27 city redevelopment: R5 district detail + places, then R6 polish. Stage 28 (water) right after, same lane | `r5-places` | Map and world: `world-plan.js`, `world-layout.js`, `world-sites.js`, `world-*.js`, `map-mode.js`, `01-city-layout.js`, `02-city-build.js`, `city-*.js`, `road-*.js`, `terrain.js`, `nature.js`, `map-edge.js`, `parking-spots.js`, `activity-places.js` (positions), GPS/minimap places, `scripts/check-world-*`, `scripts/map-shot.mjs`, `scripts/place-shot.mjs` | 2026-12-14 18:12Z | 2026-12-15 00:00Z | R4 (new map as default) live. R5 places on its branch; Abdallah approved the `check:audio` gate change, merging once checks pass. Notes: `docs/handoff/city.md` |
-| A-qa | Glitch hunt: automated QA runs, small fixes in unclaimed areas, bug list | `qa-*` | `scripts/qa/`, `docs/handoff/qa.md`, `docs/collab/BUGS.md` entries, small fixes it announces in the log | 2026-12-14 03:00Z | 2026-12-15 00:00Z | "Walk through a friend's car online" fix live (main `1f51ff2`). Continues hunting. Notes: `docs/handoff/qa.md` |
-| A-collab | This collaboration system (COLLAB.md, board, log, requests, onboarding, backups, rollback, freshness check) | `collab-system` | `COLLAB.md`, `CLAUDE.md`, `docs/collab/*`, `docs/specs/*`, `docs/refs/*`, `docs/ROADMAP.md`, `scripts/collab-status.sh`, `scripts/backup.sh`, `scripts/rollback.md`, `.github/workflows/rollback.yml`, `.github/workflows/freshness.yml`, last step of `deploy.yml`, `branches-ignore` of `checks.yml` | 2026-12-14 23:55Z | 2026-12-15 00:00Z | Building; merges to main once checks pass |
+| A-city | Stage 27 city redevelopment: R5 places (live), R6 polish now. Stage 28 (water) right after, same lane | `r?-*` `redev*` | `src/game/world-*.js` `src/game/map-mode.js` `src/game/map-edge.js` `src/game/01-city-layout.js` `src/game/02-city-build.js` `src/game/city-*.js` `src/game/road-*.js` `src/game/terrain.js` `src/game/nature.js` `src/game/parking-spots.js` `src/game/activity-places.js` `scripts/check-world-*.mjs` `scripts/check-city.mjs` `scripts/check-map.mjs` `scripts/check-roads.mjs` `scripts/map-shot.mjs` `scripts/place-shot.mjs` `scripts/plan-preview.*` `scripts/world-inventory.mjs` `docs/handoff/city.md` `docs/handoff/city-inventory.md` | 2026-12-14 18:12Z | 2026-12-15 00:10Z | R5 places live (main `671e805`, deploying). R6 polish on `r6-polish`. Notes: `docs/handoff/city.md` |
+| A-qa | Glitch hunt: automated QA runs, bug list, small fixes in unclaimed areas (announced in the log first) | `qa-*` | `scripts/qa/` `docs/handoff/qa.md` | 2026-12-14 03:00Z | 2026-12-15 00:00Z | "Walk through a friend's car online" fix live (`1f51ff2`). Continues hunting. Notes: `docs/handoff/qa.md` |
+| A-collab | This collaboration system (protocol, board, log, requests, onboarding, backups, rollback, freshness and claim guard) | `collab-system` | `COLLAB.md` `CLAUDE.md` `docs/specs/` `docs/refs/` `scripts/collab-status.sh` `scripts/backup.sh` `scripts/rollback.md` `scripts/check-claims.mjs` `.github/workflows/rollback.yml` `.github/workflows/freshness.yml` `.github/workflows/claims.yml` | 2026-12-14 23:55Z | 2026-12-15 00:10Z | Branch checks running; merging when green and main is idle |
 
 ## Reserved (claimed for later, don't start)
 | Agent-lane | What | Why reserved |
