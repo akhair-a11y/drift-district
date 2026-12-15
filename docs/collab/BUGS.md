@@ -113,7 +113,7 @@ His report Dec 14 22:00Z. Friends' cars (remoteVehs) were missing from the on-fo
 - Fix: decode() in src/game/base-body.js reverses the stored winding. Gate: check:basebody section 3b (the chest's
   normals must point out of the body for all 8 builds); it fails on 55f6425 and passes on the fix.
 
-## B11. Cars pass into each other on hills  (OPEN, owner: A-qa, branch qa-carclip)
+## B11. Cars pass into each other on hills  (FIXED in de6aff6, Dec 15, A-qa; gate check:carhit)
 - His report Dec 15 03:49Z with a screenshot: on a hillside road at night his car and a blue traffic SUV sat half
   inside each other while reversing at 6 km/h.
 - Cause: in `07-traffic.js` (and the guest copy in `31-online-sync.js`) your cars vs traffic is skipped when your car
