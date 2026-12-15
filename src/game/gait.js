@@ -18,7 +18,7 @@
 import { MOCAP } from "./models/mocap-cycles.js";
 
 const THIGH = 0.43, SHIN = 0.456, REACH = THIGH + SHIN;   // leg pivot -> knee, knee -> sole (human-model KNEE_Y, sole bottom)
-const PIVOT = 0.05;                                          // leg pivot sits this far under the hips group
+const EXT = 0.45, PIVOT = 0.05;                                          // leg pivot sits this far under the hips group
 const HIP_X = 0.13;                                          // the leg pivots, either side of the middle
 const STAND_Y = 0.928;                                       // hips height standing (knees all but straight)
 const TAU = Math.PI * 2;
@@ -162,7 +162,7 @@ function footPath(s, p, g, k, ux, uz, half, liftMul, dutyAdd) {
     // the foot peels off the ground where it stood, and comes down already moving back with the ground (no skids)
     // (only just before and after: further out the ground's path runs beyond what a leg reaches, and the knee would snap)
     const e0 = 1 - sstep(0, 0.15, sw), e1 = sstep(0.8, 1, sw);
-    along = mix(along, -1 - Math.min(0.3, (2 * sw * (1 - D)) / D), e0 * e0);
+    along = mix(along, -1 - Math.min(0.15, (2 * sw * (1 - D)) / D), e0 * e0);
     along = mix(along, 1 + Math.min(0.3, (2 * (1 - sw) * (1 - D)) / D), e1);
   }
   // half this foot's planted chord: it slides back at exactly the body's speed. A runner lands close under the body and
@@ -201,8 +201,8 @@ export function poseGait(r, st, g, lx, lz, v, hipDrop = 0, calm = 0) {
   const K = k, still = 1 - calm * 0.85;
   // posture: the captured lean, twist and roll (a touch gentler: this torso is one piece, no spine to share them)
   const twist = Math.abs(uz) * (1 - 0.35 * fat) * still;
-  const pitch = mix(IDLE.torso[0] * 0.6, LOCO.torso[0] * 0.72, K) - 0.05 * mus + 0.03 * fat * (1 - K);
-  const yaw = mix(IDLE.torso[1] * 0.35 * still, LOCO.torso[1] * 0.5 * twist, K);
+  const pitch = mix(IDLE.torso[0] * 0.6, LOCO.torso[0] * 0.45, K) - 0.05 * mus + 0.03 * fat * (1 - K);
+  const yaw = mix(IDLE.torso[1] * 0.35 * still, LOCO.torso[1] * 0.3 * twist, K);
   const roll = mix(IDLE.torso[2] * (1 + 0.5 * fat), LOCO.torso[2] * (0.8 + 0.6 * fat), K) * still;
   r.hips.rotation.x += pitch; r.hips.rotation.y = yaw; r.hips.rotation.z = roll;
   const P0 = r.hips.rotation.x;   // the hips' whole lean as it stands (the caller's lean and the captured one)
@@ -244,7 +244,7 @@ export function poseGait(r, st, g, lx, lz, v, hipDrop = 0, calm = 0) {
   }
   // ... and the rest is the heel coming up behind and the toes leading in front, as a person's foot rolls over the
   // ground, instead of the hips dropping into a crouch at every step
-  for (let s = 0; s < 2; s++) if (_h2[s] > 0) FT[s][1] = Math.max(FT[s][1], hipY - PIVOT - Math.sqrt(_h2[s]));
+  for (let s = 0; s < 2; s++) if (_h2[s] > 0) { const need = hipY - PIVOT - Math.sqrt(_h2[s]); if (need > FT[s][1]) FT[s][1] = Math.min(need, FT[s][1] + 0.12); }
   for (let s = 0; s < 2; s++) {
     const sg = s ? 1 : -1, fx = FT[s][0], fy = FT[s][1], fz = FT[s][2];
     // into the hips' frame (Euler XYZ: undo the lean, the twist, then the roll)
@@ -254,10 +254,18 @@ export function poseGait(r, st, g, lx, lz, v, hipDrop = 0, calm = 0) {
     t = cr * x + sr * y; y = -sr * x + cr * y; x = t;
     x -= sg * HIP_X; y += PIVOT;
     // still past that reach in the hips' turned and leaning frame: lift the foot the last bit rather than lock the knee
-    const q = _rr[s] * _rr[s] - x * x - z * z;
-    if (q > 0 && y < -Math.sqrt(q)) y = -Math.sqrt(q);
+    // (a few centimetres at most: a foot far out behind in the swing is left to the knee, below)
+    const q = _rr[s] * _rr[s] - x * x - z * z, need = q > 0 ? -Math.sqrt(q) : 0;
+    if (y < need) y = Math.min(need, y + 0.06);
     const leg = s ? r.legR : r.legL, shin = s ? r.shinR : r.shinL;
     solveLeg(x, y, z);
+    // a hip only opens so far behind (about 25 degrees past the body): a foot still further back comes up off the ground
+    // by bending the knee (the heel kick), not by swinging the thigh out behind like a lever
+    if (_sol[0] > EXT && fy > 0.015) {
+      const t = mix(_sol[0], EXT, sstep(0.015, 0.06, fy));
+      const c = Math.min(1, Math.max(-1, (-y - THIGH * Math.cos(t)) / SHIN));
+      _sol[2] = Math.max(_sol[2], Math.acos(c) - t); _sol[0] = t;
+    }
     leg.rotation.x = _sol[0] + P0; leg.rotation.z = _sol[1]; leg.rotation.y = 0;   // + P0: the caller takes the lean back off
     if (shin) shin.rotation.x = _sol[2];
     roll_[s] = LOCO.fp[s] * K * 0.85;   // heel strike and toe off as captured; flat standing
