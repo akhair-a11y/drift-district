@@ -15,7 +15,8 @@ export function GunShopMenu({ ui, api, glass, kbd }) {
   });
   const guns = ui.items;
   const ammo = ui.items.filter((it) => !it.melee && it.owned);
-  const allDone = ui.items.every((it) => it.owned && (it.melee || it.full));
+  const belt = ui.belt;   // R20: the Tactical Belt (grenades.js beltShopItem)
+  const allDone = ui.items.every((it) => it.owned && (it.melee || it.full)) && (!belt || belt.full);
   const handLabel = (it) => (it.melee ? "MELEE" : it.hands === 1 ? "ONE-HANDED · DRIVER CAN USE" : "TWO-HANDED");
   return (
     <div style={{ ...glass, pointerEvents: "auto", position: "absolute", top: "50%", right: 22, transform: "translateY(-50%)", zIndex: 20,
@@ -29,6 +30,18 @@ export function GunShopMenu({ ui, api, glass, kbd }) {
       </div>
       <div style={{ ...btn(!allDone), width: "100%", marginTop: 12, padding: "11px 0", fontSize: 14, letterSpacing: 1.6, boxSizing: "border-box" }}
         onClick={allDone ? undefined : call("takeAll")}>{allDone ? "FULLY LOADED" : "TAKE EVERYTHING · FREE"}</div>
+      {belt && (<>
+        <div style={head}>GEAR</div>
+        <div style={row}>
+          <div style={{ flex: 1 }}>
+            <div style={{ fontWeight: 800, fontSize: 13, letterSpacing: 0.8 }}>{belt.name}</div>
+            <div style={tag}>{belt.owned ? `${belt.n} / ${belt.cap} GRENADES · HOLD B` : `${belt.cap} GRENADES · HOLD B`} · KNIFE · K</div>
+          </div>
+          {belt.full
+            ? <div style={{ ...btn(false), background: "transparent" }}>FULL</div>
+            : <div style={btn(true)} onClick={call("takeBelt")}>{belt.owned ? "REFILL · FREE" : "TAKE · FREE"}</div>}
+        </div>
+      </>)}
       <div style={head}>GUNS</div>
       {guns.map((it) => (
         <div key={it.id} style={row}>

@@ -34,6 +34,7 @@ import { GUNSHOP_PROPS } from "./models/gunshop-props.js";
 import { cnv, toTex, grain, rrect, pool, std, glow, M, makeRoom, palette, palUV, seeded } from "./interior-kit.js";
 import { aoBox, aoEdge, paintedFloor } from "./interiors.js";
 import { groundDecal } from "./ground-order.js";
+import { beltShopItem, takeBelt } from "./grenades.js";   // R20: the Tactical Belt row (B-nades)
 import { SimplifyModifier } from "three/examples/jsm/modifiers/SimplifyModifier.js";
 import { BufferGeometryUtils } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
@@ -125,6 +126,7 @@ export function gunShopState() {
   const cash = wallet || 0;
   return {
     open: gunOpen, cash, free: true,
+    belt: beltShopItem(),   // R20: the Tactical Belt (grenades.js): 5 grenades and the knife, free; refills the grenades
     items: forSale().map((w) => {
       const inv = pl.inv[w.id], [bn, bp] = boxOf(w);
       return { id: w.id, name: w.name, melee: !!w.melee, hands: w.melee ? 0 : isOneHanded(w) ? 1 : 2, owned: !!inv.owned, price: priceOf(w), free: true,
@@ -184,6 +186,7 @@ export function buyAmmo(id, quiet = false) {
 // TAKE EVERYTHING: every gun, each loaded, spare ammo filled to the cap
 export function takeAll() {
   let guns = 0, rounds = 0;
+  const belt = takeBelt(true);   // R20: the Tactical Belt, grenades filled
   for (const w of forSale()) {
     if (buyGun(w.id, true)) guns++;
     if (w.melee) continue;
@@ -191,9 +194,9 @@ export function takeAll() {
     inv.mag = Math.max(inv.mag, w.mag);
     if (inv.res < cap) { rounds += cap - inv.res; inv.res = cap; }
   }
-  flash(guns || rounds ? `TOOK EVERYTHING · ${guns} GUN${guns === 1 ? "" : "S"}, +${rounds} ROUNDS · FREE` : "YOU'RE ALREADY FULLY LOADED", "#ff5a3a", 1.6);
+  flash(guns || rounds || belt ? `TOOK EVERYTHING · ${guns} GUN${guns === 1 ? "" : "S"}, +${rounds} ROUNDS${belt ? " · GRENADES" : ""} · FREE` : "YOU'RE ALREADY FULLY LOADED", "#ff5a3a", 1.6);
   refresh();
-  return guns + rounds > 0;
+  return guns + rounds + (belt ? 1 : 0) > 0;
 }
 
 let restored = false;
@@ -484,7 +487,7 @@ export function buildGunShop(id = "gunshop") {
   const ring = new THREE.Mesh(new THREE.RingGeometry(1.0, 1.25, 40).rotateX(-Math.PI / 2), groundDecal(new THREE.MeshBasicMaterial({ color: RED, transparent: true, opacity: 0.8 }), 0.06));
   ring.position.set(shop.rx, 0.06, shop.rz); scene.add(ring); shop.ring = ring;
   if (!ui.gunApi) ui.gunApi = { current: null };
-  ui.gunApi.current = { buyGun: (id) => buyGun(id), buyAmmo: (id) => buyAmmo(id), takeAll, close: closeGunShop };
+  ui.gunApi.current = { buyGun: (id) => buyGun(id), buyAmmo: (id) => buyAmmo(id), takeAll, close: closeGunShop, takeBelt: () => { const r = takeBelt(); refresh(); return r; } };
   gunOpen = false;
   return shop;
 }

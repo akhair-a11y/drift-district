@@ -71,7 +71,7 @@ export function takeBelt(quiet = false) {
   const fresh = !T.belt;
   T.belt = true; T.n = BELT.cap; save();
   if (fresh && session.mode === "foot" && act.ph === "none") { act.ph = "belt"; act.t = 0; sfxNade("belt", player.pos); }
-  if (!quiet) flash(fresh ? BELT.name + " · 5 GRENADES · HOLD " + NADE.key + " TO THROW" : "+ GRENADES · " + BELT.cap + "/" + BELT.cap, "#9fd26a", 1.6);
+  if (!quiet) flash(fresh ? BELT.name + " · 5 GRENADES (HOLD " + NADE.key + ") · KNIFE (K)" : "+ GRENADES · " + BELT.cap + "/" + BELT.cap, "#9fd26a", 1.6);
   return true;
 }
 
