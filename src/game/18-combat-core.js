@@ -1,6 +1,7 @@
 // weapons table, player state, tracers/muzzle flash, ray hits, applyHit, auto-target
 import { buildGunModel } from "./gun-models.js";
 import * as THREE from "three";
+import { buildBat } from "./bat-model.js";
 import { ui } from "./ctx.js";
 import { camera, mount, net, netShots, online, remoteTargets, remoteVehs, scene, skyDome } from "./00-scene.js";
 import { nearColliders } from "./01-city-layout.js";
@@ -132,7 +133,7 @@ export function buildWeapon(w, mat, wood) {
   const C = (r0, r1, len, x, y, z, m = mat) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, len, 10), m); c.position.set(x, y, z); g.add(c); };
   let tip = -0.2;
   switch (w.id) {
-    case "bat": C(0.046, 0.024, 0.84, 0, -0.38, 0.0, wood); C(0.027, 0.027, 0.12, 0, 0.05, 0, mat); tip = -0.8; break;
+    case "bat": return buildBat();   // R15.7 the CC0 scanned bat (bat-model.js), the handle through the fist
     case "pistol": B(0.06, 0.21, 0.085, 0, -0.07, 0.055); B(0.055, 0.06, 0.15, 0, 0, -0.03); tip = -0.18; break;
     case "revolver": C(0.018, 0.018, 0.2, 0, -0.17, 0.075); C(0.042, 0.042, 0.075, 0, -0.04, 0.055); B(0.05, 0.07, 0.15, 0, 0.01, -0.03, wood); tip = -0.27; break;
     case "smg": B(0.06, 0.32, 0.09, 0, -0.1, 0.055); B(0.04, 0.06, 0.17, 0, -0.1, -0.07); C(0.014, 0.014, 0.1, 0, -0.31, 0.07); B(0.05, 0.06, 0.13, 0, 0, -0.03); tip = -0.36; break;

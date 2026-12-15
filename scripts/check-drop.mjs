@@ -90,6 +90,45 @@ ok(C.curW().id === "bat", "holding the bat, a number key still switched to " + C
 WP.cycleWeapon(); step(5);
 ok(C.curW().id === "bat", "holding the bat, Q still switched");
 ok(!H.carryOrder(cp).includes(C.WI.bat), "the bat went into the carry order");
+// two hands on the bat (Sir: "make the baseball bat a two handed weapon"): the real scanned bat in the hand, both
+// fists closed on the handle, carried, and a level swing that crosses in front of you at the hit
+{
+  const GH = await import("../src/game/grip-hands.js"), BH = await import("../src/game/bat-hold.js");
+  const r = pl.rig, gm = C.gunModels[C.WI.bat], v = new THREE.Vector3(), u = new THREE.Vector3();
+  const near = () => {   // how far each wrist is from its place on the handle
+    r.hips.updateWorldMatrix(true, true);
+    const wL = r.foreL.localToWorld(new THREE.Vector3(0, -0.2, 0)), wR = r.foreR.localToWorld(new THREE.Vector3(0, -0.2, 0));
+    return [wL.distanceTo(C.gunGroup.localToWorld(GH.fistWrist("bat").clone())), wR.distanceTo(C.gunGroup.localToWorld(GH.gripSupWrist("bat").clone()))];
+  };
+  ok(gm && gm.userData.bat && gm.children[0].geometry.attributes.uv, "the bat in the hand isn't the scanned bat model");
+  let [eL, eR] = near();
+  ok(eL < 0.04 && eR < 0.04, `carrying the bat the hands are off the handle (${eL.toFixed(3)}, ${eR.toFixed(3)} m)`);
+  let gs = GH.gripState(r);
+  ok(gs && gs.on && gs.supOn, "carrying the bat the fists aren't both closed on it");
+  C.mouse.l = true; step(1); C.mouse.l = false;
+  ok(cp.atk && cp.atk.kind === "bat", "a click with the bat didn't swing it");
+  let worst = 0, hitFwd = -9, hitY = 0, path = 0, side0 = 0, side1 = 0, last = null;
+  const a = PD.ATK.bat;
+  while (cp.atk && cp.atk.kind === "bat") {
+    step(1);
+    const [l, rr] = near(); worst = Math.max(worst, l, rr);
+    gs = GH.gripState(r); if (!(gs && gs.on && gs.supOn)) worst = 9;
+    BH.batTip(gm, v);
+    const f = (v.x - pl.pos.x) * Math.sin(pl.heading) + (v.z - pl.pos.z) * Math.cos(pl.heading);
+    const sd = (v.x - pl.pos.x) * Math.cos(pl.heading) - (v.z - pl.pos.z) * Math.sin(pl.heading);
+    if (last) path += v.distanceTo(last); last = (last || new THREE.Vector3()).copy(v);
+    if (cp.atk && Math.abs(cp.atk.t - a.at) < 1 / 60) { hitFwd = f; hitY = v.y - pl.pos.y; }
+    if (cp.atk && cp.atk.t < a.at - 0.06) side0 = sd; if (cp.atk && cp.atk.t > a.at + 0.08 && cp.atk.t < a.at + 0.12) side1 = sd;
+  }
+  ok(worst < 0.06, `through the swing a hand came off the bat (${worst.toFixed(3)} m)`);
+  ok(hitFwd > 0.8, `at the hit the bat isn't out in front (${hitFwd.toFixed(2)} m ahead)`);
+  ok(hitY > 0.6 && hitY < 1.6, `at the hit the bat isn't at body height (${hitY.toFixed(2)} m up)`);
+  ok(path > 2, `the bat's end hardly moved in the swing (${path.toFixed(2)} m)`);
+  ok(Math.sign(side0) !== Math.sign(side1) && Math.abs(side0 - side1) > 0.6, `the swing doesn't come across from one side to the other (${side0.toFixed(2)} → ${side1.toFixed(2)})`);
+  step(30);
+  [eL, eR] = near();
+  ok(eL < 0.04 && eR < 0.04, "after the swing the hands didn't settle back on the bat");
+}
 D.dropHeld(); step(120);
 ok(!cp.inv.bat.owned && C.curW().id === "fists", "dropping the bat didn't empty the hand");
 const bat = D.DROPS[D.DROPS.length - 1];

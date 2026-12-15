@@ -13,7 +13,9 @@ import { inMatch, wrestlePeer } from "./38-wrestling.js";
 import { TTYPES, evalT, focusPos, pairHit, setNext, startRoad, startTurn, toFree, traffic } from "./07-traffic.js";
 import { NET } from "./road-net.js";
 import { ATK, BLOCK_L, BLOCK_R, GUARD_L, GUARD_R, attackPose, attackTwist, pedGround, vehicleVsPeds } from "./08-peds.js";
-import { applyAttackBody, applySway, newSway, stepSway, swayHit } from "./melee-feel.js";
+import { applyAttackBody, applySway, attackBody, newSway, stepSway, swayHit } from "./melee-feel.js";
+import { batArms } from "./bat-hold.js";
+const _pAb = { lean: 0, drop: 0, lunge: 0, roll: 0 };
 import { paintTraffic } from "./09-carjack.js";
 import { heliRotorFx, heliSwingPose } from "./heli-model.js";
 import { crashDmg, damageTraffic, damageVehicle, killRider, massRatio, simNow, tintTraffic, trafficFx, vehicleFx } from "./10-damage-explosions.js";
@@ -639,6 +641,14 @@ export function posePeer(p, s, dt, age) {
     protract(r, w.long ? p.holdW : 0);
     supportHand(r, gripPoint(gm, w.id, _pGrip), p.holdW);
   } else { p.gun.quaternion.identity(); protract(r, 0); }
+  // R15.7 a friend with the bat holds it in both hands, carried, in the guard and through the swing, as you do
+  if (w.id === "bat" && gm && !s.a && !s.tl && !s.tb && !s.rl && !s.pu && !s.cl) {
+    const ak = s.ak === "bat" ? Math.min(ATK.bat.dur, s.at + age) : null;
+    p.batG = (p.batG || 0) + (((s.g || s.ak) ? 1 : 0) - (p.batG || 0)) * Math.min(1, dt * 9);
+    if (ak != null) r.hips.rotation.x -= attackBody(ATK.bat, ak, _pAb).lean * 0.65;   // round, not pitched forward
+    batArms(r, p.gun, ak, p.batG, 1, ATK.bat.at, ATK.bat.dur);
+    p.batOn = true;
+  } else if (p.batOn) { p.batOn = false; p.gun.position.set(0, -0.25, 0); p.gun.quaternion.identity(); }
   // stage 14.5: a friend climbing (their position comes over the network; the body replays the climb locally)
   if (s.cl && !s.tl && !s.tb) poseClimbPeer(p, r, s.cl, dt, age || 0); else p.climb = null;
 }

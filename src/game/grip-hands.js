@@ -25,6 +25,7 @@ const GRIPS = {
   sniper:   { y: 0.034, z: -0.008, d: 0.027, w: 0.018, tilt: 0.34 },
   shotgun:  { y: 0.034, z: 0.006, d: 0.028, w: 0.018, tilt: 0.9 },
   rpg:      { y: 0.02, z: -0.03, d: 0.024, w: 0.016, tilt: 0.15 },
+  bat:      { y: 0, z: 0, d: 0.0165, w: 0.0165, tilt: 0, sup: "pistol" },   // R15.7 both hands round the handle
 };
 export const gripSpec = (id) => GRIPS[id] || null;
 
@@ -66,6 +67,7 @@ function built(id) {
   return (BUILT[id] = { fist: f, sup });
 }
 export const fistWrist = (id) => { const b = built(id); return b ? b.fist.wrist : null; };
+export const gripSupWrist = (id) => { const b = built(id); return b && b.sup.fixed ? b.sup.wrist : null; };   // the other hand's wrist, gun space
 
 // ---------------------------------------------------------------- per rig
 // the gun group's place in the forearm so the fist's wrist meets the end of the forearm (forearm space wrist

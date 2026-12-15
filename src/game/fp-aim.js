@@ -89,7 +89,7 @@ export function stepFpGun(dt) {
   stepFpPose(dt);
   // R15.6: the hands close round the gun (grip-hands.js), first and third person
   // mid-swap the hand holds the gun it is putting away or has just taken (holsters.js), not always the one picked
-  const w = curW(), id = w && !w.melee ? handShows(w.id) : null, model = id ? gunModels[WI[id]] : null;
+  const w = curW(), id = w && w.id === "bat" ? "bat" : w && !w.melee ? handShows(w.id) : null, model = id ? gunModels[WI[id]] : null;   // R15.7 the bat: both fists on it
   const busy = pl.reloadT > 0 || pl.ejectT > 0;
   stepGripHands(player.rig, gunGroup, model, id, !busy && id === w.id, (y) => underAt(id, y));
 }
@@ -100,7 +100,7 @@ function stepFpPose(dt) {
     // third person (and everything else): the gun bends at the wrist, the fist's wrist on the end of the forearm
     const cw = curW(), hid = cw && !cw.melee ? handShows(cw.id) : null;
     if (hid && gunModels[WI[hid]]) placeGun(gunGroup, hid);
-    else if (cw && cw.melee && cw.id !== "fists") gunGroup.position.set(0, -0.25, 0);   // an empty hand keeps the gun where it let go
+    else if (cw && cw.melee && cw.id !== "fists" && cw.id !== "bat") gunGroup.position.set(0, -0.25, 0);   // an empty hand keeps the gun where it let go (the bat: bat-hold.js places it)
     st.w = 0; st.aim = 0; restoreFov(dt); return;
   }
   const w = curW();

@@ -147,6 +147,7 @@ const r4 = (v) => v.toArray().map((x) => +x.toFixed(4));
 const GRIPS = {
   pistol: { d: 0.026, w: 0.018 }, revolver: { d: 0.022, w: 0.015 }, smg: { d: 0.026, w: 0.017 }, rifle: { d: 0.023, w: 0.013 },
   sniper: { d: 0.027, w: 0.018 }, shotgun: { d: 0.028, w: 0.018 }, rpg: { d: 0.024, w: 0.016 },
+  bat: { d: 0.0165, w: 0.0165, round: true },   // R15.7 the bat's handle: round, running on up past the thumb
 };
 const R = loadHand("right.glb"), L = loadHand("left.glb");
 const out = { fist: {}, sup: {}, cup: null };
@@ -162,12 +163,12 @@ for (const [id, G] of Object.entries(GRIPS)) {
   // the knuckles (finger roots) just off the side of the grip, a little behind its middle
   const t = new THREE.Vector3(-(G.w + 0.0125), +G.d * 0.3, -0.034).sub(k.clone().applyMatrix4(rot));
   const place = new THREE.Matrix4().makeTranslation(t.x, t.y, t.z).multiply(rot);
-  const grip = slab(ell(G.w, G.d), -0.16, 0.0);
+  const grip = slab(ell(G.w, G.d), -0.16, G.round ? 0.4 : 0.0);
   const frame = slab(ell(G.w * 0.9, G.d * 2.4, 0, -G.d * 0.9), 0.0, 0.05);   // the gun above the grip: the hand stays under it
-  const sdf = union(grip, frame);
-  for (const f of ["middle-finger", "ring-finger", "pinky-finger"]) curl(P, SEG.map((s) => f + "-" + s), place, sdf, [1.75, 1.85, 1.3]);
+  const sdf = G.round ? grip : union(grip, frame);
+  for (const f of G.round ? FING : ["middle-finger", "ring-finger", "pinky-finger"]) curl(P, SEG.map((s) => f + "-" + s), place, sdf, [1.75, 1.85, 1.3]);
   // index: out along the frame, the pad on the trigger (in front of the grip, just under the frame)
-  {
+  if (!G.round) {
     const names = SEG.map((s) => "index-finger-" + s), trig = new THREE.Vector3(0, -G.d - 0.024, -0.01);
     let best = null;
     for (let a = 0; a <= 1.4; a += 0.05) for (let b = 0; b <= 1.6; b += 0.05) for (let c = 0; c <= 1.0; c += 0.1) {
@@ -215,6 +216,23 @@ for (const id of ["pistol", "revolver", "smg"]) {
   const wrist = L.rest.wrist.clone().add(new THREE.Vector3(0, 0.012, 0)).applyMatrix4(place);
   out.sup[id] = { ...pack(L, P.skinned(), place), wrist: r4(wrist) };
   console.log(id, "support wrist", r4(wrist));
+}
+
+// ---- R15.7 the bat: the other hand round the handle just above the gun hand (knuckles lined up, palm on the +x side)
+{
+  const G = GRIPS.bat, P = poser(L, new THREE.Vector3(1, 0, 0));
+  const pp = palmPoint(L, 1), rot = basis([-1, 0, 0], [0, 1, 0], [0, 0, -1]);
+  const k = L.rest["middle-finger-phalanx-proximal"];
+  const t = new THREE.Vector3(G.w + 0.0125, G.d * 0.3, 0.052).sub(k.clone().applyMatrix4(rot));
+  const place = new THREE.Matrix4().makeTranslation(t.x, t.y, t.z).multiply(rot);
+  const sdf = slab(ell(G.w, G.d), -0.2, 0.4);
+  for (const f of FING) curl(P, SEG.map((s) => f + "-" + s), place, sdf, [1.75, 1.85, 1.3]);
+  const q = L.rest["thumb-metacarpal"], across = L.rest["index-finger-metacarpal"].clone().sub(L.rest.wrist).normalize();
+  const base = new THREE.Matrix4().makeTranslation(q.x, q.y, q.z).multiply(new THREE.Matrix4().makeRotationAxis(across, 0.4)).multiply(new THREE.Matrix4().makeTranslation(-q.x, -q.y, -q.z));
+  curl(P, TH, place, sdf, [0, 0.9, 0.9], base);
+  const wrist = L.rest.wrist.clone().add(new THREE.Vector3(0, 0.012, 0)).applyMatrix4(place);
+  out.sup.bat = { ...pack(L, P.skinned(), place), wrist: r4(wrist) };
+  console.log("bat support wrist", r4(wrist));
 }
 
 // ---- the other hand under a foregrip ("guard space": origin on the underside of the gun, barrel -y, up +z; the

@@ -24,3 +24,18 @@ The hands that hold the guns (`assets/models/hands/left.glb`, `right.glb`, posed
 1.0.20, `dist/profiles/generic-hand`), (c) Amazon.com, Inc. or its affiliates, MIT License; the full licence text is in
 `assets/models/hands/LICENSE-webxr-input-profiles.md`. Changes: each finger joint curled round each gun's grip and
 foregrip, skinned and baked to int16 buffers.
+
+## Baseball bat (R15.7)
+
+The bat (`src/game/models/bat.js`, `public/tex/weapons/bat-diff.webp`, `bat-nor.webp`, packed by `tools/bat/pack-bat.py`)
+is the "Baseball Bat" photoscan by Enrique Martin on Poly Haven (https://polyhaven.com/a/baseball_bat), CC0 1.0. Taken
+from the CC0 mirror https://github.com/zuujis-cc0/polyhaven-models-leisure (commit bb924159d456d825d56e81ca0efd769db1e504d2),
+1k files, SHA-256:
+
+- `baseball_bat_1k.gltf` a55e57c03f986a82713c4751e6e6372d39b5f25eee9bbd31576b62bbebe0fa59
+- `baseball_bat.bin` 884a4120d81c38e9370861f21c36a6fb3e53ad0d72eb0833ce9f9b9853e5199b
+- `baseball_bat_diff_1k.jpg` b542dc267c1b6abf8fcc3e864976be0269baaff2c00d1c98e58a60631ab6559a
+- `baseball_bat_nor_gl_1k.jpg` 1fc254147dc4caca617e7d92b526820b5cb4a299e9d4f254e71565814cc44337
+
+Changes: turned so the handle runs through the gun hand, packed to float32 / int8 / uint16 buffers, the two maps
+re-encoded to 512 px WebP. The two hands on its handle are the same generic hand as above, curled round it.

@@ -7,7 +7,7 @@ import { landHeightAt } from "./02-city-build.js";
 import { terrainAt } from "./terrain.js";
 import { car, vehicles } from "./04-vehicles.js";
 import { bendKnees, cV, chars, nearestVehicle, player, pushFromVehicles, pushWorld, session, standOn, updateSeq, vehicleTopAt } from "./05-player.js";
-import { keys } from "./06-skids-input.js";
+import { keys, modeIdx } from "./06-skids-input.js";
 import { ATK, BLOCK_L, BLOCK_R, GUARD_L, GUARD_R, _aL, _aR, attackPose, attackTwist, easeIO, lerp4 } from "./08-peds.js";
 import { nearestTraffic } from "./09-carjack.js";
 import { simNow } from "./10-damage-explosions.js";
@@ -29,11 +29,14 @@ import { STANCE, posePlayerStance, sprintStand, stanceDrop, stanceLow, stanceSpe
 import { swapArms } from "./20-weapons.js";
 import { GRIP, aimGunHand, gripPoint, protract, supportHand, oneHandAim } from "./gun-hold.js";
 import { FRONT_SHIFT, GETUP, poseFlail, poseGetup } from "./falls.js";
-import { applyAttackBody, applySway, newSway, stepSway } from "./melee-feel.js";
+import { applyAttackBody, applySway, attackBody, newSway, stepSway } from "./melee-feel.js";
+const _ab = { lean: 0, drop: 0, lunge: 0, roll: 0 };
 import { findLedge, poseClimb, startClimb, updateClimb } from "./climb.js";
 import { camShake, set_camShake } from "./10-damage-explosions.js";
 import { moveYaw } from "./move-yaw.js";
-import { dropPrompt } from "./weapon-drop.js";
+import { dropPrompt, pickingUp } from "./weapon-drop.js";
+import { batArms } from "./bat-hold.js";
+import { swapping } from "./holsters.js";
 import { airHop, aimYaw, canopyTurn, carry, clampArc, handling, isOneHanded, skyGun } from "./handed.js";
 
 // stage 14.1: the player's gait (planted feet, leg IK), turn rate for on-the-spot shuffles, the landing dip
@@ -442,6 +445,19 @@ export function stepPeople(dt, now) {
       else gunGroup.quaternion.slerp(_qId, Math.min(1, dt * 12));
       return;
     }
+    // R15.7 the bat in both hands: carried on the shoulder, up in the guard, the swing round level (bat-hold.js).
+    // Over whatever the body pose did to the arms; picking up and stowing keep their own arms.
+    if (w.id === "bat") {
+      HOLD.aim = 0; HOLD.carry = 0; HOLD.rel = 0; HOLD.low = 0; protract(r, 0);
+      if (ch.attached || player.down || player.tumble || player.climb || pickingUp() || swapping()) return;
+      const gw = pl.block || pl.guardT > 0 || pl.atk ? 1 : 0;
+      pl.batG = (pl.batG || 0) + (gw - (pl.batG || 0)) * Math.min(1, dt * 9);
+      const sw = pl.atk && pl.atk.kind === "bat";
+      // a level two-handed swing turns the body round, it doesn't pitch it forward: take most of the lean back out
+      if (sw && session.mode === "foot" && !player.air) r.hips.rotation.x -= attackBody(ATK.bat, pl.atk.t, _ab).lean * 0.65;
+      batArms(r, gunGroup, sw ? pl.atk.t : null, pl.batG, 1, ATK.bat.at, ATK.bat.dur, modeIdx === 1);
+      return;
+    }
     // stage 14.8: a jump or a drop holds the gun as on the ground (both hands)
     const ok = session.mode === "foot" && !w.melee && model && model.visible && gunGroup.visible && !player.down && !player.tumble && (!player.air || airHop(player.air)) && !player.climb && !ch.attached && (!ch.tilt || !!player.air);
     // P2: crouched or prone, a gun is held at the low ready (barrel forward and down) instead of hanging or carried across
@@ -569,7 +585,6 @@ export function stepPeople(dt, now) {
         if (a.side) setA(r.armR, r.foreR, o); else setA(r.armL, r.foreL, o);
         r.hips.rotation.y = attackTwist(a, pl.atk.t);
         if (pl.atk.kind === "upper") { const u = Math.sin(Math.min(1, pl.atk.t / a.dur) * Math.PI); r.hips.position.y += 0.08 * u - 0.05; r.hips.rotation.x -= 0.15 * u; }
-        if (pl.atk.kind === "bat") r.armR.rotation.set(r.armL.rotation.x * 0.6, 0, -0.4);   // both hands on the handle-ish
         if (a.heavy) { const u = Math.sin(Math.min(1, pl.atk.t / a.dur) * Math.PI); r.hips.rotation.x += 0.16 * u; r.hips.position.y -= 0.04 * u; }   // put the body into it
         if (a.leg) kickPose(r, a, pl.atk.t);
         applyAttackBody(r, a, pl.atk.t);   // P1 melee: coil back, lean through the hit, follow through
