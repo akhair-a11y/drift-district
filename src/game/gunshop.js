@@ -30,6 +30,7 @@ import { flash } from "./14-law-loop.js";
 import { START_AMMO, WEAPONS, WI, buildWeapon, curW, mouse, pl, set_unlockQuiet } from "./18-combat-core.js";
 import { wallet } from "./38-wrestling.js";
 import { isOneHanded } from "./handed.js";
+import { GUNSHOP_PROPS } from "./models/gunshop-props.js";
 import { cnv, toTex, grain, rrect, pool, std, glow, M, makeRoom, palette, palUV, seeded } from "./interior-kit.js";
 import { aoBox, aoEdge, paintedFloor } from "./interiors.js";
 import { groundDecal } from "./ground-order.js";
@@ -309,19 +310,45 @@ function netTex() {
   }
   return (netT = toTex(c, { repeat: true }));
 }
-// a military crate face: olive planks, a darker frame, a yellow stencil (one texture, each box face shows it whole)
-let crateT = null;
-function crateTex() {
-  if (crateT) return crateT;
-  const [c, g] = cnv(256, 256);
-  g.fillStyle = "#4d5a30"; g.fillRect(0, 0, 256, 256);
-  for (let k = 0; k < 5; k++) { g.fillStyle = k % 2 ? "#55623a" : "#4a5630"; g.fillRect(0, k * 51 + 2, 256, 48); }
-  g.strokeStyle = "#2c3419"; g.lineWidth = 18; g.strokeRect(9, 9, 238, 238);
-  g.fillStyle = "#d6b23a"; g.textAlign = "center"; g.textBaseline = "middle";
-  g.font = "900 46px 'Courier New', monospace"; g.fillText("AMMO", 128, 104);
-  g.font = "900 26px 'Courier New', monospace"; g.fillText("3IP  ARMORY", 128, 150);
-  grain(g, 256, 256, 14, 23);
-  return (crateT = toTex(c));
+
+/* R19 props from free CC0 models (Kenney and Quaternius, baked by tools/gunshop-props/bake.mjs; credits in
+   assets/models/CREDITS-gunshop.md), repainted army: olive drab by brightness for the crate (a long gun case), the
+   drums and the generator; the range target goes tan with its red rings kept. One palette material for all of them. */
+const b64 = (str, T) => { const bin = atob(str), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new T(u.buffer); };
+const RAMP = { od: [78, 86, 40], tan: [184, 168, 126] };
+function repaint(hex, ramp) {
+  const r = (hex >> 16) & 255, g = (hex >> 8) & 255, b = hex & 255;
+  if (r > 150 && r > g * 1.6 && r > b * 1.6) return hex;                          // a red (target rings) stays
+  const L = (0.3 * r + 0.59 * g + 0.11 * b) / 255, base = RAMP[ramp];
+  if (ramp === "od" && L > 0.88) return 0xc4b88c;                                // white stencil bits go pale khaki
+  const k = 0.5 + 0.85 * L, c = base.map((v) => Math.min(255, Math.round(v * k)));
+  return (c[0] << 16) | (c[1] << 8) | c[2];
+}
+const PROP_RAMP = { crate: "od", drums: "od", drum: "od", generator: "od", target: "tan" };
+let propPalM = null; const propOff = {};
+function propPal() {
+  if (propPalM) return propPalM;
+  const cols = [];
+  for (const k of Object.keys(GUNSHOP_PROPS)) { propOff[k] = cols.length; for (const h of GUNSHOP_PROPS[k].pal) cols.push(repaint(h, PROP_RAMP[k] || "od")); }
+  propPalM = palette("gunprops", cols);
+  propPalM.userData.n = cols.length;
+  return propPalM;
+}
+// a prop's geometry: scaled by s, centred on x/z, standing on y = 0, each vertex's uv on its palette colour
+function propGeo(key) {
+  const P = GUNSHOP_PROPS[key], pm = propPal(), N = pm.userData.n;
+  const pos = b64(P.p, Float32Array), ci = b64(P.c, Uint8Array), idx = b64(P.i, Uint16Array);
+  const cx = (P.lo[0] + P.hi[0]) / 2, cz = (P.lo[2] + P.hi[2]) / 2;
+  const p = new Float32Array(idx.length * 3), uv = new Float32Array(idx.length * 2);
+  for (let t = 0; t < idx.length; t++) {
+    const v = idx[t];
+    p[t * 3] = pos[v * 3] - cx; p[t * 3 + 1] = pos[v * 3 + 1] - P.lo[1]; p[t * 3 + 2] = pos[v * 3 + 2] - cz;
+    uv[t * 2] = ((propOff[key] + ci[v]) * 4 + 2) / (N * 4); uv[t * 2 + 1] = 0.5;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(p, 3)); g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  g.computeVertexNormals();
+  return g;
 }
 // a gun model from the game (18-combat-core buildWeapon), merged into the room: long axis along x,
 // thinnest axis facing the viewer (wall) or up (lying in the counter).
@@ -471,8 +498,6 @@ function buildGunInterior(o) {
   brickIn.emissiveMap = brickIn.map; brickIn.emissive.setScalar(0.42);
   const concrete = std("guncrete", { color: 0x8a877c, roughness: 0.95 });
   const ceilM = std("gunceil", { color: 0xb4b2a6, roughness: 0.92 }); ceilM.emissive.setScalar(0.34);
-  const crateM = std("guncrate", { map: crateTex(), roughness: 0.8 }); crateM.emissiveMap = crateM.map; crateM.emissive.setScalar(0.3);
-  const can = olive(), bagM = std("gunsandbag", { color: 0xa8996a, roughness: 0.97 });
   const netM = std("gunnet", { map: netTex(), roughness: 0.9, alphaTest: 0.5, side: THREE.DoubleSide }); netM.emissiveMap = netM.map; netM.emissive.setScalar(0.3);
   // a box with its camo scaled to metres (one tile per 1.6 m) so long counters don't stretch the pattern
   const camoBox = (w, h, d, x, y, z, tag) => {
@@ -481,19 +506,8 @@ function buildGunInterior(o) {
     for (let f = 0; f < 6; f++) for (let k = 0; k < 4; k++) { const i = f * 4 + k; uv.setXY(i, uv.getX(i) * fs[f][0] / T, uv.getY(i) * fs[f][1] / T); }
     return room.put(camo, g, x, y, z, 0, 0, 0, tag);
   };
-  // an olive ammo can: body, lid lip, carry handle
-  const ammoCan = (x, y, z, ry) => {
-    const c = Math.cos(ry), sn = Math.sin(ry);
-    room.put(can, new THREE.BoxGeometry(0.3, 0.19, 0.13), x, y + 0.095, z, 0, ry, 0, "props");
-    room.put(can, new THREE.BoxGeometry(0.31, 0.025, 0.14), x, y + 0.2, z, 0, ry, 0, "props");
-    room.put(black, new THREE.BoxGeometry(0.13, 0.02, 0.025), x, y + 0.225, z, 0, ry, 0, "props");
-    room.put(black, new THREE.BoxGeometry(0.02, 0.06, 0.135), x + c * 0.1, y + 0.16, z - sn * 0.1, 0, ry, 0, "props");
-  };
-  // a military crate (stencil on every face)
-  const crateBox = (w, h, d, x, y0, z, ry = 0) => room.put(crateM, new THREE.BoxGeometry(w, h, d), x, y0 + h / 2, z, 0, ry, 0, "props");
-  // a sandbag: a low squashed bag
-  const bagGeo = new THREE.SphereGeometry(1, 6, 3).scale(0.27, 0.085, 0.15);
-  const bag = (x, y, z, ry) => room.put(bagM, bagGeo.clone(), x, y + 0.085, z, 0, ry, 0, "props");
+  // a CC0 model prop (see propGeo), scaled by sc, standing at y0, turned by ry
+  const prop = (key, sc, x, y0, z, ry = 0, rx = 0) => room.put(propPal(), propGeo(key).scale(sc, sc, sc), x, y0, z, rx, ry, 0, "props");
   const freeTag = std("gunfreetag", { map: freeTagTex(), roughness: 0.5 }); freeTag.emissiveMap = freeTag.map; freeTag.emissive.setScalar(0.45);
   const neon = std("gunfreeneon", { map: freeNeonTex(), roughness: 0.4 }); neon.emissiveMap = neon.map; neon.emissive.setScalar(1.3);
   const cz = z1 - 3.6;                 // the counter line (customer side faces the door)
@@ -567,7 +581,7 @@ function buildGunInterior(o) {
   // a range window in the back wall, right of the rack (lit lane, targets)
   room.box(black, 0.9, 2.0, 0.06, x1 - 0.55, 1.0 + 1.0, bz - 0.01, 0, "range");
   room.box(soft, 0.7, 1.8, 0.02, x1 - 0.55, 2.0, bz - 0.04, 0, "range");
-  room.box(amber, 0.12, 0.12, 0.01, x1 - 0.55, 2.3, bz - 0.06, 0, "range");
+  prop("target", 1.6, x1 - 0.55, 1.75, bz - 0.12, Math.PI / 2);
 
   /* the counter: dark steel base, glass case with handguns inside, a till and a bell */
   camoBox(cw, ch - 0.25, cd, xc, (ch - 0.25) / 2, cz, "counter");
@@ -605,16 +619,14 @@ function buildGunInterior(o) {
       }
     }
   }
-  /* front corners: a sandbag bunker (left) and a stack of military crates with ammo cans (right) */
-  for (let l = 0; l < 4; l++) {
-    const y = l * 0.15, off = (l % 2) * 0.27;
-    for (let k = 0; k < 3; k++) bag(x0 + 0.5 + off + k * 0.52 - (l % 2 && k === 2 ? 0.27 : 0), y, z0 + 1.25, 0.04 * (k - 1));
-    for (let k = 0; k < 2; k++) bag(x0 + 0.3, y, z0 + 0.42 + k * 0.48 + (l % 2) * 0.12, Math.PI / 2 + 0.05 * k);
-  }
-  ammoCan(x0 + 0.75, 0, z0 + 0.7, 0.3); ammoCan(x0 + 1.05, 0, z0 + 0.55, -0.2);
-  crateBox(0.5, 0.42, 1.05, x1 - 0.4, 0, z0 + 0.85);
-  crateBox(0.46, 0.36, 0.62, x1 - 0.4, 0.42, z0 + 0.72, 0.08);
-  ammoCan(x1 - 0.4, 0.78, z0 + 0.68, 1.4); ammoCan(x1 - 0.42, 0.42, z0 + 1.2, Math.PI / 2);
+  /* front corners: an army generator and a cluster of olive drums (left), stacked long gun cases (right), a range
+     target on the left wall (all CC0 models, repainted) */
+  prop("generator", 1.5, x0 + 1.75, 0, z0 + 0.5, Math.PI);
+  prop("drums", 2.0, x0 + 0.66, 0, z0 + 0.85);
+  prop("crate", 1.1, x1 - 0.4, 0, z0 + 0.85);
+  prop("crate", 1.0, x1 - 0.4, 0.41, z0 + 0.8, 0.12);
+  prop("drum", 2.6, x1 - 0.45, 0.78, z0 + 0.6, 0.5);
+  prop("target", 2.2, x0 + 0.16, 1.55, z0 + 0.75);
 
   /* ---- R14 fit-out ---- */
   // two glass display islands either side of the aisle: steel base, lit bed, handguns laid out under glass, FREE
@@ -672,20 +684,20 @@ function buildGunInterior(o) {
   }
   room.panel(neon, 2.3, 0.45, xc, 3.55, z0 + 0.07, 0, 0, "neon");                                                          // over the door, inside
   // free ammo crates at both ends of the counter: open olive crates heaped with boxes and loose rounds, a FREE sign
-  const crate = { w: 0.8, d: 0.6, h: 0.55 }, crZ = cz - 0.05;
+  const crate = { w: 1.1, d: 0.6, h: 0.78 }, crZ = cz - 0.05;
   for (const s of [-1, 1]) {
     const kx = xc + s * (cw / 2 + 0.85);
-    room.put(crateM, new THREE.BoxGeometry(crate.w, crate.h, crate.d), kx, crate.h / 2, crZ, 0, 0, 0, "crate");
+    room.block(metal, crate.w - 0.1, 0.38, crate.d - 0.1, kx, 0, crZ, 0, "crate");                               // steel stand
+    prop("crate", 1.05, kx, 0.38, crZ, Math.PI / 2);                                                               // a long gun case
     room.put(boxes, palUV(new THREE.BoxGeometry(crate.w + 0.02, 0.06, crate.d + 0.02), boxes, 3), kx, crate.h - 0.12, crZ, 0, 0, 0, "crate");
     for (let k = 0; k < 4; k++) room.put(boxes, palUV(new THREE.BoxGeometry(0.3, 0.14, 0.22), boxes, (k * 2 + 1) % 7), kx - 0.2 + (k % 2) * 0.38, crate.h + 0.07 + Math.floor(k / 2) * 0.14, crZ - 0.12 + (k % 2) * 0.2, 0, 0.2 * k, 0, "crate");
     for (let r = 0; r < 3; r++) for (let q = 0; q < 6; q++) room.put(boxes, palUV(new THREE.CylinderGeometry(0.022, 0.022, 0.12, 6, 1, true), boxes, 3), kx - 0.3 + q * 0.11, crate.h + 0.06, crZ + 0.18 - r * 0.07, 0, 0, 0, "crate");
     room.cyl(chrome, 0.015, 0.015, 1.0, kx + s * 0.32, crate.h + 0.5, crZ + 0.22, 8, "crate");
     room.box(freeTag, 0.5, 0.19, 0.03, kx + s * 0.32, crate.h + 1.05, crZ + 0.22, 0, "crate");
-    ammoCan(kx - s * 0.15, 0, crZ - crate.d / 2 - 0.12, 0.15 * s);
   }
-  // behind the counter, back-left corner: a stack of crates and cans
-  crateBox(0.8, 0.55, 0.6, x0 + 0.55, 0, z1 - 0.45); crateBox(0.7, 0.5, 0.55, x0 + 0.55, 0.55, z1 - 0.45, 0.1);
-  crateBox(0.6, 0.45, 0.5, x0 + 0.5, 0, z1 - 1.15, -0.12); ammoCan(x0 + 0.5, 0.45, z1 - 1.15, 0.4);
+  // behind the counter, back-left corner: gun cases stacked, a drum
+  prop("crate", 1.1, x0 + 0.45, 0, z1 - 0.8); prop("crate", 1.0, x0 + 0.45, 0.41, z1 - 0.8, -0.08);
+  prop("drum", 2.6, x0 + 1.15, 0, z1 - 0.4);
   // camo netting: a swagged valance across the room between the islands and the counter, tied up every 2.4 m
   {
     const nw = fw - 0.1, nh = 0.95, zv = z0 + 5.6, g = new THREE.PlaneGeometry(nw, nh, 24, 4);
@@ -704,8 +716,8 @@ function buildGunInterior(o) {
   addCollider(xc - cw / 2, xc + cw / 2, cz - cd / 2, cz + cd / 2, ch);
   for (const sx of shelfX) addCollider(sx - 0.25, sx + 0.25, s0 - 0.03, s1 + 0.03, 2.6);
   addCollider(x1 - 0.65, x1 - 0.15, z0 + 0.3, z0 + 1.4, 0.75);                                   // crate stack
-  addCollider(x0 + 0.1, x0 + 1.9, z0 + 1.05, z0 + 1.45, 0.6); addCollider(x0 + 0.1, x0 + 0.5, z0 + 0.2, z0 + 1.45, 0.6);   // sandbags
-  addCollider(x0 + 0.1, x0 + 0.95, z1 - 1.45, z1 - 0.1, 1.05);                                   // crates behind the counter
+  addCollider(x0 + 1.2, x0 + 2.3, z0 + 0.1, z0 + 0.9, 0.6); addCollider(x0 + 0.05, x0 + 1.2, z0 + 0.35, z0 + 1.35, 0.7);   // generator, drums
+  addCollider(x0 + 0.1, x0 + 1.45, z1 - 1.45, z1 - 0.1, 1.1);                                    // cases and drum behind the counter
   for (const s of [-1, 1]) {
     addCollider(xc + s * isl.dx - isl.w / 2, xc + s * isl.dx + isl.w / 2, isl.z - isl.d / 2, isl.z + isl.d / 2, 1.0);          // display islands
     const kx = xc + s * (cw / 2 + 0.85);

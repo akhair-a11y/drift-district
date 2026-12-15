@@ -162,11 +162,13 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 - 3INCH PUNISHER (`game/gunshop.js`) can stand at more than one place: `buildGunShop(placeId)` builds the same store
   (shell, interior room "guns", "guns2", ..., ring, colliders) at any place from `world-sites.js`; `GUNSHOPS` lists
   them, `GUNSHOP` stays the first (map label, GPS, checks); `nearGunRing` / `inGunShop` cover every store.
-- Army look, all textures drawn in code (no third-party files): olive painted block walls, woodland camo on the
-  counter, islands, rack and display panels and the awning, a camo net valance across the room, military crates with
-  stencils, olive ammo cans, a sandbag bunker in the front-left corner, army-coloured ammo boxes, olive floor runner.
+- Army look: real CC0 props from Kenney (Blaster Kit gun cases and range targets, Space Kit drums on a pallet,
+  single drums and a generator), baked by `tools/gunshop-props/bake.mjs` into `game/models/gunshop-props.js` and
+  repainted olive drab / tan on one shared palette material (credits: `assets/models/CREDITS-gunshop.md`). Olive
+  painted block walls, woodland camo on the counter, islands, rack, display panels and the awning, a camo net valance
+  across the room (those three textures drawn in code), army-coloured ammo boxes, olive floor runner.
 - Brighter: four white ceiling strips (was two red-trimmed), white light lines in place of the red, lit walls and a
-  light concrete ceiling, stronger floor light pools. Room budget: 21 meshes, 16.8k tris (budget 26 / 20k).
+  light concrete ceiling, stronger floor light pools. Room budget: 19 meshes, 19.7k tris (budget 26 / 20k).
 
 ### Dec 15, 2026 (R18: Ayan Autos spotlight, MATTE as a satin wrap, Claude B)
 - New `game/garage-spot.js`: a showroom spotlight on your car while the Ayan Autos menu is open (1 line in
