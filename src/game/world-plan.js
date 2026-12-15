@@ -179,6 +179,7 @@ export const SITES = [
   { id: "mall", name: "SUNDOWN MALL", x: 120, z: 50, w: 56, d: 40, face: "s", keep: "SUNDOWN MALL" },
   { id: "style", name: "SYDNEY SWEENEY JEANS", x: 70, z: 50, w: 34, d: 34, face: "s", keep: "Sweeney Jeans (interior)" },
   { id: "gunshop", name: "3INCH PUNISHER", x: 166, z: 118, w: 34, d: 26, face: "n", keep: "gun shop (+ range, stage 21.4)" },
+  { id: "gunshop2", name: "3INCH PUNISHER", x: -149, z: -161, w: 34, d: 26, face: "n", new: "second weapons store, the same as the first (R17, Sir), on Lakeshore Drive by the park" },
   { id: "stadium", name: "STADIUM", x: 226, z: 200, w: 60, d: 48, face: "w", new: "sports complex" },
   { id: "amphi", name: "AMPHITHEATER", x: 70, z: 200, w: 40, d: 36, face: "e", new: "outdoor amphitheater" },
   { id: "hotel2", name: "HOTEL CORALINE", x: 250, z: 150, w: 34, d: 34, face: "w", new: "luxury hotel with a rooftop helipad" },

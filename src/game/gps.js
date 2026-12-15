@@ -8,7 +8,7 @@ import { landmarkAt, siteXZ } from "./world-sites.js";
 import { HELIPADS, ownCar } from "./04-vehicles.js";
 import { PD, PRECINCT } from "./13-police-heli-hq.js";
 import { GARAGE, STYLE } from "./17-garage-style.js";
-import { GUNSHOP } from "./gunshop.js";
+import { GUNSHOP, GUNSHOPS } from "./gunshop.js";
 import { RACE } from "./26-race-core.js";
 import { mapView } from "./32-maps.js";
 import { LANDMARKS } from "./city-districts.js";
@@ -29,6 +29,7 @@ export function gpsPlaces() {
     { id: "ayan", name: "AYAN AUTOS", group: "Places", at: () => [GARAGE.x, GARAGE.z] },
     { id: "blonde", name: STYLE_NAME, group: "Places", at: () => [STYLE.x, STYLE.z] },
     { id: "guns", name: "3INCH PUNISHER", group: "Places", at: () => (GUNSHOP ? [GUNSHOP.x, GUNSHOP.z0 - 2] : null) },
+    { id: "guns2", name: "3INCH PUNISHER (LAKESHORE)", group: "Places", at: () => (GUNSHOPS[1] ? [GUNSHOPS[1].x, GUNSHOPS[1].z0 - 2] : null) },
     { id: "respray", name: "RESPRAY", group: "Places", at: () => siteXZ("respray") },
     { id: "arena", name: "DD ARENA", group: "Places", at: () => siteXZ("arena") },
     { id: "pd", name: "POLICE HQ", group: "Places", at: () => [PD.x, PD.z] },

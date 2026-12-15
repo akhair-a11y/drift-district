@@ -12,7 +12,7 @@ import { keys } from "./06-skids-input.js";
 import { peds } from "./08-peds.js";
 import { PD, PRECINCT, liveHelis } from "./13-police-heli-hq.js";
 import { GARAGE, STYLE } from "./17-garage-style.js";
-import { GUNSHOP } from "./gunshop.js";
+import { GUNSHOPS } from "./gunshop.js";
 import { set_unlockQuiet } from "./18-combat-core.js";
 import { pickups } from "./19-melee-npc.js";
 import { RACE, race, rtNow } from "./26-race-core.js";
@@ -99,7 +99,7 @@ export function drawBigMap() {
   label("POLICE HQ", PD.x, PD.z, "#8fb4ff", 14);
   label("PRECINCT", PRECINCT.x, PRECINCT.z, "#8fb4ff", 14);
   label(STYLE_NAME, STYLE.x, STYLE.z, "#e7a8ff", 14);
-  if (GUNSHOP) label("3INCH PUNISHER", GUNSHOP.x, GUNSHOP.z, "#ff6a4a", 14);
+  for (const g of GUNSHOPS) label("3INCH PUNISHER", g.x, g.z, "#ff6a4a", 14);   // R17: both stores
   label("HELIPADS", HELIPADS[0].x, (HELIPADS[0].z + HELIPADS[1].z) / 2, "#ffd38a", 18);
   for (const pad of HELIPADS.slice(2)) { dot(pad.x, pad.z, 6, "#ffd38a", "#191430"); label("HELIPORT", pad.x, pad.z, "#ffd38a", 14); }
   for (const S of NET.sections) { const r = sectionRect(S); label(S.name, (r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2, "#d8e6c8", 4); }   // stage 27 sections
