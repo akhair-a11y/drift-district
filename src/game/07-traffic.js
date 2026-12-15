@@ -22,6 +22,7 @@ import { guestTraffic, netAnchors } from "./31-online-sync.js";
 import { NEWMAP } from "./map-mode.js";
 import { terrainAt } from "./terrain.js";
 import { glassBegin, glassBoxGone, glassEnd, glassPut, initTrafficGlass } from "./traffic-glass.js";
+import { TLIFE, follow, junctionBusy, junctionFull, slowForCrash, smoothSpeed, stuckForGood, tryRejoin } from "./traffic-life.js";
 
 // state owned by this file
 export let DIRV, DIRH, LANE, STOPD, inGrid, laneX, laneZ, TCOLS;
@@ -234,14 +235,14 @@ export function updateTrafficAI(t, dt, now) {
   // obstacles ahead: cars, the player, pedestrians
   const look = 7 + t.speed * 1.3;
   let blocked = false, blockStatic = false;
-  const obs = (ox, oz, latLim, gap, ohx, ohz, isStatic) => {
+  const obs = (ox, oz, latLim, gap, ohx, ohz, isStatic, vLead = 0) => {
     const dx = ox - t.pos.x, dz = oz - t.pos.z;
     if (Math.abs(dx) > look + 3 || Math.abs(dz) > look + 3) return;
     const ahead = dx * fx + dz * fz;
     if (ahead <= 0.5 || ahead > look) return;
     if (Math.abs(dx * fz - dz * fx) > latLim) return;
     if (ohx !== undefined && t.waitT > 3 && Math.abs(ohx * fx + ohz * fz) < 0.5) return;
-    desired = Math.min(desired, Math.max(0, (ahead - gap) * 1.4));
+    desired = Math.min(desired, follow(t.speed, ahead, gap, vLead));   // stage 20.2: a time gap, matching the car ahead
     blocked = true;
     if (isStatic) blockStatic = true;
   };
@@ -250,11 +251,30 @@ export function updateTrafficAI(t, dt, now) {
   t.knotT = t.seg === 1 && t.speed < 1.5 ? (t.knotT || 0) + dt : 0;
   const knot = t.knotT > 8;
   for (const o of traffic)
-    if (o !== t && o.mode !== "off" && !(knot && o.seg === 1 && o.speed < 1.5 && (o.knotT || 0) < t.knotT)) obs(o.pos.x, o.pos.z, 1.8, 3 + o.type.half + t.type.half, Math.sin(o.heading), Math.cos(o.heading), o.mode !== "ai");
-  for (const v of vehicles) obs(v.pos.x, v.pos.z, v.halfW + 0.95, 4 + t.type.half, Math.sin(v.heading), Math.cos(v.heading), v.vel.length() < 0.5);
+    if (o !== t && o.mode !== "off" && !(knot && o.speed < 1.5 && (o.seg === 1 || (o.mode === "ai" && o.len - o.s < 3)) && (o.knotT || 0) < t.knotT)) obs(o.pos.x, o.pos.z, 1.8, 3 + o.type.half + t.type.half, Math.sin(o.heading), Math.cos(o.heading), o.mode !== "ai", o.vel.x * fx + o.vel.z * fz);
+  for (const v of vehicles) obs(v.pos.x, v.pos.z, v.halfW + 0.95, 4 + t.type.half, Math.sin(v.heading), Math.cos(v.heading), v.vel.length() < 0.5, v.vel.x * fx + v.vel.z * fz);
   if (session.mode === "foot") obs(player.pos.x, player.pos.z, 1.5, 2.2 + t.type.half);
   for (const p of peds) if (p.seat === 0) obs(p.pos.x, p.pos.z, 1.5, 2.2 + t.type.half, undefined, undefined, p.state === "down");
 
+  // stage 20.2: slow right down past a crash; hold before a junction whose way out is blocked (for up to 8 s)
+  t.crashSlow = false;
+  desired = slowForCrash(t, traffic, fx, fz, desired);
+  if (t.seg === 0 && t.len - t.s < 24) {
+    // the far side full: wait up to 20 s; a crossing car in the way: up to 6 s, a little back from the junction so a
+    // car turning across the corner can get by
+    // only start waiting where there's room to stop gently (about 4 m/s²); otherwise carry on through, as at amber
+    const room = (back) => (t.holdT || 0) > 0 || t.speed * t.speed / 8 < t.len - t.s - back;
+    t.fullT = room(0.4) && junctionFull(t, traffic) ? (t.fullT || 0) + dt : 0;
+    t.busyT = t.len - t.s < 12 && room(2.5) && junctionBusy(t, traffic) ? (t.busyT || 0) + dt : 0;
+    const full = t.fullT > 0 && t.fullT < 20, busy = t.busyT > 0 && t.busyT < 6;
+    t.holdT = full || busy ? Math.max(t.fullT, t.busyT) : 0;
+    if (full || busy) {
+      const rem = t.len - t.s - (busy && !full ? 2.5 : 0.4);
+      desired = Math.min(desired, Math.sqrt(Math.max(0, 10 * rem)));
+      if (rem < 0.05) desired = 0;
+      blocked = true;
+    }
+  } else t.holdT = t.fullT = t.busyT = 0;
   // pull over for a police car coming up behind with lights on
   t.yieldT = Math.max(0, (t.yieldT || 0) - dt);
   for (const v of vehicles) {
@@ -265,9 +285,7 @@ export function updateTrafficAI(t, dt, now) {
     }
   if (t.yieldT > 0) desired = Math.min(desired, 3);
   // real drivers: ~2.6 m/s² pulling away, ~5 m/s² braking, up to 9 in an emergency
-  const hard = desired < t.speed - 4;
-  if (desired > t.speed) t.speed = Math.min(desired, t.speed + 2.6 * dt);
-  else t.speed = Math.max(desired, t.speed - (hard ? 9 : 5) * dt);
+  t.speed = smoothSpeed(t, desired, dt);   // stage 20.2: eased speed changes, full brakes only in an emergency
   t.brake = desired < t.speed + 0.15 && (desired < t.cruise - 0.5 || t.speed < 0.5);
   t.waitT = t.speed < 0.3 && blocked ? t.waitT + dt : 0;
   if (blockStatic && t.waitT > 2.5 && t.seg === 0) t.pass = 5;
@@ -278,7 +296,7 @@ export function updateTrafficAI(t, dt, now) {
   t.s += t.speed * dt;
   if (t.s >= t.len) {
     if (t.seg === 0) {
-      if (lightAhead(t, now) === 2) { t.s = t.len; t.speed = 0; t.brake = true; }
+      if (lightAhead(t, now) === 2 || t.holdT > 0) { t.s = t.len; t.speed = 0; t.acc = 0; t.brake = true; }
       else { const over = t.s - t.len; startTurn(t); t.s = over; }
     } else {
       const over = t.s - t.len;
@@ -329,6 +347,25 @@ export function updateTrafficFree(t, dt) {
     spawnP(t.pos.x, 0.3, t.pos.z, rr2(-1, 1), rr2(0.6, 1.5), rr2(-1, 1),
       rr2(0.5, 0.9), 0.8, 0xd8d9de);
 }
+// stage 20.2: a car knocked loose that comes to rest, still driveable and by its lane, drives on after a few seconds
+// (not while your car is touching it, and only a small nudge back into the lane if anyone could see it)
+function rejoinRoad(t, dt) {
+  t.stillT = t.speed < 0.4 ? (t.stillT || 0) + dt : 0;
+  if (t.stillT < 4 || t.freeT < 4) return;
+  for (const v of vehicles) if (Math.abs(v.pos.x - t.pos.x) < 7 && Math.abs(v.pos.z - t.pos.z) < 7 && Math.hypot(v.pos.x - t.pos.x, v.pos.z - t.pos.z) < 6.5) return;
+  if (session.mode === "foot" && Math.hypot(player.pos.x - t.pos.x, player.pos.z - t.pos.z) < 4) return;
+  const r = tryRejoin(t, inView(t.pos.x, t.pos.z, 120));
+  if (!r) { t.stillT = 0; return; }   // look again in 4 s
+  startRoad(t, r.e, r.dir);
+  if (r.sd - t.s0 < 0 || r.sd - t.s0 > t.len - 0.5) { t.stillT = 0; return; }   // in a junction: wait to be recycled
+  t.s = r.sd - t.s0;
+  t.mode = "ai"; t.speed = 0; t.acc = 0; t.waitT = 0; t.stunT = 0; t.pass = 0; t.yieldT = 0; t.stillT = 0; t.ang = 0;
+  evalT(t);
+  t.off = r.off;   // eases back to 0 (into the lane) as it pulls away
+  t.pos.x += Math.cos(t.heading) * t.off; t.pos.z -= Math.sin(t.heading) * t.off;
+  t.vel.set(0, 0, 0);
+  TLIFE.stats.rejoin++;
+}
 export function updateTraffic(dt, now) {
   focusPos.copy(session.mode === "foot" ? player.pos : car.pos);
   if (onTrackPos(focusPos.x, focusPos.z)) focusPos.set(RACE.ring.x - 20, 0, RACE.ring.z);
@@ -340,6 +377,9 @@ export function updateTraffic(dt, now) {
     const far = minAnchorDist(t.pos.x, t.pos.z);
     const stale = t.mode === "free" && t.freeT > 30 && far > 70 && !inView(t.pos.x, t.pos.z, 200);
     if (far > 215 || stale) { spawnTraffic(t, 90, 190, true); continue; }
+    t.stuckT = t.mode === "ai" && t.speed < 0.3 ? (t.stuckT || 0) + dt : 0;
+    if (stuckForGood(t, far, inView(t.pos.x, t.pos.z, 200))) { TLIFE.stats.recycle++; spawnTraffic(t, 90, 190, true); continue; }   // stage 20.2
+    if (t.mode === "free") rejoinRoad(t, dt);
     trafficFx(t, dt);
     if (t.mode === "ai") updateTrafficAI(t, dt, now);
     else updateTrafficFree(t, dt);
