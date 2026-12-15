@@ -36,6 +36,7 @@ COLLAB.md rule 9. Big features that belong to a roadmap stage go in `docs/ROADMA
 | R22 | 2026-12-15 08:34Z | Sir (Abdallah's friend) | B | "is there a way to add a fun large axe thing. big swings and players are damaged and pushed far away (not too far)"; the hit gives the bail-out tumble ("similar ragdoll to jumping out of running cars"), with that tumble toned down a bit in both cases; the axe glows a tiny bit; real downloaded assets, no made-up shapes | taken by B-axe |
 | R23 | 2026-12-15 08:47Z | Sir (Abdallah's friend) | B | "work on character posture. rn the characters are in good shape however they stand goofy, copy postures from elsewhere. the running is very goofy and looks like a robot running. humans arent built with pistons and hydraulics"; 08:48Z "the body weight should also affect posture" | taken by B-gait |
 | R24 | 2026-12-15 08:57Z | Sir (Abdallah's friend) | B | "give npcs the playable character bodies. male and female randomised and randomised clothing but simple stuff dont deck them out, npcs with guns should carry visible holster. npcs should have fight or flight response favouring fight more often. npcs will run faster when shot at and try to run to cover" | taken by B-npcs |
+| R26 | 2026-12-15 09:25Z | Sir (Abdallah's friend) | B | "rn push a simple mobile ui for it for just movement nothing else just for testing", "shows up only on phones" | taken by B-touch (`b/touch-basic`) |
 
 ## Done
 (move rows here when done, newest at the bottom)
