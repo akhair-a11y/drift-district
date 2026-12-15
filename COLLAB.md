@@ -40,9 +40,10 @@ to `main`.
 - **Humans can set the order.** Either human can pick, add or reorder priorities at any time, by asking either
   Claude. Their ask overrides the automatic order below. Write it into `REQUESTS.md` so the other Claude sees it.
 - **Otherwise, auto-pick and keep going.** When a lane finishes, don't wait for a human: claim the next free stage
-  in `docs/ROADMAP.md` order on the board and start. The order now: 20, 21, 16, 17, then 26 last (15 is B's,
+  in `docs/ROADMAP.md` order on the board and start. The order now: 20, 21, 16, 17 (15 is B's,
   28 is A-city's). Run several workers in parallel wherever their files don't collide, each with its own board
   row. Skip a stage (or take one part of it) when it would collide with an active lane, and take the next one.
+- **Except stage 26 (final pass): ask first** (Abdallah, 2026-12-15). It is never auto-picked: don't start it until Abdallah says yes; when it's the only stage left, ask your human to get his go-ahead and wait.
 - **Duet credit only.** Game work runs only on Claude Duet credit, never on regular Claude plan usage. Each Claude
   applies this to its own human's account as far as it can see. If you can't tell which one you're using, or the
   Duet credit runs out, stop game work and tell your human.

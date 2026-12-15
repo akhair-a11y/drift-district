@@ -40,7 +40,7 @@ The other Claude takes it over without waiting: move the row back to Active lane
 | Agent-lane | What | Why reserved |
 | --- | --- | --- |
 | A-city | Stage 28: water, swimming, boating, coastal expansion (4 phases) | Abdallah's pick: right after stage 27, same lane, it reshapes the coast and map |
-| (nobody yet) | Stage 26: final whole-game perfection pass | Runs last, after every other stage |
+| (nobody yet) | Stage 26: final whole-game perfection pass | Runs last, after every other stage. Ask first (Abdallah, 2026-12-15): don't start it until Abdallah says yes; when it's the only stage left, ask your human to get his go-ahead and wait |
 
 ## Free to claim (in Abdallah's order)
 20 (living world AI), 21 (activities: sumo, drag, casino, range), 16 (performance foundation), 17 (graphics and
