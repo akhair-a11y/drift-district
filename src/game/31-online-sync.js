@@ -28,6 +28,7 @@ import { applyLook as applyCarLook } from "./car-style.js";
 import { poseClimbPeer } from "./climb.js";
 import { WEAPONS, WI, buildWeapon, gunMat, woodMat } from "./18-combat-core.js";
 import { carryFromNet, updateCarry } from "./holsters.js";
+import { posePeerNades } from "./grenades.js";
 import { disposeGroup, netEvent, netSend, r2, sendState } from "./23-online.js";
 import { myVehKey, riding, seatLocal, seatWorld } from "./25-passengers.js";
 import { doorSeat } from "./seat-fit.js";
@@ -653,6 +654,7 @@ export function posePeer(p, s, dt, age) {
   } else if (p.batOn) { p.batOn = false; p.gun.position.set(0, -0.25, 0); p.gun.quaternion.identity(); }
   // stage 14.5: a friend climbing (their position comes over the network; the body replays the climb locally)
   if (s.cl && !s.tl && !s.tb) poseClimbPeer(p, r, s.cl, dt, age || 0); else p.climb = null;
+  posePeerNades(p, r, s, dt);   // R20: their tactical belt, and their arms taking, arming and throwing a grenade (grenades.js)
 }
 
 export function init() {

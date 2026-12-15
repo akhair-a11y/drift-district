@@ -665,3 +665,5 @@ export function audioDebug() {
     song: music.cur ? { station: music.cur.station.id, title: music.cur.title, bar: music.cur.bar, chase: music.cur.chase } : null,
   };
 }
+// R20: a one-shot from a recipe of another module (grenades, knife: nade-sfx.js), placed and mixed like the rest
+export function sfxRecipe(recipe, x, y, z, opts = {}) { return oneShot(A && A.bus.sfx, recipe, x, y, z, opts); }

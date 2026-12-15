@@ -1,4 +1,5 @@
 // rooms, websocket, peers, name tags, host hand-over, direct messages (PvP, kills)
+import { dropPeerNades, nadesOut, peerNades } from "./grenades.js";
 import { actDirect, actFriendly, actNet } from "./activity.js";
 import * as THREE from "three";
 import { hitFeel } from "./melee-feel.js";
@@ -96,6 +97,7 @@ export function removePeer(id) {
   const p = net.peers.get(id);
   if (!p) return;
   disposeGroup(p.rig.g);
+  peerNades(id, null); dropPeerNades(p);   // R20 (grenades.js)
   scene.remove(p.tag); p.tag.material.map.dispose(); p.tag.material.dispose();
   if (p.veh) disposeVehicle(p.veh);
   for (const c of p.copCars.values()) disposeVehicle(c.v);
@@ -304,6 +306,7 @@ export function sendState() {
   if (netShots.length) { m.sh = netShots.slice(); netShots.length = 0; }
   const bm = takeBooms(); if (bm) m.bm = bm;   // my explosions (chain-boom.js)
   const rq = rocketsOut(); if (rq) m.rq = rq;   // my rockets in the air (net-rockets.js)
+  nadesOut(m);   // R20: my grenades in the air, my throwing arm, my tactical belt (grenades.js)
   if (riding) m.rd = [riding.id, riding.seat, riding.key];   // (the key: which of their vehicles I'm in, Dec 15)
   const wr = wrState(); if (wr) m.wr = wr;
   const an = actNet(); if (an) { m.ac = an.ac; if (an.ao) m.ao = an.ao; }   // my minigame (stage 22, activity.js)   // my wrestling match, for friends watching
@@ -342,6 +345,7 @@ export function peerState(m) {
   }
   if (m.bm) peerBooms(m.bm);   // their explosions
   peerRockets(m.f, m.rq || []);   // a friend's rockets in the air (net-rockets.js)
+  peerNades(m.f, m);   // R20: a friend's grenades in the air (grenades.js)
   if (m.lk) {
     const key = JSON.stringify(m.lk);
     if (key !== p.lkKey) {

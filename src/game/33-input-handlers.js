@@ -26,6 +26,8 @@ import { lastShiftT, mapOpen, remapEv, set_lastShiftT, toggleMap } from "./32-ma
 import { dropHeld, pickupKey } from "./weapon-drop.js";
 import { carryKey, carryOpen, openCarry } from "./carry-panel.js";
 import { toggleStance } from "./stance.js";
+import { nadeKey } from "./grenades.js";
+import { knifeKey } from "./knife.js";
 
 // state owned by this file
 export let onKeyDown, onKeyUp, onMouseMove, wheelClick, onLockChange, onMouseDown, onMouseUp, onMouseLeave;
@@ -115,6 +117,8 @@ export function init() {
         keys.nitro = true; break;
       case "KeyY": if (!e.repeat) { if (isGuest()) netEvent("rain", { v: !rainOn }); else set_rainOn(!rainOn); } break;
       case "KeyG": if (!e.repeat) toggleGraphics(); break;
+      case "KeyB": if (!e.repeat) nadeKey(true); break;   // R20: hold B, a grenade from the belt; let go to throw (grenades.js)
+      case "KeyK": if (!e.repeat) knifeKey(true); break;   // R20: the knife from the Tactical Belt (knife.js)
       case "KeyR": if (!e.repeat) { if (session.mode === "drive" && car.racing) raceResetCar(); else reloadGun(); } break;
       case "Enter": if (!e.repeat && !actKey("race")) raceKey("race"); break;
       case "Backspace": if (!e.repeat && !actKey("quit")) raceKey("quit"); e.preventDefault(); break;
@@ -140,6 +144,7 @@ export function init() {
       case "KeyT": set_timeFast(false); netEvent("fast", { v: false }); break;
       case "Tab": closeWheel(); break;
       case "KeyX": keys.atk = false; break;
+      case "KeyB": nadeKey(false); break;
       case "ShiftLeft": case "ShiftRight": keys.nitro = false; break;
       default: break;
     }
