@@ -32,7 +32,7 @@ export let _aR;
 // (about 14 m apart, 0 at its start), and cw the way they walk it (+1 along the road's direction, -1 against)
 const PSTEP = 14, _lw = { x: 0, z: 0, h: 0 };
 let WALKS = null;
-const isWalk = (e) => e.walk > 0 || e.cls === "walk";
+const isWalk = (e) => (e.walk > 0 || e.cls === "walk") && !(e.bridgeK && e.bridgeK.some(Boolean));   // (stage 28: not along a road that bridges water)
 const pSteps = (e) => Math.max(1, Math.round(e.len / PSTEP));
 const sideLat = (e) => (e.cls === "walk" ? 0 : e.w / 2 + e.walk / 2);
 export const pedGround = (x, z) => (NEWMAP ? terrainAt(x, z) : 0);
