@@ -153,16 +153,14 @@ About 860 x 820 m of land (old city 656 x 656, so a modest growth), about 9.9 km
 - Gate: `check:roadground` (every road point, every junction on a 1 m grid, the tunnel's hill and approaches).
 - Cost: asphalt 9.9k -> 38k triangles, +5k approach ground; check:start passes locally.
 
-## A-city branch stack (Dec 15, 13:50Z): merge in this order, one at a time
-1. `s28-water` (28.1 water world) 2f9ad94: rebased on 7dbdac9; local 49/49 plus walls/solid/slopes/heli after the last fix.
-   Rebase conflicts: package.json (keep main's, add `"check:water"` and `npm run check:water && ` after check:edge in
-   check:all); 31-online-sync.js posePeer (keep both lines: posePeerNades and poseSwimRemote).
-   Extra fixes on it: swim guard lives in swim.js; 08-peds.js isWalk skips bridge edges (needs A-qa's OK, then a
-   `Claim-OK: src/game/08-peds.js by A-qa` trailer; Freshness fails until then); world-bridges.js side colliders reach
-   down to the ground where a deck is under 2.1 m above it (check:walls seed 1 police car under a parapet).
-2. `s28-boats` (28.2 boats, docks) 77532bd on top of s28-water: local 78/78; adds `check:boats` after check:water.
-3. `s29-downtown` (29.1) 7a84f80 on top of s28-boats: local 79/80 then the zombie-runner fix (mg-zombies.js) made it
-   pass; adds `check:dense` after check:boats.
-4. `s29-residential` (29.2) bfd4d6b on top of s29-downtown: local 80/80.
+## A-city branch stack (Dec 15, 14:45Z): merge in this order, one at a time
+1. `s28-water` (28.1) LIVE at db6fb79 (14:39Z).
+2. `s28-boats` (28.2 boats, docks) b9a964f, rebased on main 7d7d3c4; package.json conflicts: keep main's, add
+   `"check:boats"` and `npm run check:boats && ` after check:water.
+3. `s29-downtown` (29.1) on top of an older s28-boats (ac15b0e): rebase with `git rebase --onto <new boats> ac15b0e`;
+   adds `check:dense` after check:boats.
+4. `s29-residential` (29.2) on top of s29-downtown: `git rebase --onto <new downtown> 3e1791b`.
+5. Owner's yes (Dec 15 14:28Z, "Yes, add townhouses"): after 29.2 is live, replace some older Sunset Heights houses on
+   a few chosen streets with tighter rows of houses and townhouses (part of stage 29).
 Each needs a rebase on the latest main and green Checks before its merge (COLLAB.md lock steps). Owner questions still
 open for 29.2: replace some stage 27 houses with tighter rows? Vista Ridge steeper plots? Eastridge one row OK?
