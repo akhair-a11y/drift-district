@@ -9,6 +9,7 @@ import { registerPvr } from "./mg-pvr.js";
 import { registerTankBattle } from "./mg-tank.js";
 import { registerRoyale } from "./mg-royale.js";
 import { registerVip } from "./mg-vip.js";
+import { registerDeathmatch } from "./mg-deathmatch.js";
 import { registerZombies } from "./mg-zombies.js";
 
 let done = false;
@@ -24,4 +25,5 @@ export function registerMinigames() {
   registerPvr();          // 24.1
   registerHeist();        // 24.3 (the bank itself, 24.2, is bank.js)
   registerTankBattle();   // 25.3 (the tank, 25.1, is tank.js; the yard, 25.2, is tank-yard.js)
+  registerDeathmatch();   // R12 (the arena, Cinder Yard, is dm-arena.js)
 }

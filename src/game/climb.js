@@ -1,6 +1,10 @@
 // Stage 14.5: climbing. Facing a wall, ledge or crate within reach, SPACE climbs it instead of jumping:
 //   step   (0.45 to 1.0 m): a knee up and a step onto it
-//   vault  (0.6 to 1.25 m, thin, running at it): a hand on top and the legs swing over; you land on the far side
+//   vault  (0.75 to 1.25 m, thin, running at it): both hands on top and the legs swing over; you land on the far side
+//   hop    (0.55 to 0.75 m, thin; R12): a low vault, one hand planted on top, knees tucked, straight over and
+//          running again (low cover in the deathmatch yard, low walls round the city)
+//   stride (0.35 to 0.55 m, thin; R12): too low to put a hand on: a hurdle step over it, arms swinging
+//   (a thin wall you can't stand on is vaulted even from a walk, just slower)
 //   mantle (1.0 to 1.6 m): both hands on top, push up, a knee on, stand up
 //   grab   (1.6 to 2.4 m): jump, catch the edge, hang a moment, pull up, a knee on, stand
 // Above 2.4 m it's an ordinary jump. A jump that meets a ledge in the air can still catch it.
@@ -12,8 +16,8 @@ import { landHeightAt } from "./02-city-build.js";
 import { legIK } from "./gait.js";
 import { reachArm } from "./gun-hold.js";
 
-export const CLIMB = { MIN: 0.45, MAX: 2.4, REACH: 0.95 };
-export const KINDS = ["step", "vault", "mantle", "grab"];
+export const CLIMB = { MIN: 0.45, MAX: 2.4, REACH: 0.95, VAULT_MIN: 0.35, STRIDE_MAX: 0.55, HOP_MAX: 0.75, VAULT_MAX: 1.25, VAULT_SPEED: 3.2 };
+export const KINDS = ["step", "vault", "mantle", "grab", "hop", "stride"];   // (index sent to friends: add new kinds at the end)
 const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const mix = (a, b, k) => a + (b - a) * k;
 
@@ -43,7 +47,7 @@ export function findLedge(pos, heading, speed, inAir) {
   let best = null;
   for (const c of nearColliders(pos.x, pos.z, 2.5)) {
     const H = c.h - pos.y;
-    if (H < (inAir ? 0.3 : CLIMB.MIN) || H > CLIMB.MAX + (inAir ? 0.4 : 0)) continue;
+    if (H < (inAir ? 0.3 : CLIMB.VAULT_MIN) || H > CLIMB.MAX + (inAir ? 0.4 : 0)) continue;
     const hit = rayBox(pos.x, pos.z, fx, fz, c);
     if (!hit || hit.t < 0 || hit.t > CLIMB.REACH) continue;
     // square up to the wall: you can't climb a face you're nearly running along
@@ -59,12 +63,13 @@ export function findLedge(pos, heading, speed, inAir) {
   const ex = pos.x + dx * D, ez = pos.z + dz * D;   // where you meet the face
   const across = rayBox(ex - dx * 0.01, ez - dz * 0.01, dx, dz, c), depth = across ? across.depth : 0;
   const L = { c, H, D, dx, dz, depth, heading: Math.atan2(dx, dz), far: 0 };
-  // a thin wall at waist height with ground beyond and you running: vault it
-  if (!inAir && H >= 0.6 && H <= 1.25 && depth <= 1.1 && speed > 3.2) {
+  // a thin wall up to waist height with ground beyond and you running: vault it (a low one: hop it)
+  if (!inAir && H >= CLIMB.VAULT_MIN && H <= CLIMB.VAULT_MAX && depth <= 1.1 && (speed > CLIMB.VAULT_SPEED || depth < 0.6)) {
     const bx = ex + dx * (depth + 0.75), bz = ez + dz * (depth + 0.75);
     const g = landHeightAt(bx, bz, pos.y + 0.3);
-    if (g <= pos.y + 0.35 && g >= pos.y - 1.6 && !tallAt(bx, bz, g, 0.35)) { L.kind = "vault"; L.far = g - pos.y; return L; }
+    if (g <= pos.y + 0.35 && g >= pos.y - 1.6 && !tallAt(bx, bz, g, 0.35)) { L.kind = H < CLIMB.STRIDE_MAX ? "stride" : H < CLIMB.HOP_MAX ? "hop" : "vault"; L.far = g - pos.y; return L; }
   }
+  if (H < (inAir ? 0.3 : CLIMB.MIN)) return null;   // lower than a step and not vaulted: an ordinary jump
   // somewhere to stand on top: wide enough, not under something taller
   const tx = ex + dx * 0.45, tz = ez + dz * 0.45;
   if (Math.min(c.x1 - c.x0, c.z1 - c.z0) < 0.7 || depth < 0.6) return null;
@@ -77,13 +82,15 @@ function pathKeys(L) {
   const { D, H } = L, w = D - 0.3, I = 0.45;
   switch (L.kind) {
     case "step": return [[0, 0, 0], [0.5, Math.min(D - 0.26, Math.max(0, D - 0.26)), H + 0.05], [1, D + I, H]];
-    case "vault": { const o = D + L.depth; return [[0, 0, 0], [0.32, D - 0.27, H + 0.12], [0.6, o + 0.15, H + 0.1], [1, o + 0.85, L.far]]; }
+    case "vault": { const o = D + L.depth; return [[0, 0, 0], [0.2, D - 0.42, 0.15 * H], [0.34, D - 0.25, H + 0.04], [0.46, D + L.depth / 2, H + 0.04], [0.62, o + 0.2, H], [1, o + 0.85, L.far]]; }
+    case "hop": { const o = D + L.depth; return [[0, 0, 0], [0.2, D - 0.4, 0.05], [0.34, D - 0.25, H + 0.06], [0.46, D + L.depth / 2, H + 0.08], [0.65, o + 0.15, H * 0.5], [1, o + 0.95, L.far]]; }
+    case "stride": { const o = D + L.depth; return [[0, 0, 0], [0.25, D - 0.25, H + 0.05], [0.42, D + L.depth / 2, H + 0.1], [1, o + 0.9, L.far]]; }
     case "mantle": return [[0, 0, 0], [0.28, w, 0], [0.66, w, H - 0.45], [0.82, D - 0.26, H + 0.02], [1, D + I, H]];
     default: { const hang = Math.max(L.y0 ?? 0, H - 1.86); return [[0, 0, L.y0 ?? 0], [0.2, w, hang + 0.25], [0.32, w, hang], [0.44, w, hang], [0.74, w, H - 0.5], [0.86, D - 0.26, H + 0.02], [1, D + I, H]]; }
   }
 }
 export function climbDur(L) {
-  return L.kind === "step" ? 0.42 + 0.15 * L.H : L.kind === "vault" ? 0.6 : L.kind === "mantle" ? 0.85 : 1.2;
+  return L.kind === "step" ? 0.42 + 0.15 * L.H : L.kind === "vault" ? 0.6 : L.kind === "hop" ? 0.52 : L.kind === "stride" ? 0.4 : L.kind === "mantle" ? 0.85 : 1.2;
 }
 const _k = [0, 0];
 export function samplePath(L, u) {
@@ -109,7 +116,11 @@ function legTo(r, side, fz, fy, hy, lean) {
 // per kind: [u, hipsY, lean, hands on the edge (0..1), footL [z from the face, y from the top] or null, footR …, head]
 const POSE = {
   step: [[0, 0.9, 0.15, 0, null, null], [0.35, 0.84, 0.35, 0.6, null, [-0.05, 0]], [0.6, 0.78, 0.4, 0.4, [-0.1, -0.3], [0.05, 0]], [1, 0.94, 0, 0, null, null]],
-  vault: [[0, 0.88, 0.2, 0, null, null], [0.3, 0.8, 0.5, 1, [-0.3, -0.6], [-0.25, -0.5]], [0.55, 0.62, 0.25, 0.6, null, null], [0.8, 0.8, 0.15, 0, null, null], [1, 0.94, 0, 0, null, null]],
+  // the low vault: hips stay high, a lean onto the leading hand, knees tucked to the side, landing in a run
+  hop: [[0, 0.9, 0.15, 0, null, null], [0.2, 0.72, 1.0, 1, null, null], [0.34, 0.56, 0.85, 1, null, null], [0.45, 0.6, 0.45, 0.2, null, null], [0.7, 0.84, 0.15, 0, null, null], [1, 0.94, 0, 0, null, null]],
+  // the hurdle step over a kerb-high wall: upright, a lean, no hands
+  stride: [[0, 0.92, 0.15, 0, null, null], [0.4, 0.9, 0.35, 0, null, null], [0.7, 0.88, 0.2, 0, null, null], [1, 0.94, 0, 0, null, null]],
+  vault: [[0, 0.88, 0.2, 0, null, null], [0.2, 0.9, 0.88, 1, null, null], [0.33, 0.62, 0.95, 1, null, null], [0.42, 0.52, 0.6, 0.2, null, null], [0.6, 0.62, 0.25, 0, null, null], [0.8, 0.8, 0.15, 0, null, null], [1, 0.94, 0, 0, null, null]],
   mantle: [[0, 0.9, 0.1, 0.3, null, null], [0.28, 0.9, 0.1, 1, null, null], [0.66, 0.6, 0.85, 1, [-0.12, -0.75], [-0.1, -0.55]], [0.82, 0.55, 0.7, 0.8, [0.05, 0], [-0.1, -0.2]], [1, 0.94, 0, 0, null, null]],
   grab: [[0, 0.86, 0.05, 0, null, null], [0.2, 0.94, -0.05, 0.4, null, null], [0.32, 0.94, -0.1, 1, [-0.12, -1.75], [-0.1, -1.6]], [0.44, 0.94, -0.05, 1, [-0.12, -1.7], [-0.1, -1.55]],
     [0.74, 0.6, 0.85, 1, [-0.12, -0.75], [-0.1, -0.55]], [0.86, 0.55, 0.7, 0.8, [0.05, 0], [-0.1, -0.2]], [1, 0.94, 0, 0, null, null]],
@@ -170,6 +181,8 @@ export function poseClimb(r, kind, u, zW, yT, dt = 1 / 60, depth = 9) {
     const arm = side < 0 ? r.armL : r.armR, fore = side < 0 ? r.foreL : r.foreR;
     const up = kind === "grab" && u < 0.32 ? sstep(0, 0.26, u) : 0;
     arm.rotation.set(-0.3 - 2.6 * up, 0, side * 0.15); fore.rotation.set(-0.5 * (1 - up), 0, 0);
+    if (kind === "stride") { const sw = Math.sin(Math.PI * Math.min(1, u)) * side; arm.rotation.set(-0.2 + 0.7 * sw, 0, side * 0.2); fore.rotation.set(-0.7, 0, 0); continue; }   // arms swing as in the run
+    if (kind === "hop" && side > 0) { const sw = Math.sin(Math.PI * Math.min(1, u)); arm.rotation.set(-0.3 - 0.9 * sw, 0, 0.15 + 0.9 * sw); fore.rotation.set(-0.6 * sw, 0, 0); continue; }   // the free arm out for balance
     if (hw < 0.01) continue;
     arm.updateWorldMatrix(false, true);
     const free = r.g.worldToLocal(fore.localToWorld(_p.set(0, -0.25, 0)));
@@ -183,7 +196,7 @@ export function poseClimb(r, kind, u, zW, yT, dt = 1 / 60, depth = 9) {
 
 // ---------- running a climb (yours) ----------
 export function startClimb(ch, L, speed) {
-  L.dur = climbDur(L) * (L.kind === "vault" ? Math.max(0.8, Math.min(1.1, 5 / Math.max(3, speed))) : 1);
+  L.dur = climbDur(L) * (L.kind === "vault" || L.kind === "hop" || L.kind === "stride" ? Math.max(0.95, Math.min(1.1, 5 / Math.max(3, speed))) : 1);
   ch.climb = { L, t: 0, x0: ch.pos.x, y0: ch.pos.y, z0: ch.pos.z, h0: ch.heading, speed };
   ch.vel.set(0, 0, 0);
 }
@@ -201,7 +214,7 @@ export function updateClimb(ch, dt) {
   C.u = u; C.zW = L.D - a; C.yT = L.H - y;
   if (u < 1) return false;
   ch.climb = null;
-  if (L.kind === "vault") ch.vel.set(L.dx, 0, L.dz).multiplyScalar(Math.max(3.5, C.speed * 0.85));   // keep running
+  if (L.kind === "vault" || L.kind === "hop" || L.kind === "stride") ch.vel.set(L.dx, 0, L.dz).multiplyScalar(Math.max(C.speed > CLIMB.VAULT_SPEED ? 3.5 : 1.2, C.speed * 0.85));   // keep running (or walking)
   return true;
 }
 // what friends need to replay it: kind, progress, and the shape of the ledge

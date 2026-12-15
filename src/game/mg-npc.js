@@ -190,6 +190,9 @@ export const blockOf = (x) => Math.floor((x - bx0(0)) / (BLOCK + ROAD));
 
 // ---------------------------------------------------------------- a squad (one per run, in the host's game)
 // opts: { arena, targets() -> [{ id, x, z, y, foot, me, peer, alive }], vip?(): the vip ped, onKill(p, by), onTargetHit? }
+// R12 (the deathmatch, mg-deathmatch.js): targetsFor(p) -> the targets for that one enemy, which can include other
+// enemies ({ id, ped, x, z, alive }: they shoot each other too, kill credit "ai:" + name); perTarget: in an arena,
+// each enemy walks its own flow field to its own target instead of the shared one to the nearest player
 export function newSquad(opts) {
   const S = { ...opts, peds: [], dead: [], frozen: true, t: 0, flowT: 0, kills: 0, byKills: {}, sendT: 0, out: [], alive: true };
   S.step = (p, dt, now) => pedStep(S, p, dt, now);
@@ -250,7 +253,7 @@ function chooseTarget(S, p, dt) {
   if (p.mgGoal === "vip" && S.vip) { const v = S.vip(); if (v && !v.mgDead) return { id: "vip", x: v.pos.x, z: v.pos.z, y: 0, foot: true, vip: v, alive: true }; }
   if (p.mgTg && p.mgTgT > 0 && p.mgTg.alive) return p.mgTg;
   let best = null, bd = 1e9;
-  for (const t of S.T) { if (!t.alive) continue; const d = Math.hypot(t.x - p.pos.x, t.z - p.pos.z) - (t === p.mgTg ? 4 : 0); if (d < bd) { bd = d; best = t; } }
+  for (const t of S.targetsFor ? S.targetsFor(p) : S.T) { if (!t.alive || t.ped === p) continue; const d = Math.hypot(t.x - p.pos.x, t.z - p.pos.z) - (t === p.mgTg ? 4 : 0); if (d < bd) { bd = d; best = t; } }
   p.mgTg = best; p.mgTgT = 1.2;
   if (!best && S.vip) { const v = S.vip(); if (v && !v.mgDead) return { id: "vip", x: v.pos.x, z: v.pos.z, y: 0, foot: true, vip: v, alive: true }; }
   return best;
@@ -261,6 +264,7 @@ function moveTo(S, p, tx, tz, spd, dt, goal) {
   const dd = Math.hypot(tx - p.pos.x, tz - p.pos.z);
   if (A) {
     if (!(dd < 7 && clearLine(A, p.pos.x, p.pos.z, tx, tz))) {
+      if (S.perTarget && p.mgTg && goal === p.mgGoal) goal = targetField(S, A, p.mgTg);
       const F = A.fields.get(goal);
       const w = F && downhill(A, F, p.pos.x, p.pos.z);
       if (w) { wx = w.x; wz = w.z; }
@@ -273,6 +277,12 @@ function moveTo(S, p, tx, tz, spd, dt, goal) {
   p.pos.x += (dx / d) * s; p.pos.z += (dz / d) * s;
   turnTo(p, dx, dz, 7, dt);
   return spd;
+}
+// R12: a flow field to one target (an enemy's own), redone at the shared rate
+function targetField(S, A, t) {
+  const key = "t:" + t.id, F = A.fields.get(key);
+  if (!F || S.t - F.t >= NPC.flowEvery || F.t > S.t) flow(A, key, [[t.x, t.z]]).t = S.t;
+  return key;
 }
 function turnTo(p, dx, dz, rate, dt) {
   let dh = Math.atan2(dx, dz) - p.heading;
@@ -330,6 +340,7 @@ function strike(S, p, K, t, d, ux, uz, reach) {
 // deal damage to a target: me, a friend (a direct message to their game), or the VIP
 function hitTarget(S, p, t, dmg, ux, uz, kind, kb) {
   if (t.vip) { S.vipHurt && S.vipHurt(dmg, p); return; }
+  if (t.ped) { if (!t.ped.mgDead) { t.ped.hp -= dmg; t.ped.mgBy = "ai:" + (p.mgName || p.idx); } return; }   // R12: enemy on enemy
   if (t.me) { mgHurt({ d: dmg, x: p.pos.x, z: p.pos.z, a: kind, kb }); return; }
   if (t.peer) netDirect(t.peer.id, { k: "mg", a: kind, d: Math.round(dmg), x: Math.round(p.pos.x * 10) / 10, z: Math.round(p.pos.z * 10) / 10, kb: kb || 0 });
 }
@@ -360,7 +371,7 @@ function gunStep(S, p, K, t, d, dx, dz, dt) {
     _o.set(p.pos.x + Math.sin(p.heading) * 0.5, 1.4, p.pos.z + Math.cos(p.heading) * 0.5);
     _d.set(dx, (t.y || 0) + 1.1 - 1.4, dz).normalize();
     const h = rayHit(_o, _d, Math.min(d + 1, K.range + 2), p, null);
-    p.mgLos = d < K.range && (h.t >= d - 1.2 || h.kind === "player" || (h.kind === "veh" && !t.foot) || (h.kind === "ped" && h.obj && (h.obj.remote || h.obj === t.vip)));
+    p.mgLos = d < K.range && (h.t >= d - 1.2 || h.kind === "player" || (h.kind === "veh" && !t.foot) || (h.kind === "ped" && h.obj && (h.obj.remote || h.obj === t.vip || h.obj === t.ped)));
   }
   let spd = 0;
   if (!p.mgLos || d > K.range * 0.85) spd = moveTo(S, p, t.x, t.z, K.spd, dt, p.mgGoal);

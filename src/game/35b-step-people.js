@@ -405,7 +405,7 @@ export function stepPeople(dt, now) {
       BLEND.mode = mode;
     }
     if (BLEND.t < 1 && mode !== "seat") {
-      BLEND.t = Math.min(1, BLEND.t + dt / 0.2);
+      BLEND.t = Math.min(1, BLEND.t + dt / (mode === "climb" && /^(vault|hop|stride)$/.test(player.climb.L.kind) ? 0.1 : 0.2));   // a vault is quick: the hands get to the top in time
       const k = easeIO(BLEND.t), F = BLEND.from;
       for (let i = 0; i < J.length; i++) {
         const o = J[i].rotation;

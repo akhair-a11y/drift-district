@@ -1,0 +1,286 @@
+// R12: DEATHMATCH at CINDER YARD (the arena: dm-arena.js). Walk to the gate on the yard's north side and press
+// ENTER. Four fighters (you, any friends who join, and AI rivals for the empty places) play 5 elimination rounds:
+// everyone starts the round at their own spawn with the same gear (pistol and rifle, full ammo, full health, no
+// armour), no respawns within the round, last one standing takes the round. A round that runs 100 s is a draw.
+// Out of the round, you watch from the glass stand over the north wall until the next one starts. Pickups (a sniper
+// on the pillar, health and armour at the sides) come back every round. After 5 rounds the most round wins takes it
+// (kills break a tie). The score is wins + kills / 100 (kills count up to 49).
+// Online: the host runs the rounds and the AI rivals; friends see and shoot the rivals (mg-npc.js) and each other.
+// A member tells the host they're out of the round through their activity state's extra text ("... OUT R3").
+// Being killed in the round never ends your match: the WASTED screen is cancelled the same frame (before the
+// activity manager would count it) and you go to the stand.
+import * as THREE from "three";
+import { scene } from "./00-scene.js";
+import { ui } from "./ctx.js";
+import { NEWMAP } from "./map-mode.js";
+import { player, session } from "./05-player.js";
+import { flash, lastFate, overlayT, set_overlayT } from "./14-law-loop.js";
+import { WEAPONS, WI, pl } from "./18-combat-core.js";
+import { selectWeapon } from "./20-weapons.js";
+import { actCur, actFmt, dismountNow, onActivityNetTick, onActivityTick, registerActivity } from "./activity.js";
+import { definePlace } from "./activity-places.js";
+import { clearHostEnemies, endSquad, hostRigCount, makeArena, mgHurt, newSquad, playerTargets, showHostEnemies, spawnEnemy, squadNet, stepHostEnemies, tickSquad } from "./mg-npc.js";
+import { DM, PICKUPS, SPAWNS, buildArena, inYard, setGate, toWorld } from "./dm-arena.js";
+
+export const DMC = {
+  id: "deathmatch", rounds: 5, fighters: 4, roundT: 100, breakT: 5, aiHold: 1.5, duration: 620, hostStale: 3.5, pickR: 1.1,
+  loadout: { pistol: [12, 48], rifle: [30, 120] },
+  names: ["VIPER", "GHOST", "BLAZE"],
+};
+const PICK_COL = { sniper: 0x6a3da8, health: 0xe8e8e8, armor: 0x2a4a8a };
+
+// the spawn for fighter k (members first, then the AI rivals) in round r (1..5)
+export const spawnFor = (k, r) => SPAWNS[(2 * k + r) % SPAWNS.length];
+// where a fighter who is out of the round stands (on the stand, spread along it)
+function standSpot(k) {
+  const S = DM.stand;
+  return [S.x0 + 1.2 + ((k * 2.6) % (S.x1 - S.x0 - 2.4)), (S.z0 + S.z1) / 2];
+}
+
+let V = null;   // the pickups' meshes
+function visuals() {
+  if (V) return V;
+  const geo = new THREE.BoxGeometry(0.6, 0.4, 0.45), out = [];
+  for (const p of PICKUPS) {
+    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: PICK_COL[p.k], emissive: PICK_COL[p.k], emissiveIntensity: 0.4 }));
+    const [x, z] = toWorld(p.x, p.z);
+    m.position.set(x, (p.y || 0) + 0.55, z); m.visible = false; m.castShadow = true;
+    scene.add(m); out.push(m);
+  }
+  V = { picks: out };
+  return V;
+}
+
+function loadout() {
+  for (const w of WEAPONS) {
+    const iv = pl.inv[w.id];
+    if (!iv || w.id === "fists") continue;
+    const L = DMC.loadout[w.id];
+    iv.owned = !!L;
+    if (L) { iv.mag = L[0] || w.mag || 0; iv.res = L[1]; }
+  }
+  pl.hp = 100; pl.armor = 0; pl.reloadT = 0;
+  if (WI.rifle != null) selectWeapon(WI.rifle);
+}
+function takePickup(k) {
+  if (k === "health") { pl.hp = Math.min(100, pl.hp + 50); flash("+50 HEALTH", "#9fe870", 1); return; }
+  if (k === "armor") { pl.armor = Math.min(100, pl.armor + 50); flash("+50 ARMOUR", "#6aa8ff", 1); return; }
+  const w = WEAPONS.find((q) => q.id === k), iv = pl.inv[k];
+  if (!w || !iv) return;
+  iv.owned = true; iv.mag = w.mag; iv.res = w.mag * 2;
+  if (WI[k] != null) selectWeapon(WI[k]);
+  flash(`${(w.name || k).toUpperCase()}`, "#b48cff", 1.2);
+}
+const aiCount = (n) => Math.max(0, DMC.fighters - n);
+const wasted = () => overlayT > 0 && lastFate === "wasted";
+
+export let DEATHMATCH = null;
+export function registerDeathmatch() {
+  if (!NEWMAP) return;   // the arena stands on the redeveloped map's open ground (the old grid city has no room)
+  buildArena();
+  visuals();
+  const [sx, sz] = toWorld(...DM.start);
+  definePlace({ id: DMC.id, name: "CINDER YARD", at: () => [sx, sz], h: Math.PI, r: 4, col: "#e0a020" });
+
+DEATHMATCH = registerActivity({
+  id: DMC.id, name: "DEATHMATCH", col: "#e0a020", min: 1, max: DMC.fighters, solo: true,
+  blurb: "Five rounds in Cinder Yard. Last one standing takes the round.",
+  duration: DMC.duration, scoreLabel: "WINS", lowWins: false, noPolice: true, noCheats: true, restore: true,
+  noWeapons: (ctx) => !!(ctx.data && ctx.data.dead),
+  rules: (ctx) => [
+    `${ctx.solo ? `You and ${aiCount(1)} AI rivals` : `${ctx.members.length} players${aiCount(ctx.members.length) ? ` and ${aiCount(ctx.members.length)} AI` : ""}`}: ${DMC.rounds} rounds, same gear every round.`,
+    "No respawns in a round: last one standing wins it. Out? Watch from the stand.",
+    "Low walls with a yellow top: SPACE at a run to vault. Sniper on the pillar.",
+  ],
+  setup(ctx) {
+    const D = ctx.data, n = ctx.members.length;
+    Object.assign(D, { r: 1, ph: "fight", phT: 0, wins: {}, aiK: {}, pk: 0, dead: false, myR: 0, seen: {}, picks: PICKUPS.map(() => true), win: null });
+    setGate(true);
+    if (ctx.owner) {
+      D.A = makeArena(DM.cx, DM.cz, DM.half + 1);
+      D.rivals = [];
+      for (let k = 0; k < aiCount(n); k++) D.rivals.push({ name: DMC.names[k % DMC.names.length], slot: n + k, p: null, alive: true, kills: 0 });
+      newRoundAI(ctx);
+    }
+    spawnMe(ctx, 1);
+    flash("DEATHMATCH · CINDER YARD", "#e0a020", 2);
+  },
+  onGo(ctx) { ctx.data.phT = 0; loadout(); },
+  step(dt, ctx) {
+    const D = ctx.data;
+    let st;
+    if (ctx.owner) { hostRounds(ctx); st = D; }
+    else {
+      const h = ctx.host();
+      if ((!h || h.age > DMC.hostStale) && ctx.t > 4) { ctx.lose("HOST LEFT"); return; }
+      st = h && h.d ? { r: h.d.r, ph: h.d.ph, phT: ctx.t - (h.d.pt || 0), win: h.d.wn } : null;
+      if (st) { D.wins = Object.fromEntries(h.d.w || []); D.aiK = Object.fromEntries(h.d.k || []); D.aiRows = h.d.ai || []; D.r = st.r; D.ph = st.ph; D.win = st.win; }
+    }
+    if (!st) return;
+    if (st.ph === "fight" && D.myR !== st.r) spawnMe(ctx, st.r);   // a new round: back in at my spawn
+    const wins = D.wins[ctx.me] || 0, kills = D.pk + (D.aiK[ctx.me] || 0), score = wins + Math.min(kills, 49) / 100;
+    ctx.setScore(score);
+    ctx.setExtra(`${wins}W ${kills}K${D.dead ? ` OUT R${D.r}` : ""}`);
+    if (st.ph === "over") { ctx.setExtra(`${wins}W ${kills}K`); flash("MATCH OVER", "#e0a020", 2.4); ctx.finish(score); return; }
+    // pickups (only while you're in the round)
+    if (!D.dead && session.mode === "foot" && st.ph === "fight") PICKUPS.forEach((p, k) => {
+      if (!D.picks[k]) return;
+      const [x, z] = toWorld(p.x, p.z);
+      if (Math.hypot(player.pos.x - x, player.pos.z - z) < DMC.pickR && Math.abs(player.pos.y - (p.y || 0)) < 1) { D.picks[k] = false; takePickup(p.k); }
+    });
+    // who's out (a line each), and the hud
+    const alive = aliveList(ctx);
+    for (const f of fighters(ctx)) if (!f.alive && st.ph === "fight") { const key = D.r + ":" + f.id; if (!D.seen[key]) { D.seen[key] = 1; if (f.id !== ctx.me) flash(`${f.name} OUT`, "#ff6b5c", 1.6); } }
+    const tLeft = Math.max(0, DMC.roundT - (ctx.t - st.phT));
+    const board = fighters(ctx).map((f) => `${f.id === ctx.me ? "YOU" : f.name} ${f.wins}`).join(" · ");
+    if (st.ph === "fight") ctx.hud(`ROUND ${D.r}/${DMC.rounds} · ${alive.length} LEFT · ${actFmt(tLeft)} · ${kills} kills<br><span style="opacity:.75">WINS ${board}</span>${D.dead ? `<br><b style="color:#ff6b5c">OUT · WATCHING FROM THE STAND</b>` : ""}`);
+    else ctx.hud(`ROUND ${D.r}/${DMC.rounds} OVER · <b>${D.win ? `${nameOf(ctx, D.win)} WINS IT` : "A DRAW"}</b> · ${D.r < DMC.rounds ? `next round in ${Math.ceil(Math.max(0, DMC.breakT - (ctx.t - st.phT)))}s` : "final results"}<br><span style="opacity:.75">WINS ${board}</span>`);
+  },
+  hostNet(ctx) {
+    const D = ctx.data;
+    if (!D.rivals) return null;
+    return {
+      r: D.r, ph: D.ph, pt: Math.round((ctx.t - D.phT) * 10) / 10, wn: D.win || 0,
+      w: Object.entries(D.wins).map(([id, n]) => [id === "me" ? ctx.me : id, n]),
+      k: Object.entries(D.aiK),
+      ai: D.rivals.map((r) => [r.name, r.alive ? 1 : 0, r.kills, D.wins["ai:" + r.name] || 0]),
+      e: D.S ? squadNet(D.S) : [],
+    };
+  },
+  onDirect(m, ctx) { if (m.k === "mg") { if (!ctx.data.dead) mgHurt(m); } else if (m.k === "kill" && !ctx.data.dead) ctx.data.pk++; },
+  aiRows: (ctx) => (ctx.owner ? (ctx.data.rivals || []).map((r) => [r.name, r.alive ? 1 : 0, r.kills, ctx.data.wins["ai:" + r.name] || 0]) : ctx.data.aiRows || [])
+    .map(([name, , kills, wins]) => ({ id: "ai:" + name, name: name + " (AI)", score: wins + Math.min(kills, 49) / 100, done: 1, msg: `${wins}W ${kills}K` })),
+  result: (ctx, rows) => !!rows[0] && rows[0].me && ctx.done === 1 && !(rows[1] && rows[1].score >= rows[0].score),   // a tie isn't a win
+  winText: "CHAMPION OF CINDER YARD",
+  finishText: "MATCH OVER",
+  onEnd(ctx) { stopAll(ctx); },
+  cleanup(ctx) { stopAll(ctx); },
+});
+onActivityTick(dmTick);   // (registered here, not at load: activity.js may not have finished loading yet)
+onActivityNetTick(dmNetTick);
+}
+
+// ---------------------------------------------------------------- fighters and rounds
+function nameOf(ctx, id) {
+  if (id === ctx.me) return "YOU";
+  if (String(id).startsWith("ai:")) return String(id).slice(3);
+  const q = ctx.peers().find((p) => p.id === id);
+  return q ? q.name : "PLAYER";
+}
+// everyone in the match this round: { id, name, wins, alive }
+function fighters(ctx) {
+  const D = ctx.data, out = [{ id: ctx.me, name: "YOU", wins: D.wins[ctx.me] || 0, alive: !D.dead && !ctx.done }];
+  for (const q of ctx.peers()) {
+    const out_ = q.gone || q.done || (typeof q.extra === "string" && q.extra.endsWith(` OUT R${D.r}`));
+    out.push({ id: q.id, name: q.name, wins: D.wins[q.id] || 0, alive: !out_ });
+  }
+  const ai = ctx.owner ? (D.rivals || []).map((r) => [r.name, r.alive ? 1 : 0]) : (D.aiRows || []);
+  for (const [name, al] of ai) out.push({ id: "ai:" + name, name, wins: D.wins["ai:" + name] || 0, alive: !!al });
+  return out;
+}
+const aliveList = (ctx) => fighters(ctx).filter((f) => f.alive);
+// the host: end the round when one (or none) is left or the clock runs out; the break; the next round; the end
+function hostRounds(ctx) {
+  const D = ctx.data, el = ctx.t - D.phT;
+  if (D.S) D.S.frozen = D.ph !== "fight" || el < DMC.aiHold;
+  if (D.ph === "fight") {
+    const alive = aliveList(ctx);
+    if ((alive.length <= 1 && el > 0.5) || el >= DMC.roundT) {
+      D.win = alive.length === 1 ? alive[0].id : null;
+      if (D.win) D.wins[D.win] = (D.wins[D.win] || 0) + 1;
+      D.ph = "break"; D.phT = ctx.t;
+      flash(D.win ? `ROUND ${D.r}: ${nameOf(ctx, D.win)} ${D.win === ctx.me ? "WIN IT" : "WINS IT"}` : `ROUND ${D.r}: A DRAW`, D.win === ctx.me ? "#ffd34d" : "#e0a020", 2.6);
+    }
+  } else if (D.ph === "break" && el >= DMC.breakT) {
+    if (D.r >= DMC.rounds) { D.ph = "over"; D.phT = ctx.t; }
+    else { D.r++; D.ph = "fight"; D.phT = ctx.t; D.win = null; newRoundAI(ctx); }
+  }
+}
+// the host: a fresh squad of rivals at their spawns for this round
+function newRoundAI(ctx) {
+  const D = ctx.data;
+  if (D.S) { endSquad(D.S); D.S = null; }
+  if (!D.rivals.length) return;
+  const S = D.S = newSquad({
+    arena: D.A, perTarget: true,
+    targets: () => {   // the players still in the round (a member out of it says so in their extra text)
+      const T = playerTargets(ctx, !D.dead && !ctx.done), P = ctx.peers();
+      for (const t of T) if (!t.me) { const q = P.find((p) => p.id === t.id); if (q && typeof q.extra === "string" && q.extra.endsWith(` OUT R${D.r}`)) t.alive = false; }
+      return T;
+    },
+    onKill: (p, by) => {
+      const r = D.rivals.find((q) => q.p === p);
+      if (r) r.alive = false;
+      if (String(by).startsWith("ai:")) { const k = D.rivals.find((q) => q.name === by.slice(3)); if (k) k.kills++; }
+      else { const id = by === "me" ? ctx.me : by; D.aiK[id] = (D.aiK[id] || 0) + 1; }
+    },
+  });
+  S.targetsFor = (p) => {
+    const out = S.T ? S.T.slice() : [];
+    for (const r of D.rivals) if (r.p && r.p !== p && r.alive && !r.p.mgDead) out.push({ id: "ai:" + r.name, ped: r.p, x: r.p.pos.x, z: r.p.pos.z, y: 0, foot: true, alive: true });
+    return out;
+  };
+  for (const r of D.rivals) {
+    const [lx, lz] = spawnFor(r.slot, D.r), [x, z] = toWorld(lx, lz);
+    r.p = spawnEnemy(S, "rival", x, z, { name: r.name, h: Math.atan2(-lx, -lz) });
+    r.alive = !!r.p;
+  }
+}
+// me: into the round at my spawn, with the round's gear
+function spawnMe(ctx, r) {
+  const D = ctx.data, [lx, lz] = spawnFor(ctx.slot, r), [x, z] = toWorld(lx, lz);
+  dismountNow(x, z, Math.atan2(-lx, -lz));
+  loadout();
+  D.dead = false; D.myR = r; D.picks = PICKUPS.map(() => true);
+}
+// me: out of the round, up on the stand
+function toStand(ctx) {
+  const [lx, lz] = standSpot(ctx.slot), [x, z] = toWorld(lx, lz);
+  dismountNow(x, z, Math.PI);
+  player.pos.y = DM.stand.top + (buildArena().y || 0);
+  player.rig.g.position.copy(player.pos);
+}
+function stopAll(ctx) {
+  const D = ctx.data;
+  if (D.S) { endSquad(D.S); D.S = null; }
+  if (V) for (const m of V.picks) m.visible = false;
+  clearHostEnemies();
+  setGate(false);
+}
+
+// ---------------------------------------------------------------- every frame (before the manager's wasted check)
+const dmTick = (dt, now, myDef, myPhase, sharedDef) => {
+  if (!DEATHMATCH) return;
+  const mine = myDef === DEATHMATCH && (myPhase === "count" || myPhase === "run");
+  setGate(mine || sharedDef === DEATHMATCH);
+  const c = actCur(), ctx = mine && c && c.ctx;
+  if (V) V.picks.forEach((m, k) => { m.visible = !!ctx && !ctx.data.dead && !!(ctx.data.picks && ctx.data.picks[k]); m.rotation.y += dt * 1.5; });
+  if (!ctx || !ctx.data || ctx.done) return;
+  const D = ctx.data;
+  // killed in the round: no WASTED, no hospital; out of this round, onto the stand
+  if (wasted()) {
+    set_overlayT(0);
+    if (ui.bigRef.current) ui.bigRef.current.style.opacity = "0";
+    if (ui.mountRef.current) ui.mountRef.current.style.filter = "none";
+    pl.hp = 100; pl.armor = 0; pl.flash = 0;
+    if (!D.dead) { D.dead = true; flash(`OUT OF ROUND ${D.r}`, "#ff6b5c", 2); }
+    toStand(ctx);
+  }
+  if (D.dead) {   // watching: can't be hurt, stays on the stand
+    pl.hp = 100;
+    const S = DM.stand, [x0, z0] = toWorld(S.x0, S.z0), [x1, z1] = toWorld(S.x1, S.z1);
+    if (player.pos.x < x0 || player.pos.x > x1 || player.pos.z < z0 || player.pos.z > z1 || player.pos.y < S.top - 0.5) toStand(ctx);
+  } else if (myPhase === "run" && session.mode === "foot" && !inYard(player.pos.x, player.pos.z, -1.5) && D.ph === "fight") {
+    D.dead = true; flash("OUT OF THE YARD", "#ff6b5c", 2); toStand(ctx);   // (can't happen with the gate shut; just in case)
+  }
+  if (ctx.owner && myPhase === "run" && D.S) tickSquad(D.S, dt);
+};
+const dmNetTick = (dt) => {
+  if (!DEATHMATCH) return;
+  const c = actCur(), ctx = c && c.ctx;
+  const mine = c && c.def === DEATHMATCH && (c.phase === "count" || c.phase === "run") && ctx && !ctx.owner;
+  if (!mine) { if (c && c.def === DEATHMATCH && hostRigCount()) clearHostEnemies(); return; }
+  const h = ctx.host();
+  if (h && h.d && h.d.e) showHostEnemies(h.d.e, h.p);
+  stepHostEnemies(dt);
+};

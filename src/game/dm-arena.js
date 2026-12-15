@@ -1,0 +1,200 @@
+// R12: CINDER YARD, the deathmatch arena (mg-deathmatch.js runs the match). A walled yard of about 46 x 46 m on the
+// open ground south-west of the Vista Ridge road. Everything solid in it is one box in ARENA_BOXES, and the mesh you
+// see and the collider you hit are both made from that same box, so the hitboxes are exactly the shapes on screen
+// (check:deathmatch compares them box by box, fires rays at every face and walks into them).
+//   - perimeter walls 4.5 m (too tall to climb out), a gate on the north side that shuts while a match runs
+//   - low cover 0.5 to 1.0 m, thin: vault it at a run (climb.js), or crouch behind it
+//   - crates 1.2 m (mantle), stacked to 2.4 m (grab from the crate below), a 2.2 m pillar in the middle (grab)
+//   - two hollow sheds with a doorway, a window you can vault through and a roof you can reach from a crate
+//   - 3 m walls that break the long sight lines
+//   - a glass spectator stand over the north wall for players who are out of the round
+// The layout is the same turned half round (180 degrees) about the centre, so opposite spawns are fair.
+// The arena stays in the world all the time; only the gate changes. Small trees that stood on the ground are taken
+// out (their colliders off and their instances hidden) when the arena is built.
+import * as THREE from "three";
+import { scene } from "./00-scene.js";
+import * as CL from "./01-city-layout.js";
+import { addCollider, nearColliders } from "./01-city-layout.js";
+import { groundHeightAt } from "./02-city-build.js";
+
+export const DM = {
+  cx: -258, cz: -262,   // centre (world). The ground here is flat: x -286..-232, z -290..-236 (A-city: request R13)
+  half: 23, wall: 4.5, thick: 0.6,
+  gate: [8, 12],        // the gate's gap in the north wall (local x)
+  stand: { x0: -11, x1: -1, z0: 23.6, z1: 27.6, top: 5.0, glass: 3.0 },   // spectator stand (local)
+  start: [10, 27.5],    // the start marker, just outside the gate (local)
+};
+// spawn points (local), in order round the yard: a fighter k in round r takes SPAWNS[(2k + r) % 8], so four fighters
+// start a quarter of the way round from each other and nobody gets the same corner twice running
+export const SPAWNS = [[-20, -20], [0, -20.5], [20, -20], [20.5, 0], [20, 20], [0, 20.5], [-20, 20], [-20.5, 0]];
+// pickups (local; y is the height they sit at): one sniper on the pillar, health and armour at the sides
+export const PICKUPS = [
+  { k: "sniper", x: 0, z: 0, y: 2.2 },
+  { k: "health", x: -20.5, z: 9 }, { k: "health", x: 20.5, z: -9 },
+  { k: "armor", x: -4, z: -19.5 }, { k: "armor", x: 4, z: 19.5 },
+];
+
+// ---------------------------------------------------------------- the boxes
+// { x0, x1, z0, z1 (local), y0 (bottom above the ground), h (top above the ground), kind }
+export const ARENA_BOXES = [];
+const box = (x, z, w, d, h, kind, y0 = 0) => ARENA_BOXES.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, y0, h, kind });
+const pair = (x, z, w, d, h, kind, y0 = 0) => { box(x, z, w, d, h, kind, y0); box(-x, -z, w, d, h, kind, y0); };
+{
+  const H = DM.half, T = DM.thick, W = DM.wall, [g0, g1] = DM.gate;
+  // perimeter (corners overlap so there's no gap)
+  box(0, -H - T / 2, 2 * H + 2 * T, T, W, "wall");                       // south
+  box(-H - T / 2, 0, T, 2 * H, W, "wall"); box(H + T / 2, 0, T, 2 * H, W, "wall");   // west, east
+  box((-H - T + g0) / 2, H + T / 2, g0 + H + T, T, W, "wall");           // north, west of the gate
+  box((g1 + H + T) / 2, H + T / 2, H + T - g1, T, W, "wall");            // north, east of the gate
+  // centre: a 2.2 m pillar (grab) with a 1.0 m step either side (vault or step up)
+  box(0, 0, 3, 3, 2.2, "pillar");
+  pair(-2.3, 0.9, 1.2, 1.2, 1.0, "crate");
+  // two sheds, a half turn apart: 7 x 5, walls 0.3 and 3 m, a doorway toward the middle, a window to the side
+  for (const s of [1, -1]) {
+    const cx = -13 * s, cz = 11 * s, hw = 3.5, hd = 2.5, t = 0.3, wh = 3.0;
+    const B = (x, z, w, d, h, kind, y0) => box(cx + x * s, cz + z * s, w, d, h, kind, y0);
+    B(0, hd - t / 2, 2 * hw, t, wh, "shed");                              // back wall (away from the middle)
+    B(-hw + t / 2, 0, t, 2 * hd - 2 * t, wh, "shed");                     // outer side wall
+    // front wall (toward the middle), a 1.6 m doorway from x 0.6 to 2.2 with a lintel
+    B((-hw + 0.6) / 2, -hd + t / 2, hw + 0.6, t, wh, "shed");
+    B((2.2 + hw) / 2, -hd + t / 2, hw - 2.2, t, wh, "shed");
+    B(1.4, -hd + t / 2, 1.6, t, wh, "shed", 2.4);
+    // inner side wall with a 2 m window: sill 0.9 (vault through it), lintel from 2.6
+    B(hw - t / 2, -hd / 2 - 0.5 + t / 2, t, hd - 1 - t, wh, "shed");      // (front part)
+    B(hw - t / 2, hd / 2 + 0.5 - t / 2, t, hd - 1 - t, wh, "shed");       // (back part)
+    B(hw - t / 2, 0, t, 2, 0.9, "sill");
+    B(hw - t / 2, 0, t, 2, wh, "shed", 2.6);
+    B(0, 0, 2 * hw + 0.4, 2 * hd + 0.4, wh + 0.25, "roof", wh);          // the roof slab (stand on it)
+    B(-1.5, hd + 0.62, 1.2, 1.2, 1.2, "crate");                           // a crate at the back: the way up
+  }
+  // low cover (thin: vault it), long ways and short
+  pair(-6, 6, 4, 0.5, 1.0, "low");
+  pair(6.5, 9.5, 0.5, 3, 1.0, "low");
+  pair(-17, -3, 0.5, 4, 1.0, "low");
+  pair(0, 14, 4, 0.5, 0.6, "low");
+  pair(-10, -16.5, 3, 0.5, 0.6, "low");
+  pair(-14.5, 0.5, 3, 0.4, 0.45, "low");
+  // crates and a stack (1.2 and 2.4)
+  pair(-8, -4, 1.2, 1.2, 1.2, "crate");
+  pair(-19, 16, 1.2, 1.2, 1.2, "crate");
+  pair(3, 8, 1.2, 1.2, 1.2, "crate");
+  pair(3, 8, 1.2, 1.2, 2.4, "crate", 1.2);
+  pair(4.2, 8, 1.2, 1.2, 1.2, "crate");
+  // 3 m walls across the long lines
+  pair(-8, -12, 6, 0.6, 3.0, "tall");
+  pair(-14, 4.5, 0.6, 5, 3.0, "tall");
+  pair(14, 17.5, 0.6, 5, 3.0, "tall");
+  // the spectator stand: a solid block to stand on, glass round it (and over the north wall)
+  const S = DM.stand, sx = (S.x0 + S.x1) / 2, sw = S.x1 - S.x0, sd = S.z1 - S.z0;
+  box(sx, (S.z0 + S.z1) / 2, sw, sd, S.top, "stand");
+  box(sx, H + T / 2, sw, T, S.top + S.glass + 1.5, "glass", W);           // front: from the wall top up
+  box(S.x0 - 0.15, (S.z0 + S.z1) / 2, 0.3, sd, S.top + S.glass, "glass", S.top);
+  box(S.x1 + 0.15, (S.z0 + S.z1) / 2, 0.3, sd, S.top + S.glass, "glass", S.top);
+  box(sx, S.z1 + 0.15, sw + 0.6, 0.3, S.top + S.glass, "glass", S.top);
+}
+// the gate (on only while a match runs)
+export const GATE_BOX = { x0: DM.gate[0], x1: DM.gate[1], z0: DM.half, z1: DM.half + DM.thick, y0: 0, h: DM.wall, kind: "gate" };
+
+// ---------------------------------------------------------------- building it
+const COL = { wall: 0x8c867a, pillar: 0x7a756b, crate: 0x9a6b3a, shed: 0x4f6a75, sill: 0x4f6a75, roof: 0x34434b, low: 0x6d685d, tall: 0x857f73, stand: 0x77726a, glass: 0x9fd0ff, gate: 0x5a3a2a };
+let A = null;   // { g, meshes, cols, gateMesh, gateCol, y }
+export const arenaBuilt = () => A;
+export const toWorld = (x, z) => [DM.cx + x, DM.cz + z];
+export function buildArena() {
+  if (A) return A;
+  const y = groundHeightAt(DM.cx, DM.cz, 0);
+  clearGround();
+  const g = new THREE.Group(), mats = {}, meshes = [], cols = [];
+  for (const k in COL) mats[k] = k === "glass"
+    ? new THREE.MeshStandardMaterial({ color: COL[k], transparent: true, opacity: 0.22, roughness: 0.1, depthWrite: false })
+    : new THREE.MeshStandardMaterial({ color: COL[k], roughness: k === "crate" ? 0.85 : 0.95 });
+  const mk = (b) => {
+    const w = b.x1 - b.x0, d = b.z1 - b.z0, h = b.h - b.y0;
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mats[b.kind]);
+    m.position.set(DM.cx + (b.x0 + b.x1) / 2, y + b.y0 + h / 2, DM.cz + (b.z0 + b.z1) / 2);
+    m.castShadow = b.kind !== "glass"; m.receiveShadow = true; m.userData.dm = b;
+    g.add(m);
+    return m;
+  };
+  for (const b of ARENA_BOXES) {
+    meshes.push(mk(b));
+    addCollider(DM.cx + b.x0, DM.cx + b.x1, DM.cz + b.z0, DM.cz + b.z1, y + b.h, y + b.y0);
+    cols.push(lastCol());
+  }
+  // a hazard stripe on top of every low wall and crate edge (reads at a glance: you can vault this)
+  const stripe = new THREE.MeshStandardMaterial({ color: 0xe0a020, roughness: 0.8 });
+  for (const b of ARENA_BOXES) if (b.kind === "low") {
+    const s = new THREE.Mesh(new THREE.BoxGeometry(b.x1 - b.x0 + 0.02, 0.06, b.z1 - b.z0 + 0.02), stripe);
+    s.position.set(DM.cx + (b.x0 + b.x1) / 2, y + b.h - 0.03, DM.cz + (b.z0 + b.z1) / 2);
+    g.add(s);
+  }
+  // the yard's floor: packed dirt and a painted centre ring (no collider: it's the ground)
+  const fl = new THREE.Mesh(new THREE.BoxGeometry(2 * DM.half, 0.04, 2 * DM.half), new THREE.MeshStandardMaterial({ color: 0x5c5448, roughness: 1 }));
+  fl.position.set(DM.cx, y + 0.02, DM.cz); fl.receiveShadow = true; g.add(fl);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(4.6, 5.0, 48), new THREE.MeshStandardMaterial({ color: 0xc23b3b, roughness: 1 }));
+  ring.rotation.x = -Math.PI / 2; ring.position.set(DM.cx, y + 0.045, DM.cz); g.add(ring);
+  // the gate
+  const gb = GATE_BOX;
+  const gateMesh = new THREE.Mesh(new THREE.BoxGeometry(gb.x1 - gb.x0, gb.h - gb.y0, gb.z1 - gb.z0), mats.gate);
+  gateMesh.position.set(DM.cx + (gb.x0 + gb.x1) / 2, y + gb.h / 2, DM.cz + (gb.z0 + gb.z1) / 2);
+  gateMesh.castShadow = true; gateMesh.userData.dm = gb; gateMesh.visible = false; g.add(gateMesh);
+  addCollider(DM.cx + gb.x0, DM.cx + gb.x1, DM.cz + gb.z0, DM.cz + gb.z1, y + gb.h, y + gb.y0);
+  const gateCol = lastCol(); gateCol.off = true;
+  // a sign over the gate
+  g.add(sign(y));
+  scene.add(g);
+  A = { g, meshes, cols, gateMesh, gateCol, y };
+  return A;
+}
+// (lastCollider, nTree and the tree meshes are live bindings: read them through the module)
+const lastCol = () => CL.lastCollider;
+export function setGate(shut) {
+  if (!A) return;
+  A.gateCol.off = !shut; A.gateMesh.visible = !!shut;
+}
+// take out the small trees (and their colliders) standing where the arena goes
+function clearGround() {
+  const H = DM.half + 6, x0 = DM.cx - H, x1 = DM.cx + H, z0 = DM.cz - H, z1 = DM.cz + DM.stand.z1 + 2;
+  const inside = (x, z) => x > x0 && x < x1 && z > z0 && z < z1;
+  for (const c of nearColliders(DM.cx, DM.cz, H + 8).slice()) {
+    const w = c.x1 - c.x0, d = c.z1 - c.z0, x = (c.x0 + c.x1) / 2, z = (c.z0 + c.z1) / 2;
+    if (w < 1.2 && d < 1.2 && inside(x, z)) c.off = true;
+  }
+  const { trunkMesh, canopyMesh, nTree } = CL;
+  if (!trunkMesh) return;
+  const m = new THREE.Matrix4(), p = new THREE.Vector3(), zero = new THREE.Matrix4().makeScale(0, 0, 0);
+  let hit = false;
+  for (let i = 0; i < nTree; i++) {
+    trunkMesh.getMatrixAt(i, m); p.setFromMatrixPosition(m);
+    if (!inside(p.x, p.z)) continue;
+    trunkMesh.setMatrixAt(i, zero); canopyMesh.setMatrixAt(i, zero); hit = true;
+  }
+  if (hit) trunkMesh.instanceMatrix.needsUpdate = canopyMesh.instanceMatrix.needsUpdate = true;
+}
+function sign(y) {
+  const cv = typeof document !== "undefined" && document.createElement ? document.createElement("canvas") : null;
+  const g = new THREE.Group();
+  const [x, z] = toWorld((DM.gate[0] + DM.gate[1]) / 2, DM.half + DM.thick + 0.05);
+  const post = new THREE.MeshStandardMaterial({ color: 0x3a3a3a });
+  let mat = new THREE.MeshStandardMaterial({ color: 0xc23b3b });
+  if (cv && cv.getContext) {
+    cv.width = 512; cv.height = 128;
+    const c = cv.getContext("2d");
+    if (c) {
+      c.fillStyle = "#1c1c1c"; c.fillRect(0, 0, 512, 128);
+      c.fillStyle = "#e0a020"; c.font = "bold 64px sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
+      c.fillText("CINDER YARD", 256, 66);
+      const tex = new THREE.CanvasTexture(cv);
+      mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 });   // (a plain map: an emissive map would need a shader of its own)
+    }
+  }
+  const board = new THREE.Mesh(new THREE.BoxGeometry(5, 1.25, 0.12), mat);
+  board.position.set(x, y + DM.wall + 0.9, z + 0.1);   // over the gate, facing the road (north, +z) and the yard
+  g.add(board);
+  for (const s of [-2.3, 2.3]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.0, 0.12), post); p.position.set(x + s, y + DM.wall + 0.25, z + 0.1); g.add(p); }
+  return g;
+}
+// is a world point inside the yard (with a margin)?
+export function inYard(x, z, pad = 0) {
+  return Math.abs(x - DM.cx) < DM.half - pad && Math.abs(z - DM.cz) < DM.half - pad;
+}

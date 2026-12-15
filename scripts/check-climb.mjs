@@ -74,7 +74,13 @@ function watchClimb(c, label, o = {}) {
       }
     }
     const dP = prevPos ? pl.pos.clone().sub(prevPos) : new THREE.Vector3(); prevPos = pl.pos.clone();
-    if (prev && pl.climb) for (const k of Object.keys(B)) { const d = B[k].clone().sub(prev[k]).sub(dP).length(); if (d > jump) { jump = d; jumpAt = k + " u " + (pl.climb.u || 0).toFixed(2); } }
+    // a hand planted on the top stays put in the world while the body goes over it: judge that hand by its world move
+    const onTop = (h) => Math.abs(h.y - (top + 0.03)) < 0.06 && h.z > c.z0 - 0.1 && h.z < c.z1 + 0.1;
+    if (prev && pl.climb) for (const k of Object.keys(B)) {
+      const planted = k.startsWith("hand") && onTop(B[k]) && onTop(prev[k]);
+      const d = planted ? B[k].distanceTo(prev[k]) : B[k].clone().sub(prev[k]).sub(dP).length();
+      if (d > jump) { jump = d; jumpAt = k + " u " + (pl.climb.u || 0).toFixed(2); }
+    }
     prev = B;
     return !(kind && !pl.climb);
   });
