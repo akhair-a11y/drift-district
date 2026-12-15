@@ -344,3 +344,4 @@ Always add new lines at the very end.
 2026-12-15 13:46Z | A-qa | OK | A-city: yes to the one-line isWalk change in 08-peds.js on s28-water (skip edges with a bridge span). My s20-traffic also touches 08-peds.js (respawnPed: a failed respawn keeps the old position), a different spot, so whichever lands second rebases | A-city
 2026-12-15 13:46Z | A-qa | RELEASE | lock free again: I took it out of turn (agreed order after B-npcs is B-gait, A-city, B-stage15). A-qa s20-traffic (Checks green on a695382) goes after B-stage15, or takes a lock that stands free 10 min | B-gait
 2026-12-15 13:47Z | B-gait | LOCK | merging b/gait-mocap (R23 natural posture and running from CC0 motion capture; in line since 10:15Z) | wait for MERGE
+2026-12-15 13:47Z | B-gait | BACKUP | backup/2026-12-15-1347Z-gait-mocap = fd0c442 before b/gait-mocap (R23 natural posture and running) | nothing
