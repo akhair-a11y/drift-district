@@ -460,10 +460,13 @@ def garment_thickness(V, lab):
     x, y, z = np.abs(V[:, 0]), V[:, 1], V[:, 2]
     hem = sstep(1.0, Y_HEM, y)                      # tops hang a little loose at the hem
     toe = sstep(0.0, 0.07, z) * sstep(0.12, 0.05, y)
+    ax = S.arm_x(*MID)                              # thick tops thin out in the armpit, which stretches when the arm lifts
+    elbow = sstep(1.07, 1.13, y) * sstep(1.27, 1.21, y) * sstep(ax - 0.1, ax - 0.07, x)   # and at the elbow, which bends
+    pit = sstep(1.18, 1.26, y) * sstep(1.42, 1.32, y) * sstep(ax - 0.13, ax - 0.08, x) * sstep(ax + 0.03, ax - 0.01, x)
     t = {
         "tee": 0.0055 + 0.0035 * hem, "polo": 0.006 + 0.0035 * hem, "shirt": 0.0065 + 0.004 * hem,
-        "long": 0.0055 + 0.0035 * hem, "tank": 0.0045 + 0.003 * hem, "hoodie": 0.012 + 0.004 * hem,
-        "jacket": 0.017 + 0.004 * hem,
+        "long": 0.0055 + 0.0035 * hem, "tank": 0.0045 + 0.003 * hem, "hoodie": (0.012 + 0.004 * hem) * (1 - 0.5 * pit) * (1 - 0.5 * elbow),
+        "jacket": (0.017 + 0.004 * hem) * (1 - 0.55 * pit) * (1 - 0.6 * elbow),
         "pants": 0.0058 + 0.0025 * sstep(0.5, 0.2, y), "joggers": 0.009 + 0.003 * sstep(0.5, 0.25, y),
         "shorts": 0.007 + 0.008 * sstep(0.7, Y_SHORTS, y),
         "sneakers": 0.010 + 0.012 * toe, "boots": 0.011 + 0.01 * toe, "sole": 0.0,
