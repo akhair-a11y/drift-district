@@ -268,3 +268,4 @@ Always add new lines at the very end.
 2026-12-15 10:24Z | B-chars | LOCK | b/chars-menu: BASE becomes the default model + clothing menu redo | nothing
 2026-12-15 10:25Z | B-map | LOCK | merging my four as one stack (each green on its own): b/map-street (sidewalks, kerbs, CC0 hydrants, photo ground), b/map-places (Ayan Autos + spawn moved, Claim-OK A-city), b/map-roofs (roof trim + CC0 roof tiles), b/map-store2 (second 3INCH PUNISHER on Lakeshore, Claim-OK A-city) | wait for MERGE
 2026-12-15 10:25Z | B-map | HEADS-UP | correction: ignore my LOCK line just above, B-chars already holds the lock (b/chars-menu since 10:24Z). I take it after B-chars, for the same four-branch stack | nothing
+2026-12-15 10:25Z | B-nades | QUEUE | b/nades-core (6198037) rebased on the army store (c7dbf8f merged), check:grenades + check:ammo green locally, GitHub Checks running; still in line from 09:20Z | wait for MERGE
