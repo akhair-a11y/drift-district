@@ -232,6 +232,9 @@ function hotel2(lw, ld) {
   RT.liftPost(5.8, pz - 1.15);
   RT.linkLift({ x: 0, z: pz - 0.8, h: 0 }, door, y + Y, "coraline");
   for (const x of [tx1 - 2.5]) RT.roofUnit(x, tz0 + 2.5, y, 2.4, 2.4, 1.6);
+  // neon for the night: a coral line up the front of each white strip on the tower, and one along the podium's top edge
+  for (const x of [tx0 + 0.4, 0, tx1 - 0.4]) box("glow", x - 0.09, 9.6, tz1 + 0.425, x + 0.09, H - 0.6, tz1 + 0.47, 0xff5f7e, { top: false, bottom: true });
+  box("glow", -px + 0.6, 8.55, pz - 1.475, px - 0.6, 8.7, pz - 1.44, 0x5fe6ff, { top: false, bottom: true });
 }
 
 /* ---------------- 4. Palmera Pier: a deck out over the sea, lamps, a carousel, the surf shack, fishing benches ---------------- */
@@ -275,6 +278,15 @@ function pier(lw, ld, S) {
   blk("trim", -HW + 0.6, DY, ze + 15, -HW + 4.6, DY + 2.6, ze + 19.5, 0x6e7a5a, { topCol: 0x8a8478 });
   signBoard("BAIT & TACKLE", -HW + 2.6, DY + 2.7, ze + 19.55, 3.8, 0.7, 1);
   for (let z = ze + 30; z < deckTo - 6; z += 14) bench(-hw + 0.8, z, false);
+  // neon along the deck's edge, lit at night: pink on the west side, blue on the east, round the head too
+  const NE = [0xff4fa8, 0x4fd8ff], ny0 = DY - 0.24, ny1 = DY - 0.14;
+  for (const [k, s] of [[0, -1], [1, 1]]) {
+    const xo = s * (hw + 0.025), xi = s * (HW + 0.025);
+    box("glow", Math.min(xo, xo + s * 0.04), ny0, ze + 22.07, Math.max(xo, xo + s * 0.04), ny1, deckTo, NE[k], { top: false, bottom: true });
+    box("glow", Math.min(xi, xi + s * 0.04), ny0, ze, Math.max(xi, xi + s * 0.04), ny1, ze + 22, NE[k], { top: false, bottom: true });
+    box("glow", Math.min(s * hw, s * HW), ny0, ze + 22.025, Math.max(s * hw, s * HW), ny1, ze + 22.065, NE[k], { top: false, bottom: true });
+  }
+  box("glow", -HW, ny0, ze - 0.065, HW, ny1, ze - 0.025, 0xffe08a, { top: false, bottom: true });
   postSign("PALMERA PIER", 0, zl - 0.4, 8, 1.3, 2.8);
 }
 

@@ -126,11 +126,16 @@ About 860 x 820 m of land (old city 656 x 656, so a modest growth), about 9.9 km
   pad (`ROOF_HELIS` in world-places.js, added to HELIPADS in 04-vehicles.js with `roof: true`, so 04 draws no pad
   of its own). Boats: `col()` keeps a negative bottom for boxes in the water (otherwise the collider is upside down).
   Look check: `node scripts/place-shot.mjs [ids] --out file.png` (each place from its road side, contact sheet).
-  Next in R5: neon/night lights at the hotel and pier, pools and terraces, picnic tables in the parks.
+  R5 part 1 live Dec 14 (main 671e805). Then neon for the night: coral strips up Hotel Coraline's tower and a blue
+  line on its podium, pink/blue/gold strips round Palmera Pier's deck edge (glow layer, 2.5 cm off their faces).
+  Pools and the lakeside picnic tables moved to stage 28: pools must be swimmable there, and 28.1 reshapes the lake
+  shore (channel to the sea), so anything placed on it now would move again.
 - R6 polish (started): headless boot 4.4 s -> 2.8 s with the same world to the bit (world-net.js buildWorldGround
   skips road samples, pads and coast edges out of reach; world-layout.js lot placement bins road segments; plan stats
   only when read). Check a speed change with an md5 of the ground grid, sites, lots and colliders (same hash = same
-  world). Left: full-map style pass, about 6.2k colliders.
+  world). Collider count (6.2k, grid-hashed in 01-city-layout) costs nothing measurable: perf:city new map vs old
+  (DD_NEWMAP=0): 484-980 draw calls vs 655-1087, 981k-1211k triangles in view vs 1420k-1627k, step 1.31 ms vs
+  1.59 ms, init 3.0 s vs 2.3 s. Stage 27 done after this part; stage 28 (water, swimming, boats) is next in this lane.
 
 ## Lanes to coordinate
 - R1 touches shared files (04, 07, 08, 12, 13, 32, 34, gps, activity-places, mg-*): other lanes rebase after each merge.
