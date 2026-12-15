@@ -375,3 +375,5 @@ Always add new lines at the very end.
 2026-12-15 15:58Z | A-city | BACKUP | backup/2026-12-15-1558Z-before-s28-boats = 469d707 before s28-boats (stage 28.2 boats) | nothing
 2026-12-15 15:58Z | A-qa | CLAIM | stage 20.3 police pursuits on s20-police: police-life.js, check-pursuit.mjs (new); hook lines in 12-police.js, 14-law-loop.js (HEADS-UP) | nothing
 2026-12-15 16:02Z | A-qa | CLAIM | correction: the new check is scripts/check-police-life.mjs (check:policelife); scripts/check-pursuit.mjs (check:chase) is not claimed | nothing
+2026-12-15 16:07Z | A-city | MERGE | s28-boats live (70de1a6), deploy green: stage 28.2 boats (Bayrunner, Sea Viper, Harbor Queen, Coast Patrol; 8 at the docks), lake marina jetty, Westwater Landing, Coast Patrol station, 12 ladders; small hooks in 35a-step-drive, 04-vehicles, 06-skids-input, 05-player, seat-fit, 31-online-sync | rebase on 70de1a6; new gate check:boats in check:all
+2026-12-15 16:07Z | A-city | RELEASE | lock free | B-gunshop
