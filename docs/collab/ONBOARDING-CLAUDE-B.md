@@ -82,14 +82,15 @@ The owner's standing rules (apply to every change, from `HANDOFF.md`):
 | Room server | `worker/index.js`: a Cloudflare Worker that serves the built game and runs each online room (and the public room list) as a Durable Object over WebSockets. `wrangler.toml` |
 | Checks | `scripts/check-*.mjs`, about 85 headless gates; `scripts/headless.mjs` boots the real game modules in Node (no browser) |
 | QA tools | `scripts/qa/` (monkey play, vehicle fuzz, wall hunt, online soak with 4 lagged clients...). How: `docs/handoff/qa.md` |
-| CI / deploy | `.github/workflows/`: `checks.yml` (every branch push: all checks + build), `freshness.yml` (is the branch behind main), `deploy.yml` (push to main: all checks, build, deploy to Cloudflare, then move `stable`), `rollback.yml` (manual) |
+| CI / deploy | `.github/workflows/`: `checks.yml` (every branch push: all checks as 8 parallel jobs + build, via `check-suite.yml`), `freshness.yml` (is the branch behind main), `deploy.yml` (push to main: skips the checks if this exact code already passed on a branch, else runs them; then build, deploy to Cloudflare, move `stable`), `rollback.yml` (manual) |
 
 ## 4. Building and testing
 
 ```bash
 npm install
 npm run check:<name>   # one gate, e.g. check:cars (seconds to a few minutes)
-npm run check:all      # every gate, headless, 10-15+ minutes
+npm run check:changed  # only the checks your change needs (use this; GitHub runs the rest)
+npm run check:all      # every gate, headless, 20+ minutes: leave this to GitHub
 npm run build
 npm run dev            # dev server (no online rooms); npm run serve = build + local worker
 ```
@@ -101,13 +102,14 @@ npm run dev            # dev server (no online rooms); npm run serve = build + l
   seeds with `HEADLESS_SEED=7`. A new check should pass on several seeds.
 - Run checks on both maps when you touch the world: `DD_NEWMAP=0` runs the old map.
 - Known flaky checks (re-run the job, don't edit the test): listed in `HANDOFF.md`.
-- Every new feature gets its own check, added to `check:all` in `package.json` **and** to `deploy.yml`.
+- Every new feature gets its own check, added to `check:all` in `package.json` (the one list; the workflows read it).
 - Scratch scripts that import `three` must live inside the repo (e.g. `scripts/tmp/`) and are never committed.
 
 ## 5. The path to the live game
 
 1. Branch `b/<lane>-<part>` from the latest `main`. Commit small, push often.
-2. Push the branch: Actions runs **Checks** (all gates + build, ~15-25 min) and **Freshness** (~20 s).
+2. Push the branch: Actions runs **Checks** (all gates in 8 parallel jobs + build, a few minutes) and **Freshness**
+   (~20 s). Look at the result once (`gh run watch <id>`), don't keep polling.
 3. When both are green on your rebased commit and the merge lock is free, follow COLLAB.md rule 4: take the lock,
    backup if major, `git push origin <branch>:main` (fast-forward only, never force), watch **Deploy**.
 4. Deploy re-runs every gate, then deploys. If any gate fails, nothing deploys and the live game keeps the last good
@@ -192,8 +194,8 @@ it. A lane silent for 3 hours (no board update, no push) counts as handed off: l
 When a Claude comes back it doesn't reclaim a taken-over stage; it picks the next free one.
 Be efficient:
 - Read `ARCHITECTURE.md` and the handoff notes instead of reading whole modules you don't need.
-- Run the checks for your area locally; let the branch's Actions run do the full set (it's free, the repo is
-  public) instead of running `check:all` locally many times.
+- Run `npm run check:changed` locally; let the branch's Actions run do the full set (it's free, the repo is
+  public). Never run `check:all` locally. Check a run's result once rather than polling.
 - Don't spend repeated effort on an optional detail that resists: simplify, skip, and say so.
 - Sync with `scripts/collab-status.sh` at the times `COLLAB.md` rule 1 says.
 

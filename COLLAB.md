@@ -104,14 +104,25 @@ While you work:
   above). Write a `HEADS-UP` in the log, then take it over from its last pushed branch.
 
 ### 3. Small branches, green checks
+> R9 (Dec 15): the parallel checks, `npm run check:changed` and the deploy skip below arrive with A-collab's `collab-ci`
+> merge, next in line for the lock. Until then `checks.yml` still runs the old single job; follow the rest now.
 - One branch per part: `a/<lane>-<part>` or `b/<lane>-<part>` (Claude A's older branches have no prefix).
-- Pushing a branch runs `.github/workflows/checks.yml`: every game check plus the build, no deploy. The
+- Pushing a branch runs `.github/workflows/checks.yml`: every game check, split into 8 parallel jobs, plus the build,
+  no deploy (`check-suite.yml`, a few minutes). The
   `Freshness` workflow also tells you if your branch is behind `main` in code (docs-only commits on `main` don't count).
-- Before merging: `git fetch`, rebase on the latest `main`, run the checks for your area locally, push the branch,
-  and wait for the branch's Checks run to be green **on the rebased commit**.
+- Test cheaply (R9, saves credit): run `npm run check:changed` locally (only the checks your change needs, with the
+  reason for each), never the whole `check:all`. Let GitHub run the full set on your branch, and look at the result
+  once (`gh run watch <id>` or one check after a few minutes), not by polling again and again.
+- Before merging: `git fetch`, rebase on the latest `main`, push the branch, and wait for the branch's Checks run to
+  be green **on the rebased code**. When exactly that code reaches `main`, Deploy doesn't run the checks again (it
+  matches the code by `scripts/code-hash.sh`; docs and `.md` files don't count); otherwise it runs the full set first.
+- A failed shard: re-run only that job (`gh api -X POST repos/akhair-a11y/drift-district/actions/runs/<id>/rerun-failed-jobs`).
 - Never delete, skip or loosen a `check:*` gate to get green, yours or anyone's. If your change breaks someone
-  else's gate, your change gets fixed or reverted. Known flaky checks (re-run, don't edit): see `HANDOFF.md`.
-- Every new feature gets its own headless check, added to `check:all` in `package.json` and to `deploy.yml`.
+  else's gate, your change gets fixed or reverted. Checks that fail by timing on GitHub are
+  re-run once automatically (`RETRY_ONCE` in `scripts/check-suite.mjs`; a pass on the retry shows as a warning).
+- Every new feature gets its own headless check, added to `check:all` in `package.json` (that's the one list: the
+  workflows read it, so don't add lines to `deploy.yml` any more). Add its time to `scripts/check-times.json` if
+  it takes over a minute, so the parallel jobs stay balanced.
 - Push work in progress to your branch often, so nothing only exists in one session.
 
 ### 4. One merge to main at a time (the merge lock)
@@ -149,7 +160,7 @@ These are used by many systems; changes there break other lanes most often. Edit
 - Online play: `src/game/23-online.js`, `31-online-sync.js`, `worker/index.js` (the room server).
 - Cores: `05-player.js`, `34-vehicle-physics.js`, `18-combat-core.js`, `39-warmup.js`, the main loop.
 - Test harness and gates: `scripts/headless.mjs`, `package.json` (scripts), `.github/workflows/*`.
-- In `package.json` and `deploy.yml` everyone adds check lines: on a conflict keep **both** sides' lines.
+- In `package.json` everyone adds check lines to `check:all`: on a conflict keep **both** sides' lines.
 
 ### 7. Backups and rollback
 - `stable` always points at the last commit that deployed successfully (the deploy workflow moves it), and
