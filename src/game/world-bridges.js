@@ -11,6 +11,7 @@ import * as THREE from "three";
 import { scene } from "./00-scene.js";
 import { addCollider, lastCollider } from "./01-city-layout.js";
 import { addDeck } from "./decks.js";
+import { terrainAt } from "./terrain.js";
 import { BRIDGE, SEA_Y } from "./world-plan.js";
 
 export const BRIDGES = [];   // { x, z, top, kind: "road" | "walk", len, name } per span (for checks, the minimap, the GPS)
@@ -44,6 +45,8 @@ function mesh(arr, mat, name) {
   return m;
 }
 
+const LOW_ROOM = 2.1;   // m of headroom under a deck that a car needs (a body is about 1.6 m tall)
+
 // one span: samples [i0 - 1, i1 + 1] of edge e (pts, ys), half width W, kind road | walk
 function span(e, i0, i1, kind) {
   const pts = e.pts, ys = e.ys, n = pts.length;
@@ -59,19 +62,32 @@ function span(e, i0, i1, kind) {
     const p = pts[k - 1], q = pts[k], ya = ys[k - 1], yb = ys[k];
     // the deck you stand on: an axis-aligned piece over this segment (the axis it runs along climbs)
     const alongX = Math.abs(q[0] - p[0]) > Math.abs(q[1] - p[1]);
+    let r;
     if (alongX) {
       const x0 = Math.min(p[0], q[0]), x1 = Math.max(p[0], q[0]), z0 = Math.min(p[1], q[1]) - W, z1 = Math.max(p[1], q[1]) + W;
       addDeck(x0, z0, x1, z1, p[0] < q[0] ? ya : yb, p[0] < q[0] ? yb : ya, true, x0, D);
+      r = [x0, x1, z0, z1];
     } else {
       const z0 = Math.min(p[1], q[1]), z1 = Math.max(p[1], q[1]), x0 = Math.min(p[0], q[0]) - W, x1 = Math.max(p[0], q[0]) + W;
       addDeck(x0, z0, x1, z1, p[1] < q[1] ? ya : yb, p[1] < q[1] ? yb : ya, false, z0, D);
+      r = [x0, x1, z0, z1];
     }
+    // near the banks the ground under the deck rises: where there's no room for a car under it (LOW_ROOM), the side
+    // colliders below reach down to the ground, so nothing drives in under the deck's edge and up into it (QA wall
+    // hunt: a car pushed in under a parapet ended 1.5 m inside it); a car on the deck is over them, as before
+    const under = Math.min(ya, yb) - D;
+    let gHi = -1e9, gLo = 1e9;
+    for (let i = 0; i <= 4; i++) for (let j = 0; j <= 2; j++) {
+      const g = terrainAt(r[0] + ((r[1] - r[0]) * i) / 4, r[2] + ((r[3] - r[2]) * j) / 2);
+      gHi = Math.max(gHi, g); gLo = Math.min(gLo, g);
+    }
+    const low = under - Math.max(gHi, SEA_Y) < LOW_ROOM;
     // the slab under the road surface: its sides and underside (the top is the road's own ribbon)
     const L0 = side(k - 1, -1, -0.12), R0 = side(k - 1, 1, -0.12), L1 = side(k, -1, -0.12), R1 = side(k, 1, -0.12);
     const Lb0 = side(k - 1, -1, -D), Rb0 = side(k - 1, 1, -D), Lb1 = side(k, -1, -D), Rb1 = side(k, 1, -D);
     if (kind === "walk") quad(deckArr, L0, R0, R1, L1);   // a path has no ribbon of its own over the water: the boards
     quad(deckArr, Lb1, Rb1, Rb0, Lb0); quad(deckArr, L0, L1, Lb1, Lb0); quad(deckArr, R1, R0, Rb0, Rb1);
-    // the parapets (road) or rails (walk) each side, with a collider in the deck's height band only
+    // the parapets (road) or rails (walk) each side, with a collider in the deck's height band only (down to the ground where it's low)
     for (const s of [-1, 1]) {
       const A = side(k - 1, s, 0, W - 0.15), B = side(k, s, 0, W - 0.15);
       if (kind === "road") {
@@ -83,7 +99,7 @@ function span(e, i0, i1, kind) {
         post(P.rail, A[0], A[2], A[1] - 0.05, A[1] + 1.05, 0.04);
       }
       const x0 = Math.min(A[0], B[0]) - 0.16, x1 = Math.max(A[0], B[0]) + 0.16, z0 = Math.min(A[2], B[2]) - 0.16, z1 = Math.max(A[2], B[2]) + 0.16;
-      addCollider(x0, x1, z0, z1, Math.max(A[1], B[1]) + 1.15, Math.min(A[1], B[1]) - D);
+      addCollider(x0, x1, z0, z1, Math.max(A[1], B[1]) + 1.15, low ? Math.min(gLo, under) - 1 : Math.min(A[1], B[1]) - D);
       lastCollider.city = true; lastCollider.bridge = true;
     }
   }
