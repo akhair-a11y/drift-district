@@ -32,6 +32,7 @@ COLLAB.md rule 9. Big features that belong to a roadmap stage go in `docs/ROADMA
 | R18 | 2026-12-15 07:54Z | Sir (Abdallah's friend) | B | "ayans autos needs a spotlight. the matte paint should have more sheen to it it should look like a wrap." | taken by B-autos |
 | R19 | 2026-12-15 08:24Z | Sir (Abdallah's friend) | B | "gun store should have brighter lighting and an army theme of green and camo with improved models." | taken by B-gunshop |
 | R20 | 2026-12-15 08:24Z | Sir (Abdallah's friend) | B | "start separately working on grenades and make a grenade belt purchasable from the weapon store" | taken by B-nades |
+| R21 | 2026-12-15 08:31Z | Abdallah | B (B-dm) | "ask claude b do this to its deathmatch game": stage 30, Cinder Yard complete deathmatch overhaul (smarter bots that don't shoot into walls, navigation and cover, 8 named bots with difficulty, match setup circle and config menu, free-for-all / team elimination / co-op, arena redesign, HUD and scoreboard, multiplayer sync). His priority table first: wall-shooting fix and navigation/cover are critical. Full spec word for word: `docs/specs/stage-30-cinder-yard.md`; roadmap stage 30 | open |
 
 ## Done
 (move rows here when done, newest at the bottom)

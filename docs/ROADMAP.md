@@ -157,3 +157,16 @@ minimap updated; identical scenery online; recoverable version and regression ch
 29.4 [ ] Waterfront and natural areas (after stage 28's coast work: boats, swimmers and bridges keep clearance).
 29.5 [ ] Roadside details, roundabouts and intersections, shortcuts and discoveries, final optimization.
 
+## Stage 30 — Cinder Yard complete deathmatch overhaul (Dec 15, 08:31Z, message cmsg_01CqXgG77dcF2qxEtxnZq2GR4NTtJJWXmeZCmMnPtWQFXs, full 19-section spec in `docs/specs/stage-30-cinder-yard.md`)
+Abdallah's ask for Claude B. Owner: Claude B, lane `B-dm` (built Cinder Yard in R12/R16). Request R21. Build on the
+existing arena and combat; don't rewrite. His priority: wall-shooting fix and smart navigation/cover first
+(critical), then custom teams/bot config and fair difficulty (very high), then layout and routes, bot teamwork and
+flanking (high), then scoreboard, character looks, environment details (medium). "I'd rather have eight genuinely
+intelligent bots in a moderately detailed arena than eight stupid bots in a beautiful arena." 16 combatants (8
+humans + 8 bots) is a target to test, not a verified limit. The AI should be reusable by Battle Royale, Protect
+the VIP, Bank Heist. Arena stays original (his refs are real-game screenshots, described in words in the spec, not
+committed). Report after each phase; verify each phase before the next.
+30.1 [ ] Phase 1: bots stop shooting into walls (muzzle-to-target check), navigation, cover and aiming; eight configurable bots and difficulty.
+30.2 [ ] Phase 2: match configuration menu, participation circle, manual/automatic teams, free-for-all / team elimination / co-op modes, multiplayer sync.
+30.3 [ ] Phase 3: arena redesign, graphics and atmosphere, equipment placement, combat animations and effects, scoreboard and spectators.
+30.4 [ ] Phase 4: performance (test before enabling 16 combatants), regression, multiplayer and AI testing.
