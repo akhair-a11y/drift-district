@@ -15,6 +15,8 @@ import { NET, pointAt } from "./road-net.js";
 import { colliders } from "./01-city-layout.js";
 import { PARK_SPOTS } from "./parking-spots.js";
 import { channelAt, districtAt, hash2, inPoly, polyEdgeDist } from "./world-layout.js";
+import { landmarkAt, site, siteIds } from "./world-sites.js";
+import { LANDMARKS } from "./city-districts.js";
 
 // stage 29 can be left out for a before/after measurement (headless only: DD_DENSE=0 or globalThis.DD_DENSE = false)
 export const DENSE_ON = !(globalThis.DD_DENSE === false || (typeof process !== "undefined" && !!process.env && process.env.DD_DENSE === "0"));
@@ -131,9 +133,13 @@ export function makeClearMap(W, area, cell = 0.5) {
   // their cars come and go and their start zones are
   const FACE = { s: [0, 1], n: [0, -1], e: [1, 0], w: [-1, 0] };
   for (const S of W.sites) {
-    const m = S.heli ? 8 : 2, ap = S.heli ? 0 : 6, [fx, fz] = FACE[S.face] || [0, 0];
+    const m = S.heli ? 8 : 1, ap = S.heli ? 0 : 6, [fx, fz] = FACE[S.face] || [0, 0];
     M.box(S.x - S.w / 2 - m + Math.min(0, fx * ap), S.z - S.d / 2 - m + Math.min(0, fz * ap), S.x + S.w / 2 + m + Math.max(0, fx * ap), S.z + S.d / 2 + m + Math.max(0, fz * ap), KEEP.SITE);
   }
+  // where the game's places are anchored (world-sites.js): minigame starts and markers are set out from these, up to
+  // ~17 m off (a landmark's corner spot, the plaza's start 9 m south of its anchor) with a start zone round them
+  for (const id of siteIds()) { const p = site(id); M.disc(p.x, p.z, 18, KEEP.SITE); }
+  for (const k of Object.keys(LANDMARKS)) { const p = landmarkAt(k); M.disc(p.x, p.z, 23, KEEP.SITE); }
   // Downtown's blocks (whole designs, or the triangles Harbor Boulevard leaves: 29.1 dresses those itself)
   for (const B of W.blocks) {
     const xs = B.poly.map((p) => p[0]), zs = B.poly.map((p) => p[1]);
@@ -142,14 +148,14 @@ export function makeClearMap(W, area, cell = 0.5) {
   // stage 27's lots: the building, 1.5 m round it and its front yard to the road
   for (const p of W.parcels) {
     const R = { x: p.x, z: p.z, w: p.w, d: p.d, ang: p.ang };
-    M.rect(R, 1.5, KEEP.BUILT);
+    M.rect(R, 1.2, KEEP.BUILT);
     if (p.face) { const fy = { x: p.x + p.face[0] * (p.d / 2 + 3), z: p.z + p.face[1] * (p.d / 2 + 3), w: p.w, d: 6, ang: p.ang }; M.rect(fy, 0, KEEP.BUILT); }
   }
   // everything solid built so far (walls, posts, trees, parked cars, lamps ...) with a metre round it
   for (const c of colliders) {
     if (c.off || (c.y0 || 0) > 3 || c.h < 0.2) continue;
     if (c.x1 < x0 || c.x0 > x1 || c.z1 < z0 || c.z0 > z1) continue;
-    M.box(c.x0 - 1.2, c.z0 - 1.2, c.x1 + 1.2, c.z1 + 1.2, KEEP.BUILT);
+    M.box(c.x0 - 0.9, c.z0 - 0.9, c.x1 + 0.9, c.z1 + 0.9, KEEP.BUILT);
   }
   for (const s of PARK_SPOTS) M.disc(s.x, s.z, 4, KEEP.BUILT);
   return M;
