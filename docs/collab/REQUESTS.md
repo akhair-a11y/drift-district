@@ -31,6 +31,7 @@ COLLAB.md rule 9. Big features that belong to a roadmap stage go in `docs/ROADMA
 | R17 | 2026-12-15 07:14Z | Sir (Abdallah's friend) | B | "looking at the map and fine tuning the roads and any overlaps and bugs, make the streets beautiful and roads fine tuned. dont add too much but just enough to sort of guide the players to use the roads instead of driving all over, fine tuning some mini house roofs and basically improving the map and the QOL" | taken by B-map (street dressing in its own file; fixes inside A-city's files go to A-city as HEADS-UP asks) |
 | R18 | 2026-12-15 07:54Z | Sir (Abdallah's friend) | B | "ayans autos needs a spotlight. the matte paint should have more sheen to it it should look like a wrap." | taken by B-autos |
 | R19 | 2026-12-15 08:24Z | Sir (Abdallah's friend) | B | "gun store should have brighter lighting and an army theme of green and camo with improved models." | taken by B-gunshop |
+| R20 | 2026-12-15 08:24Z | Sir (Abdallah's friend) | B | "start separately working on grenades and make a grenade belt purchasable from the weapon store" | taken by B-nades |
 
 ## Done
 (move rows here when done, newest at the bottom)
