@@ -12,6 +12,7 @@ import { MOVING_TOPS } from "./moving-tops.js";
 import { NEWMAP } from "./map-mode.js";
 import { coastPush } from "./world-edge.js";
 import { baseLook } from "./base-body.js";
+import { boatEnter, boatExitDone, boatExitLocal } from "./boat.js";
 
 // state owned by this file
 export let player, chars, appliedLook, session, cV, cV2, seatQ, _vb;
@@ -388,7 +389,7 @@ export function nearestVehicle(maxD) {
   let best = null, bd = maxD;
   for (const v of vehicles) {
     if (v.wreck || (v.kind === "police" && v.ai && v.ai.active && !v.ai.deployed)) continue;
-    if (Math.abs(v.pos.y - player.pos.y) > 1.6) continue;   // a helicopter hovering overhead isn't in reach
+    if (Math.abs(v.pos.y - player.pos.y) > (v.isBoat && player.pos.y > v.pos.y ? 3.4 : 1.6)) continue;   // a helicopter hovering overhead isn't in reach (a boat down beside a dock is)
     if ((v.kind === "ems" || v.kind === "fire") && v.ai && v.ai.active && v.ai.phase !== "work") continue;
     const d = boxDist(player.pos.x, player.pos.z, v.pos.x, v.pos.z, v.heading, v.halfW, v.halfL);
     if (d < bd) { bd = d; best = v; }
@@ -404,6 +405,7 @@ export function startEnter(v) {
   if ((v.kind === "ems" || v.kind === "fire") && v.ai && v.ai.active) { v.ai.active = false; crime("jack"); }
   v.fallen = false;   // pick the bike back up
   for (const ch of chars) {
+    if (v.isBoat) { ch.veh = v; ch.lean = 0; ch.reach = 0; boatEnter(ch, v); continue; }   // stage 28.2: step or climb aboard (boat.js)
     ch.veh = v; ch.door = entryDoor(ch, v);   // the front door on your side; you slide across if it's the passenger's
     ch.path = buildDoorPath(ch, v, ch.door);
     ch.lean = 0; ch.reach = 0;
@@ -533,7 +535,8 @@ export function updateSeq(ch, dt) {
     const arc = Math.sin(Math.PI * e);
     ch.reach = Math.max(0, 1 - e * 2);
     ch.lean = arc * 0.55;
-    cV.set(d.side * (v.halfW + 0.65), 0, d.hingeZ - 0.45);
+    if (v.isBoat) { if (sq.t < 0.05 || !sq.bo) sq.bo = boatExitLocal(v, ch, new THREE.Vector3()); cV.copy(sq.bo); }   // onto a dock or into the water (boat.js)
+    else cV.set(d.side * (v.halfW + 0.65), 0, d.hingeZ - 0.45);
     ch.rig.g.position.lerpVectors(sq.p0, cV, e);
     ch.rig.g.position.y -= arc * 0.16;
     ch.seat = 1 - e;
@@ -544,6 +547,7 @@ export function updateSeq(ch, dt) {
       ch.pos.copy(ch.rig.g.position);
       pushFromVehicles(ch);
       ch.pos.y = landHeightAt(ch.pos.x, ch.pos.z, v.pos.y + 0.5);
+      if (v.isBoat) boatExitDone(v, ch);
       ch.heading = v.heading;
       ch.vel.set(0, 0, 0);
       d.target = 0;

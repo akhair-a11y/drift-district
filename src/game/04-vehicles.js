@@ -14,6 +14,7 @@ import { bodyDetails, bodyForm, cabinGeo, creaseNormals, densify, glassForm, scu
 import { groundDecal } from "./ground-order.js";
 import { MODEL_OF, dressCar, dressGT, liftWithRoof, setCarMode } from "./car-model.js";
 import { ui } from "./ctx.js";
+import { initBoats } from "./boat.js";
 
 // state owned by this file
 export let darkTrim, glassMat, boxMat, reflectList, signMat, headLampMat, tyreMat, hubMat;
@@ -792,5 +793,6 @@ export function init() {
       pad.v.group.position.copy(pad.v.pos); pad.v.group.rotation.y = pad.h;
     }
   }
+  initBoats();   // stage 28.2: the boats at their docks (boat.js)
   attachHeadlights(car);
 }

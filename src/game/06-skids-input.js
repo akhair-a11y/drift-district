@@ -9,6 +9,7 @@ import { heliToPad } from "./16-onfoot-falls.js";
 import { GARAGE } from "./17-garage-style.js";
 import { groundDecal } from "./ground-order.js";
 import { site } from "./world-sites.js";
+import { boatHome } from "./boat.js";
 
 // state owned by this file
 export let SKID, skGeo, skMat, skMesh, skHead, _e, _skP, keys;
@@ -35,6 +36,7 @@ export function resetCar() {
   for (const v of vehicles.slice()) {
     if (v === ownCar || v.stored) continue;
     if (v.isHeli) { heliToPad(v); continue; }   // helicopters go home to their pads
+    if (v.isBoat) { boatHome(v); continue; }   // boats to their docks (stage 28.2)
     if (v.victim) { v.victim.state = "init"; v.victim = null; }
     if (trafficReady && v.kind === "jacked" && !v.wreck) returnToTraffic(v); else disposeVehicle(v);
   }

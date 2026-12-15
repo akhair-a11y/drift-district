@@ -21,6 +21,7 @@ import { race } from "./26-race-core.js";
 import { aiRaceInput } from "./28-race-flow.js";
 import { mapOpen } from "./32-maps.js";
 import { playerInp, simHeli, simVehicle } from "./34-vehicle-physics.js";
+import { simBoat } from "./boat.js";
 
 export function stepDrive(dt, now) {
   if (carSwap) { set_car(carSwap); set_carSwap(null); }
@@ -58,7 +59,7 @@ export function stepDrive(dt, now) {
       else if (v.tankAI && v !== car) inp = v.tankAI(v, dt);   // stage 25.3: the practice tank (mg-tank.js)
       else if ((v.kind === "ems" || v.kind === "fire") && v.ai && v.ai.active && v !== car) inp = serviceInput(v, dt);
     }
-    const dr = v.isHeli ? simHeli(v, dt, inp) : simVehicle(v, dt, inp);
+    const dr = v.isHeli ? simHeli(v, dt, inp) : v.isBoat ? simBoat(v, dt, inp) : simVehicle(v, dt, inp);   // (stage 28.2: boats, boat.js)
     if (v === car) drifting = dr;
     vehicleFx(v, dt);
   }

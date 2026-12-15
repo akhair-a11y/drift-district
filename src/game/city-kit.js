@@ -158,6 +158,8 @@ export const SIGN_LIST = [
   ["LANTERN POINT", "#1a2430", "#ffe08a"], ["SKATEPARK", "#1a1a1a", "#7dff6a"], ["SUMMIT OBSERVATORY", "#10182a", "#bfe0ff"], ["OLD WAREHOUSE", "#3a3632", "#c9b89a"],
   ["CONTAINER YARD", "#28323a", "#ffb02e"], ["FREIGHT TERMINAL", "#1d2a3a", "#f2f2ee"], ["DIRT TRACK", "#5a3a1e", "#ffd34d"], ["ROUTE 9 DINER", "#b3261e", "#fff6d6"],
   ["CREEK FARM", "#6a2a1e", "#f6ead0"], ["DRY CREEK LOOKOUT", "#2e3a24", "#f0e6c8"],
+  // stage 28.2: the boat docks (world-places.js buildDocks)
+  ["COAST PATROL", "#eef0f2", "#16314f"], ["MIRROR LAKE MARINA", "#16466e", "#f4f6f8"], ["WESTWATER LANDING", "#1a3a4a", "#ffe8b8"],
 ];
 export const BILLBOARDS = 4;
 export const SIGN_ID = Object.fromEntries(SIGN_LIST.map((s, i) => [s[0], i]));

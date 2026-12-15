@@ -4,7 +4,8 @@
 //  - On the surface: the movement keys swim camera-relative (as walking does), SHIFT swims faster (uses stamina),
 //    standing still you tread water. C dives / goes deeper, SPACE swims up; with neither you drift back up.
 //    (C, the crouch key, rather than CTRL: CTRL+W would close the browser tab while you dive forward.)
-//  - SPACE at the surface facing a low wall, quay or deck edge climbs out (climb.js); a shallow beach you walk out of.
+//  - SPACE at the surface facing a low wall, quay or deck edge climbs out (climb.js); a shallow beach you walk out of;
+//    SPACE by a ladder (a dock's or the pier's, stage 28.2) climbs it.
 //  - Under water an oxygen bar shows; it runs out in OXY_TIME s, then you lose health until you come up (or die and
 //    respawn as usual). It fills again at the surface.
 //  - No guns or punches while swimming; the gun is put away and comes back when you're out.
@@ -20,6 +21,7 @@ import { STANCE } from "./stance.js";
 import { findLedge, startClimb } from "./climb.js";
 import { moveYaw } from "./move-yaw.js";
 import { SWIM_DEPTH, bubbles, splash, waterAt } from "./water.js";
+import { LADDERS } from "./boat-docks.js";
 
 export const OXY_TIME = 30;                 // seconds of breath
 const SURF = SWIM_DEPTH;                    // at the surface your feet are this far under it (head and shoulders out)
@@ -98,6 +100,12 @@ export function swimStep(dt) {
   S.vy += (vyT - S.vy) * Math.min(1, 3 * dt);
   // SPACE at the surface, facing a quay, a low wall or a deck edge: climb out
   if (atTop && keys.hb && !S.hbPrev && S.t > 0.3) {
+    const lad = nearLadder(P.pos);
+    if (lad) {   // stage 28.2: up a dock's or the pier's ladder (boat-docks.js LADDERS)
+      P.pos.x = lad.x; P.pos.z = lad.z; P.pos.y += 0.7; P.heading = lad.h;
+      const L = { kind: "grab", c: null, H: lad.top - P.pos.y, D: 0.45, dx: Math.sin(lad.h), dz: Math.cos(lad.h), depth: 1, heading: lad.h, far: 0 };
+      P.swim = null; restoreGun(); startClimb(P, L, 0); S.hbPrev = true; return true;
+    }
     const probe = { x: P.pos.x, y: P.pos.y + 0.7, z: P.pos.z };
     const L = findLedge(probe, P.heading, 0, true);
     if (L) { P.pos.y += 0.7; P.swim = null; restoreGun(); startClimb(P, L, 0); S.hbPrev = true; return true; }
@@ -134,6 +142,12 @@ export function swimStep(dt) {
   return true;
 }
 
+// the ladder within reach of a swimmer at p (null if none): its foot within 1.3 m, its top over your head
+export function nearLadder(p) {
+  let best = null, bd = 1.3;
+  for (const l of LADDERS) { const d = Math.hypot(p.x - l.x, p.z - l.z); if (d < bd && l.top > p.y) { bd = d; best = l; } }
+  return best;
+}
 function restoreGun() { if (gunGroup && SWIM.gunWas != null) gunGroup.visible = SWIM.gunWas; SWIM.gunWas = null; }
 function endSwim(y) {
   const P = player;

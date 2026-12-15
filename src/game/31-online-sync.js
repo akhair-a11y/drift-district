@@ -97,6 +97,7 @@ import { buildTank, stepTank } from "./tank.js";
 import { canopyTurn, clampArc } from "./handed.js";
 import { peerDrops, peerPickupPose } from "./weapon-drop.js";
 import { clampRidePitch, clampRideYaw, twistFor, twistSeated } from "./ride-aim.js";
+import { boatKindOfCol, buildBoat } from "./boat.js";
 const _hrR = { p: 0, r: 0, l: 0 };   // a friend's helicopter resting on the ground (heliRest)
 
 // state owned by this file
@@ -107,6 +108,7 @@ export function buildRemoteVehicle(d) {
   if (d.k === "own") v = buildOwnCar();
   else if (d.k === "heli") v = buildHeli(d.c);
   else if (d.k === "tank") v = buildTank(d.c);   // stage 25 (tank.js)
+  else if (d.k === "boat") v = buildBoat(boatKindOfCol(d.c), d.c);   // stage 28.2 (boat.js): the kind goes by its colour
   else if (d.k === "police") v = buildPolice();
   else if (d.k === "ems" || d.k === "fire") v = buildEmergency(d.k);
   else v = buildFromTraffic(TTYPES[d.ty] || TTYPES[0], d.c);

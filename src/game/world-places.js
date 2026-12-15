@@ -13,6 +13,8 @@ import { SIGN_ID, box, cbox, cyl, disc, flat, frame, gable, kitLift, noFrame, se
 import { addDeck } from "./decks.js";
 import * as RT from "./rooftops.js";
 import { terrainAt } from "./terrain.js";
+import { BOAT_SPOTS, LADDERS, clearBoatSpots } from "./boat-docks.js";
+import { SEA_Y } from "./world-plan.js";
 
 const FACE_R = { s: 0, e: 1, n: 2, w: 3 };
 let Y = 0, R = Math.random;
@@ -255,7 +257,14 @@ function pier(lw, ld, S) {
   // piles
   for (let z = ze + 2; z < deckTo; z += 6) for (const x of z < ze + 22 ? [-HW + 0.5, -2, 2, HW - 0.5] : [-hw + 0.4, hw - 0.4]) cyl("trim", x, -4.5, z, 0.26, DY - 0.35 + 4.5, 0x5b4a3a, 6, false);
   // rails: along the walkway and round the head (open where they meet)
-  for (const s of [-1, 1]) { rail(s * (hw - 0.1), ze + 22, s * (hw - 0.1), deckTo, DY, 1.1, 0xe8e4dc); rail(s * (HW - 0.1), ze, s * (HW - 0.1), ze + 22, DY, 1.1, 0xe8e4dc); }
+  // stage 28.2: a ladder down each side of the walkway (a gap in the rail there), and a boat moored on one side
+  const zL = Math.min(ze + 40, deckTo - 6);
+  for (const s of [-1, 1]) {
+    rail(s * (hw - 0.1), ze + 22, s * (hw - 0.1), zL - 0.6, DY, 1.1, 0xe8e4dc); rail(s * (hw - 0.1), zL + 0.6, s * (hw - 0.1), deckTo, DY, 1.1, 0xe8e4dc);
+    rail(s * (HW - 0.1), ze, s * (HW - 0.1), ze + 22, DY, 1.1, 0xe8e4dc);
+    ladder(s * hw, zL, s, DY, false);
+  }
+  boatSpot("motor", hw + 0.3 + BEAM.motor / 2, Math.min(zL + 10, deckTo - 8), Math.PI);
   rail(-HW, ze + 0.1, HW, ze + 0.1, DY, 1.1, 0xe8e4dc);
   for (const s of [-1, 1]) rail(s * hw, ze + 21.9, s * HW, ze + 21.9, DY, 1.1, 0xe8e4dc);
   for (let z = ze + 28; z < deckTo; z += 12) for (const s of [-1, 1]) {
@@ -363,6 +372,13 @@ function marina(lw, ld) {
     blk("trim", x - 1.0, SEA + 0.9, zc - 0.5, x + 1.0, SEA + 2.1, zc + BL - 1, 0xf4f4f0);
     box("glass", x - 1.03, SEA + 1.4, zc - 0.53, x + 1.03, SEA + 1.9, zc + BL - 0.97, 0x2a3a4a, { top: false });
     if (sail) { cyl("dmetal", x, SEA + 2.1, zc - 1.2, 0.07, 10, 0xdedad2, 5); box("dmetal", x - 0.04, SEA + 2.4, zc - 1.2, x + 0.04, SEA + 2.5, zc + BL - 0.6, 0xdedad2); }
+  }
+  // stage 28.2: two drivable boats lie across the ends of the fingers (a cruiser and a speedboat), ladders on the tips
+  if (fingers.length >= 5) {
+    const tip = mz0 - FL;
+    boatSpot("cruiser", (fingers[1] + fingers[2]) / 2, tip - 0.3 - BEAM.cruiser / 2, Math.PI / 2);
+    boatSpot("speed", fingers[4], tip - 0.3 - BEAM.speed / 2, -Math.PI / 2);
+    ladder(fingers[0], tip, -1, DY);
   }
   // the harbour office on the main dock
   blk("trim", hw - 7, DY, mz0 + 0.2, hw - 1, DY + 3, mz1 - 0.2, 0xf4f6f8, { topCol: 0x2a6ab0 });
@@ -646,6 +662,95 @@ function farm(lw, ld) {
   postSign("CREEK FARM", hw - 5, hd - 0.4, 5.5, 1.1, 2.0);
 }
 
+/* ---------------- stage 28.2: boats and ladders (boat-docks.js) ---------------- */
+const BEAM = { motor: 2.3, speed: 2.4, cruiser: 3.3, patrol: 2.7 };
+// a drivable boat waits at local x, z facing local heading hl (0: local +z)
+function boatSpot(kind, x, z, hl) {
+  const [ax, az] = toWorld(x, z), [bx, bz] = toWorld(x + Math.sin(hl), z + Math.cos(hl));
+  BOAT_SPOTS.push({ kind, x: ax, z: az, h: Math.atan2(bx - ax, bz - az) });
+}
+// a ladder down a deck's edge into the water at local x, z; dir: the side of the edge the water is on (+1: local +z)
+function ladder(x, z, dir, top, alongX = true) {
+  const lo = SEA_Y - 1.4, o = dir * 0.12;
+  for (const s of [-0.24, 0.24]) {
+    const lx = alongX ? x + s : x + o, lz = alongX ? z + o : z + s;
+    cyl("dmetal", lx, lo, lz, 0.035, top + 0.95 - lo, 0xc8ccd2, 5);
+  }
+  for (let y = lo + 0.25; y < top; y += 0.3) {
+    if (alongX) box("dmetal", x - 0.24, y, z + o - 0.02, x + 0.24, y + 0.04, z + o + 0.02, 0xc8ccd2);
+    else box("dmetal", x + o - 0.02, y, z - 0.24, x + o + 0.02, y + 0.04, z + 0.24, 0xc8ccd2);
+  }
+  const fx = alongX ? x : x + dir * 0.5, fz = alongX ? z + dir * 0.5 : z;
+  const [wx, wz] = toWorld(fx, fz), [tx, tz] = toWorld(alongX ? x : x - dir, alongX ? z - dir : z);
+  LADDERS.push({ x: wx, z: wz, h: Math.atan2(tx - wx, tz - wz), top: top + Y });
+}
+// a timber jetty: a walkway from the shore end (local +z) out to a head across the far end, piles, bollards, lamps,
+// ladders down the head's far edge, and the boats moored along it (S.boats: [kind, local x, direction along x])
+function jetty(lw, ld, S) {
+  const DY = 0, wood = 0x8a6a4a, pile = 0x5b4a3a, hw = lw / 2, hd = ld / 2, ww = S.walk / 2, z1 = -hd + S.head;
+  if (S.walk) {
+    box("trim", -ww, DY - 0.3, z1, ww, DY, hd, wood, { bottom: true }); deck(-ww, z1, ww, hd, DY);
+    for (let z = z1 + 1.2; z < hd; z += 1.2) box("dtrim", -ww + 0.05, DY, z, ww - 0.05, DY + 0.015, z + 0.06, 0x6e523a, { top: false });
+    for (let z = z1 + 2; z < hd - 1; z += 4) for (const x of [-ww + 0.3, ww - 0.3]) cyl("trim", x, SEA_Y - 3, z, 0.18, DY - 0.3 - SEA_Y + 3, pile, 6, false);
+  }
+  box("trim", -hw, DY - 0.3, -hd, hw, DY, z1, wood, { bottom: true }); deck(-hw, -hd, hw, z1, DY);
+  for (let x = -hw + 1.2; x < hw; x += 1.2) box("dtrim", x, DY, -hd + 0.05, x + 0.06, DY + 0.015, z1 - 0.05, 0x6e523a, { top: false });
+  for (let x = -hw + 0.4; x <= hw - 0.4 + 1e-6; x += (2 * hw - 0.8) / Math.max(1, Math.round((2 * hw - 0.8) / 4)))
+    for (const z of [-hd + 0.3, z1 - 0.3]) cyl("trim", x, SEA_Y - 3, z, 0.2, DY - 0.3 - SEA_Y + 3, pile, 6, false);
+  // fenders down the far edge (where the boats lie), bollards on top, lamps at the corners
+  for (let x = -hw + 1.5; x < hw - 1; x += 3) { cyl("dtrim", x, DY - 1.4, -hd - 0.12, 0.16, 1.1, 0x1a1a1a, 6); cyl("dmetal", x + 1.5, DY, -hd + 0.3, 0.13, 0.42, 0x2b2f33, 6); }
+  for (const x of [-hw + 0.5, hw - 0.5]) lamp(x, z1 - 0.5, 4.5);
+  const ladderAt = [];
+  for (const [kind, x, side] of S.boats || []) {
+    boatSpot(kind, x, -hd - 0.3 - BEAM[kind] / 2, side < 0 ? -Math.PI / 2 : Math.PI / 2);
+    ladderAt.push(x);
+  }
+  // ladders: on the far edge between and beside the boats, and one on each end of the head
+  const xs = ladderAt.length ? ladderAt : [0];
+  const gaps = xs.length > 1 ? [(xs[0] + xs[1]) / 2] : [Math.min(hw - 1.5, xs[0] + 5.5)];
+  for (const x of gaps) ladder(x, -hd, -1, DY);
+  for (const s of [-1, 1]) ladder(s * hw, (-hd + z1) / 2, s, DY, false);
+  if (S.walk && S.name) {   // the name over the walkway at the shore end, on two posts
+    const w = Math.max(2.6, S.walk - 0.2);
+    postSign(S.name, 0, hd - 0.6, w, 0.7, 2.4);
+  }
+  onMap(-hw, -hd, hw, z1, 0.5);
+}
+// the Coast Patrol station: a jetty platform, the station house on it with the name to the quay, a lookout and a mast
+function coastpatrol(lw, ld, S) {
+  jetty(lw, ld, S);
+  const hw = lw / 2, hd = ld / 2;
+  const x0 = -hw + 1.5, x1 = -hw + 12, z0 = -1.5, z1 = hd - 1.5;
+  blk("trim", x0, 0, z0, x1, 3.8, z1, 0xeef0f2, { topCol: 0x9aa0a6 });
+  box("trim", x0 - 0.02, 2.6, z0 - 0.02, x1 + 0.02, 3.0, z1 + 0.02, 0xe8641c, { top: false });   // the service's orange band
+  box("glass", x0 + 0.6, 1.1, z0 - 0.03, x1 - 0.6, 2.3, z0 - 0.01, 0x2a4a6a, { top: false });     // windows to the water
+  box("glass", x0 + 0.6, 1.1, z1 + 0.01, x1 - 4, 2.3, z1 + 0.03, 0x2a4a6a, { top: false });
+  box("trim", x1 - 3.2, 0, z1 + 0.01, x1 - 1.4, 2.3, z1 + 0.05, 0x2a2d33, { top: false });         // door
+  signBoard("COAST PATROL", (x0 + x1) / 2, 4.0, z1 + 0.02, 7, 1, 1);
+  onMap(x0, z0, x1, z1, 3.8);
+  // a lookout tower on the roof's water side, and a mast with a flag
+  blk("trim", x0 + 1, 3.8, z0 + 0.5, x0 + 4, 6.2, z0 + 3.5, 0xeef0f2);
+  box("glass", x0 + 0.98, 5.0, z0 + 0.48, x0 + 4.02, 5.9, z0 + 3.52, 0x2a4a6a, { top: false });
+  box("trim", x0 + 0.8, 6.2, z0 + 0.3, x0 + 4.2, 6.4, z0 + 3.7, 0xe8641c, { bottom: true });
+  cyl("dmetal", x1 + 2.5, 0, z1 - 1.5, 0.08, 9, 0xdedad2, 6); col(x1 + 2.38, z1 - 1.62, x1 + 2.62, z1 - 1.38, 0, 9);
+  box("dtrim", x1 + 2.55, 7.6, z1 - 1.52, x1 + 4.2, 8.6, z1 - 1.48, 0xe8641c);
+  for (const x of [x1 + 5, x1 + 9]) cblk("trim", x, 0, -hd + 2.2, 1.1, 0.9, 1.1, 0x5a6a7a);   // equipment lockers by the boats
+  bench(x1 + 7, z1 - 2, true);
+}
+const DOCK_BUILD = { lakemarina: jetty, westdock: jetty, coastpatrol };
+export function buildDocks(docks) {
+  for (const S of docks) {
+    const fn = DOCK_BUILD[S.id];
+    if (!fn) continue;
+    setChunkAt(S.x, S.z);
+    frame(S.x, S.z, FACE_R[S.face || "s"]);
+    Y = 0; kitLift(0);
+    R = seeded(keySeed(S.id)); POSTS = new Set();
+    fn(S.w, S.d, S);
+  }
+  noFrame();
+}
+
 const PLACES = { stadium, amphi, hotel2, pier, beachcourts, beachlot1: beachlot, beachlot2: beachlot, marina, lighthouse, skatepark, observatory, warehouse, containers, tanks, terminal, dirtbike, ramp, diner, lookout2, farm };
 // sites built here (world-build.js leaves them out of the plain pads)
 // helicopters parked on roofs (04-vehicles.js adds them to HELIPADS): world x, z, roof height, heading
@@ -654,6 +759,7 @@ export const BUILT_PLACES = new Set(Object.keys(PLACES));
 
 export function buildPlaces(sites) {
   ROOF_HELIS.length = 0;
+  clearBoatSpots();
   for (const S of sites) {
     const fn = PLACES[S.id];
     if (!fn) continue;

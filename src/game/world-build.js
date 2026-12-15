@@ -17,7 +17,8 @@ import { terrainAt } from "./terrain.js";
 import { hash2, inPoly } from "./world-layout.js";
 import { WORLD } from "./world-net.js";
 import { placeSite } from "./world-sites.js";
-import { BUILT_PLACES, buildPlaces } from "./world-places.js";
+import { BUILT_PLACES, buildDocks, buildPlaces } from "./world-places.js";
+import { DOCKS } from "./boat-docks.js";
 import { buildBridges } from "./world-bridges.js";
 import { buildWaterLook } from "./water-look.js";
 
@@ -72,6 +73,7 @@ export function buildWorld() {
   lots(W);
   sitePads(W);
   buildPlaces(W.sites);   // R5: the new places themselves (world-places.js)
+  if (W.plan.CHANNELS) buildDocks(DOCKS);   // stage 28.2: the boat docks (boat-docks.js)
   for (const t of W.trees) addTree(t.x, t.z, t.s * (t.kind === "scrub" ? 0.7 : 1), capAt(t.x, t.z) ?? Math.max(0, W.groundGrid ? groundAt(t.x, t.z) : 0));   // (on the hill over a tunnel, not down in its cut)
   noFrame();
 }
