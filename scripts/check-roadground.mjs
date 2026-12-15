@@ -17,7 +17,8 @@ const fail = (s) => { fails++; if (fails <= 25) console.log("FAIL " + s); };
 if (!NEWMAP) { console.log("roadground: old map, nothing to check"); process.exit(0); }
 SC.scene.updateMatrixWorld(true);
 const ground = [];
-SC.scene.traverse((o) => { if (o.isMesh && o.userData && o.userData.groundLayer && o.visible) ground.push(o); });
+// (stage 28: the sea's surface is water you swim in, not ground: under a bridge it is meant to be above the bed)
+SC.scene.traverse((o) => { if (o.isMesh && o.userData && o.userData.groundLayer && o.userData.groundLayer !== "sea" && o.visible) ground.push(o); });
 const rc = new THREE.Raycaster(), dn = new THREE.Vector3(0, -1, 0), from = new THREE.Vector3();
 let n = 0, worst = 0, wAt = "";
 function probe(x, z, what) {
