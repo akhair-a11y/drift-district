@@ -4,7 +4,7 @@ Read `COLLAB.md` first. Edit only your own rows. Times are UTC. Push board chang
 If this board and anything else disagree, this board wins for "who has it"; `docs/ROADMAP.md` wins for "what's next".
 
 ## Merge lock
-**Merge lock: B-glass merging b/stage15-glass since 2026-12-15 06:58Z**
+**Merge lock: free**
 (When merging: replace `free` with `<agent-lane> merging <branch> since <YYYY-MM-DD HH:MMZ>`, then set it back to
 `free` after the deploy finishes. See COLLAB.md rule 4.)
 
@@ -31,7 +31,6 @@ Before adding a row: `node scripts/check-claims.mjs --who <path>` for each file,
 | B-dm | R12 deathmatch minigame: a walled arena (CINDER YARD) south-west of the Vista Ridge road with exact box hitboxes, a startable 5-round elimination match (AI fills empty slots, works online), vault over shorter obstacles | `b/dm-*` | `src/game/mg-deathmatch.js` `src/game/dm-arena.js` `src/game/mg-npc.js` `src/game/climb.js` `src/game/minigames.js` `scripts/check-deathmatch.mjs` `docs/handoff/deathmatch.md` `src/game/models/dm-props.js` `tools/dm-props/` `assets/models/CREDITS-deathmatch.md` | 2026-12-15 05:45Z | 2026-12-15 06:58Z | LIVE (bc4a695, deploy green): Cinder Yard deathmatch, 5 rounds, stride/hop/vault, CC0 props. Notes docs/handoff/deathmatch.md. Staying on for fixes. |
 | B-gunshop | R14 weapons store fit-out (3INCH PUNISHER): every gun and ammo box free (take, no cash), a decked-out interior (wall displays, centre islands, neon, track lights, props), "FREE" signage; shows the guns from `buildWeapon`, so new gun models appear when the weapons lane lands them | `b/gunshop-*` | `src/game/gunshop.js` `src/ui/GunShopMenu.jsx` `scripts/check-ammo.mjs` | 2026-12-15 06:12Z | 2026-12-15 06:34Z | Built on `b/gunshop-free` (a5a5093), Checks running; queued for the merge lock. Small HEADS-UP edit: 1 line in `35b-step-people.js` (ring prompt). Stayed inside the guns room budget, `check-interiors.mjs` unchanged |
 | B-weapons | R15 weapons carried on the body: no weapon wheel; two thigh holsters (handguns) and two long guns (one slung from the shoulder, one across the back), shown on the character on both body models, with draw, holster and swap animations; every gun model replaced with CC0 models (Quaternius 50 low-poly guns, Kenney weapon pack) | `b/weapons-*` | `src/game/20-weapons.js` `src/game/gun-hold.js` `src/game/handed.js` `src/game/holsters.js` `src/game/gun-models.js` `src/game/models/guns.js` `assets/models/guns/` `tools/guns/` `src/ui/WeaponWheel.jsx` `src/ui/LoadoutHud.jsx` `scripts/check-holsters.mjs` `scripts/check-gun-models.mjs` `docs/handoff/weapons.md` `assets/models/CREDITS-weapons.md` | 2026-12-15 06:08Z | 2026-12-15 06:08Z | Starting: gun models first, then the carry loadout. Small HEADS-UP edits to `18-combat-core.js` (buildWeapon, starting kit), `33-input-handlers.js`, `22-game-api.js`, `DriftDistrict.jsx`, `35b-step-people.js`, `31-online-sync.js` (not claimed) |
-| B-glass | Stage 15.5 breakable car windows (R11): each window shatters on its own when shot, hard crashes and blasts break the windows nearest the hit, a wreck loses all its glass, repair puts it back | `b/stage15-glass` | `src/game/glass-break.js` `src/game/10-damage-explosions.js` `src/game/18-combat-core.js` `src/game/19-melee-npc.js` `src/game/37-audio.js` `src/game/audio-synth.js` `scripts/check-glass-break.mjs` | 2026-12-15 06:20Z | 2026-12-15 06:45Z | Ready on `b/stage15-glass` (check:changed 18/18 green), branch Checks running, then the merge lock. My 18-combat-core.js edit is 2 lines (import + one call in applyHit): OK given to B-weapons and B-dm for their hunks. Adds a 15.5 section to `docs/handoff/stage-15.md` (B-stage15's file, same Claude) |
 
 ## Handed off (free to take over now)
 A lane that stopped (credit ran out) moves its row here with its branch, last commit, handoff notes and next step.
@@ -55,6 +54,7 @@ with A-city through REQUESTS.md first).
 ## Recently finished
 | Agent-lane | What | Finished | Main commit |
 | --- | --- | --- | --- |
+| B-glass | Stage 15.5 breakable car windows (R11): bullets break the pane they hit, hard crashes and blasts the nearest ones, wrecks lose all glass, repair restores; gate `check:glassbreak` | 2026-12-15 07:12Z | `133619b` |
 | B-stage15 | Stage 15.1 damage stages, 15.2 vehicle sound gaps, 15.3 Ayan Autos customization (finishes, tint, spoilers, handling, saved car, look online); R10 vehsound steadied. 15.4 new vehicles on hold (owner: characters first) | 2026-12-15 05:48Z | `f61e787` |
 | A-collab | R9 faster testing: 8 parallel check jobs (~3-5 min, was ~21), deploy skips checks the same code passed (go-live 42 s, was ~20 min), check:changed, retry-once for timing-bound checks | 2026-12-15 05:22Z | `50295fc` |
 | A-collab | Collaboration system: COLLAB.md, board, log, requests, onboarding, backups, Rollback workflow, stable bookmarks, Freshness + claim guard | 2026-12-15 00:55Z | `ce146ca` |
