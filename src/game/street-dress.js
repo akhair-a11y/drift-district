@@ -1,4 +1,4 @@
-// Street dressing for the new map (R17, B-map): tidy sidewalks, kerbs and corner bollards.
+// Street dressing for the new map (R17, B-map): tidy sidewalks, kerbs and a fire hydrant at town corners.
 // Runs once from street-props.js buildProps(), after world-build.js has drawn the roads; then ground-tex.js.
 //  1. sidewalks: world-build.js draws each road's sidewalk as one ribbon and stops it a fixed distance before
 //     a junction. That left them crossing other roads where those meet without a junction (Harbor Boulevard's
@@ -7,18 +7,22 @@
 //     so a sidewalk now runs right up to the crossing road's edge and fills the corner, and never across a road.
 //     The new geometry replaces the old one inside the same mesh (same material, same draw order).
 //  2. kerbs: a pale kerb stone along the road edge of every sidewalk piece, with a low face down to the asphalt.
-//  3. bollards (on the first frame, finishStreetDress): a short steel post at each town junction corner, so cars keep to the road instead of cutting
-//     across the corner; spaced so people on foot still walk between them.
+//  3. corner posts (on the first frame, finishStreetDress): a fire hydrant (the CC0 Poly Haven model, baked by
+//     tools/street-props/bake-hydrant.py into models/hydrant.js) at each town junction corner, solid, so cars keep to the
+//     road instead of cutting across the corner; people on foot walk round it. Near ones draw the detailed copy, far
+//     ones the light copy, none past FAR_D. (DRESS.bollards keeps its name: the checks and tools read it.)
 import * as THREE from "three";
 import { addCollider, nearColliders } from "./01-city-layout.js";
 import { NEWMAP } from "./map-mode.js";
 import { groundDecal } from "./ground-order.js";
 import { NET, armDir } from "./road-net.js";
 import { applyGroundTextures } from "./ground-tex.js";
+import { HYDRANT } from "./models/hydrant.js";
+import { camera } from "./00-scene.js";
 
 export const DRESS = { built: false, pieces: 0, kept: 0, cut: 0, bollards: [], kerbLen: 0 };
 const CELL = 16, STEP = 1, FINE = 0.25;
-const KERB_W = 0.3, BOLLARD_R = 0.13, BOLLARD_H = 0.9, BOLLARD_GAP = 1.2;
+const KERB_W = 0.3, BOLLARD_R = 0.15, BOLLARD_H = 0.8, NEAR_D = 45, FAR_D = 150;
 let segBins = null;
 
 // ---- a grid of every road's centre-line segments, to ask "is this point on some other road's asphalt?" ----
@@ -127,17 +131,17 @@ function bollardSpots() {
       // the corner: oa off road A's line and ob off road B's line, on the side between them
       const cx = n.x + A.ux * (ob / s) + B.ux * (oa / s), cz = n.z + A.uz * (ob / s) + B.uz * (oa / s);
       const y = (n.y || 0) + 0.07;
-      spots.push([cx, cz, y]);   // one post at the corner itself: lot driveways and garage lanes start a couple of metres along
+      spots.push([cx, cz, y, Math.atan2(cx - n.x, cz - n.z)]);   // its nozzles turned to the junction   // one post at the corner itself: lot driveways and garage lanes start a couple of metres along
     }
   }
   // keep the ones clear of every road (with half a metre to spare), of buildings and of each other
   const out = [];
-  for (const [x, z, y] of spots) {
+  for (const [x, z, y, ry] of spots) {
     if (onOtherRoad(x, z, y, -1, 0.3)) continue;
     let hit = false;
     for (const c of nearColliders(x, z, 1)) if (!c.y0 && x > c.x0 - 0.3 && x < c.x1 + 0.3 && z > c.z0 - 0.3 && z < c.z1 + 0.3) { hit = true; break; }
     if (hit || out.some((b) => Math.hypot(b.x - x, b.z - z) < 1.1)) continue;
-    out.push({ x, z, y });
+    out.push({ x, z, y, ry });
   }
   return out;
 }
@@ -176,29 +180,59 @@ export function buildStreetDress(scene) {
   _scene = scene;
   applyGroundTextures(scene);   // surface detail on the ground (ground-tex.js; browser only)
 }
-// bollards go in on the first frame, once every module has added its buildings and walls (so none ends up inside one)
-let _scene = null;
+// the hydrant model: baked int16 positions (0.1 mm), linear vertex colours, uint16 triangles
+const b64 = (t) => (typeof atob === "function" ? Uint8Array.from(atob(t), (c) => c.charCodeAt(0)) : new Uint8Array(Buffer.from(t, "base64")));
+function hydrantGeo(L) {
+  const P = new Int16Array(b64(L.pos).buffer), C = b64(L.col), I = new Uint16Array(b64(L.idx).buffer);
+  const pos = new Float32Array(P.length), col = new Float32Array(C.length);
+  for (let i = 0; i < P.length; i++) pos[i] = P[i] / 10000;
+  for (let i = 0; i < C.length; i++) col[i] = C[i] / 255;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  g.setIndex(new THREE.BufferAttribute(I, 1));
+  g.computeVertexNormals();
+  return g;
+}
+// corner posts go in on the first frame, once every module has added its buildings and walls (so none ends up inside one)
+let _scene = null, _lod = null;
+const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _one = new THREE.Vector3(1, 1, 1), _up = new THREE.Vector3(0, 1, 0);
 export function finishStreetDress() {
-  if (!_scene || DRESS.bollardsDone) return;
+  if (!_scene) return;
+  if (DRESS.bollardsDone) { stepHydrants(); return; }
   DRESS.bollardsDone = true;
   const scene = _scene, t0 = performance.now();
-  // one instanced post plus a yellow band near the top; each a small solid block
   const B = bollardSpots();
   DRESS.bollards = B;
   if (B.length) {
-    const post = new THREE.InstancedMesh(new THREE.CylinderGeometry(BOLLARD_R * 0.9, BOLLARD_R, BOLLARD_H, 10).translate(0, BOLLARD_H / 2, 0),
-      new THREE.MeshStandardMaterial({ color: 0x3d4146, roughness: 0.55, metalness: 0.4 }), B.length);
-    const band = new THREE.InstancedMesh(new THREE.CylinderGeometry(BOLLARD_R * 0.93, BOLLARD_R * 0.95, 0.12, 10).translate(0, BOLLARD_H - 0.2, 0),
-      new THREE.MeshStandardMaterial({ color: 0xe2b43c, roughness: 0.5, emissive: 0x2a2008 }), B.length);
-    const m4 = new THREE.Matrix4();
-    B.forEach((b, i) => {
-      m4.makeTranslation(b.x, b.y, b.z);
-      post.setMatrixAt(i, m4); band.setMatrixAt(i, m4);
-      addCollider(b.x - BOLLARD_R, b.x + BOLLARD_R, b.z - BOLLARD_R, b.z + BOLLARD_R, b.y + BOLLARD_H);
-    });
-    for (const im of [post, band]) { im.castShadow = true; im.receiveShadow = true; im.userData.streetDress = true; im.userData.noFit = true; im.frustumCulled = false; }
-    scene.add(post, band);
+    const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.6, metalness: 0.15 });
+    const near = new THREE.InstancedMesh(hydrantGeo(HYDRANT.near), mat, B.length), far = new THREE.InstancedMesh(hydrantGeo(HYDRANT.far), mat, B.length);
+    B.forEach((b) => addCollider(b.x - BOLLARD_R, b.x + BOLLARD_R, b.z - BOLLARD_R, b.z + BOLLARD_R, b.y + BOLLARD_H));
+    for (const im of [near, far]) { im.castShadow = true; im.receiveShadow = true; im.userData.streetDress = true; im.userData.noFit = true; im.frustumCulled = false; im.count = 0; }
+    far.castShadow = false;
+    scene.add(near, far);
+    _lod = { near, far, B, last: -1e9, lx: 1e9, lz: 1e9 };
+    stepHydrants(true);
   }
   DRESS.ms += performance.now() - t0;
 }
-
+// per frame: near hydrants get the detailed copy, far ones the light copy, beyond FAR_D none (re-sorted after the
+// camera has moved a few metres)
+function stepHydrants(force) {
+  const L = _lod;
+  if (!L || !camera) return;
+  const cx = camera.position.x, cz = camera.position.z;
+  if (!force && Math.hypot(cx - L.lx, cz - L.lz) < 4) return;
+  L.lx = cx; L.lz = cz;
+  let n = 0, f = 0;
+  for (const b of L.B) {
+    const d = Math.hypot(b.x - cx, b.z - cz);
+    if (d > FAR_D) continue;
+    _q.setFromAxisAngle(_up, b.ry || 0);
+    _m4.compose(_v.set(b.x, b.y, b.z), _q, _one);
+    if (d < NEAR_D) L.near.setMatrixAt(n++, _m4); else L.far.setMatrixAt(f++, _m4);
+  }
+  L.near.count = n; L.far.count = f;
+  L.near.instanceMatrix.needsUpdate = true; L.far.instanceMatrix.needsUpdate = true;
+  DRESS.drawn = { near: n, far: f };
+}

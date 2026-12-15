@@ -78,7 +78,22 @@ for (const b of B) {
 if (onRoad) fail(`${onRoad} bollards on a road`);
 if (inside) fail(`${inside} bollards inside a building`);
 if (notSolid) fail(`${notSolid} bollards have no collider`);
-if (!onRoad && !inside && !notSolid && B.length >= 30) ok(`bollards: ${B.length}, all off the roads, out of buildings, solid`);
+if (!onRoad && !inside && !notSolid && B.length >= 30) ok(`corner hydrants: ${B.length}, all off the roads, out of buildings, solid`);
+// the hydrant is the real CC0 model, baked in two levels of detail, and the per-frame pick fills them
+{
+  const { HYDRANT } = await import("../src/game/models/hydrant.js");
+  const bad = ["near", "far"].filter((k) => !HYDRANT[k] || Buffer.from(HYDRANT[k].idx, "base64").length !== HYDRANT[k].tris * 6 || HYDRANT[k].tris < 300);
+  if (bad.length || HYDRANT.near.tris > 8000 || HYDRANT.far.tris > 2000 || HYDRANT.height < 0.6 || HYDRANT.height > 1.1) fail(`hydrant model: bad levels ${bad.join(",")} or size`);
+  else ok(`hydrant model: ${HYDRANT.near.tris} / ${HYDRANT.far.tris} triangles, ${HYDRANT.height.toFixed(2)} m tall`);
+  const sc = await import("../src/game/00-scene.js");
+  const B0 = DRESS.bollards[0];
+  if (sc.camera && B0) {
+    sc.camera.position.set(B0.x + 3, B0.y + 2, B0.z);
+    D.finishStreetDress();
+    if (!DRESS.drawn || DRESS.drawn.near < 1) fail(`no detailed hydrant drawn next to the camera (${JSON.stringify(DRESS.drawn)})`);
+    else ok(`hydrants drawn from a corner: ${DRESS.drawn.near} near, ${DRESS.drawn.far} far`);
+  }
+}
 
 // 4: ground texture hooks
 const { readFileSync } = await import("node:fs");

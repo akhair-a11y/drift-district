@@ -15,11 +15,14 @@ players onto the roads, tidy the small house roofs, improve the map and QOL. Lat
     old mesh (same material and draw order); nothing else in `world-build.js` changes.
   - **Kerbs.** A pale kerb stone (`groundLayer: "kerb"`, `groundDecal` at 0.078) along every sidewalk's road
     edge and a low face down to the asphalt.
-  - **Corner bollards.** Short steel posts (solid, 0.26 m) at town junction corners (`st`/`av` roads with
-    sidewalks), at the back edge of the sidewalk, 1.5 m apart: a car turning wide over the kerb still makes the
-    corner, but can't carry on across the corner plaza or lawn. Placed on the first frame (`finishStreetDress()`),
-    after every module has added its walls, so none lands inside one. About 500.
-- `src/game/ground-tex.js`: surface detail on the ground. Four textures drawn by code at start-up (tileable noise,
+  - **Corner hydrants.** One fire hydrant per town junction corner (`st`/`av` roads with sidewalks), at the back
+    edge of the sidewalk, solid (0.3 m box, 0.8 m): a car turning wide over the kerb still makes the corner, but
+    can't carry on across the corner plaza or lawn. The model is the CC0 Poly Haven fire_hydrant, baked by
+    `tools/street-props/bake-hydrant.py` into `src/game/models/hydrant.js` (near copy ~5.3k triangles within 45 m,
+    far copy ~1.2k within 150 m, none beyond; re-picked when the camera moves 4 m). Credits in
+    `assets/models/CREDITS-street.md`. Placed on the first frame (`finishStreetDress()`), after every module has
+    added its walls. About 107. `DRESS.bollards` keeps its old name.
+- `src/game/ground-tex.js`: surface detail on the ground. Four real CC0 photo textures (ambientCG, see public/tex/ground/CREDITS.md) replace the old code-drawn ones (tileable noise,
   512 px, RGB = detail + bump slope): asphalt (grit, stones, darker patches), grass (clumps, blades), dirt (clods,
   pebbles), pavement (blotches, grit). Each is laid by world position at two sizes and angles with a slow
   large-scale shade, so no tile repeat shows; it fades with distance. It patches the shader of the asphalt,
