@@ -184,6 +184,12 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 - Model, swing clip and sounds are CC0 (Quaternius, Kenney), baked by `tools/axe/`; credits in
   `assets/models/CREDITS-axe.md`. Code in `src/game/axe.js`, hooks in 16, 18, 19, 23, 31 and 35b. Bail tumble toned
   down (`TUMBLE` in `16-onfoot-falls.js`). Gate: `check:axe`. Handoff: `docs/handoff/axe.md`.
+### Dec 15, 2026 (R19b: weapons store signs in the tactical design family, Claude B)
+- Follows `docs/design-language.md` section 3 (store + deathmatch): the street signs, the EVERYTHING FREE boards and
+  FREE tags in `game/gunshop.js` are bone `#ECE8DC` on olive `#3B4030` with a coyote-tan `#C8B48A` rule, upright
+  Inter caps, no neon glow (text shrinks to fit its board); the entry ring is tan. Signs only (Sir); the store menu
+  restyle waits on `b/gunshop-style`.
+
 ### Dec 15, 2026 (R19: weapons store army makeover, second store ready, Claude B)
 - Last good `main` before this: `84bffec`.
 - 3INCH PUNISHER (`game/gunshop.js`) can stand at more than one place: `buildGunShop(placeId)` builds the same store

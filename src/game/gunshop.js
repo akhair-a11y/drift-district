@@ -208,49 +208,58 @@ export function stepGunShop(dt, now) {
 }
 
 /* ---------------- building ---------------- */
-const RED = 0xff3a2a, AMBER = 0xffb43a;
+const RED = 0xc8b48a, AMBER = 0xffb43a;   // R19b: the entry ring is coyote tan (tactical family)
+// R19b (docs/design-language.md, tactical family with the deathmatch): signs are bone on olive with a coyote-tan rule,
+// upright stencil-like caps, no neon glow.
+const TAC = { olive: "#3b4030", oliveDark: "#2c3024", bone: "#ece8dc", tan: "#c8b48a", ink: "#1d2017" };
+const STENCIL = (px) => `700 ${px}px Inter, 'Segoe UI', Arial, sans-serif`;
 function signCanvas() {
   const [c, g] = cnv(1024, 224);
-  g.fillStyle = "#120c0c"; g.fillRect(0, 0, 1024, 224);
-  g.strokeStyle = "#5a1a14"; g.lineWidth = 10; g.strokeRect(5, 5, 1014, 214);
-  // crosshair logo
+  g.fillStyle = TAC.olive; g.fillRect(0, 0, 1024, 224);
+  g.strokeStyle = TAC.oliveDark; g.lineWidth = 10; g.strokeRect(5, 5, 1014, 214);
+  // crosshair logo, tan line work
   const cx = 120, cy = 112;
-  g.shadowColor = "#ff3a2a"; g.shadowBlur = 24; g.strokeStyle = "#ff5a3a"; g.lineWidth = 10;
-  g.beginPath(); g.arc(cx, cy, 62, 0, Math.PI * 2); g.stroke();
-  g.lineWidth = 7; g.beginPath(); g.arc(cx, cy, 30, 0, Math.PI * 2); g.stroke();
-  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { g.beginPath(); g.moveTo(cx + dx * 40, cy + dy * 40); g.lineTo(cx + dx * 84, cy + dy * 84); g.stroke(); }
+  g.strokeStyle = TAC.tan; g.lineWidth = 8;
+  g.beginPath(); g.arc(cx, cy, 60, 0, Math.PI * 2); g.stroke();
+  g.lineWidth = 6; g.beginPath(); g.arc(cx, cy, 28, 0, Math.PI * 2); g.stroke();
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { g.beginPath(); g.moveTo(cx + dx * 38, cy + dy * 38); g.lineTo(cx + dx * 82, cy + dy * 82); g.stroke(); }
   g.textBaseline = "middle"; g.textAlign = "left";
-  g.font = "italic 900 96px 'Segoe UI', Arial, sans-serif"; g.fillStyle = "#ffe9dc"; g.shadowBlur = 20;
-  g.fillText("3INCH", 222, 84);
-  const gap = g.measureText ? g.measureText("3INCH ").width : 300;
-  g.fillStyle = "#ff4a32"; g.fillText("PUNISHER", 222 + (gap > 50 ? gap : 300), 84);
-  g.shadowBlur = 0; g.font = "700 38px 'Segoe UI', Arial, sans-serif"; g.fillStyle = "#d8b49a";
-  g.fillText("FREE GUNS  ·  FREE AMMO  ·  RANGE", 226, 172);
+  if ("letterSpacing" in g) g.letterSpacing = "5px";
+  let px = 84; g.font = STENCIL(px);
+  while (px > 50 && g.measureText && g.measureText("3INCH PUNISHER").width > 770) g.font = STENCIL(px -= 4);   // fit the board
+  g.fillStyle = TAC.bone; g.fillText("3INCH PUNISHER", 222, 82);
+  g.fillStyle = TAC.tan; g.fillRect(226, 132, 760, 4);                                     // the tan rule
+  if ("letterSpacing" in g) g.letterSpacing = "5px";
+  g.font = STENCIL(34); g.fillStyle = TAC.tan;
+  g.fillText("FREE GUNS  ·  FREE AMMO  ·  RANGE", 226, 176);
   return toTex(c);
 }
-// R14: the "EVERYTHING FREE" neon (inside and in the windows) and the FREE price tag
+// R14: the "EVERYTHING FREE" board (inside and in the windows) and the FREE price tag; R19b: tactical light box
 let freeNeonT = null, freeTagT = null;
 function freeNeonTex() {
   if (freeNeonT) return freeNeonT;
   const [c, g] = cnv(1024, 200);
-  g.fillStyle = "#0e0808"; g.fillRect(0, 0, 1024, 200);
-  g.strokeStyle = "#ff3a7a"; g.lineWidth = 8; g.shadowColor = "#ff3a7a"; g.shadowBlur = 26;
-  rrect(g, 14, 14, 996, 172, 40); g.stroke();
-  g.textBaseline = "middle"; g.textAlign = "center";
-  g.font = "italic 900 104px 'Segoe UI', Arial, sans-serif";
-  g.shadowColor = "#ff2a2a"; g.shadowBlur = 30; g.fillStyle = "#ffd9cf";
-  g.fillText("EVERYTHING", 372, 104);
-  g.shadowColor = "#3aff6a"; g.fillStyle = "#c8ffd2"; g.fillText("FREE", 818, 104);
+  g.fillStyle = TAC.olive; g.fillRect(0, 0, 1024, 200);
+  g.strokeStyle = TAC.tan; g.lineWidth = 6; g.strokeRect(16, 16, 992, 168);
+  g.textBaseline = "middle"; g.textAlign = "left";
+  if ("letterSpacing" in g) g.letterSpacing = "6px";
+  let px = 92; g.font = STENCIL(px);
+  const w = (t) => (g.measureText ? g.measureText(t).width : t.length * px * 0.62);
+  while (px > 50 && w("EVERYTHING FREE") > 900) g.font = STENCIL(px -= 4);                // fit inside the tan frame
+  const wa = w("EVERYTHING "), x = (1024 - w("EVERYTHING FREE")) / 2;
+  g.fillStyle = TAC.bone; g.fillText("EVERYTHING", x, 102);
+  g.fillStyle = TAC.tan; g.fillText("FREE", x + wa, 102);
   freeNeonT = toTex(c);
   return freeNeonT;
 }
 function freeTagTex() {
   if (freeTagT) return freeTagT;
   const [c, g] = cnv(256, 96);
-  g.fillStyle = "#f4efe6"; g.fillRect(0, 0, 256, 96);
-  g.strokeStyle = "#c81e14"; g.lineWidth = 6; g.strokeRect(5, 5, 246, 86);
-  g.textBaseline = "middle"; g.textAlign = "center"; g.fillStyle = "#c81e14";
-  g.font = "900 64px 'Segoe UI', Arial, sans-serif"; g.fillText("FREE", 128, 52);
+  g.fillStyle = TAC.bone; g.fillRect(0, 0, 256, 96);
+  g.strokeStyle = TAC.olive; g.lineWidth = 6; g.strokeRect(5, 5, 246, 86);
+  g.textBaseline = "middle"; g.textAlign = "center"; g.fillStyle = TAC.ink;
+  if ("letterSpacing" in g) g.letterSpacing = "4px";
+  g.font = STENCIL(58); g.fillText("FREE", 130, 52);
   freeTagT = toTex(c);
   return freeTagT;
 }
@@ -518,7 +527,7 @@ function buildGunInterior(o) {
   // a CC0 model prop (see propGeo), scaled by sc, standing at y0, turned by ry
   const prop = (key, sc, x, y0, z, ry = 0, rx = 0) => room.put(propPal(), propGeo(key).scale(sc, sc, sc), x, y0, z, rx, ry, 0, "props");
   const freeTag = std("gunfreetag", { map: freeTagTex(), roughness: 0.5 }); freeTag.emissiveMap = freeTag.map; freeTag.emissive.setScalar(0.45);
-  const neon = std("gunfreeneon", { map: freeNeonTex(), roughness: 0.4 }); neon.emissiveMap = neon.map; neon.emissive.setScalar(1.3);
+  const neon = std("gunfreeneon", { map: freeNeonTex(), roughness: 0.4 }); neon.emissiveMap = neon.map; neon.emissive.setScalar(0.95);
   const cz = z1 - 3.6;                 // the counter line (customer side faces the door)
   const cw = 7.4, cd = 0.75, ch = 1.0;
   const shelfX = [x0 + 0.32, x1 - 0.32];
