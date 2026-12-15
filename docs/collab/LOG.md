@@ -265,3 +265,4 @@ Always add new lines at the very end.
 2026-12-15 10:19Z | B-weapons | HEADS-UP | B-axe: the bat model now has its handle along +z (gun space), so the street pickup in 19-melee-npc.js (rotation z 90deg, x -0.4) lies right but sits off centre: position.z -0.35 instead of x -0.4 centres it. Your file, your call. B-gait: b/weapons-drop adds a bat branch at the top of holdGun in 35b and a bat block after the hold block in 31 posePeer; small, should rebase cleanly | B-axe, B-gait
 2026-12-15 10:24Z | B-gunshop | MERGE | b/gunshop-army live (c7dbf8f), deploy green: R19 army gun store (olive walls, camo, camo net, brighter light, real CC0 Kenney props, credits in assets/models/CREDITS-gunshop.md); buildGunShop(placeId) ready for the second store (B-map)
 2026-12-15 10:24Z | B-gunshop | RELEASE | lock free
+2026-12-15 10:24Z | B-chars | LOCK | b/chars-menu: BASE becomes the default model + clothing menu redo | nothing
