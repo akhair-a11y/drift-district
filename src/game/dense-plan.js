@@ -140,6 +140,10 @@ export function makeClearMap(W, area, cell = 0.5) {
   // ~17 m off (a landmark's corner spot, the plaza's start 9 m south of its anchor) with a start zone round them
   for (const id of siteIds()) { const p = site(id); M.disc(p.x, p.z, 18, KEEP.SITE); }
   for (const k of Object.keys(LANDMARKS)) { const p = landmarkAt(k); M.disc(p.x, p.z, 23, KEEP.SITE); }
+  // the run out of Ayan Autos where every game starts: your car stands by its east side facing +z with open ground
+  // ahead (check:vehsound floors it from there); kept open 80 m on
+  const G = W.sites.find((S) => S.id === "garage");
+  if (G) M.box(G.x + G.w / 2 - 2, G.z - 10, G.x + G.w / 2 + 8, G.z + 80, KEEP.SITE);
   // Downtown's blocks (whole designs, or the triangles Harbor Boulevard leaves: 29.1 dresses those itself)
   for (const B of W.blocks) {
     const xs = B.poly.map((p) => p[0]), zs = B.poly.map((p) => p[1]);

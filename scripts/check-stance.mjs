@@ -24,7 +24,7 @@ const fail = (msg) => { bad++; console.log("FAIL " + msg); };
 const calm = () => { W.law.stars = 0; W.law.heat = 0; W.law.reports.length = 0; cp.hp = 100; };
 const keysOff = () => { for (const k of ["f", "b", "l", "r", "hb", "nitro", "atk"]) K[k] = false; };
 // (the redeveloped map, stage 27: an open level spot of its own instead of the old map's middle)
-const NEWM = (await import("../src/game/map-mode.js")).NEWMAP, ORG = NEWM ? (await import("./test-spots.mjs")).openSpot(60) : { x: 0, y: 0, z: 0 };
+const NEWM = (await import("../src/game/map-mode.js")).NEWMAP, ORG = NEWM ? (await import("./test-spots.mjs")).openSpot(60, 0, [-3, 12]) : { x: 0, y: 0, z: 0 };   // (open 12 m to the left: the hitbox shots come from 10 m to that side)
 const SP = { x: ORG.x, z: ORG.z };
 function reset(x = SP.x, z = SP.z, h = 0) {
   keysOff(); calm(); P.session.mode = "foot"; pl.air = null; pl.down = 0; pl.tumble = null; pl.tilt = 0;

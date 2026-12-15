@@ -147,6 +147,14 @@ for (const p of DENSE.pockets) for (const [x, z] of [[p.x, p.z]]) {
   const r = nearestRoad(x, z, 40);
   if (r && r.d < NET.edges[r.e].w / 2 + (NET.edges[r.e].walk || 0)) fail(`pocket plaza at ${x.toFixed(0)},${z.toFixed(0)} is on a road`);
 }
+{   // the player's car where a new game starts has open ground straight ahead (check:vehsound floors it from there)
+  const V = m["04"], car = V.ownCar, sx = Math.sin(car.heading), sz = Math.cos(car.heading);
+  for (let d = 0; d <= 70; d += 1) for (const s of [-1.5, 0, 1.5]) {
+    const x = car.pos.x + sx * d + sz * s, z = car.pos.z + sz * d - sx * s;
+    const q = lots.find((L) => inRect(L, x, z, 0.5));
+    if (q) { clearBad++; fail(`${q.type} at ${q.x.toFixed(0)},${q.z.toFixed(0)} stands ${d} m ahead of your car's starting spot`); d = 1e9; break; }
+  }
+}
 console.log(`keep-clear: ${lots.length} footprints against roads, sidewalks, junctions, ${WORLD.sites.length} sites, ${WORLD.parcels.length} lots and their doors, ${PARK_SPOTS.length} parking spots, ${places.length} activity places, ${gpsSpots.length} GPS spots: ${clearBad ? clearBad + " in the way" : "all clear"}`);
 
 // ---- 3. colliders ----

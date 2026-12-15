@@ -74,8 +74,9 @@ What it builds:
   Drive and Northgate's streets, with awnings and named fronts (the names come from a pool: coffee, burgers, grocer,
   clothing, electronics, barber, pharmacy, laundry, gym, arcade, diner, pizza, bakery, 24-hour marts); cafes
 - 3 to 5 storey shops on the outer side of Downtown's streets
-- two multi-storey car parks (decorative; their deck cars are real parked cars) and two pedestrian plazas (fountain,
-  trees, benches, bollards). The car showroom and the hotel are in the plan but found no spot that fits
+- a multi-storey car park (decorative; its deck cars are real parked cars) and two pedestrian plazas (fountain,
+  trees, benches, bollards). The second car park, the car showroom and the hotel are in the plan but found no spot
+  that fits
 - pocket plazas in all six triangles Harbor Boulevard cuts out of Downtown's blocks, three with a coffee kiosk
 - stage 27 trees that stood where a new building now is are not planted
 
@@ -97,14 +98,23 @@ place that is not there yet. Options for the owner:
 
 ## Measurements (headless; 29.1 at its head commit against the same code with `DD_DENSE=0`)
 
-- `check:dense`: 17 buildings (3 on Downtown's outer streets, 14 on the commercial streets: 11 shops, 2 cafes, 2
-  multi-storey car parks, 2 plazas), 8 business names, 6 pocket plazas (3 kiosks), 332 new colliders (every one
-  drawn, none on a road or sidewalk, none inside an older one), 3 gaps between neighbours (2 walkable, 1 drivable,
-  all lead on), same layout on a second boot. Draw calls from seven views unchanged; triangles +0.4 to +0.7%.
-- `check:city`: 45 city meshes (unchanged), 78159 -> 82885 city triangles (+6.0%), 0 z-fighting faces.
-- `perf:city`: colliders 6264 -> 6595; downtownStreet 643 -> 643 calls, 1177k -> 1181k triangles; midtownStreet 720 ->
-  723 calls, 1157k -> 1167k; heliOverCity 990 -> 990 calls, 1237k -> 1243k; step 1.07 -> 0.93 ms (noise).
-- `check:perf`: 0.28 us per frame, unchanged. 29.1 lays out and builds in about 150 ms of the boot.
+- `check:dense`: 17 buildings (3 on Downtown's outer streets, 14 on the commercial streets: 11 shops, 3 cafes, 1
+  multi-storey car park, 2 plazas), 9 business names, 6 pocket plazas (3 kiosks), 293 new colliders (every one
+  drawn, none on a road or sidewalk, none inside an older one), 3 gaps between neighbours (2 walkable, all lead on),
+  same layout on a second boot. Draw calls from seven views unchanged; triangles +0.4 to +0.6%.
+- `check:city`: 45 city meshes (unchanged), 78159 -> 82815 city triangles (+6.0%), 0 z-fighting faces.
+- `perf:city`: colliders 6264 -> 6556; downtownStreet 643 -> 643 calls, 1177k -> 1181k triangles; midtownStreet 720 ->
+  723 calls, 1157k -> 1167k; heliOverCity 990 -> 990 calls, 1237k -> 1243k; step about 1 ms either way.
+- `check:perf`: about 0.3 us per frame, unchanged. 29.1 lays out and builds in about 150 to 180 ms of the boot.
+
+## Checks whose test spot moved (fixed so they don't depend on the scenery)
+
+- `check:bail`: each speed now starts from the car's own spot (it used to start wherever the empty car rolled to).
+- `check:move` and `check:stance`: `openSpot` (`scripts/test-spots.mjs`) takes an optional side clearance and room
+  behind (defaults unchanged); check:move asks for room for its 20 m strafe and its back-up, check:stance for its
+  hitbox shots from 10 m to the side.
+- The run straight ahead of your car where a new game starts (Ayan Autos' east side) is kept open (check:vehsound
+  floors it from there), and check:dense checks it.
 
 ## Found on the way (not changed)
 
@@ -112,6 +122,8 @@ place that is not there yet. Options for the owner:
   patch west of Downtown, because `world-sites.js` has no new-map position for `plaza` (only the landmark `lm:7,6`
   is placed at the CENTRAL PLAZA site, 155, -55). 29.1 keeps that spot clear; whether the start should move to the
   plaza is the owner's call.
+- `check:vehsound` fails on the base branch too ("your sports car: no crackle when lifting off at speed", with and
+  without stage 29; also in CI on `s28-water`): not a 29.1 change.
 
 ## Pictures
 
