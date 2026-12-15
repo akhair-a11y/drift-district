@@ -1,86 +1,31 @@
-// Ground texture for the new map (R17, B-map; Sir: "grounds need more texture").
-// The ground keeps its own colours; this adds surface detail on top: a fine detail map that darkens and lightens
-// the colour a little, and a matching bump (normal) for the light to catch, for four surfaces: asphalt, grass,
-// dirt and pavement. The textures are drawn by code at start-up (tileable noise, no image files to download), and
-// each one is laid by world position at two sizes and angles plus a slow large-scale shade, so no tile repeat
-// shows. The materials keep their colours, draw order and rain wetness; only their shader gets the extra lines.
-// Browser only: headless checks (no document) skip all of it, and the game looks the same without it.
+// Ground texture for the new map (R17, B-map; Sir: "grounds need more texture", "take inspiration from online models").
+// Real photo-scanned ground from ambientCG (CC0, public/tex/ground/CREDITS.md): Asphalt010 for the roads, Grass004
+// for grass, Ground015 for dirt, PavingStones006 for sidewalks, kerbs and lot pads. tools/ground-tex/pack.py packs
+// each into one 512 px image (R = the photo's light and dark around its average, G/B = its normal map), and this
+// file lays them on the ground by world position: the ground keeps its own colours and gets the photo's grain,
+// joints and blades on top, plus a matching bump for the light to catch. Each image is sampled at two sizes and
+// angles with a slow large-scale shade, so no tile repeat shows. Draw order and rain wetness are unchanged.
+// Browser only: headless checks (Node) skip all of it, and the game looks the same without it.
 import * as THREE from "three";
 import { NEWMAP } from "./map-mode.js";
 import { renderer } from "./00-scene.js";
 
 export const GROUND_TEX = { applied: [] };
-const SIZE = 512;
-
-// ---------------- tileable noise ----------------
-function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
-// value noise with period p cells over the texture (wraps at the edges)
-function valueNoise(p, seed) {
-  const R = rng(seed), g = new Float32Array(p * p);
-  for (let i = 0; i < g.length; i++) g[i] = R();
-  return (u, v) => {   // u, v in 0..1
-    const x = u * p, y = v * p, x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0;
-    const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
-    const a = (i, j) => g[((j % p) + p) % p * p + (((i % p) + p) % p)];
-    const top = a(x0, y0) + (a(x0 + 1, y0) - a(x0, y0)) * sx, bot = a(x0, y0 + 1) + (a(x0 + 1, y0 + 1) - a(x0, y0 + 1)) * sx;
-    return top + (bot - top) * sy;
-  };
-}
-function fbm(base, oct, seed) {
-  const N = [];
-  for (let o = 0; o < oct; o++) N.push(valueNoise(base << o, seed + o * 101));
-  return (u, v) => { let s = 0, a = 0.5, t = 0; for (const n of N) { s += n(u, v) * a; t += a; a *= 0.5; } return s / t; };
-}
-// a height field for each surface, 0..1
-const SURF = {
-  asphalt(seed) {
-    const fine = fbm(32, 4, seed), grit = valueNoise(256, seed + 7), patch = fbm(4, 3, seed + 13), R = rng(seed + 3);
-    const stones = new Float32Array(SIZE * SIZE);
-    for (let k = 0; k < 2600; k++) { const x = (R() * SIZE) | 0, y = (R() * SIZE) | 0, v = R() < 0.5 ? 0.9 : 0.15; stones[y * SIZE + x] = v; stones[y * SIZE + ((x + 1) % SIZE)] = v * 0.8 + 0.1; }
-    return (u, v, i) => {
-      let h = 0.5 + (fine(u, v) - 0.5) * 0.7 + (grit(u, v) - 0.5) * 0.45;
-      if (stones[i]) h = h * 0.4 + stones[i] * 0.6;
-      const p = patch(u, v); if (p > 0.66) h -= 0.12;   // an older, darker patch now and then
-      return h;
-    };
-  },
-  grass(seed) {
-    const clump = fbm(8, 3, seed), blade = valueNoise(256, seed + 5), streak = fbm(64, 2, seed + 9);
-    return (u, v) => 0.5 + (clump(u, v) - 0.5) * 0.9 + (blade(u, v) - 0.5) * 0.55 + (streak(u, v) - 0.5) * 0.35;
-  },
-  dirt(seed) {
-    const clod = fbm(16, 4, seed), big = fbm(4, 2, seed + 3), grit = valueNoise(256, seed + 11), R = rng(seed + 1);
-    const peb = new Float32Array(SIZE * SIZE);
-    for (let k = 0; k < 700; k++) { const x = (R() * SIZE) | 0, y = (R() * SIZE) | 0, r = 1 + R() * 2.2; for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const d = Math.hypot(dx, dy); if (d < r) peb[((y + dy + SIZE) % SIZE) * SIZE + ((x + dx + SIZE) % SIZE)] = Math.max(peb[((y + dy + SIZE) % SIZE) * SIZE + ((x + dx + SIZE) % SIZE)], 1 - d / r); } }
-    return (u, v, i) => 0.5 + (clod(u, v) - 0.5) * 0.9 + (big(u, v) - 0.5) * 0.5 + (grit(u, v) - 0.5) * 0.3 + peb[i] * 0.3;
-  },
-  pavement(seed) {
-    const blot = fbm(8, 3, seed), grit = valueNoise(256, seed + 4), fine = fbm(64, 2, seed + 8);
-    return (u, v) => 0.5 + (blot(u, v) - 0.5) * 0.45 + (grit(u, v) - 0.5) * 0.35 + (fine(u, v) - 0.5) * 0.3;
-  },
+// the packed images (public/tex/ground/) and the real-world size one image covers, in metres
+export const GROUND_SET = {
+  asphalt: { file: "asphalt.webp", source: "ambientCG Asphalt010", tile: 2.4 },
+  grass: { file: "grass.webp", source: "ambientCG Grass004", tile: 2.0 },
+  dirt: { file: "dirt.webp", source: "ambientCG Ground015", tile: 2.2 },
+  pavement: { file: "pavement.webp", source: "ambientCG PavingStones006", tile: 2.6 },
 };
-// RGB texture: R = detail (0.5 means no change), G and B = the bump's x and z slope
-export function makeTexture(kind, seed, bump) {
-  const H = new Float32Array(SIZE * SIZE), f = SURF[kind](seed);
-  let mean = 0;
-  for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) { const i = y * SIZE + x, h = f(x / SIZE, y / SIZE, i); H[i] = h; mean += h; }
-  mean /= H.length;
-  const data = new Uint8Array(SIZE * SIZE * 4);
-  for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
-    const i = y * SIZE + x;
-    const dx = H[y * SIZE + ((x + 1) % SIZE)] - H[y * SIZE + ((x - 1 + SIZE) % SIZE)];
-    const dz = H[((y + 1) % SIZE) * SIZE + x] - H[((y - 1 + SIZE) % SIZE) * SIZE + x];
-    data[i * 4] = Math.max(0, Math.min(255, (0.5 + (H[i] - mean)) * 255));
-    data[i * 4 + 1] = Math.max(0, Math.min(255, (0.5 - dx * bump) * 255));
-    data[i * 4 + 2] = Math.max(0, Math.min(255, (0.5 - dz * bump) * 255));
-    data[i * 4 + 3] = 255;
-  }
-  const t = new THREE.DataTexture(data, SIZE, SIZE, THREE.RGBAFormat);
+const IS_NODE = typeof process !== "undefined" && !!(process.versions && process.versions.node);
+function loadTex(kind) {
+  const base = (import.meta.env && import.meta.env.BASE_URL) || "/";
+  const t = new THREE.TextureLoader().load(base + "tex/ground/" + GROUND_SET[kind].file);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true;
+  t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
   t.anisotropy = 4;
-  t.needsUpdate = true;
-  return t;
+  return t;   // linear data, not colour: no sRGB decode
 }
 
 // ---------------- the shader lines ----------------
@@ -111,7 +56,7 @@ export function addDetail(mat, key, o) {
         vec2 rw = mat2(0.8, -0.6, 0.6, 0.8) * w;
         vec3 b = texture2D(t, rw * gtP.y + 0.37).rgb;
         vec2 bs = (b.gb - 0.5) * mat2(0.8, -0.6, 0.6, 0.8);   // turn the second sample's slope back
-        float m = gtNoise(w * 0.06);
+        float m = gtNoise(w * 0.06)${o.one ? " * 0.0" : ""};   // laid patterns (paving) keep one direction
         return vec3(mix(a.r, b.r, m), mix(a.gb - 0.5, bs, m));
       }
       vec3 gtD = vec3(0.5, 0.0, 0.0); float gtFade = 1.0;
@@ -140,17 +85,17 @@ export function addDetail(mat, key, o) {
 // find the ground meshes the new map draws and give each surface its texture (once, after the city is built)
 export function applyGroundTextures(scene) {
   // headless checks run in Node (no graphics): leave the materials alone there
-  if (!NEWMAP || (typeof process !== "undefined" && process.versions && process.versions.node) || GROUND_TEX.applied.length) return;
-  const T = { asphalt: makeTexture("asphalt", 11, 5), grass: makeTexture("grass", 23, 4), dirt: makeTexture("dirt", 37, 6), pavement: makeTexture("pavement", 41, 3) };
+  if (!NEWMAP || IS_NODE || GROUND_TEX.applied.length) return;
+  const T = { asphalt: loadTex("asphalt"), grass: loadTex("grass"), dirt: loadTex("dirt"), pavement: loadTex("pavement") }, S = GROUND_SET;
   scene.traverse((m) => {
     if (!m.isMesh || !m.material || Array.isArray(m.material)) return;
     const L = m.userData.groundLayer, mat = m.material;
-    if (L === "asphalt") addDetail(mat, "asphalt", { tex: T.asphalt, tile: 3.2, amp: 0.22, bump: 0.35 });
-    else if (L === "sidewalk" && mat.userData.groundDecalY === 0.07) addDetail(mat, "pavement", { tex: T.pavement, tile: 2.6, amp: 0.16, bump: 0.2 });
-    else if (L === "kerb") addDetail(mat, "kerb", { tex: T.pavement, tile: 1.7, amp: 0.12, bump: 0.15 });
-    else if (L === "site pad") addDetail(mat, "pad", { tex: T.pavement, tile: 3.5, amp: 0.18, bump: 0.2 });
-    else if (L === "terrain" && mat.vertexColors) addDetail(mat, "terrain", { tex: T.grass, tex2: T.dirt, tile: 2.2, amp: 0.3, bump: 0.45 });
-    else if (L === "terrain") addDetail(mat, "dirt", { tex: T.dirt, tile: 2.8, amp: 0.3, bump: 0.45 });
+    if (L === "asphalt") addDetail(mat, "asphalt", { tex: T.asphalt, tile: S.asphalt.tile, amp: 0.55, bump: 1.0 });
+    else if (L === "sidewalk" && mat.userData.groundDecalY === 0.07) addDetail(mat, "pavement", { tex: T.pavement, tile: S.pavement.tile, amp: 0.28, bump: 0.8, one: true });
+    else if (L === "kerb") addDetail(mat, "kerb", { tex: T.asphalt, tile: 1.6, amp: 0.14, bump: 0.4 });
+    else if (L === "site pad") addDetail(mat, "pad", { tex: T.asphalt, tile: 3.0, amp: 0.22, bump: 0.6 });
+    else if (L === "terrain" && mat.vertexColors) addDetail(mat, "terrain", { tex: T.grass, tex2: T.dirt, tile: S.grass.tile, amp: 0.38, bump: 0.9 });
+    else if (L === "terrain") addDetail(mat, "dirt", { tex: T.dirt, tile: S.dirt.tile, amp: 0.36, bump: 0.9 });
   });
   // safety net: if a graphics driver can't compile the new lines, put every material back the way it was
   let tries = 0;

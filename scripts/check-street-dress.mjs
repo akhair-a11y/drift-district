@@ -97,9 +97,16 @@ if (touched.length) fail(`headless game got ground texture on ${touched.length} 
 {
   const THREE = await import("three");
   const G = await import("../src/game/ground-tex.js");
-  const t = G.makeTexture("grass", 5, 4), px = t.image.data;
-  let lo = 255, hi = 0; for (let i = 0; i < px.length; i += 4) { lo = Math.min(lo, px[i]); hi = Math.max(hi, px[i]); }
-  if (hi - lo < 40) fail(`grass detail texture is flat (${lo}..${hi})`);
+  // the packed photo maps exist, are WebP, and match the set ground-tex.js loads
+  const { statSync } = await import("node:fs");
+  for (const [k, g] of Object.entries(G.GROUND_SET)) {
+    const f = new URL("../public/tex/ground/" + g.file, import.meta.url);
+    let b = null; try { b = readFileSync(f); } catch (e) { fail(`ground texture ${k}: public/tex/ground/${g.file} missing`); continue; }
+    if (b.toString("latin1", 0, 4) !== "RIFF" || b.toString("latin1", 8, 12) !== "WEBP") fail(`ground texture ${k}: ${g.file} is not a WebP image`);
+    if (statSync(f).size < 20000 || statSync(f).size > 400000) fail(`ground texture ${k}: ${g.file} is ${statSync(f).size} bytes (expected a 512 px photo map)`);
+  }
+  if (!readFileSync(new URL("../public/tex/ground/CREDITS.md", import.meta.url), "utf8").includes("CC0")) fail("ground texture: CREDITS.md has no licence line");
+  const t = new THREE.Texture(), lo = 0, hi = 0;
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true });
   G.addDetail(mat, "scratch", { tex: t, tile: 2, amp: 0.3, bump: 0.4 });
   const sh = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader };
@@ -109,7 +116,7 @@ if (touched.length) fail(`headless game got ground texture on ${touched.length} 
   if (!sh.fragmentShader.includes("gtP.w * gtFade")) fail("ground texture: bump hook didn't land");
   if (!sh.uniforms.gtA || !sh.uniforms.gtP) fail("ground texture: uniforms missing");
   if (!String(mat.customProgramCacheKey()).includes("|gt:scratch")) fail("ground texture: program key missing");
-  ok(`ground texture: ${hooks.length} shader hooks land in three.js's standard shader; detail range ${lo}..${hi}; headless untouched`);
+  ok(`ground texture: ${hooks.length} shader hooks land in three.js's standard shader; ${Object.keys(G.GROUND_SET).length} photo maps (ambientCG, CC0) present; headless untouched`);
 }
 
 // 5: cost
