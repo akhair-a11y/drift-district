@@ -142,6 +142,31 @@ export const arenaBuilt = () => A;
 // the arena once the city is laid out (null before: a GPS list can register the minigames first)
 export const ensureArena = () => A || (ramps ? buildArena() : null);
 export const toWorld = (x, z) => [DM.cx + x, DM.cz + z];
+// a burnt-out car: the paint scorched to soot with rust coming through in patches, worst low down and at the ends,
+// the glass blacked out, a little of the old colour left on the roof (colours are linear, positions local metres)
+const hash = (x, y, z) => { const h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return h - Math.floor(h); };
+function patch(x, y, z, cell) {   // smooth value noise, 0..1
+  const fx = x / cell, fy = y / cell, fz = z / cell, ix = Math.floor(fx), iy = Math.floor(fy), iz = Math.floor(fz);
+  const tx = fx - ix, ty = fy - iy, tz = fz - iz, sm = (t) => t * t * (3 - 2 * t), L = (a, b, t) => a + (b - a) * sm(t);
+  const c = (a, b, d) => hash(ix + a, iy + b, iz + d);
+  return L(L(L(c(0, 0, 0), c(1, 0, 0), tx), L(c(0, 1, 0), c(1, 1, 0), tx), ty), L(L(c(0, 0, 1), c(1, 0, 1), tx), L(c(0, 1, 1), c(1, 1, 1), tx), ty), tz);
+}
+function burn(col, pos) {
+  const SOOT = [0.018, 0.016, 0.015], RUST = [0.16, 0.055, 0.02], ASH = [0.09, 0.085, 0.08];
+  let hi = 0; for (let i = 1; i < pos.length; i += 3) hi = Math.max(hi, pos[i]);
+  for (let i = 0; i < col.length; i += 3) {
+    const r = col[i], g = col[i + 1], b = col[i + 2], x = pos[i], y = pos[i + 1], z = pos[i + 2];
+    if (b > r * 1.15 && b > 0.25) { col[i] = 0.01; col[i + 1] = 0.011; col[i + 2] = 0.012; continue; }   // glass: gone black
+    if (r < 0.05 && g < 0.05 && b < 0.05) continue;                                                       // tyres, trim
+    const rust = patch(x, y, z, 0.45), soot = Math.min(1, 0.55 + 0.6 * (1 - y / hi) * patch(x + 9, y, z, 0.7));
+    const keep = y > 0.85 * hi ? 0.18 * patch(x, y + 5, z, 0.3) : 0;                                      // old paint on the roof
+    for (let k = 0; k < 3; k++) {
+      let c = ASH[k] + (RUST[k] - ASH[k]) * Math.max(0, Math.min(1, (rust - 0.42) * 3));
+      c = c + (SOOT[k] - c) * soot * 0.7;
+      col[i + k] = c + (col[i + k] * 0.35 - c) * keep;
+    }
+  }
+}
 export function buildArena() {
   if (A) return A;
   const y = groundHeightAt(DM.cx, DM.cz, 0);
@@ -165,11 +190,12 @@ export function buildArena() {
     addCollider(DM.cx + b.x0, DM.cx + b.x1, DM.cz + b.z0, DM.cz + b.z1, y + b.h, y + b.y0);
     cols.push(lastCol());
   }
-  // the props: one geometry each, a colour per vertex (the model's sRGB bytes made linear; the wreck burnt darker)
+  // the props: one geometry each, a colour per vertex (the model's sRGB bytes made linear; the wrecks burnt out)
   const propMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0.1 }), props = [];
   for (const P of PROP_PLACES) {
-    const D = DM_PROPS[P.key], cb = b64(D.c, Uint8Array), col = new Float32Array(cb.length), dark = P.key === "wreck" ? 0.5 : 1;
-    for (let i = 0; i < cb.length; i++) col[i] = Math.pow(cb[i] / 255, 2.2) * dark;
+    const D = DM_PROPS[P.key], cb = b64(D.c, Uint8Array), col = new Float32Array(cb.length);
+    for (let i = 0; i < cb.length; i++) col[i] = Math.pow(cb[i] / 255, 2.2);
+    if (P.key === "wreck") burn(col, P.pos);
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(P.pos, 3));
     geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
