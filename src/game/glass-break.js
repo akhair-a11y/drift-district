@@ -6,10 +6,11 @@
 // Window glass geometry is often shared between cars (model parts from car-model.js), so a car gets its own copy of a
 // glass mesh's geometry the first time it breaks, and repair puts the shared one back. A broken pane's triangles are
 // collapsed to points (nothing drawn, nothing for a ray to hit), and pale shards fall from it onto the road.
-// Panes: the glass triangles of one mesh grouped by which way they face in the car (front, rear, left, right, top),
-// then into pieces that touch or lie within 3 cm of each other (an inner and outer skin stay one pane), and long side
-// glass (a bus, a one-piece glasshouse) is cut into ~1 m panes. Local only: a friend's car isn't broken here.
-// Instanced traffic has no per-car windows (07-traffic.js), so its glass doesn't break.
+// Panes: the glass triangles of one mesh grouped by which way they face in the car (front, rear, left, right, top: only
+// glass lying almost flat, so a steeply raked windscreen stays "front"), then into pieces that touch or lie within 3 cm
+// of each other (an inner and outer skin stay one pane; a flat strip running on from a windscreen or rear window joins
+// it, so one screen is one pane), and long side glass (a bus, a one-piece glasshouse) is cut into ~1 m panes. Local
+// only: a friend's car isn't broken here. Instanced traffic breaks by zones instead (traffic-glass.js, 15.5b).
 import * as THREE from "three";
 import { scene } from "./00-scene.js";
 import { sfxGlass } from "./37-audio.js";
@@ -59,20 +60,25 @@ export function splitPanes(pos, tris, toCar) {
   const zm = (z0 + z1) / 2;
   for (const q of T) {
     const ax = Math.abs(q.n.x), ay = Math.abs(q.n.y), az = Math.abs(q.n.z);
-    q.f = ay > 0.8 && ay >= ax && ay >= az ? 4 : ax >= az ? (q.c.x >= 0 ? 2 : 3) : (q.c.z >= zm ? 0 : 1);
+    q.f = ay > 0.95 && ay >= ax && ay >= az ? 4 : ax >= az ? (q.c.x >= 0 ? 2 : 3) : (q.c.z >= zm ? 0 : 1);
   }
-  // pieces: triangles of one facing that share a corner (welded at 0.1 mm)
+  // pieces: triangles of one facing that share a corner (welded at 0.1 mm). First, nearly flat glass that runs on from
+  // a windscreen or rear window (a raked screen curving into the roof) and leans the same way takes that window's
+  // facing, spreading strip by strip, so one screen is one pane
+  const at = new Map(), corner = (i) => Math.round(pos[i] * 1e4) + "," + Math.round(pos[i + 1] * 1e4) + "," + Math.round(pos[i + 2] * 1e4);
+  T.forEach((q, k) => { const i = q.t * 9; q.keys = [corner(i), corner(i + 3), corner(i + 6)]; for (const key of q.keys) { const l = at.get(key); if (l) l.push(k); else at.set(key, [k]); } });
+  const todo = [];
+  T.forEach((q, k) => { if (q.f < 2) todo.push(k); });
+  while (todo.length) {
+    const q = T[todo.pop()];
+    for (const key of q.keys) for (const k of at.get(key)) {
+      const r = T[k];
+      if (r.f === 4 && (q.f === 0 ? r.n.z > 0.1 : r.n.z < -0.1)) { r.f = q.f; todo.push(k); }
+    }
+  }
   const par = T.map((_, i) => i);
   const find = (i) => { while (par[i] !== i) i = par[i] = par[par[i]]; return i; };
-  const seen = new Map();
-  T.forEach((q, k) => {
-    const i = q.t * 9;
-    for (let j = 0; j < 9; j += 3) {
-      const key = q.f + ":" + Math.round(pos[i + j] * 1e4) + "," + Math.round(pos[i + j + 1] * 1e4) + "," + Math.round(pos[i + j + 2] * 1e4);
-      const o = seen.get(key);
-      if (o === undefined) seen.set(key, k); else par[find(k)] = find(o);
-    }
-  });
+  for (const l of at.values()) for (let j = 1; j < l.length; j++) for (let i = 0; i < j; i++) if (T[l[i]].f === T[l[j]].f) par[find(l[j])] = find(l[i]);
   let comps = new Map();
   T.forEach((q, k) => {
     const r = find(k);

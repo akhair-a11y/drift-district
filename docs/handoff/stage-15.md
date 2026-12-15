@@ -127,5 +127,13 @@ Spec: `docs/specs/stage-15-vehicle-content.md`. Parts in order, each deployed al
 - Not done: far-away parked versions (`LODS`; parked cars don't use the two types), a classic code-built pickup bed
   (CLASSIC mode shows the coupe-style shaped body).
 
+## 15.5c One pane per windscreen (B-stage15, Dec 15)
+- Sir: shooting a windscreen broke only part of it. `splitPanes` called any glass with normal y > 0.8 "roof", so a
+  raked screen split into a front pane and a roof strip (sedan, police, GT, super, muscle and more). Roof now needs
+  y > 0.95, and flat glass welded to a windscreen or rear window that leans the same way (n.z > 0.1 for the front,
+  < -0.1 for the rear) takes that window's facing, spreading strip by strip. Box glass (classic looks) is unchanged.
+- `check:glassbreak` fails if a forward-leaning flat pane shares a corner with a front pane (it failed 8 designs on the
+  old code).
+
 ## Next
 More vehicles the same way (tools/cars/pack-car.mjs takes any car of the pack). Claim files on the board before each.

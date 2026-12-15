@@ -1,6 +1,7 @@
 // check:glassbreak — stage 15.5 breakable car windows (src/game/glass-break.js). For every full vehicle design, in
 // its model look and its classic (code-built) look:
-//   the windows split into panes (at least 4 on a car: windscreen, rear, both sides)
+//   the windows split into panes (at least 4 on a car: windscreen, rear, both sides); a windscreen is one pane, not
+//   split into a "front" and a "roof" piece where it curves (no flat pane leaning forward touches a front pane)
 //   a bullet aimed at a pane breaks exactly that one pane (its triangles collapse, the others are untouched),
 //   a bullet aimed at the same spot again can't break it twice, and a bullet into the paint below a window breaks none
 //   a door's own window breaks (door glass sits on the door skin, which swings on its hinge)
@@ -63,6 +64,17 @@ const check = (name, v) => {
   const panes = G.panes.filter((p) => p.e.mesh.visible && p.e.geo === p.e.mesh.geometry);
   if (panes.length < 3) fail(`${name}: only ${panes.length} window panes`);
   if (panes.length > 60) fail(`${name}: ${panes.length} panes (glass split into crumbs)`);
+  {   // one windscreen: no flat pane leaning forward welds onto a front pane
+    const key = (a, i) => Math.round(a[i] * 1e4) + "," + Math.round(a[i + 1] * 1e4) + "," + Math.round(a[i + 2] * 1e4);
+    const corners = (p) => { const a = p.e.orig, out = new Set(); for (const t of p.tris) for (let j = 0; j < 9; j += 3) out.add(key(a, t * 9 + j)); return out; };
+    for (const e of G.byMesh.values()) {
+      const fronts = e.panes.filter((p) => p.face === 0);
+      for (const f of fronts) {
+        const c = corners(f);
+        for (const r of e.panes) if (r.face === 4 && r.n.z > 0.1 && [...corners(r)].some((k) => c.has(k))) fail(`${name}: windscreen's top edge is a separate roof pane`);
+      }
+    }
+  }
   // bullets: one aimed at every pane, straight on (a pane hidden behind paint, like the bottom of the windscreen
   // under the bonnet, doesn't break). Each shot breaks one pane at most, and enough of them do: the windscreen,
   // a window on each side and a door's own window
