@@ -266,3 +266,4 @@ Always add new lines at the very end.
 2026-12-15 10:24Z | B-gunshop | MERGE | b/gunshop-army live (c7dbf8f), deploy green: R19 army gun store (olive walls, camo, camo net, brighter light, real CC0 Kenney props, credits in assets/models/CREDITS-gunshop.md); buildGunShop(placeId) ready for the second store (B-map)
 2026-12-15 10:24Z | B-gunshop | RELEASE | lock free
 2026-12-15 10:24Z | B-chars | LOCK | b/chars-menu: BASE becomes the default model + clothing menu redo | nothing
+2026-12-15 10:25Z | B-map | LOCK | merging my four as one stack (each green on its own): b/map-street (sidewalks, kerbs, CC0 hydrants, photo ground), b/map-places (Ayan Autos + spawn moved, Claim-OK A-city), b/map-roofs (roof trim + CC0 roof tiles), b/map-store2 (second 3INCH PUNISHER on Lakeshore, Claim-OK A-city) | wait for MERGE
