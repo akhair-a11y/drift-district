@@ -28,6 +28,7 @@ import { shootTrafficGlass } from "./traffic-glass.js";
 import { NEWMAP } from "./map-mode.js";
 import { buildAxeModel } from "./axe.js";
 import { fofProvoke, fofShots } from "./npc-fof.js";
+import { WATER_HIT, WATER_Y, splash, waterAt } from "./water.js";
 const _pst = { stc: [0, 0], heading: 0 };   // the player's stance, for the hit test
 
 // state owned by this file
@@ -205,6 +206,7 @@ export function updateCasings(dt) {
   casMesh.instanceMatrix.needsUpdate = true;
 }
 export function bulletHole(h, d) {
+  if (h.obj === WATER_HIT) { splash(h.point.x, h.point.y, h.point.z, 4, 0.35); return; }   // no hole in water: a splash
   if (h.kind === "ground") _hn.set(0, 1, 0);
   else if (h.kind === "wall") {   // which face of the box did it hit?
     const c = h.obj, P = h.point;
@@ -338,6 +340,10 @@ export function rayHit(o, d, maxD, shooter, skipVeh) {
     }
   }
   if (d.y < -1e-4) { const t = -o.y / d.y; if (t > 0 && t < best) { best = t; kind = "ground"; obj = null; } }
+  if (Math.abs(d.y) > 1e-4) {   // stage 28: a shot into the water (from above or from under it) stops at the surface
+    const t = (WATER_Y - o.y) / d.y;
+    if (t > 0 && t < best && waterAt(o.x + d.x * t, o.z + d.z * t)) { best = t; kind = "ground"; obj = WATER_HIT; }
+  }
   _rh.kind = kind; _rh.obj = obj; _rh.t = best;
   _rh.point.copy(o).addScaledVector(d, best);
   return _rh;
@@ -420,6 +426,7 @@ export function applyHit(h, dmg, dir, byPlayer) {
 // stage 14.3 bullet impacts: a dust puff off concrete and asphalt (kicked back toward the shooter), a couple of quick
 // sparks; metal throws a spray of bright sparks. Bigger rounds kick up more. All from the shared particle pool.
 export function impactFx(h, dir, dmg = 20) {
+  if (h.obj === WATER_HIT) { splash(h.point.x, h.point.y, h.point.z, 5, 0.4 + dmg / 120); return; }
   const P = h.point, big = dmg >= 60 ? 2 : dmg >= 25 ? 1.4 : 1, gr = h.kind === "ground";
   const bx = -dir.x, bz = -dir.z;   // back out of the surface, toward where the shot came from
   const n = 2 + Math.round(big);

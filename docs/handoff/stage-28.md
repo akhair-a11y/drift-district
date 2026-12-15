@@ -42,7 +42,9 @@ What it adds, file by file:
 - Shared files, small diffs (HEADS-UP in the log 2026-12-15): `35b-step-people.js` (swim branch, pose call),
   `20-weapons.js` (no jump or fire while swimming), `33-input-handlers.js` (C sets `keys.dive`),
   `34-vehicle-physics.js` (`vehicleWater` hook, flooded engine), `31-online-sync.js` (friends swim pose),
-  `mg-pvr.js` (Police vs Robbers start spot off the deepened lake), `package.json` + `deploy.yml` (`check:water`).
+  `mg-pvr.js` (Police vs Robbers start spot off the deepened lake), `18-combat-core.js` (a shot stops at the water's
+  surface: kind "ground" with obj `WATER_HIT`, a splash and no bullet hole; it plays the ground impact sound until a
+  water sound is added in `37-audio.js`, which is Claude B's file), `package.json` + `deploy.yml` (`check:water`).
 - Checks: `npm run check:water` (new: lake and channel depths and width, bridges' clearance and decks, walking in and
   swimming, diving, oxygen running out, coming up, walking out, falling in off the bridge and from 40 m, a car
   driven into the lake, getting out of it, the outer boundary, the water mesh's size, the cost of a swimming frame).

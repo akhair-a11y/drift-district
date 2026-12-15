@@ -10,6 +10,7 @@ import { terrainAt } from "./terrain.js";
 import { spawnP } from "./05-player.js";
 
 export const WATER_Y = SEA_Y;
+export const WATER_HIT = { water: true };   // the hit object of a shot that stops at the water's surface (18-combat-core)
 export const SWIM_DEPTH = 1.35;   // deeper than this (feet to surface) you swim; shallower you wade
 const POOLS = [];                 // { x0, z0, x1, z1, y (surface), floor }
 export function addPool(p) { POOLS.push(p); return p; }

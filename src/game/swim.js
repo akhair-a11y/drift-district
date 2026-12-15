@@ -33,13 +33,14 @@ export const swimming = () => !!player.swim;
 export function swimStep(dt) {
   if (!NEWMAP || session.mode !== "foot") return false;
   const P = player;
+  if (P.swim && P.air) stopSwim();   // thrown up out of the water (a blast): the fall takes over, the water catches you again
   const w = waterAt(P.pos.x, P.pos.z);
   if (!P.swim) {
     if (!w) return false;
     const floor = landHeightAt(P.pos.x, P.pos.z, P.pos.y);
     if (floor > w.y - SWIM_DEPTH) return false;   // wading (or on a deck over the water): walk
     if (P.air) {
-      if (P.pos.y > w.y - 0.05) return false;     // still above the surface: keep falling
+      if (P.pos.y > w.y - 0.05 || P.air.vy > 0) return false;     // still above the surface (or on the way up): keep falling
       const vy = P.air.vy;
       splash(P.pos.x, w.y, P.pos.z, Math.round(10 + Math.min(30, -vy * 1.2)), 0.6 + Math.min(1.4, -vy / 12));
       P.swim = { vy: Math.max(-7, vy * 0.35), t: 0 };
