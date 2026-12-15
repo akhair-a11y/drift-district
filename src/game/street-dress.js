@@ -17,6 +17,7 @@ import { NEWMAP } from "./map-mode.js";
 import { groundDecal } from "./ground-order.js";
 import { NET, armDir } from "./road-net.js";
 import { applyGroundTextures } from "./ground-tex.js";
+import { terrainAt } from "./terrain.js";
 import { HYDRANT } from "./models/hydrant.js";
 import { camera } from "./00-scene.js";
 
@@ -70,10 +71,15 @@ function sidewalks(walk, kerbTop, kerbFace) {
       const p0 = P[k - 1], p1 = P[k], t0 = tang(k - 1), t1 = tang(k), y0 = Y[k - 1], y1 = Y[k];
       const len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
       if (len < 1e-3) continue;
-      // a point at fraction f along this segment, o metres to one side, at height lift above the road
+      // a point at fraction f along this segment, o metres to one side, at height lift above the road. Draped the way
+      // world-build.js drapes roads and sidewalks: where the road lies on the ground, every point takes the terrain's
+      // own height there (where cars and people stand); bridges and decks keep the road's height (check:roadground)
+      const onG0 = Math.abs(terrainAt(p0[0], p0[1]) - y0) < 0.35, onG1 = Math.abs(terrainAt(p1[0], p1[1]) - y1) < 0.35;
       const at = (f, o, lift) => {
         const tx = t0[0] + (t1[0] - t0[0]) * f, tz = t0[1] + (t1[1] - t0[1]) * f, tl = Math.hypot(tx, tz) || 1;
-        return [p0[0] + (p1[0] - p0[0]) * f - (tz / tl) * o, y0 + (y1 - y0) * f + lift, p0[1] + (p1[1] - p0[1]) * f + (tx / tl) * o];
+        const x = p0[0] + (p1[0] - p0[0]) * f - (tz / tl) * o, z = p0[1] + (p1[1] - p0[1]) * f + (tx / tl) * o, yc = y0 + (y1 - y0) * f;
+        const g = onG0 || onG1 ? terrainAt(x, z) : 0, v0 = onG0 ? g : yc, v1 = onG1 ? g : yc;
+        return [x, v0 + (v1 - v0) * f + lift, z];
       };
       const clearPiece = (fa, fb, sd) => {
         for (const f of [fa, fb]) for (const o of [h, h + e.walk]) { const q = at(f, sd * o, 0); if (onOtherRoad(q[0], q[2], q[1], e.id) || onOtherRoad(q[0], q[2], q[1], e.id, -0.25, true)) return false; }
@@ -81,7 +87,12 @@ function sidewalks(walk, kerbTop, kerbFace) {
         return !onOtherRoad(q[0], q[2], q[1], e.id) && !onOtherRoad(q[0], q[2], q[1], e.id, -0.25, true);
       };
       const emit = (fa, fb, sd) => {
-        quad(walk, at(fa, sd * h, 0.07), at(fa, sd * (h + e.walk), 0.07), at(fb, sd * (h + e.walk), 0.07), at(fb, sd * h, 0.07));
+        // across its width in strips of at most 1 m, so it bends with the ground like the road beside it
+        const ns = onG0 || onG1 ? Math.max(1, Math.ceil(e.walk)) : 1;
+        for (let i = 0; i < ns; i++) {
+          const oa = sd * (h + (e.walk * i) / ns), ob = sd * (h + (e.walk * (i + 1)) / ns);
+          quad(walk, at(fa, oa, 0.07), at(fa, ob, 0.07), at(fb, ob, 0.07), at(fb, oa, 0.07));
+        }
         const kw = Math.min(KERB_W, e.walk * 0.25);
         quad(kerbTop, at(fa, sd * h, 0.078), at(fa, sd * (h + kw), 0.078), at(fb, sd * (h + kw), 0.078), at(fb, sd * h, 0.078));
         quad(kerbFace, at(fa, sd * h, 0.004), at(fa, sd * h, 0.078), at(fb, sd * h, 0.078), at(fb, sd * h, 0.004));
@@ -104,7 +115,11 @@ function sidewalks(walk, kerbTop, kerbFace) {
           }
           DRESS.cut++;
         }
-        for (const [a, b] of runs) emit(a, b, sd);
+        // on the ground, at most 2 m a piece along the road too (the ground bends under it)
+        for (const [a, b] of runs) {
+          const k = onG0 || onG1 ? Math.max(1, Math.ceil(((b - a) * len) / 2)) : 1;
+          for (let i = 0; i < k; i++) emit(a + ((b - a) * i) / k, a + ((b - a) * (i + 1)) / k, sd);
+        }
       }
     }
   }
@@ -130,7 +145,7 @@ function bollardSpots() {
       const s = Math.sin(gap), oa = A.e.w / 2 + Math.max(0.45, A.e.walk - 0.35), ob = B.e.w / 2 + Math.max(0.45, B.e.walk - 0.35);
       // the corner: oa off road A's line and ob off road B's line, on the side between them
       const cx = n.x + A.ux * (ob / s) + B.ux * (oa / s), cz = n.z + A.uz * (ob / s) + B.uz * (oa / s);
-      const y = (n.y || 0) + 0.07;
+      const ny = n.y || 0, y = (Math.abs(terrainAt(n.x, n.z) - ny) < 0.35 ? terrainAt(cx, cz) : ny) + 0.07;   // on the draped sidewalk
       spots.push([cx, cz, y, Math.atan2(cx - n.x, cz - n.z)]);   // its nozzles turned to the junction   // one post at the corner itself: lot driveways and garage lanes start a couple of metres along
     }
   }
