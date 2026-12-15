@@ -1,4 +1,5 @@
 // weapons table, player state, tracers/muzzle flash, ray hits, applyHit, auto-target
+import { buildGunModel } from "./gun-models.js";
 import * as THREE from "three";
 import { ui } from "./ctx.js";
 import { camera, mount, net, netShots, online, remoteTargets, remoteVehs, scene, skyDome } from "./00-scene.js";
@@ -121,6 +122,9 @@ export function buzzer() {
   while (buzzed.length > 2) { const o = buzzed.shift(); if (o !== car || session.mode === "foot") disposeVehicle(o); }
 }
 export function buildWeapon(w, mat, wood) {
+  // R15: the CC0 gun models (gun-models.js); the game's own metal gets each part's own colour
+  const mdl = buildGunModel(w.id, mat, wood, mat === gunMat);
+  if (mdl) return mdl;
   const g = new THREE.Group();
   const B = (sx, sy, sz, x, y, z, m = mat) => { const b = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), m); b.position.set(x, y, z); g.add(b); };
   const C = (r0, r1, len, x, y, z, m = mat) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, len, 10), m); c.position.set(x, y, z); g.add(c); };

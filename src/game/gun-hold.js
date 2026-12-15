@@ -4,6 +4,7 @@
 //    foregrip (long guns), so recoil and walking sway move both hands with the gun
 // Works on any rig built by 05-player.js (arms hang from the hips; forearm 0.27 below the shoulder; hand 0.25 below the elbow).
 import * as THREE from "three";
+import { GUN_INFO } from "./gun-models.js";
 
 const UPPER = 0.27, FORE = 0.25;
 // where the support hand holds each gun, in the gun's own space (barrel toward -y, top toward +z)
@@ -11,6 +12,14 @@ export const GRIP = {
   pistol: [0.0, 0.03, -0.07], revolver: [0.0, 0.03, -0.07], smg: [0.0, -0.03, -0.07],
   rifle: [0.0, -0.15, 0.0], shotgun: [0.0, -0.15, 0.0], sniper: [0.0, -0.17, 0.0], rpg: [0.0, -0.26, 0.03],
 };
+// R15: the CC0 gun models say where their foregrip is. The other hand goes as far toward it as the arm
+// reaches in the aim pose (the old grip points), so it never floats off the gun
+const REACH = { smg: -0.03, rifle: -0.15, shotgun: -0.15, sniper: -0.17, rpg: -0.26 };
+for (const id of Object.keys(GUN_INFO)) {
+  if (!(id in REACH)) continue;
+  const s = GUN_INFO[id].sup;
+  GRIP[id] = [0, Math.max(s[1], REACH[id]), id === "smg" ? -0.07 : Math.min(Math.max(s[2], -0.02), 0.03)];
+}
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _qi = new THREE.Quaternion();
 const _v = new THREE.Vector3(), _t = new THREE.Vector3(), _s = new THREE.Vector3(), _h = new THREE.Vector3(), _e = new THREE.Vector3();
 const _a = new THREE.Vector3(), _p = new THREE.Vector3(), _m = new THREE.Matrix4(), _eul = new THREE.Euler();
