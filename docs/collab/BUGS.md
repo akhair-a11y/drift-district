@@ -64,6 +64,19 @@ one else is changing; everything else is handed to its owner here. Mark an entry
   first-seconds cost to find (the user's P9 ask), and the gate needs a steadier measure (median of 3 runs, or
   compare the same scripted route twice) so it doesn't fail other lanes' merges by chance.
 
+## B18. `check:pedlife` passes on the default seed only by luck: any change elsewhere tips it over  (OPEN, owner: A-qa, found by B-npcs Dec 15 11:50Z)
+- On `s20-peds` alone (4dfcfe7's code, nothing of mine), `HEADLESS_SEED=n node scripts/check-ped-life.mjs` fails 4 of 6
+  seeds: 2 "far walker slowed to 0.72 m/s"; 4 "car on the sidewalk: walked round it 5 of 6 times, pinned 1" (and the
+  0.627 ms frame budget); 6 "only 0 swings" (one of the pair is knocked down 7 frames into the scuffle) and far walker
+  0.76 m/s; 7 "people in deep water 122 times, first at -220,-87" and a walker pinned by the car. Seeds 3 and 5 pass.
+- Any branch that creates three.js objects in another order shifts the shared seeded `Math.random` (THREE's
+  generateUUID draws 4 per object), so it lands on one of these. b/npcs-crowd hits seed-4's pinned walker and seed-6's
+  scuffle knock-down on the default seed; other branches will too.
+- The walker pinned beside the parked car stays pinned while in view (walkStuck only respawns out of view), so it's a
+  real stuck person in the game, not only a check quirk.
+- Ask: make the five ped-life behaviours hold on several seeds (e.g. run the check on 3 seeds in CI); not loosening the
+  gates.
+
 ## Watch list (seen once, not reproduced)
 - Dec 14: a heli can wedge between a thin wall and a box closer together than its rotor circle (2.4 m), with part of
   the body overlapping. FIXED by QA lane on branch qa-heli-wedge (also: heli sinking down into low walls/rails, up to
