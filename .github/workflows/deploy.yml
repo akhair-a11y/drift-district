@@ -62,6 +62,7 @@ jobs:
       - run: npm run check:perf
       - run: npm run check:chase
       - run: npm run check:look
+      - run: npm run check:basebody
       - run: npm run check:players
       - run: npm run check:swatch
       - run: npm run check:reflect

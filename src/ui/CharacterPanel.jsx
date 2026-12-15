@@ -22,6 +22,10 @@ export function CharacterPanel({ look, setLook, head, btn }) {
       <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
         {[["m", "MALE"], ["f", "FEMALE"]].map(([v, t]) => <div key={v} style={mSeg((look.gender || "m") === v)} onClick={() => set("gender", v)}>{t}</div>)}
       </div>
+      <div style={head}>BUILD <span style={{ opacity: 0.6, letterSpacing: 1 }}>· BASE CHARACTER MODEL</span></div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
+        {[["skinny", "SKINNY"], ["fat", "FAT"], ["muscular", "MUSCULAR"], ["fatmus", "FAT + MUSCULAR"]].map(([v, t]) => <div key={v} style={mSeg((look.build || "skinny") === v)} onClick={() => set("build", v)}>{t}</div>)}
+      </div>
       {row("skin", "SKIN TONE")}
       {row("hair", "HAIR COLOUR")}
       <div style={head}>HAIR STYLE</div>

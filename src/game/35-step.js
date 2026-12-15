@@ -10,6 +10,7 @@ import { stepInteriors } from "./interior.js";
 import { carModelMode, syncCarModels } from "./04-vehicles.js";
 import { syncTrafficModels } from "./07-traffic.js";
 import { charModelMode, markStepStart, setCharModel } from "./05-player.js";
+import { baseBodiesOn, setBaseBodies } from "./base-body.js";
 import { ui } from "./ctx.js";
 import { updateProps } from "./street-props.js";
 import { tickWorld } from "./01-city-layout.js";
@@ -37,6 +38,8 @@ export function step(dt0, now0) {
 function syncCharModels() {
   const c = ui.cfgRef && ui.cfgRef.current, want = c && c.charModel === "classic" ? "classic" : "new";
   if (want !== charModelMode()) setCharModel(want);
+  const base = !!c && c.charModel === "base";   // R6: the cartoon base bodies sit on the NEW rig (base-body.js)
+  if (base !== baseBodiesOn()) setBaseBodies(base);
 }
 
 export function init() {

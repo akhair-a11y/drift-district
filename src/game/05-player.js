@@ -11,6 +11,7 @@ import { crime } from "./11-wanted.js";
 import { MOVING_TOPS } from "./moving-tops.js";
 import { NEWMAP } from "./map-mode.js";
 import { coastPush } from "./world-edge.js";
+import { baseLook } from "./base-body.js";
 
 // state owned by this file
 export let player, chars, appliedLook, session, cV, cV2, seatQ, _vb;
@@ -264,6 +265,7 @@ export function applyLook(rig, L, keepLabel = false) {
       rig.hips.add(rig.label);
     }
   }
+  baseLook(rig);   // R6: the cartoon base bodies (Settings > Graphics > Character model > BASE), see base-body.js
 }
 const HM_TOPS = TOP_TYPES;
 export function vLocalToWorld(v, lx, lz, out) {

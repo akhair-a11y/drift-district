@@ -11,7 +11,7 @@ export const DEFAULT_CFG = {
   bloom: true, motionBlur: true, sunFx: true, ao: true, refl: true, film: true,
   shadows: "normal",           // off | normal | high
   carModel: "new",             // your Ayan GT: new (made in Blender) | classic (built in code)
-  charModel: "new",            // people: new (realistic, made in Blender) | classic (built in code)
+  charModel: "new",            // people: new (realistic, made in Blender) | classic (built in code) | base (cartoon base bodies, R6)
   resScale: "auto",            // auto | 1 | 0.75 | 0.5
   fov: 0,                      // degrees added to every camera
   speedFx: true,               // FOV kick, speed vignette, colour fringe
@@ -51,7 +51,7 @@ export function migrateCfg(sv) {
 }
 export const DEFAULT_LOOK = { skin: 0xd9a878, hair: 0x20242c, top: 0x002a5c, bot: 0x2b3a55, shoe: 0xe8e8ea, style: "short", shades: false, back: "UNIVERSITY\nOF TORONTO",
   facial: "none", eyes: 0x3b2a1a, hat: "none", hatCol: 0x1d1d22,
-  gender: "m", topType: "tee", jacket: 0x1d1d22, botType: "pants", shoeType: "sneakers" };
+  gender: "m", topType: "tee", jacket: 0x1d1d22, botType: "pants", shoeType: "sneakers", build: "skinny" };
 export const LOOK_SWATCH = {
   skin: [0xf3d2b3, 0xe8bc96, 0xd9a878, 0xc68e62, 0x8d5a3b, 0x5c3a24],
   hair: [0x0d0d0f, 0x20242c, 0x5a3a22, 0xb88a4a, 0xe3c27a, 0xb03a2e, 0x8a8f99, 0x2f6fd8],

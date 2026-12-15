@@ -278,7 +278,7 @@ export function sendState() {
   const L = effLook(ui.lookRef.current);   // stage 24: friends see an activity's outfit (the police uniform) too
   if (net.lookT <= 0 || L !== net.lookSent) {
     net.lookT = 2; net.lookSent = L;
-    m.lk = [L.skin, L.hair, L.top, L.bot, L.shoe, L.style, L.shades ? 1 : 0, L.back, L.facial || "none", L.eyes ?? 0x3b2a1a, L.hat || "none", L.hatCol ?? 0x1d1d22, L.gender || "m", L.topType || "tee", L.jacket ?? 0x1d1d22, L.botType || "pants", L.shoeType || "sneakers"];
+    m.lk = [L.skin, L.hair, L.top, L.bot, L.shoe, L.style, L.shades ? 1 : 0, L.back, L.facial || "none", L.eyes ?? 0x3b2a1a, L.hat || "none", L.hatCol ?? 0x1d1d22, L.gender || "m", L.topType || "tee", L.jacket ?? 0x1d1d22, L.botType || "pants", L.shoeType || "sneakers", L.build || "skinny"];
   }
   // my police: friends see them and can fight them
   const cc = [], cp = [];
@@ -337,7 +337,7 @@ export function peerState(m) {
     if (key !== p.lkKey) {
       p.lkKey = key;
       p.look = { skin: m.lk[0], hair: m.lk[1], top: m.lk[2], bot: m.lk[3], shoe: m.lk[4], style: m.lk[5], shades: !!m.lk[6], back: m.lk[7], facial: m.lk[8], eyes: m.lk[9], hat: m.lk[10], hatCol: m.lk[11],
-        gender: m.lk[12] || "m", topType: m.lk[13] || "long", jacket: m.lk[14] ?? 0x1d1d22, botType: m.lk[15] || "pants", shoeType: m.lk[16] || "sneakers" };
+        gender: m.lk[12] || "m", topType: m.lk[13] || "long", jacket: m.lk[14] ?? 0x1d1d22, botType: m.lk[15] || "pants", shoeType: m.lk[16] || "sneakers", build: m.lk[17] || "skinny" };
       if (!p.wrDress) applyLook(p.rig, p.look);   // (in ring gear, the gear stays on until the match ends)
     }
   }
