@@ -1,4 +1,5 @@
-// check:dense (stage 29, city density; 29.1 Downtown and the commercial streets). The gate for what dense-*.js build:
+// check:dense (stage 29, city density; 29.1 Downtown and the commercial streets, 29.2 the residential districts and
+// the luxury hills). The gate for what dense-*.js build:
 //  1. density: how many buildings 29.1 put up, of what kinds and heights, the business names on them, the pocket
 //     plazas in Downtown's triangles, and how much of the developable street frontage is now built on
 //  2. keep-clear: no new building stands on a road, its sidewalk or a junction, on a site (shops, garages, police,
@@ -21,6 +22,9 @@ const warn = console.warn; console.warn = (...a) => { if (!/power of two/.test(S
 const VIEWS = {   // street level (1.7 m and 1.2 m) and one from above, looking along the developed streets
   parkAve: [-36, 1.7, -61, 40, 6, -79], oldMill: [-30, 1.7, -159, 40, 6, -126], northgate: [120, 1.2, -224, 178, 6, -170],
   meridianN: [4, 1.2, -212, 40, 6, -170], garden: [-48, 1.7, 37, 40, 6, 16], harbor: [92, 1.7, -36, 178, 10, -124], above: [-90, 150, 130, 120, 0, -80],
+  // 29.2 (y over the ground there)
+  willow: [-59, 1.7, 238, -120, 4, 226, true], pineHollow: [-153, 1.7, 214, -230, 4, 228, true], orchard: [-80, 1.7, 82, -116, 4, 126, true],
+  vistaDr: [-22, 1.7, -326, 60, 4, -306, true], eastridge: [238, 1.7, -165, 334, 6, -127, true], sunsetAbove: [-140, 140, 360, -140, 0, 130],
 };
 const tris = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
 
@@ -33,6 +37,10 @@ const Z = await import("../src/game/00-scene.js");
 const K = await import("../src/game/city-kit.js");
 const DD = await import("../src/game/dense-downtown.js");
 const { DENSE } = DD;
+const DR = await import("../src/game/dense-residential.js");
+const { RES, AREAS_292, ARENA_KEEP } = DR;
+const DP = await import("../src/game/dense-plan.js");
+const { WORLD } = await import("../src/game/world-net.js");
 
 function viewCost(px, py, pz, lx, ly, lz, far = 540) {
   const cam = Z.camera, scene = Z.scene;
@@ -61,18 +69,20 @@ function snapshot() {
   let hash = 0;
   for (const c of L.colliders) if (c.dense) for (const v of [c.x0, c.x1, c.z0, c.z1, c.h, c.y0 || 0]) hash = (hash * 31 + Math.round(v * 100)) | 0;
   const cost = {};
-  for (const [k, v] of Object.entries(VIEWS)) cost[k] = viewCost(...v);
-  return { lots, pockets: DENSE.pockets.length, hash, colliders: L.colliders.length, dense: L.colliders.filter((c) => c.dense).length, cityTris: K.cityStats.tris, cityMeshes: K.cityMeshes.length, bootMs: Math.round(bootMs), buildMs: DENSE.stats?.ms ?? 0, cost };
+  for (const [k, v] of Object.entries(VIEWS)) {
+    const [px, py, pz, lx, ly, lz, rel] = v, g0 = rel ? Math.max(0, DP.groundAt(WORLD, px, pz)) : 0, g1 = rel ? Math.max(0, DP.groundAt(WORLD, lx, lz)) : 0;
+    cost[k] = viewCost(px, py + g0, pz, lx, ly + g1, lz);
+  }
+  const res = RES.lots.map((q) => [q.type, r2(q.x), r2(q.z), r2(q.w), r2(q.d), +q.ang.toFixed(4), r2(q.h)]).concat(RES.wraps.map((q) => ["plot", r2(q.x), r2(q.z), r2(q.w), r2(q.d), +q.ang.toFixed(4)]));
+  return { lots, res, d292: L.colliders.filter((c) => c.d292).length, resMs: RES.stats?.ms ?? 0, pockets: DENSE.pockets.length, hash, colliders: L.colliders.length, dense: L.colliders.filter((c) => c.dense).length, cityTris: K.cityStats.tris, cityMeshes: K.cityMeshes.length, bootMs: Math.round(bootMs), buildMs: DENSE.stats?.ms ?? 0, cost };
 }
 if (DUMP) { console.log("DUMP " + JSON.stringify(snapshot())); process.exit(0); }
 
 let bad = 0;
-const fail = (s) => { bad++; if (bad <= 40) console.log("FAIL " + s); };
-const { WORLD } = await import("../src/game/world-net.js");
+const fail = (s) => { bad++; if (bad <= (+process.env.DENSE_FAILS || 40)) console.log("FAIL " + s); };
 const RN = await import("../src/game/road-net.js");
 const { PARK_SPOTS } = await import("../src/game/parking-spots.js");
 const AP = await import("../src/game/activity-places.js");
-const DP = await import("../src/game/dense-plan.js");
 const { NET, nearestRoad } = RN;
 const here = snapshot();
 if (!DENSE.on) { console.log("FAIL stage 29 is switched off (DD_DENSE=0)"); process.exit(1); }
@@ -193,14 +203,14 @@ for (const c of mine) {
     const e = { o, wm: wm.clone(), b: bx.clone() };
     for (let gx = Math.floor(e.b.min.x / GG); gx <= Math.floor(e.b.max.x / GG); gx++) for (let gz = Math.floor(e.b.min.z / GG); gz <= Math.floor(e.b.max.z / GG); gz++) { const k = gx * 4099 + gz; let a = grid.get(k); if (!a) grid.set(k, (a = [])); a.push(e); }
   };
-  const [ax0, az0, ax1, az1] = [DENSE.area.x0 - 10, DENSE.area.z0 - 10, DENSE.area.x1 + 10, DENSE.area.z1 + 10];
+  const inAreas = (x, z) => [DENSE.area, ...AREAS_292].some((A) => x > A.x0 - 10 && x < A.x1 + 10 && z > A.z0 - 10 && z < A.z1 + 10);
   Z.scene.traverse((o) => {
     if (!(o.isMesh || o.isInstancedMesh) || !o.geometry || !shown(o)) return;
     const mt = Array.isArray(o.material) ? o.material : [o.material];
     if (mt.every((x) => !x || x.visible === false || (x.transparent && x.opacity < 0.05))) return;
     if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
     if (o.geometry.boundingBox.isEmpty()) return;
-    if (o.isInstancedMesh) for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, mat); if (Math.abs(mat.determinant()) < 1e-9) continue; const wm = new THREE.Matrix4().multiplyMatrices(o.matrixWorld, mat); const p = new THREE.Vector3().setFromMatrixPosition(wm); if (p.x < ax0 || p.x > ax1 || p.z < az0 || p.z > az1) continue; put(o, wm); }
+    if (o.isInstancedMesh) for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, mat); if (Math.abs(mat.determinant()) < 1e-9) continue; const wm = new THREE.Matrix4().multiplyMatrices(o.matrixWorld, mat); const p = new THREE.Vector3().setFromMatrixPosition(wm); if (!inAreas(p.x, p.z)) continue; put(o, wm); }
     else put(o, o.matrixWorld);
   });
   const probe = new THREE.Mesh(), rc = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0), from = new THREE.Vector3();
@@ -229,12 +239,16 @@ for (const c of mine) {
 }
 
 // ---- 4. alleys: gaps between new buildings lead somewhere ----
-{
-  const C = 0.5, A = DENSE.area, nx = Math.ceil((A.x1 - A.x0) / C), nz = Math.ceil((A.z1 - A.z0) / C);
-  const solid = (r) => {   // cells a body of radius r can't stand in
+// (a walkable grid over area A: solid(r) the cells a body of radius r can't stand in, reach() a flood fill; a 29.2
+// terrace level with its street, and anything no higher than the ground at its high side, is walked onto)
+function footGrid(A) {
+  const C = 0.5, nx = Math.ceil((A.x1 - A.x0) / C), nz = Math.ceil((A.z1 - A.z0) / C);
+  const gr = (x, z) => Math.max(0, DP.groundAt(WORLD, x, z));
+  const solid = (r) => {   // cells a body of radius r can't stand in (a terrace whose top is level with the ground at its high side is walked onto)
     const g = new Uint8Array(nx * nz);
     for (const c of L.colliders) {
       if (c.off || (c.y0 || 0) > 1.5 || c.h < 0.5 || c.x1 < A.x0 || c.x0 > A.x1 || c.z1 < A.z0 || c.z0 > A.z1) continue;
+      if (c.terrace || (!(c.y0 > 0) && c.h <= Math.max(gr(c.x0, c.z0), gr(c.x1, c.z0), gr(c.x0, c.z1), gr(c.x1, c.z1)) + 0.4)) continue;
       const i0 = Math.max(0, Math.floor((c.x0 - r - A.x0) / C)), i1 = Math.min(nx - 1, Math.floor((c.x1 + r - A.x0) / C));
       const j0 = Math.max(0, Math.floor((c.z0 - r - A.z0) / C)), j1 = Math.min(nz - 1, Math.floor((c.z1 + r - A.z0) / C));
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) g[j * nx + i] = 1;
@@ -255,10 +269,14 @@ for (const c of mine) {
     }
     return false;
   };
+  return { C, nx, nz, solid, reach };
+}
+function alleys(A, lots, tag) {
+  const { solid, reach } = footGrid(A);
   const foot = solid(0.35), car = solid(1.1);
   let gaps = 0, walk = 0, drive = 0, closed = 0, gapBad = 0;
   const groups = new Map();
-  for (const q of lots) { const k = q.e + ":" + q.side; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(q); }
+  for (const q of lots) { const k = q.e + ":" + q.side + (q.back ? ":b" : ""); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(q); }
   for (const row of groups.values()) {
     row.sort((a, b) => a.s - b.s);
     for (let i = 1; i < row.length; i++) {
@@ -281,7 +299,103 @@ for (const c of mine) {
       }
     }
   }
-  console.log(`alleys: ${gaps} gaps between neighbouring new buildings: ${closed} closed seams, ${walk} walkable (all lead on: ${walk - gapBad}), ${drive} drivable`);
+  console.log(`alleys (${tag}): ${gaps} gaps between neighbouring new buildings: ${closed} closed seams, ${walk} walkable (all lead on: ${walk - gapBad}), ${drive} drivable`);
+}
+alleys(DENSE.area, lots, "29.1");
+
+// ---- 7. 29.2: the residential districts and the luxury hills ----
+{
+  const rl = RES.lots, wraps = RES.wraps, cnt = {};
+  for (const q of rl) cnt[q.type + (q.back ? " (second row)" : "")] = (cnt[q.type + (q.back ? " (second row)" : "")] || 0) + 1;
+  const homes = rl.filter((q) => ["home", "homeL", "cottage"].includes(q.type)).length, villas = rl.filter((q) => q.type === "villa").length;
+  const rows = rl.filter((q) => q.type === "townrow" || q.type === "walkup").length, plays = rl.filter((q) => q.type === "play").length;
+  const d292 = L.colliders.filter((c) => c.d292);
+  console.log(`29.2: ${rl.length} new plots (${Object.entries(cnt).map(([k, v]) => v + " " + k).join(", ")}), ${wraps.length} stage 27 houses given plots, ${RES.trees} trees, ${d292.length} colliders; by area ${AREAS_292.map((A) => A.id + " " + rl.filter((q) => q.area === A.id).length + "+" + wraps.filter((q) => q.area === A.id).length).join(", ")}`);
+  if (rl.length < 18) fail(`29.2 built only ${rl.length} new plots (at least 18)`);
+  if (homes < 10) fail(`only ${homes} new houses (at least 10)`);
+  if (villas < 2) fail(`only ${villas} villas on the hills (at least 2)`);
+  if (rows < 2) fail(`only ${rows} townhouse rows or walk-ups (at least 2)`);
+  if (plays < 2) fail(`only ${plays} play parks on the cul-de-sacs (at least 2)`);
+  if (wraps.length < 25) fail(`only ${wraps.length} stage 27 houses given plots (at least 25)`);
+  for (const A of AREAS_292) if (!rl.some((q) => q.area === A.id)) fail(`nothing new in ${A.id}`);
+  // drawn on the minimap: every building among them leaves a footprint (the city's buildings list, as 29.1's)
+  for (const q of rl) if (q.type !== "play" && !(q.boxes > 0)) fail(`${q.type} at ${q.x.toFixed(0)},${q.z.toFixed(0)} is not on the minimap`);
+  // keep-clear: plots (and second-row drives, up to the sidewalk) against everything that was there
+  const lotOwn = new Set();
+  for (const q of [...rl, ...wraps]) for (const sp of PARK_SPOTS) if (inRect(q, sp.x, sp.z, 0.5)) lotOwn.add(sp);
+  const shrink = (R, by) => { const c = Math.cos(R.ang), s = Math.sin(R.ang); return { ...R, x: R.x + s * by / 2, z: R.z - c * by / 2, d: R.d - by }; };   // the road end of a drive left off
+  let bad292 = 0;
+  const clearOf = (R, tag, own) => {
+    const why = new Set();
+    for (const [x, z] of samples(R)) {
+      const r = nearestRoad(x, z, 40);
+      if (r) { const e = NET.edges[r.e]; if (r.d < e.w / 2 + (e.walk || 0) + 0.3) why.add(`on ${e.name || "a road"}${r.d < e.w / 2 ? "" : "'s sidewalk"}`); }
+      for (const S of WORLD.sites) if (Math.abs(x - S.x) < S.w / 2 && Math.abs(z - S.z) < S.d / 2) why.add(`on site ${S.id}`);
+      for (const p of WORLD.parcels) {
+        if (p === own) continue;
+        if (inRect(p, x, z, 0.3)) why.add("on a stage 27 lot");
+        if (p.face && inRect({ x: p.x + p.face[0] * (p.d / 2 + 2.5), z: p.z + p.face[1] * (p.d / 2 + 2.5), w: p.w, d: 5, ang: p.ang }, x, z)) why.add("in front of a stage 27 lot's door");
+      }
+      for (const L2 of DENSE.lots) if (inRect(L2, x, z, 0.3)) why.add("on a 29.1 building");
+      for (const sp of PARK_SPOTS) if (!lotOwn.has(sp) && Math.hypot(x - sp.x, z - sp.z) < 2.6) why.add(`on a ${sp.kind} parking spot`);
+      for (const p of places) if (Math.hypot(x - p.x, z - p.z) < p.r + 1) why.add(`in activity place ${p.id}`);
+      for (const p of gpsSpots) if (Math.hypot(x - p.xz[0], z - p.xz[1]) < 3) why.add(`on the GPS spot ${p.name}`);
+      if (Math.hypot(x - ARENA_KEEP.x, z - ARENA_KEEP.z) < ARENA_KEEP.r) why.add("on the deathmatch ground");
+    }
+    for (const n of NET.nodes) if ((n.arms.length > 2 || n.ring) && inRect(R, n.x, n.z, 8)) why.add("at a junction");
+    if (why.size) { bad292++; fail(`${tag}: ${[...why].join(", ")}`); }
+  };
+  for (const q of rl) {
+    clearOf(q, `${q.type} at ${q.x.toFixed(1)},${q.z.toFixed(1)}`);
+    if (q.drive) clearOf(shrink(q.drive.rect, 1.2), `the drive of the ${q.type} at ${q.x.toFixed(1)},${q.z.toFixed(1)}`);
+  }
+  for (const q of wraps) clearOf(q, `the plot round the stage 27 ${q.p.kind} at ${q.p.x.toFixed(1)},${q.p.z.toFixed(1)}`, q.p);
+  for (let i = 0; i < rl.length; i++) for (let j = i + 1; j < rl.length; j++) if (Math.abs(rl[i].x - rl[j].x) < 60 && Math.abs(rl[i].z - rl[j].z) < 60 && DP.rectsNear(rl[i], rl[j], -0.05)) { bad292++; fail(`${rl[i].type} at ${rl[i].x.toFixed(0)},${rl[i].z.toFixed(0)} overlaps ${rl[j].type} at ${rl[j].x.toFixed(0)},${rl[j].z.toFixed(0)}`); }
+  // the deathmatch ground: no collider of 29.2 on it
+  const onArena = d292.filter((c) => Math.hypot(Math.max(c.x0, Math.min(ARENA_KEEP.x, c.x1)) - ARENA_KEEP.x, Math.max(c.z0, Math.min(ARENA_KEEP.z, c.z1)) - ARENA_KEEP.z) < ARENA_KEEP.r);
+  if (onArena.length) { bad292++; fail(`${onArena.length} colliders of 29.2 on the deathmatch ground`); }
+  // on foot from a road: every new plot, every stage 27 house given a plot (its door), and every activity place and GPS
+  // spot within 40 m of them
+  let walked = 0, unreach = 0, nostart = 0;
+  for (const { area: A, map: M } of RES.maps) {
+    const G = footGrid(A), foot = G.solid(0.35), nx = G.nx, nz = G.nz;
+    const road = new Uint8Array(nx * nz);
+    for (let k = 0; k < nx * nz; k++) if (M.a[k] === DP.KEEP.ROAD && !foot[k]) road[k] = 1;   // (the same 0.5 m cells over the same area)
+    const cellAt = (x, z) => { const i = Math.floor((x - A.x0) / G.C), j = Math.floor((z - A.z0) / G.C); return i < 0 || j < 0 || i >= nx || j >= nz ? -1 : j * nx + i; };
+    const toRoad = (k0) => {
+      const seen = new Uint8Array(nx * nz), q = [k0]; seen[k0] = 1;
+      for (let h = 0; h < q.length && h < 200000; h++) {
+        const k = q[h]; if (road[k]) return true;
+        const ci = k % nx, cj = (k - ci) / nx;
+        for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const ii = ci + di, jj = cj + dj; if (ii < 0 || jj < 0 || ii >= nx || jj >= nz) continue;
+          const kk = jj * nx + ii; if (seen[kk] || foot[kk]) continue; seen[kk] = 1; q.push(kk);
+        }
+      }
+      return false;
+    };
+    const from = (R, u, v, tag) => {   // a point in R's frame (local +z toward its street), tried a little around
+      const c = Math.cos(R.ang), s = Math.sin(R.ang);
+      for (const [du, dv] of [[0, 0], [1, 0], [-1, 0], [0, -1], [2, 0], [-2, 0], [0, -2], [1.5, -1.5], [-1.5, -1.5], [3, 0], [-3, 0]]) {
+        const x = R.x + (u + du) * c - (v + dv) * s, z = R.z + (u + du) * s + (v + dv) * c, k = cellAt(x, z);
+        if (k < 0 || foot[k]) continue;
+        walked++;
+        if (!toRoad(k)) { unreach++; bad292++; fail(`${tag} at ${x.toFixed(1)},${z.toFixed(1)}: no way out to a road on foot`); }
+        return;
+      }
+      nostart++; bad292++; fail(`${tag}: nowhere to stand in front of it`);
+    };
+    for (const q of rl) if (q.area === A.id) from(q, 0, q.d / 2 - (q.type === "villa" ? 4 : 2.5), `the ${q.type} at ${q.x.toFixed(0)},${q.z.toFixed(0)}`);
+    for (const q of wraps) if (q.area === A.id) {
+      const p = q.p, R = { x: p.x, z: p.z, w: p.w, d: p.d, ang: q.ang }, plan = q.plan;
+      from(R, plan.path ? (plan.path[0] + plan.path[1]) / 2 : 0, p.d / 2 + 0.8, `the door of the stage 27 ${p.kind} at ${p.x.toFixed(0)},${p.z.toFixed(0)}`);
+    }
+    const near = (x, z) => [...rl, ...wraps].some((q) => Math.hypot(q.x - x, q.z - z) < Math.hypot(q.w, q.d) / 2 + 40);
+    for (const p of places) if (p.x > A.x0 && p.x < A.x1 && p.z > A.z0 && p.z < A.z1 && near(p.x, p.z)) from({ x: p.x, z: p.z, w: 0, d: 0, ang: 0 }, 0, 0, `activity place ${p.id}`);
+    for (const p of gpsSpots) { const [x, z] = p.xz; if (x > A.x0 && x < A.x1 && z > A.z0 && z < A.z1 && near(x, z)) from({ x, z, w: 0, d: 0, ang: 0 }, 0, 0, `the GPS spot ${p.name}`); }
+    alleys(A, rl.filter((q) => q.area === A.id && !q.back), "29.2 " + A.id);
+  }
+  console.log(`29.2 keep-clear and access: ${rl.length} plots, ${rl.filter((q) => q.drive).length} second-row drives and ${wraps.length} stage 27 plots against roads, junctions, sites, lots, parking, places and the deathmatch ground; ${walked} doors and places walked out to a road${unreach + nostart ? ", " + (unreach + nostart) + " shut in" : ", all reachable"}; ${bad292 ? bad292 + " problems" : "all clear"}`);
 }
 
 // ---- 5. deterministic + 6. cost, against two more boots ----
@@ -293,17 +407,19 @@ const boot = (env) => {
 };
 const again = boot({}), off = boot({ DD_DENSE: "0" });
 if (again) {
-  const same = JSON.stringify(again.lots) === JSON.stringify(here.lots) && again.hash === here.hash && again.pockets === here.pockets;
+  const same = JSON.stringify(again.lots) === JSON.stringify(here.lots) && JSON.stringify(again.res) === JSON.stringify(here.res) && again.hash === here.hash && again.pockets === here.pockets;
   if (!same) {
-    const a = again.lots.map((x) => JSON.stringify(x)), b = here.lots.map((x) => JSON.stringify(x));
+    const a = [...again.lots, ...again.res].map((x) => JSON.stringify(x)), b = [...here.lots, ...here.res].map((x) => JSON.stringify(x));
     fail(`two boots built different streets: ${b.filter((x) => !a.includes(x)).slice(0, 3).join(" ")} / ${a.filter((x) => !b.includes(x)).slice(0, 3).join(" ")} (collider hash ${here.hash} vs ${again.hash})`);
-  } else console.log(`deterministic: a second boot built the same ${here.lots.length} buildings, ${here.pockets} pocket plazas and ${here.dense} colliders`);
+  } else console.log(`deterministic: a second boot built the same ${here.lots.length} buildings, ${here.pockets} pocket plazas, ${here.res.length} residential plots and ${here.dense} colliders`);
 }
 if (off) {
-  if (off.lots.length) fail("DD_DENSE=0 still built stage 29");
+  if (off.lots.length || off.res.length || off.d292) fail("DD_DENSE=0 still built stage 29");
   console.log(`cost: colliders ${off.colliders} -> ${here.colliders} (+${here.colliders - off.colliders}); city triangles ${off.cityTris} -> ${here.cityTris} (+${(((here.cityTris - off.cityTris) / off.cityTris) * 100).toFixed(1)}%); city meshes ${off.cityMeshes} -> ${here.cityMeshes}; 29.1 build ${here.buildMs} ms (boot ${off.bootMs} -> ${here.bootMs} ms)`);
   if (here.cityMeshes > off.cityMeshes) fail(`29.1 added ${here.cityMeshes - off.cityMeshes} city meshes (it draws into the city kit's merged meshes: none should be new)`);
   if (here.buildMs > 600) fail(`29.1 takes ${here.buildMs} ms to lay out and build (600 at most)`);
+  console.log(`  29.2: ${here.d292} colliders, build ${here.resMs} ms`);
+  if (here.resMs > 900) fail(`29.2 takes ${here.resMs} ms to lay out and build (900 at most)`);
   for (const k of Object.keys(VIEWS)) {
     const a = off.cost[k], b = here.cost[k];
     const dc = (b.calls - a.calls) / a.calls, dt = (b.tri - a.tri) / a.tri;

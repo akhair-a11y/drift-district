@@ -28,6 +28,14 @@ export const DENSE_ON = !(globalThis.DD_DENSE === false || (typeof process !== "
 export const PROFILES = {
   core: { setback: 0.8, gap: 0.5, alley: [2, 3, 5], d: [15, 24], mix: [[0.32, "office"], [0.56, "flats"], [0.74, "shops"], [0.86, "glass"], [1, "corner"]] },
   commercial: { setback: 0.8, gap: 0.45, alley: [2, 4, 4.5], d: [12, 18], mix: [[0.4, "shop"], [0.56, "food"], [0.64, "mart"], [0.84, "flats"], [0.94, "office"], [1, "shop"]] },
+  // 29.2: Sunset Heights' houses on their own fenced plots (front garden, driveway to the street, backyard), a
+  // footpath between the plots now and then; townhouse rows and small walk-ups on its through streets
+  suburb: { setback: 0.6, gap: 0.3, alley: [5, 8, 2.6], d: [18, 27], mix: [[0.78, "home"], [0.9, "homeL"], [1, "home"]] },
+  // 29.2: Eastridge (and Sunset's through streets): townhouse rows and 3 to 5 storey walk-ups with front gardens
+  apartments: { setback: 0.8, gap: 0.4, alley: [2, 3, 4], d: [15, 22], mix: [[0.5, "walkup"], [1, "townrow"]] },
+  // 29.2: Vista Ridge: walled villa plots with a gated drive, on a terrace held up by a stone retaining wall where
+  // the ground falls away from the road, a pool terrace on the view side
+  luxury: { setback: 1.3, gap: 0.4, alley: [99, 99, 0], d: [20, 36], mix: [[1, "villa"]] },
 };
 // lot frontage (m) per building type, [min, max]; depth comes from the profile but some types need more
 export const TYPES = {
@@ -35,9 +43,14 @@ export const TYPES = {
   flats: { w: [15, 22], d: [13, 18], dMin: 10 }, office: { w: [16, 22], d: [15, 22], dMin: 12 }, glass: { w: [18, 24], d: [18, 24], dMin: 15 },
   shops: { w: [12, 18], d: [14, 20], dMin: 10 }, corner: { w: [14, 20], d: [14, 20], dMin: 10 }, hotel: { w: [20, 28], d: [16, 22], dMin: 14 },
   garage: { w: [22, 28], d: [18, 24], dMin: 15 }, dealer: { w: [24, 32], d: [20, 28], dMin: 16 }, plaza: { w: [16, 22], d: [12, 18], dMin: 11 },
+  // 29.2 (residential): a house on its plot, an L-shaped one, a neighbourhood play park, a narrow house, townhouse rows,
+  // walk-ups, villas (wMin: the narrowest a type is drawn, where frontage() would shrink it further)
+  home: { w: [13, 17], d: [19, 26], dMin: 17, wMin: 12.5 }, homeL: { w: [15, 19], d: [21, 27], dMin: 19, wMin: 14.5 }, play: { w: [12, 18], d: [12, 16], dMin: 11, wMin: 10 },
+  cottage: { w: [11, 12.5], d: [17, 24], dMin: 16, wMin: 10.5 },
+  townrow: { w: [18, 26], d: [15, 19], dMin: 14, wMin: 13 }, walkup: { w: [17, 23], d: [17, 22], dMin: 16, wMin: 15 }, villa: { w: [24, 34], d: [27, 36], dMin: 20, wMin: 20 },
 };
-// which profile a district's frontage gets (29.2+ add residential, industrial, waterfront ...)
-export const PROFILE_OF = { downtown: "core", midtown: "commercial", northgate: "commercial" };
+// which profile a district's frontage gets (29.1 the first three; 29.2 the residential ones; 29.3+ industrial, waterfront ...)
+export const PROFILE_OF = { downtown: "core", midtown: "commercial", northgate: "commercial", sunset: "suburb", eastridge: "apartments", vista: "luxury" };
 
 // ---- ground under a point (the world's height grid, as world-build.js reads it) ----
 export function groundAt(W, x, z) {
@@ -64,7 +77,14 @@ export function rectsNear(A, B, m) {
 
 // ---- what must stay open: a raster (0.5 m cells) over an area ----
 export const KEEP = { FREE: 0, ROAD: 1, SITE: 2, BUILT: 3, WATER: 4, NEW: 5, OPEN: 6 };
-export function makeClearMap(W, area, cell = 0.5) {
+export function markParcels(M, W) {
+  for (const p of W.parcels) {
+    const R = { x: p.x, z: p.z, w: p.w, d: p.d, ang: p.ang };
+    M.rect(R, 1.2, KEEP.BUILT);
+    if (p.face) { const fy = { x: p.x + p.face[0] * (p.d / 2 + 3), z: p.z + p.face[1] * (p.d / 2 + 3), w: p.w, d: 6, ang: p.ang }; M.rect(fy, 0, KEEP.BUILT); }
+  }
+}
+export function makeClearMap(W, area, cell = 0.5, opt = {}) {
   const { x0, z0, x1, z1 } = area, nx = Math.ceil((x1 - x0) / cell), nz = Math.ceil((z1 - z0) / cell);
   const a = new Uint8Array(nx * nz);
   const M = {
@@ -152,12 +172,9 @@ export function makeClearMap(W, area, cell = 0.5) {
     const xs = B.poly.map((p) => p[0]), zs = B.poly.map((p) => p[1]);
     M.box(Math.min(...xs) - 1, Math.min(...zs) - 1, Math.max(...xs) + 1, Math.max(...zs) + 1, KEEP.SITE);
   }
-  // stage 27's lots: the building, 1.5 m round it and its front yard to the road
-  for (const p of W.parcels) {
-    const R = { x: p.x, z: p.z, w: p.w, d: p.d, ang: p.ang };
-    M.rect(R, 1.2, KEEP.BUILT);
-    if (p.face) { const fy = { x: p.x + p.face[0] * (p.d / 2 + 3), z: p.z + p.face[1] * (p.d / 2 + 3), w: p.w, d: 6, ang: p.ang }; M.rect(fy, 0, KEEP.BUILT); }
-  }
+  // stage 27's lots: the building, 1.2 m round it and its front yard to the road (opt.parcels false: left out, for
+  // 29.2, which plans the plots round them on the raster without them and marks them itself: markParcels)
+  if (opt.parcels !== false) markParcels(M, W);
   // everything solid built so far (walls, posts, trees, parked cars, lamps ...) with a metre round it
   for (const c of colliders) {
     if (c.off || (c.y0 || 0) > 3 || c.h < 0.2) continue;
@@ -195,7 +212,7 @@ export function frontage(M, e, side, prof, pick, accept = () => true, out = []) 
     for (const want of wants) for (const fw of [1, 0.8, 0.65]) {
       if (placed) break;
       const w = want.w * fw, dMin = TYPES[want.type]?.dMin || 8;
-      if (w < 7 || s + w > end) continue;
+      if (w < (TYPES[want.type]?.wMin || 7) || s + w > end) continue;   // (wMin: a type that cannot be drawn narrower)
       // the shallowest lot first (it must fit and pass), then the deepest that still fits, up to the type's depth
       const R0 = lotAt(want, w, dMin);
       if (!accept(R0, want) || !fits(R0, want)) continue;

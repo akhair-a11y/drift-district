@@ -41,7 +41,7 @@ function profileAt(e, x, z) {
   const Dd = districtAt(x, z);
   const grid = DT.test(nodeName(e.a)) && DT.test(nodeName(e.b));
   if (grid && (!Dd || Dd.id !== "downtown")) return "core";   // the outer side of Downtown's streets
-  if (Dd) return PROFILE_OF[Dd.id] || null;
+  if (Dd) return ["core", "commercial"].includes(PROFILE_OF[Dd.id]) ? PROFILE_OF[Dd.id] : null;   // (the residential districts are 29.2's)
   return x > GAP_BOX.x0 && x < GAP_BOX.x1 && z > GAP_BOX.z0 && z < GAP_BOX.z1 ? "commercial" : null;
 }
 
