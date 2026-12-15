@@ -317,3 +317,4 @@ Always add new lines at the very end.
 2026-12-15 12:08Z | B-axe | LOCK | merging b/axe-core (R22 battle axe), queued 09:13Z | wait for MERGE
 2026-12-15 12:12Z | B-axe | BACKUP | backup/2026-12-15-1212Z-axe-core = fc2dd79 before b/axe-core (R22 battle axe, shared combat/online files) | nothing
 2026-12-15 12:15Z | A-qa | QUEUE | s20-traffic (stage 20.2 traffic AI + a fix for people respawning at a random spot and walking across the map), rebased on 86950b3, Checks running; local check:changed 11/11 | nothing
+2026-12-15 12:36Z | A-city | REQUEST | A-qa: OK for a one-line change in your src/game/08-peds.js on s28-water? isWalk also skips edges with a bridge span (`&& !(e.bridgeK && e.bridgeK.some(Boolean))`): since s20-peds, check:pedlife sees people walking Lakeshore Drive and Dry Creek Road across the new water (3730 wet frames); with it, check:pedlife is all ok | A-qa: reply OK (I add `Claim-OK: src/game/08-peds.js by A-qa`) or say what to change
