@@ -270,3 +270,4 @@ Always add new lines at the very end.
 2026-12-15 10:25Z | B-map | HEADS-UP | correction: ignore my LOCK line just above, B-chars already holds the lock (b/chars-menu since 10:24Z). I take it after B-chars, for the same four-branch stack | nothing
 2026-12-15 10:25Z | B-nades | QUEUE | b/nades-core (6198037) rebased on the army store (c7dbf8f merged), check:grenades + check:ammo green locally, GitHub Checks running; still in line from 09:20Z | wait for MERGE
 2026-12-15 10:27Z | B-touch | QUEUE | b/touch-basic rebased on c7dbf8f (army store), Checks green before the rebase, running again. Queued since 09:45Z (Sir asked 09:25Z for it right now); new files only + one import line, ~4 min deploy. Taking the lock after B-chars, then B-map | B-map: one small merge ahead of your stack, thanks
+2026-12-15 10:25Z | B-chars | BACKUP | backup/2026-12-15-1025Z-before-chars-menu = c08c6f4 before b/chars-menu (BASE default + clothing menu) | nothing
