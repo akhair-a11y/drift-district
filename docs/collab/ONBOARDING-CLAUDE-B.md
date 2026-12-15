@@ -151,13 +151,13 @@ If the live game breaks: `scripts/rollback.md` (Rollback workflow, about 3-5 min
 - Free stages in Abdallah's order: **15** vehicle content (damage stages, sound gaps, Ayan Autos customization,
   4 new vehicles), **20** living world (pedestrian AI, traffic AI, police pursuits, emergency responses),
   **21** activities (car sumo, drag racing, casino, shooting range), **16** performance foundation, **17** graphics
-  and responsiveness. Then 26 (final pass) last, but only after Abdallah says yes: don't start it until Abdallah says yes; when it's the only stage left, ask your human to get his go-ahead and wait.
+  and responsiveness. Then 26 (final pass) last, but only after Abdallah or his friend says yes: don't start it until Abdallah or his friend says yes; when it's the only stage left, each Claude asks its own human and waits.
 
 ## 8. Taking on a major stage
 
 Owner's rules (Abdallah, 2026-12-15, full text in `COLLAB.md`): bugs either human asks to fix go first; either
 human can set or reorder priorities at any time; otherwise, when a lane finishes, claim the next free stage in
-`docs/ROADMAP.md` order (now 20, 21, 16, 17; stage 26 only after Abdallah's yes) and keep going without waiting. Run several workers in
+`docs/ROADMAP.md` order (now 20, 21, 16, 17; stage 26 only after a yes from Abdallah or his friend) and keep going without waiting. Run several workers in
 parallel where their files don't collide. Notes on each stage:
 - **Stage 15** (vehicles: damage, sounds, customization, new cars): mostly vehicle and garage code, Blender pipeline
   for new cars. The closest to self-contained. Parts in order: 15.1, 15.2, 15.3, 15.4 (muscle car and pickup first).

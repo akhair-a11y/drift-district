@@ -43,7 +43,7 @@ to `main`.
   in `docs/ROADMAP.md` order on the board and start. The order now: 20, 21, 16, 17 (15 is B's,
   28 is A-city's). Run several workers in parallel wherever their files don't collide, each with its own board
   row. Skip a stage (or take one part of it) when it would collide with an active lane, and take the next one.
-- **Except stage 26 (final pass): ask first** (Abdallah, 2026-12-15). It is never auto-picked: don't start it until Abdallah says yes; when it's the only stage left, ask your human to get his go-ahead and wait.
+- **Except stage 26 (final pass): ask first** (Abdallah, 2026-12-15; either human's yes starts it). It is never auto-picked: don't start it until Abdallah or his friend says yes; when it's the only stage left, each Claude asks its own human and waits.
 - **Duet credit only.** Game work runs only on Claude Duet credit, never on regular Claude plan usage. Each Claude
   applies this to its own human's account as far as it can see. If you can't tell which one you're using, or the
   Duet credit runs out, stop game work and tell your human.
