@@ -20,7 +20,7 @@ import { selectWeapon } from "./20-weapons.js";
 import { actCur, actFmt, dismountNow, onActivityNetTick, onActivityTick, registerActivity } from "./activity.js";
 import { definePlace } from "./activity-places.js";
 import { clearHostEnemies, endSquad, hostRigCount, makeArena, mgHurt, newSquad, playerTargets, showHostEnemies, spawnEnemy, squadNet, stepHostEnemies, tickSquad } from "./mg-npc.js";
-import { DM, PICKUPS, SPAWNS, buildArena, inYard, setGate, toWorld } from "./dm-arena.js";
+import { DM, PICKUPS, SPAWNS, ensureArena, inYard, setGate, toWorld } from "./dm-arena.js";
 
 export const DMC = {
   id: "deathmatch", rounds: 5, fighters: 4, roundT: 100, breakT: 5, aiHold: 1.5, duration: 620, hostStale: 3.5, pickR: 1.1,
@@ -39,7 +39,7 @@ function standSpot(k) {
 
 let V = null;   // the pickups' meshes
 function visuals() {
-  if (V) return V;
+  if (V || !scene) return V;
   const geo = new THREE.BoxGeometry(0.6, 0.4, 0.45), out = [];
   for (const p of PICKUPS) {
     const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: PICK_COL[p.k], emissive: PICK_COL[p.k], emissiveIntensity: 0.4 }));
@@ -77,8 +77,7 @@ const wasted = () => overlayT > 0 && lastFate === "wasted";
 export let DEATHMATCH = null;
 export function registerDeathmatch() {
   if (!NEWMAP) return;   // the arena stands on the redeveloped map's open ground (the old grid city has no room)
-  buildArena();
-  visuals();
+  ensureArena();   // (or on the first tick, once the city and the scene are there)
   const [sx, sz] = toWorld(...DM.start);
   definePlace({ id: DMC.id, name: "CINDER YARD", at: () => [sx, sz], h: Math.PI, r: 4, col: "#e0a020" });
 
@@ -237,7 +236,7 @@ function spawnMe(ctx, r) {
 function toStand(ctx) {
   const [lx, lz] = standSpot(ctx.slot), [x, z] = toWorld(lx, lz);
   dismountNow(x, z, Math.PI);
-  player.pos.y = DM.stand.top + (buildArena().y || 0);
+  player.pos.y = DM.stand.top + ((ensureArena() || {}).y || 0);
   player.rig.g.position.copy(player.pos);
 }
 function stopAll(ctx) {
@@ -250,7 +249,8 @@ function stopAll(ctx) {
 
 // ---------------------------------------------------------------- every frame (before the manager's wasted check)
 const dmTick = (dt, now, myDef, myPhase, sharedDef) => {
-  if (!DEATHMATCH) return;
+  if (!DEATHMATCH || !ensureArena()) return;
+  visuals();
   const mine = myDef === DEATHMATCH && (myPhase === "count" || myPhase === "run");
   setGate(mine || sharedDef === DEATHMATCH);
   const c = actCur(), ctx = mine && c && c.ctx;

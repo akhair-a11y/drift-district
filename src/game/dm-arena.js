@@ -15,7 +15,7 @@ import * as THREE from "three";
 import { scene } from "./00-scene.js";
 import * as CL from "./01-city-layout.js";
 import { addCollider, nearColliders } from "./01-city-layout.js";
-import { groundHeightAt } from "./02-city-build.js";
+import { groundHeightAt, ramps } from "./02-city-build.js";
 
 export const DM = {
   cx: -258, cz: -262,   // centre (world). The ground here is flat: x -286..-232, z -290..-236 (A-city: request R13)
@@ -99,6 +99,8 @@ export const GATE_BOX = { x0: DM.gate[0], x1: DM.gate[1], z0: DM.half, z1: DM.ha
 const COL = { wall: 0x8c867a, pillar: 0x7a756b, crate: 0x9a6b3a, shed: 0x4f6a75, sill: 0x4f6a75, roof: 0x34434b, low: 0x6d685d, tall: 0x857f73, stand: 0x77726a, glass: 0x9fd0ff, gate: 0x5a3a2a };
 let A = null;   // { g, meshes, cols, gateMesh, gateCol, y }
 export const arenaBuilt = () => A;
+// the arena once the city is laid out (null before: a GPS list can register the minigames first)
+export const ensureArena = () => A || (ramps ? buildArena() : null);
 export const toWorld = (x, z) => [DM.cx + x, DM.cz + z];
 export function buildArena() {
   if (A) return A;
