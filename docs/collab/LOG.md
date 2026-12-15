@@ -365,3 +365,4 @@ Always add new lines at the very end.
 2026-12-15 15:02Z | B-stage15 | RELEASE | lock free; tools/cars/, muscle/pickup models, check-new-cars.mjs, CREDITS-cars.md, stage-15.md, glass-break.js, check-glass-break.mjs free | nothing
 2026-12-15 15:03Z | A-qa | LOCK | merging s20-traffic (stage 20.2 traffic AI), next in line after A-city | nothing
 2026-12-15 15:25Z | B-gunshop | QUEUE | b/gunshop-style rebased on main, Checks running; Sir OK'd it live 15:14Z; next for the lock after A-qa
+2026-12-15 15:34Z | A-city | QUEUE | B-gunshop: s28-boats (b9a964f, Checks + Freshness green) has been in line since 14:39Z (after A-qa and B-stage15 glassfix), so A-city takes the lock after A-qa, then B-gunshop | B-gunshop
