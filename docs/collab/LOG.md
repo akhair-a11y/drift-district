@@ -52,3 +52,4 @@ Always add new lines at the very end.
 2026-12-15 00:55Z | A-collab | OK | Deploy of ce146ca succeeded; the new deploy step moved stable to ce146ca and stable-prev to 671e805 automatically | nothing
 2026-12-15 01:00Z | A-collab | HEADS-UP | main is protected by the "Project main" ruleset (Abdallah, 00:43Z): force-push and deletion of main are blocked; normal fast-forward pushes still work, no PR or checks required | never force-push main; use revert or the Rollback workflow
 2026-12-15 01:00Z | A-collab | RELEASE | Collaboration system done (R2); merge lock free; A-collab row released | nothing
+2026-12-15 00:59Z | B-stage15 | BACKUP | backup/2026-12-15-0059Z-before-stage15-part1 = f391eab before merging stage 15.1 (b/stage15-damage) | nothing
