@@ -41,6 +41,11 @@ const wetBy = {}; let wetAt = null;
 let lifeFrames = 0, allFrames = 0, longest = 0, solidT = new Map(), worstSolid = 0, wet = 0, nan = 0, dbl = 0;
 const watch = () => {
   for (const p of peds) {
+    if (process.env.DIAG) {
+      const key = p.state + '/' + p.bi + '/' + (p.target ? p.target.x.toFixed(0) + ',' + p.target.z.toFixed(0) : '');
+      if (p._lk !== key) { (p._hist = p._hist || []).push([simT.toFixed(1), +p.pos.x.toFixed(1), +p.pos.z.toFixed(1), key, p.lpose || '', p.lret ? 'lret' : '']); if (p._hist.length > 10) p._hist.shift(); p._lk = key; }
+      if (p.state === 'walk' && p.target && Math.hypot(p.target.x - p.pos.x, p.target.z - p.pos.z) > 60 && !p._far) { p._far = 1; console.log('FARTGT', JSON.stringify(p._hist)); }
+    }
     if (!isFinite(p.pos.x) || !isFinite(p.pos.z)) nan++;
     const life = PL.LIFE_STATES.has(p.state);
     allFrames++; if (life && p.state !== "xwait" && p.state !== "xcross") lifeFrames++;
@@ -51,7 +56,7 @@ const watch = () => {
     if (p.state === "xcross" && !p._x) { seen.cross++; p._x = true; } else if (p.state !== "xcross") p._x = false;
     if (p.lpath && !p._pk) { seen.park++; p._pk = true; } else if (!p.lpath) p._pk = false;
     if (p.state !== "down" && p.seat === 0 && inSolid(p)) { const t = (solidT.get(p) || 0) + 1 / 60; solidT.set(p, t); worstSolid = Math.max(worstSolid, t); } else solidT.delete(p);
-    if (NEWM && p.state !== "down" && terrainAt(p.pos.x, p.pos.z) < -0.6) { wet++; wetBy[p.state + (p.lpose ? "/" + p.lpose : "") + (p.lpath ? "/park" : "")] = (wetBy[p.state + (p.lpose ? "/" + p.lpose : "") + (p.lpath ? "/park" : "")] || 0) + 1; if (!wetAt) wetAt = [p.pos.x.toFixed(0), p.pos.z.toFixed(0), terrainAt(p.pos.x, p.pos.z).toFixed(2)].join(","); }
+    if (NEWM && p.state !== "down" && terrainAt(p.pos.x, p.pos.z) < -0.6) { wet++; wetBy[p.state + (p.lpose ? "/" + p.lpose : "") + (p.lpath ? "/park" : "")] = (wetBy[p.state + (p.lpose ? "/" + p.lpose : "") + (p.lpath ? "/park" : "")] || 0) + 1; if (!wetAt) { wetAt = [p.pos.x.toFixed(0), p.pos.z.toFixed(0), terrainAt(p.pos.x, p.pos.z).toFixed(2)].join(","); if (process.env.DIAG) console.log('WET', JSON.stringify({ st: p.state, bi: p.bi, bj: p.bj, k: p.k, cw: p.cw, tg: p.target && [p.target.x.toFixed(1), p.target.z.toFixed(1)], ldet: p.ldet, lstuck: p.lstuck, hist: p._hist })); } }
   }
   const by = new Set();
   for (const s of PL.SPOTS) if (s.by) { if (by.has(s.by) || s.by.lspot !== s) dbl++; by.add(s.by); }
@@ -138,17 +143,24 @@ for (const kind of ["bus", "bench"]) {
 {
   place(spots[0][0] + 5, spots[0][1]); step(60);
   const pool = peds.filter((p) => p.state === "walk" && !p.armed && !p.cop && !p.worker).slice(0, 2);
-  const [a, b] = pool; a.pos.set(P.player.pos.x + 8, a.pos.y, P.player.pos.z); b.pos.set(P.player.pos.x + 9.5, b.pos.y, P.player.pos.z + 0.5);
+  // on a's own sidewalk (off the road, out of the traffic), b a step along it, two people a few metres further on
+  const [a, b] = pool;
+  const wx = a.target.x - a.pos.x, wz = a.target.z - a.pos.z, wd = Math.hypot(wx, wz) || 1, ux = wx / wd, uz = wz / wd;
+  b.pos.set(a.pos.x + ux * 1.5, a.pos.y, a.pos.z + uz * 1.5);
   const others = peds.filter((p) => p !== a && p !== b && p.state === "walk").slice(0, 2);
-  others.forEach((p, k) => { p.pos.set(P.player.pos.x + 12, p.pos.y, P.player.pos.z + 4 + k); });
+  others.forEach((p, k) => { p.pos.set(a.pos.x + ux * (5 + k), a.pos.y, a.pos.z + uz * (5 + k)); });
+  P.player.pos.set(a.pos.x - ux * 6, a.pos.y, a.pos.z - uz * 6);
   for (const p of peds) if (p !== a && p !== b && p.state === "walk" && Math.hypot(p.pos.x - a.pos.x, p.pos.z - a.pos.z) < 5 && !others.includes(p)) p.pos.x += 30;
+  if (PL.LIFE.spar) PL.endLife(PL.LIFE.spar.a);   // one already going on by chance: stop it, start ours
   PL._try.spar();
   const Sp = PL.LIFE.spar;
   if (!Sp) fail("scuffle didn't start");
   else {
     const watchers = peds.filter((p) => p.lpose === "gawk").length;
     let swings = 0, last = "";
-    for (let i = 0; i < 60 * 25 && PL.LIFE.spar; i++) { step(1); const f = Sp.a.fs + Sp.b.fs; if (f !== last && /strike/.test(f)) swings++; last = f; }
+    let tr = [];
+    for (let i = 0; i < 60 * 25 && PL.LIFE.spar; i++) { step(1); const f = Sp.a.fs + Sp.b.fs; if (f !== last && /strike/.test(f)) swings++; last = f; const k2 = Sp.a.state + '/' + Sp.b.state + ' ' + f + ' t' + Sp.t.toFixed(1) + ' turn' + Sp.turn + ' hits' + Sp.hits + ' end' + Sp.end.toFixed(1) + (Sp.a.spar === Sp ? '' : ' A!') + (Sp.b.spar === Sp ? '' : ' B!'); if (tr[tr.length - 1] !== k2) tr.push(k2); }
+    if (process.env.DIAG) console.log('SPAR', Sp.t.toFixed(2), tr.slice(0, 12).join(' > '));
     const down = [Sp.a, Sp.b].filter((p) => p.state === "down" || p.state === "getup").length;
     const walking = [Sp.a, Sp.b].filter((p) => p.state === "walk").length;
     if (PL.LIFE.spar) fail("scuffle never ended");

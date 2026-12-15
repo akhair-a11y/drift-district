@@ -93,7 +93,11 @@ export function setPedLook(p) {
   p.tw = rr2(0.38, 0.5);
   p.walkSpd = rr2(1.1, 1.6);
 }
+// (each try writes p.pos; a respawn that finds no spot puts the ped back where it was, so it doesn't walk off across
+// the map to its old sidewalk in a straight line, through buildings and the lake)
+const _rsp = new THREE.Vector3();
 export function respawnPed(p, minR, maxR, hide) {
+  _rsp.copy(p.pos);
   for (let tries = 0; tries < 40; tries++) {
     let bi, bj, k;
     if (NEWMAP) {   // a random spot on a random sidewalk, longer roads more often
@@ -128,6 +132,7 @@ export function respawnPed(p, minR, maxR, hide) {
     setPedLook(p);
     return;
   }
+  p.pos.copy(_rsp);
 }
 export function nextCorner(p) {
   if (NEWMAP) {
