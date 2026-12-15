@@ -17,7 +17,7 @@ import { ejectBrass, pickups, playerFire, updateMelee } from "./19-melee-npc.js"
 import { riding } from "./25-passengers.js";
 import { set_raceLock } from "./26-race-core.js";
 import { bestTyre } from "./30-race-tyres.js";
-import { standUp, stanceDrop, stanceLow } from "./stance.js";
+import { STANCE, standUp, stanceDrop, stanceLow } from "./stance.js";
 import { findLedge, startClimb } from "./climb.js";
 import { stepGunShop } from "./gunshop.js";
 import { airFire, aimYaw, bestOneHanded, handling, handsOf, inArc, isOneHanded, skydive, skyGun } from "./handed.js";
@@ -355,7 +355,7 @@ export function updateCombat(dt) {
   const up = onFoot || driveGunUp(), shown = handShows(w.id);
   gunModels.forEach((g, i) => { if (g) g.visible = (WEAPONS[i].id === shown && up) || warmFrames > 0; });
   const pack = player.rig.chutePack && player.rig.chutePack.visible;
-  updateCarry(player.rig, loadout(pl), up ? shown : null, !onFoot || !!pack, dt);
+  updateCarry(player.rig, loadout(pl), up ? shown : null, !onFoot || !!pack, dt, { seated: !onFoot, level: onFoot ? STANCE.p : 0 });
   if (warmFrames > 0) set_warmFrames(warmFrames - 1);
   updateHeliGuns(dt);
   if (gunModels[WI.rpg]) gunModels[WI.rpg].userData.warhead.visible = pl.inv.rpg.mag > 0 && pl.reloadT <= 0;

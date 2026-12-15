@@ -274,10 +274,16 @@ function slotView(rig, s) {
   if (V.slots[s]) return V.slots[s];
   const g = new THREE.Group();   // origin: the gun's grip
   g.userData.noFit = true;
-  rig[JOINT[s]].add(g);
   const extra = new THREE.Group(); extra.userData.noFit = true;   // holster bands / straps in the joint's space
-  rig[JOINT[s]].add(extra);
-  return (V.slots[s] = { g, extra, id: null, gun: null, sheath: null, key: "" });
+  // a holster can turn round the thigh (seated or lying down it goes to the top of the leg, not into the seat or ground):
+  // pivot at the thigh's middle, inner undoes the pivot's offset so g and extra stay in the leg's space
+  let pivot = null, inner = rig[JOINT[s]];
+  if (s.startsWith("hol")) {
+    pivot = new THREE.Group(); pivot.userData.noFit = true; rig[JOINT[s]].add(pivot);
+    inner = new THREE.Group(); inner.userData.noFit = true; pivot.add(inner);
+  }
+  inner.add(g); inner.add(extra);
+  return (V.slots[s] = { g, extra, pivot, inner, turn: 0, id: null, gun: null, sheath: null, key: "" });
 }
 function clearExtra(S) {
   for (const o of S.extra.children.slice()) { S.extra.remove(o); if (o.geometry) o.geometry.dispose(); }
@@ -306,6 +312,7 @@ function place(rig, s, S, id, F) {
       // side*gx <= -(inner + clear), gx = c*(x - side*x0) + sn*dy  =>  x0 >= (side*c*x + side*sn*dy + inner + clear) / c
       x0 = Math.max(x0, (side * c * dx0 + side * sn * dy + inner + clear) / c);
     }
+    { const R0 = thighRing(F.ring[leg], RING[0]); const cx = R0 ? R0.cx : 0, cz = R0 ? R0.cz : 0; S.pivot.position.set(cx, 0, cz); S.inner.position.set(-cx, 0, -cz); }
     S.g.position.set(side * x0, yGrip, zG);
     S.g.rotation.set(0, 0, th);   // the lower end comes in with the thigh
     S.sheath = new THREE.Group(); S.sheath.userData.noFit = true;
@@ -376,7 +383,9 @@ function place(rig, s, S, id, F) {
 }
 // update the carried guns on a rig. C: the loadout ({holR, holL, sling, back}); hand: the gun id shown in the hand
 // (not in its place); hideBack: the long guns stay off the body (seated in a car, a parachute pack on)
-export function updateCarry(rig, C, hand, hideBack, dt) {
+// opts.seated: in a vehicle (nothing carried shows: long guns come off the back, holsters would be in the door);
+// opts.level: 0..1, lying prone (the holsters turn to the top of the thigh)
+export function updateCarry(rig, C, hand, hideBack, dt, opts = {}) {
   const V = rig.carryV || (rig.carryV = { slots: {}, fit: null, key: "", t: 0 });
   V.t -= dt;
   if (V.t <= 0 || !V.fit) {
@@ -396,13 +405,30 @@ export function updateCarry(rig, C, hand, hideBack, dt) {
     const want = id ? V.gen + ":" + id + ":" + (s === "sling" && V.slots.back ? V.slots.back.key : "") : "";
     if (S.key !== want) { S.key = want; if (id) place(rig, s, S, id, V.fit); else clearExtra(S); }
     const back = s === "sling" || s === "back";
-    const on = !!id && !(back && hideBack);
+    const on = !!id && !(back && hideBack) && !opts.seated;
     const inPlace = on && hand !== id;
     S.g.visible = on;
     if (S.gun) S.gun.visible = inPlace;
     if (S.sheath) S.sheath.visible = on;   // an empty holster stays on the leg
     S.extra.visible = back ? inPlace : on;   // a sling goes with its gun
+    if (S.pivot) turnHolster(rig, s, S, dt, opts.level || 0);
   }
+}
+// lying prone the holster turns round the thigh toward its top side, so it never goes into the ground
+const _lq = new THREE.Quaternion(), _ax = new THREE.Vector3();
+function turnHolster(rig, s, S, dt, k) {
+  const leg = rig[JOINT[s]], side = s === "holR" ? -1 : 1;
+  leg.getWorldQuaternion(_lq);
+  let target = 0;
+  if (k > 0) {   // the turn (about the thigh) that points the holster's outer side most upward
+    const a = _ax.set(1, 0, 0).applyQuaternion(_lq).y, c = _ax.set(0, 0, 1).applyQuaternion(_lq).y;
+    let best = -9;
+    for (let i = 0; i <= 12; i++) { const th = -Math.PI / 2 + (i * Math.PI) / 12, u = side * (a * Math.cos(th) - c * Math.sin(th)); if (u > best) { best = u; target = th; } }
+    target *= k;
+  }
+  S.turn += (target - S.turn) * Math.min(1, dt * 8);
+  if (!Number.isFinite(S.turn)) S.turn = 0;
+  S.pivot.rotation.set(0, S.turn, 0);
 }
 // where a place's gun is (grip point, world) and how it's turned
 export function slotWorld(rig, s, pos, quat) {
