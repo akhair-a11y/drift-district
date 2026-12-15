@@ -269,7 +269,7 @@ export function jumpOut() {
   if (v.isBike) v.fallen = true;
   // you leave with most of the car's momentum plus a shove away from the door, dive, hit the road and roll
   const c = Math.cos(v.heading), s = Math.sin(v.heading), ox = c * side, oz = -s * side;
-  const vx = v.vel.x * 0.92 + ox * 2.4, vz = v.vel.z * 0.92 + oz * 2.4;
+  const vx = v.vel.x * TUMBLE.carry + ox * TUMBLE.shove, vz = v.vel.z * TUMBLE.carry + oz * TUMBLE.shove;   // was 0.92 / 2.4
   playerHurt(Math.max(0, sp - 7) * 1.25, player.pos.x - vx, player.pos.z - vz);
   player.heading = v.heading;
   startTumble(vx, 1.5 + Math.min(1.5, sp * 0.03), vz, ox, oz, v, v.heading);
@@ -284,6 +284,9 @@ export function jumpOut() {
    (and health if it's hard), the road's friction slows you, and you come to rest flat on your back
    or your front, then get up. player.pos is the point under your feet the whole time. */
 const ROLL_R = 0.24;                      // rolling radius of a body curled up on its side
+// R22 (Sir): "reduce the amount of ragdoll a bit" for car bails and axe hits alike: less of the car's speed carried,
+// the road grabs a bit harder, a slower spin cap, less flailing, so you stop rolling and get up sooner
+export const TUMBLE = { carry: 0.84, shove: 2.1, rollFric: 6.3, sideFric: 10.5, spinMax: 11.5, flail: 0.65, rest: 1.35, maxT: 7 };
 const BODY_PTS = [0, 0.9, 1.65];          // feet, middle, head along the body (for walls and cars)
 const _tq = new THREE.Quaternion(), _tq2 = new THREE.Quaternion(), _te = new THREE.Euler(), _tv = new THREE.Vector3(), _tp = { pos: new THREE.Vector3() };
 // a body lying across its direction of travel (yaw), rolled by phi about its own long axis
@@ -364,11 +367,11 @@ export function updateTumble(dt) {
     T.ground = true;
     // the road: rolling along your line costs less than skidding sideways along your body
     const vf = v.x * fx + v.z * fz, vs = v.x * ax + v.z * az;
-    const kf = Math.max(0, Math.abs(vf) - (5 + Math.abs(vf) * 0.1) * dt) * Math.sign(vf);
-    const ks = Math.max(0, Math.abs(vs) - 9 * dt) * Math.sign(vs);
+    const kf = Math.max(0, Math.abs(vf) - (TUMBLE.rollFric + Math.abs(vf) * 0.1) * dt) * Math.sign(vf);   // was 5
+    const ks = Math.max(0, Math.abs(vs) - TUMBLE.sideFric * dt) * Math.sign(vs);                         // was 9
     v.x = fx * kf + ax * ks; v.z = fz * kf + az * ks;
     sp = Math.hypot(v.x, v.z);
-    const wT = THREE.MathUtils.clamp(kf / ROLL_R, -14, 14);
+    const wT = THREE.MathUtils.clamp(kf / ROLL_R, -TUMBLE.spinMax, TUMBLE.spinMax);   // was 14
     T.w += (wT - T.w) * Math.min(1, 12 * dt);
     // dust trail while you're still moving fast
     if (sp > 4 && Math.random() < dt * sp * 0.6)
@@ -383,8 +386,8 @@ export function updateTumble(dt) {
     const err = Math.abs(up) < Math.abs(dn) ? -up : -dn;
     T.settle = Math.min(1, T.settle + dt * 2.5);
     T.w = THREE.MathUtils.clamp(err * 7, -6, 6);
-    if ((Math.abs(err) < 0.04 && sp < 0.6) || T.t > 8) endTumble(Math.abs(up) < Math.abs(dn));
-  } else if (T.t > 8) endTumble(Math.abs(angDiff(T.phi + Math.PI / 2)) < Math.PI / 2);
+    if ((Math.abs(err) < 0.04 && sp < 0.6) || T.t > TUMBLE.maxT) endTumble(Math.abs(up) < Math.abs(dn));
+  } else if (T.t > TUMBLE.maxT) endTumble(Math.abs(angDiff(T.phi + Math.PI / 2)) < Math.PI / 2);
   if (player.tumble) T.phi += T.w * dt;
 }
 // hand over to the ordinary lying-down state (then you get up as from any knockdown)
@@ -393,7 +396,7 @@ function endTumble(faceUp) {
   player.lieSign = faceUp ? 1 : -1;
   player.tilt = faceUp ? -Math.PI / 2 : Math.PI / 2;
   player.heading = faceUp ? Math.atan2(-ax, -az) : Math.atan2(ax, az);
-  player.down = 1.35;                     // lie still a moment, then get up
+  player.down = TUMBLE.rest;              // lie still a moment, then get up (1.35: shorter breaks the get-up blend)
   player.downDur = 0; player.getup = null;
   player.dvel.set(0, 0, 0);
   player.tumble = null;
@@ -406,7 +409,7 @@ export function poseTumble(ch) {
   _tq2.setFromEuler(_te.set(0, T.h0, 0, "YXZ"));
   r.g.quaternion.copy(_tq2).slerp(_tq, e);
   r.g.position.set(player.pos.x, player.pos.y + tumbleLift(T.phi) * e, player.pos.z);
-  const roll = T.ground ? 1 : Math.min(1, T.t / 0.55), sk = T.settle, fl = Math.sin(T.phi * 1.3) * Math.min(1, Math.abs(T.w) / 10);
+  const roll = T.ground ? 1 : Math.min(1, T.t / 0.55), sk = T.settle, fl = Math.sin(T.phi * 1.3) * Math.min(1, Math.abs(T.w) / 10) * TUMBLE.flail;   // less flailing (R22)
   const mix = (a, b, k) => a + (b - a) * k;
   // diving (arms out ahead) -> rolling (forearms wrapped round the head, knees up) -> sprawled flat
   const armX = mix(mix(-2.7, -2.15, roll), -2.4, sk), armZ = mix(0.35, 0.55, roll) * (1 - sk);

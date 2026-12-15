@@ -16,7 +16,7 @@ import { poseAir, poseTumble, updateAir, updateTumble } from "./16-onfoot-falls.
 import { nearStyleRing } from "./17-garage-style.js";
 import { gunOpen, nearGunRing } from "./gunshop.js";
 import { arenaPrompt, hold as wrHold, match as wrMatch, stepHold } from "./38-wrestling.js";
-import { _aimPt, aimPoint, curW, findAuto, godOn, gunGroup, gunModels, isThreat, pl } from "./18-combat-core.js";
+import { WI, _aimPt, aimPoint, curW, findAuto, godOn, gunGroup, gunModels, isThreat, pl } from "./18-combat-core.js";
 import { friendRideNear, rideVehicle, riding, seatLocal, updateRide } from "./25-passengers.js";
 import { DB, clampDriver, driverTwist, latAccel, leanOut, leanStep, leanTarget, yawIn } from "./driveby.js";
 import { RA, twistSeated } from "./ride-aim.js";
@@ -26,7 +26,7 @@ import { liftPrompt, nearLift } from "./lifts.js";
 import { TO } from "./27-race-track.js";
 import { gaitAdvance, poseGait } from "./gait.js";
 import { STANCE, posePlayerStance, sprintStand, stanceDrop, stanceLow, stanceSpeed, stepLean, stepStance } from "./stance.js";
-import { swapArms } from "./20-weapons.js";
+import { selectWeapon, swapArms } from "./20-weapons.js";
 import { GRIP, aimGunHand, gripPoint, protract, supportHand, oneHandAim } from "./gun-hold.js";
 import { FRONT_SHIFT, GETUP, poseFlail, poseGetup } from "./falls.js";
 import { applyAttackBody, applySway, attackBody, newSway, stepSway } from "./melee-feel.js";
@@ -38,6 +38,7 @@ import { dropPrompt, pickingUp } from "./weapon-drop.js";
 import { batArms } from "./bat-hold.js";
 import { swapping } from "./holsters.js";
 import { airHop, aimYaw, canopyTurn, carry, clampArc, handling, isOneHanded, skyGun } from "./handed.js";
+import { poseAxe } from "./axe.js";
 
 // stage 14.1: the player's gait (planted feet, leg IK), turn rate for on-the-spot shuffles, the landing dip
 const GAIT = { p: 0, k: 0, walkT: 0, ve: 0, prevH: 0, turn: 0 };
@@ -591,6 +592,10 @@ export function stepPeople(dt, now) {
       }
       r.legL.rotation.x += 0.25; r.legR.rotation.x -= 0.2;   // staggered stance
     }
+    // R22: taking the axe (free, in the gun store) puts it straight in your hands (it has no holster or number key)
+    const axeInv = pl.inv.axe;
+    if (axeInv) { if (axeInv.owned && pl.axeHad === false && (gunOpen || nearGunRing()) && w.id !== "axe") selectWeapon(WI.axe); pl.axeHad = !!axeInv.owned; }
+    if (w.id === "axe") poseAxe(r, gunModels[pl.wi], pl.atk && pl.atk.kind === "axe" ? pl.atk.t : -1, simNow);   // R22: both hands on the battle axe, or on the shoulder (axe.js)
     if (pl.sprint && ch.animSpeed > 6.5) r.hips.rotation.x += 0.2;   // lean into the sprint
     if (pl.react > 0) {   // got hit: head snaps, body rocks (a jab less, a big shot more)
       const k = Math.sin((Math.min(pl.react, 0.42) / 0.42) * Math.PI * 0.5) * (pl.reactAmp || 1);

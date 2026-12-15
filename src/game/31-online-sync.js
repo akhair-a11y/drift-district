@@ -40,6 +40,7 @@ import { clock } from "./36-main-loop.js";
 import { groundTilt, heliRest } from "./ground-tilt.js";
 import { groundHeightAt, landHeightAt } from "./02-city-build.js";
 import { poseStance } from "./stance.js";
+import { poseAxe } from "./axe.js";
 const _pPos = new THREE.Vector3();
 const _dsL = new THREE.Vector3(), _dsW = new THREE.Vector3(), _rsL = new THREE.Vector3();
 // the gun in a friend's hand follows what they hold
@@ -600,6 +601,7 @@ export function posePeer(p, s, dt, age) {
       applyAttackBody(r, a, Math.min(a.dur, s.at + age));   // P1 melee: the same coil, lean and follow-through as yours
     }
   }
+  if (w.id === "axe" && !s.tl && !s.tb && p.gun.children[0]) poseAxe(r, p.gun.children[0], s.ak === "axe" && ATK.axe ? Math.min(ATK.axe.dur, s.at + age) : -1, performance.now() / 1000);   // R22: the battle axe (axe.js)
   if (s.rn != null) {   // P1 melee: they got hit: their body rocks and wobbles back (one kick per hit)
     const fresh = s.rn !== p.rnWas || (s.rk && !p.rkWas);
     if (fresh && p.rnWas != null) {

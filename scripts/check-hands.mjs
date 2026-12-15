@@ -55,7 +55,7 @@ const lockAt = (v) => { tgt.pos.set(v.x, v.y - 1.15, v.z); cp.lock = { ped: tgt,
 
 /* ---- 1. one hand or two ---- */
 {
-  const want = { pistol: 1, revolver: 1, smg: 1, rifle: 2, shotgun: 2, sniper: 2, rpg: 2, bat: 2 };
+  const want = { pistol: 1, revolver: 1, smg: 1, rifle: 2, shotgun: 2, sniper: 2, rpg: 2, bat: 2, axe: 2 };
   for (const w of WEAPONS) if (w.id !== "fists" && HD.handsOf(w) !== want[w.id]) fail(`${w.name} counts as ${HD.handsOf(w)}-handed, should be ${want[w.id]}`);
   if (HD.isOneHanded(WEAPONS[WI.fists]) || HD.isOneHanded(WEAPONS[WI.bat])) fail("fists or the bat count as a one-handed gun");
   console.log("weapons: " + WEAPONS.filter((w) => w.id !== "fists").map((w) => `${w.id} ${HD.handsOf(w)}`).join(", "));

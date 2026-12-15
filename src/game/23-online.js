@@ -16,7 +16,7 @@ import { copNetMsg } from "./cop-targets.js";
 import { peerRockets, rocketsOut } from "./net-rockets.js";
 import { law } from "./11-wanted.js";
 import { flash, overlayT } from "./14-law-loop.js";
-import { knockPlayer, chutePackState } from "./16-onfoot-falls.js";
+import { knockPlayer, chutePackState, startTumble } from "./16-onfoot-falls.js";
 import { airHop } from "./handed.js";
 import { climbNet } from "./climb.js";
 import { inStyle } from "./17-garage-style.js";
@@ -31,6 +31,7 @@ import { applyLook as applyCarLook, packLook } from "./car-style.js";
 import { wrState, wrestleNet } from "./38-wrestling.js";
 import { clearPeerDrops, dropNet, pickupNet } from "./weapon-drop.js";
 import { STANCE } from "./stance.js";
+import { axeShoveVel, axeSound } from "./axe.js";
 
 // state owned by this file
 export let PEER_LOOKS, r2;
@@ -204,14 +205,15 @@ export function directMsg(m) {
     const wasAlive = pl.hp > 0;
     if (session.mode === "foot") {
       const fx = Math.sin(player.heading), fz = Math.cos(player.heading);
-      const blocked = m.kb && pl.block && -(m.dx * fx + m.dz * fz) > 0.35;
+      const blocked = m.kb && !m.rg && pl.block && -(m.dx * fx + m.dz * fz) > 0.35;   // R22: the axe goes through a guard
       playerHurt(m.d * (m.kb ? (blocked ? 0.15 : 0.75) : 1), player.pos.x - m.dx, player.pos.z - m.dz);
       if (m.kb && !blocked) {
         pl.react = 0.42; pl.reactKind = m.r || "head"; pl.reactSide = Math.random() < 0.5 ? 1 : -1;
         pl.reactAmp = m.kb > 6 ? 1.4 : 1; hitFeel(pl, pl.reactKind, pl.reactSide, pl.reactAmp);   // P1 melee: rock with the hit
         pl.kbx = m.dx * m.kb * 0.8; pl.kbz = m.dz * m.kb * 0.8;
         if (pl.atk && pl.atk.t < ATK[pl.atk.kind].at * 0.8) pl.atk = null;
-        if (Math.random() < (m.kn || 0) * 0.6) knockPlayer(m.dx * 3, m.dz * 3, 4, 1.6);
+        if (m.rg && pl.hp > 0 && !player.tumble && !player.air && !player.climb) { const S = axeShoveVel(m.dx, m.dz); pl.kbx = pl.kbz = 0; pl.atk = null; startTumble(S.vx, S.vy, S.vz, S.ox, S.oz, null, player.heading, true); axeSound("hit"); }   // R22: an axe hit throws you into the bail-out tumble
+        else if (Math.random() < (m.kn || 0) * 0.6) knockPlayer(m.dx * 3, m.dz * 3, 4, 1.6);
       } else if (!m.kb) { pl.kbx += m.dx * 0.9; pl.kbz += m.dz * 0.9; }
       set_camShake(Math.max(camShake, 0.06));
     } else if (session.mode === "drive") {

@@ -26,6 +26,7 @@ import { STANCE, stanceHead, stanceHit } from "./stance.js";
 import { shootGlass } from "./glass-break.js";
 import { shootTrafficGlass } from "./traffic-glass.js";
 import { NEWMAP } from "./map-mode.js";
+import { buildAxeModel } from "./axe.js";
 const _pst = { stc: [0, 0], heading: 0 };   // the player's stance, for the hit test
 
 // state owned by this file
@@ -125,6 +126,7 @@ export function buzzer() {
   while (buzzed.length > 2) { const o = buzzed.shift(); if (o !== car || session.mode === "foot") disposeVehicle(o); }
 }
 export function buildWeapon(w, mat, wood) {
+  if (w.id === "axe") return buildAxeModel(mat, wood, mat === gunMat);   // R22: the CC0 battle axe (axe.js)
   // R15: the CC0 gun models (gun-models.js); the game's own metal gets each part's own colour
   const mdl = buildGunModel(w.id, mat, wood, mat === gunMat);
   if (mdl) return mdl;
@@ -525,12 +527,13 @@ export function init() {
     { id: "shotgun", name: "SHOTGUN", dmg: 13, rate: 1.1, mag: 6, spread: 0.085, range: 30, pellets: 8, auto: false, reload: 2.4, kick: 0.5, shake: 0.18, long: true, rec: 7, flip: 0.45, climb: 1, flash: 1.7, pump: true },
     { id: "sniper", name: "SNIPER RIFLE", dmg: 130, rate: 0.75, mag: 5, spread: 0.0015, range: 240, pellets: 1, auto: false, reload: 2.8, kick: 0.8, shake: 0.2, long: true, rec: 6, flip: 0.24, climb: 1, flash: 1.6, pump: true },
     { id: "rpg", name: "ROCKET LAUNCHER", dmg: 0, rate: 0.9, mag: 1, spread: 0.002, range: 220, pellets: 1, auto: false, reload: 2.2, kick: 1.3, shake: 0.45, long: true, rocket: true, rec: 5, flip: 0.12, climb: 1, flash: 2 },
+    { id: "axe", name: "BATTLE AXE", melee: true },   // R22 (axe.js): last, so online weapon numbers don't move
   ];
   WI = Object.fromEntries(WEAPONS.map((w, i) => [w.id, i]));
   pl = {
     hp: 100, armor: 0, hurtT: 9, flash: 0, wi: WI.pistol, cool: 0, reloadT: 0, aimT: 0, recoil: 0,
     // you start with fists and a loaded pistol in hand
-    inv: Object.fromEntries(WEAPONS.map((w) => [w.id, { owned: w.id !== "revolver" && w.id !== "sniper" && w.id !== "bat", mag: 0, res: 0 }])),   // R15.7: the bat only off the street
+    inv: Object.fromEntries(WEAPONS.map((w) => [w.id, { owned: w.id !== "revolver" && w.id !== "sniper" && w.id !== "bat" && w.id !== "axe", mag: 0, res: 0 }])),   // R15.7: the bat only off the street
     lock: null, lockHold: 0, lockGone: 0, manualT: 0, hitMark: 0,
     atk: null, atkId: 0, combo: 0, comboT: 0, queued: false, block: false, guardT: 0,
     dodgeT: 0, dodgeCD: 0, dvx: 0, dvz: 0, hbPrev: false,

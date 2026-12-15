@@ -24,6 +24,7 @@ import { AIR, ONE_HAND, airHop, skydive } from "./handed.js";
 import { DB, clampDriver, driveGunUp, leanKick, yawIn } from "./driveby.js";
 import { groundDecal } from "./ground-order.js";
 import { shootGlass } from "./glass-break.js";
+import { AXE, AXE_ATK, AXE_COOL, axeSound, axeWarm } from "./axe.js";
 
 // state owned by this file
 export let pickups;
@@ -34,6 +35,7 @@ export function startMelee(type = "punch") {
   const w = curW();
   let kind;
   if (w.id === "bat") kind = "bat";
+  else if (w.id === "axe") { kind = "axe"; axeWarm(); }   // R22: the battle axe (axe.js)
   else if (type === "heavy") kind = "heavy";
   else if (type === "kick") kind = pl.kickT > 0 && pl.lastKick === "kick" ? "round" : "kick";   // a second kick in time: the roundhouse
   else kind = COMBO[pl.comboT > 0 ? pl.combo % COMBO.length : 0];
@@ -54,9 +56,10 @@ function impactPuff(p, dx, dz, big) {
 }
 export function meleeHit(p, a, dx, dz) {
   if (p.pos) sfxPunch(p.pos.x, (p.pos.y || 0) + 1.2, p.pos.z, a.dmg >= 20, !!a.wide);
+  if (a.axe && p.pos) axeSound("hit", Math.hypot(p.pos.x - player.pos.x, p.pos.z - player.pos.z));
   if (godOn()) a = { ...a, dmg: a.dmg * 2 };
   if (p.remote && p.pvp) {
-    netDirect(p.peer.id, { k: "pvp", d: a.dmg, dx: Math.round(dx * 100) / 100, dz: Math.round(dz * 100) / 100, kb: a.kb, kn: a.knock, r: a.react });
+    netDirect(p.peer.id, { k: "pvp", d: a.dmg, dx: Math.round(dx * 100) / 100, dz: Math.round(dz * 100) / 100, kb: a.kb, kn: a.knock, r: a.react, ...(a.axe ? { rg: 1 } : null) });   // rg: R22 axe, they tumble
     pl.hitMark = 0.15; set_hitStop(a.heavy || a.knock > 0.4 ? 0.1 : 0.06); set_camShake(Math.max(camShake, 0.05 + (a.heavy ? 0.05 : 0)));
     // P1: show the hit on their body straight away; their next update is matched to this so it doesn't rock twice
     const pe = p.peer; swayHit(pe.sw ||= newSway(), a.react, a.side ? -1 : 1, a.heavy ? 1.4 : 1);
@@ -74,7 +77,7 @@ export function meleeHit(p, a, dx, dz) {
   let blocked = p.fs === "block" && -(dx * fx + dz * fz) > 0.4;
   pl.hitMark = 0.15;
   if (blocked && a.breaks) {   // a heavy punch or a roundhouse smashes through the guard
-    blocked = false; a = { ...a, dmg: a.dmg * 0.45, knock: 0 };
+    blocked = false; a = a.axe ? { ...a, dmg: a.dmg * 0.6 } : { ...a, dmg: a.dmg * 0.45, knock: 0 };   // the axe still sends them flying
     setFs(p, "stagger", 0.75); p.guardBroke = simNow;
   }
   if (blocked) {
@@ -109,7 +112,11 @@ export function meleeHit(p, a, dx, dz) {
     return;
   }
   crime(p.cop ? "ramcop" : "hitped");
-  if (!tough && Math.random() < a.knock) {   // floored (launched back on a big shot), gets back up
+  if (a.axe) {   // R22: the axe always floors them and shoves them a few metres (axe.js AXE.shove)
+    knockPed(p, dx * AXE.shove * 1.5, dz * AXE.shove * 1.5, 9); p.chainN = 0;
+    p.spinV = rr2(-2.5, 2.5);
+  }
+  else if (!tough && Math.random() < a.knock) {   // floored (launched back on a big shot), gets back up
     knockPed(p, dx * a.kb * 1.5, dz * a.kb * 1.5, 7 + a.kb * 0.6); p.chainN = 0;
     p.spinV = rr2(-2.5, 2.5) * (a.pw || 1);
   }
@@ -185,6 +192,7 @@ export function updateMelee(dt, canAct) {
       player.pos.x += (dx / d) * step; player.pos.z += (dz / d) * step;
     }
   }
+  if (at.kind === "axe" && !at.whoosh && at.t >= a.at - 0.22) { at.whoosh = true; axeSound("swing"); }   // R22: the axe coming round
   if (!at.done && at.t >= a.at) { at.done = true; resolveMelee(a); }
   // buffer the next move: a fresh press late in this one (no endless buffering from a held button)
   if (punchEdge && at.t > a.at * 0.5) pl.queued = mouse.r && fists ? "heavy" : "punch";
@@ -194,7 +202,7 @@ export function updateMelee(dt, canAct) {
     if (at.kind === "kick" || at.kind === "round") { pl.kickT = at.kind === "kick" ? 0.55 : 0; pl.comboT = 0; }
     else pl.comboT = at.kind === "upper" || at.kind === "heavy" ? 0 : 0.6;        // the uppercut ends a combo
     // recovery: finishers, heavy punches and the roundhouse leave you open for a moment
-    pl.cool = at.kind === "upper" || at.kind === "heavy" || at.kind === "round" ? 0.42 : at.kind === "bat" ? 0.18 : 0;
+    pl.cool = at.kind === "upper" || at.kind === "heavy" || at.kind === "round" ? 0.42 : at.kind === "bat" ? 0.18 : at.kind === "axe" ? AXE_COOL : 0;
     if (pl.whiff) { pl.cool += pl.whiff; pl.whiff = 0; }   // P1: overbalanced after a miss
     if (pl.queued && canAct && pl.cool <= 0) startMelee(pl.queued === true ? "punch" : pl.queued);
     pl.queued = false;
@@ -497,6 +505,7 @@ export function init() {
   });
   ATK.hook.arc = 0.2;
   exaggerate(ATK, GUARD_L, GUARD_R);   // P1 melee overhaul: bigger wind-ups, more twist, more knockback, heavier timing (melee-feel.js)
+  ATK.axe = { ...AXE_ATK };            // R22: the battle axe, tuned on its own (axe.js), after the overhaul so it isn't scaled twice
   // ---- pickups around the city (respawn after a while)
   pickups = [];
   {

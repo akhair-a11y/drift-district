@@ -6,7 +6,7 @@
 //    raise and to swap, slower to walk with while aiming, a touch slower at a sprint, but steadier.
 //  - Under an open canopy only one-handed guns work: a two-handed one is swapped for your best one-handed gun when the
 //    canopy opens (and handed back when you land), and can't be picked while you hang there.
-export const HANDS = { fists: 0, bat: 2, pistol: 1, revolver: 1, smg: 1, rifle: 2, shotgun: 2, sniper: 2, rpg: 2 };
+export const HANDS = { fists: 0, bat: 2, pistol: 1, revolver: 1, smg: 1, rifle: 2, shotgun: 2, sniper: 2, rpg: 2, axe: 2 };
 export const handsOf = (w) => (w ? HANDS[w.id] ?? (w.long ? 2 : 1) : 0);
 export const isOneHanded = (w) => !!w && !w.melee && handsOf(w) === 1;
 
@@ -19,7 +19,7 @@ export const HANDLING = {
 };
 export const handling = (w) => (w && !w.melee ? HANDLING[handsOf(w)] : NONE);
 // stage 14.8: what you carry weighs you down a tiny bit, walking and running (the rocket launcher most)
-export const WEIGHT = { fists: 1, pistol: 1, revolver: 0.995, smg: 0.985, bat: 0.99, rifle: 0.97, shotgun: 0.97, sniper: 0.96, rpg: 0.94 };
+export const WEIGHT = { fists: 1, pistol: 1, revolver: 0.995, smg: 0.985, bat: 0.99, rifle: 0.97, shotgun: 0.97, sniper: 0.96, rpg: 0.94, axe: 0.975 };
 export const carry = (w) => (w ? WEIGHT[w.id] ?? (w.long ? 0.97 : 1) : 1);
 
 // a one-handed gun fired with one hand

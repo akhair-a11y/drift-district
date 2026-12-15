@@ -157,6 +157,13 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+### Dec 15, 2026 (R22: two-handed battle axe, Claude B)
+- New melee weapon `axe` (BATTLE AXE): free in the weapons store, taking it puts it in your hands. Big slow swing
+  (1.12 s, lands at 0.5 s, 48 damage, 2.5 m reach) floors peds and shoves them; in online play a hit sends `rg: 1` and
+  the target goes into the bail tumble, pushed a few metres away. Faint blue edge glow, brighter in a swing.
+- Model, swing clip and sounds are CC0 (Quaternius, Kenney), baked by `tools/axe/`; credits in
+  `assets/models/CREDITS-axe.md`. Code in `src/game/axe.js`, hooks in 16, 18, 19, 23, 31 and 35b. Bail tumble toned
+  down (`TUMBLE` in `16-onfoot-falls.js`). Gate: `check:axe`. Handoff: `docs/handoff/axe.md`.
 ### Dec 15, 2026 (R19: weapons store army makeover, second store ready, Claude B)
 - Last good `main` before this: `84bffec`.
 - 3INCH PUNISHER (`game/gunshop.js`) can stand at more than one place: `buildGunShop(placeId)` builds the same store
