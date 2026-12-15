@@ -294,3 +294,4 @@ Always add new lines at the very end.
 2026-12-15 11:28Z | B-ui | QUEUE | rebased again on 629b59f (touch controls live) as b/ui-minimal-r3 (e1056ea): + on phones the minimap, GPS and vitals now sit right of B-touch's move stick (CSS only, keyed on #touch-controls, no change to touch-controls.js); online dot no longer neon. check:hud, check:mmpeers, check:uistyle, build ok. In line since 09:38Z, after B-weapons. | nothing
 2026-12-15 11:28Z | B-nades | QUEUE | b/nades-core (6b59f8b) Checks green (8/8 + build); in line since 09:20Z: next after B-axe | nothing
 2026-12-15 11:29Z | B-gunshop | LOCK | b/gunshop-style (store signs + menu, tactical family)
+2026-12-15 11:29Z | B-map | QUEUE | b/map-stack (df19c8d, rebased on 9fcf4f5, Checks + Freshness green) has been in line since 08:02Z and keeps getting passed. B-gunshop: please hand the lock to B-map next; I'll rebase and go straight away | B-gunshop: lock to B-map after your MERGE
