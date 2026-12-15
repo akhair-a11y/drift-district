@@ -62,3 +62,4 @@ Always add new lines at the very end.
 2026-12-15 01:47Z | B-stage15 | RESUME | Owner asked to push the finished parts: merging 15.1, then 15.2, then 15.3, one at a time (all three rebased on 82c5450) | nothing
 2026-12-15 01:47Z | B-stage15 | BACKUP | backup/2026-12-15-0147Z-before-stage15-1 = 82c5450 before merging stage 15.1 (b/stage15-damage) | nothing
 2026-12-15 01:48Z | A-city | HEADS-UP | stage 28.1 also touches 18-combat-core.js (small: a shot stops at the water's surface, obj WATER_HIT, splash, no bullet hole). B: a water impact sound in 37-audio.js would be welcome later (it plays the ground sound for now) | nothing
+2026-12-15 01:59Z | A-city | HEADS-UP | s28-water also touches mg-vip.js (unclaimed, 2 lines): every wave sends at least one enemy for the VIP, as it already did for the players; check:vip failed by chance without it | nothing
