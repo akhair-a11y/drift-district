@@ -1,9 +1,9 @@
 // R12: DEATHMATCH at CINDER YARD (the arena: dm-arena.js). Walk to the gate on the yard's north side and press
 // ENTER. Four fighters (you, any friends who join, and AI rivals for the empty places) play 5 elimination rounds:
 // everyone starts the round at their own spawn with the same gear (pistol and rifle, full ammo, full health, no
-// armour), no respawns within the round, last one standing takes the round. A round that runs 100 s is a draw.
+// armour), no respawns within the round, last one standing takes the round. A round that runs 120 s is a draw.
 // Out of the round, you watch from the glass stand over the north wall until the next one starts. Pickups (a sniper
-// on the pillar, health and armour at the sides) come back every round. After 5 rounds the most round wins takes it
+// on the centre tower, health and armour at the sides) come back every round. After 5 rounds the most round wins takes it
 // (kills break a tie). The score is wins + kills / 100 (kills count up to 49).
 // Online: the host runs the rounds and the AI rivals; friends see and shoot the rivals (mg-npc.js) and each other.
 // A member tells the host they're out of the round through their activity state's extra text ("... OUT R3").
@@ -23,7 +23,7 @@ import { clearHostEnemies, endSquad, hostRigCount, makeArena, mgHurt, newSquad, 
 import { DM, PICKUPS, SPAWNS, ensureArena, inYard, setGate, toWorld } from "./dm-arena.js";
 
 export const DMC = {
-  id: "deathmatch", rounds: 5, fighters: 4, roundT: 100, breakT: 5, aiHold: 1.5, duration: 620, hostStale: 3.5, pickR: 1.1,
+  id: "deathmatch", rounds: 5, fighters: 4, roundT: 120, breakT: 5, aiHold: 1.5, duration: 740, hostStale: 3.5, pickR: 1.1,
   loadout: { pistol: [12, 48], rifle: [30, 120] },
   names: ["VIPER", "GHOST", "BLAZE"],
 };
@@ -89,14 +89,14 @@ DEATHMATCH = registerActivity({
   rules: (ctx) => [
     `${ctx.solo ? `You and ${aiCount(1)} AI rivals` : `${ctx.members.length} players${aiCount(ctx.members.length) ? ` and ${aiCount(ctx.members.length)} AI` : ""}`}: ${DMC.rounds} rounds, same gear every round.`,
     "No respawns in a round: last one standing wins it. Out? Watch from the stand.",
-    "Low walls with a yellow top: SPACE at a run to vault. Sniper on the pillar.",
+    "Low walls with a yellow top: SPACE at a run to vault. Sniper on the centre tower; stairs up to the walkways.",
   ],
   setup(ctx) {
     const D = ctx.data, n = ctx.members.length;
     Object.assign(D, { r: 1, ph: "fight", phT: 0, wins: {}, aiK: {}, pk: 0, dead: false, myR: 0, seen: {}, picks: PICKUPS.map(() => true), win: null });
     setGate(true);
     if (ctx.owner) {
-      D.A = makeArena(DM.cx, DM.cz, DM.half + 1);
+      D.A = makeArena(DM.cx, DM.cz, Math.max(DM.hx, DM.hz) + 1);
       D.rivals = [];
       for (let k = 0; k < aiCount(n); k++) D.rivals.push({ name: DMC.names[k % DMC.names.length], slot: n + k, p: null, alive: true, kills: 0 });
       newRoundAI(ctx);

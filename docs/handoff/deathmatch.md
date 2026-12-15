@@ -5,24 +5,34 @@ buildings, put it in the map somewhere, make it a startable minigame with 5 roun
 required. add vault animation for shorter obstacles."
 
 ## Where
-A walled yard on the open ground south-west of the Vista Ridge road: centre `DM.cx, DM.cz` (-258, -262) in
-`dm-arena.js`, 46 m square, 4.5 m walls, gate in the north wall (toward the road). The start (place
-`deathmatch`, "CINDER YARD") is just outside the gate. New map only (`NEWMAP`); the old grid city has no room.
-R13 asks A-city to keep x -284..-234, z -290..-238 clear.
+A walled yard on the open ground south-west of the Vista Ridge road: centre `DM.cx, DM.cz` (-256, -260) in
+`dm-arena.js`, 76 x 56 m inside (`DM.hx` 38, `DM.hz` 28), 5 m walls, gate in the north wall (toward the road). The
+start (place `deathmatch`, "CINDER YARD") is just outside the gate. New map only (`NEWMAP`); the old grid city has no
+room. R13 asks A-city to keep x -295..-217, z -289..-227 clear. The ground has gentle rises (up to about 0.7 m) at
+the west edge and two corners; no spawn is on them (`check:deathmatch` part `decks`).
 
 ## The arena (`dm-arena.js`)
+- Made 2x bigger on Sir's ask (Dec 15: "make the deathmatch much bigger"). The layout follows the classic three-lane
+  arena pattern (not any particular game's map): a middle lane (z -9..9) and two side lanes, split by rows of 3.5 m
+  blocks (z 9..13 and -13..-9) with gaps to cut across. The blocks' roofs, two bridges per row over the gaps and a
+  5 x 5 centre tower (with a bridge to each row) make an upper walkway (`DM.deck` 3.5 m) with parapets on the
+  middle-lane edge. Ways up: four 10-step stairs (0.35 m rise), crates at block ends and beside the tower (mantle,
+  then grab).
 - Every solid thing is one entry of `ARENA_BOXES` (local bounds + height). `buildArena()` makes the mesh and the
   collider from the same numbers, so what you see is what stops you and your bullets. Kinds: perimeter walls,
-  a centre pillar with step crates (sniper on top), two sheds with a doorway, a window and a roof slab, low walls
-  (1.0, 0.6, 0.45 m: vault / hop / stride), crates and stacks, 3 m walls, a glass-walled spectator stand.
+  blocks, bridges, parapets, steps, the tower, two sheds (`SHEDS`) with a doorway, a window and a roof slab, low
+  walls (1.0, 0.6, 0.45 m: vault / hop / stride), crates and stacks, shipping containers (2.4 m), 3 m walls, a
+  glass-walled spectator stand.
 - The layout is point-symmetric (`pair()` = 180-degree copy), so no spawn is better than another.
 - The gate (`GATE_BOX`) is shut while a match is on for anyone (members and onlookers) and open otherwise.
 - Trees and small props that stood there are switched off / hidden (`clearGround`).
+- Bots path on the ground only (`mg-npc` flow field ignores the walkway: it marks anything standing on the ground
+  0.6 m or taller as blocked and leaves bridges overhead open).
 
 ## The match (`mg-deathmatch.js`, activity `deathmatch`)
 - 1 to 4 players; AI rivals (VIPER, GHOST, BLAZE) fill to 4. Same gear for all each round: rifle + pistol, full
-  health. Pickups: sniper on the pillar, health and armour at the sides.
-- 5 rounds of up to 100 s. Last one standing wins the round (a draw if time runs out with more than one).
+  health. Pickups: sniper on the centre tower, armour up on the walkways, health at the side-lane ends.
+- 5 rounds of up to 120 s. Last one standing wins the round (a draw if time runs out with more than one).
   Killed: no WASTED, you're out of the round and watch from the glass stand (can't be hurt, weapons off).
 - Score = wins + kills / 100 (results show `xW yK`). The host runs rounds and AI; members get `{r, ph, wn, w, k,
   ai, e}` in host state; a member's "out" is `extra` ending ` OUT R<n>`.
@@ -39,11 +49,11 @@ shots down onto a top stop there.
 
 ## Checks
 `check:deathmatch`: mesh = collider for every box, every open face stops a shot, over/through/down/up shots,
-walking into walls, vaulting all three heights on classic and BASE bodies, solo 5-round flow with AI vs AI,
-host with a friend, member. `ONLY=<part>` runs one part.
+walking into walls, up the stairs and along the walkway onto the tower, spawns open and level, vaulting all three heights on classic and BASE bodies, solo 5-round flow with AI vs AI,
+host with a friend, member. `ONLY=<part>` (or `ONLY=a,b`) runs some parts.
 
 ## Props (CC0)
-Two wrecked cars, two generators and two barrel clusters (Kenney Car Kit and Space Kit, CC0; credits in
+Four burnt-out wrecks, two generators and two barrel clusters (Kenney Car Kit and Space Kit, CC0; credits in
 `assets/models/CREDITS-deathmatch.md`) are baked by `tools/dm-props/bake.mjs` into `src/game/models/dm-props.js`
 (vertex colours, no textures). `prop()` in `dm-arena.js` fits each model to its spot and builds its hitboxes from the
 model's own vertices (a wreck: body box plus cabin box). `check:deathmatch` part `props` checks every vertex is inside

@@ -1,12 +1,15 @@
-// R12: CINDER YARD, the deathmatch arena (mg-deathmatch.js runs the match). A walled yard of about 46 x 46 m on the
-// open ground south-west of the Vista Ridge road. Everything solid in it is one box in ARENA_BOXES, and the mesh you
-// see and the collider you hit are both made from that same box, so the hitboxes are exactly the shapes on screen
+// R12: CINDER YARD, the deathmatch arena (mg-deathmatch.js runs the match). A walled yard of 76 x 56 m on the open
+// ground south-west of the Vista Ridge road. Everything solid in it is one box in ARENA_BOXES, and the mesh you see
+// and the collider you hit are both made from that same box, so the hitboxes are exactly the shapes on screen
 // (check:deathmatch compares them box by box, fires rays at every face and walks into them).
-//   - perimeter walls 4.5 m (too tall to climb out), a gate on the north side that shuts while a match runs
-//   - low cover 0.5 to 1.0 m, thin: vault it at a run (climb.js), or crouch behind it
-//   - crates 1.2 m (mantle), stacked to 2.4 m (grab from the crate below), a 2.2 m pillar in the middle (grab)
+// The layout follows the classic three-lane arena pattern (no particular game's map): a middle lane and two side
+// lanes split by rows of 3.5 m blocks with gaps to cut across, an upper walkway on those rows (stairs and crates up,
+// bridges over the gaps, a centre tower with the sniper), so there are two floors, flanks and broken sight lines.
+//   - perimeter walls 5 m (too tall to climb out), a gate on the north side that shuts while a match runs
+//   - low cover 0.45 to 1.0 m, thin: vault it at a run (climb.js), or crouch behind it
+//   - crates 1.2 m (mantle), stacked to 2.4 m (grab from the crate below); shipping containers 2.4 m
 //   - two hollow sheds with a doorway, a window you can vault through and a roof you can reach from a crate
-//   - 3 m walls that break the long sight lines
+//   - 3 m walls that break the long sight lines; CC0 props (burnt wrecks, generators, barrels) with fitted hitboxes
 //   - a glass spectator stand over the north wall for players who are out of the round
 // The layout is the same turned half round (180 degrees) about the centre, so opposite spawns are fair.
 // The arena stays in the world all the time; only the gate changes. Small trees that stood on the ground are taken
@@ -19,20 +22,25 @@ import { addCollider, nearColliders } from "./01-city-layout.js";
 import { groundHeightAt, ramps } from "./02-city-build.js";
 
 export const DM = {
-  cx: -258, cz: -262,   // centre (world). The ground here is flat: x -286..-232, z -290..-236 (A-city: request R13)
-  half: 23, wall: 4.5, thick: 0.6,
-  gate: [8, 12],        // the gate's gap in the north wall (local x)
-  stand: { x0: -11, x1: -1, z0: 23.6, z1: 27.6, top: 5.0, glass: 3.0 },   // spectator stand (local)
-  start: [10, 27.5],    // the start marker, just outside the gate (local)
+  cx: -258, cz: -263,   // centre (world): clear of the roads; flat but for gentle rises at the west edge and two corners (A-city: R13)
+  hx: 38, hz: 28,       // half the yard's size: 76 x 56 m inside the walls
+  wall: 5.0, thick: 0.6,
+  gate: [24, 30],       // the gate's gap in the north wall (local x)
+  stand: { x0: -8, x1: 8, z0: 28.6, z1: 32.6, top: 5.5, glass: 3.0 },   // spectator stand (local)
+  start: [27, 31.5],    // the start marker, just outside the gate (local)
+  deck: 3.5,            // the upper walkway (divider roofs, bridges, the centre tower)
 };
+// the two hollow sheds (local centre, and which way round: -1 is the half-turned copy)
+export const SHEDS = [[-32, 3, 1], [32, -3, -1]];
 // spawn points (local), in order round the yard: a fighter k in round r takes SPAWNS[(2k + r) % 8], so four fighters
 // start a quarter of the way round from each other and nobody gets the same corner twice running
-export const SPAWNS = [[-20, -20], [0, -20.5], [20, -20], [20.5, 0], [20, 20], [0, 20.5], [-20, 20], [-20.5, 0]];
-// pickups (local; y is the height they sit at): one sniper on the pillar, health and armour at the sides
+export const SPAWNS = [[-32, -24], [0, -24], [32, -18], [32, 4], [32, 24], [0, 24], [-32, 18], [-32, -4]];
+// pickups (local; y is the height they sit at): the sniper on top of the centre tower, armour up on the walkways,
+// health at the far ends of the side lanes
 export const PICKUPS = [
-  { k: "sniper", x: 0, z: 0, y: 2.2 },
-  { k: "health", x: -20.5, z: 9 }, { k: "health", x: 20.5, z: -9 },
-  { k: "armor", x: -4, z: -19.5 }, { k: "armor", x: 4, z: 19.5 },
+  { k: "sniper", x: 0, z: 0, y: 3.5 },
+  { k: "health", x: -28, z: -15 }, { k: "health", x: 28, z: 15 },
+  { k: "armor", x: -24, z: 11, y: 3.5 }, { k: "armor", x: 24, z: -11, y: 3.5 },
 ];
 
 // ---------------------------------------------------------------- the boxes
@@ -75,68 +83,85 @@ function prop(key, x, z, rot, size, tiers, flip = 1) {
 // (the second of a pair is turned half round with the layout)
 const propPair = (key, x, z, rot, size, tiers) => { prop(key, x, z, rot, size, tiers); prop(key, -x, -z, rot, size, tiers, -1); };
 {
-  const H = DM.half, T = DM.thick, W = DM.wall, [g0, g1] = DM.gate;
+  const X = DM.hx, Z = DM.hz, T = DM.thick, W = DM.wall, U = DM.deck, [g0, g1] = DM.gate;
   // perimeter (corners overlap so there's no gap)
-  box(0, -H - T / 2, 2 * H + 2 * T, T, W, "wall");                       // south
-  box(-H - T / 2, 0, T, 2 * H, W, "wall"); box(H + T / 2, 0, T, 2 * H, W, "wall");   // west, east
-  box((-H - T + g0) / 2, H + T / 2, g0 + H + T, T, W, "wall");           // north, west of the gate
-  box((g1 + H + T) / 2, H + T / 2, H + T - g1, T, W, "wall");            // north, east of the gate
-  // centre: a 2.2 m pillar (grab) with a 1.0 m step either side (vault or step up)
-  box(0, 0, 3, 3, 2.2, "pillar");
-  pair(-2.3, 0.9, 1.2, 1.2, 1.0, "crate");
-  // two sheds, a half turn apart: 7 x 5, walls 0.3 and 3 m, a doorway toward the middle, a window to the side
-  for (const s of [1, -1]) {
-    const cx = -13 * s, cz = 11 * s, hw = 3.5, hd = 2.5, t = 0.3, wh = 3.0;
-    const B = (x, z, w, d, h, kind, y0) => box(cx + x * s, cz + z * s, w, d, h, kind, y0);
-    B(0, hd - t / 2, 2 * hw, t, wh, "shed");                              // back wall (away from the middle)
-    B(-hw + t / 2, 0, t, 2 * hd - 2 * t, wh, "shed");                     // outer side wall
-    // front wall (toward the middle), a 1.6 m doorway from x 0.6 to 2.2 with a lintel
+  box(0, -Z - T / 2, 2 * X + 2 * T, T, W, "wall");                       // south
+  box(-X - T / 2, 0, T, 2 * Z, W, "wall"); box(X + T / 2, 0, T, 2 * Z, W, "wall");   // west, east
+  box((-X - T + g0) / 2, Z + T / 2, g0 + X + T, T, W, "wall");           // north, west of the gate
+  box((g1 + X + T) / 2, Z + T / 2, X + T - g1, T, W, "wall");            // north, east of the gate
+  // THREE LANES along the long (x) side: a middle lane (z -9..9) and two side lanes, split by rows of 3.5 m blocks
+  // (z 9..13 and -13..-9) with gaps between them to cut across. The blocks' roofs and the bridges over two of the gaps
+  // make an upper walkway along each row, with a waist-high parapet on the middle-lane edge to shoot over.
+  const rowN = [[-30, -18], [-10, 2], [10, 22]];
+  for (const [a, b] of rowN) pair((a + b) / 2, 11, b - a, 4, U, "block");
+  for (const [a, b] of [[-18, -10], [2, 10]]) pair((a + b) / 2, 11, b - a, 2, U, "bridge", U - 0.3);
+  for (const [a, b] of [[-29, -23], [-21.5, -18.5], [-9, -3.5], [10.5, 14]]) pair((a + b) / 2, 9.15, b - a, 0.3, U + 0.9, "parapet", U);
+  // the way up: a stair from each side lane (rising toward +x along the block's back) and one from the middle lane
+  // (rising toward -x along its front), 10 steps of 0.35 m (walk up them); crates at two block ends (mantle, then grab)
+  const stair = (xs, dir, z0, z1) => { for (let k = 1; k <= 10; k++) { const a = xs + dir * 0.5 * (k - 1); pair(a + dir * 0.25, (z0 + z1) / 2, 0.5, z1 - z0, 0.35 * k, "step"); } };
+  stair(-24.5, 1, 13, 14.6);
+  stair(19.5, -1, 7.4, 9);
+  pair(-30.6, 11, 1.2, 1.2, 1.2, "crate");
+  pair(22.6, 11, 1.2, 1.2, 1.2, "crate");
+  // the centre: a 5 x 5 tower at walkway height, a bridge from it to each row, crates up its side (mantle, grab)
+  box(0, 0, 5, 5, U, "tower");
+  pair(0, 5.75, 2, 6.5, U, "bridge", U - 0.3);
+  pair(3.1, -1.5, 1.2, 1.2, 1.2, "crate");
+  pair(4.3, -1.5, 1.2, 1.2, 1.2, "crate");
+  // two hollow sheds at the ends of the middle lane: 7 x 5, walls 0.3 and 3 m, a doorway to the lane, a window toward
+  // the middle (vault through it) and a roof you can reach from the crate at the back
+  for (const [scx, scz, s] of SHEDS) {
+    const hw = 3.5, hd = 2.5, t = 0.3, wh = 3.0;
+    const B = (x, z, w, d, h, kind, y0) => box(scx + x * s, scz + z * s, w, d, h, kind, y0);
+    B(0, hd - t / 2, 2 * hw, t, wh, "shed");                              // back wall
+    B(-hw + t / 2, 0, t, 2 * hd - 2 * t, wh, "shed");                     // outer side wall (by the end wall)
+    // front wall, a 1.6 m doorway from x 0.6 to 2.2 with a lintel
     B((-hw + 0.6) / 2, -hd + t / 2, hw + 0.6, t, wh, "shed");
     B((2.2 + hw) / 2, -hd + t / 2, hw - 2.2, t, wh, "shed");
     B(1.4, -hd + t / 2, 1.6, t, wh, "shed", 2.4);
     // inner side wall with a 2 m window: sill 0.9 (vault through it), lintel from 2.6
-    B(hw - t / 2, -hd / 2 - 0.5 + t / 2, t, hd - 1 - t, wh, "shed");      // (front part)
-    B(hw - t / 2, hd / 2 + 0.5 - t / 2, t, hd - 1 - t, wh, "shed");       // (back part)
+    B(hw - t / 2, -hd / 2 - 0.5 + t / 2, t, hd - 1 - t, wh, "shed");
+    B(hw - t / 2, hd / 2 + 0.5 - t / 2, t, hd - 1 - t, wh, "shed");
     B(hw - t / 2, 0, t, 2, 0.9, "sill");
     B(hw - t / 2, 0, t, 2, wh, "shed", 2.6);
     B(0, 0, 2 * hw + 0.4, 2 * hd + 0.4, wh + 0.25, "roof", wh);          // the roof slab (stand on it)
     B(-1.5, hd + 0.62, 1.2, 1.2, 1.2, "crate");                           // a crate at the back: the way up
   }
-  // low cover (thin: vault it), long ways and short
-  pair(-6, 6, 4, 0.5, 1.0, "low");
-  pair(6.5, 9.5, 0.5, 3, 1.0, "low");
-  pair(-17, -3, 0.5, 4, 1.0, "low");
-  pair(0, 14, 4, 0.5, 0.6, "low");
-  pair(-10, -16.5, 3, 0.5, 0.6, "low");
-  pair(-14.5, 0.5, 3, 0.4, 0.45, "low");
-  // crates and a stack (1.2 and 2.4)
-  pair(-8, -4, 1.2, 1.2, 1.2, "crate");
-  pair(-19, 16, 1.2, 1.2, 1.2, "crate");
-  pair(3, 8, 1.2, 1.2, 1.2, "crate");
-  pair(3, 8, 1.2, 1.2, 2.4, "crate", 1.2);
-  pair(4.2, 8, 1.2, 1.2, 1.2, "crate");
-  // 3 m walls across the long lines
-  pair(-8, -12, 6, 0.6, 3.0, "tall");
-  pair(-14, 4.5, 0.6, 5, 3.0, "tall");
-  pair(14, 17.5, 0.6, 5, 3.0, "tall");
-  // standout cover from CC0 models: a wrecked car between the middle and the side spawns, a generator by the end low
-  // walls, a cluster of barrels near the side wall (heights 1.45, 1.0 and 1.05: mantle up, or crouch behind)
-  propPair("wreck", 9.5, -1, false, [1.9, 1.45, 4.2], 2);
-  propPair("generator", 4.5, 14.5, false, [1.5, 1.0, 1.9], 1);
-  propPair("barrels", 17, 8, true, [1.6, 1.05, 1.4], 1);
+  // the middle lane: low cover to vault, 3 m walls across the long line, a crate stack, a wreck each side
+  pair(-21, -3, 0.5, 4, 1.0, "low");
+  pair(7, -5.5, 4, 0.5, 1.0, "low");
+  pair(-24, -6, 3, 0.5, 0.6, "low");
+  pair(-11, -6.5, 3, 0.4, 0.45, "low");
+  pair(-16, 1, 0.6, 5, 3.0, "tall");
+  pair(22, -6, 1.2, 1.2, 1.2, "crate");
+  pair(22, -6, 1.2, 1.2, 2.4, "crate", 1.2);
+  pair(23.2, -6, 1.2, 1.2, 1.2, "crate");
+  propPair("wreck", 13, -4, true, [1.9, 1.45, 4.2], 2);
+  // the side lanes: shipping containers (2.4: grab, or mantle from the crate beside one), low walls, a 3 m wall,
+  // a burnt wreck, a generator and barrels
+  pair(-6, 21, 6, 2.4, 2.4, "container");
+  pair(-9.6, 21, 1.2, 1.2, 1.2, "crate");
+  pair(16, 19, 2.4, 6, 2.4, "container");
+  pair(4, 17, 4, 0.5, 1.0, "low");
+  pair(-30, 18, 0.5, 4, 0.6, "low");
+  pair(-16, 23, 0.6, 5, 3.0, "tall");
+  propPair("wreck", 20, 24.5, true, [1.9, 1.45, 4.2], 2);
+  propPair("generator", 31, 20.5, false, [1.5, 1.0, 1.9], 1);
+  propPair("barrels", -24, 24, true, [1.6, 1.05, 1.4], 1);
   // the spectator stand: a solid block to stand on, glass round it (and over the north wall)
   const S = DM.stand, sx = (S.x0 + S.x1) / 2, sw = S.x1 - S.x0, sd = S.z1 - S.z0;
   box(sx, (S.z0 + S.z1) / 2, sw, sd, S.top, "stand");
-  box(sx, H + T / 2, sw, T, S.top + S.glass + 1.5, "glass", W);           // front: from the wall top up
+  box(sx, Z + T / 2, sw, T, S.top + S.glass + 1.5, "glass", W);           // front: from the wall top up
   box(S.x0 - 0.15, (S.z0 + S.z1) / 2, 0.3, sd, S.top + S.glass, "glass", S.top);
   box(S.x1 + 0.15, (S.z0 + S.z1) / 2, 0.3, sd, S.top + S.glass, "glass", S.top);
   box(sx, S.z1 + 0.15, sw + 0.6, 0.3, S.top + S.glass, "glass", S.top);
 }
 // the gate (on only while a match runs)
-export const GATE_BOX = { x0: DM.gate[0], x1: DM.gate[1], z0: DM.half, z1: DM.half + DM.thick, y0: 0, h: DM.wall, kind: "gate" };
+export const GATE_BOX = { x0: DM.gate[0], x1: DM.gate[1], z0: DM.hz, z1: DM.hz + DM.thick, y0: 0, h: DM.wall, kind: "gate" };
 
 // ---------------------------------------------------------------- building it
-const COL = { wall: 0x8c867a, pillar: 0x7a756b, crate: 0x9a6b3a, shed: 0x4f6a75, sill: 0x4f6a75, roof: 0x34434b, low: 0x6d685d, tall: 0x857f73, stand: 0x77726a, glass: 0x9fd0ff, gate: 0x5a3a2a };
+const COL = { wall: 0x8c867a, pillar: 0x7a756b, crate: 0x9a6b3a, shed: 0x4f6a75, sill: 0x4f6a75, roof: 0x34434b, low: 0x6d685d, tall: 0x857f73, stand: 0x77726a, glass: 0x9fd0ff, gate: 0x5a3a2a,
+  block: 0x6f6a62, bridge: 0x55524c, parapet: 0x6d685d, step: 0x7a756b, tower: 0x7a756b, container: 0x8a3b2e };
 let A = null;   // { g, meshes, cols, gateMesh, gateCol, y }
 export const arenaBuilt = () => A;
 // the arena once the city is laid out (null before: a GPS list can register the minigames first)
@@ -213,7 +238,7 @@ export function buildArena() {
     g.add(s);
   }
   // the yard's floor: packed dirt and a painted centre ring (no collider: it's the ground)
-  const fl = new THREE.Mesh(new THREE.BoxGeometry(2 * DM.half, 0.04, 2 * DM.half), new THREE.MeshStandardMaterial({ color: 0x5c5448, roughness: 1 }));
+  const fl = new THREE.Mesh(new THREE.BoxGeometry(2 * DM.hx, 0.04, 2 * DM.hz), new THREE.MeshStandardMaterial({ color: 0x5c5448, roughness: 1 }));
   fl.position.set(DM.cx, y + 0.02, DM.cz); fl.receiveShadow = true; g.add(fl);
   const ring = new THREE.Mesh(new THREE.RingGeometry(4.6, 5.0, 48), new THREE.MeshStandardMaterial({ color: 0xc23b3b, roughness: 1 }));
   ring.rotation.x = -Math.PI / 2; ring.position.set(DM.cx, y + 0.045, DM.cz); g.add(ring);
@@ -238,9 +263,9 @@ export function setGate(shut) {
 }
 // take out the small trees (and their colliders) standing where the arena goes
 function clearGround() {
-  const H = DM.half + 6, x0 = DM.cx - H, x1 = DM.cx + H, z0 = DM.cz - H, z1 = DM.cz + DM.stand.z1 + 2;
+  const x0 = DM.cx - DM.hx - 6, x1 = DM.cx + DM.hx + 6, z0 = DM.cz - DM.hz - 6, z1 = DM.cz + DM.stand.z1 + 2;
   const inside = (x, z) => x > x0 && x < x1 && z > z0 && z < z1;
-  for (const c of nearColliders(DM.cx, DM.cz, H + 8).slice()) {
+  for (const c of nearColliders(DM.cx, DM.cz, DM.hx + 14).slice()) {
     const w = c.x1 - c.x0, d = c.z1 - c.z0, x = (c.x0 + c.x1) / 2, z = (c.z0 + c.z1) / 2;
     if (w < 1.2 && d < 1.2 && inside(x, z)) c.off = true;
   }
@@ -258,7 +283,7 @@ function clearGround() {
 function sign(y) {
   const cv = typeof document !== "undefined" && document.createElement ? document.createElement("canvas") : null;
   const g = new THREE.Group();
-  const [x, z] = toWorld((DM.gate[0] + DM.gate[1]) / 2, DM.half + DM.thick + 0.05);
+  const [x, z] = toWorld((DM.gate[0] + DM.gate[1]) / 2, DM.hz + DM.thick + 0.05);
   const post = new THREE.MeshStandardMaterial({ color: 0x3a3a3a });
   let mat = new THREE.MeshStandardMaterial({ color: 0xc23b3b });
   if (cv && cv.getContext) {
@@ -280,5 +305,5 @@ function sign(y) {
 }
 // is a world point inside the yard (with a margin)?
 export function inYard(x, z, pad = 0) {
-  return Math.abs(x - DM.cx) < DM.half - pad && Math.abs(z - DM.cz) < DM.half - pad;
+  return Math.abs(x - DM.cx) < DM.hx - pad && Math.abs(z - DM.cz) < DM.hz - pad;
 }

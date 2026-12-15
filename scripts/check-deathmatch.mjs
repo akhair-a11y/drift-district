@@ -38,12 +38,13 @@ const LL = await import("../src/game/14-law-loop.js");
 const CL = await import("../src/game/climb.js");
 const P = m["05"], LW = m["11"], CB = m["18"], S = m["35"], K = m["06"].keys;
 const pl = P.player, PL = CB.pl;
+const B2 = m["02"];
 let fails = 0;
 const fail = (msg) => { fails++; console.log("FAIL " + msg); };
 const ok = (msg) => console.log("ok   " + msg);
 let gf = 0;
-const ONLY = process.env.ONLY;   // run one part: ONLY=vault
-const guard = (name, fn) => { if (ONLY && ONLY !== name) return; gf = fails; try { fn(); } catch (e) { fail(`${name}: ${e.stack || e.message}`); } };
+const ONLY = process.env.ONLY;   // run some parts: ONLY=vault or ONLY=decks,vault
+const guard = (name, fn) => { if (ONLY && !ONLY.split(",").includes(name)) return; gf = fails; try { fn(); } catch (e) { fail(`${name}: ${e.stack || e.message}`); } };
 const el = () => ({ style: {}, dataset: {}, innerHTML: "", textContent: "" });
 ui.actHudRef = { current: el() }; ui.actBigRef = { current: el() }; ui.actResRef = { current: el() };
 const card = () => (ui.actHudRef.current.style.display === "block" ? ui.actHudRef.current.innerHTML.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ") : "");
@@ -85,7 +86,7 @@ guard("boxes", () => {
   for (const c of Ar.cols) if (c.off) fail("an arena collider is switched off");
   // nothing else solid inside the yard (or on the stand)
   const mine = new Set([...Ar.cols, Ar.gateCol]);
-  const stray = LAY.nearColliders(DM.cx, DM.cz, DM.half + 6).filter((c) => !mine.has(c) && c.x1 > DM.cx - DM.half && c.x0 < DM.cx + DM.half && c.z1 > DM.cz - DM.half && c.z0 < DM.cz + DM.half);
+  const stray = LAY.nearColliders(DM.cx, DM.cz, DM.hx + 6).filter((c) => !mine.has(c) && c.x1 > DM.cx - DM.hx && c.x0 < DM.cx + DM.hx && c.z1 > DM.cz - DM.hz && c.z0 < DM.cz + DM.hz);
   if (stray.length) fail(`${stray.length} other colliders inside the yard: ${stray.slice(0, 3).map((c) => `${c.x0.toFixed(1)},${c.z0.toFixed(1)} h${c.h.toFixed(1)}`).join(" ")}`);
   // the trees that stood there aren't drawn
   const mat = new THREE.Matrix4(), p = new THREE.Vector3(), s = new THREE.Vector3(), q = new THREE.Quaternion();
@@ -185,7 +186,7 @@ guard("bullets", () => {
   const sill = AR.ARENA_BOXES.findIndex((b) => b.kind === "sill"), sc = Ar.cols[sill], sz = (sc.z0 + sc.z1) / 2;
   const win = ray(sc.x0 - 2, G + 1.6, sz, sc.x1 + 2, G + 1.6, sz);
   if (win.kind === "wall" && win.t < 4) fail(`a shot through the window hit ${win.obj && Ar.cols.indexOf(win.obj)}`);
-  const [dx, dz] = W(-13 + 1.4, 11 - 2.5);   // shed A's doorway (from the yard side)
+  const [dx, dz] = W(AR.SHEDS[0][0] + 1.4, AR.SHEDS[0][1] - 2.5);   // shed A's doorway (from the yard side)
   const door = ray(dx, G + 1.4, dz - 2, dx, G + 1.4, dz + 2);
   if (door.kind === "wall" && door.t < 4) fail("a shot through the doorway hit something");
   // down onto tops: a crate, a low wall, the roof; up into the roof's underside
@@ -216,11 +217,12 @@ function walkInto(lx, lz, heading, secs = 2) {
 guard("walk", () => {
   // into the south wall from inside (z -21 heading -z), the east wall, a 3 m wall, a crate, a shed wall
   const tests = [
-    ["south wall", -5, -21, Math.PI, (x, z) => z > -DM.half - 0.05],
-    ["east wall", 21, -6, Math.PI / 2, (x, z) => x < DM.half + 0.05],
-    ["3 m wall", -8, -10, Math.PI, (x, z) => z > -11.7 - 0.05],
-    ["crate", -8, -1.5, Math.PI, (x, z) => z > -3.4 - 0.05],
-    ["shed wall", -13, 15.5, Math.PI, (x, z) => z > 13.5 - 0.05 || Math.abs(x + 13) > 3],
+    ["south wall", -5, -DM.hz + 2, Math.PI, (x, z) => z > -DM.hz - 0.05],
+    ["east wall", DM.hx - 3, -8, Math.PI / 2, (x, z) => x < DM.hx + 0.05],
+    ["3 m wall", -19, 1, Math.PI / 2, (x, z) => x < -16.3 + 0.05],
+    ["crate", 22, -3, Math.PI, (x, z) => z > -5.4 - 0.05],
+    ["shed wall", -30, 7.5, Math.PI, (x, z) => z > 5.5 - 0.05 || Math.abs(x + 32) > 3.5],
+    ["divider block", -5, 15, Math.PI, (x, z) => z > 13 - 0.05],
   ];
   for (const [name, x, z, h, okFn] of tests) {
     const [ex, ez] = walkInto(x, z, h);
@@ -230,10 +232,49 @@ guard("walk", () => {
   putAt(place.x, place.z, Math.PI); run(0.4);
   if (Math.hypot(pl.pos.x - place.x, pl.pos.z - place.z) > 0.6) fail("the start isn't open ground");
   if (!/START DEATHMATCH|START CINDER YARD/.test(A.actHint())) fail(`no prompt at the start: "${A.actHint()}"`);
-  const [gx, gz] = walkInto((DM.gate[0] + DM.gate[1]) / 2, DM.half + 3, Math.PI, 2.5);
-  if (!(gz < DM.half - 2)) fail(`couldn't walk in through the open gate (z ${gz.toFixed(1)})`);
+  const [gx, gz] = walkInto((DM.gate[0] + DM.gate[1]) / 2, DM.hz + 3, Math.PI, 2.5);
+  if (!(gz < DM.hz - 2)) fail(`couldn't walk in through the open gate (z ${gz.toFixed(1)})`);
   void gx;
   if (fails === gf) ok("walking: stopped by the perimeter, a 3 m wall, a crate and a shed wall; the start is open with the prompt; the gate is open with no match on");
+});
+
+// ---------------------------------------------------------------- 3b. the upper walkway: stairs up, along the row, onto the tower
+// walk until stop(x, z) says so (or secs run out); the lowest and the last height above the yard's floor
+function walkTill(lx, lz, heading, secs, stop, y) {
+  const [x, z] = W(lx, lz), cy0 = CB.camYaw;
+  keysOff(); A.dismountNow(x, z, heading);
+  if (y !== undefined) { pl.pos.y = G + y; pl.rig.g.position.copy(pl.pos); }
+  run(0.3);
+  let lo = 99;
+  K.f = true;
+  run(secs, () => { CB.set_camYaw(heading); const lx2 = pl.pos.x - DM.cx, lz2 = pl.pos.z - DM.cz; lo = Math.min(lo, pl.pos.y - G); if (stop(lx2, lz2)) return false; });
+  K.f = false; run(0.3);
+  CB.set_camYaw(cy0);   // (the camera back where it was: later parts walk by the camera too)
+  return { x: pl.pos.x - DM.cx, z: pl.pos.z - DM.cz, y: pl.pos.y - G, lo };
+}
+guard("decks", () => {
+  const U = DM.deck;
+  const up1 = walkTill(-27, 13.8, Math.PI / 2, 5, (x) => x > -20.4);
+  if (!(Math.abs(up1.y - U) < 0.4)) fail(`the side-lane stair: walked up to ${up1.y.toFixed(2)} m (x ${up1.x.toFixed(1)}), want about ${U}`);
+  const up2 = walkTill(21.5, 8.2, -Math.PI / 2, 5, (x) => x < 15.4);
+  if (!(Math.abs(up2.y - U) < 0.4)) fail(`the middle-lane stair: walked up to ${up2.y.toFixed(2)} m (x ${up2.x.toFixed(1)}), want about ${U}`);
+  const row = walkTill(-28, 11.5, Math.PI / 2, 6, (x) => x > -6, U);
+  if (!(row.x > -8 && row.lo > U - 0.05)) fail(`along the north row over the bridge: reached x ${row.x.toFixed(1)}, lowest ${row.lo.toFixed(2)} m`);
+  const tw = walkTill(0, 8, Math.PI, 4, (x, z) => z < 0, U);
+  if (!(tw.z < 1 && tw.lo > U - 0.05)) fail(`over the bridge onto the tower: reached z ${tw.z.toFixed(1)}, lowest ${tw.lo.toFixed(2)} m`);
+  // spawns: open ground, a metre clear of everything; ground pickups clear, raised ones on a top at their height
+  const near = (x, z, r) => AR.ARENA_BOXES.filter((b) => b.y0 < 2 && x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r);
+  for (const [x, z] of AR.SPAWNS) {
+    if (near(x, z, 1).length) fail(`spawn ${x},${z} is within a metre of ${near(x, z, 1)[0].kind}`);
+    const t = B2.groundHeightAt(DM.cx + x, DM.cz + z) - G;
+    if (t > 0.3) fail(`spawn ${x},${z} is on a ${t.toFixed(2)} m rise`);
+  }
+  for (const q of AR.PICKUPS) {
+    const under = AR.ARENA_BOXES.filter((b) => q.x > b.x0 && q.x < b.x1 && q.z > b.z0 && q.z < b.z1);
+    const top = Math.max(0, ...under.filter((b) => b.y0 <= (q.y || 0) + 0.01).map((b) => b.h));
+    if (Math.abs(top - (q.y || 0)) > 0.01 || under.some((b) => b.y0 > (q.y || 0) && b.y0 < (q.y || 0) + 2)) fail(`the ${q.k} at ${q.x},${q.z} sits at ${q.y || 0} m but the top under it is ${top} m`);
+  }
+  if (fails === gf) ok(`walkway: up both stairs to ${U} m, along the north row and over its bridge, over the bridge onto the centre tower without dropping; spawns open and level; pickups on their tops`);
 });
 
 // ---------------------------------------------------------------- 4. vaulting the low walls
@@ -244,11 +285,12 @@ function vaultRun(bi, label) {
   const mx = (b.x0 + b.x1) / 2, mz = (b.z0 + b.z1) / 2;
   const [sx, sz, h] = longX ? [mx, b.z0 - 5, 0] : [b.x0 - 5, mz, Math.PI / 2];
   const [x, z] = W(sx, sz);
-  keysOff(); A.dismountNow(x, z, h); run(0.6);
+  keysOff(); A.dismountNow(x, z, h); CB.set_camYaw(h); run(0.6);   // (you run where the camera faces: behind you)
   K.f = true;
   let kind = null, clip = 0, clipWhat = "", handOn = 9, planted = 0, v0 = 0;
   const top = c.h, depthAxis = longX ? "z" : "x", far = longX ? c.z1 : c.x1;
   run(3, () => {
+    CB.set_camYaw(h);
     const d = longX ? c.z0 - pl.pos.z : c.x0 - pl.pos.x;
     if (!pl.climb && !kind && d < 0.95 && d > 0.3) { v0 = Math.hypot(pl.vel.x, pl.vel.z); K.hb = true; }
     else K.hb = false;
@@ -319,7 +361,7 @@ guard("solo", () => {
   if (PL.hp < 85) fail(`the health pickup didn't heal (${PL.hp})`);
   const snp = AR.PICKUPS.find((p) => p.k === "sniper"), [nx, nz] = W(snp.x, snp.z);
   A.dismountNow(nx, nz, 0); pl.pos.y = G + snp.y; run(0.3);
-  if (!own("sniper")) fail("the sniper on the pillar didn't give a sniper");
+  if (!own("sniper")) fail("the sniper on the tower didn't give a sniper");
   // dying: out of the round, not out of the match
   A.dismountNow(...W(0, -20.5), 0); run(0.2);
   CB.playerHurt(900, pl.pos.x + 1, pl.pos.z); run(0.3);
