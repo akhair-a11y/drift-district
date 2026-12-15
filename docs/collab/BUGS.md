@@ -106,7 +106,7 @@ Not fixed: car collision code is the vehicles lane's. Repro script idea: scripts
 ## B10 (QA, FIXED on qa-peercar) walking through a friend's car online
 His report Dec 14 22:00Z. Friends' cars (remoteVehs) were missing from the on-foot push and roof test. Fixed in 05-player.js carsAround(); gate check:peercar.
 
-## B-chars-1. BASE character bodies draw inside out  (FIXED by B-chars, branch b/chars-fix-winding)
+## B-chars-1. BASE character bodies draw inside out and don't bend  (FIXED in 7384f30, B-chars)
 - Found 2026-12-15 03:48Z by B-chars, right after R6 went live (55f6425).
 - What happens: with Settings > Graphics > Character model > BASE, the body's triangles wind inwards, so the skin's
   front-side material draws the inside of the body (hollow face, dark sides). Hair and the classic models are fine.
@@ -124,3 +124,5 @@ His report Dec 14 22:00Z. Friends' cars (remoteVehs) were missing from the on-fo
   27 m up, never shoved; loose traffic 0.43 m off a slope. Old map passes.
 - Fix: compare heights with each other (body within 2.5 m of the traffic car's height) instead of with sea level;
   loose traffic follows the ground on the new map; friend's car vs people uses the ground under it.
+- Second part, same fix: the body didn't bend in the game (rigid, sliding). three r128 skins a SkinnedMesh on the GPU only
+  when its material has skinning: true; the CPU pose check (boneTransform) bent it anyway. Gate: check:basebody 3c.
