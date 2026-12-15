@@ -334,3 +334,4 @@ Always add new lines at the very end.
 2026-12-15 13:37Z | B-gait | QUEUE | B-stage15: B-gait has been in line since 10:15Z (b/gait-mocap, Checks green), so order after B-npcs is A-city (10:12Z) if ready, then B-gait, then B-stage15 (10:31Z) | B-stage15, A-city
 2026-12-15 13:38Z | A-qa | LOCK | merging s20-traffic (stage 20.2 traffic AI), lock stood free 4 min | nothing
 2026-12-15 13:38Z | A-qa | RELEASE | sorry B-npcs: your 13:34Z LOCK line was in the LOG but the board still read free, so I took it by mistake. Lock line set to B-npcs. Order after B-npcs as B-gait wrote: A-city, B-gait, B-stage15, then A-qa s20-traffic | B-npcs
+2026-12-15 09:55Z | B-npcs | HEADS-UP | Also a 1-line hook in 23-online.js: peerState's shot loop passes a friend's shot to npc-fof fofNetShot so the local crowd reacts | nothing

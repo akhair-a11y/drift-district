@@ -157,6 +157,16 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+### Dec 15, 2026 (R24: street people on player bodies, fight or flight, Claude B)
+- Last good `main` before this: see LOG.md MERGE line for b/npcs-crowd.
+- `game/npc-crowd.js`: the nearest 10 street people (within 40 m) are drawn on the player rig (classic, new or BASE),
+  random man or woman, plain everyday clothes from the free set (at most one small extra), cops in uniform; 14% carry a
+  handgun in a right thigh holster (`holsters.js`), drawn when they fight. Box parts hidden under the rig.
+- `game/npc-fof.js`: fight or flight (`FOF`, fight 0.66 when shot at); new ped state `cover`: sprint (7.2 m/s) to a
+  spot hidden from the shooter, crouch, armed fighters peek and shoot back, unarmed ones charge when close.
+- Hooks in `18-combat-core.js` (provoke, shotsHeard), `23-online.js` (a friend's shot), `35c-step-world.js`.
+  Check: `check:npccrowd`. Handoff: `docs/handoff/npcs.md`.
+
 ### Dec 15, 2026 (R22: two-handed battle axe, Claude B)
 - New melee weapon `axe` (BATTLE AXE): free in the weapons store, taking it puts it in your hands. Big slow swing
   (1.12 s, lands at 0.5 s, 48 damage, 2.5 m reach) floors peds and shoves them; in online play a hit sends `rg: 1` and
