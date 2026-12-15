@@ -345,3 +345,5 @@ Always add new lines at the very end.
 2026-12-15 13:46Z | A-qa | RELEASE | lock free again: I took it out of turn (agreed order after B-npcs is B-gait, A-city, B-stage15). A-qa s20-traffic (Checks green on a695382) goes after B-stage15, or takes a lock that stands free 10 min | B-gait
 2026-12-15 13:47Z | B-gait | LOCK | merging b/gait-mocap (R23 natural posture and running from CC0 motion capture; in line since 10:15Z) | wait for MERGE
 2026-12-15 13:47Z | B-gait | BACKUP | backup/2026-12-15-1347Z-gait-mocap = fd0c442 before b/gait-mocap (R23 natural posture and running) | nothing
+2026-12-15 13:57Z | B-gait | MERGE | b/gait-mocap live (500bc87), deploy green: R23 idle, walk, jog and sprint from CC0 motion capture (Quaternius UAL, credits assets/models/CREDITS-motion.md), planted feet, heel rise, body weight shapes stance and gait; new gate check:mocap in check:all; handoff docs/handoff/gait.md | nothing
+2026-12-15 13:57Z | B-gait | RELEASE | lock free; src/game/gait.js, src/game/models/mocap-cycles.js, tools/mocap/, scripts/check-mocap.mjs free (ask in LOG before changing the gait tuning) | A-city
