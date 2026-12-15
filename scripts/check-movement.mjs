@@ -19,7 +19,7 @@ const fail = (msg) => { bad++; console.log("FAIL " + msg); };
 const calm = () => { W.law.stars = 0; W.law.heat = 0; W.law.reports.length = 0; C.pl.hp = 100; };
 const keysOff = () => { for (const k of ["f", "b", "l", "r", "hb", "nitro", "atk"]) K[k] = false; };
 // (the redeveloped map, stage 27: an open level spot of its own instead of the old map's middle)
-const NEWM = (await import("../src/game/map-mode.js")).NEWMAP, ORG = NEWM ? (await import("./test-spots.mjs")).openSpot(60) : { x: 0, y: 0, z: 0 };
+const NEWM = (await import("../src/game/map-mode.js")).NEWMAP, ORG = NEWM ? (await import("./test-spots.mjs")).openSpot(60, 0, [-3, 24], 15) : { x: 0, y: 0, z: 0 };   // (room for the 20 m strafe to the left and the back-up too, not just the walk ahead)
 function reset() {
   keysOff(); calm(); P.session.mode = "foot"; pl.air = null; pl.down = 0; pl.tumble = null; pl.tilt = 0;
   pl.pos.set(ORG.x, ORG.y, ORG.z); pl.vel.set(0, 0, 0); pl.heading = 0; C.pl.stam = 1; C.pl.stamOut = 0; C.pl.aimT = 0; C.pl.dodgeT = 0; C.pl.dodgeCD = 0;

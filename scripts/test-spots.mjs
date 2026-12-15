@@ -26,10 +26,14 @@ export function straightLane(len = 250, classes = ["av", "hw", "st"]) {
   return null;
 }
 
-// openSpot(len, h): a level, clear spot to walk len metres straight on at heading h (0 = +z) and 3 m either side,
-// nearest the middle of the map -> { x, y, z } or null. For checks that used to start you at (0, 0) on the old map.
-export function openSpot(len = 40, h = 0) {
-  const sx = Math.sin(h), sz = Math.cos(h);
+// openSpot(len, h, side, back): a level, clear spot to walk len metres straight on at heading h (0 = +z), side metres
+// either side (3 by default; or [s0, s1]: from s0 to s1 across, + is to the left) and back metres behind, nearest the
+// middle of the map -> { x, y, z } or null. For checks that used to start you at (0, 0) on the old map.
+export function openSpot(len = 40, h = 0, side = 3, back = 0) {
+  const sx = Math.sin(h), sz = Math.cos(h), across = [], [s0, s1] = Array.isArray(side) ? side : [-side, side];
+  for (let s = s0; s < s1; s += 3) across.push(s);
+  across.push(s1);
+  if (!across.includes(0)) across.push(0);
   let best = null, bd = Infinity;
   for (let gx = -300; gx <= 300; gx += 6) for (let gz = -300; gz <= 300; gz += 6) {
     const d0 = Math.hypot(gx, gz);
@@ -37,7 +41,7 @@ export function openSpot(len = 40, h = 0) {
     const y0 = landHeightAt(gx, gz, 50);
     if (y0 < 0) continue;
     let ok = true;
-    for (let d = 0; d <= len && ok; d += 2) for (const s of [-3, 0, 3]) {
+    for (let d = -back; d <= len && ok; d += 2) for (const s of across) {
       const x = gx + sx * d + sz * s, z = gz + sz * d - sx * s, y = landHeightAt(x, z, 50);
       if (Math.abs(y - y0) > 0.15 || blocked(x, z, y)) { ok = false; break; }
     }
