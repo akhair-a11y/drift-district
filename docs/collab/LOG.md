@@ -280,3 +280,4 @@ Always add new lines at the very end.
 2026-12-15 11:02Z | B-npcs | QUEUE | b/npcs-crowd (983340f) GitHub Checks green (run 49519853803), rebased on main; in line since 09:58Z (after B-map 09:49Z, before A-city 10:12Z) | nothing
 2026-12-15 10:51Z | B-gunshop | QUEUE | b/gunshop-style (store signs + menu in the tactical family of docs/design-language.md) local check:changed green, GitHub Checks running
 2026-12-15 10:55Z | B-chars | MERGE | b/chars-menu live (9af96db), deploy green: BASE is the default model (cfg ver 6; him denim shirt, jeans, white sneakers, short textured hair; her black sport set, running shoes, curled bob; regular build), new SWEENEY JEANS clothing menu (categories, item pictures, try-on, camera to the part) in the clean minimal R25 look. Lock free | nothing
+2026-12-15 10:55Z | B-dm | LOCK | merging b/dm-style (Cinder Yard tactical look) | nothing
