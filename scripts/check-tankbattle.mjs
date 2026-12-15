@@ -72,8 +72,9 @@ guard("solo", () => {
   run(8);
   const moved = n0.pos.distanceTo(p0), fired = TK.tankStats.fired - f0;
   if (moved < 3) fail(`the AI tank didn't drive (${moved.toFixed(1)} m)`);
-  // knock it out three times
-  for (let k = 0; k < 3; k++) {
+  // knock it out until three kills (a shell can set off a car next to the AI tank and blow it up first: that one
+  // counts too, so start from the kills already scored)
+  for (let k = D().kills; k < 3; k++) {
     if (!D().npc || D().npc.wreck) run(1.5);
     D().npc.health = 0; run(0.2);
     if (D().kills !== k + 1) { fail(`kill ${k + 1}: kills ${D().kills}`); break; }

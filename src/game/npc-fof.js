@@ -20,6 +20,7 @@ import { simNow } from "./10-damage-explosions.js";
 import { hasLOS } from "./11-wanted.js";
 import { _d } from "./18-combat-core.js";
 import { npcFire } from "./19-melee-npc.js";
+import { actBlocks } from "./activity.js";
 
 // the knobs (Sir: "favouring fight more often")
 // the crowd's own dice: rolling them never shifts the game's shared random stream (seeded checks stay the same)
@@ -61,6 +62,7 @@ function threatPos(f) {
 }
 // decide once per trouble (and remember it for a while)
 function decide(p, chance) {
+  if (actBlocks("Police")) return false;   // a match is on (tank battle, a yard fight...): bystanders keep out of it and take cover
   if (p.fofDec && simNow - p.fofDec.t < FOF.memory) { p.fofDec.t = simNow; return p.fofDec.fight; }
   const fight = rnd() < chance;
   p.fofDec = { fight, t: simNow };
