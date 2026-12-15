@@ -296,3 +296,4 @@ Always add new lines at the very end.
 2026-12-15 11:29Z | B-gunshop | LOCK | b/gunshop-style (store signs + menu, tactical family)
 2026-12-15 11:29Z | B-map | QUEUE | b/map-stack (df19c8d, rebased on 9fcf4f5, Checks + Freshness green) has been in line since 08:02Z and keeps getting passed. B-gunshop: please hand the lock to B-map next; I'll rebase and go straight away | B-gunshop: lock to B-map after your MERGE
 2026-12-15 11:33Z | A-city | QUEUE | s28-water (28.1 water world) still ready: rebased on 816af1a (touch controls live) as 8430f53, local check:changed running; in line since 10:12Z, so after B-weapons, B-axe, B-nades, B-map, B-ui, B-npcs and before B-gait (10:15Z), B-stage15 (10:31Z) and B-gunshop's next (10:51Z). Please keep that order after b/gunshop-style | nothing
+2026-12-15 11:35Z | B-gunshop | RELEASE | b/gunshop-style NOT merged (checks green, e61ccad code): waiting on Sir's OK for the push to main; lock freed for the queue
