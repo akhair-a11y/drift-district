@@ -155,7 +155,8 @@ function strike(A) {
 /* ---------------- every frame (from grenades.js, after the body's pose) ---------------- */
 export function stepKnife(dt) {
   const rig = player.rig;
-  if (!kact.mesh && rig) { kact.mesh = knifeMesh(); kact.mesh.visible = false; scene.add(kact.mesh); }
+  // the knife in the hand: only made once it's first drawn, and never hit by rays (the world's line-of-sight tests)
+  if (!kact.mesh && rig && kact.ph !== "none") { kact.mesh = knifeMesh(); kact.mesh.visible = false; scene.add(kact.mesh); }
   const T = nadeState();
   if (kact.ph !== "none" && (!canAct() || !T.belt)) { cancel(); }
   const lDown = !!mouse.l, edge = lDown && !kact.lWas;

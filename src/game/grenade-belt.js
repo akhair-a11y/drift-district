@@ -77,6 +77,9 @@ export function beltKit() {
 }
 const POUCH_W = 0.08, POUCH_H = 0.11, POUCH_D = 0.08, POUCH_GAP = 0.003;
 const SHEATH_W = 0.05, SHEATH_H = 0.2, SHEATH_D = 0.028;
+// gear is only drawn: never hit by the world's rays (line of sight, bullets, the camera), even while hidden
+const noRay = () => {};
+export function noRays(o) { o.traverse((c) => { c.raycast = noRay; }); return o; }
 // a grenade (the CC0 model), +y up, origin at the body's middle
 export function grenadeMesh() {
   const k = beltKit(), g = new THREE.Group();
@@ -86,14 +89,14 @@ export function grenadeMesh() {
     if (p.name === "grey") m.userData.lever = true; // the spoon
     g.add(m);
   }
-  return g;
+  return noRays(g);
 }
 // the knife (the CC0 model): +y along the blade, origin where the grip meets the guard, the blade flat in x-y
 export function knifeMesh() {
   const k = beltKit(), g = new THREE.Group();
   for (const p of k.knife) { const m = new THREE.Mesh(p.g, p.m); m.castShadow = true; g.add(m); }
   g.name = "knife";
-  return g;
+  return noRays(g);
 }
 
 /* ---------------- measuring the waist ---------------- */
@@ -253,7 +256,7 @@ export function updateBelt(rig, on, n, opts = {}) {
     V.t = 0.5;
     V.g.visible = false;   // (not measured as body)
     const key = fitKey(rig);
-    if (key !== V.key) { V.key = key; V.W = measureWaist(rig); build(V, V.W, knifeMesh()); V.gen = (V.gen || 0) + 1; }
+    if (key !== V.key) { V.key = key; V.W = measureWaist(rig); build(V, V.W, knifeMesh()); noRays(V.g); V.gen = (V.gen || 0) + 1; }
     V.g.visible = true;
   }
   V.g.traverse((o) => { o.userData.tacBelt = true; });

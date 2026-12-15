@@ -29,7 +29,7 @@ import { WEAPONS, WI, aimPoint, hitPed, pl, rayHit } from "./18-combat-core.js";
 import { selectWeapon } from "./20-weapons.js";
 import { reachArm } from "./gun-hold.js";
 import { swapping } from "./holsters.js";
-import { BELT, grenadeMesh, pouchWorld, updateBelt } from "./grenade-belt.js";
+import { BELT, grenadeMesh, noRays, pouchWorld, updateBelt } from "./grenade-belt.js";
 import { GRENADE_R, GRENADE_TOP } from "./models/grenade.js";
 import { preloadNadeSfx, sfxNade } from "./nade-sfx.js";
 import { MOTION } from "./models/nade-motion.js";
@@ -300,6 +300,7 @@ function arcMeshes() {
   arcLine.frustumCulled = false; arcLine.renderOrder = 5; arcLine.visible = false; scene.add(arcLine);
   arcRing = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.75, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffb040, transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide }));
   arcRing.visible = false; arcRing.renderOrder = 5; scene.add(arcRing);
+  noRays(arcLine); noRays(arcRing);
 }
 const _ag = { pos: new THREE.Vector3(), vel: new THREE.Vector3(), rest: false };
 function updateArc(show, from) {
