@@ -4,7 +4,7 @@
 //  2. the right hand reaches back to the belt (the pouches at the back on the right), takes the next grenade and
 //     brings it in front of the chest; that grenade leaves the belt (5 on a full belt, one fewer each throw);
 //  3. the left hand comes over, hooks the ring and pulls the pin out (the pin and ring fall away, with a click);
-//  4. while B is held the arm cocks back over the shoulder and the arc shows where it will land (a dotted line and a
+//  4. while Z is held the arm cocks back over the shoulder and the arc shows where it will land (a dotted line and a
 //     ring on the ground). Keep holding past COOK_AT and you let the spoon go: the grenade is cooking, the fuse runs
 //     in your hand (the countdown shows); hold it to the end and it goes off in your hand;
 //  5. let go of Z: the arm swings over and through, the grenade leaves the hand on the arc you saw (the spoon flies
@@ -45,7 +45,7 @@ export const nadeStats = { thrown: 0, booms: 0, bounces: 0, inHand: 0, sent: 0, 
 export const grenades = [];          // live grenades in the world: { m, pos, vel, fuse, spoon, rest, id, net }
 const PH = { none: 0, holster: 1, draw: 2, pin: 3, hold: 4, throw: 5, follow: 6, belt: 7 };
 const PH_N = Object.keys(PH);
-// my action: phase, time in it, the gun to bring back, is B held, is it armed (pin out), is it cooking
+// my action: phase, time in it, the gun to bring back, is Z held, is it armed (pin out), is it cooking
 export const act = { ph: "none", t: 0, prev: -1, held: false, armed: false, cook: -1, hand: null, pouch: 0, w: 0, wl: 0, quick: false };
 
 /* ---------------- belt state (saved) ---------------- */
