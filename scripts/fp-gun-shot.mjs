@@ -188,12 +188,14 @@ const FA = await import("../src/game/fp-aim.js");
 let t = 0;
 const calm = () => { const L = m["11"].law; L.stars = 0; L.heat = 0; L.reports.length = 0; C.pl.hp = 100; };
 const run = (sec) => { for (let i = 0; i < Math.round(sec * 60); i++) { t += 1 / 60; S.step(1 / 60, t); } };
-IN.set_modeIdx(1); IN.set_blendStart(-10);
+IN.set_modeIdx(process.env.TP ? 0 : 1); IN.set_blendStart(-10);
+const { ui } = await import("../src/game/ctx.js");
+if (process.env.MODEL) ui.cfgRef.current = { ...ui.cfgRef.current, charModel: process.env.MODEL };
 run(0.5);
 const ids = want.length ? want : ["pistol", "revolver", "smg", "rifle", "shotgun", "sniper", "rpg"];
 const imgs = [];
 for (const id of ids) {
-  for (const aim of [false, true]) {
+  for (const aim of process.env.AIM ? [process.env.AIM === "1"] : [false, true]) {
     calm(); const i = C.WI[id]; C.pl.inv[id].owned = true; C.pl.inv[id].mag = C.WEAPONS[i].mag;
     WP.selectWeapon(i); C.mouse.r = false; run(0.8);
     C.mouse.r = aim; run(aim ? 0.6 : 0.1);
@@ -204,11 +206,17 @@ for (const id of ids) {
       at = new THREE.Vector3(0, -0.1, -0.3).applyMatrix4(cam.matrixWorld);
       eye = new THREE.Vector3(-0.9, 0.15, -0.35).applyMatrix4(cam.matrixWorld);
     }
+    if (process.env.CLOSE) {   // close-up of a hand on the gun: CLOSE=L (gun hand) or R (other hand); VIEW=side|below|top
+      const fore = P.player.rig["fore" + process.env.CLOSE]; fore.updateMatrixWorld(true);
+      at = new THREE.Vector3(0, -0.27, 0).applyMatrix4(fore.matrixWorld);
+      const off = { side: [0.35, 0.02, 0.05], below: [0.1, -0.3, 0.05], top: [0.05, 0.3, 0.1], left: [-0.35, 0.02, 0.05] }[process.env.VIEW || "side"];
+      eye = at.clone().add(new THREE.Vector3(...off).applyQuaternion(cam.quaternion));
+    }
     if (process.env.HIDE) P.player.rig[process.env.HIDE].visible = false;
     const tris = []; collect(P.player.rig.g, tris);
     if (process.env.HIDE) P.player.rig[process.env.HIDE].visible = true;
     console.log(id, aim ? "aim" : "hip", "eye", cam.position.toArray().map((x) => x.toFixed(2)).join(","), "fov", cam.fov.toFixed(0), "tris", tris.length, "hand miss", (FA.fpState.gunErr||0).toFixed(3), "support miss", (FA.fpState.supErr||0).toFixed(3), "gun", FA.fpState.gunCam, "sup", FA.fpState.supCam);
-    imgs.push(render(tris, eye, at, `${OUT}/fpgun-${id}-${aim ? "aim" : "hip"}.png`, { W: 480, H: 300, fov: cam.fov, ss: 1 }));
+    imgs.push(render(tris, eye, at, `${OUT}/fpgun-${id}-${aim ? "aim" : "hip"}.png`, { W: 480, H: 300, fov: process.env.CLOSE ? 40 : cam.fov, ss: 1 }));
   }
 }
 C.mouse.r = false;

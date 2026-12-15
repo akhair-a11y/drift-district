@@ -5,6 +5,7 @@
 // Works on any rig built by 05-player.js (arms hang from the hips; forearm 0.27 below the shoulder; hand 0.25 below the elbow).
 import * as THREE from "three";
 import { GUN_INFO } from "./gun-models.js";
+import { placeGun } from "./grip-hands.js";
 
 const UPPER = 0.27, FORE = 0.25;
 // where the support hand holds each gun, in the gun's own space (barrel toward -y, top toward +z)
@@ -82,7 +83,7 @@ export function gripPoint(model, id, out) {
 
 // gun hand while aiming: [sideways (+ = body's left), up, out along the aim, recoil travel, elbow out]
 export const HAND = { pistol: [-0.03, -0.03, 0.4, 0.12, 0.5], revolver: [-0.03, -0.03, 0.4, 0.16, 0.5], smg: [-0.1, -0.05, 0.3, 0.09, 0.8],
-  rifle: [-0.14, -0.06, 0.3, 0.07, 1.1], shotgun: [-0.14, -0.06, 0.3, 0.11, 1.1], sniper: [-0.14, -0.05, 0.29, 0.09, 1.1], rpg: [-0.17, 0.02, 0.2, 0.09, 1.2] };
+  rifle: [-0.14, -0.06, 0.3, 0.07, 1.1], shotgun: [-0.14, -0.06, 0.3, 0.11, 1.1], sniper: [-0.14, -0.05, 0.29, 0.09, 1.1], rpg: [-0.17, 0.02, 0.16, 0.09, 1.2] };
 const _ref = new THREE.Vector3(), _sx = new THREE.Vector3(), _up = new THREE.Vector3(), _ad = new THREE.Vector3(), _gh = new THREE.Vector3(), _pl = new THREE.Vector3();
 // the gun hand on the aim line (pistols at arm's length, long guns pulled in to the shoulder), the barrel on the aim
 // point, recoil driving the hand back and the muzzle up. `gun` is the group in the gun hand that holds the model.
@@ -98,6 +99,7 @@ export function aimGunHand(r, gun, w, aimAt, kick, wt) {
   reachArm(r.armL, r.foreL, _gh, _pl, wt);
   wristAim(gun, aimAt, wt, w.id === "pistol" || w.id === "revolver" ? 1 : 1.7);
   gun.rotateX(-(w.flip || 0.4) * kick * wt);   // muzzle flip: the barrel jumps up, more on the heavy guns
+  placeGun(gun, w.id);   // R15.6: the gun bends at the wrist in the fist (grip-hands.js), before the other hand goes on it
 }
 // long guns: the support shoulder rolls forward and in a little (the arms are too short to hold a rifle square-on).
 // The gun-hand shoulder is never moved, so it says where the shoulders sit for this build.
@@ -126,4 +128,5 @@ export function oneHandAim(r, gun, w, aimAt, kick, wt) {
   reachArm(r.armL, r.foreL, _gh, _pl, wt);
   wristAim(gun, aimAt, wt, 1.2);
   gun.rotateX(-(w.flip || 0.4) * kick * wt);
+  placeGun(gun, w.id);
 }

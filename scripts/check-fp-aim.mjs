@@ -4,7 +4,7 @@
 //    within a hair of the centre, the gun level with the view) and zooms in; letting go goes back;
 //  - both hands are on the gun (each wrist within 1.5 cm of its spot), the other hand is outside the gun
 //    (under it, not inside), and the gun hand sits under the sight line, not in front of it;
-//  - reloading and swapping in first person work; leaving first person puts the gun back in the hand as before.
+//  - reloading and swapping in first person work; leaving first person puts the gun back in the third-person fist.
 // Exit code 1 on any failure.   npm run check:fpaim
 import { bootGame } from "./headless.mjs";
 
@@ -103,10 +103,11 @@ for (const mode of ["new", "classic", "base"]) {
     if (FA.fpState.w < 0.9) fail(`${mode}: after a swap the first-person gun pose didn't come back`);
   }
 }
-// --- third person: untouched
+// --- third person: the first-person pose is gone; the gun sits in the fist as third person has it (grip-hands.js)
 IN.set_modeIdx(0); C.mouse.r = false; run(1);
-const gg = C.gunGroup.position;
-if (Math.abs(gg.x) + Math.abs(gg.z) > 1e-6 || Math.abs(gg.y + 0.25) > 1e-6) fail(`third person: the gun is still moved in the hand (${gg.toArray().map((x) => x.toFixed(3))})`);
+const gg = C.gunGroup.position.clone(), GH = await import("../src/game/grip-hands.js");
+GH.placeGun(C.gunGroup, C.curW().id);
+if (gg.distanceTo(C.gunGroup.position) > 1e-6) fail(`third person: the gun is still moved in the hand (${gg.toArray().map((x) => x.toFixed(3))})`);
 if (FA.fpState.w > 0.01) fail("third person: first-person gun pose still on");
 
 if (fails) { console.log(`check:fpaim: ${fails} failure(s)`); process.exit(1); }

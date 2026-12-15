@@ -21,16 +21,17 @@ import { reachArm } from "./gun-hold.js";
 import { GUN_INFO } from "./gun-models.js";
 import { swapping } from "./holsters.js";
 import { airHop } from "./handed.js";
+import { gunOffset, placeGun, stepGripHands } from "./grip-hands.js";
 
 // per gun: hip spot (camera space: right, up, forward distance), how close the sights come to the eye,
 // and how far the view zooms in while aiming (1 = not at all)
 const LOOK = {
-  pistol:   { hip: [0.13, -0.17, 0.36], eye: 0.34, zoom: 0.86 },
-  revolver: { hip: [0.13, -0.17, 0.36], eye: 0.34, zoom: 0.86 },
-  smg:      { hip: [0.1, -0.17, 0.27],  eye: 0.3, zoom: 0.8 },
-  rifle:    { hip: [0.09, -0.18, 0.23], eye: 0.15, zoom: 0.76 },
-  shotgun:  { hip: [0.09, -0.18, 0.23], eye: 0.15, zoom: 0.84 },
-  sniper:   { hip: [0.09, -0.18, 0.23], eye: 0.15, zoom: 0.76 },
+  pistol:   { hip: [0.13, -0.15, 0.36], eye: 0.34, zoom: 0.86 },
+  revolver: { hip: [0.13, -0.15, 0.36], eye: 0.34, zoom: 0.86 },
+  smg:      { hip: [0.1, -0.15, 0.27],  eye: 0.3, zoom: 0.8 },
+  rifle:    { hip: [0.09, -0.16, 0.23], eye: 0.15, zoom: 0.76 },
+  shotgun:  { hip: [0.09, -0.16, 0.23], eye: 0.15, zoom: 0.84 },
+  sniper:   { hip: [0.09, -0.16, 0.23], eye: 0.15, zoom: 0.76 },
   rpg:      { hip: [0.25, -0.24, 0.2], eye: 0.08, zoom: 0.82 },
 };
 // the sight line of each model (gun space z, the height above the grip), found once from the model itself
@@ -57,9 +58,7 @@ function sightOf(id, model) {
 }
 
 const EYE_BACK = 0.12;   // metres
-// how much lower than the gun's own grip point the palm holds it (m)
-const DROP = { pistol: 0.03, revolver: 0.03, smg: 0.035, rifle: 0.03, shotgun: 0.045, sniper: 0.03, rpg: 0 };
-const _gp = new THREE.Vector3();
+const _gp = new THREE.Vector3(), _off = new THREE.Vector3(), _t0 = new THREE.Vector3(), _q0 = new THREE.Quaternion();
 const st = { w: 0, aim: 0, zoom: 1, id: null, bob: 0, fovWas: null };
 export const fpState = st;
 const _q = new THREE.Quaternion(), _qHip = new THREE.Quaternion(), _qAim = new THREE.Quaternion(), _qk = new THREE.Quaternion();
@@ -86,9 +85,21 @@ function wanted() {
 }
 
 export function stepFpGun(dt) {
+  stepFpPose(dt);
+  // R15.6: the hands close round the gun (grip-hands.js), first and third person
+  const w = curW(), model = w && !w.melee ? gunModels[WI[w.id]] : null;
+  const busy = pl.reloadT > 0 || pl.ejectT > 0;
+  stepGripHands(player.rig, gunGroup, model, w && w.id, !busy, (y) => underAt(w.id, y));
+}
+function stepFpPose(dt) {
   const on = wanted();
   st.w += ((on ? 1 : 0) - st.w) * Math.min(1, dt * (on ? 14 : 20));
-  if (!on && st.w < 0.02) { if (st.w > 0 || gunGroup.position.y !== -0.25 || gunGroup.position.z) gunGroup.position.set(0, -0.25, 0); st.w = 0; st.aim = 0; restoreFov(dt); return; }
+  if (!on && st.w < 0.02) {
+    // third person (and everything else): the gun bends at the wrist, the fist's wrist on the end of the forearm
+    const cw = curW();
+    if (cw && !cw.melee && gunModels[WI[cw.id]]) placeGun(gunGroup, cw.id); else gunGroup.position.set(0, -0.25, 0);
+    st.w = 0; st.aim = 0; restoreFov(dt); return;
+  }
   const w = curW();
   if (!LOOK[w.id] || !gunModels[WI[w.id]]) { restoreFov(dt); return; }
   const L = LOOK[w.id], model = gunModels[WI[w.id]], r = player.rig;
@@ -125,9 +136,11 @@ export function stepFpGun(dt) {
   model.updateMatrix();
   _gw.copy(_gm).multiply(_m.copy(model.matrix).invert());
   _gw.decompose(_t, _qg, _s);   // _t: the gun group's origin, _qg: its world turn
-  // the gun hand holds the grip lower down, so the hand sits under the sight line instead of up against it
-  const drop = (DROP[w.id] || 0) * st.w;
-  _gp.set(0, 0, -drop).applyQuaternion(_qg);   // gun group space down (−z) to world
+  // the gun hand holds the grip lower down, so the hand sits under the sight line instead of up against it:
+  // the gun's origin is that far from the palm point (the fist's wrist on the end of the forearm, grip-hands.js)
+  gunOffset(w.id, _off).multiplyScalar(st.w);
+  _t0.copy(_t);                                  // where the gun group's origin goes
+  _gp.copy(_off).negate().applyQuaternion(_qg);
   _t.add(_gp);                                   // where the palm goes
 
   // ---- the other hand's spot on the gun, in gun space, taken before anything moves (reload, pump, bolt)
@@ -140,16 +153,25 @@ export function stepFpGun(dt) {
   // the gun is built along the forearm (the fingers lie along the barrel), so the elbow goes where the forearm
   // points down the barrel as nearly as the arm allows: straight back from the grip, a little down
   r.armL.getWorldPosition(_sh);
-  _pole.set(0, -0.35, 1).applyQuaternion(camera.quaternion).multiplyScalar(0.25).add(_t).sub(_sh).normalize();
-  reachArm(r.armL, r.foreL, _t, _pole, st.w);
-  // the gun turned in the hand to its wanted direction
-  r.foreL.updateWorldMatrix(true, false);
-  r.foreL.matrixWorld.decompose(_s, _qf, _x);
-  _qm.copy(_qf).invert().multiply(_qg);
-  gunGroup.quaternion.slerp(_qm, st.w);
-  // and the gun sits that much above the palm, in the forearm's frame
-  _gp.set(0, 0, drop).applyQuaternion(gunGroup.quaternion);
-  gunGroup.position.set(0, -0.25, 0).add(_gp);
+  _q0.copy(gunGroup.quaternion);
+  // the gun bends at the wrist, so the palm's place is found in a few rounds: reach, turn and place the gun,
+  // then move the palm by however far the gun still is from where it should be
+  for (let it = 0; it < 3; it++) {
+    _pole.set(0, -0.35, 1).applyQuaternion(camera.quaternion).multiplyScalar(0.25).add(_t).sub(_sh).normalize();
+    reachArm(r.armL, r.foreL, _t, _pole, st.w);
+    // the gun turned in the hand to its wanted direction
+    r.foreL.updateWorldMatrix(true, false);
+    r.foreL.matrixWorld.decompose(_s, _qf, _x);
+    _qm.copy(_qf).invert().multiply(_qg);
+    gunGroup.quaternion.copy(_q0).slerp(_qm, st.w);
+    // and the gun sits that far from the palm, in the forearm's frame, bent at the wrist (grip-hands.js)
+    _gp.copy(_off).applyQuaternion(gunGroup.quaternion);
+    gunGroup.position.set(0, -0.25, 0).add(_gp);
+    if (st.w > 0) { _gp.copy(gunGroup.position); placeGun(gunGroup, w.id); gunGroup.position.lerp(_gp, 1 - st.w); }
+    gunGroup.updateWorldMatrix(false, false);
+    _gp.setFromMatrixPosition(gunGroup.matrixWorld);
+    _t.add(_gp.sub(_t0).negate());
+  }
   gunGroup.updateWorldMatrix(false, true);
 
   // ---- other hand on the gun
