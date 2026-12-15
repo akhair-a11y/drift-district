@@ -30,17 +30,18 @@ export function groundSlope(v, out) {
   const pair = (p, q) => (p == null && q == null ? [y, y] : p == null ? [2 * y - q, q] : q == null ? [p, 2 * y - p] : [p, q]);
   const [hf, hb] = pair(g(fx * a, fz * a, a), g(-fx * a, -fz * a, a));
   const [hl, hr] = pair(g(lx * w, lz * w, w), g(-lx * w, -lz * w, w));
-  out.p = Math.max(-TILT_MAX, Math.min(TILT_MAX, -Math.atan(restSlope(hb, y, hf, a))));
-  out.r = Math.max(-TILT_MAX, Math.min(TILT_MAX, Math.atan(restSlope(hr, y, hl, w))));
+  out.p = Math.max(-TILT_MAX, Math.min(TILT_MAX, -Math.atan(restSlope(hb, y, hf, a, hill))));
+  out.r = Math.max(-TILT_MAX, Math.min(TILT_MAX, Math.atan(restSlope(hr, y, hl, w, hill))));
   return out;
 }
 // the slope a rigid body rests at over ground heights lo (at -d), mid (at 0) and hi (at +d): the chord from end to
 // end, or, over a crest (the middle above that chord, like the edge of a road cut into a hill), the line from the
 // middle to the flatter side: it rests on the crest and that side's wheels, the other end hanging over the drop
-// (Dec 15: tilting along the chord there left every wheel in the air)
-export function restSlope(lo, mid, hi, d) {
+// (Dec 15: tilting along the chord there left every wheel in the air). Only on the hills' own ground: a built ramp's
+// eased top (the parking garage's) is a gentle curve the wheels follow, so there the chord is right (check:tilt)
+export function restSlope(lo, mid, hi, d, hill = true) {
   const chord = (hi - lo) / (2 * d);
-  if (mid - (hi + lo) / 2 < 0.05) return chord;
+  if (!hill || mid - (hi + lo) / 2 < 0.05) return chord;
   const up = (hi - mid) / d, dn = (mid - lo) / d;
   return Math.abs(up) < Math.abs(dn) ? up : dn;
 }
@@ -111,8 +112,8 @@ export function heliRest(v, out, land) {
   if (hf == null || hb == null) hf = hb = y;
   if (hl == null || hr == null) hl = hr = y;
   // (the skid ends are about 1.65 m either side of the middle)
-  out.p = Math.max(-TILT_MAX, Math.min(TILT_MAX, -Math.atan(restSlope(hb, y, hf, (ZF - ZB) / 2))));
-  out.r = Math.max(-TILT_MAX, Math.min(TILT_MAX, Math.atan(restSlope(hr, y, hl, W))));
+  out.p = Math.max(-TILT_MAX, Math.min(TILT_MAX, -Math.atan(restSlope(hb, y, hf, (ZF - ZB) / 2, hill))));
+  out.r = Math.max(-TILT_MAX, Math.min(TILT_MAX, Math.atan(restSlope(hr, y, hl, W, hill))));
   const sp = Math.sin(out.p), sr = Math.sin(out.r) * Math.cos(out.p);
   let lift = 0;
   for (const [x, z, s] of [[W, ZF, fl], [-W, ZF, fr], [W, ZB, bl], [-W, ZB, br]]) if (s != null) lift = Math.max(lift, s - (y + x * sr - z * sp));
