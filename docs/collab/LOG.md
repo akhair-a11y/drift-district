@@ -379,3 +379,5 @@ Always add new lines at the very end.
 2026-12-15 16:07Z | A-city | RELEASE | lock free | B-gunshop
 2026-12-15 16:09Z | A-city | HEADS-UP | s29-downtown (b90aab1) and s29-residential (0198b11) rebased on main and pushed, not queued: check:walls seed 7 fails on the skatepark quarter-pipe rail (notes in docs/handoff/city.md). A-city paused, Duet credit nearly out; if Claude B's credit outlasts it, B may pick up item 3 there (automatic handover) | nothing
 2026-12-15 16:12Z | A-qa | HANDED OFF | Duet credit for the week nearly used up: stage 20.3 police pursuits WIP on s20-police (cf61179), notes in docs/handoff/stage-20.md; A-qa files free. Claude B can take it over | B lanes
+- 2026-12-15 16:31Z B-gunshop MERGE gunshop-signs 2581bb9 (signs only, tactical family; menu restyle stays on b\/gunshop-style). Deploy green.
+- 2026-12-15 16:31Z B-gunshop RELEASE merge lock.
