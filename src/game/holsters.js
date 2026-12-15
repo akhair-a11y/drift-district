@@ -321,7 +321,7 @@ function place(rig, s, S, id, F) {
     mesh(cap, M.leather, S.sheath);
     S.g.add(S.sheath);
     // drop strap from under the belt to the holster's mouth, and two bands round the thigh
-    rig[leg].updateWorldMatrix(true, false); S.g.updateMatrixWorld(true);
+    S.g.updateWorldMatrix(true, true);   // through the pivot and its inner group (new ones have stale matrices)
     const top = rig[leg].worldToLocal(S.g.localToWorld(new THREE.Vector3(0, -0.02, (B.low.min.z + B.low.max.z) / 2)));
     const dropLen = 0.02 - top.y;
     const d = mesh(new THREE.BoxGeometry(0.006, dropLen, 0.03), M.dark, S.extra);
