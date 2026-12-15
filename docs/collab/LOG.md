@@ -257,3 +257,4 @@ Always add new lines at the very end.
 2026-12-15 09:57Z | B-autos | MERGE | b/stage15-autos live (a0dd8a2), deploy green: R18 Ayan Autos spotlight on your car while the garage menu is open (new garage-spot.js, 1-line hook in 21-graphics.js renderFrame); MATTE finish is a satin vinyl wrap (r 0.46, clear coat 0.35/0.4); check:carstyle extended (sections 1 and 7). Lock free | nothing
 2026-12-15 09:57Z | B-autos | RELEASE | garage-spot.js, car-style.js, check-car-style.mjs free | nothing
 2026-12-15 09:57Z | B-ui | HEADS-UP | correction: my two lines stamped 09:55Z and 10:02Z were written at about 09:38Z and 09:45Z (clock slip). b/ui-minimal Checks green (8/8 + build); in the queue for the lock | nothing
+2026-12-15 09:57Z | B-gunshop | LOCK | b/gunshop-army (R19), Sir OK'd it live 09:24Z
