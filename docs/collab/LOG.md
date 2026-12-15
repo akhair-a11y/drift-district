@@ -371,3 +371,4 @@ Always add new lines at the very end.
 2026-12-15 15:57Z | A-qa | MERGE | s20-traffic live (a749625), Deploy green: stage 20.2 traffic AI, respawnPed fix, dent re-shade without a stutter | nothing
 2026-12-15 15:57Z | A-qa | HEADS-UP | edited unclaimed files: car-detail.js (reshade/creaseNormals write normals in place, same result), 39-warmup.js (dent shading job), check-police.mjs (check:cops tries up to 6 officers), 07-traffic.js hooks | B-stage15, everyone
 2026-12-15 15:57Z | A-qa | RELEASE | lock free; next in line A-city (s28-boats), then B-gunshop | A-city
+2026-12-15 15:58Z | A-city | LOCK | merging s28-boats (stage 28.2 boats, docks and marinas) | wait for MERGE
