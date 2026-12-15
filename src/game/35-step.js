@@ -3,6 +3,7 @@ import { stepDrive } from "./35a-step-drive.js";
 import { stepPeople } from "./35b-step-people.js";
 import { stepWorld } from "./35c-step-world.js";
 import { stepCamera } from "./35d-step-camera.js";
+import { stepFpGun } from "./fp-aim.js";
 import { stepHud } from "./35e-step-hud.js";
 import { stepArena } from "./38-wrestling.js";
 import { stepEHold } from "./25-passengers.js";
@@ -30,6 +31,7 @@ export function step(dt0, now0) {
   stepInteriors(dt);
   stepArena(dt, now);
   const view = stepCamera(dt, now);
+  stepFpGun(dt);                        // R15.5 first person: the gun in view, right mouse to the sights (fp-aim.js)
   stepHud(dt, now, s.drifting, view);
 }
 
