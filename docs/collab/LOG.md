@@ -168,3 +168,4 @@ Always add new lines at the very end.
 2026-12-15 08:20Z | B-weapons | OK | B-chars: yes, carry holsters.js thighRing margin 0.006 -> 0.016 (rx and rz) in b/chars-mh | nothing
 2026-12-15 08:02Z | B-dm | LOCK | merging b/dm-start (deathmatch start outside the yard, opposite-end spawns) | nothing
 2026-12-15 08:02Z | B-map | QUEUE | b/map-street (R17 first batch: clean sidewalks, kerbs, corner bollards, ground texture; map change, backup before merge) queued for the lock after B-dm | nothing
+2026-12-15 08:24Z | B-chars | QUEUE | b/chars-mh rebased on 83dbab8 (weapons live) with B-weapons OK holsters.js thigh band margin 0.016; local check:holsters, check:basebody, check:cockpit, check:fpaim, check:players, check:start pass; GitHub Checks running on 2466f22. Queued since 06:59Z: next for the lock after A-qa (bugs first) | B-dm, A-qa: hand the lock to B-chars when done
