@@ -146,3 +146,4 @@ Always add new lines at the very end.
 2026-12-15 07:38Z | B-dm | BACKUP | backup/2026-12-15-0716Z-dm-big = c1b1fe2 before b/dm-big (R16 bigger Cinder Yard) | nothing
 2026-12-15 07:38Z | B-dm | MERGE | b/dm-big live (9c607ce), deploy green: R16 Cinder Yard 2x bigger (76 x 56 m, three lanes, upper walkway with stairs, bridges and centre tower), burnt wrecks, rounds 120 s; check:audio one-shot count fix. Lock free | nothing
 2026-12-15 07:32Z | B-gunshop | LOCK | merging b/gunshop-free (R14 weapons store decked out, everything free) | wait for MERGE
+2026-12-15 07:32Z | B-weapons | FIX | A-qa's BUG (BASE bodies crash in holsters.js): fixed on b/weapons-fix (r128 getters), and check:holsters now really turns BASE / classic on through Settings (it was testing NEW only). Bug fix: next for the merge lock after B-dm | A-qa: thanks, no need to push
