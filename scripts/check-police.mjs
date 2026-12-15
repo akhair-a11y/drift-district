@@ -54,11 +54,11 @@ if (hpLost < 5) fail("officers never hit you, so they aren't shooting from their
 
 // 2. walk straight at an officer: he backs off (also while he sidesteps for a clear shot). Measured on an officer who
 // stays up for the whole walk: one that gets run over or caught in crossfire stops moving at all (a chance failure on
-// CI). Up to 3 officers are tried; the first one still up after the walk counts, with the same limit as before.
+// CI). Up to 6 officers are tried (3 was too few once traffic AI changed who ends up where); the first one still up after the walk counts, with the same limit as before.
 {
   const tried = new Set();
   let done = false;
-  for (let tries = 0; tries < 3 && !done; tries++) {
+  for (let tries = 0; tries < 6 && !done; tries++) {
     for (let i = 0; i < 60 * 3; i++) { hold(); step(); pl.hp = 100; W.law.stars = 3; }   // let them settle
     const pick = cops().filter((p) => !tried.has(p)).sort((a, b) => a.pos.distanceTo(player.pos) - b.pos.distanceTo(player.pos))[0];
     if (!pick) continue;
