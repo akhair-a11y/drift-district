@@ -27,7 +27,16 @@ export const DMC = {
   loadout: { pistol: [12, 48], rifle: [30, 120] },
   names: ["VIPER", "GHOST", "BLAZE"],
 };
-const PICK_COL = { sniper: 0x6a3da8, health: 0xe8e8e8, armor: 0x2a4a8a };
+const PICK_COL = { sniper: 0xc8b48a, health: 0xece8dc, armor: 0x6f8a9a };
+// the tactical family (docs/design-language.md section 3, shared with 3 Inch Punisher): olive panel, bone text,
+// coyote tan accent, muted status colours, numbers in the mono stack
+const TC = { panel: "rgba(30,33,25,0.94)", text: "#ECE8DC", accent: "#C8B48A", onAccent: "#1D2017", line: "rgba(236,232,220,0.12)",
+  good: "#7BD389", bad: "#EF6461", gold: "#E9C46A", mono: "ui-monospace, SFMono-Regular, Menlo, monospace" };
+const lab = (s) => `<span style="font-weight:600;letter-spacing:1.6px;opacity:.62;font-size:10px">${s}</span>`;
+const num = (s) => `<span style="font-family:${TC.mono};font-weight:600">${s}</span>`;
+function tacHud(rows) {
+  return `<div style="background:${TC.panel};color:${TC.text};border:1px solid ${TC.line};border-left:2px solid ${TC.accent};border-radius:7px;padding:7px 10px;margin-top:4px;text-align:left;line-height:1.55">${rows.join("<br>")}</div>`;
+}
 
 // the spawn for fighter k (members first, then the AI rivals) in round r (1..5): the first two at opposite ends,
 // corner to corner (so two players are always on opposite sides), the other two on the other diagonal, also split
@@ -70,13 +79,13 @@ function loadout() {
   if (WI.rifle != null) selectWeapon(WI.rifle);
 }
 function takePickup(k) {
-  if (k === "health") { pl.hp = Math.min(100, pl.hp + 50); flash("+50 HEALTH", "#9fe870", 1); return; }
-  if (k === "armor") { pl.armor = Math.min(100, pl.armor + 50); flash("+50 ARMOUR", "#6aa8ff", 1); return; }
+  if (k === "health") { pl.hp = Math.min(100, pl.hp + 50); flash("+50 HEALTH", TC.good, 1); return; }
+  if (k === "armor") { pl.armor = Math.min(100, pl.armor + 50); flash("+50 ARMOUR", TC.text, 1); return; }
   const w = WEAPONS.find((q) => q.id === k), iv = pl.inv[k];
   if (!w || !iv) return;
   iv.owned = true; iv.mag = w.mag; iv.res = w.mag * 2;
   if (WI[k] != null) selectWeapon(WI[k]);
-  flash(`${(w.name || k).toUpperCase()}`, "#b48cff", 1.2);
+  flash(`${(w.name || k).toUpperCase()}`, TC.accent, 1.2);
 }
 const aiCount = (n) => Math.max(0, DMC.fighters - n);
 const wasted = () => overlayT > 0 && lastFate === "wasted";
@@ -86,10 +95,10 @@ export function registerDeathmatch() {
   if (!NEWMAP) return;   // the arena stands on the redeveloped map's open ground (the old grid city has no room)
   ensureArena();   // (or on the first tick, once the city and the scene are there)
   const [sx, sz] = toWorld(...DM.start);
-  definePlace({ id: DMC.id, name: "CINDER YARD", at: () => [sx, sz], h: -Math.PI / 2, r: 3, col: "#e0a020" });   // outside the east gate
+  definePlace({ id: DMC.id, name: "CINDER YARD", at: () => [sx, sz], h: -Math.PI / 2, r: 3, col: "#C8B48A" });   // outside the east gate
 
 DEATHMATCH = registerActivity({
-  id: DMC.id, name: "DEATHMATCH", col: "#e0a020", min: 1, max: DMC.fighters, solo: true,
+  id: DMC.id, name: "DEATHMATCH", col: "#C8B48A", min: 1, max: DMC.fighters, solo: true,
   blurb: "Five rounds in Cinder Yard. Last one standing takes the round.",
   duration: DMC.duration, scoreLabel: "WINS", lowWins: false, noPolice: true, noCheats: true, restore: true,
   noWeapons: (ctx) => !!(ctx.data && ctx.data.dead),
@@ -109,7 +118,7 @@ DEATHMATCH = registerActivity({
       newRoundAI(ctx);
     }
     spawnMe(ctx, 1);
-    flash("DEATHMATCH · CINDER YARD", "#e0a020", 2);
+    flash("DEATHMATCH · CINDER YARD", TC.accent, 2);
   },
   onGo(ctx) { ctx.data.phT = 0; loadout(); },
   step(dt, ctx) {
@@ -127,7 +136,7 @@ DEATHMATCH = registerActivity({
     const wins = D.wins[ctx.me] || 0, kills = D.pk + (D.aiK[ctx.me] || 0), score = wins + Math.min(kills, 49) / 100;
     ctx.setScore(score);
     ctx.setExtra(`${wins}W ${kills}K${D.dead ? ` OUT R${D.r}` : ""}`);
-    if (st.ph === "over") { ctx.setExtra(`${wins}W ${kills}K`); flash("MATCH OVER", "#e0a020", 2.4); ctx.finish(score); return; }
+    if (st.ph === "over") { ctx.setExtra(`${wins}W ${kills}K`); flash("MATCH OVER", TC.accent, 2.4); ctx.finish(score); return; }
     // pickups (only while you're in the round)
     if (!D.dead && session.mode === "foot" && st.ph === "fight") PICKUPS.forEach((p, k) => {
       if (!D.picks[k]) return;
@@ -136,11 +145,16 @@ DEATHMATCH = registerActivity({
     });
     // who's out (a line each), and the hud
     const alive = aliveList(ctx);
-    for (const f of fighters(ctx)) if (!f.alive && st.ph === "fight") { const key = D.r + ":" + f.id; if (!D.seen[key]) { D.seen[key] = 1; if (f.id !== ctx.me) flash(`${f.name} OUT`, "#ff6b5c", 1.6); } }
+    for (const f of fighters(ctx)) if (!f.alive && st.ph === "fight") { const key = D.r + ":" + f.id; if (!D.seen[key]) { D.seen[key] = 1; if (f.id !== ctx.me) flash(`${f.name} OUT`, TC.bad, 1.6); } }
     const tLeft = Math.max(0, DMC.roundT - (ctx.t - st.phT));
     const board = fighters(ctx).map((f) => `${f.id === ctx.me ? "YOU" : f.name} ${f.wins}`).join(" · ");
-    if (st.ph === "fight") ctx.hud(`ROUND ${D.r}/${DMC.rounds} · ${alive.length} LEFT · ${actFmt(tLeft)} · ${kills} kills<br><span style="opacity:.75">WINS ${board}</span>${D.dead ? `<br><b style="color:#ff6b5c">OUT · WATCHING FROM THE STAND</b>` : ""}`);
-    else ctx.hud(`ROUND ${D.r}/${DMC.rounds} OVER · <b>${D.win ? `${nameOf(ctx, D.win)} WINS IT` : "A DRAW"}</b> · ${D.r < DMC.rounds ? `next round in ${Math.ceil(Math.max(0, DMC.breakT - (ctx.t - st.phT)))}s` : "final results"}<br><span style="opacity:.75">WINS ${board}</span>`);
+    const winsRow = `${lab("WINS")} ${num(board)}`;
+    if (st.ph === "fight") ctx.hud(tacHud([
+      `${lab("ROUND")} ${num(`${D.r}/${DMC.rounds}`)} &nbsp;${num(alive.length)} ${lab("LEFT")} &nbsp;${lab("TIME")} <span style="font-family:${TC.mono};font-weight:600;color:${tLeft <= 15 ? TC.bad : TC.accent}">${actFmt(tLeft)}</span> &nbsp;${lab("KILLS")} ${num(kills)}`,
+      winsRow, ...(D.dead ? [`<b style="color:${TC.bad};letter-spacing:1.6px;font-weight:600">OUT · WATCHING FROM THE STAND</b>`] : [])]));
+    else ctx.hud(tacHud([
+      `${lab(`ROUND ${D.r}/${DMC.rounds} OVER`)} <b style="color:${TC.accent};font-weight:600;letter-spacing:1.2px">${D.win ? `${nameOf(ctx, D.win)} WINS IT` : "A DRAW"}</b>`,
+      `${lab(D.r < DMC.rounds ? "NEXT ROUND" : "FINAL RESULTS")} ${D.r < DMC.rounds ? num(`${Math.ceil(Math.max(0, DMC.breakT - (ctx.t - st.phT)))}s`) : ""}`, winsRow]));
   },
   hostNet(ctx) {
     const D = ctx.data;
@@ -195,7 +209,7 @@ function hostRounds(ctx) {
       D.win = alive.length === 1 ? alive[0].id : null;
       if (D.win) D.wins[D.win] = (D.wins[D.win] || 0) + 1;
       D.ph = "break"; D.phT = ctx.t;
-      flash(D.win ? `ROUND ${D.r}: ${nameOf(ctx, D.win)} ${D.win === ctx.me ? "WIN IT" : "WINS IT"}` : `ROUND ${D.r}: A DRAW`, D.win === ctx.me ? "#ffd34d" : "#e0a020", 2.6);
+      flash(D.win ? `ROUND ${D.r}: ${nameOf(ctx, D.win)} ${D.win === ctx.me ? "WIN IT" : "WINS IT"}` : `ROUND ${D.r}: A DRAW`, D.win === ctx.me ? TC.gold : TC.accent, 2.6);
     }
   } else if (D.ph === "break" && el >= DMC.breakT) {
     if (D.r >= DMC.rounds) { D.ph = "over"; D.phT = ctx.t; }
@@ -270,7 +284,7 @@ const dmTick = (dt, now, myDef, myPhase, sharedDef) => {
     if (ui.bigRef.current) ui.bigRef.current.style.opacity = "0";
     if (ui.mountRef.current) ui.mountRef.current.style.filter = "none";
     pl.hp = 100; pl.armor = 0; pl.flash = 0;
-    if (!D.dead) { D.dead = true; flash(`OUT OF ROUND ${D.r}`, "#ff6b5c", 2); }
+    if (!D.dead) { D.dead = true; flash(`OUT OF ROUND ${D.r}`, TC.bad, 2); }
     toStand(ctx);
   }
   if (D.dead) {   // watching: can't be hurt, stays on the stand
@@ -278,7 +292,7 @@ const dmTick = (dt, now, myDef, myPhase, sharedDef) => {
     const S = DM.stand, [x0, z0] = toWorld(S.x0, S.z0), [x1, z1] = toWorld(S.x1, S.z1);
     if (player.pos.x < x0 || player.pos.x > x1 || player.pos.z < z0 || player.pos.z > z1 || player.pos.y < S.top - 0.5) toStand(ctx);
   } else if (myPhase === "run" && session.mode === "foot" && !inYard(player.pos.x, player.pos.z, -1.5) && D.ph === "fight") {
-    D.dead = true; flash("OUT OF THE YARD", "#ff6b5c", 2); toStand(ctx);   // (can't happen with the gate shut; just in case)
+    D.dead = true; flash("OUT OF THE YARD", TC.bad, 2); toStand(ctx);   // (can't happen with the gate shut; just in case)
   }
   if (ctx.owner && myPhase === "run" && D.S) tickSquad(D.S, dt);
 };
