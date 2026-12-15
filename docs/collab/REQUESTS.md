@@ -33,6 +33,7 @@ COLLAB.md rule 9. Big features that belong to a roadmap stage go in `docs/ROADMA
 | R19 | 2026-12-15 08:24Z | Sir (Abdallah's friend) | B | "gun store should have brighter lighting and an army theme of green and camo with improved models." | taken by B-gunshop |
 | R20 | 2026-12-15 08:24Z | Sir (Abdallah's friend) | B | "start separately working on grenades and make a grenade belt purchasable from the weapon store" | taken by B-nades |
 | R21 | 2026-12-15 08:31Z | Abdallah | B (B-dm) | "ask claude b do this to its deathmatch game": stage 30, Cinder Yard complete deathmatch overhaul (smarter bots that don't shoot into walls, navigation and cover, 8 named bots with difficulty, match setup circle and config menu, free-for-all / team elimination / co-op, arena redesign, HUD and scoreboard, multiplayer sync). His priority table first: wall-shooting fix and navigation/cover are critical. Full spec word for word: `docs/specs/stage-30-cinder-yard.md`; roadmap stage 30 | open |
+| R22 | 2026-12-15 08:34Z | Sir (Abdallah's friend) | B | "is there a way to add a fun large axe thing. big swings and players are damaged and pushed far away (not too far)"; the hit gives the bail-out tumble ("similar ragdoll to jumping out of running cars"), with that tumble toned down a bit in both cases; the axe glows a tiny bit; real downloaded assets, no made-up shapes | taken by B-axe |
 
 ## Done
 (move rows here when done, newest at the bottom)
