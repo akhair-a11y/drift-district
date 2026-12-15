@@ -48,9 +48,9 @@ function build() {
   el = document.createElement("div");
   Object.assign(el.style, {
     position: "absolute", top: "50%", left: "22px", transform: "translateY(-50%)", zIndex: 20, width: "330px", maxWidth: "92vw",
-    padding: "16px 16px 14px", borderRadius: "16px", color: "#f3ece4", font: "600 12px system-ui, sans-serif",
-    background: "rgba(22,17,12,0.88)", border: "1px solid rgba(255,255,255,0.12)", boxShadow: "0 20px 60px rgba(0,0,0,0.55)",
-    backdropFilter: "blur(10px)", pointerEvents: "auto", display: "none",
+    padding: "16px 16px 14px", borderRadius: "10px", color: "#F2F2EF", font: "500 12px Inter, ui-sans-serif, system-ui, sans-serif",
+    background: "rgba(15,16,19,0.92)", border: "1px solid rgba(255,255,255,0.09)", boxShadow: "0 18px 50px rgba(0,0,0,0.5)",
+    backdropFilter: "blur(16px)", pointerEvents: "auto", display: "none",
   });
   el.addEventListener("click", (e) => {
     const s = e.target.closest && e.target.closest("[data-slot]");
@@ -64,22 +64,21 @@ function draw() {
   if (!el || !carryOpen) return;
   const C = loadout(pl), held = WEAPONS[pl.wi] && WEAPONS[pl.wi].id;
   const rows = SLOTS.map((s, i) => `
-    <div data-slot="${s}" style="display:flex;align-items:center;gap:10px;margin-top:6px;padding:9px 10px;border-radius:10px;cursor:pointer;
-      background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.09)">
-      <span style="min-width:20px;text-align:center;padding:2px 0;border-radius:5px;background:rgba(255,255,255,0.12)">${i + 1}</span>
-      <span style="flex:1"><span style="display:block;font-size:9.5px;letter-spacing:1.6px;opacity:.55">${SLOT_NAME[s]}</span>
-      <span style="font-size:13px;font-weight:800;letter-spacing:.6px;${C[s] ? "" : "opacity:.4"}">${name(C[s])}</span></span>
-      <span style="font-size:9.5px;letter-spacing:1.2px;opacity:.6">${C[s] && C[s] === held ? "IN HAND" : "CHANGE"}</span>
+    <div data-slot="${s}" style="display:flex;align-items:center;gap:10px;padding:11px 4px;cursor:pointer;border-top:1px solid rgba(255,255,255,0.09)">
+      <span style="min-width:20px;text-align:center;padding:2px 0;border-radius:7px;border:1px solid rgba(255,255,255,0.18);font-family:ui-monospace,monospace;color:rgba(242,242,239,.58)">${i + 1}</span>
+      <span style="flex:1"><span style="display:block;font-size:10px;letter-spacing:1.6px;color:rgba(242,242,239,.58)">${SLOT_NAME[s]}</span>
+      <span style="font-size:13px;font-weight:600;${C[s] ? "" : "color:rgba(242,242,239,.34)"}">${name(C[s])}</span></span>
+      <span style="font-size:10px;letter-spacing:1.6px;color:rgba(242,242,239,.58)">${C[s] && C[s] === held ? "IN HAND" : "CHANGE"}</span>
     </div>`).join("");
   const st = storedGuns();
   el.innerHTML = `
-    <div style="font-size:18px;font-weight:900;letter-spacing:2px">ON YOUR BODY</div>
-    <div style="font-size:10px;letter-spacing:1.4px;opacity:.55;margin-top:2px">CLICK A PLACE OR PRESS 1-4 · L OR ESC TO CLOSE</div>
+    <div style="font-size:17px;font-weight:600">On your body</div>
+    <div style="font-size:10px;letter-spacing:1.6px;color:rgba(242,242,239,.58);margin:3px 0 8px">CLICK A PLACE OR PRESS 1-4 · L OR ESC TO CLOSE</div>
     ${rows}
-    <div style="font-size:9.5px;letter-spacing:1.6px;opacity:.55;margin-top:12px">STORED (STILL YOURS)</div>
-    <div style="margin-top:4px;font-size:12px;opacity:.85">${st.length ? st.map(name).join(" · ") : "nothing"}</div>
-    <div data-close style="margin-top:12px;padding:9px 0;text-align:center;border-radius:10px;cursor:pointer;font-weight:800;letter-spacing:1.2px;
-      background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.16)">DONE</div>`;
+    <div style="font-size:10px;letter-spacing:1.6px;color:rgba(242,242,239,.58);padding-top:11px;border-top:1px solid rgba(255,255,255,0.09)">STORED (STILL YOURS)</div>
+    <div style="margin-top:4px;font-size:12px">${st.length ? st.map(name).join(" · ") : "nothing"}</div>
+    <div data-close style="margin-top:14px;padding:9px 0;text-align:center;border-radius:7px;cursor:pointer;font-weight:600;
+      background:#F2F2EF;color:#121316">Done</div>`;
 }
 export function openCarry() {
   if (session.mode !== "foot") return false;
