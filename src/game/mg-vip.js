@@ -107,10 +107,12 @@ function hostTick(dt, ctx) {
     const pts = SPAWNS.map(([x, z]) => vw(P, x, z));
     const s = spawnSpot(pts, (q) => S.T.some((t) => t.alive && Math.hypot(t.x - q[0], t.z - q[1]) < 8));
     const kind = Math.random() < VP.gunShare[Math.min(D.w, VP.gunShare.length) - 1] ? "gunman" : "thug";
-    // a wave always has someone coming for the players: the last one goes for them if nobody has yet
+    // every wave sends someone for the players and someone for the VIP first (the rest roll the dice), so both
+    // threats are always there (B-gunshop, after A-city's s28-water fix; check:vip passes on every seed)
     let goal = Math.random() < VP.vipShare ? "vip" : "players";
-    if (D.toSpawn === 1 && D.plW !== D.w) goal = "players";
-    if (spawnEnemy(S, kind, s[0] + (Math.random() - 0.5) * 2, s[1] + (Math.random() - 0.5) * 2, { goal })) { D.toSpawn--; if (goal === "players") D.plW = D.w; }
+    if (D.plW !== D.w) goal = "players";
+    else if (D.vpW !== D.w) goal = "vip";
+    if (spawnEnemy(S, kind, s[0] + (Math.random() - 0.5) * 2, s[1] + (Math.random() - 0.5) * 2, { goal })) { D.toSpawn--; if (goal === "players") D.plW = D.w; else D.vpW = D.w; }
     D.spT = VP.spawnGap;
   }
   if (D.toSpawn <= 0 && livingEnemies(S) === 0) {
