@@ -94,8 +94,8 @@ function sidewalks(walk, kerbTop, kerbFace) {
           quad(walk, at(fa, oa, 0.07), at(fa, ob, 0.07), at(fb, ob, 0.07), at(fb, oa, 0.07));
         }
         const kw = Math.min(KERB_W, e.walk * 0.25);
-        quad(kerbTop, at(fa, sd * h, 0.078), at(fa, sd * (h + kw), 0.078), at(fb, sd * (h + kw), 0.078), at(fb, sd * h, 0.078));
-        quad(kerbFace, at(fa, sd * h, 0.004), at(fa, sd * h, 0.078), at(fb, sd * h, 0.078), at(fb, sd * h, 0.004));
+        quad(kerbTop, at(fa, sd * h, 0.0725), at(fa, sd * (h + kw), 0.0725), at(fb, sd * (h + kw), 0.0725), at(fb, sd * h, 0.0725));
+        quad(kerbFace, at(fa, sd * h, 0.004), at(fa, sd * h, 0.0725), at(fb, sd * h, 0.0725), at(fb, sd * h, 0.004));
         DRESS.kerbLen += (fb - fa) * len;
       };
       // collect the clear stretches of this segment on each side, then draw each stretch as one piece
@@ -181,7 +181,7 @@ export function buildStreetDress(scene) {
   const old = scene.children.find((m) => m.isMesh && m.userData.groundLayer === "sidewalk" && m.material && m.material.userData.groundDecalY === 0.07);
   if (old) { old.geometry.dispose(); old.geometry = flatGeo(walk); old.userData.streetDress = true; }
   if (kerbTop.length) {
-    const top = new THREE.Mesh(flatGeo(kerbTop), groundDecal(new THREE.MeshStandardMaterial({ color: 0xb9b6ae, roughness: 0.9, side: THREE.DoubleSide }), 0.078));
+    const top = new THREE.Mesh(flatGeo(kerbTop), groundDecal(new THREE.MeshStandardMaterial({ color: 0xb9b6ae, roughness: 0.9, side: THREE.DoubleSide }), 0.0725));   // kerb top 2.5 mm over the sidewalk (0.07), under the lamp light pools (0.075)
     top.receiveShadow = true; top.userData.groundLayer = "kerb"; top.userData.streetDress = true;
     const fg = new THREE.BufferGeometry();
     fg.setAttribute("position", new THREE.Float32BufferAttribute(kerbFace, 3));
