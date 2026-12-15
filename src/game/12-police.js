@@ -14,6 +14,8 @@ import { NEWMAP } from "./map-mode.js";
 import { busted } from "./14-law-loop.js";
 import { copShoot } from "./19-melee-npc.js";
 import { COPTEAM, copBustRemote, remoteTarget } from "./cop-targets.js";
+import { simNow } from "./10-damage-explosions.js";
+import { PLIFE, cornerSpeed, noteStuck, searching, searchTarget, topSpeed } from "./police-life.js";   // stage 20.3
 
 // state owned by this file
 export let whiteDoorMat, clampI, _pin, COP_LOOK;
@@ -92,7 +94,10 @@ export function policeInput(v, dt) {
   // P6: online, a unit goes after the most wanted player near it (cop-targets.js) and sticks with them
   const rt = remoteTarget(ai, v.pos.x, v.pos.z, dt);
   const onFoot = rt ? rt.foot : session.mode === "foot";
-  const tgt = rt ? rt.pos : onFoot ? player.pos : car.pos;
+  const real = rt ? rt.pos : onFoot ? player.pos : car.pos;
+  // stage 20.3: out of sight, they search near where you were last seen instead of homing in on you
+  const look = !rt && searching(simNow) ? searchTarget(ai, simNow, v.pos.x, v.pos.z) : null;
+  const tgt = look || real;
   const tv = rt ? rt.vel : onFoot ? player.vel : car.vel;
   const stars = rt ? rt.stars : law.stars;
   if (ai.lastTg !== (rt || null)) { ai.lastTg = rt || null; ai.wp = null; }   // new target: re-plan the route
@@ -102,22 +107,29 @@ export function policeInput(v, dt) {
     ai.losT = 0.25; ai.los = dist < 80 && hasLOS(v.pos, tgt);
     // can it still see me while it chases a friend? (evading, 14-law-loop.js)
     ai.seeMe = rt ? v.pos.distanceTo(focusPos) < COPTEAM.seeCar && hasLOS(v.pos, focusPos) : ai.los;
+    ai.cs = ai.route ? cornerSpeed(ai.route, nearOnRoute(ai.route, v.pos.x, v.pos.z).k, v.pos.x, v.pos.z) : Infinity;   // stage 20.3
   }
   _pin.f = false; _pin.b = false; _pin.hb = false; _pin.steer = 0;
   if (ai.deployed) { _pin.b = true; return _pin; }          // officers are out: parked
+  if (ai.block) { if (dist < 40) ai.blockNear = true; _pin.b = true; return _pin; }   // stage 20.3 roadblock: stays put
   if (ai.revT > 0) {                                          // backing out of a jam
     ai.revT -= dt;
     _pin.b = true; _pin.steer = -ai.revSteer;
     return _pin;
   }
   let tx, tz;
-  const direct = dist < 45 && ai.los;
+  const direct = !look && dist < 45 && ai.los;
   if (direct) {
     const lead = Math.min(1.2, dist / 18);
     tx = tgt.x + tv.x * lead; tz = tgt.z + tv.z * lead;
   } else {
     if (!ai.wp || Math.hypot(ai.wp.x - v.pos.x, ai.wp.z - v.pos.z) < 9) planNext(v, tgt);
     tx = ai.wp.x; tz = ai.wp.z;
+  }
+  // stage 20.3: pulling up to stop by you, aim a little to one side so the car ends up angled beside your line, not nose-on
+  if (direct && !(stars >= 4 && !onFoot) && (onFoot || tv.length() < 3) && dist < POLICE_GAP.carStop[Math.min(stars, 2)] + 14) {
+    const sd = ai.phase > 3 ? 1 : -1;
+    tx += (dz / Math.max(dist, 1)) * sd * 4; tz -= (dx / Math.max(dist, 1)) * sd * 4;
   }
   let e = Math.atan2(tx - v.pos.x, tz - v.pos.z) - v.heading;
   while (e > Math.PI) e -= Math.PI * 2;
@@ -126,16 +138,17 @@ export function policeInput(v, dt) {
   const spd = Math.abs(vF);
   // stuck (nose in a wall, wedged on a car): reverse out with opposite lock
   if (spd < 1.0) ai.stuckT += dt; else ai.stuckT = Math.max(0, ai.stuckT - dt * 2);
-  if (ai.stuckT > 1.6) { ai.revT = 1.2; ai.revSteer = Math.sign(e) || 1; ai.stuckT = 0; ai.wp = null; ai.route = null; }
+  if (ai.stuckT > 1.6) { ai.revT = 1.2; ai.revSteer = Math.sign(e) || 1; ai.stuckT = 0; ai.wp = null; ai.route = null; noteStuck(ai, simNow); }
   _pin.steer = THREE.MathUtils.clamp(e * 2.4, -1, 1);
   // close up in a chase: only 4 and 5 stars ram you; below that they tail you at a distance so you can shoot back
   const ts = tv.length(), ram = stars >= 4;
   const tail = stars >= 3 ? 8 : 12;
-  let tgtSpd = direct ? (dist < 14 ? (ram ? Math.max(ts + 3, 7) : dist < tail ? Math.max(0, ts - 2) : ts + 2) : 33) : dist > 120 ? 34 : 27;   // flat out across town
+  let tgtSpd = direct ? (dist < 14 ? (ram ? Math.max(ts + 3, 7) : dist < tail ? Math.max(0, ts - 2) : ts + 2) : topSpeed(stars, true)) : topSpeed(stars, false, dist > 120);   // flat out across town (stage 20.3: gentler at 1-2 stars)
+  if (!direct && ai.cs < tgtSpd) { tgtSpd = ai.cs; PLIFE.stats.cornerSlow++; }   // stage 20.3: slow for the bends ahead
   tgtSpd *= 1 - Math.min(0.75, Math.abs(e) / 1.6);
   // you're on foot or stopped: pull up well short of you (POLICE_GAP) and send the officers out from there
   const stopD = POLICE_GAP.carStop[Math.min(stars, 2)];
-  if ((onFoot || ts < 3) && !(ram && !onFoot) && dist < stopD + 12) tgtSpd = Math.min(tgtSpd, Math.max(0, dist - stopD) * 0.9);
+  if (!look && (onFoot || ts < 3) && !(ram && !onFoot) && dist < stopD + 12) tgtSpd = Math.min(tgtSpd, Math.max(0, dist - stopD) * 0.9);
   if (stars === 0) tgtSpd = Math.min(tgtSpd, 12);
   _pin.f = vF < tgtSpd;
   _pin.b = vF > tgtSpd + 3;
