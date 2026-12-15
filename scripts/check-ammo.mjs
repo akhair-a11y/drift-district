@@ -6,9 +6,10 @@
 //  3. the "3INCH PUNISHER" gun shop stands on its own empty lot (no other building or collider in it), its door
 //     faces the street, the walk from the pavement to the counter ring is open and nothing is drawn across the doorway;
 //  4. on the ring, E opens the menu (the prompt says so); not while wanted; ESC / E / walking off closes it;
-//  5. buying: not enough cash buys nothing; a gun costs its price, comes loaded with a box of rounds and stays
-//     yours after a reload (saved); ammo boxes add rounds up to a cap; one-handed / two-handed is shown from
-//     the stage 14 weapon split;
+//  5. everything is free (R14, 2026-12-15): with $0 you can take any gun, it comes loaded with a box of rounds,
+//     costs nothing and stays yours after a reload (saved); ammo boxes add rounds up to a cap for free; ammo for a
+//     gun you don't have is refused; TAKE EVERYTHING gives every gun, loaded, ammo filled to the cap, and leaves the
+//     cash untouched; every item in the menu shows price 0; one-handed / two-handed is shown from the stage 14 split;
 //  6. the shop is on the GPS list and the cost per frame is tiny;
 //  7. new players start with $5,000 and older saves below it are topped up to it once.
 // Exit code 1 on any failure.   npm run check:ammo
@@ -150,7 +151,7 @@ if (!G.nearGunRing()) fail(`walking in stops short of the ring (${Math.hypot(pl.
 
 /* ---- 4. the menu opens and closes ---- */
 const prompt = ui.promptRef.current && ui.promptRef.current.textContent;
-if (!/BUY GUNS AND AMMO/.test(prompt || "")) fail(`the prompt on the ring says "${prompt}"`); else ok(`prompt on the ring: "${prompt}"`);
+if (!/TAKE FREE GUNS AND AMMO/.test(prompt || "")) fail(`the prompt on the ring says "${prompt}"`); else ok(`prompt on the ring: "${prompt}"`);
 W.law.stars = 2;
 if (G.openGunShop() || G.gunOpen) fail("the shop opened while wanted");
 calm();
@@ -163,46 +164,55 @@ G.openGunShop(); pl.pos.x += 4; S.step(1 / 60, (t += 1 / 60));
 if (G.gunOpen) fail("walking off the ring left the menu open"); else ok("ESC closes the menu, and so does leaving the ring");
 pl.pos.set(GS.rx, 0, GS.rz);
 
-/* ---- 5. buying ---- */
+/* ---- 5. everything is free (R14) ---- */
 WR.addMoney(-(WR.wallet || 0));
 G.openGunShop();
 const sniper = () => cp.inv.sniper;
 sniper().owned = false; sniper().mag = 0; sniper().res = 0;
-if (G.buyGun("sniper") || sniper().owned || WR.wallet !== 0) fail("a gun was bought with no cash");
-WR.addMoney(10000);
-const cash0 = WR.wallet;
-if (!G.buyGun("sniper") || !sniper().owned) fail("buying the sniper rifle with enough cash failed");
+if (!G.buyGun("sniper") || !sniper().owned) fail("taking the sniper rifle with $0 failed");
 else {
   const w = C.WEAPONS[C.WI.sniper];
-  if (WR.wallet !== cash0 - G.GUN_PRICE.sniper) fail(`the sniper cost ${cash0 - WR.wallet} (price ${G.GUN_PRICE.sniper})`);
+  if (WR.wallet !== 0) fail(`taking the sniper changed the cash to $${WR.wallet}`);
   if (sniper().mag !== w.mag || sniper().res !== G.AMMO_BOX.sniper[0]) fail(`the sniper came with ${sniper().mag} / ${sniper().res}`);
-  else ok(`bought the sniper rifle for $${G.GUN_PRICE.sniper}: comes loaded with ${sniper().res} spare rounds`);
+  else ok(`took the sniper rifle with $0: free, comes loaded with ${sniper().res} spare rounds`);
 }
-if (G.buyGun("sniper")) fail("bought a gun you already own");
-const r1 = sniper().res, c1 = WR.wallet;
-if (!G.buyAmmo("sniper") || sniper().res !== r1 + G.AMMO_BOX.sniper[0] || WR.wallet !== c1 - G.AMMO_BOX.sniper[1]) fail("an ammo box didn't add its rounds for its price");
-else ok(`ammo box: +${G.AMMO_BOX.sniper[0]} sniper rounds for $${G.AMMO_BOX.sniper[1]}`);
+if (G.buyGun("sniper")) fail("took a gun you already own");
+const r1 = sniper().res;
+if (!G.buyAmmo("sniper") || sniper().res !== r1 + G.AMMO_BOX.sniper[0] || WR.wallet !== 0) fail("a free ammo box didn't add its rounds, or it cost cash");
+else ok(`ammo box with $0: +${G.AMMO_BOX.sniper[0]} sniper rounds, free`);
 let n = 0; while (G.buyAmmo("sniper") && n < 50) n++;
 const cap = G.ammoCap(C.WEAPONS[C.WI.sniper]);
-if (sniper().res > cap) fail(`bought past the cap (${sniper().res} > ${cap})`); else ok(`ammo stops at ${cap} spare rounds`);
+if (sniper().res > cap) fail(`took ammo past the cap (${sniper().res} > ${cap})`); else ok(`ammo stops at ${cap} spare rounds`);
 cp.inv.revolver.owned = false;
-if (G.buyAmmo("revolver")) fail("bought ammo for a gun you don't own");
+if (G.buyAmmo("revolver")) fail("took ammo for a gun you don't own");
+// TAKE EVERYTHING: every gun, loaded, spare ammo at the cap, cash untouched
+WR.addMoney(1234);
+for (const w of C.WEAPONS) if (w.id !== "fists") { cp.inv[w.id].owned = false; if (!w.melee) { cp.inv[w.id].mag = 0; cp.inv[w.id].res = 0; } }
+if (!G.takeAll()) fail("TAKE EVERYTHING did nothing");
+for (const w of C.WEAPONS) {
+  if (w.id === "fists") continue;
+  const inv = cp.inv[w.id];
+  if (!inv.owned) fail(`TAKE EVERYTHING left out the ${w.id}`);
+  else if (!w.melee && (inv.mag !== w.mag || inv.res !== G.ammoCap(w))) fail(`TAKE EVERYTHING: ${w.id} at ${inv.mag} / ${inv.res} (want ${w.mag} / ${G.ammoCap(w)})`);
+}
+if (WR.wallet !== 1234) fail(`TAKE EVERYTHING changed the cash to $${WR.wallet}`);
+if (G.takeAll()) fail("TAKE EVERYTHING a second time still gave something");
+ok("TAKE EVERYTHING: every gun, loaded, ammo at the cap, cash untouched");
 WR.addMoney(-(WR.wallet || 0));
-if (G.buyAmmo("pistol")) fail("bought ammo with no cash");
-// the menu shows every gun with its hands from the stage 14 split, and the cash
+// the menu shows every gun, all free, with its hands from the stage 14 split, and the cash
 const st = G.gunShopState();
 const every = C.WEAPONS.filter((w) => w.id !== "fists");
 if (st.items.length !== every.length) fail(`the menu lists ${st.items.length} guns (want ${every.length})`);
 for (const it of st.items) {
   const w = C.WEAPONS[C.WI[it.id]];
   if (!w.melee && it.hands !== (H.isOneHanded(w) ? 1 : 2)) fail(`${it.id}: shown as ${it.hands}-handed`);
-  if (!(it.price > 0)) fail(`${it.id}: no price`);
+  if (it.price !== 0 || it.boxPrice !== 0 || !it.free) fail(`${it.id}: not free (gun $${it.price}, ammo $${it.boxPrice})`);
 }
 if (st.cash !== (WR.wallet || 0)) fail("the menu shows the wrong cash");
-ok(`the menu lists ${st.items.length} guns with prices and one/two-handed tags`);
+ok(`the menu lists ${st.items.length} guns, every one free, with one/two-handed tags`);
 // bought guns are kept: lose them, then restore from the save
 const saved = JSON.parse(store.dd_guns || "[]");
-if (!saved.includes("sniper")) fail("the bought sniper wasn't saved");
+if (!saved.includes("sniper")) fail("the taken sniper wasn't saved");
 sniper().owned = false; sniper().res = 0;
 G.restoreGuns();
 if (!sniper().owned || sniper().res <= 0) fail("a bought gun didn't come back after a reload"); else ok("bought guns come back after a reload");

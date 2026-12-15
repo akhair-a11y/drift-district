@@ -596,7 +596,7 @@ export function stepPeople(dt, now) {
     else if (riding) txt = "";
     else if (session.mode === "foot" && friendRideNear()) { const fr = friendRideNear(); txt = `${kE} — TAKE ${fr.name.toUpperCase()}'S ${fr.veh && fr.veh.isHeli ? "HELICOPTER" : "CAR"} · HOLD ${kE} — RIDE ALONG`; }
     else if (nearStyleRing()) txt = kU + " — CHANGE YOUR LOOK";
-    else if (nearGunRing()) txt = gunOpen ? "" : kU + " — BUY GUNS AND AMMO";
+    else if (nearGunRing()) txt = gunOpen ? "" : kU + " — TAKE FREE GUNS AND AMMO";
     else if (nearLift(player, session)) txt = liftPrompt(nearLift(player, session), kU);
     else if (session.mode === "foot" && arenaPrompt("C")) txt = arenaPrompt("C");
     else if (session.mode === "foot") {

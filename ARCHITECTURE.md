@@ -107,7 +107,7 @@ its `import` lines list exactly what it uses from other files, and its `export l
 | `falls.js` | 104 | getting up from your back or front, arms flailing while knocked over (stage 14.4) | GETUP, FRONT_SHIFT, poseGetup, poseFlail |
 | `stance.js` | — | crouch (C), prone (SHIFT + C) and the body lean on foot (priority edit P2): stance state and easing, speeds, prone room / wall push, spring-damper lean, the stance pose for the player and friends (shoes turned flat), stance hitbox spheres and head test, camera / aim heights | STANCE, toggleStance, standUp, stanceLow, stanceSpeed, stanceDrop, stanceAimY, stepStance, stepLean, poseStance, posePlayerStance, stanceHit, stanceHead |
 | `map-edge.js` | — | the world past the edge: reshaped outskirts ground, sea plane shader, beach and piers (S), harbour and lighthouse (E), hills and forest (N), desert and turbines (W), corner headlands, edge line; scenery only, no colliders | EDGE, buildMapEdge, stepEdge, edgeInfo, edgeHeight, SHORE, WL |
-| `gunshop.js` | — | priority edit P7: the 3INCH PUNISHER gun shop on block 8,5 (shell, interior room "guns", counter ring, buy menu state, prices, saved guns) and the ammo boxes some downed cops drop | GUNSHOP, buildGunShop, nearGunRing, openGunShop, closeGunShop, buyGun, buyAmmo, gunShopState, restoreGuns, stepGunShop, stepAmmoDrops, AMMO_DROP, GUN_PRICE, AMMO_BOX |
+| `gunshop.js` | — | priority edit P7: the 3INCH PUNISHER gun shop on block 8,5 (shell, interior room "guns", counter ring, menu state, everything free since R14 + takeAll, saved guns) and the ammo boxes some downed cops drop | GUNSHOP, buildGunShop, nearGunRing, openGunShop, closeGunShop, buyGun, buyAmmo, gunShopState, restoreGuns, stepGunShop, stepAmmoDrops, AMMO_DROP, GUN_PRICE, AMMO_BOX |
 | `gun-hold.js` | 103 | how a gun is held: arm IK for the gun hand and the support hand, wrist aim, grips per gun (stage 14.3) | GRIP, HAND, wristAim, reachArm, gripPoint, aimGunHand, protract, supportHand |
 | `handed.js` | 65 | one- and two-handed weapons, canopy and in-air shooting rules, weapon weight (stages 14.6, 14.8) | HANDS, handsOf, isOneHanded, HANDLING, handling, WEIGHT, carry, ONE_HAND, CANOPY, AIR, airHop, skydive, skyGun, airFire, bestOneHanded |
 | `move-yaw.js` | 11 | which way W points on foot (aim direction in the scope, camera direction otherwise) (stage 14.7) | moveYaw |
@@ -155,6 +155,17 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 - `scripts/headless.mjs` boots the real game modules in Node (stub DOM + WebGL), for checks like these.
 
 ## Changelog
+
+### Dec 15, 2026 (R14: weapons store decked out, everything free, Claude B)
+- Last good `main` before this: `383b5db`.
+- 3INCH PUNISHER (`game/gunshop.js`, `ui/GunShopMenu.jsx`): every gun and ammo box is free (price 0, no cash check, the
+  wallet is never touched); new TAKE EVERYTHING (`takeAll`: every gun, loaded, ammo filled to the cap). Ring prompt
+  "TAKE FREE GUNS AND AMMO" (1 line in `35b-step-people.js`).
+- Fit-out in the same "guns" room (22 meshes, 12.4k tris, budget 26 / 20k): two lit glass display islands with a
+  featured gun on posts and track lights, long guns over both ammo shelves, handgun pegboards on the front wall,
+  free ammo crates at the counter ends, "EVERYTHING FREE" neon inside and in the windows, FREE tags, a FREE A-frame
+  by the door. Guns are drawn with `buildWeapon`, so new gun models appear on their own.
+- Gate: `check:ammo` section 5 now checks the free rules (take with $0, cash untouched, TAKE EVERYTHING, price 0).
 
 ### Dec 15, 2026 (stage 15.1: damage stages, Claude B)
 - Damage now shows step by step as health drops (`damage-look.js`): light = scratched, duller paint; moderate = cracked

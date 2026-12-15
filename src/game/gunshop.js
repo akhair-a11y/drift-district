@@ -3,9 +3,14 @@
 //  - The shop: a dark brick front with a lit sign, barred windows and a red-trimmed doorway; inside, a slate
 //    floor, a slat wall of long guns behind a glass counter of handguns, ammo shelving down both sides, a range
 //    window and red light lines. Built with interior-kit.js (merged meshes, nothing runs per frame but the ring).
-//  - Stand on the red ring at the counter and press E: a menu sells every gun and ammo boxes for in-game cash
-//    (the wallet from DD Arena matches, 38-wrestling.js). Guns you buy are kept between visits (localStorage).
+//  - Stand on the red ring at the counter and press E: a menu hands out every gun and ammo box FOR FREE (R14,
+//    2026-12-15: "everything should be free"): take one gun, top up one gun's ammo, or TAKE EVERYTHING (every gun,
+//    ammo filled to the cap). Your cash is never touched. Guns you take are kept between visits (localStorage).
 //    Not while you're wanted.
+//  - R14 fit-out: handgun pegboards on the front wall, long guns over the ammo shelves, two lit glass display
+//    islands with a featured gun on a riser, free ammo crates at the counter ends, track lights, "EVERYTHING FREE"
+//    neon inside and in the windows, FREE tags on every gun. The guns are drawn with buildWeapon (18-combat-core.js),
+//    so new gun models show up here on their own.
 //  - Cop drops: about 4 in 10 officers who go down drop an ammo box (not all of them). Walk or drive over it for
 //    two magazines for the gun in your hands (pistol rounds if that's a melee weapon or the rocket launcher).
 //    A box lasts 40 s (it blinks for the last 5).
@@ -23,18 +28,19 @@ import { peds } from "./08-peds.js";
 import { law } from "./11-wanted.js";
 import { flash } from "./14-law-loop.js";
 import { START_AMMO, WEAPONS, WI, buildWeapon, curW, mouse, pl, set_unlockQuiet } from "./18-combat-core.js";
-import { addMoney, wallet } from "./38-wrestling.js";
+import { wallet } from "./38-wrestling.js";
 import { isOneHanded } from "./handed.js";
 import { cnv, toTex, grain, rrect, pool, std, glow, M, makeRoom, palette, palUV } from "./interior-kit.js";
 import { aoBox, aoEdge, paintedFloor } from "./interiors.js";
 import { groundDecal } from "./ground-order.js";
 
-/* ---------------- prices ---------------- */
-// gun prices and ammo boxes [rounds, price]; a DD Arena win pays $500, a loss $50
-export const GUN_PRICE = { bat: 150, pistol: 250, revolver: 600, smg: 900, shotgun: 1000, rifle: 1500, sniper: 2200, rpg: 3500 };
-export const AMMO_BOX = { pistol: [48, 60], revolver: [24, 70], smg: [120, 90], rifle: [90, 110], shotgun: [24, 80], sniper: [15, 120], rpg: [4, 250] };
-const priceOf = (w) => GUN_PRICE[w.id] ?? 2500;                               // a gun added later still shows up
-export const boxOf = (w) => AMMO_BOX[w.id] ?? [Math.max(1, w.mag * 4), 150];
+/* ---------------- everything is free (R14) ---------------- */
+// ammo boxes [rounds, price]: the price is 0 for every box and every gun, a gun added later included
+export const FREE = true;
+export const GUN_PRICE = { bat: 0, pistol: 0, revolver: 0, smg: 0, shotgun: 0, rifle: 0, sniper: 0, rpg: 0 };
+export const AMMO_BOX = { pistol: [48, 0], revolver: [24, 0], smg: [120, 0], rifle: [90, 0], shotgun: [24, 0], sniper: [15, 0], rpg: [4, 0] };
+export const priceOf = () => 0;
+export const boxOf = (w) => [AMMO_BOX[w.id] ? AMMO_BOX[w.id][0] : Math.max(1, w.mag * 4), 0];
 export const ammoCap = (w) => Math.max(boxOf(w)[0] * 8, ((START_AMMO && START_AMMO[w.id]) || 0) * 2);   // the most spare rounds you can buy up to
 export const forSale = () => WEAPONS.filter((w) => w.id !== "fists");
 
@@ -110,10 +116,10 @@ export const inGunShop = (x, z) => !!GUNSHOP && x > GUNSHOP.x0 && x < GUNSHOP.x1
 export function gunShopState() {
   const cash = wallet || 0;
   return {
-    open: gunOpen, cash,
+    open: gunOpen, cash, free: true,
     items: forSale().map((w) => {
       const inv = pl.inv[w.id], [bn, bp] = boxOf(w);
-      return { id: w.id, name: w.name, melee: !!w.melee, hands: w.melee ? 0 : isOneHanded(w) ? 1 : 2, owned: !!inv.owned, price: priceOf(w),
+      return { id: w.id, name: w.name, melee: !!w.melee, hands: w.melee ? 0 : isOneHanded(w) ? 1 : 2, owned: !!inv.owned, price: priceOf(w), free: true,
         mag: inv.mag, res: inv.res, box: w.melee ? 0 : bn, boxPrice: w.melee ? 0 : bp, full: !w.melee && inv.res + bn > ammoCap(w) };
     }),
   };
@@ -145,32 +151,41 @@ export function restoreGuns() {
   }
 }
 
-export function buyGun(id) {
+// "buy" = take it: free, no cash check, the wallet is never touched
+export function buyGun(id, quiet = false) {
   const w = WEAPONS[WI[id]];
   if (!w || w.id === "fists") return false;
-  const inv = pl.inv[id], price = priceOf(w);
-  if (inv.owned) { flash("YOU ALREADY HAVE THE " + w.name, "#ffd27a", 1.2); return false; }
-  if ((wallet || 0) < price) { flash(`NOT ENOUGH CASH · $${price}`, "#ff6b5c", 1.4); return false; }
-  addMoney(-price);
+  const inv = pl.inv[id];
+  if (inv.owned) { if (!quiet) flash("YOU ALREADY HAVE THE " + w.name, "#ffd27a", 1.2); return false; }
   inv.owned = true;
   if (!w.melee) { inv.mag = w.mag; inv.res += boxOf(w)[0]; }                 // comes loaded, with one box of rounds
   saveGun(id);
-  flash(`BOUGHT: ${w.name}  -$${price}`, "#ff5a3a", 1.4);
-  refresh();
+  if (!quiet) { flash(`TAKEN: ${w.name} · FREE`, "#ff5a3a", 1.4); refresh(); }
   return true;
 }
-export function buyAmmo(id) {
+export function buyAmmo(id, quiet = false) {
   const w = WEAPONS[WI[id]];
   if (!w || w.melee) return false;
-  const inv = pl.inv[id], [n, price] = boxOf(w);
-  if (!inv.owned) { flash("BUY THE " + w.name + " FIRST", "#ffd27a", 1.2); return false; }
-  if (inv.res + n > ammoCap(w)) { flash("YOU CAN'T CARRY MORE " + w.name + " AMMO", "#ffd27a", 1.2); return false; }
-  if ((wallet || 0) < price) { flash(`NOT ENOUGH CASH · $${price}`, "#ff6b5c", 1.4); return false; }
-  addMoney(-price);
+  const inv = pl.inv[id], [n] = boxOf(w);
+  if (!inv.owned) { if (!quiet) flash("TAKE THE " + w.name + " FIRST", "#ffd27a", 1.2); return false; }
+  if (inv.res + n > ammoCap(w)) { if (!quiet) flash("YOU CAN'T CARRY MORE " + w.name + " AMMO", "#ffd27a", 1.2); return false; }
   inv.res += n;
-  flash(`+${n} ${w.name} ROUNDS  -$${price}`, "#ffc83a", 1.2);
-  refresh();
+  if (!quiet) { flash(`+${n} ${w.name} ROUNDS · FREE`, "#ffc83a", 1.2); refresh(); }
   return true;
+}
+// TAKE EVERYTHING: every gun, each loaded, spare ammo filled to the cap
+export function takeAll() {
+  let guns = 0, rounds = 0;
+  for (const w of forSale()) {
+    if (buyGun(w.id, true)) guns++;
+    if (w.melee) continue;
+    const inv = pl.inv[w.id], cap = ammoCap(w);
+    inv.mag = Math.max(inv.mag, w.mag);
+    if (inv.res < cap) { rounds += cap - inv.res; inv.res = cap; }
+  }
+  flash(guns || rounds ? `TOOK EVERYTHING · ${guns} GUN${guns === 1 ? "" : "S"}, +${rounds} ROUNDS · FREE` : "YOU'RE ALREADY FULLY LOADED", "#ff5a3a", 1.6);
+  refresh();
+  return guns + rounds > 0;
 }
 
 let restored = false;
@@ -199,8 +214,34 @@ function signCanvas() {
   const gap = g.measureText ? g.measureText("3INCH ").width : 300;
   g.fillStyle = "#ff4a32"; g.fillText("PUNISHER", 222 + (gap > 50 ? gap : 300), 84);
   g.shadowBlur = 0; g.font = "700 38px 'Segoe UI', Arial, sans-serif"; g.fillStyle = "#d8b49a";
-  g.fillText("GUNS  ·  AMMO  ·  RANGE", 226, 172);
+  g.fillText("FREE GUNS  ·  FREE AMMO  ·  RANGE", 226, 172);
   return toTex(c);
+}
+// R14: the "EVERYTHING FREE" neon (inside and in the windows) and the FREE price tag
+let freeNeonT = null, freeTagT = null;
+function freeNeonTex() {
+  if (freeNeonT) return freeNeonT;
+  const [c, g] = cnv(1024, 200);
+  g.fillStyle = "#0e0808"; g.fillRect(0, 0, 1024, 200);
+  g.strokeStyle = "#ff3a7a"; g.lineWidth = 8; g.shadowColor = "#ff3a7a"; g.shadowBlur = 26;
+  rrect(g, 14, 14, 996, 172, 40); g.stroke();
+  g.textBaseline = "middle"; g.textAlign = "center";
+  g.font = "italic 900 104px 'Segoe UI', Arial, sans-serif";
+  g.shadowColor = "#ff2a2a"; g.shadowBlur = 30; g.fillStyle = "#ffd9cf";
+  g.fillText("EVERYTHING", 372, 104);
+  g.shadowColor = "#3aff6a"; g.fillStyle = "#c8ffd2"; g.fillText("FREE", 818, 104);
+  freeNeonT = toTex(c);
+  return freeNeonT;
+}
+function freeTagTex() {
+  if (freeTagT) return freeTagT;
+  const [c, g] = cnv(256, 96);
+  g.fillStyle = "#f4efe6"; g.fillRect(0, 0, 256, 96);
+  g.strokeStyle = "#c81e14"; g.lineWidth = 6; g.strokeRect(5, 5, 246, 86);
+  g.textBaseline = "middle"; g.textAlign = "center"; g.fillStyle = "#c81e14";
+  g.font = "900 64px 'Segoe UI', Arial, sans-serif"; g.fillText("FREE", 128, 52);
+  freeTagT = toTex(c);
+  return freeTagT;
 }
 function brickTex() {
   const [c, g] = cnv(512, 512);
@@ -267,6 +308,18 @@ export function buildGunShop() {
     const frameB = frameT.clone(); frameB.position.y = 1.0; bars.add(frameB);
     scene.add(bars);
   }
+  // R14: "EVERYTHING FREE" neon in both windows (behind the bars) and a FREE A-frame by the door (on the lot)
+  const neonOut = new THREE.MeshBasicMaterial({ map: freeNeonTex() });
+  for (const sx of [-1, 1]) {
+    const wx = X + sx * (door / 2 + seg / 2);
+    const n = new THREE.Mesh(new THREE.PlaneGeometry(seg - 1.8, (seg - 1.8) / 5.12), neonOut); n.position.set(wx, 1.8, z0 - 0.03); n.rotation.y = Math.PI; scene.add(n);
+  }
+  {
+    const tagOut = new THREE.MeshBasicMaterial({ map: freeTagTex(), side: THREE.DoubleSide });
+    const af = new THREE.Group();
+    for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.9), tagOut); p.position.set(0, 0.45, s * 0.14); p.rotation.x = s * 0.3; af.add(p); }
+    af.position.set(X + door / 2 + 0.9, 0, z0 - 0.75); af.rotation.y = 0.35; scene.add(af);
+  }
   // the sign over the awning (both sides, so it reads from the street)
   const signT = signCanvas();
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 1.58), new THREE.MeshBasicMaterial({ map: signT }));
@@ -279,7 +332,7 @@ export function buildGunShop() {
   const ring = new THREE.Mesh(new THREE.RingGeometry(1.0, 1.25, 40).rotateX(-Math.PI / 2), groundDecal(new THREE.MeshBasicMaterial({ color: RED, transparent: true, opacity: 0.8 }), 0.06));
   ring.position.set(GUNSHOP.rx, 0.06, GUNSHOP.rz); scene.add(ring); GUNSHOP.ring = ring;
   if (!ui.gunApi) ui.gunApi = { current: null };
-  ui.gunApi.current = { buyGun, buyAmmo, close: closeGunShop };
+  ui.gunApi.current = { buyGun: (id) => buyGun(id), buyAmmo: (id) => buyAmmo(id), takeAll, close: closeGunShop };
   gunOpen = false;
   return GUNSHOP;
 }
@@ -296,12 +349,15 @@ function buildGunInterior(o) {
   const brickIn = std("gunbrick", { map: brickTex(), roughness: 0.85 });                   // the bare brick inside
   brickIn.emissiveMap = brickIn.map; brickIn.emissive.setScalar(0.16);
   const concrete = std("guncrete", { color: 0x55524e, roughness: 0.95 });
+  const freeTag = std("gunfreetag", { map: freeTagTex(), roughness: 0.5 }); freeTag.emissiveMap = freeTag.map; freeTag.emissive.setScalar(0.45);
+  const neon = std("gunfreeneon", { map: freeNeonTex(), roughness: 0.4 }); neon.emissiveMap = neon.map; neon.emissive.setScalar(1.3);
   const cz = z1 - 3.6;                 // the counter line (customer side faces the door)
   const cw = 7.4, cd = 0.75, ch = 1.0;
   const shelfX = [x0 + 0.32, x1 - 0.32];
+  const isl = { dx: 3.0, w: 1.2, d: 2.6, h: 0.75, z: z0 + 3.65 };     // R14: two glass display islands either side of the aisle
 
   /* floor: dark slate tiles, a red stripe from the door to the counter, light pools under the lamps */
-  const lamps = [[xc - 3, z0 + 2.5], [xc + 3, z0 + 2.5], [xc - 3, cz - 1], [xc + 3, cz - 1], [xc, cz + 1.4]];
+  const lamps = [[xc - 3, z0 + 2.5], [xc + 3, z0 + 2.5], [xc - 3, cz - 1], [xc + 3, cz - 1], [xc, cz + 1.4], [xc - 3, isl.z + 1.0], [xc + 3, isl.z + 1.0]];
   paintedFloor(room, x0, x1, z0, z1, 1024, (g, Xp, Zp, p, Wp, Hp) => {
     g.fillStyle = "#2b2a2c"; g.fillRect(0, 0, Wp, Hp);
     const R = (k) => Math.sin(k * 12.9898) * 0.5 + 0.5;
@@ -323,6 +379,7 @@ function buildGunInterior(o) {
     aoEdge(g, 0, 0, Wp, Hp, "z", 0.6 * p, 0.3); aoEdge(g, 0, Hp, Wp, Hp, "z", -0.6 * p, 0.35);
     aoBox(g, Xp(xc - cw / 2), Zp(cz - cd / 2), Xp(xc + cw / 2), Zp(cz + cd / 2), 0.3 * p, 0.35);
     for (const sx of shelfX) aoBox(g, Xp(sx - 0.3), Zp(z0 + 1.4), Xp(sx + 0.3), Zp(cz - 1.2), 0.25 * p, 0.3);
+    for (const s of [-1, 1]) aoBox(g, Xp(xc + s * isl.dx - isl.w / 2), Zp(isl.z - isl.d / 2), Xp(xc + s * isl.dx + isl.w / 2), Zp(isl.z + isl.d / 2), 0.3 * p, 0.35);
   }, (g, Xp, Zp, p) => {
     for (const [lx, lz] of lamps) pool(g, Xp(lx), Zp(lz), 2.4 * p, "rgba(255,226,200,A)", 0.3);
     pool(g, Xp(rx), Zp(rz), 1.8 * p, "rgba(255,80,50,A)", 0.3);
@@ -360,7 +417,7 @@ function buildGunInterior(o) {
     placeGun(room, id, xc + dx, y, bz - 0.12, id === "rpg" ? 1.3 : 1.8, false, 0, metal, wood);
     room.box(chrome, 0.04, 0.1, 0.1, xc + dx - 0.35, y - 0.1, bz - 0.06, 0, "rack");                               // hooks
     room.box(chrome, 0.04, 0.1, 0.1, xc + dx + 0.35, y - 0.1, bz - 0.06, 0, "rack");
-    room.box(M.white(), 0.32, 0.12, 0.02, xc + dx, y - 0.32, bz - 0.06, 0, "rack");                                 // price tag
+    room.box(freeTag, 0.32, 0.12, 0.02, xc + dx, y - 0.32, bz - 0.06, 0, "rack");                                   // FREE tag
   }
   // a range window in the back wall, right of the rack (lit lane, targets)
   room.box(black, 0.9, 2.0, 0.06, x1 - 0.55, 1.0 + 1.0, bz - 0.01, 0, "range");
@@ -374,7 +431,10 @@ function buildGunInterior(o) {
   room.box(glass, cw, 0.25, cd, xc, ch - 0.125, cz, 0, "counter");
   room.box(chrome, cw + 0.02, 0.025, cd + 0.02, xc, ch, cz, 0, "counter");
   const caseGuns = [["pistol", -2.7], ["revolver", -1.5], ["pistol", -0.3], ["revolver", 0.9], ["smg", 2.4]];
-  for (const [id, dx] of caseGuns) placeGun(room, id, xc + dx, ch - 0.19, cz, 1.6, true, 0.25, metal, wood);
+  for (const [id, dx] of caseGuns) {
+    placeGun(room, id, xc + dx, ch - 0.19, cz, 1.6, true, 0.25, metal, wood);
+    room.box(freeTag, 0.2, 0.008, 0.075, xc + dx + 0.3, ch - 0.225, cz + 0.2, 0, "counter");                        // FREE tag in the case
+  }
   room.block(black, 0.42, 0.28, 0.34, xc + 3.1, ch + 0.012, cz + 0.08, 0, "counter");             // till
   room.box(amber, 0.3, 0.12, 0.01, xc + 3.1, ch + 0.2, cz - 0.1, 0, "counter");
   room.cyl(chrome, 0.06, 0.08, 0.06, xc - 3.3, ch + 0.04, cz - 0.15, 12, "counter");               // bell
@@ -406,11 +466,83 @@ function buildGunInterior(o) {
   for (let k = 0; k < 4; k++) room.put(red, new THREE.TorusGeometry(0.08 + k * 0.09, 0.012, 8, 24), x0 + 0.1, 2.05, z0 + 0.75, 0, Math.PI / 2, 0, "poster");
   room.block(wood, 0.5, 0.45, 1.1, x1 - 0.4, 0, z0 + 0.85, 0, "bench");
   room.block(std("rangebag", { color: 0x1f2a1a, roughness: 0.8 }), 0.4, 0.3, 0.6, x1 - 0.4, 0.45, z0 + 0.8, 0, "bench");
+
+  /* ---- R14 fit-out ---- */
+  // two glass display islands either side of the aisle: steel base, lit bed, handguns laid out under glass, FREE
+  // tags, and a featured long gun on chrome posts over the glass; a track of spotlights over each
+  const top = isl.h + 0.22;
+  for (const [s, feat, laid] of [[-1, "sniper", ["pistol", "smg", "revolver", "pistol"]], [1, "rpg", ["revolver", "pistol", "smg", "revolver"]]]) {
+    const ix = xc + s * isl.dx, iz = isl.z;
+    room.block(satin, isl.w, isl.h, isl.d, ix, 0, iz, 0, "island");
+    for (const e of [-1, 1]) room.box(red, 0.02, 0.03, isl.d, ix + e * (isl.w / 2 + 0.01), 0.1, iz, 0, "island");          // kick lights
+    room.box(soft, isl.w - 0.2, 0.02, isl.d - 0.2, ix, isl.h + 0.01, iz, 0, "island");                                  // lit bed
+    room.box(glass, isl.w, 0.22, isl.d, ix, isl.h + 0.11, iz, 0, "island");
+    room.box(chrome, isl.w + 0.02, 0.025, isl.d + 0.02, ix, top, iz, 0, "island");
+    laid.forEach((id, k) => {
+      const gz = iz - 0.9 + k * 0.6;
+      placeGun(room, id, ix - 0.12, isl.h + 0.06, gz, 1.5, true, Math.PI / 2, metal, wood);
+      room.box(freeTag, 0.075, 0.008, 0.2, ix + 0.38, isl.h + 0.03, gz, 0, "island");
+    });
+    for (const e of [-0.45, 0.45]) room.cyl(chrome, 0.018, 0.018, 0.34, ix, top + 0.17, iz + e, 8, "island");                 // posts
+    placeGun(room, feat, ix, top + 0.42, iz, feat === "rpg" ? 1.15 : 1.25, false, Math.PI / 2, metal, wood);
+    room.box(freeTag, 0.04, 0.16, 0.42, ix, top + 0.1, iz - isl.d / 2 + 0.3, 0, "island");                                // tent tag at the door end
+    room.box(black, 0.06, 0.04, isl.d + 0.4, ix, H - 0.05, iz, 0, "ceiling-light");                                       // track
+    for (const e of [-0.9, 0, 0.9]) {
+      room.cyl(black, 0.012, 0.012, 0.16, ix, H - 0.15, iz + e, 6, "ceiling-light");
+      room.cyl(black, 0.07, 0.05, 0.16, ix, H - 0.3, iz + e, 12, "ceiling-light");
+      room.cyl(soft, 0.05, 0.05, 0.01, ix, H - 0.385, iz + e, 12, "ceiling-light");
+    }
+  }
+  // long guns over the ammo shelves on both side walls, on slat panels with a light bar and FREE tags
+  const sm = (s0 + s1) / 2;
+  for (const [i, wx] of [[0, x0], [1, x1]]) {
+    const f = i === 0 ? 1 : -1, ry = f * Math.PI / 2;
+    room.box(slat, 0.06, 0.95, sl, wx + f * 0.04, 3.2, sm, 0, "walldisplay");
+    for (let k = 0; k < 4; k++) room.box(black, 0.1, 0.02, sl, wx + f * 0.06, 2.83 + k * 0.25, sm, 0, "walldisplay");
+    room.box(red, 0.05, 0.03, sl, wx + f * 0.1, 3.72, sm, 0, "walldisplay");
+    const set = i === 0 ? [["rifle", 1.15], ["sniper", 1.0], ["shotgun", 1.15]] : [["smg", 1.4], ["rpg", 0.95], ["rifle", 1.15]];
+    set.forEach(([id, sc], k) => {
+      const gz = s0 + sl * (k + 0.5) / 3;
+      placeGun(room, id, wx + f * 0.16, 3.22, gz, sc, false, ry, metal, wood);
+      room.box(freeTag, 0.02, 0.1, 0.27, wx + f * 0.1, 2.86, gz, 0, "walldisplay");
+    });
+    room.panel(neon, 3.2, 0.625, wx + f * 0.02, 4.12, sm, ry, 0, "neon");                                                // EVERYTHING FREE
+  }
+  // handgun pegboards on the front wall, either side of the door, lit from above
+  for (const s of [-1, 1]) {
+    const bx = xc + s * (door / 2 + 2.15), by = 1.9, pz = z0 + 0.04;
+    room.box(slat, 3.2, 1.5, 0.06, bx, by, pz, 0, "pegboard");
+    room.box(warm, 3.0, 0.03, 0.05, bx, by + 0.82, pz + 0.05, 0, "pegboard");
+    const ids = s < 0 ? ["pistol", "revolver", "smg", "revolver", "pistol", "pistol"] : ["revolver", "smg", "pistol", "pistol", "revolver", "smg"];
+    ids.forEach((id, k) => {
+      const gx = bx + ((k % 3) - 1) * 1.0, gy = by + (k < 3 ? 0.36 : -0.34);
+      placeGun(room, id, gx, gy, pz + 0.09, 1.45, false, 0, metal, wood);
+      for (const e of [-0.12, 0.12]) room.box(chrome, 0.02, 0.02, 0.08, gx + e, gy - 0.1, pz + 0.06, 0, "pegboard");
+      room.box(freeTag, 0.24, 0.09, 0.015, gx, gy - 0.24, pz + 0.04, 0, "pegboard");
+    });
+  }
+  room.panel(neon, 2.3, 0.45, xc, 3.55, z0 + 0.07, 0, 0, "neon");                                                          // over the door, inside
+  // free ammo crates at both ends of the counter: open olive crates heaped with boxes and loose rounds, a FREE sign
+  const crate = { w: 0.8, d: 0.6, h: 0.55 }, crZ = cz - 0.05;
+  for (const s of [-1, 1]) {
+    const kx = xc + s * (cw / 2 + 0.85);
+    room.put(boxes, palUV(new THREE.BoxGeometry(crate.w, crate.h, crate.d), boxes, 0), kx, crate.h / 2, crZ, 0, 0, 0, "crate");
+    room.put(boxes, palUV(new THREE.BoxGeometry(crate.w + 0.02, 0.06, crate.d + 0.02), boxes, 3), kx, crate.h - 0.12, crZ, 0, 0, 0, "crate");
+    for (let k = 0; k < 4; k++) room.put(boxes, palUV(new THREE.BoxGeometry(0.3, 0.14, 0.22), boxes, (k * 2 + 1) % 7), kx - 0.2 + (k % 2) * 0.38, crate.h + 0.07 + Math.floor(k / 2) * 0.14, crZ - 0.12 + (k % 2) * 0.2, 0, 0.2 * k, 0, "crate");
+    for (let r = 0; r < 3; r++) for (let q = 0; q < 6; q++) room.put(boxes, palUV(new THREE.CylinderGeometry(0.022, 0.022, 0.12, 8), boxes, 3), kx - 0.3 + q * 0.11, crate.h + 0.06, crZ + 0.18 - r * 0.07, 0, 0, 0, "crate");
+    room.cyl(chrome, 0.015, 0.015, 1.0, kx + s * 0.32, crate.h + 0.5, crZ + 0.22, 8, "crate");
+    room.box(freeTag, 0.5, 0.19, 0.03, kx + s * 0.32, crate.h + 1.05, crZ + 0.22, 0, "crate");
+  }
   room.finish(scene);
   /* colliders: counter, shelves, bench */
   addCollider(xc - cw / 2, xc + cw / 2, cz - cd / 2, cz + cd / 2, ch);
   for (const sx of shelfX) addCollider(sx - 0.25, sx + 0.25, s0 - 0.03, s1 + 0.03, 2.6);
   addCollider(x1 - 0.65, x1 - 0.15, z0 + 0.3, z0 + 1.4, 0.75);
+  for (const s of [-1, 1]) {
+    addCollider(xc + s * isl.dx - isl.w / 2, xc + s * isl.dx + isl.w / 2, isl.z - isl.d / 2, isl.z + isl.d / 2, 1.0);          // display islands
+    const kx = xc + s * (cw / 2 + 0.85);
+    addCollider(kx - crate.w / 2, kx + crate.w / 2, crZ - crate.d / 2, crZ + crate.d / 2, crate.h + 0.2);                     // ammo crates
+  }
   GUNSHOP.room = room; GUNSHOP.counter = { x0: xc - cw / 2, x1: xc + cw / 2, z0: cz - cd / 2, z1: cz + cd / 2 };
   return room;
 }
