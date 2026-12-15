@@ -98,7 +98,8 @@ console.log(results.join("\n"));
         const T_ = pl.tumble;
         if (T_) {
           const ax = Math.cos(T_.yaw) * T_.sgn, az = -Math.sin(T_.yaw) * T_.sgn;
-          for (const s of [0, 0.9, 1.65]) { const x = pl.pos.x + ax * s; maxX = Math.max(maxX, x); if (insideCollider(x, pl.pos.z + az * s, pl.pos.y)) inWall++; }
+          // past the face only counts in front of the wall: a body bumped sideways (traffic) can slide round its corner
+          for (const s of [0, 0.9, 1.65]) { const x = pl.pos.x + ax * s, z = pl.pos.z + az * s; if (z > wallC.z0 && z < wallC.z1) maxX = Math.max(maxX, x); if (insideCollider(x, z, pl.pos.y)) inWall++; }
         }
       }
       if (inWall) fail(`went into the wall during the wall test (${inWall} samples)`);
