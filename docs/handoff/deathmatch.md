@@ -6,9 +6,11 @@ required. add vault animation for shorter obstacles."
 
 ## Where
 A walled yard on the open ground south-west of the Vista Ridge road: centre `DM.cx, DM.cz` (-256, -260) in
-`dm-arena.js`, 76 x 56 m inside (`DM.hx` 38, `DM.hz` 28), 5 m walls, gate in the north wall (toward the road). The
-start (place `deathmatch`, "CINDER YARD") is just outside the gate. New map only (`NEWMAP`); the old grid city has no
-room. R13 asks A-city to keep x -295..-217, z -289..-227 clear. The ground has gentle rises (up to about 0.7 m) at
+`dm-arena.js`, 76 x 56 m inside (`DM.hx` 38, `DM.hz` 28), 5 m walls, gate in the east wall (local z 14..20). The
+start (place `deathmatch`, "CINDER YARD", ring radius 3) is a pad outside the gate at local (43, 17): its ring stays
+outside the wall, so you start from outside the yard (the old north gate's ring reached in through the open gate,
+right by the Route 9 highway). New map only (`NEWMAP`); the old grid city has no room. Centre (-258, -263); R13 asks
+A-city to keep about x -297..-213, z -292..-230 clear (the pad is east of the wall). The ground has gentle rises (up to about 0.7 m) at
 the west edge and two corners; no spawn is on them (`check:deathmatch` part `decks`).
 
 ## The arena (`dm-arena.js`)
@@ -24,6 +26,10 @@ the west edge and two corners; no spawn is on them (`check:deathmatch` part `dec
   walls (1.0, 0.6, 0.45 m: vault / hop / stride), crates and stacks, shipping containers (2.4 m), 3 m walls, a
   glass-walled spectator stand.
 - The layout is point-symmetric (`pair()` = 180-degree copy), so no spawn is better than another.
+- Spawns (`SPAWNS`, `spawnFor`): the four corners at the two ends, each behind a 2.4 m crate stack. The first two
+  fighters (the players first, then AI) start at opposite ends, corner to corner; the other two take the other
+  diagonal, also split between the ends. Sides swap every round. `check:deathmatch` part `decks` fires a ray at
+  0.9, 1.3 and 1.7 m between every two spawns of every round: none may see another.
 - The gate (`GATE_BOX`) is shut while a match is on for anyone (members and onlookers) and open otherwise.
 - Trees and small props that stood there are switched off / hidden (`clearGround`).
 - Bots path on the ground only (`mg-npc` flow field ignores the walkway: it marks anything standing on the ground

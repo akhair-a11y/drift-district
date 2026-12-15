@@ -29,8 +29,15 @@ export const DMC = {
 };
 const PICK_COL = { sniper: 0x6a3da8, health: 0xe8e8e8, armor: 0x2a4a8a };
 
-// the spawn for fighter k (members first, then the AI rivals) in round r (1..5)
-export const spawnFor = (k, r) => SPAWNS[(2 * k + r) % SPAWNS.length];
+// the spawn for fighter k (members first, then the AI rivals) in round r (1..5): the first two at opposite ends,
+// corner to corner (so two players are always on opposite sides), the other two on the other diagonal, also split
+// between the ends; sides swap every round and the diagonals every two rounds, so nobody gets the same corner twice running
+export function spawnFor(k, r) {
+  const d = Math.floor((r - 1) / 2) % 2, s = (r - 1) % 2 ? -1 : 1;
+  const [mx, mz] = SPAWNS[2 * d], [ox, oz] = SPAWNS[2 - 2 * d];
+  const pick = [[s, mx, mz], [-s, mx, mz], [-s, ox, oz], [s, ox, oz]][k % 4];
+  return [pick[0] * pick[1], pick[0] * pick[2]];
+}
 // where a fighter who is out of the round stands (on the stand, spread along it)
 function standSpot(k) {
   const S = DM.stand;
@@ -79,7 +86,7 @@ export function registerDeathmatch() {
   if (!NEWMAP) return;   // the arena stands on the redeveloped map's open ground (the old grid city has no room)
   ensureArena();   // (or on the first tick, once the city and the scene are there)
   const [sx, sz] = toWorld(...DM.start);
-  definePlace({ id: DMC.id, name: "CINDER YARD", at: () => [sx, sz], h: Math.PI, r: 4, col: "#e0a020" });
+  definePlace({ id: DMC.id, name: "CINDER YARD", at: () => [sx, sz], h: -Math.PI / 2, r: 3, col: "#e0a020" });   // outside the east gate
 
 DEATHMATCH = registerActivity({
   id: DMC.id, name: "DEATHMATCH", col: "#e0a020", min: 1, max: DMC.fighters, solo: true,

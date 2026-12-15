@@ -4,8 +4,9 @@
 //  2. bullets: a shot at the middle of every open face of every box stops on that face (rayHit, within 2 cm); a
 //     shot just over a low wall, through a shed's doorway and its window goes through; a shot coming down onto a
 //     top (a crate, a low wall, a roof) stops on the top; a shot from under the roof up stops on its underside;
-//  3. walking: you can't walk through the perimeter, a 3 m wall, a crate, a shed wall or the shut gate; the gate is
-//     open with no match on (walk in from the start), and the start is open ground with the prompt;
+//  3. walking: you can't walk through the perimeter, a 3 m wall, a crate, a shed wall or the shut gate; the gate (east
+//     wall) is open with no match on (walk in from the start), and the start is open ground outside the yard with the
+//     prompt (none inside); the spawns: the first two fighters at opposite ends, nobody in anybody's sight;
 //  4. vaulting the yard's low walls (0.45, 0.6 and 1.0 m) at a run, on the classic body and the BASE body: the low
 //     ones are a hop and the waist-high one a vault, a hand on the top, no part of the body in the wall, landing on
 //     the far side still running; walking up to a 0.6 m wall still steps up onto it;
@@ -232,10 +233,15 @@ guard("walk", () => {
   putAt(place.x, place.z, Math.PI); run(0.4);
   if (Math.hypot(pl.pos.x - place.x, pl.pos.z - place.z) > 0.6) fail("the start isn't open ground");
   if (!/START DEATHMATCH|START CINDER YARD/.test(A.actHint())) fail(`no prompt at the start: "${A.actHint()}"`);
-  const [gx, gz] = walkInto((DM.gate[0] + DM.gate[1]) / 2, DM.hz + 3, Math.PI, 2.5);
-  if (!(gz < DM.hz - 2)) fail(`couldn't walk in through the open gate (z ${gz.toFixed(1)})`);
-  void gx;
-  if (fails === gf) ok("walking: stopped by the perimeter, a 3 m wall, a crate and a shed wall; the start is open with the prompt; the gate is open with no match on");
+  // the start's ring is all outside the wall (you start from outside the yard), and you can't start from inside
+  const [slx, slz] = [place.x - DM.cx, place.z - DM.cz];
+  if (slx - place.r < DM.hx + DM.thick + 0.3) fail(`the start's ring reaches into the yard (x ${(slx - place.r).toFixed(1)})`);
+  putAt(...W(DM.hx - 1.5, (DM.gate[0] + DM.gate[1]) / 2), Math.PI / 2); run(0.3);
+  if (/START DEATHMATCH|START CINDER YARD/.test(A.actHint())) fail("you can start the deathmatch from inside the yard");
+  const [gx, gz] = walkInto(DM.hx + 3, (DM.gate[0] + DM.gate[1]) / 2, -Math.PI / 2, 2.5);
+  if (!(gx < DM.hx - 2)) fail(`couldn't walk in through the open gate (x ${gx.toFixed(1)})`);
+  void gz;
+  if (fails === gf) ok("walking: stopped by the perimeter, a 3 m wall, a crate and a shed wall; the start is open ground outside the east gate with the prompt (none inside); the gate is open with no match on");
 });
 
 // ---------------------------------------------------------------- 3b. the upper walkway: stairs up, along the row, onto the tower
@@ -269,12 +275,23 @@ guard("decks", () => {
     const t = B2.groundHeightAt(DM.cx + x, DM.cz + z) - G;
     if (t > 0.3) fail(`spawn ${x},${z} is on a ${t.toFixed(2)} m rise`);
   }
+  // every round: the first two fighters at opposite ends; nobody can see anybody else from their spawn (a shot at head,
+  // chest and waist height from each spawn to each other one hits something on the way)
+  for (let r = 1; r <= DMm.DMC.rounds; r++) {
+    const sp = [0, 1, 2, 3].map((k) => DMm.spawnFor(k, r));
+    if (!(sp[0][0] * sp[1][0] < 0 && Math.abs(sp[0][0] - sp[1][0]) > DM.hx)) fail(`round ${r}: the first two spawns aren't at opposite ends (${sp[0]} / ${sp[1]})`);
+    if (new Set(sp.map(String)).size < 4) fail(`round ${r}: two fighters share a spawn`);
+    for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) for (const y of [0.9, 1.3, 1.7]) {
+      const [a, b] = [W(...sp[i]), W(...sp[j])], h = ray(a[0], G + y, a[1], b[0], G + y, b[1]);
+      if (!(h.t < h.L - 0.5)) fail(`round ${r}: spawn ${sp[i]} can see ${sp[j]} at ${y} m`);
+    }
+  }
   for (const q of AR.PICKUPS) {
     const under = AR.ARENA_BOXES.filter((b) => q.x > b.x0 && q.x < b.x1 && q.z > b.z0 && q.z < b.z1);
     const top = Math.max(0, ...under.filter((b) => b.y0 <= (q.y || 0) + 0.01).map((b) => b.h));
     if (Math.abs(top - (q.y || 0)) > 0.01 || under.some((b) => b.y0 > (q.y || 0) && b.y0 < (q.y || 0) + 2)) fail(`the ${q.k} at ${q.x},${q.z} sits at ${q.y || 0} m but the top under it is ${top} m`);
   }
-  if (fails === gf) ok(`walkway: up both stairs to ${U} m, along the north row and over its bridge, over the bridge onto the centre tower without dropping; spawns open and level; pickups on their tops`);
+  if (fails === gf) ok(`walkway: up both stairs to ${U} m, along the north row and over its bridge, over the bridge onto the centre tower without dropping; spawns open and level, opposite ends, out of each other's sight; pickups on their tops`);
 });
 
 // ---------------------------------------------------------------- 4. vaulting the low walls

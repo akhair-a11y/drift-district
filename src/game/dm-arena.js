@@ -5,7 +5,7 @@
 // The layout follows the classic three-lane arena pattern (no particular game's map): a middle lane and two side
 // lanes split by rows of 3.5 m blocks with gaps to cut across, an upper walkway on those rows (stairs and crates up,
 // bridges over the gaps, a centre tower with the sniper), so there are two floors, flanks and broken sight lines.
-//   - perimeter walls 5 m (too tall to climb out), a gate on the north side that shuts while a match runs
+//   - perimeter walls 5 m (too tall to climb out), a gate on the east side that shuts while a match runs
 //   - low cover 0.45 to 1.0 m, thin: vault it at a run (climb.js), or crouch behind it
 //   - crates 1.2 m (mantle), stacked to 2.4 m (grab from the crate below); shipping containers 2.4 m
 //   - two hollow sheds with a doorway, a window you can vault through and a roof you can reach from a crate
@@ -25,16 +25,17 @@ export const DM = {
   cx: -258, cz: -263,   // centre (world): clear of the roads; flat but for gentle rises at the west edge and two corners (A-city: R13)
   hx: 38, hz: 28,       // half the yard's size: 76 x 56 m inside the walls
   wall: 5.0, thick: 0.6,
-  gate: [24, 30],       // the gate's gap in the north wall (local x)
+  gate: [14, 20],       // the gate's gap in the east wall (local z)
   stand: { x0: -8, x1: 8, z0: 28.6, z1: 32.6, top: 5.5, glass: 3.0 },   // spectator stand (local)
-  start: [27, 31.5],    // the start marker, just outside the gate (local)
+  start: [43, 17],      // the start pad, outside the east gate (its ring stays clear of the wall: you start from outside)
   deck: 3.5,            // the upper walkway (divider roofs, bridges, the centre tower)
 };
 // the two hollow sheds (local centre, and which way round: -1 is the half-turned copy)
 export const SHEDS = [[-32, 3, 1], [32, -3, -1]];
-// spawn points (local), in order round the yard: a fighter k in round r takes SPAWNS[(2k + r) % 8], so four fighters
-// start a quarter of the way round from each other and nobody gets the same corner twice running
-export const SPAWNS = [[-32, -24], [0, -24], [32, -18], [32, 4], [32, 24], [0, 24], [-32, 18], [-32, -4]];
+// spawn points (local): the four corners at the two ends, each behind a crate stack, none in sight of another
+// (check:deathmatch tests the lines). The first two fighters start at opposite ends, corner to corner, the other two
+// at the other pair of corners (spawnFor in mg-deathmatch.js); sides swap every round
+export const SPAWNS = [[-32, -24], [32, 24], [-32, 18], [32, -18]];
 // pickups (local; y is the height they sit at): the sniper on top of the centre tower, armour up on the walkways,
 // health at the far ends of the side lanes
 export const PICKUPS = [
@@ -86,9 +87,10 @@ const propPair = (key, x, z, rot, size, tiers) => { prop(key, x, z, rot, size, t
   const X = DM.hx, Z = DM.hz, T = DM.thick, W = DM.wall, U = DM.deck, [g0, g1] = DM.gate;
   // perimeter (corners overlap so there's no gap)
   box(0, -Z - T / 2, 2 * X + 2 * T, T, W, "wall");                       // south
-  box(-X - T / 2, 0, T, 2 * Z, W, "wall"); box(X + T / 2, 0, T, 2 * Z, W, "wall");   // west, east
-  box((-X - T + g0) / 2, Z + T / 2, g0 + X + T, T, W, "wall");           // north, west of the gate
-  box((g1 + X + T) / 2, Z + T / 2, X + T - g1, T, W, "wall");            // north, east of the gate
+  box(-X - T / 2, 0, T, 2 * Z, W, "wall");                                // west
+  box(X + T / 2, (g0 - Z) / 2, T, g0 + Z, W, "wall");                    // east, south of the gate
+  box(X + T / 2, (g1 + Z) / 2, T, Z - g1, W, "wall");                    // east, north of the gate
+  box(0, Z + T / 2, 2 * X + 2 * T, T, W, "wall");                       // north
   // THREE LANES along the long (x) side: a middle lane (z -9..9) and two side lanes, split by rows of 3.5 m blocks
   // (z 9..13 and -13..-9) with gaps between them to cut across. The blocks' roofs and the bridges over two of the gaps
   // make an upper walkway along each row, with a waist-high parapet on the middle-lane edge to shoot over.
@@ -148,6 +150,9 @@ const propPair = (key, x, z, rot, size, tiers) => { prop(key, x, z, rot, size, t
   propPair("wreck", 20, 24.5, true, [1.9, 1.45, 4.2], 2);
   propPair("generator", 31, 20.5, false, [1.5, 1.0, 1.9], 1);
   propPair("barrels", -24, 24, true, [1.6, 1.05, 1.4], 1);
+  // cover at the spawns: a two-crate stack in front of each corner spawn
+  pair(-29, -22.2, 1.2, 1.2, 2.4, "crate");
+  pair(-29.4, 15.2, 1.2, 1.2, 2.4, "crate");
   // the spectator stand: a solid block to stand on, glass round it (and over the north wall)
   const S = DM.stand, sx = (S.x0 + S.x1) / 2, sw = S.x1 - S.x0, sd = S.z1 - S.z0;
   box(sx, (S.z0 + S.z1) / 2, sw, sd, S.top, "stand");
@@ -157,7 +162,7 @@ const propPair = (key, x, z, rot, size, tiers) => { prop(key, x, z, rot, size, t
   box(sx, S.z1 + 0.15, sw + 0.6, 0.3, S.top + S.glass, "glass", S.top);
 }
 // the gate (on only while a match runs)
-export const GATE_BOX = { x0: DM.gate[0], x1: DM.gate[1], z0: DM.hz, z1: DM.hz + DM.thick, y0: 0, h: DM.wall, kind: "gate" };
+export const GATE_BOX = { x0: DM.hx, x1: DM.hx + DM.thick, z0: DM.gate[0], z1: DM.gate[1], y0: 0, h: DM.wall, kind: "gate" };
 
 // ---------------------------------------------------------------- building it
 const COL = { wall: 0x8c867a, pillar: 0x7a756b, crate: 0x9a6b3a, shed: 0x4f6a75, sill: 0x4f6a75, roof: 0x34434b, low: 0x6d685d, tall: 0x857f73, stand: 0x77726a, glass: 0x9fd0ff, gate: 0x5a3a2a,
@@ -283,7 +288,7 @@ function clearGround() {
 function sign(y) {
   const cv = typeof document !== "undefined" && document.createElement ? document.createElement("canvas") : null;
   const g = new THREE.Group();
-  const [x, z] = toWorld((DM.gate[0] + DM.gate[1]) / 2, DM.hz + DM.thick + 0.05);
+  const [x, z] = toWorld(DM.hx + DM.thick + 0.05, (DM.gate[0] + DM.gate[1]) / 2);
   const post = new THREE.MeshStandardMaterial({ color: 0x3a3a3a });
   let mat = new THREE.MeshStandardMaterial({ color: 0xc23b3b });
   if (cv && cv.getContext) {
@@ -298,9 +303,9 @@ function sign(y) {
     }
   }
   const board = new THREE.Mesh(new THREE.BoxGeometry(5, 1.25, 0.12), mat);
-  board.position.set(x, y + DM.wall + 0.9, z + 0.1);   // over the gate, facing the road (north, +z) and the yard
+  board.position.set(x + 0.1, y + DM.wall + 0.9, z); board.rotation.y = Math.PI / 2;   // over the gate, facing out (east, +x) and the yard
   g.add(board);
-  for (const s of [-2.3, 2.3]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.0, 0.12), post); p.position.set(x + s, y + DM.wall + 0.25, z + 0.1); g.add(p); }
+  for (const s of [-2.3, 2.3]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.0, 0.12), post); p.position.set(x + 0.1, y + DM.wall + 0.25, z + s); g.add(p); }
   return g;
 }
 // is a world point inside the yard (with a margin)?
