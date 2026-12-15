@@ -1,0 +1,121 @@
+// Street dressing and ground texture on the new map (R17, B-map: src/game/street-dress.js, src/game/ground-tex.js):
+//  1. the sidewalks were rebuilt: no sidewalk lies on another road's asphalt (Harbor Boulevard, cul-de-sac stems)
+//     and junction corners are filled (the sidewalk reaches the crossing road's edge);
+//  2. every sidewalk has its kerb (top stone and face), and the old sidewalk mesh now holds the new geometry;
+//  3. bollards: some at town corners, none on a road (half a metre to spare), none inside a building, each solid;
+//  4. ground texture: the shader lines hook into three.js lines that exist (so they can't silently do nothing),
+//     and the headless game is left untouched by them;
+//  5. it costs little: the dressing builds in under 1.5 s.
+// Exit code 1 on any failure.   npm run check:dressing
+import { bootGame } from "./headless.mjs";
+
+const m = await bootGame();
+const D = await import("../src/game/street-dress.js");
+const { NET } = await import("../src/game/road-net.js");
+const { scene } = await import("../src/game/00-scene.js");
+const { nearColliders } = await import("../src/game/01-city-layout.js");
+const { NEWMAP } = await import("../src/game/map-mode.js");
+const { DRESS, onOtherRoad } = D;
+D.finishStreetDress();   // the bollards go in on the first frame
+let bad = 0;
+const fail = (msg) => { bad++; if (bad < 30) console.log("FAIL " + msg); };
+const ok = (msg) => console.log("ok   " + msg);
+if (!NEWMAP) { console.log("old map: street dressing is new-map only, nothing to check"); process.exit(0); }
+if (!DRESS.built) { console.log("FAIL street dressing never built"); process.exit(1); }
+
+// 1 + 2: the sidewalk mesh
+const walk = scene.children.find((o) => o.isMesh && o.userData.groundLayer === "sidewalk" && o.userData.streetDress);
+const kerb = scene.children.find((o) => o.isMesh && o.userData.groundLayer === "kerb");
+if (!walk) fail("the old sidewalk mesh wasn't found or wasn't replaced");
+if (!kerb) fail("no kerb mesh");
+if (walk) {
+  const P = walk.geometry.attributes.position.array;
+  let tris = 0, over = 0, worst = null;
+  for (let i = 0; i < P.length; i += 9) {
+    tris++;
+    const x = (P[i] + P[i + 3] + P[i + 6]) / 3, y = (P[i + 1] + P[i + 4] + P[i + 7]) / 3 - 0.07, z = (P[i + 2] + P[i + 5] + P[i + 8]) / 3;
+    // the centre of a sidewalk triangle may sit on its own road's edge only; test against every road with a small inset
+    if (onOtherRoad(x, z, y, -1, -0.4)) { over++; worst ||= [x, z]; }
+  }
+  if (over > tris * 0.002) fail(`${over} of ${tris} sidewalk triangles lie on a road's asphalt, first near (${worst[0].toFixed(0)}, ${worst[1].toFixed(0)})`);
+  else ok(`sidewalks: ${tris} triangles, ${over} touching a road (allowed up to 0.2%); ${DRESS.cut} pieces trimmed at crossings`);
+  // corners: at most junctions where two town roads with sidewalks meet square, some sidewalk comes close to the corner
+  let corners = 0, filled = 0;
+  const pts = [];
+  for (let i = 0; i < P.length; i += 9) pts.push([(P[i] + P[i + 3] + P[i + 6]) / 3, (P[i + 2] + P[i + 5] + P[i + 8]) / 3]);
+  const near = new Map();
+  for (const [x, z] of pts) { const k = Math.floor(x / 8) * 1000 + Math.floor(z / 8); (near.get(k) || near.set(k, []).get(k)).push([x, z]); }
+  for (const n of NET.nodes) {
+    if (n.arms.length !== 4 || n.ring) continue;
+    const es = n.arms.map((a) => NET.edges[a.e]);
+    if (!es.every((e) => e.walk > 0 && (e.cls === "st" || e.cls === "av"))) continue;
+    const h = Math.max(...es.map((e) => e.w / 2)), w = Math.min(...es.map((e) => e.walk));
+    for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      corners++;
+      const cx = n.x + sx * (h + w / 2), cz = n.z + sz * (h + w / 2);
+      let hit = false;
+      for (let gx = -1; gx <= 1 && !hit; gx++) for (let gz = -1; gz <= 1 && !hit; gz++)
+        for (const [x, z] of near.get((Math.floor(cx / 8) + gx) * 1000 + Math.floor(cz / 8) + gz) || []) if (Math.hypot(x - cx, z - cz) < w * 0.9 + 0.6) { hit = true; break; }
+      if (hit) filled++;
+    }
+  }
+  if (corners && filled < corners * 0.8) fail(`only ${filled} of ${corners} square town corners have sidewalk at the corner`);
+  else ok(`corners: ${filled} of ${corners} square town corners have sidewalk at the corner`);
+}
+if (kerb && DRESS.kerbLen < 1000) fail(`kerb only ${DRESS.kerbLen.toFixed(0)} m long`);
+else if (kerb) ok(`kerbs: ${(DRESS.kerbLen / 1000).toFixed(1)} km`);
+
+// 3: bollards
+const B = DRESS.bollards;
+if (B.length < 50) fail(`only ${B.length} bollards`);
+let onRoad = 0, inside = 0, notSolid = 0;
+for (const b of B) {
+  if (onOtherRoad(b.x, b.z, b.y - 0.07, -1, 0.2)) onRoad++;
+  const cs = nearColliders(b.x, b.z, 1);
+  if (cs.some((c) => c.h > b.y + 2 && !(c.y0 > b.y + 0.5) && b.x > c.x0 && b.x < c.x1 && b.z > c.z0 && b.z < c.z1)) inside++;
+  if (!cs.some((c) => c.h <= b.y + 1.01 && b.x > c.x0 - 0.01 && b.x < c.x1 + 0.01 && b.z > c.z0 - 0.01 && b.z < c.z1 + 0.01)) notSolid++;
+}
+if (onRoad) fail(`${onRoad} bollards on a road`);
+if (inside) fail(`${inside} bollards inside a building`);
+if (notSolid) fail(`${notSolid} bollards have no collider`);
+if (!onRoad && !inside && !notSolid && B.length >= 50) ok(`bollards: ${B.length}, all off the roads, out of buildings, solid`);
+
+// 4: ground texture hooks
+const { readFileSync } = await import("node:fs");
+const src = readFileSync(new URL("../src/game/ground-tex.js", import.meta.url), "utf8");
+const lib = (f) => readFileSync(new URL("../node_modules/three/src/renderers/shaders/ShaderLib/" + f, import.meta.url), "utf8");
+const hooks = [...src.matchAll(/replace\("(#include <[a-z_]+>)"/g)].map((x) => x[1]);
+if (hooks.length < 3) fail(`ground-tex.js: expected 3 shader hooks, found ${hooks.length}`);
+for (const h of hooks) {
+  const file = h.includes("vertex") ? "meshphysical_vert.glsl.js" : "meshphysical_frag.glsl.js";
+  if (!lib(file).includes(h)) fail(`ground-tex.js hooks "${h}", which three.js's ${file} doesn't have`);
+}
+const touched = [];
+scene.traverse((o) => { if (o.isMesh && o.material && o.material.userData && o.material.userData.groundTex) touched.push(o.material.userData.groundTex); });
+if (touched.length) fail(`headless game got ground texture on ${touched.length} materials (should be browser only)`);
+// build one texture and patch a scratch material with a real three.js standard shader: every hook must land
+{
+  const THREE = await import("three");
+  const G = await import("../src/game/ground-tex.js");
+  const t = G.makeTexture("grass", 5, 4), px = t.image.data;
+  let lo = 255, hi = 0; for (let i = 0; i < px.length; i += 4) { lo = Math.min(lo, px[i]); hi = Math.max(hi, px[i]); }
+  if (hi - lo < 40) fail(`grass detail texture is flat (${lo}..${hi})`);
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true });
+  G.addDetail(mat, "scratch", { tex: t, tile: 2, amp: 0.3, bump: 0.4 });
+  const sh = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader };
+  mat.onBeforeCompile(sh, null);
+  if (!sh.vertexShader.includes("vGtW = (modelMatrix")) fail("ground texture: vertex hook didn't land");
+  if (!sh.fragmentShader.includes("gtSample(gtA, vGtW.xz)")) fail("ground texture: colour hook didn't land");
+  if (!sh.fragmentShader.includes("gtP.w * gtFade")) fail("ground texture: bump hook didn't land");
+  if (!sh.uniforms.gtA || !sh.uniforms.gtP) fail("ground texture: uniforms missing");
+  if (!String(mat.customProgramCacheKey()).includes("|gt:scratch")) fail("ground texture: program key missing");
+  ok(`ground texture: ${hooks.length} shader hooks land in three.js's standard shader; detail range ${lo}..${hi}; headless untouched`);
+}
+
+// 5: cost
+if (!(DRESS.ms >= 0)) fail("no build time recorded");
+else if (DRESS.ms > 1500) fail(`dressing took ${(DRESS.ms / 1000).toFixed(2)} s to build`);
+else ok(`cost: ${DRESS.ms.toFixed(0)} ms at start-up (${DRESS.pieces} sidewalk pieces checked)`);
+
+console.log(bad ? `\nstreet dressing: ${bad} failure(s)` : "\nstreet dressing: all good");
+process.exit(bad ? 1 : 0);

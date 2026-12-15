@@ -11,6 +11,7 @@ import { circlePush, nearColliders } from "./01-city-layout.js";
 import { landHeightAt } from "./02-city-build.js";
 import { NEWMAP } from "./map-mode.js";
 import { terrainAt } from "./terrain.js";
+import { buildStreetDress, finishStreetDress } from "./street-dress.js";
 import { colorMerge, vehicles } from "./04-vehicles.js";
 import { player, session } from "./05-player.js";
 import { camState } from "./06-skids-input.js";
@@ -112,6 +113,7 @@ export function buildProps(scene) {
     scene.add(im);
   }
   built = true;
+  buildStreetDress(scene);   // new map: tidy sidewalks, kerbs, corner bollards (street-dress.js, B-map)
 }
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(1, 1, 1), _v = new THREE.Vector3();
 const Y = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0);
@@ -179,6 +181,7 @@ function hitBy(x, y, z, h, hw, hl, vx, vz) {
 }
 export function updateProps(dt) {
   if (!built) return;
+  finishStreetDress();   // street-dress.js: the corner bollards, once, on the first frame
   // hits: every vehicle that's moving (yours, police, parked ones pushed about), traffic, you on foot
   for (const v of vehicles) {
     if (v.isHeli && v.pos.y - landHeightAt(v.pos.x, v.pos.z, v.pos.y) > 1) continue;

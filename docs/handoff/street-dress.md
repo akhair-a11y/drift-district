@@ -1,0 +1,45 @@
+# Street dressing and ground texture (R17, B-map)
+
+Sir asked (R17): fine-tune the roads, fix overlaps and bugs, make the streets look good, add just enough to guide
+players onto the roads, tidy the small house roofs, improve the map and QOL. Later: "grounds need more texture".
+
+## What this lane added (new map only; the old map is untouched)
+
+- `src/game/street-dress.js`, called from `street-props.js` `buildProps()` (one line) and `updateProps()` (one line):
+  - **Sidewalks rebuilt.** `world-build.js` draws each road's sidewalk as one ribbon that stops a fixed distance
+    before a junction. That ran sidewalks across other roads where no junction joins them (Harbor Boulevard's
+    diagonal through Downtown, cul-de-sac turning circles over their stem, the inner side of tight bends) and left a
+    bare corner at every junction. The same ribbons are rebuilt piece by piece (1 m, refined to 0.25 m at a cut):
+    a piece is kept only when it's off every other road's asphalt and off its own road's asphalt, so the sidewalk
+    now reaches the crossing road's edge (corners filled) and never crosses a road. The new geometry goes into the
+    old mesh (same material and draw order); nothing else in `world-build.js` changes.
+  - **Kerbs.** A pale kerb stone (`groundLayer: "kerb"`, `groundDecal` at 0.078) along every sidewalk's road
+    edge and a low face down to the asphalt.
+  - **Corner bollards.** Short steel posts (solid, 0.26 m) at town junction corners (`st`/`av` roads with
+    sidewalks), at the back edge of the sidewalk, 1.5 m apart: a car turning wide over the kerb still makes the
+    corner, but can't carry on across the corner plaza or lawn. Placed on the first frame (`finishStreetDress()`),
+    after every module has added its walls, so none lands inside one. About 500.
+- `src/game/ground-tex.js`: surface detail on the ground. Four textures drawn by code at start-up (tileable noise,
+  512 px, RGB = detail + bump slope): asphalt (grit, stones, darker patches), grass (clumps, blades), dirt (clods,
+  pebbles), pavement (blotches, grit). Each is laid by world position at two sizes and angles with a slow
+  large-scale shade, so no tile repeat shows; it fades with distance. It patches the shader of the asphalt,
+  sidewalk, kerb, site pad and terrain materials (grass where the vertex colour is green, dirt elsewhere) and keeps
+  their colours, draw order and rain wetness. Browser only (headless checks skip it). If a graphics driver can't
+  compile the lines, a guard puts every material back within a few seconds.
+  - Why code and not photos: the free texture sites (ambientCG, Poly Haven) are blocked from this workspace. To
+    swap in CC0 photo textures later, replace `makeTexture()`'s output with a loaded image of the same layout.
+- `scripts/check-street-dress.mjs` (`npm run check:dressing`, in `check:all`): no sidewalk on a road, corners
+  filled, kerb length, bollards off roads / out of buildings / solid, the shader hooks land in three.js's
+  standard shader, headless untouched, build time.
+- `scripts/map-audit.mjs` (`node scripts/map-audit.mjs [--max N] [--json f]`): lists map problems by kind
+  (sidewalk over a road, bare corner, road overlap, lip beside a road, tree or lamp on a sidewalk or in a building).
+
+## Found in A-city's files (asked in LOG as HEADS-UP, not changed by this lane)
+
+- Road overlaps: Shoreline Drive over Pine Hollow near (-240, 225); Pine Hollow over Willow Crescent near
+  (-143, 184); Willow Crescent over Bayview Terrace near (-49, 238).
+- A tree trunk on the sidewalk at (142, -55); a lamp inside a building at (49, -156).
+- Route 9: ground 1.7 m above the road at (-144, -234), 1.25 m below at (-386, -160).
+- House roofs (`city-kit.js` `gable`): single quads, no fascia, eave thickness or ridge cap.
+- `ground-order.js` `groundBias()` replaces `"#include project_vertex"`, but three r128 writes
+  `#include <project_vertex>`: the replace finds nothing, so the merged city ground gets no vertex bias.
