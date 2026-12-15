@@ -5,7 +5,7 @@ Stage 29 fills the stage 27 map in, district by district, from one development p
 | Part | What | State |
 |---|---|---|
 | 29.1 | Downtown and the commercial streets | on branch `s29-downtown` (this file) |
-| 29.2 | Residential neighbourhoods and the luxury hills | not started |
+| 29.2 | Residential neighbourhoods and the luxury hills | on branch `s29-residential` (section below) |
 | 29.3 | Entertainment (Neon Mile) and industrial (the Docks) | not started |
 | 29.4 | Waterfront (Marina Bay, the beach) and natural areas | not started |
 | 29.5 | Roadside details, junctions and roundabouts, final optimisation | not started |
@@ -51,7 +51,8 @@ Switch the whole stage off for a before/after measurement with `DD_DENSE=0` (hea
 ### Hooks in shared files (the only edits outside the new files)
 
 - `src/game/world-build.js`: two lines: `import { buildDowntown291 } from "./dense-downtown.js";` and the call
-  `buildDowntown291(W);` right after `buildPlaces(W.sites);` (so every site, lot and place collider is already there
+  `buildDowntown291(W);` right after `buildPlaces(W.sites);` (29.2 adds the same pair for `buildResidential292(W)`,
+  right after the 29.1 call) (so every site, lot and place collider is already there
   for the keep-clear raster, and the trees planted after it skip the new buildings).
 - `package.json`: the `check:dense` script and `npm run check:dense` in `check:all` after `check:city`.
 - `.github/workflows/deploy.yml`: `- run: npm run check:dense` after `check:city`.
@@ -129,3 +130,72 @@ place that is not there yet. Options for the owner:
 
 `/mnt/project-files/drift-district/shots/29.1/` (outside the repo): `before-*.png` from the base commit, `after-*.png`
 from this branch, the same views.
+
+## 29.2: the residential districts and the luxury hills
+
+Where: Sunset Heights (x -350..40, z 50..272), Eastridge (x 222..386, z -212..42) and Vista Ridge (x -306..216,
+z -446..-230). Code: `src/game/dense-residential.js` (`buildResidential292(W)`, exports `RES` for check:dense), hooked
+in `world-build.js` right after 29.1. Off with the rest of stage 29: `DD_DENSE=0`.
+
+What it builds:
+
+- Houses on their own plots along Sunset Heights' streets and lanes: a front garden with a path and flower beds, a
+  driveway from the garage (single or double) out to the sidewalk, a porch or an L-shaped front wing, picket fence,
+  hedge, low wall or an open front, wooden fences or tall hedges round the back and sides, a backyard with a patio
+  and table, sometimes a pool or a shed, a mailbox, now and then a parked car on the drive (a real parked car).
+  Narrow houses (11 to 12.5 m plots) fill the narrower gaps.
+- Second-row houses: where a street's own houses leave room behind them, a house set back about 30 m with its own
+  drive out to the street between the houses in front (only where that strip is free and level all the way).
+- Townhouse rows (3 to 5 attached homes, each its own colour, door, stoop, canopy and front garden) on Sunset
+  Heights' through streets and in Eastridge. Small walk-ups are in the mix but found no spot that fits.
+- A play park on each cul-de-sac that has room (swings, a slide tower, benches, trees, a fence with a gate gap):
+  Pine Hollow, Sunset Bends, Orchard Court, Bayview Terrace.
+- Villas on Vista Ridge: walled plots with pillars and a gate at the drive, a forecourt (a fountain on the big ones),
+  Mediterranean or modern houses, a pool terrace with loungers on the view side. Where the hill falls away from the
+  road, the plot is a level terrace held up by a stone retaining wall, its top level with the street (you walk and
+  drive onto it), with a glass rail along the drop.
+- The stage 27 houses in Sunset Heights become plots too: the free and level ground beside and behind each (up to
+  4 m to the sides and 14 m back) is fenced in as its garden, with the drive and path carried on to the sidewalk, a
+  front fence or hedge with gaps for them, back and side fences, and a pool, patio or tree in the backyard.
+- New pieces of fence (and trees) that would reach into anything that stood before (a stage 27 house or its own
+  fence, street furniture) or onto a road or sidewalk are left out, drawn and solid alike.
+
+How it is laid out: the same plan as 29.1 (`dense-plan.js`): `PROFILES` `suburb`, `apartments` and `luxury`, new
+`TYPES` (`home`, `homeL`, `cottage`, `play`, `townrow`, `walkup`, `villa`, with `wMin`, the narrowest each is
+drawn), `PROFILE_OF` for the three districts (29.1's `profileAt` keeps to its own two profiles), and
+`markParcels(M, W)` split out of `makeClearMap` (unchanged by default) so 29.2 can lay the plots round the stage 27
+lots on a raster without them. The deathmatch ground at (-258, -264), r 48 m, is kept clear. Colliders: a turned
+rectangle is a staircase of boxes sliced across its longer world extent, each within 0.3 m of what is drawn.
+
+### Numbers (headless, against the base commit 1a82fe6, which has 29.1)
+
+- `check:dense`: 21 new plots (7 houses, 2 of them second-row, 6 narrow houses, 2 townhouse rows, 4 play parks, 2
+  villas) and 37 stage 27 houses given plots, 43 new trees; 3632 new colliders (every one drawn, none on a road or
+  sidewalk, none inside an older one); every plot, drive and stage 27 plot clear of roads, junctions, sites, other
+  lots and their doors, parking, places, GPS spots and the deathmatch ground; 62 doors and places walked out to a
+  road on foot, all reachable; the same layout on a second boot. 29.1 unchanged (17 buildings, 6 pocket plazas).
+- City triangles 82815 -> 92945 (+12%); city meshes 45 (unchanged); colliders 6556 -> 10144.
+- Street-level views in the three districts: draw calls unchanged (Eastridge +1), triangles +0.3 to +1.4%.
+- `perf:city`: sunsetStreet 491 -> 490 calls, 1012k -> 1020k triangles; heliOverCity 1243k -> 1253k; step about
+  1.1 ms either way. Step with the player on foot in Sunset Heights 0.75 to 0.78 ms -> 0.75 to 0.86 ms, on Vista
+  Ridge 0.58 to 0.65 -> 0.58 to 0.65 ms (noise). 29.2 lays out and builds in about 450 to 550 ms of the boot (boot
+  about 2.4 s -> 2.9 s).
+
+### What limited 29.2 (owner decision)
+
+The street frontage in Sunset Heights is mostly taken by the 43 stage 27 houses with their 6 m front yards; the
+gaps between them are mostly narrower than a house plot, and the land behind them is too shallow for a second row
+in most places. So 29.2 gives those houses proper plots and fills the gaps it can, rather than adding many new
+houses. Vista Ridge's frontage is mostly the 17 stage 27 mansions (on slopes of 5 to 17 m, too steep to fence in),
+the observatory and other sites, and roads that climb (no level frontage). Eastridge is already built up. Options:
+
+1. Let 29.2 replace stage 27 houses on chosen streets with tighter rows of plots (houses, townhouses, walk-ups).
+2. Allow plots on steeper ground on Vista Ridge (split-level villas into the slope, with steps and garages in the
+   retaining wall; the code for it was tried and left out for lack of a free uphill spot).
+3. Leave it as it is.
+
+### Pictures
+
+`/mnt/project-files/drift-district/shots/29.2/` (outside the repo): `before-*.png` from the base commit, `after-*.png`
+from this branch, the same 14 views (3 aerials, 11 street-level), plus `after-lot-*` and `after-wrap-*` close-ups of
+each kind of plot.

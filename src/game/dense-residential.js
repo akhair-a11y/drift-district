@@ -380,7 +380,7 @@ function home(lot, o) {
   flat("dground", -hw + 0.05, -hd + 0.05, hw - 0.05, hd - 0.05, 0.035, pick(LAWN));
   // the house
   const [hx0, hx1] = X(gs, uh0, uh1);
-  box("house", hx0, 0, zb, hx1, H, zf, wallC, { vo: 0.2, uo, top: false });
+  box("house", hx0, 0, zb, hx1, H, zf, wallC, { vo: 0.2, uo, top: "trim", topCol: 0x4a4644 });   // (a ceiling under the roof: the ridge stands over the collider's top)
   gable("trim", hx0, zb, hx1, zf, H, rh, roofC, true, 0.45, "house", wallC);
   box("trim", hx0 - 0.05, 0, zb - 0.05, hx1 + 0.05, 0.4, zf + 0.05, 0x8a8278, { top: false });   // foundation
   solid(hx0, zb, hx1, zf, H);
@@ -388,7 +388,7 @@ function home(lot, o) {
   if (o.L) {   // a front wing with its gable to the street, the door in the corner beside it
     const ww = Math.min(rr(4, 5), bw * 0.45), wd = Math.min(rr(2.6, 3.4), fg - 2.6);
     const [wx0, wx1] = X(gs, uh0, uh0 + ww);
-    box("house", wx0, 0, zf, wx1, H, zf + wd, wallC, { vo: 0.2, uo, top: false, faces: "new" });
+    box("house", wx0, 0, zf, wx1, H, zf + wd, wallC, { vo: 0.2, uo, top: "trim", topCol: 0x4a4644, faces: "new" });
     gable("trim", wx0, zf - 1.2, wx1, zf + wd, H, rh * 0.9, roofC, false, 0.4, "house", wallC);
     solid(wx0, zf, wx1, zf + wd, H);
     doorX = gs * (uh0 + ww + 1.2); doorZ = zf;
@@ -425,7 +425,7 @@ function home(lot, o) {
     if (o.skip[sx]) continue;
     const at = sx * (hw - 0.06 - bt / 2), zs = Math.min(zf, zgf) - 0.4;
     boundary(backStyle, false, at, -hd + 0.06 + bt, zs, [], { col: bc });
-    if (fs !== "none") boundary(fs, false, sx * (hw - 0.06 - STYLE[fs].t / 2), zs, hd - 0.2 - STYLE[fs].t, []);
+    if (fs !== "none") boundary(fs, false, sx * (hw - 0.06 - STYLE[fs].t / 2), zs, hd - 0.26 - STYLE[fs].t, []);
   }
   // the backyard
   const by = zb - (-hd + 0.2 + bt);
@@ -463,10 +463,11 @@ function townrow(lot, o) {
   const brick = R() < 0.5, roofC = pick(ROOF), gables = R() < 0.55, uo = rr(0, 20);
   flat("dground", -hw + 0.05, -hd + 0.05, hw - 0.05, hd - 0.05, 0.035, pick(LAWN));
   solid(-hw + 0.5, zb, hw - 0.5, zf, H);
+  const fst = R() < 0.5 ? "picket" : "hedge";   // the front fence
   for (let k = 0; k < n; k++) {
     const x0 = -hw + 0.5 + k * uw, x1 = x0 + uw, xc = (x0 + x1) / 2;
     const col = brick ? pick(D.COL.brick) : pick(D.COL.apt);
-    box(floors > 2 ? "apt" : "house", x0, 0, zb, x1, H, zf, col, { vo: 0.2, uo: uo + k * 3, top: gables ? false : "trim", topCol: 0x55585e, faces: "ns" + (k === 0 ? "w" : "") + (k === n - 1 ? "e" : "") });
+    box(floors > 2 ? "apt" : "house", x0, 0, zb, x1, H, zf, col, { vo: 0.2, uo: uo + k * 3, top: "trim", topCol: gables ? 0x4a4644 : 0x55585e, faces: "ns" + (k === 0 ? "w" : "") + (k === n - 1 ? "e" : "") });
     if (gables) gable("trim", x0 + 0.02, zb, x1 - 0.02, zf, H, rr(1.8, 2.3), roofC, false, 0.25, floors > 2 ? "apt" : "house", col);
     else box("trim", x0, H, zf - 0.3, x1, H + 0.6, zf, 0xe8e2d6, { faces: "n" });   // a parapet along the front
     box("trim", x0 + 0.05, 0, zf, x1 - 0.05, 0.36, zf + 1.1, 0xb0a898);   // stoop
@@ -474,10 +475,9 @@ function townrow(lot, o) {
     box("dtrim", xc - 0.9, 2.5, zf, xc + 0.9, 2.62, zf + 0.9, 0x3a3e46);   // canopy
     flat("dground", xc - 0.55, zf + 1.1, xc + 0.55, hd, 0.045, 0xa8a49a);
     if (R() < 0.7) shrub(xc + (R() < 0.5 ? -1 : 1) * Math.min(1.7, uw / 2 - 0.8), zf + 2.0, rr(0.6, 0.85));
-    if (k > 0) boundary("picket", false, x0, zf + 1.2, hd - 0.35, [], { h: 0.8 });   // between the front gardens
+    if (k > 0) boundary("picket", false, x0, zf + 1.2, hd - 0.15 - STYLE[fst].t, [], { h: 0.8 });   // between the front gardens (stopping short of the front fence)
     if (k > 0) boundary("wood", false, x0, -hd + 0.2, zb - 0.05, [], {});   // between the back yards
   }
-  const fst = R() < 0.5 ? "picket" : "hedge";
   boundary(fst, true, hd - 0.1 - STYLE[fst].t / 2, -hw + 0.1, hw - 0.1, Array.from({ length: n }, (_, k) => { const xc = -hw + 0.5 + (k + 0.5) * uw; return [xc - 1.0, xc + 1.0]; }), { h: 0.8 });
   boundary("wood", true, -hd + 0.1, -hw + 0.06, hw - 0.06, []);
   for (const sx of [-1, 1]) if (!o.skip[sx]) boundary("wood", false, sx * (hw - 0.1), -hd + 0.14, zb - 0.05, []);
@@ -737,7 +737,7 @@ function drawWrap(W, Q) {
   if (eR > 0.3) flat("dground", hw, v0 + 0.05, u1 - 0.05, hd, 0.03, lawn);
   if (eB > 0.3) flat("dground", -hw, v0 + 0.05, hw, -hd, 0.03, lawn);
   flat("dground", plan.drive[0] + 0.1, hd, plan.drive[1] - 0.1, v1 + 0.65, 0.045, lux ? 0xc8b090 : 0x8a8780);
-  if (plan.path) flat("dground", plan.path[0], hd, plan.path[1], v1 + 0.65, 0.046, 0xa8a49a);
+  if (plan.path) flat("dground", plan.path[0], hd, plan.path[1], v1 + 0.65, 0.051, 0xa8a49a);   // (over the design's own path where they meet)
   const gaps = [[plan.drive[0] - 0.2, plan.drive[1] + 0.2]].concat(plan.path ? [[(plan.path[0] + plan.path[1]) / 2 - 1.0, (plan.path[0] + plan.path[1]) / 2 + 1.0]] : []);
   // the boundary: villas walled (a gate at the drive), houses fenced, hedged or open-fronted
   if (lux) {
@@ -761,7 +761,7 @@ function drawWrap(W, Q) {
       if (e < 0.5) continue;
       const x = sx > 0 ? u1 - 0.06 - bt / 2 : u0 + 0.06 + bt / 2;
       boundary(back, false, x, vb, vf, [], { col: bc });
-      if (fs !== "none") boundary(fs, false, sx > 0 ? u1 - 0.06 - STYLE[fs].t / 2 : u0 + 0.06 + STYLE[fs].t / 2, vf, v1 - 0.15 - STYLE[fs].t, []);
+      if (fs !== "none") boundary(fs, false, sx > 0 ? u1 - 0.06 - STYLE[fs].t / 2 : u0 + 0.06 + STYLE[fs].t / 2, vf, v1 - 0.21 - STYLE[fs].t, []);
     }
     // the backyard
     if (eB >= 4.5) {
