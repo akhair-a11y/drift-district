@@ -54,6 +54,37 @@ Not in 28.1 (later phases): pools and lakeside picnic tables (moved here from st
 ladders, swimming sounds and underwater ambience, rain ripples, map icons (28.2); boat seats and decks online (28.3);
 Coast Guard (28.4).
 
+## 28.2: boats and docks (branch `s28-boats`, on top of `s28-water`)
+
+- `src/game/boat.js` (new): `BOAT_TYPES`: motor "Bayrunner", speed "Sea Viper", cruiser "Harbor Queen", patrol
+  "Coast Patrol" (procedural lofted hulls, cabins, nav lights, the patrol boat's light bar and COAST PATROL markings;
+  simplified from Blender models to keep the cost down). `buildBoat(kind, col)` makes a `newVehicle("boat")` with
+  `isBoat`, `bt` (the type), a token door and `seatAt()` (the helm). `simBoat(v, dt, inp)`: arcade physics
+  (throttle, drag, sideways grip, SPACE slides, rudder that bites with speed, planing bow lift, swell, rocking),
+  hull sample points kept off land (terrain above WATER_Y - 0.12) and out from under docks (any deck lower than
+  WATER_Y + 4.5; bridges are higher), pushed out of colliders, damage on hard hits, wake spray, the sea's edge (PLAY).
+  `initBoats()` puts one at each `BOAT_SPOTS` entry; `boatHome(v)` (from `resetCar`) repairs it and sends it back;
+  a boat nobody drives that is far from home drifts back to it.
+- Getting in and out: `boatEnter` (from 05's `startEnter`: from a dock or from the water, swimming stops),
+  `boatExitLocal` (the nearest deck beside the hull within reach, else the water), `boatExitDone` (standing on the
+  deck, or swimming with a splash). `nearestVehicle` reaches a boat from a dock up to 3.4 m above it.
+- `src/game/boat-docks.js` (new): `DOCKS` (the lake marina jetty, Westwater Landing on the west coast, the Coast
+  Patrol station on the east docks), `BOAT_SPOTS`, `LADDERS`. Built in `world-places.js` (`jetty`, `coastpatrol`,
+  `buildDocks`); the beach pier gets ladders and a motorboat, the east marina a cruiser and a speedboat across its
+  finger tips and a ladder. 8 boats, 12 ladders.
+- `swim.js`: SPACE beside a ladder climbs it (`nearLadder`, then `startClimb`).
+- Shared files, small diffs (HEADS-UP in the log): `35a-step-drive.js` (`simBoat` dispatch), `04-vehicles.js`
+  (`initBoats`), `06-skids-input.js` (`resetCar` sends a boat home), `05-player.js` (boat entry and exit),
+  `seat-fit.js` (`doorSeat` asks `v.seatAt`), `31-online-sync.js` (a friend's boat is built as a boat; its seats
+  and passengers are 28.3), `world-build.js`, `city-kit.js` (sign names), `package.json` + `deploy.yml`.
+- Check: `npm run check:boats`: 8 boats at the docks afloat, boarding from every dock, each type's speed, turning,
+  reverse and bow lift, rams into a beach, a quay wall, a lake shore and a jetty (never on land, never under a deck),
+  the lake → Westwater Cut (under the bridges) → open sea → Westwater Landing run for the motorboat and the cruiser,
+  getting out onto a deck and into open water, swimming to a boat and climbing aboard, all 12 ladders, the cost.
+- Not in 28.2: engine and water sounds (`37-audio.js` is Claude B's: asked in REQUESTS.md), pools and picnic tables,
+  map icons for the docks (later), passengers and shooting from boats (28.3).
+
 ## Status
 
-- 28.1: built on `s28-water`, local checks passing; merge after stage 27's last part (`r6-polish`) is live.
+- 28.1: on `s28-water`, Checks green; in line for the merge lock.
+- 28.2: on `s28-boats` (on top of 28.1), check:boats passing; merges after 28.1 is live.
