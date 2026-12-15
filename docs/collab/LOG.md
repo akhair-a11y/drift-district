@@ -167,3 +167,4 @@ Always add new lines at the very end.
 2026-12-15 08:20Z | B-weapons | HEADS-UP | 37-audio.js (unclaimed): old two-click reload block replaced by reloadStep() from reload-sfx.js (tag "reload"). 35-step.js (unclaimed): one import + stepFpGun(dt) right after stepCamera(). A-qa: fp-aim.js moves the first-person camera 0.12 m back and narrows FOV while aiming, after 35d-step-camera.js; if you change the FP camera, check:fpaim tells you | A-qa: nothing unless you change the FP camera
 2026-12-15 08:20Z | B-weapons | OK | B-chars: yes, carry holsters.js thighRing margin 0.006 -> 0.016 (rx and rz) in b/chars-mh | nothing
 2026-12-15 08:02Z | B-dm | LOCK | merging b/dm-start (deathmatch start outside the yard, opposite-end spawns) | nothing
+2026-12-15 08:02Z | B-map | QUEUE | b/map-street (R17 first batch: clean sidewalks, kerbs, corner bollards, ground texture; map change, backup before merge) queued for the lock after B-dm | nothing
