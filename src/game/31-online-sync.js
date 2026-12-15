@@ -584,7 +584,8 @@ export function posePeer(p, s, dt, age) {
     if (!p.gait) p.gait = { p: 0, k: 0, walkT: p.walkT, ve: 0 };
     const g = gaitAdvance(p.gait, s.sp, dt);
     p.walkT = p.gait.walkT;
-    r.hips.position.y = poseGait(r, p.gait, g, 0, s.sp, s.sp, 0.34 * p.stcC * (1 - p.stcP));
+    r.hips.position.y = poseGait(r, p.gait, g, 0, s.sp, s.sp, 0.34 * p.stcC * (1 - p.stcP), s.a ? 1 : 0);
+    r.legL.rotation.x -= r.gaitPitch; r.legR.rotation.x -= r.gaitPitch;   // the captured lean mustn't drag the planted feet
   }
   const w = WEAPONS[s.w] || WEAPONS[0];
   if (s.a) {
@@ -615,7 +616,6 @@ export function posePeer(p, s, dt, age) {
     if (s.rk === "hook") r.headG.rotation.y = 0.6; else if (s.rk === "body") r.hips.rotation.x += 0.4; else { r.headG.rotation.x = -0.6; r.hips.rotation.x -= 0.25; }
   }
   if (p.sw && p.sw.on) { stepSway(p.sw, dt); if (!s.tl && !s.tb) applySway(r, p.sw); }
-  if (s.sp2) r.hips.rotation.x += 0.2;
   if (s.tb) {   // rolling along the road after bailing out of something fast
     const phi = s.tb[0] + s.tb[1] * Math.min(age, 0.25);
     tumbleQuat(r.g.quaternion, phi, s.tb[2], s.tb[3]);

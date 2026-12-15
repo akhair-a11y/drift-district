@@ -354,7 +354,7 @@ export function stepPeople(dt, now) {
       ch.walkT = GAIT.walkT;
       LAND.t += dt;
       const dip = (LAND.t < 0.07 ? LAND.amt * (LAND.t / 0.07) : LAND.amt * Math.exp(-(LAND.t - 0.07) * 8.5)) + 0.34 * STANCE.c * (1 - STANCE.p);   // + crouch
-      ch.rig.hips.position.y = poseGait(ch.rig, GAIT, g, v > 0.05 ? lx : 0, v > 0.05 ? lz : 1, v, dip);
+      ch.rig.hips.position.y = poseGait(ch.rig, GAIT, g, v > 0.05 ? lx : 0, v > 0.05 ? lz : 1, v, dip, pl.aimT > 0 ? 1 : 0);   // aiming: chest and head steady
       gaitOn = true;
     } else GAIT.prevH = player.heading;
     const getting = ch === player && session.mode === "foot" && player.down > 0 && player.getup != null;
@@ -384,16 +384,13 @@ export function stepPeople(dt, now) {
     r.hips.rotation.x += 0.32 * e; r.headG.rotation.x -= 0.2 * e;
     if (!curW().melee || !(pl.atk || pl.block)) { r.armL.rotation.x -= 0.5 * e; r.armR.rotation.x -= 0.5 * e; r.armL.rotation.z -= 0.55 * e; r.armR.rotation.z += 0.55 * e; }
   }
-  // standing still: slow breathing, the weight shifting from foot to foot, a glance around now and then
+  // standing still: the captured idle (gait.js) breathes and shifts the weight; this adds a glance around now and then
   function idleLife(ch) {
     const w = curW(), busy = pl.aimT > 0 || pl.reloadT > 0 || pl.atk || pl.block || pl.guardT > 0 || pl.dodgeT > 0;
     const still = 1 - Math.min(1, ch.animSpeed / 0.8);
     if (still <= 0 || busy) return;
-    const r = ch.rig, br = Math.sin(simNow * 1.65), sh = Math.sin(simNow * 0.42);
-    r.hips.position.y += br * 0.0035 * still;
-    r.hips.rotation.z += sh * 0.03 * still; r.legL.rotation.z -= sh * 0.03 * still; r.legR.rotation.z -= sh * 0.03 * still;   // hips sway, feet stay put
-    r.headG.rotation.y += Math.sin(simNow * 0.29) * Math.sin(simNow * 0.11) * 0.28 * still;
-    r.headG.rotation.z -= sh * 0.02 * still;
+    const r = ch.rig, br = Math.sin(simNow * 1.65);
+    r.headG.rotation.y += Math.sin(simNow * 0.29) * Math.sin(simNow * 0.11) * 0.22 * still;
     if (w.melee) { r.armL.rotation.z += (0.03 + br * 0.012) * still; r.armR.rotation.z -= (0.03 + br * 0.012) * still; }
   }
   // smooth changes between poses (raising a gun, a guard, reloading, a jump, a landing): for 0.2 s the limbs blend
@@ -596,7 +593,6 @@ export function stepPeople(dt, now) {
     const axeInv = pl.inv.axe;
     if (axeInv) { if (axeInv.owned && pl.axeHad === false && (gunOpen || nearGunRing()) && w.id !== "axe") selectWeapon(WI.axe); pl.axeHad = !!axeInv.owned; }
     if (w.id === "axe") poseAxe(r, gunModels[pl.wi], pl.atk && pl.atk.kind === "axe" ? pl.atk.t : -1, simNow);   // R22: both hands on the battle axe, or on the shoulder (axe.js)
-    if (pl.sprint && ch.animSpeed > 6.5) r.hips.rotation.x += 0.2;   // lean into the sprint
     if (pl.react > 0) {   // got hit: head snaps, body rocks (a jab less, a big shot more)
       const k = Math.sin((Math.min(pl.react, 0.42) / 0.42) * Math.PI * 0.5) * (pl.reactAmp || 1);
       if (pl.reactKind === "hook") { r.headG.rotation.y = pl.reactSide * 0.7 * k; r.hips.rotation.y += pl.reactSide * 0.3 * k; }

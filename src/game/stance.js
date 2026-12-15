@@ -136,7 +136,7 @@ function blendRot(o, x, y, z, k) { o.x = lerp(o.x, x, k); o.y = lerp(o.y, y, k);
 // the planted-feet gait, so turning the hips must not swing the feet.
 export function poseStance(r, pos, heading, c, p, crawl, moving, aiming, lean, planted) {
   poseStanceBody(r, pos, heading, c, p, crawl, moving, aiming, lean, planted);
-  shoes(r, c, p);
+  shoes(r, c, p, planted ? r.footRoll : null);
 }
 function poseStanceBody(r, pos, heading, c, p, crawl, moving, aiming, lean, planted) {
   const lp = lean ? lean[0] : 0, lr = lean ? lean[1] : 0;
@@ -178,10 +178,16 @@ function poseStanceBody(r, pos, heading, c, p, crawl, moving, aiming, lean, plan
 // there is no ankle joint: the shoe turns with the shin. Crouched, turn the shoe back flat on the ground (about the
 // ankle); prone, point the toes back along the ground. Standing, the shoes are left exactly as the rig built them.
 const ANK_Y = -0.4;
-function shoes(r, c, p) {
-  for (const [P, leg, shin] of [[r.legPartsL, r.legL, r.shinL], [r.legPartsR, r.legR, r.shinR]]) {
+// roll: on planted-feet gait (gait.js r.footRoll, + = toes up): flat while a foot is down, heel strike and toe off
+// as captured; crouching and lying down take over from it
+function shoes(r, c, p, roll) {
+  const B = r.base && r.base.shown && r.base.B;
+  for (const [P, leg, shin, i] of [[r.legPartsL, r.legL, r.shinL, 0], [r.legPartsR, r.legR, r.shinR, 1]]) {
+    const g = roll ? (1 - c) * (1 - p) : 0, flat = -(r.hips.rotation.x + leg.rotation.x + shin.rotation.x);
+    const a = c > 0.001 || p > 0.001 || g ? flat * (c * (1 - p) + g) - (g ? roll[i] * g : 0) + 1.15 * p : 0;
+    const F = B && B[i ? "footR" : "footL"];
+    if (F) F.rotation.x = a;   // BASE: its foot bones turn about the ankle the same way
     if (!P || !P.shoe) continue;
-    const a = c > 0.001 || p > 0.001 ? -(r.hips.rotation.x + leg.rotation.x + shin.rotation.x) * c * (1 - p) + 1.15 * p : 0;
     for (const m of [P.shoe, P.sole]) {
       if (!m) continue;
       if (!a) { if (m.rotation.x) { m.rotation.x = 0; m.position.set(0, 0, 0); } continue; }
