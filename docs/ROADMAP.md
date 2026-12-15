@@ -73,7 +73,7 @@ Already exists, extend rather than duplicate: stage 8 waypoints with road routes
 17. [ ] Phase 2, graphics and responsiveness: 17.1 distance detail (19); 17.2 adaptive graphics (20); 17.3 multiplayer smoothing (21); 17.4 visual effects (8); 17.5 cinematic presentation (9).
 18. [x] Phase 3, audio and interface: 18.1 sound gaps (10); 18.2 radio (11); 18.3 HUD redesign (12); 18.4 GPS (13).
 19. [x] Phase 4, environment: 19.1 drivable parking garage (1); 19.2 accessible rooftops (2); 19.3 interactive street objects (7).
-20. [~] Phase 5, living world (A-qa, 20.1 on `s20-peds`, Dec 15): 20.1 pedestrian AI (3); 20.2 traffic AI (4); 20.3 police pursuits (5); 20.4 emergency responses (6).
+20. [~] Phase 5, living world (A-qa, 20.1 live Dec 15 4dfcfe7, next 20.2): 20.1 pedestrian AI (3); 20.2 traffic AI (4); 20.3 police pursuits (5); 20.4 emergency responses (6).
 21. [ ] Phase 6, activities: shared activity manager, then 21.1 car sumo (14); 21.2 drag racing (15); 21.3 casino, fictional chips only, no real money (16); 21.4 shooting range (17).
 
 ## Dec 13, 12:18 PM: run in parallel (his standing ask, message cmsg_01CqXgG77dcF2qxEtxnZq2GR6VcnXB2n42G5G8zwwYU7wa)

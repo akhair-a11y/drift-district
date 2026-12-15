@@ -17,6 +17,7 @@ import { updateCop } from "./12-police.js";
 import { updateWorker } from "./15-services.js";
 import { updateFighter } from "./19-melee-npc.js";
 import { stepSway } from "./melee-feel.js";
+import { LIFE_STATES, farSkip, lifeFrame, lifeReset, steerAround, stepLife, tryCross, walkStuck } from "./ped-life.js";
 
 // state owned by this file
 export let PEDS, INS, SKINS, HAIRS, TOPS, BOTS, pedMat, mkPedMesh;
@@ -114,6 +115,7 @@ export function respawnPed(p, minR, maxR, hide) {
     p.cw = Math.random() < 0.5 ? 1 : -1;
     p.state = "walk"; p.timer = 0; p.tilt = 0; p.lean = 0; p.lift = 0;
     p.seat = 0; p.veh = null; p.cop = false; p.bustT = 0;
+    lifeReset(p);   // stage 20.1 (ped-life.js)
     p.ko = false; p.worker = null; p.emsBy = null; p.revived = false;
     const tr = Math.random();
     p.hp = 100; p.armed = tr < 0.09; p.fighter = tr < 0.27; p.mad = 0;
@@ -230,11 +232,13 @@ export function vehicleVsPeds(px, pz, heading, halfW, halfL, vel, src) {
     }
   }
 }
-export function updatePeds(dt, now) {
+export function updatePeds(dtAll, now) {
+  lifeFrame(dtAll, now);   // stage 20.1: benches, chats, crossings, crowds at crashes, scuffles (ped-life.js)
   const driving = session.mode === "drive";
   const cfx = Math.sin(car.heading), cfz = Math.cos(car.heading);
   const cspd = car.vel.length();
   for (const p of peds) {
+    let dt = dtAll;
     // a carjack victim rides in (or is dragged out of) a stolen car
     if (p.state === "seated" || p.state === "pulled") {
       const v = p.veh;
@@ -269,6 +273,8 @@ export function updatePeds(dt, now) {
     const far = Math.hypot(p.pos.x - focusPos.x, p.pos.z - focusPos.z);
     const busy = (p.cop && law.stars > 0) || p.worker || p.emsBy;
     if ((far > 150 && !(busy && far < 220) && !p.mg) || p.state === "init") { respawnPed(p, 55, 135, true); continue; }   // (a minigame's enemy stays put: stage 23, mg-npc.js)
+    dt = farSkip(p, far, dtAll);   // stage 20.1: a walker far away and out of sight moves in bigger, rarer steps
+    if (dt === 0) continue;
     // sense a speeding player car coming at them
     if (driving && cspd > 8 && p.state !== "down" && p.state !== "getup" && p.state !== "flee") {
       const dx = p.pos.x - car.pos.x, dz = p.pos.z - car.pos.z;
@@ -290,11 +296,13 @@ export function updatePeds(dt, now) {
           p.cross = { bi: p.bi + a, bj: p.bj + b, k: tk, ii: p.bi + oi, jj: p.bj + oj, axis: a !== 0 ? 0 : 1 };
           cornerPos(p.cross.bi, p.cross.bj, tk, p.target);
           p.state = "wait"; p.wait = 0;
-        } else nextCorner(p);
+        } else if (!tryCross(p)) nextCorner(p);   // stage 20.1: on the new map, now and then over the road at the junction
       } else {
         spd = p.walkSpd;
-        p.pos.x += (dx / d) * spd * dt; p.pos.z += (dz / d) * spd * dt;
-        turnToward(p, dx, dz, 8, dt);
+        const u = steerAround(p, dx / d, dz / d, dt);   // stage 20.1: round a car parked across the sidewalk
+        p.pos.x += u.x * spd * dt; p.pos.z += u.z * spd * dt;
+        turnToward(p, u.x, u.z, 8, dt);
+        walkStuck(p, d, dt);   // and not walking into a wall for ever
       }
     } else if (p.state === "wait") {
       const dx = p.target.x - p.pos.x, dz = p.target.z - p.pos.z;
@@ -332,6 +340,8 @@ export function updatePeds(dt, now) {
       spd = updateFighter(p, dt);
     } else if (p.state === "mg") {   // stage 23: run by a minigame (mg-npc.js)
       spd = p.mg ? p.mg.step(p, dt, now) : 0;
+    } else if (LIFE_STATES.has(p.state)) {   // stage 20.1 (ped-life.js)
+      spd = stepLife(p, dt);
     } else if (p.state === "down") {
       p.timer -= dt;
       p.vel.y -= 22 * dt;
@@ -451,16 +461,17 @@ export function renderPeds(dt) {
     const down = p.state === "down" || p.state === "getup";
     const sprawl = down ? -p.tilt / (Math.PI / 2) : 0;
     const tw = p.tw, i = p.idx;
-    const brawl = ((p.state === "fight" && !p.armed) || (p.state === "mg" && p.mgBrawl)) && !down && p.seat === 0;
+    const brawl = ((p.state === "fight" && !p.armed) || (p.state === "mg" && p.mgBrawl) || p.state === "spar") && !down && p.seat === 0;
     const mgp = p.state === "mg" && !down;   // stage 23: a minigame's enemy (mg-npc.js sets the pose fields)
     const aiming = !down && (p.shootT > 0 || (p.armed && p.state === "fight") || (p.cop && p.state === "cop" && law.stars >= 2) || (mgp && p.mgAim));
     const rec = (p.seatRec || 0) * p.seat;   // reclined seat in a low car (seat-fit.js)
+    const sit = Math.max(p.seat, p.sitB || 0);   // in a car, or on a bench (stage 20.1)
     let lean = p.lean - rec, twist = 0, headX = rec * 0.7, headY = 0;
-    let hipY = THREE.MathUtils.lerp(0.94, 0.42, p.seat) + Math.abs(Math.cos(p.walkT)) * 0.05 * amp;
+    let hipY = THREE.MathUtils.lerp(0.94, 0.42, sit) + Math.abs(Math.cos(p.walkT)) * 0.05 * amp;
     // arms: walk swing with a natural elbow bend (more when running)
-    const eb = -0.22 - (p.animSpeed > 3 ? 0.9 : 0) - p.seat * 0.5;
-    _aL[0] = -sw * amp * 0.8 - sprawl * 2.6 - p.seat * 0.7 + rec; _aL[1] = 0; _aL[2] = 0.06 + sprawl * 0.4; _aL[3] = eb;
-    _aR[0] = sw * amp * 0.8 - sprawl * 2.6 - p.seat * 0.7 + rec; _aR[1] = 0; _aR[2] = -0.06 - sprawl * 0.4; _aR[3] = eb;
+    const eb = -0.22 - (p.animSpeed > 3 ? 0.9 : 0) - sit * 0.5;
+    _aL[0] = -sw * amp * 0.8 - sprawl * 2.6 - sit * 0.7 + rec; _aL[1] = 0; _aL[2] = 0.06 + sprawl * 0.4; _aL[3] = eb;
+    _aR[0] = sw * amp * 0.8 - sprawl * 2.6 - sit * 0.7 + rec; _aR[1] = 0; _aR[2] = -0.06 - sprawl * 0.4; _aR[3] = eb;
     if (down && p.pos.y - pedGround(p.pos.x, p.pos.z) > 0.04) {   // mid-fall: arms thrown up, flailing
       const f = Math.sin(simNow * 17 + i) * 0.5;
       _aL[0] = -2.5 + f; _aL[2] = -0.5; _aR[0] = -2.5 - f; _aR[2] = 0.5; _aL[3] = _aR[3] = -0.5;
@@ -495,6 +506,15 @@ export function renderPeds(dt) {
         const k = p.fsT / (p.fsDur || 0.4);
         _aL[0] += 0.4 * k; _aR[0] += 0.4 * k; _aL[3] += 0.8 * k; _aR[3] += 0.8 * k;
       }
+    } else if (p.lpose && p.state === "lstand") {   // stage 20.1: standing about (ped-life.js)
+      const t = simNow + i * 1.37;
+      if (p.lpose === "phone") { _aR[0] = -1.25; _aR[2] = -0.45; _aR[3] = -2.0; headX = 0.12; headY = -0.12 + Math.sin(t * 0.7) * 0.08; }
+      else if (p.lpose === "browse") { headX = 0.1; headY = Math.sin(t * 0.55) * 0.4; _aL[0] = 0.25; _aR[0] = 0.25; _aL[3] = _aR[3] = -0.35; }
+      else if (p.lpose === "chat") {
+        if ((p.ltalk || 0) > 0) { _aR[0] = -0.55 + Math.sin(t * 3.1) * 0.25; _aR[2] = -0.2; _aR[3] = -1.25 + Math.sin(t * 2.2) * 0.2; _aL[0] = -0.3 + Math.sin(t * 2.4) * 0.18; _aL[3] = -0.9; headX = Math.sin(t * 4.2) * 0.07; }
+        else { _aL[2] = 0.5; _aL[3] = -1.55; _aR[2] = -0.5; _aR[3] = -1.55; headX = 0.05 + Math.max(0, Math.sin(t * 1.9)) * 0.1; }
+      } else if (p.lpose === "gawk") { _aR[0] = -1.05; _aR[2] = -0.12; _aR[3] = -1.95; headX = -0.06; lean -= 0.05; }
+      else { headY = Math.sin(t * 0.45) * 0.5; }   // look: taking in the view
     }
     // hit reactions: the head snaps with the punch, the body rocks
     if (p.react > 0 && !down) {
@@ -525,7 +545,7 @@ export function renderPeds(dt) {
     } else pdGun.setMatrixAt(i, zeroM);
     pedArm(i, 1, hips, 1, tw, _aR);
     for (let s2 = 0; s2 < 2; s2++) {
-      let leg = (s2 ? -sw : sw) * amp - sprawl * 0.15 - p.seat * (p.seatLeg ?? 1.5) + rec;
+      let leg = (s2 ? -sw : sw) * amp - sprawl * 0.15 - p.seat * (p.seatLeg ?? 1.5) - Math.max(0, sit - p.seat) * 1.5 + rec;
       if (brawl && p.animSpeed < 1.5) leg += s2 ? -0.22 : 0.28;   // lead foot forward
       pedPart(pdLeg, i * 2 + s2, hips, (s2 ? 1 : -1) * 0.12, -0.05, 0, leg - (brawl ? 0.06 : 0), -0.44, 0.15, 0.88, 0.15);
     }
