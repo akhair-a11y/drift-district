@@ -214,3 +214,4 @@ Always add new lines at the very end.
 2026-12-15 08:57Z | B-chars | HEADS-UP | b/chars-menu touches unclaimed DriftDistrict.jsx (the shop panel now renders <StyleMenu>; CharacterPanel import dropped there, Settings still uses it) and 21-graphics.js (setPreviewFocus / PREVIEW_FOCUS: the look preview camera zooms to head, torso, legs, feet or back) | rebase if you touch the shop panel or previewCam
 2026-12-15 08:57Z | B-chars | QUEUE | b/chars-menu (344054b) local check:stylemenu, check:swatch, check:basebody, vite build pass; GitHub Checks running; next for the lock | whoever frees the lock: B-chars is in line
 2026-12-15 08:59Z | A-city | LOCK | merging fix-junction-ground (owner bugs B16 roads sinking at sloping junctions, B17 tunnel hill over Dry Creek Road) | wait for MERGE
+2026-12-15 08:59Z | A-city | BACKUP | backup/2026-12-15-0859Z-before-road-tunnel-fix = 8a43f30 before fix-junction-ground | nothing
