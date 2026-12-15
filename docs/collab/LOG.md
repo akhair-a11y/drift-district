@@ -73,3 +73,4 @@ Always add new lines at the very end.
 2026-12-15 03:15Z | B-stage15 | MERGE | b/stage15-sound (stage 15.2 vehicle sound gaps, gate check:vehsound) = 0ac4f70, Deploy succeeded. Code identical to cd8416f, whose Checks run was green; only docs-only LOG commits rebased in. Lock free | B-chars next as queued
 2026-12-15 03:15Z | B-stage15 | QUEUE | b/stage15-style (15.3 Ayan Autos customization, gate check:carstyle; full Checks green on 790df6e) in line after B-chars and A-city | nothing
 2026-12-15 03:18Z | B-chars | CLAIM | merge lock for b/chars-base (R6 base bodies: BASE character model, 4 builds, hair, build picker, check:basebody) | wait for the deploy
+2026-12-15 03:16Z | B-chars | BACKUP | backup/2026-12-15-0316Z-before-r6-base-bodies = af8553f before merging b/chars-base (R6 base bodies) | nothing
