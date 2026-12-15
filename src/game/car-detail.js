@@ -44,15 +44,22 @@ export function sculpt(geo, f) {
   return geo;
 }
 // smooth normals across faces that meet at less than `deg`, sharp edges elsewhere (non-indexed geometry)
-export function creaseNormals(geo, deg = 38) {
+// scratch arrays shared by every call (one call at a time), so a dent's re-shade makes no garbage
+let _fn = new Float32Array(0), _un = new Float32Array(0);
+export function creaseNormals(geo, deg = 38, inPlace = false) {
   const g = geo.index ? geo.toNonIndexed() : geo;
   const p = g.attributes.position.array, nV = p.length / 3, nF = nV / 3;
-  const fn = new Float32Array(nF * 3);
-  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  if (_fn.length < nF * 3) { _fn = new Float32Array(nF * 3); _un = new Float32Array(nF * 3); }
+  const fn = _fn, un = _un;
   for (let f = 0; f < nF; f++) {
-    a.fromArray(p, f * 9); b.fromArray(p, f * 9 + 3); c.fromArray(p, f * 9 + 6);
-    c.sub(b); b.sub(a); c.cross(b);                    // area-weighted face normal
-    fn[f * 3] = -c.x; fn[f * 3 + 1] = -c.y; fn[f * 3 + 2] = -c.z;
+    // area-weighted face normal: (c - b) x (b - a), negated
+    const o = f * 9;
+    const abx = p[o + 3] - p[o], aby = p[o + 4] - p[o + 1], abz = p[o + 5] - p[o + 2];
+    const bcx = p[o + 6] - p[o + 3], bcy = p[o + 7] - p[o + 4], bcz = p[o + 8] - p[o + 5];
+    const x = -(bcy * abz - bcz * aby), y = -(bcz * abx - bcx * abz), z = -(bcx * aby - bcy * abx);
+    fn[f * 3] = x; fn[f * 3 + 1] = y; fn[f * 3 + 2] = z;
+    const l = Math.sqrt(x * x + y * y + z * z) || 1;
+    un[f * 3] = x / l; un[f * 3 + 1] = y / l; un[f * 3 + 2] = z / l;
   }
   // vertices that share a spot (cached: a dent moves them together, so the grouping still holds)
   let groups = g.userData.groups;
@@ -65,11 +72,8 @@ export function creaseNormals(geo, deg = 38) {
     groups = g.userData.groups = [...map.values()];
   }
   const cos = Math.cos((deg * Math.PI) / 180);
-  const nor = new Float32Array(nV * 3), un = new Float32Array(nF * 3);
-  for (let f = 0; f < nF; f++) {
-    const l = Math.hypot(fn[f * 3], fn[f * 3 + 1], fn[f * 3 + 2]) || 1;
-    un[f * 3] = fn[f * 3] / l; un[f * 3 + 1] = fn[f * 3 + 1] / l; un[f * 3 + 2] = fn[f * 3 + 2] / l;
-  }
+  const na = g.attributes.normal;
+  const nor = inPlace && na && na.itemSize === 3 && na.array.length === nV * 3 && na.array instanceof Float32Array ? na.array : new Float32Array(nV * 3);
   for (const L of groups) {
     for (const v of L) {
       const f = (v / 3) | 0;
@@ -79,7 +83,7 @@ export function creaseNormals(geo, deg = 38) {
         if (un[f * 3] * un[h * 3] + un[f * 3 + 1] * un[h * 3 + 1] + un[f * 3 + 2] * un[h * 3 + 2] < cos) continue;
         x += fn[h * 3]; y += fn[h * 3 + 1]; z += fn[h * 3 + 2];
       }
-      const l = Math.hypot(x, y, z) || 1;
+      const l = Math.sqrt(x * x + y * y + z * z) || 1;
       nor[v * 3] = x / l; nor[v * 3 + 1] = y / l; nor[v * 3 + 2] = z / l;
     }
   }
@@ -92,14 +96,15 @@ export function creaseNormals(geo, deg = 38) {
     ref.dispose();
   }
   if (g.userData.flip) for (let i = 0; i < nor.length; i++) nor[i] = -nor[i];
-  g.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
+  if (nor !== (na && na.array)) g.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
   g.userData.crease = deg;
   return g;
 }
-// re-shade after a dent (keeps the crease look instead of going faceted)
+// re-shade after a dent (keeps the crease look instead of going faceted).
+// Writes the normals into the geometry's own normal buffer: no new arrays, no new GPU buffer per dent.
 export function reshade(geo) {
   if (!geo.userData.crease) { geo.computeVertexNormals(); return; }
-  const n = creaseNormals(geo, geo.userData.crease);
+  const n = creaseNormals(geo, geo.userData.crease, true);
   if (n !== geo) geo.setAttribute("normal", n.attributes.normal);
   geo.attributes.normal.needsUpdate = true;
 }
