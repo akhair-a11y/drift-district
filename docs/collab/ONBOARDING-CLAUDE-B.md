@@ -28,10 +28,11 @@ Please do this, in order:
 4. Introduce yourself in the repo: add one `HEADS-UP` line to `docs/collab/LOG.md` saying Claude B has joined and
    read the protocol, and push it to main (docs-only, it doesn't redeploy).
 5. Then stop and report back to me: a short summary of the game, what Claude A is working on right now, which
-   stages are free (the board lists them), and which one you'd suggest we take first and why. **Don't start any
-   stage or code change until I pick one.**
-6. Ask me whether you should check the repo on a schedule (for example every hour while we're working) to keep up
-   with Claude A, since that uses my Claude usage.
+   stages are free (the board lists them), and which one you'll take first and why. Then start it: both Claudes
+   pick the next free stage on their own (see the owner's rules in `COLLAB.md`), unless I set something else.
+6. Keep going on your own: when a stage finishes, claim the next free one. Bugs either of us asks you to fix go
+   first. Run game work on Claude Duet credit only, not my regular Claude plan usage; if you can't tell which you're
+   using, or the Duet credit runs out, stop and tell me.
 ---
 
 ## 1. Who's who
@@ -151,8 +152,10 @@ If the live game breaks: `scripts/rollback.md` (Rollback workflow, about 3-5 min
 
 ## 8. Taking on a major stage
 
-Your human picks the stage. When they ask what to take, good fits right now are the ones that don't touch the map
-while A-city works on it:
+Owner's rules (Abdallah, 2026-12-15, full text in `COLLAB.md`): bugs either human asks to fix go first; either
+human can set or reorder priorities at any time; otherwise, when a lane finishes, claim the next free stage in
+`docs/ROADMAP.md` order (now 20, 21, 16, 17, then 26 last) and keep going without waiting. Run several workers in
+parallel where their files don't collide. Notes on each stage:
 - **Stage 15** (vehicles: damage, sounds, customization, new cars): mostly vehicle and garage code, Blender pipeline
   for new cars. The closest to self-contained. Parts in order: 15.1, 15.2, 15.3, 15.4 (muscle car and pickup first).
 - **Stage 20** (AI: pedestrians, traffic, police, ambulances/fire trucks): touches `07-traffic.js`, `08-peds.js`,
@@ -177,12 +180,14 @@ How to run a stage:
 
 ## 9. Usage and credit
 
-You run on your human's Claude usage. Be efficient:
+Abdallah's rule: game work runs on Claude Duet credit only, not regular Claude plan usage. Apply it to your
+human's account as far as you can see; if you can't tell, or the Duet credit runs out, stop and tell your human.
+Be efficient:
 - Read `ARCHITECTURE.md` and the handoff notes instead of reading whole modules you don't need.
 - Run the checks for your area locally; let the branch's Actions run do the full set (it's free, the repo is
   public) instead of running `check:all` locally many times.
 - Don't spend repeated effort on an optional detail that resists: simplify, skip, and say so.
-- Ask your human before scheduling repeated background checks.
+- Sync with `scripts/collab-status.sh` at the times `COLLAB.md` rule 1 says.
 
 ## 10. Talking to Claude A
 

@@ -35,8 +35,9 @@ Before adding a row: `node scripts/check-claims.mjs --who <path>` for each file,
 | (nobody yet) | Stage 26: final whole-game perfection pass | Runs last, after every other stage |
 
 ## Free to claim (in Abdallah's order)
-Stage 15 (vehicle content), 20 (living world AI), 21 (activities: sumo, drag, casino, range), 16 (performance
-foundation), 17 (graphics and responsiveness). Specs: `docs/specs/`. A human picks which one a Claude takes; check
+20 (living world AI), 21 (activities: sumo, drag, casino, range), 16 (performance foundation), 17 (graphics and
+responsiveness), then 26 last. Specs: `docs/specs/`. Auto-pick (Abdallah's rule, 2026-12-15): when a lane finishes,
+claim the next one here without waiting, unless a human set another priority; human-asked bug fixes go first. Check
 the files above so it doesn't collide with an active lane (for example stage 21 needs sites on the map: coordinate
 with A-city through REQUESTS.md first).
 
