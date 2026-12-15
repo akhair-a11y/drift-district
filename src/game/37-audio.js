@@ -25,6 +25,7 @@ import { mapOpen, remapEv } from "./32-maps.js";
 import { playerInp } from "./34-vehicle-physics.js";
 import { gb, resetGearbox } from "./gearbox.js";
 import * as S from "./audio-synth.js";
+import { reloadStep } from "./reload-sfx.js";
 import { CHASE, STATIONS, makePlayer } from "./audio-music.js";
 
 // state owned by this file
@@ -516,9 +517,13 @@ function pollEvents(dt) {
   E.overlay = overlayT;
   // weapons: reload, switching, swinging a punch
   if (pl) {
-    if (pl.reloadT > 0 && E.reload <= 0) {
-      const w = curW(), len = Math.max(0.3, Math.min(1.6, w.reload || 1));
-      oneShot(B.sfx, (A2, out, t) => { S.reloadClick(A2, out, t, 0); return S.reloadClick(A2, out, t + len - 0.12, 1) + len; }, player.pos.x, player.pos.y + 1, player.pos.z, { ref: 3, max: 25 });
+    // R15.4: each gun reloads with its own string of sounds, timed to the reload motion (reload-sfx.js)
+    const w = curW();
+    if (pl.reloadT > 0 && !w.melee) {
+      const len = pl.reloadLen && pl.reloadLen >= pl.reloadT ? pl.reloadLen : (w.reload || 1), k = Math.min(1, 1 - pl.reloadT / len);
+      if (E.reload <= 0 || E.reloadW !== w.id) E.reloadK = -0.01;
+      reloadStep(E.reloadK, k, w.id, (fn, args) => oneShot(B.sfx, fn, player.pos.x, player.pos.y + 1, player.pos.z, { ref: 3, max: 30, args, tag: "reload" }));
+      E.reloadK = k; E.reloadW = w.id;
     }
     E.reload = pl.reloadT;
     if (pl.wi !== E.wi && E.wi != null) oneShot(B.sfx, (A2, out, t) => S.uiSound(A2, out, t, "switch"), null, 0, 0, { vol: 0.8 });
