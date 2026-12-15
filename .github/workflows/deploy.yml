@@ -112,6 +112,10 @@ jobs:
       - run: npm run check:audioflow
       - run: npm run check:damagelook
       - run: npm run check:vehsound
+      - run: npm run check:roofdrop
+      - run: npm run check:solid
+      - run: npm run check:peercar
+      - run: npm run check:carhit
       - run: npm run build
       - name: Deploy to Cloudflare
         run: npx wrangler deploy

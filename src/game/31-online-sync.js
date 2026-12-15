@@ -12,7 +12,7 @@ import { bendKnees, boxDist, makeHuman, player, session, vLocalToWorld, vehTop }
 import { inMatch, wrestlePeer } from "./38-wrestling.js";
 import { TTYPES, evalT, focusPos, pairHit, setNext, startRoad, startTurn, toFree, traffic } from "./07-traffic.js";
 import { NET } from "./road-net.js";
-import { ATK, BLOCK_L, BLOCK_R, GUARD_L, GUARD_R, attackPose, attackTwist, vehicleVsPeds } from "./08-peds.js";
+import { ATK, BLOCK_L, BLOCK_R, GUARD_L, GUARD_R, attackPose, attackTwist, pedGround, vehicleVsPeds } from "./08-peds.js";
 import { applyAttackBody, applySway, newSway, stepSway, swayHit } from "./melee-feel.js";
 import { paintTraffic } from "./09-carjack.js";
 import { heliRotorFx, heliSwingPose } from "./heli-model.js";
@@ -215,7 +215,7 @@ export function guestTraffic(dt) {
   // your car vs their traffic: you bounce off, they get told about it
   for (const v of vehicles)
     for (const t of traffic) {
-      if (t.mode === "off" || v.pos.y > 2.5 || Math.abs(t.pos.x - v.pos.x) > 8 || Math.abs(t.pos.z - v.pos.z) > 8) continue;
+      if (t.mode === "off" || Math.abs(v.pos.y - t.pos.y) > 2.5 || Math.abs(t.pos.x - v.pos.x) > 8 || Math.abs(t.pos.z - v.pos.z) > 8) continue;
       const h = pairHit(v.pos.x, v.pos.z, v.heading, v.half, t.pos.x, t.pos.z, t.heading, t.type.half, v.rad, t.type.rad);
       if (!h) continue;
       const relN = (v.vel.x - t.vel.x) * h.nx + (v.vel.z - t.vel.z) * h.nz;
@@ -315,7 +315,7 @@ export function remoteVehContact(v, moving) {
       }
     }
   }
-  if (moving && v.pos.y < 1.5 && v.vel.length() > 1) vehicleVsPeds(v.pos.x, v.pos.z, v.heading, v.halfW, v.halfL, v.vel, v);
+  if (moving && v.pos.y - pedGround(v.pos.x, v.pos.z) < 1.5 && v.vel.length() > 1) vehicleVsPeds(v.pos.x, v.pos.z, v.heading, v.halfW, v.halfL, v.vel, v);
   if (moving && session.mode === "foot" && !riding && player.down <= 0 && v.vel.length() > 5 && Math.abs(v.pos.y - player.pos.y) < 1.5 &&
     player.pos.y < v.pos.y + vehTop(v) - 0.45 &&
     boxDist(player.pos.x, player.pos.z, v.pos.x, v.pos.z, v.heading, v.halfW, v.halfL) < 0.35) hitByVehicle(v.vel.x, v.vel.z, v.vel.length());

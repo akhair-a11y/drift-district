@@ -300,6 +300,7 @@ export function updateTrafficFree(t, dt) {
       if (!(c.y0 > 2) && circlePush(t.pos, t.vel, c, 1.0, 0.2) > 0) t.ang *= -0.5;   // (roof slabs overhead: addRoofOf)
     t.pos.x = THREE.MathUtils.clamp(t.pos.x, PLAY.x0, PLAY.x1);
     t.pos.z = THREE.MathUtils.clamp(t.pos.z, PLAY.z0, PLAY.z1);
+    if (NEWMAP) t.pos.y = terrainAt(t.pos.x, t.pos.z);   // a fallen bike lies on the slope it slides down
     t.speed = t.vel.length(); t.brake = true;
     if (t.speed > 3 && Math.abs(t.tilt) > 1 && Math.random() < 0.6)   // sparks off the scraping side
       spawnP(t.pos.x, 0.12, t.pos.z, rr2(-1, 1), rr2(0.4, 1.2), rr2(-1, 1), rr2(0.05, 0.09), 0.25, 0xffc061);
@@ -319,6 +320,7 @@ export function updateTrafficFree(t, dt) {
     if (!(c.y0 > 2) && circlePush(t.pos, t.vel, c, 1.25, 0.3) > 0) t.ang *= -0.6;
   t.pos.x = THREE.MathUtils.clamp(t.pos.x, PLAY.x0, PLAY.x1);
   t.pos.z = THREE.MathUtils.clamp(t.pos.z, PLAY.z0, PLAY.z1);
+  if (NEWMAP) t.pos.y = terrainAt(t.pos.x, t.pos.z);   // knocked loose, it stays on the hill it slides on (was left at its old height)
   t.speed = t.vel.length();
   t.brake = true;
   // shed sideways tire smoke while sliding
@@ -344,7 +346,8 @@ export function updateTraffic(dt, now) {
   // your vehicles (driven or parked) vs traffic
   for (const v of vehicles)
     for (const t of traffic) {
-      if (t.mode === "off" || v.pos.y > 2.5) continue;
+      // (by height difference, not sea level: on the new map's hills every road is well above 2.5 m; his report, Dec 15)
+      if (t.mode === "off" || Math.abs(v.pos.y - t.pos.y) > 2.5) continue;
       if (Math.abs(t.pos.x - v.pos.x) > 8 || Math.abs(t.pos.z - v.pos.z) > 8) continue;
       const h = pairHit(v.pos.x, v.pos.z, v.heading, v.half, t.pos.x, t.pos.z, t.heading, t.type.half, v.rad, t.type.rad);
       if (!h) continue;
