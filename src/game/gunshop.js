@@ -339,14 +339,20 @@ function propGeo(key) {
   const P = GUNSHOP_PROPS[key], pm = propPal(), N = pm.userData.n;
   const pos = b64(P.p, Float32Array), ci = b64(P.c, Uint8Array), idx = b64(P.i, Uint16Array);
   const cx = (P.lo[0] + P.hi[0]) / 2, cz = (P.lo[2] + P.hi[2]) / 2;
-  const p = new Float32Array(idx.length * 3), uv = new Float32Array(idx.length * 2);
-  for (let t = 0; t < idx.length; t++) {
-    const v = idx[t];
-    p[t * 3] = pos[v * 3] - cx; p[t * 3 + 1] = pos[v * 3 + 1] - P.lo[1]; p[t * 3 + 2] = pos[v * 3 + 2] - cz;
-    uv[t * 2] = ((propOff[key] + ci[v]) * 4 + 2) / (N * 4); uv[t * 2 + 1] = 0.5;
+  // sliver triangles from the bake would get zero normals (check:reflect), so they are dropped
+  const p = [], uv = [], at = (v, k) => pos[v * 3 + k];
+  for (let t = 0; t < idx.length; t += 3) {
+    const a = idx[t], b = idx[t + 1], c = idx[t + 2];
+    const ux = at(b, 0) - at(a, 0), uy = at(b, 1) - at(a, 1), uz = at(b, 2) - at(a, 2);
+    const vx = at(c, 0) - at(a, 0), vy = at(c, 1) - at(a, 1), vz = at(c, 2) - at(a, 2);
+    if (Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) < 1e-6) continue;
+    for (const v of [a, b, c]) {
+      p.push(at(v, 0) - cx, at(v, 1) - P.lo[1], at(v, 2) - cz);
+      uv.push(((propOff[key] + ci[v]) * 4 + 2) / (N * 4), 0.5);
+    }
   }
   const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.BufferAttribute(p, 3)); g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
   g.computeVertexNormals();
   return g;
 }
