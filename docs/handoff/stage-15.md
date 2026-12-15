@@ -60,6 +60,31 @@ Spec: `docs/specs/stage-15-vehicle-content.md`. Parts in order, each deployed al
   windscreen, both sides and door glass break, paint below the windows stops a bullet, crash side and thresholds,
   wreck clears all, repair restores, shared geometry never changed, shards land and go).
 
+## 15.5b Traffic car windows (Dec 15, lane B-tglass)
+- `traffic-glass.js` (new). At the end of `07-traffic.js` init, `initTrafficGlass(TSHAPE, HEAVY)` moves each shape's
+  and heavy type's glass mesh out of the per-part loops (`S.glass` / `H.glass` deleted, now `S.tg.whole`) and cuts
+  its classic and model glass geometry into four zones (0 windscreen, 1 rear, 2 the +x side, 3 the -x side: the same
+  facings as glass-break.js panes), each zone its own InstancedMesh with the same material. The Blender/classic swap
+  for glass is done in `glassEnd` (watches `S.on`), not `syncTrafficModels`. New traffic types get this by
+  themselves if they live in `TSHAPE` or `HEAVY`.
+- Per slot: `t.glassZ` bitmask of broken zones; cleared by `spawnTraffic` and whenever the slot holds another type or
+  colour (online the host recycles slots); a wreck counts as all broken. `renderTraffic`: `glassBegin`, `glassPut`
+  per shaped/heavy car (intact cars on the whole-glass mesh, so the usual frame has no extra draw calls), `glassEnd`.
+  The plain `tGlass` boxes (classic truck and bus windscreens, van and bus side bands) hide with their zone
+  (`glassBoxGone`; a bike's box is its rider's legs, never hidden).
+- Bullets: `applyHit` traffic branch calls `shootTrafficGlass(t, point, dir)`: the ray from the hit-box point, in the
+  car's frame, against the glass box (the glass mesh's bounds, or the type's glass boxes): its entry face picks the
+  zone; the top face is the roof (no break), a zone with no glass doesn't break. Shards (own 160-flake pool) and
+  `sfxGlass`. `rayHit`'s traffic box now starts at the car's height on the new map (`NEWMAP`, hills).
+- Carjack: `startJack` calls `glassToVehicle(t, v)` (breaks the drivable car's panes of the broken facings, quietly;
+  the top pane only if all four are gone); `returnToTraffic` calls `glassFromVehicle(v, slot)`.
+- Not covered: crashes and blasts on traffic (only a wreck takes all its glass), online sync (a guest's broken
+  traffic glass stays in its own game). The note at the top of glass-break.js that traffic glass doesn't break is
+  out of date.
+- Gate: `check:trafficglass` (zones add up to the glass, per type and look: windscreen, rear, each side break one
+  zone a shot, paint below and the roof don't, drawn without the broken zones, wreck draws none, classic truck box,
+  recycled slot whole, carjack keeps the windows on the same side and back to traffic).
+
 ## Next
 15.4 new vehicles (Blender pipeline, `docs/handoff/blender.md`; muscle car with `sound: "muscle"` and pickup
 first). Claim files on the board before each.
