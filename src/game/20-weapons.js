@@ -66,7 +66,7 @@ export function selectWeapon(i) {
   pl.wi = i; pl.reloadT = 0; pl.cool = handling(WEAPONS[i]).swap; pl.atk = null; pl.lock = null;   // two-handed guns take longer to bring round
   // R15: on your feet the gun hand puts the old gun away and takes the new one from where you carry it (holsters.js)
   syncLoadout(pl, WEAPONS[i].id, simNow);   // a gun you weren't carrying takes its place first
-  if (swapOk()) { const T = startSwap(loadout(pl), prev, WEAPONS[i].id); if (T > 0) pl.cool = Math.max(pl.cool, T - 0.1); }
+  if (swapOk()) { const T = startSwap(loadout(pl), prev, WEAPONS[i].id); if (T > 0) pl.cool = Math.max(pl.cool, T); }
   else finishSwap();
   if (isOneHanded(WEAPONS[i])) pl.oneLast = WEAPONS[i].id;
   const inv = pl.inv[WEAPONS[i].id];

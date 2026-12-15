@@ -417,15 +417,17 @@ export function slotWorld(rig, s, pos, quat) {
 // steps: each moves one or both hands to a target over a time; an event fires at its end
 const SW = { on: false, steps: [], k: 0, t: 0, hand: null, tmp: null, from: null, to: null,
   G: { w: 0, w0: 0, a: null, b: null }, S: { w: 0, w0: 0, a: null, b: null }, ret: 0, done: null };
-const DUR = { hol: 0.14, long: 0.21, H: 0.13, back: 0.17 };
+const DUR = { hol: 0.14, long: 0.21, H: 0.13, back: 0.17 };   // taking a gun out (a long gun comes round slower)
+const PUT = { hol: 0.12, long: 0.16 };   // putting one away is quicker
+const putT = (s) => PUT[s.startsWith("hol") ? "hol" : "long"], takeT = (s) => DUR[s.startsWith("hol") ? "hol" : "long"];
 export const swapState = SW;
 export function swapping() { return SW.on; }
 export function handShows(fallback) { return SW.on ? SW.hand : fallback; }
-// total time a swap takes (the game holds fire until the new gun is up)
+// time until the new gun is in the hand (the game holds fire until then); the hands then ease back into the pose
 export function swapTime(fromSlot, toSlot) {
-  let t = DUR.back;
-  if (fromSlot) t += fromSlot === "holL" ? DUR.H + DUR.hol : DUR[fromSlot.startsWith("hol") ? "hol" : "long"];
-  if (toSlot) t += toSlot === "holL" ? DUR.hol + DUR.H : DUR[toSlot.startsWith("hol") ? "hol" : "long"];
+  let t = 0;
+  if (fromSlot) t += fromSlot === "holL" ? DUR.H + PUT.hol : putT(fromSlot);
+  if (toSlot) t += toSlot === "holL" ? DUR.hol + DUR.H : takeT(toSlot);
   return t;
 }
 export function finishSwap() {
@@ -443,12 +445,12 @@ export function startSwap(C, fromId, toId) {
   const mv = (hand, target, d, end) => st.push({ hand, target, d, end });
   if (fs === "holL") {   // both hands meet in front, the left hand takes it and puts it in the left holster
     mv("SG", "H", DUR.H, () => { SW.tmp = SW.hand; SW.hand = null; });
-    mv("S", "holL", DUR.hol, () => { SW.tmp = null; });
-  } else if (fs) mv("G", fs, DUR[fs === "holR" ? "hol" : "long"], () => { SW.hand = null; });
+    mv("S", "holL", PUT.hol, () => { SW.tmp = null; });
+  } else if (fs) mv("G", fs, putT(fs), () => { SW.hand = null; });
   if (ts === "holL") {
     mv("S", "holL", DUR.hol, () => { SW.tmp = toId; });
     mv("SG", "H", DUR.H, () => { SW.hand = toId; SW.tmp = null; });
-  } else if (ts) mv("G", ts, DUR[ts === "holR" ? "hol" : "long"], () => { SW.hand = toId; });
+  } else if (ts) mv("G", ts, takeT(ts), () => { SW.hand = toId; });
   SW.steps = st; SW.k = 0; SW.t = 0; SW.on = true; SW.ret = 0;
   SW.G.w = SW.G.w0 = 0; SW.S.w = SW.S.w0 = 0; SW.G.a = SW.G.b = SW.S.a = SW.S.b = null;
   SW.done = toId;
