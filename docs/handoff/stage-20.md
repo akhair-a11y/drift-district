@@ -71,4 +71,32 @@ other, median gap 1.7 to 2.2 s, hard braking under 1% of samples (same as before
 
 LIVE: 2026-12-15 15:57Z on main a749625 (check:trafficlife in check:all, both maps).
 
-Next: 20.3 police pursuits.
+## 20.3 police pursuits (WIP, HANDED OFF 2026-12-15 16:12Z)
+
+Branch `s20-police`, last commit `cf61179` (on main 8dc61fa plus docs). Spec: docs/specs/stages-16-17-20-21-world-performance.md section 5.
+Code: `src/game/police-life.js` (new) + hook lines marked "stage 20.3" in `12-police.js` (policeInput) and
+`14-law-loop.js` (updateLaw). Check: `scripts/check-police-life.mjs` (run: `node scripts/check-police-life.mjs`
+and `DD_NEWMAP=0 node ...`; not yet in package.json).
+
+Built:
+- Corner speed: `cornerSpeed()` reads the bends on the unit's route (every 0.25 s) and caps its speed, braking at
+  about 8 m/s². Hard turns taken over 20 m/s: 63% before, 16% (new map) and 0% (old map) now.
+- Search: `noteSeen()` records where you were last seen; once out of sight (`searching()`, lastSeen over 1 s ago)
+  units drive to that spot plus your heading, then to random streets 25-70 m round it (`searchTarget()`), instead
+  of homing in on where you really are. Before, a hidden player 230 m away got found; now units stay near the
+  last sighting and you evade.
+- Wall trouble: `noteStuck()`; 3 stuck-and-reverse events in 25 s sets `ai.giveUp`; updateLaw clears it once over
+  70 m away and out of view, and the usual spawn replaces it.
+- Gentler at 1-2 stars: `topSpeed()` 22/24 m/s at 1 star, 26/29 at 2, unchanged from 3 (27 route, 33 direct, 34 far).
+- Angled stop: pulling up to a stopped or on-foot player, the unit aims 4 m to one side.
+- Roadblocks at 4-5 stars: `roadblockSpot()` finds a road point 150-210 m ahead along the roads, out of line of
+  sight; one cruiser parked across it (`ai.block`, braked), every 45 s at most, only within the usual unit limit
+  (STAR_COPS + 1). It's cleared once you've passed within 40 m (or after 60 s) and it's out of view.
+
+Test results on the branch: check:policelife passes on both maps, check:law and check:cops pass.
+Open: `check:chase` (scripts/check-pursuit.mjs, not mine) failed once on the old map: "police took 54 s to reach
+you at 0,0". Not looked at yet; suspect the corner slowdown or a 1-2 star speed cap in its scenario. Also still to
+do: package.json `check:policelife` (both maps, like check:trafficlife), add to check:all, `"policelife": 40` in
+scripts/check-times.json, the DIAG lines in the search test can stay (env DIAG only).
+
+Next after 20.3: 20.4 emergency responses (spec section 6).
