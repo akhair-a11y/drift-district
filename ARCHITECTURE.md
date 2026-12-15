@@ -158,7 +158,7 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 ## Changelog
 
 ### Dec 15, 2026 (R23: natural posture and running from real motion capture, Claude B-gait)
-- Last good `main` before this: `4346a95`.
+- Last good `main` before this: `64c5cc6`.
 - Idle, walk, jog and sprint now play CC0 motion capture (Quaternius Universal Animation Library) baked onto the rig
   (`tools/mocap/bake.mjs` -> `game/models/mocap-cycles.js`); `game/gait.js` rewritten (same exports) to blend it by
   speed with planted feet, an exact leg solve, heel rise and toe lead, and body weight from the fat/muscle sliders
