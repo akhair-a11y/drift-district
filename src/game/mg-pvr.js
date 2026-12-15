@@ -27,6 +27,9 @@ import { definePlace, toWorld } from "./activity-places.js";
 import { seeded } from "./interior-kit.js";
 import { setLookOverride } from "./look-override.js";
 import { plainBlock, roadSpot } from "./mg-npc.js";
+import { NEWMAP } from "./map-mode.js";
+import { nearestRoad } from "./road-net.js";
+import { site } from "./world-sites.js";
 
 export const PVR = { head: 10, mp: 360, solo: 300, catchR: 3.5, catchY: 3, catchT: 2, slow: 2.5, surrenderR: 8, grabR: 4.5, escR: 9,
   objD: [170, 330], escD: [220, 420], soloStars: 2,
@@ -100,7 +103,12 @@ function lights(v, on) {
 export let PVR_DEF = null;
 export function registerPvr() {
   // the start: the street on the east side of the precinct (stage 27 can move it here)
-  definePlace({ id: "pvr", name: "PRECINCT STREET", at: () => [bx0(3) - ROAD / 2, bcen(4)], h: 0, r: 7, col: "#4a8dff" });
+  // (new map, stage 28 fix: the old grid's spot lies in Mirror Lake there; take the street in front of the new precinct)
+  definePlace({ id: "pvr", name: "PRECINCT STREET", at: () => {
+    if (!NEWMAP) return [bx0(3) - ROAD / 2, bcen(4)];
+    const S = site("precinct"), q = nearestRoad(S.x, S.z - 23, 40);
+    return q ? [q.x, q.z] : [S.x, S.z - 23];
+  }, h: 0, r: 7, col: "#4a8dff" });
 
   PVR_DEF = registerActivity({
     id: "pvr", name: "POLICE VS ROBBERS", col: "#4a8dff", min: 1, max: 4, solo: true, scoreLabel: "TIME", lowWins: true,

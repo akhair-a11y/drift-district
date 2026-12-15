@@ -18,6 +18,7 @@ import { hash2, inPoly } from "./world-layout.js";
 import { WORLD } from "./world-net.js";
 import { placeSite } from "./world-sites.js";
 import { BUILT_PLACES, buildPlaces } from "./world-places.js";
+import { buildBridges } from "./world-bridges.js";
 
 // sites that host a place another file builds (police, respray, shops, arena ...): moved there through world-sites.js
 const OWN = ["respray", "pd", "precinct", "style", "garage", "racehq", "arena", "gunshop", "gunshop2", "bank", "tankyard"];
@@ -64,6 +65,7 @@ export function buildWorld() {
   groundMesh(W, plan);
   waterMeshes(plan);
   roadMeshes();
+  buildBridges(NET.edges, W.edges.filter((e) => e.noCars && e.bridge));   // stage 28: over the channel and the lake
   for (const e of NET.edges) if (e.tunnel) tunnelShell(e, plan);
   triangles(W);
   lots(W);
@@ -117,7 +119,7 @@ function waterMeshes(plan) {
   sea.position.y = plan.SEA_Y;
   sea.userData.groundLayer = "sea";
   scene.add(sea);
-  for (const L of plan.LAKES) {
+  for (const L of plan.CHANNELS ? [] : plan.LAKES) {   // stage 28: the lake is at the sea's level, the sea plane is its water
     const sh = new THREE.Shape(L.poly.map(([x, z]) => new THREE.Vector2(x, -z)));
     if (L.island) sh.holes.push(new THREE.Path(L.island.map(([x, z]) => new THREE.Vector2(x, -z))));
     const lake = new THREE.Mesh(new THREE.ShapeGeometry(sh).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x3d7f9f, roughness: 0.1, metalness: 0.3 }));

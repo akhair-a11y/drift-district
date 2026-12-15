@@ -230,7 +230,9 @@ function bridgeProfile(e, s, y, ground, plan) {
   const B = plan.BRIDGE, wetY = plan.SEA_Y + 0.3, n = s.length;
   const wet = e.pts.map(([x, z]) => ground(x, z) < wetY);
   if (!wet.some(Boolean)) return;
-  const top = plan.SEA_Y + (e.cls === "walk" ? B.WALKCLEAR : B.CLEAR) + B.DECK, G = MAXGRADE * 0.75;
+  // a path over the lake only needs room for a rowing-boat; one over the channel (the boats' way to the sea) the full CLEAR
+  const overCut = e.pts.some(([x, z], i) => { if (!wet[i]) return false; const c = channelAt(x, z, plan, 40); return c && c.d < c.C.w / 2; });
+  const top = plan.SEA_Y + (e.cls === "walk" && !overCut ? B.WALKCLEAR : B.CLEAR) + B.DECK, G = MAXGRADE * 0.75;
   const spans = [];
   for (let i = 0; i < n; i++) {
     if (!wet[i]) continue;
@@ -246,6 +248,8 @@ function bridgeProfile(e, s, y, ground, plan) {
     for (const [i0, i1] of spans) f = Math.max(f, top - G * (i < i0 ? s[i0] - s[i] : i > i1 ? s[i] - s[i1] : 0));
     if (f > y[i]) y[i] = f;
   }
+  // a path that is a bridge from end to end (the island's): it steps down to the ground at each end
+  if (e.cls === "walk") for (const k of [0, n - 1]) if (spans.some(([i0, i1]) => k >= i0 && k <= i1)) y[k] = Math.max(0, ground(e.pts[k][0], e.pts[k][1]));
   e.bridge = spans;
   e.deckTop = top;
 }

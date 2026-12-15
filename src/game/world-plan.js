@@ -155,13 +155,12 @@ export const ROADS = [
   { name: "BADGE LANE", cls: "ln", pts: ["D42", [258, -78], [292, -78]], end: "bulb" },   // R3f: Police HQ's own street, off Downtown's east edge
   // dirt tracks in Dry Creek
   { name: "", cls: "dirt", pts: ["C2", [-275, -392], [-290, -414], [-308, -428], [-330, -434], [-362, -430], "C1"] },   // leaves Ridge Road square on (R3e: off C0 it was a hairpin)
-  // (stage 28: the channel cuts this old track in two: each half runs out to its bank and stops there)
+  // (stage 28: the channel cut this old track: what's left runs from W1 out to the channel's bank and stops there)
   { name: "", cls: "dirt", pts: ["W1", [-374, 8], [-346, -20]] },
-  { name: "", cls: "dirt", pts: ["R9W", [-378, -126], [-352, -96]] },
   // walks: the promenade along the beach and the paths round the lake (no cars; people and players on foot)
   { name: "PALMERA PROMENADE", cls: "walk", pts: [[-130, 290], [-40, 296], [60, 298], [160, 290], [250, 262]], noCars: true },
-  { name: "", cls: "walk", noCars: true, bridge: true, pts: [[-80, -96], [-82, -60], [-92, -20], [-118, 4], [-150, 26], [-196, 12], [-238, -12], [-252, -60], [-244, -100], [-212, -128], [-170, -144], [-126, -136], [-96, -116], [-80, -96]] },
-  { name: "", cls: "walk", noCars: true, bridge: true, pts: [[-92, -60], [-112, -58], [-130, -58]] },          // footbridge to the island
+  { name: "", cls: "walk", noCars: true, pts: [[-80, -96], [-82, -60], [-92, -20], [-118, 4], [-150, 26], [-196, 12], [-238, -12], [-252, -60], [-244, -100], [-212, -128], [-170, -144], [-126, -136], [-96, -116], [-80, -96]] },
+  { name: "", cls: "walk", noCars: true, bridge: true, pts: [[-82, -60], [-92, -60], [-112, -58], [-130, -58], [-138, -58]] },   // footbridge to the island
   { name: "", cls: "walk", noCars: true, pts: [[-150, 26], [-170, 50], [-180, 70]] },
 ];
 // roundabouts: a ring round a junction (radius of the ring's centre line, m)
