@@ -47,9 +47,14 @@ function drive(v, name) {
   const c0 = by("clunk"), p0 = by("pop"), k0 = by("crackle");
   K.f = true; let top = 0;
   let gear = 1, rpm = 0;
-  for (let a = 0; a < 4.5; a += 1 / 60) { frame(); top = Math.max(top, v.vel.length()); gear = D().gear; }
+  // full throttle, then lift off once the engine is revving hard at speed (not on a fixed clock: a new map can put
+  // something in the road that stops the car and starts it again; R10, Dec 15)
+  for (let a = 0; a < 8; a += 1 / 60) {
+    frame(); top = Math.max(top, v.vel.length()); gear = D().gear; rpm = D().rpm;
+    if (a > 4.5 && gear >= 2 && rpm > 0.6 && v.vel.length() > 12) break;
+  }
   const spd = v.vel.length(); K.f = false; run(1.2);
-  console.log(`  ${name}: top ${top.toFixed(1)} m/s, ${spd.toFixed(1)} m/s and gear ${gear} at lift-off`);
+  console.log(`  ${name}: top ${top.toFixed(1)} m/s, ${spd.toFixed(1)} m/s, gear ${gear} and revs ${rpm.toFixed(2)} at lift-off`);
   return { name, clunks: by("clunk") - c0, pops: by("pop") - p0, crackles: by("crackle") - k0, top, kind: D().engineKind };
 }
 
