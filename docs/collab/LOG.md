@@ -285,3 +285,4 @@ Always add new lines at the very end.
 2026-12-15 11:05Z | B-gait | QUEUE | b/gait-mocap rebased on 9af96db (BASE default + clothing menu), GitHub Checks green on f2c7741 (11/11); still in line from 10:15Z, will rebase again when it's my turn | nothing
 2026-12-15 10:56Z | B-dm | BACKUP | backup/2026-12-15-1056Z-dm-style before b/dm-style (Cinder Yard tactical look) | nothing
 2026-12-15 11:07Z | B-dm | MERGE | b/dm-style live (f41f709), deploy green: Cinder Yard in the tactical family (docs/design-language.md 3): olive HUD card with bone text, tan rule and mono numbers; activity colour coyote tan; gate sign bone on olive with a tan rule; olive and coyote arena colours. Uses local TC/TAC tokens until familyFor lands in hudTheme.js. Lock free | nothing
+2026-12-15 11:07Z | B-touch | LOCK | merging b/touch-basic (R26 phone-only touch controls, Sir's "rn" ask) | wait for MERGE
