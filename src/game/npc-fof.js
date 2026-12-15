@@ -14,7 +14,7 @@ import * as THREE from "three";
 import { PLAY, circlePush, nearColliders } from "./01-city-layout.js";
 import { car, vehicles } from "./04-vehicles.js";
 import { player, session } from "./05-player.js";
-import { rr2, traffic } from "./07-traffic.js";
+import { traffic } from "./07-traffic.js";
 import { pedGround, rejoinWalk, turnToward } from "./08-peds.js";
 import { simNow } from "./10-damage-explosions.js";
 import { hasLOS } from "./11-wanted.js";
@@ -22,6 +22,20 @@ import { _d } from "./18-combat-core.js";
 import { npcFire } from "./19-melee-npc.js";
 
 // the knobs (Sir: "favouring fight more often")
+// the crowd's own dice: rolling them never shifts the game's shared random stream (seeded checks stay the same)
+let _seed = (globalThis.process && globalThis.process.versions && globalThis.process.versions.node ? 0x5eed24 : Date.now()) >>> 0;
+export const fofRng = {
+  next() {
+    _seed = (_seed + 0x6d2b79f5) >>> 0;
+    let t = _seed;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  },
+  force: null,   // checks: a fixed roll
+};
+export const rnd = () => (fofRng.force != null ? fofRng.force : fofRng.next());
+const rr2 = (a, b) => a + rnd() * (b - a);
 export const FOF = {
   fight: 0.66,         // chance to fight when they are the target (shot at, hit, punched)
   heardArmed: 0.6,     // ... when they only hear shots close by and carry a gun
@@ -48,7 +62,7 @@ function threatPos(f) {
 // decide once per trouble (and remember it for a while)
 function decide(p, chance) {
   if (p.fofDec && simNow - p.fofDec.t < FOF.memory) { p.fofDec.t = simNow; return p.fofDec.fight; }
-  const fight = Math.random() < chance;
+  const fight = rnd() < chance;
   p.fofDec = { fight, t: simNow };
   return fight;
 }

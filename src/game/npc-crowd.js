@@ -25,7 +25,7 @@ import { COP_LOOK } from "./12-police.js";
 import { WEAPONS, WI, buildWeapon, gunMat, woodMat } from "./18-combat-core.js";
 import { gaitAdvance, poseGait } from "./gait.js";
 import { updateCarry } from "./holsters.js";
-import { updateFof } from "./npc-fof.js";
+import { rnd, updateFof } from "./npc-fof.js";
 
 export const CROWD = {
   rigs: 10,        // full bodies at once (the nearest people)
@@ -38,8 +38,8 @@ export const CROWD = {
 export const RIG_STATES = new Set(["walk", "wait", "cross", "flee", "fight", "cover", "cop", "down", "getup"]);
 
 // ---------------------------------------------------------------- looks
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
-const wpick = (a) => { let r = Math.random() * a.reduce((s, x) => s + x[1], 0); for (const x of a) { r -= x[1]; if (r <= 0) return x[0]; } return a[0][0]; };
+const pick = (a) => a[Math.floor(rnd() * a.length)];
+const wpick = (a) => { let r = rnd() * a.reduce((s, x) => s + x[1], 0); for (const x of a) { r -= x[1]; if (r <= 0) return x[0]; } return a[0][0]; };
 const SKIN = [0xf1c8a4, 0xe0ac7e, 0xc68642, 0x8d5524, 0x5c3a1e, 0xf6d5b8, 0xd7a17a, 0xb07a52];
 const HAIR = [0x1a1a1f, 0x3b2416, 0x6b4a2b, 0xc9a35a, 0x8a8a8a, 0x2a1a12, 0x7a3a1d, 0x111111];
 const TOPC = [0xc23b3b, 0x2f5fa8, 0xe8e2d6, 0x2e2f36, 0x3d7a4f, 0xd9a03a, 0x7a4fa8, 0x5fa8a0, 0xf2f2f2, 0x8a6a4a, 0x50555e, 0x1f3550];
@@ -61,21 +61,21 @@ const SIMPLE = {
 const OLD_HAT = { mindfront_patrol_cap: "cap", mindfront_knitted_hat_01: "beanie" };
 const q = (x) => Math.round(x * 4) / 4;   // sliders on a coarse grid: the base body caches each shape once
 function makeLook(g) {
-  const S = SIMPLE[g], mus = q(0.2 + Math.random() * 0.55), fat = q(0.15 + Math.random() * 0.55);
+  const S = SIMPLE[g], mus = q(0.2 + rnd() * 0.55), fat = q(0.15 + rnd() * 0.55);
   const L = {
     gender: g, skin: pick(SKIN), hair: pick(HAIR), eyes: pick([0x3b2a1a, 0x2a4a6a, 0x3d5a32, 0x5a3a1a]),
     top: pick(TOPC), bot: pick(BOTC), shoe: pick(SHOEC), jacket: 0x1d1d22, style: pick(S.style),
-    topType: wpick(S.top), botType: wpick(S.bot), shoeType: Math.random() < 0.18 ? "boots" : "sneakers",
+    topType: wpick(S.top), botType: wpick(S.bot), shoeType: rnd() < 0.18 ? "boots" : "sneakers",
     build: fat > 0.55 ? (mus > 0.55 ? "fatmus" : "fat") : mus > 0.6 ? "muscular" : "skinny",
     facial: wpick(S.facial), hat: "none", hatCol: pick(BOTC), shades: false, back: "",
     mh: { mus, fat, chest: g === "f" ? pick([0.55, 0.7, 0.8]) : 0.5, hips: g === "f" ? pick([0.55, 0.65]) : 0.5, butt: g === "f" ? pick([0.6, 0.7]) : 0.5,
       hair: pick(S.hair), outfit: pick(S.outfit), shoes: pick(S.shoes), hat: "none", glasses: "none", ears: "none", neck: "none", wrist: "none", ankle: "none", bag: "none" },
   };
-  if (Math.random() < 0.28) {   // at most one small extra
+  if (rnd() < 0.28) {   // at most one small extra
     const [slot, id] = pick(S.extra);
     L.mh[slot] = id;
     if (slot === "hat") L.hat = OLD_HAT[id] || "none";
-    if (slot === "glasses") L.shades = Math.random() < 0.5;
+    if (slot === "glasses") L.shades = rnd() < 0.5;
   }
   return L;
 }
@@ -109,10 +109,10 @@ function identity(p) {
   // a new person on the street
   let armed = !!p.armed;
   if (calmNow) {   // fight or flight is decided when trouble comes (npc-fof.js), not at birth
-    armed = Math.random() < CROWD.armed;
+    armed = rnd() < CROWD.armed;
     p.armed = armed; p.fighter = false; p.fof = null; p.fofDec = null; p.fofCrouch = 0;
   }
-  p.npc = { cop: false, look: npcLook(), gun: armed ? wpick(CROWD.guns) : null, key: "n" + Math.random() };
+  p.npc = { cop: false, look: npcLook(), gun: armed ? wpick(CROWD.guns) : null, key: "n" + rnd() };
   return p.npc;
 }
 
@@ -122,7 +122,7 @@ function newEntry() {
   const rig = makeHuman({ skin: 0xd9a878, hair: 0x20242c, top: 0x777777, bottom: 0x333333, shoe: 0x111111 });
   rig.g.visible = false;
   scene.add(rig.g);
-  return { rig, ped: null, key: "", gait: { p: Math.random(), walkT: 0, k: 0 }, draw: 0, gun: null, gunId: null, carry: { holR: null, holL: null, sling: null, back: null } };
+  return { rig, ped: null, key: "", gait: { p: rnd(), walkT: 0, k: 0 }, draw: 0, gun: null, gunId: null, carry: { holR: null, holL: null, sling: null, back: null } };
 }
 function handGun(e, id) {
   if (e.gunId === id) return;

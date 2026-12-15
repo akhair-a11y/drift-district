@@ -118,11 +118,10 @@ step(10);
   for (const p of peds) { p.fofDec = null; p.fof = null; }
   pl.pos.set(30, 0, 0);
   const watch = peds.filter((p) => !p.cop && !p.worker && !p.mg && !p.seat && Math.hypot(p.pos.x - pl.pos.x, p.pos.z - pl.pos.z) < 20).slice(0, 8);
-  const orig = Math.random;
-  Math.random = () => 0.99;   // everyone picks flight for this test
+  F.fofRng.force = 0.99;   // everyone picks flight for this test
   for (const p of watch) { p.state = "walk"; p.fighter = false; p.armed = false; }
   C.shotsHeard(pl.pos.x, pl.pos.z, true);
-  Math.random = orig;
+  F.fofRng.force = null;
   const inCover = watch.filter((p) => p.state === "cover");
   console.log(`${inCover.length} of ${watch.length} nearby people ran for cover`);
   if (watch.length && inCover.length < Math.ceil(watch.length / 2)) fail("shots close by didn't send people to cover");
