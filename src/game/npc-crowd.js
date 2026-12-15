@@ -168,9 +168,12 @@ function crowdRand() { _cs = (_cs + 0x6d2b79f5) >>> 0; let t = _cs; t = Math.imu
 function ownDice(fn, dt) { const R = Math.random; Math.random = crowdRand; try { fn(dt); } finally { Math.random = R; } }
 export function updateCrowd(dt) { ownDice(stepCrowd, dt); }
 export function renderCrowd(dt) { ownDice(drawCrowd, dt); }
+let crowdFrames = 0;
 function stepCrowd(dt) {
   updateFof(peds, dt);
-  if (!startedFlag || warmI < lookPool().length + 2) warmLooks();
+  // warm a few frames in, after the player's own body and holsters are built: shared caches (gun models) are then
+  // filled by the player first, as without the crowd, and the shared random stream runs the same
+  if (++crowdFrames > 3 && (!startedFlag || warmI < lookPool().length + 2)) warmLooks();
   for (const p of peds) if (!p.worker && !p.mg && !p.emsBy) identity(p);
   // who keeps a body, who gets one: the nearest first
   for (const e of RIGS) {
