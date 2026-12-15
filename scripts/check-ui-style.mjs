@@ -47,5 +47,17 @@ const cr = existsSync(new URL("../assets/CREDITS-ui.md", import.meta.url)) ? rea
 if (!/Inter/.test(cr) || !/OFL/.test(cr) || !/Lucide/.test(cr) || !/ISC/.test(cr)) fail("assets/CREDITS-ui.md doesn't credit Inter (OFL) and Lucide (ISC)");
 else ok("Inter and Lucide credited in assets/CREDITS-ui.md");
 
+// phones: the minimap stack moves clear of the touch move stick (stick: left 28, width 112)
+{
+  const th = await import("../src/ui/hudTheme.js");
+  const m = th.HUD_CSS.match(/body:has\(#touch-controls\) \.ddmmstack \{ left: calc\((\d+)px/);
+  if (!m || +m[1] < 28 + 112 + 12) { console.error("FAIL minimap stack not moved clear of the touch stick"); process.exit(1); }
+  const dd = (await import("node:fs")).readFileSync(new URL("../src/DriftDistrict.jsx", import.meta.url), "utf8");
+  const n = (dd.match(/className="ddmmstack"/g) || []).length;
+  if (n !== 3) { console.error("FAIL expected GPS, minimap and vitals tagged ddmmstack, got " + n); process.exit(1); }
+  if (/0 0 8px #5be37d/.test(dd)) { console.error("FAIL neon online dot is back"); process.exit(1); }
+  console.log("ok   phone layout: minimap, GPS and vitals sit right of the touch stick");
+}
+
 if (fails) { console.log(`\n${fails} UI style check(s) failed`); process.exit(1); }
 console.log("\nall UI style checks passed");

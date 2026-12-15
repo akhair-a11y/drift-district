@@ -216,8 +216,7 @@ export default function DriftDistrict() {
         {netInfo.state !== "off" && (
           <div onClick={() => { lastTab.current = "online"; openMenu(); }} style={{ ...glassStyle, pointerEvents: "auto", cursor: "pointer",
             padding: "6px 12px", fontSize: 11.5, fontWeight: 700, letterSpacing: 1.2, display: "flex", alignItems: "center", gap: 8 }}>
-            <span style={{ width: 8, height: 8, borderRadius: 4, background: netInfo.state === "on" ? "#5be37d" : netInfo.state === "connecting" ? "#ffd38a" : "#ff6b5c",
-              boxShadow: netInfo.state === "on" ? "0 0 8px #5be37d" : "none" }} />
+            <span style={{ width: 8, height: 8, borderRadius: 4, background: netInfo.state === "on" ? HC.good : netInfo.state === "connecting" ? HC.gold : HC.bad }} />
             {netInfo.state === "on" ? `ROOM ${netInfo.room} · ${netInfo.peers.length + 1} ONLINE` : netInfo.state === "connecting" ? "CONNECTING…" : "OFFLINE · TAP TO RETRY"}
           </div>
         )}
@@ -361,15 +360,15 @@ export default function DriftDistrict() {
           stamina only on foot while it's spent). weapRef is kept for old code; the weapon card is top right */}
       <div style={{ display: cfg.minimap ? "block" : "none" }}>
         {/* GPS strip over the minimap (stage 18.4, gps.js stepGps): next turn and the distance left */}
-        <div ref={gpsRef} style={{ ...glassStyle, position: "absolute", left: 20, bottom: `calc(${MM_SIZE} + 68px)`, width: `max(184px, ${MM_SIZE})`, boxSizing: "border-box", padding: "7px 10px",
+        <div ref={gpsRef} className="ddmmstack" style={{ ...glassStyle, position: "absolute", left: 20, bottom: `calc(${MM_SIZE} + 68px)`, width: `max(184px, ${MM_SIZE})`, boxSizing: "border-box", padding: "7px 10px",
           display: "none", alignItems: "center", gap: 9, pointerEvents: "none" }} />
-        <div style={{ position: "absolute", left: 20, bottom: 60, width: MM_SIZE, height: MM_SIZE, borderRadius: "50%",
+        <div className="ddmmstack" style={{ position: "absolute", left: 20, bottom: 60, width: MM_SIZE, height: MM_SIZE, borderRadius: "50%",
           padding: 2, background: T.panel, border: `1px solid ${T.lineStrong}`,
           boxShadow: "0 8px 24px rgba(0,0,0,0.28)", pointerEvents: "none",
           backdropFilter: T.blur, WebkitBackdropFilter: T.blur }}>
           <canvas ref={minimapRef} width={MM_PX} height={MM_PX} style={{ display: "block", width: "100%", height: "100%", borderRadius: "50%" }} />
         </div>
-        <div style={{ ...glassStyle, position: "absolute", left: 20, bottom: 14, width: 162, padding: "6px 11px", display: "flex", flexDirection: "column", gap: 4 }}>
+        <div className="ddmmstack" style={{ ...glassStyle, position: "absolute", left: 20, bottom: 14, width: 162, padding: "6px 11px", display: "flex", flexDirection: "column", gap: 4 }}>
           <div ref={godRef} style={{ display: "none", position: "absolute", right: 6, top: -12, width: 6, height: 6, borderRadius: "50%",
             background: HC.gold, animation: "fadeIn 0.4s ease" }} />
           <MeterRow icon="heart" iconColor="#E58C8A" barRef={hpRef} txtRef={hpTxtRef} fill="#7BD389" height={5} />

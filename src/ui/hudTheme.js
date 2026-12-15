@@ -52,6 +52,9 @@ export const HUD_CSS = `
   .ddmenu input[type=range] { accent-color: ${RANGE_ACCENT}; }
   .ddtab:hover { background: ${T.hover}; color: ${T.text}; }
   .ddmenu button:hover { filter: brightness(1.08); }
+  /* phones with touch controls (src/ui/touch-controls.js): the move stick sits bottom left, so the
+     minimap, GPS strip and vitals move just right of it instead of under the player's thumb */
+  body:has(#touch-controls) .ddmmstack { left: calc(160px + env(safe-area-inset-left)) !important; }
   @media (max-width: 640px), (max-height: 420px) {
     .ddmenu { flex-direction: column; }
     .ddmenu .ddrail { width: auto !important; flex-direction: row !important; align-items: center; gap: 8px !important; padding: 10px !important;
