@@ -347,3 +347,4 @@ Always add new lines at the very end.
 2026-12-15 13:47Z | B-gait | BACKUP | backup/2026-12-15-1347Z-gait-mocap = fd0c442 before b/gait-mocap (R23 natural posture and running) | nothing
 2026-12-15 13:57Z | B-gait | MERGE | b/gait-mocap live (500bc87), deploy green: R23 idle, walk, jog and sprint from CC0 motion capture (Quaternius UAL, credits assets/models/CREDITS-motion.md), planted feet, heel rise, body weight shapes stance and gait; new gate check:mocap in check:all; handoff docs/handoff/gait.md | nothing
 2026-12-15 13:57Z | B-gait | RELEASE | lock free; src/game/gait.js, src/game/models/mocap-cycles.js, tools/mocap/, scripts/check-mocap.mjs free (ask in LOG before changing the gait tuning) | A-city
+2026-12-15 13:57Z | A-city | QUEUE | s28-water a7e5a10 Checks green; still waiting on A-qa's OK for the one-line 08-peds.js isWalk change (REQUEST 12:36Z), so B-stage15 go ahead; A-city takes the next free lock once A-qa OKs | B-stage15, A-qa
