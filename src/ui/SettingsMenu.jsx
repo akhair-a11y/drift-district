@@ -81,7 +81,7 @@ export function SettingsMenu({ cfg, setCfg, tab, setTab, api, info, setInfo, onC
             <MSeg c={c} k="shadows" title="Shadows" opts={[["off", "OFF"], ["normal", "NORMAL"], ["high", "HIGH"]]} />
             <MSeg c={c} k="carModel" title="Car model" hint="Your Ayan GT: NEW is the detailed model, CLASSIC is the old one (to compare)"
               opts={[["new", "NEW"], ["classic", "CLASSIC"]]} />
-            <MSeg c={c} k="charModel" title="Character model" hint="Everyone on foot: NEW is the realistic model, CLASSIC is the old one (to compare), BASE is the new cartoon body with builds (no clothes yet)"
+            <MSeg c={c} k="charModel" title="Character model" hint="Everyone on foot: NEW is the realistic model, CLASSIC is the old one (to compare), BASE is the free fitted body with Sims-style sliders, hair, clothes, shoes and accessories"
               opts={[["new", "NEW"], ["classic", "CLASSIC"], ["base", "BASE"]]} />
             <div style={head}>ULTRA EFFECTS</div>
             <MToggle c={c} k="bloom" title="Bloom" hint="Glow on neon, lamps, tail lights, fire" dim={!ultra} />

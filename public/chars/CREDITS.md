@@ -89,3 +89,7 @@ No endorsement by any author or licensor is implied.
 - Several Elvaerwyn and culturalibre items state "CC-BY" with no version; they are credited here under CC BY 4.0, the version the MakeHuman community uses.
 - `joachip_ring_1` names no author in its file; its license is CC0 1.0.
 - Items whose source reads "unconfirmed" came from one of the repositories above; their author and license come from the item's own file.
+
+## Clothing menu pictures
+
+The item pictures in `public/chars/thumbs/` are renders of the items above, fitted on the MakeHuman body (tools/mh/render-thumbs.py); same authors and licenses as each item.
