@@ -26,6 +26,7 @@ COLLAB.md rule 9. Big features that belong to a roadmap stage go in `docs/ROADMA
 | R12 | 2026-12-15 05:29Z | Sir (Abdallah's friend) | B | "make a deathmatch map with proper hitboxes of objects and buildings, put it in the map somewhere, make it a startable minigame with 5 rounds. make it enjoyable and skill required. add vault animation for shorter obstacles." (after the clothes went live) | taken by B-dm |
 | R13 | 2026-12-15 05:45Z | B-dm | A-city | The R12 deathmatch arena (CINDER YARD) needs the open ground x -284..-234, z -290..-238 kept clear of new buildings and roads. Small trees inside it are switched off at runtime by `src/game/dm-arena.js`; if stage 29 puts anything bigger there, please tell B-dm or move the arena centre in `dm-arena.js` (`DM.cx`, `DM.cz`) | open |
 | R14 | 2026-12-15 06:03Z | Sir (Abdallah's friend) | B | "weapons store should be decked out and everything should be free" | taken by B-gunshop |
+| R15 | 2026-12-15 06:02Z | Sir (Abdallah's friend) | B | "make weapons so that it isnt a wheel you should have 2 holsters for both legs for handguns and 2 big guns can be carried at a time one hung from the shoulder the other across the body. improve all weapon models as well by lifting from somewhere." Then: guns must look good on the body, smooth equip animations, nothing buggy (feel like a western open-world game, no copied assets) | taken by B-weapons |
 
 ## Done
 (move rows here when done, newest at the bottom)
