@@ -13,6 +13,7 @@ import { box, frameAt, kitLift, noFrame, setChunkAt } from "./city-kit.js";
 import { groundDecal } from "./ground-order.js";
 import { NET, lanePoint, nearestRoad, pointAt } from "./road-net.js";
 import { addDeck } from "./decks.js";
+import { terrainAt } from "./terrain.js";
 import { hash2, inPoly } from "./world-layout.js";
 import { WORLD } from "./world-net.js";
 import { placeSite } from "./world-sites.js";
@@ -127,7 +128,15 @@ function waterMeshes(plan) {
 }
 
 // ---- roads: a ribbon per road (asphalt), sidewalk ribbons (stopped short of junctions), paint, junction patches ----
+// junction patches' centres and reach (built once per world): roads are drawn finer near them (roadMeshes)
+let JN = null;
+function nearJunction(x, z) {
+  if (!JN) JN = NET.nodes.filter((n) => n.arms.length >= 3).map((n) => [n.x, n.z, Math.max(...n.arms.map((m) => NET.edges[m.e].w)) / 2 + 5]);
+  for (const [jx, jz, r] of JN) if ((x - jx) ** 2 + (z - jz) ** 2 < r * r) return true;
+  return false;
+}
 function roadMeshes() {
+  JN = null;
   const asphalt = [], walk = [], paint = [], yellow = [];
   const node = (id) => NET.nodes[id];
   // how far a sidewalk stops short of a junction: past the widest road meeting it
@@ -140,8 +149,42 @@ function roadMeshes() {
     for (let k = 1; k < n; k++) {
       const [tx0, tz0] = tang(k - 1), [tx1, tz1] = tang(k);
       const p0 = P[k - 1], p1 = P[k], y0 = Y[k - 1], y1 = Y[k], h = e.w / 2;
-      const L = (p, t, o, y) => [p[0] - t[1] * o, y, p[1] + t[0] * o];   // o metres to the left of travel... (sign only picks a side)
-      quad(asphalt, L(p0, [tx0, tz0], -h, y0 + 0.012), L(p0, [tx0, tz0], h, y0 + 0.012), L(p1, [tx1, tz1], h, y1 + 0.012), L(p1, [tx1, tz1], -h, y1 + 0.012));
+      // o metres to the side of travel (the sign only picks a side). On the ground (the road's height is the terrain's
+      // at its centre) every point takes the terrain's own height there, the height cars and people stand at: a road
+      // drawn level across its width floated over the next road where two meet on a slope (his report Dec 15, cars
+      // sunk at Shoreline Drive and Eastridge Road). Bridges and decks keep the road's own height.
+      const onG0 = Math.abs(terrainAt(p0[0], p0[1]) - y0) < 0.35, onG1 = Math.abs(terrainAt(p1[0], p1[1]) - y1) < 0.35;
+      const L = (p, t, o, y) => {   // the sidewalks and paint below: draped the same way
+        const x = p[0] - t[1] * o, z = p[1] + t[0] * o, g = p === p0 ? onG0 : onG1;
+        return [x, g ? terrainAt(x, z) + (y - (p === p0 ? y0 : y1)) : y, z];
+      };
+      const at = (u, o) => {
+        const px = p0[0] + (p1[0] - p0[0]) * u, pz = p0[1] + (p1[1] - p0[1]) * u;
+        let tx = tx0 + (tx1 - tx0) * u, tz = tz0 + (tz1 - tz0) * u; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
+        const x = px - tz * o, z = pz + tx * o, yc = y0 + (y1 - y0) * u;
+        const g = terrainAt(x, z), v0 = onG0 ? g : yc, v1 = onG1 ? g : yc;
+        return [x, v0 + (v1 - v0) * u + 0.012, z];
+      };
+      // the ground can bend under a wide road (a slope across it, a junction): there the ribbon is cut into strips of
+      // at most 2 m (1 m where roads meet) so it follows the ground; where the ground is flat enough, one quad
+      let NA = 1, NL = 1;
+      if (onG0 || onG1) {
+        const c00 = at(0, -h)[1], c01 = at(0, h)[1], c10 = at(1, -h)[1], c11 = at(1, h)[1];
+        let bend = 0;
+        for (const u of [0, 0.5, 1]) for (const f of [0, 0.25, 0.5, 0.75, 1]) {
+          const flat = (c00 * (1 - f) + c01 * f) * (1 - u) + (c10 * (1 - f) + c11 * f) * u;
+          bend = Math.max(bend, Math.abs(at(u, -h + 2 * h * f)[1] - flat));
+        }
+        const nj = nearJunction(p0[0], p0[1]) || nearJunction(p1[0], p1[1]), st = nj ? 1 : 2;   // finer where roads meet
+        if (bend > 0.04 || nj) {
+          NA = Math.max(1, Math.ceil((2 * h) / st));
+          NL = Math.max(1, Math.ceil(Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) / st));
+        }
+      }
+      for (let a = 0; a < NL; a++) for (let q = 0; q < NA; q++) {
+        const ua = a / NL, ub = (a + 1) / NL, oa = -h + (q * 2 * h) / NA, ob = -h + ((q + 1) * 2 * h) / NA;
+        quad(asphalt, at(ua, oa), at(ua, ob), at(ub, ob), at(ub, oa));
+      }
       const s0 = e.cum[k - 1], s1 = e.cum[k];
       if (e.walk > 0 && s0 > ca && s1 < e.len - cb) for (const sd of [-1, 1]) {
         const a = h, b = h + e.walk;
@@ -157,7 +200,10 @@ function roadMeshes() {
   for (const n of NET.nodes) {
     if (n.arms.length < 3) continue;
     const r = Math.max(...n.arms.map((m) => NET.edges[m.e].w)) / 2 + 1.5;
-    disc(asphalt, n.x, (n.y || 0) + 0.015, n.z, r);
+    // the patch follows the ground the cars drive on (terrainAt): a flat disc at the junction's height floated over
+    // the roads sloping away from it, and cars sank into it (his report Dec 15, Shoreline Drive at Eastridge Road)
+    if (Math.abs(terrainAt(n.x, n.z) - (n.y || 0)) < 0.35) groundDisc(asphalt, n.x, n.z, r, 0.015);
+    else disc(asphalt, n.x, (n.y || 0) + 0.015, n.z, r);
   }
   // roundabout islands: grass with a kerb, and a low wall so cars go round
   const islands = [];
@@ -180,6 +226,18 @@ function roadMeshes() {
   mesh(islands, groundDecal(new THREE.MeshStandardMaterial({ color: 0x4f7a3a, roughness: 1 }), 0.25), "island");
 }
 function quad(arr, a, b, c, d) { arr.push(...a, ...b, ...c, ...a, ...c, ...d); }
+// a disc draped over the ground (terrainAt): rings every 0.75 m, so it bends with a slope the way the road does
+function groundDisc(arr, x, z, r, lift, seg = 40) {
+  const nr = Math.max(2, Math.ceil(r / 0.75)), P = (k, j) => {
+    const t = (k / seg) * Math.PI * 2, rr = (j / nr) * r, px = x + Math.cos(t) * rr, pz = z + Math.sin(t) * rr;
+    return [px, terrainAt(px, pz) + lift, pz];
+  };
+  for (let j = 0; j < nr; j++) for (let k = 0; k < seg; k++) {
+    const a = P(k, j), b = P(k + 1, j), c = P(k + 1, j + 1), d = P(k, j + 1);
+    if (j === 0) arr.push(...a, ...c, ...d);
+    else arr.push(...a, ...c, ...d, ...a, ...b, ...c);
+  }
+}
 function disc(arr, x, y, z, r, seg = 20) {
   for (let k = 0; k < seg; k++) {
     const t0 = (k / seg) * Math.PI * 2, t1 = ((k + 1) / seg) * Math.PI * 2;

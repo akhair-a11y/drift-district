@@ -144,3 +144,15 @@ His report Dec 14 22:00Z. Friends' cars (remoteVehs) were missing from the on-fo
 - His screenshot: driving in first person, the view filled by the back of a dark torso and two arms.
 - Cause: fpInner (interior.js) lines the cabin with dark back-face copies of the car's meshes, and it walked into the people sitting in the car. A copy of a skinned BASE body is drawn unbent, standing, round the driver's eyes.
 - Fix: fpInner skips rigs (userData.isRig) and skinned meshes. BASE head: in first person the head joint is folded (headG.scale) since hiding the head group leaves the skinned head drawn; fpEye corrects for it.
+## B16. Cars and trucks sink into the road at sloping junctions  (FIXED on `fix-junction-ground`, Dec 15, A-city; gate check:roadground)
+- His report Dec 15 03:47Z with two screenshots: near the east coast by a hillside house (Shoreline Drive at Eastridge
+  Road), his car, a box truck and traffic sat sunk into a flat grey surface over the road.
+- Cause: in `world-build.js` the junction patch was drawn as a flat disc at the junction's height while the roads
+  slope away from it, and each road ribbon was drawn level across its width, so on a slope it floated over the next
+  road where two meet. Cars and people stand on the terrain (terrainAt), so they showed up to 1.26 m under the drawn
+  asphalt. 720 spots map-wide: Shoreline Drive / Eastridge Road, Route 9 and Ridge Road near (-128,-224), Dry Creek Road
+  (-397,-129), Ridge Road (-65,-329), (-270,-364), (-367,-303), junction (-398,-138) and more.
+- Fix: on the ground, junction patches and road ribbons (with sidewalks and paint) follow the terrain point by point;
+  a ribbon is cut into strips (2 m, 1 m near junctions) only where the ground bends under it. Bridges keep their height.
+- Gate: `check:roadground` casts down over every road point and a 1 m grid over every junction: the drawn road may be
+  at most 0.2 m above where cars and people stand. Main: 720 failures, worst 1.26 m. Fix: none, worst 0.11 m.
