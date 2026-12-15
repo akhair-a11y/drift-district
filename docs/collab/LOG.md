@@ -364,3 +364,4 @@ Always add new lines at the very end.
 2026-12-15 15:02Z | B-stage15 | MERGE | b/stage15-glassfix live (a04f71f), deploy green: 15.5c a raked windscreen's top edge no longer splits off as a separate roof pane, so the whole windscreen (and rear screen) breaks as one; check:glassbreak gained a test for it (8 designs failed it before). check:start failed twice on shard 8 on one slow first-10 s frame (44.8 ms vs steady 13.9); plain main fails it locally too (77.7 ms), third rerun green | nothing
 2026-12-15 15:02Z | B-stage15 | RELEASE | lock free; tools/cars/, muscle/pickup models, check-new-cars.mjs, CREDITS-cars.md, stage-15.md, glass-break.js, check-glass-break.mjs free | nothing
 2026-12-15 15:03Z | A-qa | LOCK | merging s20-traffic (stage 20.2 traffic AI), next in line after A-city | nothing
+2026-12-15 15:25Z | B-gunshop | QUEUE | b/gunshop-style rebased on main, Checks running; Sir OK'd it live 15:14Z; next for the lock after A-qa
