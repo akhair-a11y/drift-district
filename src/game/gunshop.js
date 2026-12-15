@@ -33,6 +33,8 @@ import { isOneHanded } from "./handed.js";
 import { cnv, toTex, grain, rrect, pool, std, glow, M, makeRoom, palette, palUV } from "./interior-kit.js";
 import { aoBox, aoEdge, paintedFloor } from "./interiors.js";
 import { groundDecal } from "./ground-order.js";
+import { SimplifyModifier } from "three/examples/jsm/modifiers/SimplifyModifier.js";
+import { BufferGeometryUtils } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 /* ---------------- everything is free (R14) ---------------- */
 // ammo boxes [rounds, price]: the price is 0 for every box and every gun, a gun added later included
@@ -255,14 +257,62 @@ function brickTex() {
   return toTex(c, { repeat: true });
 }
 // a gun model from the game (18-combat-core buildWeapon), merged into the room: long axis along x,
-// thinnest axis facing the viewer (wall) or up (lying in the counter)
+// thinnest axis facing the viewer (wall) or up (lying in the counter).
+// Display LOD (R14): the shop shows ~40 guns, so each gun id is built once, merged per material and, if it is heavier
+// than LOD_TRIS, simplified to about that many triangles (flat shaded). The guns in your hands are untouched.
+export const LOD_TRIS = 200;
 const _b = new THREE.Box3();
 const olive = () => std("gunolive", { color: 0x4a5634, roughness: 0.6, metalness: 0.3 });
-function placeGun(room, id, x, y, z, s, flat, ry, metal, wood) {
+const gunCache = new Map();
+function gunDisplay(id, metal, wood) {
+  if (gunCache.has(id)) return gunCache.get(id);
   const grp = buildWeapon({ id }, metal, wood);
   grp.updateMatrixWorld(true);
   _b.setFromObject(grp);
   const size = _b.getSize(new THREE.Vector3()), mid = _b.getCenter(new THREE.Vector3());
+  const raw = [];
+  let tris = 0;
+  grp.traverse((o) => {
+    if (!o.isMesh) return;
+    const kind = o.material === metal ? "metal" : o.material === wood ? "wood" : "other";
+    const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    g.applyMatrix4(o.matrixWorld);
+    for (const a of Object.keys(g.attributes)) if (a !== "position") g.deleteAttribute(a);
+    g.morphAttributes = {};
+    raw.push({ kind, g }); tris += g.attributes.position.count / 3;
+    o.geometry.dispose(); if (kind === "other") o.material.dispose();
+  });
+  // each part on its own (a part the simplifier can't take keeps its full shape; a failed try retries gentler)
+  const bins = { metal: [], wood: [], other: [] };
+  for (const { kind, g } of raw) {
+    const n = g.attributes.position.count / 3;
+    let out = g;
+    if (tris > LOD_TRIS && n > 16) {
+      const want = Math.max(8, Math.round(LOD_TRIS * n / tris));
+      const welded = BufferGeometryUtils.mergeVertices(g, 1e-4), V = welded.attributes.position.count;
+      for (const f of [1, 0.8, 0.6, 0.4]) {
+        const drop = Math.min(V - 6, Math.floor(f * (n - want) / 2));
+        if (drop <= 0) break;
+        try {
+          const lo = new SimplifyModifier().modify(welded, drop), lt = lo.index ? lo.index.count / 3 : lo.attributes.position.count / 3;
+          if (lt >= 4 && lt < n) { out = lo.index ? lo.toNonIndexed() : lo; break; }
+        } catch (e) { /* this part trips the simplifier: try a gentler cut */ }
+      }
+    }
+    bins[kind].push(out);
+  }
+  const parts = [];
+  for (const kind in bins) {
+    if (!bins[kind].length) continue;
+    const g = bins[kind].length > 1 ? BufferGeometryUtils.mergeBufferGeometries(bins[kind]) : bins[kind][0];
+    parts.push({ kind, g });
+  }
+  const d = { size, mid, parts };
+  gunCache.set(id, d);
+  return d;
+}
+function placeGun(room, id, x, y, z, s, flat, ry, metal, wood) {
+  const { size, mid, parts } = gunDisplay(id, metal, wood);
   const ax = [0, 1, 2].sort((a, b) => size.getComponent(b) - size.getComponent(a));   // long, middle, thin
   const img = [null, null, null];
   img[ax[0]] = new THREE.Vector3(1, 0, 0);
@@ -271,13 +321,11 @@ function placeGun(room, id, x, y, z, s, flat, ry, metal, wood) {
   const R = new THREE.Matrix4().makeBasis(img[0], img[1], img[2]);
   if (R.determinant() < 0) { img[ax[2]].negate(); R.makeBasis(img[0], img[1], img[2]); }   // keep it a turn, not a mirror
   const T = new THREE.Matrix4().makeRotationY(ry).multiply(new THREE.Matrix4().makeScale(s, s, s)).multiply(R).multiply(new THREE.Matrix4().makeTranslation(-mid.x, -mid.y, -mid.z));
-  grp.traverse((o) => {
-    if (!o.isMesh) return;
-    const g = o.geometry.clone().applyMatrix4(o.matrixWorld).applyMatrix4(T);
-    const own = o.material === metal || o.material === wood;
-    room.geo(own ? o.material : olive(), g, x, y, z, 0, "gun");
-    o.geometry.dispose(); if (!own) o.material.dispose();
-  });
+  for (const { kind, g } of parts) {
+    const gg = g.clone().applyMatrix4(T);
+    gg.computeVertexNormals();
+    room.geo(kind === "metal" ? metal : kind === "wood" ? wood : olive(), gg, x, y, z, 0, "gun");
+  }
 }
 
 export function buildGunShop() {
@@ -422,7 +470,7 @@ function buildGunInterior(o) {
   // a range window in the back wall, right of the rack (lit lane, targets)
   room.box(black, 0.9, 2.0, 0.06, x1 - 0.55, 1.0 + 1.0, bz - 0.01, 0, "range");
   room.box(soft, 0.7, 1.8, 0.02, x1 - 0.55, 2.0, bz - 0.04, 0, "range");
-  for (let k = 0; k < 3; k++) room.torus(red, 0.08 + k * 0.08, 0.012, x1 - 0.55, 2.3, bz - 0.06, 0, 24, "range");
+  for (let k = 0; k < 3; k++) room.put(red, new THREE.TorusGeometry(0.08 + k * 0.08, 0.012, 4, 20), x1 - 0.55, 2.3, bz - 0.06, 0, 0, 0, "range");
 
   /* the counter: dark steel base, glass case with handguns inside, a till and a bell */
   room.block(satin, cw, ch - 0.25, cd, xc, 0, cz, 0, "counter");
@@ -463,7 +511,7 @@ function buildGunInterior(o) {
   /* front corners: a target poster board and a range-bag bench */
   room.box(plaster, 0.04, 1.4, 1.0, x0 + 0.05, 2.0, z0 + 0.75, 0, "poster");
   room.box(M.white(), 0.02, 1.2, 0.8, x0 + 0.08, 2.0, z0 + 0.75, 0, "poster");
-  for (let k = 0; k < 4; k++) room.put(red, new THREE.TorusGeometry(0.08 + k * 0.09, 0.012, 8, 24), x0 + 0.1, 2.05, z0 + 0.75, 0, Math.PI / 2, 0, "poster");
+  for (let k = 0; k < 4; k++) room.put(red, new THREE.TorusGeometry(0.08 + k * 0.09, 0.012, 4, 20), x0 + 0.1, 2.05, z0 + 0.75, 0, Math.PI / 2, 0, "poster");
   room.block(wood, 0.5, 0.45, 1.1, x1 - 0.4, 0, z0 + 0.85, 0, "bench");
   room.block(std("rangebag", { color: 0x1f2a1a, roughness: 0.8 }), 0.4, 0.3, 0.6, x1 - 0.4, 0.45, z0 + 0.8, 0, "bench");
 
@@ -529,7 +577,7 @@ function buildGunInterior(o) {
     room.put(boxes, palUV(new THREE.BoxGeometry(crate.w, crate.h, crate.d), boxes, 0), kx, crate.h / 2, crZ, 0, 0, 0, "crate");
     room.put(boxes, palUV(new THREE.BoxGeometry(crate.w + 0.02, 0.06, crate.d + 0.02), boxes, 3), kx, crate.h - 0.12, crZ, 0, 0, 0, "crate");
     for (let k = 0; k < 4; k++) room.put(boxes, palUV(new THREE.BoxGeometry(0.3, 0.14, 0.22), boxes, (k * 2 + 1) % 7), kx - 0.2 + (k % 2) * 0.38, crate.h + 0.07 + Math.floor(k / 2) * 0.14, crZ - 0.12 + (k % 2) * 0.2, 0, 0.2 * k, 0, "crate");
-    for (let r = 0; r < 3; r++) for (let q = 0; q < 6; q++) room.put(boxes, palUV(new THREE.CylinderGeometry(0.022, 0.022, 0.12, 8), boxes, 3), kx - 0.3 + q * 0.11, crate.h + 0.06, crZ + 0.18 - r * 0.07, 0, 0, 0, "crate");
+    for (let r = 0; r < 3; r++) for (let q = 0; q < 6; q++) room.put(boxes, palUV(new THREE.CylinderGeometry(0.022, 0.022, 0.12, 6, 1, true), boxes, 3), kx - 0.3 + q * 0.11, crate.h + 0.06, crZ + 0.18 - r * 0.07, 0, 0, 0, "crate");
     room.cyl(chrome, 0.015, 0.015, 1.0, kx + s * 0.32, crate.h + 0.5, crZ + 0.22, 8, "crate");
     room.box(freeTag, 0.5, 0.19, 0.03, kx + s * 0.32, crate.h + 1.05, crZ + 0.22, 0, "crate");
   }
