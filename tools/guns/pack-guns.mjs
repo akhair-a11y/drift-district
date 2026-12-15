@@ -12,7 +12,8 @@ import { readFileSync, writeFileSync } from "node:fs";
 const GUNS = {
   pistol:   { src: "q-guns50-pistol-1.glb",       fwd: "x", up: "y", len: 0.22, hand: [0.05, 0.15, 0], sup: [-0.05, -0.05, 0], tip: [1.48, 0.6, 0] },
   revolver: { src: "q-guns50-revolver-5.glb",     fwd: "x", up: "y", len: 0.32, hand: [-0.05, 0.15, 0], sup: [-0.12, -0.05, 0], tip: [1.72, 0.55, 0] },
-  smg:      { src: "q-guns50-submachinegun-1.glb", fwd: "x", up: "y", len: 0.5, hand: [-0.12, 0.1, 0], sup: [1.0, 0.05, 0], tip: [2.27, 0.6, 0] },
+  // R15.7 (Sir: "looks like an uzi"): Kenney's compact machine pistol, boxy body, magazine up the grip, short barrel
+  smg:      { src: "k-weapon-uzi.glb",            fwd: "z", up: "y", len: 0.3, hand: [0, 0.225, -0.005], sup: [0, 0.205, 0.07], tip: [0, 0.27, 0.136], blued: true },
   rifle:    { src: "q-guns50-assaultrifle-2.glb",  fwd: "x", up: "y", len: 0.9, hand: [0.08, -0.02, 0], sup: [2.1, 0.5, 0], tip: [3.82, 0.65, 0] },
   shotgun:  { src: "q-guns50-shotgun-2.glb",       fwd: "x", up: "y", len: 1.0, hand: [0.15, 0.05, 0], sup: [1.75, 0.15, 0], tip: [4.35, 0.3, 0] },
   sniper:   { src: "q-guns50-sniperrifle-1.glb",   fwd: "x", up: "y", len: 1.15, hand: [-0.05, -0.1, 0], sup: [1.8, 0.0, 0], tip: [5.25, 0.3, 0] },
@@ -86,6 +87,7 @@ for (const [id, G] of Object.entries(GUNS)) {
     const m = j.materials[q.mat] || {}, pb = m.pbrMetallicRoughness || {}, bc = pb.baseColorFactor || [0.5, 0.5, 0.5, 1];
     let col = bc.slice(0, 3);
     const name = (m.name || "").toLowerCase(), wood = /wood/.test(name) || (bc[0] > bc[2] * 1.4 && bc[0] > 0.05);
+    if (G.blued) col = name === "dark" ? [0.022, 0.022, 0.025] : [0.04, 0.044, 0.05];   // black steel, not the pack's light grey
     if (G.olive && !q.warhead) col = name === "wood" ? [0.3, 0.17, 0.08] : name === "dark" ? [0.03, 0.03, 0.03] : [0.06, 0.08, 0.035];
     // lift the near-black packs so the guns read in the street light: metal greys, wood warm
     const lift = wood ? 2.2 : 1.9;

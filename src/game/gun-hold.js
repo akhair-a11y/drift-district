@@ -6,20 +6,21 @@
 import * as THREE from "three";
 import { GUN_INFO } from "./gun-models.js";
 import { placeGun } from "./grip-hands.js";
+import { handShows } from "./holsters.js";
 
 const UPPER = 0.27, FORE = 0.25;
 // where the support hand holds each gun, in the gun's own space (barrel toward -y, top toward +z)
 export const GRIP = {
-  pistol: [0.0, 0.03, -0.07], revolver: [0.0, 0.03, -0.07], smg: [0.0, -0.03, -0.07],
+  pistol: [0.0, 0.03, -0.07], revolver: [0.0, 0.03, -0.07], smg: [0.0, 0.03, -0.07],   // the compact SMG: held two-handed on the grip
   rifle: [0.0, -0.15, 0.0], shotgun: [0.0, -0.15, 0.0], sniper: [0.0, -0.17, 0.0], rpg: [0.0, -0.26, 0.03],
 };
 // R15: the CC0 gun models say where their foregrip is. The other hand goes as far toward it as the arm
 // reaches in the aim pose (the old grip points), so it never floats off the gun
-const REACH = { smg: -0.03, rifle: -0.15, shotgun: -0.15, sniper: -0.17, rpg: -0.26 };
+const REACH = { rifle: -0.15, shotgun: -0.15, sniper: -0.17, rpg: -0.26 };
 for (const id of Object.keys(GUN_INFO)) {
   if (!(id in REACH)) continue;
   const s = GUN_INFO[id].sup;
-  GRIP[id] = [0, Math.max(s[1], REACH[id]), id === "smg" ? -0.07 : Math.min(Math.max(s[2], -0.02), 0.03)];
+  GRIP[id] = [0, Math.max(s[1], REACH[id]), Math.min(Math.max(s[2], -0.02), 0.03)];
 }
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _qi = new THREE.Quaternion();
 const _v = new THREE.Vector3(), _t = new THREE.Vector3(), _s = new THREE.Vector3(), _h = new THREE.Vector3(), _e = new THREE.Vector3();
@@ -99,7 +100,7 @@ export function aimGunHand(r, gun, w, aimAt, kick, wt) {
   reachArm(r.armL, r.foreL, _gh, _pl, wt);
   wristAim(gun, aimAt, wt, w.id === "pistol" || w.id === "revolver" ? 1 : 1.7);
   gun.rotateX(-(w.flip || 0.4) * kick * wt);   // muzzle flip: the barrel jumps up, more on the heavy guns
-  placeGun(gun, w.id);   // R15.6: the gun bends at the wrist in the fist (grip-hands.js), before the other hand goes on it
+  placeGun(gun, handShows(w.id) || w.id);   // R15.6 (mid-swap: the gun the hand holds right now): the gun bends at the wrist in the fist (grip-hands.js), before the other hand goes on it
 }
 // long guns: the support shoulder rolls forward and in a little (the arms are too short to hold a rifle square-on).
 // The gun-hand shoulder is never moved, so it says where the shoulders sit for this build.
@@ -128,5 +129,5 @@ export function oneHandAim(r, gun, w, aimAt, kick, wt) {
   reachArm(r.armL, r.foreL, _gh, _pl, wt);
   wristAim(gun, aimAt, wt, 1.2);
   gun.rotateX(-(w.flip || 0.4) * kick * wt);
-  placeGun(gun, w.id);
+  placeGun(gun, handShows(w.id) || w.id);
 }

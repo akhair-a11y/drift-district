@@ -22,6 +22,7 @@ import { GUN_INFO } from "./gun-models.js";
 import { swapping } from "./holsters.js";
 import { airHop } from "./handed.js";
 import { gunOffset, placeGun, stepGripHands } from "./grip-hands.js";
+import { handShows } from "./holsters.js";
 
 // per gun: hip spot (camera space: right, up, forward distance), how close the sights come to the eye,
 // and how far the view zooms in while aiming (1 = not at all)
@@ -87,17 +88,19 @@ function wanted() {
 export function stepFpGun(dt) {
   stepFpPose(dt);
   // R15.6: the hands close round the gun (grip-hands.js), first and third person
-  const w = curW(), model = w && !w.melee ? gunModels[WI[w.id]] : null;
+  // mid-swap the hand holds the gun it is putting away or has just taken (holsters.js), not always the one picked
+  const w = curW(), id = w && !w.melee ? handShows(w.id) : null, model = id ? gunModels[WI[id]] : null;
   const busy = pl.reloadT > 0 || pl.ejectT > 0;
-  stepGripHands(player.rig, gunGroup, model, w && w.id, !busy, (y) => underAt(w.id, y));
+  stepGripHands(player.rig, gunGroup, model, id, !busy && id === w.id, (y) => underAt(id, y));
 }
 function stepFpPose(dt) {
   const on = wanted();
   st.w += ((on ? 1 : 0) - st.w) * Math.min(1, dt * (on ? 14 : 20));
   if (!on && st.w < 0.02) {
     // third person (and everything else): the gun bends at the wrist, the fist's wrist on the end of the forearm
-    const cw = curW();
-    if (cw && !cw.melee && gunModels[WI[cw.id]]) placeGun(gunGroup, cw.id); else gunGroup.position.set(0, -0.25, 0);
+    const cw = curW(), hid = cw && !cw.melee ? handShows(cw.id) : null;
+    if (hid && gunModels[WI[hid]]) placeGun(gunGroup, hid);
+    else if (cw && cw.melee && cw.id !== "fists") gunGroup.position.set(0, -0.25, 0);   // an empty hand keeps the gun where it let go
     st.w = 0; st.aim = 0; restoreFov(dt); return;
   }
   const w = curW();
@@ -175,6 +178,9 @@ function stepFpPose(dt) {
   gunGroup.updateWorldMatrix(false, true);
 
   // ---- other hand on the gun
+  // long guns: the support shoulder rolls forward and in (as protract() does in third person, further here; only the
+  // arms show in first person), so the hand reaches the foregrip instead of stopping at the magazine
+  if (w.long) { r.armR.position.z = Math.max(r.armR.position.z, FP_PROTRACT * st.w); r.armR.updateWorldMatrix(true, false); }
   model.updateWorldMatrix(true, false);
   model.localToWorld(_s.copy(_loc));
   if (!busy) reachable(r, model, w.id, _loc, _s, REACH - 0.06 * a);
@@ -197,11 +203,12 @@ function restoreFov() { st.zoom = 1; }
 // the support hand can only reach so far: slide its spot back along the gun toward the gun hand until the arm
 // reaches it, so the hand is always on the gun (it never hangs in the air short of it), and always a hand's
 // thickness under the gun's underside where it ends up (under the handguard, or under a magazine)
-const REACH = 0.5, _sh = new THREE.Vector3(), _try = new THREE.Vector3();
+const REACH = 0.5, FP_PROTRACT = 0.18, _sh = new THREE.Vector3(), _try = new THREE.Vector3();
 function reachable(r, model, id, loc, out, reach = REACH) {
   r.armR.getWorldPosition(_sh);
   if (out.distanceTo(_sh) <= reach) return;
-  const at = (k, v) => { const y = 0.02 + (loc.y - 0.02) * k; return model.localToWorld(v.set(loc.x, y, Math.min(loc.z, underAt(id, y) - HAND_T))); };
+  const wrap = id === "pistol" || id === "revolver" || id === "smg";   // round the gun hand, not under the gun (or its magazine)
+  const at = (k, v) => { const y = 0.02 + (loc.y - 0.02) * k; return model.localToWorld(v.set(loc.x, y, wrap ? loc.z : Math.min(loc.z, underAt(id, y) - HAND_T))); };
   let lo = 0, hi = 1;   // fraction of the way from the grip (y = 0.02) to the wanted spot
   for (let i = 0; i < 10; i++) {
     const k = (lo + hi) / 2;
@@ -215,7 +222,7 @@ function underAt(id, y) {
   let U = UNDER[id];
   if (!U) {
     const model = gunModels[WI[id]], info = GUN_INFO[id], tip = info ? info.tip[1] : -0.4, N = 40;
-    U = UNDER[id] = { y0: tip, y1: 0.08, lo: new Float32Array(N + 1).fill(0) };
+    U = UNDER[id] = { y0: tip, y1: 0.08, lo: new Float32Array(N + 1).fill(Infinity) };
     model.updateWorldMatrix(true, true); _mi.copy(model.matrixWorld).invert();
     model.traverse((o) => {
       if (!o.isMesh || !o.geometry || !o.geometry.attributes.position || o.userData.warhead) return;
@@ -227,6 +234,13 @@ function underAt(id, y) {
         for (let j = Math.max(0, Math.floor(f - 0.8)); j <= Math.min(N, Math.ceil(f + 0.8)); j++) U.lo[j] = Math.min(U.lo[j], _bv.z);
       }
     });
+    // spans with nothing under them (past the muzzle, gaps) take the nearest measured underside; none at all: 0
+    for (let j = 0; j <= N; j++) if (!isFinite(U.lo[j])) {
+      let k = 1; while (k <= N && !isFinite(U.lo[j - k] ?? Infinity) && !isFinite(U.lo[j + k] ?? Infinity)) k++;
+      const a = U.lo[j - k], b = U.lo[j + k];
+      U.lo[j] = Math.min(isFinite(a) ? a : Infinity, isFinite(b) ? b : Infinity);
+      if (!isFinite(U.lo[j])) U.lo[j] = 0;
+    }
   }
   const f = Math.min(1, Math.max(0, (y - U.y0) / (U.y1 - U.y0))) * (U.lo.length - 1);
   return U.lo[Math.round(f)];
@@ -238,7 +252,7 @@ function supportSpot(id, out) {
   if (!SUP[id]) {
     const info = GUN_INFO[id];
     let y = info ? info.sup[1] : -0.15, under = -0.04;
-    if (id === "pistol" || id === "revolver") { y = 0.012; under = -0.075; }
+    if (id === "pistol" || id === "revolver" || id === "smg") { y = 0.012; under = -0.075; }   // the compact SMG: two hands on the grip, like a pistol
     else under = underAt(id, y) - HAND_T;
     SUP[id] = [0, y, under];
   }

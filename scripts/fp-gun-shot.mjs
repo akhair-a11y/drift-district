@@ -184,6 +184,7 @@ function sheet(imgs, cols, file) {   // tile equal-size images into one PNG
 const P = m["05"], Z = m["00"], C = m["18"], WP = m["20"];
 const S = await import("../src/game/35-step.js");
 const IN = await import("../src/game/06-skids-input.js");
+const GH = await import("../src/game/grip-hands.js");
 const FA = await import("../src/game/fp-aim.js");
 let t = 0;
 const calm = () => { const L = m["11"].law; L.stars = 0; L.heat = 0; L.reports.length = 0; C.pl.hp = 100; };
@@ -215,7 +216,7 @@ for (const id of ids) {
     if (process.env.HIDE) P.player.rig[process.env.HIDE].visible = false;
     const tris = []; collect(P.player.rig.g, tris);
     if (process.env.HIDE) P.player.rig[process.env.HIDE].visible = true;
-    console.log(id, aim ? "aim" : "hip", "eye", cam.position.toArray().map((x) => x.toFixed(2)).join(","), "fov", cam.fov.toFixed(0), "tris", tris.length, "hand miss", (FA.fpState.gunErr||0).toFixed(3), "support miss", (FA.fpState.supErr||0).toFixed(3), "gun", FA.fpState.gunCam, "sup", FA.fpState.supCam);
+    console.log(id, aim ? "aim" : "hip", "eye", cam.position.toArray().map((x) => x.toFixed(2)).join(","), "fov", cam.fov.toFixed(0), "tris", tris.length, "hand miss", (FA.fpState.gunErr||0).toFixed(3), "support miss", (FA.fpState.supErr||0).toFixed(3), "gun", FA.fpState.gunCam, "sup", FA.fpState.supCam, "grip", (()=>{const g=GH.gripState(P.player.rig);return g?[g.supOn,g.supOnGuard,+(g.supD||0).toFixed(3),g.sup.position.toArray().map(v=>+v.toFixed(3))]:null})());
     imgs.push(render(tris, eye, at, `${OUT}/fpgun-${id}-${aim ? "aim" : "hip"}.png`, { W: 480, H: 300, fov: process.env.CLOSE ? 40 : cam.fov, ss: 1 }));
   }
 }

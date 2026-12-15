@@ -20,6 +20,7 @@ const GET = ["getX", "getY", "getZ", "getW"];
 const comp = (a, i, k) => a[GET[k]](i);
 import { WEAPONS, WI, buildWeapon, gunMat, woodMat } from "./18-combat-core.js";
 import { reachArm } from "./gun-hold.js";
+import { placeGun } from "./grip-hands.js";
 import { isOneHanded } from "./handed.js";
 
 export const SLOTS = ["holR", "holL", "sling", "back"];
@@ -102,6 +103,9 @@ function mats() {
   return _M;
 }
 const _bb = {};
+// R15.7 (Sir: "the holster is ultimately smaller"): the compact SMG rides in a short cup round its barrel only, held by
+// a strap, not a sheath over the whole front of the gun. Where (gun y) the covered part starts, per gun:
+const SHEATH_FROM = { smg: -0.104 };
 function gunBox(id) {   // the gun's size in gun space (barrel -y, top +z, grip at the origin)
   if (_bb[id]) return _bb[id];
   const m = buildWeapon(WEAPONS[WI[id]], gunMat, woodMat);
@@ -111,7 +115,7 @@ function gunBox(id) {   // the gun's size in gun space (barrel -y, top +z, grip 
   m.traverse((o) => {
     if (!o.isMesh) return;
     const p = o.geometry.attributes.position, v = new THREE.Vector3();
-    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); if (v.y < -0.03) low.expandByPoint(v); }
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); if (v.y < (SHEATH_FROM[id] || -0.03)) low.expandByPoint(v); }
   });
   m.traverse((o) => { if (o.isMesh) o.geometry.dispose(); });
   return (_bb[id] = { box, low, half: Math.max(-box.min.x, box.max.x) });
@@ -148,7 +152,7 @@ function band(cx, cz, rx, rz, y, w) {
 // the holster: an open leather sheath round the gun below the trigger, in gun space
 function sheathGeo(id) {
   const { low, half } = gunBox(id);
-  const top = -0.015, bot = low.min.y - 0.012, len = top - bot;
+  const top = (SHEATH_FROM[id] || -0.03) + 0.015, bot = low.min.y - 0.012, len = top - bot;
   const zc = (low.min.z + low.max.z) / 2, rz = (low.max.z - low.min.z) / 2 + 0.008, rx = half + 0.007;
   const g = new THREE.CylinderGeometry(1, 0.86, 1, 10, 1, true);
   g.scale(rx, len, rz); g.translate(0, (top + bot) / 2, zc);
@@ -494,6 +498,7 @@ export function startSwap(C, fromId, toId) {
 const easeIO = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
 const _pa = new THREE.Vector3(), _pb = new THREE.Vector3(), _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _hq = new THREE.Quaternion();
 const _pole = new THREE.Vector3(), _fq = new THREE.Quaternion(), _hp = new THREE.Vector3();
+const _pt = new THREE.Vector3(), _gw = new THREE.Vector3();
 const _QH = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -1.25);   // the gun held across the chest
 function resolve(rig, target, pos, quat) {
   if (target === "H") {
@@ -514,6 +519,7 @@ function poleFor(rig, arm, target, out) {
 export function swapPose(rig, dt, gunGroup, tmpView) {
   if (!SW.on) { if (tmpView) tmpView.visible = false; return; }
   const H = { G: SW.G, S: SW.S };
+  SW.err = 0;
   let p = 1, step = SW.steps[SW.k];
   if (step) {
     SW.t += dt;
@@ -536,13 +542,25 @@ export function swapPose(rig, dt, gunGroup, tmpView) {
     const moving = step && step.hand.includes(h);
     if (moving) { _pa.lerp(_pb, pk); _qa.slerp(_qb, pk); } else { _pa.copy(_pb); _qa.copy(_qb); }
     const arm = h === "G" ? rig.armL : rig.armR, fore = h === "G" ? rig.foreL : rig.foreR;
-    reachArm(arm, fore, _pa, poleFor(rig, h, s.b, _pole), s.w);
-    fore.updateWorldMatrix(true, false);
-    if (h === "G" && gunGroup) {   // the gun in the hand turns to meet its place (also the frame it comes out)
-      fore.getWorldQuaternion(_fq).invert();
-      _qb.copy(_fq).multiply(_qa);
-      gunGroup.quaternion.slerp(_qb, Math.min(1, s.w));
+    const held = h === "G" && gunGroup && (SW.hand || SW.to);   // the gun it holds, or is about to take
+    _pt.copy(_pa);
+    for (let it = 0; it < (held ? 3 : 1); it++) {
+      reachArm(arm, fore, _pt, poleFor(rig, h, s.b, _pole), s.w);
+      fore.updateWorldMatrix(true, false);
+      if (h === "G" && gunGroup) {   // the gun in the hand turns to meet its place (also the frame it comes out)
+        fore.getWorldQuaternion(_fq).invert();
+        _qb.copy(_fq).multiply(_qa);
+        gunGroup.quaternion.slerp(_qb, Math.min(1, s.w));
+      }
+      if (!held) break;
+      // R15.6: the gun sits in the fist (grip-hands placeGun), not on the palm point, so the hand goes where the
+      // gun's grip then lands on its place
+      placeGun(gunGroup, held);
+      gunGroup.updateWorldMatrix(false, false);
+      _gw.setFromMatrixPosition(gunGroup.matrixWorld);
+      _pt.addScaledVector(_gw.sub(_pa), -1);
     }
+    if (held) { gunGroup.updateWorldMatrix(false, false); SW.err = _gw.setFromMatrixPosition(gunGroup.matrixWorld).distanceTo(_pa); }
     if (h === "S" && tmpView) {
       fore.localToWorld(_hp.set(0, -HAND, 0));
       tmpView.position.copy(_hp); tmpView.quaternion.copy(_qa);
@@ -550,6 +568,11 @@ export function swapPose(rig, dt, gunGroup, tmpView) {
   }
   if (tmpView) tmpView.visible = !!SW.tmp;
   // a step's end (a gun into its place, out of it, or across to the other hand) comes once the hands are there
+  // (running, the thigh swings away: the hand catches up first, for a moment at most, so the gun never jumps)
+  const late = step ? SW.t - step.d : 0;   // only while the gap closes (a gap that stays, as in first person, doesn't hold it up)
+  const wait = step && p >= 1 && step.hand.includes("G") && SW.err > 0.01 && late < 0.35 && (late < 0.05 || SW.err < SW.errWas - 0.0005);
+  SW.errWas = SW.err;
+  if (wait) return;
   if (step && p >= 1) { if (step.end) step.end(); SW.k++; SW.t = 0; for (const h of step.hand) H[h].a = H[h].b; }
 }
 // for scripts/check-holsters.mjs: the body points the fit is measured from
