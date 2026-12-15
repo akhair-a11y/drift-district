@@ -30,7 +30,7 @@ import { flash } from "./14-law-loop.js";
 import { START_AMMO, WEAPONS, WI, buildWeapon, curW, mouse, pl, set_unlockQuiet } from "./18-combat-core.js";
 import { wallet } from "./38-wrestling.js";
 import { isOneHanded } from "./handed.js";
-import { cnv, toTex, grain, rrect, pool, std, glow, M, makeRoom, palette, palUV } from "./interior-kit.js";
+import { cnv, toTex, grain, rrect, pool, std, glow, M, makeRoom, palette, palUV, seeded } from "./interior-kit.js";
 import { aoBox, aoEdge, paintedFloor } from "./interiors.js";
 import { groundDecal } from "./ground-order.js";
 import { SimplifyModifier } from "three/examples/jsm/modifiers/SimplifyModifier.js";
@@ -261,6 +261,68 @@ function brickTex() {
   grain(g, 512, 512, 10, 77);
   return toTex(c, { repeat: true });
 }
+
+/* R19 army look: textures drawn here (own art), so nothing to credit */
+// woodland camo that tiles: olive ground, khaki, brown and black blobs (each blob drawn 9 times so the edges wrap)
+let camoT = null;
+function camoTex() {
+  if (camoT) return camoT;
+  const N = 512, [c, g] = cnv(N, N), R = seeded(1919);
+  g.fillStyle = "#5c6636"; g.fillRect(0, 0, N, N);
+  const blob = (col, n, r0, r1) => {
+    g.fillStyle = col;
+    for (let i = 0; i < n; i++) {
+      const cx = R() * N, cy = R() * N, parts = 3 + Math.floor(R() * 4), rr = r0 + R() * (r1 - r0);
+      const pts = []; for (let k = 0; k < parts; k++) pts.push([cx + (R() - 0.5) * rr * 1.6, cy + (R() - 0.5) * rr, rr * (0.45 + R() * 0.5), rr * (0.3 + R() * 0.35), R() * Math.PI]);
+      for (const ox of [-N, 0, N]) for (const oy of [-N, 0, N]) for (const [x, y, a, b, t] of pts) { g.beginPath(); g.ellipse(x + ox, y + oy, a, b, t, 0, Math.PI * 2); g.fill(); }
+    }
+  };
+  blob("#8c8159", 16, 40, 80); blob("#4c3a24", 18, 34, 70); blob("#3e4a26", 14, 40, 76); blob("#1d1d17", 16, 16, 36);
+  grain(g, N, N, 12, 1920);
+  return (camoT = toTex(c, { repeat: true }));
+}
+// painted block wall, olive drab, a lighter band low down and stencil numbers
+function armyWallTex() {
+  const [c, g] = cnv(512, 512);
+  g.fillStyle = "#4b5433"; g.fillRect(0, 0, 512, 512);
+  const R = (k) => Math.sin(k * 57.3) * 0.5 + 0.5;
+  for (let row = 0; row < 8; row++) for (let k = 0; k < 5; k++) {
+    const x = k * 128 - (row % 2) * 64, y = row * 64, v = R(row * 13 + k) * 10;
+    g.fillStyle = `rgb(${110 + v},${122 + v},${80 + v})`; g.fillRect(x + 3, y + 3, 122, 58);
+  }
+  grain(g, 512, 512, 9, 81);
+  return toTex(c, { repeat: true });
+}
+// camo netting: a diamond net of cord with leaf scrim tied on, transparent between (alpha-tested)
+let netT = null;
+function netTex() {
+  if (netT) return netT;
+  const N = 512, [c, g] = cnv(N, N), R = seeded(2020);
+  g.clearRect(0, 0, N, N);
+  g.strokeStyle = "rgba(46,48,30,1)"; g.lineWidth = 3;
+  for (let k = -N; k < 2 * N; k += 32) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k + N, N); g.stroke(); g.beginPath(); g.moveTo(k, 0); g.lineTo(k - N, N); g.stroke(); }
+  const cols = ["#5c6636", "#6e6a44", "#4c3a24", "#3e4a26", "#8c8159", "#2a3018"];
+  for (let i = 0; i < 520; i++) {
+    const x = R() * N, y = R() * N, a = 7 + R() * 9, b = 3 + R() * 4, t = R() * Math.PI;
+    g.fillStyle = cols[Math.floor(R() * cols.length)];
+    for (const ox of [-N, 0, N]) for (const oy of [-N, 0, N]) { g.beginPath(); g.ellipse(x + ox, y + oy, a, b, t, 0, Math.PI * 2); g.fill(); }
+  }
+  return (netT = toTex(c, { repeat: true }));
+}
+// a military crate face: olive planks, a darker frame, a yellow stencil (one texture, each box face shows it whole)
+let crateT = null;
+function crateTex() {
+  if (crateT) return crateT;
+  const [c, g] = cnv(256, 256);
+  g.fillStyle = "#4d5a30"; g.fillRect(0, 0, 256, 256);
+  for (let k = 0; k < 5; k++) { g.fillStyle = k % 2 ? "#55623a" : "#4a5630"; g.fillRect(0, k * 51 + 2, 256, 48); }
+  g.strokeStyle = "#2c3419"; g.lineWidth = 18; g.strokeRect(9, 9, 238, 238);
+  g.fillStyle = "#d6b23a"; g.textAlign = "center"; g.textBaseline = "middle";
+  g.font = "900 46px 'Courier New', monospace"; g.fillText("AMMO", 128, 104);
+  g.font = "900 26px 'Courier New', monospace"; g.fillText("3IP  ARMORY", 128, 150);
+  grain(g, 256, 256, 14, 23);
+  return (crateT = toTex(c));
+}
 // a gun model from the game (18-combat-core buildWeapon), merged into the room: long axis along x,
 // thinnest axis facing the viewer (wall) or up (lying in the counter).
 // Display LOD (R14): the shop shows ~40 guns, so each gun id is built once, merged per material and, if it is heavier
@@ -342,7 +404,9 @@ export function buildGunShop(id = "gunshop") {
   /* ---- shell: brick walls, red trim, roof, sign ---- */
   const brick = new THREE.MeshStandardMaterial({ map: brickTex(), roughness: 0.85 });
   brick.map.repeat.set(3, 1.2);
-  const trim = new THREE.MeshStandardMaterial({ color: 0x7a1410, roughness: 0.45, metalness: 0.3 });
+  // R19: camo trim (awning, lintel) in place of the red
+  const camoOut = camoTex().clone(); camoOut.needsUpdate = true; camoOut.repeat.set(6, 0.8);
+  const trim = new THREE.MeshStandardMaterial({ map: camoOut, roughness: 0.8 });
   const steel = new THREE.MeshStandardMaterial({ color: 0x1c1d22, roughness: 0.4, metalness: 0.8 });
   const wall = (x, z, w, d, mat = brick) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, H, d), mat); m.position.set(x, H / 2, z); m.castShadow = true; m.receiveShadow = true; scene.add(m); addCollider(x - w / 2, x + w / 2, z - d / 2, z + d / 2, H); };
   wall(X, z1 - t / 2, W, t);                                     // back
@@ -353,7 +417,7 @@ export function buildGunShop(id = "gunshop") {
   const roof = new THREE.Mesh(new THREE.BoxGeometry(W + 0.5, 0.3, D + 0.5), steel); roof.position.set(X, H + 0.15, Z); roof.castShadow = true; scene.add(roof); addRoofOf(roof);
   const awning = new THREE.Mesh(new THREE.BoxGeometry(W + 0.5, 0.12, 1.3), trim); awning.position.set(X, 3.1, z0 - 0.62); awning.castShadow = true; scene.add(awning);
   // barred shop windows either side of the door (glass, a lit back, bars)
-  const winLit = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffb47a).multiplyScalar(0.55) });
+  const winLit = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffb47a).multiplyScalar(0.85) });
   for (const sx of [-1, 1]) {
     const wx = X + sx * (door / 2 + seg / 2);
     const back = new THREE.Mesh(new THREE.PlaneGeometry(seg - 1.4, 1.4), winLit); back.position.set(wx, 1.75, z0 - 0.01); back.rotation.y = Math.PI; scene.add(back);
@@ -396,14 +460,40 @@ export function buildGunShop(id = "gunshop") {
 function buildGunInterior(o) {
   const { x0, x1, z0, z1, H, door, rx, rz, xc } = o;
   const room = makeRoom(o.name || "guns", { x0, x1, z0, z1, H });
-  const red = glow(RED, 2.2), amber = glow(AMBER, 1.8), warm = glow(0xfff0dc, 1.6), soft = glow(0xffe6d0, 1.1);
-  const metal = M.gunmetal(), black = M.matteBlack(), satin = M.satinBlack(), chrome = M.chrome(), glass = M.glass();
+  // R19 army makeover: olive walls, camo on every counter, island and display panel, camo netting, military crates,
+  // ammo cans and sandbags, and much brighter light (white light lines in place of the red, more strips, lit walls)
+  const warm = glow(0xfff4e2, 2.6), red = warm, amber = glow(0xffd08a, 2.0), soft = glow(0xfff0dc, 1.7);
+  const metal = M.gunmetal(), black = M.matteBlack(), chrome = M.chrome(), glass = M.glass();
   const wood = std("gunwood", { color: 0x6a3e22, roughness: 0.55 });
-  const slat = std("slatwall", { color: 0x24262b, roughness: 0.7, metalness: 0.2 });
-  const plaster = std("gunplaster", { color: 0x3a3636, roughness: 0.9 });
-  const brickIn = std("gunbrick", { map: brickTex(), roughness: 0.85 });                   // the bare brick inside
-  brickIn.emissiveMap = brickIn.map; brickIn.emissive.setScalar(0.16);
-  const concrete = std("guncrete", { color: 0x55524e, roughness: 0.95 });
+  const camo = std("guncamo", { map: camoTex(), roughness: 0.82 }); camo.emissiveMap = camo.map; camo.emissive.setScalar(0.42);
+  const slat = camo;
+  const brickIn = std("gunarmywall", { map: armyWallTex(), roughness: 0.88 });              // olive painted block inside
+  brickIn.emissiveMap = brickIn.map; brickIn.emissive.setScalar(0.42);
+  const concrete = std("guncrete", { color: 0x8a877c, roughness: 0.95 });
+  const ceilM = std("gunceil", { color: 0xb4b2a6, roughness: 0.92 }); ceilM.emissive.setScalar(0.34);
+  const crateM = std("guncrate", { map: crateTex(), roughness: 0.8 }); crateM.emissiveMap = crateM.map; crateM.emissive.setScalar(0.3);
+  const can = olive(), bagM = std("gunsandbag", { color: 0xa8996a, roughness: 0.97 });
+  const netM = std("gunnet", { map: netTex(), roughness: 0.9, alphaTest: 0.5, side: THREE.DoubleSide }); netM.emissiveMap = netM.map; netM.emissive.setScalar(0.3);
+  // a box with its camo scaled to metres (one tile per 1.6 m) so long counters don't stretch the pattern
+  const camoBox = (w, h, d, x, y, z, tag) => {
+    const g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv, T = 1.6;
+    const fs = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+    for (let f = 0; f < 6; f++) for (let k = 0; k < 4; k++) { const i = f * 4 + k; uv.setXY(i, uv.getX(i) * fs[f][0] / T, uv.getY(i) * fs[f][1] / T); }
+    return room.put(camo, g, x, y, z, 0, 0, 0, tag);
+  };
+  // an olive ammo can: body, lid lip, carry handle
+  const ammoCan = (x, y, z, ry) => {
+    const c = Math.cos(ry), sn = Math.sin(ry);
+    room.put(can, new THREE.BoxGeometry(0.3, 0.19, 0.13), x, y + 0.095, z, 0, ry, 0, "props");
+    room.put(can, new THREE.BoxGeometry(0.31, 0.025, 0.14), x, y + 0.2, z, 0, ry, 0, "props");
+    room.put(black, new THREE.BoxGeometry(0.13, 0.02, 0.025), x, y + 0.225, z, 0, ry, 0, "props");
+    room.put(black, new THREE.BoxGeometry(0.02, 0.06, 0.135), x + c * 0.1, y + 0.16, z - sn * 0.1, 0, ry, 0, "props");
+  };
+  // a military crate (stencil on every face)
+  const crateBox = (w, h, d, x, y0, z, ry = 0) => room.put(crateM, new THREE.BoxGeometry(w, h, d), x, y0 + h / 2, z, 0, ry, 0, "props");
+  // a sandbag: a low squashed bag
+  const bagGeo = new THREE.SphereGeometry(1, 6, 3).scale(0.27, 0.085, 0.15);
+  const bag = (x, y, z, ry) => room.put(bagM, bagGeo.clone(), x, y + 0.085, z, 0, ry, 0, "props");
   const freeTag = std("gunfreetag", { map: freeTagTex(), roughness: 0.5 }); freeTag.emissiveMap = freeTag.map; freeTag.emissive.setScalar(0.45);
   const neon = std("gunfreeneon", { map: freeNeonTex(), roughness: 0.4 }); neon.emissiveMap = neon.map; neon.emissive.setScalar(1.3);
   const cz = z1 - 3.6;                 // the counter line (customer side faces the door)
@@ -414,18 +504,18 @@ function buildGunInterior(o) {
   /* floor: dark slate tiles, a red stripe from the door to the counter, light pools under the lamps */
   const lamps = [[xc - 3, z0 + 2.5], [xc + 3, z0 + 2.5], [xc - 3, cz - 1], [xc + 3, cz - 1], [xc, cz + 1.4], [xc - 3, isl.z + 1.0], [xc + 3, isl.z + 1.0]];
   paintedFloor(room, x0, x1, z0, z1, 1024, (g, Xp, Zp, p, Wp, Hp) => {
-    g.fillStyle = "#2b2a2c"; g.fillRect(0, 0, Wp, Hp);
+    g.fillStyle = "#3d3f34"; g.fillRect(0, 0, Wp, Hp);
     const R = (k) => Math.sin(k * 12.9898) * 0.5 + 0.5;
     for (let i = 0, x = x0; x < x1; x += 0.8, i++) for (let j = 0, z = z0; z < z1; z += 0.8, j++) {
-      const v = 38 + R(i * 31 + j) * 14; g.fillStyle = `rgb(${v},${v - 1},${v + 2})`;
+      const v = 92 + R(i * 31 + j) * 16; g.fillStyle = `rgb(${v},${v + 2},${v - 10})`;
       g.fillRect(Xp(x) + 1.5, Zp(z) + 1.5, 0.8 * p - 3, 0.8 * p - 3);
     }
     grain(g, Wp, Hp, 7, 19);
-    for (const [lx, lz] of lamps) pool(g, Xp(lx), Zp(lz), 2.6 * p, "rgba(255,226,200,A)", 0.12);
-    // red runner from the door to the ring, ring decal ground pad
-    g.fillStyle = "rgba(150,24,18,0.55)"; g.fillRect(Xp(xc - 0.7), Zp(z0), 1.4 * p, Zp(rz - 1.3) - Zp(z0));
-    g.strokeStyle = "rgba(255,90,60,0.6)"; g.lineWidth = 0.03 * p; g.strokeRect(Xp(xc - 0.7), Zp(z0), 1.4 * p, Zp(rz - 1.3) - Zp(z0));
-    g.fillStyle = "rgba(20,14,14,0.75)"; g.beginPath(); g.arc(Xp(rx), Zp(rz), 1.55 * p, 0, Math.PI * 2); g.fill();
+    for (const [lx, lz] of lamps) pool(g, Xp(lx), Zp(lz), 2.6 * p, "rgba(255,240,220,A)", 0.2);
+    // olive runner from the door to the ring, ring decal ground pad
+    g.fillStyle = "rgba(62,74,38,0.85)"; g.fillRect(Xp(xc - 0.7), Zp(z0), 1.4 * p, Zp(rz - 1.3) - Zp(z0));
+    g.strokeStyle = "rgba(214,178,58,0.8)"; g.lineWidth = 0.03 * p; g.strokeRect(Xp(xc - 0.7), Zp(z0), 1.4 * p, Zp(rz - 1.3) - Zp(z0));
+    g.fillStyle = "rgba(34,38,24,0.75)"; g.beginPath(); g.arc(Xp(rx), Zp(rz), 1.55 * p, 0, Math.PI * 2); g.fill();
     // hazard stripes along the counter foot
     g.save(); rrect(g, Xp(xc - cw / 2), Zp(cz - cd / 2 - 0.35), cw * p, 0.25 * p, 2); g.clip();
     for (let k = -2; k < cw / 0.3 + 2; k++) { g.fillStyle = k % 2 ? "#d8a32a" : "#1b1a1c"; g.beginPath(); const sx = Xp(xc - cw / 2) + k * 0.3 * p; g.moveTo(sx, Zp(cz - cd / 2 - 0.1)); g.lineTo(sx + 0.15 * p, Zp(cz - cd / 2 - 0.35)); g.lineTo(sx + 0.45 * p, Zp(cz - cd / 2 - 0.35)); g.lineTo(sx + 0.3 * p, Zp(cz - cd / 2 - 0.1)); g.fill(); }
@@ -436,11 +526,11 @@ function buildGunInterior(o) {
     for (const sx of shelfX) aoBox(g, Xp(sx - 0.3), Zp(z0 + 1.4), Xp(sx + 0.3), Zp(cz - 1.2), 0.25 * p, 0.3);
     for (const s of [-1, 1]) aoBox(g, Xp(xc + s * isl.dx - isl.w / 2), Zp(isl.z - isl.d / 2), Xp(xc + s * isl.dx + isl.w / 2), Zp(isl.z + isl.d / 2), 0.3 * p, 0.35);
   }, (g, Xp, Zp, p) => {
-    for (const [lx, lz] of lamps) pool(g, Xp(lx), Zp(lz), 2.4 * p, "rgba(255,226,200,A)", 0.3);
+    for (const [lx, lz] of lamps) pool(g, Xp(lx), Zp(lz), 2.6 * p, "rgba(255,244,226,A)", 0.45);
     pool(g, Xp(rx), Zp(rz), 1.8 * p, "rgba(255,80,50,A)", 0.3);
-  }, { ei: 0.45, rough: 0.35, metal: 0.1, env: 0.35, base: "#262222" });
+  }, { ei: 0.8, rough: 0.4, metal: 0.05, env: 0.35, base: "#55574a" });
 
-  /* walls: brick-dark plaster up top, slat panels low; red light line at the ceiling */
+  /* walls: olive painted block; a white light line at the ceiling */
   const fw = x1 - x0, fd = z1 - z0;
   room.panel(brickIn, fw, H, xc, H / 2, z1 - 0.01, Math.PI, 3.2, "clad");                       // back wall face
   room.panel(brickIn, fd, H, x0 + 0.01, H / 2, (z0 + z1) / 2, Math.PI / 2, 3.2, "clad");
@@ -449,19 +539,19 @@ function buildGunInterior(o) {
   const fs = (fw - door) / 2;
   room.panel(brickIn, fs, H, x0 + fs / 2, H / 2, z0 + 0.01, 0, 3.2, "clad");
   room.panel(brickIn, fs, H, x1 - fs / 2, H / 2, z0 + 0.01, 0, 3.2, "clad");
-  room.box(satin, door + 0.3, H - 2.7, 0.05, xc, 2.7 + (H - 2.7) / 2, z0 + 0.03, 0, "clad");    // over the door
+  camoBox(door + 0.3, H - 2.7, 0.05, xc, 2.7 + (H - 2.7) / 2, z0 + 0.03, "clad");             // over the door
   room.box(concrete, fw, 0.1, 0.04, xc, 0.05, z1 - 0.03, 0, "clad");                            // skirting
   for (const sx of [x0 + 0.03, x1 - 0.03]) room.box(concrete, 0.04, 0.1, fd, sx, 0.05, (z0 + z1) / 2, 0, "clad");
   room.box(red, fw - 0.1, 0.04, 0.04, xc, H - 0.12, z1 - 0.04, 0, "clad");
   for (const sx of [x0 + 0.04, x1 - 0.04]) room.box(red, 0.04, 0.04, fd - 0.1, sx, H - 0.12, (z0 + z1) / 2, 0, "clad");
   // ceiling: dark, with two lines of strip lights and lamp heads over the pools
-  room.flat(satin, fw, fd, xc, H - 0.02, (z0 + z1) / 2, true, 0, "ceiling");
-  for (const sx of [-2.6, 2.6]) room.box(warm, 0.12, 0.04, fd - 1.4, xc + sx, H - 0.06, (z0 + z1) / 2, 0, "ceiling-light");
-  for (const [lx, lz] of lamps) { room.cyl(black, 0.16, 0.22, 0.16, lx, H - 0.12, lz, 14, "ceiling-light"); room.cyl(soft, 0.15, 0.15, 0.01, lx, H - 0.205, lz, 14, "ceiling-light"); }
+  room.flat(ceilM, fw, fd, xc, H - 0.02, (z0 + z1) / 2, true, 0, "ceiling");
+  for (const sx of [-4.6, -1.5, 1.5, 4.6]) room.box(warm, 0.16, 0.04, fd - 1.0, xc + sx, H - 0.06, (z0 + z1) / 2, 0, "ceiling-light");
+  for (const [lx, lz] of lamps) { room.cyl(black, 0.16, 0.22, 0.16, lx, H - 0.12, lz, 8, "ceiling-light"); room.cyl(soft, 0.17, 0.17, 0.01, lx, H - 0.205, lz, 8, "ceiling-light"); }
 
   /* back wall: a slat wall of long guns, lit from above, behind the counter */
   const bw = fw - 1.6, bz = z1 - 0.06;
-  room.box(slat, bw, 2.5, 0.08, xc, 1.0 + 1.25, bz, 0, "rack");
+  camoBox(bw, 2.5, 0.08, xc, 1.0 + 1.25, bz, "rack");
   for (let k = 0; k < 10; k++) room.box(black, bw, 0.02, 0.1, xc, 1.05 + k * 0.25, bz - 0.01, 0, "rack");          // slats
   room.box(red, bw, 0.03, 0.05, xc, 3.53, bz - 0.06, 0, "rack");                                                 // light bar over the rack
   const signM = std("gunsign", { map: signCanvas(), roughness: 0.5 }); signM.emissiveMap = signM.map; signM.emissive.setScalar(1.1);
@@ -477,10 +567,10 @@ function buildGunInterior(o) {
   // a range window in the back wall, right of the rack (lit lane, targets)
   room.box(black, 0.9, 2.0, 0.06, x1 - 0.55, 1.0 + 1.0, bz - 0.01, 0, "range");
   room.box(soft, 0.7, 1.8, 0.02, x1 - 0.55, 2.0, bz - 0.04, 0, "range");
-  for (let k = 0; k < 3; k++) room.put(red, new THREE.TorusGeometry(0.08 + k * 0.08, 0.012, 4, 20), x1 - 0.55, 2.3, bz - 0.06, 0, 0, 0, "range");
+  room.box(amber, 0.12, 0.12, 0.01, x1 - 0.55, 2.3, bz - 0.06, 0, "range");
 
   /* the counter: dark steel base, glass case with handguns inside, a till and a bell */
-  room.block(satin, cw, ch - 0.25, cd, xc, 0, cz, 0, "counter");
+  camoBox(cw, ch - 0.25, cd, xc, (ch - 0.25) / 2, cz, "counter");
   room.box(red, cw, 0.03, 0.02, xc, 0.12, cz - cd / 2 - 0.01, 0, "counter");                     // kick light
   room.box(soft, cw - 0.2, 0.02, cd - 0.15, xc, ch - 0.24, cz, 0, "counter");                     // lit bed of the case
   room.box(glass, cw, 0.25, cd, xc, ch - 0.125, cz, 0, "counter");
@@ -498,7 +588,7 @@ function buildGunInterior(o) {
   room.cyl(black, 0.2, 0.2, 0.06, xc + 1.2, 0.68, cz + 1.1, 14, "behind");
 
   /* ammo shelving down both side walls: steel uprights, four shelves of coloured boxes, a light line */
-  const boxes = palette("ammo", [0x4e5a32, 0x8a1c14, 0x1f3a5a, 0xc8a02a, 0x2a2a2e, 0x6a4a2a, 0x3a5a3a]);
+  const boxes = palette("armyammo", [0x55613a, 0x9a8d5e, 0x5a4026, 0xc8a02a, 0x2a2e22, 0xb09a6a, 0x3a4a2a]);
   const s0 = z0 + 1.4, s1 = cz - 1.2, sl = s1 - s0;
   for (const [i, sx] of shelfX.entries()) {
     const face = i === 0 ? 1 : -1;
@@ -515,12 +605,16 @@ function buildGunInterior(o) {
       }
     }
   }
-  /* front corners: a target poster board and a range-bag bench */
-  room.box(plaster, 0.04, 1.4, 1.0, x0 + 0.05, 2.0, z0 + 0.75, 0, "poster");
-  room.box(M.white(), 0.02, 1.2, 0.8, x0 + 0.08, 2.0, z0 + 0.75, 0, "poster");
-  for (let k = 0; k < 4; k++) room.put(red, new THREE.TorusGeometry(0.08 + k * 0.09, 0.012, 4, 20), x0 + 0.1, 2.05, z0 + 0.75, 0, Math.PI / 2, 0, "poster");
-  room.block(wood, 0.5, 0.45, 1.1, x1 - 0.4, 0, z0 + 0.85, 0, "bench");
-  room.block(std("rangebag", { color: 0x1f2a1a, roughness: 0.8 }), 0.4, 0.3, 0.6, x1 - 0.4, 0.45, z0 + 0.8, 0, "bench");
+  /* front corners: a sandbag bunker (left) and a stack of military crates with ammo cans (right) */
+  for (let l = 0; l < 4; l++) {
+    const y = l * 0.15, off = (l % 2) * 0.27;
+    for (let k = 0; k < 3; k++) bag(x0 + 0.5 + off + k * 0.52 - (l % 2 && k === 2 ? 0.27 : 0), y, z0 + 1.25, 0.04 * (k - 1));
+    for (let k = 0; k < 2; k++) bag(x0 + 0.3, y, z0 + 0.42 + k * 0.48 + (l % 2) * 0.12, Math.PI / 2 + 0.05 * k);
+  }
+  ammoCan(x0 + 0.75, 0, z0 + 0.7, 0.3); ammoCan(x0 + 1.05, 0, z0 + 0.55, -0.2);
+  crateBox(0.5, 0.42, 1.05, x1 - 0.4, 0, z0 + 0.85);
+  crateBox(0.46, 0.36, 0.62, x1 - 0.4, 0.42, z0 + 0.72, 0.08);
+  ammoCan(x1 - 0.4, 0.78, z0 + 0.68, 1.4); ammoCan(x1 - 0.42, 0.42, z0 + 1.2, Math.PI / 2);
 
   /* ---- R14 fit-out ---- */
   // two glass display islands either side of the aisle: steel base, lit bed, handguns laid out under glass, FREE
@@ -528,7 +622,7 @@ function buildGunInterior(o) {
   const top = isl.h + 0.22;
   for (const [s, feat, laid] of [[-1, "sniper", ["pistol", "smg", "revolver", "pistol"]], [1, "rpg", ["revolver", "pistol", "smg", "revolver"]]]) {
     const ix = xc + s * isl.dx, iz = isl.z;
-    room.block(satin, isl.w, isl.h, isl.d, ix, 0, iz, 0, "island");
+    camoBox(isl.w, isl.h, isl.d, ix, isl.h / 2, iz, "island");
     for (const e of [-1, 1]) room.box(red, 0.02, 0.03, isl.d, ix + e * (isl.w / 2 + 0.01), 0.1, iz, 0, "island");          // kick lights
     room.box(soft, isl.w - 0.2, 0.02, isl.d - 0.2, ix, isl.h + 0.01, iz, 0, "island");                                  // lit bed
     room.box(glass, isl.w, 0.22, isl.d, ix, isl.h + 0.11, iz, 0, "island");
@@ -552,7 +646,7 @@ function buildGunInterior(o) {
   const sm = (s0 + s1) / 2;
   for (const [i, wx] of [[0, x0], [1, x1]]) {
     const f = i === 0 ? 1 : -1, ry = f * Math.PI / 2;
-    room.box(slat, 0.06, 0.95, sl, wx + f * 0.04, 3.2, sm, 0, "walldisplay");
+    camoBox(0.06, 0.95, sl, wx + f * 0.04, 3.2, sm, "walldisplay");
     for (let k = 0; k < 4; k++) room.box(black, 0.1, 0.02, sl, wx + f * 0.06, 2.83 + k * 0.25, sm, 0, "walldisplay");
     room.box(red, 0.05, 0.03, sl, wx + f * 0.1, 3.72, sm, 0, "walldisplay");
     const set = i === 0 ? [["rifle", 1.15], ["sniper", 1.0], ["shotgun", 1.15]] : [["smg", 1.4], ["rpg", 0.95], ["rifle", 1.15]];
@@ -566,7 +660,7 @@ function buildGunInterior(o) {
   // handgun pegboards on the front wall, either side of the door, lit from above
   for (const s of [-1, 1]) {
     const bx = xc + s * (door / 2 + 2.15), by = 1.9, pz = z0 + 0.04;
-    room.box(slat, 3.2, 1.5, 0.06, bx, by, pz, 0, "pegboard");
+    camoBox(3.2, 1.5, 0.06, bx, by, pz, "pegboard");
     room.box(warm, 3.0, 0.03, 0.05, bx, by + 0.82, pz + 0.05, 0, "pegboard");
     const ids = s < 0 ? ["pistol", "revolver", "smg", "revolver", "pistol", "pistol"] : ["revolver", "smg", "pistol", "pistol", "revolver", "smg"];
     ids.forEach((id, k) => {
@@ -581,18 +675,37 @@ function buildGunInterior(o) {
   const crate = { w: 0.8, d: 0.6, h: 0.55 }, crZ = cz - 0.05;
   for (const s of [-1, 1]) {
     const kx = xc + s * (cw / 2 + 0.85);
-    room.put(boxes, palUV(new THREE.BoxGeometry(crate.w, crate.h, crate.d), boxes, 0), kx, crate.h / 2, crZ, 0, 0, 0, "crate");
+    room.put(crateM, new THREE.BoxGeometry(crate.w, crate.h, crate.d), kx, crate.h / 2, crZ, 0, 0, 0, "crate");
     room.put(boxes, palUV(new THREE.BoxGeometry(crate.w + 0.02, 0.06, crate.d + 0.02), boxes, 3), kx, crate.h - 0.12, crZ, 0, 0, 0, "crate");
     for (let k = 0; k < 4; k++) room.put(boxes, palUV(new THREE.BoxGeometry(0.3, 0.14, 0.22), boxes, (k * 2 + 1) % 7), kx - 0.2 + (k % 2) * 0.38, crate.h + 0.07 + Math.floor(k / 2) * 0.14, crZ - 0.12 + (k % 2) * 0.2, 0, 0.2 * k, 0, "crate");
     for (let r = 0; r < 3; r++) for (let q = 0; q < 6; q++) room.put(boxes, palUV(new THREE.CylinderGeometry(0.022, 0.022, 0.12, 6, 1, true), boxes, 3), kx - 0.3 + q * 0.11, crate.h + 0.06, crZ + 0.18 - r * 0.07, 0, 0, 0, "crate");
     room.cyl(chrome, 0.015, 0.015, 1.0, kx + s * 0.32, crate.h + 0.5, crZ + 0.22, 8, "crate");
     room.box(freeTag, 0.5, 0.19, 0.03, kx + s * 0.32, crate.h + 1.05, crZ + 0.22, 0, "crate");
+    ammoCan(kx - s * 0.15, 0, crZ - crate.d / 2 - 0.12, 0.15 * s);
+  }
+  // behind the counter, back-left corner: a stack of crates and cans
+  crateBox(0.8, 0.55, 0.6, x0 + 0.55, 0, z1 - 0.45); crateBox(0.7, 0.5, 0.55, x0 + 0.55, 0.55, z1 - 0.45, 0.1);
+  crateBox(0.6, 0.45, 0.5, x0 + 0.5, 0, z1 - 1.15, -0.12); ammoCan(x0 + 0.5, 0.45, z1 - 1.15, 0.4);
+  // camo netting: a swagged valance across the room between the islands and the counter, tied up every 2.4 m
+  {
+    const nw = fw - 0.1, nh = 0.95, zv = z0 + 5.6, g = new THREE.PlaneGeometry(nw, nh, 24, 4);
+    const pos = g.attributes.position, uv = g.attributes.uv;
+    for (let i = 0; i < pos.count; i++) {
+      const u = (pos.getX(i) + nw / 2) / nw, v = (pos.getY(i) + nh / 2) / nh, sw = Math.abs(Math.sin(u * Math.PI * nw / 2.4));
+      pos.setY(i, pos.getY(i) + (1 - v) * 0.55 * (1 - sw));
+      pos.setZ(i, (1 - v) * 0.12 * Math.sin(u * 23));
+      uv.setXY(i, uv.getX(i) * nw, uv.getY(i) * nh);
+    }
+    g.computeVertexNormals();
+    room.put(netM, g, xc, H - 0.04 - nh / 2, zv, 0, 0, 0, "net");
   }
   room.finish(scene);
   /* colliders: counter, shelves, bench */
   addCollider(xc - cw / 2, xc + cw / 2, cz - cd / 2, cz + cd / 2, ch);
   for (const sx of shelfX) addCollider(sx - 0.25, sx + 0.25, s0 - 0.03, s1 + 0.03, 2.6);
-  addCollider(x1 - 0.65, x1 - 0.15, z0 + 0.3, z0 + 1.4, 0.75);
+  addCollider(x1 - 0.65, x1 - 0.15, z0 + 0.3, z0 + 1.4, 0.75);                                   // crate stack
+  addCollider(x0 + 0.1, x0 + 1.9, z0 + 1.05, z0 + 1.45, 0.6); addCollider(x0 + 0.1, x0 + 0.5, z0 + 0.2, z0 + 1.45, 0.6);   // sandbags
+  addCollider(x0 + 0.1, x0 + 0.95, z1 - 1.45, z1 - 0.1, 1.05);                                   // crates behind the counter
   for (const s of [-1, 1]) {
     addCollider(xc + s * isl.dx - isl.w / 2, xc + s * isl.dx + isl.w / 2, isl.z - isl.d / 2, isl.z + isl.d / 2, 1.0);          // display islands
     const kx = xc + s * (cw / 2 + 0.85);
