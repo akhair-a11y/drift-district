@@ -70,6 +70,7 @@
   "seats": 3,
   "shoot": 3,
   "slopes": 50,
+  "pedlife": 120,
   "sounds": 15,
   "stance": 3,
   "start": 12,

@@ -23,6 +23,7 @@ import { updateNetRockets } from "./net-rockets.js";
 import { resetDamageLook, updateDamageLook, warmDamageLook } from "./damage-look.js";
 import { crashGlass, restoreGlass, shatterAll, warmGlass } from "./glass-break.js";
 import { parkHooks } from "./parking-spots.js";
+import { pedAlarm } from "./ped-life.js";
 
 // state owned by this file
 export let WRECK_COL, camShake, simNow, crashDmg, massRatio, _sx, _sy, _sc;
@@ -384,6 +385,7 @@ export function explodeAt(x, z, power, src, byPlayer, y = 0.8) {
     const dx = p.pos.x - x, dz = p.pos.z - z, d = Math.hypot(dx, dz);
     if (d < R) { const k = (12 * (1 - d / R)) / (d || 1); knockPed(p, dx * k, dz * k, 14); if (byPlayer && d < R * 0.55) { p.hp = 0; p.ko = true; p.koT = 0; if (p.cop) crime("copkill"); } }
   }
+  pedAlarm(x, z, 45);   // stage 20.1: people further out run from the blast (ped-life.js)
   for (const t of traffic) {
     if (t.mode === "off") continue;
     const dx = t.pos.x - x, dz = t.pos.z - z, d = Math.hypot(dx, dz);
