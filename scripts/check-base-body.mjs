@@ -137,6 +137,16 @@ for (const [k, id] of ids.entries()) {
   parts.forEach((o, i) => o.rotation.copy(keep[i]));
 }
 
+// ---- 3b. the skin faces out ----
+// the skin's material draws front faces only, so every body's normals must point out of it (front of the chest: +z)
+for (const id of ids) {
+  P.applyLook(rig, { ...look, gender: id[0], build: id.slice(2) });
+  const g = st.mesh.geometry, p = g.attributes.position.array, nr = g.attributes.normal.array;
+  let sum = 0, k = 0;
+  for (let i = 0; i < p.length; i += 3) if (Math.abs(p[i]) < 0.05 && p[i + 1] > 1.15 && p[i + 1] < 1.3 && p[i + 2] > 0) { sum += nr[i + 2]; k++; }
+  if (!k || sum / k < 0.6) fail(`${id}: the skin faces into the body (chest normals ${(sum / Math.max(k, 1)).toFixed(2)}), it would draw inside out`);
+}
+
 // ---- 4. hair ----
 for (const [style, e] of Object.entries(H.styles)) {
   if (style !== "bald" && !e.t) fail(`hair style ${style} is empty`);

@@ -32,10 +32,12 @@ function decode(M, data, HM, hdata) {
   const mirror = (i) => (i < nc ? i : i + ns);
   const T = new Uint16Array(buf, M.offsets.tri, M.nTri * 3);
   const index = new Uint32Array(M.nTri * 6);
-  index.set(T);
-  for (let t = 0; t < M.nTri; t++) {   // the other half: mirrored, winding reversed
-    const o = M.nTri * 3 + t * 3;
-    index[o] = mirror(T[t * 3]); index[o + 1] = mirror(T[t * 3 + 2]); index[o + 2] = mirror(T[t * 3 + 1]);
+  // the stored triangles wind inwards, so this half takes them reversed (faces point out of the body, which the
+  // skin's front-side material and the clothes, pushed out along the normals, need); the mirror half keeps the order
+  for (let t = 0; t < M.nTri; t++) {
+    const o = t * 3, m = M.nTri * 3 + t * 3;
+    index[o] = T[o]; index[o + 1] = T[o + 2]; index[o + 2] = T[o + 1];
+    index[m] = mirror(T[o]); index[m + 1] = mirror(T[o + 1]); index[m + 2] = mirror(T[o + 2]);
   }
   // groups: each half's skin, briefs and band top
   const groups = [];
