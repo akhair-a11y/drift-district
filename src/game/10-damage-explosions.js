@@ -5,7 +5,7 @@ import { camera, isGuest, remoteVehs, scene, sun } from "./00-scene.js";
 import { _wc } from "./01-city-layout.js";
 import { reshade } from "./car-detail.js";
 import { lightDir } from "./03-time-weather.js";
-import { car, vehicles } from "./04-vehicles.js";
+import { car, glassMat, shapeGlassMat, vehicles } from "./04-vehicles.js";
 import { player, session, spawnP } from "./05-player.js";
 import { camState } from "./06-skids-input.js";
 import { SEE_THRU, focusPos, rr2, tBody, tCab, tRoof, tUp, toFree, traffic } from "./07-traffic.js";
@@ -20,6 +20,7 @@ import { netDirect, netEvent } from "./23-online.js";
 import { sfxBoom, sfxCrash, sfxRocket } from "./37-audio.js";
 import { afterBoom, updateChain } from "./chain-boom.js";
 import { updateNetRockets } from "./net-rockets.js";
+import { resetDamageLook, updateDamageLook, warmDamageLook } from "./damage-look.js";
 import { parkHooks } from "./parking-spots.js";
 
 // state owned by this file
@@ -76,6 +77,12 @@ export function damageVehicle(v, amount, wx, wz, byPlayer) {
   const lx = dx * c - dz * s, lz = dx * s + dz * c;
   v.health = Math.max(0, v.health - amount);
   dentVehicle(v, lx, lz, amount);
+  if (amount > 12) {   // stage 15.1: sparks off the metal where a hard hit lands
+    const n = Math.min(10, Math.round(amount / 4)), y = v.pos.y + v.bodyY + 0.2;
+    for (let i = 0; i < n; i++)
+      spawnP(wx + rr2(-0.2, 0.2), y + rr2(-0.15, 0.2), wz + rr2(-0.2, 0.2), rr2(-4, 4) + v.vel.x * 0.4, rr2(1.5, 4.5), rr2(-4, 4) + v.vel.z * 0.4,
+        rr2(0.05, 0.1), rr2(0.18, 0.4), 0xffc23a);
+  }
   if (lz > v.halfL * 0.45 && amount > 9) {    // front hit smashes a headlamp
     const lamp = v.lamps.find((m) => m.visible && Math.sign(m.position.x) === Math.sign(lx || 1)) ||
       v.lamps.find((m) => m.visible);
@@ -97,9 +104,11 @@ export function repairVehicle(v, newCol) {
   v.paint.color.copy(v.baseCol);
   v.health = 100; v.wreck = false; v.burnT = 0;
   v.tailMat.emissiveIntensity = 0.8;
+  resetDamageLook(v);   // stage 15.1: shine and clean glass back
 }
 // smoke from the bonnet, then flames, then a burnt-out shell that smoulders
 export function vehicleFx(v, dt) {
+  const stage = updateDamageLook(v);   // stage 15.1: scratches, cracked glass, lamps out, burnt shell (damage-look.js)
   if (v.wreck) v.burnT += dt;
   else if (v.health <= 0) {
     v.burnT += dt;
@@ -110,6 +119,7 @@ export function vehicleFx(v, dt) {
   v.fxT -= dt;
   if (v.fxT > 0) return;
   const fire = (!v.wreck && v.health <= 0) || (v.wreck && v.burnT < 45);
+  const flicker = !fire && stage === 4 && !v.armor;   // critical: small flames lick out under the bonnet before it really burns
   v.fxT = fire ? 0.06 : v.health < 20 ? 0.11 : 0.2;
   const mine = v === car && session.mode === "drive";   // keep your own windscreen clear
   const s = Math.sin(v.heading), c = Math.cos(v.heading);
@@ -118,6 +128,9 @@ export function vehicleFx(v, dt) {
   if (fire)
     spawnP(x + rr2(-0.4, 0.4), hy, z + rr2(-0.4, 0.4), rr2(-0.4, 0.4), rr2(1.5, 3), rr2(-0.4, 0.4),
       rr2(0.25, 0.5), 0.45, Math.random() < 0.5 ? 0xff7a1a : 0xffc23a);
+  else if (flicker && Math.random() < 0.6)
+    spawnP(x + rr2(-0.3, 0.3), hy - 0.05, z + rr2(-0.3, 0.3), rr2(-0.2, 0.2), rr2(0.8, 1.6), rr2(-0.2, 0.2),
+      rr2(0.12, 0.26), 0.3, Math.random() < 0.5 ? 0xff7a1a : 0xffc23a);
   spawnP(x, hy + 0.2, z, v.vel.x * 0.3 + rr2(-0.3, 0.3), rr2(1.2, 2.2), v.vel.z * 0.3 + rr2(-0.3, 0.3),
     rr2(0.28, 0.5) * (mine ? 0.75 : 1), rr2(0.9, 1.4), v.health < 20 || v.wreck ? 0x2a2a2e : 0x9a9ca4, mine ? 0.5 : 1);
 }
@@ -441,6 +454,7 @@ export function init() {
   rocketWarm.add(new THREE.Mesh(rocketG, rocketM), new THREE.Mesh(rocketFlameG, rocketFire));
   rocketWarm.scale.setScalar(0.001);
   player.rig.hips.add(rocketWarm);
+  warmDamageLook(rocketWarm, [glassMat, shapeGlassMat]);   // stage 15.1: cracked and sooty glass compiled before the first crash
   rocketWarm.add(new THREE.Sprite(new THREE.SpriteMaterial({ map: null, transparent: true, opacity: 0.01, blending: THREE.AdditiveBlending, depthWrite: false })));
   warmFrames = 5;
   _rkD = new THREE.Vector3(), _rkT = new THREE.Vector3();

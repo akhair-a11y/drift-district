@@ -131,6 +131,7 @@ its `import` lines list exactly what it uses from other files, and its `export l
 | `car-detail.js` | — | the realistic car look on top of the extruded side profile: sculpted body width (sill tuck, shoulder roll, tapered nose and tail), tumblehome glass, crease-aware smooth shading that survives dents, and the detail kit (lamp housings, framed grille with badge, lower intake with fog lights, diffuser, spoiler lip, door seams and handles, mirrors on stalks, pillars, wipers, antenna, a dashboard inside), merged per material | bodyDetails, bodyForm, glassForm, cabinGeo, creaseNormals, reshade, densify, sculpt |
 | `waypoint.js` | — | map waypoint: shortest route along the road grid (turns and U-turns cost extra, a driver doesn't set off backwards), kept current every 0.3 s (trimmed as you go, re-planned only when you leave it), arrival, the light column at the spot, drawing on the minimap and the full map; local to each player, never sent online | planRoute, setWaypoint, clearWaypoint, updateWaypoint, drawWaypointMini, drawWaypointBig |
 | `chain-boom.js` | — | chain explosions (priority edit P3): every explosion (`explodeAt` calls `afterBoom`) sets off the cars, traffic, police helicopters, explosive barrels and gas pumps within `CHAIN.r` one after another with a short delay, under caps (links waiting, links per window); bullets set off barrels and pumps (`addTracer` calls `shotHazards`); explosions go online with player state (`m.bm`) and a friend's are shown here without chaining | CHAIN, afterBoom, updateChain, shotHazards, peerBooms, takeBooms |
+| `damage-look.js` | — | stage 15.1 damage stages read from health (clean, light, moderate, heavy, critical, destroyed): scratched paint, cracked glass (one shared cracked copy per window material), headlamps out, burnt shell with sooty glass; called from `vehicleFx` every frame, works on friends' cars from their synced health; `resetDamageLook` on repair; `warmDamageLook` compiles the glass behind the loading screen | STAGES, damageStage, updateDamageLook, resetDamageLook, crackedOf, sootyOf, warmDamageLook |
 | `cop-targets.js` | — | shared-world police (priority edit P6): the wanted list (me and friends online with stars, `m.ws`), the target rule every police car and officer uses (`pickTarget`: distance minus 12 m a star, minus 8 m for its own player, plus 3 m per unit already on that player; held 6 s and switched only for a 12 m better score), shots and cuffs on a friend sent to their game (`copfire`, `bust`), and friends' police counting as watching me | COPTEAM, refreshTargets, pickTarget, remoteTarget, copFireRemote, copBustRemote, copNetMsg, friendsCopsSee |
 | `net-rockets.js` | — | rockets online: my rockets in the air go out with player state (`m.rq`: id, position, velocity); a friend's are drawn here with trail and launch sound, moved along between updates and eased onto each one, hit nothing here, and vanish when the id stops (the blast arrives as `m.bm`) | NETROCKET, rocketsOut, peerRockets, updateNetRockets |
 | `player-model.js` | — | Blender-made people: reads the compact packed `models/players.glb.js` (body, head, face, hands, clothes, shoes; 45 parts) and hands each part to `human-model.js` by its cache key; the face target points and head scale come with it (`playerModelMeta`). Source: `tools/blender/players.py` | readPlayersGLB, blenderPart, blenderKeys, playerModelMeta, playerModelStats |
@@ -151,6 +152,15 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 - `scripts/headless.mjs` boots the real game modules in Node (stub DOM + WebGL), for checks like these.
 
 ## Changelog
+
+### Dec 15, 2026 (stage 15.1: damage stages, Claude B)
+- Damage now shows step by step as health drops (`damage-look.js`): light = scratched, duller paint; moderate = cracked
+  windows (crack texture); heavy = every headlamp out, plus the existing smoke; critical (under 15) = small flames
+  under the bonnet before the real fire; destroyed = matte burnt paint and sooty glass. Hard hits (over 12) throw
+  sparks. Repair puts it all back. Read from health alone, so friends see the same stage online with no new messages.
+- Gate `check:damagelook` (every car design through every stage, repair, snapshot health, shared glass untouched).
+- Not done: flat tyres outside races (only the race skin has squashable wheels), traffic cars (instanced) keep the
+  existing darkening tint only.
 
 ### Dec 14, 2026 (passengers aim out of their own window only)
 - A passenger could turn and aim a full 360° in the seat. Now the aim, the shot, the body turn, the camera while
