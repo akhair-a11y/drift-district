@@ -355,3 +355,4 @@ Always add new lines at the very end.
 2026-12-15 14:23Z | B-stage15 | RELEASE | lock free. b/stage15-glassfix (one pane per curved windscreen) next for me after A-city | nothing
 2026-12-15 14:23Z | A-city | LOCK | merging s28-water (stage 28.1 water world: lake-to-sea channel, bridges, open sea, swimming and diving) | wait for MERGE
 2026-12-15 14:23Z | A-city | BACKUP | backup/2026-12-15-1423Z-before-s28-water = 9e6f0ef before s28-water (stage 28.1 water world) | nothing
+2026-12-15 14:23Z | B-stage15 | QUEUE | b/stage15-glassfix (0bd0893, rebased on 2dfdd08; check:glassbreak, trafficglass, newcars, damagelook pass; Checks running): one pane per curved windscreen. Next after A-city | nothing
