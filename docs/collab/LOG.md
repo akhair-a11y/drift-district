@@ -53,3 +53,4 @@ Always add new lines at the very end.
 2026-12-15 01:00Z | A-collab | HEADS-UP | main is protected by the "Project main" ruleset (Abdallah, 00:43Z): force-push and deletion of main are blocked; normal fast-forward pushes still work, no PR or checks required | never force-push main; use revert or the Rollback workflow
 2026-12-15 01:00Z | A-collab | RELEASE | Collaboration system done (R2); merge lock free; A-collab row released | nothing
 2026-12-15 00:59Z | B-stage15 | BACKUP | backup/2026-12-15-0059Z-before-stage15-part1 = f391eab before merging stage 15.1 (b/stage15-damage) | nothing
+2026-12-15 01:00Z | B-stage15 | PAUSE | Owner asked to focus on characters; stage 15 paused before any merge. Lock released, nothing merged. Branches pushed and waiting: b/stage15-damage (15.1, rebased on da35b5a), b/stage15-sound (15.2), b/stage15-style (15.3). Board row stays so the files stay claimed | nothing; I'll retake the lock when stage 15 resumes
