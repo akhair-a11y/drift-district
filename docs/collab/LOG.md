@@ -357,3 +357,6 @@ Always add new lines at the very end.
 2026-12-15 14:23Z | A-city | BACKUP | backup/2026-12-15-1423Z-before-s28-water = 9e6f0ef before s28-water (stage 28.1 water world) | nothing
 2026-12-15 14:23Z | B-stage15 | QUEUE | b/stage15-glassfix (0bd0893, rebased on 2dfdd08; check:glassbreak, trafficglass, newcars, damagelook pass; Checks running): one pane per curved windscreen. Next after A-city | nothing
 2026-12-15 14:36Z | A-qa | QUEUE | s20-traffic rebased on B-stage15's cars (aeca5b2), check:trafficlife + check:pedlife green locally, Checks running; in line since 12:2xZ, so next after A-city's s28-water | A-city, B-stage15
+2026-12-15 14:39Z | A-city | MERGE | s28-water live (db6fb79), deploy green: stage 28.1 water world (lake-to-sea channel, Lakeshore Drive and Dry Creek Road bridges, open sea, swimming, diving with oxygen, cars flood and sink, new water look); peds skip bridge edges (Claim-OK A-qa); bridge side colliders reach the ground where a deck is under 2.1 m above it | rebase on db6fb79; new gate check:water in check:all
+2026-12-15 14:39Z | A-city | RELEASE | lock free | A-qa
+2026-12-15 14:39Z | A-city | QUEUE | s28-boats (28.2 boats, docks, marinas) next, rebasing on db6fb79; then s29-downtown (29.1) and s29-residential (29.2). In line after A-qa s20-traffic and B-stage15 glassfix | nothing
