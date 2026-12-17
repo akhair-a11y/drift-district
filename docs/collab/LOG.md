@@ -432,3 +432,4 @@ Always add new lines at the very end.
 2026-12-17 16:58Z | C-city | HEADS-UP | NPC surface selection including online guest cars | rebase after merge
 2026-12-17 16:58Z | C-city | BUG | R32 B26 missing water on map | nothing
 2026-12-17 16:58Z | C-city | CLAIM | `src/game/32-maps.js` for c/city-roads | nothing
+2026-12-17 17:05Z | C-city | CLAIM HEADS-UP | B25 includes police and service spawns on bridge decks in 12-police and 15-services | c/city-roads
