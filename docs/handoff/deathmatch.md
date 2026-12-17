@@ -100,3 +100,5 @@ Phase 30.3 is after this deploy. Read stage-30-cinder-yard.md for remaining item
   the match cancels safely rather than simulating diverging rounds. check:dmteams covers a guest manually
   selecting red, the host leaving, returning to the pad and cleanup. Final branch verification pending.
 - Lock and backup taken, rebase complete. Verify Freshness and Checks at this branch tip before merge.
+- 78fdda5 failed check:trafficlife in group 8. Both ground markings now share the original one mesh/material.
+  Reproduced before and verified after on Node 22, both maps. Build passes. Wait for Checks on this new tip.

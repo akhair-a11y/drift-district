@@ -186,3 +186,8 @@ His report Dec 14 22:00Z. Friends' cars (remoteVehs) were missing from the on-fo
 
 ## B19. Skatepark quarter-pipe rail (OPEN, C-city)
 On s29-downtown b90aab1 run `HELICLIP=1 node scripts/qa/wall-hunt.mjs 7 15`. A car clips the guard by 1.35 m. Verify with `check:walls`.
+
+## B20. Cinder Yard pad shifted the traffic crash fixture (C-dm, corrected on c/dm-teams)
+At 78fdda5 run `npm run check:trafficlife`. On the new map the driver behind never passes a crashed car.
+The extra ring mesh, geometry and material change the three.js UUID sequence. Batch both ground markings
+in the existing draw. The unchanged test now passes on both maps. Traffic AI itself is unchanged.

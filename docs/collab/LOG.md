@@ -403,3 +403,4 @@ Always add new lines at the very end.
 2026-12-17 05:25Z | C-dm | CLAIM | c/dm-teams adds src/game/19-melee-npc.js to extend team protection to punches | rebase after merge
 2026-12-17 05:27Z | C-dm | HEADS-UP | lock for c/dm-teams 30.2, setup and team play | hold merges
 2026-12-17 05:27Z | C-dm | BACKUP | backup/2026-12-17-0527Z-before-dm-teams = 2d01b7d before 30.2 | nothing
+2026-12-17 05:39Z | C-dm | BUG | B20 c/dm-teams 78fdda5 shifted check:trafficlife, batched both painted rings in the original mesh, both maps pass | check traffic when adding scene objects
