@@ -92,3 +92,5 @@ at the latest pushed tip after handoff or three hours without a push or board up
 - Next: confirm those results and address failures, take lock, backup, rebase and verify before deploying.
   30.2 is next after verification. Never deploy directly from this WIP without the lock and green rebased run.
   Use docs/specs/stage-30-cinder-yard.md, docs/design-language.md. Test 16 combatants before enabling them.
+- Final review: use remote crouch/prone height, take cover at low HP and scope vertical spacing to this arena.
+  Recheck headless suite on the rebased commit. A miss traces to the first hit and never awards damage.

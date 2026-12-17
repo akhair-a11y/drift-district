@@ -383,6 +383,7 @@ export function updatePeds(dtAll, now) {
     }
     p.react = Math.max(0, (p.react || 0) - dt);
     if (p.sw && p.sw.on) { if (p.state === "down") p.sw.on = false; else stepSway(p.sw, dt); }   // P1 melee: springy hit reactions
+    // Arena navigation supplies both the collision-free path and its floor height.
     if (p.state !== "down" && !p.mg?.nav) {
       p.pos.y = pedGround(p.pos.x, p.pos.z);
       for (const c of nearColliders(p.pos.x, p.pos.z, 1.5)) if (!(c.y0 > 1.7)) circlePush(p.pos, null, c, 0.3, 0);
@@ -404,7 +405,7 @@ export function updatePeds(dtAll, now) {
       const dx = B.pos.x - A.pos.x, dz = B.pos.z - A.pos.z;
       if (Math.abs(dx) > 0.7 || Math.abs(dz) > 0.7 || B.state === "down" || B.seat > 0) continue;
       const d = Math.hypot(dx, dz);
-      if (d < 0.6 && d > 1e-4 && Math.abs(A.pos.y - B.pos.y) < 1.6) {
+      if (d < 0.6 && d > 1e-4 && (!(A.mg?.nav || B.mg?.nav) || Math.abs(A.pos.y - B.pos.y) < 1.6)) {
         const push = (0.6 - d) * 0.5;
         A.pos.x -= (dx / d) * push; A.pos.z -= (dz / d) * push;
         B.pos.x += (dx / d) * push; B.pos.z += (dz / d) * push;
@@ -412,7 +413,7 @@ export function updatePeds(dtAll, now) {
     }
     if (session.mode === "foot") {
       const dx = A.pos.x - player.pos.x, dz = A.pos.z - player.pos.z, d = Math.hypot(dx, dz);
-      if (d < 0.65 && d > 1e-4 && Math.abs(A.pos.y - player.pos.y) < 1.6) { A.pos.x = player.pos.x + (dx / d) * 0.65; A.pos.z = player.pos.z + (dz / d) * 0.65; }
+      if (d < 0.65 && d > 1e-4 && (!A.mg?.nav || Math.abs(A.pos.y - player.pos.y) < 1.6)) { A.pos.x = player.pos.x + (dx / d) * 0.65; A.pos.z = player.pos.z + (dz / d) * 0.65; }
     }
   }
   // vehicles vs peds

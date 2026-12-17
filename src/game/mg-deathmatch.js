@@ -123,7 +123,7 @@ DEATHMATCH = registerActivity({
   duration: DMC.duration, scoreLabel: "WINS", lowWins: false, noPolice: true, noCheats: true, restore: true,
   noWeapons: (ctx) => !!(ctx.data && ctx.data.dead),
   rules: (ctx) => [
-    `${ctx.members.length} player(s) and ${aiCount(ctx)} AI · ${ctx.params?.difficulty || "normal"} · ${DMC.rounds} rounds, same gear every round.`,
+    `${ctx.members.length} player${ctx.solo ? "" : "s"} and ${aiCount(ctx)} AI · ${ctx.params?.difficulty || "normal"} · ${DMC.rounds} rounds, same gear every round.`,
     "No respawns in a round: last one standing wins it. Out? Watch from the stand.",
     "Low walls with a yellow top: SPACE at a run to vault. Sniper on the centre tower; stairs up to the walkways.",
   ],

@@ -48,7 +48,7 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const raised = (v, h) => ({ x: v.x, y: v.y + h, z: v.z });
 const origin = new THREE.Vector3(), dir = new THREE.Vector3();
 const partHeights = (t) => {
-  const chest = t.me ? stanceAimY() : 1.1;
+  const chest = t.me ? stanceAimY() : t.peer ? stanceAimY(t.peer.stcC || 0, t.peer.stcP || 0) : 1.1;
   return [chest, Math.min(chest * 1.45, 1.62), chest * .55];
 };
 // Resolve the actual shot now, after moving and turning. Reject intervening
@@ -66,15 +66,17 @@ export function fireAt(p, t, accuracy, damage) {
     if (t.me ? hit.kind !== "player" : hit.kind !== "ped" ||
         (t.ped ? hit.obj !== t.ped : !hit.obj.pvp || hit.obj.peer !== t.peer)) continue;
     const miss = Math.random() > accuracy;
+    let impact = hit.point;
     if (miss) {
       dir.x += (Math.random() - .5) * .13;
       dir.y += (Math.random() - .5) * .09;
       dir.z += (Math.random() - .5) * .13;
       const obstruction = rayHit(origin, dir.normalize(), length, p, null);
+      impact = obstruction.point;
       if (obstruction.kind === "ped" && obstruction.obj !== t.ped || obstruction.kind === "player" && !t.me) return false;
     }
     muzzleFlash(origin, false);
-    addTracer(origin, hit.point); // rayHit reuses a single result, including the miss above
+    addTracer(origin, impact);
     if (!miss) damage(t);
     p.shootT = .22;
     p.mgFired = (p.mgFired + 1) & 7;
@@ -128,7 +130,7 @@ function decide(S, p, b, targets) {
   const hurt = p.hp < b.hp;
   b.hp = p.hp;
   if (b.mode === "cover" && (b.path.length || now < b.wait)) return;
-  if (b.memory && (b.reload > 0 || (hurt || threats > 1) && Math.random() < b.profile.cover * b.skill.tactics)) {
+  if (b.memory && (b.reload > 0 || (hurt || threats > 1 || p.hp < 30 && seen && b.mode !== "cover") && Math.random() < b.profile.cover * b.skill.tactics)) {
     const cover = nearby(pos, b.memory, true);
     if (cover) {
       go(b, pos, cover, "cover", now);
@@ -172,8 +174,9 @@ export function rivalStep(S, p, dt, damage) {
   const b = S.brains.get(p);
   b.cooldown -= dt;
   if (b.reload > 0 && (b.reload -= dt) <= 0) b.mag = 12;
-  const targets = S.targetsFor(p);
-  if ((b.think -= dt) <= 0) {
+  b.think -= dt;
+  const targets = b.think <= 0 || b.focus ? S.targetsFor(p) : [];
+  if (b.think <= 0) {
     b.think = .14 + .06 * p.mgR;
     decide(S, p, b, targets);
   }
