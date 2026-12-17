@@ -312,5 +312,39 @@ if (off) {
     if (dt > 0.1) fail(`${k}: triangles up ${(dt * 100).toFixed(0)}% (10% at most)`);
   }
 }
+// B19. Repeat the seed 7 rebound even if later districts change the wall index.
+// The car starts on the street, hits the post and comes back over the west deck.
+{
+  const v = m["04"].ownCar, h = .6918255664648181;
+  const { ui } = await import("../src/game/ctx.js");
+  ui.menuCtl.current = { isOpen:false, open() {}, close() {} };
+  const guard = L.colliders.find(c => !c.off && c.x0 < -236.25 && c.x1 > -236.45 &&
+    c.z0 < -143 && c.z1 > -126 && c.y0 > 5 && c.h > 6);
+  if (!guard) fail("missing west quarter-pipe guard");
+  else {
+    m["04"].set_car(v);
+    m["05"].session.mode = "drive";
+    m["18"].set_god(true);
+    m["06"].keys.f = true;
+    v.pos.set(-231.9749041,3.9,-120.90151334);
+    v.vel.set(Math.sin(h)*90,0,Math.cos(h)*90);
+    Object.assign(v,{heading:h, vy:0, steer:0, airborne:false, lastGH:3.9, health:1e9, wreck:false, burnT:0, roll:0, pitch:0});
+    v.group.position.copy(v.pos);
+    let highest = 0, overlap = 0, reached = false;
+    for (let frame=1; frame<=150; frame++) {
+      m["35"].step(1/60,frame/60);
+      highest = Math.max(highest,v.pos.y);
+      if (v.pos.z > guard.z1 || v.pos.z < guard.z0) continue;
+      reached = true;
+      if (v.pos.y < guard.h-.15 && v.pos.y+1.6 >= guard.y0) {
+        const span = Math.abs(Math.sin(v.heading))*v.halfL + Math.abs(Math.cos(v.heading))*v.halfW;
+        overlap = Math.max(overlap, guard.x1 - (v.pos.x-span));
+      }
+    }
+    if (!reached || highest < 7) fail("the high-speed rebound missed the quarter pipe");
+    if (overlap > .3) fail(`car crossed west guard by ${overlap.toFixed(2)} m`);
+    console.log(`skatepark rebound: peak ${highest.toFixed(2)} m, guard overlap ${overlap.toFixed(2)} m`);
+  }
+}
 console.log(bad ? `dense: ${bad} problem(s)` : "dense: all good");
 process.exit(bad ? 1 : 0);

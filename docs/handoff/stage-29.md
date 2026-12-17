@@ -137,3 +137,9 @@ the sampled views). Added an explicit clear area and collider check for R13, inc
 stand and east pad. Next verify these additions and reproduce B19 on the original and rebased layouts.
 Fix the skatepark guard and run seed 7, check:walls, check:changed and build before locking and rebasing.
 Only after 29.1 is deployed, bring over 0198b11 above b90aab1. Follow R27, AGENTS.md and COLLAB.md.
+- B19 reproduced on b90aab1 and after rebase. The exact trial is car/60/3 on seed 7. After striking a
+  street post at 90 m/s the car rebounds over the west deck, dropping astride the low rail. Both decks
+  now have solid 2.7 m high backstops. TRACE=car/60/3 HELICLIP=1 node scripts/qa/wall-hunt.mjs 7 4 car 60
+  now measures 0.00 m instead of 1.37 m. check:dense includes the fixed starting pose independently
+  of the seed and confirms the clear area (peak y 8.51 m, overlap 0.00 m). Build passed.
+  Local check:changed and check:walls still running. Check branch Actions before merge.

@@ -420,7 +420,15 @@ function skatepark(lw, ld) {
     const xa = s * (hw - 6), xb = s * (hw - 2);
     rampX(-hd + 2, hd - 4, xa, xb, 0, 1.8, C);
     blk("trim", s > 0 ? hw - 2 : -hw, 0, -hd + 2, s > 0 ? hw : -hw + 2, 1.8, hd - 4, 0x9a968e);
-    rail(s * (hw - 0.1), -hd + 2, s * (hw - 0.1), hd - 4, 1.8, 1.0, 0x7dff6a);
+    // B19: a rebound from the street can drop a car directly astride a low rail.
+    // A full-height backstop catches the body on approach, before the landing.
+    const edge = s * (hw - .15), front = edge - s * .15;
+    blk("trim", edge - .15, 1.8, -hd + 2, edge + .15, 4.5, hd - 4, 0x434d54);
+    box("dmetal", edge - .16, 4.43, -hd + 1.99, edge + .16, 4.51, hd - 3.99, 0x7dff6a);
+    for (let z = -hd + 2.5; z < hd - 5; z += 2) {
+      const x = front - s * .01;
+      box("dtrim", x - .01, 2.06, z, x + .01, 2.22, z + 1.1, 0xd4e2ca);
+    }
   }
   // a fun box in the middle: up, a flat top 0.8 m high, down
   rampZ(-3, 3, -6, -2.5, 0, 0.8, C); blk("trim", -3, 0, -2.5, 3, 0.8, 2.5, 0x9a968e); rampZ(-3, 3, 6, 2.5, 0, 0.8, C);
