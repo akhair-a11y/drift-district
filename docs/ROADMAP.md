@@ -151,8 +151,8 @@ don't collide), ahead of 20, 21, 16, 17, 26. Owner: A-city (second worker, branc
 original, no real brands). Keep the stage 27 road layout and every functional location; reuse building templates,
 instancing, simple colliders; no invisible walls; FPS before/after; before-and-after aerial and street-level shots;
 minimap updated; identical scenery online; recoverable version and regression checks. Report after each part.
-29.1 [~] Downtown and commercial streets (dense blocks on both sides, alleys, garages, plazas, fictional businesses).
-29.2 [ ] Residential neighborhoods and luxury hills (plots, driveways, fences, hedges, gardens, pools, retaining walls).
+29.1 [x] Downtown and commercial streets (dense blocks on both sides, alleys, garages, plazas, fictional businesses).
+29.2 [~] Residential neighborhoods and luxury hills (plots, driveways, fences, hedges, gardens, pools, retaining walls).
 29.3 [ ] Entertainment and industrial areas (activity surroundings, warehouses, yards, containers, passages).
 29.4 [ ] Waterfront and natural areas (after stage 28's coast work: boats, swimmers and bridges keep clearance).
 29.5 [ ] Roadside details, roundabouts and intersections, shortcuts and discoveries, final optimization.

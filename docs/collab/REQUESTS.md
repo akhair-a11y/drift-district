@@ -43,6 +43,7 @@ COLLAB.md rule 9. Big features that belong to a roadmap stage go in `docs/ROADMA
 | R30 | 2026-12-17 16:57Z | Owner | C | Camera sees under roads on slopes and bridges, bridge approaches stop cars, street tiles and building corners flicker | done 28c66d9 |
 | R31 | 2026-12-17 16:58Z | Owner | C | NPC cars drive through water instead of over bridges, people walk through water | done 28c66d9 |
 | R32 | 2026-12-17 16:58Z | Owner | C | Show missing waterways on the map and match the current world | done 28c66d9 |
+| R33 | 2026-12-17 21:52Z | Owner | C | Approved a one-block street life pilot at race HQ after Residential and Sunset Heights. Use unused frontage for businesses and pedestrian activity, protect access, parking and race start, check performance before expansion. | queued C-city |
 
 ## Done
 (move rows here when done, newest at the bottom)

@@ -440,3 +440,7 @@ Always add new lines at the very end.
 2026-12-17 21:44Z | C-city | RELEASE | B22–26 claims and merge lock, keeping Downtown | nothing
 2026-12-17 21:45Z | C-city | HEADS-UP | verifying 29.1 c/city-downtown | wait for lock release
 2026-12-17 21:45Z | C-city | BACKUP | backup/2026-12-17-2145Z-before-downtown = 2ca064e before 29.1 | nothing
+2026-12-17 21:58Z | C-city | MERGE | c/city-downtown f336042 deployed B19 | rebase
+2026-12-17 21:58Z | C-city | RELEASE | 29.1 and lock | nothing
+2026-12-17 21:58Z | C-city | CLAIM HEADS-UP | c/city-residential exact files on BOARD including world-build hook | rebase after merge
+2026-12-17 21:58Z | C-city | HEADS-UP | R33 race HQ frontage approved after Sunset Heights | preserve race start and access

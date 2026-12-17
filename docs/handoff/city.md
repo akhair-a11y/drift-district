@@ -155,17 +155,5 @@ About 860 x 820 m of land (old city 656 x 656, so a modest growth), about 9.9 km
 
 ## A-city branch stack (Dec 15, 16:20Z): merge in this order, one at a time
 1. `s28-water` (28.1) LIVE at db6fb79 (14:39Z). 2. `s28-boats` (28.2) LIVE at 70de1a6 (16:07Z).
-3. `s29-downtown` (29.1) b90aab1, rebased on main 28d99f3 (package.json: keep main's, add `"check:dense"` and
-   `npm run check:dense && ` after check:boats). BLOCKER: check:walls seed 7 fails (body-clip 1.35 m): with downtown's
-   new walls the hunter picks other walls, and a car at 90 m/s up the skatepark quarter pipe (world-places.js
-   `skatepark()`, park west of Downtown around x -236..-207, z -144..-125, ground 3.9) lands on the 2 m quarter-pipe
-   deck straddling its 1 m guard rail (`rail(s*(hw-0.1), ..., 1.8, 1.0)`; colliders y0 3.9 h 5.7 and the rail y0 5.7
-   h 6.7, 0.16 m thick). Same colliders exist on main; only the seed's pick changed. Fix idea (A-city lane): give the
-   deck's outer edge a thicker solid guard (e.g. a 0.5 m `col()` band from 1.8 to 2.8 m at the deck's outer edge) so the
-   body circles are pushed back before reaching the thin rail; rerun `HELICLIP=1 node scripts/qa/wall-hunt.mjs 7 15`.
-4. `s29-residential` (29.2) 0198b11 on top of s29-downtown b90aab1.
-5. Owner's yes (Dec 15 14:28Z, "Yes, add townhouses"): after 29.2 is live, replace some older Sunset Heights houses on
-   a few chosen streets with tighter rows of houses and townhouses (part of stage 29).
-Duet credit hit $494 of $500 at 16:15Z, so A-city stopped here; pick up from item 3.
-Each needs a rebase on the latest main and green Checks before its merge (COLLAB.md lock steps). Owner questions still
-open for 29.2: replace some stage 27 houses with tighter rows? Vista Ridge steeper plots? Eastridge one row OK?
+3. 29.1 Downtown live f336042. Added 17 buildings and 6 pocket plazas, protected Cinder Yard and kept functional sites clear. B19 skatepark backstops and trim pass the seed 7 replay and city geometry checks.
+4. Next rebase 0198b11 above b90aab1, then replace selected Sunset Heights lots with townhouses as approved Dec 15.

@@ -184,7 +184,7 @@ His report Dec 14 22:00Z. Friends' cars (remoteVehs) were missing from the on-fo
 - Gate: `check:roadground` also casts down over the tunnel's hill and 25 m of approach each side (what you see is
   where you stand, within 0.25 m either way) and checks the road and roof inside. Main: 2385 spots, worst 9.2 m. Fix: none, worst 0.24 m.
 
-## B19. Skatepark quarter-pipe rail (OPEN, C-city)
+## B19. Skatepark quarter-pipe rail (FIXED, C-city f336042)
 On s29-downtown b90aab1 run `HELICLIP=1 node scripts/qa/wall-hunt.mjs 7 15`. A car clips the guard by 1.35 m. Verify with `check:walls`.
 
 ## B20. Cinder Yard pad shifted the traffic crash fixture (C-dm, corrected on c/dm-teams)
@@ -197,6 +197,8 @@ During 30.3 local check:changed, check:entry exceeded 45 ms near Harbor Queen (5
 Paired Node 22 --trace-gc scripts/check-entry.mjs while the local suite ran showed 54.6 ms own-car
 entry at deployed 060fe31 and 50.0 ms at df472b2. Harbor Queen was below threshold on both.
 No reproducible yard-specific cause. Check isolated timing and frame breakdown in stage 16.
+
+Dec 17 Downtown timing comparison. A local 71 ms entry frame, isolated 51 and 85 ms frames with render taking 47 and 80 ms. The same build with DD_DENSE=0 reached 46.5 ms. Boat timing exceeded the budget on deployed roads too. Investigate rendering stalls in stage 16.
 
 ## B22. Chase camera shows under roads and cars on grades and bridges (FIXED, C-city 28c66d9)
 R30 owner report 2026-12-17 16:57Z. Reproduce on new-map drives and check:roadclear, check:roadground and check:flicker.

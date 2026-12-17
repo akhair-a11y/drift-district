@@ -4,7 +4,7 @@ Stage 29 fills the stage 27 map in, district by district, from one development p
 
 | Part | What | State |
 |---|---|---|
-| 29.1 | Downtown and the commercial streets | on branch `s29-downtown` (this file) |
+| 29.1 | Downtown and the commercial streets | live f336042 |
 | 29.2 | Residential neighbourhoods and the luxury hills | not started |
 | 29.3 | Entertainment (Neon Mile) and industrial (the Docks) | not started |
 | 29.4 | Waterfront (Marina Bay, the beach) and natural areas | not started |
@@ -80,7 +80,7 @@ What it builds:
 - pocket plazas in all six triangles Harbor Boulevard cuts out of Downtown's blocks, three with a coffee kiosk
 - stage 27 trees that stood where a new building now is are not planted
 
-### What limited 29.1 (owner decision)
+### What limited 29.1 (R33 approved for race HQ only)
 
 The open ground the owner sees round Downtown and in Midtown is mostly **inside the stage 27 site footprints**: every
 Downtown block is a functional site (bank, hotel, spire, plaza, parking garage, construction site, mech tower, two
@@ -130,21 +130,7 @@ place that is not there yet. Options for the owner:
 `/mnt/project-files/drift-district/shots/29.1/` (outside the repo): `before-*.png` from the base commit, `after-*.png`
 from this branch, the same views.
 
-## R27 • C-city • c/city-downtown WIP
-Rebased the five s29-downtown commits through b90aab1 onto main 5e0325f. Retained all main gates and
-added check:dense. First check:dense passed (17 buildings, 6 pocket plazas, no draw call increase in
-the sampled views). Added an explicit clear area and collider check for R13, including the Cinder Yard
-stand and east pad. Next verify these additions and reproduce B19 on the original and rebased layouts.
-Fix the skatepark guard and run seed 7, check:walls, check:changed and build before locking and rebasing.
-Only after 29.1 is deployed, bring over 0198b11 above b90aab1. Follow R27, AGENTS.md and COLLAB.md.
-- B19 reproduced on b90aab1 and after rebase. The exact trial is car/60/3 on seed 7. After striking a
-  street post at 90 m/s the car rebounds over the west deck, dropping astride the low rail. Both decks
-  now have solid 2.7 m high backstops. TRACE=car/60/3 HELICLIP=1 node scripts/qa/wall-hunt.mjs 7 4 car 60
-  now measures 0.00 m instead of 1.37 m. check:dense includes the fixed starting pose independently
-  of the seed and confirms the clear area (peak y 8.51 m, overlap 0.00 m). Build passed.
-  Local check:changed and check:walls still running. Check branch Actions before merge.
+## R27 verification
+29.1 Downtown live f336042. Added 17 buildings and 6 pocket plazas, protected Cinder Yard and kept functional sites clear. B19 skatepark backstops and trim pass the seed 7 replay and city geometry checks. The seed 7 rebound peaked at 8.51 m with zero guard overlap. Local entry and boat timings varied. Keep performance coverage in stage 16. Headless only. Next rebase 0198b11 with R13, B19 and all gates.
 
-### C-city Dec 17 recovery, after 489f3ca
-Road repairs c/city-roads take priority and hold the merge lock. During the verification window, reproduced the Downtown check:city failure. The B19 backstop trim extended only 1 cm beyond the wall on each axis. A 3 cm overhang clears all 16 close faces, local check:city passed with 87,805 triangles. Previous local check:changed had timing failures entry and boats. Rebase onto deployed roads before Downtown, retain roadclear and dense in package scripts and timings. Verify changed checks, build and GitHub before deploying.
-- Roads live 28c66d9, release 49ccc2f. Downtown rebased, retained all 118 gates. Local check:changed on integrated code (before test-only carhit revision) hit B21 entry 71 ms, no threshold changes. Validate latest CI, local dense and build before merging.
-- 29.1 lock taken, backup pushed, rebased. Verify latest GitHub Checks and Freshness and local results before fast-forward. Watch Deploy before release.
+R33. After Residential and Sunset Heights, try the race HQ block first. Use the unused site edge, keep driving, race start, doors and parking clear, add pedestrian activity and time-of-day lighting. Compare traffic and performance before expanding. No authorization to reuse other sites.
