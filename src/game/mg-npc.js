@@ -218,6 +218,7 @@ export function spawnEnemy(S, kindName, x, z, extra = {}) {
   }
   if (!best) return null;
   const p = best;
+  p.mgPitch = p.mgReload = 0;
   p.mg = S; p.mgK = K; p.mgKind = kindName; p.state = "mg"; p.mgDead = false; p.mgDeadT = 0; p.mgBy = null;
   p.pos.set(x, 0, z); p.vel.set(0, 0, 0); p.target.set(x, 0, z);
   p.hp = K.hp * (extra.hpMul || 1); p.mgHp0 = p.hp; p.ko = false; p.koT = 0; p.tilt = 0; p.lift = 0; p.lean = 0; p.flinch = 0; p.react = 0; p.kbx = p.kbz = 0;
@@ -298,7 +299,7 @@ function pedStep(S, p, dt) {
   const K = p.mgK;
   if (!K || p.mgDead) return 0;
   if (S.frozen) { p.mgAim = false; return 0; }
-  if (S.rivalStep) return S.rivalStep(S, p, dt, t => hitTarget(S, p, t, K.dmg, 0, 0, 2, 0));
+  if (S.rivalStep) return S.rivalStep(S, p, dt, t => hitTarget(S, p, t, S.brains.get(p)?.sniper ? 46 : K.dmg, 0, 0, 2, 0));
   if (K === KINDS.vip) return vipStep(S, p, dt);
   const t = chooseTarget(S, p, dt);
   p.mgCd -= dt;
@@ -344,9 +345,9 @@ function strike(S, p, K, t, d, ux, uz, reach) {
 // deal damage to a target: me, a friend (a direct message to their game), or the VIP
 function hitTarget(S, p, t, dmg, ux, uz, kind, kb) {
   if (t.vip) { S.vipHurt && S.vipHurt(dmg, p); return; }
-  if (t.ped) { if (!t.ped.mgDead) { t.ped.hp -= dmg; t.ped.mgBy = "ai:" + (p.mgName || p.idx); } return; }   // R12: enemy on enemy
-  if (t.me) { mgHurt({ d: dmg, x: p.pos.x, z: p.pos.z, a: kind, kb }); return; }
-  if (t.peer) netDirect(t.peer.id, { k: "mg", a: kind, d: Math.round(dmg), x: Math.round(p.pos.x * 10) / 10, z: Math.round(p.pos.z * 10) / 10, kb: kb || 0 });
+  if (t.ped) { if (!t.ped.mgDead) { t.ped.hp -= S.absorb ? S.absorb(t.ped, dmg) : dmg; t.ped.flinch = .18; t.ped.mgBy = "ai:" + (p.mgName || p.idx); } return; }   // R12: enemy on enemy
+  if (t.me) { mgHurt({ d: dmg, x: p.pos.x, z: p.pos.z, a: kind, kb }); S.onLocalHit?.(p); return; }
+  if (t.peer) netDirect(t.peer.id, { k: "mg", rival: S.nav ? p.mgName : undefined, a: kind, d: Math.round(dmg), x: Math.round(p.pos.x * 10) / 10, z: Math.round(p.pos.z * 10) / 10, kb: kb || 0 });
 }
 // an enemy's hit arriving in my game (mine, or a friend's host sent it): a = 1 claw / punch, 2 bullet
 export function mgHurt(m) {
@@ -449,7 +450,7 @@ export function squadNet(S) {
   for (const p of S.peds) {
     const f = (p.state === "down" || p.mgDead ? 1 : 0) | (p.fs === "windup" ? 2 : 0) | (p.fs === "strike" ? 4 : 0) | (p.mgAim ? 8 : 0) | ((p.mgFired & 7) << 4) | (p.hunch > 0.4 && p.mgK === KINDS.vip ? 128 : 0);
     const row = [p.idx, r1(p.pos.x), r1(p.pos.z), Math.round(p.heading * 100) / 100, r1(p.animSpeed), p.mgK ? p.mgK.id : 0, f];
-    if (S.nav) row.push(r1(p.pos.y), p.mgLook.top, p.mgLook.bot);
+    if (S.nav) row.push(r1(p.pos.y), p.mgLook.top, p.mgLook.bot, r1(p.mgReload), r1(p.mgPitch));
     out.push(row);
   }
   return out;
@@ -477,7 +478,7 @@ export function stepHostEnemies(dt) {
   const seen = new Set();
   const k = Math.min(1, 10 * dt);
   for (const a of rigSrc) {
-    const [i, x, z, h, sp, kid, f, y = 0, top, bottom] = a;
+    const [i, x, z, h, sp, kid, f, y = 0, top, bottom, reload = 0, pitch = 0] = a;
     seen.add(i);
     let e = RIGS.get(i);
     const K = KIND_BY_ID[kid] || KINDS.walker;
@@ -511,10 +512,14 @@ export function stepHostEnemies(dt) {
       const cl = Math.sin(simNow * 7 + i) * 0.16, wu = f & 2 ? 0.9 : 0, st = f & 4 ? -0.6 : 0;
       r.armL.rotation.set(-1.35 * K.reachA + cl - wu - st, 0, 0.14); r.armR.rotation.set(-1.25 * K.reachA - cl - wu - st, 0, -0.14);
       r.foreL.rotation.set(-0.25, 0, 0); r.foreR.rotation.set(-0.3, 0, 0);
-    } else if (f & 8) { r.armL.rotation.set(-1.52, 0, 0.25); r.foreL.rotation.set(0, 0, 0); r.armR.rotation.set(-1.15, 0, -0.55); r.foreR.rotation.set(-0.7, 0, 0); }
+    } else if (reload > 0) {
+      const bend = Math.sin(reload * Math.PI / 1.65);
+      r.armL.rotation.set(-.8, 0, .2); r.foreL.rotation.set(-.8, 0, 0);
+      r.armR.rotation.set(-.8 + .4 * bend, 0, -.4); r.foreR.rotation.set(-1.5 + bend, 0, 0);
+    } else if (f & 8) { r.armL.rotation.set(-1.52 - pitch, 0, 0.25); r.foreL.rotation.set(0, 0, 0); r.armR.rotation.set(-1.15, 0, -0.55); r.foreR.rotation.set(-0.7, 0, 0); }
     else if (K.brawl) { const s2 = f & 4 ? -1.5 : f & 2 ? -0.3 : -0.5; r.armL.rotation.set(-0.5, 0, 0.3); r.armR.rotation.set(s2, 0, -0.3); r.foreL.rotation.set(-2.0, 0, 0); r.foreR.rotation.set(f & 4 ? -0.1 : -2.0, 0, 0); }
     else { r.armL.rotation.set(-sw * amp * 0.75, 0, 0.05); r.armR.rotation.set(sw * amp * 0.75, 0, -0.05); r.foreL.rotation.set(-0.25, 0, 0); r.foreR.rotation.set(-0.25, 0, 0); }
-    if (e.gun) e.gun.visible = !!(f & 8) && !down;
+    if (e.gun) e.gun.visible = (!!(f & 8) || reload > 0) && !down;
     const shots = (f >> 4) & 7;
     if (top == null && shots !== e.shots) {   // it fired: a flash and a tracer out ahead of it
       e.shots = shots;

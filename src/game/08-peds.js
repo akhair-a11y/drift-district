@@ -481,9 +481,15 @@ export function renderPeds(dt) {
     if (down && p.pos.y - pedGround(p.pos.x, p.pos.z) > 0.04) {   // mid-fall: arms thrown up, flailing
       const f = Math.sin(simNow * 17 + i) * 0.5;
       _aL[0] = -2.5 + f; _aL[2] = -0.5; _aR[0] = -2.5 - f; _aR[2] = 0.5; _aL[3] = _aR[3] = -0.5;
+    } else if (mgp && p.mgReload > 0) {
+      const bend = Math.sin(p.mgReload * Math.PI / 1.65);
+      _aL[0] = -.8; _aL[2] = .2; _aL[3] = -.8;
+      _aR[0] = -.8 + .4*bend; _aR[2] = -.4; _aR[3] = -1.5 + bend;
+      headX = .18 * bend;
     } else if (aiming) {
-      _aL[0] = -1.52; _aL[1] = 0; _aL[2] = 0.25; _aL[3] = 0;
-      _aR[0] = -1.15; _aR[1] = 0; _aR[2] = -0.55; _aR[3] = -0.7;
+      const lift = mgp && p.mg?.nav ? p.mgPitch + Math.max(0, p.shootT - .12) : 0;
+      _aL[0] = -1.52 - lift; _aL[1] = 0; _aL[2] = 0.25; _aL[3] = 0;
+      _aR[0] = -1.15 - lift; _aR[1] = 0; _aR[2] = -0.55; _aR[3] = -0.7;
     } else if (mgp && p.reachA > 0) {   // stage 23: a zombie, arms out in front, clawing (and lunging when it strikes)
       const r = p.reachA, cl = Math.sin(simNow * 7 + i * 1.7) * 0.16, st = p.fs === "strike" ? 1 - p.fsT / (p.fsDur || 0.2) : 0;
       const wu = p.fs === "windup" ? 1 - p.fsT / (p.fsDur || 0.4) : 0;
@@ -545,7 +551,7 @@ export function renderPeds(dt) {
     pedPart(pdHead, i, hips, 0, 0.7, 0, headX, 0, 0.27, 0.3, 0.28, headY);
     pedPart(pdHair, i, hips, 0, 0.72, -0.01, headX, 0, 0.29, 0.3, 0.3, headY);
     const fL = pedArm(i, 0, hips, -1, tw, _aL);
-    if (aiming) {
+    if (aiming || (mgp && p.mgReload > 0)) {
       _ph.makeScale(0.06, 0.3, 0.1).setPosition(0, -0.4, 0.04);
       pdGun.setMatrixAt(i, _pG.copy(fL).multiply(_ph));
     } else pdGun.setMatrixAt(i, zeroM);

@@ -235,7 +235,9 @@ export function buildArena() {
   for (const b of ARENA_BOXES) {
     meshes.push(mk(b));
     addCollider(DM.cx + b.x0, DM.cx + b.x1, DM.cz + b.z0, DM.cz + b.z1, y + b.h, y + b.y0);
-    cols.push(lastCol());
+    const collider = lastCol();
+    if (["container","step","bridge","prop","shed","roof"].includes(b.kind)) collider.yardMetal = true;
+    cols.push(collider);
   }
   // the props: one geometry each, a colour per vertex (the model's sRGB bytes made linear; the wrecks burnt out)
   const propMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0.1 }), props = [];
@@ -286,7 +288,7 @@ export function buildArena() {
   gateMesh.position.set(DM.cx + (gb.x0 + gb.x1) / 2, y + gb.h / 2, DM.cz + (gb.z0 + gb.z1) / 2);
   gateMesh.castShadow = true; gateMesh.userData.dm = gb; gateMesh.visible = false; g.add(gateMesh);
   addCollider(DM.cx + gb.x0, DM.cx + gb.x1, DM.cz + gb.z0, DM.cz + gb.z1, y + gb.h, y + gb.y0);
-  const gateCol = lastCol(); gateCol.off = true;
+  const gateCol = lastCol(); gateCol.off = true; gateCol.yardMetal = true;
   // a sign over the gate
   g.add(sign(y));
   scene.add(g);

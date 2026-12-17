@@ -384,6 +384,7 @@ export function hitPed(p, dmg, dx, dz, byPlayer) {
     return;
   }
   if (p.state === "down" && p.ko) return;
+  if (p.mg?.absorb) dmg = p.mg.absorb(p, dmg);
   p.hp -= dmg;
   p.flinch = 0.25;
   p.react = 0.32; p.reactKind = Math.random() < 0.3 ? "head" : "body"; p.reactSide = Math.random() < 0.5 ? 1 : -1;
@@ -427,6 +428,7 @@ export function applyHit(h, dmg, dir, byPlayer) {
 // stage 14.3 bullet impacts: a dust puff off concrete and asphalt (kicked back toward the shooter), a couple of quick
 // sparks; metal throws a spray of bright sparks. Bigger rounds kick up more. All from the shared particle pool.
 export function impactFx(h, dir, dmg = 20) {
+  if (h.obj?.yardMetal) return metalFx(h, dir, dmg);
   if (h.obj === WATER_HIT) { splash(h.point.x, h.point.y, h.point.z, 5, 0.4 + dmg / 120); return; }
   const P = h.point, big = dmg >= 60 ? 2 : dmg >= 25 ? 1.4 : 1, gr = h.kind === "ground";
   const bx = -dir.x, bz = -dir.z;   // back out of the surface, toward where the shot came from

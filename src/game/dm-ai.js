@@ -1,7 +1,7 @@
 // Host-only decisions for Cinder Yard. Positions in memory are snapshots, never
 // references to the mutable targets maintained by the shared squad system.
 import * as THREE from "three";
-import { rayHit, addTracer, muzzleFlash } from "./18-combat-core.js";
+import { rayHit, addTracer, muzzleFlash, impactFx } from "./18-combat-core.js";
 import { stanceAimY } from "./stance.js";
 import { DM, ARENA_BOXES, arenaBuilt } from "./dm-arena.js";
 import { yardNav } from "./dm-nav.js";
@@ -73,6 +73,7 @@ export function fireAt(p, t, accuracy, damage) {
       dir.z += (Math.random() - .5) * .13;
       const obstruction = rayHit(origin, dir.normalize(), length, p, null);
       impact = obstruction.point;
+      if (obstruction.kind === "wall" || obstruction.kind === "ground") impactFx(obstruction, dir);
       if (obstruction.kind === "ped" && obstruction.obj !== t.ped || obstruction.kind === "player" && !t.me) return false;
     }
     muzzleFlash(origin, false);
@@ -134,6 +135,7 @@ function decide(S, p, b, targets) {
       b.memory = report.sighting; // an expiring search point, never permission to fire
     }
   }
+  const goal = S.pickup?.(p, b);
   const hurt = p.hp < b.hp;
   b.hp = p.hp;
   if (b.mode === "cover" && (b.path.length || now < b.wait)) return;
@@ -147,6 +149,10 @@ function decide(S, p, b, targets) {
   }
   if (b.reload > 0) return;
   if (now < b.nextMove && b.path.length) return;
+  if (!seen && goal && (!b.memory || p.hp < 50)) {
+    if (b.mode !== "resupply" || !b.path.length || dist(b.path.at(-1), goal) > 1) go(b, pos, goal, "resupply", now);
+    return;
+  }
   if (seen) {
     const d = dist(pos, seen);
     if (b.blocked || d < b.profile.range * .5 || Math.random() < .12 * b.profile.flank * b.skill.tactics) {
@@ -190,6 +196,8 @@ export function rivalStep(S, p, dt, damage) {
   const speed = follow(p, b, dt, S.t);
   const t = targets.find(q => q.id === b.focus && q.alive && !(q.ped?.hp <= 0));
   const aim = t || b.path[0];
+  p.mgReload = Math.max(0, b.reload);
+  p.mgPitch = t ? Math.atan2(t.y - p.pos.y - .25, Math.max(1, dist(p.pos, t))) : 0;
   p.mgAim = !!t && b.reload <= 0;
   if (!aim) return speed;
   const angle = Math.atan2(aim.x - p.pos.x, aim.z - p.pos.z) - p.heading;
@@ -200,7 +208,7 @@ export function rivalStep(S, p, dt, damage) {
   b.blocked = !fireAt(p, t, accuracy, damage);
   if (b.blocked) { b.cooldown = .14; b.nextMove = 0; return speed; }
   S.noise = { from: p, x: Math.round(p.pos.x / 4) * 4, z: Math.round(p.pos.z / 4) * 4, y: p.pos.y, until: S.t + .7 };
-  b.cooldown = b.skill.interval * (b.mag % 3 === 1 ? 2.1 : 1);
+  b.cooldown = b.sniper ? 1.25 : b.skill.interval * (b.mag % 3 === 1 ? 2.1 : 1);
   if (--b.mag === 0) { b.reload = 1.65; b.think = 0; }
   return speed;
 }

@@ -438,7 +438,8 @@ export function stepActivity(dt, now) {
     if (tl <= 0 && !cur.done) cur.ctx.lose("TIME UP");
     const sc = cur.done === 1 && d.scoreLabel === "TIME" ? fmtS(cur.score) : d.scoreLabel === "TIME" ? fmtS(aT - cur.startT) : String(Math.round(cur.score));
     // (no prompt while it runs: the usual ones, like getting into a car, still show; quitting is on the card)
-    hud(`<b style="color:${d.col || "#ffd34d"}">${d.name}</b> · ${d.scoreLabel === "TIME" ? "" : d.scoreLabel + " "}${sc}${du ? ` · ${fmtS(Math.max(0, tl))} left` : ""}${cur.done ? ` · <b>${cur.done === 1 ? "FINISHED" : esc(cur.msg || "OUT")}</b> · waiting for the others` : ""}${cur.hudX ? "<br>" + cur.hudX : ""}<div style="opacity:.6;font-size:11px">${K("quit")} ${cur.done ? "leave" : "quit"}</div>`);
+    if (d.resultsCard && cur.hudX) hud(cur.hudX + `<div style="opacity:.65;font-size:11px">${K("quit")} quit</div>`);
+    else hud(`<b style="color:${d.col || "#ffd34d"}">${d.name}</b> · ${d.scoreLabel === "TIME" ? "" : d.scoreLabel + " "}${sc}${du ? ` · ${fmtS(Math.max(0, tl))} left` : ""}${cur.done ? ` · <b>${cur.done === 1 ? "FINISHED" : esc(cur.msg || "OUT")}</b> · waiting for the others` : ""}${cur.hudX ? "<br>" + cur.hudX : ""}<div style="opacity:.6;font-size:11px">${K("quit")} ${cur.done ? "leave" : "quit"}</div>`);
     // the end: everyone done, the time limit, or the host says so
     const others = cur.ctx.peers(), allDone = cur.done && others.every((q) => q.done || q.gone);
     if ((owner || ownerGone()) && (allDone || tl <= -1)) toResults();
@@ -538,6 +539,8 @@ function card(d, body, big) {
     (d.blurb && big ? `<div style="opacity:.8;margin:2px 0 4px">${esc(d.blurb)}</div>` : "") + `<div>${body}</div>`;
 }
 function resultsHtml(d, left, canAgain) {
+  if (d.resultsCard && cur.ctx?.data?.board) return d.resultsCard(cur.ctx) +
+    `<div style="opacity:.75;font-size:12px">${canAgain ? "ENTER play again · " : ""}BACKSPACE leave · back in ${Math.ceil(Math.max(0, left))}s</div>`;
   const rows = cur.rows.map((r, k) => `<tr style="${r.me ? "color:#ffd34d;font-weight:700" : ""}"><td>${k + 1}.</td><td style="padding:0 10px">${esc(r.name)}</td><td style="text-align:right">${
     r.done === 1 ? (d.scoreLabel === "TIME" ? fmtS(r.score) : Math.round(r.score) + (d.scoreUnit ? " " + d.scoreUnit : "")) : r.done === 2 ? esc(r.msg || "OUT") : "—"}</td></tr>`).join("");
   return `<div style="font-weight:900;letter-spacing:2px;color:${d.col || "#ffd34d"}">${esc(d.name)} · RESULTS</div><table style="margin:6px auto">${rows}</table>` +

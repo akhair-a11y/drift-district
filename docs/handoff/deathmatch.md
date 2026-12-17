@@ -114,3 +114,11 @@ point at it. When `familyFor("deathmatch")` lands in `src/ui/hudTheme.js`, swap 
   Moved to x -2 and confirmed original walk check and new check:dmyard (paths and ballistic clearance).
 - Next add scoreboard and spectator stats, countdown lockout, bot pickups and combat feedback, extend check:dmyard,
   verify check:changed, build, lock and back up before rebasing. Phase 4 stress testing before raising the cap.
+- Second checkpoint. Added scoreboard, survivor indicators, match stats and defeat feed. Death counts travel
+  in host state. Guest KO by bot rides the OUT string. Hosts broadcast aiming pitch and reload progress at
+  squadNet positions 10 and 11. Bots seek supplies, use armour and trade fire rate for sniper damage.
+  Countdown blocks weapons. Existing audio and pooled impacts, yardMetal collider tags. No new dependency.
+  check:dmyard verifies six routes, 12 spawn points in 7 rounds, equipment, spectator state and safe names.
+  Passed check:dmai (2.05 ms/step), check:dmteams, check:dmyard. Local check:changed in progress.
+  Keep equal starting loadout, protected fixed stand, no assists or camera swaps. Next lock, backup,
+  rebase, verify GitHub Checks and Freshness before fast-forward. Check latest remote in case of takeover.

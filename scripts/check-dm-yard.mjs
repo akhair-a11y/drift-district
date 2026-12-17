@@ -27,3 +27,62 @@ for (const s of [-1, 1]) {
   assert(flank.length && flank.length < 20 && flank.every(n => n.y >= 3.25));
 }
 console.log("Both loading bays, two container tunnels and both roof links clear.");
+A.dismountNow(...toWorld(...DM.start), Math.PI);
+tick(5);
+assert(A.actKey("race"));
+tick(50);
+const match = A.actCur(), D = match.data, combat = m["18"];
+assert.equal(match.phase, "count");
+assert(A.actBlocks("Weapons"));
+assert.equal(combat.curW().id, "fists");
+const ped = D.rivals[0].p;
+combat.hitPed(ped, 100, 1, 0, true);
+assert.equal(ped.hp, 100);
+for (let frame=0; frame<360 && match.phase === "count"; frame++) tick(1);
+assert.equal(match.phase, "run");
+tick(1); // the first run step paints the combat HUD
+assert(!A.actBlocks("Weapons"));
+const hud = () => ui.actHudRef.current.innerHTML;
+assert.match(hud(), /AMMO/);
+const b = D.S.brains.get(ped);
+ped.hp = 30;
+ped.pos.set(DM.cx-28,0,DM.cz-15);
+D.S.pickup(ped,b);
+assert.equal(ped.hp,80);
+assert.equal(D.picks[1],false);
+ped.pos.set(DM.cx-14,3.5,DM.cz+11);
+D.S.pickup(ped,b);
+assert.equal(b.armor,50);
+combat.hitPed(ped, 10, 0, 1, true);
+assert.equal(ped.hp,76);
+assert.equal(b.armor,44);
+combat.playerHurt(999,DM.cx,DM.cz);
+tick(10);
+assert(A.actBlocks("Weapons"));
+assert.match(hud(),/WATCHING/);
+assert.match(hud(),/FIGHTER/);
+assert.equal(D.board.find(f=>f.id===match.ctx.me).deaths,1);
+const { scoreboard } = await import("../src/game/dm-score.js");
+const card = scoreboard([{team:1, name:"<test>", kills:2, deaths:0,wins:1}], [0,1,0], true);
+assert.match(card,/BLUE · CHAMPION/);
+assert.match(card,/&lt;test&gt;/);
+assert(!card.includes("<test>"));
+assert(A.actKey("quit"));
+tick(10);
+assert.equal(A.actCur(),null);
+console.log("Countdown, pickups, armour damage, spectator board, safe names and cleanup verified.");
+const { spawnFor } = await import("../src/game/mg-deathmatch.js");
+for (let round=1; round<=7; round++) {
+  const starts = [];
+  for (let slot=0; slot<12; slot++) {
+    const [x,z] = toWorld(...spawnFor(slot,round));
+    const node = nav.nearest({x,z});
+    assert(node.links.length && Math.hypot(node.x-x,node.z-z) < .5 && node.y < .3);
+    for (const other of starts) {
+      assert(Math.hypot(other.x-x,other.z-z)>2);
+      for (const y of [.9,1.3,1.7]) assert(!clearSegment({x,z,y}, {...other,y}), "exposed spawn " + slot);
+    }
+    starts.push({x,z});
+  }
+}
+console.log("12 distinct hidden spawn points across seven rounds.");
