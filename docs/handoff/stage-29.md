@@ -206,3 +206,4 @@ each kind of plot.
 
 ## 29.2 C-city recovery Dec 17
 Rebased 0198b11 above b90aab1 onto 779ac1d after Downtown deployed f336042. Kept the B19 replay and R13 reserved rectangle in addition to the original residential exclusion circle. npm install done, check:changed, check:city, check:dense and build in progress. Verify local results and final GitHub Checks before merge under COLLAB. Next Sunset Heights selected streets, then R33 race HQ pilot, then resume R27 in order. Keep checkpoints at every step.
+- 29.2 lock taken, backup pushed, rebased. Verify latest GitHub Checks and Freshness and local results before fast-forward. Watch Deploy before release.
