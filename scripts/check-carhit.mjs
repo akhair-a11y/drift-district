@@ -118,21 +118,34 @@ for (const mode of ["free", "ai"]) {
 
 // 2. a traffic car knocked loose, sliding along a slope, stays on the ground
 if (NEWM) {
-  // the steepest bit of road we can find
-  let st = null;
+  // Keep the original steepest terrain sample (the channel bank under
+  // Dry Creek Road), plus the steepest surface on an unbridged road.
+  let bank = null, hill = null;
   for (const e of RN.NET.edges) for (let s = 8; s < (e.len || 0) - 8; s += 8) {
     const p = RN.pointAt(e, s), q = RN.pointAt(e, s + 8), sl = Math.abs(ground(q.x, q.z) - ground(p.x, p.z)) / 8;
-    if (!st || sl > st.sl) st = { e, s, sl, p, q };
+    if (!bank || sl > bank.sl) bank = { e, s, sl, p, q };
+    if (!e.bridgeK?.some(Boolean) && (!hill || sl > hill.sl)) hill = { e, s, sl, p, q };
   }
-  T.startRoad(tr, st.e.id, 1); tr.s = st.s - tr.s0; T.evalT(tr); tr.mode = "ai";
-  T.toFree(tr);
-  const hd = Math.atan2(st.q.x - st.p.x, st.q.z - st.p.z), dn = ground(st.q.x, st.q.z) < ground(st.p.x, st.p.z) ? 1 : -1;
-  tr.vel.set(Math.sin(hd) * 12 * dn, 0, Math.cos(hd) * 12 * dn); tr.ang = 0;
-  putCar(tr.pos.x + 60, tr.pos.z + 60, 0, 0);
-  let worst = 0;
-  for (let f = 0; f < 90; f++) { step(1 / 60); worst = Math.max(worst, Math.abs(tr.pos.y - ground(tr.pos.x, tr.pos.z))); }
-  if (worst > 0.3) fail(`a traffic car sliding loose on a ${(st.sl * 100).toFixed(0)}% slope floats or sinks ${worst.toFixed(2)} m off the ground`);
-  else ok(`a traffic car sliding loose on a ${(st.sl * 100).toFixed(0)}% slope stays on the ground (off by ${worst.toFixed(2)} m at most)`);
+  for (const st of [bank, hill]) {
+    T.startRoad(tr, st.e.id, 1); tr.s = st.s - tr.s0; T.evalT(tr); tr.mode = "ai";
+    T.toFree(tr);
+    const hd = Math.atan2(st.q.x - st.p.x, st.q.z - st.p.z), dn = ground(st.q.x, st.q.z) < ground(st.p.x, st.p.z) ? 1 : -1;
+    tr.vel.set(Math.sin(hd) * 12 * dn, 0, Math.cos(hd) * 12 * dn); tr.ang = 0;
+    putCar(tr.pos.x + 60, tr.pos.z + 60, 0, 0);
+    let worst = 0, aboveChannel = 0;
+    for (let f = 0; f < 90; f++) {
+      step(1 / 60);
+      const { x, y, z } = tr.pos;
+      // Independently query player collision geometry from above the deck.
+      const floor = st === bank ? CB.groundHeightAt(x, z, 100) : ground(x, z);
+      if (ground(x, z) < -2.2 && floor > 0) aboveChannel++;
+      worst = Math.max(worst, Math.abs(y - floor));
+    }
+    if (st === bank && !aboveChannel) fail("the bank slide never tested a bridge over water");
+    const label = st === bank ? "the channel bridge" : "a " + (st.sl * 100).toFixed(0) + "% hill";
+    if (worst > 0.3) fail("loose car on " + label + " left its surface by " + worst.toFixed(2) + " m");
+    else ok("loose car on " + label + " within " + worst.toFixed(2) + " m of the surface");
+  }
 }
 
 // 3. your car into another car of yours parked on the hill (the vehicle-vs-vehicle bump)
