@@ -34,7 +34,7 @@ the west edge and two corners; no spawn is on them (`check:deathmatch` part `dec
 - Trees and small props that stood there are switched off / hidden (`clearGround`).
 - Bots use the two-layer graph below.
 
-## The match (`mg-deathmatch.js`, activity `deathmatch`)
+## Original R12 match (stage 30 overrides below)
 - 1 to 4 players; AI rivals (VIPER, GHOST, BLAZE) fill to 4. Same gear for all each round: rifle + pistol, full
   health. Pickups: sniper on the centre tower, armour up on the walkways, health at the side-lane ends.
 - 5 rounds of up to 120 s. Last one standing wins the round (a draw if time runs out with more than one).
@@ -97,7 +97,7 @@ point at it. When `familyFor("deathmatch")` lands in `src/ui/hudTheme.js`, swap 
   Enter to confirm. Backspace leaves. Host departure safely ends the match and restores the city.
 - dm-lobby.js supplies a tactical HUD card, count and settings, signed readiness (ac[4], 1 Blue or 2 Red,
   negative when unready), and assigns sides in params.sides by slot. Humans first then bots. Co-op puts all
-  humans on Blue. Max 8 human or 8 AI slots, 12 total pending stress tests. Explicit bot counts survive joins.
+  humans on Blue. Max 8 human or 8 AI slots, 16 total as of 30.4. Explicit bot counts survive joins.
 - Health and armour on ac[5:7], bot HP on ai[][4], team wins in tw. Host grants single pickups via mg with
   matching sid and round and publishes availability mask pm. Other teams are valid targets. Melee, gun and
   incoming cophit check the squad's canDamage. AI shares only expiring sightings with nearby allies.
@@ -116,23 +116,17 @@ point at it. When `familyFor("deathmatch")` lands in `src/ui/hudTheme.js`, swap 
 - Check with check:dmyard for all six routes, all 12 spawns over seven rounds, equipment,
   countdown and spectator board. Keep check:deathmatch, check:dmteams and check:dmai green.
   Pre-merge backup backup/2026-12-17-1607Z-before-dm-yard.
-- Next 30.4 per stage-30-cinder-yard.md sections 16–19. Test 8 simulated humans plus 8 bots
-  BEFORE changing lobbyLimit. Add protected spawns, team-side allocation and a repeatable stress gate.
-  Verify packet size, restart cleanup, performance and multiplayer. Then R27, city.md item 3.
 
-## Stage 30.4 • R21/R28 • c/dm-capacity WIP
-- Tested a headless host plus seven simulated peers and eight bots BEFORE changing the actual lobby limit.
-  Three 600-step runs averaged 2.43 / 2.34 / 1.95 ms (FFA, teams, co-op). Highest p95 4.64 ms.
-  Activity state up to 1036 bytes. Includes host simulation, excludes GPU, real sockets and remote devices.
-- Added 16 protected starts, separated by over six metres. matchSpawn assigns a half to each team, swapping
-  each round. New gate check:dmcapacity now exercises the real eight-player lobby, live bots, guest departure,
-  and health/inventory/cheat cleanup. check:dmyard checks all spawn pairs over seven rounds.
-- Initial scans staggered, cover paths reused and target snapshots updated in place. Build passed.
-  Next check local suite, seeds 7 and 21 and GitHub. Take lock, backup, rebase, verify, deploy, update
-  requests R21/R28. Follow R27 from docs/handoff/city.md item 3. R29 recovery instructions in AGENTS.md.
-- Seeds 7 and 21 passed both capacity and AI checks. Verified health, armour and each bot spawn.
-  Lock and backup taken, branch rebased. Verify latest Checks and Freshness before fast-forward.
-  Local timing issue B21 occurred again under load. Keep the gate unchanged. Wait for Deploy and stable.
-- Original Phase 2 check required the provisional limit of 4 humans with 8 bots. Replaced with exact
-  8-human assertions at every bot count following the stress test. check:dmteams and build passed.
-  Rebased onto 2b33cef. Check latest SHA, not earlier checkpoints.
+## Stage 30.4 • R21/R28 • live 62c8cba
+- Up to eight humans and eight bots. Spawn pairs over six metres apart. matchSpawn keeps teammates
+  on one half and flips sides each round. FFA rotates corners. check:dmyard covers 16 starts in seven rounds.
+  Mind timers staggered by bot slot. Reuse cover paths and refresh rival target positions on each scan.
+- Before enabling, the host simulation with seven simulated peers and eight bots over 600 steps per mode
+  averaged 2.43 / 2.34 / 1.95 ms (FFA, teams, co-op), p95 up to 4.64 ms. Activity state up to 1036 bytes.
+  check:dmcapacity now runs through the real lobby, exercises all three modes, guest departure and restores
+  health, armour, inventory and cheat state. check:dmai and capacity passed additional seeds 7 and 21.
+  Separate local city soak (temporary storage stub for Room) used four WebSocket clients, seed 21, 60 seconds,
+  80 ms latency plus jitter. Host transfer passed. This exercises city networking outside the match.
+  No GPU frame rate, human match or real network performance inferred. The room stays capped at eight people.
+- Pre-merge backup backup/2026-12-17-1626Z-before-dm-capacity. Stage 30 complete within documented
+  simplifications. R27 continues with city.md item 3 on a new claim.

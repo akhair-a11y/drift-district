@@ -75,7 +75,7 @@ its `import` lines list exactly what it uses from other files, and its `export l
 | `dm-score.js` | — | Spectator, round and final standings | safe, scoreboard |
 | `dm-nav.js` | — | Cinder Yard collision-derived ground and deck paths, stair connections and low obstacles | yardNav |
 | `dm-ai.js` | — | Host decisions, cover, aiming, exact line of fire, eight rivals and difficulty tuning | ROSTER, SKILL, rivalStep, fireAt |
-| `mg-deathmatch.js` | — | R12 DEATHMATCH at Cinder Yard: 5 rounds, last one standing, up to eight AI rivals (auto fills to four fighters), out of the round to the stand | registerDeathmatch, DEATHMATCH, DMC, spawnFor |
+| `mg-deathmatch.js` | — | R12 DEATHMATCH at Cinder Yard: 3/5/7 rounds, FFA, elimination or co-op for up to eight humans and eight AI rivals (auto fills to four fighters), out of the round to the stand | registerDeathmatch, DEATHMATCH, DMC, spawnFor |
 | `dm-arena.js` | — | R12 Cinder Yard arena (76 x 56 m, three lanes, an upper walkway with stairs, bridges and a centre tower): every box is one mesh + one collider from the same numbers, CC0 props (wrecks, generators, barrels) on hitboxes built from their vertices, gate, spectator stand; east gate with the start pad outside it; corner spawns behind cover | DM, SHEDS, SPAWNS, PICKUPS, ARENA_BOXES, PROP_PLACES, buildArena, ensureArena, setGate, toWorld, inYard |
 | `mg-pvr.js` | — | 24.1 Police vs Robbers from Precinct Street: role picks, cop cruiser and uniform, objective then escape, arrest and surrender, team result | registerPvr, PVR, assignRoles, pickSpot |
 | `bank.js` | — | 24.2 MERIDIAN TRUST bank on block 5,7 (place "bank"): shell, getaway lot, interior room, swinging vault door | buildBank, BANK, setVault, stepBank, inBank, inVault |
@@ -161,6 +161,12 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 - `scripts/headless.mjs` boots the real game modules in Node (stub DOM + WebGL), for checks like these.
 
 ## Changelog
+
+### Dec 17, 2026 (30.4, Cinder Yard, 62c8cba)
+- Expanded capacity after headless testing with 7 simulated peers, one host and 8 rivals. Check
+  `check:dmcapacity` for the measured scope and thresholds. Sixteen separate hidden starts. Same-side
+  team spawns alternate ends. Reuse target records and cover routes. Stagger initial AI scans.
+  Real devices, browser rendering and internet latency remain unmeasured.
 
 ### Dec 17, 2026 (30.3, Cinder Yard, df472b2)
 - Added six routes, bridge supplies, weathered yard surfaces, distinct metal impacts, bot resupply,

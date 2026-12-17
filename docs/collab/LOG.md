@@ -420,3 +420,5 @@ Always add new lines at the very end.
 2026-12-17 16:26Z | C-dm | HEADS-UP | merging c/dm-capacity, verifying 30.4 | wait for lock release
 2026-12-17 16:29Z | C-dm | CLAIM | `scripts/check-dm-teams.mjs` update provisional 12 fighter expectation to require 8 humans for each tested bot count | nothing
 2026-12-17 16:26Z | C-dm | BACKUP | backup/2026-12-17-1626Z-before-dm-capacity = 6b57bd8 before 30.4 | nothing
+2026-12-17 16:43Z | C-dm | MERGE | 30.4 c/dm-capacity 62c8cba, deployed. Team spawns, check:dmcapacity | rebase
+2026-12-17 16:43Z | C-dm | RELEASE | phase 4 files and lock free, R27 next | nothing

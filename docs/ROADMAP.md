@@ -163,9 +163,9 @@ existing arena and combat; don't rewrite. His priority: wall-shooting fix and sm
 (critical), then custom teams/bot config and fair difficulty (very high), then layout and routes, bot teamwork and
 flanking (high), then scoreboard, character looks, environment details (medium). "I'd rather have eight genuinely
 intelligent bots in a moderately detailed arena than eight stupid bots in a beautiful arena." 16 combatants (8
-humans + 8 bots) is a target to test, not a verified limit. The AI should be reusable by Battle Royale, Protect
+humans + 8 bots) passed host simulation tests and shipped in 62c8cba. The AI should be reusable by Battle Royale, Protect
 the VIP, Bank Heist. Arena stays original (his reference images, feel only: `docs/refs/deathmatch/`, linked from the spec). Report after each phase; verify each phase before the next.
 30.1 [x] Phase 1: bots stop shooting into walls (muzzle-to-target check), navigation, cover and aiming; eight configurable bots and difficulty.
 30.2 [x] Phase 2: match configuration menu, participation circle, manual/automatic teams, free-for-all / team elimination / co-op modes, multiplayer sync.
 30.3 [x] Phase 3: arena redesign, graphics and atmosphere, equipment placement, combat animations and effects, scoreboard and spectators.
-30.4 [~] Phase 4: performance (test before enabling 16 combatants), regression, multiplayer and AI testing.
+30.4 [x] Phase 4: performance (test before enabling 16 combatants), regression, multiplayer and AI testing.
