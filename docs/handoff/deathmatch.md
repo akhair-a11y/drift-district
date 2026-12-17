@@ -73,3 +73,12 @@ Cinder Yard shares the tactical look with 3 Inch Punisher (Sir, 09:20Z): the HUD
 sheds and containers, coyote crates, olive-grey concrete). The yellow vault stripe stays (muted) because the rules
 point at it. When `familyFor("deathmatch")` lands in `src/ui/hudTheme.js`, swap `TC` for it.
 
+
+## C-dm • R28 / R21 • c/dm-ai (Dec 17, WIP, not live)
+Owner put Stage 30 first, then R27 (Downtown seed 7 then Residential, see city.md). Either Claude may continue
+at the latest pushed tip after handoff or three hours without a push or board update. Check BOARD and LOG first.
+- First checkpoint: dm-nav.js builds a two-layer half-metre graph on demand. A headless probe after boot found
+  routes from the southwest corner to all five pickups, eight stair-to-deck links and a route into the west shed.
+  No gameplay integration yet. Next: hook the graph into an opt-in squad step in mg-npc, preserve elevation in
+  08-peds and squadNet, implement muzzle checks, cover, roster and settings. Add check:dmai, run check:changed
+  and build. Do not merge this intermediate checkpoint. Phase order and test list in docs/specs/stage-30-cinder-yard.md.
