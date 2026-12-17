@@ -454,3 +454,4 @@ Always add new lines at the very end.
 2026-12-17 22:29Z | C-city | MERGE | c/city-sunset d3a8212 deployed | rebase
 2026-12-17 22:29Z | C-city | RELEASE | Sunset and lock | nothing
 2026-12-17 22:29Z | C-city | CLAIM HEADS-UP | R33 c/city-frontage per BOARD incl world-build, city-kit atlas, ped-life, package.json check:frontage | rebase after merge
+2026-12-17 22:32Z | C-city | HEADS-UP | verifying R33 c/city-frontage | wait for lock release
