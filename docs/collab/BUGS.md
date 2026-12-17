@@ -198,17 +198,17 @@ Paired Node 22 --trace-gc scripts/check-entry.mjs while the local suite ran show
 entry at deployed 060fe31 and 50.0 ms at df472b2. Harbor Queen was below threshold on both.
 No reproducible yard-specific cause. Check isolated timing and frame breakdown in stage 16.
 
-## B22. Chase camera shows under roads and cars on grades and bridges (OPEN, C-city)
+## B22. Chase camera shows under roads and cars on grades and bridges (FIXED, C-city 28c66d9)
 R30 owner report 2026-12-17 16:57Z. Reproduce on new-map drives and check:roadclear, check:roadground and check:flicker.
 
-## B23. Road to bridge transitions can block cars (OPEN, C-city)
+## B23. Road to bridge transitions can block cars (FIXED, C-city 28c66d9)
 R30 owner report 2026-12-17 16:57Z. Reproduce on new-map drives and check:roadclear, check:roadground and check:flicker.
 
-## B24. Street edges, tiles and building corners flicker at street level (OPEN, C-city)
+## B24. Street edges, tiles and building corners flicker at street level (FIXED, C-city 28c66d9)
 R30 owner report 2026-12-17 16:57Z. Reproduce on new-map drives and check:roadclear, check:roadground and check:flicker.
 
-## B25. Traffic and pedestrians ignore bridge decks and water (OPEN, C-city)
+## B25. Traffic and pedestrians ignore bridge decks and water (FIXED, C-city 28c66d9)
 R31 2026-12-17 16:58Z. Verify lane heights and dry walking routes with check:roadclear.
 
-## B26. Waterway shown as land on the map (OPEN, C-city)
+## B26. Waterway shown as land on the map (FIXED, C-city 28c66d9)
 R32 2026-12-17 16:58Z. Check lake outlet, road crossings and coast with check:roadclear.

@@ -86,6 +86,8 @@ npm run build
 Details of what each live stage did are in the `ARCHITECTURE.md` changelog.
 
 ## Follow-up fixes after the stages
+
+- 2026-12-17 21:44Z B22–26 live 28c66d9. Clear bridge approaches, bank grading, deck-aware street traffic and chase camera, shore guards, curb faces, local paving depth order and shared water map. Ordinary pedestrian routes stay ashore. Headless coverage in check:roadclear. Visual playtest pending. See docs/handoff/road-clearance.md.
 - Smooth start (roadmap P9, owner's report Dec 14): a loading screen covers the start-up warm-up and the game starts only when it's done, so the first seconds run like steady play. Gate `check:start`. If you add something that is built or first shown mid-play (models, effects, interiors), add a warm job in `39-warmup.js`. See `docs/handoff/smooth-start.md`.
 - Going through walls (P8, Dec 14, QA lane): walls are met along the path moved each frame (`sweepPush` in 01, used by `pushWorld`, the skydive and every vehicle), cars have corner circles (`bodyCircles` in 34); `check:walls`. See `docs/handoff/walls.md`.
 - QA lane (Dec 14): automated glitch hunting tools in `scripts/qa/` and the running log in `docs/handoff/qa.md`; open bugs with owners and repro steps are in the project folder's `drift-district/bugs.md`.

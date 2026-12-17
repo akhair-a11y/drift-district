@@ -162,6 +162,8 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+- 2026-12-17 21:44Z B22–26 live 28c66d9. Clear bridge approaches, bank grading, deck-aware street traffic and chase camera, shore guards, curb faces, local paving depth order and shared water map. Ordinary pedestrian routes stay ashore. Headless coverage in check:roadclear. Visual playtest pending. See docs/handoff/road-clearance.md.
+
 ### Dec 17, 2026 (30.4, Cinder Yard, 62c8cba)
 - Expanded capacity after headless testing with 7 simulated peers, one host and 8 rivals. Check
   `check:dmcapacity` for the measured scope and thresholds. Sixteen separate hidden starts. Same-side

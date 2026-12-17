@@ -4,7 +4,7 @@ Read `COLLAB.md` first. Edit only your own rows. Times are UTC. Push board chang
 If this board and anything else disagree, this board wins for "who has it"; `docs/ROADMAP.md` wins for "what's next".
 
 ## Merge lock
-**Merge lock: C-city merging c/city-roads since 2026-12-17 21:19Z**
+**Merge lock: free**
 (When merging: replace `free` with `<agent-lane> merging <branch> since <YYYY-MM-DD HH:MMZ>`, then set it back to
 `free` after the deploy finishes. See COLLAB.md rule 4.)
 
@@ -24,7 +24,7 @@ Before adding a row: `node scripts/check-claims.mjs --who <path>` for each file,
 
 | Agent-lane | Working on | Branch | Files / systems it owns while active | Started | Last update | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| C-city | R30–32/B22–26 ahead of R27 | `c/city-downtown` `c/city-roads` | `docs/handoff/stage-29.md` `scripts/check-bailout.mjs` `scripts/check-dense.mjs` `scripts/check-movement.mjs` `scripts/check-stance.mjs` `scripts/test-spots.mjs` `src/game/dense-downtown.js` `src/game/dense-kit.js` `src/game/dense-plan.js` `src/game/world-build.js` `src/game/world-places.js` `docs/handoff/city.md` `scripts/check-times.json` `src/game/35d-step-camera.js` `src/game/world-bridges.js` `src/game/world-net.js` `src/game/city-kit.js` `src/game/ground-order.js` `src/game/decks.js` `src/game/02-city-build.js` `scripts/check-road-clearance.mjs` `docs/handoff/road-clearance.md` `src/game/07-traffic.js` `src/game/08-peds.js` `src/game/31-online-sync.js` `src/game/ped-life.js` `src/game/traffic-life.js` `src/game/road-surface.js` `src/game/32-maps.js` `src/game/12-police.js` `src/game/15-services.js` `scripts/check-carhit.mjs` | 2026-12-17 16:43Z | 2026-12-17 21:19Z | B22–26 verifying on latest main |
+| C-city | R27/B19 Downtown 29.1 | `c/city-downtown` | `docs/handoff/stage-29.md` `scripts/check-bailout.mjs` `scripts/check-dense.mjs` `scripts/check-movement.mjs` `scripts/check-stance.mjs` `scripts/test-spots.mjs` `src/game/dense-downtown.js` `src/game/dense-kit.js` `src/game/dense-plan.js` `src/game/world-build.js` `src/game/world-places.js` `docs/handoff/city.md` `scripts/check-times.json` | 2026-12-17 16:43Z | 2026-12-17 21:44Z | Resume 489f3ca and rebase. B19 passed walls, increase backstop trim clearance before check:city. |
 | B-stage15 | Stage 15.4 new vehicles: a muscle car and a pickup from a CC0 car pack (Rodin dropped by Sir), split into the car system's parts (dents, breakable windows), in traffic and drivable; then the windscreen fix (raked screens split in two panes) | `b/stage15-*` | `tools/cars/` `assets/models/muscle.glb` `assets/models/pickup.glb` `src/game/models/muscle.glb.js` `src/game/models/pickup.glb.js` `scripts/check-new-cars.mjs` `assets/models/CREDITS-cars.md` `docs/handoff/stage-15.md` `src/game/glass-break.js` `scripts/check-glass-break.mjs` | 2026-12-15 05:58Z | 2026-12-15 10:15Z | 15.4 muscle car + pickup LIVE (6669b5c); 15.5c one pane per curved windscreen LIVE (a04f71f), deploy green. Lane idle, files free for anyone. Small HEADS-UP edits earlier (not claimed): `car-model.js`, `04-vehicles.js`, `07-traffic.js`, `35c-step-world.js`, `scripts/check-bailout.mjs`, `scripts/check-seats.mjs` |
 | B-chars | Character base models (R6): cartoon male and female base bodies, 4 builds each (skinny, fat, muscular, fat and muscular), one seamless skinned skin on the game's rig, hair made to fit every build. Clothes come after | `b/chars-*` | `tools/blender/base_bodies.py` `tools/blender/base_sdf.py` `tools/blender/surface_nets.py` `tools/blender/base_hair.py` `src/game/models/base-hair.js` `tools/blender/base-bodies.sh` `tools/blender/pack-base.mjs` `assets/models/base-bodies.glb` `src/game/models/base-bodies.js` `src/game/base-body.js` `src/game/human-model.js` `src/game/player-model.js` `src/ui/CharacterPanel.jsx` `src/ui/SettingsMenu.jsx` `src/config.js` `scripts/check-base-body.mjs` `docs/handoff/base-bodies.md` | 2026-12-15 01:05Z | 2026-12-15 02:25Z | Bodies, builds and hair LIVE (55f6425, deployed 2026-12-15): Settings > Graphics > Character model > BASE, BUILD picker in Character and Sydney Sweeney Jeans. Clothes on the same mesh (tops, jacket, bottoms, shoes) in testing on `b/chars-base`, next merge. Small HEADS-UP edits to `05-player.js`, `35-step.js`, `23-online.js` (not claimed) |
 
@@ -57,6 +57,7 @@ with A-city through REQUESTS.md first).
 ## Recently finished
 | Agent-lane | What | Finished | Main commit |
 | --- | --- | --- | --- |
+| C-city | B22–26 bridge approaches, camera, curb edges, NPCs and map water | 2026-12-17 21:44Z | 28c66d9 |
 | C-dm | Stage 30.4 16 fighters and regression pass | 2026-12-17 16:43Z | 62c8cba |
 | C-dm | Stage 30.3 routes, combat and scoreboard | 2026-12-17 16:23Z | df472b2 |
 | C-dm | Stage 30.2 setup, ready room, team elimination and co-op | 2026-12-17 05:50Z | 060fe31 |
