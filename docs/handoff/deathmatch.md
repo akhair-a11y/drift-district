@@ -94,3 +94,5 @@ at the latest pushed tip after handoff or three hours without a push or board up
   Use docs/specs/stage-30-cinder-yard.md, docs/design-language.md. Test 16 combatants before enabling them.
 - Final review: use remote crouch/prone height, take cover at low HP and scope vertical spacing to this arena.
   Recheck headless suite on the rebased commit. A miss traces to the first hit and never awards damage.
+- Lock and backup taken (81aaa74), rebased. Verify this branch tip in GitHub Checks and Freshness before
+  fast-forwarding, watch Deploy through completion, then free lock and record the merge per COLLAB rule 4.
