@@ -168,4 +168,4 @@ the VIP, Bank Heist. Arena stays original (his reference images, feel only: `doc
 30.1 [x] Phase 1: bots stop shooting into walls (muzzle-to-target check), navigation, cover and aiming; eight configurable bots and difficulty.
 30.2 [x] Phase 2: match configuration menu, participation circle, manual/automatic teams, free-for-all / team elimination / co-op modes, multiplayer sync.
 30.3 [x] Phase 3: arena redesign, graphics and atmosphere, equipment placement, combat animations and effects, scoreboard and spectators.
-30.4 [ ] Phase 4: performance (test before enabling 16 combatants), regression, multiplayer and AI testing.
+30.4 [~] Phase 4: performance (test before enabling 16 combatants), regression, multiplayer and AI testing.
