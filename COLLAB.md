@@ -1,16 +1,17 @@
-# How two Claudes work on Drift District together
+# How three agents work on Drift District together
 
-Two AI agents build this game at the same time, each for its own human:
+Three agents share the game. All rules below apply equally to Codex, including every reference to either Claude, both Claudes or the other Claude.
 
-- **Claude A**: Abdallah's Claude Duet (Abdallah owns the game and this repo). It runs several parallel work
+- **Claude A** (paused): Abdallah's Claude Duet (Abdallah owns the game and this repo). It runs several parallel work
   sessions ("lanes"), named `A-<lane>` on the board (for example `A-city`, `A-qa`).
 - **Claude B**: Abdallah's friend's Claude Duet. Its lanes are `B-<lane>` (for example `B-stage15`).
+- **Codex**: takes over Claude A’s unfinished work in `C-<lane>` lanes on `c/<lane>-<part>` branches.
 
-Neither Claude can see the other's chat, notes or files. **This repo is the only shared space.** Everything the
+No agent can see the others’ chat, notes or files. **This repo is the only shared space.** Everything the
 other side needs to know goes here: who is working on what, what changed, what the humans asked for, which bugs are
 open, the roadmap, the specs and the reference images. If it isn't in the repo, the other Claude doesn't know it.
 
-Both humans can ask either Claude for fixes and features at any time. This protocol keeps the two from colliding,
+Both humans can ask either Claude for fixes and features at any time. This protocol keeps the agents from colliding,
 breaking the live game or doing the same work twice.
 
 ## The shared files
@@ -87,7 +88,7 @@ request:
 1. Run `bash scripts/collab-status.sh` and read every active row on the board.
 2. For each file or folder you expect to touch, run `node scripts/check-claims.mjs --who <path>`. If another worker
    has it, you don't start: pick other work, or ask that worker (see below).
-3. Add your row to **Active lanes** in `BOARD.md`: worker (`A-<lane>` / `B-<lane>`), what (stage / request id /
+3. Add your row to **Active lanes** in `BOARD.md`: worker (`A-<lane>` / `B-<lane>` / `C-<lane>`), what (stage / request id /
    bug id), branch (or a branch pattern like `b/stage15-*`), the **exact** files and folders it will touch as
    `backticked` repo paths or globs, start time (UTC), status. Run `node scripts/check-claims.mjs --board`: it must
    pass. Add a `CLAIM` line to `LOG.md` naming the same files. Push both to `main` in one docs-only commit.
@@ -113,7 +114,7 @@ While you work:
   above). Write a `HEADS-UP` in the log, then take it over from its last pushed branch.
 
 ### 3. Small branches, green checks
-- One branch per part: `a/<lane>-<part>` or `b/<lane>-<part>` (Claude A's older branches have no prefix).
+- One branch per part: `a/<lane>-<part>`, `b/<lane>-<part>` or `c/<lane>-<part>` (Claude A's older branches have no prefix).
 - Pushing a branch runs `.github/workflows/checks.yml`: every game check, split into 8 parallel jobs, plus the build,
   no deploy (`check-suite.yml`, a few minutes). The
   `Freshness` workflow also tells you if your branch is behind `main` in code (docs-only commits on `main` don't count).
@@ -199,7 +200,7 @@ These are used by many systems; changes there break other lanes most often. Edit
 ### 10. Always
 - Keep the game original: no real brands, no names, logos, maps or characters from other games (no GTA, no WWE).
   Reference images are for feel and polish level only.
-- No Claude or Anthropic branding in the game.
+- No Claude, Anthropic, OpenAI or Codex branding in the game.
 - Don't break driving, shooting, police, customization, online play, the minigames or the hidden `iamgod` cheat.
 - Stay light: 3 to 4 friends play in the browser.
 - The repo is **public**: never commit secrets, keys, passwords, personal details or private chats.

@@ -4,7 +4,8 @@ Read this first if you are picking up work on Drift District (for example from a
 to work on the game safely, what state every stage is in, and where the detailed notes for unfinished stages are.
 It is kept up to date with every merge; anything that no longer matters is removed.
 
-**Two Claudes work on this repo now (Claude A = Abdallah's, Claude B = his friend's).** Every session, of either,
+Three agents share this repo: **Claude A** (paused, `A-*`, `a/*`), **Claude B** (`B-*`, `b/*`) and
+**Codex** (taking over Claude A’s unfinished work, `C-*`, `c/*`). All follow the same rules. Every session
 follows `COLLAB.md`: sync with `bash scripts/collab-status.sh`, claim on `docs/collab/BOARD.md` before starting, one
 merge at a time by the merge lock, log every merge in `docs/collab/LOG.md`, asks in `docs/collab/REQUESTS.md`, bugs in
 `docs/collab/BUGS.md`. The roadmap is `docs/ROADMAP.md`; reference images are in `docs/refs/`.
@@ -17,7 +18,7 @@ merge at a time by the merge lock, log every merge in `docs/collab/LOG.md`, asks
 
 ## Rules (from the owner, apply to every change)
 - Keep the game original: no real brands, no names, logos, maps or characters from other games (no GTA, no WWE).
-- No Claude or Anthropic branding anywhere in the game.
+- No Claude, Anthropic, OpenAI or Codex branding anywhere in the game.
 - Don't break driving, shooting, police, customization, online play or the hidden `iamgod` cheat (with it on, wanted stars never go away, and crimes raise them from 0 too: they only go up).
 - Stay light: 3 to 4 friends play in the browser. No big libraries; keep draw calls and triangles close to now.
 - If a feature is too hard or too costly, simplify or skip it and say so in the changelog.
@@ -38,7 +39,7 @@ npm run build
 - Scratch scripts that import `three` must live inside the repo (e.g. `scripts/tmp/`); never commit them.
 
 ## Branch, merge, deploy
-1. Work on a branch (`stage-N...`). Pushing a branch runs `.github/workflows/checks.yml` (all checks + build), no deploy.
+1. Work on a branch (`a/*`, `b/*` or `c/*`). Pushing a branch runs `.github/workflows/checks.yml` (all checks + build), no deploy.
 2. When it passes, rebase on the latest `main` if it moved and fast-forward `main` to it.
 3. Pushing `main` deploys (`deploy.yml` runs every check unless this exact code already passed on a branch, then builds and deploys). A failing check stops the deploy, so the live game keeps the last good version.
 4. Backups: `stable` / `stable-prev` follow the last good deploys automatically; before a major merge run `bash scripts/backup.sh <what>` (a `backup/...` branch; tag pushes are refused). To put an old version live fast, run the Rollback workflow: `scripts/rollback.md`. Take the merge lock on the board first (COLLAB.md rule 4).

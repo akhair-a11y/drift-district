@@ -183,3 +183,6 @@ His report Dec 14 22:00Z. Friends' cars (remoteVehs) were missing from the on-fo
   ground patch round the portals that follows where you stand; sidewalks cut as finely as the road beside them.
 - Gate: `check:roadground` also casts down over the tunnel's hill and 25 m of approach each side (what you see is
   where you stand, within 0.25 m either way) and checks the road and roof inside. Main: 2385 spots, worst 9.2 m. Fix: none, worst 0.24 m.
+
+## B19. Skatepark quarter-pipe rail (OPEN, C-city)
+On s29-downtown b90aab1 run `HELICLIP=1 node scripts/qa/wall-hunt.mjs 7 15`. A car clips the guard by 1.35 m. Verify with `check:walls`.

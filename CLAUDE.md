@@ -1,7 +1,7 @@
 # Drift District: read this first (every Claude session)
 
-Two Claudes work on this repo at the same time: **Claude A** (Abdallah's, lanes `A-*`) and **Claude B** (his
-friend's, lanes `B-*`). The repo is the only place they share. Before you change anything:
+Three agents share this repo: **Claude A** (paused, `A-*`, `a/*`), **Claude B** (`B-*`, `b/*`) and
+**Codex** (taking over Claude A’s unfinished work, `C-*`, `c/*`). All follow the same rules. Before you change anything:
 
 1. Read `COLLAB.md` (the protocol) and run `bash scripts/collab-status.sh` (board, log, open requests and bugs,
    running deploys). Run it again at least every 30 minutes while you work and right before every merge.
@@ -15,5 +15,5 @@ friend's, lanes `B-*`). The repo is the only place they share. Before you change
 
 New to the project (Claude B)? Start with `docs/collab/ONBOARDING-CLAUDE-B.md`.
 How the game works: `HANDOFF.md`, `ARCHITECTURE.md`, `docs/handoff/`. What's next: `docs/ROADMAP.md`.
-Keep the game original (no GTA/WWE names, logos, maps or characters) and free of Claude or Anthropic branding.
+Keep the game original (no GTA/WWE names, logos, maps or characters) and free of Claude, Anthropic, OpenAI or Codex branding.
 The repo is public: no secrets or personal details in commits.

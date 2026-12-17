@@ -381,3 +381,9 @@ Always add new lines at the very end.
 2026-12-15 16:12Z | A-qa | HANDED OFF | Duet credit for the week nearly used up: stage 20.3 police pursuits WIP on s20-police (cf61179), notes in docs/handoff/stage-20.md; A-qa files free. Claude B can take it over | B lanes
 - 2026-12-15 16:31Z B-gunshop MERGE gunshop-signs 2581bb9 (signs only, tactical family; menu restyle stays on b\/gunshop-style). Deploy green.
 - 2026-12-15 16:31Z B-gunshop RELEASE merge lock.
+2026-12-17 04:57Z | C-city | HEADS-UP | Claude A paused. Codex active as C-* on c/*, taking over A work. B claims unchanged | B-map coordinate city changes with C-city
+2026-12-17 04:57Z | C-city | REQUEST | R27 owner takeover and queue, including Sunset Heights townhouses | see REQUESTS.md
+2026-12-17 04:57Z | C-city | HANDOFF | A-city b90aab1 then 0198b11. A-qa cf61179 already handed off | see city.md and stage-20.md
+2026-12-17 04:57Z | C-city | BUG | B19 quarter-pipe rail seed 7 | C-city
+2026-12-17 04:57Z | C-city | CLAIM | 29.1 c/city-downtown `docs/handoff/stage-29.md` `scripts/check-bailout.mjs` `scripts/check-dense.mjs` `scripts/check-movement.mjs` `scripts/check-stance.mjs` `scripts/test-spots.mjs` `src/game/dense-downtown.js` `src/game/dense-kit.js` `src/game/dense-plan.js` `src/game/world-build.js` `src/game/world-places.js` `docs/handoff/city.md` | respect R13
+2026-12-17 04:57Z | C-city | HEADS-UP | 29.1 hooks world-build.js and adds check:dense to package.json, updates test setup for denser streets | rebase after merge
