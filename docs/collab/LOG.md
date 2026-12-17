@@ -435,3 +435,4 @@ Always add new lines at the very end.
 2026-12-17 17:05Z | C-city | CLAIM HEADS-UP | B25 includes police and service spawns on bridge decks in 12-police and 15-services | c/city-roads
 2026-12-17 21:19Z | C-city | HEADS-UP | verifying B22–26 c/city-roads | wait for lock release
 2026-12-17 21:30Z | C-city | CLAIM HEADS-UP | B25 scripts/check-carhit.mjs picked the channel bed as a 160% hill. Keep that slide on the bridge and add the steepest dry hill with the same 30 cm limit. | c/city-roads
+2026-12-17 21:19Z | C-city | BACKUP | backup/2026-12-17-2119Z-before-roads = 56ae10c before B22–26 | nothing
