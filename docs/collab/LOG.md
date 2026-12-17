@@ -430,3 +430,5 @@ Always add new lines at the very end.
 2026-12-17 16:58Z | C-city | BUG | R31 B25 vehicles under bridges and walking in water | nothing
 2026-12-17 16:58Z | C-city | CLAIM | added to c/city-roads `src/game/07-traffic.js` `src/game/08-peds.js` `src/game/31-online-sync.js` `src/game/ped-life.js` `src/game/traffic-life.js` `src/game/road-surface.js` | nothing
 2026-12-17 16:58Z | C-city | HEADS-UP | NPC surface selection including online guest cars | rebase after merge
+2026-12-17 16:58Z | C-city | BUG | R32 B26 missing water on map | nothing
+2026-12-17 16:58Z | C-city | CLAIM | `src/game/32-maps.js` for c/city-roads | nothing

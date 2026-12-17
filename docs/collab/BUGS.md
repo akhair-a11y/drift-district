@@ -209,3 +209,6 @@ R30 owner report 2026-12-17 16:57Z. Reproduce on new-map drives and check:roadcl
 
 ## B25. Traffic and pedestrians ignore bridge decks and water (OPEN, C-city)
 R31 2026-12-17 16:58Z. Verify lane heights and dry walking routes with check:roadclear.
+
+## B26. Waterway shown as land on the map (OPEN, C-city)
+R32 2026-12-17 16:58Z. Check lake outlet, road crossings and coast with check:roadclear.

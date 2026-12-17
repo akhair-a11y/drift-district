@@ -42,6 +42,7 @@ COLLAB.md rule 9. Big features that belong to a roadmap stage go in `docs/ROADMA
 | R29 | 2026-12-17 05:01Z | Owner | C | Keep work recoverable for either Claude if Codex hits a session or weekly limit. Resume on reset if supported. | ongoing, checkpoints on each C branch |
 | R30 | 2026-12-17 16:57Z | Owner | C | Camera sees under roads on slopes and bridges, bridge approaches stop cars, street tiles and building corners flicker | taken by C-city B22–24 |
 | R31 | 2026-12-17 16:58Z | Owner | C | NPC cars drive through water instead of over bridges, people walk through water | taken by C-city B25 |
+| R32 | 2026-12-17 16:58Z | Owner | C | Show missing waterways on the map and match the current world | taken by C-city B26 |
 
 ## Done
 (move rows here when done, newest at the bottom)
