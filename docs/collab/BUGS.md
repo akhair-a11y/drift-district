@@ -191,3 +191,9 @@ On s29-downtown b90aab1 run `HELICLIP=1 node scripts/qa/wall-hunt.mjs 7 15`. A c
 At 78fdda5 run `npm run check:trafficlife`. On the new map the driver behind never passes a crashed car.
 The extra ring mesh, geometry and material change the three.js UUID sequence. Batch both ground markings
 in the existing draw. The unchanged test now passes on both maps. Traffic AI itself is unchanged.
+
+## B21. Local vehicle entry timing (performance, watch)
+During 30.3 local check:changed, check:entry exceeded 45 ms near Harbor Queen (56.6 ms).
+Paired Node 22 --trace-gc scripts/check-entry.mjs while the local suite ran showed 54.6 ms own-car
+entry at deployed 060fe31 and 50.0 ms at df472b2. Harbor Queen was below threshold on both.
+No reproducible yard-specific cause. Check isolated timing and frame breakdown in stage 16.

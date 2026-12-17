@@ -103,24 +103,19 @@ point at it. When `familyFor("deathmatch")` lands in `src/ui/hudTheme.js`, swap 
   incoming cophit check the squad's canDamage. AI shares only expiring sightings with nearby allies.
 - Gates check:dmteams, check:deathmatch, check:dmai. Match tests use simulated peers. Recovery branch
   backup/2026-12-17-0527Z-before-dm-teams. No live human playtest claimed.
-- Next 30.3: original arena redesign using docs/refs/deathmatch for feel, combat presentation, gear,
-  spectator and scoreboard per docs/specs/stage-30-cinder-yard.md sections 10–15. Keep R13 clearance.
-  Then 30.4 performance, online and regression tests. Follow R27 starting at docs/handoff/city.md item 3
-  when R28 is done. Verify latest claims and branch pushes before resuming.
 
-## Stage 30.3 • C-dm • c/dm-yard WIP
-- Restored working tree after interruption. Six new routes, armour on bridges, one 1024px generated atlas,
-  original mesh count retained by painting stripes. The new bay initially cut through the divider at x -5.
-  Moved to x -2 and confirmed original walk check and new check:dmyard (paths and ballistic clearance).
-- Next add scoreboard and spectator stats, countdown lockout, bot pickups and combat feedback, extend check:dmyard,
-  verify check:changed, build, lock and back up before rebasing. Phase 4 stress testing before raising the cap.
-- Second checkpoint. Added scoreboard, survivor indicators, match stats and defeat feed. Death counts travel
-  in host state. Guest KO by bot rides the OUT string. Hosts broadcast aiming pitch and reload progress at
-  squadNet positions 10 and 11. Bots seek supplies, use armour and trade fire rate for sniper damage.
-  Countdown blocks weapons. Existing audio and pooled impacts, yardMetal collider tags. No new dependency.
-  check:dmyard verifies six routes, 12 spawn points in 7 rounds, equipment, spectator state and safe names.
-  Passed check:dmai (2.05 ms/step), check:dmteams, check:dmyard. Local check:changed in progress.
-  Keep equal starting loadout, protected fixed stand, no assists or camera swaps. Next lock, backup,
-  rebase, verify GitHub Checks and Freshness before fast-forward. Check latest remote in case of takeover.
-- Merge lock and backup taken at 7563c94. Rebased. Build passed. Wait for Checks and Freshness on
-  this tip and review local results before fast-forward. Keep lock until deploy and stable confirmed.
+## Stage 30.3 • R21/R28 • live df472b2
+- Two original loading bays (±2, ∓11), open containers (±16, ±19) and control room roof links
+  (±29.5, ∓7.35). Armour moved onto bridges. dm-finishes.js generates one 1024px canvas atlas
+  for weathering, vault stripes, warning signs and floor lines. Keep the original count of meshes
+  and avoid consuming simulation randomness in painting. See B20 and check:trafficlife.
+- Shots hitting yardMetal use shared sparks. Countdown disarms, onGo restores the common kit.
+  Bots seek supplies, carry armour and trade fire rate for sniper damage. Pitch and reload progress
+  follow the two colours on squadNet. Host sends deaths. Bot eliminations of guests use the name
+  before OUT in the extra field. dm-score.js escapes all names. Stats on stand, breaks and results.
+- Check with check:dmyard for all six routes, all 12 spawns over seven rounds, equipment,
+  countdown and spectator board. Keep check:deathmatch, check:dmteams and check:dmai green.
+  Pre-merge backup backup/2026-12-17-1607Z-before-dm-yard.
+- Next 30.4 per stage-30-cinder-yard.md sections 16–19. Test 8 simulated humans plus 8 bots
+  BEFORE changing lobbyLimit. Add protected spawns, team-side allocation and a repeatable stress gate.
+  Verify packet size, restart cleanup, performance and multiplayer. Then R27, city.md item 3.

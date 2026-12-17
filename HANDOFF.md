@@ -81,7 +81,7 @@ npm run build
 | 20 | Living world: 20.1 pedestrian AI, 20.2 traffic AI, 20.3 police pursuits, 20.4 emergency responses | 20.1 live (4dfcfe7), 20.2 live (a749625), 20.3 WIP HANDED OFF on `s20-police` (cf61179): see `docs/handoff/stage-20.md` |
 | 28 | Water, swimming, boating and the coast (owner's spec Dec 14): 28.1 connected water world (channel, bridges, open sea, swimming, diving, oxygen, water look), 28.2 boats and docks, 28.3 boats online and combat, 28.4 Coast Guard | 28.1 on `s28-water`, 28.2 boats on `s28-boats`: see `docs/handoff/stage-28.md` |
 | 18 | Audio and interface (sound gaps, radio, HUD, GPS) | done: 18.1 sound gaps, 18.2 radio, the sound mix fixes (engine bass, 30% vehicle volume, soft footsteps), 18.3 HUD redesign, 18.4 GPS and the bigger minimap all live: see `docs/handoff/stage-18.md` |
-| 30 | Cinder Yard overhaul | 30.1 live (9000c48): muzzle checks, multi-level navigation, cover, eight bot profiles and three difficulties. 30.2 live (060fe31): setup at the east gate, opt-in teams and co-op. Next 30.3. See `docs/handoff/deathmatch.md` |
+| 30 | Cinder Yard overhaul | 30.1 live (9000c48): muzzle checks, multi-level navigation, cover, eight bot profiles and three difficulties. 30.2 live (060fe31): setup at the east gate, opt-in teams and co-op. 30.3 live (df472b2) with roof flanks, loading bays, resupply and standings. Next 30.4. See `docs/handoff/deathmatch.md` |
 
 Details of what each live stage did are in the `ARCHITECTURE.md` changelog.
 

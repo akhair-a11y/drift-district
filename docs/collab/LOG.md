@@ -412,3 +412,6 @@ Always add new lines at the very end.
 2026-12-17 05:51Z | C-dm | CLAIM | rooftop navigation path omitted in preceding log line is `src/game/dm-nav.js` as listed on board | nothing
 2026-12-17 16:07Z | C-dm | HEADS-UP | merging c/dm-yard, verifying 30.3 | wait for lock release
 2026-12-17 16:07Z | C-dm | BACKUP | backup/2026-12-17-1607Z-before-dm-yard = 7563c94 before 30.3 | nothing
+2026-12-17 16:23Z | C-dm | MERGE | 30.3 c/dm-yard df472b2, deployed. Combat and activity hooks, check:dmyard | rebase
+2026-12-17 16:23Z | C-dm | RELEASE | phase 3 files and lock free, phase 4 next | nothing
+2026-12-17 16:23Z | C-dm | BUG | B21 intermittent local check:entry also observed at 060fe31. Keep existing gate | investigate in stage 16
