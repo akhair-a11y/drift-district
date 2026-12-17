@@ -227,7 +227,7 @@ export function spawnEnemy(S, kindName, x, z, extra = {}) {
   p.mgGoal = extra.goal || "players"; p.mgR = Math.random(); p.mgGroanT = rr2(...NPC.groan) * Math.random();
   p.mgHome = extra.home || null; p.mgName = extra.name || ""; p.mgFired = 0;
   p.heading = extra.h ?? Math.atan2(S.arena ? S.arena.cx - x : 0, S.arena ? S.arena.cz - z : 1);
-  const lk = paint(p, LOOKS[K.look] || LOOKS.zombie);
+  const lk = paint(p, extra.look || LOOKS[K.look] || LOOKS.zombie);
   p.mgLook = lk;
   p.scale = rr2(K.sc[0], K.sc[1]); p.tw = K.tw || rr2(0.4, 0.48); p.walkSpd = K.spd;
   S.peds.push(p);
@@ -298,6 +298,7 @@ function pedStep(S, p, dt) {
   const K = p.mgK;
   if (!K || p.mgDead) return 0;
   if (S.frozen) { p.mgAim = false; return 0; }
+  if (S.rivalStep) return S.rivalStep(S, p, dt, t => hitTarget(S, p, t, K.dmg, 0, 0, 2, 0));
   if (K === KINDS.vip) return vipStep(S, p, dt);
   const t = chooseTarget(S, p, dt);
   p.mgCd -= dt;
@@ -447,7 +448,9 @@ export function squadNet(S) {
   const r1 = (v) => Math.round(v * 10) / 10;
   for (const p of S.peds) {
     const f = (p.state === "down" || p.mgDead ? 1 : 0) | (p.fs === "windup" ? 2 : 0) | (p.fs === "strike" ? 4 : 0) | (p.mgAim ? 8 : 0) | ((p.mgFired & 7) << 4) | (p.hunch > 0.4 && p.mgK === KINDS.vip ? 128 : 0);
-    out.push([p.idx, r1(p.pos.x), r1(p.pos.z), Math.round(p.heading * 100) / 100, r1(p.animSpeed), p.mgK ? p.mgK.id : 0, f]);
+    const row = [p.idx, r1(p.pos.x), r1(p.pos.z), Math.round(p.heading * 100) / 100, r1(p.animSpeed), p.mgK ? p.mgK.id : 0, f];
+    if (S.nav) row.push(r1(p.pos.y), p.mgLook.top, p.mgLook.bot);
+    out.push(row);
   }
   return out;
 }
@@ -474,17 +477,19 @@ export function stepHostEnemies(dt) {
   const seen = new Set();
   const k = Math.min(1, 10 * dt);
   for (const a of rigSrc) {
-    const [i, x, z, h, sp, kid, f] = a;
+    const [i, x, z, h, sp, kid, f, y = 0, top, bottom] = a;
     seen.add(i);
     let e = RIGS.get(i);
     const K = KIND_BY_ID[kid] || KINDS.walker;
-    if (!e || e.kid !== kid) {
+    if (!e || e.kid !== kid || e.top !== top) {
       if (e) disposeRig(e);
-      const rig = makeHuman((RIG_LOOK[kid] || RIG_LOOK[0])());
+      const look = (RIG_LOOK[kid] || RIG_LOOK[0])();
+      if (top != null) Object.assign(look, { top, bottom });
+      const rig = makeHuman(look);
       const sc = K.sc[0]; rig.g.scale.setScalar(sc);
       let gun = null;
       if (K.gun) { gun = buildWeapon(WEAPONS[WI.pistol], gunMat, woodMat); gun.position.y = -0.25; rig.foreL.add(gun); }
-      e = { rig, gun, kid, K, x, z, h, walkT: Math.random() * 6, tilt: 0, shots: f >> 4 & 7, groanT: rr2(...NPC.groan) * Math.random(),
+      e = { rig, gun, kid, K, x, z, h, top, walkT: Math.random() * 6, tilt: 0, shots: f >> 4 & 7, groanT: rr2(...NPC.groan) * Math.random(),
         proxy: { pos: new THREE.Vector3(x, 0, z), seat: 0, state: "mg", mgHostile: K.hostile, remote: true, peer: rigPeer, idx: i, ko: false, heading: h, mad: 0, cop: false } };
       RIGS.set(i, e);
     }
@@ -495,7 +500,7 @@ export function stepHostEnemies(dt) {
     const down = !!(f & 1), r = e.rig;
     e.tilt += ((down ? -Math.PI / 2 : 0) - e.tilt) * Math.min(1, 8 * dt);
     const zomb = K.look === "zombie" || K.look === "brute", duck = !!(f & 128);
-    r.g.position.set(e.x, down ? 0.13 : 0, e.z); r.g.rotation.set(e.tilt, e.h, 0, "YXZ");
+    r.g.position.set(e.x, y + (down ? 0.13 : 0), e.z); r.g.rotation.set(e.tilt, e.h, 0, "YXZ");
     e.walkT += sp * (sp > 3 ? 2.4 : 3.1) * dt;
     const amp = Math.min(sp / 4.6, 1) * 0.62, sw = Math.sin(e.walkT);
     r.legL.rotation.x = sw * amp; r.legR.rotation.x = -sw * amp; bendKnees(r, e.walkT, amp, down);
@@ -511,14 +516,14 @@ export function stepHostEnemies(dt) {
     else { r.armL.rotation.set(-sw * amp * 0.75, 0, 0.05); r.armR.rotation.set(sw * amp * 0.75, 0, -0.05); r.foreL.rotation.set(-0.25, 0, 0); r.foreR.rotation.set(-0.25, 0, 0); }
     if (e.gun) e.gun.visible = !!(f & 8) && !down;
     const shots = (f >> 4) & 7;
-    if (shots !== e.shots) {   // it fired: a flash and a tracer out ahead of it
+    if (top == null && shots !== e.shots) {   // it fired: a flash and a tracer out ahead of it
       e.shots = shots;
       _o.set(e.x + Math.sin(e.h) * 0.5, 1.4, e.z + Math.cos(e.h) * 0.5); _d.set(Math.sin(e.h) * 24 + rr2(-1, 1), rr2(-0.5, 0.3), Math.cos(e.h) * 24 + rr2(-1, 1)).add(_o);
       muzzleFlash(_o, false); addTracer(_o, _d, true);
     }
     if (zomb && !down) { e.groanT -= dt; if (e.groanT <= 0) { e.groanT = rr2(...NPC.groan); sfxGroan(e.x, 1.5, e.z, K.groan || 0); } }
     if (!r.g.parent) scene.add(r.g);
-    e.proxy.pos.set(e.x, 0, e.z); e.proxy.heading = e.h; e.proxy.state = down ? "down" : "mg";
+    e.proxy.pos.set(e.x, y, e.z); e.proxy.heading = e.h; e.proxy.state = down ? "down" : "mg";
     if (K.hostile) remoteTargets.push(e.proxy);
   }
   for (const [i, e] of RIGS) if (!seen.has(i)) { disposeRig(e); RIGS.delete(i); }

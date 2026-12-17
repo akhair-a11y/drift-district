@@ -1,5 +1,5 @@
-// R12: DEATHMATCH at CINDER YARD (the arena: dm-arena.js). Walk to the gate on the yard's north side and press
-// ENTER. Four fighters (you, any friends who join, and AI rivals for the empty places) play 5 elimination rounds:
+// R12: DEATHMATCH at CINDER YARD (the arena: dm-arena.js). Walk to the gate on the yard's east side and press
+// ENTER. By default four fighters (you, any friends who join, and AI rivals for the empty places) play 5 elimination rounds:
 // everyone starts the round at their own spawn with the same gear (pistol and rifle, full ammo, full health, no
 // armour), no respawns within the round, last one standing takes the round. A round that runs 120 s is a draw.
 // Out of the round, you watch from the glass stand over the north wall until the next one starts. Pickups (a sniper
@@ -19,13 +19,16 @@ import { WEAPONS, WI, pl } from "./18-combat-core.js";
 import { selectWeapon } from "./20-weapons.js";
 import { actCur, actFmt, dismountNow, onActivityNetTick, onActivityTick, registerActivity } from "./activity.js";
 import { definePlace } from "./activity-places.js";
-import { clearHostEnemies, endSquad, hostRigCount, makeArena, mgHurt, newSquad, playerTargets, showHostEnemies, spawnEnemy, squadNet, stepHostEnemies, tickSquad } from "./mg-npc.js";
+import { clearHostEnemies, endSquad, hostRigCount, mgHurt, newSquad, playerTargets, showHostEnemies, spawnEnemy, squadNet, stepHostEnemies, tickSquad } from "./mg-npc.js";
 import { DM, PICKUPS, SPAWNS, ensureArena, inYard, setGate, toWorld } from "./dm-arena.js";
+
+import { ROSTER, brain, rivalStep } from "./dm-ai.js";
+import { yardNav } from "./dm-nav.js";
 
 export const DMC = {
   id: "deathmatch", rounds: 5, fighters: 4, roundT: 120, breakT: 5, aiHold: 1.5, duration: 740, hostStale: 3.5, pickR: 1.1,
   loadout: { pistol: [12, 48], rifle: [30, 120] },
-  names: ["VIPER", "GHOST", "BLAZE"],
+  names: ROSTER.map(r => r.name),
 };
 const PICK_COL = { sniper: 0xc8b48a, health: 0xece8dc, armor: 0x6f8a9a };
 // the tactical family (docs/design-language.md section 3, shared with 3 Inch Punisher): olive panel, bone text,
@@ -42,6 +45,10 @@ function tacHud(rows) {
 // corner to corner (so two players are always on opposite sides), the other two on the other diagonal, also split
 // between the ends; sides swap every round and the diagonals every two rounds, so nobody gets the same corner twice running
 export function spawnFor(k, r) {
+  if (k >= 4) {
+    const [x, z] = EXTRA_SPAWNS[k - 4];
+    return r % 2 ? [x, z] : [-x, -z];
+  }
   const d = Math.floor((r - 1) / 2) % 2, s = (r - 1) % 2 ? -1 : 1;
   const [mx, mz] = SPAWNS[2 * d], [ox, oz] = SPAWNS[2 - 2 * d];
   const pick = [[s, mx, mz], [-s, mx, mz], [-s, ox, oz], [s, ox, oz]][k % 4];
@@ -87,7 +94,13 @@ function takePickup(k) {
   if (WI[k] != null) selectWeapon(WI[k]);
   flash(`${(w.name || k).toUpperCase()}`, TC.accent, 1.2);
 }
-const aiCount = (n) => Math.max(0, DMC.fighters - n);
+const EXTRA_SPAWNS = [[-32.25, 1.75], [32.25, -1.75], [-12.75, 21.75], [12.75, -21.75], [-18.25, -16.25], [18.25, 16.25], [-3.25, -3.25], [3.25, 3.25]];
+const difficulties = ["normal", "hard", "easy"];
+let bots, skill = 0;
+function aiCount(ctx) {
+  const n = ctx.members.length, count = ctx.params?.bots;
+  return Number.isInteger(count) ? Math.min(8, Math.max(n === 1 ? 1 : 0, count)) : Math.max(0, DMC.fighters - n);
+}
 const wasted = () => overlayT > 0 && lastFate === "wasted";
 
 export let DEATHMATCH = null;
@@ -99,11 +112,18 @@ export function registerDeathmatch() {
 
 DEATHMATCH = registerActivity({
   id: DMC.id, name: "DEATHMATCH", col: "#C8B48A", min: 1, max: DMC.fighters, solo: true,
+  configure(action) {
+    if (action === "use") bots = bots == null ? 1 : bots === 0 ? undefined : (bots + 1) % 9;
+    else skill = (skill + 1) % difficulties.length;
+  },
+  settingLabel: key => `${key("use")} — BOTS: ${bots ?? "AUTO"}${bots === 0 ? " (1 SOLO)" : ""} · ${key("quit")} — ${difficulties[skill].toUpperCase()}`,
+  settings: () => ({ bots, difficulty: difficulties[skill] }),
+  nextParams: params => params,
   blurb: "Five rounds in Cinder Yard. Last one standing takes the round.",
   duration: DMC.duration, scoreLabel: "WINS", lowWins: false, noPolice: true, noCheats: true, restore: true,
   noWeapons: (ctx) => !!(ctx.data && ctx.data.dead),
   rules: (ctx) => [
-    `${ctx.solo ? `You and ${aiCount(1)} AI rivals` : `${ctx.members.length} players${aiCount(ctx.members.length) ? ` and ${aiCount(ctx.members.length)} AI` : ""}`}: ${DMC.rounds} rounds, same gear every round.`,
+    `${ctx.members.length} player(s) and ${aiCount(ctx)} AI · ${ctx.params?.difficulty || "normal"} · ${DMC.rounds} rounds, same gear every round.`,
     "No respawns in a round: last one standing wins it. Out? Watch from the stand.",
     "Low walls with a yellow top: SPACE at a run to vault. Sniper on the centre tower; stairs up to the walkways.",
   ],
@@ -112,9 +132,9 @@ DEATHMATCH = registerActivity({
     Object.assign(D, { r: 1, ph: "fight", phT: 0, wins: {}, aiK: {}, pk: 0, dead: false, myR: 0, seen: {}, picks: PICKUPS.map(() => true), win: null });
     setGate(true);
     if (ctx.owner) {
-      D.A = makeArena(DM.cx, DM.cz, Math.max(DM.hx, DM.hz) + 1);
+      D.nav = yardNav();
       D.rivals = [];
-      for (let k = 0; k < aiCount(n); k++) D.rivals.push({ name: DMC.names[k % DMC.names.length], slot: n + k, p: null, alive: true, kills: 0 });
+      for (let k = 0; k < aiCount(ctx); k++) D.rivals.push({ name: DMC.names[k % DMC.names.length], slot: n + k, p: null, alive: true, kills: 0 });
       newRoundAI(ctx);
     }
     spawnMe(ctx, 1);
@@ -222,7 +242,7 @@ function newRoundAI(ctx) {
   if (D.S) { endSquad(D.S); D.S = null; }
   if (!D.rivals.length) return;
   const S = D.S = newSquad({
-    arena: D.A, perTarget: true,
+    nav: D.nav, brains: new Map(), rivalStep,
     targets: () => {   // the players still in the round (a member out of it says so in their extra text)
       const T = playerTargets(ctx, !D.dead && !ctx.done), P = ctx.peers();
       for (const t of T) if (!t.me) { const q = P.find((p) => p.id === t.id); if (q && typeof q.extra === "string" && q.extra.endsWith(` OUT R${D.r}`)) t.alive = false; }
@@ -237,12 +257,18 @@ function newRoundAI(ctx) {
   });
   S.targetsFor = (p) => {
     const out = S.T ? S.T.slice() : [];
-    for (const r of D.rivals) if (r.p && r.p !== p && r.alive && !r.p.mgDead) out.push({ id: "ai:" + r.name, ped: r.p, x: r.p.pos.x, z: r.p.pos.z, y: 0, foot: true, alive: true });
+    for (const r of D.rivals) if (r.p && r.p !== p && r.alive && !r.p.mgDead) out.push({ id: "ai:" + r.name, ped: r.p, x: r.p.pos.x, z: r.p.pos.z, y: r.p.pos.y, foot: true, alive: true });
     return out;
   };
   for (const r of D.rivals) {
     const [lx, lz] = spawnFor(r.slot, D.r), [x, z] = toWorld(lx, lz);
-    r.p = spawnEnemy(S, "rival", x, z, { name: r.name, h: Math.atan2(-lx, -lz) });
+    const profile = ROSTER[DMC.names.indexOf(r.name)];
+    const look = { top: [profile.top], bot: [profile.bottom], skin: [0xe0ac7e, 0x8d5524, 0xc68642], hair: [0x302825] };
+    r.p = spawnEnemy(S, "rival", x, z, { name: r.name, h: Math.atan2(-lx, -lz), look });
+    if (r.p) {
+      S.brains.set(r.p, brain(profile, ctx.params?.difficulty));
+      r.p.pos.y = D.nav.nearest(r.p.pos).y;
+    }
     r.alive = !!r.p;
   }
 }

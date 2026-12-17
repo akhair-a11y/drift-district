@@ -82,3 +82,13 @@ at the latest pushed tip after handoff or three hours without a push or board up
   No gameplay integration yet. Next: hook the graph into an opt-in squad step in mg-npc, preserve elevation in
   08-peds and squadNet, implement muzzle checks, cover, roster and settings. Add check:dmai, run check:changed
   and build. Do not merge this intermediate checkpoint. Phase order and test list in docs/specs/stage-30-cinder-yard.md.
+
+### Integrated phase 1 checkpoint (supersedes first checkpoint)
+- Implemented graph, host decisions and exact shot checks, 8 profiles, synchronized height and clothing colors.
+  At east pad before Enter use E for bot count (auto, 1–8, 0 online) and Backspace for difficulty.
+  Defaults preserve the 4-fighter format. Four humans max until later phases.
+- check:dmai passed seeds 1, 7, 21 including eight rivals in a restarted game. Build passed. Existing
+  check:deathmatch passed during integration. Full local check:changed and GitHub branch Checks pending.
+- Next: confirm those results and address failures, take lock, backup, rebase and verify before deploying.
+  30.2 is next after verification. Never deploy directly from this WIP without the lock and green rebased run.
+  Use docs/specs/stage-30-cinder-yard.md, docs/design-language.md. Test 16 combatants before enabling them.

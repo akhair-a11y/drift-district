@@ -97,6 +97,12 @@ const durOf = (c) => { const du = c.def.duration; return typeof du === "function
 // ENTER ("race") and BACKSPACE ("quit"). Returns true when the activity used the key (the street race doesn't get it).
 export function actKey(action) {
   registerMinigames();
+  if (!cur && (action === "use" || action === "quit")) {
+    const d = zoneHere();
+    if (!d?.configure || sharedActivity() || cantStart(d)) return false;
+    d.configure(action);
+    return true;
+  }
   if (action === "quit") {
     if (!cur) return false;
     if (cur.phase === "lobby") { flash("LEFT " + cur.def.name, "#ffd38a", 1.6); cur = null; return true; }
@@ -136,6 +142,7 @@ export function open(d) {
     return true;
   }
   cur = newAct(d, Math.random().toString(36).slice(2, 8), myId());
+  if (d.settings) cur.params = d.settings();
   cur.seed = (Math.random() * 1e6) | 0;
   const friends = online() && net.peers.size > 0;
   cur.lobbyEnd = aT + (friends ? ACT_CFG.lobby : ACT_CFG.soloLobby);
@@ -334,6 +341,7 @@ export function stepActivity(dt, now) {
     }
     if (sh && sh.ao[2] === PH.lobby && zd === sh.def && !cantStart(sh.def)) join(sh);   // walk or drive in to join
     else if (zd) hint = sh ? `${sh.def.name} RUNNING · ONE ACTIVITY AT A TIME` : `${K("race")} — START ${zd.name}${zd.min > 1 ? ` (${zd.min}+ PLAYERS)` : online() && net.peers.size ? " · FRIENDS CAN JOIN" : ""}`;
+    if (!sh && zd?.configure && !cantStart(zd)) hint += " · " + zd.settingLabel(K);
     hud(sh && sh.ao[2] === PH.lobby ? `<b style="color:${sh.def.col || "#ffd34d"}">${sh.def.name} OPEN</b> · ${esc(sh.p.name)} · joins close in ${Math.max(0, Math.ceil(sh.ao[3]))}s · ${placeOf(sh.def).name}` : "");
     if (!cur) return;
   }
