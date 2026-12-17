@@ -96,3 +96,6 @@ Headless check:deathmatch and new check:dmteams passed (2 friends with 3 bots ea
 outsider and friendly damage, single pickup award). The 12-fighter limit remains. Next: protect allied melee,
 finish health and disconnect checks, verify check:changed and build, lock, backup, rebase and wait for GitHub.
 Phase 30.3 is after this deploy. Read stage-30-cinder-yard.md for remaining items and R29 for limits.
+- Melee and health sync added. Guests who quit but stay in the city drop out. When the match owner leaves,
+  the match cancels safely rather than simulating diverging rounds. check:dmteams covers a guest manually
+  selecting red, the host leaving, returning to the pad and cleanup. Final branch verification pending.

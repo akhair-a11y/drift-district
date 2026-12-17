@@ -127,6 +127,13 @@ function decide(S, p, b, targets) {
   b.focus = seen?.id;
   if (seen) b.memory = { x: seen.x, y: seen.y, z: seen.z, until: now + 4 };
   if (b.memory && b.memory.until < now) b.memory = null;
+  if (p.mgTeam) {
+    const report = S.reports.get(p.mgTeam);
+    if (seen) S.reports.set(p.mgTeam, { at: { x: pos.x, z: pos.z }, sighting: { ...b.memory, until: now + 1.5 } });
+    else if (!b.memory && report && report.sighting.until > now && dist(pos, report.at) < 14) {
+      b.memory = report.sighting; // an expiring search point, never permission to fire
+    }
+  }
   const hurt = p.hp < b.hp;
   b.hp = p.hp;
   if (b.mode === "cover" && (b.path.length || now < b.wait)) return;

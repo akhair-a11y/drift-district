@@ -106,6 +106,8 @@ function side(ctx, id) {
 }
 function friendly(id, ctx) {
   if (!ctx.members.includes(id) || ctx.data.dead || ctx.data.ph !== "fight") return true;
+  const remote = ctx.peers().find(q => q.id === id);
+  if (remote?.gone || remote?.done || String(remote?.extra).endsWith(" OUT R" + ctx.data.r)) return true;
   const mine = side(ctx, ctx.me);
   return !!mine && side(ctx, id) === mine && !ctx.params.friendly;
 }
@@ -199,14 +201,14 @@ DEATHMATCH = registerActivity({
       w: Object.entries(D.wins).map(([id, n]) => [id === "me" ? ctx.me : id, n]),
       k: Object.entries(D.aiK), tw: D.teamWins.slice(),
       pm: D.picks.reduce((mask, up, i) => mask | (up ? 1 << i : 0), 0),
-      ai: D.rivals.map((r) => [r.name, r.alive ? 1 : 0, r.kills, D.wins["ai:" + r.name] || 0]),
+      ai: D.rivals.map((r) => [r.name, r.alive ? 1 : 0, r.kills, D.wins["ai:" + r.name] || 0, r.alive ? Math.round(r.p.hp) : 0]),
       e: D.S ? squadNet(D.S) : [],
     };
   },
   onDirect(m, ctx, from) {
     const D = ctx.data;
     if (!ctx.members.includes(m.f) || D.ph !== "fight") return;
-    if (m.k === "kill") { if (!friendly(m.f, ctx)) D.pk++; return; }
+    if (m.k === "kill") { if (!D.dead && (!side(ctx, ctx.me) || side(ctx, m.f) !== side(ctx, ctx.me))) D.pk++; return; }
     if (m.k !== "mg") return;
     if (m.pick != null) {
       if (m.sid !== ctx.sid || m.r !== D.r || !Number.isInteger(m.pick) || !PICKUPS[m.pick]) return;
@@ -291,10 +293,11 @@ function newRoundAI(ctx) {
       return D.ph === "fight" && fighters(ctx).some(f => f.id === from && f.alive) &&
         (!p.mgTeam || ctx.params.friendly || side(ctx, from) !== p.mgTeam);
     },
+    reports: new Map(),
     nav: D.nav, brains: new Map(), rivalStep,
     targets: () => {   // the players still in the round (a member out of it says so in their extra text)
       const T = playerTargets(ctx, !D.dead && !ctx.done), P = ctx.peers();
-      for (const t of T) if (!t.me) { const q = P.find((p) => p.id === t.id); if (q && typeof q.extra === "string" && q.extra.endsWith(` OUT R${D.r}`)) t.alive = false; }
+      for (const t of T) if (!t.me) { const q = P.find((p) => p.id === t.id); if (!q || q.gone || q.done || String(q.extra).endsWith(` OUT R${D.r}`)) t.alive = false; }
       for (const t of T) t.team = side(ctx, t.me ? ctx.me : t.id);
       return T;
     },
@@ -302,7 +305,10 @@ function newRoundAI(ctx) {
       const r = D.rivals.find((q) => q.p === p);
       if (r) r.alive = false;
       if (String(by).startsWith("ai:")) { const k = D.rivals.find((q) => q.name === by.slice(3)); if (k) k.kills++; }
-      else { const id = by === "me" ? ctx.me : by; D.aiK[id] = (D.aiK[id] || 0) + 1; }
+      else {
+        const id = by === "me" ? ctx.me : by;
+        if (!p.mgTeam || side(ctx, id) !== p.mgTeam) D.aiK[id] = (D.aiK[id] || 0) + 1;
+      }
     },
   });
   S.targetsFor = (p) => {

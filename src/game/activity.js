@@ -259,7 +259,7 @@ function ctxFor() {
         const p = net.peers.get(id), ac = p && p.st && p.st.ac;
         if (ac && ac[0] === c.sid) c.seen[id] = ac;
         const a = c.seen[id];
-        out.push({ id, name: (p && p.name.toUpperCase()) || c.names[id] || "PLAYER", gone: !p, phase: a ? a[1] : 0, score: a ? a[2] : 0, done: a ? a[3] : 0, extra: a ? a[4] : null, p });
+        out.push({ id, name: (p && p.name.toUpperCase()) || c.names[id] || "PLAYER", gone: !p || (c.def.readyRoom && ac?.[0] !== c.sid), phase: a ? a[1] : 0, score: a ? a[2] : 0, done: a ? a[3] : 0, extra: a ? a[4] : null, p, hp: a?.[5], armor: a?.[6] });
       }
       return out;
     },
@@ -476,8 +476,9 @@ function pickLine(d) {
 export function actNet() {
   if (!cur) { lastNet = null; return null; }
   const o = { ac: [cur.sid, PH[cur.phase], r2(cur.score), cur.done, cur.extra ?? 0] };
+  if (cur.def.readyRoom && cur.ctx) o.ac.push(Math.round(pl.hp), Math.round(pl.armor));
   if (isOwner()) {
-    const tl = cur.phase === "lobby" ? cur.lobbyEnd - aT : cur.phase === "count" ? cur.goAt - aT : cur.phase === "run" && durOf(cur) ? durOf(cur) - (aT - cur.startT) : 0;
+    const tl = cur.phase === "lobby" ? Math.max(0, cur.lobbyEnd - aT) : cur.phase === "count" ? cur.goAt - aT : cur.phase === "run" && durOf(cur) ? durOf(cur) - (aT - cur.startT) : 0;
     o.ao = [cur.sid, cur.def.id, PH[cur.phase], r2(tl), cur.members.slice(), cur.seed, cur.params];
     // stage 23: the host's shared game state (waves, enemies), read by members with ctx.host()
     if (cur.def.hostNet && cur.ctx && (cur.phase === "count" || cur.phase === "run")) { const hn = cur.def.hostNet(cur.ctx); if (hn != null) o.ao.push(hn); }

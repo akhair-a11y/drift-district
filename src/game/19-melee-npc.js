@@ -55,6 +55,7 @@ function impactPuff(p, dx, dz, big) {
     spawnP(x + rr2(-0.1, 0.1), y + rr2(-0.15, 0.15), z + rr2(-0.1, 0.1), -dx * rr2(0.5, 2) + rr2(-1, 1), rr2(0.2, 1.4), -dz * rr2(0.5, 2) + rr2(-1, 1), rr2(0.05, 0.11), 0.28, 0xf1e6d2, 0.55);
 }
 export function meleeHit(p, a, dx, dz) {
+  if (p.mg?.canDamage && !p.mg.canDamage(p)) return;
   if (p.pos) sfxPunch(p.pos.x, (p.pos.y || 0) + 1.2, p.pos.z, a.dmg >= 20, !!a.wide);
   if (a.axe && p.pos) axeSound("hit", Math.hypot(p.pos.x - player.pos.x, p.pos.z - player.pos.z));
   if (godOn()) a = { ...a, dmg: a.dmg * 2 };

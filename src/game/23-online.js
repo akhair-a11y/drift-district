@@ -48,7 +48,10 @@ export let PEER_LOOKS, r2;
    ===================================================================== */
 export function netSend(o) { if (net.ws && net.ws.readyState === 1) net.ws.send(JSON.stringify(o)); }
 export function netEvent(k, o = {}) { if (isGuest()) netSend({ t: "e", k, ...o }); }
-export function netDirect(to, o) { if (online()) netSend({ t: "d", to, ...o }); }
+export function netDirect(to, o) {
+  if (o.k === "pvp" && actFriendly(to)) return;
+  if (online()) netSend({ t: "d", to, ...o });
+}
 export function netUI() {
   ui.setNetInfo({
     state: net.state, room: net.room, id: net.id, host: net.host, err: net.err, name: net.name, pub: !!net.pub,
