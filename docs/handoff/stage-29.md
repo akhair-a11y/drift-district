@@ -143,3 +143,6 @@ Only after 29.1 is deployed, bring over 0198b11 above b90aab1. Follow R27, AGENT
   now measures 0.00 m instead of 1.37 m. check:dense includes the fixed starting pose independently
   of the seed and confirms the clear area (peak y 8.51 m, overlap 0.00 m). Build passed.
   Local check:changed and check:walls still running. Check branch Actions before merge.
+
+### C-city Dec 17 recovery, after 489f3ca
+Road repairs c/city-roads take priority and hold the merge lock. During the verification window, reproduced the Downtown check:city failure. The B19 backstop trim extended only 1 cm beyond the wall on each axis. A 3 cm overhang clears all 16 close faces, local check:city passed with 87,805 triangles. Previous local check:changed had timing failures entry and boats. Rebase onto deployed roads before Downtown, retain roadclear and dense in package scripts and timings. Verify changed checks, build and GitHub before deploying.

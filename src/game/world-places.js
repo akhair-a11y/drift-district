@@ -424,7 +424,7 @@ function skatepark(lw, ld) {
     // A full-height backstop catches the body on approach, before the landing.
     const edge = s * (hw - .15), front = edge - s * .15;
     blk("trim", edge - .15, 1.8, -hd + 2, edge + .15, 4.5, hd - 4, 0x434d54);
-    box("dmetal", edge - .16, 4.43, -hd + 1.99, edge + .16, 4.51, hd - 3.99, 0x7dff6a);
+    box("dmetal", edge - .18, 4.43, -hd + 1.97, edge + .18, 4.51, hd - 3.97, 0x7dff6a);
     for (let z = -hd + 2.5; z < hd - 5; z += 2) {
       const x = front - s * .01;
       box("dtrim", x - .01, 2.06, z, x + .01, 2.22, z + 1.1, 0xd4e2ca);
