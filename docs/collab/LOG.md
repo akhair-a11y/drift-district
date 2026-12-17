@@ -387,3 +387,5 @@ Always add new lines at the very end.
 2026-12-17 04:57Z | C-city | BUG | B19 quarter-pipe rail seed 7 | C-city
 2026-12-17 04:57Z | C-city | CLAIM | 29.1 c/city-downtown `docs/handoff/stage-29.md` `scripts/check-bailout.mjs` `scripts/check-dense.mjs` `scripts/check-movement.mjs` `scripts/check-stance.mjs` `scripts/test-spots.mjs` `src/game/dense-downtown.js` `src/game/dense-kit.js` `src/game/dense-plan.js` `src/game/world-build.js` `src/game/world-places.js` `docs/handoff/city.md` | respect R13
 2026-12-17 04:57Z | C-city | HEADS-UP | 29.1 hooks world-build.js and adds check:dense to package.json, updates test setup for denser streets | rebase after merge
+2026-12-17 04:58Z | C-dm | REQUEST | R28 owner asks Codex to take R21 Cinder Yard too | B-dm see below
+2026-12-17 04:58Z | C-dm | HEADS-UP | B-dm board last update Dec 15 06:58Z, latest b/dm-* push Dec 15 10:56Z, style live f41f709. Over three hours inactive, counts as handed off per COLLAB rule 2 | coordinate R21 with C-dm before resuming

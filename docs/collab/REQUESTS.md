@@ -38,6 +38,7 @@ COLLAB.md rule 9. Big features that belong to a roadmap stage go in `docs/ROADMA
 | R24 | 2026-12-15 08:57Z | Sir (Abdallah's friend) | B | "give npcs the playable character bodies. male and female randomised and randomised clothing but simple stuff dont deck them out, npcs with guns should carry visible holster. npcs should have fight or flight response favouring fight more often. npcs will run faster when shot at and try to run to cover" | done by B-npcs, live 32682b7 |
 | R26 | 2026-12-15 09:25Z | Sir (Abdallah's friend) | B | "rn push a simple mobile ui for it for just movement nothing else just for testing", "shows up only on phones" | done (816af1a) |
 | R27 | 2026-12-17 04:57Z | Owner | C | Take over paused A lanes. Bugs first, then Downtown, Residential, tighter Sunset Heights townhouse rows, 29.3–5 (waterfront after coast), 20.3–4, 28.3–4 including unfilled boat audio, 30 only if unclaimed by B, then 21, 16, 17. Ask before 26. | taken by C-city for 29.1 |
+| R28 | 2026-12-17 04:58Z | Owner | C | "can you do cinder yard too" (R21, stage 30) | open |
 
 ## Done
 (move rows here when done, newest at the bottom)
