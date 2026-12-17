@@ -20,13 +20,13 @@ export function yardNav() {
   // Expand barriers by the rival's radius. Only step tops and low, vaultable
   // obstacles can raise the lower layer. Never link a deck edge to the floor.
   for (const b of ARENA_BOXES) {
-    const deck = ["block", "tower", "bridge"].includes(b.kind);
+    const deck = ["block", "tower", "bridge", "roof"].includes(b.kind);
     for (let r = Math.max(0, Math.floor((b.z0 + DM.hz - 0.35) * 2)); r < H && r / 2 < b.z1 + DM.hz + 0.35; r++) {
       for (let c = Math.max(0, Math.floor((b.x0 + DM.hx - 0.35) * 2)); c < W && c / 2 < b.x1 + DM.hx + 0.35; c++) {
         const i = r * W + c, n = nodes[i];
         const gap = Math.max(b.x0 + DM.cx - n.x, n.x - DM.cx - b.x1, b.z0 + DM.cz - n.z, n.z - DM.cz - b.z1);
         if (gap > 0.32) continue;
-        if (deck && gap <= 0) nodes[i + N] = { i: i + N, x: n.x, z: n.z, y: base + DM.deck, links: [] };
+        if (deck && gap <= 0) nodes[i + N] = { i: i + N, x: n.x, z: n.z, y: base + b.h, links: [] };
         if (b.kind === "parapet") solid[i + N] = 1;
         if (b.kind === "step" || b.kind === "low") {
           if (gap <= (b.kind === "low" ? 0.32 : 0)) {

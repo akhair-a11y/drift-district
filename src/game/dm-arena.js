@@ -15,6 +15,7 @@
 // The arena stays in the world all the time; only the gate changes. Small trees that stood on the ground are taken
 // out (their colliders off and their instances hidden) when the arena is built.
 import * as THREE from "three";
+import { yardAtlas, finishBox } from "./dm-finishes.js";
 import { scene } from "./00-scene.js";
 import * as CL from "./01-city-layout.js";
 import { DM_PROPS } from "./models/dm-props.js";
@@ -41,7 +42,7 @@ export const SPAWNS = [[-32, -24], [32, 24], [-32, 18], [32, -18]];
 export const PICKUPS = [
   { k: "sniper", x: 0, z: 0, y: 3.5 },
   { k: "health", x: -28, z: -15 }, { k: "health", x: 28, z: 15 },
-  { k: "armor", x: -24, z: 11, y: 3.5 }, { k: "armor", x: 24, z: -11, y: 3.5 },
+  { k: "armor", x: -14, z: 11, y: 3.5 }, { k: "armor", x: 14, z: -11, y: 3.5 },
 ];
 
 // ---------------------------------------------------------------- the boxes
@@ -94,10 +95,12 @@ const propPair = (key, x, z, rot, size, tiers) => { prop(key, x, z, rot, size, t
   // THREE LANES along the long (x) side: a middle lane (z -9..9) and two side lanes, split by rows of 3.5 m blocks
   // (z 9..13 and -13..-9) with gaps between them to cut across. The blocks' roofs and the bridges over two of the gaps
   // make an upper walkway along each row, with a waist-high parapet on the middle-lane edge to shoot over.
-  const rowN = [[-30, -18], [-10, 2], [10, 22]];
+  const rowN = [[-30, -18], [-10, -3.5], [-.5, 2], [10, 22]];
   for (const [a, b] of rowN) pair((a + b) / 2, 11, b - a, 4, U, "block");
+  // A drive-through loading bay beneath each middle warehouse.
+  pair(-2, 11, 3, 4, U, "bridge", 2.75);
   for (const [a, b] of [[-18, -10], [2, 10]]) pair((a + b) / 2, 11, b - a, 2, U, "bridge", U - 0.3);
-  for (const [a, b] of [[-29, -23], [-21.5, -18.5], [-9, -3.5], [10.5, 14]]) pair((a + b) / 2, 9.15, b - a, 0.3, U + 0.9, "parapet", U);
+  for (const [a, b] of [[-28, -23], [-21.5, -18.5], [-9, -3.5], [10.5, 14]]) pair((a + b) / 2, 9.15, b - a, 0.3, U + 0.9, "parapet", U);
   // the way up: a stair from each side lane (rising toward +x along the block's back) and one from the middle lane
   // (rising toward -x along its front), 10 steps of 0.35 m (walk up them); crates at two block ends (mantle, then grab)
   const stair = (xs, dir, z0, z1) => { for (let k = 1; k <= 10; k++) { const a = xs + dir * 0.5 * (k - 1); pair(a + dir * 0.25, (z0 + z1) / 2, 0.5, z1 - z0, 0.35 * k, "step"); } };
@@ -129,6 +132,9 @@ const propPair = (key, x, z, rot, size, tiers) => { prop(key, x, z, rot, size, t
     B(0, 0, 2 * hw + 0.4, 2 * hd + 0.4, wh + 0.25, "roof", wh);          // the roof slab (stand on it)
     B(-1.5, hd + 0.62, 1.2, 1.2, 1.2, "crate");                           // a crate at the back: the way up
   }
+  // Roof flanks connect to the end decks. Leave the control room window clear below.
+  pair(-29.5, 7.35, 2, 3.3, U, "bridge", 3.2);
+  pair(-8.1, 14.1, 1.2, 1.2, 1.2, "crate");
   // the middle lane: low cover to vault, 3 m walls across the long line, a crate stack, a wreck each side
   pair(-21, -3, 0.5, 4, 1.0, "low");
   pair(7, -5.5, 4, 0.5, 1.0, "low");
@@ -143,7 +149,9 @@ const propPair = (key, x, z, rot, size, tiers) => { prop(key, x, z, rot, size, t
   // a burnt wreck, a generator and barrels
   pair(-6, 21, 6, 2.4, 2.4, "container");
   pair(-9.6, 21, 1.2, 1.2, 1.2, "crate");
-  pair(16, 19, 2.4, 6, 2.4, "container");
+  // Open-ended containers. Side panels and lid stop rounds but leave space to run through.
+  for (const x of [14.9, 17.1]) pair(x, 19, .2, 6, 2.4, "container");
+  pair(16, 19, 2, 6, 2.4, "container", 2.2);
   pair(4, 17, 4, 0.5, 1.0, "low");
   pair(-30, 18, 0.5, 4, 0.6, "low");
   pair(-16, 23, 0.6, 5, 3.0, "tall");
@@ -209,10 +217,16 @@ export function buildArena() {
     ? new THREE.MeshStandardMaterial({ color: COL[k], transparent: true, opacity: 0.22, roughness: 0.1, depthWrite: false })
     : new THREE.MeshStandardMaterial({ color: COL[k], roughness: k === "crate" ? 0.85 : 0.95 });
   mats.prop = mats.wall;   // (a prop's boxes are drawn by the prop itself: their meshes stay hidden)
+  const atlas = yardAtlas();
+  for (const [kind, mat] of Object.entries(mats)) if (kind !== "glass") {
+    mat.color.setHex(0xffffff);
+    mat.map = atlas;
+  }
   const mk = (b) => {
     const w = b.x1 - b.x0, d = b.z1 - b.z0, h = b.h - b.y0;
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mats[b.kind]);
     if (b.kind === "prop") m.visible = false;
+    else if (b.kind !== "glass") finishBox(m.geometry, b.kind, w, h, d, b);
     m.position.set(DM.cx + (b.x0 + b.x1) / 2, y + b.y0 + h / 2, DM.cz + (b.z0 + b.z1) / 2);
     m.castShadow = b.kind !== "glass"; m.receiveShadow = true; m.userData.dm = b;
     g.add(m);
@@ -238,15 +252,9 @@ export function buildArena() {
     m.position.set(DM.cx, y, DM.cz); m.castShadow = m.receiveShadow = true; m.userData.dmProp = P;
     g.add(m); props.push(m);
   }
-  // a hazard stripe on top of every low wall and crate edge (reads at a glance: you can vault this)
-  const stripe = new THREE.MeshStandardMaterial({ color: 0xd9b44a, roughness: 0.85 });   // muted hazard yellow
-  for (const b of ARENA_BOXES) if (b.kind === "low") {
-    const s = new THREE.Mesh(new THREE.BoxGeometry(b.x1 - b.x0 + 0.02, 0.06, b.z1 - b.z0 + 0.02), stripe);
-    s.position.set(DM.cx + (b.x0 + b.x1) / 2, y + b.h - 0.03, DM.cz + (b.z0 + b.z1) / 2);
-    g.add(s);
-  }
   // the yard's floor: packed dirt and a painted centre ring (no collider: it's the ground)
-  const fl = new THREE.Mesh(new THREE.BoxGeometry(2 * DM.hx, 0.04, 2 * DM.hz), new THREE.MeshStandardMaterial({ color: 0x5c5448, roughness: 1 }));
+  const fl = new THREE.Mesh(new THREE.BoxGeometry(2 * DM.hx, 0.04, 2 * DM.hz), new THREE.MeshStandardMaterial({ map: atlas, roughness: 1 }));
+  finishBox(fl.geometry, "floor", 76, .04, 56);
   fl.position.set(DM.cx, y + 0.02, DM.cz); fl.receiveShadow = true; g.add(fl);
   // Both painted rings in one draw. Keep the original single geometry,
   // material and mesh so scenery UUIDs don't shift seeded city simulation.
@@ -274,6 +282,7 @@ export function buildArena() {
   // the gate
   const gb = GATE_BOX;
   const gateMesh = new THREE.Mesh(new THREE.BoxGeometry(gb.x1 - gb.x0, gb.h - gb.y0, gb.z1 - gb.z0), mats.gate);
+  finishBox(gateMesh.geometry, "gate", .6, 5, 6);
   gateMesh.position.set(DM.cx + (gb.x0 + gb.x1) / 2, y + gb.h / 2, DM.cz + (gb.z0 + gb.z1) / 2);
   gateMesh.castShadow = true; gateMesh.userData.dm = gb; gateMesh.visible = false; g.add(gateMesh);
   addCollider(DM.cx + gb.x0, DM.cx + gb.x1, DM.cz + gb.z0, DM.cz + gb.z1, y + gb.h, y + gb.y0);

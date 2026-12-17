@@ -107,3 +107,10 @@ point at it. When `familyFor("deathmatch")` lands in `src/ui/hudTheme.js`, swap 
   spectator and scoreboard per docs/specs/stage-30-cinder-yard.md sections 10–15. Keep R13 clearance.
   Then 30.4 performance, online and regression tests. Follow R27 starting at docs/handoff/city.md item 3
   when R28 is done. Verify latest claims and branch pushes before resuming.
+
+## Stage 30.3 • C-dm • c/dm-yard WIP
+- Restored working tree after interruption. Six new routes, armour on bridges, one 1024px generated atlas,
+  original mesh count retained by painting stripes. The new bay initially cut through the divider at x -5.
+  Moved to x -2 and confirmed original walk check and new check:dmyard (paths and ballistic clearance).
+- Next add scoreboard and spectator stats, countdown lockout, bot pickups and combat feedback, extend check:dmyard,
+  verify check:changed, build, lock and back up before rebasing. Phase 4 stress testing before raising the cap.
