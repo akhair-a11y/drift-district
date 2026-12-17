@@ -14,6 +14,8 @@
 import { colliders, nearColliders, PLAY } from "./01-city-layout.js";
 import { NET, lanePoint, nearestRoad } from "./road-net.js";
 import { NEWMAP } from "./map-mode.js";
+import { counters } from "./race-frontage.js";
+import { nightF } from "./03-time-weather.js";
 import { roadY } from "./road-surface.js";
 import { car, vehicles } from "./04-vehicles.js";
 import { session } from "./05-player.js";
@@ -211,10 +213,26 @@ function tryChat(p) {
   }
   return false;
 }
+// Reserve one place at the counter during the visit. A scare, interruption
+// or respawn releases it through the existing pedestrian activity cleanup.
+export function visitCounter(p) {
+  if (!NEWMAP || !free(p)) return false;
+  for (const stop of counters) {
+    if (stop.by || (!stop.coffee && nightF > 0.55)) continue;
+    if (p.pos.x > stop.x || Math.hypot(p.pos.x - stop.x, p.pos.z - stop.z) > 9) continue;
+    if (!clearPath(p.pos.x, p.pos.z, stop.x, stop.z)) continue;
+    leaveWalk(p);
+    p.lspot = stop; stop.by = p;
+    goTo(p, stop.x, stop.z, "counter", stop.coffee ? 7 : 11);
+    return true;
+  }
+  return false;
+}
 function decide(p) {
   if (lifeCount() > peds.length * 0.25) return;   // most people are still out walking
   if (trySpot(p, Math.random() < 0.5)) return;      // a seat nearby: often taken
   const r = Math.random();
+  if (r < 0.65 && visitCounter(p)) return;
   if (r < 0.25) tryPark(p);
   else if (r < 0.37) tryChat(p);
   else if (r < 0.5) tryShop(p);
@@ -354,7 +372,8 @@ export function stepLife(p, dt) {
     const spd = walkAt(p, p.lg.x, p.lg.z, p.walkSpd * (p.lthen === "park" ? 0.85 : 1), dt);
     if (spd >= 0 && p.lstuck < 2.5 && p.lt < 40) return spd;
     if (spd >= 0) { freeSpot(p); p.state = "lback"; p.lbest = 1e9; p.lstuck = 0; return 0; }   // stuck: go back
-    if (p.lthen === "sit") {
+    if (p.lthen === "counter") stand(p, "browse", p.ldur, Math.PI / 2);
+    else if (p.lthen === "sit") {
       const [sx, sz, a] = p.lsit;
       p.state = "lsit"; p.ltimer = p.ldur; p.lface = a; p.lsx = sx; p.lsz = sz;
     } else if (p.lthen === "park") stand(p, Math.random() < 0.5 ? "look" : "phone", p.ldur, p.heading);
@@ -380,6 +399,7 @@ export function stepLife(p, dt) {
       goTo(p, x, z, "park", rr2(1.5, 5));
       return 0;
     }
+    if (p.lthen === "counter") freeSpot(p);
     p.lpath = null; p.lpal = null;
     p.state = "lback"; p.lbest = 1e9; p.lstuck = 0;
     return 0;

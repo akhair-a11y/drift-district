@@ -161,20 +161,27 @@ export const SIGN_LIST = [
   // stage 28.2: the boat docks (world-places.js buildDocks)
   ["COAST PATROL", "#eef0f2", "#16314f"], ["MIRROR LAKE MARINA", "#16466e", "#f4f6f8"], ["WESTWATER LANDING", "#1a3a4a", "#ffe8b8"],
 ];
+// The last 48 px above the lamp strip fit two short fascia signs. Preserve
+// all 50 regular slots, including the ones registered by dense-kit.
+const FASCIA = [["APEX COFFEE", "#482917", "#ffe6bc"], ["SPLIT TIME TIRES", "#162437", "#97efdb"]];
 export const BILLBOARDS = 4;
 export const SIGN_ID = Object.fromEntries(SIGN_LIST.map((s, i) => [s[0], i]));
 // (stage 27 R5: 1024 x 2048: signs 20 on go under the billboards, from y 1024; the white strip is at the very bottom)
+FASCIA.forEach(([name], i) => { SIGN_ID[name] = 50 + i; });
 const sigY = (i) => (i < 20 ? ((i / 2) | 0) * 64 : 1024 + (((i - 20) / 2) | 0) * 64);
 function signAtlas() {
   const [c, g] = canvas(1024, 2048);
   g.fillStyle = "#222"; g.fillRect(0, 0, 1024, 2048);
-  SIGN_LIST.forEach(([txt, bg, fg], i) => {
+  const drawSign = ([txt, bg, fg], i) => {
+    const h = i >= 50 ? 48 : 64;
     const x = (i % 2) * 512, y = sigY(i);
-    g.fillStyle = bg; g.fillRect(x, y, 512, 64);
-    g.strokeStyle = fg; g.globalAlpha = 0.5; g.lineWidth = 3; g.strokeRect(x + 5, y + 5, 502, 54); g.globalAlpha = 1;
-    g.fillStyle = fg; g.font = "bold 40px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
-    g.fillText(txt, x + 256, y + 34, 480);
-  });
+    g.fillStyle = bg; g.fillRect(x, y, 512, h);
+    g.strokeStyle = fg; g.globalAlpha = 0.5; g.lineWidth = 3; g.strokeRect(x + 5, y + 5, 502, h - 10); g.globalAlpha = 1;
+    g.fillStyle = fg; g.font = i >= 50 ? "bold 32px sans-serif" : "bold 40px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillText(txt, x + 256, y + h / 2 + 2, 480);
+  };
+  SIGN_LIST.forEach(drawSign);
+  FASCIA.forEach((s, i) => drawSign(s, i + 50));
   // billboards: original ads for things in this city
   const ads = [
     ["RACE NIGHT", "every friday at race hq", "#1b1040", "#ffd34d", "#ff4fd8"],
@@ -199,7 +206,7 @@ function signAtlas() {
 function signUV(id) {           // [u0, v0, u1, v1] in the atlas (v up)
   if (id >= 100) { const i = id - 100, x = (i % 2) * 512, y = 640 + ((i / 2) | 0) * 184; return [(x + 2) / 1024, 1 - (y + 182) / 2048, (x + 510) / 1024, 1 - (y + 2) / 2048]; }
   const x = (id % 2) * 512, y = sigY(id);
-  return [(x + 2) / 1024, 1 - (y + 62) / 2048, (x + 510) / 1024, 1 - (y + 2) / 2048];
+  return [(x + 2) / 1024, 1 - (y + (id >= 50 ? 46 : 62)) / 2048, (x + 510) / 1024, 1 - (y + 2) / 2048];
 }
 
 /* ---------------- layers ---------------- */
