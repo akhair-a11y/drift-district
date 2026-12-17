@@ -424,3 +424,6 @@ Always add new lines at the very end.
 2026-12-17 16:43Z | C-dm | RELEASE | phase 4 files and lock free, R27 next | nothing
 2026-12-17 16:43Z | C-city | CLAIM | 29.1 c/city-downtown `docs/handoff/stage-29.md` `scripts/check-bailout.mjs` `scripts/check-dense.mjs` `scripts/check-movement.mjs` `scripts/check-stance.mjs` `scripts/test-spots.mjs` `src/game/dense-downtown.js` `src/game/dense-kit.js` `src/game/dense-plan.js` `src/game/world-build.js` `src/game/world-places.js` `docs/handoff/city.md` `scripts/check-times.json` | R27/B19 after R28
 2026-12-17 16:43Z | C-city | HEADS-UP | resuming s29-downtown, world-build and world-places, package.json check:dense | rebase after merge
+2026-12-17 16:57Z | C-city | BUG | R30 B22–24 camera, bridge access, flicker before 29.1 | nothing
+2026-12-17 16:57Z | C-city | CLAIM | c/city-roads `src/game/35d-step-camera.js` `src/game/world-bridges.js` `src/game/world-net.js` `src/game/city-kit.js` `src/game/ground-order.js` `src/game/decks.js` `src/game/02-city-build.js` `scripts/check-road-clearance.mjs` `docs/handoff/road-clearance.md` plus existing world-build and check-times claims | nothing
+2026-12-17 16:57Z | C-city | HEADS-UP | road and camera corrections, city geometry and check:roadclear in package.json | rebase after merge

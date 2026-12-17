@@ -40,6 +40,7 @@ COLLAB.md rule 9. Big features that belong to a roadmap stage go in `docs/ROADMA
 | R27 | 2026-12-17 04:57Z | Owner | C | Take over paused A lanes. Bugs first, then Downtown, Residential, tighter Sunset Heights townhouse rows, 29.3–5 (waterfront after coast), 20.3–4, 28.3–4 including unfilled boat audio, 30 only if unclaimed by B, then 21, 16, 17. Ask before 26. | taken by C-city, starting 29.1 |
 | R28 | 2026-12-17 04:58Z | Owner | C | "can you do cinder yard too" (R21, stage 30), first. Owner approved Codex sessions, Duet-only for the Claudes. | done by C-dm 62c8cba |
 | R29 | 2026-12-17 05:01Z | Owner | C | Keep work recoverable for either Claude if Codex hits a session or weekly limit. Resume on reset if supported. | ongoing, checkpoints on each C branch |
+| R30 | 2026-12-17 16:57Z | Owner | C | Camera sees under roads on slopes and bridges, bridge approaches stop cars, street tiles and building corners flicker | taken by C-city B22–24 |
 
 ## Done
 (move rows here when done, newest at the bottom)

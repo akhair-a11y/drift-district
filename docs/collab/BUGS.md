@@ -197,3 +197,12 @@ During 30.3 local check:changed, check:entry exceeded 45 ms near Harbor Queen (5
 Paired Node 22 --trace-gc scripts/check-entry.mjs while the local suite ran showed 54.6 ms own-car
 entry at deployed 060fe31 and 50.0 ms at df472b2. Harbor Queen was below threshold on both.
 No reproducible yard-specific cause. Check isolated timing and frame breakdown in stage 16.
+
+## B22. Chase camera shows under roads and cars on grades and bridges (OPEN, C-city)
+R30 owner report 2026-12-17 16:57Z. Reproduce on new-map drives and check:roadclear, check:roadground and check:flicker.
+
+## B23. Road to bridge transitions can block cars (OPEN, C-city)
+R30 owner report 2026-12-17 16:57Z. Reproduce on new-map drives and check:roadclear, check:roadground and check:flicker.
+
+## B24. Street edges, tiles and building corners flicker at street level (OPEN, C-city)
+R30 owner report 2026-12-17 16:57Z. Reproduce on new-map drives and check:roadclear, check:roadground and check:flicker.
