@@ -203,3 +203,6 @@ the observatory and other sites, and roads that climb (no level frontage). Eastr
 `/mnt/project-files/drift-district/shots/29.2/` (outside the repo): `before-*.png` from the base commit, `after-*.png`
 from this branch, the same 14 views (3 aerials, 11 street-level), plus `after-lot-*` and `after-wrap-*` close-ups of
 each kind of plot.
+
+## 29.2 C-city recovery Dec 17
+Rebased 0198b11 above b90aab1 onto 779ac1d after Downtown deployed f336042. Kept the B19 replay and R13 reserved rectangle in addition to the original residential exclusion circle. npm install done, check:changed, check:city, check:dense and build in progress. Verify local results and final GitHub Checks before merge under COLLAB. Next Sunset Heights selected streets, then R33 race HQ pilot, then resume R27 in order. Keep checkpoints at every step.
