@@ -70,6 +70,7 @@ its `import` lines list exactly what it uses from other files, and its `export l
 | `mg-zombies.js` | — | 23.1 zombie survival in the freight yard (5 waves or ENDLESS): yard dressing (barricades, burnt cars, flickering masts, pickups) on only while it runs, fog, waves, breathers, loadout | registerZombies, ZB, ZOMBIES, ZOMBIES_ENDLESS |
 | `mg-vip.js` | — | 23.2 protect the VIP at The Courts: cover ring, VIP with a health bar, waves of brawlers and gunmen going for you or the VIP | registerVip, VP, VIP |
 | `mg-royale.js` | — | 23.3 mini battle royale from the Gas Station: seeded shrinking circle, own drop spots, crates, AI rivals filling to 6, last one standing | registerRoyale, BR, zonePlan, zoneAt, royaleVisuals |
+| `dm-lobby.js` | — | Cinder Yard pad settings, explicit ready room, assignment of bots and humans to sides | lobby, botCount, assignTeams |
 | `dm-nav.js` | — | Cinder Yard collision-derived ground and deck paths, stair connections and low obstacles | yardNav |
 | `dm-ai.js` | — | Host decisions, cover, aiming, exact line of fire, eight rivals and difficulty tuning | ROSTER, SKILL, rivalStep, fireAt |
 | `mg-deathmatch.js` | — | R12 DEATHMATCH at Cinder Yard: 5 rounds, last one standing, up to eight AI rivals (auto fills to four fighters), out of the round to the stand | registerDeathmatch, DEATHMATCH, DMC, spawnFor |
@@ -158,6 +159,12 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 - `scripts/headless.mjs` boots the real game modules in Node (stub DOM + WebGL), for checks like these.
 
 ## Changelog
+
+### Dec 17, 2026 (30.2, Cinder Yard, 060fe31)
+- The host sets rounds, timer, bots, teams and friendly fire at the gate. Guests opt in and ready up.
+  Free-for-all, team elimination and cooperative play share the same rounds, damage checks, host pickup grants
+  and scores. No new server or dependency. A lost match owner ends the match safely. Up to eight humans or
+  eight bots, capped at twelve combined pending phase 4. See `check:dmteams` and `docs/handoff/deathmatch.md`.
 
 ### Dec 17, 2026 (30.1, Cinder Yard, 9000c48)
 - E selects bot count and Backspace changes difficulty at the east pad. Auto preserves four fighters.

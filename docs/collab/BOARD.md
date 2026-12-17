@@ -4,7 +4,7 @@ Read `COLLAB.md` first. Edit only your own rows. Times are UTC. Push board chang
 If this board and anything else disagree, this board wins for "who has it"; `docs/ROADMAP.md` wins for "what's next".
 
 ## Merge lock
-**Merge lock: C-dm merging c/dm-teams since 2026-12-17 05:27Z**
+**Merge lock: free**
 (When merging: replace `free` with `<agent-lane> merging <branch> since <YYYY-MM-DD HH:MMZ>`, then set it back to
 `free` after the deploy finishes. See COLLAB.md rule 4.)
 
@@ -24,7 +24,6 @@ Before adding a row: `node scripts/check-claims.mjs --who <path>` for each file,
 
 | Agent-lane | Working on | Branch | Files / systems it owns while active | Started | Last update | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| C-dm | R21/R28 Stage 30.2 | `c/dm-teams` | `src/game/mg-deathmatch.js` `src/game/dm-lobby.js` `src/game/activity.js` `src/game/dm-ai.js` `src/game/18-combat-core.js` `src/game/19-melee-npc.js` `src/game/23-online.js` `src/game/33-input-handlers.js` `scripts/check-dm-teams.mjs` `scripts/check-times.json` `docs/handoff/deathmatch.md` `src/game/dm-arena.js` `scripts/check-deathmatch.mjs` | 2026-12-17 05:21Z | 2026-12-17 05:27Z | 30.2 integration e43b8b1, rebasing and verifying for deploy |
 | B-stage15 | Stage 15.4 new vehicles: a muscle car and a pickup from a CC0 car pack (Rodin dropped by Sir), split into the car system's parts (dents, breakable windows), in traffic and drivable; then the windscreen fix (raked screens split in two panes) | `b/stage15-*` | `tools/cars/` `assets/models/muscle.glb` `assets/models/pickup.glb` `src/game/models/muscle.glb.js` `src/game/models/pickup.glb.js` `scripts/check-new-cars.mjs` `assets/models/CREDITS-cars.md` `docs/handoff/stage-15.md` `src/game/glass-break.js` `scripts/check-glass-break.mjs` | 2026-12-15 05:58Z | 2026-12-15 10:15Z | 15.4 muscle car + pickup LIVE (6669b5c); 15.5c one pane per curved windscreen LIVE (a04f71f), deploy green. Lane idle, files free for anyone. Small HEADS-UP edits earlier (not claimed): `car-model.js`, `04-vehicles.js`, `07-traffic.js`, `35c-step-world.js`, `scripts/check-bailout.mjs`, `scripts/check-seats.mjs` |
 | B-chars | Character base models (R6): cartoon male and female base bodies, 4 builds each (skinny, fat, muscular, fat and muscular), one seamless skinned skin on the game's rig, hair made to fit every build. Clothes come after | `b/chars-*` | `tools/blender/base_bodies.py` `tools/blender/base_sdf.py` `tools/blender/surface_nets.py` `tools/blender/base_hair.py` `src/game/models/base-hair.js` `tools/blender/base-bodies.sh` `tools/blender/pack-base.mjs` `assets/models/base-bodies.glb` `src/game/models/base-bodies.js` `src/game/base-body.js` `src/game/human-model.js` `src/game/player-model.js` `src/ui/CharacterPanel.jsx` `src/ui/SettingsMenu.jsx` `src/config.js` `scripts/check-base-body.mjs` `docs/handoff/base-bodies.md` | 2026-12-15 01:05Z | 2026-12-15 02:25Z | Bodies, builds and hair LIVE (55f6425, deployed 2026-12-15): Settings > Graphics > Character model > BASE, BUILD picker in Character and Sydney Sweeney Jeans. Clothes on the same mesh (tops, jacket, bottoms, shoes) in testing on `b/chars-base`, next merge. Small HEADS-UP edits to `05-player.js`, `35-step.js`, `23-online.js` (not claimed) |
 
@@ -57,6 +56,7 @@ with A-city through REQUESTS.md first).
 ## Recently finished
 | Agent-lane | What | Finished | Main commit |
 | --- | --- | --- | --- |
+| C-dm | Stage 30.2 setup, ready room, team elimination and co-op | 2026-12-17 05:50Z | 060fe31 |
 | C-dm | Stage 30.1 muzzle checks, routes, cover and eight configurable AI rivals | 2026-12-17 05:21Z | 9000c48 |
 | B-gait | R23 natural posture and running (Sir): idle, walk, jog and sprint from CC0 motion capture (Quaternius Universal Animation Library), planted feet, heel rise, shoulder counter-turn; body weight from the fat/muscle sliders (heavier: wider stance, arms out, more sway, lower step; muscular: flared arms); every body, first person, online; gate `check:mocap` | 2026-12-15 13:56Z | 500bc87 |
 | B-npcs | R24 street people (Sir): the nearest 10 drawn on the playable bodies (classic, new or BASE), random man or woman in plain everyday clothes, armed ones with a visible thigh holster; fight or flight (about 2 in 3 fight back, the rest and anyone shot at sprint to cover); they sit and stand about with stage 20.1; gate `check:npccrowd` | 2026-12-15 13:52Z | `32682b7` |

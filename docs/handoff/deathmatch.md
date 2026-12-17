@@ -75,7 +75,7 @@ point at it. When `familyFor("deathmatch")` lands in `src/ui/hudTheme.js`, swap 
 ## Stage 30.1 • R28 / R21 • C-dm • live 9000c48
 - At the east pad before opening, E cycles AUTO, 1–8, 0 (online only, solo has at least one opponent).
   Backspace cycles Normal, Hard, Easy. Enter opens the match. The host sends settings in the existing activity params.
-  Auto keeps the original four-fighter match. At most four humans plus eight bots in phase 1.
+  Auto keeps the original four-fighter match. Phase 2 expands the original four human slots to eight.
 - dm-nav.js builds a reusable half-metre graph on first match. Bridges have separate cells underneath.
   Both stair pairs connect to the walkway and tower. Low cover is crossed by following the top surface,
   a simplified traversal without the player’s hand animation. 08-peds respects the squad's floor height.
@@ -90,15 +90,20 @@ point at it. When `familyFor("deathmatch")` lands in `src/ui/hudTheme.js`, swap 
   Use docs/design-language.md and existing activity params. Verify 16 combatants before enabling that cap.
   After stage 30 return to R27 starting at city.md item 3 (s29-downtown b90aab1).
 
-## Stage 30.2 • c/dm-teams • WIP
-Pad arrow menu, explicit Enter join and readiness, signed ac[4] team picks, host confirms sides and pickups.
-Headless check:deathmatch and new check:dmteams passed (2 friends with 3 bots each, 3 humans vs 8 AI,
-outsider and friendly damage, single pickup award). The 12-fighter limit remains. Next: protect allied melee,
-finish health and disconnect checks, verify check:changed and build, lock, backup, rebase and wait for GitHub.
-Phase 30.3 is after this deploy. Read stage-30-cinder-yard.md for remaining items and R29 for limits.
-- Melee and health sync added. Guests who quit but stay in the city drop out. When the match owner leaves,
-  the match cancels safely rather than simulating diverging rounds. check:dmteams covers a guest manually
-  selecting red, the host leaving, returning to the pad and cleanup. Final branch verification pending.
-- Lock and backup taken, rebase complete. Verify Freshness and Checks at this branch tip before merge.
-- 78fdda5 failed check:trafficlife in group 8. Both ground markings now share the original one mesh/material.
-  Reproduced before and verified after on Node 22, both maps. Build passes. Wait for Checks on this new tip.
+## Stage 30.2 • R21/R28 • live 060fe31
+- At the east gate ring use ↑↓ to select and ←→ to change settings. E and Backspace are shortcuts before
+  opening. Enter opens a configured match. Solo starts directly. With friends the owner presses Enter again
+  once everyone is ready. Guests press Enter inside the circle to join, E to switch sides in manual mode and
+  Enter to confirm. Backspace leaves. Host departure safely ends the match and restores the city.
+- dm-lobby.js supplies a tactical HUD card, count and settings, signed readiness (ac[4], 1 Blue or 2 Red,
+  negative when unready), and assigns sides in params.sides by slot. Humans first then bots. Co-op puts all
+  humans on Blue. Max 8 human or 8 AI slots, 12 total pending stress tests. Explicit bot counts survive joins.
+- Health and armour on ac[5:7], bot HP on ai[][4], team wins in tw. Host grants single pickups via mg with
+  matching sid and round and publishes availability mask pm. Other teams are valid targets. Melee, gun and
+  incoming cophit check the squad's canDamage. AI shares only expiring sightings with nearby allies.
+- Gates check:dmteams, check:deathmatch, check:dmai. Match tests use simulated peers. Recovery branch
+  backup/2026-12-17-0527Z-before-dm-teams. No live human playtest claimed.
+- Next 30.3: original arena redesign using docs/refs/deathmatch for feel, combat presentation, gear,
+  spectator and scoreboard per docs/specs/stage-30-cinder-yard.md sections 10–15. Keep R13 clearance.
+  Then 30.4 performance, online and regression tests. Follow R27 starting at docs/handoff/city.md item 3
+  when R28 is done. Verify latest claims and branch pushes before resuming.

@@ -404,3 +404,5 @@ Always add new lines at the very end.
 2026-12-17 05:27Z | C-dm | HEADS-UP | lock for c/dm-teams 30.2, setup and team play | hold merges
 2026-12-17 05:27Z | C-dm | BACKUP | backup/2026-12-17-0527Z-before-dm-teams = 2d01b7d before 30.2 | nothing
 2026-12-17 05:39Z | C-dm | BUG | B20 c/dm-teams 78fdda5 shifted check:trafficlife, batched both painted rings in the original mesh, both maps pass | check traffic when adding scene objects
+2026-12-17 05:50Z | C-dm | MERGE | 30.2 c/dm-teams 060fe31, deployed. Activity, melee, combat and online hooks, check:dmteams | rebase
+2026-12-17 05:50Z | C-dm | RELEASE | phase 2 files and lock free, phase 3 next | nothing
