@@ -418,3 +418,4 @@ Always add new lines at the very end.
 2026-12-17 16:23Z | C-dm | CLAIM | 30.4 c/dm-capacity `src/game/dm-lobby.js` `src/game/dm-ai.js` `src/game/mg-deathmatch.js` `src/game/dm-nav.js` `scripts/check-dm-capacity.mjs` `scripts/check-dm-yard.mjs` `scripts/check-times.json` `docs/handoff/deathmatch.md` | Test eight humans plus eight AI before enabling, protect spawns and verify recovery
 2026-12-17 16:23Z | C-dm | HEADS-UP | Test eight humans plus eight AI before enabling, protect spawns and verify recovery. Check scripts in package.json, small activity, combat and network hooks | rebase after merge
 2026-12-17 16:26Z | C-dm | HEADS-UP | merging c/dm-capacity, verifying 30.4 | wait for lock release
+2026-12-17 16:29Z | C-dm | CLAIM | `scripts/check-dm-teams.mjs` update provisional 12 fighter expectation to require 8 humans for each tested bot count | nothing
