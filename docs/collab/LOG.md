@@ -398,3 +398,5 @@ Always add new lines at the very end.
 2026-12-17 05:08Z | C-dm | BACKUP | backup/2026-12-17-0508Z-before-dm-ai = 81aaa74 before 30.1 | nothing
 2026-12-17 05:21Z | C-dm | MERGE | 30.1 c/dm-ai 9000c48, deployed. Activity and pedestrian hooks, check:dmai, E and Backspace at the east gate | rebase
 2026-12-17 05:21Z | C-dm | RELEASE | phase 1 files and lock free, phase 2 next | nothing
+2026-12-17 05:21Z | C-dm | CLAIM | 30.2 c/dm-teams `src/game/mg-deathmatch.js` `src/game/dm-lobby.js` `src/game/activity.js` `src/game/dm-ai.js` `src/game/18-combat-core.js` `src/game/23-online.js` `src/game/33-input-handlers.js` `scripts/check-dm-teams.mjs` `scripts/check-times.json` `docs/handoff/deathmatch.md` `src/game/dm-arena.js` `scripts/check-deathmatch.mjs` | Settings, voluntary ready, team damage and synchronized match state
+2026-12-17 05:21Z | C-dm | HEADS-UP | Settings, voluntary ready, team damage and synchronized match state. Check scripts in package.json, small activity, combat and network hooks | rebase after merge
