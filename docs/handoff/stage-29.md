@@ -129,3 +129,11 @@ place that is not there yet. Options for the owner:
 
 `/mnt/project-files/drift-district/shots/29.1/` (outside the repo): `before-*.png` from the base commit, `after-*.png`
 from this branch, the same views.
+
+## R27 • C-city • c/city-downtown WIP
+Rebased the five s29-downtown commits through b90aab1 onto main 5e0325f. Retained all main gates and
+added check:dense. First check:dense passed (17 buildings, 6 pocket plazas, no draw call increase in
+the sampled views). Added an explicit clear area and collider check for R13, including the Cinder Yard
+stand and east pad. Next verify these additions and reproduce B19 on the original and rebased layouts.
+Fix the skatepark guard and run seed 7, check:walls, check:changed and build before locking and rebasing.
+Only after 29.1 is deployed, bring over 0198b11 above b90aab1. Follow R27, AGENTS.md and COLLAB.md.

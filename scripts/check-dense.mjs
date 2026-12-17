@@ -164,6 +164,9 @@ for (const c of old) for (let gx = Math.floor(c.x0 / G); gx <= Math.floor(c.x1 /
 let colBad = 0;
 for (const c of mine) {
   const tag = `collider ${c.x0.toFixed(1)}..${c.x1.toFixed(1)}, ${c.z0.toFixed(1)}..${c.z1.toFixed(1)} h ${c.h.toFixed(1)}`;
+  if (c.x1 > -297 && c.x0 < -211 && c.z1 > -292 && c.z0 < -229) {
+    colBad++; fail(`${tag}: overlaps Cinder Yard or its approach (R13)`);
+  }
   if (c.h > 125) { colBad++; fail(`${tag}: taller than 125 m`); }
   if (!c.off && (c.y0 || 0) < 2.5 && c.h > 0.3) {
     for (let x = c.x0; x <= c.x1 + 1e-6; x += Math.max(0.5, (c.x1 - c.x0) / 8)) for (let z = c.z0; z <= c.z1 + 1e-6; z += Math.max(0.5, (c.z1 - c.z0) / 8)) {

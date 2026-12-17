@@ -136,6 +136,9 @@ export function makeClearMap(W, area, cell = 0.5) {
     const m = S.heli ? 8 : 1, ap = S.heli ? 0 : 6, [fx, fz] = FACE[S.face] || [0, 0];
     M.box(S.x - S.w / 2 - m + Math.min(0, fx * ap), S.z - S.d / 2 - m + Math.min(0, fz * ap), S.x + S.w / 2 + m + Math.max(0, fx * ap), S.z + S.d / 2 + m + Math.max(0, fz * ap), KEEP.SITE);
   }
+  // R13. The yard, north stand and east ready pad are built after the city.
+  // Reserve them now so later profiles using this same map cannot build there.
+  M.box(-297, -292, -211, -229, KEEP.SITE);
   // where the game's places are anchored (world-sites.js): minigame starts and markers are set out from these, up to
   // ~17 m off (a landmark's corner spot, the plaza's start 9 m south of its anchor) with a start zone round them
   for (const id of siteIds()) { const p = site(id); M.disc(p.x, p.z, 18, KEEP.SITE); }
