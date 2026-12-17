@@ -408,3 +408,4 @@ Always add new lines at the very end.
 2026-12-17 05:50Z | C-dm | RELEASE | phase 2 files and lock free, phase 3 next | nothing
 2026-12-17 05:50Z | C-dm | CLAIM | 30.3 c/dm-yard `src/game/dm-arena.js` `src/game/dm-finishes.js` `src/game/mg-deathmatch.js` `src/game/dm-score.js` `src/game/dm-ai.js` `src/game/mg-npc.js` `src/game/08-peds.js` `src/game/activity.js` `src/game/18-combat-core.js` `scripts/check-dm-yard.mjs` `scripts/check-times.json` `docs/handoff/deathmatch.md` | Open loading routes, industrial finishes, combat feedback, spectator stand and scoreboard
 2026-12-17 05:50Z | C-dm | HEADS-UP | Open loading routes, industrial finishes, combat feedback, spectator stand and scoreboard. Check scripts in package.json, small activity, combat and network hooks | rebase after merge
+2026-12-17 05:51Z | C-dm | CLAIM | add  for roof links to c/dm-yard | nothing
