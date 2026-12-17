@@ -392,3 +392,4 @@ Always add new lines at the very end.
 2026-12-17 04:58Z | C-city | RELEASE | R27 pauses at b90aab1 for R28. No game edits yet | Downtown files free
 2026-12-17 04:58Z | C-dm | HEADS-UP | Owner puts R28 first and approves Codex sessions. Claude Duet rule unchanged for A/B. Adding check:dmai in package.json | rebase after merge
 2026-12-17 04:58Z | C-dm | CLAIM | R21 via R28 on c/dm-ai `src/game/mg-deathmatch.js` `src/game/dm-arena.js` `src/game/mg-npc.js` `src/game/dm-ai.js` `src/game/dm-nav.js` `scripts/check-dm-ai.mjs` `scripts/check-deathmatch.mjs` `docs/handoff/deathmatch.md` `scripts/check-times.json` | B-dm handed off, coordinate with C-dm
+2026-12-17 04:59Z | C-dm | CLAIM | c/dm-ai adds src/game/08-peds.js and src/game/activity.js for elevated bots and pre-match settings | rebase after merge
