@@ -162,6 +162,8 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+- 2026-12-17 22:29Z Sunset Heights live d3a8212. Converted 10 older homes to 31 townhouses on Meridian Avenue, Orchard Court and Sunset Boulevard. Shared front gardens leave all 85 tested routes open, including each new front door.
+
 - 2026-12-17 22:12Z 29.2 Residential live e8b1901. Added 21 plots including parks, townhouse rows and villas, plus yards for 37 existing homes. All 64 access tests and the B19 rebound passed, Cinder Yard clearance preserved. See docs/handoff/stage-29.md.
 
 - 2026-12-17 21:58Z 29.1 Downtown live f336042. Added 17 buildings and 6 pocket plazas, protected Cinder Yard and kept functional sites clear. B19 skatepark backstops and trim pass the seed 7 replay and city geometry checks. Recovery in docs/handoff/stage-29.md.

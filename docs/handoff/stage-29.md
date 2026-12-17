@@ -207,6 +207,5 @@ each kind of plot.
 ## 29.2 shipped
 29.2 Residential live e8b1901. Added 21 plots including parks, townhouse rows and villas, plus yards for 37 existing homes. All 64 access tests and the B19 rebound passed, Cinder Yard clearance preserved. Tested headlessly. Next replace selected older homes in Sunset Heights as approved, then R33.
 
-## R27 Sunset Heights recovery
-Selected ten former house lots on Meridian Avenue, Orchard Court and Sunset Boulevard by rounded parcel centers. Keep original parcel reservations while 29.2 grows their full garden plots. Render 31 townhouse entrances, canopies, lamps, letter slots and private back fences. Front fencing on two angled Orchard Court lots closed their walking paths in the first test. Opening the shared front gardens fixed both. check:dense tests every new door, 85 total routes reachable, all clear. City meshes unchanged. Local check:changed and build pending, watch final branch CI before merge and verify deploy. Next R33, preserve the western approach to race HQ at x -28 z -30. Candidate counters in the north and south strips around z -44 and -16.
-- Sunset Heights lock taken, backup pushed, rebased. Verify latest GitHub Checks and Freshness and local results before fast-forward. Watch Deploy before release.
+## R27 Sunset Heights
+Sunset Heights live d3a8212. Converted 10 older homes to 31 townhouses on Meridian Avenue, Orchard Court and Sunset Boulevard. Shared front gardens leave all 85 tested routes open, including each new front door. Next R33, preserve the western approach to race HQ at x -28 z -30. Candidate counters in the north and south strips around z -44 and -16.

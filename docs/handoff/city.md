@@ -157,4 +157,4 @@ About 860 x 820 m of land (old city 656 x 656, so a modest growth), about 9.9 km
 1. `s28-water` (28.1) LIVE at db6fb79 (14:39Z). 2. `s28-boats` (28.2) LIVE at 70de1a6 (16:07Z).
 3. 29.1 Downtown live f336042. Added 17 buildings and 6 pocket plazas, protected Cinder Yard and kept functional sites clear. B19 skatepark backstops and trim pass the seed 7 replay and city geometry checks.
 4. 29.2 Residential live e8b1901. Added 21 plots including parks, townhouse rows and villas, plus yards for 37 existing homes. All 64 access tests and the B19 rebound passed, Cinder Yard clearance preserved.
-5. Next Sunset Heights, then R33.
+5. Sunset Heights live d3a8212. Converted 10 older homes to 31 townhouses on Meridian Avenue, Orchard Court and Sunset Boulevard. Shared front gardens leave all 85 tested routes open, including each new front door. Next R33.

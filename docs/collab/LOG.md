@@ -451,3 +451,6 @@ Always add new lines at the very end.
 2026-12-17 22:12Z | C-city | CLAIM HEADS-UP | c/city-sunset exact files on BOARD including world-build hook | rebase after merge
 2026-12-17 22:15Z | C-city | HEADS-UP | verifying Sunset Heights c/city-sunset | wait for lock release
 2026-12-17 22:15Z | C-city | BACKUP | backup/2026-12-17-2215Z-before-sunset = ca00ddc before Sunset Heights | nothing
+2026-12-17 22:29Z | C-city | MERGE | c/city-sunset d3a8212 deployed | rebase
+2026-12-17 22:29Z | C-city | RELEASE | Sunset and lock | nothing
+2026-12-17 22:29Z | C-city | CLAIM HEADS-UP | R33 c/city-frontage per BOARD incl world-build, city-kit atlas, ped-life, package.json check:frontage | rebase after merge
