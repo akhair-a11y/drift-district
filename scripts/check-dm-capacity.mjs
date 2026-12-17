@@ -33,6 +33,7 @@ for (let game=0; game<3; game++) {
   tick(10);
   if (!game) for (let i=0;i<8;i++) key("use");
   if (game) key("ArrowRight");
+  C.pl.hp = 73; C.pl.armor = 19;
   key("race"); tick();
   const c = A.actCur();
   for (const p of peers) p.st.ac = [c.sid,0,0,0,1,100,0];
@@ -46,6 +47,10 @@ for (let game=0; game<3; game++) {
   if (game) for (const [i,[sx]] of starts.entries()) {
     assert.equal(Math.sign(sx),sides[i]===1 ? -1 : 1);
     assert.equal(Math.sign(matchSpawn(sides,i,2)[0]),-Math.sign(sx));
+  }
+  for (const r of D.rivals) {
+    const [sx,sz] = toWorld(...starts[r.slot]);
+    assert(Math.hypot(r.p.pos.x-sx, r.p.pos.z-sz) < .5, "wrong AI spawn");
   }
   peers.forEach((p,i) => {
     [p.x,p.z] = toWorld(...starts[i+1]);
@@ -80,6 +85,8 @@ for (let game=0; game<3; game++) {
   assert.equal(ensureArena(),arena);
   assert(arena.gateCol.off);
   assert(C.god);
+  assert.equal(C.pl.hp,73);
+  assert.equal(C.pl.armor,19);
   assert.deepEqual(C.pl.inv,inventory);
   assert(!A.actBlocks("Weapons") && !A.actBlocks("Police"));
 }
