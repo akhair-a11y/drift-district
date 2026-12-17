@@ -133,3 +133,6 @@ point at it. When `familyFor("deathmatch")` lands in `src/ui/hudTheme.js`, swap 
 - Seeds 7 and 21 passed both capacity and AI checks. Verified health, armour and each bot spawn.
   Lock and backup taken, branch rebased. Verify latest Checks and Freshness before fast-forward.
   Local timing issue B21 occurred again under load. Keep the gate unchanged. Wait for Deploy and stable.
+- Original Phase 2 check required the provisional limit of 4 humans with 8 bots. Replaced with exact
+  8-human assertions at every bot count following the stress test. check:dmteams and build passed.
+  Rebased onto 2b33cef. Check latest SHA, not earlier checkpoints.

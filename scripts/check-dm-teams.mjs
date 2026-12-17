@@ -117,7 +117,7 @@ assert.equal(activeSquads(), 0);
 const manual = { mode:"Elimination", manual:true, bots:2, side:2 };
 assert.deepEqual(assignTeams(manual, ["h","f"], { f:2 }), [2,2,1,1]);
 assert(lobby.confirm({params:{...manual,bots:0}, members:["h","f"]}, { f:2 }));
-assert.equal(lobby.lobbyLimit({bots:8}), 4);
+for (let bots=1; bots<=8; bots++) assert.equal(lobby.lobbyLimit({bots}), 8, "eight humans with " + bots + " bots");
 assert.equal(lobby.lobbyLimit({bots:0}), 8);
 console.log("Co-op: three participants vs eight bots, ally targeting, manual balance and cleanup passed.");
 
