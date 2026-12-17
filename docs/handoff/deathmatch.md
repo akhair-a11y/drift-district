@@ -99,3 +99,4 @@ Phase 30.3 is after this deploy. Read stage-30-cinder-yard.md for remaining item
 - Melee and health sync added. Guests who quit but stay in the city drop out. When the match owner leaves,
   the match cancels safely rather than simulating diverging rounds. check:dmteams covers a guest manually
   selecting red, the host leaving, returning to the pad and cleanup. Final branch verification pending.
+- Lock and backup taken, rebase complete. Verify Freshness and Checks at this branch tip before merge.
