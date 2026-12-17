@@ -5,7 +5,7 @@ Stage 29 fills the stage 27 map in, district by district, from one development p
 | Part | What | State |
 |---|---|---|
 | 29.1 | Downtown and the commercial streets | live f336042 |
-| 29.2 | Residential neighbourhoods and the luxury hills | on branch `c/city-residential` (section below) |
+| 29.2 | Residential neighbourhoods and the luxury hills | live e8b1901 |
 | 29.3 | Entertainment (Neon Mile) and industrial (the Docks) | not started |
 | 29.4 | Waterfront (Marina Bay, the beach) and natural areas | not started |
 | 29.5 | Roadside details, junctions and roundabouts, final optimisation | not started |
@@ -204,6 +204,5 @@ the observatory and other sites, and roads that climb (no level frontage). Eastr
 from this branch, the same 14 views (3 aerials, 11 street-level), plus `after-lot-*` and `after-wrap-*` close-ups of
 each kind of plot.
 
-## 29.2 C-city recovery Dec 17
-Rebased 0198b11 above b90aab1 onto 779ac1d after Downtown deployed f336042. Kept the B19 replay and R13 reserved rectangle in addition to the original residential exclusion circle. npm install done, check:changed, check:city, check:dense and build in progress. Verify local results and final GitHub Checks before merge under COLLAB. Next Sunset Heights selected streets, then R33 race HQ pilot, then resume R27 in order. Keep checkpoints at every step.
-- 29.2 lock taken, backup pushed, rebased. Verify latest GitHub Checks and Freshness and local results before fast-forward. Watch Deploy before release.
+## 29.2 shipped
+29.2 Residential live e8b1901. Added 21 plots including parks, townhouse rows and villas, plus yards for 37 existing homes. All 64 access tests and the B19 rebound passed, Cinder Yard clearance preserved. Tested headlessly. Next replace selected older homes in Sunset Heights as approved, then R33.
