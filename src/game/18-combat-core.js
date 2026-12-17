@@ -371,6 +371,7 @@ export function provoke(p) {
   else scarePed(p, p.pos.x - player.pos.x, p.pos.z - player.pos.z, rr2(4, 7));
 }
 export function hitPed(p, dmg, dx, dz, byPlayer) {
+  if (byPlayer && p.mg?.canDamage && !p.mg.canDamage(p)) return;
   if (p.remote && p.pvp) {   // another player: their game takes the hit
     netDirect(p.peer.id, { k: "pvp", d: Math.round(dmg), dx: Math.round(dx * 100) / 100, dz: Math.round(dz * 100) / 100 });
     for (let i = 0; i < 3; i++) spawnP(p.pos.x, p.pos.y + 1.2, p.pos.z, dx * 2 + rr2(-1, 1), rr2(0.5, 1.8), dz * 2 + rr2(-1, 1), rr2(0.08, 0.16), 0.35, 0x7a1414);

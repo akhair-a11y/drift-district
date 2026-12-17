@@ -89,3 +89,10 @@ point at it. When `familyFor("deathmatch")` lands in `src/ui/hudTheme.js`, swap 
 - Next 30.2: setup, explicit join and ready, teams and co-op, sync per docs/specs/stage-30-cinder-yard.md.
   Use docs/design-language.md and existing activity params. Verify 16 combatants before enabling that cap.
   After stage 30 return to R27 starting at city.md item 3 (s29-downtown b90aab1).
+
+## Stage 30.2 • c/dm-teams • WIP
+Pad arrow menu, explicit Enter join and readiness, signed ac[4] team picks, host confirms sides and pickups.
+Headless check:deathmatch and new check:dmteams passed (2 friends with 3 bots each, 3 humans vs 8 AI,
+outsider and friendly damage, single pickup award). The 12-fighter limit remains. Next: protect allied melee,
+finish health and disconnect checks, verify check:changed and build, lock, backup, rebase and wait for GitHub.
+Phase 30.3 is after this deploy. Read stage-30-cinder-yard.md for remaining items and R29 for limits.

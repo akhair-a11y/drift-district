@@ -250,6 +250,7 @@ export function directMsg(m) {
   if (m.k === "cophit") {
     const p = peds[m.i];
     if (!p || !(p.cop || p.mg) || p.seat > 0) return;   // (stage 23: or one of my minigame's enemies)
+    if (p.mg?.canDamage && !p.mg.canDamage(p, m.f)) return;
     if (p.mg) p.mgBy = m.f;
     const wasAngry = p.angry;
     if (m.kb) {   // a punch / bat

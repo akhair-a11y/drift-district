@@ -248,6 +248,11 @@ export function buildArena() {
   // the yard's floor: packed dirt and a painted centre ring (no collider: it's the ground)
   const fl = new THREE.Mesh(new THREE.BoxGeometry(2 * DM.hx, 0.04, 2 * DM.hz), new THREE.MeshStandardMaterial({ color: 0x5c5448, roughness: 1 }));
   fl.position.set(DM.cx, y + 0.02, DM.cz); fl.receiveShadow = true; g.add(fl);
+  const pad = new THREE.Mesh(new THREE.RingGeometry(2.82, 3, 48), new THREE.MeshBasicMaterial({ color: TAC.coyote }));
+  pad.rotation.x = -Math.PI / 2;
+  const [px, pz] = toWorld(...DM.start);
+  pad.position.set(px, groundHeightAt(px, pz, 0) + .065, pz);
+  g.add(pad);
   const ring = new THREE.Mesh(new THREE.RingGeometry(4.6, 5.0, 48), new THREE.MeshStandardMaterial({ color: 0xc23b3b, roughness: 1 }));
   ring.rotation.x = -Math.PI / 2; ring.position.set(DM.cx, y + 0.045, DM.cz); g.add(ring);
   // the gate

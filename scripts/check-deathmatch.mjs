@@ -436,7 +436,10 @@ const frAt = (x, z) => { fr.st = { ...(fr.st || {}), m: "f", p: [x, 0, z], h: 0,
 guard("host", () => {
   putAt(place.x, place.z, Math.PI); frAt(place.x + 1.5, place.z);
   A.actKey("race"); run(0.3);
-  fr.st.ac = [cur().sid, 0, 0, 0, 0]; run(0.2);
+  fr.st.ac = [cur().sid, 0, 0, 0, -1]; run(0.2);
+  A.actKey("race"); run(.1);
+  if (phase() !== "lobby") fail("started with an unready guest");
+  fr.st.ac[4] = 1;
   A.actKey("race"); run(0.2);
   fr.st.ac = [cur().sid, 1, 0, 0, 0];
   for (let i = 0; i < 400 && phase() === "count"; i++) run(1 / 60);
@@ -462,6 +465,8 @@ guard("member", () => {
   const sid = "h1-dm";
   h.st = { m: "f", p: [place.x + 1.5, 0, place.z], h: 0, sp: 0, ao: [sid, "deathmatch", A.PH.lobby, 10, ["h1"], 77, {}] }; h.x = place.x + 1.5; h.z = place.z; h.y = 0;
   run(0.5);
+  if (cur()) fail("auto-joined without consent");
+  A.actKey("race"); run(.1); A.actKey("race"); run(.1);
   if (!cur() || cur().def.id !== "deathmatch") { fail("didn't join"); return; }
   h.st.ao = [sid, "deathmatch", A.PH.count, 1, ["h1", "me1"], 77, {}]; run(0.4);
   if (spawnDist(1, 1) > 0.6) fail(`the member isn't at their own spawn (${spawnDist(1, 1).toFixed(1)} m)`);

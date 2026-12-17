@@ -97,10 +97,15 @@ const durOf = (c) => { const du = c.def.duration; return typeof du === "function
 // ENTER ("race") and BACKSPACE ("quit"). Returns true when the activity used the key (the street race doesn't get it).
 export function actKey(action) {
   registerMinigames();
-  if (!cur && (action === "use" || action === "quit")) {
+  if (!cur && (action === "use" || action === "quit" || action.startsWith("Arrow"))) {
     const d = zoneHere();
     if (!d?.configure || sharedActivity() || cantStart(d)) return false;
     d.configure(action);
+    return true;
+  }
+  if (cur?.phase === "lobby" && cur.def.readyRoom && (action === "use" || action === "race")) {
+    if (isOwner() && action === "race") cur.requestStart = true;
+    else cur.def.lobbyKey(cur, action, isOwner());
     return true;
   }
   if (action === "quit") {
@@ -137,7 +142,9 @@ export function open(d) {
   if (why) { flash(why, "#ff6b5c", 2.2); return true; }
   const sh = sharedActivity();
   if (sh) {
-    if (sh.def === d && sh.ao[2] === PH.lobby) { join(sh); return true; }
+    if (sh.def === d && sh.ao[2] === PH.lobby) {
+      if (d.lobbyLimit && sh.ao[4].length >= d.lobbyLimit(sh.ao[6] || {})) { flash("MATCH FULL", d.col, 2); return true; }
+      join(sh); return true; }
     flash(`${sh.p.name.toUpperCase()} IS PLAYING ${sh.def.name} · ONE ACTIVITY AT A TIME`, "#ffd38a", 2.6);
     return true;
   }
@@ -146,7 +153,9 @@ export function open(d) {
   cur.seed = (Math.random() * 1e6) | 0;
   const friends = online() && net.peers.size > 0;
   cur.lobbyEnd = aT + (friends ? ACT_CFG.lobby : ACT_CFG.soloLobby);
-  if (friends) flash(`${d.name} OPEN · FRIENDS HAVE ${ACT_CFG.lobby} s TO JOIN AT ${placeOf(d).name}`, d.col || "#ffd34d", 2.6);
+  cur.waitReady = friends && d.readyRoom;
+  if (cur.waitReady) flash(d.name + " OPEN · ENTER WHEN EVERYONE IS READY", d.col, 2);
+  else if (friends) flash(`${d.name} OPEN · FRIENDS HAVE ${ACT_CFG.lobby} s TO JOIN AT ${placeOf(d).name}`, d.col || "#ffd34d", 2.6);
   return true;
 }
 export function cantStart(d) {
@@ -164,6 +173,7 @@ export function cantStart(d) {
 function join(sh) {
   cur = newAct(sh.def, sh.ao[0], sh.p.id);
   cur.seed = sh.ao[5] || 0; cur.params = sh.ao[6] || {};
+  if (sh.def.readyRoom) cur.extra = -1;
   cur.names[sh.p.id] = sh.p.name.toUpperCase();
   flash(`JOINED ${sh.p.name.toUpperCase()}'S ${sh.def.name}`, sh.def.col || "#ffd34d", 2);
 }
@@ -339,10 +349,16 @@ export function stepActivity(dt, now) {
       inviteSeen = sh.ao[0];
       flash(`${sh.p.name.toUpperCase()} OPENED ${sh.def.name} · GO TO ${placeOf(sh.def).name} TO JOIN`, sh.def.col || "#ffd34d", 4);
     }
+    if (sh?.def.readyRoom && sh.ao[2] === PH.lobby) {
+      if (zd === sh.def) hint = K("race") + " — JOIN " + zd.name;
+      hud("");
+      return;
+    }
     if (sh && sh.ao[2] === PH.lobby && zd === sh.def && !cantStart(sh.def)) join(sh);   // walk or drive in to join
     else if (zd) hint = sh ? `${sh.def.name} RUNNING · ONE ACTIVITY AT A TIME` : `${K("race")} — START ${zd.name}${zd.min > 1 ? ` (${zd.min}+ PLAYERS)` : online() && net.peers.size ? " · FRIENDS CAN JOIN" : ""}`;
     if (!sh && zd?.configure && !cantStart(zd)) hint += " · " + zd.settingLabel(K);
-    hud(sh && sh.ao[2] === PH.lobby ? `<b style="color:${sh.def.col || "#ffd34d"}">${sh.def.name} OPEN</b> · ${esc(sh.p.name)} · joins close in ${Math.max(0, Math.ceil(sh.ao[3]))}s · ${placeOf(sh.def).name}` : "");
+    if (!sh && zd?.setupCard && !cantStart(zd)) hud(zd.setupCard());
+    else hud(sh && sh.ao[2] === PH.lobby ? `<b style="color:${sh.def.col || "#ffd34d"}">${sh.def.name} OPEN</b> · ${esc(sh.p.name)} · joins close in ${Math.max(0, Math.ceil(sh.ao[3]))}s · ${placeOf(sh.def).name}` : "");
     if (!cur) return;
   }
   const d = cur.def, owner = isOwner();
@@ -353,20 +369,28 @@ export function stepActivity(dt, now) {
     if (!cur.done) { cur.ctx.lose(lastFate === "busted" ? "BUSTED" : "WASTED"); if (d.onOut) d.onOut(cur.ctx); }
   }
   if (online() === false && cur.owner !== "me" && cur.phase !== "results") {   // I lost the connection
-    if (cur.phase === "run" && d.solo) { cur.owner = "me"; cur.members = ["me"]; flash("CONNECTION LOST · CARRYING ON SOLO", "#ffd38a", 2.4); }
+    if (cur.phase === "run" && d.solo && !d.readyRoom) { cur.owner = "me"; cur.members = ["me"]; flash("CONNECTION LOST · CARRYING ON SOLO", "#ffd38a", 2.4); }
     else { cancel("CONNECTION LOST · " + d.name + " ENDED"); return; }
   }
   if (cur.phase === "count" || cur.phase === "run") switchOff(d);
   if (cur.phase === "lobby") {
+    const room = () => d.roomCard(cur, me, lobbyPicks(), id => id === me ? "YOU" : esc(net.peers.get(id)?.name || "Player"));
     if (owner) {
       cur.members = [me];
       for (const p of net.peers.values()) { const ac = p.st && p.st.ac; if (ac && ac[0] === cur.sid && ac[3] !== 2) { cur.members.push(p.id); cur.names[p.id] = p.name.toUpperCase(); } }
-      if (cur.members.length > d.max) cur.members.length = d.max;
+      const limit = d.lobbyLimit ? d.lobbyLimit(cur.params) : d.max;
+      if (cur.members.length > limit) cur.members.length = limit;
       if (zoneHere() !== d) { cancel(d.name + " CANCELLED · YOU LEFT THE START"); return; }
       const left = Math.max(0, cur.lobbyEnd - aT);
       hint = `${K("race")} — START NOW${d.roles ? ` · ${K("use")} — PICK ROLE` : ""} · ${K("quit")} — CANCEL`;
-      hud(card(d, `${cur.members.length} player${cur.members.length > 1 ? "s" : ""} · starts in ${Math.ceil(left)}s${pickLine(d)}`));
-      if (aT >= cur.lobbyEnd) {
+      if (d.readyRoom) hud(room());
+      else hud(card(d, `${cur.members.length} player${cur.members.length > 1 ? "s" : ""} · starts in ${Math.ceil(left)}s${pickLine(d)}`));
+      if (d.readyRoom && (cur.requestStart || (!cur.waitReady && aT >= cur.lobbyEnd))) {
+        cur.requestStart = false;
+        const issue = d.confirm(cur, lobbyPicks());
+        if (issue) { flash(issue, "#ffd38a", 2); return; }
+        begin(); cur.goAt = aT + ACT_CFG.count;
+      } else if (!d.readyRoom && aT >= cur.lobbyEnd) {
         if (cur.members.length < d.min) { cancel(`${d.name} NEEDS ${d.min} PLAYERS`); return; }
         if (d.lobbyAssign) cur.params = { ...(cur.params || {}), ...d.lobbyAssign(lobbyPicks(), cur.members.slice(), cur.params || {}) };
         begin(); cur.goAt = aT + ACT_CFG.count;
@@ -377,7 +401,10 @@ export function stepActivity(dt, now) {
       if (zoneHere() !== d && ao[2] === PH.lobby) { flash("LEFT THE " + d.name + " LOBBY", "#ffd38a", 1.6); cur = null; hud(""); return; }
       cur.members = ao[4] || cur.members; cur.seed = ao[5] || cur.seed; cur.params = ao[6] || cur.params;
       hint = `${d.roles ? `${K("use")} — PICK ROLE · ` : ""}${K("quit")} — LEAVE`;
-      hud(card(d, `${cur.members.length} player${cur.members.length > 1 ? "s" : ""} · ${esc(p.name)} starts it${ao[2] === PH.lobby ? ` · ${Math.ceil(Math.max(0, ao[3]))}s` : ""}${pickLine(d)}`));
+      if (d.readyRoom) {
+        hint = K("race") + " — READY · " + K("quit") + " — LEAVE";
+        hud(room());
+      } else hud(card(d, `${cur.members.length} player${cur.members.length > 1 ? "s" : ""} · ${esc(p.name)} starts it${ao[2] === PH.lobby ? ` · ${Math.ceil(Math.max(0, ao[3]))}s` : ""}${pickLine(d)}`));
       if (ao[2] >= PH.count) {
         if (!(ao[4] || []).includes(me)) { flash(d.name + " FULL", "#ff6b5c", 2); cur = null; hud(""); return; }
         begin(); cur.goAt = aT + (ao[2] === PH.count ? ao[3] : 0);
@@ -391,7 +418,7 @@ export function stepActivity(dt, now) {
       if (cur.phase === "count" && ao[2] === PH.count && Math.abs(aT + ao[3] - cur.goAt) > ACT_CFG.resync) cur.goAt = aT + ao[3];
       if (cur.phase === "count" && ao[2] >= PH.run) cur.goAt = aT;
       if (ao[2] === PH.results && cur.phase === "run") toResults();
-    } else if (cur.phase === "count") { cancel(d.name + " CANCELLED · HOST LEFT"); return; }
+    } else if (cur.phase === "count" || d.readyRoom) { cancel(d.name + " CANCELLED · HOST LEFT"); return; }
   }
   if (cur.phase === "count") {
     const left = cur.goAt - aT;
@@ -465,7 +492,7 @@ export function actDirect(m, from) {
   if (cur && cur.ctx && cur.def.onDirect && (cur.phase === "count" || cur.phase === "run")) cur.def.onDirect(m, cur.ctx, from);
 }
 // stage 23: a co-op activity (noPvp): a fellow member's shots and punches don't hurt you (checked where they land)
-export const actFriendly = (id) => !!(cur && (cur.phase === "count" || cur.phase === "run") && flag(cur.def, "noPvp") && cur.members.includes(id));
+export const actFriendly = (id) => !!(cur && (cur.phase === "count" || cur.phase === "run") && (cur.def.friendly ? cur.def.friendly(id, cur.ctx) : flag(cur.def, "noPvp") && cur.members.includes(id)));
 // stage 23: things to run right after the online tick has cleared the shared target lists (31-online-sync netTick),
 // e.g. a member drawing the host's enemies and making them shootable
 const NET_TICKS = [];
