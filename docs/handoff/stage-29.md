@@ -146,3 +146,4 @@ Only after 29.1 is deployed, bring over 0198b11 above b90aab1. Follow R27, AGENT
 
 ### C-city Dec 17 recovery, after 489f3ca
 Road repairs c/city-roads take priority and hold the merge lock. During the verification window, reproduced the Downtown check:city failure. The B19 backstop trim extended only 1 cm beyond the wall on each axis. A 3 cm overhang clears all 16 close faces, local check:city passed with 87,805 triangles. Previous local check:changed had timing failures entry and boats. Rebase onto deployed roads before Downtown, retain roadclear and dense in package scripts and timings. Verify changed checks, build and GitHub before deploying.
+- Roads live 28c66d9, release 49ccc2f. Downtown rebased, retained all 118 gates. Local check:changed on integrated code (before test-only carhit revision) hit B21 entry 71 ms, no threshold changes. Validate latest CI, local dense and build before merging.
