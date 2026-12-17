@@ -419,3 +419,4 @@ Always add new lines at the very end.
 2026-12-17 16:23Z | C-dm | HEADS-UP | Test eight humans plus eight AI before enabling, protect spawns and verify recovery. Check scripts in package.json, small activity, combat and network hooks | rebase after merge
 2026-12-17 16:26Z | C-dm | HEADS-UP | merging c/dm-capacity, verifying 30.4 | wait for lock release
 2026-12-17 16:29Z | C-dm | CLAIM | `scripts/check-dm-teams.mjs` update provisional 12 fighter expectation to require 8 humans for each tested bot count | nothing
+2026-12-17 16:26Z | C-dm | BACKUP | backup/2026-12-17-1626Z-before-dm-capacity = 6b57bd8 before 30.4 | nothing

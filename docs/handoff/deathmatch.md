@@ -130,3 +130,6 @@ point at it. When `familyFor("deathmatch")` lands in `src/ui/hudTheme.js`, swap 
 - Initial scans staggered, cover paths reused and target snapshots updated in place. Build passed.
   Next check local suite, seeds 7 and 21 and GitHub. Take lock, backup, rebase, verify, deploy, update
   requests R21/R28. Follow R27 from docs/handoff/city.md item 3. R29 recovery instructions in AGENTS.md.
+- Seeds 7 and 21 passed both capacity and AI checks. Verified health, armour and each bot spawn.
+  Lock and backup taken, branch rebased. Verify latest Checks and Freshness before fast-forward.
+  Local timing issue B21 occurred again under load. Keep the gate unchanged. Wait for Deploy and stable.
