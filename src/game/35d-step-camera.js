@@ -3,7 +3,8 @@ import * as THREE from "three";
 import { ui } from "./ctx.js";
 import { camera, mount, net, skyDome } from "./00-scene.js";
 import { mountains, nearColliders } from "./01-city-layout.js";
-import { ceilingAt } from "./decks.js";
+import { terrainAt } from "./terrain.js";
+import { bridgeAt, ceilingAt } from "./decks.js";
 import { updateNear } from "./cam-near.js";
 import { car, set_car } from "./04-vehicles.js";
 import { player, session, vehTop } from "./05-player.js";
@@ -303,12 +304,10 @@ export function stepCamera(dt, now) {
   if (session.mode !== "garage" && !raceCam && (lookBack !== lookBackWas || scoped || modeIdx === 1 || (adsOn && performance.now() / 1000 - adsSince > 0.18))) { camState.pos.copy(dPos); camState.look.copy(dLook); }   // look-back flips instantly
   set_lookBackWas(lookBack);
   if (camState.pos.y < 0.5) camState.pos.y = 0.5;
-  if (session.mode !== "garage" && modeIdx !== 1 && !scoped && !raceCam && !wc) {   // under a garage deck the camera target stays below the ceiling (stage 19.1)
-    const ceil0 = Math.min(ceilingAt(fpos.x, fpos.z, fpos.y), ceilingAt(camState.pos.x, camState.pos.z, fpos.y));
-    if (camState.pos.y > ceil0 - 0.3) camState.pos.y = Math.max(fpos.y + 0.6, ceil0 - 0.3);
-  }
+  const chase = session.mode !== "garage" && modeIdx !== 1 && !scoped && !raceCam && !wc;
+  if (chase) constrainChase(fpos, camState.pos);
   _cam.copy(camState.pos);
-  if (session.mode !== "garage" && modeIdx !== 1 && !scoped && !raceCam && !wc) {
+  if (chase) {
     // a wall between you and the camera: it moves in at once (never through the wall), then eases back out once
     // the view clears, instead of snapping back and forth
     const hx = fpos.x, hy = fpos.y + 1.5, hz = fpos.z;
@@ -327,9 +326,6 @@ export function stepCamera(dt, now) {
       const top = car.pos.y + (car.isHeli ? 3.2 : vehTop(car)) + 0.4;
       if (Math.abs(cx) < car.halfW + 0.35 && Math.abs(cz) < car.halfL + 0.35 && _cam.y < top) _cam.y = top;
     }
-    // under a garage deck: the camera stays below the ceiling over you and over itself
-    const ceil = Math.min(ceilingAt(fpos.x, fpos.z, fpos.y), ceilingAt(_cam.x, _cam.z, fpos.y));
-    if (_cam.y > ceil - 0.3) _cam.y = Math.max(fpos.y + 0.6, ceil - 0.3);
   } else follow.occ = 1;
   camState.fov += (fovT - camState.fov) * (1 - Math.exp(-6 * dt));
   camera.position.copy(_cam);
@@ -339,6 +335,7 @@ export function stepCamera(dt, now) {
     camera.position.y += (Math.random() - 0.5) * sk * 0.35;
     set_camShake(camShake * (Math.exp(-4 * dt)));
   }
+  if (chase) constrainChase(fpos, camera.position);
   camera.lookAt(camState.look);
   skyDome.position.copy(camera.position);
   mountains.position.set(camera.position.x, 0, camera.position.z);
@@ -357,4 +354,24 @@ export function stepCamera(dt, now) {
   if (ui.scopeRef.current) ui.scopeRef.current.style.display = scoped ? "block" : "none";
   if (freeCam.on) updateFreeCam(dt);
   return { onFoot, fpos, fvel, fhead, speed01 };
+}
+
+// Follow the grade along the sight line. A rising bridge under the car
+// remains a floor even when the far end is above the car's step height.
+export function constrainChase(focus, eye) {
+  const dx = eye.x - focus.x, dz = eye.z - focus.z;
+  const steps = Math.min(24, Math.max(1, Math.ceil(Math.hypot(dx, dz))));
+  const pivot = focus.y + 1.5;
+  let level = focus.y, floor = -Infinity;
+  let ceiling = ceilingAt(focus.x, focus.z, level);
+  for (let i = 1; i <= steps; i++) {
+    const t = i / steps, x = focus.x + dx * t, z = focus.z + dz * t;
+    const deck = bridgeAt(x, z);
+    let ground = terrainAt(x, z);
+    if (deck <= level + 0.6) ground = Math.max(ground, deck);
+    level = Math.max(focus.y, ground);
+    floor = Math.max(floor, pivot + (ground + 0.55 - pivot) / t);
+  }
+  ceiling = Math.min(ceiling, ceilingAt(eye.x, eye.z, level));
+  eye.y = Math.min(Math.max(eye.y, floor), Math.max(focus.y + 0.6, ceiling - 0.3));
 }

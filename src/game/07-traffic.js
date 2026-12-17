@@ -20,7 +20,7 @@ import { RACE } from "./26-race-core.js";
 import { onTrackPos } from "./27-race-track.js";
 import { guestTraffic, netAnchors } from "./31-online-sync.js";
 import { NEWMAP } from "./map-mode.js";
-import { terrainAt } from "./terrain.js";
+import { roadY } from "./road-surface.js";
 import { glassBegin, glassBoxGone, glassEnd, glassPut, initTrafficGlass } from "./traffic-glass.js";
 import { TLIFE, follow, junctionBusy, junctionFull, slowForCrash, smoothSpeed, stuckForGood, tryRejoin } from "./traffic-life.js";
 
@@ -97,12 +97,12 @@ export function evalT(t) {
   const u = Math.min(t.s / t.len, 1);
   if (t.seg === 0) {
     lanePoint(NET.edges[t.e], t.dir, t.s0 + Math.min(t.s, t.len), LANE, _lp);
-    t.pos.set(_lp.x, NEWMAP ? terrainAt(_lp.x, _lp.z) : 0, _lp.z);   // stage 27: the new map's roads climb hills
+    t.pos.set(_lp.x, NEWMAP ? roadY(_lp.x, _lp.z) : 0, _lp.z);   // stage 27: the new map's roads climb hills
     t.heading = _lp.h;
   } else {
     const a = (1 - u) * (1 - u), b = 2 * (1 - u) * u, c = u * u;
     t.pos.set(a * t.p0.x + b * t.p1.x + c * t.p2.x, 0, a * t.p0.z + b * t.p1.z + c * t.p2.z);
-    if (NEWMAP) t.pos.y = terrainAt(t.pos.x, t.pos.z);
+    if (NEWMAP) t.pos.y = roadY(t.pos.x, t.pos.z);
     const dx = 2 * (1 - u) * (t.p1.x - t.p0.x) + 2 * u * (t.p2.x - t.p1.x);
     const dz = 2 * (1 - u) * (t.p1.z - t.p0.z) + 2 * u * (t.p2.z - t.p1.z);
     if (dx * dx + dz * dz > 1e-6) t.heading = Math.atan2(dx, dz);
@@ -319,7 +319,7 @@ export function updateTrafficFree(t, dt) {
       if (!(c.y0 > 2) && circlePush(t.pos, t.vel, c, 1.0, 0.2) > 0) t.ang *= -0.5;   // (roof slabs overhead: addRoofOf)
     t.pos.x = THREE.MathUtils.clamp(t.pos.x, PLAY.x0, PLAY.x1);
     t.pos.z = THREE.MathUtils.clamp(t.pos.z, PLAY.z0, PLAY.z1);
-    if (NEWMAP) t.pos.y = terrainAt(t.pos.x, t.pos.z);   // a fallen bike lies on the slope it slides down
+    if (NEWMAP) t.pos.y = roadY(t.pos.x, t.pos.z);   // a fallen bike lies on the slope it slides down
     t.speed = t.vel.length(); t.brake = true;
     if (t.speed > 3 && Math.abs(t.tilt) > 1 && Math.random() < 0.6)   // sparks off the scraping side
       spawnP(t.pos.x, 0.12, t.pos.z, rr2(-1, 1), rr2(0.4, 1.2), rr2(-1, 1), rr2(0.05, 0.09), 0.25, 0xffc061);
@@ -339,7 +339,7 @@ export function updateTrafficFree(t, dt) {
     if (!(c.y0 > 2) && circlePush(t.pos, t.vel, c, 1.25, 0.3) > 0) t.ang *= -0.6;
   t.pos.x = THREE.MathUtils.clamp(t.pos.x, PLAY.x0, PLAY.x1);
   t.pos.z = THREE.MathUtils.clamp(t.pos.z, PLAY.z0, PLAY.z1);
-  if (NEWMAP) t.pos.y = terrainAt(t.pos.x, t.pos.z);   // knocked loose, it stays on the hill it slides on (was left at its old height)
+  if (NEWMAP) t.pos.y = roadY(t.pos.x, t.pos.z);   // knocked loose, it stays on the hill it slides on (was left at its old height)
   t.speed = t.vel.length();
   t.brake = true;
   // shed sideways tire smoke while sliding
@@ -459,7 +459,7 @@ export function renderTraffic(dt) {
     t.tilt += (lean - t.tilt) * Math.min(1, 6 * dt);
     _tp.set(t.pos.x, NEWMAP ? t.pos.y : 0, t.pos.z);
     // stage 27: on the new map's slopes the body follows the road's grade (nose up climbing)
-    const grade = NEWMAP ? Math.atan((terrainAt(t.pos.x + Math.sin(t.heading) * 2, t.pos.z + Math.cos(t.heading) * 2) - terrainAt(t.pos.x - Math.sin(t.heading) * 2, t.pos.z - Math.cos(t.heading) * 2)) / 4) : 0;
+    const grade = NEWMAP ? Math.atan((roadY(t.pos.x + Math.sin(t.heading) * 2, t.pos.z + Math.cos(t.heading) * 2) - roadY(t.pos.x - Math.sin(t.heading) * 2, t.pos.z - Math.cos(t.heading) * 2)) / 4) : 0;
     _tq.setFromEuler(_te.set((t.brake && t.speed > 1 ? 0.025 : 0) - grade, t.heading, t.tilt, "YXZ"));
     _tm.compose(_tp, _tq, ONE);
     const sk = shapeKey(ty);

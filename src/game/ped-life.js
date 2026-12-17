@@ -14,7 +14,7 @@
 import { colliders, nearColliders, PLAY } from "./01-city-layout.js";
 import { NET, lanePoint, nearestRoad } from "./road-net.js";
 import { NEWMAP } from "./map-mode.js";
-import { terrainAt } from "./terrain.js";
+import { roadY } from "./road-surface.js";
 import { car, vehicles } from "./04-vehicles.js";
 import { session } from "./05-player.js";
 import { focusPos, inView, rr2, traffic } from "./07-traffic.js";
@@ -66,7 +66,7 @@ function clearPath(ax, az, bx, bz, ignore = null, road = true) {
       if (x > c.x0 - 0.3 && x < c.x1 + 0.3 && z > c.z0 - 0.3 && z < c.z1 + 0.3) return false;
     }
     if (NEWMAP) {
-      if (terrainAt(x, z) < -0.25) return false;   // the lake, the sea
+      if (roadY(x, z) < -0.25) return false;   // the lake, the sea
       if (road && i < n && onRoadNew(x, z)) return false;
     }
     if (Math.abs(pedGround(x, z) - pedGround(ax, az)) > 2.5) return false;   // a cliff or a drop
@@ -103,7 +103,7 @@ function walkAt(p, x, z, spd, dt) {
   const dx = x - p.pos.x, dz = z - p.pos.z, d = Math.hypot(dx, dz);
   if (d < 0.2) return -1;
   const s = Math.min(spd * dt, d), nx = p.pos.x + (dx / d) * s, nz = p.pos.z + (dz / d) * s;
-  if (NEWMAP && terrainAt(nx, nz) < -0.3 && terrainAt(nx, nz) < terrainAt(p.pos.x, p.pos.z)) { p.lstuck = 99; return spd; }   // not into the lake or the sea
+  if (NEWMAP && roadY(nx, nz) < -0.3 && roadY(nx, nz) < roadY(p.pos.x, p.pos.z)) { p.lstuck = 99; return spd; }   // not into the lake or the sea
   p.pos.x = nx; p.pos.z = nz;
   turnToward(p, dx, dz, 8, dt);
   // not getting there (a wall, a car parked across the way): give up

@@ -65,11 +65,11 @@ function span(e, i0, i1, kind) {
     let r;
     if (alongX) {
       const x0 = Math.min(p[0], q[0]), x1 = Math.max(p[0], q[0]), z0 = Math.min(p[1], q[1]) - W, z1 = Math.max(p[1], q[1]) + W;
-      addDeck(x0, z0, x1, z1, p[0] < q[0] ? ya : yb, p[0] < q[0] ? yb : ya, true, x0, D);
+      addDeck(x0, z0, x1, z1, p[0] < q[0] ? ya : yb, p[0] < q[0] ? yb : ya, true, x0, D).bridge = true;
       r = [x0, x1, z0, z1];
     } else {
       const z0 = Math.min(p[1], q[1]), z1 = Math.max(p[1], q[1]), x0 = Math.min(p[0], q[0]) - W, x1 = Math.max(p[0], q[0]) + W;
-      addDeck(x0, z0, x1, z1, p[1] < q[1] ? ya : yb, p[1] < q[1] ? yb : ya, false, z0, D);
+      addDeck(x0, z0, x1, z1, p[1] < q[1] ? ya : yb, p[1] < q[1] ? yb : ya, false, z0, D).bridge = true;
       r = [x0, x1, z0, z1];
     }
     // near the banks the ground under the deck rises: where there's no room for a car under it (LOW_ROOM), the side

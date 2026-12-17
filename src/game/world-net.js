@@ -160,6 +160,28 @@ function buildWorldGround() {
     if (bw > 0) { const c = channelAt(x, z, WORLD.plan, 30); if (c && c.d < c.C.w / 2) h = Math.min(h, SEA - 0.1 - Math.min((c.C.w / 2 - c.d) * 0.6, c.C.depth - 0.1)); }
     T.g[iz * nx + ix] = Math.abs(h) < 0.005 ? 0 : h;
   }
+  // Cut high banks back under the bridge. Keep the channel depth, and
+  // feather the cut beyond the rail so a bank cannot pierce a traffic lane.
+  for (const e of NET.edges) if (e.bridgeK) {
+    const half = e.w / 2 + (e.walk || 0) + 2;
+    for (let k = 1; k < e.pts.length; k++) {
+      if (!e.bridgeK[k] && !e.bridgeK[k - 1]) continue;
+      const [ax, az] = e.pts[k - 1], [bx, bz] = e.pts[k];
+      const dx = bx - ax, dz = bz - az, alongX = Math.abs(dx) > Math.abs(dz);
+      const r = Math.ceil((half + 6 + Math.hypot(dx, dz)) / CELL);
+      const cx = Math.round((ax - x0) / CELL), cz = Math.round((az - z0) / CELL);
+      for (let i = Math.max(0, cx - r); i <= Math.min(nx - 1, cx + r); i++)
+        for (let j = Math.max(0, cz - r); j <= Math.min(nz - 1, cz + r); j++) {
+          const x = x0 + i * CELL, z = z0 + j * CELL;
+          const t = alongX ? (x - ax) / dx : (z - az) / dz;
+          if (t < 0 || t > 1) continue;
+          const off = Math.hypot(x - ax - dx * t, z - az - dz * t);
+          const limit = e.ys[k - 1] + (e.ys[k] - e.ys[k - 1]) * t - 0.04;
+          const idx = j * nx + i;
+          T.g[idx] -= Math.max(0, T.g[idx] - limit) * (1 - sstep((off - half) / 6));
+        }
+    }
+  }
   HILLS.push(T);
   setOutside(SEA - 7.5);   // past the grid: the open sea's bed (world-layout.js ground reaches it 40 m out)
   WORLD.groundGrid = T;

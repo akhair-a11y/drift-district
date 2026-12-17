@@ -23,7 +23,7 @@ import { clearWaypoint, drawWaypointBig, hitsWaypoint, setWaypoint } from "./way
 import { LANDMARKS } from "./city-districts.js";
 import { NET, sectionRect } from "./road-net.js";
 import { NEWMAP } from "./map-mode.js";
-import { DISTRICTS, LAKES, LAND } from "./world-plan.js";
+import { DISTRICTS, LAKES, SEA_Y } from "./world-plan.js";
 
 // state owned by this file
 export let MS, mmBg, mmZoom, zoneName, zoneHideAt, zoneCheck, hintBinds, lastShiftT;
@@ -219,14 +219,30 @@ export function init() {
 // the new island's map picture (stage 27, the map since R4): sea, land by district, the lake, then every road at its width
 const KIND_COL = { downtown: "#5d6275", midtown: "#646a7e", apartments: "#626878", entertainment: "#6e5a78", waterfront: "#5f7182",
   beach: "#b8a57a", industrial: "#5d5f66", luxury: "#6a7266", park: "#4f7a45", suburb: "#6e7280", countryside: "#7a7450", coast: "#6f7a5c" };
+// Rasterize once into the shared map background. Runs of submerged
+// terrain include the cut, lake and the actual shoreline after road grading.
+import { terrainAt } from "./terrain.js";
+export function drawWaterways(g, size, scale) {
+  g.fillStyle = "#244360";
+  for (let row = 0; row < size; row++) {
+    const z = (size / 2 - row - 0.5) / scale;
+    let start = -1;
+    for (let col = 0; col <= size; col++) {
+      if (col < size && terrainAt((size / 2 - col - 0.5) / scale, z) < SEA_Y - 0.02) {
+        if (start < 0) start = col;
+      } else if (start >= 0) {
+        g.fillRect(start, row, col - start, 1);
+        start = -1;
+      }
+    }
+  }
+}
 function drawIsland(g, MMC) {
   const P = (poly) => { g.beginPath(); poly.forEach(([x, z], k) => (k ? g.lineTo : g.moveTo).call(g, (MH - x) * MS, (MH - z) * MS)); g.closePath(); };
-  g.fillStyle = "#1f3550"; g.fillRect(0, 0, mmBg.width, mmBg.height);   // the sea
-  g.fillStyle = "#c2ae80"; P(LAND); g.fill();   // the shore (sand where no district reaches)
-  g.save(); P(LAND); g.clip();
+  g.fillStyle = "#c2ae80"; g.fillRect(0, 0, mmBg.width, mmBg.height);
   for (const D of DISTRICTS) { g.fillStyle = KIND_COL[D.kind] || MMC.suburb; P(D.poly); g.fill(); }
-  g.restore();
-  for (const L of LAKES) { g.fillStyle = "#2b4a6e"; P(L.poly); g.fill(); if (L.island) { g.fillStyle = MMC.park; P(L.island); g.fill(); } }
+  for (const L of LAKES) if (L.island) { g.fillStyle = MMC.park; P(L.island); g.fill(); }
+  drawWaterways(g, mmBg.width, MS);
   g.strokeStyle = "#34364a"; g.lineCap = "round"; g.lineJoin = "round";
   for (const e of NET.edges) {
     if (!e || !e.pts || e.tunnel) continue;

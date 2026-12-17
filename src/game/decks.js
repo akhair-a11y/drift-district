@@ -33,6 +33,7 @@ export function surfaceY(d, x, z) {
   if (d.ya === d.yb) return d.ya;
   let t = ((d.alongX ? x : z) - d.from) / (d.to - d.from);
   t = t < 0 ? 0 : t > 1 ? 1 : t;
+  if (d.bridge) return d.ya + (d.yb - d.ya) * t;   // continuous grade across the short sections
   return d.ya + (d.yb - d.ya) * t * t * (3 - 2 * t);
 }
 const near = (x, z) => grid.get(key(Math.floor(x / GRID), Math.floor(z / GRID)));
@@ -71,4 +72,11 @@ export function ceilingAt(x, z, y) {
     if (s > y + r && s - u < c) c = s - u;
   }
   return c;
+}
+
+export function bridgeAt(x, z) {
+  const list = near(x, z);
+  let y = -Infinity;
+  if (list) for (const d of list) if (d.bridge && inside(d, x, z)) y = Math.max(y, surfaceY(d, x, z));
+  return y;
 }

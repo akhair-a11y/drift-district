@@ -6,7 +6,7 @@ import { BLOCK, N, PLAY, _wc, bcen, blockIdx, bx0, circlePush, nearColliders, un
 import { lightState } from "./02-city-build.js";
 import { NET, lanePoint, nearestRoad, sectionOfBlock } from "./road-net.js";
 import { NEWMAP } from "./map-mode.js";
-import { terrainAt } from "./terrain.js";
+import { roadY, wetStep } from "./road-surface.js";
 import { car, vehicles } from "./04-vehicles.js";
 import { player, session, spawnP, vLocalToWorld, zeroM } from "./05-player.js";
 import { SPAWN } from "./06-skids-input.js";
@@ -32,10 +32,10 @@ export let _aR;
 // (about 14 m apart, 0 at its start), and cw the way they walk it (+1 along the road's direction, -1 against)
 const PSTEP = 14, _lw = { x: 0, z: 0, h: 0 };
 let WALKS = null;
-const isWalk = (e) => (e.walk > 0 || e.cls === "walk") && !(e.bridgeK && e.bridgeK.some(Boolean));   // (stage 28: not along a road that bridges water)
+const isWalk = (e) => e.walk > 0 || e.cls === "walk";
 const pSteps = (e) => Math.max(1, Math.round(e.len / PSTEP));
 const sideLat = (e) => (e.cls === "walk" ? 0 : e.w / 2 + e.walk / 2);
-export const pedGround = (x, z) => (NEWMAP ? terrainAt(x, z) : 0);
+export const pedGround = (x, z) => (NEWMAP ? roadY(x, z) : 0);
 function walkEdges() {
   if (!WALKS) { WALKS = NET.edges.filter(isWalk); WALKS.total = WALKS.reduce((a, e) => a + e.len, 0); }
   return WALKS;
@@ -49,7 +49,7 @@ function pickWalk() {
 function netCorner(bi, bj, k, out) {
   const e = NET.edges[bi], n = pSteps(e);
   lanePoint(e, 1, (Math.max(0, Math.min(n, k)) / n) * e.len, bj * sideLat(e), _lw);
-  return out.set(_lw.x, terrainAt(_lw.x, _lw.z), _lw.z);
+  return out.set(_lw.x, roadY(_lw.x, _lw.z), _lw.z);
 }
 // a spot on a sidewalk of the new map from three numbers in 0..1 (the same numbers give the same spot on every
 // machine); near = { x, z, r }: only sidewalks that pass within r of (x, z)
@@ -129,6 +129,10 @@ export function respawnPed(p, minR, maxR, hide) {
     nextCorner(p);
     // start partway along the edge
     p.pos.lerp(p.target, Math.random() * 0.8);
+    if (NEWMAP) {
+      if (wetStep(p.pos.x, p.pos.z)) p.pos.copy(p.target);
+      p.pos.y = pedGround(p.pos.x, p.pos.z);
+    }
     setPedLook(p);
     return;
   }
@@ -289,6 +293,7 @@ export function updatePeds(dtAll, now) {
         scarePed(p, cfz * side, -cfx * side, rr2(1.6, 2.6));
       }
     }
+    const oldX = p.pos.x, oldZ = p.pos.z;
     let spd = 0;
     if (p.state === "walk") {
       const dx = p.target.x - p.pos.x, dz = p.target.z - p.pos.z, d = Math.hypot(dx, dz);
@@ -385,10 +390,17 @@ export function updatePeds(dtAll, now) {
     if (p.sw && p.sw.on) { if (p.state === "down") p.sw.on = false; else stepSway(p.sw, dt); }   // P1 melee: springy hit reactions
     // Arena navigation supplies both the collision-free path and its floor height.
     if (p.state !== "down" && !p.mg?.nav) {
-      p.pos.y = pedGround(p.pos.x, p.pos.z);
       for (const c of nearColliders(p.pos.x, p.pos.z, 1.5)) if (!(c.y0 > 1.7)) circlePush(p.pos, null, c, 0.3, 0);
       p.pos.x = THREE.MathUtils.clamp(p.pos.x, PLAY.x0, PLAY.x1);
       p.pos.z = THREE.MathUtils.clamp(p.pos.z, PLAY.z0, PLAY.z1);
+      // Include shoves and panic runs after collision resolution.
+      if (NEWMAP && wetStep(p.pos.x, p.pos.z)) {
+        p.pos.x = oldX; p.pos.z = oldZ;
+        if (p.state === "flee") p.flee.negate();
+        else if (p.state === "walk") { p.cw *= -1; rejoinWalk(p); }
+        spd = 0;
+      }
+      p.pos.y = pedGround(p.pos.x, p.pos.z);
     }
     p.animSpeed += (spd - p.animSpeed) * Math.min(1, 8 * dt);
     p.shootT = Math.max(0, (p.shootT || 0) - dt);

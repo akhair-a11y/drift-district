@@ -1,3 +1,4 @@
+import { roadY } from "./road-surface.js";
 // world snapshots host->guests, guest events, peer interpolation, remote cars
 import { actHides, actNetTick } from "./activity.js";
 import * as THREE from "three";
@@ -184,7 +185,7 @@ export function applyWorld(m) {
       t.mode = "ai";
       evalT(t);
     } else {
-      if (t.mode !== "free" || fresh) { t.pos.set(x, 0, z); t.heading = h; }
+      if (t.mode !== "free" || fresh) { t.pos.set(x, roadY(x, z), z); t.heading = h; }
       t.mode = "free";
       t.nx = x; t.nz = z; t.nh = h; t.vel.set(vx, 0, vz); t.nt = myNow;
     }
@@ -217,6 +218,7 @@ export function guestTraffic(dt) {
       const tx = t.nx + t.vel.x * age, tz = t.nz + t.vel.z * age;
       const k = Math.min(1, 10 * dt);
       t.pos.x += (tx - t.pos.x) * k; t.pos.z += (tz - t.pos.z) * k;
+      t.pos.y = roadY(t.pos.x, t.pos.z);
       let dh = t.nh - t.heading;
       while (dh > Math.PI) dh -= Math.PI * 2;
       while (dh < -Math.PI) dh += Math.PI * 2;
@@ -277,7 +279,7 @@ export function hostEvent(m) {
       const slot = traffic.find((o) => o.mode === "off");
       if (!slot) break;
       slot.type = TTYPES[m.ty] || TTYPES[0]; slot.col = m.c; slot.col2 = 0x1a1a1f; slot.col3 = 0xe8e8e8;
-      slot.pos.set(m.x, 0, m.z); slot.heading = m.h; slot.vel.set(0, 0, 0); slot.speed = 0;
+      slot.pos.set(m.x, roadY(m.x, m.z), m.z); slot.heading = m.h; slot.vel.set(0, 0, 0); slot.speed = 0;
       slot.mode = "free"; slot.freeT = 0; slot.ang = 0; slot.tilt = 0; slot.brake = true;
       slot.dmg = 0; slot.wreck = false; slot.burnT = 0;
       paintTraffic(slot);
