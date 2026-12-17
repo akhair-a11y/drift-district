@@ -39,6 +39,7 @@ COLLAB.md rule 9. Big features that belong to a roadmap stage go in `docs/ROADMA
 | R26 | 2026-12-15 09:25Z | Sir (Abdallah's friend) | B | "rn push a simple mobile ui for it for just movement nothing else just for testing", "shows up only on phones" | done (816af1a) |
 | R27 | 2026-12-17 04:57Z | Owner | C | Take over paused A lanes. Bugs first, then Downtown, Residential, tighter Sunset Heights townhouse rows, 29.3–5 (waterfront after coast), 20.3–4, 28.3–4 including unfilled boat audio, 30 only if unclaimed by B, then 21, 16, 17. Ask before 26. | queued after R28 |
 | R28 | 2026-12-17 04:58Z | Owner | C | "can you do cinder yard too" (R21, stage 30), first. Owner approved Codex sessions, Duet-only for the Claudes. | taken by C-dm |
+| R29 | 2026-12-17 05:01Z | Owner | C | Keep work recoverable for either Claude if Codex hits a session or weekly limit. Resume on reset if supported. | ongoing, checkpoints on each C branch |
 
 ## Done
 (move rows here when done, newest at the bottom)

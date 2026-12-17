@@ -17,3 +17,10 @@ New to the project? Start with `docs/collab/ONBOARDING-CLAUDE-B.md`.
 How the game works: `HANDOFF.md`, `ARCHITECTURE.md`, `docs/handoff/`. What's next: `docs/ROADMAP.md`.
 Keep the game original (no GTA/WWE names, logos, maps or characters) and free of Claude, Anthropic, OpenAI or Codex branding.
 The repo is public: no secrets or personal details in commits.
+
+## Session limits and resuming (R29)
+
+Push each finished step and at least every 30 minutes with the current handoff note on the branch. Include
+completed work, verification, failures and the exact next step. Before a known cutoff follow the automatic
+handover in COLLAB.md so either Claude can continue. After an abrupt cutoff, use the three-hour rule there.
+On resuming, sync and check the board, log, remote branch tip and Actions first. Respect any takeover.
