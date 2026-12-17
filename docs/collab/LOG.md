@@ -449,3 +449,4 @@ Always add new lines at the very end.
 2026-12-17 22:12Z | C-city | MERGE | c/city-residential e8b1901 deployed | rebase
 2026-12-17 22:12Z | C-city | RELEASE | 29.2 and lock | nothing
 2026-12-17 22:12Z | C-city | CLAIM HEADS-UP | c/city-sunset exact files on BOARD including world-build hook | rebase after merge
+2026-12-17 22:15Z | C-city | HEADS-UP | verifying Sunset Heights c/city-sunset | wait for lock release
