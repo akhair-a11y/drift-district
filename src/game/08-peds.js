@@ -424,6 +424,9 @@ export function updatePeds(dtAll, now) {
     if (A.state === "down" || (A.seat > 0 && A.state !== "work")) continue;
     for (let b = a + 1; b < peds.length; b++) {
       const B = peds[b];
+      // Keep offscreen walkers on their batched cadence. Separating on
+      // skipped frames makes them oscillate in place against each other.
+      if (A.lodA > 0 || B.lodA > 0) continue;
       const dx = B.pos.x - A.pos.x, dz = B.pos.z - A.pos.z;
       if (Math.abs(dx) > 0.7 || Math.abs(dz) > 0.7 || B.state === "down" || B.seat > 0) continue;
       const d = Math.hypot(dx, dz);
