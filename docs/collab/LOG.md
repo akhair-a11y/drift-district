@@ -396,3 +396,5 @@ Always add new lines at the very end.
 2026-12-17 05:01Z | C-dm | REQUEST | R29 keep Codex work resumable by either Claude. c/dm-ai b74c5b4 navigation checkpoint, next integrate combat | if a hard cutoff, use COLLAB 3h inactivity rule, read branch handoff before continuing
 2026-12-17 05:08Z | C-dm | HEADS-UP | lock for c/dm-ai phase 30.1, eight rivals, navigation, muzzle checks, E and Backspace before start | hold merges
 2026-12-17 05:08Z | C-dm | BACKUP | backup/2026-12-17-0508Z-before-dm-ai = 81aaa74 before 30.1 | nothing
+2026-12-17 05:21Z | C-dm | MERGE | 30.1 c/dm-ai 9000c48, deployed. Activity and pedestrian hooks, check:dmai, E and Backspace at the east gate | rebase
+2026-12-17 05:21Z | C-dm | RELEASE | phase 1 files and lock free, phase 2 next | nothing

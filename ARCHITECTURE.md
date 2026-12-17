@@ -70,7 +70,9 @@ its `import` lines list exactly what it uses from other files, and its `export l
 | `mg-zombies.js` | — | 23.1 zombie survival in the freight yard (5 waves or ENDLESS): yard dressing (barricades, burnt cars, flickering masts, pickups) on only while it runs, fog, waves, breathers, loadout | registerZombies, ZB, ZOMBIES, ZOMBIES_ENDLESS |
 | `mg-vip.js` | — | 23.2 protect the VIP at The Courts: cover ring, VIP with a health bar, waves of brawlers and gunmen going for you or the VIP | registerVip, VP, VIP |
 | `mg-royale.js` | — | 23.3 mini battle royale from the Gas Station: seeded shrinking circle, own drop spots, crates, AI rivals filling to 6, last one standing | registerRoyale, BR, zonePlan, zoneAt, royaleVisuals |
-| `mg-deathmatch.js` | — | R12 DEATHMATCH at Cinder Yard: 5 rounds, last one standing, AI rivals fill to 4, out of the round to the stand | registerDeathmatch, DEATHMATCH, DMC, spawnFor |
+| `dm-nav.js` | — | Cinder Yard collision-derived ground and deck paths, stair connections and low obstacles | yardNav |
+| `dm-ai.js` | — | Host decisions, cover, aiming, exact line of fire, eight rivals and difficulty tuning | ROSTER, SKILL, rivalStep, fireAt |
+| `mg-deathmatch.js` | — | R12 DEATHMATCH at Cinder Yard: 5 rounds, last one standing, up to eight AI rivals (auto fills to four fighters), out of the round to the stand | registerDeathmatch, DEATHMATCH, DMC, spawnFor |
 | `dm-arena.js` | — | R12 Cinder Yard arena (76 x 56 m, three lanes, an upper walkway with stairs, bridges and a centre tower): every box is one mesh + one collider from the same numbers, CC0 props (wrecks, generators, barrels) on hitboxes built from their vertices, gate, spectator stand; east gate with the start pad outside it; corner spawns behind cover | DM, SHEDS, SPAWNS, PICKUPS, ARENA_BOXES, PROP_PLACES, buildArena, ensureArena, setGate, toWorld, inYard |
 | `mg-pvr.js` | — | 24.1 Police vs Robbers from Precinct Street: role picks, cop cruiser and uniform, objective then escape, arrest and surrender, team result | registerPvr, PVR, assignRoles, pickSpot |
 | `bank.js` | — | 24.2 MERIDIAN TRUST bank on block 5,7 (place "bank"): shell, getaway lot, interior room, swinging vault door | buildBank, BANK, setVault, stepBank, inBank, inVault |
@@ -156,6 +158,14 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 - `scripts/headless.mjs` boots the real game modules in Node (stub DOM + WebGL), for checks like these.
 
 ## Changelog
+
+### Dec 17, 2026 (30.1, Cinder Yard, 9000c48)
+- E selects bot count and Backspace changes difficulty at the east pad. Auto preserves four fighters.
+  Host-controlled rivals check each shot from the muzzle, look for cover while reloading, search the last
+  visible position and use the stairs and tower. Members receive elevation and clothing colors.
+- Simplifications for performance: shared pedestrian pool, simple low-wall traversal without hand planting,
+  approximate rival gunfire locations. No new geometry or libraries. Four human slots until larger tests.
+  Gates `check:dmai`, `check:deathmatch`. See `docs/handoff/deathmatch.md`.
 
 ### Dec 15, 2026 (R23: natural posture and running from real motion capture, Claude B-gait)
 - Last good `main` before this: `64c5cc6`.

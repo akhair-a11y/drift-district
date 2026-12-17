@@ -1,11 +1,11 @@
 # R12: Deathmatch at CINDER YARD
 
-Owner: Claude B (lane B-dm). The owner's ask (Dec 15): "make a deathmatch map with proper hitboxes of objects and
+Built by B-dm, continued by C-dm. The owner's ask (Dec 15): "make a deathmatch map with proper hitboxes of objects and
 buildings, put it in the map somewhere, make it a startable minigame with 5 rounds. make it enjoyable and skill
 required. add vault animation for shorter obstacles."
 
 ## Where
-A walled yard on the open ground south-west of the Vista Ridge road: centre `DM.cx, DM.cz` (-256, -260) in
+A walled yard on the open ground south-west of the Vista Ridge road: centre `DM.cx, DM.cz` (-258, -263) in
 `dm-arena.js`, 76 x 56 m inside (`DM.hx` 38, `DM.hz` 28), 5 m walls, gate in the east wall (local z 14..20). The
 start (place `deathmatch`, "CINDER YARD", ring radius 3) is a pad outside the gate at local (43, 17): its ring stays
 outside the wall, so you start from outside the yard (the old north gate's ring reached in through the open gate,
@@ -32,8 +32,7 @@ the west edge and two corners; no spawn is on them (`check:deathmatch` part `dec
   0.9, 1.3 and 1.7 m between every two spawns of every round: none may see another.
 - The gate (`GATE_BOX`) is shut while a match is on for anyone (members and onlookers) and open otherwise.
 - Trees and small props that stood there are switched off / hidden (`clearGround`).
-- Bots path on the ground only (`mg-npc` flow field ignores the walkway: it marks anything standing on the ground
-  0.6 m or taller as blocked and leaves bridges overhead open).
+- Bots use the two-layer graph below.
 
 ## The match (`mg-deathmatch.js`, activity `deathmatch`)
 - 1 to 4 players; AI rivals (VIPER, GHOST, BLAZE) fill to 4. Same gear for all each round: rifle + pistol, full
@@ -73,26 +72,20 @@ Cinder Yard shares the tactical look with 3 Inch Punisher (Sir, 09:20Z): the HUD
 sheds and containers, coyote crates, olive-grey concrete). The yellow vault stripe stays (muted) because the rules
 point at it. When `familyFor("deathmatch")` lands in `src/ui/hudTheme.js`, swap `TC` for it.
 
-
-## C-dm • R28 / R21 • c/dm-ai (Dec 17, WIP, not live)
-Owner put Stage 30 first, then R27 (Downtown seed 7 then Residential, see city.md). Either Claude may continue
-at the latest pushed tip after handoff or three hours without a push or board update. Check BOARD and LOG first.
-- First checkpoint: dm-nav.js builds a two-layer half-metre graph on demand. A headless probe after boot found
-  routes from the southwest corner to all five pickups, eight stair-to-deck links and a route into the west shed.
-  No gameplay integration yet. Next: hook the graph into an opt-in squad step in mg-npc, preserve elevation in
-  08-peds and squadNet, implement muzzle checks, cover, roster and settings. Add check:dmai, run check:changed
-  and build. Do not merge this intermediate checkpoint. Phase order and test list in docs/specs/stage-30-cinder-yard.md.
-
-### Integrated phase 1 checkpoint (supersedes first checkpoint)
-- Implemented graph, host decisions and exact shot checks, 8 profiles, synchronized height and clothing colors.
-  At east pad before Enter use E for bot count (auto, 1–8, 0 online) and Backspace for difficulty.
-  Defaults preserve the 4-fighter format. Four humans max until later phases.
-- check:dmai passed seeds 1, 7, 21 including eight rivals in a restarted game. Build passed. Existing
-  check:deathmatch passed during integration. Full local check:changed and GitHub branch Checks pending.
-- Next: confirm those results and address failures, take lock, backup, rebase and verify before deploying.
-  30.2 is next after verification. Never deploy directly from this WIP without the lock and green rebased run.
-  Use docs/specs/stage-30-cinder-yard.md, docs/design-language.md. Test 16 combatants before enabling them.
-- Final review: use remote crouch/prone height, take cover at low HP and scope vertical spacing to this arena.
-  Recheck headless suite on the rebased commit. A miss traces to the first hit and never awards damage.
-- Lock and backup taken (81aaa74), rebased. Verify this branch tip in GitHub Checks and Freshness before
-  fast-forwarding, watch Deploy through completion, then free lock and record the merge per COLLAB rule 4.
+## Stage 30.1 • R28 / R21 • C-dm • live 9000c48
+- At the east pad before opening, E cycles AUTO, 1–8, 0 (online only, solo has at least one opponent).
+  Backspace cycles Normal, Hard, Easy. Enter opens the match. The host sends settings in the existing activity params.
+  Auto keeps the original four-fighter match. At most four humans plus eight bots in phase 1.
+- dm-nav.js builds a reusable half-metre graph on first match. Bridges have separate cells underneath.
+  Both stair pairs connect to the walkway and tower. Low cover is crossed by following the top surface,
+  a simplified traversal without the player’s hand animation. 08-peds respects the squad's floor height.
+- dm-ai.js owns eight profiles, reaction, magazine, cover search and target memory. On the host every shot
+  checks shoulder to muzzle, then the target segment and real rayHit result before dealing damage. Noise
+  is approximate, currently from rival shots only. The real tracer travels through the normal shot channel.
+  The last three squadNet fields for Cinder Yard only are height, jacket color and trouser color.
+- Verify with npm run check:dmai and npm run check:deathmatch. Boot tests use the actual game with a stub renderer.
+  For eight rivals, try HEADLESS_SEED=7 and 21 as well. Check no one shoots through cover, all four stairs,
+  restart cleanup and last sight. Pre-merge backup: backup/2026-12-17-0508Z-before-dm-ai.
+- Next 30.2: setup, explicit join and ready, teams and co-op, sync per docs/specs/stage-30-cinder-yard.md.
+  Use docs/design-language.md and existing activity params. Verify 16 combatants before enabling that cap.
+  After stage 30 return to R27 starting at city.md item 3 (s29-downtown b90aab1).
