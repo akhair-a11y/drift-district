@@ -65,11 +65,11 @@ export const lobby = {
       const on = i === cursor;
       return `<div style="display:flex;justify-content:space-between;padding:4px 7px;border-radius:4px;${on ? "background:#c8b48a;color:#1e2119" : ""}">
         <span>${name}</span><b style="text-transform:capitalize">${on ? "‹ " : ""}${label(key, settings[key])}${on ? " ›" : ""}</b></div>`;
-    }).join("") + '<div style="opacity:.75;margin-top:6px;font-size:11px">Enter to open · 12 fighters max · Solo needs a rival</div>');
+    }).join("") + '<div style="opacity:.75;margin-top:6px;font-size:11px">Enter to open · 16 fighters max · Solo needs a rival</div>');
   },
   readyRoom: true,
   max: 8,
-  lobbyLimit: p => Math.min(8, 12 - (p.bots ?? 0)),
+  lobbyLimit: () => 8,
   lobbyKey(c, action, owner) {
     if (owner) return;
     if (action === "race") c.extra = c.extra > 0 ? -c.extra : -(c.extra || -1);

@@ -102,7 +102,20 @@ function takePickup(k) {
   if (WI[k] != null) selectWeapon(WI[k]);
   flash(`${(w.name || k).toUpperCase()}`, TC.accent, 1.2);
 }
-const EXTRA_SPAWNS = [[-32.25, 1.75], [32.25, -1.75], [-12.75, 21.75], [12.75, -21.75], [-18.25, -16.25], [18.25, 16.25], [-3.25, -3.25], [3.25, 3.25]];
+// Pairs on opposite halves. At least six metres apart and blocked at three heights.
+const EXTRA_SPAWNS = [
+  [-32.25, 1.75], [32.25, -1.75], [-13.75, 21.75], [13.75, -21.75],
+  [-18.75, -19.25], [18.75, 19.25], [-6.25, -3.75], [6.25, 3.75],
+  [-26.75, 14.25], [26.75, -14.25], [-28.75, 7.25], [28.75, -7.25],
+];
+export function matchSpawn(sides, slot, round) {
+  const team = sides?.[slot];
+  if (!team) return spawnFor(slot, round);
+  let rank = 0;
+  for (let i = 0; i < slot; i++) if (sides[i] === team) rank++;
+  // The original FFA second pair uses the opposite diagonal order.
+  return spawnFor(rank * 2 + (rank === 1 ? 2 - team : team - 1), round);
+}
 const aiCount = ctx => botCount(ctx.params, ctx.members.length);
 const rounds = ctx => [3, 5, 7].includes(ctx.params.rounds) ? ctx.params.rounds : 5;
 const seconds = ctx => ctx.params.seconds === 180 ? 180 : 120;
@@ -376,20 +389,31 @@ function newRoundAI(ctx) {
       }
     },
   });
+  // Reuse a target descriptor per rival. Each call still samples the current pose
+  // and checks living targets before the muzzle test.
+  const targets = [];
   S.targetsFor = (p) => {
-    const out = S.T ? S.T.slice() : [];
-    for (const r of D.rivals) if (r.p && r.p !== p && r.alive && !r.p.mgDead) out.push({ id: "ai:" + r.name, ped: r.p, team: r.p.mgTeam, x: r.p.pos.x, z: r.p.pos.z, y: r.p.pos.y, foot: true, alive: true });
-    return out;
+    targets.length = 0;
+    if (S.T) targets.push(...S.T);
+    for (const r of D.rivals) if (r.p && r.p !== p && r.alive && !r.p.mgDead) {
+      const t = r.target;
+      t.x = r.p.pos.x; t.y = r.p.pos.y; t.z = r.p.pos.z;
+      targets.push(t);
+    }
+    return targets;
   };
   for (const r of D.rivals) {
-    const [lx, lz] = spawnFor(r.slot, D.r), [x, z] = toWorld(lx, lz);
+    const [lx, lz] = matchSpawn(ctx.params.sides, r.slot, D.r), [x, z] = toWorld(lx, lz);
     const profile = ROSTER[DMC.names.indexOf(r.name)];
     const team = side(ctx, "ai:" + r.name);
     const look = { top: [team === 1 ? 0x356cba : team === 2 ? 0xb44038 : profile.top], bot: [profile.bottom], skin: [0xe0ac7e, 0x8d5524, 0xc68642], hair: [0x302825] };
     r.p = spawnEnemy(S, "rival", x, z, { name: r.name, h: Math.atan2(-lx, -lz), look });
     if (r.p) {
       r.p.mgTeam = team;
-      S.brains.set(r.p, brain(profile, ctx.params?.difficulty));
+      r.target = { id: "ai:" + r.name, ped: r.p, team, foot: true, alive: true };
+      const mind = brain(profile, ctx.params?.difficulty);
+      mind.think = (r.slot - ctx.members.length) / 60; // spread initial scans over eight frames
+      S.brains.set(r.p, mind);
       r.p.pos.y = D.nav.nearest(r.p.pos).y;
     }
     r.alive = !!r.p;
@@ -397,7 +421,7 @@ function newRoundAI(ctx) {
 }
 // me: into the round at my spawn, with the round's gear
 function spawnMe(ctx, r) {
-  const D = ctx.data, [lx, lz] = spawnFor(ctx.slot, r), [x, z] = toWorld(lx, lz);
+  const D = ctx.data, [lx, lz] = matchSpawn(ctx.params.sides, ctx.slot, r), [x, z] = toWorld(lx, lz);
   dismountNow(x, z, Math.atan2(-lx, -lz));
   if (D.started) loadout();
   else { selectWeapon(WI.fists); pl.hp = 100; pl.armor = 0; }

@@ -119,3 +119,14 @@ point at it. When `familyFor("deathmatch")` lands in `src/ui/hudTheme.js`, swap 
 - Next 30.4 per stage-30-cinder-yard.md sections 16–19. Test 8 simulated humans plus 8 bots
   BEFORE changing lobbyLimit. Add protected spawns, team-side allocation and a repeatable stress gate.
   Verify packet size, restart cleanup, performance and multiplayer. Then R27, city.md item 3.
+
+## Stage 30.4 • R21/R28 • c/dm-capacity WIP
+- Tested a headless host plus seven simulated peers and eight bots BEFORE changing the actual lobby limit.
+  Three 600-step runs averaged 2.43 / 2.34 / 1.95 ms (FFA, teams, co-op). Highest p95 4.64 ms.
+  Activity state up to 1036 bytes. Includes host simulation, excludes GPU, real sockets and remote devices.
+- Added 16 protected starts, separated by over six metres. matchSpawn assigns a half to each team, swapping
+  each round. New gate check:dmcapacity now exercises the real eight-player lobby, live bots, guest departure,
+  and health/inventory/cheat cleanup. check:dmyard checks all spawn pairs over seven rounds.
+- Initial scans staggered, cover paths reused and target snapshots updated in place. Build passed.
+  Next check local suite, seeds 7 and 21 and GitHub. Take lock, backup, rebase, verify, deploy, update
+  requests R21/R28. Follow R27 from docs/handoff/city.md item 3. R29 recovery instructions in AGENTS.md.

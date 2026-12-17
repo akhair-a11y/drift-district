@@ -74,15 +74,15 @@ console.log("Countdown, pickups, armour damage, spectator board, safe names and 
 const { spawnFor } = await import("../src/game/mg-deathmatch.js");
 for (let round=1; round<=7; round++) {
   const starts = [];
-  for (let slot=0; slot<12; slot++) {
+  for (let slot=0; slot<16; slot++) {
     const [x,z] = toWorld(...spawnFor(slot,round));
     const node = nav.nearest({x,z});
     assert(node.links.length && Math.hypot(node.x-x,node.z-z) < .5 && node.y < .3);
     for (const other of starts) {
-      assert(Math.hypot(other.x-x,other.z-z)>2);
+      assert(Math.hypot(other.x-x,other.z-z)>6);
       for (const y of [.9,1.3,1.7]) assert(!clearSegment({x,z,y}, {...other,y}), "exposed spawn " + slot);
     }
     starts.push({x,z});
   }
 }
-console.log("12 distinct hidden spawn points across seven rounds.");
+console.log("16 distinct hidden spawn points across seven rounds.");

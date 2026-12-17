@@ -86,8 +86,8 @@ export function fireAt(p, t, accuracy, damage) {
   return false;
 }
 
-function go(b, pos, goal, mode, now) {
-  b.path = yardNav().route(pos, goal);
+function go(b, pos, goal, mode, now, path) {
+  b.path = path ?? yardNav().route(pos, goal);
   b.mode = mode;
   b.nextMove = now + .8;
   b.stuck = 0;
@@ -102,7 +102,7 @@ function nearby(pos, target, hide) {
     if (!n || n.kind || Math.abs(n.y - pos.y) > .5 || dist(pos, n) < 1) continue;
     if (clearSegment(raised(n, hide ? 1.6 : 1.4), eye) === hide) continue;
     const path = yardNav().route(pos, n);
-    if (path.length && path.length <= 3 * r + 4) return n;
+    if (path.length && path.length <= 3 * r + 4) return path;
   }
 }
 function patrol(b, pos, now) {
@@ -142,7 +142,7 @@ function decide(S, p, b, targets) {
   if (b.memory && (b.reload > 0 || (hurt || threats > 1 || p.hp < 30 && seen && b.mode !== "cover") && Math.random() < b.profile.cover * b.skill.tactics)) {
     const cover = nearby(pos, b.memory, true);
     if (cover) {
-      go(b, pos, cover, "cover", now);
+      go(b, pos, null, "cover", now, cover);
       b.wait = now + Math.max(b.reload, .85);
       return;
     }
@@ -157,7 +157,7 @@ function decide(S, p, b, targets) {
     const d = dist(pos, seen);
     if (b.blocked || d < b.profile.range * .5 || Math.random() < .12 * b.profile.flank * b.skill.tactics) {
       const peek = nearby(pos, seen, false);
-      if (peek) { go(b, pos, peek, "peek", now); return; }
+      if (peek) { go(b, pos, null, "peek", now, peek); return; }
     }
     if (d > b.profile.range + 2 || b.blocked) go(b, pos, b.memory, "advance", now);
     else { b.mode = "engage"; b.path.length = 0; }
