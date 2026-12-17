@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { N, _wc, roadPos } from "./01-city-layout.js";
 import { NET } from "./road-net.js";
 import { NEWMAP } from "./map-mode.js";
-import { terrainAt } from "./terrain.js";
+import { roadY } from "./road-surface.js";
 import { buildEmergency, car, disposeVehicle, vehicles } from "./04-vehicles.js";
 import { spawnP, vLocalToWorld } from "./05-player.js";
 import { focusPos, inView, rr2, traffic } from "./07-traffic.js";
@@ -24,7 +24,7 @@ export function spawnService(role, targetPos) {
     if (d < 90 || d > 175 || (tries < 22 && inView(x, z, 220))) continue;
     if (vehicles.some((o) => Math.hypot(o.pos.x - x, o.pos.z - z) < 12)) continue;
     const v = buildEmergency(role);
-    v.pos.set(x, 0, z);
+    v.pos.set(x, NEWMAP ? roadY(x, z) : 0, z); v.lastGH = v.pos.y;
     v.heading = Math.atan2(targetPos.x - x, targetPos.z - z);
     v.group.position.copy(v.pos);
     v.group.rotation.y = v.heading;
@@ -73,7 +73,7 @@ export function crewPed(v, look) {
   if (!best) return null;
   const d = v.doors[0];
   vLocalToWorld(v, d.side * (v.halfW + 0.9), d.hingeZ - 0.45, best.pos);
-  best.pos.y = NEWMAP ? terrainAt(best.pos.x, best.pos.z) : 0;
+  best.pos.y = NEWMAP ? roadY(best.pos.x, best.pos.z) : 0;
   best.state = "work"; best.worker = v; best.tilt = 0; best.lift = 0; best.workT = 0;
   d.target = 1;
   setTimeout(() => { d.target = 0; }, 1500);

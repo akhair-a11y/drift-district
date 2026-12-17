@@ -19,6 +19,7 @@ import { WORLD } from "./world-net.js";
 import { placeSite } from "./world-sites.js";
 import { BUILT_PLACES, buildDocks, buildPlaces } from "./world-places.js";
 import { DOCKS } from "./boat-docks.js";
+import { roadY } from "./road-surface.js";
 import { buildBridges } from "./world-bridges.js";
 import { buildWaterLook } from "./water-look.js";
 
@@ -66,8 +67,8 @@ export function buildWorld() {
   const W = WORLD, plan = W.plan;
   groundMesh(W, plan);
   waterMeshes(plan);
-  roadMeshes();
   buildBridges(NET.edges, W.edges.filter((e) => e.noCars && e.bridge));   // stage 28: over the channel and the lake
+  roadMeshes();   // bridge decks are registered before sampling the ribbon
   for (const e of NET.edges) if (e.tunnel) tunnelShell(e, plan);
   triangles(W);
   lots(W);
@@ -151,15 +152,17 @@ function roadMeshes() {
       // at its centre) every point takes the terrain's own height there, the height cars and people stand at: a road
       // drawn level across its width floated over the next road where two meet on a slope (his report Dec 15, cars
       // sunk at Shoreline Drive and Eastridge Road). Bridges and decks keep the road's own height.
+      const bridge = e.bridgeK && (e.bridgeK[k - 1] || e.bridgeK[k]);
       const onG0 = Math.abs(terrainAt(p0[0], p0[1]) - y0) < 0.35, onG1 = Math.abs(terrainAt(p1[0], p1[1]) - y1) < 0.35;
       const L = (p, t, o, y) => {   // the sidewalks and paint below: draped the same way
         const x = p[0] - t[1] * o, z = p[1] + t[0] * o, g = p === p0 ? onG0 : onG1;
-        return [x, g ? terrainAt(x, z) + (y - (p === p0 ? y0 : y1)) : y, z];
+        return [x, bridge ? roadY(x, z) + y - (p === p0 ? y0 : y1) : g ? terrainAt(x, z) + (y - (p === p0 ? y0 : y1)) : y, z];
       };
       const at = (u, o) => {
         const px = p0[0] + (p1[0] - p0[0]) * u, pz = p0[1] + (p1[1] - p0[1]) * u;
         let tx = tx0 + (tx1 - tx0) * u, tz = tz0 + (tz1 - tz0) * u; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
         const x = px - tz * o, z = pz + tx * o, yc = y0 + (y1 - y0) * u;
+        if (bridge) return [x, roadY(x, z) + lift, z];
         const g = terrainAt(x, z), v0 = onG0 ? g : yc, v1 = onG1 ? g : yc;
         return [x, v0 + (v1 - v0) * u + lift, z];
       };
@@ -191,7 +194,13 @@ function roadMeshes() {
         lift = 0.07;
         for (let j = 0; j < NL; j++) for (let q = 0; q < NW; q++) {
           const ua = j / NL, ub = (j + 1) / NL, oa = sd * (a + ((b - a) * q) / NW), ob = sd * (a + ((b - a) * (q + 1)) / NW);
-          quad(walk, at(ua, oa), at(ua, ob), at(ub, ob), at(ub, oa));
+          const A = at(ua, oa), B = at(ua, ob), C = at(ub, ob), D = at(ub, oa);
+          quad(walk, A, B, C, D);
+          // Close the exposed curb at street level and the outer edge
+          // on slopes where the coarser terrain mesh sits below the walk.
+          if (q === 0) skirt(walk, A, D, 0.065);
+          if (q === NW - 1 && (bridge || Math.abs(B[1] - C[1]) > 0.01 || NA > 1))
+            skirt(walk, B, C, bridge ? 0.2 : 0.55);
         }
       }
       // centre line: dashes on streets, a solid yellow pair on avenues and the highway; none near junctions
@@ -228,6 +237,9 @@ function roadMeshes() {
   mesh(paint, groundDecal(new THREE.MeshBasicMaterial({ color: 0xe9e2cf, transparent: true, opacity: 0.8 }), 0.06), "road paint");
   mesh(yellow, groundDecal(new THREE.MeshBasicMaterial({ color: 0xe0b04a, transparent: true, opacity: 0.85 }), 0.06), "road paint");
   mesh(islands, groundDecal(new THREE.MeshStandardMaterial({ color: 0x4f7a3a, roughness: 1 }), 0.25), "island");
+}
+function skirt(arr, a, b, drop) {
+  quad(arr, a, b, [b[0], b[1] - drop, b[2]], [a[0], a[1] - drop, a[2]]);
 }
 function quad(arr, a, b, c, d) { arr.push(...a, ...b, ...c, ...a, ...c, ...d); }
 // a disc draped over the ground (terrainAt): rings every 1.25 m, so it bends with a slope the way the road does
@@ -370,6 +382,9 @@ export function worldCurbSpots(nearCollider, SPAWN_X = 1e9, SPAWN_Z = 1e9) {
     for (const dir of [1, -1]) {
       for (let s = 14, k = 0; s < e.len - 14; s += 11, k++) {
         if (hash2(e.id * 7 + (dir > 0 ? 1 : 2), k, 5) > 0.42) continue;
+        // Leave the bridge and its approaches clear even on straight segments.
+        const alongRoad = dir > 0 ? s : e.len - s;
+        if (e.bridgeK?.some((on, i) => on && Math.abs(e.cum[i] - alongRoad) < 15)) continue;
         lanePoint(e, dir, s, lat, lp);
         const h = lp.h, a = ((h % (Math.PI / 2)) + Math.PI / 2) % (Math.PI / 2);
         if (a > 0.12 && a < Math.PI / 2 - 0.12) continue;   // not with the axes

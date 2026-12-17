@@ -32,7 +32,9 @@ export let _aR;
 // (about 14 m apart, 0 at its start), and cw the way they walk it (+1 along the road's direction, -1 against)
 const PSTEP = 14, _lw = { x: 0, z: 0, h: 0 };
 let WALKS = null;
-const isWalk = (e) => e.walk > 0 || e.cls === "walk";
+// Routine sidewalk loops stay ashore. Responders and fleeing pedestrians
+// can still reach a bridge and must stand on its deck there.
+const isWalk = (e) => (e.walk > 0 || e.cls === "walk") && !e.bridgeK?.some(Boolean);
 const pSteps = (e) => Math.max(1, Math.round(e.len / PSTEP));
 const sideLat = (e) => (e.cls === "walk" ? 0 : e.w / 2 + e.walk / 2);
 export const pedGround = (x, z) => (NEWMAP ? roadY(x, z) : 0);
@@ -236,10 +238,14 @@ export function vehicleVsPeds(px, pz, heading, halfW, halfL, vel, src) {
       let nlx = lx, nlz = lz;
       if (pushX > pushZ) nlx = Math.sign(lx || 1) * (halfW + 0.31);
       else nlz = Math.sign(lz || 1) * (halfL + 0.31);
-      p.pos.x = px + nlx * c + nlz * s;
-      p.pos.z = pz - nlx * s + nlz * c;
+      pushPed(p, px + nlx * c + nlz * s, pz - nlx * s + nlz * c);
     }
   }
+}
+// Crowd separation runs after walking, so it needs the same shore guard.
+function pushPed(p, x, z) {
+  if (NEWMAP && !p.mg?.nav && wetStep(x, z)) return;
+  p.pos.x = x; p.pos.z = z;
 }
 export function updatePeds(dtAll, now) {
   lifeFrame(dtAll, now);   // stage 20.1: benches, chats, crossings, crowds at crashes, scuffles (ped-life.js)
@@ -356,6 +362,10 @@ export function updatePeds(dtAll, now) {
       p.timer -= dt;
       p.vel.y -= 22 * dt;
       p.pos.addScaledVector(p.vel, dt);
+      if (NEWMAP && !p.mg?.nav && wetStep(p.pos.x, p.pos.z)) {
+        p.pos.x = oldX; p.pos.z = oldZ;
+        p.vel.x = p.vel.z = 0;
+      }
       const gy = pedGround(p.pos.x, p.pos.z);   // 0 on the old map
       if (p.pos.y <= gy) {
         p.pos.y = gy;
@@ -419,13 +429,13 @@ export function updatePeds(dtAll, now) {
       const d = Math.hypot(dx, dz);
       if (d < 0.6 && d > 1e-4 && (!(A.mg?.nav || B.mg?.nav) || Math.abs(A.pos.y - B.pos.y) < 1.6)) {
         const push = (0.6 - d) * 0.5;
-        A.pos.x -= (dx / d) * push; A.pos.z -= (dz / d) * push;
-        B.pos.x += (dx / d) * push; B.pos.z += (dz / d) * push;
+        pushPed(A, A.pos.x - (dx / d) * push, A.pos.z - (dz / d) * push);
+        pushPed(B, B.pos.x + (dx / d) * push, B.pos.z + (dz / d) * push);
       }
     }
     if (session.mode === "foot") {
       const dx = A.pos.x - player.pos.x, dz = A.pos.z - player.pos.z, d = Math.hypot(dx, dz);
-      if (d < 0.65 && d > 1e-4 && (!A.mg?.nav || Math.abs(A.pos.y - player.pos.y) < 1.6)) { A.pos.x = player.pos.x + (dx / d) * 0.65; A.pos.z = player.pos.z + (dz / d) * 0.65; }
+      if (d < 0.65 && d > 1e-4 && (!A.mg?.nav || Math.abs(A.pos.y - player.pos.y) < 1.6)) pushPed(A, player.pos.x + (dx / d) * 0.65, player.pos.z + (dz / d) * 0.65);
     }
   }
   // vehicles vs peds

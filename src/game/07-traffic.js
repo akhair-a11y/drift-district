@@ -308,6 +308,7 @@ export function updateTrafficAI(t, dt, now) {
   if (t.off) {   // lateral lane offset toward the driver's left
     t.pos.x += Math.cos(t.heading) * t.off;
     t.pos.z -= Math.sin(t.heading) * t.off;
+    if (NEWMAP) t.pos.y = roadY(t.pos.x, t.pos.z);
   }
   t.vel.set(Math.sin(t.heading) * t.speed, 0, Math.cos(t.heading) * t.speed);
 }
@@ -316,7 +317,7 @@ export function updateTrafficFree(t, dt) {
   if (t.type.bike && t.riderGone) {   // a riderless bike tips over and scrapes to a stop (bike-fall.js)
     bikeSlide(t, dt);
     for (const c of nearColliders(t.pos.x, t.pos.z, 4))
-      if (!(c.y0 > 2) && circlePush(t.pos, t.vel, c, 1.0, 0.2) > 0) t.ang *= -0.5;   // (roof slabs overhead: addRoofOf)
+      if (!(c.y0 > t.pos.y + 1.5) && (!c.bridge || c.h > t.pos.y) && circlePush(t.pos, t.vel, c, 1.0, 0.2) > 0) t.ang *= -0.5;   // (roof slabs overhead: addRoofOf)
     t.pos.x = THREE.MathUtils.clamp(t.pos.x, PLAY.x0, PLAY.x1);
     t.pos.z = THREE.MathUtils.clamp(t.pos.z, PLAY.z0, PLAY.z1);
     if (NEWMAP) t.pos.y = roadY(t.pos.x, t.pos.z);   // a fallen bike lies on the slope it slides down
@@ -336,7 +337,7 @@ export function updateTrafficFree(t, dt) {
   t.vel.set(nfx * vF + nfz * vR, 0, nfz * vF - nfx * vR);
   t.pos.addScaledVector(t.vel, dt);
   for (const c of nearColliders(t.pos.x, t.pos.z, 4))
-    if (!(c.y0 > 2) && circlePush(t.pos, t.vel, c, 1.25, 0.3) > 0) t.ang *= -0.6;
+    if (!(c.y0 > t.pos.y + 1.5) && (!c.bridge || c.h > t.pos.y) && circlePush(t.pos, t.vel, c, 1.25, 0.3) > 0) t.ang *= -0.6;
   t.pos.x = THREE.MathUtils.clamp(t.pos.x, PLAY.x0, PLAY.x1);
   t.pos.z = THREE.MathUtils.clamp(t.pos.z, PLAY.z0, PLAY.z1);
   if (NEWMAP) t.pos.y = roadY(t.pos.x, t.pos.z);   // knocked loose, it stays on the hill it slides on (was left at its old height)

@@ -358,7 +358,7 @@ function bin(layer) {
   if (LAYERS[layer].alias) layer = LAYERS[layer].alias;
   const key = cur + "|" + layer;
   let b = bins.get(key);
-  if (!b) bins.set(key, (b = { layer, chunk: cur, P: [], N: [], C: [], U: [], S: [], I: [] }));
+  if (!b) bins.set(key, (b = { layer, chunk: cur, P: [], N: [], C: [], U: [], S: [], I: [], localY: LAYERS[layer].mat.userData.groundBias ? [] : null }));
   b.sf = Array.isArray(sf) ? sf : null;
   return b;
 }
@@ -394,6 +394,7 @@ function quadW(layer, p, n, rgb, uv) {
   if (ROT) { p = p.map(turnP); n = turnN(n); }
   const b = bin(layer), base = b.P.length / 3;
   for (let k = 0; k < 4; k++) {
+    if (b.localY) b.localY.push(p[k][1]);
     b.P.push(p[k][0], p[k][1] + OY, p[k][2]); b.N.push(n[0], n[1], n[2]); b.C.push(rgb[0], rgb[1], rgb[2]);
     if (uv) b.U.push(uv[k * 2], uv[k * 2 + 1]);
     if (b.sf) b.S.push(b.sf[0], b.sf[1], b.sf[2]);
@@ -409,6 +410,7 @@ function triW(layer, p, n, rgb, uv) {
   if (ROT) { p = p.map(turnP); n = turnN(n); }
   const b = bin(layer), base = b.P.length / 3;
   for (let k = 0; k < 3; k++) {
+    if (b.localY) b.localY.push(p[k][1]);
     b.P.push(p[k][0], p[k][1] + OY, p[k][2]); b.N.push(n[0], n[1], n[2]); b.C.push(rgb[0], rgb[1], rgb[2]);
     if (uv) b.U.push(uv[k * 2], uv[k * 2 + 1]);
     if (b.sf) b.S.push(b.sf[0], b.sf[1], b.sf[2]);
@@ -559,6 +561,7 @@ export function kitFinish(scene) {
     g.setAttribute("position", new THREE.Float32BufferAttribute(b.P, 3));
     g.setAttribute("normal", new THREE.Float32BufferAttribute(b.N, 3));
     g.setAttribute("color", new THREE.Float32BufferAttribute(b.C, 3));
+    if (b.localY) g.setAttribute("lotHeight", new THREE.Float32BufferAttribute(b.localY, 1));
     if (b.U.length) g.setAttribute("uv", new THREE.Float32BufferAttribute(b.U, 2));
     if (b.S.length) g.setAttribute("surf", new THREE.Float32BufferAttribute(b.S, 3));
     g.setIndex(b.P.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(b.I, 1) : new THREE.Uint16BufferAttribute(b.I, 1));
