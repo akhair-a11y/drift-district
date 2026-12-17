@@ -122,3 +122,5 @@ point at it. When `familyFor("deathmatch")` lands in `src/ui/hudTheme.js`, swap 
   Passed check:dmai (2.05 ms/step), check:dmteams, check:dmyard. Local check:changed in progress.
   Keep equal starting loadout, protected fixed stand, no assists or camera swaps. Next lock, backup,
   rebase, verify GitHub Checks and Freshness before fast-forward. Check latest remote in case of takeover.
+- Merge lock and backup taken at 7563c94. Rebased. Build passed. Wait for Checks and Freshness on
+  this tip and review local results before fast-forward. Keep lock until deploy and stable confirmed.
