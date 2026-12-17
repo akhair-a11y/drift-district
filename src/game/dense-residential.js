@@ -19,6 +19,18 @@ import { NET, nearestRoad } from "./road-net.js";
 import { DENSE } from "./dense-downtown.js";
 import { DENSE_ON, KEEP, PROFILES, PROFILE_OF, TYPES, districtAt, frontage, groundAt, hash2, makeClearMap, markParcels, rectCorners, rectsNear } from "./dense-plan.js";
 
+// R27. Reserve the original parcels while the plot planner finds room
+// for gardens. Only the selected houses change, including on a second boot.
+const SUNSET_ROWS = new Set([
+  "13,74", "10,95", "9,115",                    // Meridian Avenue
+  "-61,72", "-63,96", "-78,118", "-96,135",     // Orchard Court
+  "-91,213", "-71,173", "-52,171",              // Sunset Boulevard
+]);
+export function sunsetRow(p) {
+  return DENSE_ON && p.district === "sunset" && p.kind === "house" &&
+    SUNSET_ROWS.has(Math.round(p.x) + "," + Math.round(p.z));
+}
+
 // what 29.2 built (read by check:dense)
 export const RES = { on: DENSE_ON, lots: [], alleys: [], wraps: [], maps: [], trees: 0, stats: null };
 // the parts of the map 29.2 develops (one keep-clear raster each)
@@ -133,7 +145,13 @@ export function buildResidential292(W) {
     }
   }
   // draw them
-  for (const Wp of RES.wraps) drawWrap(W, Wp);
+  for (const Q of RES.wraps) {
+    if (sunsetRow(Q.p)) {
+      Q.type = "townrow";
+      Q.entries = [];
+      buildLot(W, Q, 0);
+    } else drawWrap(W, Q);
+  }
   let n = 0;
   for (const L of lots) {
     if (L.alley) { RES.alleys.push(L); continue; }
@@ -211,7 +229,7 @@ function buildLot(W, L, n) {
   }
   switch (L.type) {
     case "home": case "homeL": case "cottage": home(lot, { ...o, L: L.type === "homeL" }); break;
-    case "townrow": townrow(lot, o); break;
+    case "townrow": o.entries = L.entries; townrow(lot, o); break;
     case "walkup": walkup(lot, o); break;
     case "villa": villa(lot, o); break;
     case "play": play(lot, o); break;
@@ -458,7 +476,8 @@ function home(lot, o) {
 // ---- a row of townhouses: 3 to 5 attached homes, each its own colour, door, stoop and front garden ----
 function townrow(lot, o) {
   const { w, d } = lot, hw = w / 2, hd = d / 2;
-  const n = Math.max(3, Math.min(5, Math.round((w - 1) / rr(5.4, 6.4)))), uw = (w - 1) / n;
+  const n = o.entries ? Math.max(2, Math.floor((w - 1) / 4.4)) : Math.max(3, Math.min(5, Math.round((w - 1) / rr(5.4, 6.4))));
+  const uw = (w - 1) / n;
   const zf = hd - rr(3.2, 4.2), zb = zf - Math.min(rr(9.5, 11.5), zf + hd - 2.6), floors = R() < 0.55 ? 2 : 3, H = 0.4 + floors * 3.0;
   const brick = R() < 0.5, roofC = pick(ROOF), gables = R() < 0.55, uo = rr(0, 20);
   flat("dground", -hw + 0.05, -hd + 0.05, hw - 0.05, hd - 0.05, 0.035, pick(LAWN));
@@ -471,14 +490,22 @@ function townrow(lot, o) {
     if (gables) gable("trim", x0 + 0.02, zb, x1 - 0.02, zf, H, rr(1.8, 2.3), roofC, false, 0.25, floors > 2 ? "apt" : "house", col);
     else box("trim", x0, H, zf - 0.3, x1, H + 0.6, zf, 0xe8e2d6, { faces: "n" });   // a parapet along the front
     box("trim", x0 + 0.05, 0, zf, x1 - 0.05, 0.36, zf + 1.1, 0xb0a898);   // stoop
+    if (o.entries) {
+      o.entries.push([xc, zf + 1.4]);
+      // A brass letter slot and a light above each private stoop.
+      cbox("dmetal", xc, 0.88, zf + 0.11, 0.35, 0.07, 0.04, 0xcba369);
+      cbox("glow", xc + 0.85, 1.7, zf + 0.09, 0.12, 0.29, 0.16, 0xffdc98);
+    }
     door(xc, zf + 0.02, pick([0x5a3a28, 0x2a3a5a, 0x7a2a2a, 0x2a4a3a, 0x1c1d22]));
     box("dtrim", xc - 0.9, 2.5, zf, xc + 0.9, 2.62, zf + 0.9, 0x3a3e46);   // canopy
     flat("dground", xc - 0.55, zf + 1.1, xc + 0.55, hd, 0.045, 0xa8a49a);
     if (R() < 0.7) shrub(xc + (R() < 0.5 ? -1 : 1) * Math.min(1.7, uw / 2 - 0.8), zf + 2.0, rr(0.6, 0.85));
-    if (k > 0) boundary("picket", false, x0, zf + 1.2, hd - 0.15 - STYLE[fst].t, [], { h: 0.8 });   // between the front gardens (stopping short of the front fence)
+    // The compact rows share an open front garden. Narrow fence gates
+    // on curved streets can pinch off the walk from the stoop.
+    if (!o.entries && k > 0) boundary("picket", false, x0, zf + 1.2, hd - 0.15 - STYLE[fst].t, [], { h: 0.8 });   // between the front gardens (stopping short of the front fence)
     if (k > 0) boundary("wood", false, x0, -hd + 0.2, zb - 0.05, [], {});   // between the back yards
   }
-  boundary(fst, true, hd - 0.1 - STYLE[fst].t / 2, -hw + 0.1, hw - 0.1, Array.from({ length: n }, (_, k) => { const xc = -hw + 0.5 + (k + 0.5) * uw; return [xc - 1.0, xc + 1.0]; }), { h: 0.8 });
+  if (!o.entries) boundary(fst, true, hd - 0.1 - STYLE[fst].t / 2, -hw + 0.1, hw - 0.1, Array.from({ length: n }, (_, k) => { const xc = -hw + 0.5 + (k + 0.5) * uw; return [xc - 1.0, xc + 1.0]; }), { h: 0.8 });
   boundary("wood", true, -hd + 0.1, -hw + 0.06, hw - 0.06, []);
   for (const sx of [-1, 1]) if (!o.skip[sx]) boundary("wood", false, sx * (hw - 0.1), -hd + 0.14, zb - 0.05, []);
   o.h = H + (gables ? 2 : 0.6);

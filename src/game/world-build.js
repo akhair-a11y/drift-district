@@ -23,7 +23,7 @@ import { roadY } from "./road-surface.js";
 import { buildBridges } from "./world-bridges.js";
 import { buildWaterLook } from "./water-look.js";
 import { buildDowntown291 } from "./dense-downtown.js";
-import { buildResidential292 } from "./dense-residential.js";
+import { buildResidential292, sunsetRow } from "./dense-residential.js";
 
 // sites that host a place another file builds (police, respray, shops, arena ...): moved there through world-sites.js
 const OWN = ["respray", "pd", "precinct", "style", "garage", "racehq", "arena", "gunshop", "gunshop2", "bank", "tankyard"];
@@ -316,6 +316,7 @@ const DESIGN = {
 };
 function lots(W) {
   for (const p of W.parcels) {
+    if (sunsetRow(p)) continue;   // built with the full garden plot in buildResidential292
     const [fx, fz] = p.face || [Math.cos(p.ang), Math.sin(p.ang)];
     let ang = Math.atan2(-fx, fz);   // local +z (the front) toward the road
     const q4 = Math.round(ang / (Math.PI / 2)) * (Math.PI / 2);

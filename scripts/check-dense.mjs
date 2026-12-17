@@ -316,6 +316,14 @@ alleys(DENSE.area, lots, "29.1");
   if (villas < 2) fail(`only ${villas} villas on the hills (at least 2)`);
   if (rows < 2) fail(`only ${rows} townhouse rows or walk-ups (at least 2)`);
   if (plays < 2) fail(`only ${plays} play parks on the cul-de-sacs (at least 2)`);
+  const converted = wraps.filter(q => q.entries);
+  const doors = converted.flatMap(q => q.entries);
+  if (converted.length !== 10 || doors.length < 20) fail("missing Sunset Heights rows or entries");
+  for (const q of converted) {
+    if (q.area !== "sunset" || q.boxes < 1 || q.entries.length < 2 || (q.w - 1) / q.entries.length < 4.4)
+      fail("invalid Sunset Heights row at " + q.x + "," + q.z);
+  }
+  console.log("Sunset Heights:", converted.length, "replacement rows,", doors.length, "front doors");
   if (wraps.length < 25) fail(`only ${wraps.length} stage 27 houses given plots (at least 25)`);
   for (const A of AREAS_292) if (!rl.some((q) => q.area === A.id)) fail(`nothing new in ${A.id}`);
   // drawn on the minimap: every building among them leaves a footprint (the city's buildings list, as 29.1's)
@@ -387,6 +395,10 @@ alleys(DENSE.area, lots, "29.1");
     };
     for (const q of rl) if (q.area === A.id) from(q, 0, q.d / 2 - (q.type === "villa" ? 4 : 2.5), `the ${q.type} at ${q.x.toFixed(0)},${q.z.toFixed(0)}`);
     for (const q of wraps) if (q.area === A.id) {
+      if (q.entries) {
+        for (const [u, v] of q.entries) from(q, u, v, "Sunset Heights townhouse entrance");
+        continue;
+      }
       const p = q.p, R = { x: p.x, z: p.z, w: p.w, d: p.d, ang: q.ang }, plan = q.plan;
       from(R, plan.path ? (plan.path[0] + plan.path[1]) / 2 : 0, p.d / 2 + 0.8, `the door of the stage 27 ${p.kind} at ${p.x.toFixed(0)},${p.z.toFixed(0)}`);
     }
