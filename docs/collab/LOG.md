@@ -439,3 +439,4 @@ Always add new lines at the very end.
 2026-12-17 21:44Z | C-city | MERGE | c/city-roads 28c66d9 B22–26 deployed | rebase on main
 2026-12-17 21:44Z | C-city | RELEASE | B22–26 claims and merge lock, keeping Downtown | nothing
 2026-12-17 21:45Z | C-city | HEADS-UP | verifying 29.1 c/city-downtown | wait for lock release
+2026-12-17 21:45Z | C-city | BACKUP | backup/2026-12-17-2145Z-before-downtown = 2ca064e before 29.1 | nothing
