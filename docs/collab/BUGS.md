@@ -206,3 +206,6 @@ R30 owner report 2026-12-17 16:57Z. Reproduce on new-map drives and check:roadcl
 
 ## B24. Street edges, tiles and building corners flicker at street level (OPEN, C-city)
 R30 owner report 2026-12-17 16:57Z. Reproduce on new-map drives and check:roadclear, check:roadground and check:flicker.
+
+## B25. Traffic and pedestrians ignore bridge decks and water (OPEN, C-city)
+R31 2026-12-17 16:58Z. Verify lane heights and dry walking routes with check:roadclear.

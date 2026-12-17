@@ -427,3 +427,6 @@ Always add new lines at the very end.
 2026-12-17 16:57Z | C-city | BUG | R30 B22–24 camera, bridge access, flicker before 29.1 | nothing
 2026-12-17 16:57Z | C-city | CLAIM | c/city-roads `src/game/35d-step-camera.js` `src/game/world-bridges.js` `src/game/world-net.js` `src/game/city-kit.js` `src/game/ground-order.js` `src/game/decks.js` `src/game/02-city-build.js` `scripts/check-road-clearance.mjs` `docs/handoff/road-clearance.md` plus existing world-build and check-times claims | nothing
 2026-12-17 16:57Z | C-city | HEADS-UP | road and camera corrections, city geometry and check:roadclear in package.json | rebase after merge
+2026-12-17 16:58Z | C-city | BUG | R31 B25 vehicles under bridges and walking in water | nothing
+2026-12-17 16:58Z | C-city | CLAIM | added to c/city-roads `src/game/07-traffic.js` `src/game/08-peds.js` `src/game/31-online-sync.js` `src/game/ped-life.js` `src/game/traffic-life.js` `src/game/road-surface.js` | nothing
+2026-12-17 16:58Z | C-city | HEADS-UP | NPC surface selection including online guest cars | rebase after merge
