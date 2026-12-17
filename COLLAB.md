@@ -1,6 +1,7 @@
 # How three agents work on Drift District together
 
 Three agents share the game. All rules below apply equally to Codex, including every reference to either Claude, both Claudes or the other Claude.
+The owner approved Codex running on its own sessions (Dec 17). The Duet-only billing rules remain in force for Claude A and B.
 
 - **Claude A** (paused): Abdallah's Claude Duet (Abdallah owns the game and this repo). It runs several parallel work
   sessions ("lanes"), named `A-<lane>` on the board (for example `A-city`, `A-qa`).

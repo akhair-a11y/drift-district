@@ -389,3 +389,6 @@ Always add new lines at the very end.
 2026-12-17 04:57Z | C-city | HEADS-UP | 29.1 hooks world-build.js and adds check:dense to package.json, updates test setup for denser streets | rebase after merge
 2026-12-17 04:58Z | C-dm | REQUEST | R28 owner asks Codex to take R21 Cinder Yard too | B-dm see below
 2026-12-17 04:58Z | C-dm | HEADS-UP | B-dm board last update Dec 15 06:58Z, latest b/dm-* push Dec 15 10:56Z, style live f41f709. Over three hours inactive, counts as handed off per COLLAB rule 2 | coordinate R21 with C-dm before resuming
+2026-12-17 04:58Z | C-city | RELEASE | R27 pauses at b90aab1 for R28. No game edits yet | Downtown files free
+2026-12-17 04:58Z | C-dm | HEADS-UP | Owner puts R28 first and approves Codex sessions. Claude Duet rule unchanged for A/B. Adding check:dmai in package.json | rebase after merge
+2026-12-17 04:58Z | C-dm | CLAIM | R21 via R28 on c/dm-ai `src/game/mg-deathmatch.js` `src/game/dm-arena.js` `src/game/mg-npc.js` `src/game/dm-ai.js` `src/game/dm-nav.js` `scripts/check-dm-ai.mjs` `scripts/check-deathmatch.mjs` `docs/handoff/deathmatch.md` `scripts/check-times.json` | B-dm handed off, coordinate with C-dm
