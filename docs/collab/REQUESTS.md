@@ -57,7 +57,7 @@ COLLAB.md rule 9. Big features that belong to a roadmap stage go in `docs/ROADMA
 | R38 | 2026-12-18 02:42Z | Owner | C-city | Smaller waypoint card and shortest driving route | done f269455 |
 | R39 | 2026-12-18 02:42Z | Owner | C-city | Compact combat HUD with standings when out | done f269455 |
 | R40 | 2026-12-18 02:42Z | Owner | C-city | Improve frame rate and investigate B21 entry stalls | done f269455 |
-| R33 | 2026-12-17 21:52Z | Owner | C | Approved a one-block street life pilot at race HQ after Residential and Sunset Heights. Use unused frontage for businesses and pedestrian activity, protect access, parking and race start, check performance before expansion. | queued C-city |
+| R33 | 2026-12-17 21:52Z | Owner | C | Approved a one-block street life pilot at race HQ after Residential and Sunset Heights. Use unused frontage for businesses and pedestrian activity, protect access, parking and race start, check performance before expansion. | done 50fac4b |
 
 ## Done
 (move rows here when done, newest at the bottom)
