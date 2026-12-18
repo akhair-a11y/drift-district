@@ -498,3 +498,4 @@ Always add new lines at the very end.
 2026-12-18 20:11Z | C-city | RELEASE | R48 cleanup files and merge lock
 2026-12-18 20:11Z | C-city | CLAIM HEADS-UP | R49 c/city-online src/game/21-graphics.js src/game/23-online.js src/game/31-online-sync.js src/game/peer-contact.js scripts/check-peercar.mjs scripts/check-entry.mjs docs/handoff/online-performance.md | rebase
 2026-12-18 20:15Z | C-city | HEADS-UP | verifying R49 c/city-online | wait for lock release
+2026-12-18 20:15Z | C-city | BACKUP | backup/2026-12-18-2015Z-before-online = 61ade82 before R49 | nothing
