@@ -460,3 +460,4 @@ Always add new lines at the very end.
 2026-12-18 02:49Z | C-city | HEADS-UP | street-props.js normalize winding after B-map mesh swap, leave street-dress unchanged
 2026-12-18 02:54Z | C-city | HEADS-UP | R39 update check-dm-yard for compact live strip, keep scoreboard after death
 2026-12-18 03:01Z | C-city | HEADS-UP | verifying R34–40 c/city-priority | wait for lock release
+2026-12-18 03:01Z | C-city | BACKUP | backup/2026-12-18-0301Z-before-priority = 3bc31cc before R34–40 | nothing
