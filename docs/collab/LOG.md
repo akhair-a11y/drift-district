@@ -504,3 +504,6 @@ Always add new lines at the very end.
 2026-12-18 20:31Z | C-city | CLAIM HEADS-UP | R27 29.5 c/city-resume per BOARD including scripts/qa/net-soak.mjs, mg-tank.js and check-tankbattle.mjs | rebase
 2026-12-18 20:33Z | C-city | HEADS-UP | verifying 29.5 c/city-resume | wait for lock release
 2026-12-18 20:33Z | C-city | BACKUP | backup/2026-12-18-2033Z-before-resume = 51ea469 before 29.5 | nothing
+2026-12-18 20:50Z | C-city | MERGE | c/city-resume cb5e61b deployed | rebase
+2026-12-18 20:50Z | C-city | RELEASE | 29.5 and lock
+2026-12-18 20:50Z | C-city | CLAIM HEADS-UP | R27 20.3 on c/city-pursuit per BOARD taking over A-qa cf61179, including package.json | rebase

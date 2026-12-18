@@ -8,7 +8,7 @@ Stage 29 fills the stage 27 map in, district by district, from one development p
 | 29.2 | Residential neighbourhoods and the luxury hills | live e8b1901 |
 | 29.3 | Entertainment (Neon Mile) and industrial (the Docks) | live f3ac2b0 |
 | 29.4 | Waterfront (Marina Bay, the beach) and natural areas | not started |
-| 29.5 | Roadside details, junctions and roundabouts, final optimisation | not started |
+| 29.5 | Roadside details, junctions and roundabouts, final optimisation | live cb5e61b |
 
 ## The plan every part builds from
 
@@ -236,3 +236,5 @@ Layout: test shoreline edges by scanline against the same 8m buffer. Paired snap
 
 Resume on c/city-resume after R49. The hidden-root graphics optimisation is already live in 601533b. d8800f4 failed Tank Battle because a delayed chain explosion hit the winner on the results screen. Dismount at the gate instead. Solo and friend battles now pass with a new gate and overlay assertion. The local network soak now supplies private room storage and reports large gaps. Check GitHub, local changed checks and deployment before marking this live.
 - 29.5 lock taken, backup pushed, rebased. Verify latest GitHub Checks and Freshness and local results before fast-forward. Watch Deploy before release.
+
+2026-12-18 20:50Z 29.5 live cb5e61b. All three roundabouts have gardens, 141 level pedestrian crossing approaches are marked, and hidden render groups and shoreline planning cost less. 29.4 waits for coast work. Deploy and stable confirmed. Next 20.3.

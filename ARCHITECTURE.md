@@ -162,6 +162,8 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+- 2026-12-18 20:50Z 29.5 live cb5e61b. All three roundabouts have gardens, 141 level pedestrian crossing approaches are marked, and hidden render groups and shoreline planning cost less. 29.4 waits for coast work.
+
 - 2026-12-18 20:31Z R49 live 601533b. Online vehicles and players separate on contact. Clients send strafe motion, limit prediction and skip queued traffic snapshots. Auto rendering reduces passes under sustained load. See docs/handoff/online-performance.md.
 
 - Dec 18 R48 removed tracked Blender bytecode and stale reference images. Branch recovery list in docs/collab/deleted-branches.md.
