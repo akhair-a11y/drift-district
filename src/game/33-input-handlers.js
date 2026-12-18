@@ -1,5 +1,6 @@
 // keyboard + mouse handlers (keys, mouse look, sensitivity)
 import * as THREE from "three";
+import { menuCode } from "./free-roam-cheats.js";
 import { boot, ui } from "./ctx.js";
 import { isGuest, mount } from "./00-scene.js";
 import { landHeightAt } from "./02-city-build.js";
@@ -40,8 +41,9 @@ export function init() {
       if (ev.target.tagName !== "BUTTON" || ev.code === "Escape") return;
     }
     if (ui.menuCtl.current.isOpen && ev.key && ev.key.length === 1 && !(ev.target && (ev.target.tagName === "INPUT" || ev.target.tagName === "TEXTAREA"))) {
-      set_cheatBuf((cheatBuf + ev.key.toLowerCase()).slice(-6));
-      if (cheatBuf === "iamgod") { set_cheatBuf(""); set_god(!god); }
+      set_cheatBuf((cheatBuf + ev.key.toLowerCase()).slice(-12));
+      if (menuCode(cheatBuf)) set_cheatBuf("");
+      if (cheatBuf.endsWith("iamgod")) { set_cheatBuf(""); set_god(!god); }
       if (cheatBuf.endsWith("buzzer")) { set_cheatBuf(""); buzzer(); }
     }
     const e = remapEv(ev);

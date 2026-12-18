@@ -1,4 +1,5 @@
 // rooms, websocket, peers, name tags, host hand-over, direct messages (PvP, kills)
+import { markShot, reflectsShot, returnShot } from "./free-roam-cheats.js";
 import { dropPeerNades, nadesOut, peerNades } from "./grenades.js";
 import { actDirect, actFriendly, actNet } from "./activity.js";
 import * as THREE from "three";
@@ -51,6 +52,7 @@ export function netSend(o) { if (net.ws && net.ws.readyState === 1) net.ws.send(
 export function netEvent(k, o = {}) { if (isGuest()) netSend({ t: "e", k, ...o }); }
 export function netDirect(to, o) {
   if (o.k === "pvp" && actFriendly(to)) return;
+  if (online() && o.k === "pvp" && o.gunshot) o.shot = markShot(net.peers.get(to));
   if (online()) netSend({ t: "d", to, ...o });
 }
 export function netUI() {
@@ -205,11 +207,16 @@ export function becomeHost(quiet) {
 export function directMsg(m) {
   const from = net.peers.get(m.f);
   if (m.k === "hydrant") { if (from) breakHydrant(m.i); return; }
+  if (m.k === "returnShot") { if (from && !actFriendly(m.f)) returnShot(from, m.shot); return; }
   if (m.k === "pvp") {
     if (session.mode === "foot" && inStyle(player.pos.x, player.pos.z)) return;   // the studio is a safe zone
     if (actFriendly(m.f)) return;   // stage 23: a teammate in a co-op minigame
     if (from) from.hitMeT = performance.now() / 1000;   // now they're fair game for your auto-aim
     if (overlayT > 0) return;
+    if (from && m.gunshot && m.d > 0 && reflectsShot(m.shot)) {
+      netDirect(from.id, { k: "returnShot", shot: m.shot });
+      return;
+    }
     const wasAlive = pl.hp > 0;
     if (session.mode === "foot") {
       const fx = Math.sin(player.heading), fz = Math.cos(player.heading);
