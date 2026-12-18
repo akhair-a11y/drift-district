@@ -221,3 +221,5 @@ B21 comparison with both other local suites paused, Node 22. Previous 15af077 ow
 
 ## 29.3 Neon Mile and the Docks
 C-city on c/city-districts in /tmp/districts. All work through 50fac4b live. Shared city-kit street facades, lit marquees, warehouse aprons and walk-through freight aisles. Deterministic street plots via makeClearMap. Added direct checks for district site access, signs, freight passages, alley reach, repeatability and two performance views. The first city test caught nearly square shop walls and two tree conflicts. Aligned these facades with the grid and reserve the future trees before layout. check:city now detects zero conflicting faces. See /tmp/d293dense2, /tmp/d293changed and Actions before releasing. R13 reserve intact. The storefronts and sheds are scenery. Next 29.5, 29.4 after coast work.
+
+11 shops, 7 open container yards, 4 warehouses. Marquee light bands share the existing glow material. Changed the cargo yard guide stripes to the existing ground layer after the mesh budget detected one extra paint batch. Check:changed running, verify final dense, city, build and full CI before release.

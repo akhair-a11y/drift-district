@@ -43,7 +43,8 @@ function buildLot(q, i) {
       const [a,b,c,e] = container(u, 0, 0, false, side < 0 ? 0x306577 : 0x994633);
       if (stack) container(u, 2.63, 0, false, 0xb78639);
       solid(a,b,c,e, stack ? 5.23 : 2.6);
-      cbox("paint", u - side * 1.7, 0.065, 0, 0.1, 0.015, d - 0.8, 0xe3ba58);
+      const stripe = u - side * 1.7;
+      flat("dground", stripe - 0.05, -d/2 + 0.4, stripe + 0.05, d/2 - 0.4, 0.08, 0xe3ba58);
     }
   }
   for (let n = first; n < colliders.length; n++) colliders[n].dense = colliders[n].d293 = true;
