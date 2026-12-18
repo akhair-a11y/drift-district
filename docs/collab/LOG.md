@@ -488,3 +488,4 @@ Always add new lines at the very end.
 2026-12-18 16:04Z | C-city | RELEASE | 29.3 and lock
 2026-12-18 16:04Z | C-city | CLAIM HEADS-UP | R27 29.5 on c/city-streets including 21-graphics per BOARD | rebase
 2026-12-18 16:08Z | C-city | HEADS-UP | verifying 29.5 c/city-streets | wait for lock release
+2026-12-18 19:50Z | C-city | HEADS-UP RELEASE | stale 29.5 lock and claims released, no deploy. Resume d8800f4 after cleanup and online performance. Investigate check:tankbattle second solo start.
