@@ -162,6 +162,8 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+- 2026-12-18 16:04Z 29.3 live f3ac2b0. Neon Mile has 11 new storefronts with lit marquees. The Docks have four warehouses and seven open freight passages. These are decorative exteriors batched with existing city geometry.
+
 - 2026-12-18 15:32Z R33 live 50fac4b. Apex Coffee and Split Time Tires at Race HQ receive daytime customers. The café stays lit and open at night. The race start, driveway and parking remain open. The counters are scenery with pedestrian visits only.
 
 - 2026-12-18 15:16Z R41–47 live 15af077. Mirror Lake bridge ramps, island launch, traffic queues, moving shadows, dry boat interiors, shoreline pursuits, searchable GPS symbols and directional NPC strides. See docs/handoff/stage-28.md.

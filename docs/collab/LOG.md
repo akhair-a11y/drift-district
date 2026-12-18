@@ -484,3 +484,6 @@ Always add new lines at the very end.
 2026-12-18 15:35Z | C-city | HEADS-UP | verifying 29.3 c/city-districts | wait for lock release
 2026-12-18 15:50Z | C-city | CLAIM HEADS-UP | 29.3 optional warehouse roof rise in city-designs.js after check:solid
 2026-12-18 15:35Z | C-city | BACKUP | backup/2026-12-18-1535Z-before-districts = 2ff4262 before 29.3 | nothing
+2026-12-18 16:04Z | C-city | MERGE | c/city-districts f3ac2b0 deployed | rebase
+2026-12-18 16:04Z | C-city | RELEASE | 29.3 and lock
+2026-12-18 16:04Z | C-city | CLAIM HEADS-UP | R27 29.5 on c/city-streets including 21-graphics per BOARD | rebase

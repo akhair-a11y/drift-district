@@ -6,7 +6,7 @@ Stage 29 fills the stage 27 map in, district by district, from one development p
 |---|---|---|
 | 29.1 | Downtown and the commercial streets | live f336042 |
 | 29.2 | Residential neighbourhoods and the luxury hills | live e8b1901 |
-| 29.3 | Entertainment (Neon Mile) and industrial (the Docks) | not started |
+| 29.3 | Entertainment (Neon Mile) and industrial (the Docks) | live f3ac2b0 |
 | 29.4 | Waterfront (Marina Bay, the beach) and natural areas | not started |
 | 29.5 | Roadside details, junctions and roundabouts, final optimisation | not started |
 
@@ -226,3 +226,5 @@ C-city on c/city-districts in /tmp/districts. All work through 50fac4b live. Sha
 - 29.3 lock taken, backup pushed, rebased. Verify latest GitHub Checks and Freshness and local results before fast-forward. Watch Deploy before release.
 
 15:50Z. check:dense passed with 51 meshes on and off, +0.3% triangles in both new views and one extra Dock Road call. check:solid detected the steep warehouse ridges above the eaves on the rotated plots. Limit the four new industrial metal roof rises to 0.55 m while preserving the old designs and their random sequence. Check /tmp/d293solid and GitHub.
+
+2026-12-18 16:04Z 29.3 live f3ac2b0. Neon Mile has 11 new storefronts with lit marquees. The Docks have four warehouses and seven open freight passages. These are decorative exteriors batched with existing city geometry. Deploy and stable confirmed. Next 29.5.
