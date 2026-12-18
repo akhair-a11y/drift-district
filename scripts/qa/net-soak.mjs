@@ -12,7 +12,17 @@ let pending = null;
 globalThis.WebSocketPair = class { constructor() { this[0] = {}; this[1] = pending; } };
 const { Room } = await import("../../worker/index.js");
 const socks = new Set();
-const room = new Room({ getWebSockets: () => [...socks], acceptWebSocket: (w) => socks.add(w) }, {});
+// Private-room Durable Object storage for the local WebSocket server.
+const values = new Map();
+const storage = {
+  async get(keys) { return new Map(keys.map(k => [k, values.get(k)])); },
+  async put(key, value) {
+    if (typeof key === "string") values.set(key, value);
+    else for (const [k, v] of Object.entries(key)) values.set(k, v);
+  },
+  async setAlarm() {}, // No public room directory in this test.
+};
+const room = new Room({ storage, waitUntil() {}, getWebSockets: () => [...socks], acceptWebSocket: (w) => socks.add(w) }, {});
 const srv = http.createServer();
 const wss = new WebSocketServer({ server: srv });
 let msgs = 0, bytes = 0;
@@ -28,7 +38,7 @@ await new Promise((r) => srv.listen(0, "127.0.0.1", r));
 const port = srv.address().port;
 const plan = [
   ["Alpha", 0, Math.round(SECS * 0.55)],      // the first host, leaves halfway: hand-over
-  ["Bravo", 0.5, 0],
+  ["Bravo", 3, 0],
   ["Charlie", Math.round(SECS * 0.3), 0],      // late joiner
   ["Delta", Math.round(SECS * 0.15), 0],
 ];
@@ -82,6 +92,8 @@ for (const A of R) for (const B of R) {
     if (!pv[4]) { fail(`${A.name} draws ${B.name} at NaN`); continue; }
     let best = 1e9;
     for (const l of bRows) best = Math.min(best, Math.hypot(l[1] - pv[0], l[2] - pv[1]));
+    if (best > 100 && best > errMax)
+      console.log("large position gap", A.name, B.name, pv.slice(0, 3), bNow.slice(1, 4), "first sample", bRows[0].slice(1, 4));
     pairs++; errSum += best; errN++; errMax = Math.max(errMax, best);
     if (best > 8) { run++; if (best > worst) { worst = best; worstAt = [row[0], pv, bNow.slice(1, 4), row[3]]; } } else run = 0;
     if (run >= 8) ghost[`${A.name}->${B.name}`] = { worst: +worst.toFixed(1), at: worstAt };
@@ -95,4 +107,4 @@ console.log(`drawn-vs-real error: avg ${(errSum / Math.max(1, errN)).toFixed(2)}
 for (const r of R) console.log(`${r.name} scene/heapMB/vehicles over time: ${JSON.stringify(r.scene)}`);
 for (const r of R) console.log(`${r.name}: frames ${r.frames}, host ${r.hostT.toFixed(0)} s, peers max ${r.peersMax}, sent ${r.stats?.sent} recv ${r.stats?.recv}, modes ${[...new Set(r.log.map((l) => l[3]))].join("/")}`);
 console.log(bad ? `${bad} issue(s)` : "no issues");
-process.exit(0);
+process.exit(bad ? 1 : 0);

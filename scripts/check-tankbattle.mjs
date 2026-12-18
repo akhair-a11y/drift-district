@@ -84,6 +84,8 @@ guard("solo", () => {
   const c = A.actCur();
   if (phase() !== "results" || !c.res || !c.res.won) fail(`3 kills didn't win: ${phase()} ${c && JSON.stringify(c.res)}`);
   else ok(`solo: me and an AI tank, the wall up, police off; the AI drove ${moved.toFixed(0)} m and fired ${fired} in 8 s; 3 knock-outs (a new AI tank each time) win`);
+  if (m["14"].overlayT > 0 || Math.hypot(P.player.pos.x - st.x, P.player.pos.z - st.z) > 5)
+    fail("winner left in the blast zone during results");
   cleanCheck("solo win");
 });
 

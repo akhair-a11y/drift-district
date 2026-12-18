@@ -233,7 +233,12 @@ function stopAll(ctx) {
   showWall(null);
   for (const v of D.tanks || []) {
     if (car === v) {
-      if (session.mode === "drive") dismountNow(v.pos.x + Math.cos(v.heading) * 3, v.pos.z - Math.sin(v.heading) * 3, v.heading);
+      // The final explosion can still trigger barrels during the results.
+      // Exit at the gate, clear of the tank that just blew up.
+      if (session.mode === "drive") {
+        const slot = Math.max(0, ctx.members.indexOf(ctx.me));
+        dismountNow(ctx.place.x + slot * 1.1, ctx.place.z, ctx.place.h);
+      }
       set_car(ownCar); attachHeadlights(ownCar);
     }
     if (vehicles.indexOf(v) >= 0) clearTank(v);

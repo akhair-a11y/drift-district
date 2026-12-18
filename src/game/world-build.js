@@ -22,6 +22,7 @@ import { DOCKS } from "./boat-docks.js";
 import { roadY } from "./road-surface.js";
 import { buildBridges } from "./world-bridges.js";
 import { buildWaterLook } from "./water-look.js";
+import { finishStreets } from "./dense-street.js";
 import { buildDistricts293 } from "./dense-districts.js";
 import { buildDowntown291 } from "./dense-downtown.js";
 import { buildFrontage } from "./race-frontage.js";
@@ -226,25 +227,14 @@ function roadMeshes() {
     if (Math.abs(terrainAt(n.x, n.z) - (n.y || 0)) < 0.35) groundDisc(asphalt, n.x, n.z, r, 0.015);
     else disc(asphalt, n.x, (n.y || 0) + 0.015, n.z, r);
   }
-  // roundabout islands: grass with a kerb, and a low wall so cars go round
-  const islands = [];
-  for (const n of NET.nodes) if (n.island) {
-    disc(islands, n.island.x, (n.y || 0) + 0.25, n.island.z, n.island.r);
-    const r = n.island.r - 0.4;
-    for (let a = 0; a < 16; a++) {
-      const t = (a / 16) * Math.PI * 2, x = n.island.x + Math.cos(t) * r * 0.85, z = n.island.z + Math.sin(t) * r * 0.85, q = r * 0.38;
-      addCollider(x - q, x + q, z - q, z + q, (n.y || 0) + 0.6); lastCollider.city = true;
-    }
-    for (let a = 0; a < 3; a++) addTree(n.island.x + Math.cos(a * 2.1) * 2.5, n.island.z + Math.sin(a * 2.1) * 2.5, 0.9, (n.y || 0) + 0.25);
-  }
   // draw order (ground-order.js): hills 0 < asphalt 2 < kit ground 4+bias < sidewalks and paint 6+bias;
   // the asphalt shares the old road material, so rain makes it wet the same way (03-time-weather.js)
   const am = oldAsphalt.material; am.polygonOffset = true; am.polygonOffsetFactor = -1; am.polygonOffsetUnits = -2;   // ahead of the hills (units 0)
   mesh(asphalt, am, "asphalt");
   mesh(walk, groundDecal(new THREE.MeshStandardMaterial({ color: 0x8e8c88, roughness: 0.95 }), 0.07), "sidewalk");
+  finishStreets(paint, quad, WORLD.roundabouts);
   mesh(paint, groundDecal(new THREE.MeshBasicMaterial({ color: 0xe9e2cf, transparent: true, opacity: 0.8 }), 0.06), "road paint");
   mesh(yellow, groundDecal(new THREE.MeshBasicMaterial({ color: 0xe0b04a, transparent: true, opacity: 0.85 }), 0.06), "road paint");
-  mesh(islands, groundDecal(new THREE.MeshStandardMaterial({ color: 0x4f7a3a, roughness: 1 }), 0.25), "island");
 }
 function skirt(arr, a, b, drop) {
   quad(arr, a, b, [b[0], b[1] - drop, b[2]], [a[0], a[1] - drop, a[2]]);
