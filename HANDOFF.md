@@ -113,3 +113,5 @@ Details of what each live stage did are in the `ARCHITECTURE.md` changelog.
 - Rockets online: friends see each other's launcher and heli or vehicle missiles fly and blow up (`net-rockets.js`, `check:netrocket`). Chain explosions take every regular car except one someone is sitting in (that takes normal blast damage).
 
 R48 cleanup completed (592413b and 6edf9f2). See docs/collab/deleted-branches.md. R49 online performance first, then resume c/city-streets d8800f4. A chain explosion can kill the winner in results in check:tankbattle. Move them away from the tanks before dismounting. Reuse R49 graphics changes.
+
+R49 live 601533b. Online vehicles and players separate on contact. Clients send strafe motion, limit prediction and skip queued traffic snapshots. Auto rendering reduces passes under sustained load. See docs/handoff/online-performance.md.

@@ -8,3 +8,5 @@ The old identical-car test displaced a car by 0.087 m and left its visible group
 
 Verify check:peercar (both maps), check:entry, check:bikecrash, check:changed, build, local scripts/qa/net-soak.mjs and full Checks. In the cloud the 45 ms entry threshold varies even on unmodified main. Never loosen it. Resume 29.5 only after live deployment and lock release.
 - R49 lock taken, backup pushed, rebased. Verify latest GitHub Checks and Freshness and local results before fast-forward. Watch Deploy before release.
+
+2026-12-18 20:31Z Live 601533b. Deploy and stable confirmed.

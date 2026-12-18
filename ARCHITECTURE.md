@@ -162,6 +162,8 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+- 2026-12-18 20:31Z R49 live 601533b. Online vehicles and players separate on contact. Clients send strafe motion, limit prediction and skip queued traffic snapshots. Auto rendering reduces passes under sustained load. See docs/handoff/online-performance.md.
+
 - Dec 18 R48 removed tracked Blender bytecode and stale reference images. Branch recovery list in docs/collab/deleted-branches.md.
 
 - 2026-12-18 16:04Z 29.3 live f3ac2b0. Neon Mile has 11 new storefronts with lit marquees. The Docks have four warehouses and seven open freight passages. These are decorative exteriors batched with existing city geometry.
