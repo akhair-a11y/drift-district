@@ -13,7 +13,7 @@ import { NEWMAP } from "./map-mode.js";
 import { buildPolice, deployOfficers, spawnPolice } from "./12-police.js";
 import { PLIFE, noteSeen, roadblockSpot } from "./police-life.js";   // stage 20.3
 import { friendsCopsSee, refreshTargets } from "./cop-targets.js";
-import { RESPRAY, SPRAY_COLS, helis, hideHeli, updateHeli, updatePD } from "./13-police-heli-hq.js";
+import { STATIONS, RESPRAY, SPRAY_COLS, helis, hideHeli, updateHeli, updatePD } from "./13-police-heli-hq.js";
 import { START_AMMO, WEAPONS, WI, curW, godOn, pl } from "./18-combat-core.js";
 
 // state owned by this file
@@ -77,6 +77,10 @@ export function updateLaw(dt) {
   if (!god) law.heat = Math.max(STAR_HEAT[law.stars], law.heat - dt * (law.stars ? 2 : 1.5));   // (cheat on: it never cools)
   // keep the right number of units on you
   const units = vehicles.filter((v) => v.kind === "police" && v.ai && v.ai.active && !v.ai.deployed && !v.wreck);
+  // Remote calls have a much longer drive from the nearest station.
+  // Dispatch the first unit promptly, without speeding up the chase.
+  if (law.stars > 0 && !law.contact && !units.length && law.spawnT > 1 &&
+      STATIONS.every(s => Math.hypot(s.x - focusPos.x, s.z - focusPos.z) > 450)) law.spawnT = 1;
   law.spawnT -= dt;
   const allUnits = vehicles.filter((v) => v.kind === "police" && !v.wreck && v !== car && !v.playerCar).length;
   let dispatched = false;

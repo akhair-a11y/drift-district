@@ -15,6 +15,7 @@ ui.menuCtl.current = { isOpen: false, open: () => {}, close: () => {} };
 const V = m["04"], P = m["05"], S = m["35"], W = m["11"], C = m["18"], L = m["14"];
 const RN = await import("../src/game/road-net.js");
 const PL = await import("../src/game/police-life.js");
+const { roadY, wetStep } = await import("../src/game/road-surface.js");
 const NEWM = (await import("../src/game/map-mode.js")).NEWMAP;
 const { terrainAt } = await import("../src/game/terrain.js");
 const DMG = await import("../src/game/10-damage-explosions.js");
@@ -234,6 +235,7 @@ const farSpots = [far[0], far.find((f) => Math.hypot(f[1] - far[0][1], f[2] - fa
       for (const v of all) if (!known.has(v)) {
         known.add(v);
         if (v.ai.block) {
+          if (NEWM && (wetStep(v.pos.x, v.pos.z) || Math.abs(v.pos.y - roadY(v.pos.x, v.pos.z)) > .3)) fail("a roadblock was placed off the dry road surface");
           if (W.hasLOS(car.pos, v.pos)) seenAtSpawn++;
           const e = RN.nearestRoad(v.pos.x, v.pos.z, 8), pa = e && RN.pointAt(RN.NET.edges[e.e], e.s);
           if (pa && Math.abs(Math.sin(v.heading) * pa.tx + Math.cos(v.heading) * pa.tz) < 0.3) across++;

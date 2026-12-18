@@ -17,7 +17,7 @@ export const PLIFE = {
 };
 
 // top speeds by stars: [route, direct chase]. 3+ stars keep the old numbers
-const TOP = [[12, 12], [22, 24], [26, 29], [27, 33], [27, 33], [27, 33]];
+const TOP = [[12, 12], [25, 24], [26, 29], [27, 33], [27, 33], [27, 33]];
 export function topSpeed(stars, direct, far) {
   const t = TOP[Math.max(0, Math.min(5, stars))];
   if (direct) return t[1];
@@ -38,8 +38,8 @@ export function cornerSpeed(P, k, x, z) {
     while (th < -Math.PI) th += Math.PI * 2;
     th = Math.abs(th);
     if (th > 0.25) {
-      const vc = Math.max(9, 30 - 13 * th);              // 90 degrees: about 10 m/s, 45: about 20
-      best = Math.min(best, Math.sqrt(vc * vc + 2 * 8 * Math.max(0, d - 5)));
+      const vc = Math.max(9, 28 - 14 * th);              // 90 degrees: about 9 m/s, 45: about 17
+      best = Math.min(best, Math.sqrt(vc * vc + 2 * 8 * Math.max(0, d - 12)));
     }
     d += Math.hypot(bx, bz);
   }

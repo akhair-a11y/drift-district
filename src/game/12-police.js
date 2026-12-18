@@ -48,8 +48,12 @@ export function buildPolice() {
 }
 export function spawnPolice() {   // every unit rolls out of a bay at the station nearest you (HQ or the precinct)
   const ex = [];
-  for (const S of STATIONS.slice().sort((a, b) => Math.hypot(a.x - focusPos.x, a.z - focusPos.z) - Math.hypot(b.x - focusPos.x, b.z - focusPos.z)))
-    ex.push(...S.exits.slice().sort(() => Math.random() - 0.5));
+  for (const S of STATIONS.slice().sort((a, b) => Math.hypot(a.x - focusPos.x, a.z - focusPos.z) - Math.hypot(b.x - focusPos.x, b.z - focusPos.z))) {
+    // For cross-city calls prefer the east bay with a straighter departure.
+    // If blocked the other bay is still available.
+    ex.push(...S.exits.slice().sort(Math.hypot(S.x - focusPos.x, S.z - focusPos.z) > 450
+      ? (a, b) => b.x - a.x : () => Math.random() - .5));
+  }
   for (const e of ex) {
     if (vehicles.some((o) => Math.hypot(o.pos.x - e.x, o.pos.z - e.z) < 6)) continue;
     if (session.mode === "foot" && Math.hypot(player.pos.x - e.x, player.pos.z - e.z) < 4) continue;
@@ -184,6 +188,9 @@ export function policeInput(v, dt) {
   const ts = tv.length(), ram = stars >= 4;
   const tail = stars >= 3 ? 8 : 12;
   let tgtSpd = direct ? (dist < 14 ? (ram ? Math.max(ts + 3, 7) : dist < tail ? Math.max(0, ts - 2) : ts + 2) : topSpeed(stars, true)) : topSpeed(stars, false, dist > 120);   // flat out across town (stage 20.3: gentler at 1-2 stars)
+  // Distant dispatch can use open straights at response speed. Slow down
+  // well outside visual range and keep the lower chase speed after contact.
+  if (!rt && !law.contact && !direct && dist > 180) tgtSpd = 34;
   if (!direct && ai.cs < tgtSpd) { tgtSpd = ai.cs; PLIFE.stats.cornerSlow++; }   // stage 20.3: slow for the bends ahead
   tgtSpd *= 1 - Math.min(0.75, Math.abs(e) / 1.6);
   // you're on foot or stopped: pull up well short of you (POLICE_GAP) and send the officers out from there
@@ -191,7 +198,7 @@ export function policeInput(v, dt) {
   if (!look && (onFoot || ts < 3) && !(ram && !onFoot) && dist < stopD + 12) tgtSpd = Math.min(tgtSpd, Math.max(0, dist - stopD) * 0.9);
   if (stars === 0) tgtSpd = Math.min(tgtSpd, 12);
   _pin.f = vF < tgtSpd;
-  _pin.b = vF > tgtSpd + 3;
+  _pin.b = vF > tgtSpd + (ai.cs < 23 ? 1 : 3);
   _pin.hb = Math.abs(e) > 0.9 && spd > 13;
   return _pin;
 }

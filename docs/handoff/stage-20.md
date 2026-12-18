@@ -100,3 +100,7 @@ do: package.json `check:policelife` (both maps, like check:trafficlife), add to 
 scripts/check-times.json, the DIAG lines in the search test can stay (env DIAG only).
 
 Next after 20.3: 20.4 emergency responses (spec section 6).
+
+## 20.3 C-city resumption
+
+Integrated cf61179 on c/city-pursuit with R45 shoreline guards. Stopped and deployed cars hold the handbrake. Roadblocks use roadY and reject wet ground and boats. Search records real sightings independently of the minimum wanted timer, and line of sight tests the player even while driving to a search point. Corner braking begins before the waypoint and distant calls over 450 m get prompt dispatch. Test results on the current city include 44.6 s at the far corner (was 54.4), 54 of 1493 hard-turn samples over 20 m/s (was 296 of 1025). Both maps pass check:policelife. Check latest CI and local results before deployment. Continue with 20.4 after release.
