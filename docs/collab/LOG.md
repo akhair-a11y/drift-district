@@ -458,3 +458,4 @@ Always add new lines at the very end.
 2026-12-18 02:42Z | C-city | RELEASE | R33 paused on 42fb113 due to B21 check:entry local and CI, lock free
 2026-12-18 02:42Z | C-city | CLAIM BUG HEADS-UP | R34–40 B27–33 on c/city-priority, shared activity, graphics, map, camera, vehicle exit and city code per BOARD
 2026-12-18 02:49Z | C-city | HEADS-UP | street-props.js normalize winding after B-map mesh swap, leave street-dress unchanged
+2026-12-18 02:54Z | C-city | HEADS-UP | R39 update check-dm-yard for compact live strip, keep scoreboard after death
