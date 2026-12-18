@@ -244,3 +244,6 @@ R42 2026-12-18 03:17Z. Owner screenshot near residential intersection.
 
 ## B36. Flickering car shadows (OPEN C-city)
 R43 2026-12-18 03:18Z. Inspect shadow refresh after R40.
+
+## B37. Water visible inside boat hulls and car-like boarding (OPEN C-city)
+R44 2026-12-18 03:22Z. Owner Sea Viper screenshot.
