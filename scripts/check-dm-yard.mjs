@@ -43,7 +43,8 @@ assert.equal(match.phase, "run");
 tick(1); // the first run step paints the combat HUD
 assert(!A.actBlocks("Weapons"));
 const hud = () => ui.actHudRef.current.innerHTML;
-assert.match(hud(), /AMMO/);
+assert.match(hud(), /R1\/.*\d+:\d\d.*LEFT/);
+assert.doesNotMatch(hud(), /AMMO|ARMOUR|ALLIES|FIGHTER|<br>/);
 const b = D.S.brains.get(ped);
 ped.hp = 30;
 ped.pos.set(DM.cx-28,0,DM.cz-15);

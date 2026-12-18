@@ -75,6 +75,12 @@ function enter(v, label) {
 enter(V.ownCar, "own car");
 for (const v of V.vehicles.filter((v) => v !== V.ownCar && !v.isHeli && !v.ai?.active).slice(0, 3)) enter(v, `${v.name} nearby`);
 
+const budget = { frameMs: 16 };
+const saved = ms => Array.from({length:120}, () => G.renderBudget(budget,ms/1000)).filter(Boolean).length;
+if (saved(16) || saved(32) < 50 || saved(32) !== 60 || saved(16) > 20)
+  fail("adaptive shadow budget did not react to sustained load and recover");
+else ok("adaptive rendering: 60 shadow refreshes per 120 sustained slow frames, full rate recovered");
+
 if (failed) { console.error(`entry: ${failed} problem(s)`); process.exit(1); }
 console.log("entry: all good");
 process.exit(0);

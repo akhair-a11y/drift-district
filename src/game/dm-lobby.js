@@ -1,4 +1,4 @@
-// Match settings are frozen when the host opens the lobby. Guest picks travel
+// Shared rules freeze at countdown. Personal side picks travel
 // in ac[4], and only the host assigns final teams and sends them in ao[6].
 const fields = [
   ["mode", "Mode", ["Free-for-all", "Elimination", "Co-op"]],
@@ -59,13 +59,41 @@ export const lobby = {
   },
   settings: () => ({ ...settings }),
   settingLabel: key => `↑↓ SELECT · ←→ CHANGE · ${key("use")} BOTS · ${key("quit")} LEVEL`,
-  setupCard() {
+  // The host accepts only known fields and values. A guest repeats pending
+  // edits in state snapshots until the host echoes the sequence number.
+  applyRules(target, changes) {
+    for (const [key,, values] of fields) {
+      if (key !== "side" && values.includes(changes?.[key])) target[key] = changes[key];
+    }
+  },
+  sharedKey(c, action, owner) {
+    if (action === "race") {
+      if (owner) c.requestStart = true;
+      else c.startVote = true;
+    } else {
+      const before = {...settings};
+      this.configure(action);
+      for (const [key] of fields) if (before[key] !== settings[key]) {
+        if (owner) c.params[key] = settings[key];
+        else if (key === "side") c.extra = settings.side;
+        else (c.changes ??= {})[key] = settings[key];
+      }
+    }
+    if (!owner && (c.changes || c.startVote)) c.seq = (c.seq || 0) + 1;
+  },
+  syncRoom(c, owner) {
+    this.applyRules(settings, c.params);
+    if (!owner) this.applyRules(settings, c.changes);
+    settings.side = owner ? c.params.side : c.extra;
+    if (!active(fields[cursor][0])) cursor = 0;
+  },
+  setupCard(footer) {
     return panel(fields.map(([key, name], i) => {
       if (!active(key)) return "";
       const on = i === cursor;
       return `<div style="display:flex;justify-content:space-between;padding:4px 7px;border-radius:4px;${on ? "background:#c8b48a;color:#1e2119" : ""}">
         <span>${name}</span><b style="text-transform:capitalize">${on ? "‹ " : ""}${label(key, settings[key])}${on ? " ›" : ""}</b></div>`;
-    }).join("") + '<div style="opacity:.75;margin-top:6px;font-size:11px">Enter to open · 16 fighters max · Solo needs a rival</div>');
+    }).join("") + (footer || '<div style="opacity:.75;margin-top:6px;font-size:11px">Enter to start · 16 fighters max · Solo needs a rival</div>'));
   },
   readyRoom: true,
   max: 8,
@@ -82,6 +110,8 @@ export const lobby = {
       const status = !i ? "Host" : picks[id] > 0 ? "Ready" : "Waiting";
       return `<div style="display:flex;justify-content:space-between;gap:18px"><span>${name(id)}${side}</span><b style="color:${status === "Waiting" ? "#c8b48a" : "#97cf96"}">${status}</b></div>`;
     });
+    if (p.shared) return this.setupCard(`<div style="border-top:1px solid #ffffff33;margin-top:6px;padding-top:6px;font-size:12px">${who.join("")}</div>
+      <div style="opacity:.8;margin-top:7px;font-size:11px">↑↓ Select · ←→ Edit · Enter to start</div>`);
     const mode = ["Free-for-all", "Elimination", "Co-op"].includes(p.mode) ? p.mode : "Free-for-all";
     const skill = ["easy", "normal", "hard"].includes(p.difficulty) ? p.difficulty : "normal";
     return panel(`<b>${mode}</b> · ${botCount(p, c.members.length)} bots · ${skill}<br>

@@ -15,7 +15,7 @@ import { ui } from "./ctx.js";
 import { NEWMAP } from "./map-mode.js";
 import { player, session } from "./05-player.js";
 import { flash, lastFate, overlayT, set_overlayT } from "./14-law-loop.js";
-import { WEAPONS, WI, pl, curW } from "./18-combat-core.js";
+import { WEAPONS, WI, pl } from "./18-combat-core.js";
 import { selectWeapon } from "./20-weapons.js";
 import { actCur, actFmt, dismountNow, onActivityNetTick, onActivityTick, registerActivity } from "./activity.js";
 import { definePlace } from "./activity-places.js";
@@ -222,7 +222,7 @@ DEATHMATCH = registerActivity({
       }
     });
     const alive = list.filter(f => f.alive);
-    const team = side(ctx, ctx.me), iv = pl.inv[curW().id];
+    const team = side(ctx, ctx.me);
     const left = Math.max(0, seconds(ctx) - (ctx.t - st.phT));
     const summary = team ? `${lab("YOU · " + sideName(team).toUpperCase())} &nbsp; <b style="color:#93c5fd">BLUE ${D.teamWins[1]}</b> · <b style="color:#fda4af">RED ${D.teamWins[2]}</b>` : `${lab("WINS")} ${num(wins)} · ${lab("KILLS")} ${num(kills)}`;
     const rows = [summary];
@@ -230,9 +230,10 @@ DEATHMATCH = registerActivity({
       rows.unshift(`${lab("ROUND")} ${num(D.r + "/" + rounds(ctx))} · ${num(alive.length)} ${lab("LEFT")} · <span style="color:${left <= 15 ? TC.bad : TC.accent}">${num(actFmt(left))}</span>`);
       if (D.dead) rows.push("OUT · WATCHING FROM THE STAND", scoreboard(list, D.teamWins));
       else {
-        rows.push(`${lab("HP")} ${num(Math.ceil(pl.hp))} · ${lab("ARMOUR")} ${num(Math.ceil(pl.armor))} · ${lab("AMMO")} ${num(iv?.mag != null ? iv.mag + "/" + iv.res : "—")}`);
-        if (team) rows.push(lab("ALLIES") + " " + alive.filter(f => f.team === team && f.id !== ctx.me).map(f => safe(f.name)).join(" · "));
-        for (const e of D.feed) if (e.until > ctx.t) rows.push(`<span style="color:${TC.bad}">${safe(e.name)} OUT</span>`);
+        const clock = Math.ceil(left);
+        const score = team ? ` · <span style="color:#93c5fd">${D.teamWins[1]}</span>–<span style="color:#fda4af">${D.teamWins[2]}</span>` : "";
+        ctx.hud(`<span style="font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums">R${D.r}/${rounds(ctx)} &nbsp; <b style="color:${clock <= 15 ? TC.bad : TC.accent}">${Math.floor(clock/60)}:${String(clock%60).padStart(2,"0")}</b> &nbsp; ${alive.length} LEFT${score}</span>`);
+        return;
       }
     } else {
       const next = D.r < rounds(ctx) ? "NEXT ROUND" : "FINAL RESULTS";

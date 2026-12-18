@@ -32,6 +32,42 @@ function friend(id) {
   return p;
 }
 const f = friend("f"), stranger = friend("city");
+// A current client enters automatically, including after simultaneous opens.
+// Keep the legacy explicit join test below for pre-update rooms.
+atPad();
+key("ArrowDown");
+const offer = { ...cur().params, shared:1 };
+f.st.ao = ["shared", "deathmatch", A.PH.lobby, 1, ["f"], 42, offer, {}];
+tick(3);
+assert.equal(cur().owner, "f");
+assert.equal(A.actNet().ac[4], 1);
+key("ArrowRight");
+const [seq, changes] = A.actNet().ac[5];
+assert.deepEqual(changes,{bots:1});
+f.st.ao[6] = {...offer, bots:1};
+f.st.ao[7] = {h:seq};
+tick(2);
+assert.equal(cur().params.bots,1);
+key("race");
+assert.equal(A.actNet().ac[5][2],true);
+key("quit"); tick(2); assert(!cur(), "auto-joined again after leaving");
+delete f.st.ao;
+key("ArrowLeft"); key("ArrowUp");
+key("quit"); tick(2);
+key("race"); tick(44);
+assert.equal(cur().phase,"lobby","left an in-circle friend behind");
+const sharedId = cur().sid;
+stranger.st.p = [0,0,0];
+f.st.ac = [sharedId,0,0,0,1,[1,{rounds:7, mode:"invalid"},false]];
+tick(2);
+assert.equal(cur().phase,"count");
+assert.equal(cur().params.rounds,7);
+assert.equal(cur().params.mode,"Free-for-all");
+assert.deepEqual(cur().members,["h","f"]);
+key("quit"); tick(3);
+delete f.st.ac;
+console.log("Shared lobby, concurrent opens, guest rules, start request and delayed admission passed.");
+stranger.st.p = [0,0,0];
 atPad();
 assert.match(ui.actHudRef.current.innerHTML, /Free-for-all/);
 key("ArrowRight");

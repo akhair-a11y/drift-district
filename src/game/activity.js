@@ -35,6 +35,7 @@ export const PH = { lobby: 0, count: 1, run: 2, results: 3 };
 const PHN = ["lobby", "count", "run", "results"];
 export const ACT_CFG = { lobby: 15, soloLobby: 0.4, count: 5, results: 10, resync: 0.25 };
 
+let declined = "";
 let cur = null;                      // my activity (null when none)
 let aT = 0;                          // the manager's clock (seconds, only runs while the game runs)
 let hint = "";                       // start / join prompt over the HUD
@@ -101,6 +102,12 @@ export function actKey(action) {
     const d = zoneHere();
     if (!d?.configure || sharedActivity() || cantStart(d)) return false;
     d.configure(action);
+    if (d.readyRoom && online() && net.peers.size) open(d);
+    return true;
+  }
+  if (cur?.phase === "lobby" && cur.def.readyRoom && cur.params.shared &&
+      (action.startsWith("Arrow") || action === "use" || action === "race")) {
+    cur.def.sharedKey(cur, action, isOwner());
     return true;
   }
   if (cur?.phase === "lobby" && cur.def.readyRoom && (action === "use" || action === "race")) {
@@ -110,7 +117,7 @@ export function actKey(action) {
   }
   if (action === "quit") {
     if (!cur) return false;
-    if (cur.phase === "lobby") { flash("LEFT " + cur.def.name, "#ffd38a", 1.6); cur = null; return true; }
+    if (cur.phase === "lobby") { declined = cur.sid; flash("LEFT " + cur.def.name, "#ffd38a", 1.6); cur = null; return true; }
     leave("YOU LEFT " + cur.def.name);
     return true;
   }
@@ -134,7 +141,9 @@ export function actKey(action) {
   }
   const d = zoneHere();
   if (!d) return false;
-  return open(d);
+  const handled = open(d);
+  if (cur?.def === d && cur.params.shared) d.sharedKey(cur, "race", isOwner());
+  return handled;
 }
 // try to open an activity (from its zone). Returns true when handled.
 export function open(d) {
@@ -154,7 +163,12 @@ export function open(d) {
   const friends = online() && net.peers.size > 0;
   cur.lobbyEnd = aT + (friends ? ACT_CFG.lobby : ACT_CFG.soloLobby);
   cur.waitReady = friends && d.readyRoom;
-  if (cur.waitReady) flash(d.name + " OPEN · ENTER WHEN EVERYONE IS READY", d.col, 2);
+  if (cur.waitReady) {
+    cur.params.shared = 1;
+    cur.acks = Object.create(null);
+    cur.openedAt = aT;
+    flash("SHARED RULES · STAY IN THE CIRCLE TO PLAY", d.col, 2);
+  }
   else if (friends) flash(`${d.name} OPEN · FRIENDS HAVE ${ACT_CFG.lobby} s TO JOIN AT ${placeOf(d).name}`, d.col || "#ffd34d", 2.6);
   return true;
 }
@@ -173,7 +187,11 @@ export function cantStart(d) {
 function join(sh) {
   cur = newAct(sh.def, sh.ao[0], sh.p.id);
   cur.seed = sh.ao[5] || 0; cur.params = sh.ao[6] || {};
-  if (sh.def.readyRoom) cur.extra = -1;
+  if (sh.def.readyRoom) {
+    cur.extra = cur.params.shared ? 1 : -1;
+    cur.seq = sh.ao[7]?.[myId()] || 0;
+    if (cur.params.shared) sh.def.syncRoom(cur, false);
+  }
   cur.names[sh.p.id] = sh.p.name.toUpperCase();
   flash(`JOINED ${sh.p.name.toUpperCase()}'S ${sh.def.name}`, sh.def.col || "#ffd34d", 2);
 }
@@ -341,6 +359,19 @@ export function stepActivity(dt, now) {
   aT += dt;
   hint = "";
   const me = myId();
+  // Two people can edit before either offer crosses the network. Elect
+  // one host by ID, independent of packet order, before freezing the roster.
+  if (cur?.phase === "lobby" && cur.params.shared && isOwner()) {
+    for (const p of net.peers.values()) {
+      const ao = p.st?.ao;
+      if (ao?.[1] === cur.def.id && ao[2] === PH.lobby && ao[6]?.shared && p.id < me) {
+        const start = cur.requestStart;
+        join({p, ao, def:cur.def});
+        if (start) cur.def.sharedKey(cur, "race", false);
+        break;
+      }
+    }
+  }
   const sh = cur ? null : sharedActivity();
   for (const f of TICKS) f(dt, now ?? aT, cur ? cur.def : null, cur ? cur.phase : null, sh && sh.ao[2] >= PH.count ? sh.def : null);
   if (!cur) {
@@ -349,7 +380,9 @@ export function stepActivity(dt, now) {
       inviteSeen = sh.ao[0];
       flash(`${sh.p.name.toUpperCase()} OPENED ${sh.def.name} · GO TO ${placeOf(sh.def).name} TO JOIN`, sh.def.col || "#ffd34d", 4);
     }
-    if (sh?.def.readyRoom && sh.ao[2] === PH.lobby) {
+    if (!zd) declined = "";
+    if (sh?.def.readyRoom && sh.ao[2] === PH.lobby &&
+        (zd !== sh.def || !sh.ao[6]?.shared || declined === sh.ao[0])) {
       if (zd === sh.def) hint = K("race") + " — JOIN " + zd.name;
       hud("");
       return;
@@ -383,10 +416,37 @@ export function stepActivity(dt, now) {
       if (zoneHere() !== d) { cancel(d.name + " CANCELLED · YOU LEFT THE START"); return; }
       const left = Math.max(0, cur.lobbyEnd - aT);
       hint = `${K("race")} — START NOW${d.roles ? ` · ${K("use")} — PICK ROLE` : ""} · ${K("quit")} — CANCEL`;
+      if (d.readyRoom && cur.params.shared) {
+        for (const id of cur.members.slice(1)) {
+          const packet = net.peers.get(id).st.ac[5];
+          if (!Array.isArray(packet)) continue;
+          const [seq, changes, start] = packet;
+          if (!Number.isSafeInteger(seq) || seq <= (cur.acks[id] || 0)) continue;
+          d.applyRules(cur.params, changes);
+          cur.acks[id] = seq;
+          if (start === true) cur.requestStart = true;
+        }
+        d.syncRoom(cur, true);
+        hint = K("quit") + " — CANCEL";
+      }
       if (d.readyRoom) hud(room());
       else hud(card(d, `${cur.members.length} player${cur.members.length > 1 ? "s" : ""} · starts in ${Math.ceil(left)}s${pickLine(d)}`));
       if (d.readyRoom && (cur.requestStart || (!cur.waitReady && aT >= cur.lobbyEnd))) {
-        cur.requestStart = false;
+        // Do not freeze a one-player roster while an in-circle player's
+        // first membership snapshot is still in flight.
+        if (cur.params.shared) {
+          const missing = [...net.peers.values()].find(p => p.st?.m === "f" && p.st.p &&
+            inZone(placeOf(d), p.st.p[0], p.st.p[2]) && !cur.members.includes(p.id));
+          if (missing || (cur.members.length === 1 && aT - cur.openedAt < .6)) {
+            cur.waitSince ??= aT;
+            if (aT - cur.waitSince > 3) {
+              cur.requestStart = false; cur.waitSince = null;
+              flash("WAITING FOR PLAYERS · REJOIN OR STEP OUT OF THE CIRCLE", d.col, 3);
+            }
+            return;
+          }
+        }
+        cur.requestStart = false; cur.waitSince = null;
         const issue = d.confirm(cur, lobbyPicks());
         if (issue) { flash(issue, "#ffd38a", 2); return; }
         begin(); cur.goAt = aT + ACT_CFG.count;
@@ -403,6 +463,11 @@ export function stepActivity(dt, now) {
       hint = `${d.roles ? `${K("use")} — PICK ROLE · ` : ""}${K("quit")} — LEAVE`;
       if (d.readyRoom) {
         hint = K("race") + " — READY · " + K("quit") + " — LEAVE";
+        if (cur.params.shared && ao[2] === PH.lobby) {
+          if (ao[7]?.[me] === cur.seq) { cur.changes = null; cur.startVote = false; }
+          d.syncRoom(cur, false);
+          hint = K("quit") + " — LEAVE";
+        }
         hud(room());
       } else hud(card(d, `${cur.members.length} player${cur.members.length > 1 ? "s" : ""} · ${esc(p.name)} starts it${ao[2] === PH.lobby ? ` · ${Math.ceil(Math.max(0, ao[3]))}s` : ""}${pickLine(d)}`));
       if (ao[2] >= PH.count) {
@@ -438,7 +503,8 @@ export function stepActivity(dt, now) {
     if (tl <= 0 && !cur.done) cur.ctx.lose("TIME UP");
     const sc = cur.done === 1 && d.scoreLabel === "TIME" ? fmtS(cur.score) : d.scoreLabel === "TIME" ? fmtS(aT - cur.startT) : String(Math.round(cur.score));
     // (no prompt while it runs: the usual ones, like getting into a car, still show; quitting is on the card)
-    if (d.resultsCard && cur.hudX) hud(cur.hudX + `<div style="opacity:.65;font-size:11px">${K("quit")} quit</div>`);
+    if (d.readyRoom && cur.hudX && !cur.data.dead && cur.data.ph === "fight") hud(cur.hudX);
+    else if (d.resultsCard && cur.hudX) hud(cur.hudX + `<div style="opacity:.65;font-size:11px">${K("quit")} quit</div>`);
     else hud(`<b style="color:${d.col || "#ffd34d"}">${d.name}</b> · ${d.scoreLabel === "TIME" ? "" : d.scoreLabel + " "}${sc}${du ? ` · ${fmtS(Math.max(0, tl))} left` : ""}${cur.done ? ` · <b>${cur.done === 1 ? "FINISHED" : esc(cur.msg || "OUT")}</b> · waiting for the others` : ""}${cur.hudX ? "<br>" + cur.hudX : ""}<div style="opacity:.6;font-size:11px">${K("quit")} ${cur.done ? "leave" : "quit"}</div>`);
     // the end: everyone done, the time limit, or the host says so
     const others = cur.ctx.peers(), allDone = cur.done && others.every((q) => q.done || q.gone);
@@ -477,10 +543,13 @@ function pickLine(d) {
 export function actNet() {
   if (!cur) { lastNet = null; return null; }
   const o = { ac: [cur.sid, PH[cur.phase], r2(cur.score), cur.done, cur.extra ?? 0] };
+  if (cur.phase === "lobby" && cur.params.shared && !isOwner() && cur.seq)
+    o.ac.push([cur.seq, cur.changes, !!cur.startVote]);
   if (cur.def.readyRoom && cur.ctx) o.ac.push(Math.round(pl.hp), Math.round(pl.armor));
   if (isOwner()) {
     const tl = cur.phase === "lobby" ? Math.max(0, cur.lobbyEnd - aT) : cur.phase === "count" ? cur.goAt - aT : cur.phase === "run" && durOf(cur) ? durOf(cur) - (aT - cur.startT) : 0;
     o.ao = [cur.sid, cur.def.id, PH[cur.phase], r2(tl), cur.members.slice(), cur.seed, cur.params];
+    if (cur.phase === "lobby" && cur.params.shared) o.ao.push(cur.acks);
     // stage 23: the host's shared game state (waves, enemies), read by members with ctx.host()
     if (cur.def.hostNet && cur.ctx && (cur.phase === "count" || cur.phase === "run")) { const hn = cur.def.hostNet(cur.ctx); if (hn != null) o.ao.push(hn); }
   }

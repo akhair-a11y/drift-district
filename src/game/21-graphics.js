@@ -173,6 +173,15 @@ export function applyShadows(m) {
     if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }   // rebuilt at the new size
   }
 }
+// Alternate expensive passes under sustained load. Hysteresis avoids
+// switching every other frame as soon as one cheaper frame completes.
+export function renderBudget(state, dt) {
+  state.frameMs += (1000 * dt - state.frameMs) * .06;
+  if (state.frameMs > 23) state.limited = true;
+  if (state.frameMs < 18) state.limited = false;
+  state.reuseShadow = state.limited && !state.reuseShadow;
+  return state.reuseShadow;
+}
 export function renderFrame(dt) {
   gfxTime += dt;
   // settings from the pause menu
@@ -186,13 +195,16 @@ export function renderFrame(dt) {
   lookStudio(player.rig, previewOn, { hemi, sun, exposure: renderer.toneMappingExposure, spot: studioSpot });   // fitting-room light while you change your look
   const wantUltra = S.quality === "ultra" && gfx.supported;
   if (wantUltra !== gfx.ultra) setUltra(wantUltra);
+  const changed = S.shadows !== shadowMode;
   applyShadows(S.shadows);
+  const reuse = renderBudget(gfx, dt);
+  const refreshShadow = !reuse || changed || !sun.shadow.map;
   gfx.reflOn = gfx.ultra && S.refl;
   for (const m of sharedRefl) applyRefl(m);
   for (const m of reflectList) applyRefl(m);
   if (!gfx.ultra) {
     renderer.setRenderTarget(null);
-    renderer.shadowMap.needsUpdate = true;
+    renderer.shadowMap.needsUpdate = refreshShadow;
     renderer.render(scene, camera);
     havePrev = false;
     return;
@@ -216,7 +228,8 @@ export function renderFrame(dt) {
   }
   const focusV = session.mode === "foot" ? null : car;
   // one face of the reflection cube, centred on you (your own car hidden so it doesn't reflect itself)
-  if (gfx.reflOn) {
+  const reflect = gfx.reflOn && (!gfx.limited || reuse);
+  if (reflect) {
     const fp = session.mode === "foot" ? player.pos : car.pos;
     cubeCam.position.set(fp.x, fp.y + 1.1, fp.z);
     cubeCam.updateMatrixWorld(true);
@@ -239,9 +252,13 @@ export function renderFrame(dt) {
     }
   }
   // main HDR scene
-  renderer.shadowMap.needsUpdate = true;
+  renderer.shadowMap.needsUpdate = refreshShadow;
   renderer.setRenderTarget(sceneRT);
-  renderer.render(scene, camera);
+  // The reflection render already updated the scene's world matrices.
+  const auto = scene.autoUpdate;
+  if (reflect) scene.autoUpdate = false;
+  try { renderer.render(scene, camera); }
+  finally { scene.autoUpdate = auto; }
   const sT = sceneRT.texture, dT = sceneRT.depthTexture;
   // AO
   const A = aoMat.uniforms;
@@ -366,6 +383,7 @@ export function init() {
     supported: !!probe,
     ultra: !!probe,
     scale: 1, maxScale: 1, ema: 16, slowT: 0, fastT: 0, lockScale: false,
+    frameMs: 16, limited: false, reuseShadow: false,
     face: 0, reflOn: false, hdr: false, floatRT: !!probe && probe.type === THREE.HalfFloatType,
   };
   gfx.hdr = gfx.ultra && gfx.floatRT;
