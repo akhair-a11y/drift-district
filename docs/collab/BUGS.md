@@ -247,3 +247,6 @@ R43 2026-12-18 03:18Z. Inspect shadow refresh after R40.
 
 ## B37. Water visible inside boat hulls and car-like boarding (OPEN C-city)
 R44 2026-12-18 03:22Z. Owner Sea Viper screenshot.
+
+## B38. Patrol cars and officers pursuing under water (OPEN C-city)
+R45 2026-12-18 03:26Z. Inspect direct pursuit, deployment and combat near docks.

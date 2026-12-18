@@ -9,3 +9,6 @@ Resume from this branch after checking main and BOARD. R33 race HQ parked at 42f
 - R34–40 lock taken, backup pushed, rebased. Verify latest GitHub Checks and Freshness and local results before fast-forward. Watch Deploy before release.
 
 2026-12-18 03:15Z R34–40 live f269455. Shared Cinder Yard lobby and compact combat HUD, repaired sidewalk winding, garage sightline, moving boat jump, instant driving GPS and adaptive rendering. See docs/handoff/priority.md. Stable verified. Released priority files. Next R41 island bridge, R33 then stage 29.3.
+
+## Recovery R41–45
+Live f269455 verified. The next batch is on c/city-island in /tmp/island. Mirror Island ramps + landing, traffic and shadow changes pushed at f472ece. Checkpoint 21fea91 locally adds dry hull masks and a boarding arc. Before pushing that work run vehicle gates (ongoing /tmp/ivres), check:boats (/tmp/bgraphs, interactions passed, timing high alongside 3 suites), build passed. Two headless WebSocket clients received a current shadow map on 643/643 frames with a visible remote car (/tmp/swstest). R45 police next on same branch. Rebase on origin/main, verify claims, push with explicit lease for c/city-island, check Actions before deploying. C-city owns lock since 03:21Z, backup 3da6fce. R33 remains parked at 42fb113.
