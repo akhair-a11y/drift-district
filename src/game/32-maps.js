@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { buildRemap, hexCss } from "../config.js";
 import { ui } from "./ctx.js";
 import { net } from "./00-scene.js";
-import { bcen, BLOCK, buildings, bx0, HALF, N, ROAD, zoneOf } from "./01-city-layout.js";
+import { bcen, BLOCK, buildings, bx0, HALF, N, ROAD, STYLE_NAME, zoneOf } from "./01-city-layout.js";
 import { site } from "./world-sites.js";
 import { HELIPADS, car, ownCar, vehicles } from "./04-vehicles.js";
 import { player, session } from "./05-player.js";
@@ -281,15 +281,16 @@ function drawPlaces(g, X, Y, W, H) {
       g.save(); g.translate(x-8,y-8); g.stroke(symbols.get(p.icon)); g.restore();
     } else { g.fillStyle = p.color; g.fillText(p.name[0],x,y); }
     if (zoom < 1.5) continue;
-    const w = g.measureText(p.name).width / 2 + 4;
+    const name = p.id === "blonde" ? STYLE_NAME : p.name;
+    const w = g.measureText(name).width / 2 + 4;
     for (const cy of [y+20,y-20]) {
       if (x < w || x+w > W || cy < 8 || cy > H-8) continue;
       if (pins.some(q => Math.abs(q.x-x) < w+11 && Math.abs(q.y-cy) < 19)) continue;
       if (labels.some(q => Math.abs(q.x-x) < w+q.w && Math.abs(q.y-cy) < 16)) continue;
       labels.push({x,y:cy,w});
       g.globalAlpha = Math.min(1,(zoom-1.5)*2);
-      g.lineWidth = 3; g.strokeStyle = "#111422"; g.strokeText(p.name,x,cy);
-      g.fillStyle = p.color; g.fillText(p.name,x,cy); g.globalAlpha = 1;
+      g.lineWidth = 3; g.strokeStyle = "#111422"; g.strokeText(name,x,cy);
+      g.fillStyle = p.color; g.fillText(name,x,cy); g.globalAlpha = 1;
       break;
     }
   }
