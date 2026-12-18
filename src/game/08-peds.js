@@ -195,6 +195,8 @@ export function rejoinWalk(p) {
 }
 export function turnToward(p, tx, tz, rate, dt) {
   const th = Math.atan2(tx, tz);
+  if (!Number.isFinite(th) || !Number.isFinite(dt) || (tx === 0 && tz === 0)) return;
+  if (!Number.isFinite(p.heading)) p.heading = th;
   let dh = th - p.heading;
   while (dh > Math.PI) dh -= Math.PI * 2;
   while (dh < -Math.PI) dh += Math.PI * 2;
@@ -247,6 +249,16 @@ function pushPed(p, x, z) {
   if (NEWMAP && !p.mg?.nav && wetStep(x, z)) return;
   p.pos.x = x; p.pos.z = z;
 }
+// Filter actual displacement in world space. A blocked step, backpedal or
+// sidestep must not look like a full forward stride. Ignore teleport frames.
+export function measureStride(p, dx, dz, dt) {
+  const d2 = dx * dx + dz * dz;
+  const rate = dt > 0 && d2 <= 100 * dt * dt ? 1 / dt : 0;
+  const k = Math.min(1, dt * 15);
+  p.strideX = (p.strideX || 0) * (1 - k) + dx * rate * k;
+  p.strideZ = (p.strideZ || 0) * (1 - k) + dz * rate * k;
+  p.animSpeed = Math.sqrt(p.strideX ** 2 + p.strideZ ** 2);
+}
 export function updatePeds(dtAll, now) {
   lifeFrame(dtAll, now);   // stage 20.1: benches, chats, crossings, crowds at crashes, scuffles (ped-life.js)
   const driving = session.mode === "drive";
@@ -282,7 +294,7 @@ export function updatePeds(dtAll, now) {
       vLocalToWorld(v, lx, lz, p.pos);
       p.pos.y = y;
       p.heading = v.heading;
-      p.animSpeed = 0;
+      p.strideX = p.strideZ = p.animSpeed = 0;
       continue;
     }
     const far = Math.hypot(p.pos.x - focusPos.x, p.pos.z - focusPos.z);
@@ -412,7 +424,8 @@ export function updatePeds(dtAll, now) {
       }
       p.pos.y = pedGround(p.pos.x, p.pos.z);
     }
-    p.animSpeed += (spd - p.animSpeed) * Math.min(1, 8 * dt);
+    if (!p.mg && p.state !== "down" && p.state !== "getup") measureStride(p, p.pos.x - oldX, p.pos.z - oldZ, dt);
+    else p.animSpeed += (spd - p.animSpeed) * Math.min(1, 8 * dt);
     p.shootT = Math.max(0, (p.shootT || 0) - dt);
     p.punchT = Math.max(0, (p.punchT || 0) - dt);
     p.flinch = Math.max(0, (p.flinch || 0) - dt);
@@ -422,11 +435,11 @@ export function updatePeds(dtAll, now) {
   for (let a = 0; a < peds.length; a++) {
     const A = peds[a];
     if (A.state === "down" || (A.seat > 0 && A.state !== "work")) continue;
-    for (let b = a + 1; b < peds.length; b++) {
+    if (!(A.lodA > 0)) for (let b = a + 1; b < peds.length; b++) {
       const B = peds[b];
       // Keep offscreen walkers on their batched cadence. Separating on
       // skipped frames makes them oscillate in place against each other.
-      if (A.lodA > 0 || B.lodA > 0) continue;
+      if (B.lodA > 0) continue;
       const dx = B.pos.x - A.pos.x, dz = B.pos.z - A.pos.z;
       if (Math.abs(dx) > 0.7 || Math.abs(dz) > 0.7 || B.state === "down" || B.seat > 0) continue;
       const d = Math.hypot(dx, dz);
@@ -486,8 +499,9 @@ export function pedArm(i, s, hips, side, tw, a) {
 }
 export function renderPeds(dt) {
   for (const p of peds) {
-    p.walkT += p.animSpeed * (p.animSpeed > 3 ? 2.4 : 3.3) * dt;
-    const amp = Math.min(p.animSpeed / 3.4, 1) * (p.animSpeed > 3 ? 0.95 : 0.6);
+    const run = THREE.MathUtils.smoothstep(p.animSpeed, 1.8, 4.6);
+    p.walkT += Math.min(13, p.animSpeed * (4.1 - 1.35 * run)) * dt;
+    const amp = Math.min(p.animSpeed / 1.6, 1) * (0.4 + 0.34 * run);
     const sw = Math.sin(p.walkT);
     const down = p.state === "down" || p.state === "getup";
     const sprawl = down ? -p.tilt / (Math.PI / 2) : 0;
@@ -500,7 +514,7 @@ export function renderPeds(dt) {
     let lean = p.lean - rec, twist = 0, headX = rec * 0.7, headY = 0;
     let hipY = THREE.MathUtils.lerp(0.94, 0.42, sit) + Math.abs(Math.cos(p.walkT)) * 0.05 * amp;
     // arms: walk swing with a natural elbow bend (more when running)
-    const eb = -0.22 - (p.animSpeed > 3 ? 0.9 : 0) - sit * 0.5;
+    const eb = -0.22 - 0.9 * run - sit * 0.5;
     _aL[0] = -sw * amp * 0.8 - sprawl * 2.6 - sit * 0.7 + rec; _aL[1] = 0; _aL[2] = 0.06 + sprawl * 0.4; _aL[3] = eb;
     _aR[0] = sw * amp * 0.8 - sprawl * 2.6 - sit * 0.7 + rec; _aR[1] = 0; _aR[2] = -0.06 - sprawl * 0.4; _aR[3] = eb;
     if (down && p.pos.y - pedGround(p.pos.x, p.pos.z) > 0.04) {   // mid-fall: arms thrown up, flailing

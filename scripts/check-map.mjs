@@ -70,6 +70,19 @@ const flatAt = (x, z) => { if (!NEW) return TR.terrainAt(x, z) === 0; const h = 
 for (const [nm, p] of spots) if (!p) fail(`${nm} has no named spot`);
 const inSolid = (x, z) => B.colliders.find((c) => x > c.x0 + 0.05 && x < c.x1 - 0.05 && z > c.z0 + 0.05 && z < c.z1 - 0.05 && (c.y0 || 0) < G.groundHeightAt(x, z) + 1.5 && c.h > G.groundHeightAt(x, z) + 0.3);
 {
+  const all = GPS.gpsPlaces();
+  for (const [query, type, id] of [["ammo", "Weapons", "guns"], ["paint", "Auto services", "respray"], ["cop station", "Police", "pd"], ["helicopter", "Aviation", "helipads"]]) {
+    const matches = GPS.filterPlaces(all, query, type);
+    if (!matches.some(p => p.id === id) || matches.some(p => p.type !== type)) fail("search " + query);
+  }
+  const { layoutPins } = await import("../src/game/32-maps.js");
+  const count = [0.4, 2].map(s => {
+    const pins = layoutPins(all, x => 2400+x*s, z => 2400+z*s, 4800,4800,s*2.5);
+    for (const a of pins) if (!a.p.icon || pins.some(b => a !== b && Math.hypot(a.x-b.x,a.y-b.y) < 22)) fail("GPS icon collision");
+    return pins.length;
+  });
+  if (!count[0] || count[1] <= count[0]) fail("zoom reveals no new places");
+  ok("GPS search and icons " + count.join(" to "));
   GPS.gpsPlaces();   // registers every minigame (and so its place) first
   const places = [];
   for (const pl of AP.allPlaces()) places.push({ name: pl.name, x: pl.x, z: pl.z, act: true });

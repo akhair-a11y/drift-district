@@ -193,6 +193,15 @@ step(10);
   step(2);
 }
 
+for (const hz of [30, 60, 120]) {
+  const ped = {};
+  for (const [x,z] of [[0,1.4], [0,4.6], [-2,0], [0,-1.7], [0,0]]) {
+    for (let n = 0; n < hz; n++) PD.measureStride(ped, x/hz, z/hz, 1/hz);
+    if (Math.abs(ped.strideX-x) + Math.abs(ped.strideZ-z) + Math.abs(ped.animSpeed-Math.hypot(x,z)) > 0.01) fail("incorrect stride at " + hz);
+  }
+  PD.measureStride(ped, 50, 0, 1/hz);
+  if (ped.animSpeed > 0.01) fail("teleport counted as stride");
+}
 if (bad) { console.log(`\n${bad} failure(s)`); process.exit(1); }
 console.log("\nnpc crowd: all good");
 process.exit(0);

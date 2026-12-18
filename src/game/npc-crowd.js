@@ -178,7 +178,7 @@ function stepCrowd(dt) {
   // who keeps a body, who gets one: the nearest first
   for (const e of RIGS) {
     const p = e.ped;
-    if (p && (!eligible(p) || Math.hypot(p.pos.x - focusPos.x, p.pos.z - focusPos.z) > CROWD.far || !p.npc || p.npc.key !== e.key && e.key !== "")) take(e);
+    if (p && (!eligible(p) || Math.hypot(p.pos.x - focusPos.x, p.pos.z - focusPos.z) > CROWD.far || !p.npc || p.npc.key !== e.key)) take(e);
   }
   const want = [];
   for (const p of peds) {
@@ -224,10 +224,12 @@ function poseRig(e, dt) {
   r.armL.rotation.set(0, 0, 0.05); r.armR.rotation.set(0, 0, -0.05);
   r.foreL.rotation.set(0, 0, 0); r.foreR.rotation.set(0, 0, 0);
   // legs: the players' planted-feet gait at the ped's speed, crouched in cover
-  const v = down ? 0 : p.animSpeed || 0;
+  const v = down ? 0 : (p.animSpeed || 0) / sc;
   if (!down) {
+    const c = Math.cos(p.heading), s = Math.sin(p.heading);
+    const vx = (p.strideX ?? s * v * sc) / sc, vz = (p.strideZ ?? c * v * sc) / sc;
     const g = gaitAdvance(e.gait, v, dt);
-    r.hips.position.y = poseGait(r, e.gait, g, 0, 1, v, 0.36 * (p.fofCrouch || 0) + (brawl ? 0.07 : 0));
+    r.hips.position.y = poseGait(r, e.gait, g, vx * c - vz * s, vx * s + vz * c, v, 0.36 * (p.fofCrouch || 0) + (brawl ? 0.07 : 0), e.draw);
   } else {
     r.hips.position.y = 0.94;
     r.legL.rotation.x = -sprawl * 0.15; r.legR.rotation.x = -sprawl * 0.1 - 0.12;
@@ -299,9 +301,11 @@ function poseRig(e, dt) {
     else { headX = -0.55 * rs; lean -= 0.28 * rs; }
   }
   if (p.sw && p.sw.on && !down) { lean += p.sw.l; twist += p.sw.t; headX += p.sw.hx; headY += p.sw.hy; }
-  r.hips.rotation.set(lean, twist, 0);
+  // Layer reactions over the same torso rotation that planted the feet.
+  r.hips.rotation.x += lean;
+  r.hips.rotation.y += twist;
   if (!down) { r.legL.rotation.x -= lean; r.legR.rotation.x -= lean; }   // the feet stay planted when the body leans
-  r.headG.rotation.set(headX - lean * 0.5, headY, 0);
+  r.headG.rotation.x += headX - lean * 0.5; r.headG.rotation.y += headY;
   // the gun: in the hand once it's out of the holster, otherwise in the holster on the right thigh
   const out = e.draw >= 0.5;
   if (e.gun) e.gun.visible = out;

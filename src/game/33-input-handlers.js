@@ -35,6 +35,10 @@ export let onCtx, onWheel;
 
 export function init() {
   onKeyDown = (ev) => {
+    if (mapOpen && ev.target?.closest?.("[data-gps-panel]")) {
+      if (ev.code === "Escape") { ev.preventDefault(); toggleMap(false); }
+      if (ev.target.tagName !== "BUTTON" || ev.code === "Escape") return;
+    }
     if (ui.menuCtl.current.isOpen && ev.key && ev.key.length === 1 && !(ev.target && (ev.target.tagName === "INPUT" || ev.target.tagName === "TEXTAREA"))) {
       set_cheatBuf((cheatBuf + ev.key.toLowerCase()).slice(-6));
       if (cheatBuf === "iamgod") { set_cheatBuf(""); set_god(!god); }

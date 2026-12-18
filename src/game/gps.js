@@ -56,7 +56,7 @@ export function gpsPlaces() {
     out.push({ id: "lm" + key, name: lm.label, group: "City", at: () => { const L = landmarkAt(key); return [L.x, L.z]; } });
   }
   out.push(...worldGpsPlaces(out.map((p) => p.name.toUpperCase())));   // the new map's other named places (stage 27)
-  return out;
+  return out.map(describePlace);
 }
 
 // set the GPS to a named place (centres the full map on it too). Returns false if it can't be reached now.
@@ -140,4 +140,29 @@ export function stepGps(fpos, fhead) {
   if (html !== last) { last = html; el.innerHTML = html; }
   if (el.style.display !== "flex") el.style.display = "flex";
   el.dataset.line = line; el.dataset.name = name; el.dataset.left = String(Math.round(total));
+}
+
+// One set of line icons for the map and the GPS results (16 x 16).
+const types = [
+  [/heliport|helipad/i, "Aviation", "helicopter aircraft flying landing", "#ffd38a", "M4 2V14M12 2V14M4 8H12"],
+  [/punisher/i, "Weapons", "gun shop weapons ammo rifle pistol", "#ff9475", "M8 1V5M8 11V15M1 8H5M11 8H15M8 3A5 5 0 1 1 7.99 3"],
+  [/police hq|precinct/i, "Police", "cops station law enforcement", "#83beff", "M8 1L14 4V8Q14 12 8 15Q2 12 2 8V4Z"],
+  [/parking/i, "Parking", "garage park car", "#95bcff", "M5 14V2H9A4 4 0 0 1 9 10H5"],
+  [/race|rush|slalom|rally|circuit|sprint/i, "Racing", "race drift driving cars track", "#ffce64", "M3 15V2L8 1L13 3V10L8 8L3 9M8 2V8"],
+  [/respray/i, "Auto services", "car paint color colour spray", "#ed98ff", "M5 14V7H12V14ZM7 4H10V7M4 2H2M4 5H1"],
+  [/ayan|auto mall|my car/i, "Auto services", "car garage repair upgrade tuning shop vehicles", "#63e6cc", "M2 13V8L4 4H12L14 8V13ZM2 8H14M5 11H6M10 11H11"],
+  [/gas|fuel/i, "Auto services", "petrol gas station fuel", "#63e6cc", "M2 14V2H9V14M1 14H10M2 7H9M9 9H11V12H14V5L12 3"],
+  [/jeans|mall|store|shop/i, "Shopping", "clothes outfit style fashion clothing shop", "#f5aaff", "M2 14L3 5H13L14 14ZM6 6V4A2 2 0 0 1 10 4V6"],
+  [/^act:|arena|stadium|courts/i, "Activities", "game match multiplayer event challenge", "#b4ed8b", "M2 5Q8 2 14 5L15 13L10 10H6L1 13ZM4 7H7M5.5 5.5V8.5M10 7H11"],
+  [/pier|lake|shore|marina|beach|dock|harbor|port|landing/i, "Waterfront", "boats swimming water coast dock", "#75ddff", "M1 12Q4 9 8 12T15 12M3 8L8 6L13 8L12 10M8 6V2"],
+  [/roof|lift/i, "Rooftops", "elevator lift roof view", "#d7ccff", "M3 7L8 2L13 7M8 2V12M2 14H14"],
+  [/.*/, "Landmarks", "city destination", "#e4ebfa", "M8 15Q2 9 2 7A6 6 0 0 1 14 7Q14 10 8 15ZM8 5A2 2 0 1 1 7.99 5"],
+];
+function describePlace(p) {
+  const [, type, words, color, icon] = types.find(([test]) => test.test(p.id + " " + p.name));
+  return { ...p, type, color, icon, search: [p.name, type, words, p.group, p.id].join(" ").toLowerCase() };
+}
+export function filterPlaces(places, query = "", type = "") {
+  const terms = query.toLowerCase().trim().split(/\s+/);
+  return places.filter(p => (!type || type === p.type) && terms.every(t => p.search.includes(t)));
 }

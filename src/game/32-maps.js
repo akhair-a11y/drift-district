@@ -1,26 +1,24 @@
 // minimap background, full map (M)
 import { T as UI_T } from "../ui/hudTheme.js";
-import { actHides, drawActBig } from "./activity.js";
+import { gpsPlaces, gpsTo } from "./gps.js";
+import { ACT_DEFS, actHides, drawActBig } from "./activity.js";
 import * as THREE from "three";
 import { buildRemap, hexCss } from "../config.js";
 import { ui } from "./ctx.js";
 import { net } from "./00-scene.js";
-import { bcen, BLOCK, buildings, bx0, HALF, N, ROAD, STYLE_NAME, zoneOf } from "./01-city-layout.js";
-import { landmarkAt, site } from "./world-sites.js";
+import { bcen, BLOCK, buildings, bx0, HALF, N, ROAD, zoneOf } from "./01-city-layout.js";
+import { site } from "./world-sites.js";
 import { HELIPADS, car, ownCar, vehicles } from "./04-vehicles.js";
 import { player, session } from "./05-player.js";
 import { keys } from "./06-skids-input.js";
 import { peds } from "./08-peds.js";
-import { PD, PRECINCT, liveHelis } from "./13-police-heli-hq.js";
-import { GARAGE, STYLE } from "./17-garage-style.js";
-import { GUNSHOPS } from "./gunshop.js";
+import { liveHelis } from "./13-police-heli-hq.js";
 import { set_unlockQuiet } from "./18-combat-core.js";
 import { pickups } from "./19-melee-npc.js";
-import { RACE, race, rtNow } from "./26-race-core.js";
+import { race, rtNow } from "./26-race-core.js";
 import { TO, TRK } from "./27-race-track.js";
 import { onTrack } from "./28-race-flow.js";
 import { clearWaypoint, drawWaypointBig, hitsWaypoint, setWaypoint } from "./waypoint.js";
-import { LANDMARKS } from "./city-districts.js";
 import { NET, sectionRect } from "./road-net.js";
 import { NEWMAP } from "./map-mode.js";
 import { DISTRICTS, LAKES, SEA_Y } from "./world-plan.js";
@@ -42,6 +40,8 @@ export function set_lastShiftT(v) { return (lastShiftT = v); }
 export function toggleMap(v) {
   mapOpen = v === undefined ? !mapOpen : v;
   ui.setMapOn(mapOpen);
+  pins = [];
+  mapPlaces = mapOpen ? gpsPlaces().filter(p => p.id !== "mycar") : [];
   if (mapOpen) {
     const fp = session.mode === "drive" ? car.pos : player.pos;
     const tr = onTrack();
@@ -65,6 +65,8 @@ export function mapClick(mx, my, button = 0) {
   if (!cv) return;
   const { X, Y, S, W, H } = mapXY(cv);
   if (button === 2 || hitsWaypoint(X, Y, mx, my)) { clearWaypoint(); return; }
+  const pin = pins.find(q => Math.hypot(q.x-mx, q.y-my) <= 11);
+  if (pin && gpsTo(pin.p.id)) return;
   setWaypoint(mapView.cx - (mx - W / 2) / S, mapView.cz - (my - H / 2) / S);
 }
 export function drawBigMap() {
@@ -93,19 +95,16 @@ export function drawBigMap() {
     for (const r of race ? race.rivals : []) { dot(r.v.pos.x, r.v.pos.z, 5, "#ff9a3a", "#ffffff"); label(r.name, r.v.pos.x, r.v.pos.z, "#ffcf9a", -12); }
     if (racing) { const ci = TRK.cpIdx[race.prog % TRK.cpIdx.length]; dot(TO.x + Mm.px[ci], TO.z + Mm.pz[ci], 8, "#ffd34d", "#15151c"); label("NEXT", TO.x + Mm.px[ci], TO.z + Mm.pz[ci], "#ffd34d", -16); }
   }
-  // places
-  dot(RACE.ring.x, RACE.ring.z, 7, "#ffffff", "#15151c"); label("RACE HQ", RACE.ring.x, RACE.ring.z, "#ffd34d");
-  drawActBig(dot, label, (x, z, r, col) => { g.strokeStyle = col; g.fillStyle = col + "33"; g.lineWidth = 2; g.beginPath(); g.arc(X(x), Y(z), r * S, 0, Math.PI * 2); g.fill(); g.stroke(); });   // minigame starts (stage 22, activity-places.js)
-  label("AYAN AUTOS", GARAGE.x, GARAGE.z, "#2ee6d0", 14);
-  label("RESPRAY", site("respray").x, site("respray").z, "#ff4fd8", 14);
-  label("POLICE HQ", PD.x, PD.z, "#8fb4ff", 14);
-  label("PRECINCT", PRECINCT.x, PRECINCT.z, "#8fb4ff", 14);
-  label(STYLE_NAME, STYLE.x, STYLE.z, "#e7a8ff", 14);
-  for (const g of GUNSHOPS) label("3INCH PUNISHER", g.x, g.z, "#ff6a4a", 14);   // R17: both stores
-  label("HELIPADS", HELIPADS[0].x, (HELIPADS[0].z + HELIPADS[1].z) / 2, "#ffd38a", 18);
-  for (const pad of HELIPADS.slice(2)) { dot(pad.x, pad.z, 6, "#ffd38a", "#191430"); label("HELIPORT", pad.x, pad.z, "#ffd38a", 14); }
-  for (const S of NET.sections) { const r = sectionRect(S); label(S.name, (r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2, "#d8e6c8", 4); }   // stage 27 sections
-  for (const k in LANDMARKS) { const lm = LANDMARKS[k]; if (!lm.label) continue; const L = landmarkAt(k); label(lm.label, L.x, L.z, "#d8e6c8", 4); }   // city landmarks (city-districts.js)
+  // Preserve live objectives and zone rings. Static starts use the GPS symbols.
+  if (!atTrack) drawPlaces(g, X, Y, W, H);
+  drawActBig((x,z,r,col,ring) => {
+    if (r !== 6 || ring !== "#15151c") dot(x,z,r,col,ring);
+  }, (name,...args) => {
+    if (!ACT_DEFS.some(d => d.name === name)) label(name,...args);
+  }, (x,z,r,col) => {
+    g.strokeStyle = col; g.fillStyle = col + "33"; g.lineWidth = 2;
+    g.beginPath(); g.arc(X(x), Y(z), r*S, 0, Math.PI*2); g.fill(); g.stroke();
+  });
   for (const pk of pickups) if (pk.g.visible) dot(pk.pos.x, pk.pos.z, 3, hexCss(pk.col));
   for (const v of vehicles) {
     if (v === car && session.mode === "drive") continue;
@@ -249,4 +248,50 @@ function drawIsland(g, MMC) {
     g.lineWidth = Math.max(4, e.w || ROAD) * MS;
     g.beginPath(); e.pts.forEach(([x, z], k) => (k ? g.lineTo : g.moveTo).call(g, (MH - x) * MS, (MH - z) * MS)); g.stroke();
   }
+}
+
+let mapPlaces = [], pins = [];
+const symbols = new Map();
+export function layoutPins(places, X, Y, W, H, zoom) {
+  const visible = [], gap = zoom < 2 ? 22 : 25;
+  for (const p of places) {
+    const pos = p.at();
+    if (!pos) continue;
+    const x = X(pos[0]), y = Y(pos[1]);
+    if (x < 0 || y < 0 || x > W || y > H) continue;
+    if (visible.some(q => (q.x-x)**2 + (q.y-y)**2 < gap*gap)) continue;
+    visible.push({ p, x, y });
+  }
+  return visible;
+}
+function drawPlaces(g, X, Y, W, H) {
+  const zoom = mapView.s / mapView.s0;
+  pins = layoutPins(mapPlaces, X, Y, W, H, zoom);
+  const labels = [];
+  g.save();
+  g.lineJoin = g.lineCap = "round";
+  g.font = "bold 11px system-ui";
+  g.textAlign = "center"; g.textBaseline = "middle";
+  for (const {p,x,y} of pins) {
+    g.beginPath(); g.arc(x,y,10,0,2*Math.PI);
+    g.fillStyle = "#101522"; g.fill();
+    g.strokeStyle = p.color; g.lineWidth = 1.5; g.stroke();
+    if (typeof Path2D !== "undefined") {
+      if (!symbols.has(p.icon)) symbols.set(p.icon, new Path2D(p.icon));
+      g.save(); g.translate(x-8,y-8); g.stroke(symbols.get(p.icon)); g.restore();
+    } else { g.fillStyle = p.color; g.fillText(p.name[0],x,y); }
+    if (zoom < 1.5) continue;
+    const w = g.measureText(p.name).width / 2 + 4;
+    for (const cy of [y+20,y-20]) {
+      if (x < w || x+w > W || cy < 8 || cy > H-8) continue;
+      if (pins.some(q => Math.abs(q.x-x) < w+11 && Math.abs(q.y-cy) < 19)) continue;
+      if (labels.some(q => Math.abs(q.x-x) < w+q.w && Math.abs(q.y-cy) < 16)) continue;
+      labels.push({x,y:cy,w});
+      g.globalAlpha = Math.min(1,(zoom-1.5)*2);
+      g.lineWidth = 3; g.strokeStyle = "#111422"; g.strokeText(p.name,x,cy);
+      g.fillStyle = p.color; g.fillText(p.name,x,cy); g.globalAlpha = 1;
+      break;
+    }
+  }
+  g.restore();
 }

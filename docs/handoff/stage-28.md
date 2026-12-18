@@ -100,3 +100,6 @@ R44 added to same branch after the owner reported the Sea Viper's wet floor. The
 
 ## R45–47 checkpoint
 R45 in verification. Police now brake before banks, reject wet doors and underwater engagement, and ignore delayed network attacks on swimmers. See scripts/check-police.mjs Mirror Lake fixture. Check /tmp/newcops, /tmp/ivres, /tmp/ichanged and latest branch Actions. R46 GPS icons plus search and R47 measured gait are next. See docs/handoff/priority.md. Keep C-city lock through verification and deploy.
+
+## 14:51Z resumed with R46 and R47
+Local vehicle checks all passed including isolated Node 22 entry (/tmp/ientry2). R45 Mirror Lake checks passed. R46 icons and zoom labels use the GPS catalog with search, filter, and click to route. check:map passed 360 routes, 43 to 67 symbols at test zoom levels. R47 actual displacement drives local sideways, reverse and forward IK, layered torso animation and filtered pace. check:npccrowd passed. New map pedlife passed at 0.325 ms. Check old map wall test (/tmp/walllog) and /tmp/resumec. Build passed. Final branch CI and release outstanding. Check /tmp/rchanged plus GitHub. Release only on green, follow COLLAB.md.

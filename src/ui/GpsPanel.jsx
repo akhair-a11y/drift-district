@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { gpsClear, gpsPlaces, gpsTo, fmtDist } from "../game/gps.js";
+import { filterPlaces, gpsClear, gpsPlaces, gpsTo, fmtDist } from "../game/gps.js";
 import { WP } from "../game/waypoint.js";
 import { HC, capLabel } from "./hudTheme.js";
 
@@ -7,9 +7,12 @@ import { HC, capLabel } from "./hudTheme.js";
 // Clicking the map still drops a waypoint anywhere, as before.
 export function GpsPanel({ open, glassStyle }) {
   const places = useMemo(() => (open ? gpsPlaces() : []), [open]);
+  const [query, setQuery] = useState("");
+  const [type, setType] = useState("");
+  const results = useMemo(() => filterPlaces(places, query, type), [places, query, type]);
   const [cur, setCur] = useState({ on: false, id: "", name: "", left: 0 });
   useEffect(() => {
-    if (!open) return undefined;
+    if (!open) { setQuery(""); setType(""); return undefined; }
     const read = () => setCur({ on: WP.on, id: WP.placeId || "", name: WP.name || "", left: WP.left || 0 });
     read();
     const id = setInterval(read, 300);
@@ -17,17 +20,26 @@ export function GpsPanel({ open, glassStyle }) {
   }, [open]);
   if (!open) return null;
   const groups = [];
-  for (const p of places) { let g = groups.find((x) => x.name === p.group); if (!g) groups.push((g = { name: p.group, items: [] })); g.items.push(p); }
+  for (const p of results) { let g = groups.find((x) => x.name === p.type); if (!g) groups.push((g = { name: p.type, items: [] })); g.items.push(p); }
   const row = (on) => ({
     display: "block", width: "100%", textAlign: "left", padding: "6px 10px", margin: "2px 0", borderRadius: 8, cursor: "pointer",
     fontSize: 11.5, fontWeight: 700, letterSpacing: 1, color: on ? "#fff" : HC.text, fontFamily: "inherit",
     background: on ? "rgba(179,107,255,0.55)" : "rgba(255,255,255,0.05)", border: on ? "1px solid rgba(226,204,255,0.7)" : "1px solid rgba(255,255,255,0.08)",
   });
   return (
-    <div data-gps-panel="" style={{ ...glassStyle, pointerEvents: "auto", position: "absolute", top: 56, right: 14, width: 214, maxHeight: "calc(100% - 150px)",
-      overflowY: "auto", padding: "10px 10px 8px", background: "rgba(16,14,34,0.78)" }}
+    <div data-gps-panel="" style={{ ...glassStyle, pointerEvents: "auto", position: "absolute", top: 56, right: 14, width: "min(238px, 36vw)", maxHeight: "calc(100% - 150px)",
+      display: "flex", flexDirection: "column", padding: "10px 10px 8px", background: "rgba(16,14,34,0.78)" }}
       onMouseDown={(e) => e.stopPropagation()} onWheel={(e) => e.stopPropagation()}>
       <div style={{ ...capLabel, marginBottom: 6 }}>GPS</div>
+      <input aria-label="Search places" type="search" placeholder="Name, activity or service" value={query}
+        style={{ ...row(false), boxSizing: "border-box", cursor: "text", letterSpacing: 0, padding: "9px 10px" }}
+        onChange={e => setQuery(e.target.value)}
+        onKeyDown={e => { if (e.key === "Enter" && results.length) { gpsTo(results[0].id); e.currentTarget.blur(); } }} />
+      <select aria-label="Place type" value={type} onChange={e => setType(e.target.value)}
+        style={{ ...row(false), background: "#252539", marginBottom: 8 }}>
+        <option value="">All types ({places.length})</option>
+        {[...new Set(places.map(p => p.type))].sort().map(t => <option key={t}>{t}</option>)}
+      </select>
       {cur.on ? (
         <div style={{ marginBottom: 8, padding: "7px 10px", borderRadius: 10, background: "rgba(179,107,255,0.18)", border: "1px solid rgba(179,107,255,0.45)" }}>
           <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 0.8 }}>{cur.name || "WAYPOINT"}</div>
@@ -37,14 +49,20 @@ export function GpsPanel({ open, glassStyle }) {
       ) : (
         <div style={{ fontSize: 11, color: HC.dim, marginBottom: 8, lineHeight: 1.4 }}>Pick a place, or click anywhere on the map.</div>
       )}
+      <div style={{ overflowY: "auto", minHeight: 0 }}>
+      {!results.length && <div role="status" style={{ fontSize: 12, padding: 8 }}>No matches. Try another name or type.</div>}
       {groups.map((g) => (
         <div key={g.name} style={{ marginTop: 4 }}>
           <div style={{ ...capLabel, fontSize: 9, margin: "6px 2px 2px" }}>{g.name.toUpperCase()}</div>
           {g.items.map((p) => (
-            <button key={p.id} data-place={p.id} style={row(cur.on && cur.id === p.id)} onClick={() => gpsTo(p.id)}>{p.name}</button>
+            <button key={p.id} data-place={p.id} style={{ ...row(cur.on && cur.id === p.id), display: "flex", alignItems: "center", gap: 9 }} onClick={() => gpsTo(p.id)}>
+              <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" style={{flexShrink: 0}} fill="none" stroke={p.color} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d={p.icon} /></svg>
+              {p.name}
+            </button>
           ))}
         </div>
       ))}
+      </div>
     </div>
   );
 }
