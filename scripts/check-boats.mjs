@@ -33,6 +33,24 @@ const tp = (x, y, z) => { SW.stopSwim(); pl.air = null; pl.climb = null; pl.vel.
 const toFoot = () => { if (P.session.mode !== "foot") { V.resetCar ? 0 : 0; m["06"].resetCar(); } keysOff(); step(2); };
 
 // ---- 1. the boats at their docks
+// The transparent water pass must see a continuous, upward-facing depth
+// surface over every cockpit, including idle boats seen from the dock.
+for (const v of B.BOATS) {
+  const lid = v.body.children.find(o => o.name === "cockpit water mask");
+  if (!lid || lid.material.colorWrite || !lid.material.depthWrite || !lid.material.transparent ||
+      lid.renderOrder !== 1 || lid.castShadow) fail("missing dry hull mask " + v.name);
+  else {
+    const {position, normal} = lid.geometry.attributes;
+    for (let i=0; i<position.count; i++) if (position.getY(i) < v.bt.F - .001 || normal.getY(i) < -.01)
+      fail("inverted or low hull mask " + v.name);
+  }
+  const outside = v.pos.clone().set(v.halfW+.7,-1.2,0), seat = v.pos.clone().copy(v.helm);
+  const q = seat.clone();
+  for (let i=0; i<=60; i++) {
+    B.boardArc(q, outside, seat, i/60, v);
+    if (Math.abs(q.x-v.halfW)<.12 && q.y < v.bt.F) fail("boarding through gunwale " + v.name);
+  }
+}
 const kinds = new Set(B.BOATS.map((v) => v.boatKind));
 const islandBoat = B.BOATS.find(v => Math.hypot(v.pos.x + 162, v.pos.z + 58) < 3);
 if (!islandBoat || islandBoat.boatKind !== "motor") fail("missing motorboat west of Mirror Island");

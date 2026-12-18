@@ -110,6 +110,8 @@ function mats() {
   M = {
     bottomRed: std(0x7a1f1f, { roughness: 0.8, side: THREE.DoubleSide }),
     bottomBlue: std(0x1d2a44, { roughness: 0.8, side: THREE.DoubleSide }),
+    // Depth only, after opaque interiors and before the transparent lake.
+    dry: new THREE.MeshBasicMaterial({colorWrite:false, depthWrite:true, transparent:true}),
     deck: std(0xe8e2d4, { roughness: 0.85, side: THREE.DoubleSide }),
     teak: std(0x9a6a40, { roughness: 0.75 }),
     seat: std(0xf2efe6, { roughness: 0.7 }),
@@ -166,7 +168,15 @@ export function buildBoat(kind = "motor", col) {
   mesh(v, H.cap, K.dark, 0, 0, 0, false);
   // the cockpit floor (aft) and the foredeck (forward), at heights that suit each kind
   const fi = Math.round(NS * (kind === "cruiser" ? 0.42 : kind === "speed" ? 0.6 : 0.68));
-  const floorY = Math.max(-T.D * 0.15, 0.05);
+  // Seal the opening at the gunwale, following the same sections and
+  // pitch/heel as the hull. From below the water the mask is back-facing.
+  const lid = gridGeo(S.map(s => [[-s.hb, s.gun, s.z], [s.hb, s.gun, s.z]]));
+  const dry = mesh(v, lid, K.dry, 0, 0, 0, false);
+  dry.name = "cockpit water mask";
+  dry.renderOrder = 1;
+  dry.receiveShadow = false;
+  dry.userData.noFit = true;
+  const floorY = 0.05;
   mesh(v, deckGeo(S, 0, fi, floorY, 0.08), K.deck, 0, 0, 0, false);
   mesh(v, deckGeo(S, fi, NS, null, 0.01), K.deck);
   v.floorY = floorY;
@@ -200,7 +210,13 @@ function wheel(v, K, x, y, z, tilt = 0.9) {
 }
 function outboard(v, K, x, z, big) {
   const s = big ? 1.25 : 1;
-  bx(v, 0.42 * s, 0.55 * s, 0.55 * s, K.dark, x, 0.75 * s, z - 0.25);
+  // Tapered engine cowling with a wraparound trim band.
+  const shell = new THREE.CylinderGeometry(0.215*s, 0.255*s, 0.55*s, 10);
+  shell.scale(1, 1, 1.23);
+  mesh(v, shell, K.dark, x, 0.75*s, z - 0.25);
+  const band = new THREE.CylinderGeometry(0.244*s, 0.249*s, 0.055*s, 10, 1, true);
+  band.scale(1, 1, 1.23);
+  mesh(v, band, v.trimMat, x, 0.66*s, z - 0.25, false);
   bx(v, 0.14, 0.95 * s, 0.22, K.dark, x, 0.05, z - 0.35);
   bx(v, 0.24, 0.12, 0.36, K.black, x, -0.42 * s, z - 0.38);
   v.prop = cy(v, 0.13, 0.04, K.metal, x, -0.42 * s, z - 0.6, 6);
@@ -385,7 +401,11 @@ export function simBoat(v, dt, inp) {
   v.roll += (rollT - v.roll) * Math.min(1, 2.5 * dt);
   const rk = (1 - 0.6 * sk) * (aground ? 0.2 : 1);
   v.group.position.copy(v.pos); v.group.rotation.y = v.heading;
-  v.body.rotation.set(v.pitch + 0.018 * rk * Math.sin(t * 1.1 + v.pos.z * 0.05), 0, v.roll + 0.03 * rk * Math.sin(t * 0.9 + v.pos.x * 0.05));
+  // Keep the stern lip above the water even when planing into a tight turn.
+  const heel = v.roll + 0.03 * rk * Math.sin(t * 0.9 + v.pos.x * 0.05);
+  const pitch = v.pitch + 0.018 * rk * Math.sin(t * 1.1 + v.pos.z * 0.05);
+  const free = T.F * Math.cos(heel) - T.B * 0.45 * Math.abs(Math.sin(heel)) + v.pos.y - WATER_Y;
+  v.body.rotation.set(Math.max(pitch, -Math.atan2(Math.max(0, free - 0.06), T.L / 2)), 0, heel);
   if (v.prop) v.prop.rotation.y += v.spool * (8 + 40 * Math.abs(thr)) * dt;
   if (v.lbR) { const on = pilot && v === car && v.sirenOn; const p = Math.sin(t * 14) > 0; v.lbR.emissiveIntensity = on ? (p ? 2.2 : 0.15) : 0.15; v.lbB.emissiveIntensity = on ? (p ? 0.15 : 2.2) : 0.15; }
   wake(v, sp, fs, thr, dt, w2);
@@ -449,6 +469,17 @@ function boatDrift(v) {
 }
 
 /* ---------------- getting in and out (05-player.js) ---------------- */
+// One continuous path in the rocking boat frame. Lift outside the hull,
+// cross above the rail, then lower onto the cushion. Reverse to step off.
+export function boardArc(out, outside, seat, progress, v) {
+  const smooth = (lo, hi) => THREE.MathUtils.smoothstep(progress, lo, hi);
+  const across = smooth(0.24, 0.86);
+  const high = Math.max(outside.y, v.bt.F + v.bt.sheer + 0.14, seat.y + 0.55);
+  out.lerpVectors(outside, seat, across);
+  out.y = THREE.MathUtils.lerp(outside.y, high, smooth(0, 0.34))
+    + 0.12 * Math.sin(Math.PI * progress) + (seat.y - high) * smooth(0.68, 1);
+}
+
 // step aboard: no door to walk round to; from a dock or from the water you go straight to the helm
 export function boatEnter(ch, v) {
   if (ch === player) stopSwim();

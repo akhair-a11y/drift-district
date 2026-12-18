@@ -12,7 +12,7 @@ import { MOVING_TOPS } from "./moving-tops.js";
 import { NEWMAP } from "./map-mode.js";
 import { coastPush } from "./world-edge.js";
 import { baseLook } from "./base-body.js";
-import { boatEnter, boatExitDone, boatExitLocal } from "./boat.js";
+import { boardArc, boatEnter, boatExitDone, boatExitLocal } from "./boat.js";
 
 // state owned by this file
 export let player, chars, appliedLook, session, cV, cV2, seatQ, _vb;
@@ -492,7 +492,7 @@ export function updateSeq(ch, dt) {
       beginSit(ch, v);
     }
   } else if (sq.phase === "sit") {    // duck under the roof, fold in
-    sq.t = Math.min(1, sq.t + dt / 0.7);
+    sq.t = Math.min(1, sq.t + dt / (v.isBoat ? 1.05 : 0.7));
     const e = sq.t * sq.t * (3 - 2 * sq.t);
     const arc = Math.sin(Math.PI * e);
     ch.reach = Math.max(0, ch.reach - dt * 4);
@@ -501,7 +501,10 @@ export function updateSeq(ch, dt) {
     cV.set(st.x, st.y, st.z);
     ch.seatRec = st.rec; ch.seatLeg = st.leg ?? 1.5;
     ch.rig.g.position.lerpVectors(sq.p0, cV, e);
-    ch.rig.g.position.y -= arc * 0.16; // crouch dip mid-entry
+    if (v.isBoat) {
+      boardArc(ch.rig.g.position, sq.p0, cV, sq.t, v);
+      ch.lean = arc * 0.24;
+    } else ch.rig.g.position.y -= arc * 0.16; // crouch dip mid-entry
     ch.rig.g.quaternion.copy(sq.q0).slerp(seatQ, e);
     ch.seat = e;
     if (sq.t >= 1) {
@@ -530,7 +533,7 @@ export function updateSeq(ch, dt) {
       sq.phase = "out"; sq.t = 0;
     }
   } else if (sq.phase === "out") {    // swing out, duck, stand up
-    sq.t = Math.min(1, sq.t + dt / 0.6);
+    sq.t = Math.min(1, sq.t + dt / (v.isBoat ? 0.95 : 0.6));
     const e = sq.t * sq.t * (3 - 2 * sq.t);
     const arc = Math.sin(Math.PI * e);
     ch.reach = Math.max(0, 1 - e * 2);
@@ -538,7 +541,10 @@ export function updateSeq(ch, dt) {
     if (v.isBoat) { if (sq.t < 0.05 || !sq.bo) sq.bo = boatExitLocal(v, ch, new THREE.Vector3()); cV.copy(sq.bo); }   // onto a dock or into the water (boat.js)
     else cV.set(d.side * (v.halfW + 0.65), 0, d.hingeZ - 0.45);
     ch.rig.g.position.lerpVectors(sq.p0, cV, e);
-    ch.rig.g.position.y -= arc * 0.16;
+    if (v.isBoat) {
+      boardArc(ch.rig.g.position, cV, sq.p0, 1 - sq.t, v);
+      ch.lean = arc * 0.24;
+    } else ch.rig.g.position.y -= arc * 0.16;
     ch.seat = 1 - e;
     if (sq.t >= 1) {
       scene.attach(ch.rig.g);
