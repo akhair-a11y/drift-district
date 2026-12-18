@@ -14,7 +14,7 @@
 import { NET, pointAt } from "./road-net.js";
 import { colliders } from "./01-city-layout.js";
 import { PARK_SPOTS } from "./parking-spots.js";
-import { channelAt, districtAt, hash2, inPoly, polyEdgeDist } from "./world-layout.js";
+import { channelAt, districtAt, hash2 } from "./world-layout.js";
 import { landmarkAt, site, siteIds } from "./world-sites.js";
 import { LANDMARKS } from "./city-districts.js";
 
@@ -84,6 +84,30 @@ export function markParcels(M, W) {
     if (p.face) { const fy = { x: p.x + p.face[0] * (p.d / 2 + 3), z: p.z + p.face[1] * (p.d / 2 + 3), w: p.w, d: 6, ang: p.ang }; M.rect(fy, 0, KEEP.BUILT); }
   }
 }
+// Each scanline shares its polygon crossings. Only segments within the
+// eight-metre shore buffer need a distance test, using squared metres.
+function shorelineRow(poly, z, outside) {
+  const cuts = [], near = [];
+  for (let i=0, j=poly.length-1; i<poly.length; j=i++) {
+    const [x0,z0] = poly[i], [x1,z1] = poly[j];
+    if (z < Math.min(z0,z1)-8 || z > Math.max(z0,z1)+8) continue;
+    const dx=x1-x0, dz=z1-z0;
+    if ((z0>z) !== (z1>z)) cuts.push(dx*(z-z0)/dz + x0);
+    near.push({ x0, dx, dz, y:z-z0, min:Math.min(x0,x1)-8, max:Math.max(x0,x1)+8, len2:dx*dx + dz*dz });
+  }
+  return x => {
+    let wet = outside;
+    for (const cut of cuts) if (x < cut) wet = !wet;
+    if (wet) return true;
+    for (const e of near) {
+      if (x < e.min || x > e.max) continue;
+      const u = x-e.x0;
+      const t = e.len2 ? Math.min(1, Math.max(0, (u*e.dx+e.y*e.dz)/e.len2)) : 0;
+      if ((u-t*e.dx)**2 + (e.y-t*e.dz)**2 < 64) return true;
+    }
+    return false;
+  };
+}
 export function makeClearMap(W, area, cell = 0.5, opt = {}) {
   const { x0, z0, x1, z1 } = area, nx = Math.ceil((x1 - x0) / cell), nz = Math.ceil((z1 - z0) / cell);
   const a = new Uint8Array(nx * nz);
@@ -126,13 +150,18 @@ export function makeClearMap(W, area, cell = 0.5, opt = {}) {
   };
   const P = W.plan;
   // the sea, the shore (8 m), the lake and the channel's banks
-  for (let j = 0; j < nz; j += 4) for (let i = 0; i < nx; i += 4) {
-    const x = x0 + (i + 2) * cell, z = z0 + (j + 2) * cell;
-    let wet = !inPoly(x, z, P.LAND) || polyEdgeDist(x, z, P.LAND) < 8;
-    for (const L of P.LAKES) if (!wet && (inPoly(x, z, L.poly) || polyEdgeDist(x, z, L.poly) < 8)) wet = true;
-    const c = !wet && channelAt(x, z, P, 40);
-    if (c && c.d < c.C.w / 2 + c.C.bank + 4) wet = true;
-    if (wet) for (let b = 0; b < 4 && j + b < nz; b++) for (let q = 0; q < 4 && i + q < nx; q++) a[(j + b) * nx + i + q] = KEEP.WATER;
+  for (let j = 0; j < nz; j += 4) {
+    const z = z0 + (j + 2) * cell;
+    const sea = shorelineRow(P.LAND, z, true);
+    const lakes = P.LAKES.map(l => shorelineRow(l.poly, z, false));
+    for (let i = 0; i < nx; i += 4) {
+      const x = x0 + (i + 2) * cell;
+      let wet = sea(x);
+      for (let k = 0; !wet && k < lakes.length; k++) wet = lakes[k](x);
+      const c = !wet && channelAt(x, z, P, 40);
+      if (c && c.d < c.C.w / 2 + c.C.bank + 4) wet = true;
+      if (wet) for (let b = 0; b < 4 && j + b < nz; b++) a.fill(KEEP.WATER, (j + b) * nx + i, (j + b) * nx + Math.min(nx, i + 4));
+    }
   }
   // every road (its sidewalks and a margin), junction mouths, footpaths
   for (const e of NET.edges) {

@@ -182,6 +182,19 @@ export function renderBudget(state, dt) {
   state.skipReflection = state.limited && !state.skipReflection;
   return state.skipReflection;
 }
+// A parked vehicle or spare crowd rig may have hundreds of children.
+// Hidden roots contribute to neither the shadow map nor the colour pass.
+// Refresh a newly visible subtree in full before its very first draw.
+export function updateVisibleRoots(world) {
+  world.updateWorldMatrix(false, false);
+  for (const root of world.children) if (root.visible) root.updateMatrixWorld(true);
+}
+function drawWorld(view) {
+  const auto = scene.autoUpdate;
+  scene.autoUpdate = false;
+  try { renderer.render(scene, view); }
+  finally { scene.autoUpdate = auto; }
+}
 export function renderFrame(dt) {
   gfxTime += dt;
   // settings from the pause menu
@@ -202,10 +215,12 @@ export function renderFrame(dt) {
   gfx.reflOn = gfx.ultra && S.refl;
   for (const m of sharedRefl) applyRefl(m);
   for (const m of reflectList) applyRefl(m);
+  // Do this before hiding the player and their car for the reflection probe.
+  if (scene.autoUpdate) updateVisibleRoots(scene);
   if (!gfx.ultra) {
     renderer.setRenderTarget(null);
     renderer.shadowMap.needsUpdate = true;
-    renderer.render(scene, camera);
+    drawWorld(camera);
     havePrev = false;
     return;
   }
@@ -240,7 +255,7 @@ export function renderFrame(dt) {
     W.texture.generateMipmaps = gfx.face === 5;   // build mips once all six faces are fresh
     renderer.shadowMap.needsUpdate = false;
     renderer.setRenderTarget(W, gfx.face);
-    renderer.render(scene, cubeCam.children[gfx.face]);
+    drawWorld(cubeCam.children[gfx.face]);
     W.texture.generateMipmaps = true;
     if (focusV) focusV.group.visible = true;
     player.rig.g.visible = pv;
@@ -254,11 +269,7 @@ export function renderFrame(dt) {
   // main HDR scene
   renderer.shadowMap.needsUpdate = true;
   renderer.setRenderTarget(sceneRT);
-  // The reflection render already updated the scene's world matrices.
-  const auto = scene.autoUpdate;
-  if (reflect) scene.autoUpdate = false;
-  try { renderer.render(scene, camera); }
-  finally { scene.autoUpdate = auto; }
+  drawWorld(camera);
   const sT = sceneRT.texture, dT = sceneRT.depthTexture;
   // AO
   const A = aoMat.uniforms;

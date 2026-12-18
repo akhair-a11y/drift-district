@@ -86,6 +86,15 @@ const RN = await import("../src/game/road-net.js");
 const { PARK_SPOTS } = await import("../src/game/parking-spots.js");
 const AP = await import("../src/game/activity-places.js");
 const { NET, nearestRoad } = RN;
+const { streets } = await import("../src/game/dense-street.js");
+if (streets.gardens.length !== WORLD.plan.ROUNDABOUTS.length) fail("roundabout missing its planting");
+for (const g of streets.gardens) if (g.radius + g.width >= g.r) fail("flower bed encroaches on the lane");
+if (!streets.crossings.length) fail("no crossings on level streets");
+for (const c of streets.crossings) {
+  const road = nearestRoad(c.x,c.z,5);
+  if (!road || road.e !== c.e || road.d > 0.1) fail("crossing outside its approach");
+}
+console.log("29.5:", streets.gardens.length, "gardens,", streets.crossings.length, "crossings");
 const here = snapshot();
 if (!DENSE.on) { console.log("FAIL stage 29 is switched off (DD_DENSE=0)"); process.exit(1); }
 
