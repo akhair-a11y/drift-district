@@ -13,6 +13,9 @@ COLLAB.md rule 9. Big features that belong to a roadmap stage go in `docs/ROADMA
 ## Open
 | id | date (UTC) | asked by | for | ask | status |
 | --- | --- | --- | --- | --- | --- |
+| R54 | 2026-12-18 23:09Z | Owner | C-city | racer spawns a very fast, strong race car | taken by C-city, first priority |
+| R55 | 2026-12-18 23:09Z | Owner | C-city | leavemealone clears wanted levels | taken by C-city, first priority |
+| R56 | 2026-12-18 23:09Z | Owner | C-city | myballs toggle, one online gunshot hit kills the shooter and displays “Your balls been tickled” to them | taken by C-city, first priority |
 | R53 | 2026-12-18 22:54Z | Owner | C-city | Hidden iamgod cheat should give “10 times the health”, unlock every weapon including missiles, allow switching freely between all weapons, and give unlimited ammo. | waiting on owner resume |
 | R52 | 2026-12-18 22:48Z | Owner | C-city | “sign flickering” at 3INCH PUNISHER. Screenshot at 20:21 game time shows dark diagonal flicker across the lower sign above the entrance. Check both signs at different distances and angles. | waiting on owner resume, bug priority |
 | R51 | 2026-12-18 22:36Z | Owner | C-city | “Cops are just coming from one direction.” Queue one or two additional stations or dispatch points, intercepts from multiple directions and military tanks at five stars. Consider a small military base. | waiting on owner resume, later stage |

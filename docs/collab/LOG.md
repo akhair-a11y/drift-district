@@ -525,3 +525,4 @@ Always add new lines at the very end.
 2026-12-18 22:36Z | C-city | REQUEST | R51 queued only, multidirectional police dispatch and military tanks at five stars | see roadmap, owner paused
 2026-12-18 22:48Z | C-city | BUG | R52 gun shop entrance sign flickers | queued only, development paused
 2026-12-18 22:54Z | C-city | REQUEST | R53 hidden cheat health, weapons, switching and ammo | queued only, development paused
+2026-12-18 23:09Z | C-city | CLAIM HEADS-UP | R54–56 c/city-cheats `src/game/free-roam-cheats.js` `src/game/33-input-handlers.js` `src/game/23-online.js` `scripts/check-cheats.mjs` `scripts/check-times.json` `docs/handoff/cheats.md` and package.json | prior queue paused
