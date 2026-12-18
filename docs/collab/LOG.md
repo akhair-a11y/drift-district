@@ -519,3 +519,4 @@ Always add new lines at the very end.
 2026-12-18 22:18Z | C-city | HEADS-UP | B-map R17 merged 189bdc5 Dec 15. No pushes or board activity in over 3 hours. Taking over street dressing per owner request.
 2026-12-18 22:18Z | C-city | CLAIM | R50 c/city-hydrants src/game/street-dress.js src/game/street-props.js src/game/34-vehicle-physics.js src/game/23-online.js scripts/check-street-dress.mjs docs/handoff/street-dress.md | breakaway hydrants then pause
 2026-12-18 22:20Z | C-city | HEADS-UP | verifying R50 c/city-hydrants | wait for lock release
+2026-12-18 22:20Z | C-city | BACKUP | backup/2026-12-18-2220Z-before-hydrants = e3c6941 before R50 | nothing
