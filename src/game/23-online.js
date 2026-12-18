@@ -280,6 +280,8 @@ export function sendState() {
     rk: pl.react > 0.05 ? pl.reactKind : 0, sp2: pl.sprint ? 1 : 0, rl: pl.reloadT > 0 ? 1 : 0,
     rn: pl.hitN | 0, ra: r2(pl.reactAmp || 1), rs: pl.reactSide || 1,   // P1 melee: a counter per hit so friends rock with every one
   };
+  // Facing is independent of motion during strafing and backpedalling.
+  if (m.m === "f" && !riding && !player.air && m.sp > 0) m.mv = [r2(player.vel.x), r2(player.vel.z)];
   if (player.air && player.air.chute) m.cs = player.air.cs | 0;   // the parachute's colours
   if (law.stars > 0) m.ws = law.stars;   // P6: my stars, so friends' police can come after me too (cop-targets.js)
   if (STANCE.c > 0.01 || STANCE.p > 0.01) m.stc = [r2(STANCE.c), r2(STANCE.p)];   // P2: crouched / prone (pose and hitbox)
@@ -362,6 +364,7 @@ export function peerState(m) {
     }
   }
   if (first) { p.x = m.p[0]; p.y = m.p[1]; p.z = m.p[2]; p.h = m.h; }
+  if (p.veh) p.veh.group.visible = !!m.v;
   if (m.v) {
     const key = `${m.v.k}:${m.v.ty}:${m.v.c}`;
     if (key !== p.vehKey) {

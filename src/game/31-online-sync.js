@@ -1,3 +1,4 @@
+import { peerBoxHit, constrainPeerPush } from "./peer-contact.js";
 import { roadY } from "./road-surface.js";
 // world snapshots host->guests, guest events, peer interpolation, remote cars
 import { actHides, actNetTick } from "./activity.js";
@@ -9,7 +10,7 @@ import { buildEmergency, buildFromTraffic, buildHeli, buildOwnCar, car, disposeV
 import { gaitAdvance, poseGait } from "./gait.js";
 import { aimGunHand, gripPoint, protract, supportHand, oneHandAim } from "./gun-hold.js";
 const _pAim = new THREE.Vector3(), _pGrip = new THREE.Vector3();
-import { bendKnees, boxDist, makeHuman, player, session, vLocalToWorld, vehTop } from "./05-player.js";
+import { pushWorld, pushFromVehicles, bendKnees, boxDist, makeHuman, player, session, vLocalToWorld, vehTop } from "./05-player.js";
 import { inMatch, wrestlePeer } from "./38-wrestling.js";
 import { TTYPES, evalT, focusPos, pairHit, setNext, startRoad, startTurn, toFree, traffic } from "./07-traffic.js";
 import { NET } from "./road-net.js";
@@ -304,10 +305,12 @@ export function netAnchors(out) {
 // bumping into a friend's (or their police) car: you bounce, people get knocked
 export function remoteVehContact(v, moving) {
   if (session.mode === "drive" && !car.wreck && Math.abs(car.pos.x - v.pos.x) < 9 && Math.abs(car.pos.z - v.pos.z) < 9 && Math.abs(car.pos.y - v.pos.y) < 2) {
-    const h = pairHit(car.pos.x, car.pos.z, car.heading, car.half, v.pos.x, v.pos.z, v.heading, v.half, car.rad, v.rad);
+    const box = v.peerCar && !v.isBike && !car.isBike && !v.isHeli && !car.isHeli && !v.isBoat && !car.isBoat;
+    const h = box ? peerBoxHit(car, v, net.id < v.peerId ? -1 : 1) : pairHit(car.pos.x, car.pos.z, car.heading, car.half, v.pos.x, v.pos.z, v.heading, v.half, car.rad, v.rad);
     if (h) {
+      const px = car.pos.x, pz = car.pos.z;
       const relN = (car.vel.x - v.vel.x) * h.nx + (car.vel.z - v.vel.z) * h.nz;
-      if (v.isBike !== !!car.isBike && !v.isHeli && !car.isHeli) {   // car vs bike: the car ploughs on, the bike is shoved and its rider comes off (each game does its own side)
+      if (!!v.isBike !== !!car.isBike && !v.isHeli && !car.isHeli) {   // car vs bike: the car ploughs on, the bike is shoved and its rider comes off (each game does its own side)
         const S = ploughShares(v.isBike ? car.spec.mass : (v.spec ? v.spec.mass : 1));
         const mine = car.isBike ? 1 - S.pos : S.pos;
         car.pos.x += h.nx * h.pen * mine; car.pos.z += h.nz * h.pen * mine;
@@ -327,9 +330,14 @@ export function remoteVehContact(v, moving) {
         if (-relN > 4 && performance.now() - (v.lastRam || 0) > 500) { v.lastRam = performance.now(); damageVehicle(v, crashDmg(-relN) * 0.6, h.cx, h.cz); }
       }
       }
+      if (box) constrainPeerPush(car, px, pz);
+      // stepDrive has already posed the car this frame.
+      car.group.position.x += car.pos.x - px;
+      car.group.position.z += car.pos.z - pz;
+      v.group.position.x = v.pos.x; v.group.position.z = v.pos.z;
     }
   }
-  if (moving && v.pos.y - pedGround(v.pos.x, v.pos.z) < 1.5 && v.vel.length() > 1) vehicleVsPeds(v.pos.x, v.pos.z, v.heading, v.halfW, v.halfL, v.vel, v);
+  if (moving && v.vel.lengthSq() > 1 && v.pos.y - pedGround(v.pos.x, v.pos.z) < 1.5) vehicleVsPeds(v.pos.x, v.pos.z, v.heading, v.halfW, v.halfL, v.vel, v);
   if (moving && session.mode === "foot" && !riding && player.down <= 0 && v.vel.length() > 5 && Math.abs(v.pos.y - player.pos.y) < 1.5 &&
     player.pos.y < v.pos.y + vehTop(v) - 0.45 &&
     boxDist(player.pos.x, player.pos.z, v.pos.x, v.pos.z, v.heading, v.halfW, v.halfL) < 0.35) hitByVehicle(v.vel.x, v.vel.z, v.vel.length());
@@ -402,18 +410,23 @@ export function netTick(dt, now) {
   actNetTick(dt);   // stage 23: a minigame host's enemies, drawn and shootable on members' screens (activity.js)
   if (!online()) return;
   const myNow = performance.now() / 1000;
+  const k = 1 - Math.exp(-14 * dt);
+  const startX = player.pos.x, startZ = player.pos.z;
   for (const p of net.peers.values()) {
     const s = p.st;
     if (!s) continue;
-    const age = Math.min(0.35, myNow - p.rt);
-    const k = Math.min(1, 12 * dt);
+    const elapsed = Math.max(0, myNow - p.rt), age = Math.min(0.2, elapsed);
+    // Advance between packets, smoothing only the error. Stop predicting
+    // after a missed pair of packets instead of coasting through junctions.
+    const advance = elapsed < 0.2 ? dt * (1 - k) : 0;
     const driving = s.m === "d" && s.v;
     // their car: extrapolate a little along its velocity, ease toward it
-    if (p.veh && s.v) {
+    if (p.veh?.group.visible && s.v) {
       const v = p.veh, sv = s.v;
       const tx = sv.x + sv.vx * age, tz = sv.z + sv.vz * age;
       if (Math.hypot(tx - p.vx, tz - p.vz) > 12) { p.vx = tx; p.vz = tz; p.vh = sv.h; }
-      p.vx += (tx - p.vx) * k; p.vz += (tz - p.vz) * k; p.vy += (sv.y - p.vy) * k;
+      else { p.vx += (tx - p.vx) * k + sv.vx * advance; p.vz += (tz - p.vz) * k + sv.vz * advance; }
+      p.vy += (sv.y - p.vy) * k;
       let dh = sv.h - p.vh;
       while (dh > Math.PI) dh -= Math.PI * 2;
       while (dh < -Math.PI) dh += Math.PI * 2;
@@ -461,8 +474,8 @@ export function netTick(dt, now) {
     r.g.visible = !driving && s.m !== "x";
     if (r.g.visible) {
       if (Math.hypot(s.p[0] - p.x, s.p[2] - p.z) > 6) { p.x = s.p[0]; p.z = s.p[2]; }
-      const vx = Math.sin(s.h) * s.sp, vz = Math.cos(s.h) * s.sp;
-      p.x += (s.p[0] + vx * age - p.x) * k; p.y += (s.p[1] - p.y) * k; p.z += (s.p[2] + vz * age - p.z) * k;
+      const vx = s.mv?.[0] ?? Math.sin(s.h) * s.sp, vz = s.mv?.[1] ?? Math.cos(s.h) * s.sp;
+      p.x += (s.p[0] + vx * age - p.x) * k + vx * advance; p.y += (s.p[1] - p.y) * k; p.z += (s.p[2] + vz * age - p.z) * k + vz * advance;
       let dh = s.h - p.h;
       while (dh > Math.PI) dh -= Math.PI * 2;
       while (dh < -Math.PI) dh += Math.PI * 2;
@@ -534,13 +547,20 @@ export function netTick(dt, now) {
           }
         }
       }
-      // shoulder to shoulder: don't walk through each other
-      if (session.mode === "foot" && !s.wr && !inMatch()) {
+      // Never shove somebody on a different floor, in a seat or grappling.
+      if (session.mode === "foot" && !riding && !s.rd && !s.wr && !inMatch() &&
+          !player.air && !player.climb && !player.down && !s.ai && !s.cl && Math.abs(s.tl || 0) < .5 &&
+          Math.abs(player.pos.y - p.y) < 1.45) {
         const dx = player.pos.x - p.x, dz = player.pos.z - p.z, d = Math.hypot(dx, dz);
-        if (d < 0.6 && d > 1e-4) { player.pos.x = p.x + (dx / d) * 0.6; player.pos.z = p.z + (dz / d) * 0.6; }
+        if (d < .74) {
+          const nx = d > 1e-5 ? dx / d : net.id < p.id ? -1 : 1, nz = d > 1e-5 ? dz / d : 0;
+          player.pos.x = p.x + nx * .74; player.pos.z = p.z + nz * .74;
+          const inward = player.vel.x * nx + player.vel.z * nz;
+          if (inward < 0) { player.vel.x -= inward * nx; player.vel.z -= inward * nz; }
+        }
       }
     }
-    if (driving && p.veh && !p.veh.isHeli && s.m !== "x") drawDriver(p, s, dt);   // P4: at the wheel
+    if (driving && p.veh?.group.visible && !p.veh.isHeli && s.m !== "x") drawDriver(p, s, dt);   // P4: at the wheel
     else if (p.db && !s.rd) { p.db.l = 0; p.db.v = 0; p.db.w = 0; p.db.vx = p.db.vz = null; }
     setPack(r, r.g.visible ? s.pk || 0 : 0, dt);   // stage 14.6: their parachute pack
     if (s.ai === 2 && r.g.visible) {
@@ -557,12 +577,22 @@ export function netTick(dt, now) {
     const ts = THREE.MathUtils.clamp(dc * 0.085, 0.55, 4.5);   // roughly constant size on screen
     p.tag.scale.set(1.9 * ts, 0.48 * ts, 1);
   }
+  if (player.pos.x !== startX || player.pos.z !== startZ) {
+    pushFromVehicles(player);
+    pushWorld(player, .35);
+    player.rig.g.position.x += player.pos.x - startX;
+    player.rig.g.position.z += player.pos.z - startZ;
+  }
   // send mine
   net.sendT -= dt;
-  if (net.sendT <= 0) { net.sendT = 1 / 12; sendState(); }
+  if (net.sendT <= 0) { net.sendT = Math.max(0, net.sendT + 1 / 12); sendState(); }
   if (!isGuest() && net.peers.size) {
     net.worldT -= dt;
-    if (net.worldT <= 0) { net.worldT = 1 / 8; sendWorld(now); }
+    if (net.worldT <= 0) {
+      net.worldT = Math.max(0, net.worldT + 1 / 8);
+      // These snapshots are replaceable. Never queue stale traffic ahead of actions.
+      if (!(net.ws?.bufferedAmount > 32768)) sendWorld(now);
+    }
   }
 }
 export function posePeer(p, s, dt, age) {

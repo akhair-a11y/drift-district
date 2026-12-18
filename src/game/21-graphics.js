@@ -182,6 +182,36 @@ export function renderBudget(state, dt) {
   state.skipReflection = state.limited && !state.skipReflection;
   return state.skipReflection;
 }
+// A parked vehicle or spare crowd rig may have hundreds of children.
+// Hidden roots contribute to neither the shadow map nor the colour pass.
+// Refresh a newly visible subtree in full before its very first draw.
+export function updateVisibleRoots(world) {
+  world.updateWorldMatrix(false, false);
+  for (const root of world.children) if (root.visible) root.updateMatrixWorld(true);
+}
+function drawWorld(view) {
+  const auto = scene.autoUpdate;
+  scene.autoUpdate = false;
+  try { renderer.render(scene, view); }
+  finally { scene.autoUpdate = auto; }
+}
+// Auto mode can shed extra passes after sustained load. Keep the main
+// scene, shadows and HUD current even on a slow GPU. Hysteresis prevents
+// changing quality every time a single frame spikes.
+export function autoBudget(state, ms) {
+  if (state.lockScale) {
+    state.economy = false;
+    state.loadTime = 0;
+    return;
+  }
+  const slow = state.ema > 28, fast = state.ema < 19;
+  if (state.economy ? fast : slow) state.loadTime = (state.loadTime || 0) + ms;
+  else state.loadTime = 0;
+  if (state.loadTime >= (state.economy ? 4500 : 1250)) {
+    state.economy = !state.economy;
+    state.loadTime = 0;
+  }
+}
 export function renderFrame(dt) {
   gfxTime += dt;
   // settings from the pause menu
@@ -202,10 +232,12 @@ export function renderFrame(dt) {
   gfx.reflOn = gfx.ultra && S.refl;
   for (const m of sharedRefl) applyRefl(m);
   for (const m of reflectList) applyRefl(m);
+  // Do this before hiding the player and their car for the reflection probe.
+  if (scene.autoUpdate) updateVisibleRoots(scene);
   if (!gfx.ultra) {
     renderer.setRenderTarget(null);
     renderer.shadowMap.needsUpdate = true;
-    renderer.render(scene, camera);
+    drawWorld(camera);
     havePrev = false;
     return;
   }
@@ -220,15 +252,18 @@ export function renderFrame(dt) {
   const ms = Math.min(100, gfx.lastT ? now - gfx.lastT : 16);   // real frame time (dt is clamped)
   gfx.lastT = now;
   gfx.ema += (ms - gfx.ema) * 0.05;
+  autoBudget(gfx, ms);
   if (!gfx.lockScale) {
     const s = ms / 1000;
-    if (gfx.ema > 21) { gfx.slowT += s; gfx.fastT = 0; } else if (gfx.ema < 12.5) { gfx.fastT += s; gfx.slowT = 0; } else { gfx.slowT = 0; gfx.fastT = 0; }
-    if (gfx.slowT > 2 && gfx.scale > 0.55) { gfx.scale = Math.max(0.55, gfx.scale - 0.1); gfx.slowT = 0; sizeTargets(); }
+    if (gfx.ema > 21) { gfx.slowT += s; gfx.fastT = 0; } else if (gfx.ema < 17.5) { gfx.fastT += s; gfx.slowT = 0; } else { gfx.slowT = 0; gfx.fastT = 0; }
+    if (gfx.slowT > (gfx.ema > 28 ? .85 : 2) && gfx.scale > 0.55) { gfx.scale = Math.max(0.55, gfx.scale - 0.1); gfx.slowT = 0; sizeTargets(); }
     if (gfx.fastT > 5 && gfx.scale < gfx.maxScale) { gfx.scale = Math.min(gfx.maxScale, gfx.scale + 0.1); gfx.fastT = 0; sizeTargets(); }
   }
   const focusV = session.mode === "foot" ? null : car;
   // one face of the reflection cube, centred on you (your own car hidden so it doesn't reflect itself)
-  const reflect = gfx.reflOn && !skipReflection;
+  // In economy mode spread a cube refresh across 24 frames instead of 12.
+  if (!skipReflection) gfx.probeTurn = !gfx.probeTurn;
+  const reflect = gfx.reflOn && !skipReflection && (!gfx.economy || gfx.probeTurn);
   if (reflect) {
     const fp = session.mode === "foot" ? player.pos : car.pos;
     cubeCam.position.set(fp.x, fp.y + 1.1, fp.z);
@@ -240,7 +275,7 @@ export function renderFrame(dt) {
     W.texture.generateMipmaps = gfx.face === 5;   // build mips once all six faces are fresh
     renderer.shadowMap.needsUpdate = false;
     renderer.setRenderTarget(W, gfx.face);
-    renderer.render(scene, cubeCam.children[gfx.face]);
+    drawWorld(cubeCam.children[gfx.face]);
     W.texture.generateMipmaps = true;
     if (focusV) focusV.group.visible = true;
     player.rig.g.visible = pv;
@@ -254,11 +289,7 @@ export function renderFrame(dt) {
   // main HDR scene
   renderer.shadowMap.needsUpdate = true;
   renderer.setRenderTarget(sceneRT);
-  // The reflection render already updated the scene's world matrices.
-  const auto = scene.autoUpdate;
-  if (reflect) scene.autoUpdate = false;
-  try { renderer.render(scene, camera); }
-  finally { scene.autoUpdate = auto; }
+  drawWorld(camera);
   const sT = sceneRT.texture, dT = sceneRT.depthTexture;
   // AO
   const A = aoMat.uniforms;
@@ -268,7 +299,8 @@ export function renderFrame(dt) {
   A.uTanH.value.set(th * camera.aspect, th);
   A.uNear.value = camera.near; A.uFar.value = camera.far;
   A.uProjScale.value = 0.5 / th;   // metres at 1 m distance -> uv
-  if (S.ao) {
+  const useAO = S.ao && !gfx.economy;
+  if (useAO) {
     pass(aoMat, aoRT);
     const B = aoBlurMat.uniforms;
     B.tDepth.value = dT; B.uNear.value = camera.near; B.uFar.value = camera.far;
@@ -302,7 +334,7 @@ export function renderFrame(dt) {
   const sunUV = U.uSun.value.set(_sunP.x * 0.5 + 0.5, _sunP.y * 0.5 + 0.5);
   const onScr = sunUV.x > -0.3 && sunUV.x < 1.3 && sunUV.y > -0.3 && sunUV.y < 1.3 && _camF.dot(SUN_DIR) > 0;
   const low = 1 - smooth(0.04, 0.55, SUN_DIR.y);
-  U.uRaysK.value = S.sunFx && onScr ? sunVis * facing * (0.2 + 0.6 * low) : 0;
+  U.uRaysK.value = S.sunFx && !gfx.economy && onScr ? sunVis * facing * (0.2 + 0.6 * low) : 0;
   U.uFlareK.value = S.sunFx && onScr && sunUV.x > 0 && sunUV.x < 1 && sunUV.y > 0 && sunUV.y < 1 ? sunVis * facing : 0;
   U.uSunCol.value.copy(skyMat.uniforms.sunCol.value);
   if (U.uRaysK.value > 0.01) {
@@ -336,7 +368,7 @@ export function renderFrame(dt) {
   U.uAspect.value = rtW / rtH;
   U.uNight.value = nightF;
   U.tAO.value = aoRT.texture; U.uAOTexel.value.set(1 / aoRT.width, 1 / aoRT.height);
-  U.uAOK.value = S.ao ? 0.9 : 0;
+  U.uAOK.value = useAO ? 0.9 : 0;
   U.tScene.value = sT; U.tDepth.value = dT; U.tBloom.value = up[0].texture; U.tRays.value = raysRT.texture;
   if (ldrRT) {
     pass(compositeMat, ldrRT);

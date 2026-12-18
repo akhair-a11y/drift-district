@@ -75,6 +75,30 @@ function enter(v, label) {
 enter(V.ownCar, "own car");
 for (const v of V.vehicles.filter((v) => v !== V.ownCar && !v.isHeli && !v.ai?.active).slice(0, 3)) enter(v, `${v.name} nearby`);
 
+// A hidden root must cost no subtree updates. Waking it must position its
+// children in the current frame, even if it moved while parked.
+{
+  const { Scene, Group } = await import("three");
+  const world = new Scene(), root = new Group(), child = new Group();
+  world.add(root); root.add(child);
+  root.visible = false; root.position.x = 12; child.position.x = 3;
+  G.updateVisibleRoots(world);
+  if (child.matrixWorld.elements[12] !== 0) fail("hidden subtree was traversed");
+  root.visible = true;
+  G.updateVisibleRoots(world);
+  if (child.matrixWorld.elements[12] !== 15) fail("stale matrix when waking hidden root");
+}
+const auto = { ema: 36 };
+for (let i = 0; i < 25; i++) G.autoBudget(auto, 36);
+if (auto.economy) fail("short frame spike changed quality");
+for (let i = 0; i < 20; i++) G.autoBudget(auto, 36);
+if (!auto.economy) fail("no relief after sustained load");
+auto.ema = 16;
+for (let i = 0; i < 300; i++) G.autoBudget(auto, 16);
+if (auto.economy) fail("full quality did not recover");
+auto.ema = 45; auto.lockScale = true;
+for (let i = 0; i < 60; i++) G.autoBudget(auto, 45);
+if (auto.economy) fail("fixed resolution was overridden");
 const budget = { frameMs: 16 };
 const saved = ms => Array.from({length:120}, () => G.renderBudget(budget,ms/1000)).filter(Boolean).length;
 if (saved(16) || saved(32) < 50 || saved(32) !== 60 || saved(16) > 20)

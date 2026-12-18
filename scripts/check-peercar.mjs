@@ -129,5 +129,55 @@ walkIn(friend, friend, "a friend's parked car");
 }
 
 
+// Two players can join at the same spawn, including at low frame rates.
+// Exercise the packet path as well as collision and the rendered transforms.
+{
+  const A = await import("../src/game/23-online.js"), n = Sc.net;
+  let state, worlds = 0;
+  Object.assign(n, { state: "on", id: "a", host: "a", ws: {
+    readyState: 1, bufferedAmount: 65536,
+    send(data) {
+      const packet = JSON.parse(data);
+      if (packet.t === "s") state = packet;
+      if (packet.t === "w") worlds++;
+    },
+  } });
+  A.addPeer("b", "Teammate");
+  const peer = n.peers.get("b");
+  const tick = () => OS.netTick(1/20, simT += .05);
+  P.session.mode = "drive";
+  for (const angle of [0, .4, Math.PI / 2, Math.PI]) {
+    place(V.car, sp.x, sp.z, 0);
+    A.sendState();
+    state.f = "b"; state.v.h = angle;
+    A.peerState(state);
+    peer.vh = angle;
+    tick();
+    const dx = V.car.pos.x - peer.veh.pos.x, dz = V.car.pos.z - peer.veh.pos.z;
+    if (Math.hypot(dx, dz) < V.car.halfW + peer.veh.halfW - .001 ||
+        V.car.group.position.distanceTo(V.car.pos) > .01) fail("coincident cars at " + angle);
+  }
+  if (worlds) fail("queued stale traffic during congestion");
+  n.ws.bufferedAmount = 0; n.worldT = 0; tick();
+  if (worlds !== 1) fail("traffic did not recover");
+  place(V.car, sp.x + 12, sp.z, 0);
+  P.session.mode = "foot";
+  player.down = 0; player.air = null; player.pos.set(sp.x, sp.g, sp.z);
+  player.rig.g.position.copy(player.pos);
+  player.heading = 0; player.animSpeed = 3; player.vel.set(3, 0, 0);
+  A.sendState();
+  if (state.mv?.[0] !== 3 || state.mv[1] !== 0) fail("strafe vector not sent");
+  const foot = { ...state, f: "b", p: [sp.x, sp.g, sp.z], sp: 0, mv: [0, 0], tl: 0 };
+  peer.x = sp.x; peer.y = sp.g; peer.z = sp.z;
+  A.peerState(foot); tick();
+  if (peer.veh.group.visible || Sc.remoteVehs.includes(peer.veh)) fail("phantom teammate car after exit");
+  if (player.pos.x > sp.x - .73 || Math.abs(player.rig.g.position.x - player.pos.x) > .01)
+    fail("coincident players or late pose");
+  player.pos.set(sp.x, sp.g, sp.z);
+  peer.y = sp.g + 4;
+  A.peerState({ ...foot, p: [sp.x, peer.y, sp.z] }); tick();
+  if (player.pos.x !== sp.x || player.pos.z !== sp.z) fail("pushed by player upstairs");
+  if (!bad) ok("online car and foot spawn separation, floors, pose, strafe and queue recovery");
+}
 console.log(bad ? `\n${bad} problem(s)` : "\nall friend-car checks passed");
 process.exit(bad ? 1 : 0);
