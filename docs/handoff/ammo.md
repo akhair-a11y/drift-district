@@ -61,3 +61,6 @@ count wall cladding too).
 - Cash still only comes from DD Arena matches (plus the $5,000 start). If the owner wants other ways to earn (races, missions), that's
   separate work.
 - The FEEL BLONDE rename waits for the owner's pick of name.
+
+## R52 gun shop flicker on c/city-signs
+Both locations use the same shell. The street sign previously sat exactly on the lintel at z0 minus 3 cm and behind the roof lip at the top. Moved it forward on the existing awning, 8 cm ahead of the roof. Upper sign clears the two supports by 5 cm. No extra draw calls. check:ammo checks 225 sightlines per shop across both signs. Both passed. Finish build, changed checks, CI and release. Next R53.

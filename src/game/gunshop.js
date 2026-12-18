@@ -484,12 +484,13 @@ export function buildGunShop(id = "gunshop") {
     for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.9), tagOut); p.position.set(0, 0.45, s * 0.14); p.rotation.x = s * 0.3; af.add(p); }
     af.position.set(X + door / 2 + 0.9, 0, z0 - 0.75); af.rotation.y = 0.35; scene.add(af);
   }
-  // the sign over the awning (both sides, so it reads from the street)
+  // Stand the lower sign on the awning, in front of the roof lip (25 cm)
+  // and the lintel (3 cm). Keep the upper sign just ahead of its supports.
   const signT = signCanvas();
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 1.58), new THREE.MeshBasicMaterial({ map: signT }));
-  sign.position.set(X, 3.95, z0 - 0.03); sign.rotation.y = Math.PI; scene.add(sign);
+  sign.position.set(X, 3.95, z0 - 0.33); sign.rotation.y = Math.PI; scene.add(sign);
   const roofSign = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 1.58), new THREE.MeshBasicMaterial({ map: signT, side: THREE.DoubleSide }));
-  roofSign.position.set(X, H + 1.25, z0 + 1.2); roofSign.rotation.y = Math.PI; scene.add(roofSign);
+  roofSign.position.set(X, H + 1.25, z0 + 1.1); roofSign.rotation.y = Math.PI; scene.add(roofSign);
   for (const sx of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.9, 0.1), steel); p.position.set(X + sx * 3.2, H + 0.45, z0 + 1.2); scene.add(p); }
   buildGunInterior({ shop, name: n === 1 ? "guns" : "guns" + n, x0: x0 + t, x1: x1 - t, z0: z0 + t, z1: z1 - t, H, door, rx: shop.rx, rz: shop.rz, xc: X });
   // the buying spot at the counter

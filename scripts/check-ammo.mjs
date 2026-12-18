@@ -139,6 +139,32 @@ if (!G.nearGunRing()) fail(`walking in stops short of the ring (${Math.hypot(pl.
   const near = [];
   scene.traverse((o) => { if (o.isMesh && o.visible && !o.isSkinnedMesh && (box.setFromObject(o), lot.intersectsBox(box)) && lot.containsBox(box.expandByScalar(-0.001))) near.push(o); });
   const ray = new THREE.Raycaster();
+  // R52. Probe the letters, roof lip and post lines from the street. A tie
+  // can flicker even if the raycaster happens to sort the sign first.
+  for (const shop of G.GUNSHOPS) {
+    const front = [];
+    scene.traverse(o => {
+      if (!o.isMesh || !o.visible || o.isSkinnedMesh) return;
+      box.setFromObject(o);
+      if (box.min.z > shop.z0 - 2 && box.min.z < shop.z0 + 1.5 &&
+          box.min.x >= shop.x0 - 1 && box.max.x <= shop.x1 + 1 && box.max.y > 3.15) front.push(o);
+    });
+    let blocked = 0, samples = 0;
+    for (const y of [3.45, 4.12, 4.7, shop.H + .65, shop.H + 1.4]) {
+      for (const x of [-3.2, -.8, 0, .8, 3.2]) for (const dist of [5, 35, 80]) for (const slope of [-.6, 0, .6]) {
+        const dir = new THREE.Vector3(slope, 0, 1).normalize();
+        const point = new THREE.Vector3(shop.x + x, y, shop.z0 + (y > 5 ? 1.1 : -.33));
+        ray.set(point.addScaledVector(dir, -dist), dir);
+        ray.far = dist + .025;
+        const hits = ray.intersectObjects(front, false);
+        samples++;
+        if (!hits.length || Math.abs(hits[0].distance - dist) > .001 ||
+            !hits[0].object.material?.map || hits.some(h => h.object !== hits[0].object)) blocked++;
+      }
+    }
+    if (blocked) fail(shop.id + " sign hidden or overlapping on " + blocked + "/" + samples + " rays");
+    else ok(shop.id + " both sign faces clear on " + samples + " street views");
+  }
   let shut = null;
   for (const dx of [-0.8, 0, 0.8]) for (const y of [0.4, 1.2, 2.0]) {
     ray.set(new THREE.Vector3(GS.x + dx, y, GS.rz), new THREE.Vector3(0, 0, -1)); ray.far = GS.rz - GS.z0 + 1.5;
