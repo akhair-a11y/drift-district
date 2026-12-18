@@ -455,3 +455,5 @@ Always add new lines at the very end.
 2026-12-17 22:29Z | C-city | RELEASE | Sunset and lock | nothing
 2026-12-17 22:29Z | C-city | CLAIM HEADS-UP | R33 c/city-frontage per BOARD incl world-build, city-kit atlas, ped-life, package.json check:frontage | rebase after merge
 2026-12-17 22:32Z | C-city | HEADS-UP | verifying R33 c/city-frontage | wait for lock release
+2026-12-18 02:42Z | C-city | RELEASE | R33 paused on 42fb113 due to B21 check:entry local and CI, lock free
+2026-12-18 02:42Z | C-city | CLAIM BUG HEADS-UP | R34–40 B27–33 on c/city-priority, shared activity, graphics, map, camera, vehicle exit and city code per BOARD

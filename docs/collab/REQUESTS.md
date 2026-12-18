@@ -43,6 +43,13 @@ COLLAB.md rule 9. Big features that belong to a roadmap stage go in `docs/ROADMA
 | R30 | 2026-12-17 16:57Z | Owner | C | Camera sees under roads on slopes and bridges, bridge approaches stop cars, street tiles and building corners flicker | done 28c66d9 |
 | R31 | 2026-12-17 16:58Z | Owner | C | NPC cars drive through water instead of over bridges, people walk through water | done 28c66d9 |
 | R32 | 2026-12-17 16:58Z | Owner | C | Show missing waterways on the map and match the current world | done 28c66d9 |
+| R34 | 2026-12-18 02:42Z | Owner | C-city | Sidewalk corner tiles flickering | active |
+| R35 | 2026-12-18 02:42Z | Owner | C-city | Shared Cinder Yard settings and automatic circle admission | active |
+| R36 | 2026-12-18 02:42Z | Owner | C-city | Garage camera clips decks descending | active |
+| R37 | 2026-12-18 02:42Z | Owner | C-city | Moving boat jump into water | active |
+| R38 | 2026-12-18 02:42Z | Owner | C-city | Smaller waypoint card and shortest driving route | active |
+| R39 | 2026-12-18 02:42Z | Owner | C-city | Compact combat HUD with standings when out | active |
+| R40 | 2026-12-18 02:42Z | Owner | C-city | Improve frame rate and investigate B21 entry stalls | active |
 | R33 | 2026-12-17 21:52Z | Owner | C | Approved a one-block street life pilot at race HQ after Residential and Sunset Heights. Use unused frontage for businesses and pedestrian activity, protect access, parking and race start, check performance before expansion. | queued C-city |
 
 ## Done
