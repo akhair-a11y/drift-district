@@ -162,6 +162,8 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+- 2026-12-18 22:18Z 20.4 live 1b83245. Emergency vehicles follow roads until a clear short approach and use the handbrake during treatment. Dispatch limits incidents to one per role. Dry exits, shoreline recovery, elevated hoses and cancellation cleanup are covered by the response logic.
+
 - 2026-12-18 21:59Z 20.3 live 1f0e5cc. Police brake for bends, search around actual last sightings and park occasional roadblocks on dry roads at four or five stars. Shoreline guards remain active.
 
 - 2026-12-18 20:50Z 29.5 live cb5e61b. All three roundabouts have gardens, 141 level pedestrian crossing approaches are marked, and hidden render groups and shoreline planning cost less. 29.4 waits for coast work.
