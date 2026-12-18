@@ -220,5 +220,32 @@ for (const [what, x, z, y] of [["off the high bridge", null, null, null], ["from
   if (sw > wk * 1.6 + 0.6) fail(`a swimming frame costs ${sw.toFixed(2)} ms against ${wk.toFixed(2)} ms walking`);
   else ok(`a swimming frame costs ${sw.toFixed(2)} ms (walking ${wk.toFixed(2)} ms)`);
 }
+// Reset the flooded test vehicle and swimmer for the crossing.
+SW.stopSwim(); pl.air = null; pl.climb = null; pl.down = 0;
+V.ownCar.flooded = false; V.ownCar.health = 100; V.ownCar.wreck = false;
+// The island bridge is a timber path, separate from the traffic network.
+// Start on dry land in each direction and actually drive/walk off the far end.
+for (const dir of [-1, 1]) for (const driving of [true, false]) {
+  const x = dir < 0 ? -78 : -140, z = dir < 0 ? -60 : -58;
+  const h = Math.atan2(dir, -dir * 2 / 56);
+  const body = driving ? V.ownCar : pl;
+  if (!driving) { V.ownCar.pos.set(-72,0,-60); V.ownCar.vel.set(0,0,0); }
+  V.set_car(V.ownCar);
+  P.session.mode = driving ? "drive" : "foot";
+  body.pos.set(x, 0, z); body.vel.set(0,0,0); body.heading = h;
+  body.vy = 0; body.lastGH = 0; body.airborne = false; body.steer = 0;
+  keysOff();
+  for (let i=0; i<1000 && (body.pos.x - (dir < 0 ? -139 : -81)) * dir < 0; i++) {
+    K.f = !driving || body.vel.length() < 6;
+    if (!driving) { camBehind(Math.sin(h),Math.cos(h)); m["18"].set_camYaw(h); }
+    step();
+    if (body.pos.y < -0.12 || body.swim) { fail("fell below island bridge at " + body.pos.x); break; }
+  }
+  keysOff();
+  if ((body.pos.x - (dir < 0 ? -139 : -81)) * dir < 0) fail("island crossing blocked at " + body.pos.toArray());
+  else ok((driving ? "drove" : "walked") + (dir < 0 ? " to Mirror Island" : " from Mirror Island"));
+}
+V.ownCar.pos.set(-72,0,-60); V.ownCar.vel.set(0,0,0);
+
 console.log(bad ? `${bad} water check(s) failed` : "water: all good");
 process.exit(bad ? 1 : 0);

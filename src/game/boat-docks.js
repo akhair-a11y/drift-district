@@ -14,6 +14,8 @@ export const DOCKS = [
   { id: "westdock", name: "WESTWATER LANDING", x: -449, z: 10, w: 10, d: 26, face: "e", walk: 3, head: 6, boats: [["motor", 0, 1]] },
   // the Coast Patrol station on the eastern quay, south of the docks' ships: a platform with the station house
   { id: "coastpatrol", name: "COAST PATROL", x: 358, z: -260, w: 34, d: 22, face: "w", walk: 0, head: 22, boats: [["patrol", -7.5, 0], ["patrol", 7.5, 0]] },
+  // Continue west from the island crossing to a single runabout.
+  { id: "islandlanding", name: "MIRROR ISLAND LANDING", x: -150, z: -58, w: 10, d: 20, face: "e", walk: 3, head: 4, boats: [["motor", 0, 1]] },
 ];
 export const BOAT_SPOTS = [];
 export const LADDERS = [];

@@ -22,7 +22,7 @@ import { guestTraffic, netAnchors } from "./31-online-sync.js";
 import { NEWMAP } from "./map-mode.js";
 import { roadY } from "./road-surface.js";
 import { glassBegin, glassBoxGone, glassEnd, glassPut, initTrafficGlass } from "./traffic-glass.js";
-import { TLIFE, follow, junctionBusy, junctionFull, slowForCrash, smoothSpeed, stuckForGood, tryRejoin } from "./traffic-life.js";
+import { TLIFE, clearToPass, queued, follow, junctionBusy, junctionFull, slowForCrash, smoothSpeed, stuckForGood, tryRejoin } from "./traffic-life.js";
 
 // state owned by this file
 export let DIRV, DIRH, LANE, STOPD, inGrid, laneX, laneZ, TCOLS;
@@ -67,7 +67,11 @@ export function startRoad(t, e, dir) {
   let straight = null, bd = 0.9;
   for (const w of opts) { const [x, z] = leaveDir(NET.edges[w.e], w.dir), d = x * ax + z * az; if (d > bd) { bd = d; straight = w; } }
   const pick = straight && Math.random() < 0.55 ? straight : opts[Math.floor(Math.random() * opts.length)];
-  setNext(t, pick.e, pick.dir);
+  // Route new arrivals away from an existing queue without moving any
+  // visible vehicle. Keep the original choice if every legal exit is busy.
+  const alternate = opts.length > 1 && queued(traffic, pick.e, pick.dir) >= 2
+    ? opts.find(w => !queued(traffic, w.e, w.dir)) : null;
+  setNext(t, alternate ? alternate.e : pick.e, alternate ? alternate.dir : pick.dir);
 }
 // the junction move after this road: t.turn = 0 straight on, +1 / -1 a turn (sign as the old grid's dirSign)
 export function setNext(t, ne, ndir) {
@@ -135,13 +139,20 @@ export function spawnTraffic(t, minR, maxR, hideFromCam) {
     if (spawnAnchors.length > 1 && minAnchorDist(t.pos.x, t.pos.z) < minR) continue;
     if (hideFromCam && A === focusPos && tries < 40 && inView(t.pos.x, t.pos.z, 230)) continue;
     if (Math.hypot(t.pos.x - car.pos.x, t.pos.z - car.pos.z) < 12) continue;
-    if (traffic.some((o) => o !== t && o.pos.distanceToSquared(t.pos) < 100)) continue;
+    let nearby = 0, crowded = false;
+    for (const o of traffic) {
+      if (o === t || o.mode === "off") continue;
+      const d2 = o.pos.distanceToSquared(t.pos);
+      if (d2 < 100 || (d2 < 26 * 26 && ++nearby >= 3)) { crowded = true; break; }
+    }
+    if (crowded) continue;
     t.type = pickType();
     const pk = (a) => a[Math.floor(Math.random() * a.length)];
     t.col = t.type.taxi ? 0xf2c12e : pk(t.type.cols || TCOLS);
     t.col2 = pk(JACKETS); t.col3 = pk(HELMETS);
     t.cruise = rr2(11, 15.5) * (t.type.box ? 0.82 : t.type.name === "bus" ? 0.72 : t.type.bike ? 1.12 : 1);
     t.speed = t.cruise * 0.6;
+    t.acc = t.knotT = t.stuckT = t.fullT = t.holdT = t.busyT = 0;
     t.mode = "ai"; t.waitT = 0; t.freeT = 0; t.ang = 0; t.tilt = 0; t.pass = 0; t.off = 0;
     t.dmg = 0; t.wreck = false; t.burnT = 0; t.yieldT = 0; t.driverDead = false; t.riderGone = false; t.stunT = 0; t.glassZ = 0;
     t.vel.set(0, 0, 0);
@@ -288,7 +299,7 @@ export function updateTrafficAI(t, dt, now) {
   t.speed = smoothSpeed(t, desired, dt);   // stage 20.2: eased speed changes, full brakes only in an emergency
   t.brake = desired < t.speed + 0.15 && (desired < t.cruise - 0.5 || t.speed < 0.5);
   t.waitT = t.speed < 0.3 && blocked ? t.waitT + dt : 0;
-  if (blockStatic && t.waitT > 2.5 && t.seg === 0) t.pass = 5;
+  if (blockStatic && t.waitT > 2.5 && t.seg === 0 && clearToPass(t, traffic, fx, fz)) t.pass = 5;
   t.pass = Math.max(0, (t.pass || 0) - dt);
   const offT = t.pass > 0 && t.seg === 0 ? 3.2 : t.yieldT > 0 && t.seg === 0 ? -1.0 : 0;   // overtake / pull over
   t.off = (t.off || 0) + THREE.MathUtils.clamp(offT - (t.off || 0), -1.6 * dt, 1.6 * dt);

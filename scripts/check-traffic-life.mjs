@@ -32,6 +32,19 @@ const place = (x, z) => { P.player.pos.set(x, ground(x, z), z); V.car.pos.set(x 
 const TR = T.traffic;
 const ai = () => TR.filter((t) => t.mode === "ai");
 
+// Opposing traffic should neither count as a queue in our lane nor be
+// driven into when a parked vehicle is blocking us.
+{
+  const driver = { pos:{x:0,z:0}, len:70, s:20 };
+  const car = { mode:"ai", seg:0, speed:0, e:3, dir:1, s:4, pos:{x:0,z:5} };
+  const opposing = {...car, dir:-1, speed:12, pos:{x:5,z:37}};
+  const line = [car, {...car,s:11}, {...car,s:40}, opposing];
+  if (TL.queued(line,3,1) !== 2 || TL.queued(line,3,-1)) fail("wrong exit queue count");
+  if (TL.clearToPass(driver,line,0,1)) fail("pulled into oncoming traffic");
+  opposing.pos.z = -10;
+  if (!TL.clearToPass(driver,line,0,1)) fail("refused a clear passing lane");
+}
+
 // ---- 1. ordinary traffic
 const spots = NEWM ? [[120, -60], [-60, 90]] : [[0, 0], [-120, -80]];
 const ovPairs = new Map(); let overlaps = 0, gaps = [], accHi = 0, hardBr = 0, samples = 0, worstAcc = 0;

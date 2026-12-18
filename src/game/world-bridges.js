@@ -83,7 +83,8 @@ function span(e, i0, i1, kind) {
     }
     const low = under - Math.max(gHi, SEA_Y) < LOW_ROOM;
     // the slab under the road surface: its sides and underside (the top is the road's own ribbon)
-    const L0 = side(k - 1, -1, -0.12), R0 = side(k - 1, 1, -0.12), L1 = side(k, -1, -0.12), R1 = side(k, 1, -0.12);
+    const offset = kind === "walk" ? 0 : -0.12;
+    const L0 = side(k - 1, -1, offset), R0 = side(k - 1, 1, offset), L1 = side(k, -1, offset), R1 = side(k, 1, offset);
     const Lb0 = side(k - 1, -1, -D), Rb0 = side(k - 1, 1, -D), Lb1 = side(k, -1, -D), Rb1 = side(k, 1, -D);
     if (kind === "walk") quad(deckArr, L0, R0, R1, L1);   // a path has no ribbon of its own over the water: the boards
     quad(deckArr, Lb1, Rb1, Rb0, Lb0); quad(deckArr, L0, L1, Lb1, Lb0); quad(deckArr, R1, R0, Rb0, Rb1);
@@ -110,6 +111,7 @@ function span(e, i0, i1, kind) {
     const fx = (tx / tl) * 1.2 * dir, fz = (tz / tl) * 1.2 * dir;   // 1.2 m thick, toward the span
     const c = (o, y, f) => [o[0] + fx * f, y, o[2] + fz * f];
     const Lt = c(L, L[1], 0), Rt = c(R, R[1], 0), Lf = c(L, L[1], 1), Rf = c(R, R[1], 1);
+    if (kind === "walk") quad(deckArr, L, R, side(k, 1), side(k, -1));
     quad(P.pier, c(L, bed, 1), c(R, bed, 1), Rf, Lf);           // the face toward the water
     quad(P.pier, Lf, Rf, Rt, Lt);                                // its top, under the deck
     quad(P.pier, c(L, bed, 0), c(L, bed, 1), Lf, Lt); quad(P.pier, c(R, bed, 1), c(R, bed, 0), Rt, Rf);
@@ -160,7 +162,17 @@ export function buildBridges(netEdges, walkEdges) {
       i = j;
     }
   }
-  for (const e of walkEdges) for (const [i0, i1] of e.bridge || []) span({ ...e, ys: e.y, walk: 0 }, i0, i1, "walk");
+  for (const e of walkEdges) for (const [i0, i1] of e.bridge || []) {
+    // The island path has no adjoining road ribbon or levelled embankment.
+    // Continue the solid deck to dry land, easing both ends into the shore.
+    const last = e.pts.length - 1;
+    if (e.s[i0] < 10 && e.s[last] - e.s[i1] < 10) {
+      const land = k => terrainAt(...e.pts[k]) + 0.025;
+      const h0 = land(0), h1 = land(last);
+      const ys = e.s.map(s => Math.min(e.deckTop, h0 + 0.115 * s, h1 + 0.115 * (e.s[last] - s)));
+      span({ ...e, ys, walk: 0 }, 0, last, "walk");
+    } else span({ ...e, ys: e.y, walk: 0 }, i0, i1, "walk");
+  }
   mesh(P.deck, new THREE.MeshStandardMaterial({ color: 0x9a968e, roughness: 0.9 }), "bridge deck");
   mesh(P.parapet, new THREE.MeshStandardMaterial({ color: 0xc9c4b8, roughness: 0.85 }), "bridge parapet");
   mesh(P.rail, new THREE.MeshStandardMaterial({ color: 0x5c6670, roughness: 0.5, metalness: 0.6 }), "bridge rail");

@@ -78,9 +78,25 @@ for (const v of V.vehicles.filter((v) => v !== V.ownCar && !v.isHeli && !v.ai?.a
 const budget = { frameMs: 16 };
 const saved = ms => Array.from({length:120}, () => G.renderBudget(budget,ms/1000)).filter(Boolean).length;
 if (saved(16) || saved(32) < 50 || saved(32) !== 60 || saved(16) > 20)
-  fail("adaptive shadow budget did not react to sustained load and recover");
-else ok("adaptive rendering: 60 shadow refreshes per 120 sustained slow frames, full rate recovered");
+  fail("adaptive reflection budget did not react to sustained load and recover");
+else ok("adaptive rendering: 60 reflection captures per 120 sustained slow frames, full rate recovered");
 
+// Check the actual main render, not just the budget function. A slow
+// moving scene must never present an old vehicle shadow.
+const renderer = Z.renderer, render = renderer.render;
+let refreshed = 0;
+renderer.render = function(scene, camera) {
+  if (scene === Z.scene && camera === Z.camera && this.shadowMap.needsUpdate) refreshed++;
+  return render.call(this,scene,camera);
+};
+try {
+  for (let i=0; i<40; i++) {
+    renderer.shadowMap.needsUpdate = false;
+    G.renderFrame(1/30);
+  }
+} finally { renderer.render = render; }
+if (refreshed !== 40) fail("stale shadows during slow frames: " + refreshed + "/40");
+else ok("current shadow map on all 40 slow frames");
 if (failed) { console.error(`entry: ${failed} problem(s)`); process.exit(1); }
 console.log("entry: all good");
 process.exit(0);

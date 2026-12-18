@@ -68,18 +68,47 @@ export function junctionFull(t, traffic) {
   return false;
 }
 
+// Count stopped traffic near the exit of this junction, not the entire
+// street. Through traffic on the other side must not divert our driver.
+export function queued(traffic, edge, dir) {
+  let count = 0;
+  for (const o of traffic)
+    if (o.mode === "ai" && o.seg === 0 && o.e === edge && o.dir === dir && o.s < 28 && o.speed < 2) count++;
+  return count;
+}
+
+// Check the oncoming lane before swinging out past a stranded vehicle.
+export function clearToPass(t, traffic, fx, fz) {
+  if (t.len - t.s < 15) return false;
+  for (const o of traffic) {
+    if (o === t || o.mode !== "ai") continue;
+    const dx = o.pos.x - t.pos.x, dz = o.pos.z - t.pos.z;
+    const ahead = dx * fx + dz * fz;
+    if (ahead < -4 || ahead > 16 + 4 * o.speed) continue;
+    const side = dx * fz - dz * fx;
+    if (side > 1 && side < 6.5) return false;
+  }
+  return true;
+}
+
 // someone else is crossing the junction ahead on a path that cuts ours: wait at the line. Cars from our own road
 // follow each other in, and two cars going straight on from opposite sides pass each other
 export function junctionBusy(t, traffic) {
   if (t.seg !== 0) return false;
   const [ax, az] = arriveDir(NET.edges[t.e], t.dir);
   for (const o of traffic) {
-    if (o === t || o.mode !== "ai" || o.seg !== 1 || o.node !== t.node || o.e === t.e) continue;
+    if (o === t || o.mode !== "ai" || o.node !== t.node || o.e === t.e) continue;
+    // Reserve a conflicting turn before both cars cross the stop line.
+    // Nearest moving approach wins. A tie breaks by stable traffic slot.
+    if (o.seg === 0) {
+      const rem = o.len - o.s, ours = t.len - t.s;
+      if (o.speed < 2 || rem > 10 || rem > ours || (rem === ours && o.idx > t.idx)) continue;
+    }
     if (o.turn === 0 && t.turn === 0) {
       const [bx, bz] = arriveDir(NET.edges[o.e], o.dir);
       if (ax * bx + az * bz < -0.8) continue;
     }
-    if (o.s > o.len - 2) continue;   // just leaving
+    if (o.seg === 1 && o.s > o.len - 2) continue;   // just leaving
     return true;
   }
   return false;

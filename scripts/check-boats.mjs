@@ -34,6 +34,8 @@ const toFoot = () => { if (P.session.mode !== "foot") { V.resetCar ? 0 : 0; m["0
 
 // ---- 1. the boats at their docks
 const kinds = new Set(B.BOATS.map((v) => v.boatKind));
+const islandBoat = B.BOATS.find(v => Math.hypot(v.pos.x + 162, v.pos.z + 58) < 3);
+if (!islandBoat || islandBoat.boatKind !== "motor") fail("missing motorboat west of Mirror Island");
 if (B.BOATS.length < 8) fail(`only ${B.BOATS.length} boats at the docks (want 8)`);
 for (const k of B.BOAT_KINDS) if (!kinds.has(k)) fail(`no ${k} boat anywhere`);
 step(60);

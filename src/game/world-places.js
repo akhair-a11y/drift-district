@@ -720,7 +720,7 @@ function jetty(lw, ld, S) {
   for (const s of [-1, 1]) ladder(s * hw, (-hd + z1) / 2, s, DY, false);
   if (S.walk && S.name) {   // the name over the walkway at the shore end, on two posts
     const w = Math.max(2.6, S.walk - 0.2);
-    postSign(S.name, 0, hd - 0.6, w, 0.7, 2.4);
+    postSign(S.name, 0, hd - (S.id === "islandlanding" ? 6 : 0.6), w, 0.7, 2.4);
   }
   onMap(-hw, -hd, hw, z1, 0.5);
 }
@@ -745,7 +745,7 @@ function coastpatrol(lw, ld, S) {
   for (const x of [x1 + 5, x1 + 9]) cblk("trim", x, 0, -hd + 2.2, 1.1, 0.9, 1.1, 0x5a6a7a);   // equipment lockers by the boats
   bench(x1 + 7, z1 - 2, true);
 }
-const DOCK_BUILD = { lakemarina: jetty, westdock: jetty, coastpatrol };
+const DOCK_BUILD = { lakemarina: jetty, westdock: jetty, coastpatrol, islandlanding: jetty };
 export function buildDocks(docks) {
   for (const S of docks) {
     const fn = DOCK_BUILD[S.id];

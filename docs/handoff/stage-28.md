@@ -88,3 +88,8 @@ Coast Guard (28.4).
 
 - 28.1: on `s28-water`, Checks green; in line for the merge lock.
 - 28.2: on `s28-boats` (on top of 28.1), check:boats passing; merges after 28.1 is live.
+
+## R41–43 recovery on c/city-island
+
+Main f269455 deployed R34–40, seed 7 smoke clean. Owner then reported floating Mirror Island crossing, local traffic pileups and moving shadow flicker. B34–36 take priority. Bridge formerly stopped over submerged terrain. Registered a full bank-to-bank deck from x -82 to -138, approached at 11.5% with boards at collision height. Small motorboat dock west of the island. Shifted sign posts away from turning area and extended the dock head into deep water after first tests. New check:water drove and walked both ways. check:boats covers boarding and all ladders.
+Traffic uses local spawn spacing, exit queue counts, conflicting approach priority and an oncoming check before passing. Shadow depth now refreshed every main scene frame, including interpolated cars, with only reflection captures alternating on slow frames. Run check:changed, build, check:trafficlife both maps and branch CI before merging. R33 still parked at 42fb113 pending these fixes.
