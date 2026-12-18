@@ -134,9 +134,9 @@ export function stepGps(fpos, fhead) {
     icon = `<svg width="22" height="22" viewBox="0 0 24 24"><path d="${t.back ? ARROW.back : ARROW[t.dir]}" fill="#fff"/></svg>`;
     line = `${t.back ? "Turn back" : t.dir < 0 ? "Left" : "Right"} in ${fmtDist(t.dist)}`;
   }
-  const html = `<div style="width:34px;height:34px;border-radius:10px;background:${WP_COL};display:flex;align-items:center;justify-content:center;flex-shrink:0">${icon}</div>` +
-    `<div style="min-width:0;flex:1"><div style="font-size:12.5px;font-weight:800;letter-spacing:.3px;color:#fff">${esc(line)}</div>` +
-    `<div style="font-size:10px;font-weight:700;letter-spacing:1.4px;color:rgba(255,255,255,0.62);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(name)} · ${fmtDist(total)}</div></div>`;
+  const html = `<div style="width:28px;height:28px;border-radius:8px;background:${WP_COL};display:flex;align-items:center;justify-content:center;flex-shrink:0">${icon}</div>` +
+    `<div style="min-width:0;flex:1"><div style="font-size:11px;font-weight:800;letter-spacing:.3px;color:#fff">${esc(line)}</div>` +
+    `<div style="font-size:9px;font-weight:700;letter-spacing:1px;color:rgba(255,255,255,0.62);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(name)} · ${fmtDist(total)}</div></div>`;
   if (html !== last) { last = html; el.innerHTML = html; }
   if (el.style.display !== "flex") el.style.display = "flex";
   el.dataset.line = line; el.dataset.name = name; el.dataset.left = String(Math.round(total));

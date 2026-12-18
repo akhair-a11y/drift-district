@@ -85,6 +85,8 @@ const start = NEW ? [lane.x, lane.z] : [roadPos[2] + 0.5, roadPos[2] + 20], h0 =
 const far = NEW ? siteAt("stadium") : [roadPos[11] + 15, roadPos[12] - 8];
 car.pos.set(start[0], 0, start[1]); car.vel.set(0, 0, 0); car.heading = h0;
 setWaypoint(far[0], far[1]);
+if (WP.direct || WP.route.length < 3) fail("paused map pin has no immediate street route");
+if (NEW && planRoute(...start, 550, 510, 0, 1).direct) fail("remote pin skipped roads");
 step();
 if (!WP.on || !WP.route.length) fail("setting a waypoint gave no route");
 const path = WP.route.map((p) => p.slice()), plans0 = WP.plans, left0 = WP.left;

@@ -114,6 +114,20 @@ export function buildProps(scene) {
   }
   built = true;
   buildStreetDress(scene);   // new map: tidy sidewalks, kerbs, corner bollards (street-dress.js, B-map)
+  // The replacement ribbons run in opposite directions on opposite sides.
+  // DoubleSide flips back-face normals even with explicit upward normals.
+  // Orient each final triangle once so overlapping corners shade identically.
+  for (const m of scene.children) {
+    if (!m.userData.streetDress || !m.userData.groundLayer) continue;
+    const p = m.geometry.attributes.position.array;
+    for (let i = 0; i < p.length; i += 9) {
+      const ny = (p[i+5]-p[i+2])*(p[i+6]-p[i]) - (p[i+3]-p[i])*(p[i+8]-p[i+2]);
+      if (ny < 0) for (let j = i + 3; j < i + 6; j++) {
+        const tmp = p[j]; p[j] = p[j+3]; p[j+3] = tmp;
+      }
+    }
+    m.material.side = THREE.FrontSide;
+  }
 }
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(1, 1, 1), _v = new THREE.Vector3();
 const Y = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0);

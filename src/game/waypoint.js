@@ -5,7 +5,7 @@ import { scene } from "./00-scene.js";
 import { PLAY } from "./01-city-layout.js";
 import { landHeightAt } from "./02-city-build.js";
 import { car } from "./04-vehicles.js";
-import { session } from "./05-player.js";
+import { session, player } from "./05-player.js";
 import { flash } from "./14-law-loop.js";
 import { groundDecal } from "./ground-order.js";
 import { routeBetween } from "./road-net.js";
@@ -24,10 +24,10 @@ const clampI = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 // Returns { pts: [[x,z]...], cost, direct }. Straight line when either end is outside the city or they're very close.
 export function planRoute(px, pz, tx, tz, hx = null, hz = null) {
   WP.plans++;
-  if (!inCity(px, pz, 2) || !inCity(tx, tz, 2) || Math.hypot(tx - px, tz - pz) < 24)
+  if (!inCity(px, pz, 2) || !inCity(tx, tz, 2) || (hx === null && Math.hypot(tx - px, tz - pz) < 24))
     return { pts: [[px, pz], [tx, tz]], cost: Math.hypot(tx - px, tz - pz), direct: true };
   // along the road network (road-net.js, stage 27.1): grid roads and curved roads alike
-  const r = routeBetween(px, pz, tx, tz, hx, hz);
+  const r = routeBetween(px, pz, tx, tz, hx, hz, hx !== null);
   if (!r) return { pts: [[px, pz], [tx, tz]], cost: Math.hypot(tx - px, tz - pz), direct: true };
   return { pts: simplify(r.pts), cost: r.cost, direct: false };
 }
@@ -70,6 +70,7 @@ function you() {
 function replan(x, z) {
   const y = you();
   const r = y.heli ? { pts: [[x, z], [WP.x, WP.z]], direct: true } : planRoute(x, z, WP.x, WP.z, y.drive ? Math.sin(y.heading) : null, y.drive ? Math.cos(y.heading) : null);
+  WP.vehicle = y.drive ? car : null;
   WP.route = r.pts; WP.direct = r.direct;
 }
 
@@ -77,6 +78,11 @@ export function setWaypoint(x, z) {
   // a spot outside the wall goes to the nearest point inside it (the raceway, far away, stays as it is)
   if (inCity(x, z, 1200)) { x = clampI(x, PLAY.x0 + 2, PLAY.x1 - 2); z = clampI(z, PLAY.z0 + 2, PLAY.z1 - 2); }
   WP.on = true; WP.x = x; WP.z = z; WP.y = landHeightAt(x, z, 60); WP.route = []; WP.check = 0;
+  // Map clicks can happen while simulation is paused. Draw the road route
+  // on that same frame, including when changing from helicopter to car.
+  const pos = you().pos || player.pos;
+  replan(pos.x, pos.z);
+  WP.left = routeLength(WP.route);
   WP.name = ""; WP.placeId = "";   // a named place (gps.js) sets these after
   return WP;
 }
@@ -96,7 +102,7 @@ export function updateWaypoint(dt, fpos) {
     return;
   }
   WP.check -= dt;
-  if (!WP.route.length) { replan(x, z); WP.check = CHECK_EVERY; }
+  if (!WP.route.length || WP.vehicle !== (y.drive ? car : null)) { replan(x, z); WP.check = CHECK_EVERY; }
   else if (WP.check <= 0) {
     WP.check = CHECK_EVERY;
     const wantDirect = y.heli || !inCity(x, z, 2) || !inCity(WP.x, WP.z, 2);

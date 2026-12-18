@@ -360,7 +360,7 @@ export default function DriftDistrict() {
           stamina only on foot while it's spent). weapRef is kept for old code; the weapon card is top right */}
       <div style={{ display: cfg.minimap ? "block" : "none" }}>
         {/* GPS strip over the minimap (stage 18.4, gps.js stepGps): next turn and the distance left */}
-        <div ref={gpsRef} className="ddmmstack" style={{ ...glassStyle, position: "absolute", left: 20, bottom: `calc(${MM_SIZE} + 68px)`, width: `max(184px, ${MM_SIZE})`, boxSizing: "border-box", padding: "7px 10px",
+        <div ref={gpsRef} className="ddmmstack" style={{ ...glassStyle, position: "absolute", left: 20, bottom: `calc(${MM_SIZE} + 68px)`, width: `clamp(184px, ${MM_SIZE}, 252px)`, boxSizing: "border-box", padding: "5px 8px",
           display: "none", alignItems: "center", gap: 9, pointerEvents: "none" }} />
         <div className="ddmmstack" style={{ position: "absolute", left: 20, bottom: 60, width: MM_SIZE, height: MM_SIZE, borderRadius: "50%",
           padding: 2, background: T.panel, border: `1px solid ${T.lineStrong}`,

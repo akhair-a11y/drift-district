@@ -13,6 +13,14 @@ import { bootGame } from "./headless.mjs";
 const m = await bootGame();
 const V = m["04"], P = m["05"], S = m["35"], I = m["06"], L = m["01"];
 const { scene, camera } = m["00"];
+for (const mesh of scene.children.filter(m => m.userData.streetDress && m.userData.groundLayer)) {
+  const p = mesh.geometry.attributes.position;
+  const a = new THREE.Vector3(), b = a.clone(), c = a.clone();
+  for (let i = 0; i < p.count; i += 3) {
+    a.fromBufferAttribute(p,i); b.fromBufferAttribute(p,i+1); c.fromBufferAttribute(p,i+2);
+    if (b.sub(a).cross(c.sub(a)).y < 0) throw Error("Inverted " + mesh.userData.groundLayer + " at " + a.toArray());
+  }
+}
 const K = await import("../src/game/city-kit.js");
 const { nearColliders } = L;
 const { LEDGES } = await import("../src/game/lifts.js");

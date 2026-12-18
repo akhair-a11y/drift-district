@@ -415,8 +415,11 @@ export function turnCost(nodeId, ein, eout) {
 }
 // shortest route between two points near roads: { pts: [[x, z]...], cost, edges: [[edgeId, dir]...] } or null.
 // hx, hz: the way a car faces (setting off backwards costs a U-turn)
-export function routeBetween(px, pz, tx, tz, hx = null, hz = null) {
-  const S = nearestRoad(px, pz, 80), T = nearestRoad(tx, tz, 80);
+export function routeBetween(px, pz, tx, tz, hx = null, hz = null, shortest = false) {
+  // A remote pin still needs directions to the closest road. Keep the common
+  // small search for other callers and expand only on a GPS miss.
+  const snap = (x,z) => nearestRoad(x,z,80) || (shortest && nearestRoad(x,z,1600));
+  const S = snap(px,pz), T = snap(tx,tz);
   if (!S || !T) return null;
   const nE = NET.edges.length, dist = new Float64Array(nE * 2).fill(Infinity), prev = new Int32Array(nE * 2).fill(-1);
   // state = edge * 2 + (0: travelling a->b, arriving at b; 1: b->a, arriving at a); cost counted to the far node
@@ -424,7 +427,7 @@ export function routeBetween(px, pz, tx, tz, hx = null, hz = null) {
   const Es = NET.edges[S.e];
   for (const dir of [0, 1]) {
     let c = S.d + (dir === 0 ? Es.len - S.s : S.s);
-    if (hx !== null) { const p = pointAt(Es, S.s); const sg = dir === 0 ? 1 : -1; if ((p.tx * hx + p.tz * hz) * sg < -0.5) c += UTURN; }
+    if (!shortest && hx !== null) { const p = pointAt(Es, S.s); const sg = dir === 0 ? 1 : -1; if ((p.tx * hx + p.tz * hz) * sg < -0.5) c += UTURN; }
     const st = S.e * 2 + dir;
     if (Es.oneway && (dir === 0 ? 1 : -1) !== Es.oneway) continue;
     if (c < dist[st]) { dist[st] = c; heapPush(h, c, st); }
@@ -436,7 +439,7 @@ export function routeBetween(px, pz, tx, tz, hx = null, hz = null) {
     for (const m of NET.nodes[at].arms) {
       const E = NET.edges[m.e], ns = m.e * 2 + (m.end === 0 ? 0 : 1);
       if (E.oneway && (m.end === 0 ? 1 : -1) !== E.oneway) continue;
-      const nc = c + E.len + turnCost(at, e.id, m.e);
+      const nc = c + E.len + (shortest ? 0 : turnCost(at, e.id, m.e));
       if (nc < dist[ns]) { dist[ns] = nc; prev[ns] = st; heapPush(h, nc, ns); }
     }
   }
@@ -450,7 +453,7 @@ export function routeBetween(px, pz, tx, tz, hx = null, hz = null) {
     if (prev[st] >= 0 && c < best) { best = c; bestSt = st; bestDir = dir; }
   }
   let direct = null;
-  if (S.e === T.e) { const c = S.d + Math.abs(S.s - T.s) + T.d; if (c <= best) { best = c; direct = true; } }
+  if (S.e === T.e && (!Et.oneway || (T.s - S.s) * Et.oneway >= 0)) { const c = S.d + Math.abs(S.s - T.s) + T.d; if (c <= best) { best = c; direct = true; } }
   const pts = [[px, pz], [S.x, S.z]];
   const edges = [];
   if (direct) {

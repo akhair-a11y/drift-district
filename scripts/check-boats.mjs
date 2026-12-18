@@ -159,6 +159,15 @@ cruise("cruiser");
     if (P.session.mode !== "foot" || pl.pos.y < SEA + 1.5 || pl.swim) fail(`getting out at the Coast Patrol station: mode ${P.session.mode}, at height ${pl.pos.y.toFixed(2)}${pl.swim ? ", swimming" : ""} (want standing on the deck)`);
     else ok(`out of the patrol boat at its station: standing on the deck at ${pl.pos.y.toFixed(2)}`);
   }
+  const moving = launch("speed", 60, 500, 0);
+  moving.vel.set(0, 0, 14);
+  const { jumpOut } = await import("../src/game/16-onfoot-falls.js");
+  jumpOut();
+  const startY = pl.pos.y;
+  step(10);
+  if (!pl.air || pl.tumble || pl.pos.y <= startY || pl.pos.z < 502) fail("moving boat jump lost momentum");
+  step(60);
+  if (!pl.swim || pl.tumble || Math.abs(pl.pos.x - 60) < 2) fail("boat jump missed splash or hull clearance");
   const v2 = launch("speed", 60, 520, 0);
   P.startExit();
   for (let i = 0; i < 180 && P.session.mode !== "foot"; i++) step();

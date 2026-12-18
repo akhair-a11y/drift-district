@@ -269,6 +269,15 @@ export function jumpOut() {
   if (v.isBike) v.fallen = true;
   // you leave with most of the car's momentum plus a shove away from the door, dive, hit the road and roll
   const c = Math.cos(v.heading), s = Math.sin(v.heading), ox = c * side, oz = -s * side;
+  if (v.isBoat) {
+    // Clear the gunwale, carry the boat's velocity into a ballistic jump.
+    // swimStep catches the descent and transfers momentum into the splash.
+    player.pos.y = v.pos.y + 0.95;
+    player.heading = v.heading;
+    player.air = { vx: v.vel.x + ox * 3.4, vz: v.vel.z + oz * 3.4, vy: 3.6,
+      jump: true, noChute: true, chute: false, t: 0, hbPrev: true, openT: 0 };
+    return;
+  }
   const vx = v.vel.x * TUMBLE.carry + ox * TUMBLE.shove, vz = v.vel.z * TUMBLE.carry + oz * TUMBLE.shove;   // was 0.92 / 2.4
   playerHurt(Math.max(0, sp - 7) * 1.25, player.pos.x - vx, player.pos.z - vz);
   player.heading = v.heading;

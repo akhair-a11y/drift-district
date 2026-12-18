@@ -23,6 +23,24 @@ const frame = () => {
   if (clearRoad) for (const q of TR) if (Math.hypot(q.pos.x - V.ownCar.pos.x, q.pos.z - V.ownCar.pos.z) < 30) q.pos.x += 400;
   t += 1 / 60; S.step(1 / 60, t); G.renderFrame(1 / 60);
 };
+// Follow every garage descent with the camera uphill, including the point
+// at which the ramp rises through the unconstrained medium chase position.
+const { DECKS, surfaceY } = await import("../src/game/decks.js");
+const { constrainChase } = await import("../src/game/35d-step-camera.js");
+let ramps = 0;
+for (const d of DECKS) {
+  if (d.bridge || d.fn || d.ya >= d.yb || d.alongX) continue;
+  ramps++;
+  const x = (d.x0 + d.x1)/2, dir = Math.sign(d.to - d.from);
+  for (let z = d.from; Math.abs(d.to-z) > 6; z += dir * .25) {
+    const focus = {x, z, y:surfaceY(d,x,z)};
+    const eye = {x, z:z+dir*6, y:focus.y+1.9};
+    constrainChase(focus,eye);
+    if (eye.y < surfaceY(d,x,eye.z)+.5) fail("camera inside ramp when descending at " + z);
+  }
+}
+if (L.LANDMARKS?.["5,8"] && ramps < 3) fail("garage ramp coverage missing");
+console.log("Checked downhill camera on",ramps,"ramps");
 const pl = P.player;
 const insideBuilding = (p) => L.nearColliders(p.x, p.z, 0.5).some((c) => p.x > c.x0 && p.x < c.x1 && p.z > c.z0 && p.z < c.z1 && c.h > p.y && c.h > 2);
 for (let i = 0; i < 30; i++) frame();

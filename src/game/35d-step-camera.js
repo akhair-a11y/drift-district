@@ -4,7 +4,7 @@ import { ui } from "./ctx.js";
 import { camera, mount, net, skyDome } from "./00-scene.js";
 import { mountains, nearColliders } from "./01-city-layout.js";
 import { terrainAt } from "./terrain.js";
-import { bridgeAt, ceilingAt } from "./decks.js";
+import { deckAt, ceilingAt } from "./decks.js";
 import { updateNear } from "./cam-near.js";
 import { car, set_car } from "./04-vehicles.js";
 import { player, session, vehTop } from "./05-player.js";
@@ -360,18 +360,25 @@ export function stepCamera(dt, now) {
 // remains a floor even when the far end is above the car's step height.
 export function constrainChase(focus, eye) {
   const dx = eye.x - focus.x, dz = eye.z - focus.z;
-  const steps = Math.min(24, Math.max(1, Math.ceil(Math.hypot(dx, dz))));
+  const steps = Math.min(64, Math.max(1, Math.ceil(Math.hypot(dx, dz) * 2)));
   const pivot = focus.y + 1.5;
-  let level = focus.y, floor = -Infinity;
-  let ceiling = ceilingAt(focus.x, focus.z, level);
+  let level = focus.y, low = -Infinity, high = Infinity, end = 1;
+  // Bound the slope of the whole sight line. Follow the current ramp in
+  // half-metre steps so the floor behind a descending car stays a floor.
   for (let i = 1; i <= steps; i++) {
     const t = i / steps, x = focus.x + dx * t, z = focus.z + dz * t;
-    const deck = bridgeAt(x, z);
-    let ground = terrainAt(x, z);
-    if (deck <= level + 0.6) ground = Math.max(ground, deck);
-    level = Math.max(focus.y, ground);
-    floor = Math.max(floor, pivot + (ground + 0.55 - pivot) / t);
+    const ground = Math.max(terrainAt(x, z), deckAt(x, z, level));
+    level = Math.max(ground, level - 0.55);
+    const roof = ceilingAt(x, z, level);
+    const min = Math.max(low, (ground + 0.65 - pivot) / t);
+    const max = Math.min(high, (roof - 0.38 - pivot) / t);
+    if (min > max || max < -1) {
+      end = (i - 1) / steps;
+      eye.x = focus.x + dx * end;
+      eye.z = focus.z + dz * end;
+      break;
+    }
+    low = min; high = max;
   }
-  ceiling = Math.min(ceiling, ceilingAt(eye.x, eye.z, level));
-  eye.y = Math.min(Math.max(eye.y, floor), Math.max(focus.y + 0.6, ceiling - 0.3));
+  eye.y = pivot + end * Math.min(high, Math.max(low, eye.y - pivot));
 }
