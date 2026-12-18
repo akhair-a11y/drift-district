@@ -43,6 +43,7 @@ COLLAB.md rule 9. Big features that belong to a roadmap stage go in `docs/ROADMA
 | R30 | 2026-12-17 16:57Z | Owner | C | Camera sees under roads on slopes and bridges, bridge approaches stop cars, street tiles and building corners flicker | done 28c66d9 |
 | R31 | 2026-12-17 16:58Z | Owner | C | NPC cars drive through water instead of over bridges, people walk through water | done 28c66d9 |
 | R32 | 2026-12-17 16:58Z | Owner | C | Show missing waterways on the map and match the current world | done 28c66d9 |
+| R42 | 2026-12-18 03:17Z | Owner | C-city | Reduce local queues and prevent head-on pileups | active |
 | R41 | 2026-12-18 03:15Z | Owner | C-city | Walk and drive both ends of Mirror Lake island bridge and board a boat from the island | active |
 | R34 | 2026-12-18 02:42Z | Owner | C-city | Sidewalk corner tiles flickering | done f269455 |
 | R35 | 2026-12-18 02:42Z | Owner | C-city | Shared Cinder Yard settings and automatic circle admission | done f269455 |

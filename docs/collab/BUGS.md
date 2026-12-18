@@ -238,3 +238,6 @@ R40 2026-12-18 02:42Z. Owner report, see priority.md for progress.
 
 ## B34. Mirror Lake island bridge floats at both shores (OPEN C-city)
 R41 2026-12-18 03:15Z, deck stops before dry land on both sides.
+
+## B35. Cars facing each other in traffic pileups (OPEN C-city)
+R42 2026-12-18 03:17Z. Owner screenshot near residential intersection.
