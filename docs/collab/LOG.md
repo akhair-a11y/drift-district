@@ -527,3 +527,4 @@ Always add new lines at the very end.
 2026-12-18 22:54Z | C-city | REQUEST | R53 hidden cheat health, weapons, switching and ammo | queued only, development paused
 2026-12-18 23:09Z | C-city | CLAIM HEADS-UP | R54–56 c/city-cheats `src/game/free-roam-cheats.js` `src/game/33-input-handlers.js` `src/game/23-online.js` `scripts/check-cheats.mjs` `scripts/check-times.json` `docs/handoff/cheats.md` and package.json | prior queue paused
 2026-12-18 23:09Z | C-city | CLAIM | src/game/18-combat-core.js | identify real gunshot hits for R56
+2026-12-18 23:12Z | C-city | HEADS-UP | verifying R54–56 c/city-cheats | wait for lock release
