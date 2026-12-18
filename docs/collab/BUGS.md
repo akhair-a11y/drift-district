@@ -236,17 +236,17 @@ R39 2026-12-18 02:42Z. Owner report, see priority.md for progress.
 ## B33. Improve frame rate and investigate B21 entry stalls (FIXED C-city f269455)
 R40 2026-12-18 02:42Z. Owner report, see priority.md for progress.
 
-## B34. Mirror Lake island bridge floats at both shores (OPEN C-city)
+## B34. Mirror Lake island bridge floats at both shores (FIXED C-city 15af077)
 R41 2026-12-18 03:15Z, deck stops before dry land on both sides.
 
-## B35. Cars facing each other in traffic pileups (OPEN C-city)
+## B35. Cars facing each other in traffic pileups (FIXED C-city 15af077)
 R42 2026-12-18 03:17Z. Owner screenshot near residential intersection.
 
-## B36. Flickering car shadows (OPEN C-city)
+## B36. Flickering car shadows (FIXED C-city 15af077)
 R43 2026-12-18 03:18Z. Inspect shadow refresh after R40.
 
-## B37. Water visible inside boat hulls and car-like boarding (OPEN C-city)
+## B37. Water visible inside boat hulls and car-like boarding (FIXED C-city 15af077)
 R44 2026-12-18 03:22Z. Owner Sea Viper screenshot.
 
-## B38. Patrol cars and officers pursuing under water (OPEN C-city)
+## B38. Patrol cars and officers pursuing under water (FIXED C-city 15af077)
 R45 2026-12-18 03:26Z. Inspect direct pursuit, deployment and combat near docks.

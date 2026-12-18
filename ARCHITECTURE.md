@@ -162,6 +162,8 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+- 2026-12-18 15:16Z R41–47 live 15af077. Mirror Lake bridge ramps, island launch, traffic queues, moving shadows, dry boat interiors, shoreline pursuits, searchable GPS symbols and directional NPC strides. See docs/handoff/stage-28.md.
+
 - 2026-12-18 03:15Z R34–40 live f269455. Shared Cinder Yard lobby and compact combat HUD, repaired sidewalk winding, garage sightline, moving boat jump, instant driving GPS and adaptive rendering. See docs/handoff/priority.md.
 
 - 2026-12-17 22:29Z Sunset Heights live d3a8212. Converted 10 older homes to 31 townhouses on Meridian Avenue, Orchard Court and Sunset Boulevard. Shared front gardens leave all 85 tested routes open, including each new front door.

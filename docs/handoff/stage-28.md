@@ -107,3 +107,5 @@ Local vehicle checks all passed including isolated Node 22 entry (/tmp/ientry2).
 14:53 UTC. Waypoint, copnet and boat suites passed. Grid map wall test caught the subject standing socially (lstand) for its 12 s window. End incidental chats in this fixture only and keep the original deadline. Check /tmp/gridwall after retest. Full changed checks running /tmp/rchanged.
 
 15:03Z. Grid wall retest passed at 3.7s. GitHub check:interiors on e0e3215 required the shared style name directly in 32-maps. Restored it. Local check:interiors and build passed. Local concurrent check:changed Bayrunner 49ms, isolated check:entry 23.6 ms Bayrunner, all passed. Watch B21. See /tmp/isci2 for latest checks. After stable, /tmp/idone.py prepares release notes and R33 claim from main.
+
+2026-12-18 15:16Z R41–47 live 15af077. Mirror Lake bridge ramps, island launch, traffic queues, moving shadows, dry boat interiors, shoreline pursuits, searchable GPS symbols and directional NPC strides. See docs/handoff/stage-28.md. Deploy and stable confirmed. Next R33.

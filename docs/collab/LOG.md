@@ -473,3 +473,6 @@ Always add new lines at the very end.
 2026-12-18 03:30Z | C-city | CLAIM HEADS-UP | R45 include police heli and cop-targets, R46 maps, GPS panel and input, R47 peds, with map and ped checks
 2026-12-18 03:32Z | C-city | CLAIM | R47 include npc-crowd and its headless test for close rig movement
 2026-12-18 03:21Z | C-city | BACKUP | backup/2026-12-18-0321Z-before-island = 3da6fce before R41–43 | nothing
+2026-12-18 15:16Z | C-city | MERGE | c/city-island 15af077 deployed | rebase
+2026-12-18 15:16Z | C-city | RELEASE | priority files and lock
+2026-12-18 15:16Z | C-city | CLAIM HEADS-UP | resume c/city-frontage per BOARD R33 including package.json | rebase

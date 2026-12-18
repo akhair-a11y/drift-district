@@ -43,13 +43,13 @@ COLLAB.md rule 9. Big features that belong to a roadmap stage go in `docs/ROADMA
 | R30 | 2026-12-17 16:57Z | Owner | C | Camera sees under roads on slopes and bridges, bridge approaches stop cars, street tiles and building corners flicker | done 28c66d9 |
 | R31 | 2026-12-17 16:58Z | Owner | C | NPC cars drive through water instead of over bridges, people walk through water | done 28c66d9 |
 | R32 | 2026-12-17 16:58Z | Owner | C | Show missing waterways on the map and match the current world | done 28c66d9 |
-| R47 | 2026-12-18 03:30Z | Owner | C-city | Natural officer and pedestrian walk and run cycles | active |
-| R46 | 2026-12-18 03:30Z | Owner | C-city | Map icons, zoom labels, context search, type filter and directions | active |
-| R45 | 2026-12-18 03:26Z | Owner | C-city | Keep police on dry ground and stop underwater attacks | active |
-| R44 | 2026-12-18 03:22Z | Owner | C-city | Keep boat interiors dry and improve boarding and exit graphics | active |
-| R43 | 2026-12-18 03:18Z | Owner | C-city | Smooth moving car shadows locally and online | active |
-| R42 | 2026-12-18 03:17Z | Owner | C-city | Reduce local queues and prevent head-on pileups | active |
-| R41 | 2026-12-18 03:15Z | Owner | C-city | Walk and drive both ends of Mirror Lake island bridge and board a boat from the island | active |
+| R47 | 2026-12-18 03:30Z | Owner | C-city | Natural officer and pedestrian walk and run cycles | done 15af077 |
+| R46 | 2026-12-18 03:30Z | Owner | C-city | Map icons, zoom labels, context search, type filter and directions | done 15af077 |
+| R45 | 2026-12-18 03:26Z | Owner | C-city | Keep police on dry ground and stop underwater attacks | done 15af077 |
+| R44 | 2026-12-18 03:22Z | Owner | C-city | Keep boat interiors dry and improve boarding and exit graphics | done 15af077 |
+| R43 | 2026-12-18 03:18Z | Owner | C-city | Smooth moving car shadows locally and online | done 15af077 |
+| R42 | 2026-12-18 03:17Z | Owner | C-city | Reduce local queues and prevent head-on pileups | done 15af077 |
+| R41 | 2026-12-18 03:15Z | Owner | C-city | Walk and drive both ends of Mirror Lake island bridge and board a boat from the island | done 15af077 |
 | R34 | 2026-12-18 02:42Z | Owner | C-city | Sidewalk corner tiles flickering | done f269455 |
 | R35 | 2026-12-18 02:42Z | Owner | C-city | Shared Cinder Yard settings and automatic circle admission | done f269455 |
 | R36 | 2026-12-18 02:42Z | Owner | C-city | Garage camera clips decks descending | done f269455 |
