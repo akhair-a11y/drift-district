@@ -461,3 +461,7 @@ Always add new lines at the very end.
 2026-12-18 02:54Z | C-city | HEADS-UP | R39 update check-dm-yard for compact live strip, keep scoreboard after death
 2026-12-18 03:01Z | C-city | HEADS-UP | verifying R34–40 c/city-priority | wait for lock release
 2026-12-18 03:01Z | C-city | BACKUP | backup/2026-12-18-0301Z-before-priority = 3bc31cc before R34–40 | nothing
+2026-12-18 03:15Z | C-city | MERGE | c/city-priority f269455 deployed | rebase
+2026-12-18 03:15Z | C-city | RELEASE | priority files and lock
+2026-12-18 03:15Z | C-city | CLAIM HEADS-UP | R41 island bridge and jetty per BOARD, world-places and shared water code | rebase
+2026-12-18 03:15Z | C-city | BUG | B34 Mirror Lake island bridge R41

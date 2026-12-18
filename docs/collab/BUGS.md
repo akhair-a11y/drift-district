@@ -215,23 +215,26 @@ R31 2026-12-17 16:58Z. Verify lane heights and dry walking routes with check:roa
 ## B26. Waterway shown as land on the map (FIXED, C-city 28c66d9)
 R32 2026-12-17 16:58Z. Check lake outlet, road crossings and coast with check:roadclear.
 
-## B27. Sidewalk corner tiles flickering (OPEN C-city)
+## B27. Sidewalk corner tiles flickering (FIXED C-city f269455)
 R34 2026-12-18 02:42Z. Owner report, see priority.md for progress.
 
-## B28. Shared Cinder Yard settings and automatic circle admission (OPEN C-city)
+## B28. Shared Cinder Yard settings and automatic circle admission (FIXED C-city f269455)
 R35 2026-12-18 02:42Z. Owner report, see priority.md for progress.
 
-## B29. Garage camera clips decks descending (OPEN C-city)
+## B29. Garage camera clips decks descending (FIXED C-city f269455)
 R36 2026-12-18 02:42Z. Owner report, see priority.md for progress.
 
-## B30. Moving boat jump into water (OPEN C-city)
+## B30. Moving boat jump into water (FIXED C-city f269455)
 R37 2026-12-18 02:42Z. Owner report, see priority.md for progress.
 
-## B31. Smaller waypoint card and shortest driving route (OPEN C-city)
+## B31. Smaller waypoint card and shortest driving route (FIXED C-city f269455)
 R38 2026-12-18 02:42Z. Owner report, see priority.md for progress.
 
-## B32. Compact combat HUD with standings when out (OPEN C-city)
+## B32. Compact combat HUD with standings when out (FIXED C-city f269455)
 R39 2026-12-18 02:42Z. Owner report, see priority.md for progress.
 
-## B33. Improve frame rate and investigate B21 entry stalls (OPEN C-city)
+## B33. Improve frame rate and investigate B21 entry stalls (FIXED C-city f269455)
 R40 2026-12-18 02:42Z. Owner report, see priority.md for progress.
+
+## B34. Mirror Lake island bridge floats at both shores (OPEN C-city)
+R41 2026-12-18 03:15Z, deck stops before dry land on both sides.
