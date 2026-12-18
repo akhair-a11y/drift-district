@@ -107,3 +107,6 @@ Integrated cf61179 on c/city-pursuit with R45 shoreline guards. Stopped and depl
 - 20.3 lock taken, backup pushed, rebased. Verify latest GitHub Checks and Freshness and local results before fast-forward. Watch Deploy before release.
 
 2026-12-18 21:59Z 20.3 live 1f0e5cc. Police brake for bends, search around actual last sightings and park occasional roadblocks on dry roads at four or five stars. Shoreline guards remain active. Deploy and stable confirmed. Next 20.4.
+
+## 20.4 C-city on c/city-services
+Emergency vehicles follow the road until a clear short approach. They park with a handbrake and send one crew per role, with limited departing units. Crews use dry exits and surface heights. Dispatch releases its patient after an interrupted job, theft or distance cull. A failed response times out (55 s driving, 18 s working). No boats dispatched by this system. Reused existing navigation, lights, sirens and particle pool. npm run check:services passed both maps including the old blocked approach to the starting block, theft and shoreline recovery. Remaining gates are build, changed checks, CI and deploy. Continue 28.3 after release.
