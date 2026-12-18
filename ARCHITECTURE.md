@@ -162,6 +162,8 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+- 2026-12-18 23:30Z R54–56 live 66b586a. Menu input now retains twelve characters. Free-roam codes spawn an armored Apex R supercar with nitro, clear heat and witness reports, or return direct online gunshots with a one-use receipt matched to a recent hit on that peer.
+
 - 2026-12-18 22:36Z R50 live 29798ee. Corner hydrants break on vehicle contact. An independent probe uses the vehicle sweep without transferring an impact impulse. Both mesh levels and the solid switch off. Up to three five-second sprays use the existing particle pool. Current online peers receive one direct message per hit. Later joiners do not receive previous hits.
 
 - 2026-12-18 22:18Z 20.4 live 1b83245. Emergency vehicles follow roads until a clear short approach and use the handbrake during treatment. Dispatch limits incidents to one per role. Dry exits, shoreline recovery, elevated hoses and cancellation cleanup are covered by the response logic.

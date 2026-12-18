@@ -529,3 +529,7 @@ Always add new lines at the very end.
 2026-12-18 23:09Z | C-city | CLAIM | src/game/18-combat-core.js | identify real gunshot hits for R56
 2026-12-18 23:12Z | C-city | HEADS-UP | verifying R54–56 c/city-cheats | wait for lock release
 2026-12-18 23:12Z | C-city | BACKUP | backup/2026-12-18-2312Z-before-cheats = 4eed74e before R54–56 | nothing
+2026-12-18 23:30Z | C-city | MERGE | c/city-cheats 66b586a deployed R54–56 | rebase
+2026-12-18 23:30Z | C-city | RELEASE | R54–56 and lock | owner resumed all work
+2026-12-18 23:30Z | C-city | HEADS-UP | B-gunshop dormant since Dec 15, last sign changes already live 2581bb9. Preserve menu branch. Take over sign fix only.
+2026-12-18 23:30Z | C-city | CLAIM | R52 c/city-signs src/game/gunshop.js scripts/check-ammo.mjs docs/handoff/ammo.md | rebase

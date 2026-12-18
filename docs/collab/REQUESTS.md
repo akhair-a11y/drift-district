@@ -13,12 +13,12 @@ COLLAB.md rule 9. Big features that belong to a roadmap stage go in `docs/ROADMA
 ## Open
 | id | date (UTC) | asked by | for | ask | status |
 | --- | --- | --- | --- | --- | --- |
-| R54 | 2026-12-18 23:09Z | Owner | C-city | racer spawns a very fast, strong race car | taken by C-city, first priority |
-| R55 | 2026-12-18 23:09Z | Owner | C-city | leavemealone clears wanted levels | taken by C-city, first priority |
-| R56 | 2026-12-18 23:09Z | Owner | C-city | myballs toggle, one online gunshot hit kills the shooter and displays “Your balls been tickled” to them | taken by C-city, first priority |
-| R53 | 2026-12-18 22:54Z | Owner | C-city | Hidden iamgod cheat should give “10 times the health”, unlock every weapon including missiles, allow switching freely between all weapons, and give unlimited ammo. | waiting on owner resume |
-| R52 | 2026-12-18 22:48Z | Owner | C-city | “sign flickering” at 3INCH PUNISHER. Screenshot at 20:21 game time shows dark diagonal flicker across the lower sign above the entrance. Check both signs at different distances and angles. | waiting on owner resume, bug priority |
-| R51 | 2026-12-18 22:36Z | Owner | C-city | “Cops are just coming from one direction.” Queue one or two additional stations or dispatch points, intercepts from multiple directions and military tanks at five stars. Consider a small military base. | waiting on owner resume, later stage |
+| R54 | 2026-12-18 23:09Z | Owner | C-city | racer spawns a very fast, strong race car | done (66b586a) |
+| R55 | 2026-12-18 23:09Z | Owner | C-city | leavemealone clears wanted levels | done (66b586a) |
+| R56 | 2026-12-18 23:09Z | Owner | C-city | myballs toggle, one online gunshot hit kills the shooter and displays “Your balls been tickled” to them | done (66b586a) |
+| R53 | 2026-12-18 22:54Z | Owner | C-city | Hidden iamgod cheat should give “10 times the health”, unlock every weapon including missiles, allow switching freely between all weapons, and give unlimited ammo. | open |
+| R52 | 2026-12-18 22:48Z | Owner | C-city | “sign flickering” at 3INCH PUNISHER. Screenshot at 20:21 game time shows dark diagonal flicker across the lower sign above the entrance. Check both signs at different distances and angles. | taken by C-city |
+| R51 | 2026-12-18 22:36Z | Owner | C-city | “Cops are just coming from one direction.” Queue one or two additional stations or dispatch points, intercepts from multiple directions and military tanks at five stars. Consider a small military base. | open, later stage |
 | R2 | 2026-12-14 23:54Z | Abdallah | A | Set up this shared system so his friend's Claude can collaborate without crashes, with logs, requests, shared images, bug checking and backups | done by A-collab (ce146ca) |
 | R3 | 2026-12-14 | Abdallah | A-city | Let the 20 new R5 places go live: he approved changing the `check:audio` gate (ignore an ambulance or fire truck siren already on a call before respawn) | taken by A-city |
 | R4 | 2026-12-15 00:37Z | Sir (Abdallah's friend) | B | "just start doing": take stage 15 (vehicle content: damage stages, sound gaps, Ayan Autos customization, new vehicles), Claude B's suggestion | 15.1-15.3 done (2ff4330, 0ac4f70, f61e787); 15.4 waiting on the owner (characters first) |
