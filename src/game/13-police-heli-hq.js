@@ -5,6 +5,7 @@ import { addCollider, addRoofOf, bcen, BLOCK, nearColliders } from "./01-city-la
 import { site } from "./world-sites.js";
 import { lightsOn } from "./03-time-weather.js";
 import { darkTrim, glassMat } from "./04-vehicles.js";
+import { hiddenDiver } from "./cop-targets.js";
 import { cV, spawnP } from "./05-player.js";
 import { focusPos, rr2 } from "./07-traffic.js";
 import { boomFx, explodeAt, simNow } from "./10-damage-explosions.js";
@@ -120,7 +121,8 @@ function updateOne(h, i, dt) {
     // it follows you while police have eyes on you (its own or any unit's over the radio); lose them all and it
     // circles wider over where you were last seen. It tops out at 30 m/s, so a fast car can outrun it.
     h.seeT -= dt;
-    if (h.seeT <= 0) { h.seeT = 0.25; h.sees = heliSees(h); }
+    if (hiddenDiver()) h.sees = false;
+    else if (h.seeT <= 0) { h.seeT = 0.25; h.sees = heliSees(h); }
     if (h.sees || law.seen) h.track.copy(focusPos);
     const a = simNow * 0.3 + i * Math.PI, R = (h.sees ? 24 : 34) + i * 6;   // shared clock: the two stay on opposite sides
     tx = h.track.x + Math.cos(a) * R; tz = h.track.z + Math.sin(a) * R;

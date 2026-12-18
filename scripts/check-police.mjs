@@ -115,5 +115,43 @@ if (!chased) fail("police never reached you in the car test");
 if (hits > 30) fail(`police drove into your stopped car at 2 stars (${hits} frames in contact)`);
 if (carStop < 18) fail(`a police car stopped ${carStop.toFixed(1)} m from your car`);
 
+// Mirror Lake. Test the same x/z above and below the island bridge.
+if ((await import("../src/game/map-mode.js")).NEWMAP) {
+  const { roadY, wetStep } = await import("../src/game/road-surface.js");
+  const { waterAt } = await import("../src/game/water.js");
+  const { copNetMsg, hiddenDiver } = await import("../src/game/cop-targets.js");
+  reset(4);
+  const unit = PO.spawnPolice(), pos = unit.pos;
+  pos.set(-110, roadY(-110, -59), -59);
+  PO.guardShore(unit);
+  if (!unit.ai.bank || wetStep(pos.x, pos.z)) fail("bridge deck blocked");
+  const deck = pos.clone(), w = waterAt(-110, -45);
+  if (!w || !wetStep(-110, -45)) fail("missing lake fixture");
+  pos.set(-110, w.bed, -45);
+  PO.deployOfficers(unit);
+  if (unit.ai.deployed || cops().length) fail("officers deployed on lakebed");
+  PO.guardShore(unit);
+  if (!pos.equals(deck)) fail("collision pushed cruiser into lake");
+  player.pos.set(-110, waterAt(-110, -59).y - 2, -59);
+  const hp = pl.hp;
+  copNetMsg({ k: "copfire", d: 10, x: -111, z: -59 });
+  if (!hiddenDiver() || hp !== pl.hp) fail("submerged target visible or hit online");
+  PO.deployOfficers(unit);
+  if (!cops().length) fail("dry bridge deployment blocked");
+  for (const officer of cops()) {
+    officer.copT = 9; officer.cool = 0; officer.bustT = 1;
+    PO.updateCop(officer, 0.2);
+    if (officer.bustT || officer.copT || wetStep(officer.pos.x, officer.pos.z)) fail("engaged swimmer below bridge");
+  }
+  unit.ai.deployed = false;
+  let x = -110;
+  while (x < 0 && wetStep(x, -45)) x++;
+  pos.set(x + 5, roadY(x + 5, -45), -45); unit.heading = -Math.PI / 2;
+  unit.vel.set(-14, 0, 0);
+  const input = PO.policeInput(unit, 1/60);
+  if (input.f || !input.hb || unit.vel.length() >= 14) fail("failed to brake before bank");
+  console.log("Mirror Lake patrol, bridge deployment, swimmer and network checks complete");
+}
+
 console.log(bad ? `${bad} problem(s)` : "police distance checks passed");
 process.exit(bad ? 1 : 0);

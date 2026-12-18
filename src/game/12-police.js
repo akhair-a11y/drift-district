@@ -9,11 +9,11 @@ import { pdArm, pdHair, pdLeg, pdPelvis, pdTorso, peds, rejoinWalk, turnToward }
 import { hasLOS, law } from "./11-wanted.js";
 import { STATIONS } from "./13-police-heli-hq.js";
 import { liftWithRoof } from "./car-model.js";
-import { roadY } from "./road-surface.js";
+import { roadY, wetStep } from "./road-surface.js";
 import { NEWMAP } from "./map-mode.js";
 import { busted } from "./14-law-loop.js";
 import { copShoot } from "./19-melee-npc.js";
-import { COPTEAM, copBustRemote, remoteTarget } from "./cop-targets.js";
+import { swimmingTarget, COPTEAM, copBustRemote, remoteTarget } from "./cop-targets.js";
 
 // state owned by this file
 export let whiteDoorMat, clampI, _pin, COP_LOOK;
@@ -87,6 +87,27 @@ function nearOnRoute(P, x, z) {
   }
   return best;
 }
+// Reject shortcuts across water, but allow road decks reached from their ramps.
+function crossesWater(x, z, dx, dz, distance) {
+  if (!NEWMAP || distance < 0.01) return false;
+  const n = Math.ceil(distance / 1.5);
+  for (let i = 1; i <= n; i++) if (wetStep(x + dx * i / n, z + dz * i / n)) return true;
+  return false;
+}
+function patrolGround(pos) {
+  return !NEWMAP || (!wetStep(pos.x, pos.z) && !swimmingTarget(pos, 0.05) && roadY(pos.x, pos.z) <= pos.y + 0.65);
+}
+// Also cover sideways impacts after steering, without restricting player-owned cruisers.
+export function guardShore(v) {
+  if (!NEWMAP || v.kind !== "police" || !v.ai?.active || v.playerCar || v === car || v.wreck) return;
+  const ai = v.ai;
+  if (patrolGround(v.pos)) {
+    (ai.bank ||= new THREE.Vector3()).copy(v.pos);
+  } else if (ai.bank) {
+    v.pos.copy(ai.bank); v.lastGH = v.pos.y; v.vy = 0; v.vel.set(0, 0, 0);
+    ai.wp = ai.route = null;
+  }
+}
 export function policeInput(v, dt) {
   const ai = v.ai;
   // P6: online, a unit goes after the most wanted player near it (cop-targets.js) and sticks with them
@@ -104,14 +125,29 @@ export function policeInput(v, dt) {
     ai.seeMe = rt ? v.pos.distanceTo(focusPos) < COPTEAM.seeCar && hasLOS(v.pos, focusPos) : ai.los;
   }
   _pin.f = false; _pin.b = false; _pin.hb = false; _pin.steer = 0;
-  if (ai.deployed) { _pin.b = true; return _pin; }          // officers are out: parked
+  if (NEWMAP && !ai.bank) guardShore(v);
+  if (ai.deployed) { v.vel.set(0, 0, 0); _pin.hb = true; return _pin; }          // officers are out: parked
+  const speed = Math.hypot(v.vel.x, v.vel.z);
+  const reach = 3 + speed * speed / 20;
+  const reverse = ai.revT > 0 ? -1 : 1;
+  const ax = speed > 0.5 ? v.vel.x / speed : reverse * Math.sin(v.heading);
+  const az = speed > 0.5 ? v.vel.z / speed : reverse * Math.cos(v.heading);
+  if (crossesWater(v.pos.x, v.pos.z, ax * reach, az * reach, reach)) {
+    v.vel.multiplyScalar(Math.max(0, 1 - 13 * dt / Math.max(speed, 0.1)));
+    _pin.hb = true;
+    ai.wp = ai.route = null;
+    if (speed < 0.5 && !wetStep(tgt.x, tgt.z) && !swimmingTarget(tgt)) {
+      ai.revT = 1; ai.revSteer = 1;
+    }
+    return _pin;
+  }
   if (ai.revT > 0) {                                          // backing out of a jam
     ai.revT -= dt;
     _pin.b = true; _pin.steer = -ai.revSteer;
     return _pin;
   }
   let tx, tz;
-  const direct = dist < 45 && ai.los;
+  const direct = dist < 45 && ai.los && !crossesWater(v.pos.x, v.pos.z, dx, dz, dist);
   if (direct) {
     const lead = Math.min(1.2, dist / 18);
     tx = tgt.x + tv.x * lead; tz = tgt.z + tv.z * lead;
@@ -143,7 +179,7 @@ export function policeInput(v, dt) {
   return _pin;
 }
 export function deployOfficers(v, ft) {
-  v.ai.deployed = true;
+  if (!patrolGround(v.pos)) return;
   for (const di of [0, Math.min(2, v.doors.length - 1)]) {
     let best = null, bd = -1;
     for (const p of peds) {
@@ -153,9 +189,12 @@ export function deployOfficers(v, ft) {
     }
     if (!best) return;
     const d = v.doors[di];
+    vLocalToWorld(v, d.side * (v.halfW + 0.9), d.hingeZ - 0.45, cV);
+    if (!patrolGround(cV) || (NEWMAP && Math.abs(roadY(cV.x, cV.z) - v.pos.y) > 0.8)) continue;
+    v.ai.deployed = true;
     d.target = 1;
     setTimeout(() => { d.target = 0; }, 1600);
-    vLocalToWorld(v, d.side * (v.halfW + 0.9), d.hingeZ - 0.45, best.pos);
+    best.pos.copy(cV);
     best.pos.y = NEWMAP ? roadY(best.pos.x, best.pos.z) : 0;   // on the ground where it rises (new map hills)
     best.cop = true; best.state = "cop"; best.bustT = 0; best.tilt = 0; best.lift = 0;
     best.hp = 110; best.armed = true; best.ko = false; best.cool = rr2(1.2, 2.2); best.copT = 0; best.angry = false;
@@ -188,6 +227,13 @@ export function updateCop(p, dt) {
   else if (onFoot) cV.copy(player.pos);
   else vLocalToWorld(car, car.doors[0].side * (car.halfW + 0.7), car.doors[0].hingeZ - 0.45, cV);
   const dx = cV.x - p.pos.x, dz = cV.z - p.pos.z, d = Math.hypot(dx, dz);
+  // Watch swimmers from the bank. Never shoot or cuff through the surface,
+  // including directly below a bridge, or fire from a displaced underwater unit.
+  if (!patrolGround(p.pos) || (onFoot && swimmingTarget(cV))) {
+    p.bustT = p.copT = 0;
+    if (d > 0.1) turnToward(p, dx, dz, 6, dt);
+    return 0;
+  }
   // two stars and up: close to firing range and open fire (cuff you if you're on the floor)
   p.copT = (p.copT || 0) + dt;
   // they shout and close in first; guns come out at 3 stars (theirs, for a friend), or once you've attacked an officer

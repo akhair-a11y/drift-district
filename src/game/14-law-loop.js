@@ -7,6 +7,7 @@ import { focusPos, inView } from "./07-traffic.js";
 import { peds, rejoinWalk } from "./08-peds.js";
 import { repairVehicle, simNow } from "./10-damage-explosions.js";
 import { PURSUIT, REPORT_CHANCE, STAR_COPS, STAR_HEAT, addHeat, law } from "./11-wanted.js";
+import { hiddenDiver } from "./cop-targets.js";
 import { deployOfficers, spawnPolice } from "./12-police.js";
 import { friendsCopsSee, refreshTargets } from "./cop-targets.js";
 import { RESPRAY, SPRAY_COLS, helis, hideHeli, updateHeli, updatePD } from "./13-police-heli-hq.js";
@@ -99,6 +100,7 @@ export function updateLaw(dt) {
     if (!law.seen) for (const p of peds) if (p.cop && p.state === "cop" && p.pos.distanceTo(focusPos) < 48) { law.seen = true; break; }
     for (const h of helis) if (h.on && !h.dead && !h.leaving && h.sees) law.seen = true;
     if (!law.seen && friendsCopsSee(focusPos, dt)) law.seen = true;   // a friend's police can see me too (P6)
+    if (hiddenDiver()) law.seen = false;
     if (law.seen) {
       if (!law.contact) { law.contact = true; law.contactT = simNow; }
       law.lastSeen = simNow; law.hideMsg = false;

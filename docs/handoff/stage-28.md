@@ -97,3 +97,6 @@ Traffic uses local spawn spacing, exit queue counts, conflicting approach priori
 - R41–43 lock taken, backup pushed, rebased. Verify latest GitHub Checks and Freshness and local results before fast-forward. Watch Deploy before release.
 
 R44 added to same branch after the owner reported the Sea Viper's wet floor. The cockpit floor is just 5 cm above water and pitches below the water plane. A hull-shaped top-facing depth-only mesh now runs between opaque and transparent water draws, attached to the rocking boat. The stern keeps freeboard on turns. Tapered motor covers and an over-the-rail boarding and exit arc replace the rectangular cowl and car-door dip. check:boats covers all four hull kinds. Run the vehicle checks in ARCHITECTURE before pushing. Existing backup 3da6fce still covers this build (main only changed claims).
+
+## R45–47 checkpoint
+R45 in verification. Police now brake before banks, reject wet doors and underwater engagement, and ignore delayed network attacks on swimmers. See scripts/check-police.mjs Mirror Lake fixture. Check /tmp/newcops, /tmp/ivres, /tmp/ichanged and latest branch Actions. R46 GPS icons plus search and R47 measured gait are next. See docs/handoff/priority.md. Keep C-city lock through verification and deploy.

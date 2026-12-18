@@ -11,7 +11,7 @@ import { pairHit, traffic } from "./07-traffic.js";
 import { crashDmg, damageVehicle, massRatio, set_simNow, vehicleFx } from "./10-damage-explosions.js";
 import { crime } from "./11-wanted.js";
 import { BIKE_HIT_E, BIKE_HIT_MASS, KNOCK_OFF } from "./bike-fall.js";
-import { policeInput } from "./12-police.js";
+import { guardShore, policeInput } from "./12-police.js";
 import { overlayT, respawnPlayer, set_overlayT } from "./14-law-loop.js";
 import { serviceInput } from "./15-services.js";
 import { hitStop, mouse, mouseLocked, mousePitchIn, mouseSteer, set_hitStop, set_mousePitchIn, set_mouseSteer } from "./18-combat-core.js";
@@ -94,6 +94,7 @@ export function stepDrive(dt, now) {
             spawnP(h.cx, 0.7, h.cz, rr(-4, 4), rr(1.5, 4), rr(-4, 4), rr(0.15, 0.4), 0.45, i % 3 ? 0x9aa0aa : 0xffb347);
       }
     }
+  for (const v of vehicles) if (v.kind === "police") guardShore(v);
   updateParts(dt);
   return { dt, now, drifting };
 }

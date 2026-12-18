@@ -11,6 +11,7 @@
 import * as THREE from "three";
 import { net, online } from "./00-scene.js";
 import { car } from "./04-vehicles.js";
+import { waterAt, SWIM_DEPTH } from "./water.js";
 import { player, session } from "./05-player.js";
 import { rr2 } from "./07-traffic.js";
 import { damageVehicle } from "./10-damage-explosions.js";
@@ -81,8 +82,18 @@ export function copFireRemote(p, t, dmg, accuracy) {
   if (!miss && !blocked) { copStats.hits++; netDirect(t.peer.id, { k: "copfire", d: dmg, x: Math.round(p.pos.x * 10) / 10, z: Math.round(p.pos.z * 10) / 10 }); }
 }
 export function copBustRemote(t) { copStats.busts++; netDirect(t.peer.id, { k: "bust" }); }
+// Use actual elevation, including under piers and bridges. Peers send feet height.
+export function swimmingTarget(pos, depth = SWIM_DEPTH - 0.22) {
+  const w = waterAt(pos.x, pos.z);
+  return !!w && pos.y < w.y - depth;
+}
+export function hiddenDiver() {
+  return session.mode === "foot" && swimmingTarget(player.pos, SWIM_DEPTH + 0.3);
+}
 // messages from a friend's cops
 export function copNetMsg(m) {
+  // A delayed hit or arrest can arrive after the player has gone overboard.
+  if ((m.k === "copfire" || m.k === "bust") && session.mode === "foot" && swimmingTarget(player.pos)) return true;
   if (m.k === "copfire") {
     if (overlayT > 0) return true;
     if (session.mode === "foot") playerHurt(m.d, m.x, m.z);
