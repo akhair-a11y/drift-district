@@ -213,7 +213,13 @@ for (const kind of ["bus", "bench"]) {
   const mx = (big.x0 + big.x1) / 2, mz = (big.z0 + big.z1) / 2;
   p.pos.set(big.x0 - 1.2, 0, mz); p.target.set(big.x1 + 3, 0, mz); p.lnext = 1e9;
   const s0 = PL.LIFE.stats.unstuck || 0; let freed = -1;
-  for (let i = 0; i < 60 * 12; i++) { step(1); p.lnext = 1e9; if ((PL.LIFE.stats.unstuck || 0) > s0 || Math.hypot(p.target.x - (big.x1 + 3), p.target.z - mz) > 0.5) { freed = i / 60; break; } }
+  for (let i = 0; i < 60 * 12; i++) { step(1); p.lnext = 1e9;
+    // A passing walker can invite this one to chat for 14s, longer than
+    // the test. Keep the assigned wall target and the original 12s limit.
+    if (p.state === "lstand" && p.lpose === "chat") {
+      PL.endLife(p); p.lret = null; p.state = "walk";
+    }
+    if ((PL.LIFE.stats.unstuck || 0) > s0 || Math.hypot(p.target.x - (big.x1 + 3), p.target.z - mz) > 0.5) { freed = i / 60; break; } }
   if (freed < 0) fail("walker sent at a wall: still walking into it after 12 s"); else ok(`walker sent at a wall: on another way after ${freed.toFixed(1)} s`);
   void mx;
 }
