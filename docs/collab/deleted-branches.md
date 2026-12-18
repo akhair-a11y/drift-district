@@ -1,5 +1,10 @@
 # Branches deleted in the Dec 18, 2026 cleanup
 
+To delete them all from a local clone with push access (run from the repo root, on an up-to-date `main`):
+```bash
+grep -o '^| `[^`]*`' docs/collab/deleted-branches.md | tr -d '|` ' | xargs -n 20 git push origin --delete
+```
+
 Asked for by Abdallah (owner), who approved this list on 2026-12-18. Every commit on these branches was already in `main`
 (the same commit, the same patch, or the same commit after a rebase). To bring one back:
 `git push origin <commit>:refs/heads/<branch>` (GitHub keeps the commits; most are also in `main`'s history).
