@@ -533,3 +533,4 @@ Always add new lines at the very end.
 2026-12-18 23:30Z | C-city | RELEASE | R54–56 and lock | owner resumed all work
 2026-12-18 23:30Z | C-city | HEADS-UP | B-gunshop dormant since Dec 15, last sign changes already live 2581bb9. Preserve menu branch. Take over sign fix only.
 2026-12-18 23:30Z | C-city | CLAIM | R52 c/city-signs src/game/gunshop.js scripts/check-ammo.mjs docs/handoff/ammo.md | rebase
+2026-12-18 23:31Z | C-city | HEADS-UP | verifying R52 c/city-signs | wait for lock release
