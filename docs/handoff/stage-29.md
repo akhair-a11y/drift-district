@@ -218,3 +218,6 @@ Race HQ now has two walk-up storefronts using its north and south strips, leavin
 
 2026-12-18 15:32Z R33 live 50fac4b. Apex Coffee and Split Time Tires at Race HQ receive daytime customers. The café stays lit and open at night. The race start, driveway and parking remain open. The counters are scenery with pedestrian visits only. Deploy and stable confirmed. Next 29.3.
 B21 comparison with both other local suites paused, Node 22. Previous 15af077 own car 67.5 ms and Bayrunner 62.0 ms. Pilot 50fac4b own car 40.0 ms and Bayrunner 75.7 ms. Both CI suites passed. Keep tracking the timing variance. No GPU benchmark.
+
+## 29.3 Neon Mile and the Docks
+C-city on c/city-districts in /tmp/districts. All work through 50fac4b live. Shared city-kit street facades, lit marquees, warehouse aprons and walk-through freight aisles. Deterministic street plots via makeClearMap. Added direct checks for district site access, signs, freight passages, alley reach, repeatability and two performance views. The first city test caught nearly square shop walls and two tree conflicts. Aligned these facades with the grid and reserve the future trees before layout. check:city now detects zero conflicting faces. See /tmp/d293dense2, /tmp/d293changed and Actions before releasing. R13 reserve intact. The storefronts and sheds are scenery. Next 29.5, 29.4 after coast work.

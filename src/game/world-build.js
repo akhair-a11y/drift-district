@@ -22,6 +22,7 @@ import { DOCKS } from "./boat-docks.js";
 import { roadY } from "./road-surface.js";
 import { buildBridges } from "./world-bridges.js";
 import { buildWaterLook } from "./water-look.js";
+import { buildDistricts293 } from "./dense-districts.js";
 import { buildDowntown291 } from "./dense-downtown.js";
 import { buildFrontage } from "./race-frontage.js";
 import { buildResidential292, sunsetRow } from "./dense-residential.js";
@@ -81,6 +82,7 @@ export function buildWorld() {
   buildDowntown291(W);   // stage 29.1: Downtown's frontage and the commercial streets (dense-downtown.js)
   buildResidential292(W);   // stage 29.2: the residential districts and the luxury hills (dense-residential.js)
   buildFrontage(W.sites);
+  buildDistricts293(W);
   for (const t of W.trees) addTree(t.x, t.z, t.s * (t.kind === "scrub" ? 0.7 : 1), capAt(t.x, t.z) ?? Math.max(0, W.groundGrid ? groundAt(t.x, t.z) : 0));   // (on the hill over a tunnel, not down in its cut)
   noFrame();
 }

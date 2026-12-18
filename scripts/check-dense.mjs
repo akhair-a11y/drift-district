@@ -19,7 +19,9 @@ import { fileURLToPath } from "node:url";
 
 const DUMP = process.argv.includes("--dump");
 const warn = console.warn; console.warn = (...a) => { if (!/power of two/.test(String(a[0]))) warn(...a); };   // (the headless renderer's texture notes)
-const VIEWS = {   // street level (1.7 m and 1.2 m) and one from above, looking along the developed streets
+const { districtLots, AREAS_293 } = await import("../src/game/dense-districts.js");
+const VIEWS = {
+  neonWay: [123, 1.7, 219, 112, 3, 248, true], dockRoad: [319, 1.7, -288, 310, 3, -324, true],   // street level (1.7 m and 1.2 m) and one from above, looking along the developed streets
   parkAve: [-36, 1.7, -61, 40, 6, -79], oldMill: [-30, 1.7, -159, 40, 6, -126], northgate: [120, 1.2, -224, 178, 6, -170],
   meridianN: [4, 1.2, -212, 40, 6, -170], garden: [-48, 1.7, 37, 40, 6, 16], harbor: [92, 1.7, -36, 178, 10, -124], above: [-90, 150, 130, 120, 0, -80],
   // 29.2 (y over the ground there)
@@ -74,7 +76,7 @@ function snapshot() {
     cost[k] = viewCost(px, py + g0, pz, lx, ly + g1, lz);
   }
   const res = RES.lots.map((q) => [q.type, r2(q.x), r2(q.z), r2(q.w), r2(q.d), +q.ang.toFixed(4), r2(q.h)]).concat(RES.wraps.map((q) => ["plot", r2(q.x), r2(q.z), r2(q.w), r2(q.d), +q.ang.toFixed(4)]));
-  return { lots, res, d292: L.colliders.filter((c) => c.d292).length, resMs: RES.stats?.ms ?? 0, pockets: DENSE.pockets.length, hash, colliders: L.colliders.length, dense: L.colliders.filter((c) => c.dense).length, cityTris: K.cityStats.tris, cityMeshes: K.cityMeshes.length, bootMs: Math.round(bootMs), buildMs: DENSE.stats?.ms ?? 0, cost };
+  return { lots, res, districts: districtLots.map(q => [q.type, q.x, q.z, q.name]), d292: L.colliders.filter((c) => c.d292).length, resMs: RES.stats?.ms ?? 0, pockets: DENSE.pockets.length, hash, colliders: L.colliders.length, dense: L.colliders.filter((c) => c.dense).length, cityTris: K.cityStats.tris, cityMeshes: K.cityMeshes.length, bootMs: Math.round(bootMs), buildMs: DENSE.stats?.ms ?? 0, cost };
 }
 if (DUMP) { console.log("DUMP " + JSON.stringify(snapshot())); process.exit(0); }
 
@@ -134,7 +136,22 @@ const gpsSpots = GPS.gpsPlaces().map((p) => ({ name: p.name, xz: p.id === "mycar
 const lotOwnSpots = new Set();
 for (const q of lots) for (const s of PARK_SPOTS) if (inRect(q, s.x, s.z, 0.5)) lotOwnSpots.add(s);
 let clearBad = 0;
-for (const q of lots) {
+for (const type of ["shop", "freight", "warehouse"]) {
+  const count = districtLots.filter(q => q.type === type).length;
+  console.log("29.3 " + type + " " + count);
+  if (!count) fail("29.3 missing " + type);
+}
+for (const q of districtLots) {
+  if (q.type === "shop" && K.SIGN_ID[q.name] == null) fail("unregistered sign " + q.name);
+  // A person must be able to cross the container yard end to end.
+  if (q.type === "freight") for (let z=-q.d/2; z<=q.d/2; z+=0.5) {
+    const x = q.x + z*q.face[0], w = q.z + z*q.face[1];
+    if (L.colliders.some(c => !c.off && c.h > 0.3 && x>c.x0-.4 && x<c.x1+.4 && w>c.z0-.4 && w<c.z1+.4)) {
+      fail("closed freight aisle at " + q.x + "," + q.z); break;
+    }
+  }
+}
+for (const q of [...lots, ...districtLots]) {
   const tag = `${q.type} "${q.name}" at ${q.x.toFixed(1)},${q.z.toFixed(1)}`;
   const why = new Set();
   for (const [x, z] of samples(q)) {
@@ -165,7 +182,7 @@ for (const p of DENSE.pockets) for (const [x, z] of [[p.x, p.z]]) {
     if (q) { clearBad++; fail(`${q.type} at ${q.x.toFixed(0)},${q.z.toFixed(0)} stands ${d} m ahead of your car's starting spot`); d = 1e9; break; }
   }
 }
-console.log(`keep-clear: ${lots.length} footprints against roads, sidewalks, junctions, ${WORLD.sites.length} sites, ${WORLD.parcels.length} lots and their doors, ${PARK_SPOTS.length} parking spots, ${places.length} activity places, ${gpsSpots.length} GPS spots: ${clearBad ? clearBad + " in the way" : "all clear"}`);
+console.log(`keep-clear: ${lots.length + districtLots.length} footprints against roads, sidewalks, junctions, ${WORLD.sites.length} sites, ${WORLD.parcels.length} lots and their doors, ${PARK_SPOTS.length} parking spots, ${places.length} activity places, ${gpsSpots.length} GPS spots: ${clearBad ? clearBad + " in the way" : "all clear"}`);
 
 // ---- 3. colliders ----
 const mine = L.colliders.filter((c) => c.dense), old = L.colliders.filter((c) => !c.dense && !c.off && (c.y0 || 0) < 3 && c.h > 0.2);
@@ -203,7 +220,7 @@ for (const c of mine) {
     const e = { o, wm: wm.clone(), b: bx.clone() };
     for (let gx = Math.floor(e.b.min.x / GG); gx <= Math.floor(e.b.max.x / GG); gx++) for (let gz = Math.floor(e.b.min.z / GG); gz <= Math.floor(e.b.max.z / GG); gz++) { const k = gx * 4099 + gz; let a = grid.get(k); if (!a) grid.set(k, (a = [])); a.push(e); }
   };
-  const inAreas = (x, z) => [DENSE.area, ...AREAS_292].some((A) => x > A.x0 - 10 && x < A.x1 + 10 && z > A.z0 - 10 && z < A.z1 + 10);
+  const inAreas = (x, z) => [DENSE.area, ...AREAS_292, ...AREAS_293].some((A) => x > A.x0 - 10 && x < A.x1 + 10 && z > A.z0 - 10 && z < A.z1 + 10);
   Z.scene.traverse((o) => {
     if (!(o.isMesh || o.isInstancedMesh) || !o.geometry || !shown(o)) return;
     const mt = Array.isArray(o.material) ? o.material : [o.material];
@@ -302,6 +319,7 @@ function alleys(A, lots, tag) {
   console.log(`alleys (${tag}): ${gaps} gaps between neighbouring new buildings: ${closed} closed seams, ${walk} walkable (all lead on: ${walk - gapBad}), ${drive} drivable`);
 }
 alleys(DENSE.area, lots, "29.1");
+for (const area of AREAS_293) alleys(area, districtLots.filter(q => q.district === area.id), "29.3 " + area.id);
 
 // ---- 7. 29.2: the residential districts and the luxury hills ----
 {
@@ -419,14 +437,14 @@ const boot = (env) => {
 };
 const again = boot({}), off = boot({ DD_DENSE: "0" });
 if (again) {
-  const same = JSON.stringify(again.lots) === JSON.stringify(here.lots) && JSON.stringify(again.res) === JSON.stringify(here.res) && again.hash === here.hash && again.pockets === here.pockets;
+  const same = JSON.stringify(again.districts) === JSON.stringify(here.districts) && JSON.stringify(again.lots) === JSON.stringify(here.lots) && JSON.stringify(again.res) === JSON.stringify(here.res) && again.hash === here.hash && again.pockets === here.pockets;
   if (!same) {
     const a = [...again.lots, ...again.res].map((x) => JSON.stringify(x)), b = [...here.lots, ...here.res].map((x) => JSON.stringify(x));
     fail(`two boots built different streets: ${b.filter((x) => !a.includes(x)).slice(0, 3).join(" ")} / ${a.filter((x) => !b.includes(x)).slice(0, 3).join(" ")} (collider hash ${here.hash} vs ${again.hash})`);
   } else console.log(`deterministic: a second boot built the same ${here.lots.length} buildings, ${here.pockets} pocket plazas, ${here.res.length} residential plots and ${here.dense} colliders`);
 }
 if (off) {
-  if (off.lots.length || off.res.length || off.d292) fail("DD_DENSE=0 still built stage 29");
+  if (off.districts.length || off.lots.length || off.res.length || off.d292) fail("DD_DENSE=0 still built stage 29");
   console.log(`cost: colliders ${off.colliders} -> ${here.colliders} (+${here.colliders - off.colliders}); city triangles ${off.cityTris} -> ${here.cityTris} (+${(((here.cityTris - off.cityTris) / off.cityTris) * 100).toFixed(1)}%); city meshes ${off.cityMeshes} -> ${here.cityMeshes}; 29.1 build ${here.buildMs} ms (boot ${off.bootMs} -> ${here.bootMs} ms)`);
   if (here.cityMeshes > off.cityMeshes) fail(`29.1 added ${here.cityMeshes - off.cityMeshes} city meshes (it draws into the city kit's merged meshes: none should be new)`);
   if (here.buildMs > 600) fail(`29.1 takes ${here.buildMs} ms to lay out and build (600 at most)`);
