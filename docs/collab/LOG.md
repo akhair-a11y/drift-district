@@ -512,3 +512,4 @@ Always add new lines at the very end.
 2026-12-18 21:59Z | C-city | MERGE | c/city-pursuit 1f0e5cc deployed | rebase
 2026-12-18 21:59Z | C-city | RELEASE | 20.3 and lock
 2026-12-18 21:59Z | C-city | CLAIM HEADS-UP | R27 20.4 on c/city-services per BOARD and package.json | rebase
+2026-12-18 22:05Z | C-city | HEADS-UP | verifying 20.4 c/city-services | wait for lock release
