@@ -195,7 +195,7 @@ function hitBy(x, y, z, h, hw, hl, vx, vz) {
 }
 export function updateProps(dt) {
   if (!built) return;
-  finishStreetDress();   // street-dress.js: the corner bollards, once, on the first frame
+  finishStreetDress(dt);   // street-dress.js: the corner bollards, once, on the first frame
   // hits: every vehicle that's moving (yours, police, parked ones pushed about), traffic, you on foot
   for (const v of vehicles) {
     if (v.isHeli && v.pos.y - landHeightAt(v.pos.x, v.pos.z, v.pos.y) > 1) continue;

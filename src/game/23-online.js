@@ -3,6 +3,7 @@ import { dropPeerNades, nadesOut, peerNades } from "./grenades.js";
 import { actDirect, actFriendly, actNet } from "./activity.js";
 import * as THREE from "three";
 import { hitFeel } from "./melee-feel.js";
+import { breakHydrant } from "./street-dress.js";
 import { onPong } from "./perf-hud.js";
 import { ui } from "./ctx.js";
 import { hostFastReq, isGuest, net, netCopId, netShots, online, scene, set_netCopId } from "./00-scene.js";
@@ -203,6 +204,7 @@ export function becomeHost(quiet) {
 // ---- a friend hit one of MY officers / police cars
 export function directMsg(m) {
   const from = net.peers.get(m.f);
+  if (m.k === "hydrant") { if (from) breakHydrant(m.i); return; }
   if (m.k === "pvp") {
     if (session.mode === "foot" && inStyle(player.pos.x, player.pos.z)) return;   // the studio is a safe zone
     if (actFriendly(m.f)) return;   // stage 23: a teammate in a co-op minigame

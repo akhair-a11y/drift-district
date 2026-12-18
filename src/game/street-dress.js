@@ -8,17 +8,18 @@
 //     The new geometry replaces the old one inside the same mesh (same material, same draw order).
 //  2. kerbs: a pale kerb stone along the road edge of every sidewalk piece, with a low face down to the asphalt.
 //  3. corner posts (on the first frame, finishStreetDress): a fire hydrant (the CC0 Poly Haven model, baked by
-//     tools/street-props/bake-hydrant.py into models/hydrant.js) at each town junction corner, solid, so cars keep to the
-//     road instead of cutting across the corner; people on foot walk round it. Near ones draw the detailed copy, far
+//     tools/street-props/bake-hydrant.py into models/hydrant.js) at each town junction corner. Cars shear it off on impact,
+//     people on foot walk around intact ones. Near ones draw the detailed copy, far
 //     ones the light copy, none past FAR_D. (DRESS.bollards keeps its name: the checks and tools read it.)
 import * as THREE from "three";
-import { addCollider, nearColliders } from "./01-city-layout.js";
+import { addCollider, lastCollider, nearColliders } from "./01-city-layout.js";
 import { NEWMAP } from "./map-mode.js";
 import { groundDecal } from "./ground-order.js";
 import { NET, armDir } from "./road-net.js";
 import { applyGroundTextures } from "./ground-tex.js";
 import { terrainAt } from "./terrain.js";
 import { HYDRANT } from "./models/hydrant.js";
+import { spawnP } from "./05-player.js";
 import { camera } from "./00-scene.js";
 
 export const DRESS = { built: false, pieces: 0, kept: 0, cut: 0, bollards: [], kerbLen: 0 };
@@ -140,8 +141,7 @@ function bollardSpots() {
       const A = arms[i], B = arms[(i + 1) % arms.length];
       let gap = B.ang - A.ang; if (gap <= 0) gap += Math.PI * 2;
       if (gap < 0.7 || gap > 2.6) continue;   // only real corners (about 40 to 150 degrees)
-      // at the back edge of the sidewalk, so a car turning wide over the kerb still makes the corner, but can't
-      // carry on across the corner plaza or lawn
+      // Set back from the kerb so normal turns clear the hydrant.
       const s = Math.sin(gap), oa = A.e.w / 2 + Math.max(0.45, A.e.walk - 0.35), ob = B.e.w / 2 + Math.max(0.45, B.e.walk - 0.35);
       // the corner: oa off road A's line and ob off road B's line, on the side between them
       const cx = n.x + A.ux * (ob / s) + B.ux * (oa / s), cz = n.z + A.uz * (ob / s) + B.uz * (oa / s);
@@ -212,9 +212,9 @@ function hydrantGeo(L) {
 // corner posts go in on the first frame, once every module has added its buildings and walls (so none ends up inside one)
 let _scene = null, _lod = null;
 const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _one = new THREE.Vector3(1, 1, 1), _up = new THREE.Vector3(0, 1, 0);
-export function finishStreetDress() {
+export function finishStreetDress(dt = 0) {
   if (!_scene) return;
-  if (DRESS.bollardsDone) { stepHydrants(); return; }
+  if (DRESS.bollardsDone) { spray(dt); stepHydrants(); return; }
   DRESS.bollardsDone = true;
   const scene = _scene, t0 = performance.now();
   const B = bollardSpots();
@@ -222,7 +222,11 @@ export function finishStreetDress() {
   if (B.length) {
     const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.6, metalness: 0.15 });
     const near = new THREE.InstancedMesh(hydrantGeo(HYDRANT.near), mat, B.length), far = new THREE.InstancedMesh(hydrantGeo(HYDRANT.far), mat, B.length);
-    B.forEach((b) => addCollider(b.x - BOLLARD_R, b.x + BOLLARD_R, b.z - BOLLARD_R, b.z + BOLLARD_R, b.y + BOLLARD_H));
+    B.forEach((b, i) => {
+      addCollider(b.x - BOLLARD_R, b.x + BOLLARD_R, b.z - BOLLARD_R, b.z + BOLLARD_R, b.y + BOLLARD_H);
+      lastCollider.hydrant = i;
+      b.collider = lastCollider;
+    });
     for (const im of [near, far]) { im.castShadow = true; im.receiveShadow = true; im.userData.streetDress = true; im.userData.noFit = true; im.frustumCulled = false; im.count = 0; }
     far.castShadow = false;
     scene.add(near, far);
@@ -241,6 +245,7 @@ function stepHydrants(force) {
   L.lx = cx; L.lz = cz;
   let n = 0, f = 0;
   for (const b of L.B) {
+    if (b.collider.off) continue;
     const d = Math.hypot(b.x - cx, b.z - cz);
     if (d > FAR_D) continue;
     _q.setFromAxisAngle(_up, b.ry || 0);
@@ -250,4 +255,35 @@ function stepHydrants(force) {
   L.near.count = n; L.far.count = f;
   L.near.instanceMatrix.needsUpdate = true; L.far.instanceMatrix.needsUpdate = true;
   DRESS.drawn = { near: n, far: f };
+}
+
+// A broken post stays down for this city session. No ticking intact posts,
+// no extra draw calls. Allow at most three jets in the shared particle pool.
+const jets = [];
+export function breakHydrant(i) {
+  const b = Number.isInteger(i) && DRESS.bollards[i];
+  if (!b || b.collider.off) return false;
+  b.collider.off = true;
+  _lod.lx = Infinity; // refresh both instance lists even with a stationary camera
+  if (jets.length === 3) jets.shift();
+  jets.push({ b, life: 5, credit: 2 });
+  return true;
+}
+function spray(dt) {
+  if (!dt) return;
+  for (let i = jets.length - 1; i >= 0; i--) {
+    const jet = jets[i], { x, y, z } = jet.b;
+    jet.life -= dt;
+    if (jet.life <= 0) { jets.splice(i, 1); continue; }
+    if (!camera || Math.hypot(camera.position.x - x, camera.position.z - z) > 65) continue;
+    const pressure = Math.min(1, jet.life / 1.5);
+    jet.credit += Math.min(dt, .1) * 36;
+    while (jet.credit >= 1) {
+      jet.credit--;
+      const a = Math.random() * Math.PI * 2, dx = Math.cos(a), dz = Math.sin(a);
+      spawnP(x, y + .06, z, dx * .7, (9 + Math.random() * 3) * pressure, dz * .7, .28, .55, 0xbceaff);
+      // Falling droplets around the top of the plume.
+      spawnP(x + dx * .2, y + 3.2 * pressure, z + dz * .2, dx * 2, -5 * pressure, dz * 2, .12, .66, 0xe2f8ff);
+    }
+  }
 }

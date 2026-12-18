@@ -1,6 +1,8 @@
 // helicopter flight + car physics (simVehicle)
 import * as THREE from "three";
-import { rr } from "./00-scene.js";
+import { breakHydrant } from "./street-dress.js";
+import { netDirect } from "./23-online.js";
+import { net, online, rr } from "./00-scene.js";
 import { HALF, _cnx, _cnz, circlePush, nearColliders, sweepPush } from "./01-city-layout.js";
 import { groundHeightAt, landHeightAt } from "./02-city-build.js";
 import { terrainAt } from "./terrain.js";
@@ -170,6 +172,7 @@ const approach = (x, target, rate, dt) => (x < target ? Math.min(target, x + rat
 // how hard (m/s²) the tyres can turn the car you drive: from its grip, less for heavy vehicles
 const FAST = 27.8;   // 100 km/h
 export const latGrip = (sp) => Math.min(18, (sp.grip * 1.7) / Math.max(1, Math.sqrt(sp.mass)));
+const hydrantProbe = new THREE.Vector3();
 export function simVehicle(v, dt, inp) {
   const sp = v.spec;
   const steerTarget = inp ? inp.steer : 0;
@@ -329,6 +332,17 @@ export function simVehicle(v, dt, inp) {
     _cp.set(v.pos.x + ox, 0, v.pos.z + oz);
     for (const c of nearColliders(_cp.x, _cp.z, r + 1 + (swept ? moved : 0))) {
       if (c.y0 && (v.pos.y + 1.6 < c.y0 || v.pos.y > c.h - 0.15)) continue;   // a rail on another garage level
+      // Probe the same swept path as a wall, without applying its bounce, damage or bike ejection.
+      if (c.hydrant != null) {
+        if (v.pos.y > c.h || v.pos.y + 1.6 < c.h - .8) continue;
+        hydrantProbe.copy(_cp);
+        if (swept) sweepPush(hydrantProbe, null, c, r, 0, prevX + ox, prevZ + oz);
+        else circlePush(hydrantProbe, null, c, r, 0);
+        if (!hydrantProbe.equals(_cp) && v.vel.lengthSq() > .01 && breakHydrant(c.hydrant) && online()) {
+          for (const id of net.peers.keys()) netDirect(id, { k: "hydrant", i: c.hydrant });
+        }
+        continue;
+      }
       const hitV = swept ? sweepPush(_cp, v.vel, c, r, 0.35, prevX + ox, prevZ + oz) : circlePush(_cp, v.vel, c, r, 0.35);
       if (hitV > 0) {
         v.vel.multiplyScalar(0.86);

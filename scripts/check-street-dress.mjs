@@ -138,6 +138,44 @@ if (touched.length) fail(`headless game got ground texture on ${touched.length} 
 if (!(DRESS.ms >= 0)) fail("no build time recorded");
 else if (DRESS.ms > 1500) fail(`dressing took ${(DRESS.ms / 1000).toFixed(2)} s to build`);
 else ok(`cost: ${DRESS.ms.toFixed(0)} ms at start-up (${DRESS.pieces} sidewalk pieces checked)`);
+// 6: drive over a real corner at parking speed and at speed, including online.
+{
+  const { camera, net } = m["00"], V = m["04"], P = m["05"];
+  V.set_car(V.ownCar);
+  const v = V.car, messages = [];
+  const friend = "other";
+  for (const [i, speed] of [[0, 2], [1, 42]]) {
+    if (i) {
+      net.state = "on"; net.id = net.host = "me"; net.peers.set(friend, { id: friend });
+      net.ws = { readyState: 1, send(s) { messages.push(JSON.parse(s)); } };
+    }
+    const b = B[i], dx = Math.sin(b.ry), dz = Math.cos(b.ry);
+    camera.position.set(b.x, b.y + 3, b.z);
+    D.finishStreetDress();
+    const count = DRESS.drawn.near, hp = v.health;
+    v.heading = b.ry; v.vel.set(dx * speed, 0, dz * speed);
+    v.pos.set(b.x - dx * (v.halfL + .25), b.y - .07, b.z - dz * (v.halfL + .25));
+    v.lastGH = v.pos.y;
+    const dt = 1 / 30;
+    for (let n = 0; n < 12 && !b.collider.off; n++) m["34"].simVehicle(v, dt, {f:true, steer:0});
+    const after = v.vel.x * dx + v.vel.z * dz;
+    if (!b.collider.off || nearColliders(b.x,b.z,1).includes(b.collider)) fail("collision still active");
+    if (after < speed * .9 || v.health !== hp) fail("hydrant stopped or damaged car");
+    const head = P.pHead;
+    D.finishStreetDress(dt);
+    if (DRESS.drawn.near !== count - 1 || !P.parts[head].alive || P.parts[head].v.y < 8 || head === P.pHead) fail("no water or model still visible");
+    if (D.breakHydrant(i)) fail("duplicate jet");
+    ok(`hydrant at ${speed} m/s, forward speed ${after.toFixed(1)} m/s`);
+  }
+  const hits = messages.filter(msg => msg.k === "hydrant" && msg.to === friend && msg.i === 1);
+  if (hits.length !== 1) fail("expected one peer message");
+  m["23"].directMsg({f:friend, k:"hydrant", i:2});
+  if (!B[2].collider.off) fail("peer impact ignored");
+  for (let n = 0; n < 330; n++) D.finishStreetDress(1 / 60);
+  const head = P.pHead;
+  D.finishStreetDress(1 / 30);
+  if (head !== P.pHead) fail("water still spraying");
+}
 
 console.log(bad ? `\nstreet dressing: ${bad} failure(s)` : "\nstreet dressing: all good");
 process.exit(bad ? 1 : 0);
