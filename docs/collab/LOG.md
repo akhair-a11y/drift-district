@@ -467,3 +467,4 @@ Always add new lines at the very end.
 2026-12-18 03:15Z | C-city | BUG | B34 Mirror Lake island bridge R41
 2026-12-18 03:17Z | C-city | CLAIM HEADS-UP BUG | R42 B35 add 07-traffic, traffic-life and check-traffic-life to c/city-island
 2026-12-18 03:18Z | C-city | CLAIM HEADS-UP BUG | R43 B36 shared 21-graphics.js and check-entry.mjs on c/city-island
+2026-12-18 03:21Z | C-city | HEADS-UP | verifying R41–43 c/city-island | wait for lock release
