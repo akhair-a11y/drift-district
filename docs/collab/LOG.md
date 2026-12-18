@@ -502,3 +502,4 @@ Always add new lines at the very end.
 2026-12-18 20:31Z | C-city | MERGE | c/city-online 601533b deployed | rebase
 2026-12-18 20:31Z | C-city | RELEASE | R49 and lock
 2026-12-18 20:31Z | C-city | CLAIM HEADS-UP | R27 29.5 c/city-resume per BOARD including scripts/qa/net-soak.mjs, mg-tank.js and check-tankbattle.mjs | rebase
+2026-12-18 20:33Z | C-city | HEADS-UP | verifying 29.5 c/city-resume | wait for lock release
