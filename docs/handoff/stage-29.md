@@ -235,3 +235,4 @@ Layout: test shoreline edges by scanline against the same 8m buffer. Paired snap
 - 29.5 lock taken, backup pushed, rebased. Verify latest GitHub Checks and Freshness and local results before fast-forward. Watch Deploy before release.
 
 Resume on c/city-resume after R49. The hidden-root graphics optimisation is already live in 601533b. d8800f4 failed Tank Battle because a delayed chain explosion hit the winner on the results screen. Dismount at the gate instead. Solo and friend battles now pass with a new gate and overlay assertion. The local network soak now supplies private room storage and reports large gaps. Check GitHub, local changed checks and deployment before marking this live.
+- 29.5 lock taken, backup pushed, rebased. Verify latest GitHub Checks and Freshness and local results before fast-forward. Watch Deploy before release.
