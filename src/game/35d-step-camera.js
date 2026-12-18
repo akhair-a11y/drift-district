@@ -305,7 +305,7 @@ export function stepCamera(dt, now) {
   set_lookBackWas(lookBack);
   if (camState.pos.y < 0.5) camState.pos.y = 0.5;
   const chase = session.mode !== "garage" && modeIdx !== 1 && !scoped && !raceCam && !wc;
-  if (chase) constrainChase(fpos, camState.pos);
+  if (chase) constrainChase(fpos, camState.pos, onFoot ? player.pos.y : fpos.y);
   _cam.copy(camState.pos);
   if (chase) {
     // a wall between you and the camera: it moves in at once (never through the wall), then eases back out once
@@ -335,7 +335,7 @@ export function stepCamera(dt, now) {
     camera.position.y += (Math.random() - 0.5) * sk * 0.35;
     set_camShake(camShake * (Math.exp(-4 * dt)));
   }
-  if (chase) constrainChase(fpos, camera.position);
+  if (chase) constrainChase(fpos, camera.position, onFoot ? player.pos.y : fpos.y);
   camera.lookAt(camState.look);
   skyDome.position.copy(camera.position);
   mountains.position.set(camera.position.x, 0, camera.position.z);
@@ -358,19 +358,21 @@ export function stepCamera(dt, now) {
 
 // Follow the grade along the sight line. A rising bridge under the car
 // remains a floor even when the far end is above the car's step height.
-export function constrainChase(focus, eye) {
+export function constrainChase(focus, eye, feet = focus.y) {
   const dx = eye.x - focus.x, dz = eye.z - focus.z;
   const steps = Math.min(64, Math.max(1, Math.ceil(Math.hypot(dx, dz) * 2)));
   const pivot = focus.y + 1.5;
-  let level = focus.y, low = -Infinity, high = Infinity, end = 1;
+  let level = feet, low = -Infinity, high = Infinity, end = 1;
   // Bound the slope of the whole sight line. Follow the current ramp in
   // half-metre steps so the floor behind a descending car stays a floor.
   for (let i = 1; i <= steps; i++) {
     const t = i / steps, x = focus.x + dx * t, z = focus.z + dz * t;
-    const ground = Math.max(terrainAt(x, z), deckAt(x, z, level));
+    const deck = deckAt(x, z, level);
+    const ground = Math.max(terrainAt(x, z), deck <= level + 0.6 ? deck : -Infinity);
     level = Math.max(ground, level - 0.55);
     const roof = ceilingAt(x, z, level);
-    const min = Math.max(low, (ground + 0.65 - pivot) / t);
+    // A prone head is lower than the eye clearance. Taper the margin near the player.
+    const min = Math.max(low, (ground + 0.2 - pivot) / t + 0.45);
     const max = Math.min(high, (roof - 0.38 - pivot) / t);
     if (min > max || max < -1) {
       end = (i - 1) / steps;
