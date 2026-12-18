@@ -162,6 +162,8 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+- Dec 18 R48 removed tracked Blender bytecode and stale reference images. Branch recovery list in docs/collab/deleted-branches.md.
+
 - 2026-12-18 16:04Z 29.3 live f3ac2b0. Neon Mile has 11 new storefronts with lit marquees. The Docks have four warehouses and seven open freight passages. These are decorative exteriors batched with existing city geometry.
 
 - 2026-12-18 15:32Z R33 live 50fac4b. Apex Coffee and Split Time Tires at Race HQ receive daytime customers. The café stays lit and open at night. The race start, driveway and parking remain open. The counters are scenery with pedestrian visits only.

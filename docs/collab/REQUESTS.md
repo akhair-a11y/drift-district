@@ -43,6 +43,8 @@ COLLAB.md rule 9. Big features that belong to a roadmap stage go in `docs/ROADMA
 | R30 | 2026-12-17 16:57Z | Owner | C | Camera sees under roads on slopes and bridges, bridge approaches stop cars, street tiles and building corners flicker | done 28c66d9 |
 | R31 | 2026-12-17 16:58Z | Owner | C | NPC cars drive through water instead of over bridges, people walk through water | done 28c66d9 |
 | R32 | 2026-12-17 16:58Z | Owner | C | Show missing waterways on the map and match the current world | done 28c66d9 |
+| R48 | 2026-12-18 20:11Z | Owner | C-city | Finish approved A repo cleanup with protected branches and 24-hour exclusions | done 592413b, 6edf9f2, 202 branches removed |
+| R49 | 2026-12-18 20:11Z | Owner | C-city | Slow PCs and online lag, overlapping cars and players | in progress |
 | R47 | 2026-12-18 03:30Z | Owner | C-city | Natural officer and pedestrian walk and run cycles | done 15af077 |
 | R46 | 2026-12-18 03:30Z | Owner | C-city | Map icons, zoom labels, context search, type filter and directions | done 15af077 |
 | R45 | 2026-12-18 03:26Z | Owner | C-city | Keep police on dry ground and stop underwater attacks | done 15af077 |
