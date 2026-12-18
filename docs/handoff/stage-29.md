@@ -224,3 +224,5 @@ C-city on c/city-districts in /tmp/districts. All work through 50fac4b live. Sha
 
 11 shops, 7 open container yards, 4 warehouses. Marquee light bands share the existing glow material. Changed the cargo yard guide stripes to the existing ground layer after the mesh budget detected one extra paint batch. Check:changed running, verify final dense, city, build and full CI before release.
 - 29.3 lock taken, backup pushed, rebased. Verify latest GitHub Checks and Freshness and local results before fast-forward. Watch Deploy before release.
+
+15:50Z. check:dense passed with 51 meshes on and off, +0.3% triangles in both new views and one extra Dock Road call. check:solid detected the steep warehouse ridges above the eaves on the rotated plots. Limit the four new industrial metal roof rises to 0.55 m while preserving the old designs and their random sequence. Check /tmp/d293solid and GitHub.

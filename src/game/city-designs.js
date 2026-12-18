@@ -375,7 +375,7 @@ export function warehouse(lot, o = {}) {
   const { w, d } = lot, col = pick(COL.ind), H = o.h ?? rr(8, 13);
   const px = w / 2 - 0.4, z0 = -d / 2 + 0.4, z1 = d / 2 - (o.yard ?? rr(5, 9));
   box("ind", -px, 0, z0, px, H, z1, col, { vo: H - 4.5 * 4 + 0.2, uo: rr(0, 20), top: false });
-  gable("metal", -px, z0, px, z1, H, rr(1.2, 2.2), 0x8a9098, true, 0.3, "ind", col);
+  gable("metal", -px, z0, px, z1, H, Math.min(o.maxRise ?? Infinity, rr(1.2, 2.2)), 0x8a9098, true, 0.3, "ind", col);
   solid(-px, z0, px, z1, H);
   // loading docks: dark roll-up doors, bumpers, a dock apron
   const n = Math.max(2, Math.floor((2 * px) / 5));

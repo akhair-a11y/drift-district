@@ -32,7 +32,7 @@ function buildLot(q, i) {
     for (const y of [4.42, 4.65]) cbox("glow", 0, y, d / 2 + 0.57, w - 1.3, 0.08, 0.06, accent);
   } else if (d >= 12 && w >= 14) {
     q.type = "warehouse";
-    warehouse(q, { yard: 5.6, h: 7 + random() * 4, trailers: false });
+    warehouse(q, { maxRise: 0.55, yard: 5.6, h: 7 + random() * 4, trailers: false });
   } else {
     q.type = "freight";
     // Keep the central aisle clear through the yard. The doors face the street.
