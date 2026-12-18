@@ -487,3 +487,4 @@ Always add new lines at the very end.
 2026-12-18 16:04Z | C-city | MERGE | c/city-districts f3ac2b0 deployed | rebase
 2026-12-18 16:04Z | C-city | RELEASE | 29.3 and lock
 2026-12-18 16:04Z | C-city | CLAIM HEADS-UP | R27 29.5 on c/city-streets including 21-graphics per BOARD | rebase
+2026-12-18 16:08Z | C-city | HEADS-UP | verifying 29.5 c/city-streets | wait for lock release
