@@ -13,6 +13,7 @@ COLLAB.md rule 9. Big features that belong to a roadmap stage go in `docs/ROADMA
 ## Open
 | id | date (UTC) | asked by | for | ask | status |
 | --- | --- | --- | --- | --- | --- |
+| R53 | 2026-12-18 22:54Z | Owner | C-city | Hidden iamgod cheat should give “10 times the health”, unlock every weapon including missiles, allow switching freely between all weapons, and give unlimited ammo. | waiting on owner resume |
 | R52 | 2026-12-18 22:48Z | Owner | C-city | “sign flickering” at 3INCH PUNISHER. Screenshot at 20:21 game time shows dark diagonal flicker across the lower sign above the entrance. Check both signs at different distances and angles. | waiting on owner resume, bug priority |
 | R51 | 2026-12-18 22:36Z | Owner | C-city | “Cops are just coming from one direction.” Queue one or two additional stations or dispatch points, intercepts from multiple directions and military tanks at five stars. Consider a small military base. | waiting on owner resume, later stage |
 | R2 | 2026-12-14 23:54Z | Abdallah | A | Set up this shared system so his friend's Claude can collaborate without crashes, with logs, requests, shared images, bug checking and backups | done by A-collab (ce146ca) |
