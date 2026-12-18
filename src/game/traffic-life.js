@@ -79,7 +79,7 @@ export function queued(traffic, edge, dir) {
 
 // Check the oncoming lane before swinging out past a stranded vehicle.
 export function clearToPass(t, traffic, fx, fz) {
-  if (t.len - t.s < 15) return false;
+  if (t.len - t.s < 4 || t.busyT > 0) return false;
   for (const o of traffic) {
     if (o === t || o.mode !== "ai") continue;
     const dx = o.pos.x - t.pos.x, dz = o.pos.z - t.pos.z;
