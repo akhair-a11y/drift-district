@@ -10,3 +10,4 @@ Verify check:peercar (both maps), check:entry, check:bikecrash, check:changed, b
 - R49 lock taken, backup pushed, rebased. Verify latest GitHub Checks and Freshness and local results before fast-forward. Watch Deploy before release.
 
 2026-12-18 20:31Z Live 601533b. Deploy and stable confirmed.
+Vehicle entry timing still varies locally on the cloud CPU. In check:changed for 1f0e5cc one Bayrunner entry frame took 63ms, above the 45ms target. Full GitHub suite green. Preserve the timing gate.

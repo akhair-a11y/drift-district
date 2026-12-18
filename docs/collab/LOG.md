@@ -509,3 +509,6 @@ Always add new lines at the very end.
 2026-12-18 20:50Z | C-city | CLAIM HEADS-UP | R27 20.3 on c/city-pursuit per BOARD taking over A-qa cf61179, including package.json | rebase
 2026-12-18 20:58Z | C-city | HEADS-UP | verifying 20.3 c/city-pursuit | wait for lock release
 2026-12-18 20:58Z | C-city | BACKUP | backup/2026-12-18-2058Z-before-pursuit = 9b063f2 before 20.3 | nothing
+2026-12-18 21:59Z | C-city | MERGE | c/city-pursuit 1f0e5cc deployed | rebase
+2026-12-18 21:59Z | C-city | RELEASE | 20.3 and lock
+2026-12-18 21:59Z | C-city | CLAIM HEADS-UP | R27 20.4 on c/city-services per BOARD and package.json | rebase
