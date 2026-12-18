@@ -13,6 +13,7 @@ COLLAB.md rule 9. Big features that belong to a roadmap stage go in `docs/ROADMA
 ## Open
 | id | date (UTC) | asked by | for | ask | status |
 | --- | --- | --- | --- | --- | --- |
+| R51 | 2026-12-18 22:36Z | Owner | C-city | “Cops are just coming from one direction.” Queue one or two additional stations or dispatch points, intercepts from multiple directions and military tanks at five stars. Consider a small military base. | waiting on owner resume, later stage |
 | R2 | 2026-12-14 23:54Z | Abdallah | A | Set up this shared system so his friend's Claude can collaborate without crashes, with logs, requests, shared images, bug checking and backups | done by A-collab (ce146ca) |
 | R3 | 2026-12-14 | Abdallah | A-city | Let the 20 new R5 places go live: he approved changing the `check:audio` gate (ignore an ambulance or fire truck siren already on a call before respawn) | taken by A-city |
 | R4 | 2026-12-15 00:37Z | Sir (Abdallah's friend) | B | "just start doing": take stage 15 (vehicle content: damage stages, sound gaps, Ayan Autos customization, new vehicles), Claude B's suggestion | 15.1-15.3 done (2ff4330, 0ac4f70, f61e787); 15.4 waiting on the owner (characters first) |
@@ -44,6 +45,7 @@ COLLAB.md rule 9. Big features that belong to a roadmap stage go in `docs/ROADMA
 | R31 | 2026-12-17 16:58Z | Owner | C | NPC cars drive through water instead of over bridges, people walk through water | done 28c66d9 |
 | R32 | 2026-12-17 16:58Z | Owner | C | Show missing waterways on the map and match the current world | done 28c66d9 |
 | R48 | 2026-12-18 20:11Z | Owner | C-city | Finish approved A repo cleanup with protected branches and 24-hour exclusions | done 592413b, 6edf9f2, 202 branches removed |
+| R50 | 2026-12-18 22:36Z | Owner | C-city | Corner hydrants should break and spray water without stopping the car | done 29798ee |
 | R49 | 2026-12-18 20:11Z | Owner | C-city | Slow PCs and online lag, overlapping cars and players | done 601533b |
 | R47 | 2026-12-18 03:30Z | Owner | C-city | Natural officer and pedestrian walk and run cycles | done 15af077 |
 | R46 | 2026-12-18 03:30Z | Owner | C-city | Map icons, zoom labels, context search, type filter and directions | done 15af077 |

@@ -520,3 +520,6 @@ Always add new lines at the very end.
 2026-12-18 22:18Z | C-city | CLAIM | R50 c/city-hydrants src/game/street-dress.js src/game/street-props.js src/game/34-vehicle-physics.js src/game/23-online.js scripts/check-street-dress.mjs docs/handoff/street-dress.md | breakaway hydrants then pause
 2026-12-18 22:20Z | C-city | HEADS-UP | verifying R50 c/city-hydrants | wait for lock release
 2026-12-18 22:20Z | C-city | BACKUP | backup/2026-12-18-2220Z-before-hydrants = e3c6941 before R50 | nothing
+2026-12-18 22:36Z | C-city | MERGE | c/city-hydrants 29798ee deployed | rebase
+2026-12-18 22:36Z | C-city | RELEASE | R50 and merge lock | Owner paused. Wait for resume before 28.3.
+2026-12-18 22:36Z | C-city | REQUEST | R51 queued only, multidirectional police dispatch and military tanks at five stars | see roadmap, owner paused

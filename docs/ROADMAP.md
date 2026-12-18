@@ -74,6 +74,8 @@ Already exists, extend rather than duplicate: stage 8 waypoints with road routes
 18. [x] Phase 3, audio and interface: 18.1 sound gaps (10); 18.2 radio (11); 18.3 HUD redesign (12); 18.4 GPS (13).
 19. [x] Phase 4, environment: 19.1 drivable parking garage (1); 19.2 accessible rooftops (2); 19.3 interactive street objects (7).
 20. [x] Phase 5, living world (A-qa and C-city, 20.1 live Dec 15 4dfcfe7, 20.2 live Dec 15 a749625, 20.3 live 1f0e5cc, 20.4 live 1b83245): 20.1 pedestrian AI (3); 20.2 traffic AI (4); 20.3 police pursuits (5); 20.4 emergency responses (6).
+
+    - [ ] Later pursuit follow-up R51, queued only. Add one or two more police stations or dispatch points to cover cross-map escapes. Send units via different reachable routes ahead and behind, with a fair escape once sight is genuinely lost. At five stars deploy military units with tanks, potentially from a small base. Check dry-road access, online consistency and frame times with capped units. Wait for owner resume.
 21. [ ] Phase 6, activities: shared activity manager, then 21.1 car sumo (14); 21.2 drag racing (15); 21.3 casino, fictional chips only, no real money (16); 21.4 shooting range (17).
 
 ## Dec 13, 12:18 PM: run in parallel (his standing ask, message cmsg_01CqXgG77dcF2qxEtxnZq2GR6VcnXB2n42G5G8zwwYU7wa)
