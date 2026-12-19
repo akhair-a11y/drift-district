@@ -72,7 +72,7 @@ const focus = () => (session.mode === "foot" ? player.pos : car.pos);
 export function zoneHere() {
   registerMinigames();
   const f = focus();
-  for (const d of ACT_DEFS) { const p = placeOf(d); if (p && inZone(p, f.x, f.z)) return d; }
+  for (const d of ACT_DEFS) { const p = placeOf(d); if (p && inZone(p, f.x, f.z) && (!d.near || d.near(f))) return d; }
   return null;
 }
 // a friend's open or running activity (there can only be one): { p, ao, def }
@@ -134,6 +134,7 @@ export function actKey(action) {
     return false;
   }
   if (action !== "race") return false;
+  if (cur?.phase === "run" && cur.def.onEnter) return cur.def.onEnter(cur.ctx);
   if (cur) {
     if (cur.phase === "lobby" && isOwner()) { cur.lobbyEnd = Math.min(cur.lobbyEnd, aT); return true; }
     if (cur.phase === "results" && (isOwner() || ownerGone())) { replay(); return true; }
@@ -149,7 +150,7 @@ export function actKey(action) {
 export function open(d) {
   const why = cantStart(d);
   if (why) { flash(why, "#ff6b5c", 2.2); return true; }
-  const sh = sharedActivity();
+  const sh = d.privatePlay ? null : sharedActivity();
   if (sh) {
     if (sh.def === d && sh.ao[2] === PH.lobby) {
       if (d.lobbyLimit && sh.ao[4].length >= d.lobbyLimit(sh.ao[6] || {})) { flash("MATCH FULL", d.col, 2); return true; }
@@ -160,6 +161,7 @@ export function open(d) {
   cur = newAct(d, Math.random().toString(36).slice(2, 8), myId());
   if (d.settings) cur.params = d.settings();
   cur.seed = (Math.random() * 1e6) | 0;
+  if (d.privatePlay) { begin(); go(); return true; }
   const friends = online() && net.peers.size > 0;
   cur.lobbyEnd = aT + (friends ? ACT_CFG.lobby : ACT_CFG.soloLobby);
   cur.waitReady = friends && d.readyRoom;
@@ -240,6 +242,7 @@ export function seatNow(v) {
 }
 function putBack(s, d) {
   if (s.god !== god) set_god(s.god);
+  if (d.privatePlay) { pl.wi = s.wi; return; }
   pl.hp = Math.max(1, s.hp); pl.armor = s.armor;
   for (const id in s.inv) if (pl.inv[id]) Object.assign(pl.inv[id], s.inv[id]);
   if (pl.inv[(curW() || {}).id] && s.wi != null) pl.wi = s.wi;
@@ -307,7 +310,7 @@ function begin() {
 function go() {
   cur.phase = "run"; cur.startT = aT;
   if (cur.def.onGo) cur.def.onGo(cur.ctx);
-  bigFlash("GO!", "#9fe870");
+  if (!cur.def.privatePlay) bigFlash("GO!", "#9fe870");
 }
 function rowsNow() {
   const me = myId(), rows = [{ id: me, name: myName(), me: true, score: cur.score, done: cur.done, msg: cur.msg }];
@@ -378,6 +381,11 @@ export function stepActivity(dt, now) {
   for (const f of TICKS) f(dt, now ?? aT, cur ? cur.def : null, cur ? cur.phase : null, sh && sh.ao[2] >= PH.count ? sh.def : null);
   if (!cur) {
     const zd = zoneHere();
+    if (zd?.privatePlay) {
+      hint = K("race") + " — " + zd.near(focus());
+      hud("");
+      return;
+    }
     if (sh && sh.ao[2] === PH.lobby && inviteSeen !== sh.ao[0]) {
       inviteSeen = sh.ao[0];
       flash(`${sh.p.name.toUpperCase()} OPENED ${sh.def.name} · GO TO ${placeOf(sh.def).name} TO JOIN`, sh.def.col || "#ffd34d", 4);
@@ -402,6 +410,13 @@ export function stepActivity(dt, now) {
     cur.keepPlace = true;   // the respawn takes you; nothing teleports you back after
     if (cur.phase === "count") { cur.done = 2; flash("OUT OF " + d.name, "#ff6b5c", 2); wrapUp(true); return; }
     if (!cur.done) { cur.ctx.lose(lastFate === "busted" ? "BUSTED" : "WASTED"); if (d.onOut) d.onOut(cur.ctx); }
+  }
+  if (d.privatePlay) {
+    if (cur.done || !d.near(focus()) || session.mode !== "foot") { wrapUp(true); return; }
+    switchOff(d);
+    hud("");
+    res(d.panel(dt, cur.ctx));
+    return;
   }
   if (online() === false && cur.owner !== "me" && cur.phase !== "results") {   // I lost the connection
     if (cur.phase === "run" && d.solo && !d.readyRoom) { cur.owner = "me"; cur.members = ["me"]; flash("CONNECTION LOST · CARRYING ON SOLO", "#ffd38a", 2.4); }
@@ -543,7 +558,7 @@ function pickLine(d) {
 // ---------------------------------------------------------------- online
 // added to my state message (23-online sendState); compact
 export function actNet() {
-  if (!cur) { lastNet = null; return null; }
+  if (!cur || cur.def.privatePlay) { lastNet = null; return null; }
   const o = { ac: [cur.sid, PH[cur.phase], r2(cur.score), cur.done, cur.extra ?? 0] };
   if (cur.phase === "lobby" && cur.params.shared && !isOwner() && cur.seq)
     o.ac.push([cur.seq, cur.changes, !!cur.startVote]);

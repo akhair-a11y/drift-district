@@ -14,6 +14,7 @@ import { mouse, set_unlockQuiet } from "./18-combat-core.js";
 import { buildAyanInterior, buildBlondeInterior } from "./interiors.js";
 import { groundDecal } from "./ground-order.js";
 import { buildGunShop } from "./gunshop.js";
+import { buildCasino } from "./mg-casino.js";
 import { buildBank } from "./bank.js";
 import { buildTankYard } from "./tank-yard.js";
 import * as CS from "./car-style.js";
@@ -166,6 +167,7 @@ export function init() {
   try { site("gunshop2"); } catch (e) { second = false; }
   if (second) buildGunShop("gunshop2");
   buildBank();      // stage 24.2: MERIDIAN TRUST, the bank (bank.js)
+  buildCasino();
   buildTankYard();  // stage 25.2: the TANK YARD at the docks (tank-yard.js)
   RIMS = CS.RIMS;     // stage 15.3: more rim and neon colours (car-style.js)
   NEONS = CS.NEONS;

@@ -10,6 +10,7 @@
 import { bootGame } from "./headless.mjs";
 
 const m = await bootGame();
+const { NEWMAP } = await import("../src/game/map-mode.js");
 const K = await import("../src/game/interior-kit.js");
 const L = m["01"], G = m["17"], V = m["04"], P = m["05"], RC = m["26"];
 let bad = 0;
@@ -22,10 +23,11 @@ const SPECS = {
   blonde: { meshes: 32, tris: 40000 },
   guns: { meshes: 26, tris: 20000 },   // P7: 3INCH PUNISHER gun shop (gunshop.js)
   guns2: { meshes: 26, tris: 20000 },  // R17: the second 3INCH PUNISHER store (new map only, same build)
+  casino: { meshes: 10, tris: 5000 },
   bank: { meshes: 20, tris: 12000 },   // stage 24.2: MERIDIAN TRUST (bank.js)
 };
 const rooms = Object.fromEntries(K.INTERIORS.map((r) => [r.name, r]));
-for (const name of ["ayan", "race", "blonde", "guns", "bank"]) if (!rooms[name]) fail(`room ${name} was not built`);
+for (const name of ["ayan", "race", "blonde", "guns", "bank", ...(NEWMAP ? ["casino"] : [])]) if (!rooms[name]) fail(`room ${name} was not built`);
 
 /* ---- 1. geometry + budget ---- */
 for (const r of K.INTERIORS) {
