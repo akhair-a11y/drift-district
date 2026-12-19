@@ -4,7 +4,7 @@ Read `COLLAB.md` first. Edit only your own rows. Times are UTC. Push board chang
 If this board and anything else disagree, this board wins for "who has it"; `docs/ROADMAP.md` wins for "what's next".
 
 ## Merge lock
-**Merge lock: C-city merging c/city-signs since 2026-12-18 23:31Z**
+**Merge lock: free**
 (When merging: replace `free` with `<agent-lane> merging <branch> since <YYYY-MM-DD HH:MMZ>`, then set it back to
 `free` after the deploy finishes. See COLLAB.md rule 4.)
 
@@ -24,11 +24,10 @@ Before adding a row: `node scripts/check-claims.mjs --who <path>` for each file,
 
 | Agent-lane | Working on | Branch | Files / systems it owns while active | Started | Last update | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| C-city | R52 gun shop sign flicker | `c/city-signs` | `src/game/gunshop.js` `scripts/check-ammo.mjs` `docs/handoff/ammo.md` | 2026-12-18 23:30Z | 2026-12-18 23:31Z | R52 verifying on latest main |
+| C-city | R53 iamgod | `c/city-god` | `src/game/18-combat-core.js` `src/game/20-weapons.js` `src/game/35e-step-hud.js` `src/game/14-law-loop.js` `src/game/33-input-handlers.js` `src/game/activity.js` `src/game/weapon-drop.js` `src/game/hud-dom.js` `scripts/check-cheats.mjs` `docs/handoff/cheats.md` `src/game/free-roam-cheats.js` `src/game/float-wheels.js` `src/game/34-vehicle-physics.js` `src/game/23-online.js` `src/game/31-online-sync.js` | 2026-12-19 03:04Z | 2026-12-19 03:04Z | 10x health, free weapon switching, infinite ammo and R57 floatywheels |
 | B-stage15 | Stage 15.4 new vehicles: a muscle car and a pickup from a CC0 car pack (Rodin dropped by Sir), split into the car system's parts (dents, breakable windows), in traffic and drivable; then the windscreen fix (raked screens split in two panes) | `b/stage15-*` | `tools/cars/` `assets/models/muscle.glb` `assets/models/pickup.glb` `src/game/models/muscle.glb.js` `src/game/models/pickup.glb.js` `scripts/check-new-cars.mjs` `assets/models/CREDITS-cars.md` `docs/handoff/stage-15.md` `src/game/glass-break.js` `scripts/check-glass-break.mjs` | 2026-12-15 05:58Z | 2026-12-15 10:15Z | 15.4 muscle car + pickup LIVE (6669b5c); 15.5c one pane per curved windscreen LIVE (a04f71f), deploy green. Lane idle, files free for anyone. Small HEADS-UP edits earlier (not claimed): `car-model.js`, `04-vehicles.js`, `07-traffic.js`, `35c-step-world.js`, `scripts/check-bailout.mjs`, `scripts/check-seats.mjs` |
 | B-chars | Character base models (R6): cartoon male and female base bodies, 4 builds each (skinny, fat, muscular, fat and muscular), one seamless skinned skin on the game's rig, hair made to fit every build. Clothes come after | `b/chars-*` | `tools/blender/base_bodies.py` `tools/blender/base_sdf.py` `tools/blender/surface_nets.py` `tools/blender/base_hair.py` `src/game/models/base-hair.js` `tools/blender/base-bodies.sh` `tools/blender/pack-base.mjs` `assets/models/base-bodies.glb` `src/game/models/base-bodies.js` `src/game/base-body.js` `src/game/human-model.js` `src/game/player-model.js` `src/ui/CharacterPanel.jsx` `src/ui/SettingsMenu.jsx` `src/config.js` `scripts/check-base-body.mjs` `docs/handoff/base-bodies.md` | 2026-12-15 01:05Z | 2026-12-15 02:25Z | Bodies, builds and hair LIVE (55f6425, deployed 2026-12-15): Settings > Graphics > Character model > BASE, BUILD picker in Character and Sydney Sweeney Jeans. Clothes on the same mesh (tops, jacket, bottoms, shoes) in testing on `b/chars-base`, next merge. Small HEADS-UP edits to `05-player.js`, `35-step.js`, `23-online.js` (not claimed) |
 
-| B-weapons | R15 weapons carried on the body: no weapon wheel; two thigh holsters (handguns) and two long guns (one slung from the shoulder, one across the back), shown on the character on both body models, with draw, holster and swap animations; every gun model replaced with CC0 models (Quaternius 50 low-poly guns, Kenney weapon pack) | `b/weapons-*` | `src/game/20-weapons.js` `src/game/gun-hold.js` `src/game/handed.js` `src/game/holsters.js` `src/game/gun-models.js` `src/game/models/guns.js` `assets/models/guns/` `tools/guns/` `src/ui/WeaponWheel.jsx` `src/ui/LoadoutHud.jsx` `scripts/check-holsters.mjs` `scripts/check-gun-models.mjs` `docs/handoff/weapons.md` `assets/models/CREDITS-weapons.md` `src/game/reload-sfx.js` `scripts/check-reload-sfx.mjs` `src/game/fp-aim.js` `scripts/check-fp-aim.mjs` `scripts/fp-gun-shot.mjs` `src/game/grip-hands.js` `scripts/check-grip.mjs` `src/game/models/hands.js` `assets/models/hands/` `tools/hands/` `src/game/weapon-drop.js` | 2026-12-15 06:08Z | 2026-12-15 08:57Z | R15.1 to R15.5 live. Queue: `b/weapons-grip` (R15.6 real hands on the guns, WebXR generic hand MIT; compact SMG Kenney CC0). Next: drop / pick up guns, bat street pickup only (bat and axe hold-only), leather gear redo |
 
 ## Handed off (free to take over now)
 A lane that stopped (credit ran out) moves its row here with its branch, last commit, handoff notes and next step.
@@ -54,6 +53,8 @@ with A-city through REQUESTS.md first).
 ## Recently finished
 | Agent-lane | What | Finished | Main commit |
 | --- | --- | --- | --- |
+| C-city | Gun shop sign flicker R52 | 2026-12-19 03:04Z | 129c747 |
+| B-weapons | R15.6–8 hands and carry system live, obsolete claim retired | 2026-12-15 12:08Z | d3ebb99 |
 | C-city | Free roam cheats R54–56 | 2026-12-18 23:30Z | 66b586a |
 | B-gunshop | Tactical signs live, menu work preserved on b/gunshop-style 79d303c | 2026-12-15 16:31Z | 2581bb9 |
 | C-city | R50 corner hydrants | 2026-12-18 22:36Z | 29798ee |

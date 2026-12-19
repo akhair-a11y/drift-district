@@ -535,3 +535,8 @@ Always add new lines at the very end.
 2026-12-18 23:30Z | C-city | CLAIM | R52 c/city-signs src/game/gunshop.js scripts/check-ammo.mjs docs/handoff/ammo.md | rebase
 2026-12-18 23:31Z | C-city | HEADS-UP | verifying R52 c/city-signs | wait for lock release
 2026-12-18 23:31Z | C-city | BACKUP | backup/2026-12-18-2331Z-before-signs = 6740921 before R52 | nothing
+2026-12-19 03:04Z | C-city | MERGE | c/city-signs 129c747 deployed R52 | rebase
+2026-12-19 03:04Z | C-city | RELEASE | R52 and lock
+2026-12-19 03:04Z | C-city | HEADS-UP | B-weapons dormant since Dec 15 and R15.6–8 already live d3ebb99. No b/weapons-* branches active. Take over R53.
+2026-12-19 03:04Z | C-city | CLAIM | R53 c/city-god `src/game/18-combat-core.js` `src/game/20-weapons.js` `src/game/35e-step-hud.js` `src/game/14-law-loop.js` `src/game/33-input-handlers.js` `src/game/activity.js` `src/game/weapon-drop.js` `src/game/hud-dom.js` `scripts/check-cheats.mjs` `docs/handoff/cheats.md` `src/game/free-roam-cheats.js` `src/game/float-wheels.js` `src/game/34-vehicle-physics.js` `src/game/23-online.js` `src/game/31-online-sync.js` | rebase
+2026-12-19 03:04Z | C-city | REQUEST | R57 floatywheels included in c/city-god cheat update | per BOARD

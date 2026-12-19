@@ -162,6 +162,8 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+- 2026-12-19 03:04Z R52 live 129c747. Both gun shop signs now clear the lintel, roof lip and posts. check:ammo casts 225 rays at each store from three distances and three angles.
+
 - 2026-12-18 23:30Z R54–56 live 66b586a. Menu input now retains twelve characters. Free-roam codes spawn an armored Apex R supercar with nitro, clear heat and witness reports, or return direct online gunshots with a one-use receipt matched to a recent hit on that peer.
 
 - 2026-12-18 22:36Z R50 live 29798ee. Corner hydrants break on vehicle contact. An independent probe uses the vehicle sweep without transferring an impact impulse. Both mesh levels and the solid switch off. Up to three five-second sprays use the existing particle pool. Current online peers receive one direct message per hit. Later joiners do not receive previous hits.
