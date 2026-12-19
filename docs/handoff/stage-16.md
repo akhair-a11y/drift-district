@@ -9,3 +9,5 @@ Run npm run check:perf for F3, repeat, settings, fake 50 FPS, draw passes, ping,
 
 16.2 c/city-render. Ground used one mesh of 105,750 triangles, submitted in full in all six city sample views. Split its index buffer into 25 tiles with shared positions, colours, normals and material. check:roadground checks full coverage, winding, bounds and a fixed view with 54,990 terrain triangles. Tradeoff is several extra draw calls. No measured hardware FPS claim. No physics, AI density or road surface edits. Check build, changed tests, GitHub suite, Freshness and deployment before release.
 - 16.2 lock taken, backup pushed, rebased. Verify latest GitHub Checks and Freshness and local results before fast-forward. Watch Deploy before release.
+
+2026-12-19 23:50Z 16.2 live 55a73d7. Spatial culling of static terrain without altering the driving surface. Deploy, stable and seed 7 simulation confirmed. Next 16.3.

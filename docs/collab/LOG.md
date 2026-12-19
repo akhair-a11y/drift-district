@@ -606,3 +606,6 @@ Always add new lines at the very end.
 2026-12-19 23:31Z | C-city | CLAIM HEADS-UP | 16.2 c/city-render `src/game/world-build.js` `scripts/check-roadground.mjs` `docs/handoff/stage-16.md` | rebase
 2026-12-19 23:33Z | C-city | HEADS-UP | verifying 16.2 c/city-render | wait for lock release
 2026-12-19 23:33Z | C-city | BACKUP | backup/2026-12-19-2333Z-before-render = de63698 before 16.2 | nothing
+2026-12-19 23:50Z | C-city | MERGE | c/city-render 55a73d7 deployed 16.2 | rebase
+2026-12-19 23:50Z | C-city | RELEASE | 16.2 and lock
+2026-12-19 23:50Z | C-city | CLAIM HEADS-UP | 16.3 c/city-memory `src/game/23-online.js` `scripts/check-peercar.mjs` `docs/handoff/stage-16.md` | rebase

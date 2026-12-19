@@ -162,6 +162,8 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+- 2026-12-19 23:50Z 16.2 live 55a73d7. Spatial culling of static terrain without altering the driving surface.
+
 - 2026-12-19 23:31Z 16.1 live ab3883f. Optional F3 display for frame times, CPU work, draw counts, ping and populations.
 
 - 2026-12-19 23:02Z 21.4 live d7a5a86. Two-lane pistol challenge beside the first gun shop, individual points and shared goal. Practice shot hook in playerFire.
