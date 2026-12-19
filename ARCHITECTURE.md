@@ -162,6 +162,8 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+- 2026-12-19 23:02Z 21.4 live d7a5a86. Two-lane pistol challenge beside the first gun shop, individual points and shared goal. Practice shot hook in playerFire.
+
 - 2026-12-19 22:11Z R58 live aacbb1a. Surface motion in Classic and Ultra, impact crowns, swimmer rings and curved wakes from local and online boats in one bounded batch.
 
 - 2026-12-19 21:49Z 21.3 live 2873075. Aurora Casino on Casino Row, private blackjack and slots with temporary practice chips. Traffic yields before crossing occupied turns.

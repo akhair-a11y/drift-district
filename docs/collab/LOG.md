@@ -595,3 +595,6 @@ Always add new lines at the very end.
 2026-12-19 22:29Z | C-city | CLAIM HEADS-UP | 21.4 c/city-range-fixes supersedes c/city-range. Reproduced CI issues src/game/34-vehicle-physics.js src/game/07-traffic.js src/game/traffic-life.js src/game/21-graphics.js scripts/check-sounds.mjs | rebase
 2026-12-19 22:47Z | C-city | CLAIM HEADS-UP | scripts/check-bailout.mjs for 21.4, continue lock on c/city-range-seat | rebase
 2026-12-19 22:15Z | C-city | BACKUP | backup/2026-12-19-2215Z-before-range = 5367234 before 21.4 | nothing
+2026-12-19 23:02Z | C-city | MERGE | c/city-range-seat d7a5a86 deployed 21.4 | rebase
+2026-12-19 23:02Z | C-city | RELEASE | 21.4 and lock
+2026-12-19 23:02Z | C-city | CLAIM HEADS-UP | 16.1 c/city-diagnostics `src/game/perf-hud.js` `src/game/33-input-handlers.js` `src/game/36-main-loop.js` `src/game/35a-step-drive.js` `src/game/35-step.js` `src/game/21-graphics.js` `scripts/check-perf-hud.mjs` `docs/handoff/stage-16.md` `src/game/35c-step-world.js` | rebase
