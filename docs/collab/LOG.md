@@ -598,3 +598,4 @@ Always add new lines at the very end.
 2026-12-19 23:02Z | C-city | MERGE | c/city-range-seat d7a5a86 deployed 21.4 | rebase
 2026-12-19 23:02Z | C-city | RELEASE | 21.4 and lock
 2026-12-19 23:02Z | C-city | CLAIM HEADS-UP | 16.1 c/city-diagnostics `src/game/perf-hud.js` `src/game/33-input-handlers.js` `src/game/36-main-loop.js` `src/game/35a-step-drive.js` `src/game/35-step.js` `src/game/21-graphics.js` `scripts/check-perf-hud.mjs` `docs/handoff/stage-16.md` `src/game/35c-step-world.js` | rebase
+2026-12-19 23:14Z | C-city | HEADS-UP | Owner asked to "add all to this list of things to do, for u and claudes too". R59–76 shared co-op queue in ROADMAP and REQUESTS. R59 continues 16.1. | rebase

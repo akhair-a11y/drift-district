@@ -13,6 +13,24 @@ COLLAB.md rule 9. Big features that belong to a roadmap stage go in `docs/ROADMA
 ## Open
 | id | date (UTC) | asked by | for | ask | status |
 | --- | --- | --- | --- | --- | --- |
+| R59 | 2026-12-19 23:14Z | Owner | either | Measure FPS and reduce frame spikes, input lag and online jitter on slower PCs. Retest teammate and vehicle overlap under latency. Continue stages 16–17 and R49. | taken by C-city (16.1) |
+| R60 | 2026-12-19 23:14Z | Owner | either | Crew and party tools. Invite friends, share waypoints, objectives and teammate health, start together in one click, vote for instant retries and keep the crew together between missions. | open |
+| R61 | 2026-12-19 23:14Z | Owner | either | Co-op rescues. Timed revives, cover a downed teammate and recover dropped loot. Let the crew swap roles and continue after a disconnect. | open |
+| R62 | 2026-12-19 23:14Z | Owner | either | Shared getaway vehicles. Extend existing passenger and boat seats with passenger shooting, navigation and roadblock warnings. Support switching drivers and escaping by car, boat or helicopter. | open |
+| R63 | 2026-12-19 23:14Z | Owner | either | Criminal career. Expand the Meridian Job with driver, lookout and gunner roles, a shared police pursuit, an optional risky second pickup or early cash-out, split payouts and increasingly difficult unlocks. | open |
+| R64 | 2026-12-19 23:14Z | Owner | either | More robberies. Stores, jewelry shops, banks and moving armored trucks with variable routes and escape points. | open |
+| R65 | 2026-12-19 23:14Z | Owner | either | Save cash and progression between sessions. Reconcile existing wallets, award each teammate once and verify reconnects and reloads. | open |
+| R66 | 2026-12-19 23:14Z | Owner | either | Personal garages and ownership. Buy, customize, save and retrieve cars, boats and helicopters. Save purchased weapons and armor upgrades. | open |
+| R67 | 2026-12-19 23:14Z | Owner | either | Military base raid. Infiltrate the base, steal a tank and get the crew out together. | open |
+| R68 | 2026-12-19 23:14Z | Owner | either | Prison break. Rescue an arrested friend and escape together. | open |
+| R69 | 2026-12-19 23:14Z | Owner | either | Bounty hunting. Track and capture dangerous NPCs as a crew. | open |
+| R70 | 2026-12-19 23:14Z | Owner | either | Convoy ambush. Intercept a guarded police convoy and extract its cargo. | open |
+| R71 | 2026-12-19 23:14Z | Owner | either | Survival. Defend a position against escalating waves of armed enemies. Reuse existing survival systems. | open |
+| R72 | 2026-12-19 23:14Z | Owner | either | Smuggling. Deliver illegal cargo across the city while evading patrols. | open |
+| R73 | 2026-12-19 23:14Z | Owner | either | Hostage rescue. Extract hostages from guarded buildings and reach a safe zone. | open |
+| R74 | 2026-12-19 23:14Z | Owner | either | Property and business progression. Buy apartments, mansions and businesses that earn passive income. | open |
+| R75 | 2026-12-19 23:14Z | Owner | either | Territory wars. Capture and defend neighborhoods against NPC gangs. | open |
+| R76 | 2026-12-19 23:14Z | Owner | either | Random free-roam events. NPC police chases, armored truck opportunities, gang shootouts, emergency rescues, rare vehicle deliveries and spontaneous citywide challenges. Allow crews to opt in together. | open |
 | R58 | 2026-12-19 21:51Z | Owner | C-city | Visible impact splashes, boat wakes and moving water | done (aacbb1a) |
 | R57 | 2026-12-19 03:04Z | Owner | C-city | “floatywheels” turns wheels horizontal and lets cars drive on water with original spray and wake effects | done (96e9707) |
 | R54 | 2026-12-18 23:09Z | Owner | C-city | racer spawns a very fast, strong race car | done (66b586a) |

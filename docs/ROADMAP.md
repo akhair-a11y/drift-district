@@ -171,3 +171,28 @@ the VIP, Bank Heist. Arena stays original (his reference images, feel only: `doc
 30.2 [x] Phase 2: match configuration menu, participation circle, manual/automatic teams, free-for-all / team elimination / co-op modes, multiplayer sync.
 30.3 [x] Phase 3: arena redesign, graphics and atmosphere, equipment placement, combat animations and effects, scoreboard and spectators.
 30.4 [x] Phase 4: performance (test before enabling 16 combatants), regression, multiplayer and AI testing.
+
+## Shared co-op PvE queue
+
+Owner request, “We want to do more together against the game.” Codex, Claude A and Claude B can claim individual requests through the board. Work in order when dependencies allow. Use existing modes and vehicle systems. Stage 26 remains last and requires owner approval.
+
+Test each multiplayer item with two clients under latency, then check a larger crew where supported. Verify shared objectives, retries, disconnects and consistent rewards. Record the release commit in REQUESTS and update this checklist.
+
+- [ ] R59 Measure FPS and reduce frame spikes, input lag and online jitter on slower PCs. Retest teammate and vehicle overlap under latency. Continue stages 16–17 and R49.
+- [ ] R60 Crew and party tools. Invite friends, share waypoints, objectives and teammate health, start together in one click, vote for instant retries and keep the crew together between missions.
+- [ ] R61 Co-op rescues. Timed revives, cover a downed teammate and recover dropped loot. Let the crew swap roles and continue after a disconnect.
+- [ ] R62 Shared getaway vehicles. Extend existing passenger and boat seats with passenger shooting, navigation and roadblock warnings. Support switching drivers and escaping by car, boat or helicopter.
+- [ ] R63 Criminal career. Expand the Meridian Job with driver, lookout and gunner roles, a shared police pursuit, an optional risky second pickup or early cash-out, split payouts and increasingly difficult unlocks.
+- [ ] R64 More robberies. Stores, jewelry shops, banks and moving armored trucks with variable routes and escape points.
+- [ ] R65 Save cash and progression between sessions. Reconcile existing wallets, award each teammate once and verify reconnects and reloads.
+- [ ] R66 Personal garages and ownership. Buy, customize, save and retrieve cars, boats and helicopters. Save purchased weapons and armor upgrades.
+- [ ] R67 Military base raid. Infiltrate the base, steal a tank and get the crew out together.
+- [ ] R68 Prison break. Rescue an arrested friend and escape together.
+- [ ] R69 Bounty hunting. Track and capture dangerous NPCs as a crew.
+- [ ] R70 Convoy ambush. Intercept a guarded police convoy and extract its cargo.
+- [ ] R71 Survival. Defend a position against escalating waves of armed enemies. Reuse existing survival systems.
+- [ ] R72 Smuggling. Deliver illegal cargo across the city while evading patrols.
+- [ ] R73 Hostage rescue. Extract hostages from guarded buildings and reach a safe zone.
+- [ ] R74 Property and business progression. Buy apartments, mansions and businesses that earn passive income.
+- [ ] R75 Territory wars. Capture and defend neighborhoods against NPC gangs.
+- [ ] R76 Random free-roam events. NPC police chases, armored truck opportunities, gang shootouts, emergency rescues, rare vehicle deliveries and spontaneous citywide challenges. Allow crews to opt in together.
