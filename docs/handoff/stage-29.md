@@ -7,7 +7,7 @@ Stage 29 fills the stage 27 map in, district by district, from one development p
 | 29.1 | Downtown and the commercial streets | live f336042 |
 | 29.2 | Residential neighbourhoods and the luxury hills | live e8b1901 |
 | 29.3 | Entertainment (Neon Mile) and industrial (the Docks) | live f3ac2b0 |
-| 29.4 | Waterfront (Marina Bay, the beach) and natural areas | not started |
+| 29.4 | Waterfront (Marina Bay, the beach) and natural areas | live a8b6bd8 |
 | 29.5 | Roadside details, junctions and roundabouts, final optimisation | live cb5e61b |
 
 ## The plan every part builds from
@@ -243,3 +243,5 @@ Resume on c/city-resume after R49. The hidden-root graphics optimisation is alre
 13 new dry waterfront sites spanning the lake, channel, coast, marina and docks. Three cottages, ten public stops, beach promenade, three picnic shelters, dune grass, rails and palms. Reuse existing parking, boat slips, pier and hotel identity. City batching, pedestrian counter visits, GPS icons, food category. check:waterfront validates 39 solid footprints, all ten counters and GPS entrances. check:map passed 400 routes on first pass, rerun with final Food category. No browser captures per owner. Recovery on c/city-waterfront in /tmp/waterfront. See /tmp/wflocklog, /tmp/wfci, /tmp/wfbuild and /tmp/wfchanged. Follow COLLAB before deployment. Next 21 per R27.
 - 29.4 lock taken, backup pushed, rebased. Verify latest GitHub Checks and Freshness and local results before fast-forward. Watch Deploy before release.
 - GitHub check:city caught five overlapping sill backs on 344ba1b. Moved sills 9 cm outward, check:city now clean. Watch /tmp/wfci2 and /tmp/wfchanged2.
+
+2026-12-19 17:27Z 29.4 live a8b6bd8. Waterfront destinations and food GPS filter, beach cottages, boardwalk and picnic shelters. Existing city batches, paths and counter visits. Deploy, stable and seed 7 simulation confirmed. Next 21.

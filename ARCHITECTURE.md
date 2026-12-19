@@ -162,6 +162,8 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+- 2026-12-19 17:27Z 29.4 live a8b6bd8. Waterfront destinations and food GPS filter, beach cottages, boardwalk and picnic shelters. Existing city batches, paths and counter visits.
+
 - 2026-12-19 16:53Z R51 live 689e601. Dry road reinforcements use multiple approaches, including Sunset Heights and docks dispatch points. Five stars brings one armored unit with turret synchronization. No extra buildings.
 
 - 2026-12-19 05:05Z 28.4 live b81cbec. Coast Guard launches use the existing wanted system and boat physics, with optional cg police snapshots. Wrecks flood and settle on the bed.

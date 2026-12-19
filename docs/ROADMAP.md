@@ -156,7 +156,7 @@ minimap updated; identical scenery online; recoverable version and regression ch
 29.1 [x] Downtown and commercial streets (dense blocks on both sides, alleys, garages, plazas, fictional businesses).
 29.2 [x] Residential neighborhoods and luxury hills (plots, driveways, fences, hedges, gardens, pools, retaining walls).
 29.3 [x] Entertainment and industrial areas (activity surroundings, warehouses, yards, containers, passages).
-29.4 [ ] Waterfront and natural areas (after stage 28's coast work: boats, swimmers and bridges keep clearance).
+29.4 [x] Waterfront and natural areas (after stage 28's coast work: boats, swimmers and bridges keep clearance).
 29.5 [x] Roadside details, roundabouts and intersections, shortcuts and discoveries, final optimization.
 
 ## Stage 30 — Cinder Yard complete deathmatch overhaul (Dec 15, 08:31Z, message cmsg_01CqXgG77dcF2qxEtxnZq2GR4NTtJJWXmeZCmMnPtWQFXs, full 19-section spec in `docs/specs/stage-30-cinder-yard.md`)

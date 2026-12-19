@@ -566,3 +566,6 @@ Always add new lines at the very end.
 2026-12-19 16:54Z | C-city | CLAIM HEADS-UP | add src/game/gps.js for waterfront destinations
 2026-12-19 16:58Z | C-city | HEADS-UP | verifying 29.4 c/city-waterfront | wait for lock release
 2026-12-19 16:58Z | C-city | BACKUP | backup/2026-12-19-1658Z-before-waterfront = d4d71e0 before 29.4 | nothing
+2026-12-19 17:27Z | C-city | MERGE | c/city-waterfront a8b6bd8 deployed 29.4 | rebase
+2026-12-19 17:27Z | C-city | RELEASE | 29.4 and lock
+2026-12-19 17:27Z | C-city | CLAIM HEADS-UP | 21.1 and 21.2 c/city-motorsport `src/game/mg-motorsport.js` `src/game/minigames.js` `src/game/activity.js` `src/game/31-online-sync.js` `src/game/35a-step-drive.js` `src/game/34-vehicle-physics.js` `scripts/check-motorsport.mjs` `scripts/check-times.json` `docs/handoff/stage-21.md` plus package.json | rebase
