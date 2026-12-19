@@ -13,3 +13,5 @@ floatywheels toggles a four-wheel car's pivot animation and sea-level support on
 - R53-R57 lock taken, backup pushed, rebased. Verify latest GitHub Checks and Freshness and local results before fast-forward. Watch Deploy before release.
 
 R53 follow-up. At a62f4d6, 73 HP became 73.333 in deathmatch and 87 became 105.333 in the activity test because the 500 HP regeneration threshold let the free-roam recovery timer carry over. Restart the normal five-second delay when changing health pools. Both unchanged regression tests passed locally including all three 16-combatant modes. Verify new branch HEAD on GitHub before deployment.
+
+2026-12-19 03:36Z R53 and R57 live 96e9707. iamgod switches the health pool to 1,000 HP with proportional damage retained on toggle. Unlimited weapon cycling includes the launcher. floatywheels folds the wheel groups, supports a driver on the water and shares a single optional flag with online peers. Deploy, stable and seed 7 simulation confirmed. Next 28.3.

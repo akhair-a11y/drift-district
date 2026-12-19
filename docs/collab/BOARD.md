@@ -4,7 +4,7 @@ Read `COLLAB.md` first. Edit only your own rows. Times are UTC. Push board chang
 If this board and anything else disagree, this board wins for "who has it"; `docs/ROADMAP.md` wins for "what's next".
 
 ## Merge lock
-**Merge lock: C-city merging c/city-god since 2026-12-19 03:08Z**
+**Merge lock: free**
 (When merging: replace `free` with `<agent-lane> merging <branch> since <YYYY-MM-DD HH:MMZ>`, then set it back to
 `free` after the deploy finishes. See COLLAB.md rule 4.)
 
@@ -24,7 +24,7 @@ Before adding a row: `node scripts/check-claims.mjs --who <path>` for each file,
 
 | Agent-lane | Working on | Branch | Files / systems it owns while active | Started | Last update | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| C-city | R53 iamgod | `c/city-god` | `src/game/18-combat-core.js` `src/game/20-weapons.js` `src/game/35e-step-hud.js` `src/game/14-law-loop.js` `src/game/33-input-handlers.js` `src/game/activity.js` `src/game/weapon-drop.js` `src/game/hud-dom.js` `scripts/check-cheats.mjs` `docs/handoff/cheats.md` `src/game/free-roam-cheats.js` `src/game/float-wheels.js` `src/game/34-vehicle-physics.js` `src/game/23-online.js` `src/game/31-online-sync.js` | 2026-12-19 03:04Z | 2026-12-19 03:08Z | R53-R57 verifying on latest main |
+| C-city | 28.3 online boats | `c/city-boatcrew` | `src/game/boat.js` `src/game/boat-deck.js` `src/game/25-passengers.js` `src/game/23-online.js` `src/game/31-online-sync.js` `src/game/33-input-handlers.js` `src/game/35b-step-people.js` `src/game/20-weapons.js` `src/game/19-melee-npc.js` `src/game/05-player.js` `src/game/37-audio.js` `scripts/check-boatcrew.mjs` `scripts/check-times.json` `docs/handoff/stage-28.md` | 2026-12-19 03:36Z | 2026-12-19 03:36Z | Seats, deck movement, combat, R8 audio |
 | B-stage15 | Stage 15.4 new vehicles: a muscle car and a pickup from a CC0 car pack (Rodin dropped by Sir), split into the car system's parts (dents, breakable windows), in traffic and drivable; then the windscreen fix (raked screens split in two panes) | `b/stage15-*` | `tools/cars/` `assets/models/muscle.glb` `assets/models/pickup.glb` `src/game/models/muscle.glb.js` `src/game/models/pickup.glb.js` `scripts/check-new-cars.mjs` `assets/models/CREDITS-cars.md` `docs/handoff/stage-15.md` `src/game/glass-break.js` `scripts/check-glass-break.mjs` | 2026-12-15 05:58Z | 2026-12-15 10:15Z | 15.4 muscle car + pickup LIVE (6669b5c); 15.5c one pane per curved windscreen LIVE (a04f71f), deploy green. Lane idle, files free for anyone. Small HEADS-UP edits earlier (not claimed): `car-model.js`, `04-vehicles.js`, `07-traffic.js`, `35c-step-world.js`, `scripts/check-bailout.mjs`, `scripts/check-seats.mjs` |
 | B-chars | Character base models (R6): cartoon male and female base bodies, 4 builds each (skinny, fat, muscular, fat and muscular), one seamless skinned skin on the game's rig, hair made to fit every build. Clothes come after | `b/chars-*` | `tools/blender/base_bodies.py` `tools/blender/base_sdf.py` `tools/blender/surface_nets.py` `tools/blender/base_hair.py` `src/game/models/base-hair.js` `tools/blender/base-bodies.sh` `tools/blender/pack-base.mjs` `assets/models/base-bodies.glb` `src/game/models/base-bodies.js` `src/game/base-body.js` `src/game/human-model.js` `src/game/player-model.js` `src/ui/CharacterPanel.jsx` `src/ui/SettingsMenu.jsx` `src/config.js` `scripts/check-base-body.mjs` `docs/handoff/base-bodies.md` | 2026-12-15 01:05Z | 2026-12-15 02:25Z | Bodies, builds and hair LIVE (55f6425, deployed 2026-12-15): Settings > Graphics > Character model > BASE, BUILD picker in Character and Sydney Sweeney Jeans. Clothes on the same mesh (tops, jacket, bottoms, shoes) in testing on `b/chars-base`, next merge. Small HEADS-UP edits to `05-player.js`, `35-step.js`, `23-online.js` (not claimed) |
 
@@ -40,7 +40,7 @@ The other Claude takes it over without waiting: move the row back to Active lane
 ## Reserved (claimed for later, don't start)
 | Agent-lane | What | Why reserved |
 | --- | --- | --- |
-| C-city | Stage 28.3–4 | Owner resumed. Next after R52 and R53 per R27 |
+| C-city | Stage 28.4 | Coast Guard after 28.3 per R27 |
 | (nobody yet) | Stage 26: final whole-game perfection pass | Runs last, after every other stage. Ask first (Abdallah, 2026-12-15): don't start it until Abdallah or his friend says yes; when it's the only stage left, each Claude asks its own human and waits |
 
 ## Free to claim (in Abdallah's order)
@@ -53,6 +53,7 @@ with A-city through REQUESTS.md first).
 ## Recently finished
 | Agent-lane | What | Finished | Main commit |
 | --- | --- | --- | --- |
+| C-city | R53 and R57 cheat update | 2026-12-19 03:36Z | 96e9707 |
 | C-city | Gun shop sign flicker R52 | 2026-12-19 03:04Z | 129c747 |
 | B-weapons | R15.6–8 hands and carry system live, obsolete claim retired | 2026-12-15 12:08Z | d3ebb99 |
 | C-city | Free roam cheats R54–56 | 2026-12-18 23:30Z | 66b586a |

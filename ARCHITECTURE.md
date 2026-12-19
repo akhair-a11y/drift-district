@@ -162,6 +162,8 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+- 2026-12-19 03:36Z R53 and R57 live 96e9707. iamgod switches the health pool to 1,000 HP with proportional damage retained on toggle. Unlimited weapon cycling includes the launcher. floatywheels folds the wheel groups, supports a driver on the water and shares a single optional flag with online peers.
+
 - 2026-12-19 03:04Z R52 live 129c747. Both gun shop signs now clear the lintel, roof lip and posts. check:ammo casts 225 rays at each store from three distances and three angles.
 
 - 2026-12-18 23:30Z R54–56 live 66b586a. Menu input now retains twelve characters. Free-roam codes spawn an armored Apex R supercar with nitro, clear heat and witness reports, or return direct online gunshots with a one-use receipt matched to a recent hit on that peer.

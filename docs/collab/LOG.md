@@ -542,3 +542,6 @@ Always add new lines at the very end.
 2026-12-19 03:04Z | C-city | REQUEST | R57 floatywheels included in c/city-god cheat update | per BOARD
 2026-12-19 03:08Z | C-city | HEADS-UP | verifying R53-R57 c/city-god | wait for lock release
 2026-12-19 03:08Z | C-city | BACKUP | backup/2026-12-19-0308Z-before-god = 61416f0 before R53-R57 | nothing
+2026-12-19 03:36Z | C-city | MERGE | c/city-god 96e9707 deployed R53 and R57 | rebase
+2026-12-19 03:36Z | C-city | RELEASE | R53 R57 and lock
+2026-12-19 03:36Z | C-city | CLAIM HEADS-UP | 28.3 c/city-boatcrew `src/game/boat.js` `src/game/boat-deck.js` `src/game/25-passengers.js` `src/game/23-online.js` `src/game/31-online-sync.js` `src/game/33-input-handlers.js` `src/game/35b-step-people.js` `src/game/20-weapons.js` `src/game/19-melee-npc.js` `src/game/05-player.js` `src/game/37-audio.js` `scripts/check-boatcrew.mjs` `scripts/check-times.json` `docs/handoff/stage-28.md` plus package.json, including R8 audio unclaimed | rebase
