@@ -162,6 +162,8 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+- 2026-12-19 23:31Z 16.1 live ab3883f. Optional F3 display for frame times, CPU work, draw counts, ping and populations.
+
 - 2026-12-19 23:02Z 21.4 live d7a5a86. Two-lane pistol challenge beside the first gun shop, individual points and shared goal. Practice shot hook in playerFire.
 
 - 2026-12-19 22:11Z R58 live aacbb1a. Surface motion in Classic and Ultra, impact crowns, swimmer rings and curved wakes from local and online boats in one bounded batch.

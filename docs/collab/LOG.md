@@ -601,3 +601,6 @@ Always add new lines at the very end.
 2026-12-19 23:14Z | C-city | HEADS-UP | Owner asked to "add all to this list of things to do, for u and claudes too". R59–76 shared co-op queue in ROADMAP and REQUESTS. R59 continues 16.1. | rebase
 2026-12-19 23:17Z | C-city | HEADS-UP | verifying 16.1 c/city-diagnostics | wait for lock release
 2026-12-19 23:17Z | C-city | BACKUP | backup/2026-12-19-2317Z-before-diagnostics = 8df6b28 before 16.1 | nothing
+2026-12-19 23:31Z | C-city | MERGE | c/city-diagnostics ab3883f deployed 16.1 | rebase
+2026-12-19 23:31Z | C-city | RELEASE | 16.1 and lock
+2026-12-19 23:31Z | C-city | CLAIM HEADS-UP | 16.2 c/city-render `src/game/world-build.js` `scripts/check-roadground.mjs` `docs/handoff/stage-16.md` | rebase

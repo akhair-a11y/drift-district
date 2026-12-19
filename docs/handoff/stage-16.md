@@ -4,3 +4,5 @@
 
 Run npm run check:perf for F3, repeat, settings, fake 50 FPS, draw passes, ping, tab gaps, cleanup and overhead. Verify build, changed checks, GitHub Checks and Freshness before merge. Next 16.2 render profiling, then remaining R59. R60–76 shared queue lives in ROADMAP and REQUESTS for Codex and both Claude lanes.
 - 16.1 lock taken, backup pushed, rebased. Verify latest GitHub Checks and Freshness and local results before fast-forward. Watch Deploy before release.
+
+2026-12-19 23:31Z 16.1 live ab3883f. Optional F3 display for frame times, CPU work, draw counts, ping and populations. Deploy, stable and seed 7 simulation confirmed. Next 16.2.
