@@ -24,14 +24,17 @@ import { netTick } from "./31-online-sync.js";
 import { inMatch } from "./38-wrestling.js";
 import { stepActivity } from "./activity.js";
 
+import { detail } from "./perf-hud.js";
 export function stepWorld(dt, now) {
   /* --- world simulation: traffic, pedestrians, police, signals --- */
   stepActivity(dt, now);               // minigames (stage 22): before the law and combat so it can switch them off
+  const aiStart = detail && performance.now();
   updateTraffic(dt, now);
   updatePeds(dt, now);
   updateCrowd(dt);   // R24: street people on player bodies, fight or flight (npc-crowd.js, npc-fof.js)
   updateLaw(dt);
   updateServices(dt);
+  if (detail) detail.ai += performance.now() - aiStart;
   updateGarage(dt);
   if (!inMatch()) updateCombat(dt);   // no guns or street fighting in the ring
   updateRockets(dt);
@@ -39,7 +42,9 @@ export function stepWorld(dt, now) {
   updateHelipads(dt);
   updateParked(dt);
   updateTanks(dt);   // stage 25: turrets, cannon, treads, the tank yard (tank.js, tank-yard.js)
+  const netStart = detail && performance.now();
   netTick(dt, now);
+  if (detail) detail.network += performance.now() - netStart;
   if (riding && session.mode === "foot") {   // re-seat after their car moved this frame (no lag behind it)
     updateRide(0);
     if (riding) { player.rig.g.position.copy(player.pos); player.rig.g.rotation.set(0, player.heading, 0, "YXZ"); }

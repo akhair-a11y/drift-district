@@ -32,6 +32,7 @@ import { nadeKey } from "./grenades.js";
 import { knifeKey } from "./knife.js";
 
 // state owned by this file
+import { toggleDetail } from "./perf-hud.js";
 export let onKeyDown, onKeyUp, onMouseMove, wheelClick, onLockChange, onMouseDown, onMouseUp, onMouseLeave;
 export let onCtx, onWheel;
 
@@ -50,6 +51,11 @@ export function init() {
     const e = remapEv(ev);
     if (!e) return;
     if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;   // typing a name / code
+    if (e.code === "F3" && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      e.preventDefault();
+      if (!e.repeat) toggleDetail();
+      return;
+    }
     if (!startedFlag) { if (!boot.ready) return; set_startedFlag(true); ui.setStarted(true); }   // still loading: nothing starts yet
     if (styleOpen) { if (e.code === "Escape" || e.code === "KeyE") { e.preventDefault(); closeStyle(); } return; }
     if (gunOpen) { if (e.code === "Escape" || e.code === "KeyE") { e.preventDefault(); if (!e.repeat) closeGunShop(); } return; }   // P7 gun shop menu

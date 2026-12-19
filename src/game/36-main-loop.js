@@ -4,6 +4,7 @@ import { camera, envRT, mount, net, pmrem, renderer, scene } from "./00-scene.js
 import { aoBlurMat, aoMat, aoRT, aoRT2, compositeMat, cubes, down, downMat, fsQuad, fxaaMat, ldrRT, prefilterMat, raysMat, raysRT, renderFrame, sceneRT, sizeTargets, up, upMat } from "./21-graphics.js";
 import { drawBigMap, mapCv, mapOpen, onMapDown, onMapMove, onMapUp, onMapWheel } from "./32-maps.js";
 import { onCtx, onKeyDown, onKeyUp, onLockChange, onMouseDown, onMouseLeave, onMouseMove, onMouseUp, onWheel } from "./33-input-handlers.js";
+import { detail, startFrame, submitFrame } from "./perf-hud.js";
 import { step } from "./35-step.js";
 import { updateCity } from "./city-kit.js";
 import { stopAudio, updateAudio } from "./37-audio.js";
@@ -17,12 +18,15 @@ export function init() {
   raf = 0;
   loop = () => {
     raf = requestAnimationFrame(loop);
+    if (detail) startFrame();
     const dt = Math.min(clock.getDelta(), 0.05);
     if (typeof __TEST_HOOKS__ !== "undefined" && __TEST_HOOKS__ && window.__ddSub) { for (let q = 0; q < window.__ddSub; q++) step(1 / 30, clock.elapsedTime); } else
     if (dt > 0) step(dt, clock.elapsedTime);
+    if (detail) detail.sim = performance.now() - detail.start;
     if (mapOpen) drawBigMap();
     updateCity(camera, scene.fog ? scene.fog.far : 1e9);   // hide far detail / chunks past the fog
-    renderFrame(dt);
+    if (detail) submitFrame(renderer.info, renderFrame, dt);
+    else renderFrame(dt);
     updateAudio(dt);
   };
   loop();

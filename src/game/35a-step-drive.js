@@ -24,6 +24,7 @@ import { playerInp, simHeli, simVehicle } from "./34-vehicle-physics.js";
 import { stepWaterFx } from "./water-fx.js";
 import { simBoat } from "./boat.js";
 
+import { detail } from "./perf-hud.js";
 export function stepDrive(dt, now) {
   if (carSwap) { set_car(carSwap); set_carSwap(null); }
   if ((ui.menuOpenRef.current || mapOpen) && !online()) return null;   // paused in the settings menu / map (online the city keeps going)
@@ -50,6 +51,7 @@ export function stepDrive(dt, now) {
     playerInp.f = false; playerInp.b = false; playerInp.steer = 0; playerInp.nitro = false; playerInp.swing = 0;
     car.vel.set(0, 0, 0);
   }
+  const driveStart = detail && performance.now();
   let drifting = false;
   for (const v of vehicles) {
     let inp = null;
@@ -67,6 +69,7 @@ export function stepDrive(dt, now) {
     if (v === car) drifting = dr;
     vehicleFx(v, dt);
   }
+  if (detail) detail.drive += performance.now() - driveStart;
   // drivable vehicles (yours, stolen, police) bump each other
   for (let a = 0; a < vehicles.length; a++)
     for (let b = a + 1; b < vehicles.length; b++) {

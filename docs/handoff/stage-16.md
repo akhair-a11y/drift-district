@@ -1,0 +1,5 @@
+# R59 performance
+
+16.1 on c/city-diagnostics. Press F3 during gameplay to toggle additional data even if the basic FPS pill is off. Display refreshes at most four times per second. Average since activation excludes gaps of a second or more. Peak is the longest interval since the previous refresh. CPU times in ms are simulation total, including drive loop, world AI and network tick subsets, and render submission. These are sampled CPU costs. The browser does not report actual GPU time here. Counts cover local vehicles and traffic, living pedestrians, pooled particles and audio one-shots. JS heap only where supported.
+
+Run npm run check:perf for F3, repeat, settings, fake 50 FPS, draw passes, ping, tab gaps, cleanup and overhead. Verify build, changed checks, GitHub Checks and Freshness before merge. Next 16.2 render profiling, then remaining R59. R60–76 shared queue lives in ROADMAP and REQUESTS for Codex and both Claude lanes.

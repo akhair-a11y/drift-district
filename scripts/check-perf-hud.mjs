@@ -119,6 +119,46 @@ guard("wiring", () => {
   if (!fails) ok("the game server answers pings; the pill is in the HUD; the toggle is in Camera & HUD");
 });
 
+guard("F3 diagnostics", () => {
+  if (PH.detail || /triangles/.test(txt())) fail("details visible by default");
+  ui.menuCtl.current = { isOpen: false };
+  const key = (repeat = false) => m["33"].onKeyDown({ code: "F3", key: "F3", repeat, preventDefault() {} });
+  ui.cfgRef.current.perfHud = false;
+  key(); key(true);
+  if (!PH.detail) throw Error("F3 toggle or repeat");
+  const info = { autoReset: true, render: { calls: 0, triangles: 0 },
+    reset() { this.render.calls = this.render.triangles = 0; } };
+  const draw = () => {
+    for (let pass = 0; pass < 3; pass++) {
+      if (info.autoReset) info.reset();
+      info.render.calls += 2;
+      info.render.triangles += 10;
+    }
+    wall += .002;
+  };
+  writes = 0;
+  for (let i = 0; i < 51; i++) {
+    PH.startFrame();
+    S.step(.02, t += .02);
+    PH.submitFrame(info, draw, .02);
+    wall += .018;
+  }
+  if (writes > 5 || !info.autoReset || PH.detail.frames !== 50) fail("refresh rate, frame count or renderer reset");
+  if (pill.style.display !== "block" || !txt().includes("50 avg FPS") || !txt().includes("6 calls · 30 triangles") ||
+      !txt().includes("draw 2.0") || /undefined|NaN/.test(txt())) fail("detail text " + txt());
+  wall += 3;
+  PH.startFrame();
+  if (PH.detail.frames !== 50) fail("tab suspension included");
+  try { PH.submitFrame(info, () => { throw Error("test"); }, 0); } catch {}
+  if (!info.autoReset) fail("render error leaked state");
+  key(); frame();
+  if (PH.detail || pill.style.display !== "none") fail("F3 did not restore setting");
+  ui.cfgRef.current.perfHud = true;
+  frame();
+  if (/triangles/.test(txt())) fail("stale details after closing");
+  if (!fails) ok("F3, timing, render passes, hidden setting and cleanup");
+});
+
 guard("cost", () => {
   const real = globalThis.process.hrtime.bigint;
   const N = 20000, t0 = real();
