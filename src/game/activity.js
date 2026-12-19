@@ -319,7 +319,7 @@ function rowsNow() {
   // Use the same precision as the online packet, including on the local driver.
   if (cur.def.photoFinish) for (const row of rows) row.score = r2(row.score);
   const lw = cur.def.lowWins;
-  rows.sort((a, b) => ((a.done === 1 ? 0 : a.done === 2 ? 2 : 1) - (b.done === 1 ? 0 : b.done === 2 ? 2 : 1)) || (lw ? a.score - b.score : b.score - a.score) || (cur.def.photoFinish ? cur.members.indexOf(a.id) - cur.members.indexOf(b.id) : 0));
+  rows.sort((a, b) => ((a.done === 1 ? 0 : a.done === 2 ? 2 : 1) - (b.done === 1 ? 0 : b.done === 2 ? 2 : 1)) || (lw ? a.score - b.score : b.score - a.score) || ((cur.def.photoFinish || cur.def.teamScore) ? cur.members.indexOf(a.id) - cur.members.indexOf(b.id) : 0));
   return rows;
 }
 function toResults() {
@@ -627,9 +627,10 @@ function card(d, body, big) {
 function resultsHtml(d, left, canAgain) {
   if (d.resultsCard && cur.ctx?.data?.board) return d.resultsCard(cur.ctx) +
     `<div style="opacity:.75;font-size:12px">${canAgain ? "ENTER play again · " : ""}BACKSPACE leave · back in ${Math.ceil(Math.max(0, left))}s</div>`;
-  const rows = cur.rows.map((r, k) => `<tr style="${r.me ? "color:#ffd34d;font-weight:700" : ""}"><td>${k + 1}.</td><td style="padding:0 10px">${esc(r.name)}</td><td style="text-align:right">${
+  const summary = d.resultSummary ? "<div>" + esc(d.resultSummary(cur.ctx, cur.rows)) + "</div>" : "";
+  const rows = cur.rows.map((r, k) => `<tr style="${r.me ? "color:#ffd34d;font-weight:700" : ""}"><td>${d.teamScore ? "" : (k + 1) + "."}</td><td style="padding:0 10px">${esc(r.name)}</td><td style="text-align:right">${
     r.done === 1 ? (d.photoFinish ? r.score.toFixed(2) + " s" : d.scoreLabel === "TIME" ? fmtS(r.score) : Math.round(r.score) + (d.scoreUnit ? " " + d.scoreUnit : "")) : r.done === 2 ? esc(r.msg || "OUT") : "—"}</td></tr>`).join("");
-  return `<div style="font-weight:900;letter-spacing:2px;color:${d.col || "#ffd34d"}">${esc(d.name)} · RESULTS</div><table style="margin:6px auto">${rows}</table>` +
+  return `<div style="font-weight:900;letter-spacing:2px;color:${d.col || "#ffd34d"}">${esc(d.name)} · RESULTS</div>${summary}<table style="margin:6px auto">${rows}</table>` +
     `<div style="opacity:.75;font-size:12px">${canAgain ? "ENTER play again · " : ""}BACKSPACE leave · back in ${Math.ceil(Math.max(0, left))}s</div>`;
 }
 function hud(html) {

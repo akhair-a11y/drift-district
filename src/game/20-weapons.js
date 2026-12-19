@@ -22,7 +22,7 @@ import { findLedge, startClimb } from "./climb.js";
 import { stepGunShop } from "./gunshop.js";
 import { airFire, aimYaw, bestOneHanded, handling, handsOf, inArc, isOneHanded, skydive, skyGun } from "./handed.js";
 import { driveGunUp } from "./driveby.js";
-import { actBlocks } from "./activity.js";
+import { actBlocks, actCur } from "./activity.js";
 import { SLOT_NAME, carryOrder, finishSwap, handShows, loadout, slotKey, slotOf, startSwap, swapPose, swapState, syncLoadout, updateCarry } from "./holsters.js";
 import { buildWeapon, gunGroup, gunMat, woodMat } from "./18-combat-core.js";
 import { scene } from "./00-scene.js";
@@ -57,7 +57,12 @@ export function updatePickups(dt) {
     flash(msg, hexCss(pk.col), 1.3);
   }
 }
+function practicing() {
+  const a = actCur();
+  return a?.def.practiceShot && a.phase !== "lobby";
+}
 export function selectWeapon(i) {
+  if (practicing() && i !== WI.pistol) return;
   if (heliGun()) { if (i >= 0 && i < HELI_W.length && i !== hw.sel) { hw.sel = i; hw.cool = 0.25; hw.lock = hw.cand = null; hw.lockT = 0; } return; }
   if (i < 0 || i >= WEAPONS.length || !pl.inv[WEAPONS[i].id].owned || i === pl.wi) return;
   // R15.7: the bat (and the axe) have no place on the body: drop it (B) to use anything else
@@ -332,7 +337,7 @@ export function updateCombat(dt) {
       if (!canTarget(lp) || Math.hypot(lp.pos.x - from.x, lp.pos.z - from.z) > w.range * 1.2) { pl.lock = null; pl.lockGone = 0.22; pl.threatOnly = true; }
     }
     pl.lockGone -= dt; pl.manualT -= dt; pl.lockHold -= dt;
-    const auto = ui.cfgRef.current.autoAim;
+    const auto = ui.cfgRef.current.autoAim && !practicing();
     if (!auto || w.rocket) pl.lock = null;   // free aim: bullets go where the crosshair points (rockets have the missile lock instead)
     else {
       if (manual && mouse.in && pl.manualT <= 0 && !mouseLocked) { pl.manualT = 0.2; const m = findLock(true); if (m) pl.lock = m; }
