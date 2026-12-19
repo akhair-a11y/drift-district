@@ -3,6 +3,7 @@
  "times": {
   "boatcrew": 5,
   "coastguard": 5,
+  "dispatch": 7,
   "activity": 5,
   "airgun": 4,
   "ammo": 2,

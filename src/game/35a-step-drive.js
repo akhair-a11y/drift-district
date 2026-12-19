@@ -96,7 +96,7 @@ export function stepDrive(dt, now) {
             spawnP(h.cx, 0.7, h.cz, rr(-4, 4), rr(1.5, 4), rr(-4, 4), rr(0.15, 0.4), 0.45, i % 3 ? 0x9aa0aa : 0xffb347);
       }
     }
-  for (const v of vehicles) if (v.kind === "police") guardShore(v);
+  for (const v of vehicles) if (v.kind === "police" || v.army) guardShore(v);
   updateParts(dt);
   return { dt, now, drifting };
 }

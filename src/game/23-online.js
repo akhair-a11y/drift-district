@@ -100,6 +100,11 @@ export function disposeGroup(g) {
     for (const m of Array.isArray(o.material) ? o.material : o.material ? [o.material] : []) if (!shared.has(m)) m.dispose();   // car glasshouse: [glass, paint]
   });
 }
+// Remote tanks have already been removed from vehicles. Free the private tread textures too.
+export function clearTankPeer(v) {
+  disposeVehicle(v);
+  for (const t of v.treads || []) t.tex.dispose();
+}
 export function removePeer(id) {
   const p = net.peers.get(id);
   if (!p) return;
@@ -107,7 +112,7 @@ export function removePeer(id) {
   peerNades(id, null); dropPeerNades(p);   // R20 (grenades.js)
   scene.remove(p.tag); p.tag.material.map.dispose(); p.tag.material.dispose();
   if (p.veh) disposeVehicle(p.veh);
-  for (const c of p.copCars.values()) disposeVehicle(c.v);
+  for (const c of p.copCars.values()) { if (c.v.isTank) clearTankPeer(c.v); else disposeVehicle(c.v); }
   for (const c of p.copPeds.values()) disposeGroup(c.rig.g);
   if (p.chute) disposeGroup(p.chute);
   clearPeerDrops(p);
@@ -310,6 +315,11 @@ export function sendState() {
   // my police: friends see them and can fight them
   const cc = [], cp = [], cg = [];
   for (const v of vehicles) {
+    if (v.army) {
+      if (!v.netId) v.netId = set_netCopId(netCopId + 1);
+      m.army = [v.netId,r2(v.pos.x),r2(v.pos.z),r2(v.heading),r2(v.vel.x),r2(v.vel.z),0,v.wreck ? 1 : 0,r2(v.pos.y),r2(v.turret.yaw),r2(v.turret.elev),v.turret.kick>0.8 ? 1 : 0];
+      continue;
+    }
     if (v.guard) {
       if (!v.netId) v.netId = set_netCopId(netCopId + 1);
       cg.push([v.netId,r2(v.pos.x),r2(v.pos.z),r2(v.heading),r2(v.vel.x),r2(v.vel.z),v.sirenOn ? 1 : 0,v.wreck ? 1 : 0,r2(v.pos.y),r2(v.body.rotation.x),r2(v.body.rotation.z)]);

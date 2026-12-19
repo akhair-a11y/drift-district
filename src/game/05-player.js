@@ -388,7 +388,7 @@ export function buildDoorPath(ch, v, di) {
 export function nearestVehicle(maxD) {
   let best = null, bd = maxD;
   for (const v of vehicles) {
-    if (v.guard || v.sharedBerth || v.wreck || (v.kind === "police" && v.ai && v.ai.active && !v.ai.deployed)) continue;
+    if (v.army || v.guard || v.sharedBerth || v.wreck || (v.kind === "police" && v.ai && v.ai.active && !v.ai.deployed)) continue;
     if (Math.abs(v.pos.y - player.pos.y) > (v.isBoat && player.pos.y > v.pos.y ? 3.4 : 1.6)) continue;   // a helicopter hovering overhead isn't in reach (a boat down beside a dock is)
     if ((v.kind === "ems" || v.kind === "fire") && v.ai && v.ai.active && v.ai.phase !== "work") continue;
     const d = boxDist(player.pos.x, player.pos.z, v.pos.x, v.pos.z, v.heading, v.halfW, v.halfL);

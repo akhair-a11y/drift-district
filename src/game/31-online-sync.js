@@ -97,6 +97,7 @@ function drawDriver(p, s, dt) {
   } else p.gun.quaternion.identity();
 }
 import { setPack } from "./chute-pack.js";
+import { clearTankPeer } from "./23-online.js";
 import { buildTank, stepTank } from "./tank.js";
 import { canopyTurn, clampArc } from "./handed.js";
 import { peerDrops, peerPickupPose } from "./weapon-drop.js";
@@ -348,12 +349,13 @@ export function remoteVehContact(v, moving) {
 export function updateRemoteCops(p, s, dt, age, k) {
   // police cars
   _seen.clear();
-  for (const c of s.cg ? (s.cc || []).concat(s.cg) : s.cc || []) {
+  const convoy = s.cg ? (s.cc || []).concat(s.cg) : s.cc || [];
+  for (const c of s.army ? convoy.concat([s.army]) : convoy) {
     const [id, x, z, h, vx, vz, on, wr] = c;
     _seen.add(id);
     let e = p.copCars.get(id);
     if (!e) {
-      const v = buildRemoteVehicle(c.length >= 11 ? { k: "boat", c: BOAT_TYPES.patrol.col } : { k: "police" });
+      const v = buildRemoteVehicle(c === s.army ? {k:"tank",c:0x556345} : c.length >= 11 ? { k: "boat", c: BOAT_TYPES.patrol.col } : { k: "police" });
       if (v.isBoat) fitGuard(v);
       v.netId = id; v.peerId = p.id;
       e = { v, x, z, h }; p.copCars.set(id, e);
@@ -365,9 +367,14 @@ export function updateRemoteCops(p, s, dt, age, k) {
     while (dh > Math.PI) dh -= Math.PI * 2;
     while (dh < -Math.PI) dh += Math.PI * 2;
     e.h += dh * k;
-    v.pos.set(e.x, v.isBoat ? c[8] : 0, e.z); v.heading = e.h; v.vel.set(vx, 0, vz); v.wreck = !!wr;
+    v.pos.set(e.x, v.isBoat || v.isTank ? c[8] : 0, e.z); v.heading = e.h; v.vel.set(vx, 0, vz); v.wreck = !!wr;
     v.group.position.copy(v.pos); v.group.rotation.y = v.heading;
     const ph = Math.sin(simNow * 13 + id) > 0;
+    if (v.isTank) {
+      v.turret.want = c[9]; v.turret.wantE = c[10];
+      if (c[11]) v.turret.kick = 1;
+      stepTank(v,dt);
+    }
     if (v.isBoat) {
       v.body.rotation.set(c[9], 0, c[10]);
       v.waterMask.visible = !wr;
@@ -380,7 +387,7 @@ export function updateRemoteCops(p, s, dt, age, k) {
     remoteVehs.push(v);
     remoteVehContact(v, true);
   }
-  for (const [id, e] of p.copCars) if (!_seen.has(id)) { disposeVehicle(e.v); p.copCars.delete(id); }
+  for (const [id, e] of p.copCars) if (!_seen.has(id)) { if (e.v.isTank) clearTankPeer(e.v); else disposeVehicle(e.v); p.copCars.delete(id); }
   // officers on foot
   _seen.clear();
   for (const c of s.cp || []) {

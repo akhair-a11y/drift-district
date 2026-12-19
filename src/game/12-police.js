@@ -7,6 +7,7 @@ import { cV, player, session, vLocalToWorld } from "./05-player.js";
 import { TTYPES, focusPos, rr2 } from "./07-traffic.js";
 import { pdArm, pdHair, pdLeg, pdPelvis, pdTorso, peds, rejoinWalk, turnToward } from "./08-peds.js";
 import { hasLOS, law } from "./11-wanted.js";
+import { interceptRoad } from "./police-dispatch.js";
 import { STATIONS } from "./13-police-heli-hq.js";
 import { liftWithRoof } from "./car-model.js";
 import { roadY, wetStep } from "./road-surface.js";
@@ -46,8 +47,13 @@ export function buildPolice() {
   v.ai = { active: true, wp: null, prev: null, stuckT: 0, revT: 0, revSteer: 1, los: false, losT: 0, deployed: false, phase: Math.random() * 6 };
   return v;
 }
-export function spawnPolice() {   // every unit rolls out of a bay at the station nearest you (HQ or the precinct)
+export function spawnPolice(units = []) {
+  // First response still comes from a bay. Send subsequent calls from a different direction.
   const ex = [];
+  if (units.length && law.stars >= 2 && !searching(simNow)) {
+    const spot = interceptRoad(focusPos, session.mode === "drive" ? car.vel : player.vel, units);
+    if (spot) ex.push(spot);
+  }
   for (const S of STATIONS.slice().sort((a, b) => Math.hypot(a.x - focusPos.x, a.z - focusPos.z) - Math.hypot(b.x - focusPos.x, b.z - focusPos.z))) {
     // For cross-city calls prefer the east bay with a straighter departure.
     // If blocked the other bay is still available.
@@ -59,8 +65,8 @@ export function spawnPolice() {   // every unit rolls out of a bay at the statio
     if (session.mode === "foot" && Math.hypot(player.pos.x - e.x, player.pos.z - e.z) < 4) continue;
     const v = buildPolice();
     v.pos.set(e.x, NEWMAP ? roadY(e.x, e.z) : 0, e.z); v.lastGH = v.pos.y;
-    v.heading = Math.PI;   // out of the bay toward the street
-    v.vel.set(0, 0, -8);
+    v.heading = e.h ?? Math.PI;
+    v.vel.set(8 * Math.sin(v.heading), 0, 8 * Math.cos(v.heading));
     v.group.position.copy(v.pos); v.group.rotation.y = v.heading;
     return v;
   }
@@ -105,7 +111,7 @@ function patrolGround(pos) {
 }
 // Also cover sideways impacts after steering, without restricting player-owned cruisers.
 export function guardShore(v) {
-  if (!NEWMAP || v.kind !== "police" || !v.ai?.active || v.playerCar || v === car || v.wreck) return;
+  if (!NEWMAP || (!v.army && v.kind !== "police") || !v.ai?.active || v.playerCar || v === car || v.wreck) return;
   const ai = v.ai;
   if (patrolGround(v.pos)) {
     (ai.bank ||= new THREE.Vector3()).copy(v.pos);
