@@ -41,7 +41,7 @@ function windows(y,z,side) {
     cbox("trim",x,y,z,1.87,1.58,0.09,cream);
     cbox("metal",x,y+0.09,z+side*0.06,1.69,1.38,0.06,glass);
     cbox("trim",x,y+0.07,z+side*0.11,0.07,1.4,0.04,cream);
-    cbox("trim",x,y-0.04,z+side*0.08,2.02,0.1,0.25,wood);
+    cbox("trim",x,y-0.04,z+side*0.17,2.02,0.1,0.25,wood);
   }
 }
 function balcony(y,side) {
