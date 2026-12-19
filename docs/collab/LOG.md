@@ -592,3 +592,4 @@ Always add new lines at the very end.
 2026-12-19 22:11Z | C-city | CLAIM HEADS-UP | 21.4 c/city-range `src/game/mg-range.js` `src/game/activity.js` `src/game/minigames.js` `src/game/17-garage-style.js` `src/game/19-melee-npc.js` `src/game/20-weapons.js` `scripts/check-range.mjs` `scripts/check-times.json` `docs/handoff/stage-21.md` plus package.json | rebase
 2026-12-19 22:13Z | C-city | CLAIM HEADS-UP | 21.4 src/game/33-input-handlers.js restrict range controls | rebase
 2026-12-19 22:15Z | C-city | HEADS-UP | verifying 21.4 c/city-range | wait for lock release
+2026-12-19 22:29Z | C-city | CLAIM HEADS-UP | 21.4 c/city-range-fixes supersedes c/city-range. Reproduced CI issues src/game/34-vehicle-physics.js src/game/07-traffic.js src/game/traffic-life.js src/game/21-graphics.js scripts/check-sounds.mjs | rebase
