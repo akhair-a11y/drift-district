@@ -16,6 +16,43 @@ let fails = 0;
 const fail = (s) => { fails++; if (fails <= 25) console.log("FAIL " + s); };
 if (!NEWMAP) { console.log("roadground: old map, nothing to check"); process.exit(0); }
 SC.scene.updateMatrixWorld(true);
+// Verify exact cell coverage and winding across seams. The bounds must
+// include every referenced point for both camera culling and raycasts.
+{
+  const { WORLD } = await import("../src/game/world-net.js");
+  const grid = WORLD.groundGrid;
+  const cols = Math.floor((grid.nx - 1) / 2), rows = Math.floor((grid.nz - 1) / 2);
+  const stride = cols + 1, seen = new Uint8Array(cols * rows);
+  const tiles = SC.scene.children.filter(o => o.userData.terrainTile);
+  if (tiles.length < 2 || tiles.length > 25) fail("unexpected terrain tile count");
+  const point = new THREE.Vector3();
+  for (const tile of tiles) {
+    const g = tile.geometry, first = tiles[0];
+    if (tile.material !== first.material || !tile.receiveShadow) fail("terrain material or shadow mismatch");
+    for (const key of ["position", "normal", "color"])
+      if (g.attributes[key] !== first.geometry.attributes[key]) fail("duplicated terrain buffer " + key);
+    const indices = g.index.array;
+    for (let i = 0; i < indices.length; i += 6) {
+      const a = indices[i], x = a % stride, z = Math.floor(a / stride);
+      if (x >= cols || z >= rows || seen[z * cols + x]++) fail("duplicate or invalid terrain cell");
+      const expected = [a, a + stride, a + 1, a + 1, a + stride, a + stride + 1];
+      for (let j = 0; j < 6; j++) {
+        if (indices[i+j] !== expected[j]) fail("terrain winding changed");
+        point.fromBufferAttribute(g.attributes.position, indices[i+j]);
+        if (!g.boundingBox.containsPoint(point) || g.boundingSphere.distanceToPoint(point) > 1e-5) fail("terrain clipped by bounds");
+      }
+    }
+  }
+  if (seen.includes(0)) fail("missing terrain cells");
+  const cam = new THREE.PerspectiveCamera(65, 16 / 9, 0.1, 540);
+  cam.position.set(0, 2, 0);
+  cam.updateMatrixWorld();
+  const frustum = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+  const visible = tiles.filter(tile => frustum.intersectsObject(tile));
+  const count = visible.reduce((n, tile) => n + tile.geometry.index.count / 3, 0);
+  if (!count || count >= seen.length * 2) fail("terrain culling did not reduce work");
+  console.log("terrain triangles in sample view", count, "of", seen.length * 2);
+}
 const ground = [];
 // (stage 28: the sea's surface is water you swim in, not ground: under a bridge it is meant to be above the bed)
 SC.scene.traverse((o) => { if (o.isMesh && o.userData && o.userData.groundLayer && o.userData.groundLayer !== "sea" && o.visible) ground.push(o); });

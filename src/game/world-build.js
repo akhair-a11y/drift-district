@@ -96,7 +96,7 @@ function groundAt(x, z) {
   return (g[i] * (1 - u) + g[i + 1] * u) * (1 - v) + (g[i + T.nx] * (1 - u) + g[i + T.nx + 1] * u) * v;
 }
 
-// ---- the ground: one mesh over the height grid (every other point, 4 m), coloured by district, sand by the sea ----
+// ---- the ground: shared height grid (every other point, 4 m), coloured by district, sand by the sea ----
 function groundMesh(W, plan) {
   const T = W.groundGrid, step = 2, nx = Math.floor((T.nx - 1) / step) + 1, nz = Math.floor((T.nz - 1) / step) + 1;
   const P = new Float32Array(nx * nz * 3), C = new Float32Array(nx * nz * 3), idx = [];
@@ -122,10 +122,36 @@ function groundMesh(W, plan) {
   g.setAttribute("color", new THREE.BufferAttribute(C, 3));
   g.setIndex(idx);
   g.computeVertexNormals();
-  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
-  m.receiveShadow = true;
-  m.userData.groundLayer = "terrain";
-  scene.add(m);
+  // Compute normals once across the whole map. Each tile shares the same
+  // vertex buffers, including the border vertices, but draws only its cells.
+  // Three can then reject tiles outside the main or reflection camera.
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
+  const cols = nx - 1, rows = nz - 1;
+  const width = Math.ceil(cols / 5), height = Math.ceil(rows / 5);
+  const point = new THREE.Vector3();
+  for (let z = 0; z < rows; z += height) for (let x = 0; x < cols; x += width) {
+    const endX = Math.min(cols, x + width), endZ = Math.min(rows, z + height);
+    const tile = new THREE.BufferGeometry();
+    for (const key of ["position", "normal", "color"]) tile.setAttribute(key, g.attributes[key]);
+    const indices = new g.index.array.constructor((endX - x) * (endZ - z) * 6);
+    let offset = 0;
+    for (let j = z; j < endZ; j++) {
+      const start = (j * cols + x) * 6;
+      indices.set(g.index.array.subarray(start, start + (endX - x) * 6), offset);
+      offset += (endX - x) * 6;
+    }
+    tile.setIndex(new THREE.BufferAttribute(indices, 1));
+    // Automatic bounds would include the entire shared position buffer.
+    tile.boundingBox = new THREE.Box3();
+    for (let j = z; j <= endZ; j++) for (let i = x; i <= endX; i++)
+      tile.boundingBox.expandByPoint(point.fromBufferAttribute(g.attributes.position, j * nx + i));
+    tile.boundingSphere = tile.boundingBox.getBoundingSphere(new THREE.Sphere());
+    const m = new THREE.Mesh(tile, material);
+    m.receiveShadow = true;
+    m.userData.groundLayer = "terrain";
+    m.userData.terrainTile = true;
+    scene.add(m);
+  }
 }
 
 function waterMeshes(plan) {
