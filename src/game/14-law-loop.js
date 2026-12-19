@@ -14,7 +14,7 @@ import { buildPolice, deployOfficers, spawnPolice } from "./12-police.js";
 import { PLIFE, noteSeen, roadblockSpot } from "./police-life.js";   // stage 20.3
 import { friendsCopsSee, refreshTargets } from "./cop-targets.js";
 import { STATIONS, RESPRAY, SPRAY_COLS, helis, hideHeli, updateHeli, updatePD } from "./13-police-heli-hq.js";
-import { START_AMMO, WEAPONS, WI, curW, godOn, pl } from "./18-combat-core.js";
+import { START_AMMO, WEAPONS, WI, curW, godOn, maxHP, pl } from "./18-combat-core.js";
 
 // state owned by this file
 export let overlayT, msgHideAt, lastFate;
@@ -51,7 +51,7 @@ export function respawnPlayer() {
   law.stars = 0; law.heat = 0; law.reports.length = 0; law.contact = false;
   clearPolice();
   repairVehicle(ownCar);
-  pl.hp = 100; pl.armor = 0; pl.flash = 0; pl.lock = null; pl.reloadT = 0;
+  pl.hp = maxHP(); pl.armor = 0; pl.flash = 0; pl.lock = null; pl.reloadT = 0;
   // you always walk out with at least the starting kit
   for (const w of WEAPONS) if (START_AMMO[w.id] !== undefined) {   // (R15.7: not the bat: that is off the street only)
     const inv = pl.inv[w.id];

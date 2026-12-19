@@ -6,7 +6,7 @@ import { ui } from "./ctx.js";
 import { car } from "./04-vehicles.js";
 import { player, session } from "./05-player.js";
 import { overlayT } from "./14-law-loop.js";
-import { pl } from "./18-combat-core.js";
+import { maxHP, pl } from "./18-combat-core.js";
 import { gb, stepGearbox } from "./gearbox.js";
 import { stepGps } from "./gps.js";
 import { stepPerfHud } from "./perf-hud.js";
@@ -84,7 +84,7 @@ export function stepHudDom(dt, view) {
   if (ui.hpTxtRef && ui.hpTxtRef.current) {
     const t = String(Math.max(0, Math.round(pl.hp)));
     if (ui.hpTxtRef.current.textContent !== t) ui.hpTxtRef.current.textContent = t;
-    ui.hpTxtRef.current.style.color = pl.hp > 40 ? HC.text : HC.bad;
+    ui.hpTxtRef.current.style.color = pl.hp > .4 * maxHP() ? HC.text : HC.bad;
   }
   show(ui.armRowRef, pl.armor > 0.5, "flex");
   show(ui.stamRowRef, foot && pl.stam < 0.995, "flex");

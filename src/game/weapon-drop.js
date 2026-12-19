@@ -11,7 +11,7 @@ import * as THREE from "three";
 import { scene } from "./00-scene.js";
 import { player, session } from "./05-player.js";
 import { flash, overlayT } from "./14-law-loop.js";
-import { WEAPONS, WI, buildWeapon, curW, gunMat, gunModels, pl, woodMat } from "./18-combat-core.js";
+import { WEAPONS, WI, buildWeapon, curW, godOn, gunMat, gunModels, pl, woodMat } from "./18-combat-core.js";
 import { STANCE } from "./stance.js";
 import { landHeightAt } from "./02-city-build.js";
 import { reachArm } from "./gun-hold.js";
@@ -56,6 +56,7 @@ function halfThick(mesh) {   // half the gun's thickness (gun space x), so it li
 
 /** B: drop what is in your hand. Returns true if something was dropped. */
 export function dropHeld() {
+  if (godOn()) { flash("ALL WEAPONS · SWITCH WITH Q", "#9fe870", 1.2); return false; }
   const w = curW();
   if (!w || w.id === "fists") { flash("NOTHING IN YOUR HAND TO DROP", "#c9f6ff", 1); return false; }
   if (session.mode !== "foot" || overlayT > 0 || PU.on || player.climb || player.down > 0) return false;

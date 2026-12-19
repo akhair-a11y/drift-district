@@ -12,7 +12,7 @@ import { traffic } from "./07-traffic.js";
 import { peds } from "./08-peds.js";
 import { law } from "./11-wanted.js";
 import { overlayT } from "./14-law-loop.js";
-import { HELI_W, LOCK, _scr, curW, godOn, hw, mouse, pl, scoped } from "./18-combat-core.js";
+import { HELI_W, LOCK, _scr, curW, godOn, maxHP, hw, mouse, pl, scoped } from "./18-combat-core.js";
 import { pickups } from "./19-melee-npc.js";
 import { heliGun } from "./20-weapons.js";
 import { carSwap, set_carSwap } from "./25-passengers.js";
@@ -215,10 +215,10 @@ export function stepHud(dt, now, drifting, view) {
       ui.wIconRef.current.style.display = ui.cfgRef.current.minimap && overlayT <= 0 ? "flex" : "none";
     } else if (ui.wIconRef.current) {
       const inv = pl.inv[w.id];
-      const key = w.id + "|" + (w.melee ? "" : pl.reloadT > 0 ? "R" : inv.mag + "/" + inv.res);
+      const key = w.id + "|" + (w.melee ? "" : godOn() ? "inf" : pl.reloadT > 0 ? "R" : inv.mag + "/" + inv.res);
       if (ui.wIconRef.current.dataset.k !== key) {
         ui.wIconRef.current.dataset.k = key;
-        ui.wIconRef.current.innerHTML = weaponHtml(weaponIcon(w.id), w.name, w.melee ? null : { mag: inv.mag, res: inv.res, reloading: pl.reloadT > 0, fill: inv.mag / w.mag, lowMag: inv.mag <= Math.ceil(w.mag * 0.25) });
+        ui.wIconRef.current.innerHTML = weaponHtml(weaponIcon(w.id), w.name, w.melee ? null : godOn() ? "inf" : { mag: inv.mag, res: inv.res, reloading: pl.reloadT > 0, fill: inv.mag / w.mag, lowMag: inv.mag <= Math.ceil(w.mag * 0.25) });
       }
       // stage 18.3: the weapon card shows on foot, or in a car with a gun up for drive-bys; fists in a car hide it
       const wOn = session.mode === "foot" || (session.mode === "drive" && !w.melee && !car.isHeli);
@@ -227,19 +227,19 @@ export function stepHud(dt, now, drifting, view) {
     }
     if (ui.weapRef.current) {
       const inv = pl.inv[w.id];
-      const txt = hG ? hG.name : w.melee ? w.name : pl.reloadT > 0 ? `${w.name} · RELOADING` : `${w.name}  ${inv.mag} / ${inv.res}`;
+      const txt = hG ? hG.name : w.melee ? w.name : godOn() ? `${w.name} · ∞` : pl.reloadT > 0 ? `${w.name} · RELOADING` : `${w.name}  ${inv.mag} / ${inv.res}`;
       if (ui.weapRef.current.dataset.t !== txt) { ui.weapRef.current.dataset.t = txt; ui.weapRef.current.textContent = txt; }
     }
-    if (ui.hpRef.current) ui.hpRef.current.style.width = Math.max(0, pl.hp) + "%";
+    if (ui.hpRef.current) ui.hpRef.current.style.width = Math.max(0, Math.min(100, 100 * pl.hp / maxHP())) + "%";
     if (ui.godRef.current) ui.godRef.current.style.display = godOn() ? "block" : "none";
-    if (ui.hpRef.current) ui.hpRef.current.style.background = pl.hp > 40 ? "linear-gradient(90deg,#3fbf5f,#7be08a)" : "linear-gradient(90deg,#c0342a,#ff6a5a)";
+    if (ui.hpRef.current) ui.hpRef.current.style.background = pl.hp > .4 * maxHP() ? "linear-gradient(90deg,#3fbf5f,#7be08a)" : "linear-gradient(90deg,#c0342a,#ff6a5a)";
     if (ui.armRef.current) ui.armRef.current.style.width = pl.armor + "%";
     if (ui.stamRef.current) {
       ui.stamRef.current.style.width = (pl.stam * 100).toFixed(1) + "%";
       ui.stamRef.current.parentNode.style.opacity = pl.stam < 0.995 && session.mode === "foot" ? "1" : "0";
       ui.stamRef.current.style.background = pl.stamOut > 0 ? "#ff8a5c" : "linear-gradient(90deg,#e0a321,#ffe08a)";
     }
-    if (ui.hurtRef.current) ui.hurtRef.current.style.opacity = Math.min(0.85, pl.flash * 0.7 + (pl.hp < 30 ? 0.25 + 0.15 * Math.sin(now * 5) : 0)).toFixed(2);
+    if (ui.hurtRef.current) ui.hurtRef.current.style.opacity = Math.min(0.85, pl.flash * 0.7 + (pl.hp < .3 * maxHP() ? 0.25 + 0.15 * Math.sin(now * 5) : 0)).toFixed(2);
   }
   if (ui.nitroRef.current && ui.nitroWrapRef.current) {
     const show = session.mode !== "foot" && car.mods.nitro;

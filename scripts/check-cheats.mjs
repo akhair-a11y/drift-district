@@ -63,3 +63,73 @@ receive(shot);
 assert.equal(pl.hp,83);
 assert.equal(out.length,0);
 console.log("Menu codes, racer stats, police reset, shot return, message, replay guard and toggle passed");
+
+net.state = "off"; net.ws = null; net.peers.clear();
+pl.hp = 100;
+type("iamgod");
+assert.equal(pl.hp, 1000);
+C.playerHurt(100,0,0);
+assert.equal(pl.hp,900);
+const seen = new Set();
+for (let i=0;i<C.WEAPONS.length;i++) {
+  m["20"].cycleWeapon();
+  seen.add(C.curW().id);
+}
+assert.equal(seen.size,C.WEAPONS.length);
+m["20"].selectWeapon(C.WI.rpg);
+assert.equal(C.curW().id,"rpg");
+pl.inv.rpg.res = 0;
+for (let i=0;i<4;i++) {
+  m["19"].playerFire();
+  assert.equal(pl.inv.rpg.mag,1);
+  assert.equal(pl.reloadT,0);
+}
+type("iamgod");
+assert.equal(pl.hp,90);
+console.log("10x HP, reversible damage, every weapon and unlimited rockets passed");
+
+const { NEWMAP } = await import("../src/game/map-mode.js");
+if (NEWMAP) {
+  const { LAKES, SEA_Y } = await import("../src/game/world-plan.js");
+  const { landHeightAt } = m["02"];
+  const car = V.ownCar, dt = 1 / 60;
+  const lake = LAKES[0].poly, [x,z] = lake[0];
+  const dx = lake.reduce((s,p)=>s+p[0],0)/lake.length-x;
+  const dz = lake.reduce((s,p)=>s+p[1],0)/lake.length-z;
+  const len = Math.hypot(dx,dz), fx = dx/len, fz = dz/len;
+  P.session.mode="drive";
+  car.pos.set(x-fx*12,landHeightAt(x-fx*12,z-fz*12,50),z-fz*12);
+  car.heading = Math.atan2(fx,fz); car.lastGH=car.pos.y;
+  car.vel.set(fx*8,0,fz*8);
+  type("floatywheels");
+  const drive = () => {
+    m["00"].camera.position.copy(car.pos);
+    m["34"].simVehicle(car,dt,{f:true,steer:0});
+  };
+  let wetFrames=0;
+  for (let i=0;i<300 && wetFrames<60;i++) {
+    drive();
+    if (Math.abs(car.pos.y-SEA_Y)<.02 && !car.airborne) wetFrames++;
+  }
+  console.log("lake approach",wetFrames,"frames on surface");
+  assert.equal(wetFrames,60);
+  assert(car.floatOn && !car.flooded && car.vel.length()>8 && car.foam>=0);
+  for (const w of car.wheels) assert(Math.abs(Math.abs(w.g.rotation.z)-Math.PI/2)<.001);
+  const offshore = car.pos.clone();
+  car.heading += Math.PI;
+  car.vel.set(-fx*10,0,-fz*10);
+  for (let i=0;i<160 && car.pos.y<SEA_Y+1;i++) drive();
+  assert(car.pos.y>SEA_Y+.5 && !car.flooded, "climb back onto the bank");
+  const { BRIDGES } = await import("../src/game/world-bridges.js");
+  const bridge = BRIDGES.find(b=>b.kind==="road");
+  car.pos.set(bridge.x, bridge.top, bridge.z);
+  car.lastGH=bridge.top; car.vel.set(0,0,0); car.vy=0;
+  drive();
+  assert(Math.abs(car.pos.y-bridge.top)<.2, "bridge deck still supports the car");
+  car.pos.copy(offshore); car.lastGH=SEA_Y; car.vy=0;
+  type("floatywheels");
+  for (let i=0;i<115;i++) m["34"].simVehicle(car,dt,{steer:0});
+  assert(!car.floatOn && car.flooded);
+  for (const w of car.wheels) assert.equal(Math.abs(w.g.rotation.z),0);
+  console.log("Fold, water driving, wake, unfold and normal flooding passed");
+}

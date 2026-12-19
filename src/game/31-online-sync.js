@@ -99,6 +99,7 @@ import { buildTank, stepTank } from "./tank.js";
 import { canopyTurn, clampArc } from "./handed.js";
 import { peerDrops, peerPickupPose } from "./weapon-drop.js";
 import { clampRidePitch, clampRideYaw, twistFor, twistSeated } from "./ride-aim.js";
+import { foldWheels, wheelWake } from "./float-wheels.js";
 import { boatKindOfCol, buildBoat } from "./boat.js";
 const _hrR = { p: 0, r: 0, l: 0 };   // a friend's helicopter resting on the ground (heliRest)
 
@@ -445,6 +446,10 @@ export function netTick(dt, now) {
       v.tailMat.emissiveIntensity = sv.wr ? 0 : sv.b ? 3.2 : 0.8;
       v.health = sv.hp; v.wreck = !!sv.wr;
       for (const w of v.wheels) if (w.t) w.t.rotation.x += (Math.hypot(sv.vx, sv.vz) / (v.wr || 0.38)) * dt;
+      if (sv.fw || v.fold || v.floatOn) {
+        foldWheels(v, dt, !!sv.fw && !sv.rs && !v.wreck && v.wheels.length === 4 && !v.isTank);
+        wheelWake(v, dt);
+      }
       if (v.turret) { v.turret.want = sv.tu || 0; v.turret.wantE = sv.ge || 0; if (sv.fk) v.turret.kick = 1; stepTank(v, dt); }   // stage 25: a friend's tank turret
       if (v.isHeli) {   // rotors turn while they're flying (and wind down once parked)
         v.spool = THREE.MathUtils.clamp((v.spool || 0) + (driving ? 0.5 : -0.25) * dt, 0, 1);

@@ -341,6 +341,7 @@ export function sendState() {
       b: car.tailMat.emissiveIntensity > 2 ? 1 : 0, hp: Math.round(car.health), wr: car.wreck ? 1 : 0,
       lk: packLook(car),   // stage 15.3: finish, rims, neon, tint, spoiler in one number
     };
+    if (car.floatOn) m.v.fw = 1;
     if (car.isHeli && car.swingK) m.v.sw = r2(car.swingK);
     if (car.turret) { m.v.tu = r2(car.turret.yaw); m.v.ge = r2(car.turret.elev); if (car.turret.kick > 0.95) m.v.fk = 1; }   // stage 25: the turret, the gun and a shot   // tail swing (Shift + A / D): friends see the bank and the tail kick
     if (car.racing && car.rr) {

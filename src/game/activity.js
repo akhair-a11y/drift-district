@@ -239,8 +239,8 @@ export function seatNow(v) {
   session.mode = "drive";
 }
 function putBack(s, d) {
-  pl.hp = Math.max(1, s.hp); pl.armor = s.armor;
   if (s.god !== god) set_god(s.god);
+  pl.hp = Math.max(1, s.hp); pl.armor = s.armor;
   for (const id in s.inv) if (pl.inv[id]) Object.assign(pl.inv[id], s.inv[id]);
   if (pl.inv[(curW() || {}).id] && s.wi != null) pl.wi = s.wi;
   if (!d.restore) return;

@@ -12,7 +12,7 @@ import { peds } from "./08-peds.js";
 import { camShake, fireRocket, set_camShake, set_warmFrames, simNow, warmFrames } from "./10-damage-explosions.js";
 import { liveHelis } from "./13-police-heli-hq.js";
 import { flash, overlayT } from "./14-law-loop.js";
-import { HELI_W, LOCK, WEAPONS, WI, _aimPt, aimPoint, _d, _o, _rh, addTracer, applyHit, bulletHole, canTarget, curW, findAuto, findLock, godOn, gunModels, hw, mouse, mouseLocked, muzzleFlash, pl, rayHit, raycaster, scoped, set_scoped, set_wheelHeli, shotsHeard, updateFx, wheelHeli, wheelVec } from "./18-combat-core.js";
+import { HELI_W, LOCK, WEAPONS, WI, _aimPt, aimPoint, _d, _o, _rh, addTracer, applyHit, bulletHole, canTarget, curW, findAuto, findLock, godOn, maxHP, gunModels, hw, mouse, mouseLocked, muzzleFlash, pl, rayHit, raycaster, scoped, set_scoped, set_wheelHeli, shotsHeard, updateFx, wheelHeli, wheelVec } from "./18-combat-core.js";
 import { ejectBrass, pickups, playerFire, updateMelee } from "./19-melee-npc.js";
 import { riding } from "./25-passengers.js";
 import { set_raceLock } from "./26-race-core.js";
@@ -41,7 +41,7 @@ export function updatePickups(dt) {
     const from = session.mode === "foot" ? player.pos : session.mode === "drive" ? car.pos : null;
     if (!from || Math.hypot(from.x - pk.pos.x, from.z - pk.pos.z) > (session.mode === "foot" ? 1.3 : 2.4)) continue;
     let msg = null;
-    if (pk.kind === "health") { if (pl.hp >= 100) continue; pl.hp = Math.min(100, pl.hp + 50); msg = "+ HEALTH"; }
+    if (pk.kind === "health") { if (pl.hp >= maxHP()) continue; pl.hp = Math.min(maxHP(), pl.hp + maxHP() / 2); msg = "+ HEALTH"; }
     else if (pk.kind === "armor") { if (pl.armor >= 100) continue; pl.armor = Math.min(100, pl.armor + 50); msg = "+ ARMOR"; }
     else {
       const w = WEAPONS[WI[pk.kind]], inv = pl.inv[pk.kind];
@@ -61,7 +61,7 @@ export function selectWeapon(i) {
   if (heliGun()) { if (i >= 0 && i < HELI_W.length && i !== hw.sel) { hw.sel = i; hw.cool = 0.25; hw.lock = hw.cand = null; hw.lockT = 0; } return; }
   if (i < 0 || i >= WEAPONS.length || !pl.inv[WEAPONS[i].id].owned || i === pl.wi) return;
   // R15.7: the bat (and the axe) have no place on the body: drop it (B) to use anything else
-  if (holdingHeldOnly()) { flash("DROP THE " + WEAPONS[pl.wi].name + " FIRST (B)", "#ffd27a", 1.1); return; }
+  if (!godOn() && holdingHeldOnly()) { flash("DROP THE " + WEAPONS[pl.wi].name + " FIRST (B)", "#ffd27a", 1.1); return; }
   // stage 14.6 / 14.8: skydiving (freefall or under a canopy) leaves one hand free, so only one-handed guns
   if (session.mode === "foot" && skydive(player.air) && handsOf(WEAPONS[i]) === 2) { flash(player.air.chute ? "ONE-HANDED WEAPONS ONLY UNDER THE CANOPY" : "ONE-HANDED WEAPONS ONLY WHILE SKYDIVING", "#ffd27a", 1.2); return; }
   const prev = WEAPONS[pl.wi].id;
@@ -80,7 +80,7 @@ export function selectWeapon(i) {
 // bat); 1-6 pick those directly; TAB swaps back to the weapon you had before. A helicopter's guns go round the same way.
 export function cycleWeapon(dir = 1) {
   if (heliGun()) { selectWeapon((hw.sel + (dir < 0 ? HELI_W.length - 1 : 1)) % HELI_W.length); return; }
-  const order = carryOrder(pl), n = order.length;
+  const order = godOn() ? WEAPONS.map((_, i) => i) : carryOrder(pl), n = order.length;
   const at = Math.max(0, order.indexOf(pl.wi));
   for (let k = 1; k <= n; k++) {
     const i = order[(at + dir * k + n * 4) % n];
@@ -240,7 +240,7 @@ export function updateCombat(dt) {
   if (godOn()) { pl.stam = 1; pl.stamOut = 0; pl.reloadT = 0; if (!w.melee) pl.inv[w.id].mag = w.mag; }
   pl.recoilCam *= Math.exp(-9 * dt);
   pl.hurtT += dt;
-  if (pl.hurtT > 5 && pl.hp < 50 && pl.hp > 0) pl.hp = Math.min(50, pl.hp + 2 * dt);   // walk it off, up to half
+  if (pl.hurtT > 5 && pl.hp < maxHP() / 2 && pl.hp > 0) pl.hp = Math.min(maxHP() / 2, pl.hp + maxHP() * .02 * dt);   // walk it off, up to half
   if (pl.reloadT > 0 && !w.melee) {
     pl.reloadT -= dt;
     if (pl.reloadT <= 0) {

@@ -1,4 +1,5 @@
 // Menu codes for free roam. Keep activity loadouts and race rules intact.
+import { toggleFloat } from "./float-wheels.js";
 import { net } from "./00-scene.js";
 import { nearColliders } from "./01-city-layout.js";
 import { applyMods, buildFromTraffic, car, disposeVehicle, vehicles } from "./04-vehicles.js";
@@ -58,10 +59,12 @@ function spawnRacer() {
 }
 
 export function menuCode(buf) {
-  const code = ["leavemealone", "myballs", "racer"].find(s => buf.endsWith(s));
+  const code = ["floatywheels", "leavemealone", "myballs", "racer"].find(s => buf.endsWith(s));
   if (!code) return false;
   if (!free()) { flash("FREE ROAM ONLY", "#ffd38a", 2); return true; }
-  if (code === "racer") {
+  if (code === "floatywheels") {
+    flash(toggleFloat() ? "FLOATYWHEELS ON" : "FLOATYWHEELS OFF", "#9fe8ff", 2);
+  } else if (code === "racer") {
     const ok = spawnRacer();
     flash(ok ? "APEX R · NEARBY" : "MOVE NEAR AN OPEN ROAD", "#ffcb77", 2);
   } else if (code === "leavemealone") {

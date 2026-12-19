@@ -18,7 +18,8 @@ import { raceSkinTick } from "./26-race-core.js";
 import { raceBarrier, raceGround, raceLateral, raceLongitudinal, racePose } from "./29-race-physics.js";
 import { NEWMAP } from "./map-mode.js";
 import { coastPush } from "./world-edge.js";
-import { vehicleWater } from "./water.js";
+import { foldWheels, floats, wheelWake } from "./float-wheels.js";
+import { vehicleWater, waterAt } from "./water.js";
 
 // state owned by this file
 export let fwd, right, tmpV, tmpV2, _cp, G, playerInp;
@@ -174,6 +175,9 @@ const FAST = 27.8;   // 100 km/h
 export const latGrip = (sp) => Math.min(18, (sp.grip * 1.7) / Math.max(1, Math.sqrt(sp.mass)));
 const hydrantProbe = new THREE.Vector3();
 export function simVehicle(v, dt, inp) {
+  const float = floats(v);
+  if (float || v.floatOn || v.fold) foldWheels(v, dt, float);
+  if (float) v.flooded = false;
   const sp = v.spec;
   const steerTarget = inp ? inp.steer : 0;
   const you = v === car && !v.racing;   // stage 13.1 driving feel: the car you drive outside races (AI, police and races keep theirs)
@@ -295,6 +299,10 @@ export function simVehicle(v, dt, inp) {
     v.vel.multiplyScalar(-0.25);
     gH = groundHeightAt(v.pos.x, v.pos.z, v.pos.y);
   } else if (!v.racing) gH = rampEdge(v, gH, prevX, prevZ, prevY, dt);
+  // Respect decks, garage floors and real jumps above the water.
+  const surface = float ? waterAt(v.pos.x, v.pos.z)?.y : undefined;
+  const skimming = surface != null && surface >= gH && v.pos.y < surface + .15;
+  if (surface != null) gH = Math.max(gH, surface);
   const wasAir = v.airborne;
   const vyBefore = v.vy;
   if (v.pos.y <= gH + 0.02) {
@@ -308,7 +316,7 @@ export function simVehicle(v, dt, inp) {
     }
     if (v.vy < -3) v.vy = -3;
     v.airborne = false;
-    if (wasAir && vyBefore < -6) {
+    if (wasAir && !skimming && vyBefore < -6) {
       for (let i = 0; i < 10; i++)
         spawnP(v.pos.x + rr(-1, 1), v.pos.y + 0.3, v.pos.z + rr(-1, 1),
           rr(-3, 3), rr(1, 3), rr(-3, 3), rr(0.6, 1.1), 0.7, 0xb9a184);
@@ -317,7 +325,8 @@ export function simVehicle(v, dt, inp) {
     }
   } else if (v.pos.y > gH + 0.15) v.airborne = true;
   v.lastGH = gH;
-  vehicleWater(v, dt);   // stage 28: deep water slows it, brakes a fall and floods the engine (water.js)
+  if (skimming) wheelWake(v, dt);
+  else vehicleWater(v, dt);   // stage 28: deep water slows it, brakes a fall and floods the engine (water.js)
 
   /* --- boundary + colliders (circles along the body and at its corners: bodyCircles) --- */
   if (v.racing) raceBarrier(v);
@@ -361,7 +370,7 @@ export function simVehicle(v, dt, inp) {
   /* --- drift FX --- */
   const slip = Math.abs(vR);
   const vlen = v.vel.length();
-  const drifting = !v.airborne && slip > 3.4 && vlen > 6;
+  const drifting = !skimming && !v.airborne && slip > 3.4 && vlen > 6;
   const wx = v.halfW - 0.1, wz = -(v.halfL - 0.75);
   if (drifting) {
     v.skidAcc += vlen * dt;
@@ -401,7 +410,7 @@ export function simVehicle(v, dt, inp) {
 
   /* --- presentation: body roll/pitch, wheels, brake lights --- */
   v.group.position.copy(v.pos);
-  if (v.racing) v.group.rotation.y = v.heading; else groundTilt(v, dt, v.airborne);   // pitch and roll with the ground (ground-tilt.js)
+  if (v.racing) v.group.rotation.y = v.heading; else groundTilt(v, dt, v.airborne || skimming);   // pitch and roll with the ground (ground-tilt.js)
   if (v.racing) racePose(v, dt);
   if (v.raceSkinOn) raceSkinTick(v, dt, vF, steerAngle);
   let rollT, pitchT = THREE.MathUtils.clamp(-aF * 0.012, -0.06, 0.075);

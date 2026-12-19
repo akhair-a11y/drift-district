@@ -67,7 +67,15 @@ export function set_lastSteerT(v) { return (lastSteerT = v); }
 export function set_scoped(v) { return (scoped = v); }
 export function set_scopeFov(v) { return (scopeFov = v); }
 // turning iamgod on also hands you every weapon, loaded (they stay yours after you turn it off, like a pickup)
-export function set_god(v) { if (v && !god) unlockAllWeapons(); return (god = v); }
+export function maxHP() { return god ? 1000 : 100; }
+export function set_god(v) {
+  if (v === god) return god;
+  const fraction = pl.hp / maxHP();
+  god = v;
+  pl.hp = Math.min(maxHP(), fraction * maxHP());
+  if (god) { unlockAllWeapons(); pl.reloadT = 0; }
+  return god;
+}
 export function unlockAllWeapons() {
   for (const w of WEAPONS) {
     const inv = pl.inv[w.id];
@@ -352,7 +360,7 @@ export function rayHit(o, d, maxD, shooter, skipVeh) {
 export function playerHurt(amt, fx, fz) {
   if (session.mode === "drive" && car.racing) return;
   if (overlayT > 0 || amt <= 0) return;
-  if (godOn()) amt /= 3;
+  // The cheat now uses a real tenfold health pool, with normal damage.
   const absorbed = Math.min(pl.armor, amt * 0.65);
   pl.armor -= absorbed;
   pl.hp -= amt - absorbed;

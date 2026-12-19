@@ -21,7 +21,7 @@ import { toggleGraphics } from "./21-graphics.js";
 import { netEvent } from "./23-online.js";
 import { eRelease, endRide, ePress, friendRideNear, riding } from "./25-passengers.js";
 import { raceKey, raceResetCar } from "./28-race-flow.js";
-import { actKey } from "./activity.js";
+import { actBlocks, actKey } from "./activity.js";
 import { nearLift, useLift } from "./lifts.js";
 import { lastShiftT, mapOpen, remapEv, set_lastShiftT, toggleMap } from "./32-maps.js";
 import { dropHeld, pickupKey } from "./weapon-drop.js";
@@ -43,7 +43,7 @@ export function init() {
     if (ui.menuCtl.current.isOpen && ev.key && ev.key.length === 1 && !(ev.target && (ev.target.tagName === "INPUT" || ev.target.tagName === "TEXTAREA"))) {
       set_cheatBuf((cheatBuf + ev.key.toLowerCase()).slice(-12));
       if (menuCode(cheatBuf)) set_cheatBuf("");
-      if (cheatBuf.endsWith("iamgod")) { set_cheatBuf(""); set_god(!god); }
+      if (cheatBuf.endsWith("iamgod")) { set_cheatBuf(""); if (!actBlocks("Cheats")) set_god(!god); }
       if (cheatBuf.endsWith("buzzer")) { set_cheatBuf(""); buzzer(); }
     }
     const e = remapEv(ev);
