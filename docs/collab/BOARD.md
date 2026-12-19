@@ -24,7 +24,7 @@ Before adding a row: `node scripts/check-claims.mjs --who <path>` for each file,
 
 | Agent-lane | Working on | Branch | Files / systems it owns while active | Started | Last update | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| C-city | 21.4 range | `c/city-range` | `src/game/mg-range.js` `src/game/activity.js` `src/game/minigames.js` `src/game/17-garage-style.js` `src/game/19-melee-npc.js` `src/game/20-weapons.js` `scripts/check-range.mjs` `scripts/check-times.json` `docs/handoff/stage-21.md` | 2026-12-19 21:49Z | 2026-12-19 21:49Z | Timed shooting range |
+| C-city | R58 water | `c/city-waterfx` | `src/game/water-fx.js` `src/game/water-look.js` `src/game/water.js` `src/game/swim.js` `src/game/boat.js` `src/game/31-online-sync.js` `src/game/35a-step-drive.js` `scripts/check-waterfx.mjs` `scripts/check-times.json` `docs/handoff/stage-28.md` | 2026-12-19 21:51Z | 2026-12-19 21:51Z | Impact spray and boat wakes |
 | B-stage15 | Stage 15.4 new vehicles: a muscle car and a pickup from a CC0 car pack (Rodin dropped by Sir), split into the car system's parts (dents, breakable windows), in traffic and drivable; then the windscreen fix (raked screens split in two panes) | `b/stage15-*` | `tools/cars/` `assets/models/muscle.glb` `assets/models/pickup.glb` `src/game/models/muscle.glb.js` `src/game/models/pickup.glb.js` `scripts/check-new-cars.mjs` `assets/models/CREDITS-cars.md` `docs/handoff/stage-15.md` `src/game/glass-break.js` `scripts/check-glass-break.mjs` | 2026-12-15 05:58Z | 2026-12-15 10:15Z | 15.4 muscle car + pickup LIVE (6669b5c); 15.5c one pane per curved windscreen LIVE (a04f71f), deploy green. Lane idle, files free for anyone. Small HEADS-UP edits earlier (not claimed): `car-model.js`, `04-vehicles.js`, `07-traffic.js`, `35c-step-world.js`, `scripts/check-bailout.mjs`, `scripts/check-seats.mjs` |
 | B-chars | Character base models (R6): cartoon male and female base bodies, 4 builds each (skinny, fat, muscular, fat and muscular), one seamless skinned skin on the game's rig, hair made to fit every build. Clothes come after | `b/chars-*` | `tools/blender/base_bodies.py` `tools/blender/base_sdf.py` `tools/blender/surface_nets.py` `tools/blender/base_hair.py` `src/game/models/base-hair.js` `tools/blender/base-bodies.sh` `tools/blender/pack-base.mjs` `assets/models/base-bodies.glb` `src/game/models/base-bodies.js` `src/game/base-body.js` `src/game/human-model.js` `src/game/player-model.js` `src/ui/CharacterPanel.jsx` `src/ui/SettingsMenu.jsx` `src/config.js` `scripts/check-base-body.mjs` `docs/handoff/base-bodies.md` | 2026-12-15 01:05Z | 2026-12-15 02:25Z | Bodies, builds and hair LIVE (55f6425, deployed 2026-12-15): Settings > Graphics > Character model > BASE, BUILD picker in Character and Sydney Sweeney Jeans. Clothes on the same mesh (tops, jacket, bottoms, shoes) in testing on `b/chars-base`, next merge. Small HEADS-UP edits to `05-player.js`, `35-step.js`, `23-online.js` (not claimed) |
 
@@ -40,7 +40,7 @@ The other Claude takes it over without waiting: move the row back to Active lane
 ## Reserved (claimed for later, don't start)
 | Agent-lane | What | Why reserved |
 | --- | --- | --- |
-| C-city | 16 | Performance after 21 per R27 |
+| C-city | 21.4 range | After R58, then 16 per R27 |
 | (nobody yet) | Stage 26: final whole-game perfection pass | Runs last, after every other stage. Ask first (Abdallah, 2026-12-15): don't start it until Abdallah or his friend says yes; when it's the only stage left, each Claude asks its own human and waits |
 
 ## Free to claim (in Abdallah's order)
