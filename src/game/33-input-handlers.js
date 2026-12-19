@@ -68,6 +68,10 @@ export function init() {
     }
     if (ui.menuCtl.current.isOpen) return;
     if (session.mode === "foot" && arenaKey(e.code, keys, e.repeat)) { e.preventDefault(); return; }   // the arena: C by the ring, E by a wrestler, every key in a match
+    if (actBlocks("Equipment") && ["KeyZ","KeyK","KeyB","KeyL","KeyE","KeyF","KeyQ","Tab"].includes(e.code)) {
+      e.preventDefault();
+      return;
+    }
     if (e.code.startsWith("Arrow") && actKey(e.code)) { e.preventDefault(); return; }
     switch (e.code) {
       case "KeyW": case "ArrowUp": keys.f = true; break;

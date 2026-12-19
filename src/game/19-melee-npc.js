@@ -1,3 +1,4 @@
+import { actCur } from "./activity.js";
 // melee combos, NPC brawlers, NPC gunfire, cops on foot
 import * as THREE from "three";
 import { copFireRemote } from "./cop-targets.js";
@@ -237,6 +238,9 @@ export function npcStrike(p, d, ux, uz) {
   if (Math.random() < a.knock * 0.45) knockPlayer(ux * 3, uz * 3, 4, 1.5);
 }
 export function playerFire() {
+  const activity = actCur();
+  const practice = activity?.phase !== "lobby" && activity?.def.practiceShot;
+  if (practice && (activity.phase !== "run" || activity.done || curW().id !== "pistol")) return;
   const w = curW(), inv = pl.inv[w.id];
   if (godOn()) inv.mag = w.mag + 1;   // never empty, never reloads
   if (pl.reloadT > 0) return;
@@ -309,6 +313,11 @@ export function playerFire() {
     _d.normalize();
     const h = rayHit(_o, _d, w.range, "player", riding ? (net.peers.get(riding.id) || {}).veh : onFoot ? null : car);
     addTracer(k ? _o : _fo, h.point);
+    if (practice) {
+      // Practice rounds use the real muzzle, spread and first hit, without world damage.
+      if (practice(activity.ctx, h)) { pl.hitMark = .15; sfxImpact("wall", h.point); }
+      continue;
+    }
     const wasUp = h.kind === "ped" && !h.obj.ko && h.obj.state !== "down";
     applyHit(h, w.dmg, _d, true);
     if (h.kind === "wall" || h.kind === "ground") bulletHole(h, _d);
@@ -316,7 +325,7 @@ export function playerFire() {
     if (h.kind === "ped" || h.kind === "veh" || h.kind === "traffic" || h.kind === "pheli") pl.hitMark = Math.max(pl.hitMark, 0.12);
     if (wasUp && (h.obj.ko || h.obj.hp <= 0)) { pl.hitMark = 0.3; pl.hitKill = 0.35; }   // took them down: the marker flashes red
   }
-  shotsHeard(_o.x, _o.z, true);
+  if (!practice) shotsHeard(_o.x, _o.z, true);
   if (inv.mag <= 0 && inv.res > 0) pl.reloadT = w.reload;
 }
 // a spent case out of the ejection port, to the gun's right (stage 14.3: from the gun you can see)
