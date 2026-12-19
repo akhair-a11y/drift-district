@@ -559,3 +559,4 @@ Always add new lines at the very end.
 2026-12-19 05:05Z | C-city | CLAIM HEADS-UP | R51 c/city-response `src/game/12-police.js` `src/game/14-law-loop.js` `src/game/23-online.js` `src/game/31-online-sync.js` `src/game/35a-step-drive.js` `src/game/05-player.js` `src/game/police-dispatch.js` `src/game/army-response.js` `scripts/check-dispatch.mjs` `scripts/check-times.json` `docs/handoff/stage-20.md` plus package.json | rebase
 2026-12-19 16:14Z | C-city | HEADS-UP | resumed uncontested R51 files from saved worktree, latest main unchanged
 2026-12-19 16:16Z | C-city | HEADS-UP | verifying R51 c/city-response | wait for lock release
+2026-12-19 16:16Z | C-city | BACKUP | backup/2026-12-19-1616Z-before-response = 758ae03 before R51 | nothing
