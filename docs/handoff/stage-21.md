@@ -11,3 +11,5 @@ Recovery and QA
 
 21.3 candidate c/city-casino. Aurora Casino on Casino Row (site 172,40) with two blackjack tables, six slot machines and reception. Enter next to a table or cabinet, Enter deals, stands or spins, E hits, Backspace or walk away to leave. Each bet costs ten practice chips, refill free when below ten. No cash, purchases, transfers, remote activity or persistence. Nine static batches, 3,176 triangles including three staff silhouettes. Local check:interiors and check:casino passed. Next 21.4.
 - 21.3 lock taken, backup pushed, rebased. Verify latest GitHub Checks and Freshness and local results before fast-forward. Watch Deploy before release.
+
+21.3 release now on c/city-casino-traffic. Initial GitHub run on c/city-casino caught two cars in conflicting turns at node 8 for 824 samples (27 s). Local DIAG=1 npm run check:trafficlife reproduced that failure. Approaches now yield to occupied crossings even when past the comfortable braking distance. Both maps showed zero contacts on the same test after the fix. Keep entry timing on the stage 16 list (53 ms own car in first batch).
