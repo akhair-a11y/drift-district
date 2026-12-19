@@ -15,3 +15,5 @@ Recovery and QA
 21.3 release now on c/city-casino-traffic. Initial GitHub run on c/city-casino caught two cars in conflicting turns at node 8 for 824 samples (27 s). Local DIAG=1 npm run check:trafficlife reproduced that failure. Approaches now yield to occupied crossings even when past the comfortable braking distance. Both maps showed zero contacts on the same test after the fix. Keep entry timing on the stage 16 list (53 ms own car in first batch).
 
 Final branch c/city-casino-release. The traffic fix passed the previously failing GitHub group. A sound test drove past high revs into traffic, slowing to 7.7 m/s before lift-off, so it could not exercise the crackle. Trigger lift at actual high revs after the upshift, assert those preconditions explicitly and keep all sound assertions. Isolated retest recorded sports lift at 20.6 m/s and one crackle. Local entry spike on Harbor Queen 49 ms in batch, check isolated result too.
+
+2026-12-19 21:49Z 21.3 live 2873075. Aurora Casino on Casino Row, private blackjack and slots with temporary practice chips. Traffic yields before crossing occupied turns. Deploy, stable and seed 7 simulation confirmed. Next 21.4.

@@ -580,3 +580,6 @@ Always add new lines at the very end.
 2026-12-19 17:59Z | C-city | CLAIM HEADS-UP | 21.3 c/city-casino-traffic adds src/game/07-traffic.js for reproduced junction deadlock in CI, supersedes c/city-casino without force push | rebase
 2026-12-19 18:11Z | C-city | CLAIM HEADS-UP | 21.3 c/city-casino-release adds scripts/check-veh-sound.mjs to exercise high RPM lift before traffic slows test car, supersedes c/city-casino-traffic | rebase
 2026-12-19 17:52Z | C-city | BACKUP | backup/2026-12-19-1752Z-before-casino = 60bc546 before 21.3 | nothing
+2026-12-19 21:49Z | C-city | MERGE | c/city-casino-release 2873075 deployed 21.3 | rebase
+2026-12-19 21:49Z | C-city | RELEASE | 21.3 and lock
+2026-12-19 21:49Z | C-city | CLAIM HEADS-UP | 21.4 c/city-range `src/game/mg-range.js` `src/game/activity.js` `src/game/minigames.js` `src/game/17-garage-style.js` `src/game/19-melee-npc.js` `src/game/20-weapons.js` `scripts/check-range.mjs` `scripts/check-times.json` `docs/handoff/stage-21.md` plus package.json | rebase
