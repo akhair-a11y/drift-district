@@ -585,3 +585,4 @@ Always add new lines at the very end.
 2026-12-19 21:49Z | C-city | CLAIM HEADS-UP | 21.4 c/city-range `src/game/mg-range.js` `src/game/activity.js` `src/game/minigames.js` `src/game/17-garage-style.js` `src/game/19-melee-npc.js` `src/game/20-weapons.js` `scripts/check-range.mjs` `scripts/check-times.json` `docs/handoff/stage-21.md` plus package.json | rebase
 2026-12-19 21:51Z | C-city | RELEASE | 21.4 deferred before edits for R58
 2026-12-19 21:51Z | C-city | CLAIM HEADS-UP | R58 c/city-waterfx `src/game/water-fx.js` `src/game/water-look.js` `src/game/water.js` `src/game/swim.js` `src/game/boat.js` `src/game/31-online-sync.js` `src/game/35a-step-drive.js` `scripts/check-waterfx.mjs` `scripts/check-times.json` `docs/handoff/stage-28.md` plus package.json | rebase
+2026-12-19 21:55Z | C-city | HEADS-UP | verifying R58 c/city-waterfx | wait for lock release
