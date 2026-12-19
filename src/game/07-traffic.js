@@ -232,6 +232,9 @@ export function updateTrafficAI(t, dt, now) {
   let desired = t.cruise * (1 - 0.18 * wet);   // drivers ease off in the rain
   if (t.stunT > 0) { t.stunT -= dt; desired = 0; }   // they hit someone: they stop
   const fx = Math.sin(t.heading), fz = Math.cos(t.heading);
+  // Keep the front bumper back from the crossing even at a red light.
+  const setback = Math.min(t.len*.45, Math.max(3.5, t.type.half + 1.5));
+  let stopLine = Infinity;
   if (t.seg === 0) {
     const rem = t.len - t.s;
     if (t.turn && rem < 18) desired = Math.min(desired, 6.5 + rem * 0.45);
@@ -239,8 +242,9 @@ export function updateTrafficAI(t, dt, now) {
     if (E.minR < 200) desired = Math.min(desired, Math.sqrt(3.4 * E.minR));   // bends: about 0.35 g sideways at most
     const ls = lightAhead(t, now);
     if (ls === 2 || (ls === 1 && rem > 7)) {
-      desired = Math.min(desired, Math.sqrt(Math.max(0, 12 * (rem - 0.3))));
-      if (rem < 0.35) desired = 0;
+      stopLine = t.len - setback;
+      desired = Math.min(desired, Math.sqrt(Math.max(0, 10 * (rem - setback))));
+      if (rem < setback+.05) desired = 0;
     }
   } else if (t.turn) desired = Math.min(desired, 7);
   // obstacles ahead: cars, the player, pedestrians
@@ -275,18 +279,19 @@ export function updateTrafficAI(t, dt, now) {
     // car turning across the corner can get by
     // only start waiting where there's room to stop gently (about 4 m/s²); otherwise carry on through, as at amber
     const room = (back) => (t.holdT || 0) > 0 || t.speed * t.speed / 8 < t.len - t.s - back;
-    t.fullT = room(0.4) && junctionFull(t, traffic) ? (t.fullT || 0) + dt : 0;
+    t.fullT = room(setback) && junctionFull(t, traffic) ? (t.fullT || 0) + dt : 0;
     // A car already past the line owns the crossing. Even a driver
     // too close for a comfortable stop must not start another conflicting
     // arc, or the two noses can lock together in the middle of the turn.
     const conflict = junctionBusy(t, traffic);
     const occupied = conflict && traffic.some(o => o !== t && o.mode === "ai" &&
       o.node === t.node && o.seg === 1 && o.e !== t.e && o.s < o.len - 2);
-    t.busyT = conflict && (occupied || room(2.5)) ? (t.busyT || 0) + dt : 0;
+    t.busyT = conflict && (occupied || room(setback)) ? (t.busyT || 0) + dt : 0;
     const full = t.fullT > 0 && t.fullT < 20, busy = occupied || (t.busyT > 0 && t.busyT < 6);
     t.holdT = full || busy ? Math.max(t.fullT, t.busyT) : 0;
     if (full || busy) {
-      const rem = t.len - t.s - (busy && !full ? 2.5 : 0.4);
+      stopLine = t.len - setback;
+      const rem = stopLine - t.s;
       desired = Math.min(desired, Math.sqrt(Math.max(0, 10 * rem)));
       if (rem < 0.05) desired = 0;
       blocked = true;
@@ -310,7 +315,13 @@ export function updateTrafficAI(t, dt, now) {
   const offT = t.pass > 0 && t.seg === 0 ? 3.2 : t.yieldT > 0 && t.seg === 0 ? -1.0 : 0;   // overtake / pull over
   t.off = (t.off || 0) + THREE.MathUtils.clamp(offT - (t.off || 0), -1.6 * dt, 1.6 * dt);
   if (t.pass > 0) desired = Math.max(desired, blocked ? 0 : 4);
-  t.s += t.speed * dt;
+  // Do not overshoot the line on the last braking frame or snap backwards
+  // if a new obstruction appears while already inside the buffer.
+  if (t.s+t.speed*dt >= stopLine) {
+    t.s = Math.max(t.s, stopLine);
+    t.speed = t.acc = 0;
+    t.brake = true;
+  } else t.s += t.speed * dt;
   if (t.s >= t.len) {
     if (t.seg === 0) {
       if (lightAhead(t, now) === 2 || t.holdT > 0) { t.s = t.len; t.speed = 0; t.acc = 0; t.brake = true; }

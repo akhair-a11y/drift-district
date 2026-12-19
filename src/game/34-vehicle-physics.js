@@ -336,7 +336,9 @@ export function simVehicle(v, dt, inp) {
   // QA walls (Dec 14): each circle meets walls along the path it moved this frame, so a fast car or a slow frame
   // can't skip past a thin wall or come out its far side (a jump of 12 m+ is a respawn or a teleport: no path)
   const moved = Math.hypot(v.pos.x - prevX, v.pos.z - prevZ), swept = moved < 12;
-  for (const [lat, o, r] of bodyCircles(v, R, off)) {
+  const circles = bodyCircles(v, R, off);
+  const beforeX = v.pos.x, beforeZ = v.pos.z;
+  for (const [lat, o, r] of circles) {
     const ox = fwd.x * o + right.x * lat, oz = fwd.z * o + right.z * lat;
     _cp.set(v.pos.x + ox, 0, v.pos.z + oz);
     for (const c of nearColliders(_cp.x, _cp.z, r + 1 + (swept ? moved : 0))) {
@@ -364,6 +366,24 @@ export function simVehicle(v, dt, inp) {
     }
     v.pos.x = _cp.x - ox;
     v.pos.z = _cp.z - oz;
+  }
+  // In a corner, resolving the rear of the car can push the nose back
+  // into the first wall. Recheck only displaced bodies, without applying
+  // a second impulse, crash damage, or another round of debris.
+  if (Math.abs(v.pos.x-beforeX)+Math.abs(v.pos.z-beforeZ) > .001) {
+    for (let pass=0; pass<3; pass++) {
+      const x=v.pos.x, z=v.pos.z;
+      for (const [lat,o,r] of circles) {
+        const ox=fwd.x*o+right.x*lat, oz=fwd.z*o+right.z*lat;
+        _cp.set(v.pos.x+ox,0,v.pos.z+oz);
+        for (const c of nearColliders(_cp.x,_cp.z,r+.3)) {
+          if (c.hydrant != null || (c.y0 && (v.pos.y+1.6<c.y0 || v.pos.y>c.h-.15))) continue;
+          circlePush(_cp,null,c,r,0);
+        }
+        v.pos.x=_cp.x-ox; v.pos.z=_cp.z-oz;
+      }
+      if (Math.abs(x-v.pos.x)+Math.abs(z-v.pos.z)<.001) break;
+    }
   }
   }
 

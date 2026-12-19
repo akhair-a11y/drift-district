@@ -97,6 +97,7 @@ guard("horn", () => {
 });
 
 /* 2. traffic honks when held up */
+const beforeHonkTest = P.player.pos.clone();
 guard("traffic honks", () => {
   P.session.mode = "foot";
   const near = T.traffic.filter((x) => x.mode === "ai");
@@ -133,6 +134,10 @@ guard("traffic honks", () => {
 
 /* 3. bullets landing, an empty gun */
 guard("impacts", () => {
+  // The honk test teleports 300 m beyond a moving car, sometimes out to
+  // sea. Return to land before testing solid impacts (water has its own sound).
+  P.player.pos.copy(beforeHonkTest);
+  P.player.swim = null;
   P.session.mode = "foot"; P.player.air = null; run(4);   // let the camera (where you hear from) catch up
   const p0 = P.player.pos.clone();
   const shooter = { pos: p0.clone().add({ x: 5, y: 0, z: 0 }), heading: -Math.PI / 2 };
