@@ -2,7 +2,7 @@
 //  - near the city a grid (8 m) that knows the depth under each point: turquoise and see-through in the shallows,
 //    deep blue out at sea, a band of foam where it meets the shore; a ring plane carries the deep colour to the horizon;
 //  - Ultra graphics: the surface moves (small waves on the lake and the channel, bigger swell out at sea) and catches
-//    the sky's reflection; Classic: the same colours on a still surface (no per-pixel waves);
+//    the sky's reflection; Classic: animate the two wave bands already used for shoreline foam;
 //  - from under the surface (the camera in the water) a blue-green tint over the screen.
 // Data only from water.js / terrain.js; nothing here changes how anything moves.
 import * as THREE from "three";
@@ -84,9 +84,16 @@ vec2 waveSlope(vec2 p, float t, float amp) {
   vec3 wCol = mix(wShC, wMidC, smoothstep(0.0, 0.45, wDk));
   wCol = mix(wCol, wDeepC, smoothstep(0.35, 1.0, wDk));
   // foam where it meets the shore, broken up so it isn't a hard line
-  float wN = sin(vWXZ.x * 0.9 + uTime * 0.8 * uWave) * sin(vWXZ.y * 1.1 - uTime * 0.6 * uWave);
+  // Offset the short ripples with a broader travelling swell to break up the grid.
+  float swell = sin(dot(vWXZ, vec2(0.18, -0.12)) + uTime * 0.7);
+  float ripple = sin(dot(vWXZ, vec2(0.82, 0.31)) + uTime * 1.15 + swell);
+  float wN = ripple * sin(dot(vWXZ, vec2(-0.43, 1.07)) - uTime * 0.94 + ripple);
   float wFoam = (1.0 - smoothstep(0.05, 0.55 + 0.15 * wN, vDepth)) * step(-0.2, vDepth);
   wCol = mix(wCol, vec3(0.92, 0.96, 0.98), wFoam * 0.75);
+  // Broad moving glints remain visible without environment reflections.
+  float glint = max(0.0, wN);
+  wCol *= 1.0 + 0.085 * wN;
+  wCol += vec3(0.045, 0.075, 0.09) * glint * glint * glint * glint;
   diffuseColor.rgb = wCol;
   diffuseColor.a = mix(0.62, 0.93, smoothstep(0.2, 3.0, vDepth)) + wFoam * 0.2;`)
       .replace("#include <normal_fragment_begin>", `#include <normal_fragment_begin>
@@ -96,6 +103,10 @@ vec2 waveSlope(vec2 p, float t, float amp) {
     vec3 wNw = normalize(vec3(-wSl.x, 1.0, -wSl.y));
     vec3 wNv = normalize((viewMatrix * vec4(wNw, 0.0)).xyz);
     normal = gl_FrontFacing ? wNv : -wNv;
+  } else {
+    vec3 slope = vec3(0.075 * wN, 1.0, 0.05 * ripple);
+    vec3 nView = normalize(mat3(viewMatrix) * slope);
+    normal = gl_FrontFacing ? nView : -nView;
   }`);
   };
   return m;

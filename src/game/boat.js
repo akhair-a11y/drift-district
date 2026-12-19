@@ -17,7 +17,8 @@ import { nearColliders } from "./01-city-layout.js";
 import { terrainAt } from "./terrain.js";
 import { ceilingAt } from "./decks.js";
 import { HANDLING, car, glassMat, newVehicle, ownCar, set_car, vehicles, attachHeadlights } from "./04-vehicles.js";
-import { player, session, spawnP } from "./05-player.js";
+import { boatFoam } from "./water-fx.js";
+import { player, session } from "./05-player.js";
 import { damageVehicle, repairVehicle, simNow } from "./10-damage-explosions.js";
 import { landHeightAt } from "./02-city-build.js";
 import { PLAY } from "./01-city-layout.js";
@@ -194,7 +195,7 @@ export function buildBoat(kind = "motor", col) {
   v.doors.push({ pivot: new THREE.Group(), side: 1, hingeZ: v.helm.z + 0.52, open: 0, target: 0 });
   v.seatAt = () => v.helmSeat || (v.helmSeat = { x: v.helm.x, y: v.helm.y, z: v.helm.z, rec: 0, ok: true, leg: v.helm.leg ?? 1.45 });
   v.pos.y = WATER_Y;
-  v.spool = 0; v.yawV = 0; v.wakeT = 0; v.home = null;
+  v.spool = 0; v.yawV = 0; v.foamTrack = null; v.home = null;
   return v;
 }
 // helm: where the driver's rig sits (body frame). A seated rig's hips are 0.42 over its origin, so the origin is the
@@ -413,33 +414,10 @@ export function simBoat(v, dt, inp) {
   v.body.rotation.set(Math.max(pitch, -Math.atan2(Math.max(0, free - 0.06), T.L / 2)), 0, heel + flood * 0.33);
   if (v.prop) v.prop.rotation.y += v.spool * (8 + 40 * Math.abs(thr)) * dt;
   if (v.lbR) { const on = pilot && (v === car || v.guard) && v.sirenOn; const p = Math.sin(t * 14) > 0; v.lbR.emissiveIntensity = on ? (p ? 2.2 : 0.15) : 0.15; v.lbB.emissiveIntensity = on ? (p ? 0.15 : 2.2) : 0.15; }
-  if (!v.wreck) wake(v, sp, fs, thr, dt, w2);
+  boatFoam(v, w2?.y);
   if (!pilot) boatDrift(v);
   return false;
 }
-// white water: a trail behind the stern, spray off the bow at speed, churn from the motor under throttle
-function wake(v, sp, fs, thr, dt, w) {
-  if (!w || sp < 1.2) return;
-  const T = v.bt, s = Math.sin(v.heading), c = Math.cos(v.heading), sk = Math.min(1, sp / T.maxSpd);
-  v.wakeT += dt * (8 + 30 * sk);
-  const near = Math.hypot(v.pos.x - player.pos.x, v.pos.z - player.pos.z) < 160;
-  if (!near) { v.wakeT = 0; return; }
-  while (v.wakeT > 1) {
-    v.wakeT -= 1;
-    const side = Math.random() < 0.5 ? -1 : 1, back = -T.L / 2 - 0.2;
-    const lx = side * (T.B * 0.3 + Math.random() * 0.4), wx = v.pos.x + lx * c + back * s, wz = v.pos.z - lx * s + back * c;
-    spawnP(wx, w.y + 0.05, wz, -v.vel.x * 0.15 + side * c * 1.2, 0.3 + sk * 1.2, -v.vel.z * 0.15 - side * s * 1.2, 0.35 + sk * 0.6, 0.9 + sk * 0.8, 0xf2fbff, 0.8);
-    if (sk > 0.35 && Math.random() < 0.6) {   // bow spray out to the sides
-      const bz = T.L * 0.3, bxl = side * T.B * 0.48, sx = v.pos.x + bxl * c + bz * s, sz = v.pos.z - bxl * s + bz * c;
-      spawnP(sx, w.y + 0.15, sz, side * c * (2 + 3 * sk) + v.vel.x * 0.5, 1.2 + 2.2 * sk, -side * s * (2 + 3 * sk) + v.vel.z * 0.5, 0.25 + 0.3 * sk, 0.5, 0xffffff, 0.85);
-    }
-  }
-  if (thr && Math.random() < dt * 20) {
-    const back = -T.L / 2 - 0.5;
-    spawnP(v.pos.x + back * s, w.y + 0.02, v.pos.z + back * c, (Math.random() - 0.5), 0.6, (Math.random() - 0.5), 0.3, 0.6, 0xe6f6ff, 0.7);
-  }
-}
-
 /* ---------------- docks: where the boats wait, and going home ---------------- */
 export const BOATS = [];
 export function initBoats() {

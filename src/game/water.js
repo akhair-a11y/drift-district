@@ -7,6 +7,7 @@
 import { NEWMAP } from "./map-mode.js";
 import { SEA_Y } from "./world-plan.js";
 import { terrainAt } from "./terrain.js";
+import { impactFoam } from "./water-fx.js";
 import { spawnP } from "./05-player.js";
 
 export const WATER_Y = SEA_Y;
@@ -33,7 +34,8 @@ export function surfaceAt(x, z) { const w = waterAt(x, z); return w ? w.y : SEA_
 export function underwater(x, y, z) { const w = waterAt(x, z); return !!w && y < w.y && y > w.bed - 0.5; }
 
 // a ring of white water and spray where something meets the surface (n drops, speed s)
-export function splash(x, y, z, n = 14, s = 1) {
+export function splash(x, y, z, n = 14, s = 1, vx = 0, vz = 0) {
+  if (n >= 4) impactFoam(x, y, z, s, vx, vz);
   for (let i = 0; i < n; i++) {
     const a = Math.random() * Math.PI * 2, r = 0.3 + Math.random() * 0.8, up = (2 + Math.random() * 4) * s;
     spawnP(x + Math.cos(a) * r, y + 0.05, z + Math.sin(a) * r, Math.cos(a) * 1.6 * s, up, Math.sin(a) * 1.6 * s, 0.35 + Math.random() * 0.45, 0.6 + Math.random() * 0.5, 0xeaf6ff, 0.85);
@@ -58,7 +60,7 @@ export function vehicleWater(v, dt) {
     return;
   }
   v._dryT = 0;
-  if (!v._wet && (v.vy < -2 || Math.hypot(v.vel.x, v.vel.z) > 4)) splash(v.pos.x, w.y, v.pos.z, 26, 1.4);   // going in
+  if (!v._wet && (v.vy < -2 || Math.hypot(v.vel.x, v.vel.z) > 4)) splash(v.pos.x, w.y, v.pos.z, 26, 1.4, v.vel.x, v.vel.z);   // going in
   v._wet = true;
   if (v.vy < -2.5) v.vy = -2.5;   // the water brakes a fall: it sinks to the bed instead of landing hard on it
   const k = Math.min(1, sub / 1.1);

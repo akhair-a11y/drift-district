@@ -45,6 +45,8 @@ import { groundTilt, heliRest } from "./ground-tilt.js";
 import { groundHeightAt, landHeightAt } from "./02-city-build.js";
 import { poseStance } from "./stance.js";
 import { poseAxe } from "./axe.js";
+import { boatFoam } from "./water-fx.js";
+import { waterAt } from "./water.js";
 import { poseSwimRemote } from "./swim.js";
 const _pPos = new THREE.Vector3();
 const _dsL = new THREE.Vector3(), _dsW = new THREE.Vector3(), _rsL = new THREE.Vector3();
@@ -378,6 +380,7 @@ export function updateRemoteCops(p, s, dt, age, k) {
     if (v.isBoat) {
       v.body.rotation.set(c[9], 0, c[10]);
       v.waterMask.visible = !wr;
+      boatFoam(v, waterAt(v.pos.x, v.pos.z)?.y);
       v.lbR.emissiveIntensity = on && ph && !wr ? 2.2 : 0.15;
       v.lbB.emissiveIntensity = on && !ph && !wr ? 2.2 : 0.15;
     }
@@ -474,6 +477,7 @@ export function netTick(dt, now) {
         v.group.rotation.y = v.heading;
         v.body.rotation.set(sv.pt || 0, 0, sv.rl || 0);
         v.spool = sv.wr ? 0 : 1; v.waterMask.visible = !sv.wr;
+        boatFoam(v, waterAt(v.pos.x, v.pos.z)?.y);
       } else if (v.isHeli) v.group.rotation.y = v.heading;
       else groundTilt(v, dt, v.pos.y > groundHeightAt(v.pos.x, v.pos.z, v.pos.y) + 0.3);   // tilts on ramps like your own (ground-tilt.js)
       if (!!sv.rs !== !!v.raceSkinOn) setRaceSkin(v, !!sv.rs);

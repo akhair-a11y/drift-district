@@ -21,6 +21,7 @@ import { race } from "./26-race-core.js";
 import { aiRaceInput } from "./28-race-flow.js";
 import { mapOpen } from "./32-maps.js";
 import { playerInp, simHeli, simVehicle } from "./34-vehicle-physics.js";
+import { stepWaterFx } from "./water-fx.js";
 import { simBoat } from "./boat.js";
 
 export function stepDrive(dt, now) {
@@ -100,5 +101,6 @@ export function stepDrive(dt, now) {
     }
   for (const v of vehicles) if (v.kind === "police" || v.army) guardShore(v);
   updateParts(dt);
+  stepWaterFx(dt);
   return { dt, now, drifting };
 }

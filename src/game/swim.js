@@ -12,6 +12,7 @@
 // 35b-step-people.js calls swimStep(dt) before the jump/fall step (true: this frame was a swimming frame) and
 // poseSwim(ch, dt) when it poses you; poseSwimRemote() poses a friend who is in the water (31-online-sync.js).
 import * as THREE from "three";
+import { impactFoam } from "./water-fx.js";
 import { NEWMAP } from "./map-mode.js";
 import { landHeightAt } from "./02-city-build.js";
 import { player, pushFromVehicles, pushWorld, session } from "./05-player.js";
@@ -44,7 +45,7 @@ export function swimStep(dt) {
     if (P.air) {
       if (P.pos.y > w.y - 0.05 || P.air.vy > 0) return false;     // still above the surface (or on the way up): keep falling
       const vy = P.air.vy;
-      splash(P.pos.x, w.y, P.pos.z, Math.round(10 + Math.min(30, -vy * 1.2)), 0.6 + Math.min(1.4, -vy / 12));
+      splash(P.pos.x, w.y, P.pos.z, Math.round(10 + Math.min(30, -vy * 1.2)), 0.6 + Math.min(1.4, -vy / 12), P.air.vx, P.air.vz);
       P.swim = { vy: Math.max(-7, vy * 0.35), t: 0 };
       P.vel.set(P.air.vx * 0.35, 0, P.air.vz * 0.35);
       const hs = Math.hypot(P.vel.x, P.vel.z);
@@ -134,6 +135,11 @@ export function swimStep(dt) {
     if (Math.random() < dt * 2.5) bubbles(P.pos.x + Math.sin(P.heading) * 0.8 * lying, head, P.pos.z + Math.cos(P.heading) * 0.8 * lying, 2);
     if (SWIM.o2 <= 0 && (SWIM.hurtT -= dt) <= 0) { SWIM.hurtT = 1; playerHurt(9, P.pos.x, P.pos.z); }
   } else { SWIM.o2 = Math.min(1, SWIM.o2 + dt / 3); SWIM.hurtT = 0; }
+  // Short, spreading stroke rings at the surface, never at diving depth.
+  if (!SWIM.under && sp > .8 && (S.foamT = (S.foamT || 0) - dt) <= 0) {
+    impactFoam(P.pos.x, w.y, P.pos.z, .19);
+    S.foamT = .38;
+  }
   // a little white water round you as you swim on the surface
   if (!SWIM.under && sp > 0.8 && Math.random() < dt * (pl.sprint ? 14 : 7)) splash(P.pos.x + Math.sin(P.heading) * 0.9, w.y, P.pos.z + Math.cos(P.heading) * 0.9, 1, 0.25);
   P.animSpeed = sp * 1.25;   // (stamina is spent by the sprint rule in 20-weapons.js: fast swimming counts as a sprint)
@@ -206,7 +212,17 @@ function poseSwimmer(r, tilt, m, ph, t) {
 export function poseSwimRemote(e, r, dt, spd) {
   if (!NEWMAP) return false;
   const w = waterAt(e.x, e.z);
-  if (!w || e.y > w.y - SWIM_DEPTH + 0.2 || landHeightAt(e.x, e.z, e.y + 1) > w.y - SWIM_DEPTH) { e._swimT = 0; return false; }
+  if (!w || e.y > w.y - SWIM_DEPTH + 0.2 || landHeightAt(e.x, e.z, e.y + 1) > w.y - SWIM_DEPTH) {
+    if (!w || e.y > w.y - .4) e._aboveWater = true;
+    e._swimT = 0;
+    return false;
+  }
+  if (!e._swimT && e._aboveWater) impactFoam(e.x, w.y, e.z, 1.05);
+  e._aboveWater = false;
+  if (spd > .8 && e.y > w.y - 1.9 && (e.foamT = (e.foamT || 0) - dt) <= 0) {
+    impactFoam(e.x, w.y, e.z, .19);
+    e.foamT = .38;
+  }
   const sp = spd || 0, m = THREE.MathUtils.clamp((sp - 0.3) / 1.4, 0, 1);
   e._swimT = (e._swimT || 0) + dt;
   e._swimPh = (e._swimPh || 0) + dt * (1.6 + sp * 1.05);

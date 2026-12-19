@@ -123,3 +123,6 @@ Local vehicle checks all passed including isolated Node 22 entry (/tmp/ientry2).
 2026-12-19 05:05Z 28.4 live b81cbec. Coast Guard launches use the existing wanted system and boat physics, with optional cg police snapshots. Wrecks flood and settle on the bed. Deploy, stable and seed 7 simulation confirmed. Next R51.
 
 Perf follow-up for stage 16. Both boat releases passed GitHub and all local checks including retests. Batch entry and chain tests had intermittent timing spikes. On 28.4 entry passed isolated (31.5 ms max of the three flagged boats), chain reached 52.1 ms on first isolated run then 24.7, 30.2 and 28.1 ms. Profile these spikes, keep current thresholds.
+
+## R58 water feedback
+c/city-waterfx. One capped dynamic batch for impact crowns, droplets, spreading rings, and speed-dependent curved wakes with bow spray. Water material animates in Classic and Ultra. Local and remote boats including patrols share the same sampler without extra messages. Retain Three r128 updateRange.count. npm run check:waterfx, check:boats and check:water passed. Two headless WebSocket clients at 80–140 ms lag each way observed an active wake during a moving deck ride and jump. No browser visual verification. After Deploy verify stable and smoke test, release lock, return to 21.4 then performance.
