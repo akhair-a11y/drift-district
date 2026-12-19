@@ -8,3 +8,5 @@ Recovery and QA
 - 21.1–2 lock taken, backup pushed, rebased. Verify latest GitHub Checks and Freshness and local results before fast-forward. Watch Deploy before release.
 
 2026-12-19 17:48Z 21.1 and 21.2 live 1f4e6da. Car sumo at Stunt Park, drag at beach parking. Temporary offshore decks, shared activity manager, vehicle physics and peer contact. Deploy, stable and seed 7 simulation confirmed. Next 21.3. Stage 16 follow-up for intermittent entry timing spikes (Bayrunner 47 ms in local batch).
+
+21.3 candidate c/city-casino. Aurora Casino on Casino Row (site 172,40) with two blackjack tables, six slot machines and reception. Enter next to a table or cabinet, Enter deals, stands or spins, E hits, Backspace or walk away to leave. Each bet costs ten practice chips, refill free when below ten. No cash, purchases, transfers, remote activity or persistence. Nine static batches, 3,176 triangles including three staff silhouettes. Local check:interiors and check:casino passed. Next 21.4.
