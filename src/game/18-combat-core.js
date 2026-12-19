@@ -72,6 +72,7 @@ export function set_god(v) {
   if (v === god) return god;
   const fraction = pl.hp / maxHP();
   god = v;
+  pl.hurtT = 0;   // start the normal recovery delay when switching health pools, including after a match
   pl.hp = Math.min(maxHP(), fraction * maxHP());
   if (god) { unlockAllWeapons(); pl.reloadT = 0; }
   return god;
