@@ -51,8 +51,9 @@ function drive(v, name) {
   // something in the road that stops the car and starts it again; R10, Dec 15)
   for (let a = 0; a < 8; a += 1 / 60) {
     frame(); top = Math.max(top, v.vel.length()); gear = D().gear; rpm = D().rpm;
-    if (a > 4.5 && gear >= 2 && rpm > 0.6 && v.vel.length() > 12) break;
+    if (gear >= 2 && rpm > 0.65 && v.vel.length() > 18) break;
   }
+  if (gear < 2 || rpm <= 0.6 || v.vel.length() <= 12) fail(name + ": did not reach high-rev lift-off conditions");
   const spd = v.vel.length(); K.f = false; run(1.2);
   console.log(`  ${name}: top ${top.toFixed(1)} m/s, ${spd.toFixed(1)} m/s, gear ${gear} and revs ${rpm.toFixed(2)} at lift-off`);
   return { name, clunks: by("clunk") - c0, pops: by("pop") - p0, crackles: by("crackle") - k0, top, kind: D().engineKind };
