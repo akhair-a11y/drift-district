@@ -578,3 +578,4 @@ Always add new lines at the very end.
 2026-12-19 17:49Z | C-city | CLAIM HEADS-UP | 21.3 scripts/check-interiors.mjs add casino budget | rebase
 2026-12-19 17:52Z | C-city | HEADS-UP | verifying 21.3 c/city-casino | wait for lock release
 2026-12-19 17:59Z | C-city | CLAIM HEADS-UP | 21.3 c/city-casino-traffic adds src/game/07-traffic.js for reproduced junction deadlock in CI, supersedes c/city-casino without force push | rebase
+2026-12-19 18:11Z | C-city | CLAIM HEADS-UP | 21.3 c/city-casino-release adds scripts/check-veh-sound.mjs to exercise high RPM lift before traffic slows test car, supersedes c/city-casino-traffic | rebase
