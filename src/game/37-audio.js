@@ -10,6 +10,8 @@
 // each frame sets their volume and pitch from what the game is doing, so a loop can never be doubled and
 // it falls silent by itself when you leave the car, respawn or walk away. One-shots (shots, crashes,
 // steps…) are made on demand, capped in number, and disconnect themselves when they end.
+import { riding } from "./25-passengers.js";
+import { SWIM } from "./swim.js";
 import { ui } from "./ctx.js";
 import { camera, online, remoteVehs } from "./00-scene.js";
 import { rainOn, wet, nightF } from "./03-time-weather.js";
@@ -101,6 +103,9 @@ function build() {
     const hissBp = filter("bandpass", 800, 0.8), hiss = gain(0.03, out); hissBp.connect(hiss); loopNoise("pink", hissBp);
     V.engine = { out, lp, body, bass, sub, a, b, hissBp, hiss, cls: "car", gear: 1, rpm: 0.1, shiftT: 0, on: 0, f: 40, cut: 0 };
   }
+  const wake = gain(0, B.veh);
+  loopNoise("pink", filter("bandpass", 1300, 0.6, wake));
+  V.wake = wake;
   // tyres: squeal (resonant noise) + scrub
   {
     const out = gain(0, B.veh), bp = filter("bandpass", 1100, 5, out), bp2 = filter("bandpass", 380, 1, out);
@@ -238,7 +243,22 @@ export function sfxRing(kind, x, y, z) {
 }
 // stage 18.1: bullet impacts (h.kind from rayHit), dry fire, race and activity stings
 const IMPACT = { wall: "wall", ground: "ground", veh: "metal", traffic: "metal", pheli: "metal", heli: "metal" };
+// Short filtered bursts use the same distance, cooldown and voice cap as other impacts.
+function splashNoise(a, out, t, duration) {
+  const src = S.noiseSrc(a, "pink"), env = gain(0, out), bp = filter("bandpass", 2500, 0.65, env);
+  src.connect(bp);
+  bp.frequency.exponentialRampToValueAtTime(320, t + duration);
+  env.gain.setValueAtTime(0, t);
+  env.gain.linearRampToValueAtTime(0.9, t + 0.024);
+  env.gain.exponentialRampToValueAtTime(0.001, t + duration);
+  src.start(t); src.stop(t + duration);
+  return duration;
+}
+function waterSound(p, key, vol, duration) {
+  if (A) oneShot(A.bus.sfx, splashNoise, p.x, p.y, p.z, { ref: 6, max: 65, key, gap: 0.08, vol, args: [duration] });
+}
 export function sfxImpact(kind, p) {
+  if (kind === "water") return waterSound(p, "waterHit", 0.7, 0.22);
   const k = IMPACT[kind];
   if (!k || !p || !A) return;
   oneShot(A.bus.sfx, (A2, out, t, kk, far) => S.impact(A2, out, t, kk, far), p.x, p.y, p.z, { ref: 3, max: 70, vol: 0.7, key: "imp", gap: 0.02, args: [k], tag: "impact:" + k });
@@ -308,6 +328,7 @@ function updateMusic(dt) {
 // (the uneven pulses of a V8), the filter range (closed throttle .. full throttle), the body resonance,
 // and how much intake rush. Sports engines are brighter and spin higher; trucks and buses are deep and slow.
 const ENGINE = {
+  outboard: { f0: 53, f1: 360, roll: 1.15, half: 0.21, c0: 580, c1: 4100, bodyF: 370, bodyG: 4, nz: 0.075 },
   car:    { f0: 42, f1: 330, roll: 1.35, half: 0.12, c0: 700, c1: 3600, bodyF: 420, bodyG: 3, nz: 0.035 },   // smooth six
   sports: { f0: 58, f1: 520, roll: 1.15, half: 0.28, c0: 900, c1: 5200, bodyF: 520, bodyG: 4, nz: 0.04 },   // V8, a little burble
   super:  { f0: 78, f1: 700, roll: 0.95, half: 0.06, c0: 1100, c1: 7500, bodyF: 900, bodyG: 4, nz: 0.045 },  // V10/V12 scream
@@ -331,6 +352,7 @@ function engineWave(c, P) {
   return c.createPeriodicWave(re, im);
 }
 function engineKind(v) {
+  if (v.isBoat) return "outboard";
   if (v.isBike) return "bike";
   const s = v.baseSpec || v.spec || {};
   if (s.sound && ENGINE[s.sound]) return s.sound;   // a vehicle can name its engine sound (stage 15.4 cars)
@@ -342,10 +364,18 @@ function engineKind(v) {
   return "car";
 }
 function updateEngine(dt) {
-  const V = voices.engine, on = session.mode === "drive" && car && !car.isHeli && !car.wreck && overlayT <= 0;
+  const passenger = riding?.veh?.isBoat;
+  const v = passenger ? riding.veh : car;
+  const V = voices.engine, on = (passenger || session.mode === "drive") && v && !v.isHeli && !v.wreck && overlayT <= 0;
+  const wash = on && v.isBoat ? clamp(v.vel.length() / v.bt.maxSpd) : 0;
+  set(voices.wake.gain, wash * (0.28 + 0.08 * Math.sin(A.ctx.currentTime * 9)), 0.08);
+  if (wash > 0.4) {
+    E.slap = (E.slap || 0) + dt * wash;
+    if (E.slap > 0.48) { E.slap = 0; waterSound(v.pos, "hull", wash * 0.45, 0.3); }
+  }
   V.on += ((on ? 1 : 0) - V.on) * Math.min(1, dt * (on ? 2.5 : 4));
   if (V.on < 0.003) { set(V.out.gain, 0, 0.05); set(voices.skid.out.gain, 0, 0.06); V.pg = 1; V.pthr = 0; return; }
-  const v = car, kind = engineKind(v), P = ENGINE[kind], fx = Math.sin(v.heading), fz = Math.cos(v.heading);
+  const kind = engineKind(v), P = ENGINE[kind], fx = Math.sin(v.heading), fz = Math.cos(v.heading);
   if (V.cls !== kind) {
     V.cls = kind; V.a.setPeriodicWave(A.waves[kind]); V.b.setPeriodicWave(A.waves[kind]);
     V.body.frequency.value = P.bodyF; V.body.gain.value = P.bodyG;
@@ -353,11 +383,16 @@ function updateEngine(dt) {
   // revs and gear come from the shared gearbox (gearbox.js), so the HUD's gear and the sound agree
   const thr = on && gb.thr ? 1 : 0, vF = v.vel.x * fx + v.vel.z * fz;
   V.gear = gb.gear; V.rpm = gb.rpm; V.shiftT = gb.shiftT; V.cut = gb.cut;
-  const r = 0.06 + 0.94 * V.rpm, f = P.f0 + (P.f1 - P.f0) * r, boost = v.boosting ? 1 : 0;
+  if (v.isBoat) {
+    V.gear = 1; V.shiftT = V.cut = 0;
+    V.rpm = v.spool * (0.1 + 0.9 * wash);
+  }
+  const pitch = v.boatKind === "speed" ? 1.32 : v.boatKind === "cruiser" ? 0.66 : 1;
+  const r = 0.06 + 0.94 * V.rpm, f = (P.f0 + (P.f1 - P.f0) * r) * pitch, boost = v.boosting ? 1 : 0;
   const load = (thr ? 1 : 0.2) * (1 - 0.7 * V.cut);
   V.f = f;
   // stage 15.2: a soft clunk on every upshift; sporty engines also pop, and crackle when you lift off at high revs
-  if (on && V.on > 0.5 && !v.airborne) {
+  if (on && !v.isBoat && V.on > 0.5 && !v.airborne) {
     const deep = SPORTY[kind], ax = v.pos.x, ay = v.pos.y + 0.5, az = v.pos.z;
     if (gb.gear > (V.pg || 1)) {
       oneShot(A.bus.veh, S.gearClunk, ax, ay, az, { ref: 4, max: 30, key: "clunk", gap: 0.2, vol: 0.8 });
@@ -371,11 +406,11 @@ function updateEngine(dt) {
   set(V.a.frequency, f / 2, 0.03); set(V.b.frequency, (f / 2) * 1.0035, 0.03); set(V.sub.frequency, f, 0.03);
   set(V.hissBp.frequency, 500 + f * 4, 0.06); set(V.hiss.gain, P.nz * (0.4 + load + boost) * (0.5 + r), 0.08);
   set(V.lp.frequency, P.c0 + (P.c1 - P.c0) * (0.35 * r + 0.45 * load * r) + 1200 * boost, 0.06);
-  set(V.out.gain, V.on * (0.12 + 0.1 * load + 0.08 * r) * (kind === "diesel" ? 1.1 : 1), 0.06);
+  set(V.out.gain, V.on * (0.12 + 0.1 * load + 0.08 * r) * (v.boatKind === "speed" ? 1.25 : kind === "diesel" ? 1.1 : 1), 0.06);
   // tyres
   const vR = v.vel.x * Math.cos(v.heading) - v.vel.z * fx, slip = Math.abs(vR), spd = v.vel.length();
   const braking = playerInp.b && vF > 4, hb = playerInp.hb && spd > 5;
-  const sq = on && !v.airborne && !v.isHeli ? clamp((slip - 2.6) / 6) + (braking ? clamp((spd - 6) / 25) * 0.35 : 0) + (hb ? 0.3 : 0) : 0;
+  const sq = on && !v.isBoat && !v.airborne && !v.isHeli ? clamp((slip - 2.6) / 6) + (braking ? clamp((spd - 6) / 25) * 0.35 : 0) + (hb ? 0.3 : 0) : 0;
   set(voices.skid.out.gain, clamp(sq) * 0.42, 0.06);
   set(voices.skid.bp.frequency, 900 + clamp(slip / 14) * 500 + Math.random() * 60, 0.05);
 }
@@ -482,8 +517,12 @@ function updateAmbience(dt) {
 // things worth a sound that the game doesn't announce: steps, doors, landings, stars, reloads…
 function pollEvents(dt) {
   const B = A.bus, mode = session.mode;
+  const stroke = Math.floor(SWIM.ph / Math.PI);
+  if (player.swim && !E.swimming) waterSound(player.pos, "splash", 1, 0.65);
+  else if (player.swim && stroke !== E.stroke && player.vel.length() > 0.5) waterSound(player.pos, "stroke", 0.48, 0.38);
+  E.swimming = !!player.swim; E.stroke = stroke;
   // footsteps on the beat of the walk cycle
-  if (mode === "foot" && !player.air && !(player.down > 0) && !player.tumble && player.animSpeed > 0.6) {
+  if (mode === "foot" && !player.swim && !player.air && !(player.down > 0) && !player.tumble && player.animSpeed > 0.6) {
     const k = Math.floor(player.walkT / Math.PI);
     if (k !== E.walkK) oneShot(B.sfx, (A2, out, t, run, wt) => S.footstep(A2, out, t, run, wt), player.pos.x, player.pos.y, player.pos.z, { ref: 4, max: 40, args: [player.animSpeed > 4.5, rainOn ? wet ?? 1 : 0] });
     E.walkK = k;
@@ -492,14 +531,14 @@ function pollEvents(dt) {
   if (player.air && !E.wasAir && player.air.jump && player.air.vy > 3 && mode === "foot") oneShot(B.sfx, S.jump, player.pos.x, player.pos.y + 1, player.pos.z, { ref: 4, max: 30, tag: "jump" });
   // landing from a jump or fall
   if (player.air) E.airVy = player.air.vy || 0;
-  else if (E.wasAir && mode === "foot") oneShot(B.sfx, (A2, out, t, h) => S.bodyThud(A2, out, t, h), player.pos.x, player.pos.y, player.pos.z, { ref: 4, max: 50, args: [clamp(-E.airVy / 15)] });
+  else if (!player.swim && E.wasAir && mode === "foot") oneShot(B.sfx, (A2, out, t, h) => S.bodyThud(A2, out, t, h), player.pos.x, player.pos.y, player.pos.z, { ref: 4, max: 50, args: [clamp(-E.airVy / 15)] });
   E.wasAir = !!player.air;
   // rolling along the road after a bail-out
   const slams = player.tumble ? player.tumble.slams || 0 : 0;
   if (slams > E.slams) oneShot(B.sfx, (A2, out, t) => S.bodyThud(A2, out, t, 0.7), player.pos.x, player.pos.y, player.pos.z, { ref: 4, max: 50 });
   E.slams = slams;
   // doors and the engine starting
-  if (mode !== E.mode && car) {
+  if (mode !== E.mode && car && !car.isBoat) {
     const ax = car.pos.x, ay = car.pos.y + 1, az = car.pos.z, bike = car.isBike;
     if (!bike && mode === "enter") oneShot(B.veh, (A2, out, t) => S.door(A2, out, t, false), ax, ay, az, { ref: 4, max: 40 });
     if (!bike && (mode === "drive" && E.mode === "enter" || mode === "foot" && E.mode === "exit")) oneShot(B.veh, (A2, out, t) => S.door(A2, out, t, true), ax, ay, az, { ref: 4, max: 40 });
@@ -602,7 +641,7 @@ export function updateAudio(dt) {
   if (mapOpen !== E.map) { uiBeep("map"); E.map = mapOpen; }
   const paused = (menu || mapOpen) && !online();
   set(A.bus.world.gain, paused ? 0 : menu || mapOpen ? 0.5 : 1, 0.12);
-  set(A.bus.muffle.frequency, overlayT > 0 ? 700 : 20000, overlayT > 0 ? 0.15 : 0.5);
+  set(A.bus.muffle.frequency, SWIM.under ? 440 : overlayT > 0 ? 700 : 20000, SWIM.under || overlayT > 0 ? 0.15 : 0.5);
   if (!paused) {
     pollEvents(dt);
     pollMore(dt);

@@ -310,7 +310,7 @@ export function updateCombat(dt) {
   w = curW();
   const canopy = onFoot && skyGun(player.air) && isOneHanded(w);   // one hand free in freefall or under the canopy
   // stage 14.8: guns work in a jump or a drop too (fists and the bat wait for the ground)
-  const canAct = overlayT <= 0 && !wheelOpen && (onFoot ? player.down <= 0 && pl.dodgeT <= 0.1 && airFire(player.air, w) && !player.climb : session.mode === "drive" && !w.melee && !car.isHeli && !car.isTank);   // (stage 25: in a tank you fire its cannon, tank.js)
+  const canAct = !riding?.board && overlayT <= 0 && !wheelOpen && (onFoot ? player.down <= 0 && pl.dodgeT <= 0.1 && airFire(player.air, w) && !player.climb : session.mode === "drive" && !w.melee && !car.isHeli && !car.isTank);   // (stage 25: in a tank you fire its cannon, tank.js)
   // stay in a fighting stance while someone is squaring up to you
   if (onFoot && w.melee) for (const p of peds)
     if (p.state === "fight" && !p.armed && Math.abs(p.pos.x - player.pos.x) < 6 && Math.abs(p.pos.z - player.pos.z) < 6) { pl.guardT = Math.max(pl.guardT, 1); break; }

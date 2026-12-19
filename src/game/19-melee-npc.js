@@ -312,7 +312,7 @@ export function playerFire() {
     const wasUp = h.kind === "ped" && !h.obj.ko && h.obj.state !== "down";
     applyHit(h, w.dmg, _d, true);
     if (h.kind === "wall" || h.kind === "ground") bulletHole(h, _d);
-    if (k === 0) sfxImpact(h.kind, h.point);
+    if (k === 0) sfxImpact(h.obj?.water ? "water" : h.kind, h.point);
     if (h.kind === "ped" || h.kind === "veh" || h.kind === "traffic" || h.kind === "pheli") pl.hitMark = Math.max(pl.hitMark, 0.12);
     if (wasUp && (h.obj.ko || h.obj.hp <= 0)) { pl.hitMark = 0.3; pl.hitKill = 0.35; }   // took them down: the marker flashes red
   }
@@ -342,7 +342,7 @@ export function npcFire(p, dmg, accuracy) {
   muzzleFlash(_o, false);
   addTracer(_o, h.point);
   if (h.kind === "wall" || h.kind === "ground") bulletHole(h, _d);
-  sfxImpact(h.kind, h.point);
+  sfxImpact(h.obj?.water ? "water" : h.kind, h.point);
   if (h.kind === "player") playerHurt(dmg, p.pos.x, p.pos.z);
   else if (h.kind === "veh" && h.obj === car && session.mode !== "foot") {
     damageVehicle(car, dmg * 0.07, h.point.x, h.point.z);

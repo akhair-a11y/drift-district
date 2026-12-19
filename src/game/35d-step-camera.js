@@ -69,7 +69,7 @@ export function stepCamera(dt, now) {
   const carVF = car.vel.x * Math.sin(car.heading) + car.vel.z * Math.cos(car.heading);
 
   /* --- cameras (focus = player on foot, car otherwise; a passenger watches the car they're in) --- */
-  if (riding) { const rp = net.peers.get(riding.id); if (rp && rp.veh) { set_carSwap(car); set_car(rp.veh); } }
+  if (riding && !riding.deck) { const rp = net.peers.get(riding.id); if (rp && rp.veh) { set_carSwap(car); set_car(rp.veh); } }
   const onFoot = session.mode === "foot" && !carSwap;
   // P2: crouched or prone, the camera follows your head down (a copy: player.pos itself is never moved)
   const fpos = onFoot ? (stanceDrop() > 0.001 ? _stP.copy(player.pos).setY(player.pos.y - stanceDrop()) : player.pos) : car.pos;

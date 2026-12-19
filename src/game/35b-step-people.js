@@ -91,7 +91,7 @@ function stepDriveAim(dt) {
     }
     DB.w += ((aiming ? 1 : 0) - DB.w) * Math.min(1, dt * handling(w).aimIn);
     leanStep(DB, leanTarget(aiming, DB.yaw, DB.seat, DB.bike), latAccel(DB, car.vel, car.heading, dt), dt);
-  } else if (riding && rideVehicle()) {
+  } else if (riding && !riding.deck && !riding.board && rideVehicle()) {
     const v = rideVehicle(), aiming = !w.melee && pl.aimT > 0 && RA.w > 0.3;
     seatLocal(v, riding.seat, _dbV);
     DB.on = true; DB.bike = false; DB.seat = v.isBike ? 0 : Math.sign(_dbV.x) || 1;
@@ -375,7 +375,7 @@ export function stepPeople(dt, now) {
       const k = (player.downDur - player.down) / 0.55;   // knocked off your feet: arms fly, knees give, then sprawl
       if (k < 1) poseFlail(ch.rig, k, simNow, 1 - Math.min(1, Math.abs(ch.tilt) / 1.5));   // gone once you hit the ground
     }
-    if (ch === player && riding) twistSeated(ch.rig, RA.twist, RA.yaw, RA.w);   // P5: a passenger turns in the seat to aim
+    if (ch === player && riding && !riding.deck && !riding.board) twistSeated(ch.rig, RA.twist, RA.yaw, RA.w);   // P5: a passenger turns in the seat to aim
     if (ch === player && DB.on && ch.attached && !DB.bike) driverTwist(ch.rig, DB.yaw, DB.w);   // P4: the driver's shoulders turn a little
     if (ch === player) leanOut(ch.rig, DB.on ? DB.l : 0, DB.bike);   // P4: leaning out of the window (else: back in the seat)
     if (ch === player) blendPose(ch, dt);
@@ -614,8 +614,8 @@ export function stepPeople(dt, now) {
     else if (session.mode === "foot" && player.air && player.air.chute && player.air.openT > 0.4) txt = keyLabel(B.jump) + " — CUT PARACHUTE";
     else if (actHint()) txt = actHint();   // minigames (stage 22)
     else if (raceHint) txt = raceHint;
-    else if (riding) txt = "";
-    else if (session.mode === "foot" && friendRideNear()) { const fr = friendRideNear(); txt = `${kE} — TAKE ${fr.name.toUpperCase()}'S ${fr.veh && fr.veh.isHeli ? "HELICOPTER" : "CAR"} · HOLD ${kE} — RIDE ALONG`; }
+    else if (riding) txt = riding.veh?.isBoat && !riding.board ? `${keyLabel(B.jump)} — ${riding.deck ? "SIT" : "STAND"} · ${kE} — LEAVE BOAT` : "";
+    else if (session.mode === "foot" && friendRideNear()) { const fr = friendRideNear(); txt = fr.veh.isBoat ? `${kE} — BOARD ${fr.name.toUpperCase()}'S BOAT` : `${kE} — TAKE ${fr.name.toUpperCase()}'S ${fr.veh && fr.veh.isHeli ? "HELICOPTER" : "CAR"} · HOLD ${kE} — RIDE ALONG`; }
     else if (nearStyleRing()) txt = kU + " — CHANGE YOUR LOOK";
     else if (nearGunRing()) txt = gunOpen ? "" : kU + " — TAKE FREE GUNS AND AMMO";
     else if (nearLift(player, session)) txt = liftPrompt(nearLift(player, session), kU);

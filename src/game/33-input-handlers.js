@@ -19,6 +19,7 @@ import { closeWheel, cycleWeapon, heliGun, openWheel, selectKey, selectWeapon, w
 import { tankGun } from "./tank.js";
 import { toggleGraphics } from "./21-graphics.js";
 import { netEvent } from "./23-online.js";
+import { toggleDeck } from "./boat-deck.js";
 import { eRelease, endRide, ePress, friendRideNear, riding } from "./25-passengers.js";
 import { raceKey, raceResetCar } from "./28-race-flow.js";
 import { actBlocks, actKey } from "./activity.js";
@@ -73,7 +74,7 @@ export function init() {
       case "KeyS": case "ArrowDown": keys.b = true; break;
       case "KeyA": case "ArrowLeft": keys.l = true; break;
       case "KeyD": case "ArrowRight": keys.r = true; break;
-      case "Space": keys.hb = true; break;
+      case "Space": if (riding?.veh?.isBoat) { if (!e.repeat) toggleDeck(riding); break; } keys.hb = true; break;
       // on foot: C crouches, SHIFT + C lies prone (again: stand up); in a vehicle: hold to look behind
       case "KeyC": keys.dive = true; if (session.mode === "foot") { if (!e.repeat && !player.swim) toggleStance(keys.nitro); } else set_lookBack(true); break;   // (stage 28: in the water C dives, swim.js)
       case "KeyV":

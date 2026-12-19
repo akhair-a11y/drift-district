@@ -32,6 +32,7 @@ import { WEAPONS, WI, buildWeapon, gunMat, woodMat } from "./18-combat-core.js";
 import { carryFromNet, updateCarry } from "./holsters.js";
 import { posePeerNades } from "./grenades.js";
 import { disposeGroup, netEvent, netSend, r2, sendState } from "./23-online.js";
+import { hullWorld, peerDeck } from "./boat-deck.js";
 import { myVehKey, riding, seatLocal, seatWorld } from "./25-passengers.js";
 import { doorSeat } from "./seat-fit.js";
 import { latAccel, leanOut, leanStep, leanTarget, resetLean, driverTwist, clampDriver } from "./driveby.js";
@@ -66,9 +67,10 @@ function drawDriver(p, s, dt) {
   const v = p.veh, r = p.rig, wq = WEAPONS[s.w] || WEAPONS[0];
   syncPeerGun(p, s);
   const st = v.isBike ? seatLocal(v, 0, _dsL) : doorSeat(v, 0);
-  vLocalToWorld(v, st.x, st.z, _dsW);
+  if (v.isBoat) hullWorld(v, _dsL.set(st.x,st.y,st.z), _dsW);
+  else vLocalToWorld(v, st.x, st.z, _dsW);
   r.g.visible = true; p.leaned = true;
-  r.g.position.set(_dsW.x, v.pos.y + st.y, _dsW.z); r.g.rotation.set(0, v.heading, 0);
+  r.g.position.set(_dsW.x, v.isBoat ? _dsW.y : v.pos.y + st.y, _dsW.z); r.g.rotation.set(0, v.heading, 0);
   p.x = r.g.position.x; p.y = r.g.position.y; p.z = r.g.position.z; p.h = v.heading;
   const pose = v.isBike && v.pose, rec = pose ? 0 : st.rec || 0;
   bendKnees(r, 0, 0, true);
@@ -100,7 +102,7 @@ import { canopyTurn, clampArc } from "./handed.js";
 import { peerDrops, peerPickupPose } from "./weapon-drop.js";
 import { clampRidePitch, clampRideYaw, twistFor, twistSeated } from "./ride-aim.js";
 import { foldWheels, wheelWake } from "./float-wheels.js";
-import { boatKindOfCol, buildBoat } from "./boat.js";
+import { BOATS, boatKindOfCol, buildBoat } from "./boat.js";
 const _hrR = { p: 0, r: 0, l: 0 };   // a friend's helicopter resting on the ground (heliRest)
 
 // state owned by this file
@@ -406,7 +408,27 @@ export function updateRemoteCops(p, s, dt, age, k) {
   }
   for (const [i, e] of p.copPeds) if (!_seen.has(i)) { disposeGroup(e.rig.g); p.copPeds.delete(i); }
 }
+// Hide only the parked copy while a peer occupies its berth. Restore on departure or disconnect.
+const occupied = new Set();
+export function syncBerths() {
+  if (!online() && !occupied.size) return;
+  occupied.clear();
+  if (online()) for (const p of net.peers.values()) {
+    const s = p.st?.v, local = s?.k === "boat" && BOATS[s.berth];
+    if (!local || !local.home || (local === car && session.mode !== "foot")) continue;
+    if (Math.hypot(local.pos.x-local.home.x,local.pos.z-local.home.z) < 1 &&
+        Math.hypot(local.pos.x-s.x,local.pos.z-s.z) < local.bt.L) occupied.add(local);
+  }
+  for (const v of BOATS) {
+    const claimed = occupied.has(v);
+    if (claimed !== !!v.sharedBerth) {
+      v.sharedBerth = claimed;
+      v.group.visible = !claimed;
+    }
+  }
+}
 export function netTick(dt, now) {
+  syncBerths();
   remoteTargets.length = 0; remoteVehs.length = 0;
   actNetTick(dt);   // stage 23: a minigame host's enemies, drawn and shootable on members' screens (activity.js)
   if (!online()) return;
@@ -434,7 +456,11 @@ export function netTick(dt, now) {
       p.vh += dh * k;
       v.pos.set(p.vx, p.vy, p.vz); v.heading = p.vh; v.vel.set(sv.vx, 0, sv.vz);
       v.group.position.copy(v.pos);
-      if (v.isHeli) v.group.rotation.y = v.heading;
+      if (v.isBoat) {
+        v.group.rotation.y = v.heading;
+        v.body.rotation.set(sv.pt || 0, 0, sv.rl || 0);
+        v.spool = sv.wr ? 0 : 1;
+      } else if (v.isHeli) v.group.rotation.y = v.heading;
       else groundTilt(v, dt, v.pos.y > groundHeightAt(v.pos.x, v.pos.z, v.pos.y) + 0.3);   // tilts on ramps like your own (ground-tilt.js)
       if (!!sv.rs !== !!v.raceSkinOn) setRaceSkin(v, !!sv.rs);
       if (v.raceSkinOn) {
@@ -491,7 +517,12 @@ export function netTick(dt, now) {
         const rk = s.rd[2], hp = s.rd[0] === net.id ? null : net.peers.get(s.rd[0]);
         const hv = s.rd[0] === net.id ? (session.mode === "drive" && (rk == null || rk === myVehKey(car)) ? car : null)
           : hp && hp.veh && (rk == null || rk === hp.vehKey) ? hp.veh : null;
-        if (hv) {
+        if (hv?.isBoat && s.rd[5]) {
+          // Boarding uses the transmitted climbing pose until the passenger reaches the seat.
+          p.deck = null;
+        } else if (hv && peerDeck(p, hv, s.rd, k)) {
+          r.g.position.set(p.x, p.y, p.z);
+        } else if (hv) {
           seatWorld(hv, s.rd[1], _seatW);
           p.x = _seatW.x; p.y = _seatW.y; p.z = _seatW.z; p.h = hv.heading;
           r.g.position.set(p.x, p.y, p.z); r.g.rotation.set(0, p.h, 0);

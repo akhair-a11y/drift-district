@@ -444,6 +444,7 @@ export function initBoats() {
     const v = buildBoat(sp.kind);
     v.home = sp;
     placeHome(v);
+    v.berth = BOATS.length;
     BOATS.push(v);
   }
 }

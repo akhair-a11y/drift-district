@@ -1,4 +1,6 @@
 // riding in a friend's car/heli
+import { boardCrew, crewCapacity, crewSeat, hullWorld, stepCrew } from "./boat-deck.js";
+import { boatExitLocal, boatExitDone } from "./boat.js";
 import * as THREE from "three";
 import { DEFAULT_BINDS, keyLabel } from "../config.js";
 import { ui } from "./ctx.js";
@@ -33,6 +35,7 @@ export function seatArgs(v, k, raw) {
 // passenger seat k (0 = front, 1-2 = back), fitted so nobody pokes out (raw = the unfitted spot); out.rec = recline, out.leg = leg angle
 export function seatLocal(v, k, out, raw) {
   out.rec = 0; out.leg = 1.5;
+  if (v.isBoat) return crewSeat(v, k, out);
   if (v.isBike) return out.set(0, (v.spec.seatY || 0.42) + 0.05, -0.45);
   const [x, y, z, maxZ] = seatArgs(v, k, raw);
   if (raw) return out.set(x, y, z);
@@ -42,6 +45,7 @@ export function seatLocal(v, k, out, raw) {
 }
 export function seatWorld(v, k, out) {
   seatLocal(v, k, _seat);
+  if (v.isBoat) { out.rec = 0; out.leg = 1.45; return hullWorld(v, _seat, out); }
   vLocalToWorld(v, _seat.x, _seat.z, out);
   out.y = v.pos.y + _seat.y;
   out.rec = _seat.rec; out.leg = _seat.leg;
@@ -52,13 +56,13 @@ export function friendRideNear() {
   if (!online() || session.mode !== "foot" || riding || player.air) return null;
   let best = null, bd = 3.2;
   for (const p of net.peers.values()) {
-    if (!p.veh || !p.st || p.st.m !== "d" || p.st.v && p.st.v.rs) continue;
+    if (!p.veh || !p.st || p.st.m !== "d" || p.st.v && (p.st.v.rs || p.st.v.wr)) continue;
     const v = p.veh;
-    if (Math.abs(v.pos.y - player.pos.y) > 2) continue;
+    if (Math.abs(v.pos.y - player.pos.y) > (v.isBoat ? 3.4 : 2)) continue;
     const d = boxDist(player.pos.x, player.pos.z, v.pos.x, v.pos.z, v.heading, v.halfW, v.halfL);
     if (d < bd) { bd = d; best = p; }
   }
-  if (best) {   // only if their car is closer than anything of yours you could get into
+  if (best && !best.veh.isBoat) {   // only if their car is closer than anything of yours you could get into
     const mine = nearestVehicle(2.8);
     if (mine && boxDist(player.pos.x, player.pos.z, mine.pos.x, mine.pos.z, mine.heading, mine.halfW, mine.halfL) < bd) return null;
   }
@@ -88,10 +92,12 @@ export function rideRequest(from) {
 }
 export function startRide(p, s) {
   if (s < 0) { flash(`NO SPACE IN ${p.name.toUpperCase()}'S ${p.veh && p.veh.isHeli ? "HELICOPTER" : "RIDE"}`, "#ffd38a", 1.6); return; }
-  if (!p.veh || session.mode !== "foot") return;
+  if (!p.veh || session.mode !== "foot" || riding) return;
+  if (p.veh.isBoat && (s >= crewCapacity(p.veh) || friendRideNear() !== p)) return;
   // the vehicle I got into: if they get out and into another one, I don't go with them (Dec 15, his report: riding in
   // his car, his friend was put into his helicopter as his passenger the moment he took one, without doing anything)
   riding = { id: p.id, seat: s, lost: 0, veh: p.veh, key: p.vehKey };
+  if (p.veh.isBoat) boardCrew(riding, p.veh);
   player.seat = 1; player.vel.set(0, 0, 0); player.animSpeed = 0;
   pl.atk = null; pl.block = false;
   flash(`RIDING WITH ${p.name.toUpperCase()} · ${keyLabel((ui.cfgRef.current.binds || DEFAULT_BINDS).enter)} TO GET OUT`, "#9fe870", 2);
@@ -101,7 +107,12 @@ export function endRide(jump) {
   const p = net.peers.get(riding.id), v = riding.veh || (p && p.veh);   // out of the one I was in, where it was
   riding = null; player.seat = 0;
   if (carSwap) { set_car(carSwap); carSwap = null; }
-  if (v) {
+  if (v?.isBoat) {
+    boatExitLocal(v, player, _seat);
+    vLocalToWorld(v, _seat.x, _seat.z, player.pos);
+    boatExitDone(v, player);
+    player.vel.copy(v.vel); player.animSpeed = 0;
+  } else if (v) {
     // step out on the side of the seat
     vLocalToWorld(v, (v.halfW + 0.9) * (Math.sign(_seat.x) || -1), 0, player.pos);
     const g = landHeightAt(player.pos.x, player.pos.z, v.pos.y + 1);
@@ -117,10 +128,11 @@ export function updateRide(dt) {
   const p = net.peers.get(riding.id);
   if (p && p.veh !== riding.veh) { endRide(false); return; }   // they're in a different vehicle now: I'm out of the old one
   const v = p && p.veh;
-  const ok = p && v && p.st && p.st.m === "d" && !(p.st.v && p.st.v.rs);
+  const ok = p && v && p.st && p.st.m === "d" && !(p.st.v && (p.st.v.rs || p.st.v.wr));
   riding.lost = ok ? 0 : riding.lost + dt;
   if (riding.lost > 0.8 || !online()) { endRide(false); return; }
   if (!ok) return;
+  if (v.isBoat && stepCrew(riding, dt)) return;
   seatWorld(v, riding.seat, player.pos);
   player.seatRec = _seat.rec || 0; player.seatLeg = _seat.leg ?? 1.5;
   player.heading = v.heading; player.vel.copy(v.vel); player.animSpeed = 0; player.seat = 1;
@@ -137,7 +149,7 @@ const _aimR = new THREE.Vector3();
 export const E_HOLD = 0.35, TAKE_MAX = 6;   // seconds to count as a hold; you can't pull anyone out above ~22 km/h
 export let eHold = null, takeAsk = 0;
 // E went down next to friend p: wait and see whether it's a tap or a hold
-export function ePress(p) { eHold = { p, held: 0 }; }
+export function ePress(p) { if (p.veh?.isBoat) { askRide(p); return; } eHold = { p, held: 0 }; }
 // E came up: a tap (if it wasn't already a hold)
 export function eRelease() {
   if (!eHold) return false;
@@ -186,7 +198,7 @@ export function sendHome(v) {
 // driver side: a friend tapped E at my door
 export function yankRequest(from) {
   const v = car;
-  if (session.mode !== "drive" || v.racing || v.vel.length() > TAKE_MAX + 2 || (v.isHeli && v.airborne)) { netDirect(from.id, { k: "yanked", ok: 0 }); return; }
+  if (session.mode !== "drive" || v.isBoat || v.racing || v.vel.length() > TAKE_MAX + 2 || (v.isHeli && v.airborne)) { netDirect(from.id, { k: "yanked", ok: 0 }); return; }
   const d = vehData(v);
   jumpOut();   // out through the driver's door: a stumble and a roll on the road
   if (v.stored) { set_car(ownCar); attachHeadlights(ownCar); }
@@ -220,6 +232,7 @@ export function init() {
      ===================================================================== */
   riding = null, rideAsk = 0, carSwap = null;
   rideSeats = (v) => {   // passenger seats on offer: a supercar has no back seat, and a seat nobody fits in isn't offered
+    if (v.isBoat) return crewCapacity(v);
     if (v._rideSeats != null) return v._rideSeats;
     // P5: two-seaters (Ayan GT, supercar, box truck, van, ambulance) take one passenger, other cars three, a helicopter two
     let n = v.isHeli ? 2 : v.isBike ? 1 : v.twoSeater ? 1 : 3;
@@ -240,7 +253,7 @@ const _sideV = new THREE.Vector3();
 // riding: pull an aim point into my seat's arc (the shot, the body turn and what friends see all use it)
 export function clampRideAt(pt) {
   const v = rideVehicle();
-  if (!riding || !v) return false;
+  if (!riding || riding.deck || !v) return false;
   return clampRidePoint(pt, player.pos, v.heading, rideSide(v, riding.seat));
 }
 export const rideVehicle = () => (riding ? (net.peers.get(riding.id) || {}).veh || null : null);

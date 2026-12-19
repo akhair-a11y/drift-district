@@ -323,7 +323,11 @@ export function sendState() {
   const bm = takeBooms(); if (bm) m.bm = bm;   // my explosions (chain-boom.js)
   const rq = rocketsOut(); if (rq) m.rq = rq;   // my rockets in the air (net-rockets.js)
   nadesOut(m);   // R20: my grenades in the air, my throwing arm, my tactical belt (grenades.js)
-  if (riding) m.rd = [riding.id, riding.seat, riding.key];   // (the key: which of their vehicles I'm in, Dec 15)
+  if (riding) {
+    m.rd = [riding.id, riding.seat, riding.key];
+    if (riding.board) m.rd.push(null, null, 1);
+    if (riding.deck) m.rd.push(r2(riding.deck.x), r2(riding.deck.z));
+  }   // (the key: which of their vehicles I'm in, Dec 15)
   const wr = wrState(); if (wr) m.wr = wr;
   const an = actNet(); if (an) { m.ac = an.ac; if (an.ao) m.ao = an.ao; }   // my minigame (stage 22, activity.js)   // my wrestling match, for friends watching
   if (race) {
@@ -341,6 +345,7 @@ export function sendState() {
       b: car.tailMat.emissiveIntensity > 2 ? 1 : 0, hp: Math.round(car.health), wr: car.wreck ? 1 : 0,
       lk: packLook(car),   // stage 15.3: finish, rims, neon, tint, spoiler in one number
     };
+    if (car.isBoat) { m.v.berth = car.berth; m.v.pt = r2(car.body.rotation.x); m.v.rl = r2(car.body.rotation.z); }
     if (car.floatOn) m.v.fw = 1;
     if (car.isHeli && car.swingK) m.v.sw = r2(car.swingK);
     if (car.turret) { m.v.tu = r2(car.turret.yaw); m.v.ge = r2(car.turret.elev); if (car.turret.kick > 0.95) m.v.fk = 1; }   // stage 25: the turret, the gun and a shot   // tail swing (Shift + A / D): friends see the bank and the tail kick

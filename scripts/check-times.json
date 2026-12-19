@@ -1,6 +1,7 @@
 {
  "_note": "Seconds each check took on GitHub (deploy run 49454621940, Dec 15 2026). Used only to balance the parallel jobs; a check missing here counts as 20 s. Refresh with: node scripts/check-suite.mjs --times <run id>",
  "times": {
+  "boatcrew": 5,
   "activity": 5,
   "airgun": 4,
   "ammo": 2,
