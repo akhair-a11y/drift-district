@@ -143,7 +143,7 @@ Phases (finish and verify each, report after each):
 28.1 [ ] Connected water world: lake-to-ocean curved channel, 1-2 drivable bridges with boat clearance, navigable coastline (open the mountain/rock edge, outer ocean boundary), underwater terrain/depths, shared water system (lake, channel, ocean, pools), swimming/diving/oxygen, better water graphics with low-quality setting.
 28.2 [ ] Boats and exploration: 4 Blender GLB boats (motorboat, speedboat, cabin cruiser, Coast Guard patrol), arcade boat physics (grounds in shallows), spawning/docking, marinas/docks/pier upgrade/Coast Guard station/extra coastal spots, cameras, sounds, wakes, map/GPS icons.
 28.3 [x] Multiplayer boating and combat: seats, walking on decks (boat-relative), climbing aboard from water, one-handed shooting while driving, all weapons standing on deck, sync.
-28.4 [ ] Coast Guard and polish: patrol boats in the existing wanted system, land-to-water pursuit handoff, boat damage/sinking, full acceptance list from the spec, perf before/after.
+28.4 [x] Coast Guard and polish: patrol boats in the existing wanted system, land-to-water pursuit handoff, boat damage/sinking, full acceptance list from the spec, perf before/after.
 Simplify optional parts that cost too much credit (his words).
 
 ## Stage 29 — City density, road purpose and environmental makeover (Dec 15, 03:39Z, message cmsg_01CqXgG77dcF2qxEtxnZq2GR7YyqCUraMvyLJJw5xZyFRo, full 18-section spec in `docs/specs/stage-29-city-density.md`)

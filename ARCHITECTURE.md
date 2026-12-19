@@ -162,6 +162,8 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+- 2026-12-19 05:05Z 28.4 live b81cbec. Coast Guard launches use the existing wanted system and boat physics, with optional cg police snapshots. Wrecks flood and settle on the bed.
+
 - 2026-12-19 04:24Z 28.3 and R8 live f6dfd72. Board a friend’s boat with F, stand and sit with Space. Crew position in hull coordinates extends rd. Optional pitch, heel and berth on v. Marine sound uses bounded Web Audio voices.
 
 - 2026-12-19 03:36Z R53 and R57 live 96e9707. iamgod switches the health pool to 1,000 HP with proportional damage retained on toggle. Unlimited weapon cycling includes the launcher. floatywheels folds the wheel groups, supports a driver on the water and shares a single optional flag with online peers.
