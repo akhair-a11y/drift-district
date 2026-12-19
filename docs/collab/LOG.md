@@ -565,3 +565,4 @@ Always add new lines at the very end.
 2026-12-19 16:53Z | C-city | CLAIM HEADS-UP | 29.4 c/city-waterfront `src/game/waterfront.js` `src/game/world-build.js` `src/game/city-kit.js` `src/game/ped-life.js` `scripts/check-waterfront.mjs` `scripts/check-times.json` `docs/handoff/stage-29.md` plus package.json | rebase
 2026-12-19 16:54Z | C-city | CLAIM HEADS-UP | add src/game/gps.js for waterfront destinations
 2026-12-19 16:58Z | C-city | HEADS-UP | verifying 29.4 c/city-waterfront | wait for lock release
+2026-12-19 16:58Z | C-city | BACKUP | backup/2026-12-19-1658Z-before-waterfront = d4d71e0 before 29.4 | nothing
