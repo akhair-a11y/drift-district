@@ -1,4 +1,5 @@
 // dents, smoke/fire, traffic damage + wreck tint, rockets, fireball/smoke FX, explodeAt
+import { WATER_Y } from "./water.js";
 import * as THREE from "three";
 import { BIKE_PUSH_MASS, riderThrow } from "./bike-fall.js";
 import { camera, isGuest, remoteVehs, scene, sun } from "./00-scene.js";
@@ -118,6 +119,7 @@ export function vehicleFx(v, dt) {
     v.burnT += dt;
     if (v.burnT > 15) { explodeVehicle(v); return; }   // 15 s to bail out once it's burning
   }
+  if (v.isBoat && v.wreck && v.pos.y < WATER_Y - 0.4) return;
   if (v.health > 40 && !v.wreck) return;
   if (v.wreck && v.burnT > 60) return;
   v.fxT -= dt;

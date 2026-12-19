@@ -102,7 +102,7 @@ import { canopyTurn, clampArc } from "./handed.js";
 import { peerDrops, peerPickupPose } from "./weapon-drop.js";
 import { clampRidePitch, clampRideYaw, twistFor, twistSeated } from "./ride-aim.js";
 import { foldWheels, wheelWake } from "./float-wheels.js";
-import { BOATS, boatKindOfCol, buildBoat } from "./boat.js";
+import { fitGuard, BOAT_TYPES, BOATS, boatKindOfCol, buildBoat } from "./boat.js";
 const _hrR = { p: 0, r: 0, l: 0 };   // a friend's helicopter resting on the ground (heliRest)
 
 // state owned by this file
@@ -348,12 +348,13 @@ export function remoteVehContact(v, moving) {
 export function updateRemoteCops(p, s, dt, age, k) {
   // police cars
   _seen.clear();
-  for (const c of s.cc || []) {
+  for (const c of s.cg ? (s.cc || []).concat(s.cg) : s.cc || []) {
     const [id, x, z, h, vx, vz, on, wr] = c;
     _seen.add(id);
     let e = p.copCars.get(id);
     if (!e) {
-      const v = buildRemoteVehicle({ k: "police" });
+      const v = buildRemoteVehicle(c.length >= 11 ? { k: "boat", c: BOAT_TYPES.patrol.col } : { k: "police" });
+      if (v.isBoat) fitGuard(v);
       v.netId = id; v.peerId = p.id;
       e = { v, x, z, h }; p.copCars.set(id, e);
     }
@@ -364,11 +365,17 @@ export function updateRemoteCops(p, s, dt, age, k) {
     while (dh > Math.PI) dh -= Math.PI * 2;
     while (dh < -Math.PI) dh += Math.PI * 2;
     e.h += dh * k;
-    v.pos.set(e.x, 0, e.z); v.heading = e.h; v.vel.set(vx, 0, vz); v.wreck = !!wr;
+    v.pos.set(e.x, v.isBoat ? c[8] : 0, e.z); v.heading = e.h; v.vel.set(vx, 0, vz); v.wreck = !!wr;
     v.group.position.copy(v.pos); v.group.rotation.y = v.heading;
     const ph = Math.sin(simNow * 13 + id) > 0;
-    if (v.lbR) v.lbR.color.setHex(0xff2030).multiplyScalar(on && ph ? 3.2 : 0.35);
-    if (v.lbB) v.lbB.color.setHex(0x2060ff).multiplyScalar(on && !ph ? 3.2 : 0.35);
+    if (v.isBoat) {
+      v.body.rotation.set(c[9], 0, c[10]);
+      v.waterMask.visible = !wr;
+      v.lbR.emissiveIntensity = on && ph && !wr ? 2.2 : 0.15;
+      v.lbB.emissiveIntensity = on && !ph && !wr ? 2.2 : 0.15;
+    }
+    if (!v.isBoat && v.lbR) v.lbR.color.setHex(0xff2030).multiplyScalar(on && ph ? 3.2 : 0.35);
+    if (!v.isBoat && v.lbB) v.lbB.color.setHex(0x2060ff).multiplyScalar(on && !ph ? 3.2 : 0.35);
     for (const w of v.wheels) if (w.t) w.t.rotation.x += (Math.hypot(vx, vz) / (v.wr || 0.38)) * dt;
     remoteVehs.push(v);
     remoteVehContact(v, true);
@@ -459,7 +466,7 @@ export function netTick(dt, now) {
       if (v.isBoat) {
         v.group.rotation.y = v.heading;
         v.body.rotation.set(sv.pt || 0, 0, sv.rl || 0);
-        v.spool = sv.wr ? 0 : 1;
+        v.spool = sv.wr ? 0 : 1; v.waterMask.visible = !sv.wr;
       } else if (v.isHeli) v.group.rotation.y = v.heading;
       else groundTilt(v, dt, v.pos.y > groundHeightAt(v.pos.x, v.pos.z, v.pos.y) + 0.3);   // tilts on ramps like your own (ground-tilt.js)
       if (!!sv.rs !== !!v.raceSkinOn) setRaceSkin(v, !!sv.rs);

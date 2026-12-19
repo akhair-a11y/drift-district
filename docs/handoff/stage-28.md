@@ -115,3 +115,6 @@ Local vehicle checks all passed including isolated Node 22 entry (/tmp/ientry2).
 - 28.3 lock taken, backup pushed, rebased. Verify latest GitHub Checks and Freshness and local results before fast-forward. Watch Deploy before release.
 
 2026-12-19 04:24Z 28.3 and R8 live f6dfd72. Board a friend’s boat with F, stand and sit with Space. Crew position in hull coordinates extends rd. Optional pitch, heel and berth on v. Marine sound uses bounded Web Audio voices. Deploy, stable and seed 7 simulation confirmed. Next 28.4.
+
+## 28.4 Coast Guard and wrecks
+2026-12-19 04:29Z C-city. Dispatch one launch at sea or two at four and five stars. Active marine pursuit suspends new land unit dispatch. The clear-water route, hull depth, clearance, hidden diver check, brief recall and 5 Hz steering are in coast-guard.js. Optional cg in police snapshots keeps launches separate from road units. A pilot fires on boat hulls at three stars and up. A wreck floods for eight seconds after the normal burning interval. check:coastguard measured 0.0004 ms off duty and 0.053 ms per tick for two launches (headless component time). Closest approaches 12 m to a boat and 17 m to a swimmer. Local two-client worker showed the patrol afloat. Follow COLLAB for release, /tmp/coast, /tmp/cglocklog, /tmp/cgci, /tmp/cgbuild, /tmp/cgchanged and /tmp/cgdep. R51 next.

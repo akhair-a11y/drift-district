@@ -308,8 +308,13 @@ export function sendState() {
     m.lk = [L.skin, L.hair, L.top, L.bot, L.shoe, L.style, L.shades ? 1 : 0, L.back, L.facial || "none", L.eyes ?? 0x3b2a1a, L.hat || "none", L.hatCol ?? 0x1d1d22, L.gender || "m", L.topType || "tee", L.jacket ?? 0x1d1d22, L.botType || "pants", L.shoeType || "sneakers", L.build || "skinny", L.mh || 0];
   }
   // my police: friends see them and can fight them
-  const cc = [], cp = [];
+  const cc = [], cp = [], cg = [];
   for (const v of vehicles) {
+    if (v.guard) {
+      if (!v.netId) v.netId = set_netCopId(netCopId + 1);
+      cg.push([v.netId,r2(v.pos.x),r2(v.pos.z),r2(v.heading),r2(v.vel.x),r2(v.vel.z),v.sirenOn ? 1 : 0,v.wreck ? 1 : 0,r2(v.pos.y),r2(v.body.rotation.x),r2(v.body.rotation.z)]);
+      continue;
+    }
     if (v.kind !== "police" || v.remote || v === car || !v.ai || v.playerCar) continue;   // (a player cop's cruiser isn't an NPC unit)
     if (!v.netId) v.netId = set_netCopId(netCopId + 1);
     cc.push([v.netId, r2(v.pos.x), r2(v.pos.z), r2(v.heading), r2(v.vel.x), r2(v.vel.z), law.stars > 0 && v.ai.active ? 1 : 0, v.wreck ? 1 : 0]);
@@ -318,6 +323,7 @@ export function sendState() {
     if (p.cop && p.seat === 0 && cp.length < 14 && (p.state === "cop" || p.state === "down" || p.state === "getup"))
       cp.push([p.idx, r2(p.pos.x), r2(p.pos.z), r2(p.heading), r2(p.animSpeed), p.shootT > 0 || law.stars >= 3 || p.angry ? 1 : 0, p.state === "down" ? 1 : 0]);
   if (cc.length) m.cc = cc;
+  if (cg.length) m.cg = cg;
   if (cp.length) m.cp = cp;
   if (netShots.length) { m.sh = netShots.slice(); netShots.length = 0; }
   const bm = takeBooms(); if (bm) m.bm = bm;   // my explosions (chain-boom.js)

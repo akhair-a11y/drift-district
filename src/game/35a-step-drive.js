@@ -54,6 +54,7 @@ export function stepDrive(dt, now) {
     let inp = null;
     if (!v.wreck) {
       if (v === car && driving) inp = playerInp;
+      else if (v.guard) inp = v.guard.input;
       else if (v.rival && v.racing) inp = aiRaceInput(v, dt);
       else if (v.kind === "police" && v.ai && v.ai.active && v !== car) inp = policeInput(v, dt);
       else if (v.tankAI && v !== car) inp = v.tankAI(v, dt);   // stage 25.3: the practice tank (mg-tank.js)
@@ -67,6 +68,7 @@ export function stepDrive(dt, now) {
   for (let a = 0; a < vehicles.length; a++)
     for (let b = a + 1; b < vehicles.length; b++) {
       const A = vehicles[a], B = vehicles[b];
+      if (A.sharedBerth || B.sharedBerth) continue;
       if (Math.abs(A.pos.x - B.pos.x) > 8 || Math.abs(A.pos.z - B.pos.z) > 8 || Math.abs(A.pos.y - B.pos.y) > 2) continue;
       const h = pairHit(A.pos.x, A.pos.z, A.heading, A.half, B.pos.x, B.pos.z, B.heading, B.half, A.rad, B.rad);
       if (!h) continue;

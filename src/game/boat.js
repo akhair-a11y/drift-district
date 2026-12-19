@@ -172,6 +172,7 @@ export function buildBoat(kind = "motor", col) {
   // pitch/heel as the hull. From below the water the mask is back-facing.
   const lid = gridGeo(S.map(s => [[-s.hb, s.gun, s.z], [s.hb, s.gun, s.z]]));
   const dry = mesh(v, lid, K.dry, 0, 0, 0, false);
+  v.waterMask = dry;
   dry.name = "cockpit water mask";
   dry.renderOrder = 1;
   dry.receiveShadow = false;
@@ -312,7 +313,7 @@ function hullPts(v) {
   return v._pts || (v._pts = [[0, h], [b * 0.5, h * 0.75], [-b * 0.5, h * 0.75], [b * 0.8, h * 0.45], [-b * 0.8, h * 0.45], [b * 0.9, -h * 0.85], [-b * 0.9, -h * 0.85], [b * 0.95, 0], [-b * 0.95, 0]]);
 }
 // is the boat, centred at x, z facing h, clear of land, docks and things overhead it can't pass under?
-function clearAt(v, x, z, h) {
+export function clearAt(v, x, z, h) {
   const c = Math.cos(h), s = Math.sin(h), T = v.bt;
   for (const [lx, lz] of hullPts(v)) {
     const wx = x + lx * c + lz * s, wz = z - lx * s + lz * c;
@@ -391,6 +392,10 @@ export function simBoat(v, dt, inp) {
   const swell = 0.07 * Math.sin(t * 1.3 + v.pos.x * 0.07) + 0.04 * Math.sin(t * 2.1 + v.pos.z * 0.09);
   let yT = (w2 ? w2.y : WATER_Y) + swell * (1 - 0.5 * sk) + T.lift * 2 * sk * sk;
   if (w2) yT = Math.max(yT, Math.min(w2.y, w2.bed + T.D) - 0.02); else yT = Math.max(terrainAt(v.pos.x, v.pos.z) + T.D, yT - 0.3);
+  // Wrecks flood over eight seconds and settle keel-down on the actual bed.
+  const flood = v.wreck && w2 ? THREE.MathUtils.smoothstep(v.burnT, 0, 8) : 0;
+  if (flood) yT += (w2.bed + T.D - yT) * flood;
+  v.waterMask.visible = flood < 0.08;
   v.pos.y += (yT - v.pos.y) * Math.min(1, 4 * dt);
   v.vy = 0; v.airborne = false;
   // trim and heel: the bow rises as it gets going (most just before it planes), it heels into a turn, it rocks
@@ -405,10 +410,10 @@ export function simBoat(v, dt, inp) {
   const heel = v.roll + 0.03 * rk * Math.sin(t * 0.9 + v.pos.x * 0.05);
   const pitch = v.pitch + 0.018 * rk * Math.sin(t * 1.1 + v.pos.z * 0.05);
   const free = T.F * Math.cos(heel) - T.B * 0.45 * Math.abs(Math.sin(heel)) + v.pos.y - WATER_Y;
-  v.body.rotation.set(Math.max(pitch, -Math.atan2(Math.max(0, free - 0.06), T.L / 2)), 0, heel);
+  v.body.rotation.set(Math.max(pitch, -Math.atan2(Math.max(0, free - 0.06), T.L / 2)), 0, heel + flood * 0.33);
   if (v.prop) v.prop.rotation.y += v.spool * (8 + 40 * Math.abs(thr)) * dt;
-  if (v.lbR) { const on = pilot && v === car && v.sirenOn; const p = Math.sin(t * 14) > 0; v.lbR.emissiveIntensity = on ? (p ? 2.2 : 0.15) : 0.15; v.lbB.emissiveIntensity = on ? (p ? 0.15 : 2.2) : 0.15; }
-  wake(v, sp, fs, thr, dt, w2);
+  if (v.lbR) { const on = pilot && (v === car || v.guard) && v.sirenOn; const p = Math.sin(t * 14) > 0; v.lbR.emissiveIntensity = on ? (p ? 2.2 : 0.15) : 0.15; v.lbB.emissiveIntensity = on ? (p ? 0.15 : 2.2) : 0.15; }
+  if (!v.wreck) wake(v, sp, fs, thr, dt, w2);
   if (!pilot) boatDrift(v);
   return false;
 }
@@ -449,6 +454,7 @@ export function initBoats() {
   }
 }
 function placeHome(v) {
+  v.waterMask.visible = true;
   const sp = v.home;
   v.pos.set(sp.x, WATER_Y, sp.z); v.heading = sp.h; v.vel.set(0, 0, 0); v.yawV = 0; v.spool = 0; v.pitch = 0; v.roll = 0;
   v.group.position.copy(v.pos); v.group.rotation.y = v.heading; v.body.rotation.set(0, 0, 0);
@@ -517,3 +523,23 @@ export function boatExitDone(v, ch) {
   if (ch === player) splash(ch.pos.x, w ? w.y : WATER_Y, ch.pos.z, 10, 0.6);
 }
 export const boatsInScene = () => BOATS.filter((v) => v.group.parent === scene && vehicles.includes(v));
+
+// Coast Patrol launch. Seated pilot under the T-top in a high visibility flotation vest.
+export function fitGuard(v) {
+  const K = mats(), z = v.helm.z;
+  const vest = new THREE.MeshStandardMaterial({ color: 0xed641c, roughness: 0.85 });
+  const skin = new THREE.MeshStandardMaterial({ color: 0xa76d4a, roughness: 0.9 });
+  v.extraMats.push(vest, skin);
+  bx(v,0.45,0.61,0.28,K.dark,0,1.13,z);
+  bx(v,0.48,0.43,0.32,vest,0,1.19,z);
+  bx(v,0.49,0.06,0.33,K.deck,0,1.24,z);
+  cy(v,0.15,0.31,skin,0,1.57,z);
+  cy(v,0.17,0.1,K.dark,0,1.73,z);
+  bx(v,0.29,0.03,0.18,K.dark,0,1.7,z+0.15);
+  for (const s of [-1,1]) {
+    bx(v,0.16,0.16,0.57,K.dark,s*0.12,0.84,z+0.23);
+    bx(v,0.15,0.48,0.16,K.dark,s*0.12,0.59,z+0.47);
+    bx(v,0.13,0.14,0.63,K.dark,s*0.25,1.21,z+0.28).rotation.x=0.28;
+    cy(v,0.075,0.13,skin,s*0.24,1.12,z+0.62);
+  }
+}

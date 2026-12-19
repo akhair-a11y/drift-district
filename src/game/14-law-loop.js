@@ -1,4 +1,5 @@
 // busted/wasted, per-frame law update (evading, respray, cheat star fade)
+import { clearGuard, updateGuard } from "./coast-guard.js";
 import { ui } from "./ctx.js";
 import { car, disposeVehicle, ownCar, vehicles } from "./04-vehicles.js";
 import { player, session } from "./05-player.js";
@@ -37,6 +38,7 @@ export function bigText(text, color) {
 export function wasted() { if (overlayT > 0) return; overlayT = 3.4; lastFate = "wasted"; bigText("wasted", "#d6413b"); }
 export function busted() { if (overlayT > 0) return; overlayT = 3.4; lastFate = "busted"; bigText("busted", "#6aa8ff"); }
 export function clearPolice() {
+  clearGuard();
   for (const v of vehicles.slice()) if (v.kind === "police" && v !== car && !v.playerCar) disposeVehicle(v);
   for (const p of peds) if (p.cop) { p.cop = false; p.state = "init"; }
   for (const h of helis) { h.landed = false; hideHeli(h); }
@@ -75,6 +77,7 @@ export function updateLaw(dt) {
   const god = godOn();
   // heat cools off; while wanted it can't drop below your current stars (lose the cops to clear them)
   if (!god) law.heat = Math.max(STAR_HEAT[law.stars], law.heat - dt * (law.stars ? 2 : 1.5));   // (cheat on: it never cools)
+  const marine = updateGuard(dt);
   // keep the right number of units on you
   const units = vehicles.filter((v) => v.kind === "police" && v.ai && v.ai.active && !v.ai.deployed && !v.wreck);
   // Remote calls have a much longer drive from the nearest station.
@@ -84,7 +87,7 @@ export function updateLaw(dt) {
   law.spawnT -= dt;
   const allUnits = vehicles.filter((v) => v.kind === "police" && !v.wreck && v !== car && !v.playerCar).length;
   let dispatched = false;
-  if (law.stars > 0 && units.length < STAR_COPS[law.stars] && allUnits < STAR_COPS[law.stars] + 1 && law.spawnT <= 0) { law.spawnT = Math.max(4, 8 - law.stars * 0.8); dispatched = !!spawnPolice(); }
+  if (!(marine & 1) && law.stars > 0 && units.length < STAR_COPS[law.stars] && allUnits < STAR_COPS[law.stars] + 1 && law.spawnT <= 0) { law.spawnT = Math.max(4, 8 - law.stars * 0.8); dispatched = !!spawnPolice(); }
   // stage 20.3: now and then at 4-5 stars, a cruiser parked across the road ahead of you (within the usual number of units)
   PLIFE.blockT -= dt;
   if (!dispatched && law.stars >= 4 && law.contact && session.mode === "drive" && !car.isHeli && !car.isBoat && !car.airborne && allUnits < STAR_COPS[law.stars] + 1 && PLIFE.blockT <= 0) {
@@ -116,7 +119,7 @@ export function updateLaw(dt) {
       ((td < 24 && (ft ? ft.foot || ft.vel.length() < 2 : session.mode === "foot" || car.vel.length() < 2)) || ((ft ? ft.stars : law.stars) >= 2 && td < 36))) deployOfficers(v, ft);
   }
   // is anyone watching you?
-  law.seen = false;
+  law.seen = !!(marine & 2);
   if (law.stars > 0) {
     for (const v of units) if ((v.ai.seeMe ?? v.ai.los) && v.pos.distanceTo(focusPos) < 72) { law.seen = true; break; }
     if (!law.seen) for (const p of peds) if (p.cop && p.state === "cop" && p.pos.distanceTo(focusPos) < 48) { law.seen = true; break; }
