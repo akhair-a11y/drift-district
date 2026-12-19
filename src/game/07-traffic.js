@@ -276,8 +276,14 @@ export function updateTrafficAI(t, dt, now) {
     // only start waiting where there's room to stop gently (about 4 m/s²); otherwise carry on through, as at amber
     const room = (back) => (t.holdT || 0) > 0 || t.speed * t.speed / 8 < t.len - t.s - back;
     t.fullT = room(0.4) && junctionFull(t, traffic) ? (t.fullT || 0) + dt : 0;
-    t.busyT = t.len - t.s < 12 && room(2.5) && junctionBusy(t, traffic) ? (t.busyT || 0) + dt : 0;
-    const full = t.fullT > 0 && t.fullT < 20, busy = t.busyT > 0 && t.busyT < 6;
+    // A car already past the line owns the crossing. Even a driver
+    // too close for a comfortable stop must not start another conflicting
+    // arc, or the two noses can lock together in the middle of the turn.
+    const conflict = junctionBusy(t, traffic);
+    const occupied = conflict && traffic.some(o => o !== t && o.mode === "ai" &&
+      o.node === t.node && o.seg === 1 && o.e !== t.e && o.s < o.len - 2);
+    t.busyT = conflict && (occupied || room(2.5)) ? (t.busyT || 0) + dt : 0;
+    const full = t.fullT > 0 && t.fullT < 20, busy = occupied || (t.busyT > 0 && t.busyT < 6);
     t.holdT = full || busy ? Math.max(t.fullT, t.busyT) : 0;
     if (full || busy) {
       const rem = t.len - t.s - (busy && !full ? 2.5 : 0.4);
