@@ -572,3 +572,6 @@ Always add new lines at the very end.
 2026-12-19 17:28Z | C-city | CLAIM HEADS-UP | 21 motorsport src/game/33-input-handlers.js lock vehicle exits | rebase
 2026-12-19 17:31Z | C-city | HEADS-UP | verifying 21.1–2 c/city-motorsport | wait for lock release
 2026-12-19 17:31Z | C-city | BACKUP | backup/2026-12-19-1731Z-before-motorsport = d4054fc before 21.1–2 | nothing
+2026-12-19 17:48Z | C-city | MERGE | c/city-motorsport 1f4e6da deployed 21.1 and 21.2 | rebase
+2026-12-19 17:48Z | C-city | RELEASE | 21.1–2 and lock
+2026-12-19 17:48Z | C-city | CLAIM HEADS-UP | 21.3 c/city-casino `src/game/mg-casino.js` `src/game/activity.js` `src/game/minigames.js` `src/game/17-garage-style.js` `src/game/33-input-handlers.js` `scripts/check-casino.mjs` `scripts/check-times.json` `docs/handoff/stage-21.md` plus package.json | rebase

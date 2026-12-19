@@ -6,3 +6,5 @@ Recovery and QA
 - npm run check:motorsport exercises solo and simulated friend states. Two actual headless WebSocket clients with 80–140 ms simulated delay each way agreed on both results. A pushed B off with stock contact. Drag ran 7.61 and 11.23 seconds. No visual test.
 - Check BOARD, origin/main, latest Checks and Deploy before resuming. Next 21.3 fictional chips and 21.4 shooting range per docs/specs/stages-16-17-20-21-world-performance.md.
 - 21.1–2 lock taken, backup pushed, rebased. Verify latest GitHub Checks and Freshness and local results before fast-forward. Watch Deploy before release.
+
+2026-12-19 17:48Z 21.1 and 21.2 live 1f4e6da. Car sumo at Stunt Park, drag at beach parking. Temporary offshore decks, shared activity manager, vehicle physics and peer contact. Deploy, stable and seed 7 simulation confirmed. Next 21.3. Stage 16 follow-up for intermittent entry timing spikes (Bayrunner 47 ms in local batch).

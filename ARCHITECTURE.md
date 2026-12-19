@@ -162,6 +162,8 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+- 2026-12-19 17:48Z 21.1 and 21.2 live 1f4e6da. Car sumo at Stunt Park, drag at beach parking. Temporary offshore decks, shared activity manager, vehicle physics and peer contact.
+
 - 2026-12-19 17:27Z 29.4 live a8b6bd8. Waterfront destinations and food GPS filter, beach cottages, boardwalk and picnic shelters. Existing city batches, paths and counter visits.
 
 - 2026-12-19 16:53Z R51 live 689e601. Dry road reinforcements use multiple approaches, including Sunset Heights and docks dispatch points. Five stars brings one armored unit with turret synchronization. No extra buildings.
