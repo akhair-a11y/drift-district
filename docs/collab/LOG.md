@@ -576,3 +576,4 @@ Always add new lines at the very end.
 2026-12-19 17:48Z | C-city | RELEASE | 21.1–2 and lock
 2026-12-19 17:48Z | C-city | CLAIM HEADS-UP | 21.3 c/city-casino `src/game/mg-casino.js` `src/game/activity.js` `src/game/minigames.js` `src/game/17-garage-style.js` `src/game/33-input-handlers.js` `scripts/check-casino.mjs` `scripts/check-times.json` `docs/handoff/stage-21.md` plus package.json | rebase
 2026-12-19 17:49Z | C-city | CLAIM HEADS-UP | 21.3 scripts/check-interiors.mjs add casino budget | rebase
+2026-12-19 17:52Z | C-city | HEADS-UP | verifying 21.3 c/city-casino | wait for lock release
