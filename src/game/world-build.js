@@ -26,6 +26,7 @@ import { finishStreets } from "./dense-street.js";
 import { buildDistricts293 } from "./dense-districts.js";
 import { buildDowntown291 } from "./dense-downtown.js";
 import { buildFrontage } from "./race-frontage.js";
+import { buildWaterfront } from "./waterfront.js";
 import { buildResidential292, sunsetRow } from "./dense-residential.js";
 
 // sites that host a place another file builds (police, respray, shops, arena ...): moved there through world-sites.js
@@ -84,6 +85,7 @@ export function buildWorld() {
   buildResidential292(W);   // stage 29.2: the residential districts and the luxury hills (dense-residential.js)
   buildFrontage(W.sites);
   buildDistricts293(W);
+  buildWaterfront();
   for (const t of W.trees) addTree(t.x, t.z, t.s * (t.kind === "scrub" ? 0.7 : 1), capAt(t.x, t.z) ?? Math.max(0, W.groundGrid ? groundAt(t.x, t.z) : 0));   // (on the hill over a tunnel, not down in its cut)
   noFrame();
 }

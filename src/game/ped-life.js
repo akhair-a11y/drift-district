@@ -15,6 +15,7 @@ import { colliders, nearColliders, PLAY } from "./01-city-layout.js";
 import { NET, lanePoint, nearestRoad } from "./road-net.js";
 import { NEWMAP } from "./map-mode.js";
 import { counters } from "./race-frontage.js";
+import { shoreCounters } from "./waterfront.js";
 import { nightF } from "./03-time-weather.js";
 import { roadY } from "./road-surface.js";
 import { car, vehicles } from "./04-vehicles.js";
@@ -217,9 +218,12 @@ function tryChat(p) {
 // or respawn releases it through the existing pedestrian activity cleanup.
 export function visitCounter(p) {
   if (!NEWMAP || !free(p)) return false;
-  for (const stop of counters) {
+  for (const group of [counters, shoreCounters]) for (const stop of group) {
     if (stop.by || (!stop.coffee && nightF > 0.55)) continue;
-    if (p.pos.x > stop.x || Math.hypot(p.pos.x - stop.x, p.pos.z - stop.z) > 9) continue;
+    const dx = p.pos.x - stop.x, dz = p.pos.z - stop.z;
+    if (dx*dx + dz*dz > 81) continue;
+    const face = stop.face ?? Math.PI / 2;
+    if (dx * Math.sin(face) + dz * Math.cos(face) > 0.001) continue;
     if (!clearPath(p.pos.x, p.pos.z, stop.x, stop.z)) continue;
     leaveWalk(p);
     p.lspot = stop; stop.by = p;
@@ -372,7 +376,7 @@ export function stepLife(p, dt) {
     const spd = walkAt(p, p.lg.x, p.lg.z, p.walkSpd * (p.lthen === "park" ? 0.85 : 1), dt);
     if (spd >= 0 && p.lstuck < 2.5 && p.lt < 40) return spd;
     if (spd >= 0) { freeSpot(p); p.state = "lback"; p.lbest = 1e9; p.lstuck = 0; return 0; }   // stuck: go back
-    if (p.lthen === "counter") stand(p, "browse", p.ldur, Math.PI / 2);
+    if (p.lthen === "counter") stand(p, "browse", p.ldur, p.lspot?.face ?? Math.PI / 2);
     else if (p.lthen === "sit") {
       const [sx, sz, a] = p.lsit;
       p.state = "lsit"; p.ltimer = p.ldur; p.lface = a; p.lsx = sx; p.lsz = sz;

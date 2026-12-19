@@ -238,3 +238,6 @@ Resume on c/city-resume after R49. The hidden-root graphics optimisation is alre
 - 29.5 lock taken, backup pushed, rebased. Verify latest GitHub Checks and Freshness and local results before fast-forward. Watch Deploy before release.
 
 2026-12-18 20:50Z 29.5 live cb5e61b. All three roundabouts have gardens, 141 level pedestrian crossing approaches are marked, and hidden render groups and shoreline planning cost less. 29.4 waits for coast work. Deploy and stable confirmed. Next 20.3.
+
+## 29.4 C-city waterfront
+13 new dry waterfront sites spanning the lake, channel, coast, marina and docks. Three cottages, ten public stops, beach promenade, three picnic shelters, dune grass, rails and palms. Reuse existing parking, boat slips, pier and hotel identity. City batching, pedestrian counter visits, GPS icons, food category. check:waterfront validates 39 solid footprints, all ten counters and GPS entrances. check:map passed 400 routes on first pass, rerun with final Food category. No browser captures per owner. Recovery on c/city-waterfront in /tmp/waterfront. See /tmp/wflocklog, /tmp/wfci, /tmp/wfbuild and /tmp/wfchanged. Follow COLLAB before deployment. Next 21 per R27.

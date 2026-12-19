@@ -1,3 +1,4 @@
+import { shoreCounters } from "./waterfront.js";
 // GPS (stage 18.4), built on the stage 8 waypoint (waypoint.js: road routes, minimap and full-map route,
 // light beacon, cleared on arrival). This file adds named places you can pick from the full map, the
 // destination's name, and the turn-by-turn strip over the minimap: where the route goes next, how far
@@ -44,6 +45,10 @@ export function gpsPlaces() {
     out.push({ id: "lift" + k, name: nm, group: "Rooftops", at: () => [l.x, l.z] });
   });
   out.push(...actGpsPlaces());   // minigames (stage 22)
+  for (const stop of shoreCounters) out.push({
+    id: "shore:" + stop.name.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+    name: stop.name, group: "Places", at: () => [stop.x, stop.z],
+  });
   // the map makeover's named areas (stage 27): the spot a section names (a lookout, a beach), else its middle
   for (const S of NET.sections || []) {
     const r = sectionRect(S);
@@ -154,7 +159,8 @@ const types = [
   [/gas|fuel/i, "Auto services", "petrol gas station fuel", "#63e6cc", "M2 14V2H9V14M1 14H10M2 7H9M9 9H11V12H14V5L12 3"],
   [/jeans|mall|store|shop/i, "Shopping", "clothes outfit style fashion clothing shop", "#f5aaff", "M2 14L3 5H13L14 14ZM6 6V4A2 2 0 0 1 10 4V6"],
   [/^act:|arena|stadium|courts/i, "Activities", "game match multiplayer event challenge", "#b4ed8b", "M2 5Q8 2 14 5L15 13L10 10H6L1 13ZM4 7H7M5.5 5.5V8.5M10 7H11"],
-  [/pier|lake|shore|marina|beach|dock|harbor|port|landing/i, "Waterfront", "boats swimming water coast dock", "#75ddff", "M1 12Q4 9 8 12T15 12M3 8L8 6L13 8L12 10M8 6V2"],
+  [/cafe|diner|taco|noodle/i, "Food", "coffee food restaurant eat dining waterfront", "#ffb67a", "M2 2V6Q2 8 4 8T6 6V2M4 2V14M12 2Q9 5 9 9H12V14M12 9V2"],
+  [/pier|lake|shore|marina|beach|dock|harbor|port|landing|palmera|westwater/i, "Waterfront", "boats swimming water coast dock", "#75ddff", "M1 12Q4 9 8 12T15 12M3 8L8 6L13 8L12 10M8 6V2"],
   [/roof|lift/i, "Rooftops", "elevator lift roof view", "#d7ccff", "M3 7L8 2L13 7M8 2V12M2 14H14"],
   [/.*/, "Landmarks", "city destination", "#e4ebfa", "M8 15Q2 9 2 7A6 6 0 0 1 14 7Q14 10 8 15ZM8 5A2 2 0 1 1 7.99 5"],
 ];
