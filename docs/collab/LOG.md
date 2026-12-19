@@ -569,3 +569,4 @@ Always add new lines at the very end.
 2026-12-19 17:27Z | C-city | MERGE | c/city-waterfront a8b6bd8 deployed 29.4 | rebase
 2026-12-19 17:27Z | C-city | RELEASE | 29.4 and lock
 2026-12-19 17:27Z | C-city | CLAIM HEADS-UP | 21.1 and 21.2 c/city-motorsport `src/game/mg-motorsport.js` `src/game/minigames.js` `src/game/activity.js` `src/game/31-online-sync.js` `src/game/35a-step-drive.js` `src/game/34-vehicle-physics.js` `scripts/check-motorsport.mjs` `scripts/check-times.json` `docs/handoff/stage-21.md` plus package.json | rebase
+2026-12-19 17:28Z | C-city | CLAIM HEADS-UP | 21 motorsport src/game/33-input-handlers.js lock vehicle exits | rebase
