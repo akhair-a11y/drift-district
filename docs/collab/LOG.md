@@ -546,3 +546,4 @@ Always add new lines at the very end.
 2026-12-19 03:36Z | C-city | RELEASE | R53 R57 and lock
 2026-12-19 03:36Z | C-city | CLAIM HEADS-UP | 28.3 c/city-boatcrew `src/game/boat.js` `src/game/boat-deck.js` `src/game/25-passengers.js` `src/game/23-online.js` `src/game/31-online-sync.js` `src/game/33-input-handlers.js` `src/game/35b-step-people.js` `src/game/20-weapons.js` `src/game/19-melee-npc.js` `src/game/05-player.js` `src/game/37-audio.js` `scripts/check-boatcrew.mjs` `scripts/check-times.json` `docs/handoff/stage-28.md` plus package.json, including R8 audio unclaimed | rebase
 2026-12-19 03:37Z | C-city | CLAIM HEADS-UP | 28.3 add  for standing boat passengers
+2026-12-19 03:42Z | C-city | HEADS-UP | verifying 28.3 c/city-boatcrew | wait for lock release
