@@ -13,7 +13,7 @@ COLLAB.md rule 9. Big features that belong to a roadmap stage go in `docs/ROADMA
 ## Open
 | id | date (UTC) | asked by | for | ask | status |
 | --- | --- | --- | --- | --- | --- |
-| R58 | 2026-12-19 21:51Z | Owner | C-city | Visible impact splashes, boat wakes and moving water | in progress |
+| R58 | 2026-12-19 21:51Z | Owner | C-city | Visible impact splashes, boat wakes and moving water | done (aacbb1a) |
 | R57 | 2026-12-19 03:04Z | Owner | C-city | “floatywheels” turns wheels horizontal and lets cars drive on water with original spray and wake effects | done (96e9707) |
 | R54 | 2026-12-18 23:09Z | Owner | C-city | racer spawns a very fast, strong race car | done (66b586a) |
 | R55 | 2026-12-18 23:09Z | Owner | C-city | leavemealone clears wanted levels | done (66b586a) |
