@@ -560,3 +560,6 @@ Always add new lines at the very end.
 2026-12-19 16:14Z | C-city | HEADS-UP | resumed uncontested R51 files from saved worktree, latest main unchanged
 2026-12-19 16:16Z | C-city | HEADS-UP | verifying R51 c/city-response | wait for lock release
 2026-12-19 16:16Z | C-city | BACKUP | backup/2026-12-19-1616Z-before-response = 758ae03 before R51 | nothing
+2026-12-19 16:53Z | C-city | MERGE | c/city-response 689e601 deployed R51 | rebase
+2026-12-19 16:53Z | C-city | RELEASE | R51 and lock
+2026-12-19 16:53Z | C-city | CLAIM HEADS-UP | 29.4 c/city-waterfront `src/game/waterfront.js` `src/game/world-build.js` `src/game/city-kit.js` `src/game/ped-life.js` `scripts/check-waterfront.mjs` `scripts/check-times.json` `docs/handoff/stage-29.md` plus package.json | rebase
