@@ -126,3 +126,4 @@ Perf follow-up for stage 16. Both boat releases passed GitHub and all local chec
 
 ## R58 water feedback
 c/city-waterfx. One capped dynamic batch for impact crowns, droplets, spreading rings, and speed-dependent curved wakes with bow spray. Water material animates in Classic and Ultra. Local and remote boats including patrols share the same sampler without extra messages. Retain Three r128 updateRange.count. npm run check:waterfx, check:boats and check:water passed. Two headless WebSocket clients at 80–140 ms lag each way observed an active wake during a moving deck ride and jump. No browser visual verification. After Deploy verify stable and smoke test, release lock, return to 21.4 then performance.
+- R58 lock taken, backup pushed, rebased. Verify latest GitHub Checks and Freshness and local results before fast-forward. Watch Deploy before release.
