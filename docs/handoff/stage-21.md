@@ -1,0 +1,7 @@
+# Stage 21 activities
+
+21.1 and 21.2 candidate on c/city-motorsport. Car sumo at Stunt Park (-230,0) needs 2–4 players. Drag at beach parking (150,275) is a two-lane 400 m race against a friend or an AI. Both use the shared lobby, grid countdown, driver physics and cleanup. Shift for nitro in drag. Temporary instanced decks over the ocean, Y 11, are local to participants. Backspace quits. Enter replays. Times compare at packet precision (hundredths), with grid order breaking exact ties.
+
+Recovery and QA
+- npm run check:motorsport exercises solo and simulated friend states. Two actual headless WebSocket clients with 80–140 ms simulated delay each way agreed on both results. A pushed B off with stock contact. Drag ran 7.61 and 11.23 seconds. No visual test.
+- Check BOARD, origin/main, latest Checks and Deploy before resuming. Next 21.3 fictional chips and 21.4 shooting range per docs/specs/stages-16-17-20-21-world-performance.md.

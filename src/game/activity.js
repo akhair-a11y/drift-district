@@ -277,7 +277,7 @@ function ctxFor() {
         const p = net.peers.get(id), ac = p && p.st && p.st.ac;
         if (ac && ac[0] === c.sid) c.seen[id] = ac;
         const a = c.seen[id];
-        out.push({ id, name: (p && p.name.toUpperCase()) || c.names[id] || "PLAYER", gone: !p || (c.def.readyRoom && ac?.[0] !== c.sid), phase: a ? a[1] : 0, score: a ? a[2] : 0, done: a ? a[3] : 0, extra: a ? a[4] : null, p, hp: a?.[5], armor: a?.[6] });
+        out.push({ id, name: (p && p.name.toUpperCase()) || c.names[id] || "PLAYER", gone: !p || ((c.def.readyRoom || (c.def.trackDepartures && a)) && ac?.[0] !== c.sid), phase: a ? a[1] : 0, score: a ? a[2] : 0, done: a ? a[3] : 0, extra: a ? a[4] : null, p, hp: a?.[5], armor: a?.[6] });
       }
       return out;
     },
@@ -313,8 +313,10 @@ function rowsNow() {
   const me = myId(), rows = [{ id: me, name: myName(), me: true, score: cur.score, done: cur.done, msg: cur.msg }];
   for (const q of cur.ctx ? cur.ctx.peers() : []) rows.push({ id: q.id, name: q.name, score: q.score, done: q.gone && !q.done ? 2 : q.done, msg: q.gone && !q.done ? "LEFT" : typeof q.extra === "string" ? q.extra : "" });
   if (cur.def.aiRows) for (const r of cur.def.aiRows(cur.ctx) || []) rows.push(r);
+  // Use the same precision as the online packet, including on the local driver.
+  if (cur.def.photoFinish) for (const row of rows) row.score = r2(row.score);
   const lw = cur.def.lowWins;
-  rows.sort((a, b) => ((a.done === 1 ? 0 : a.done === 2 ? 2 : 1) - (b.done === 1 ? 0 : b.done === 2 ? 2 : 1)) || (lw ? a.score - b.score : b.score - a.score));
+  rows.sort((a, b) => ((a.done === 1 ? 0 : a.done === 2 ? 2 : 1) - (b.done === 1 ? 0 : b.done === 2 ? 2 : 1)) || (lw ? a.score - b.score : b.score - a.score) || (cur.def.photoFinish ? cur.members.indexOf(a.id) - cur.members.indexOf(b.id) : 0));
   return rows;
 }
 function toResults() {
@@ -611,7 +613,7 @@ function resultsHtml(d, left, canAgain) {
   if (d.resultsCard && cur.ctx?.data?.board) return d.resultsCard(cur.ctx) +
     `<div style="opacity:.75;font-size:12px">${canAgain ? "ENTER play again · " : ""}BACKSPACE leave · back in ${Math.ceil(Math.max(0, left))}s</div>`;
   const rows = cur.rows.map((r, k) => `<tr style="${r.me ? "color:#ffd34d;font-weight:700" : ""}"><td>${k + 1}.</td><td style="padding:0 10px">${esc(r.name)}</td><td style="text-align:right">${
-    r.done === 1 ? (d.scoreLabel === "TIME" ? fmtS(r.score) : Math.round(r.score) + (d.scoreUnit ? " " + d.scoreUnit : "")) : r.done === 2 ? esc(r.msg || "OUT") : "—"}</td></tr>`).join("");
+    r.done === 1 ? (d.photoFinish ? r.score.toFixed(2) + " s" : d.scoreLabel === "TIME" ? fmtS(r.score) : Math.round(r.score) + (d.scoreUnit ? " " + d.scoreUnit : "")) : r.done === 2 ? esc(r.msg || "OUT") : "—"}</td></tr>`).join("");
   return `<div style="font-weight:900;letter-spacing:2px;color:${d.col || "#ffd34d"}">${esc(d.name)} · RESULTS</div><table style="margin:6px auto">${rows}</table>` +
     `<div style="opacity:.75;font-size:12px">${canAgain ? "ENTER play again · " : ""}BACKSPACE leave · back in ${Math.ceil(Math.max(0, left))}s</div>`;
 }

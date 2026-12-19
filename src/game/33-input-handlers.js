@@ -105,7 +105,7 @@ export function init() {
             const t = v ? null : nearestTraffic(2.6);
             if (v) startEnter(v);
             else if (t) startJack(t);
-          } else if (session.mode === "drive" && car.racing) flash("BACKSPACE (OR THE MENU) LEAVES THE RACE", "#ffd38a", 1.6);
+          } else if (session.mode === "drive" && (car.racing || car.motorFloor)) flash("BACKSPACE (OR THE MENU) LEAVES THE RACE", "#ffd38a", 1.6);
           else if (session.mode === "drive" && overlayT <= 0 && car.isHeli && car.pos.y - landHeightAt(car.pos.x, car.pos.z, car.pos.y) > 2.5) heliBail();
           else if (session.mode === "drive" && overlayT <= 0 && car.vel.length() < (car.health <= 0 ? 14 : 3.5)) startExit();
           else if (session.mode === "drive" && overlayT <= 0 && !car.isHeli) jumpOut();

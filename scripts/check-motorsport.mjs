@@ -1,0 +1,92 @@
+import assert from "node:assert/strict";
+import { bootGame } from "./headless.mjs";
+const m = await bootGame();
+const A = await import("../src/game/activity.js");
+const {place} = await import("../src/game/activity-places.js");
+const {keys} = await import("../src/game/06-skids-input.js");
+const {net} = await import("../src/game/00-scene.js");
+const {addPeer} = await import("../src/game/23-online.js");
+const V = m["04"];
+let t = 0;
+function run(n) { for(let i=0;i<n;i++) m["35"].step(1/60,t+=1/60); }
+run(4);
+const cur = A.actCur;
+function visit(id) {
+  const p = place(id);
+  A.dismountNow(p.x,p.z,0);
+  run(8);
+  A.actKey("race");
+  run(40);
+}
+function leave() {
+  A.actKey("quit");
+  run(15);
+  assert(!cur());
+  assert.equal(V.car===V.ownCar,true);
+  assert(!V.vehicles.some(v=>v.motorFloor));
+}
+visit("sumo");
+assert(!cur());
+visit("drag");
+assert.equal(cur()?.phase,"count");
+keys.f = keys.nitro = true;
+run(220);
+assert.equal(V.car.pos.x,-200);
+assert.equal(V.car.nitroFuel,1);
+assert(A.actBlocks("Weapons") && A.actBlocks("Cheats"));
+run(80);
+assert.equal(cur().phase,"run");
+assert(V.car.pos.x>-200);
+for(let i=0;i<1800 && cur().phase==="run";i++) run(1);
+assert.equal(cur().phase,"results");
+assert.equal(cur().rows.length,2);
+console.log(cur().rows);
+assert(cur().rows.every(r=>r.done===1 && r.score>3));
+assert(cur().res.won);
+keys.f = keys.nitro = false;
+A.actKey("race"); run(42);
+assert.equal(cur().phase,"count");
+leave();
+Object.assign(net,{state:"on",id:"me1",host:"me1",name:"Abby",ws:{readyState:1,send(){}}});
+addPeer("p2","Sam");
+const fr = net.peers.get("p2");
+function friends(id) {
+  const {x,z} = place(id);
+  Object.assign(fr,{st:{m:"f",p:[x+2,0,z],h:0,sp:0},x:x+2,y:0,z});
+  visit(id);
+  fr.st.ac = [cur().sid,0,0,0,0]; run(12);
+  A.actKey("race"); run(12);
+  fr.st.ac[1] = 1; run(303);
+  fr.st.ac[1] = 2;
+  assert.equal(cur().phase,"run");
+  assert.equal(cur().members.length,2);
+  assert(!cur().data.bot);
+}
+friends("sumo");
+fr.st.ac[3] = 2; run(4);
+assert(cur().res.won);
+leave();
+friends("sumo");
+V.car.pos.x = 27;
+run(15);
+assert.equal(cur().done,2);
+assert(V.car.pos.y<11);
+fr.st.ac[3] = 1; run(3);
+assert(!cur().res.won);
+leave();
+friends("sumo");
+// Quitting an event while remaining in the online room also counts as leaving.
+delete fr.st.ac;
+run(3);
+assert(cur().res.won);
+leave();
+friends("drag");
+V.car.pos.z += 5; run(3);
+assert(V.car.pos.z<420);
+fr.st.ac[2] = 7; fr.st.ac[3] = 1;
+keys.f = true;
+run(900);
+assert.equal(cur()?.phase,"results");
+assert.equal(cur().rows[0].id,"p2");
+leave();
+console.log("Motorsport countdown, solo, replay, multiplayer, elimination and cleanup passed.");

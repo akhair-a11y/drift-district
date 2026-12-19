@@ -186,7 +186,7 @@ export function simVehicle(v, dt, inp) {
   if (!inp && !v.airborne && v.vel.lengthSq() < 1e-4) {
     v.vel.set(0, 0, 0);
     v.group.position.copy(v.pos);
-    if (v.racing) v.group.rotation.y = v.heading; else groundTilt(v, dt, false);   // parked on a ramp: stays tilted
+    if (v.racing || v.motorFloor) v.group.rotation.y = v.heading; else groundTilt(v, dt, false);   // parked on a ramp: stays tilted
     if (v.isBike) {   // parked bike rests on its kickstand (or lies where it fell)
       v.roll += ((v.fallen ? 1.45 : 0.17) - v.roll) * Math.min(1, 6 * dt);
       v.pitch *= 0.9; v.wheelie = 0;
@@ -293,7 +293,7 @@ export function simVehicle(v, dt, inp) {
   // a stage 27.3 hill is solid ground with nothing under it: anything that finds itself below it (put down at
   // street level by a spawn, a respawn or a jump through it) comes up onto it rather than meeting it as a wall
   if (!v.racing) { const tH = terrainAt(v.pos.x, v.pos.z); if (v.pos.y < tH - 0.25) { v.pos.y = tH; v.lastGH = tH; v.vy = Math.max(0, v.vy); } }
-  let gH = v.racing ? raceGround(v) : groundHeightAt(v.pos.x, v.pos.z, v.pos.y);
+  let gH = v.motorFloor ? v.motorFloor(v) : v.racing ? raceGround(v) : groundHeightAt(v.pos.x, v.pos.z, v.pos.y);
   if (gH - v.pos.y > 1.1) {      // tall side/back of a ramp acts as a wall
     v.pos.x = prevX; v.pos.z = prevZ;
     v.vel.multiplyScalar(-0.25);
@@ -410,7 +410,7 @@ export function simVehicle(v, dt, inp) {
 
   /* --- presentation: body roll/pitch, wheels, brake lights --- */
   v.group.position.copy(v.pos);
-  if (v.racing) v.group.rotation.y = v.heading; else groundTilt(v, dt, v.airborne || skimming);   // pitch and roll with the ground (ground-tilt.js)
+  if (v.racing || v.motorFloor) v.group.rotation.y = v.heading; else groundTilt(v, dt, v.airborne || skimming);   // pitch and roll with the ground (ground-tilt.js)
   if (v.racing) racePose(v, dt);
   if (v.raceSkinOn) raceSkinTick(v, dt, vF, steerAngle);
   let rollT, pitchT = THREE.MathUtils.clamp(-aF * 0.012, -0.06, 0.075);

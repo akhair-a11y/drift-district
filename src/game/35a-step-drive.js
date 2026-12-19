@@ -53,7 +53,9 @@ export function stepDrive(dt, now) {
   for (const v of vehicles) {
     let inp = null;
     if (!v.wreck) {
-      if (v === car && driving) inp = playerInp;
+      if (v.motorHold) continue;  // grid or finish line
+      if (v.motorInput) inp = v.motorInput;
+      else if (v === car && driving) inp = playerInp;
       else if (v.guard) inp = v.guard.input;
       else if (v.rival && v.racing) inp = aiRaceInput(v, dt);
       else if (v.kind === "police" && v.ai && v.ai.active && v !== car) inp = policeInput(v, dt);
