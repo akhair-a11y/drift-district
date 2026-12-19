@@ -5,3 +5,4 @@
 Recovery and QA
 - npm run check:motorsport exercises solo and simulated friend states. Two actual headless WebSocket clients with 80–140 ms simulated delay each way agreed on both results. A pushed B off with stock contact. Drag ran 7.61 and 11.23 seconds. No visual test.
 - Check BOARD, origin/main, latest Checks and Deploy before resuming. Next 21.3 fictional chips and 21.4 shooting range per docs/specs/stages-16-17-20-21-world-performance.md.
+- 21.1–2 lock taken, backup pushed, rebased. Verify latest GitHub Checks and Freshness and local results before fast-forward. Watch Deploy before release.
