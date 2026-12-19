@@ -162,6 +162,8 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+- 2026-12-19 04:24Z 28.3 and R8 live f6dfd72. Board a friend’s boat with F, stand and sit with Space. Crew position in hull coordinates extends rd. Optional pitch, heel and berth on v. Marine sound uses bounded Web Audio voices.
+
 - 2026-12-19 03:36Z R53 and R57 live 96e9707. iamgod switches the health pool to 1,000 HP with proportional damage retained on toggle. Unlimited weapon cycling includes the launcher. floatywheels folds the wheel groups, supports a driver on the water and shares a single optional flag with online peers.
 
 - 2026-12-19 03:04Z R52 live 129c747. Both gun shop signs now clear the lintel, roof lip and posts. check:ammo casts 225 rays at each store from three distances and three angles.

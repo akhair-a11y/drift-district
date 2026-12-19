@@ -549,3 +549,6 @@ Always add new lines at the very end.
 2026-12-19 03:42Z | C-city | HEADS-UP | verifying 28.3 c/city-boatcrew | wait for lock release
 2026-12-19 03:37Z | C-city | CLAIM HEADS-UP | 28.3 add `src/game/35d-step-camera.js` for standing boat passengers
 2026-12-19 03:42Z | C-city | BACKUP | backup/2026-12-19-0342Z-before-boatcrew = f12f7da before 28.3 | nothing
+2026-12-19 04:24Z | C-city | MERGE | c/city-boatcrew f6dfd72 deployed 28.3 and R8 | rebase
+2026-12-19 04:24Z | C-city | RELEASE | 28.3 R8 and lock
+2026-12-19 04:24Z | C-city | CLAIM HEADS-UP | 28.4 c/city-coast `src/game/coast-guard.js` `src/game/boat.js` `src/game/05-player.js` `src/game/10-damage-explosions.js` `src/game/14-law-loop.js` `src/game/23-online.js` `src/game/31-online-sync.js` `src/game/35a-step-drive.js` `scripts/check-coastguard.mjs` `scripts/check-times.json` `docs/handoff/stage-28.md` plus package.json | rebase
