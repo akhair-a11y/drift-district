@@ -604,3 +604,4 @@ Always add new lines at the very end.
 2026-12-19 23:31Z | C-city | MERGE | c/city-diagnostics ab3883f deployed 16.1 | rebase
 2026-12-19 23:31Z | C-city | RELEASE | 16.1 and lock
 2026-12-19 23:31Z | C-city | CLAIM HEADS-UP | 16.2 c/city-render `src/game/world-build.js` `scripts/check-roadground.mjs` `docs/handoff/stage-16.md` | rebase
+2026-12-19 23:33Z | C-city | HEADS-UP | verifying 16.2 c/city-render | wait for lock release
