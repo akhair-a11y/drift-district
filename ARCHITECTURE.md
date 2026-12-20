@@ -162,6 +162,8 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+- 2026-12-20 04:46Z 17.2 live 2f35761. Reduce bloom work under sustained load in Auto mode.
+
 - 2026-12-20 04:27Z 17.1 live 67300ca. Simpler distant traffic wheels with full detail near the camera.
 
 - 2026-12-20 03:53Z 16.5 live b4fb0fe. Three-player vehicle and foot separation in confined gaps.
