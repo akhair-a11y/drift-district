@@ -162,6 +162,8 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+- 2026-12-20 05:37Z 17.4 live 02a929e. Visual effects.
+
 - 2026-12-20 05:01Z 17.3 live dedc624. Smooth peer motion under latency.
 
 - 2026-12-20 04:46Z 17.2 live 2f35761. Reduce bloom work under sustained load in Auto mode.
