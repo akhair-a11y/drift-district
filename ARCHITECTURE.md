@@ -834,3 +834,6 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 - `npm run dev` / `npm run build`. Work goes on a branch first: pushing any branch except `main` runs every check and the build (`.github/workflows/checks.yml`) without deploying. Merge to `main` only when that passes; push to `main` deploys to Cloudflare (after `check:fit`, `check:rig`, `check:bail`, `check:dive`, `check:law`, `check:heli`, `check:cops`, `check:cars`, `check:waypoint`, `check:audio`, `check:chase`, `check:look`, `check:wrestle` and `check:city`, `check:garage`, `check:roofs`, `check:props`, `check:entry` pass). Before a big change, note the last good `main` commit in the changelog so it can be restored (`git revert` or reset to it).
 - Find where something lives: `grep -n "export function NAME\|export let.*\bNAME\b" src/game/*.js`.
+
+### R82 map shows only playable places (A-map)
+- `gps.js` gives each named place a `use`; `mapPlaces()` (full map pins and the GPS panel) lists only places with one; docks with boats added; police stations, food counters, landmarks and plain sites left off. Gate `check:mapuses`. Notes: `docs/handoff/map-markers.md`.

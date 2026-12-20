@@ -1,12 +1,12 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { filterPlaces, gpsClear, gpsPlaces, gpsTo, fmtDist } from "../game/gps.js";
+import { filterPlaces, gpsClear, mapPlaces, gpsTo, fmtDist } from "../game/gps.js";
 import { WP } from "../game/waypoint.js";
 import { HC, capLabel } from "./hudTheme.js";
 
 // GPS list on the full map (stage 18.4): pick a named place to route there, or clear the route.
 // Clicking the map still drops a waypoint anywhere, as before.
 export function GpsPanel({ open, glassStyle }) {
-  const places = useMemo(() => (open ? gpsPlaces() : []), [open]);
+  const places = useMemo(() => (open ? mapPlaces() : []), [open]);   // R82: only places where you can do something
   const [query, setQuery] = useState("");
   const [type, setType] = useState("");
   const results = useMemo(() => filterPlaces(places, query, type), [places, query, type]);

@@ -18,33 +18,80 @@ import { actGpsPlaces } from "./activity.js";
 import { NET, sectionRect } from "./road-net.js";
 import { worldGpsPlaces } from "./world-gps.js";
 import { WP, WP_COL, clearWaypoint, setWaypoint } from "./waypoint.js";
+import { BOAT_SPOTS, DOCKS } from "./boat-docks.js";
+import { YARD } from "./tank-yard.js";
+import { ramps } from "./02-city-build.js";
+import { DECKS } from "./decks.js";
+import { WORLD } from "./world-net.js";
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 export const fmtDist = (m) => (m >= 1000 ? (m / 1000).toFixed(1) + " km" : Math.max(0, Math.round(m / 10) * 10) + " m");
 
+// R82 (owner, Dec 20): the full map and the GPS search show only places where you can do something. Every named
+// place gets a use: the thing you do there (USES below), or none. gpsPlaces() is the full list of named places (routes,
+// checks, the world inventory); mapPlaces() is what the map pins, labels and searches: only the places with a use.
+// A use comes from the game's own data wherever it can (a gun shop's buying ring, a helicopter on its pad, a boat at its
+// dock, a lift that goes up, a tank bay, a registered minigame), so a place gets its marker back by itself once
+// something playable is built there. check:mapuses proves every marker points at something usable.
+export const USES = {
+  car: "your car", race: "races", tune: "customize your car", clothes: "clothes and looks", guns: "weapons and ammo",
+  respray: "respray: fix the car, lose the police", wrestle: "wrestling", heli: "fly a helicopter", lift: "lift to the roof",
+  activity: "minigame", boat: "take a boat", tank: "take a tank", jumps: "stunt ramps",
+};
+// places built round jump ramps you can drive (a place counts only while its ramps are really there: jumpsAt)
+export const JUMP_SITES = ["stunt", "skatepark", "dirtbike"];
+const near = (list, x, z, r) => list.filter((q) => Math.hypot(q.x - x, q.z - z) < r);
+// drivable ramps at a place: the stunt ramps (02-city-build addRamp) and sloped decks
+export function jumpsAt(x, z, r = 35) {
+  return near(ramps || [], x, z, r).length + DECKS.filter((d) => d.ya !== d.yb && Math.hypot((d.x0 + d.x1) / 2 - x, (d.z0 + d.z1) / 2 - z) < r).length;
+}
+export const boatsAt = (x, z, r = 40) => near(BOAT_SPOTS, x, z, r).length;
+// where you walk onto a dock: past its middle on the side away from its boats (the shore end), so the GPS routes there
+function dockFoot(D, bs) {
+  if (!bs.length) return [D.x, D.z];
+  const bx = bs.reduce((a, b) => a + b.x, 0) / bs.length, bz = bs.reduce((a, b) => a + b.z, 0) / bs.length;
+  const dx = D.x - bx, dz = D.z - bz, L = Math.hypot(dx, dz) || 1, k = D.d / 2 + 3;
+  return [D.x + (dx / L) * k, D.z + (dz / L) * k];
+}
+// the use of a named world site (new map): a boat waiting there, the tank yard's bays, or a stunt park's ramps
+function siteUse(S) {
+  const r = Math.max(S.w || 20, S.d || 20) / 2 + 10;
+  if (boatsAt(S.x, S.z, r)) return "boat";
+  if (S.id === "tankyard" && YARD && YARD.bays && YARD.bays.length) return "tank";
+  if (JUMP_SITES.includes(S.id) && jumpsAt(S.x, S.z) >= 3) return "jumps";
+  return "";
+}
+
 // the named places (same spots the full map labels), grouped for the list; x/z are read when you pick one
 export function gpsPlaces() {
   const out = [
-    { id: "mycar", name: "MY CAR", group: "You", at: () => (ownCar && !ownCar.wreck ? [ownCar.pos.x, ownCar.pos.z] : null) },
-    { id: "racehq", name: "RACE HQ", group: "Places", at: () => [RACE.ring.x, RACE.ring.z] },
-    { id: "ayan", name: "AYAN AUTOS", group: "Places", at: () => [GARAGE.x, GARAGE.z] },
-    { id: "blonde", name: STYLE_NAME, group: "Places", at: () => [STYLE.x, STYLE.z] },
-    { id: "guns", name: "3INCH PUNISHER", group: "Places", at: () => (GUNSHOP ? [GUNSHOP.x, GUNSHOP.z0 - 2] : null) },
-    { id: "guns2", name: "3INCH PUNISHER (LAKESHORE)", group: "Places", at: () => (GUNSHOPS[1] ? [GUNSHOPS[1].x, GUNSHOPS[1].z0 - 2] : null) },
-    { id: "respray", name: "RESPRAY", group: "Places", at: () => siteXZ("respray") },
-    { id: "arena", name: "DD ARENA", group: "Places", at: () => siteXZ("arena") },
+    { id: "mycar", name: "MY CAR", group: "You", use: "car", at: () => (ownCar && !ownCar.wreck ? [ownCar.pos.x, ownCar.pos.z] : null) },
+    { id: "racehq", name: "RACE HQ", group: "Places", use: "race", at: () => [RACE.ring.x, RACE.ring.z] },
+    { id: "ayan", name: "AYAN AUTOS", group: "Places", use: "tune", at: () => [GARAGE.x, GARAGE.z] },
+    { id: "blonde", name: STYLE_NAME, group: "Places", use: "clothes", at: () => [STYLE.x, STYLE.z] },
+    { id: "guns", name: "3INCH PUNISHER", group: "Places", use: "guns", at: () => (GUNSHOP ? [GUNSHOP.x, GUNSHOP.z0 - 2] : null) },
+    { id: "guns2", name: "3INCH PUNISHER (LAKESHORE)", group: "Places", use: GUNSHOPS[1] ? "guns" : "", at: () => (GUNSHOPS[1] ? [GUNSHOPS[1].x, GUNSHOPS[1].z0 - 2] : null) },
+    { id: "respray", name: "RESPRAY", group: "Places", use: "respray", at: () => siteXZ("respray") },
+    { id: "arena", name: "DD ARENA", group: "Places", use: "wrestle", at: () => siteXZ("arena") },
+    // the police stations are solid buildings (police come out of them, there's nothing to do there): no use
     { id: "pd", name: "POLICE HQ", group: "Places", at: () => [PD.x, PD.z] },
     { id: "precinct", name: "PRECINCT", group: "Places", at: () => [PRECINCT.x, PRECINCT.z] },
-    { id: "helipads", name: "HELIPADS", group: "Places", at: () => [HELIPADS[0].x, (HELIPADS[0].z + HELIPADS[1].z) / 2] },
+    { id: "helipads", name: "HELIPADS", group: "Places", use: HELIPADS && HELIPADS[0] && HELIPADS[0].v ? "heli" : "", at: () => [HELIPADS[0].x, (HELIPADS[0].z + HELIPADS[1].z) / 2] },
   ];
-  (HELIPADS || []).slice(2).forEach((p, k) => out.push({ id: "heliport" + k, name: HELIPADS.length > 3 ? "HELIPORT " + (k + 1) : "HELIPORT", group: "Places", at: () => [p.x, p.z] }));
+  (HELIPADS || []).slice(2).forEach((p, k) => out.push({ id: "heliport" + k, name: HELIPADS.length > 3 ? "HELIPORT " + (k + 1) : "HELIPORT", group: "Places", use: p.v ? "heli" : "", at: () => [p.x, p.z] }));
   // the street door of each rooftop lift (stage 19.2) and the parking garage (19.1)
   (LIFTS || []).forEach((l, k) => {
     if (!l.to || !(l.to.y > l.y + 2)) return;
     const nm = l.name === "garage" ? "PARKING GARAGE" : (l.name || "rooftop").toUpperCase() + " ROOF";
-    out.push({ id: "lift" + k, name: nm, group: "Rooftops", at: () => [l.x, l.z] });
+    out.push({ id: "lift" + k, name: nm, group: "Rooftops", use: "lift", at: () => [l.x, l.z] });
   });
-  out.push(...actGpsPlaces());   // minigames (stage 22)
+  out.push(...actGpsPlaces().map((p) => ({ ...p, use: "activity" })));   // minigames (stage 22)
+  // the boats' docks (stage 28.2): one place per dock with a boat waiting at it
+  for (const D of DOCKS) {
+    const bs = near(BOAT_SPOTS, D.x, D.z, Math.max(D.w, D.d) + 10);
+    out.push({ id: "dock:" + D.id, name: D.name, group: "Places", use: bs.length ? "boat" : "", at: () => dockFoot(D, bs) });
+  }
+  // the waterfront's food and shop counters: street people queue there, the player can't use them (no use)
   for (const stop of shoreCounters) out.push({
     id: "shore:" + stop.name.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
     name: stop.name, group: "Places", at: () => [stop.x, stop.z],
@@ -60,9 +107,15 @@ export function gpsPlaces() {
     const [i, j] = key.split(",").map(Number);
     out.push({ id: "lm" + key, name: lm.label, group: "City", at: () => { const L = landmarkAt(key); return [L.x, L.z]; } });
   }
-  out.push(...worldGpsPlaces(out.map((p) => p.name.toUpperCase())));   // the new map's other named places (stage 27)
+  const byId = new Map((WORLD && WORLD.sites || []).map((S) => [S.id, S]));
+  for (const p of worldGpsPlaces(out.map((p) => p.name.toUpperCase()))) {   // the new map's other named places (stage 27)
+    const S = p.id.startsWith("site:") && byId.get(p.id.slice(5));
+    out.push({ ...p, use: S ? siteUse(S) : "" });
+  }
   return out.map(describePlace);
 }
+// what the full map pins, labels and searches: the places where you can do something
+export function mapPlaces() { return gpsPlaces().filter((p) => p.use); }
 
 // set the GPS to a named place (centres the full map on it too). Returns false if it can't be reached now.
 export function gpsTo(id) {
@@ -160,13 +213,13 @@ const types = [
   [/jeans|mall|store|shop/i, "Shopping", "clothes outfit style fashion clothing shop", "#f5aaff", "M2 14L3 5H13L14 14ZM6 6V4A2 2 0 0 1 10 4V6"],
   [/^act:|arena|stadium|courts/i, "Activities", "game match multiplayer event challenge", "#b4ed8b", "M2 5Q8 2 14 5L15 13L10 10H6L1 13ZM4 7H7M5.5 5.5V8.5M10 7H11"],
   [/cafe|diner|taco|noodle/i, "Food", "coffee food restaurant eat dining waterfront", "#ffb67a", "M2 2V6Q2 8 4 8T6 6V2M4 2V14M12 2Q9 5 9 9H12V14M12 9V2"],
-  [/pier|lake|shore|marina|beach|dock|harbor|port|landing|palmera|westwater/i, "Waterfront", "boats swimming water coast dock", "#75ddff", "M1 12Q4 9 8 12T15 12M3 8L8 6L13 8L12 10M8 6V2"],
+  [/pier|lake|shore|marina|beach|dock|harbor|port|landing|palmera|westwater/i, "Waterfront", "boats boat swimming water coast dock", "#75ddff", "M1 12Q4 9 8 12T15 12M3 8L8 6L13 8L12 10M8 6V2"],
   [/roof|lift/i, "Rooftops", "elevator lift roof view", "#d7ccff", "M3 7L8 2L13 7M8 2V12M2 14H14"],
   [/.*/, "Landmarks", "city destination", "#e4ebfa", "M8 15Q2 9 2 7A6 6 0 0 1 14 7Q14 10 8 15ZM8 5A2 2 0 1 1 7.99 5"],
 ];
 function describePlace(p) {
   const [, type, words, color, icon] = types.find(([test]) => test.test(p.id + " " + p.name));
-  return { ...p, type, color, icon, search: [p.name, type, words, p.group, p.id].join(" ").toLowerCase() };
+  return { ...p, use: p.use || "", type, color, icon, search: [p.name, type, words, p.group, p.id, USES[p.use] || ""].join(" ").toLowerCase() };
 }
 export function filterPlaces(places, query = "", type = "") {
   const terms = query.toLowerCase().trim().split(/\s+/);

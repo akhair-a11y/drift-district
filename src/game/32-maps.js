@@ -1,6 +1,6 @@
 // minimap background, full map (M)
 import { T as UI_T } from "../ui/hudTheme.js";
-import { gpsPlaces, gpsTo } from "./gps.js";
+import { gpsTo, mapPlaces as playablePlaces } from "./gps.js";
 import { ACT_DEFS, actHides, drawActBig } from "./activity.js";
 import * as THREE from "three";
 import { buildRemap, hexCss } from "../config.js";
@@ -41,7 +41,7 @@ export function toggleMap(v) {
   mapOpen = v === undefined ? !mapOpen : v;
   ui.setMapOn(mapOpen);
   pins = [];
-  mapPlaces = mapOpen ? gpsPlaces().filter(p => p.id !== "mycar") : [];
+  mapPlaces = mapOpen ? playablePlaces().filter(p => p.id !== "mycar") : [];   // R82: only places with a use
   if (mapOpen) {
     const fp = session.mode === "drive" ? car.pos : player.pos;
     const tr = onTrack();

@@ -70,8 +70,8 @@ const flatAt = (x, z) => { if (!NEW) return TR.terrainAt(x, z) === 0; const h = 
 for (const [nm, p] of spots) if (!p) fail(`${nm} has no named spot`);
 const inSolid = (x, z) => B.colliders.find((c) => x > c.x0 + 0.05 && x < c.x1 - 0.05 && z > c.z0 + 0.05 && z < c.z1 - 0.05 && (c.y0 || 0) < G.groundHeightAt(x, z) + 1.5 && c.h > G.groundHeightAt(x, z) + 0.3);
 {
-  const all = GPS.gpsPlaces();
-  for (const [query, type, id] of [["ammo", "Weapons", "guns"], ["paint", "Auto services", "respray"], ["cop station", "Police", "pd"], ["helicopter", "Aviation", "helipads"]]) {
+  const all = GPS.mapPlaces();   // R82: the map and its search show only places with something to do (check:mapuses)
+  for (const [query, type, id] of [["ammo", "Weapons", "guns"], ["paint", "Auto services", "respray"], [NEW ? "boat" : "minigame", NEW ? "Waterfront" : "Activities", NEW ? "dock:lakemarina" : "act:range"], ["helicopter", "Aviation", "helipads"]]) {
     const matches = GPS.filterPlaces(all, query, type);
     if (!matches.some(p => p.id === id) || matches.some(p => p.type !== type)) fail("search " + query);
   }
@@ -96,6 +96,8 @@ const inSolid = (x, z) => B.colliders.find((c) => x > c.x0 + 0.05 && x < c.x1 - 
       const c = inSolid(p.x, p.z);
       if (c) fail(`activity ${p.name} starts inside a solid (${c.x0.toFixed(1)}..${c.x1.toFixed(1)} x ${c.z0.toFixed(1)}..${c.z1.toFixed(1)})`);
     }
+    // R82: a boat dock on Mirror Lake's island is reached on foot over the footbridge (no road goes there)
+    if (NEW && p.gps && p.gps.startsWith("dock:") && WPL.LAKES.some((L) => L.island && WL.inPoly(p.x, p.z, L.island))) continue;
     for (const [nm, s] of spots) {
       if (!s) continue;
       const there = RN.routeBetween(s[0], s[1], p.x, p.z), back = RN.routeBetween(p.x, p.z, s[0], s[1]);

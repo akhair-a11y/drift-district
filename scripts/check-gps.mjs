@@ -187,7 +187,7 @@ await (async () => {
       const SG = await vite.ssrLoadModule("/src/game/gps.js");
       const html = renderToString((React.default || React).createElement(GpsPanel, { open: true, glassStyle: {} }));
       const n = (html.match(/data-place=/g) || []).length;
-      const want = SG.gpsPlaces().length;   // that copy of the game isn't built, so it has fewer heliports
+      const want = SG.mapPlaces().length;   // R82: the list shows the places with something to do; that copy of the game isn't built, so it has fewer
       if (n !== want) fail(`the map list shows ${n} places, not ${want}`);
       if (!html.includes("RACE HQ") || !html.includes("GPS")) fail("the map list is missing its title or a place");
       const shut = renderToString((React.default || React).createElement(GpsPanel, { open: false, glassStyle: {} }));
