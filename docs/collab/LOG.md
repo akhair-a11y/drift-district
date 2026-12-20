@@ -659,3 +659,4 @@ Always add new lines at the very end.
 2026-12-20 15:50Z | C-city | MERGE | c/city-crew-routes 52b55b4 deployed R60.2 | rebase
 2026-12-20 15:50Z | C-city | RELEASE | R60.2 and lock
 2026-12-20 15:50Z | C-city | CLAIM HEADS-UP | R60.3 c/city-crew-hud `src/game/23-online.js` `src/DriftDistrict.jsx` `src/ui/HudParts.jsx` `scripts/check-crew.mjs` `scripts/check-hud.mjs` `docs/handoff/crew.md` | rebase
+2026-12-20 15:52Z | C-city | HEADS-UP | verifying R60.3 c/city-crew-hud | wait for lock release
