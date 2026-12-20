@@ -1,3 +1,4 @@
+import { editGrid } from "../src/game/race-lobby.js";
 /*
   Drift District game server (Cloudflare Worker + Durable Objects).
 
@@ -112,6 +113,24 @@ export class Room {
     }
   }
 
+  raceGrid(ws, me, msg) {
+    const players = this.players();
+    const prior = players.find(p => p.grid)?.grid;
+    const grid = editGrid(prior, me.id, msg, Date.now(), () => crypto.randomUUID());
+    if (grid === undefined) {
+      if (msg.op === "join") ws.send(JSON.stringify({ t: "grid", denied: true }));
+      return;
+    }
+    for (const p of players) {
+      if (!p.grid && !grid?.members.includes(p.id)) continue;
+      const attachment = p.ws.deserializeAttachment();
+      if (grid?.members.includes(p.id)) attachment.grid = grid;
+      else delete attachment.grid;
+      p.ws.serializeAttachment(attachment);
+    }
+    this.broadcast(JSON.stringify({ t: "grid", grid }));
+  }
+
   webSocketMessage(ws, data) {
     if (typeof data !== "string" || data.length > 64000) return;
     const me = ws.deserializeAttachment();
@@ -119,6 +138,7 @@ export class Room {
     let m;
     try { m = JSON.parse(data); } catch { return; }
     if (!m || typeof m !== "object") return;
+    if (m.t === "grid") { this.raceGrid(ws, me, m); return; }
     m.f = me.id;
     if (m.t === "s") this.broadcast(JSON.stringify(m), ws);
     else if (m.t === "w") { if (this.hostId() === me.id) this.broadcast(JSON.stringify(m), ws); }
@@ -141,6 +161,7 @@ export class Room {
   leave(ws) {
     const me = ws.deserializeAttachment();
     if (!me || !me.id) return;
+    if (me.grid) this.raceGrid(ws, me, { op: "leave", id: me.grid.id });
     ws.serializeAttachment({});   // no longer counts as a player
     const rest = this.players().filter((p) => p.ws !== ws);
     const host = this.hostId(rest);

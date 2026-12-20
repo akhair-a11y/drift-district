@@ -15,6 +15,53 @@ const realNow = performance.now.bind(performance);
 performance.now = () => 1e6 + t * 1000;
 const fail = (msg) => { bad++; console.log("FAIL " + msg); };
 const ok = (msg) => console.log("ok   " + msg);
+// Exercise the actual room relay, including socket attachments across sleep.
+const { Room } = await import("../worker/index.js");
+const { GRID_VERSION } = await import("../src/game/race-lobby.js");
+for (const n of [2, 4, 8]) {
+  const sockets = Array.from({ length: n }, (_, i) => ({
+    a: { id: "driver" + i, joined: i, name: "Driver" + i },
+    deserializeAttachment() { return structuredClone(this.a); },
+    serializeAttachment(a) { this.a = structuredClone(a); },
+    send(s) { this.msg = JSON.parse(s); },
+  }));
+  const context = { getWebSockets: () => sockets };
+  let room = new Room(context, {});
+  const send = (s, op, data = {}) => room.webSocketMessage(s, JSON.stringify({ t: "grid", op, ...data }));
+  for (const s of sockets) send(s, "join", { version: GRID_VERSION });
+  const { id, course } = sockets[0].a.grid;
+  if (sockets.some(s => s.a.grid.id !== id || s.a.grid.members.length !== n)) fail("simultaneous joins split the grid");
+  room = new Room(context, {});
+  const ready = (s, laps) => send(s, "ready", { id, course, laps, on: true });
+  ready(sockets[0], 3);
+  send(sockets[0], "setup", { id, course, laps: 2 });
+  ready(sockets[1], 3);
+  if (sockets[0].a.grid.ready.length) fail("stale setup counted as ready");
+  for (const s of sockets) ready(s, 2);
+  send(sockets[1], "car", { id, ride: 2 });
+  if (sockets[0].a.grid.ready.includes("driver1") || sockets[0].a.grid.rides.driver1 !== 2)
+    fail("car switch missing from shared roster or ready not cleared");
+  send(sockets[1], "ready", { id, course, laps: 2, ride: 2, on: true });
+  const rev = sockets[0].a.grid.rev;
+  const clock = Date.now;
+  try {
+    Date.now = () => clock() + 2000;
+    send(sockets[1], "start", { id, rev });
+    send(sockets[0], "start", { id, rev: rev - 1 });
+    if (sockets[0].a.grid.started) fail("wrong organizer or stale start");
+    send(sockets[0], "start", { id, rev });
+  } finally { Date.now = clock; }
+  const slots = sockets.map(s => s.a.grid.slots?.indexOf(s.a.id));
+  if (new Set(slots).size !== n || slots.some(i => !(i >= 0))) fail("grid slots overlap");
+  send(sockets[0], "leave", { id });
+  send(sockets[0], "join", { version: GRID_VERSION });
+  if (!sockets[0].msg.denied || sockets[1].a.grid.slots.indexOf("driver1") !== 1) fail("late join or exit moved a racer");
+  for (const s of sockets.slice(1)) send(s, "leave", { id });
+  send(sockets[0], "join", { version: GRID_VERSION });
+  if (sockets[0].a.grid.id === id) fail("stale rematch");
+  ok(n + " racers, one versioned course, unique slots and rematch");
+}
+
 const step = (n = 1) => { for (let i = 0; i < n; i++) { t += 1 / 60; S.step(1 / 60, t); C.pl.hp = 100; W.law.stars = 0; W.law.heat = 0; LL.clearPolice(); } };
 step(20);
 
@@ -123,5 +170,27 @@ for (const name of ["sedan", "super", "bike", "truck"]) {
   Math.random = _rnd;
 }
 
+// Drive through the normal configuration UI and return each loaner.
+for (const [index, type] of ["super", "muscle", "sedan"].entries()) {
+  const original = V.ownCar;
+  V.set_car(original);
+  P.session.mode = "drive";
+  original.pos.set(RC.RACE.ring.x, 0, RC.RACE.ring.z);
+  original.group.position.copy(original.pos);
+  original.vel.set(0, 0, 0);
+  original.health = 72;
+  const n = V.vehicles.length;
+  RF.raceKey("race");
+  for (let i = 0; i <= index; i++) RF.gridArrow("ArrowRight", false);
+  RF.raceKey("race"); step(2);
+  const borrowed = V.car;
+  if (borrowed.type?.name !== type || !borrowed.racing || V.vehicles.includes(original)) fail("loaner selection " + type);
+  RF.raceLeave("");
+  if (V.car !== original || original.health !== 72 || V.vehicles.length !== n ||
+      V.vehicles.includes(borrowed) || borrowed.group.parent || !original.group.parent)
+    fail("loaner return " + type);
+  else ok(type + " returned, original car and damage preserved");
+  step(260);
+}
 console.log(bad ? `${bad} problem(s)` : "race checks passed");
 process.exit(bad ? 1 : 0);

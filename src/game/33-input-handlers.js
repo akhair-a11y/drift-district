@@ -21,7 +21,7 @@ import { toggleGraphics } from "./21-graphics.js";
 import { netEvent } from "./23-online.js";
 import { toggleDeck } from "./boat-deck.js";
 import { eRelease, endRide, ePress, friendRideNear, riding } from "./25-passengers.js";
-import { raceKey, raceResetCar } from "./28-race-flow.js";
+import { raceKey, raceResetCar, gridArrow } from "./28-race-flow.js";
 import { actBlocks, actKey } from "./activity.js";
 import { nearLift, useLift } from "./lifts.js";
 import { lastShiftT, mapOpen, remapEv, set_lastShiftT, toggleMap } from "./32-maps.js";
@@ -97,6 +97,7 @@ export function init() {
       e.preventDefault();
       return;
     }
+    if (e.code.startsWith("Arrow") && gridArrow(e.code, e.repeat)) { e.preventDefault(); return; }
     if (e.code.startsWith("Arrow") && actKey(e.code)) { e.preventDefault(); return; }
     switch (e.code) {
       case "KeyW": case "ArrowUp": hold(ev, "f"); break;

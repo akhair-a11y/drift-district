@@ -1,0 +1,7 @@
+# Race HQ · R77 and R78
+
+Owner priority after crews, before R61. Shared lobby and individual car choice. Enter Race HQ in a car, Enter to join, left/right to choose your car, organizer up/down for laps, Enter to ready or unready, Backspace to leave. The server stores one versioned grid in socket attachments, freezes slots after everyone is ready and retains the roster on organizer loss. Each player loads the track before joining. A loaner temporarily replaces your car, which is restored on exit. Race results still use peer progress.
+
+Local WebSocket tests through the real Worker and headless game clients, 65 ms plus 35 ms jitter. Mixed car selection, two drivers 14 ms start spread, four drivers 47 ms, eight drivers 22 ms. All shared one race ID per room with distinct slots. Eight-driver run had two of each selection. Also test late joins, leader leave, stale actions and rematches in check:race.
+
+R79 next. One course in the registry so far. Add original Breakwater Run then Neon Exchange and Summit Pass. Expose map selection in the lobby, reset ready when course changes, load selected geometry before accepting ready, include course in session bests and tests, coordinate GRID_VERSION. Keep the crew and races isolated from other activities.

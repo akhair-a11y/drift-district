@@ -17,9 +17,9 @@ import { closeWheel, selectWeapon, wheelOpen, wheelState } from "./20-weapons.js
 import { gfx, setUltra } from "./21-graphics.js";
 import { crew, netDirect, netUI, netEvent, netJoin, netLeave, netSetPub } from "./23-online.js";
 import { riding } from "./25-passengers.js";
-import { RACE, race, set_race } from "./26-race-core.js";
+import { RACE, race } from "./26-race-core.js";
 import { TO, TRK } from "./27-race-track.js";
-import { raceHud, raceLeave } from "./28-race-flow.js";
+import { raceLeave } from "./28-race-flow.js";
 import { raceShot, tyreWorld } from "./30-race-tyres.js";
 import { clearHeldInputs } from "./33-input-handlers.js";
 import { toggleMap } from "./32-maps.js";
@@ -55,7 +55,7 @@ export function init() {
   // what the pause menu can read and change
   ui.gameApi.current = {
     state: () => ({ tod, rain: rainOn, ultraOk: gfx.supported, guest: isGuest(), inRace: !!race && race.phase !== "left", ...wheelState() }),
-    leaveRace: () => { if (race && race.phase === "lobby") { set_race(null); raceHud(""); flash("YOU LEFT THE RACE", "#ffd38a", 1.6); } else raceLeave("YOU LEFT THE RACE"); },
+    leaveRace: () => raceLeave("YOU LEFT THE RACE"),
     setTod: (h) => { set_tod(h); bumpTodEpoch(); if (isGuest()) net.todHold = performance.now() / 1000 + 2.5; set_envBakeT(0); updateEnvironment(0); netEvent("tod", { v: h }); },
     setRain: (on) => { set_rainOn(on); set_wet(on ? 1 : 0); set_envBakeT(0); updateEnvironment(0); netEvent("rain", { v: on }); },
     netJoin: (room, name, pub) => netJoin(room, name, pub),

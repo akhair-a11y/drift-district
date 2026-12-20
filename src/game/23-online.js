@@ -29,7 +29,7 @@ import { addTracer, curW, gunMat, hitPed, muzzleFlash, pl, playerHurt, woodMat }
 import { carryNet } from "./holsters.js";
 import { rideRequest, riding, startRide, yankDone, yankRequest } from "./25-passengers.js";
 import { race, rtNow } from "./26-race-core.js";
-import { myRaceId } from "./28-race-flow.js";
+import { myRaceId, gridMessage, raceLeave } from "./28-race-flow.js";
 import { punctureLocal } from "./30-race-tyres.js";
 import { _shA, _shB, applyWorld, buildRemoteVehicle, hostEvent } from "./31-online-sync.js";
 import { applyLook as applyCarLook, packLook } from "./car-style.js";
@@ -134,7 +134,7 @@ export function removePeer(id) {
   net.peers.delete(id);
   crew.departed(id);
 }
-export function clearPeers() { crew.reset(); for (const id of [...net.peers.keys()]) removePeer(id); }
+export function clearPeers() { if (race?.shared) raceLeave("RACE DISCONNECTED"); crew.reset(); for (const id of [...net.peers.keys()]) removePeer(id); }
 // ---- connect / leave
 // pub: only when creating a room: true lists it in the Online menu's open rooms, false keeps it code-only
 export function netJoin(room, name, pub) {
@@ -199,6 +199,7 @@ export function netMsg(m) {
     }
     case "full": net.err = "That room is full (8 players)"; netUI(); break;
     case "pub": net.pub = !!m.on; flash(m.on ? "ROOM IS PUBLIC · LISTED IN ONLINE" : "ROOM IS PRIVATE · CODE ONLY", "#9fe8ff", 1.8); netUI(); break;
+    case "grid": gridMessage(m); break;
     case "s": peerState(m); break;
     case "w": if (isGuest() && m.f === net.host) applyWorld(m); break;
     case "e": if (!isGuest()) hostEvent(m); break;
@@ -399,7 +400,7 @@ export function sendState() {
     }
   }
   const an = actNet(); if (an) { m.ac = an.ac; if (an.ao) m.ao = an.ao; }   // my minigame (stage 22, activity.js)   // my wrestling match, for friends watching
-  if (race) {
+  if (race && !race.pending) {
     m.rc = [race.id, race.prog, race.finishT ? Math.round(race.finishT * 1000) : 0, race.out ? 1 : 0, Math.round(race.dist * 10) / 10];
     if (race.owner === myRaceId() && race.phase !== "post" && race.phase !== "left") {
       const tt = rtNow();

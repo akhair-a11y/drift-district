@@ -1,4 +1,7 @@
 // locating cars on the track, lobby, grid, countdown, laps/results, AI rivals
+import { netSend } from "./23-online.js";
+import { PERF } from "./perf-hud.js";
+import { COURSES, courseById, GRID_VERSION, RIDES } from "./race-lobby.js";
 import * as THREE from "three";
 import { DEFAULT_BINDS, keyLabel } from "../config.js";
 import { ui } from "./ctx.js";
@@ -7,7 +10,7 @@ import { buildFromTraffic, car, disposeVehicle, vehicles } from "./04-vehicles.j
 import { player, session, spawnP } from "./05-player.js";
 import { camState, set_blendStart } from "./06-skids-input.js";
 import { TTYPES, rr2 } from "./07-traffic.js";
-import { repairVehicle } from "./10-damage-explosions.js";
+import { seatNow } from "./activity.js";
 import { law } from "./11-wanted.js";
 import { flash, overlayT } from "./14-law-loop.js";
 import { WEAPONS, WI, curW, pl, set_camYaw, set_carCamOff } from "./18-combat-core.js";
@@ -93,6 +96,15 @@ export function newRace(id, owner, laps) {
 export function raceReturn(slot = 0) {
   for (const r of race ? race.rivals : []) { const k = vehicles.indexOf(r.v); if (k >= 0) disposeVehicle(r.v); }
   if (race) race.rivals = [];
+  if (race?.loaner) {
+    const original = race.entry, borrowed = race.loaner;
+    vehicles.splice(Math.min(race.entryIndex, vehicles.length), 0, original);
+    scene.add(original.group);
+    seatNow(original);
+    original.racing = true; // use the same HQ return position as the other entrants
+    disposeVehicle(borrowed);
+    race.loaner = null;
+  }
   if (session.mode === "drive" && car.racing) {
     const v = car;
     v.racing = false; v.rr = null;
@@ -109,25 +121,150 @@ export function raceReturn(slot = 0) {
 }
 export function raceLeave(msg) {
   if (!race || race.phase === "post" || race.phase === "left") return;
+  leaveGrid();
+  if (race.phase === "lobby") {
+    set_race(null); raceHud(""); raceBig("");
+    if (msg) flash(msg, "#ffd38a", 1.8);
+    return;
+  }
   race.out = true; race.phase = "left"; race.leftT = rtNow();
   raceReturn(race.slot);
   raceBig(""); raceHud("");
   if (msg) flash(msg, "#ffd38a", 1.8);
 }
+function gridCommand(op, extra = {}) {
+  netSend({ t: "grid", op, id: race?.id, ...extra });
+}
+function leaveGrid() {
+  if (race?.shared && online() && race.grid) gridCommand("leave");
+}
+export function gridMessage({ grid, denied }) {
+  const me = myRaceId();
+  if (denied) {
+    if (race?.pending) raceLeave("RACE ALREADY STARTED · WAIT FOR THE NEXT GRID");
+    return;
+  }
+  if (!grid?.members.includes(me)) return;
+  if (!race?.shared || race.phase === "left" || (!race.pending && race.id !== grid.id)) {
+    gridCommand("leave", { id: grid.id });
+    return;
+  }
+  if (race.phase !== "lobby") {
+    if (grid.started) race.grid = grid;
+    return;
+  }
+  if (!courseById(grid.course)) {
+    gridCommand("leave", { id: grid.id });
+    raceLeave("UPDATE REQUIRED FOR THIS CIRCUIT");
+    return;
+  }
+  race.pending = false;
+  race.grid = grid;
+  race.id = grid.id;
+  race.owner = grid.members[0];
+  race.members = grid.slots || grid.members;
+  race.laps = grid.laps;
+  race.course = grid.course;
+  race.ride = grid.rides[me] || 0;
+  race.startRequest = rtNow() + 1.65;
+  if (grid.started) {
+    if (!staged()) { raceLeave("LEFT THE GRID"); return; }
+    race.phase = "count";
+    race.goAt = rtNow() + 6 - Math.min(.5, (PERF.ping || 0) / 2000);
+    raceGrid();
+  }
+}
+export function gridArrow(code, repeat) {
+  if (race?.phase !== "lobby") return false;
+  if (repeat || race.pending) return true;
+  if (code === "ArrowLeft" || code === "ArrowRight") {
+    const ride = (race.ride + (code === "ArrowLeft" ? -1 : 1) + RIDES.length) % RIDES.length;
+    if (race.shared) gridCommand("car", { ride });
+    else race.ride = ride;
+    return true;
+  }
+  if (race.owner !== myRaceId()) return true;
+  const delta = code === "ArrowLeft" || code === "ArrowUp" ? -1 : 1;
+  const laps = [1, 2, 3, 5];
+  const setup = { course: race.course, laps: race.laps };
+  setup.laps = laps[(laps.indexOf(race.laps) + delta + laps.length) % laps.length];
+  if (race.shared) gridCommand("setup", setup);
+  else Object.assign(race, setup);
+  return true;
+}
 export function raceKey(action) {
   if (action === "quit") { raceLeave("YOU LEFT THE RACE"); return; }
   if (race) {
-    if (race.owner === myRaceId() && race.phase === "lobby") race.lobbyEnd = rtNow();
+    if (race.phase !== "lobby" || race.pending) return;
+    if (race.shared) gridCommand("ready", { ride: race.ride, course: race.course, laps: race.laps, on: !race.grid.ready.includes(myRaceId()) });
+    else race.lobbyEnd = rtNow();
     return;
   }
-  if (!inRing()) return;
+  if (!inRing() || car.wreck || car.isBoat) return;
   buildTrack();
-  const lob = openLobbyNearby();
-  if (lob) { set_race(newRace(lob.ro[0], lob.p.id, lob.ro[1])); flash(`JOINED ${lob.p.name.toUpperCase()}'S RACE`, "#ffd34d", 2); return; }
-  set_race(newRace(Math.random().toString(36).slice(2, 8), myRaceId(), RACE.laps));
-  const friends = online() && net.peers.size > 0;
-  race.lobbyEnd = rtNow() + (friends ? RACE.lobby : 0.3);
-  if (friends) flash(`RACE OPEN · FRIENDS HAVE ${RACE.lobby} s TO JOIN`, "#ffd34d", 2.6);
+  const shared = online();
+  set_race(newRace(shared ? "" : Math.random().toString(36).slice(2, 8), myRaceId(), RACE.laps));
+  race.course = COURSES[0].id;
+  race.entry = car;
+  race.ride = 0;
+  race.shared = race.pending = shared;
+  race.members = [myRaceId()];
+  race.lobbyEnd = rtNow() + (shared ? 12 : action === "start" ? .3 : Infinity);
+  if (shared) gridCommand("join", { version: GRID_VERSION });
+}
+function staged() {
+  // Leave space to pull off the pad so the rest of an eight-car room can join.
+  return session.mode === "drive" && car === race.entry && !car.wreck && overlayT <= 0 &&
+    Math.hypot(car.pos.x - RACE.ring.x, car.pos.z - RACE.ring.z) < 25;
+}
+// Generate the preview once from the same centerline the cars race on.
+function coursePreview(path) {
+  const x = Math.min(...path.px), z = Math.min(...path.pz);
+  const w = Math.max(...path.px) - x, h = Math.max(...path.pz) - z;
+  const points = [];
+  for (let i = 0; i < path.N; i += 6) points.push(Math.round(path.px[i]) + "," + Math.round(path.pz[i]));
+  return `<svg width="104" height="68" viewBox="${x-24} ${z-24} ${w+48} ${h+48}" style="flex-shrink:0">
+    <polygon points="${points.join(" ")}" fill="none" stroke="#bceaff" stroke-width="17" stroke-linejoin="round"/>
+    <circle cx="${path.px[0]}" cy="${path.pz[0]}" r="23" fill="#ffd34d"/></svg>`;
+}
+function lobbyTick(t, me, key) {
+  if (!staged() || (race.shared && !online())) {
+    raceLeave("LEFT THE RACE LOBBY");
+    return;
+  }
+  if (race.pending) {
+    if (t > race.lobbyEnd) raceLeave("ROOM NOT RESPONDING · TRY AGAIN");
+    else raceHud("JOINING RACE HQ…");
+    return;
+  }
+  const grid = race.grid, course = courseById(race.course);
+  const all = grid && grid.ready.length === grid.members.length;
+  if (all && race.owner === me && t >= race.startRequest) {
+    gridCommand("start", { rev: grid.rev });
+    race.startRequest = t + 1;
+  }
+  const prompt = grid ? (grid.ready.includes(me) ? "UNREADY" : "READY") : "START";
+  set_raceHint(key + " — " + prompt + " · BACKSPACE — LEAVE");
+  const rev = grid ? grid.rev : race.laps + ":" + race.ride;
+  if (rev !== race.cardRev) {
+    race.cardRev = rev;
+    race.preview ??= coursePreview(TRK.main);
+    const roster = grid ? grid.members.map(id => {
+      const name = id === me ? "YOU" : (net.peers.get(id)?.name || "Racer").replace(/[<>&]/g, "");
+      return '<div style="white-space:nowrap;color:' + (grid.ready.includes(id) ? "#9fe870" : "#ddd") + '">' +
+        (grid.ready.includes(id) ? "✓ " : "") + name + " · " + RIDES[grid.rides[id] || 0].label + "</div>";
+    }).join("") : "YOU + 3 RIVALS";
+    race.card = '<div style="display:flex;align-items:center;gap:12px">' + race.preview +
+      '<div style="text-align:left;line-height:1.65"><b style="color:#ffd34d;letter-spacing:1px">' + course.name.toUpperCase() +
+      '</b> · ' + course.km + ' KM<br>' + course.detail + '<br>' + (race.owner === me ? '↑ ↓ ' : '') +
+      race.laps + (race.laps === 1 ? ' LAP' : ' LAPS') +
+      ' &nbsp; <b style="color:#bceaff">← ' + RIDES[race.ride].label.toUpperCase() + ' →</b> · ' +
+      RIDES[race.ride].handling + '</div></div><div style="display:grid;grid-template-columns:repeat(' +
+      (grid && grid.members.length > 3 ? 2 : 1) + ',1fr);gap:4px 14px;font-size:11px;border-top:1px solid #ffffff28;margin-top:5px;padding:7px 0">' +
+      roster + '</div>' + (all ? 'STARTING…' : key + ' · ' + prompt);
+  }
+  raceHud(race.card);
+  if (!grid && t >= race.lobbyEnd) { race.phase = "count"; race.goAt = t + 6; raceGrid(); }
 }
 export function placeOnGrid(v, slot) {
   const g = gridSpot(slot, {});
@@ -145,7 +282,17 @@ export function raceGrid() {
   }
   buildTrack();
   race.slot = slot;
-  repairVehicle(car);
+  // Store the actual vehicle off-scene, preserving dents, tires, paint and upgrades.
+  // Build only the selected loaner and dispose it on every race exit.
+  const ride = RIDES[race.ride || 0];
+  if (ride.type) {
+    race.entryIndex = vehicles.indexOf(car);
+    if (race.entryIndex >= 0) vehicles.splice(race.entryIndex, 1);
+    else race.entryIndex = vehicles.length;
+    scene.remove(car.group);
+    race.loaner = buildFromTraffic(TTYPES.find(t => t.name === ride.type), ride.color);
+    seatNow(race.loaner);
+  }
   const g = placeOnGrid(car, slot);
   race.sPrev = TRK.main.s[g.i]; race.dist = TRK.main.s[g.i] - TRK.main.L;
   TRK.group.visible = true;
@@ -180,7 +327,7 @@ export function raceRows() {
     let rc = p && p.st && p.st.rc;
     if (rc && rc[0] === race.id) race.seen[id] = rc; else rc = race.seen[id];
     const fin = rc && rc[2] ? rc[2] / 1000 : 0;
-    rows.push({ id, name: race.names[id] || "PLAYER", prog: rc ? rc[1] : 0, dist: rc ? rc[4] || 0 : -1e9, fin, out: !fin && (!p || (rc && rc[3] === 1)) });
+    rows.push({ id, name: race.names[id] || "PLAYER", prog: rc ? rc[1] : 0, dist: rc ? rc[4] || 0 : -1e9, fin, out: !fin && (!p || (race.grid?.started && !race.grid.members.includes(id)) || (rc && rc[3] === 1)) });
   }
   for (const r of race.rivals) rows.push({ id: r.id, name: r.name, ai: true, v: r.v, prog: r.v.rival.prog, dist: r.v.rival.dist, fin: r.v.rival.fin, out: false });
   rows.sort((a, b) => (a.out - b.out) || ((b.fin > 0) - (a.fin > 0)) || (a.fin && b.fin ? a.fin - b.fin : 0) || (b.dist - a.dist));
@@ -312,35 +459,16 @@ export function raceUpdate(dt) {
     }
     if (inRing()) set_raceHint(lob ? `${K} — JOIN ${lob.p.name.toUpperCase()}'S RACE` : `${K} — START A STREET RACE (${RACE.laps} LAPS)`);
     else if (session.mode === "foot" && Math.hypot(player.pos.x - RACE.ring.x, player.pos.z - RACE.ring.z) < RACE.ringR + 1) set_raceHint("STREET RACE — DRIVE IN WITH A CAR");
-    raceHud(lob ? `<b style="color:#ffd34d">STREET RACE OPEN</b> · ${lob.p.name} · joins close in ${Math.max(0, Math.ceil(lob.ro[3]))}s · RACE HQ` : "");
+    raceHud(lob ? `<b style="color:#ffd34d">STREET RACE OPEN</b> · ${lob.p.name} · ENTER TO JOIN · RACE HQ` : "");
     if (!race) raceBig("");
     return;
   }
-  const owner = race.owner === me;
-  if (race.phase === "lobby") {
-    if (owner) {
-      race.members = [me];
-      for (const p of net.peers.values()) { const rc = p.st && p.st.rc; if (rc && rc[0] === race.id && !rc[3]) race.members.push(p.id); }
-      const left = Math.max(0, race.lobbyEnd - t);
-      if (inRing()) set_raceHint(`${K} — START NOW`);
-      raceHud(`<b style="color:#ffd34d">RACE LOBBY</b> · ${race.members.length} racer${race.members.length > 1 ? "s" : ""} · starts in ${Math.ceil(left)}s`);
-      if (t >= race.lobbyEnd) { race.phase = "count"; race.goAt = t + 6; raceGrid(); }
-    } else {
-      const p = net.peers.get(race.owner), ro = p && p.st && p.st.ro;
-      if (!ro || ro[0] !== race.id) { flash("RACE CANCELLED", "#ff6b5c", 2); set_race(null); raceHud(""); return; }
-      raceHud(`<b style="color:#ffd34d">WAITING FOR ${p.name.toUpperCase()}</b> · starts in ${Math.max(0, Math.ceil(ro[3]))}s`);
-      if (ro[2] >= 1) {
-        if (ro[4].indexOf(me) < 0) { flash("THE RACE STARTED WITHOUT YOU", "#ffd38a", 2); set_race(null); raceHud(""); return; }
-        race.members = ro[4].slice(); race.phase = "count"; race.goAt = t + Math.max(0.5, ro[3]); raceGrid();
-      }
-    }
-    return;
-  }
+  if (race.phase === "lobby") { lobbyTick(t, me, K); return; }
   if (race.phase === "count") {
     const n = Math.ceil(race.goAt - t);
     raceBig(n > 3 ? "READY" : String(Math.max(1, n)), n > 3 ? "#ffffff" : "#ffd34d", n > 3 ? 80 : 150);
     TRK.lights.forEach((m, k) => m.color.setHex(n <= 3 && k < (4 - n) * 2 - 1 ? 0xff2020 : 0x220606));
-    raceHud(`<b style="color:#ffd34d">DRIFT DISTRICT RACEWAY</b> · ${race.laps} laps · ${(TRK.L / 1000).toFixed(1)} km · 2 shortcuts`);
+    raceHud(`<b style="color:#ffd34d">${courseById(race.course)?.name || "DISTRICT RACEWAY"}</b> · ${race.laps} laps · ${(TRK.L / 1000).toFixed(1)} km · 2 shortcuts`);
     if (t >= race.goAt) {
       race.phase = "run"; race.startT = race.goAt; race.lapT = race.goAt; raceBig("GO!", "#9fe870", 160); race.goShown = t;
       TRK.lights.forEach((m) => m.color.setHex(0x20ff40));
@@ -423,6 +551,7 @@ export function raceUpdate(dt) {
     if (wp && Math.random() < dt * 14) confetti(wp.x + rr2(-3, 3), wp.y + 1.5, wp.z + rr2(-3, 3), 14);
     if (t - race.postT > 8) {
       const slot = race.slot;
+      leaveGrid();
       raceReturn(slot);
       set_race(null); set_raceCam(null); raceBig("");
       if (ui.raceResRef.current) ui.raceResRef.current.style.display = "none";
