@@ -614,3 +614,4 @@ Always add new lines at the very end.
 2026-12-20 03:18Z | C-city | MERGE | c/city-memory 68bbecf deployed 16.3 | rebase
 2026-12-20 03:18Z | C-city | RELEASE | 16.3 and lock
 2026-12-20 03:18Z | C-city | CLAIM HEADS-UP | 16.4 c/city-input `src/game/33-input-handlers.js` `src/game/36-main-loop.js` `src/game/22-game-api.js` `scripts/check-movement.mjs` `docs/handoff/stage-16.md` | rebase
+2026-12-20 03:20Z | C-city | HEADS-UP | verifying 16.4 c/city-input | wait for lock release
