@@ -640,3 +640,4 @@ Always add new lines at the very end.
 2026-12-20 05:01Z | C-city | RELEASE | 17.3 and lock
 2026-12-20 05:01Z | C-city | CLAIM HEADS-UP | 17.4 c/city-effects `src/game/05-player.js` `scripts/check-damage-look.mjs` `docs/handoff/stage-17.md` | rebase
 2026-12-20 05:02Z | C-city | HEADS-UP | verifying 17.4 c/city-effects | wait for lock release
+2026-12-20 05:02Z | C-city | BACKUP | backup/2026-12-20-0502Z-before-effects = 5163aee before 17.4 | nothing

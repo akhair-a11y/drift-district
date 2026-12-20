@@ -18,3 +18,4 @@ In a 60-step headless start the wheel counts went from 109,056 triangles to 27,0
 Four local clients with late join and host handover. Largest visible recent-position gap 1.01 m (1554 samples, 40 ms + 20 ms jitter), 1.89 m (2155 samples with 80 ms + 60 ms jitter and 2% forced stalls). Raw maxima 23.9 and 37 m included a hidden peer at origin. Earlier undumped stress run peaked at 30.2 m, visibility unknown.
 
 17.4 WIP. Pool packs visible particles, skips idle uploads and draws, fades distant standard graphics earlier, adds arcing sparks and hydrant droplets, lower dust and taller fire. check:damagelook verified 0 idle, 3 active, 2 after expiry, full 320 after wrap. Check GitHub, build and check:changed before merge.
+- 17.4 lock taken, backup pushed, rebased. Verify latest GitHub Checks and Freshness and local results before fast-forward. Watch Deploy before release.
