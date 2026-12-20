@@ -2,7 +2,7 @@ import { createCrew } from "./crew.js";
 // rooms, websocket, peers, name tags, host hand-over, direct messages (PvP, kills)
 import { markShot, reflectsShot, returnShot } from "./free-roam-cheats.js";
 import { dropPeerNades, nadesOut, peerNades } from "./grenades.js";
-import { actDirect, actFriendly, actNet } from "./activity.js";
+import { actCur, actDef, actDirect, actFriendly, actNet } from "./activity.js";
 import * as THREE from "three";
 import { hitFeel } from "./melee-feel.js";
 import { breakHydrant } from "./street-dress.js";
@@ -64,12 +64,12 @@ export const crew = createCrew(() => net.id, id => net.peers.has(id), netDirect,
 export function netUI() {
   for (const peer of net.peers.values()) if (!crew.includes(peer.id)) {
     peer.crewHp = peer.sentHp = undefined;
-    peer.pin = null;
+    peer.pin = peer.crewGoal = peer.sentGoal = null;
   }
   ui.setNetInfo({
     state: net.state, room: net.room, id: net.id, host: net.host, err: net.err, name: net.name, pub: !!net.pub,
     crew: crew.snapshot(),
-    peers: [...net.peers.values()].map((p) => ({ id: p.id, name: p.name, hp: p.crewHp, pin: p.pin })),
+    peers: [...net.peers.values()].map((p) => ({ id: p.id, name: p.name, hp: p.crewHp, pin: p.pin, goal: p.crewGoal })),
   });
 }
 export function hashId(s) { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; }
@@ -241,7 +241,13 @@ export function directMsg(m) {
   }
   if (m.k === "crewHp") {
     if (from && crew.includes(m.f) && Number.isFinite(m.hp)) {
-      from.crewHp = Math.max(0, Math.min(1000, Math.round(m.hp)));
+      // Only display locally registered objectives, never arbitrary peer text.
+      const def = m.goal && actDef(m.goal);
+      const goal = def && !def.privatePlay ? def.blurb || def.name : null;
+      const hp = Math.max(0, Math.min(1000, Math.round(m.hp)));
+      if (from.crewHp === hp && from.crewGoal === goal) return;
+      from.crewHp = hp;
+      from.crewGoal = goal;
       netUI();
     }
     return;
@@ -380,14 +386,16 @@ export function sendState() {
     if (riding.deck) m.rd.push(r2(riding.deck.x), r2(riding.deck.z));
   }   // (the key: which of their vehicles I'm in, Dec 15)
   const wr = wrState(); if (wr) m.wr = wr;
-  // Only share health with teammates, on change. Periodic refresh covers
+  // Share health and public activity with teammates on change. Periodic refresh covers
   // a teammate whose first health packet arrived before the roster did.
   if (crew.active()) {
     const hp = Math.max(0, Math.round(pl.hp)), now = performance.now();
+    const active = actCur();
+    const goal = active && !active.def.privatePlay && active.phase !== "results" ? active.def.id : null;
     for (const p of net.peers.values()) if (crew.includes(p.id) &&
-        (p.sentHp === undefined || now - p.sentAt >= (hp === p.sentHp ? 5000 : 250))) {
-      netDirect(p.id, { k: "crewHp", hp });
-      p.sentHp = hp; p.sentAt = now;
+        (p.sentHp === undefined || now - p.sentAt >= (hp === p.sentHp && goal === p.sentGoal ? 5000 : 250))) {
+      netDirect(p.id, { k: "crewHp", hp, goal });
+      p.sentHp = hp; p.sentGoal = goal; p.sentAt = now;
     }
   }
   const an = actNet(); if (an) { m.ac = an.ac; if (an.ao) m.ao = an.ao; }   // my minigame (stage 22, activity.js)   // my wrestling match, for friends watching

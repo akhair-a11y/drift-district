@@ -56,7 +56,7 @@ import { SettingsMenu } from "./ui/SettingsMenu.jsx";
 import { RadioHud } from "./ui/RadioHud.jsx";
 import { GpsPanel } from "./ui/GpsPanel.jsx";
 import { glass, HC, HUD_FONT, HUD_MONO, HUD_CSS, capLabel, MM_PX, MM_SIZE, T, btnStyle } from "./ui/hudTheme.js";
-import { Icon, MeterRow } from "./ui/HudParts.jsx";
+import { CrewStatus, Icon, MeterRow } from "./ui/HudParts.jsx";
 
 export default function DriftDistrict() {
   const mountRef = useRef(null);
@@ -220,6 +220,7 @@ export default function DriftDistrict() {
             {netInfo.state === "on" ? `ROOM ${netInfo.room} · ${netInfo.peers.length + 1} ONLINE` : netInfo.state === "connecting" ? "CONNECTING…" : "OFFLINE · TAP TO RETRY"}
           </div>
         )}
+        <CrewStatus net={netInfo} />
         <div ref={hintRef} style={{ display: cfg.hints ? "flex" : "none", flexWrap: "wrap", gap: "4px 10px", maxWidth: 380,
           fontSize: 11.5, color: "rgba(255,255,255,0.88)", textShadow: "0 1px 3px rgba(0,0,0,0.8)", pointerEvents: "none" }} />
       </div>

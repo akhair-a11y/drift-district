@@ -235,6 +235,16 @@ await (async () => {
       const { renderToString } = await import("react-dom/server");
       const { default: DD } = await vite.ssrLoadModule("/src/DriftDistrict.jsx");
       const html = renderToString((React.default || React).createElement(DD));
+      const { CrewStatus } = await vite.ssrLoadModule("/src/ui/HudParts.jsx");
+      const peers = [100, 84, 55, 14, 2].map((hp, id) => ({ id, hp, name: "Crewmate" + id }));
+      peers[0].goal = "SURVIVAL";
+      const crewView = members => renderToString(React.createElement(CrewStatus, {
+        net: { state: "on", crew: { members }, peers },
+      }));
+      if (crewView([])) fail("crew status visible when solo");
+      const compact = crewView([0, 1, 2, 3]);
+      if (!compact.includes("SURVIVAL") || !compact.includes("Crewmate3") || compact.includes("Crewmate4") ||
+          (compact.match(/Crewmate/g) || []).length !== 3) fail("crew objective, low health priority, or privacy");
       const want = ["KM/H", "18:18", "CAM", `width="${MM_PX}" height="${MM_PX}"`, MM_SIZE.split(",")[0], "M12 20.5s-7.2", "E — GET IN", "GEAR", "TYRES"];
       const miss = want.filter((w) => !html.includes(w));
       if (miss.length) fail(`the rendered HUD is missing: ${miss.join(", ")}`);

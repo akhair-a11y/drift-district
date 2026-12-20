@@ -14,3 +14,5 @@ R60.2 WIP. Share GPS pin or current location in Online. One offer per teammate, 
 - 392d566 blocked by GPS and waypoint privacy checks. Move opt-in pin action to menu API, keep the private GPS out of networking. Both original gates and crew check passed locally. Verify new commit.
 
 2026-12-20 15:50Z R60.2 live 52b55b4. Optional shared GPS destinations with routes from each player’s location. Deploy, stable and seed 7 smoke passed. Local check:changed passed all eight including entry and start. Next R60.3 crew HUD.
+
+R60.3 WIP. Compact crew HUD under room status. At most 3 teammates by HP plus shared pin or public activity objective. No extra per-frame packets. Targeted HUD and crew checks passed. Verify latest commit before merge. Next group start and retry voting.
