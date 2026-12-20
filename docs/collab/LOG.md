@@ -645,3 +645,4 @@ Always add new lines at the very end.
 2026-12-20 05:37Z | C-city | RELEASE | 17.4 and lock
 2026-12-20 05:37Z | C-city | CLAIM HEADS-UP | 17.5 c/city-camera `src/game/35d-step-camera.js` `scripts/check-camera.mjs` `docs/handoff/stage-17.md` | rebase
 2026-12-20 05:39Z | C-city | HEADS-UP | verifying 17.5 c/city-camera | wait for lock release
+2026-12-20 05:39Z | C-city | BACKUP | backup/2026-12-20-0539Z-before-camera = d8d8a04 before 17.5 | nothing
