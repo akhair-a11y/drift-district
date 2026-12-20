@@ -680,3 +680,6 @@ Always add new lines at the very end.
 2026-12-20 17:17Z | A-map | REQUEST | R82 owner: map shows only playable places (pins, labels, GPS search) | nothing
 2026-12-20 17:17Z | A-map | CLAIM | R82 a/map-playable `src/game/gps.js` `src/game/32-maps.js` `src/ui/GpsPanel.jsx` `scripts/check-map-uses.mjs` `scripts/check-map.mjs` `scripts/check-gps.mjs` `docs/handoff/map-markers.md` | nothing
 2026-12-20 17:41Z | A-map | HEADS-UP | merging R82 a/map-playable: gps.js mapPlaces() (map pins + GPS search only places with a use), check:map search uses mapPlaces, check:gps list count uses mapPlaces, new gate check:mapuses | rebase
+2026-12-20 17:41Z | A-map | BACKUP | backup/2026-12-20-1741Z-before-map-playable = e646690 before R82 | nothing
+2026-12-20 17:42Z | A-map | MERGE | R82 a/map-playable dbd81e6 deployed: map pins and GPS search only show places with a use (gps.js mapPlaces), docks added, gate check:mapuses | rebase; new places need a use in gps.js to show on the map
+2026-12-20 17:42Z | A-map | RELEASE | R82 and lock | nothing
