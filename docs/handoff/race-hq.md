@@ -6,3 +6,6 @@ Local WebSocket tests through the real Worker and headless game clients, 65 ms p
 
 R79 next. One course in the registry so far. Add original Breakwater Run then Neon Exchange and Summit Pass. Expose map selection in the lobby, reset ready when course changes, load selected geometry before accepting ready, include course in session bests and tests, coordinate GRID_VERSION. Keep the crew and races isolated from other activities.
 - R77-78 lock taken, backup pushed, rebased. Verify latest GitHub Checks and Freshness and local results before fast-forward. Watch Deploy before release.
+
+2026-12-20 16:47Z R77–78 live 9078ad1. Shared Race HQ grid, synchronized readiness, individual car choices, original car restored. Checks, Deploy, stable and seed 7 smoke confirmed. Next R79–81.
+Timing note. Local 19/20, Harbor Queen entry spiked 54 ms. Standalone check:entry passed (9.7 ms), all GitHub checks passed.

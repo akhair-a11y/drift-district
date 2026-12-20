@@ -674,3 +674,6 @@ Always add new lines at the very end.
 2026-12-20 16:28Z | C-city | CLAIM HEADS-UP | R78 car choices together with R77 in the same files and shared race protocol | rebase
 2026-12-20 16:31Z | C-city | HEADS-UP | verifying R77-78 c/city-race-hq | wait for lock release
 2026-12-20 16:31Z | C-city | BACKUP | backup/2026-12-20-1631Z-before-race-hq = 330f21e before R77-78 | nothing
+2026-12-20 16:47Z | C-city | MERGE | c/city-race-hq 9078ad1 deployed R77–78 | rebase
+2026-12-20 16:47Z | C-city | RELEASE | R77–78 and lock
+2026-12-20 16:47Z | C-city | CLAIM HEADS-UP | R79–81 c/city-courses `src/game/27-race-track.js` `src/game/28-race-flow.js` `src/game/race-lobby.js` `src/game/race-courses.js` `src/game/33-input-handlers.js` `scripts/check-race.mjs` `docs/handoff/race-hq.md` | rebase

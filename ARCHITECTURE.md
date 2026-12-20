@@ -162,6 +162,8 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+- 2026-12-20 16:47Z R77–78 live 9078ad1. Shared Race HQ grid, synchronized readiness, individual car choices, original car restored.
+
 - 2026-12-20 16:23Z R60.4 live d9a496c. Ordinary crew lobbies start together and offer unanimous retry. Custom ready rooms and role games retain existing rules.
 
 - 2026-12-20 16:08Z R60.3 live 076c2a8. Compact display with crew health, shared pins and activity objectives.
