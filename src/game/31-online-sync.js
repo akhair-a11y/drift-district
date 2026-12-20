@@ -1,4 +1,4 @@
-import { peerBoxHit, constrainPeerPush } from "./peer-contact.js";
+import { peerBoxHit, constrainPeerPush, clearFootGap } from "./peer-contact.js";
 import { roadY } from "./road-surface.js";
 // world snapshots host->guests, guest events, peer interpolation, remote cars
 import { actHides, actNetTick } from "./activity.js";
@@ -310,6 +310,7 @@ export function netAnchors(out) {
 }
 // bumping into a friend's (or their police) car: you bounce, people get knocked
 export function remoteVehContact(v, moving) {
+  let boxContact = false;
   if (session.mode === "drive" && !car.wreck && Math.abs(car.pos.x - v.pos.x) < 9 && Math.abs(car.pos.z - v.pos.z) < 9 && Math.abs(car.pos.y - v.pos.y) < 2) {
     const box = v.peerCar && !v.isBike && !car.isBike && !v.isHeli && !car.isHeli && !v.isBoat && !car.isBoat;
     const h = box ? peerBoxHit(car, v, net.id < v.peerId ? -1 : 1) : pairHit(car.pos.x, car.pos.z, car.heading, car.half, v.pos.x, v.pos.z, v.heading, v.half, car.rad, v.rad);
@@ -336,7 +337,7 @@ export function remoteVehContact(v, moving) {
         if (-relN > 4 && performance.now() - (v.lastRam || 0) > 500) { v.lastRam = performance.now(); damageVehicle(v, crashDmg(-relN) * 0.6, h.cx, h.cz); }
       }
       }
-      if (box) constrainPeerPush(car, px, pz);
+      if (box) { constrainPeerPush(car, px, pz); boxContact = true; }
       // stepDrive has already posed the car this frame.
       car.group.position.x += car.pos.x - px;
       car.group.position.z += car.pos.z - pz;
@@ -347,6 +348,7 @@ export function remoteVehContact(v, moving) {
   if (moving && session.mode === "foot" && !riding && player.down <= 0 && v.vel.length() > 5 && Math.abs(v.pos.y - player.pos.y) < 1.5 &&
     player.pos.y < v.pos.y + vehTop(v) - 0.45 &&
     boxDist(player.pos.x, player.pos.z, v.pos.x, v.pos.z, v.heading, v.halfW, v.halfL) < 0.35) hitByVehicle(v.vel.x, v.vel.z, v.vel.length());
+  return boxContact;
 }
 export function updateRemoteCops(p, s, dt, age, k) {
   // police cars
@@ -444,7 +446,37 @@ export function syncBerths() {
     }
   }
 }
+// In a squeeze, the last collision can undo a previous correction. Resolve
+// residual penetration against the displayed remote body only, preserving
+// its packet and interpolation anchor. No second impact, damage or impulse.
+function clearCarGaps() {
+  for (const p of net.peers.values()) {
+    const v = p.veh;
+    if (!p.st?.v || !v?.group.visible || v.isBoat || v.isHeli || v.isBike ||
+        Math.abs(car.pos.y - v.pos.y) >= 2 || Math.abs(car.pos.x - v.pos.x) >= 9 ||
+        Math.abs(car.pos.z - v.pos.z) >= 9) continue;
+    const hit = peerBoxHit(car, v, net.id < p.id ? -1 : 1);
+    if (!hit || hit.pen < .001) continue;
+    const x = v.pos.x, z = v.pos.z;
+    v.pos.x -= hit.nx * hit.pen;
+    v.pos.z -= hit.nz * hit.pen;
+    constrainPeerPush(v, x, z, null);
+    const dx = v.pos.x - x, dz = v.pos.z - z;
+    v.group.position.x += dx; v.group.position.z += dz;
+    for (const occupant of net.peers.values()) {
+      const seat = occupant.st?.rd;
+      const driver = occupant === p && p.st.m === "d";
+      const passenger = seat && seat[0] === p.id && (seat[2] == null || seat[2] === p.vehKey);
+      if (!driver && !passenger) continue;
+      occupant.x += dx; occupant.z += dz;
+      occupant.rig.g.position.x += dx; occupant.rig.g.position.z += dz;
+      occupant.tag.position.x += dx; occupant.tag.position.z += dz;
+    }
+  }
+}
+const nearbyFeet = [];
 export function netTick(dt, now) {
+  nearbyFeet.length = 0;
   syncBerths();
   remoteTargets.length = 0; remoteVehs.length = 0;
   actNetTick(dt);   // stage 23: a minigame host's enemies, drawn and shootable on members' screens (activity.js)
@@ -452,6 +484,7 @@ export function netTick(dt, now) {
   const myNow = performance.now() / 1000;
   const k = 1 - Math.exp(-14 * dt);
   const startX = player.pos.x, startZ = player.pos.z;
+  let carContact = false;
   for (const p of net.peers.values()) {
     const s = p.st;
     if (!s) continue;
@@ -513,7 +546,7 @@ export function netTick(dt, now) {
         v.tailRotor.rotation.x += v.spool * 70 * Math.abs(v.swingK) * dt;
       }
       remoteVehs.push(v);
-      remoteVehContact(v, driving);
+      if (remoteVehContact(v, driving)) carContact = true;
       vehicleFx(v, dt);
     }
     // them on foot
@@ -606,6 +639,7 @@ export function netTick(dt, now) {
           !player.air && !player.climb && !player.down && !s.ai && !s.cl && Math.abs(s.tl || 0) < .5 &&
           Math.abs(player.pos.y - p.y) < 1.45) {
         const dx = player.pos.x - p.x, dz = player.pos.z - p.z, d = Math.hypot(dx, dz);
+        if (d < 2) nearbyFeet.push(p);
         if (d < .74) {
           const nx = d > 1e-5 ? dx / d : net.id < p.id ? -1 : 1, nz = d > 1e-5 ? dz / d : 0;
           player.pos.x = p.x + nx * .74; player.pos.z = p.z + nz * .74;
@@ -631,7 +665,9 @@ export function netTick(dt, now) {
     const ts = THREE.MathUtils.clamp(dc * 0.085, 0.55, 4.5);   // roughly constant size on screen
     p.tag.scale.set(1.9 * ts, 0.48 * ts, 1);
   }
+  if (carContact && net.peers.size > 1) clearCarGaps();
   if (player.pos.x !== startX || player.pos.z !== startZ) {
+    if (nearbyFeet.length > 1) clearFootGap(player.pos, nearbyFeet, startX, startZ);
     pushFromVehicles(player);
     pushWorld(player, .35);
     player.rig.g.position.x += player.pos.x - startX;

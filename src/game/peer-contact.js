@@ -27,7 +27,7 @@ export function peerBoxHit(a, b, side) {
 import { nearColliders, sweepPush } from "./01-city-layout.js";
 import { bodyCircles } from "./34-vehicle-physics.js";
 const probe = { x: 0, z: 0 };
-export function constrainPeerPush(v, px, pz) {
+export function constrainPeerPush(v, px, pz, velocity = v.vel) {
   const r = v.halfW + .2;
   const c = Math.cos(v.heading), s = Math.sin(v.heading);
   const reach = v.halfL + v.halfW + Math.hypot(v.pos.x - px, v.pos.z - pz) + 1;
@@ -38,8 +38,37 @@ export function constrainPeerPush(v, px, pz) {
     probe.x = v.pos.x + x; probe.z = v.pos.z + z;
     for (const wall of walls) {
       if (wall.off || v.pos.y + 1.6 < wall.y0 || v.pos.y > wall.h - .15) continue;
-      sweepPush(probe, v.vel, wall, radius, 0, px + x, pz + z);
+      sweepPush(probe, velocity, wall, radius, 0, px + x, pz + z);
     }
     v.pos.x = probe.x - x; v.pos.z = probe.z - z;
+  }
+}
+
+// A pair of opposing pushes can leave the player inside the first person.
+// Find the nearest free intersection of two personal-space circles. Only
+// used after a conflicting shove. The normal wall and car sweep runs next.
+export function clearFootGap(pos, nearby, x, z) {
+  const radius = .74, limit = radius * radius - 1e-6;
+  function clear(px, pz) {
+    for (const p of nearby)
+      if ((px - p.x) ** 2 + (pz - p.z) ** 2 < limit) return false;
+    return true;
+  }
+  if (clear(pos.x, pos.z)) return;
+  let best = 1; // never teleport across a group
+  for (let i = 0; i < nearby.length; i++) for (let j = i + 1; j < nearby.length; j++) {
+    const a = nearby[i], b = nearby[j], dx = b.x - a.x, dz = b.z - a.z;
+    const d2 = dx * dx + dz * dz;
+    if (d2 < 1e-8 || d2 > 4 * radius * radius) continue;
+    const scale = Math.sqrt(radius * radius / d2 - .25);
+    for (const side of [-1, 1]) {
+      const px = a.x + dx * .5 - side * dz * scale;
+      const pz = a.z + dz * .5 + side * dx * scale;
+      const distance = (px - x) ** 2 + (pz - z) ** 2;
+      if (distance < best && clear(px, pz)) {
+        best = distance;
+        pos.x = px; pos.z = pz;
+      }
+    }
   }
 }

@@ -208,6 +208,53 @@ walkIn(friend, friend, "a friend's parked car");
   if (disposed.size !== 36 || [...disposed.values()].some(count => count !== 1)) fail("peer texture disposal count");
   if (Sc.scene.children.length !== roots || n.peers.has("b")) fail("peer scene leak");
   if (!bad) ok("12 disconnects and 6 swaps released all 36 private textures once");
+
+  // A second teammate on the other side can undo the first contact.
+  // Exercise both insertion orders and stale packets for several frames.
+  for (const ids of [["b","c"],["c","b"]]) {
+    for (const drive of [true,false]) {
+      P.session.mode = drive ? "drive" : "foot";
+      place(V.car, sp.x + (drive ? 0 : 12), sp.z, 0);
+      player.pos.set(sp.x,sp.g,sp.z);
+      player.rig.g.position.copy(player.pos);
+      player.vel.set(0,0,0);
+      A.sendState();
+      for (const id of ids) {
+        const x = sp.x + (id === "b" ? -1 : 1) * (drive ? V.car.halfW * 1.95 : .5);
+        A.addPeer(id, "Teammate");
+        const v = drive ? { ...state.v, x, y: sp.g, z: sp.z, h: 0, vx: 0, vz: 0 } : null;
+        A.peerState({ ...state, f: id, p: [x,sp.g,sp.z], v, sp: 0, mv: [0,0], tl: 0 });
+        n.peers.get(id).rt -= .14;
+      }
+      for (let i = 0; i < 10; i++) {
+        tick();
+        for (const p of n.peers.values()) {
+          if (drive) {
+            if (Math.abs(V.car.pos.x-p.veh.pos.x) < V.car.halfW + p.veh.halfW - .001) fail("car squeeze");
+            if (Math.abs(p.veh.pos.x-p.veh.group.position.x) > .001 || Math.abs(p.tag.position.x-p.veh.pos.x) > .001)
+              fail("rendered teammate car or tag lagged correction");
+            if (Math.abs(p.vx-p.st.v.x) > .001) fail("correction moved network anchor");
+          } else {
+            if (Math.hypot(player.pos.x-p.x,player.pos.z-p.z) < .739) fail("foot squeeze");
+            if (Math.hypot(player.pos.x-sp.x,player.pos.z-sp.z) > .75) fail("large foot correction");
+          }
+        }
+      }
+      A.clearPeers();
+    }
+  }
+  if (!bad) ok("three-player car and foot gaps in both join orders under 140 ms packet age");
+  // A second position-only contact cannot shove the remote proxy through
+  // a wall or add another impact impulse.
+  const { constrainPeerPush } = await import("../src/game/peer-contact.js");
+  place(friend, sp.x, sp.z, 0);
+  const wallX = sp.x + friend.halfW + .5;
+  L.addCollider(wallX, wallX + .15, sp.z - 6, sp.z + 6, sp.g + 8, sp.g - 1);
+  friend.vel.set(4,0,0);
+  friend.pos.x += 1;
+  constrainPeerPush(friend, sp.x, sp.z, null);
+  if (friend.pos.x + friend.halfW > wallX || friend.vel.x !== 4) fail("wall or impulse during proxy separation");
+  L.lastCollider.off = true;
 }
 console.log(bad ? `\n${bad} problem(s)` : "\nall friend-car checks passed");
 process.exit(bad ? 1 : 0);
