@@ -70,7 +70,7 @@ Do after stages 13 to 15, in this doc's phase order, one phase per stage, each v
 Already exists, extend rather than duplicate: stage 8 waypoints with road routes (item 13 GPS: add named-location picks only if missing), stage 7 sound + 6 radio stations + audio settings (items 10-11: fill gaps, map his 3 station names onto existing ones only if he wants), stage 11 parking garages as buildings (item 1: make one drivable), stage 10 police (item 5), Dec 13 engine sound.
 
 16. [x] Phase 1, performance foundation: 16.1 [x] diagnostics overlay (ab3883f) (item 26); 16.2 [x] rendering optimization (55a73d7) (18); 16.3 [x] memory (68bbecf) (23); 16.4 [x] input responsiveness (0acfe9b) (24); 16.5 [x] reproducible physics fixes (b4fb0fe) (22).
-17. [ ] Phase 2, graphics and responsiveness: 17.1 [x] distance detail (67300ca) (19); 17.2 [x] adaptive graphics (2f35761) (20); 17.3 [x] multiplayer smoothing (dedc624) (21); 17.4 [x] visual effects (02a929e) (8); 17.5 cinematic presentation (9).
+17. [x] Phase 2, graphics and responsiveness: 17.1 [x] distance detail (67300ca) (19); 17.2 [x] adaptive graphics (2f35761) (20); 17.3 [x] multiplayer smoothing (dedc624) (21); 17.4 [x] visual effects (02a929e) (8); 17.5 [x] cinematic presentation (fe3a6a8) (9).
 18. [x] Phase 3, audio and interface: 18.1 sound gaps (10); 18.2 radio (11); 18.3 HUD redesign (12); 18.4 GPS (13).
 19. [x] Phase 4, environment: 19.1 drivable parking garage (1); 19.2 accessible rooftops (2); 19.3 interactive street objects (7).
 20. [x] Phase 5, living world (A-qa and C-city, 20.1 live Dec 15 4dfcfe7, 20.2 live Dec 15 a749625, 20.3 live 1f0e5cc, 20.4 live 1b83245): 20.1 pedestrian AI (3); 20.2 traffic AI (4); 20.3 police pursuits (5); 20.4 emergency responses (6).
@@ -178,7 +178,7 @@ Owner request, “We want to do more together against the game.” Codex, Claude
 
 Test each multiplayer item with two clients under latency, then check a larger crew where supported. Verify shared objectives, retries, disconnects and consistent rewards. Record the release commit in REQUESTS and update this checklist.
 
-- [ ] R59 Measure FPS and reduce frame spikes, input lag and online jitter on slower PCs. Retest teammate and vehicle overlap under latency. Continue stages 16–17 and R49.
+- [x] R59 Measure FPS and reduce frame spikes, input lag and online jitter on slower PCs. Retest teammate and vehicle overlap under latency. Continue stages 16–17 and R49.
 - [ ] R60 Crew and party tools. Invite friends, share waypoints, objectives and teammate health, start together in one click, vote for instant retries and keep the crew together between missions.
 - [ ] R61 Co-op rescues. Timed revives, cover a downed teammate and recover dropped loot. Let the crew swap roles and continue after a disconnect.
 - [ ] R62 Shared getaway vehicles. Extend existing passenger and boat seats with passenger shooting, navigation and roadblock warnings. Support switching drivers and escaping by car, boat or helicopter.

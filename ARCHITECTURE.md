@@ -162,6 +162,8 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+- 2026-12-20 15:04Z 17.5 live fe3a6a8. Restored speed lift, subtle acceleration and braking, smoother impact shake, descent follow and result framing.
+
 - 2026-12-20 05:37Z 17.4 live 02a929e. Visual effects.
 
 - 2026-12-20 05:01Z 17.3 live dedc624. Smooth peer motion under latency.

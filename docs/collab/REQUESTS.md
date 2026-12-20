@@ -13,8 +13,8 @@ COLLAB.md rule 9. Big features that belong to a roadmap stage go in `docs/ROADMA
 ## Open
 | id | date (UTC) | asked by | for | ask | status |
 | --- | --- | --- | --- | --- | --- |
-| R59 | 2026-12-19 23:14Z | Owner | either | Measure FPS and reduce frame spikes, input lag and online jitter on slower PCs. Retest teammate and vehicle overlap under latency. Continue stages 16–17 and R49. | taken by C-city (17.5) |
-| R60 | 2026-12-19 23:14Z | Owner | either | Crew and party tools. Invite friends, share waypoints, objectives and teammate health, start together in one click, vote for instant retries and keep the crew together between missions. | open |
+| R59 | 2026-12-19 23:14Z | Owner | either | Measure FPS and reduce frame spikes, input lag and online jitter on slower PCs. Retest teammate and vehicle overlap under latency. Continue stages 16–17 and R49. | done (fe3a6a8) |
+| R60 | 2026-12-19 23:14Z | Owner | either | Crew and party tools. Invite friends, share waypoints, objectives and teammate health, start together in one click, vote for instant retries and keep the crew together between missions. | taken by C-city |
 | R61 | 2026-12-19 23:14Z | Owner | either | Co-op rescues. Timed revives, cover a downed teammate and recover dropped loot. Let the crew swap roles and continue after a disconnect. | open |
 | R62 | 2026-12-19 23:14Z | Owner | either | Shared getaway vehicles. Extend existing passenger and boat seats with passenger shooting, navigation and roadblock warnings. Support switching drivers and escaping by car, boat or helicopter. | open |
 | R63 | 2026-12-19 23:14Z | Owner | either | Criminal career. Expand the Meridian Job with driver, lookout and gunner roles, a shared police pursuit, an optional risky second pickup or early cash-out, split payouts and increasingly difficult unlocks. | open |

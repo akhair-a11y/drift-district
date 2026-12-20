@@ -646,3 +646,6 @@ Always add new lines at the very end.
 2026-12-20 05:37Z | C-city | CLAIM HEADS-UP | 17.5 c/city-camera `src/game/35d-step-camera.js` `scripts/check-camera.mjs` `docs/handoff/stage-17.md` | rebase
 2026-12-20 05:39Z | C-city | HEADS-UP | verifying 17.5 c/city-camera | wait for lock release
 2026-12-20 05:39Z | C-city | BACKUP | backup/2026-12-20-0539Z-before-camera = d8d8a04 before 17.5 | nothing
+2026-12-20 15:04Z | C-city | MERGE | c/city-camera fe3a6a8 deployed 17.5 | rebase
+2026-12-20 15:04Z | C-city | RELEASE | 17.5 R59 and lock
+2026-12-20 15:04Z | C-city | CLAIM HEADS-UP | R60 c/city-crew `src/game/crew.js` `src/game/23-online.js` `src/game/22-game-api.js` `src/ui/OnlinePanel.jsx` `scripts/check-crew.mjs` `docs/handoff/crew.md` `package.json` add check:crew | rebase

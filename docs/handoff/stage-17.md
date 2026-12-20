@@ -24,3 +24,5 @@ Four local clients with late join and host handover. Largest visible recent-posi
 
 17.5 WIP. Restored speed lift after height assignment, capped acceleration and braking motion tied to speed effects, continuous impact shake with scope suppression, carry chase with parachute descent, gentle result framing. check:camera passes after reducing fore-aft movement. Verify build, check:changed and GitHub before merge. Next R60 crew tools.
 - 17.5 lock taken, backup pushed, rebased. Verify latest GitHub Checks and Freshness and local results before fast-forward. Watch Deploy before release.
+
+2026-12-20 15:04Z 17.5 live fe3a6a8. Restored speed lift, subtle acceleration and braking, smoother impact shake, descent follow and result framing. Deploy, stable and seed 7 simulation confirmed. R59 complete. Next R60.
