@@ -21,3 +21,5 @@ Four local clients with late join and host handover. Largest visible recent-posi
 - 17.4 lock taken, backup pushed, rebased. Verify latest GitHub Checks and Freshness and local results before fast-forward. Watch Deploy before release.
 
 2026-12-20 05:37Z 17.4 live 02a929e. Visual effects. Deploy, stable and seed 7 simulation confirmed. Next 17.5.
+
+17.5 WIP. Restored speed lift after height assignment, capped acceleration and braking motion tied to speed effects, continuous impact shake with scope suppression, carry chase with parachute descent, gentle result framing. check:camera passes after reducing fore-aft movement. Verify build, check:changed and GitHub before merge. Next R60 crew tools.

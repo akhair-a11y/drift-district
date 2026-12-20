@@ -24,7 +24,7 @@ import { isOneHanded } from "./handed.js";
 const _stP = new THREE.Vector3();
 
 // stage 13.2: what the chase camera follows (to carry it along), its wall pull-in and its reversing view
-const follow = { key: null, x: 0, y: 0, z: 0, occ: 1, rev: 0 };
+const follow = { key: null, x: 0, y: 0, z: 0, occ: 1, rev: 0, speed: 0 };
 const _cam = new THREE.Vector3();
 // your eyes in your head's own frame (the head mesh is hidden in first person, so this sits inside it)
 export const EYE = new THREE.Vector3(0, 0.03, 0.1);
@@ -147,6 +147,13 @@ export function stepCamera(dt, now) {
   fwd.set(Math.sin(fhead), 0, Math.cos(fhead));
   const speed01 = THREE.MathUtils.clamp(fvel.length() / 40, 0, 1);
   const fxK = ui.cfgRef.current.speedFx ? 1 : 0;
+  // Compare forward speed to a short moving average. Limit the travel even
+  // when a collision or a change of vehicle produces a large speed step.
+  const roadMotion = fxK && modeIdx === 0 && !carSwap && session.mode === "drive" &&
+    !car.racing && !car.isHeli && !car.isBoat && !lookBack && !mouse.r && !DRIVECAM.on && carVF > 0;
+  if (!roadMotion || follow.key !== car) follow.speed = carVF;
+  follow.speed += (carVF - follow.speed) * (1 - Math.exp(-5 * dt));
+  const surge = roadMotion ? THREE.MathUtils.clamp((carVF - follow.speed) * .085, -.24, .24) : 0;
   let dPos = tmpV, dLook = tmpV2, fovT = 64, posK = 4.2, lookK = 9;
   if (modeIdx === 0) {
     // chase: swing slightly toward velocity direction so drifts read
@@ -166,11 +173,11 @@ export function stepCamera(dt, now) {
     if (!onFoot && !car.racing) {
       // a little farther back and higher at speed (the camera no longer trails by lag, so this keeps the sense of speed)
       const s = car.vel.length();
-      dPos.addScaledVector(back, -Math.min(3.2, s * 0.075));
-      dPos.y += Math.min(0.5, s * 0.012);
+      dPos.addScaledVector(back, -Math.min(3.2, s * 0.075) - surge * .25);
     }
     dPos.x += -fwd.z * sh; dPos.z += fwd.x * sh;
     dPos.y = fpos.y + (onFoot ? (2.2 - 0.3 * cc) * (0.72 + 0.28 * dk) : car.spec.camH * (0.78 + 0.22 * dk));
+    if (roadMotion) dPos.y += Math.min(.48, carVF * .012) - surge * .4;
     dLook.copy(fpos).addScaledVector(fwd, onFoot ? 1.6 + 2.4 * cc : 3.2);
     if (ft && near > 0) {   // frame both of you: aim between you and your opponent
       const k = near * cc * 0.8;
@@ -283,6 +290,12 @@ export function stepCamera(dt, now) {
   }
   const wc = wrestleCam();   // in a wrestling match: high up, both wrestlers in view
   if (wc) { dPos.copy(wc.pos); dLook.copy(wc.look); fovT = wc.fov; posK = 4.5; lookK = 6; }
+  // Ease out slightly while the result is visible, without orbiting the player.
+  if (overlayT > 0 && modeIdx === 0 && !raceCam && !wc && !adsOn && !scoped && session.mode !== "garage" && fxK) {
+    const fade = Math.min(1, overlayT * 2, Math.max(0, 3.4 - overlayT));
+    dPos.y += .65 * fade;
+    fovT -= 3 * fade;
+  }
   // smooth blend on mode switch: stiffness ramps up over ~0.9s
   const bs = THREE.MathUtils.clamp(
     (performance.now() / 1000 - blendStart) / 0.9, 0, 1
@@ -291,9 +304,9 @@ export function stepCamera(dt, now) {
   const kP = THREE.MathUtils.lerp(2.2, posK, ease);
   const kL = THREE.MathUtils.lerp(3.0, lookK, ease);
   // chase cam: carry the camera along with what it follows, so the smoothing only eases turns and changes of view
-  // (speed no longer drags it far behind, and there's no frame-to-frame jitter); not in races, skydives or cutscenes
+  // (speed no longer drags it far behind, and there's no frame-to-frame jitter); not in races or cutscenes
   const fkey = onFoot ? player : car;
-  if (modeIdx === 0 && fkey === follow.key && !car.racing && !raceCam && !wc && !player.air && session.mode !== "garage") {
+  if (modeIdx === 0 && fkey === follow.key && !car.racing && !raceCam && !wc && session.mode !== "garage") {
     const dx = fpos.x - follow.x, dy = fpos.y - follow.y, dz = fpos.z - follow.z;
     if (dx * dx + dy * dy + dz * dz < 36) { camState.pos.x += dx; camState.pos.y += dy; camState.pos.z += dz; camState.look.x += dx; camState.look.y += dy; camState.look.z += dz; }
     else { camState.pos.copy(dPos); camState.look.copy(dLook); }   // moved over 6 m in one frame (a lift, a respawn): cut straight to the new view
@@ -330,9 +343,10 @@ export function stepCamera(dt, now) {
   camState.fov += (fovT - camState.fov) * (1 - Math.exp(-6 * dt));
   camera.position.copy(_cam);
   if (camShake > 0.002) {
-    const sk = ui.cfgRef.current.shake ? camShake : 0;
-    camera.position.x += (Math.random() - 0.5) * sk * 0.5;
-    camera.position.y += (Math.random() - 0.5) * sk * 0.35;
+    // Continuous oscillation keeps adjacent frames related even on fast displays.
+    const sk = ui.cfgRef.current.shake && !scoped ? Math.min(camShake, .8) : 0;
+    camera.position.x += Math.sin(simNow * 37) * sk * .09;
+    camera.position.y += Math.sin(simNow * 57) * sk * .11;
     set_camShake(camShake * (Math.exp(-4 * dt)));
   }
   if (chase) constrainChase(fpos, camera.position, onFoot ? player.pos.y : fpos.y);

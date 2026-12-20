@@ -85,6 +85,26 @@ const hdist = () => Math.hypot(cam.position.x - car.pos.x, cam.position.z - car.
   else ok(`at 144 km/h the camera holds ${mean.toFixed(1)} m behind (rest ${rest} m), steady to ${jit.toFixed(3)} m per frame`);
 }
 
+// Compare the same road at constant speed with speed effects on and off.
+{
+  const cfg = (await import("../src/game/ctx.js")).ui.cfgRef.current;
+  const old = cfg.speedFx;
+  function measure(enabled) {
+    cfg.speedFx = enabled;
+    for (let i = 0; i < 120; i++) {
+      car.pos.set(0, 0, 0);
+      car.vel.set(0, 0, 32);
+      car.heading = 0;
+      frame();
+    }
+    return cam.position.y - car.pos.y;
+  }
+  const rise = measure(true) - measure(false);
+  cfg.speedFx = old;
+  if (!(rise > .25 && rise < .5)) fail("speed lift outside bounds " + rise);
+  else ok("speed lift " + rise.toFixed(2) + " m, disabled by speed effects toggle");
+}
+
 // 2. reversing
 {
   // up to 3 tries: traffic or a kerb right behind the car can stop it backing up, which is not the camera's fault
