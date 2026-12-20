@@ -5,3 +5,4 @@ R62.1 free roam. Hold the normal passenger key to ride with a crew member. Pick 
 Next R62.2 consensual driver changes. Keep seats, hull and vehicle condition, cancel when someone exits or disconnects, test two clients and a larger crew with lag. Leave ordinary passenger shooting and seat behavior intact. After R62.2 update REQUESTS and ROADMAP, then R63.
 
 Headless checks passed locally including two and four real WebSocket clients on a local worker with 65 ms latency and 35 ms jitter. All riders had distinct seats, the driver accepted a 127 point route and all received a test 150 m roadblock alert.
+- R62.1 lock taken, backup pushed, rebased. Verify latest GitHub Checks and Freshness and local results before fast-forward. Watch Deploy before release.
