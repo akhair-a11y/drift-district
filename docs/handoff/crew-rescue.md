@@ -6,3 +6,7 @@ Private crewHp messages carry short-lived aid intent. The downed player checks c
 
 Resume by checking the board, latest branch checks and live stable ref before any further merge. Next queue item after R61 is R62 shared getaway vehicles.
 - R61 lock taken, backup pushed, rebased. Verify latest GitHub Checks and Freshness and local results before fast-forward. Watch Deploy before release.
+
+2026-12-20 21:45Z R61 live d06a2f4. Free-roam crew revives via private health messages with local injury and proximity checks. Hold J to revive, E to recover the dropped weapon. Checks, Deploy, stable and seed 7 smoke confirmed. Under simulated lag 2 and 4 clients completed rescues in about 3 seconds at Race HQ, blocked inside solid geometry.
+
+Local timing note. Both full local runs passed 12 of 13 checks. check:entry had intermittent 72 ms own car and 64 ms Bayrunner frames. A separate isolated suite run hit 83 ms on Sea Viper. Three standalone runs, a GC trace run, the final isolated suite run and all GitHub groups passed unchanged. The timing spikes are unresolved. Profile entry on slower hardware.
