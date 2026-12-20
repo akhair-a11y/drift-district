@@ -695,3 +695,4 @@ Always add new lines at the very end.
 2026-12-20 21:45Z | C-city | RELEASE | R61 and lock
 2026-12-20 23:54Z | C-city | CLAIM HEADS-UP | R62.1 c/city-getaway `src/game/getaway.js` `src/game/14-law-loop.js` `src/game/23-online.js` `src/game/25-passengers.js` `src/game/33-input-handlers.js` `scripts/check-crew.mjs` `docs/handoff/getaway.md` plus package.json for check:getaway | rebase
 2026-12-20 23:55Z | C-city | HEADS-UP | R62.1 claim scripts/check-getaway.mjs instead of scripts/check-crew.mjs for dedicated gate
+2026-12-20 23:57Z | C-city | HEADS-UP | verifying R62.1 c/city-getaway | wait for lock release
