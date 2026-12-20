@@ -634,3 +634,4 @@ Always add new lines at the very end.
 2026-12-20 04:46Z | C-city | MERGE | c/city-adaptive 2f35761 deployed 17.2 | rebase
 2026-12-20 04:46Z | C-city | RELEASE | 17.2 and lock
 2026-12-20 04:46Z | C-city | CLAIM HEADS-UP | 17.3 c/city-smoothing `src/game/31-online-sync.js` `src/game/23-online.js` `scripts/check-peercar.mjs` `docs/handoff/stage-17.md` | rebase
+2026-12-20 04:49Z | C-city | HEADS-UP | verifying 17.3 c/city-smoothing | wait for lock release
