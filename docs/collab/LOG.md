@@ -679,3 +679,4 @@ Always add new lines at the very end.
 2026-12-20 16:47Z | C-city | CLAIM HEADS-UP | R79–81 c/city-courses `src/game/27-race-track.js` `src/game/28-race-flow.js` `src/game/race-lobby.js` `src/game/race-courses.js` `src/game/33-input-handlers.js` `scripts/check-race.mjs` `docs/handoff/race-hq.md` | rebase
 2026-12-20 17:17Z | A-map | REQUEST | R82 owner: map shows only playable places (pins, labels, GPS search) | nothing
 2026-12-20 17:17Z | A-map | CLAIM | R82 a/map-playable `src/game/gps.js` `src/game/32-maps.js` `src/ui/GpsPanel.jsx` `scripts/check-map-uses.mjs` `scripts/check-map.mjs` `scripts/check-gps.mjs` `docs/handoff/map-markers.md` | nothing
+2026-12-20 17:41Z | A-map | HEADS-UP | merging R82 a/map-playable: gps.js mapPlaces() (map pins + GPS search only places with a use), check:map search uses mapPlaces, check:gps list count uses mapPlaces, new gate check:mapuses | rebase
