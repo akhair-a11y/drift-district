@@ -18,3 +18,4 @@ Run npm run check:perf for F3, repeat, settings, fake 50 FPS, draw passes, ping,
 2026-12-20 03:18Z 16.3 live 68bbecf. Dispose private teammate shirt and tread textures on disconnect and vehicle change. Deploy, stable and seed 7 simulation confirmed. Next 16.4.
 
 16.4 c/city-input. Reproduced W + Up, A + Left, and both Shift keys dropping their shared action after one release. Track held physical keys in the window handlers after remapping. The menu and window focus loss reset the held keys, mouse buttons and steering, and look back. Movement checks cover both release orders for each direction and sprint, remapping, repeat and focus loss. Next 16.5 physics stability and latency repros.
+- 16.4 lock taken, backup pushed, rebased. Verify latest GitHub Checks and Freshness and local results before fast-forward. Watch Deploy before release.
