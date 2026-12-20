@@ -687,3 +687,4 @@ Always add new lines at the very end.
 2026-12-20 20:58Z | C-city | BACKUP | backup/2026-12-20-2058Z-before-courses = 5d4bfdc before R79-81 | nothing
 2026-12-20 21:21Z | C-city | MERGE | c/city-courses adef43a deployed R79–81 | rebase
 2026-12-20 21:21Z | C-city | RELEASE | R79–81 and lock
+2026-12-20 21:22Z | C-city | CLAIM HEADS-UP | R61 c/city-rescues `src/game/crew-rescue.js` `src/game/23-online.js` `src/game/35a-step-drive.js` `src/game/33-input-handlers.js` `src/game/14-law-loop.js` `scripts/check-crew.mjs` `docs/handoff/crew-rescue.md` | rebase
