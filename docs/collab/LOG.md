@@ -673,3 +673,4 @@ Always add new lines at the very end.
 2026-12-20 16:24Z | C-city | CLAIM HEADS-UP | R77 src/game/22-game-api.js release reservation on menu leave | rebase
 2026-12-20 16:28Z | C-city | CLAIM HEADS-UP | R78 car choices together with R77 in the same files and shared race protocol | rebase
 2026-12-20 16:31Z | C-city | HEADS-UP | verifying R77-78 c/city-race-hq | wait for lock release
+2026-12-20 16:31Z | C-city | BACKUP | backup/2026-12-20-1631Z-before-race-hq = 330f21e before R77-78 | nothing

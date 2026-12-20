@@ -5,3 +5,4 @@ Owner priority after crews, before R61. Shared lobby and individual car choice. 
 Local WebSocket tests through the real Worker and headless game clients, 65 ms plus 35 ms jitter. Mixed car selection, two drivers 14 ms start spread, four drivers 47 ms, eight drivers 22 ms. All shared one race ID per room with distinct slots. Eight-driver run had two of each selection. Also test late joins, leader leave, stale actions and rematches in check:race.
 
 R79 next. One course in the registry so far. Add original Breakwater Run then Neon Exchange and Summit Pass. Expose map selection in the lobby, reset ready when course changes, load selected geometry before accepting ready, include course in session bests and tests, coordinate GRID_VERSION. Keep the crew and races isolated from other activities.
+- R77-78 lock taken, backup pushed, rebased. Verify latest GitHub Checks and Freshness and local results before fast-forward. Watch Deploy before release.
