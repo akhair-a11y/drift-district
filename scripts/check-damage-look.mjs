@@ -63,6 +63,34 @@ for (const [name, make] of Object.entries(makers)) {
 }
 if (shared.map(glassSnap).join("|") !== before.join("|")) fail("a shared window material was changed in place");
 if (!L.crackedOf(V.glassMat).map) fail("cracked glass has no crack texture");
+// Effects pack only visible slots, even across expiration and ring-buffer reuse.
+const P = m["05"], S = m["00"], mesh = P.pMesh2;
+S.camera.position.set(0, 0, 0);
+P.updateParts(10);
+if (mesh.visible || mesh.count) fail("idle particles still drawn");
+const head = P.pHead;
+P.spawnP(10, 0, 0, 5, 1, 0, .05, .2, 0xffd07a);
+P.spawnP(12, 0, 0, 0, 2, 0, .35, .6, 0xff7a1a);
+P.spawnP(14, 0, 0, 0, 10, 0, .28, .55, 0xbceaff);
+P.updateParts(.05);
+const mat = mesh.instanceMatrix.array;
+if (!mesh.visible || mesh.count !== 3 || mesh.instanceMatrix.updateRange.count !== 48 ||
+    P.parts[head].v.y >= 1 || Math.abs(mat[4]) < .05 || P.parts[(head + 2) % P.PCOUNT].v.y >= 10)
+  fail("spark or spray motion, stretch or packed uploads");
+const red = mesh.instanceColor.array[3];
+P.updateParts(.16);
+if (mesh.count !== 2 || mat[12] !== 12 || mesh.instanceColor.array[0] !== red || !(P.pAlpha[0] > 0))
+  fail("flame did not move into expired slot with its color and opacity");
+P.updateParts(1);
+for (let i = 0; i <= P.PCOUNT; i++) P.spawnP(100, 0, 0, 0, 0, 0, .3, .8, 0xb9a184);
+S.gfxFlags.hdr = false;
+P.updateParts(.1);
+if (mesh.count) fail("distant dust still rendered in standard graphics");
+S.gfxFlags.hdr = true;
+P.updateParts(.1);
+if (mesh.count !== P.PCOUNT || mat[5] >= mat[0] || mesh.instanceColor.array.length !== P.PCOUNT * 3)
+  fail("dust shape or pool capacity");
+console.log("particle instances idle 0, impact 3, after expiry 2, distant standard 0, HDR", mesh.count);
 if (failed) { console.error(`check:damagelook FAILED (${failed})`); process.exit(1); }
 console.log("check:damagelook passed");
 process.exit(0);

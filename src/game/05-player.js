@@ -561,6 +561,9 @@ export function updateSeq(ch, dt) {
     }
   }
 }
+// Particle emitters share a palette. Small amber flecks are metal, larger ones are flames.
+const particleUp = new THREE.Vector3(0, 1, 0), stretch = new THREE.Vector3();
+const particleRotation = new THREE.Quaternion();
 export function spawnP(x, y, z, vx, vy, vz, size, life, hex, alphaK = 1) {
   const i = pHead;
   pHead = (pHead + 1) % PCOUNT;
@@ -571,35 +574,61 @@ export function spawnP(x, y, z, vx, vy, vz, size, life, hex, alphaK = 1) {
   pt.size = size;
   pt.alive = true;
   pt.alpha = (P_ALPHA[hex] !== undefined ? P_ALPHA[hex] : 0.62) * alphaK;
-  pMesh2.setColorAt(i, _c.setHex(hex).multiplyScalar((0.85 + Math.random() * 0.3) * (gfxFlags.hdr ? GLOW_HEX[hex] || 1 : 1)));
-  if (pMesh2.instanceColor) pMesh2.instanceColor.needsUpdate = true;
+  pt.spark = hex === 0xffd07a || hex === 0xffc06a || (hex === 0xffc23a && size <= .1);
+  pt.water = hex === 0xbceaff || hex === 0xe2f8ff;
+  pt.dust = hex === 0xb9a184;
+  pt.fire = !pt.spark && (hex === 0xff7a1a || hex === 0xffc23a || hex === 0xffd04a);
+  pt.color.setHex(hex).multiplyScalar((0.85 + Math.random() * 0.3) * (gfxFlags.hdr ? GLOW_HEX[hex] || 1 : 1));
+}
+function uploadParticles(attr, count) {
+  attr.updateRange.count = count * attr.itemSize;
+  attr.needsUpdate = true;
 }
 export function updateParts(dt) {
+  // Stable simulation slots for emitters, compact draw slots for the GPU.
+  let count = 0;
+  const range = gfxFlags.hdr ? 165 : 90;
   for (let i = 0; i < PCOUNT; i++) {
     const pt = parts[i];
     if (!pt.alive) continue;
     pt.life -= dt;
     if (pt.life <= 0) {
       pt.alive = false;
-      pMesh2.setMatrixAt(i, zeroM);
-      pAlpha[i] = 0;
       continue;
     }
-    pt.v.y += 1.4 * dt;
-    pt.v.multiplyScalar(1 - 1.6 * dt);
+    const ballistic = pt.spark || pt.water;
+    pt.v.y += (ballistic ? -9.81 : pt.dust ? -.65 : pt.fire ? 2.8 : 1.4) * dt;
+    pt.v.multiplyScalar(Math.max(0, 1 - (ballistic ? .36 : 1.6) * dt));
     pt.p.addScaledVector(pt.v, dt);
+    const d2 = pt.p.distanceToSquared(camera.position);
+    if (d2 > range * range) continue;
     const t = 1 - pt.life / pt.max;
-    let sc = pt.size * (0.4 + 1.8 * t);
-    if (t > 0.7) sc *= 1 - (t - 0.7) / 0.3;
-    _s.setScalar(Math.max(sc, 0.001));
-    _m.compose(pt.p, _q, _s);
-    pMesh2.setMatrixAt(i, _m);
-    // fade in, fade out, and thin out anything drifting right in front of the lens
-    const camD = pt.p.distanceTo(camera.position) - sc;
-    pAlpha[i] = pt.alpha * Math.min(1, t / 0.12) * (t > 0.45 ? 1 - (t - 0.45) / 0.55 : 1) * THREE.MathUtils.clamp((camD - 0.8) / 4, 0, 1);
+    let sc = pt.size * (ballistic ? 1 - .6 * t : .4 + 1.8 * t);
+    if (!ballistic && t > .7) sc *= (1 - t) / .3;
+    const d = Math.sqrt(d2);
+    const alpha = pt.alpha * (pt.spark ? 1 : Math.min(1, t / .12)) * Math.min(1, (1 - t) / .55)
+      * THREE.MathUtils.clamp((d - sc - .8) / 4, 0, 1) * Math.min(1, (range - d) / 15);
+    if (alpha <= 0) continue;
+    particleRotation.identity();
+    if (ballistic) {
+      const speed = pt.v.length();
+      if (speed > .001) particleRotation.setFromUnitVectors(particleUp, stretch.copy(pt.v).multiplyScalar(1 / speed));
+      const width = sc * (pt.spark ? .52 : .72);
+      _s.set(width, sc + Math.min(sc * 3, speed * .018), width);
+    } else {
+      _s.set(sc, sc * (pt.dust ? .54 : pt.fire ? 1.35 : 1), sc);
+    }
+    _m.compose(pt.p, particleRotation, _s);
+    pMesh2.setMatrixAt(count, _m);
+    pMesh2.setColorAt(count, pt.color);
+    pAlpha[count++] = alpha;
   }
-  pMesh2.instanceMatrix.needsUpdate = true;
-  pAlphaAttr.needsUpdate = true;
+  pMesh2.count = count;
+  pMesh2.visible = count > 0;
+  if (!count) return;
+  uploadParticles(pMesh2.instanceMatrix, count);
+  uploadParticles(pMesh2.instanceColor, count);
+  uploadParticles(pAlphaAttr, count);
 }
 
 export function init() {
@@ -640,15 +669,18 @@ export function init() {
   scene.add(pMesh2);
   parts = [];
   for (let i = 0; i < PCOUNT; i++)
-    parts.push({ p: new THREE.Vector3(), v: new THREE.Vector3(), life: 0, max: 1, size: 1, alive: false, alpha: 0.6 });
+    parts.push({ color: new THREE.Color(), p: new THREE.Vector3(), v: new THREE.Vector3(), life: 0, max: 1, size: 1, alive: false, alpha: 0.6 });
   pHead = 0;
   _q = new THREE.Quaternion();
   _m = new THREE.Matrix4();
   _s = new THREE.Vector3();
   _c = new THREE.Color();
   zeroM = new THREE.Matrix4().makeScale(0, 0, 0);
-  for (let i = 0; i < PCOUNT; i++) pMesh2.setMatrixAt(i, zeroM);
-  pMesh2.instanceMatrix.needsUpdate = true;
+  // Three r128 sizes the color buffer from count on the first setColorAt.
+  pMesh2.setColorAt(0, _c);
+  pMesh2.instanceColor.setUsage(THREE.DynamicDrawUsage);
+  pMesh2.count = 0;
+  pMesh2.visible = false;
   // fire, sparks and nitro are emitters: in HDR they get pushed past white so they bloom
   GLOW_HEX = { 0xff7a1a: 2.6, 0xffc23a: 3.2, 0xffd04a: 3.6, 0xffb347: 2.8, 0xffc06a: 3, 0xffd07a: 3.4, 0x4aa8ff: 3.2, 0xc8ecff: 3.6 };
 }
