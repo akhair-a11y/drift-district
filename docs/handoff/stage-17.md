@@ -7,3 +7,4 @@ In a 60-step headless start the wheel counts went from 109,056 triangles to 27,0
 2026-12-20 04:27Z 17.1 live 67300ca. Simpler distant traffic wheels with full detail near the camera. Deploy, stable and seed 7 simulation confirmed. Next 17.2.
 
 17.2 c/city-adaptive. Auto resolution only. After sustained low FPS already reduces AO and reflection refresh, persistent average above 32 ms for 1.7 s lowers bloom resolution. Restore below 22 ms for 3 s before AO comes back. Manual resolution resets the timers and disables automatic reflection throttling. check:entry verifies hysteresis, quality recovery, shadows, and the actual bloom pass dependencies on stand-in targets (1,378,860 to 342,060 target pixels at 1080p). No GPU benchmark or visual test. Next 17.3 multiplayer smoothing.
+- 17.2 lock taken, backup pushed, rebased. Verify latest GitHub Checks and Freshness and local results before fast-forward. Watch Deploy before release.
