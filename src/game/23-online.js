@@ -1,3 +1,4 @@
+import { getawayMessage } from "./getaway.js";
 import { rescueSignal } from "./crew-rescue.js";
 import { createCrew } from "./crew.js";
 // rooms, websocket, peers, name tags, host hand-over, direct messages (PvP, kills)
@@ -299,8 +300,9 @@ export function directMsg(m) {
   if (m.k === "mg") { actDirect(m, from); return; }   // stage 23: a minigame host's enemy hit me (activity.js)
   if (m.k === "wr" || m.k === "wi" || m.k === "ws") { wrestleNet(m, from); return; }   // wrestling (38-wrestling.js)
   if (m.k === "kill") { actDirect(m, from); if (from) flash(`YOU TOOK DOWN ${from.name.toUpperCase()}`, "#9fe870", 2.4); return; }
+  if (m.k === "getaway") { getawayMessage(from, m); return; }
   if (m.k === "ride") { if (from) rideRequest(from); return; }
-  if (m.k === "seat") { if (from) startRide(from, m.s); return; }
+  if (m.k === "seat") { if (from) startRide(from, m.s, m.ticket); return; }
   if (m.k === "yank") { if (from) yankRequest(from); return; }   // P5: a friend tapped E at my door
   if (m.k === "yanked") { if (from) yankDone(from, m); return; }
   if (m.k === "tyre") {

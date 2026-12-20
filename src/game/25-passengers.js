@@ -1,3 +1,4 @@
+import { issueSeat } from "./getaway.js";
 // riding in a friend's car/heli
 import { boardCrew, crewCapacity, crewSeat, hullWorld, stepCrew } from "./boat-deck.js";
 import { boatExitLocal, boatExitDone } from "./boat.js";
@@ -87,20 +88,20 @@ export function rideRequest(from) {
   let s = -1;
   for (let k = 0; k < rideSeats(car); k++) if (!taken.has(k)) { s = k; break; }
   if (s >= 0) pendingSeats.push({ s, t: performance.now() / 1000 });
-  netDirect(from.id, { k: "seat", s });
+  netDirect(from.id, { k: "seat", s, ticket: s >= 0 ? issueSeat(from, s) : undefined });
   if (s >= 0) flash(`${from.name.toUpperCase()} HOPPED IN`, "#9fe870", 1.6);
 }
-export function startRide(p, s) {
+export function startRide(p, s, ticket) {
   if (s < 0) { flash(`NO SPACE IN ${p.name.toUpperCase()}'S ${p.veh && p.veh.isHeli ? "HELICOPTER" : "RIDE"}`, "#ffd38a", 1.6); return; }
   if (!p.veh || session.mode !== "foot" || riding) return;
   if (p.veh.isBoat && (s >= crewCapacity(p.veh) || friendRideNear() !== p)) return;
   // the vehicle I got into: if they get out and into another one, I don't go with them (Dec 15, his report: riding in
   // his car, his friend was put into his helicopter as his passenger the moment he took one, without doing anything)
-  riding = { id: p.id, seat: s, lost: 0, veh: p.veh, key: p.vehKey };
+  riding = { id: p.id, seat: s, ticket, lost: 0, veh: p.veh, key: p.vehKey };
   if (p.veh.isBoat) boardCrew(riding, p.veh);
   player.seat = 1; player.vel.set(0, 0, 0); player.animSpeed = 0;
   pl.atk = null; pl.block = false;
-  flash(`RIDING WITH ${p.name.toUpperCase()} · ${keyLabel((ui.cfgRef.current.binds || DEFAULT_BINDS).enter)} TO GET OUT`, "#9fe870", 2);
+  flash(`RIDING WITH ${p.name.toUpperCase()} · ${keyLabel((ui.cfgRef.current.binds || DEFAULT_BINDS).enter)} TO GET OUT${ticket ? " · U SEND GPS" : ""}`, "#9fe870", 2);
 }
 export function endRide(jump) {
   if (!riding) return;

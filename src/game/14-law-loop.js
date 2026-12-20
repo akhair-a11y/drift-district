@@ -1,3 +1,4 @@
+import { roadblockAlert } from "./getaway.js";
 // busted/wasted, per-frame law update (evading, respray, cheat star fade)
 import { clearArmy, updateArmy } from "./army-response.js";
 import { clearGuard, updateGuard } from "./coast-guard.js";
@@ -101,6 +102,7 @@ export function updateLaw(dt) {
       v.pos.set(sp.x, NEWMAP ? roadY(sp.x, sp.z) : 0, sp.z); v.lastGH = v.pos.y; v.heading = sp.h; v.vel.set(0, 0, 0);
       v.group.position.copy(v.pos); v.group.rotation.y = v.heading;
       v.ai.block = true; v.ai.blockT = simNow;
+      roadblockAlert(sp.x, sp.z);
       PLIFE.blockT = 45; PLIFE.stats.roadblock++;
     }
   }

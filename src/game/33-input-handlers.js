@@ -1,3 +1,4 @@
+import { navigatorKey } from "./getaway.js";
 import { isDowned } from "./crew-rescue.js";
 // keyboard + mouse handlers (keys, mouse look, sensitivity)
 import * as THREE from "three";
@@ -102,6 +103,7 @@ export function init() {
     if ((e.code.startsWith("Arrow") || e.code.startsWith("Bracket")) && gridArrow(e.code, e.repeat)) { e.preventDefault(); return; }
     if (e.code.startsWith("Arrow") && actKey(e.code)) { e.preventDefault(); return; }
     switch (e.code) {
+      case "KeyU": if (!e.repeat) navigatorKey(); break;
       case "KeyJ": hold(ev, "rescue"); break;
       case "KeyW": case "ArrowUp": hold(ev, "f"); break;
       case "KeyS": case "ArrowDown": hold(ev, "b"); break;
