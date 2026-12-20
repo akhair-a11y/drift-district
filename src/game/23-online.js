@@ -1,3 +1,4 @@
+import { createCrew } from "./crew.js";
 // rooms, websocket, peers, name tags, host hand-over, direct messages (PvP, kills)
 import { markShot, reflectsShot, returnShot } from "./free-roam-cheats.js";
 import { dropPeerNades, nadesOut, peerNades } from "./grenades.js";
@@ -55,10 +56,19 @@ export function netDirect(to, o) {
   if (online() && o.k === "pvp" && o.gunshot) o.shot = markShot(net.peers.get(to));
   if (online()) netSend({ t: "d", to, ...o });
 }
+export const crew = createCrew(() => net.id, id => net.peers.has(id), netDirect, netUI, (id, event) => {
+  const name = net.peers.get(id).name.toUpperCase();
+  flash(event === "invite" ? name + " INVITED YOU · MENU → ONLINE" :
+    event === "joined" ? "JOINED " + name + "’S CREW" : name + " JOINED YOUR CREW", "#9fe870", 3);
+});
 export function netUI() {
+  for (const peer of net.peers.values()) if (!crew.includes(peer.id)) {
+    peer.crewHp = peer.sentHp = undefined;
+  }
   ui.setNetInfo({
     state: net.state, room: net.room, id: net.id, host: net.host, err: net.err, name: net.name, pub: !!net.pub,
-    peers: [...net.peers.values()].map((p) => ({ id: p.id, name: p.name })),
+    crew: crew.snapshot(),
+    peers: [...net.peers.values()].map((p) => ({ id: p.id, name: p.name, hp: p.crewHp })),
   });
 }
 export function hashId(s) { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; }
@@ -121,8 +131,9 @@ export function removePeer(id) {
   if (p.chute) disposeGroup(p.chute);
   clearPeerDrops(p);
   net.peers.delete(id);
+  crew.departed(id);
 }
-export function clearPeers() { for (const id of [...net.peers.keys()]) removePeer(id); }
+export function clearPeers() { crew.reset(); for (const id of [...net.peers.keys()]) removePeer(id); }
 // ---- connect / leave
 // pub: only when creating a room: true lists it in the Online menu's open rooms, false keeps it code-only
 export function netJoin(room, name, pub) {
@@ -215,6 +226,14 @@ export function becomeHost(quiet) {
 // ---- a friend hit one of MY officers / police cars
 export function directMsg(m) {
   const from = net.peers.get(m.f);
+  if (m.k === "crew") { crew.receive(m); return; }
+  if (m.k === "crewHp") {
+    if (from && crew.includes(m.f) && Number.isFinite(m.hp)) {
+      from.crewHp = Math.max(0, Math.min(1000, Math.round(m.hp)));
+      netUI();
+    }
+    return;
+  }
   if (m.k === "hydrant") { if (from) breakHydrant(m.i); return; }
   if (m.k === "returnShot") { if (from && !actFriendly(m.f)) returnShot(from, m.shot); return; }
   if (m.k === "pvp") {
@@ -349,6 +368,16 @@ export function sendState() {
     if (riding.deck) m.rd.push(r2(riding.deck.x), r2(riding.deck.z));
   }   // (the key: which of their vehicles I'm in, Dec 15)
   const wr = wrState(); if (wr) m.wr = wr;
+  // Only share health with teammates, on change. Periodic refresh covers
+  // a teammate whose first health packet arrived before the roster did.
+  if (crew.active()) {
+    const hp = Math.max(0, Math.round(pl.hp)), now = performance.now();
+    for (const p of net.peers.values()) if (crew.includes(p.id) &&
+        (p.sentHp === undefined || now - p.sentAt >= (hp === p.sentHp ? 5000 : 250))) {
+      netDirect(p.id, { k: "crewHp", hp });
+      p.sentHp = hp; p.sentAt = now;
+    }
+  }
   const an = actNet(); if (an) { m.ac = an.ac; if (an.ao) m.ao = an.ao; }   // my minigame (stage 22, activity.js)   // my wrestling match, for friends watching
   if (race) {
     m.rc = [race.id, race.prog, race.finishT ? Math.round(race.finishT * 1000) : 0, race.out ? 1 : 0, Math.round(race.dist * 10) / 10];

@@ -18,6 +18,12 @@ export function OnlinePanel({ net, api, name, setName, head, btn, initialRooms =
   const [pub, setPub] = useState(true);              // new rooms are public unless you untick it
   const [rooms, setRooms] = useState(initialRooms);  // null: still loading; [] none open
   const [roomsErr, setRoomsErr] = useState(false);
+  const crew = net.crew || { members: [], incoming: [], outgoing: [] };
+  const captain = crew.members[0];
+  const crewButton = (label, op, id) => (
+    <button style={{ ...btn(), padding: "6px 10px", fontSize: 11 }}
+      onClick={() => api.current?.crewAction?.(op, id)}>{label}</button>
+  );
   const on = net.state === "on";
   const join = (c, makePub) => { const r = (c || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); if (r && api.current) api.current.netJoin(r, name, makePub); };
   const listening = !on && net.state !== "connecting";
@@ -100,10 +106,21 @@ export function OnlinePanel({ net, api, name, setName, head, btn, initialRooms =
             <span style={{ fontSize: 11, opacity: 0.5 }}>{isHost ? "tap to switch" : "the host picks"}</span>
           </div>
           <div style={head}>PLAYERS · {net.peers.length + 1}/8</div>
+          <div style={{ fontSize: 12, color: "#adcae0", marginBottom: 8 }}>
+            {captain ? "Your crew stays together between activities in this room." : "Invite friends in this room to a crew and share health."}
+          </div>
           {[{ id: net.id, name: net.name + " (you)" }, ...net.peers].map((p) => (
-            <div key={p.id} style={{ display: "flex", justifyContent: "space-between", padding: "8px 0", borderBottom: "1px solid rgba(255,255,255,0.07)", fontSize: 13 }}>
-              <span>{p.name}</span>
+            <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap", padding: "8px 0", borderBottom: "1px solid rgba(255,255,255,0.07)", fontSize: 13 }}>
+              <span style={{ marginRight: "auto", overflowWrap: "anywhere" }}>{p.name}</span>
               {p.id === net.host && <span style={{ fontSize: 10, fontWeight: 600, letterSpacing: 1.2, color: "#E9C46A" }}>HOST · RUNS THE CITY</span>}
+              {crew.members.includes(p.id) && <span style={{ color: "#9fe870", fontSize: 11 }}>
+                {p.id === captain ? "LEADER" : "CREW"}{Number.isFinite(p.hp) && " · " + p.hp + " HP"}
+              </span>}
+              {p.id === net.id ? captain && crewButton("LEAVE CREW", "leave") :
+                crew.joining ? crew.joining === p.id && "JOINING…" :
+                crew.incoming.includes(p.id) ? <>{crewButton("JOIN CREW", "accept", p.id)}{crewButton("DECLINE", "decline", p.id)}</> :
+                crew.outgoing.includes(p.id) ? crewButton("CANCEL INVITE", "cancel", p.id) :
+                !crew.members.includes(p.id) && (!captain || captain === net.id) && crewButton("INVITE", "invite", p.id)}
             </div>
           ))}
           <div style={{ fontSize: 11.5, opacity: 0.55, marginTop: 12, lineHeight: 1.5 }}>

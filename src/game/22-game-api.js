@@ -14,7 +14,7 @@ import { myChute } from "./16-onfoot-falls.js";
 import { hitPed, mouse, mouseLocked, pl, set_unlockQuiet } from "./18-combat-core.js";
 import { closeWheel, selectWeapon, wheelOpen, wheelState } from "./20-weapons.js";
 import { gfx, setUltra } from "./21-graphics.js";
-import { netEvent, netJoin, netLeave, netSetPub } from "./23-online.js";
+import { crew, netEvent, netJoin, netLeave, netSetPub } from "./23-online.js";
 import { riding } from "./25-passengers.js";
 import { RACE, race, set_race } from "./26-race-core.js";
 import { TO, TRK } from "./27-race-track.js";
@@ -32,6 +32,7 @@ export function init() {
     setTod: (h) => { set_tod(h); bumpTodEpoch(); if (isGuest()) net.todHold = performance.now() / 1000 + 2.5; set_envBakeT(0); updateEnvironment(0); netEvent("tod", { v: h }); },
     setRain: (on) => { set_rainOn(on); set_wet(on ? 1 : 0); set_envBakeT(0); updateEnvironment(0); netEvent("rain", { v: on }); },
     netJoin: (room, name, pub) => netJoin(room, name, pub),
+    crewAction: crew.action,
     netSetPub: (on) => netSetPub(on),
     closeMap: () => toggleMap(false),
     respawn: () => { if (race) raceLeave(); if (player.air) { player.air = null; myChute.visible = false; } set_overlayT(0); respawnPlayer(); flash("RESPAWNED · WANTED LEVEL CLEARED", "#9fe8ff", 2); },

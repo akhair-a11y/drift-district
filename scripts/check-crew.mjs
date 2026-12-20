@@ -1,0 +1,68 @@
+import assert from "node:assert/strict";
+import { createCrew } from "../src/game/crew.js";
+import { bootGame } from "./headless.mjs";
+
+const queue = [], clients = new Map();
+for (const id of ["a", "b", "c", "d"]) {
+  clients.set(id, createCrew(() => id, x => clients.has(x),
+    (to, packet) => queue.push([to, { ...packet, f: id }]), () => {}, () => {}));
+}
+function drain() {
+  while (queue.length) {
+    const [to, msg] = queue.shift();
+    clients.get(to)?.receive(msg);
+  }
+}
+function act(id, op, target) { clients.get(id).action(op, target); drain(); }
+const view = id => clients.get(id).snapshot();
+act("a", "invite", "b");
+act("b", "decline", "a");
+assert.deepEqual(view("a").outgoing, []);
+act("a", "invite", "b");
+act("a", "cancel", "b");
+assert.deepEqual(view("b").incoming, []);
+clients.get("a").action("invite", "b");
+clients.get("b").action("invite", "a");
+drain();
+assert.deepEqual(view("b").incoming, ["a"]);
+assert.deepEqual(view("a").members, []);
+act("b", "accept", "a");
+act("a", "invite", "c");
+act("c", "accept", "a");
+clients.get("b").receive({ f: "d", op: "roster", members: ["d", "b"] });
+clients.get("a").receive({ f: "d", op: "accept", token: 1 });
+for (const id of "abc") assert.deepEqual(view(id).members, ["a", "b", "c"]);
+act("b", "invite", "d");
+assert.deepEqual(view("d").incoming, []);
+clients.delete("a");
+for (const c of clients.values()) c.departed("a");
+drain();
+for (const id of "bc") assert.deepEqual(view(id).members, ["b", "c"]);
+act("b", "invite", "d");
+act("d", "accept", "b");
+act("b", "leave");
+for (const id of "cd") assert.deepEqual(view(id).members, ["c", "d"]);
+act("c", "leave");
+assert.deepEqual(view("d").members, []);
+
+const m = await bootGame();
+const { net } = m["00"], N = await import("../src/game/23-online.js");
+const sent = [];
+Object.assign(net, { id: "alpha", state: "on", host: "alpha", ws: {
+  readyState: 1, send: s => sent.push(JSON.parse(s)), close() {},
+} });
+N.addPeer("beta", "Beta");
+N.addPeer("gamma", "Gamma");
+N.crew.action("invite", "beta");
+const { token } = sent.at(-1);
+N.netMsg({ t: "d", k: "crew", f: "beta", op: "accept", token });
+N.sendState();
+N.sendState();
+assert.deepEqual(sent.filter(x => x.k === "crewHp").map(x => x.to), ["beta"]);
+for (const f of ["beta", "gamma"]) N.netMsg({ t: "d", k: "crewHp", f, hp: 73 });
+assert.equal(net.peers.get("beta").crewHp, 73);
+assert.equal(net.peers.get("gamma").crewHp, undefined);
+N.netLeave(true);
+assert.deepEqual(N.crew.snapshot().members, []);
+console.log("crew invitations, consent, leader handover, private health, room cleanup passed");
+process.exit(0);
