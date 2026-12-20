@@ -683,3 +683,4 @@ Always add new lines at the very end.
 2026-12-20 17:41Z | A-map | BACKUP | backup/2026-12-20-1741Z-before-map-playable = e646690 before R82 | nothing
 2026-12-20 17:42Z | A-map | MERGE | R82 a/map-playable dbd81e6 deployed: map pins and GPS search only show places with a use (gps.js mapPlaces), docks added, gate check:mapuses | rebase; new places need a use in gps.js to show on the map
 2026-12-20 17:42Z | A-map | RELEASE | R82 and lock | nothing
+2026-12-20 20:58Z | C-city | HEADS-UP | verifying R79-81 c/city-courses | wait for lock release
