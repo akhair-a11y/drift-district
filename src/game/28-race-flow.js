@@ -16,7 +16,8 @@ import { flash, overlayT } from "./14-law-loop.js";
 import { WEAPONS, WI, curW, pl, set_camYaw, set_carCamOff } from "./18-combat-core.js";
 import { selectWeapon } from "./20-weapons.js";
 import { RACE, RHQ, fmtT, ordinal, race, raceBest, raceCam, raceClock, raceInviteSeen, raceReal, ringFloor, ringSign, ringTex, ringWall, rtNow, setFlats, setRaceSkin, set_race, set_raceBest, set_raceCam, set_raceClock, set_raceHint, set_raceInviteSeen, set_raceLock, set_raceReal, wrapA } from "./26-race-core.js";
-import { KERB, TO, TRK, buildTrack, nearestOn, onTrackPos } from "./27-race-track.js";
+import { layouts, previewPath } from "./race-courses.js";
+import { KERB, TO, TRK, buildTrack, selectCourse, nearestOn, onTrackPos } from "./27-race-track.js";
 
 // state owned by this file
 export let onTrack, archNext, archAfter, myRaceId, newRR, gridSpot, raceCtlMode, _seatW;
@@ -132,6 +133,8 @@ export function raceLeave(msg) {
   raceBig(""); raceHud("");
   if (msg) flash(msg, "#ffd38a", 1.8);
 }
+const bestTimes = new Map();
+let racewayPreview;
 function gridCommand(op, extra = {}) {
   netSend({ t: "grid", op, id: race?.id, ...extra });
 }
@@ -168,6 +171,7 @@ export function gridMessage({ grid, denied }) {
   race.ride = grid.rides[me] || 0;
   race.startRequest = rtNow() + 1.65;
   if (grid.started) {
+    if (TRK.course !== grid.course || !TRK.built) { raceLeave("COURSE NOT READY"); return; }
     if (!staged()) { raceLeave("LEFT THE GRID"); return; }
     race.phase = "count";
     race.goAt = rtNow() + 6 - Math.min(.5, (PERF.ping || 0) / 2000);
@@ -184,10 +188,17 @@ export function gridArrow(code, repeat) {
     return true;
   }
   if (race.owner !== myRaceId()) return true;
-  const delta = code === "ArrowLeft" || code === "ArrowUp" ? -1 : 1;
+  const delta = code === "BracketLeft" || code === "ArrowUp" ? -1 : 1;
   const laps = [1, 2, 3, 5];
   const setup = { course: race.course, laps: race.laps };
-  setup.laps = laps[(laps.indexOf(race.laps) + delta + laps.length) % laps.length];
+  if (code.startsWith("Bracket")) {
+    const next = COURSES[(COURSES.findIndex(c => c.id === race.course) + delta + COURSES.length) % COURSES.length];
+    setup.course = next.id;
+    if (next.sprint) setup.laps = 1;
+  } else {
+    if (courseById(race.course).sprint) return true;
+    setup.laps = laps[(laps.indexOf(race.laps) + delta + laps.length) % laps.length];
+  }
   if (race.shared) gridCommand("setup", setup);
   else Object.assign(race, setup);
   return true;
@@ -196,12 +207,16 @@ export function raceKey(action) {
   if (action === "quit") { raceLeave("YOU LEFT THE RACE"); return; }
   if (race) {
     if (race.phase !== "lobby" || race.pending) return;
+    // Course previews are cheap. Load geometry only when committing to the
+    // selection, before notifying the room that this driver is ready.
+    selectCourse(race.course);
     if (race.shared) gridCommand("ready", { ride: race.ride, course: race.course, laps: race.laps, on: !race.grid.ready.includes(myRaceId()) });
     else race.lobbyEnd = rtNow();
     return;
   }
   if (!inRing() || car.wreck || car.isBoat) return;
   buildTrack();
+  if (TRK.course === COURSES[0].id) racewayPreview = TRK.main;
   const shared = online();
   set_race(newRace(shared ? "" : Math.random().toString(36).slice(2, 8), myRaceId(), RACE.laps));
   race.course = COURSES[0].id;
@@ -223,8 +238,9 @@ function coursePreview(path) {
   const w = Math.max(...path.px) - x, h = Math.max(...path.pz) - z;
   const points = [];
   for (let i = 0; i < path.N; i += 6) points.push(Math.round(path.px[i]) + "," + Math.round(path.pz[i]));
+  const shape = path.sprint ? "polyline" : "polygon";
   return `<svg width="104" height="68" viewBox="${x-24} ${z-24} ${w+48} ${h+48}" style="flex-shrink:0">
-    <polygon points="${points.join(" ")}" fill="none" stroke="#bceaff" stroke-width="17" stroke-linejoin="round"/>
+    <${shape} points="${points.join(" ")}" fill="none" stroke="#bceaff" stroke-width="17" stroke-linejoin="round"/>
     <circle cx="${path.px[0]}" cy="${path.pz[0]}" r="23" fill="#ffd34d"/></svg>`;
 }
 function lobbyTick(t, me, key) {
@@ -245,23 +261,28 @@ function lobbyTick(t, me, key) {
   }
   const prompt = grid ? (grid.ready.includes(me) ? "UNREADY" : "READY") : "START";
   set_raceHint(key + " — " + prompt + " · BACKSPACE — LEAVE");
-  const rev = grid ? grid.rev : race.laps + ":" + race.ride;
+  const rev = grid ? grid.rev : race.course + ":" + race.laps + ":" + race.ride;
   if (rev !== race.cardRev) {
     race.cardRev = rev;
-    race.preview ??= coursePreview(TRK.main);
+    if (race.previewId !== race.course) {
+      const path = layouts[race.course] ? previewPath(layouts[race.course]) : racewayPreview;
+      race.preview = coursePreview(path);
+      race.km = path.km || course.km;
+      race.previewId = race.course;
+    }
     const roster = grid ? grid.members.map(id => {
       const name = id === me ? "YOU" : (net.peers.get(id)?.name || "Racer").replace(/[<>&]/g, "");
       return '<div style="white-space:nowrap;color:' + (grid.ready.includes(id) ? "#9fe870" : "#ddd") + '">' +
         (grid.ready.includes(id) ? "✓ " : "") + name + " · " + RIDES[grid.rides[id] || 0].label + "</div>";
     }).join("") : "YOU + 3 RIVALS";
     race.card = '<div style="display:flex;align-items:center;gap:12px">' + race.preview +
-      '<div style="text-align:left;line-height:1.65"><b style="color:#ffd34d;letter-spacing:1px">' + course.name.toUpperCase() +
-      '</b> · ' + course.km + ' KM<br>' + course.detail + '<br>' + (race.owner === me ? '↑ ↓ ' : '') +
-      race.laps + (race.laps === 1 ? ' LAP' : ' LAPS') +
+      '<div style="text-align:left;line-height:1.65"><b style="color:#ffd34d;letter-spacing:1px">' + (race.owner === me ? '[ ' + course.name.toUpperCase() + ' ]' : course.name.toUpperCase()) +
+      '</b> · ' + race.km + ' KM<br>' + course.detail + '<br>' +
+      (course.sprint ? 'SPRINT' : (race.owner === me ? '↑ ↓ ' : '') + race.laps + (race.laps === 1 ? ' LAP' : ' LAPS')) +
       ' &nbsp; <b style="color:#bceaff">← ' + RIDES[race.ride].label.toUpperCase() + ' →</b> · ' +
       RIDES[race.ride].handling + '</div></div><div style="display:grid;grid-template-columns:repeat(' +
       (grid && grid.members.length > 3 ? 2 : 1) + ',1fr);gap:4px 14px;font-size:11px;border-top:1px solid #ffffff28;margin-top:5px;padding:7px 0">' +
-      roster + '</div>' + (all ? 'STARTING…' : key + ' · ' + prompt);
+      roster + '</div>' + (all ? 'STARTING…' : (race.owner === me ? '[ ] TRACK &nbsp; · &nbsp; ' : '') + key + ' · ' + prompt);
   }
   raceHud(race.card);
   if (!grid && t >= race.lobbyEnd) { race.phase = "count"; race.goAt = t + 6; raceGrid(); }
@@ -282,6 +303,8 @@ export function raceGrid() {
   }
   buildTrack();
   race.slot = slot;
+  race.recordKey = race.course + ":" + race.laps;
+  set_raceBest(bestTimes.get(race.recordKey) || 0);
   // Store the actual vehicle off-scene, preserving dents, tires, paint and upgrades.
   // Build only the selected loaner and dispose it on every race exit.
   const ride = RIDES[race.ride || 0];
@@ -368,6 +391,10 @@ export function raceResetCar(force) {
   raceResetVehicle(car);
 }
 // the lap distance of a racer moves on from where it was (wraps at the line)
+function nextCheckpoint(progress) {
+  const count = TRK.cpDist.length;
+  return Math.floor(progress / count) * TRK.distance + TRK.cpDist[progress % count];
+}
 export function advanceDist(o, sEq) {
   let ds = sEq - o.sPrev;
   const L = TRK.main.L;
@@ -468,7 +495,7 @@ export function raceUpdate(dt) {
     const n = Math.ceil(race.goAt - t);
     raceBig(n > 3 ? "READY" : String(Math.max(1, n)), n > 3 ? "#ffffff" : "#ffd34d", n > 3 ? 80 : 150);
     TRK.lights.forEach((m, k) => m.color.setHex(n <= 3 && k < (4 - n) * 2 - 1 ? 0xff2020 : 0x220606));
-    raceHud(`<b style="color:#ffd34d">${courseById(race.course)?.name || "DISTRICT RACEWAY"}</b> · ${race.laps} laps · ${(TRK.L / 1000).toFixed(1)} km · 2 shortcuts`);
+    raceHud(`<b style="color:#ffd34d">${courseById(race.course)?.name || "DISTRICT RACEWAY"}</b> · ${courseById(race.course)?.sprint ? "Sprint" : race.laps + (race.laps === 1 ? " lap" : " laps")} · ${(TRK.distance / 1000).toFixed(2)} km`);
     if (t >= race.goAt) {
       race.phase = "run"; race.startT = race.goAt; race.lapT = race.goAt; raceBig("GO!", "#9fe870", 160); race.goShown = t;
       TRK.lights.forEach((m) => m.color.setHex(0x20ff40));
@@ -477,11 +504,11 @@ export function raceUpdate(dt) {
   if (race.phase === "run" || race.phase === "done") {
     if (race.goShown && t - race.goShown > 0.9) { raceBig(""); race.goShown = 0; TRK.lights.forEach((m) => m.color.setHex(0x220606)); }
     pickupTick(dt, t);
-    const L = TRK.main.L, nCp = TRK.cpIdx.length, seg = L / nCp;
+    const L = TRK.distance, nCp = TRK.cpIdx.length;
     if (race.phase === "run" && t >= race.startT && session.mode === "drive" && car.racing) {
       const q = raceLocate(car);
       advanceDist(race, q.sEq);
-      while (race.dist >= (race.prog + 1) * seg - 1) {
+      while (race.dist >= nextCheckpoint(race.prog) - 1) {
         race.prog++;
         const ci = TRK.cpIdx[(race.prog - 1) % nCp];
         confetti(TO.x + TRK.main.px[ci], TRK.main.E[ci] + 0.5, TO.z + TRK.main.pz[ci], 8);
@@ -489,7 +516,7 @@ export function raceUpdate(dt) {
           const lt = t - race.lapT; race.lapT = t;
           if (race.prog >= race.laps * nCp) {
             race.finishT = t - race.startT; race.phase = "done"; race.finShown = t;
-            if (!raceBest || race.finishT < raceBest) set_raceBest(race.finishT);
+            if (!raceBest || race.finishT < raceBest) { set_raceBest(race.finishT); bestTimes.set(race.recordKey, race.finishT); }
             break;
           } else flash(`LAP ${Math.floor(race.prog / nCp)} · ${fmtT(lt)}${race.prog / nCp === race.laps - 1 ? " · FINAL LAP" : ""}`, "#ffd34d", 2);
         }
@@ -503,7 +530,7 @@ export function raceUpdate(dt) {
       if (A.fin) continue;
       const q = raceLocate(v);
       advanceDist(A, q.sEq);
-      A.prog = Math.max(A.prog, Math.floor((A.dist + 1) / seg));
+      while (A.prog < race.laps * nCp && A.dist >= nextCheckpoint(A.prog) - 1) A.prog++;
       if (A.prog >= race.laps * nCp) A.fin = t - race.startT;
       if (v.pos.y < -2.6) raceResetVehicle(v);
     }
@@ -524,7 +551,8 @@ export function raceUpdate(dt) {
       raceHud(
         `<div style="display:flex;gap:18px;align-items:baseline;justify-content:center">` +
         (rows.length > 1 ? `<div><span style="font-size:30px;font-weight:800;color:#ffd34d">${pos}</span><span style="opacity:.7">/${rows.length}</span></div>` : "") +
-        `<div><span style="opacity:.6">LAP</span> <b>${lap}/${race.laps}</b></div>` +
+        (courseById(race.course)?.sprint ? `<div>${Math.min(100, Math.max(0, Math.floor(race.dist / L * 100)))}%</div>` :
+          `<div><span style="opacity:.6">LAP</span> <b>${lap}/${race.laps}</b></div>`) +
         `<div><span style="opacity:.6">CP</span> <b>${race.prog % nCp}/${nCp}</b></div>` +
         `<div style="font-family:ui-monospace,monospace;font-size:18px"><b>${fmtT(el)}</b></div></div>` +
         (race.phase === "done" ? `<div style="opacity:.75;margin-top:4px">Finished ${ordinal(pos)} · waiting for the others…</div>` : "") +

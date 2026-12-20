@@ -1,4 +1,6 @@
 // raceway layout (MAIN_PTS), shortcuts, terrain, river, tunnel, bridge, grandstands, pickups, minimap
+import { layouts, dressCourse } from "./race-courses.js";
+import { courseById } from "./race-lobby.js";
 import * as THREE from "three";
 import { scene } from "./00-scene.js";
 import { RACE, canvasTex, checkerTex, neonMat, rcMats, textSprite } from "./26-race-core.js";
@@ -66,21 +68,56 @@ export function nearestOn(P, x, z, hint) {
   if (Math.abs(along) > 8 && !(!P.closed && (i === 0 || i === P.N - 1))) lat = Math.sign(lat || 1) * Math.max(Math.abs(lat), d);
   return { i, lat, along, d, rx, rz, P };
 }
+let base;
+function freshTrack(course) {
+  return { course, built: false, paths: [], main: null, group: null, bridge: [0, 0], tunnel: [0, 0], cpIdx: [], bg: null, BGH: 900, lights: [], pickups: [], hAt: null, crowd: null };
+}
+// Keep the prewarmed original and at most one additional environment.
+// Dispose only course-local resources, including instance buffers.
+export function selectCourse(course) {
+  if (course === TRK.course) { buildTrack(); return; }
+  const layout = layouts[course];
+  if (!layout && course !== base.TRK.course) throw new Error("Unknown track");
+  if (TRK !== base.TRK) {
+    const assets = new Set();
+    scene.remove(TRK.group);
+    TRK.group.traverse(obj => {
+      if (obj.isInstancedMesh) obj.dispose();
+      if (obj.geometry && !obj.isSprite) assets.add(obj.geometry);
+      if (obj.material && obj.material !== rcMats.rim) {
+        assets.add(obj.material);
+        if (obj.material.map) assets.add(obj.material.map);
+      }
+    });
+    for (const asset of assets) asset.dispose();
+  }
+  if (!layout) {
+    TRK = base.TRK; RIVER = base.RIVER; LAKE = base.LAKE;
+  } else {
+    TRK = freshTrack(course);
+    RIVER = layout.river;
+    const [x,z,r] = layout.lake;
+    LAKE = { x,z,r };
+  }
+  buildTrack();
+}
 export function buildTrack() {
   if (TRK.built) return;
   TRK.built = true;
   const t0 = performance.now();
+  const layout = layouts[TRK.course];
+  const urban = TRK.course === "exchange-1", coast = TRK.course === "breakwater-1";
   const G = new THREE.Group();
   G.position.set(TO.x, 0, TO.z);
   G.visible = false;
   scene.add(G);
   TRK.group = G;
   /* --- main loop: re-indexed so sample 0 is the start line --- */
-  const curve = new THREE.CatmullRomCurve3(MAIN_PTS.map(([x, z]) => new THREE.Vector3(x, 0, z)), true, "centripetal");
+  const curve = new THREE.CatmullRomCurve3((layout?.points || MAIN_PTS).map(([x, z]) => new THREE.Vector3(x, 0, z)), true, "centripetal");
   const N = Math.ceil(curve.getLength() / 3);
   let pts = curve.getSpacedPoints(N).slice(0, N);
   let si = 0, sd = 1e9;
-  pts.forEach((p, i) => { const d = Math.hypot(p.x - START_AT[0], p.z - START_AT[1]); if (d < sd) { sd = d; si = i; } });
+  pts.forEach((p, i) => { const d = Math.hypot(p.x - (layout ? 0 : START_AT[0]), p.z - (layout ? 0 : START_AT[1])); if (d < sd) { sd = d; si = i; } });
   pts = pts.slice(si).concat(pts.slice(0, si));
   const M = makePath(pts, true, 9);
   TRK.main = M; TRK.paths = [M];
@@ -97,17 +134,17 @@ export function buildTrack() {
   let bmin = M.N, bmax = -1;
   for (let i = 0; i < M.N; i++) if (riverDist(M.px[i], M.pz[i]) < 34) { bmin = Math.min(bmin, i); bmax = Math.max(bmax, i); }
   TRK.bridge = bmax >= 0 ? [bmin - 4, bmax + 4] : [-1, -2];
-  const tc = nearMain(...IMG(395, 432));
-  TRK.tunnel = [tc - 24, tc + 24];
+  const tc = nearMain(...(layout?.tunnel || IMG(395, 432)));
+  TRK.tunnel = coast ? [-2,-1] : [tc - 24, tc + 24];
   TRK.tunnelC = [M.px[tc], M.pz[tc]];
   // elevation: a big hill through the north sweepers, a dip into the hairpin, two sharp crests after the tunnel, an arched bridge
   // elevation: a crest on the main straight, a big drop down the diagonal, a rise up the infield, a dip through the sweeper, the bridge
-  const bumps = [[nearMain(...IMG(700, 232)), 4, 22], [nearMain(...IMG(790, 380)), 6, 20], [nearMain(...IMG(500, 520)), 3, 12], [nearMain(...IMG(120, 560)), 3.5, 18]];
+  const bumps = layout ? layout.bumps.map(([fraction,h,w]) => [Math.round(fraction*N),h,w]) : [[nearMain(...IMG(700, 232)), 4, 22], [nearMain(...IMG(790, 380)), 6, 20], [nearMain(...IMG(500, 520)), 3, 12], [nearMain(...IMG(120, 560)), 3.5, 18]];
   if (bmax >= 0) bumps.push([Math.round((bmin + bmax) / 2), 2.5, 14]);
   for (let i = 0; i < M.N; i++) {
     let e = 0;
     for (const [c, h, w] of bumps) { let di = i - c; if (di > M.N / 2) di -= M.N; if (di < -M.N / 2) di += M.N; e += h * Math.exp(-(di * di) / (2 * w * w)); }
-    M.E[i] = e;
+    M.E[i] = layout ? e * THREE.MathUtils.smoothstep(Math.min(i,N-i), 45, 125) : e;
   }
   // banking: corners lean in (inner side lower), smoothed
   const raw = new Float32Array(M.N);
@@ -124,7 +161,8 @@ export function buildTrack() {
     for (let i = 0; i < M.N; i++) M.B[i] *= mk[i];
   }
   /* --- shortcuts --- */
-  for (const [name, s0, via, s1, half, kind] of BRANCH_DEFS) {
+  const branches = layout ? (layout.shortcut ? [layout.shortcut] : []) : BRANCH_DEFS;
+  for (const [name, s0, via, s1, half, kind] of branches) {
     const iS = nearMain(...s0), iM = nearMain(...s1);
     const V3 = (x, z) => new THREE.Vector3(x, 0, z);
     const ctrl = [V3(M.px[(iS - 6 + M.N) % M.N], M.pz[(iS - 6 + M.N) % M.N]), V3(M.px[iS], M.pz[iS]), ...via.map(([x, z]) => V3(x, z)), V3(M.px[iM], M.pz[iM]), V3(M.px[(iM + 6) % M.N], M.pz[(iM + 6) % M.N])];
@@ -143,7 +181,7 @@ export function buildTrack() {
         for (const r0 of [0.3, 0.55, 0.78]) { const rs = r0 * P.L, u = d - rs; if (u > 0 && u < 10) P.E[k] += (u / 10) * 1.9; }
       }
       P.kicks = [0.3, 0.55, 0.78].map((r0) => { let a = -1, b2 = -1; for (let k = 0; k < P.N; k++) { const u = P.s[k] - r0 * P.L; if (u > -0.5 && u < 10.5) { if (a < 0) a = k; b2 = k; } } return [Math.max(0, a - 1), Math.min(P.N - 1, b2 + 1)]; });
-    } else {   // up to a lip, nothing over the river, land on a ramp down
+    } else if (kind === "jump") {   // up to a lip, nothing over the river, land on a ramp down
       let g0 = -1, g1 = -1;
       for (let k = 0; k < P.N; k++) if (riverDist(P.px[k], P.pz[k]) < 24) { if (g0 < 0) g0 = k; g1 = k; }
       if (g0 > 0) {
@@ -172,9 +210,19 @@ export function buildTrack() {
   }
   // checkpoints (on the main loop, but never inside a section a shortcut skips)
   const skipped = (i) => TRK.paths.slice(1).some((P) => inRange(i, [P.iS, P.iM]));
-  for (let k = 1; k <= RACE.sectors; k++) { let i = Math.round((k * M.N) / (RACE.sectors + 1)) % M.N; let g = 0; while (skipped(i) && g++ < 300) i = (i + 1) % M.N; TRK.cpIdx.push(i); }
-  TRK.cpIdx.sort((a, b) => a - b);
-  TRK.cpIdx.push(0);
+  const finish = layout?.finish ? nearMain(...layout.finish) : 0;
+  TRK.distance = finish ? M.s[finish] : M.L;
+  // Space the gates around the bypasses, leaving room after each merge.
+  const gates = urban ? [.10,.19,.265,.48,.58,.69,.80,.90] :
+    !layout ? [.19,.24,.29,.46,.56,.67,.78,.89] : null;
+  for (let k = 1; k <= RACE.sectors; k++) {
+    const fraction = gates?.[k - 1] ?? k / (RACE.sectors + 1);
+    let i = Math.round(fraction * (finish || M.N));
+    while (skipped(i) && i < M.N - 1) i++;
+    TRK.cpIdx.push(i);
+  }
+  TRK.cpIdx.push(finish);
+  TRK.cpDist = TRK.cpIdx.map(i => i ? M.s[i] : M.L);
   const V = new THREE.Vector3();
   const at = (P, i, lat, y, out) => out.set(P.px[i] + P.tz[i] * lat, pathY(P, i, lat) + y, P.pz[i] - P.tx[i] * lat);
   // is a point (local) inside some other path's corridor?
@@ -278,7 +326,7 @@ export function buildTrack() {
   }
   // shortcut entry signs
   for (const P of TRK.paths.slice(1)) {
-    const sp = textSprite([P.name, P.kind === "dirt" ? "shortcut · rough · jumps" : "shortcut · go fast or swim"], 10, 2.5, "#f2c12e");
+    const sp = textSprite([P.name, P.kind === "paved" ? "shortcut · tight turns" : P.kind === "dirt" ? "shortcut · rough · jumps" : "shortcut · go fast or swim"], 10, 2.5, "#f2c12e");
     const i = Math.min(P.N - 1, 14); at(P, i, 0, 6.5, V); sp.position.copy(V); G.add(sp);
   }
   /* --- terrain: hills and mountains, cut to the road along every path, a river, a lake --- */
@@ -292,9 +340,11 @@ export function buildTrack() {
     const r = Math.hypot(x - tcx, z - tcz);
     let h = fbm(x * 0.0045, z * 0.0045) * 26 + fbm(x * 0.0013 + 7.3, z * 0.0013 - 2.1) * 55 + 12;
     h += THREE.MathUtils.smoothstep(r, 650, 1250) * (120 + fbm(x * 0.003, z * 0.003) * 90);
-    h += 55 * Math.exp(-((x - TRK.tunnelC[0]) ** 2 + (z - TRK.tunnelC[1]) ** 2) / (95 * 95));
+    if (urban) h = Math.max(0, h*.08);
+    if (!coast) h += 55 * Math.exp(-((x - TRK.tunnelC[0]) ** 2 + (z - TRK.tunnelC[1]) ** 2) / (95 * 95));
     const rd = riverDist(x, z);
     if (rd < 70) h = THREE.MathUtils.lerp(-11, h, THREE.MathUtils.smoothstep(rd, 14, 70));
+    if (coast) h = THREE.MathUtils.lerp(-14, h, THREE.MathUtils.smoothstep(z, -637, -555));
     let bestQ = null, bestD = 1e9;
     for (const P of TRK.paths) {
       const q = nearestOn(P, x, z);
@@ -308,9 +358,15 @@ export function buildTrack() {
     else if (bri) { if (q.d < band + 3) h = Math.min(h, -2); }
     else if (q.d < band) h = P.kind === "jump" && P.E[q.i] > 1.5 ? Math.min(h, P.E[q.i] - 4) : lvl;
     else if (q.d < band + 40) h = THREE.MathUtils.lerp(lvl, Math.max(h, tun ? lvl : h), THREE.MathUtils.smoothstep(q.d, band, band + 40));
+    // A terrain triangle can reach across a banked kerb even if its closest
+    // vertex is outside the ribbon. Clear a full cell diagonal on both sides.
+    if (q.d <= band + Math.SQRT2 * TS / TSEG) {
+      h = Math.min(h, P.E[q.i] - Math.abs(P.B[q.i]) * P.bar - .8);
+    }
     tp.setY(k, h); hgt[k] = h;
     const n2 = vnoise(x * 0.05, z * 0.05);
     if (h < -2.2) tmpC.copy(sand);
+    else if (urban) tmpC.setHex(0x34384a);
     else if (h > 150 + n2 * 20) tmpC.copy(snow);
     else if (h > 75 + n2 * 15) tmpC.copy(rock);
     else if (q.d < band + 6) tmpC.copy(dirtC);
@@ -353,7 +409,7 @@ export function buildTrack() {
     }
   }
   /* --- tunnel --- */
-  {
+  if (!coast) {
     const a0 = TRK.tunnel[0] - 4, a1 = TRK.tunnel[1] + 4, B = M.bar, tMat = new THREE.MeshStandardMaterial({ color: 0x55534f, roughness: 0.9, side: THREE.DoubleSide });
     ribbon(M, B + 0.6, B + 0.6, 0, 8.8, 10, tMat, a0, a1);
     ribbon(M, -B - 0.6, -B - 0.6, 0, 8.8, 10, tMat, a0, a1);
@@ -382,7 +438,7 @@ export function buildTrack() {
   const trunkG = new THREE.CylinderGeometry(0.22, 0.34, 2.6, 6).translate(0, 1.3, 0);
   const pineG = new THREE.ConeGeometry(1.9, 6.5, 7).translate(0, 5.4, 0);
   const bushG = new THREE.IcosahedronGeometry(2.3, 0).translate(0, 3.8, 0);
-  const NT = 2600;
+  const NT = urban ? 220 : 2600;
   const trunks = new THREE.InstancedMesh(trunkG, new THREE.MeshStandardMaterial({ color: 0x5a4030, roughness: 0.9 }), NT);
   const pines = new THREE.InstancedMesh(pineG, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 }), NT);
   const bushes = new THREE.InstancedMesh(bushG, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, flatShading: true }), NT);
@@ -414,6 +470,7 @@ export function buildTrack() {
     M4.compose(P3, Q, S3); rocks.setMatrixAt(nr++, M4);
   }
   rocks.count = nr; rocks.castShadow = true; G.add(rocks);
+  if (layout) dressCourse(TRK.course, G, TRK, (x,z,r) => !nearAnyRoad(x,z,r));
   /* --- start / finish: gantry, start lights, grandstands with a crowd --- */
   {
     const i0 = 0, hd = Math.atan2(M.tx[i0], M.tz[i0]), B = M.bar;
@@ -425,7 +482,7 @@ export function buildTrack() {
       g.fillStyle = "#111"; g.fillRect(0, 0, 1024, 128);
       for (let k = 0; k < 32; k++) for (let j = 0; j < 2; j++) { g.fillStyle = (k + j) % 2 ? "#fff" : "#111"; g.fillRect(k * 32, j * 16, 32, 16); g.fillRect(k * 32, 96 + j * 16, 32, 16); }
       g.font = "italic 900 58px 'Segoe UI', Arial, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#ffd34d";
-      g.fillText("DRIFT DISTRICT RACEWAY", 512, 64);
+      g.fillText(layout ? courseById(TRK.course).name.toUpperCase() : "DRIFT DISTRICT RACEWAY", 512, 64);
     });
     for (const side of [1, -1]) {
       const ban = new THREE.Mesh(new THREE.PlaneGeometry(B * 2 + 2.6, 1.5), new THREE.MeshBasicMaterial({ map: banTex, toneMapped: false }));
@@ -527,7 +584,8 @@ export function buildTrack() {
   {
     const Bh = TRK.BGH, c = document.createElement("canvas"); c.width = c.height = Bh * 2;
     const g = c.getContext("2d");
-    g.fillStyle = "#2c3a2a"; g.fillRect(0, 0, Bh * 2, Bh * 2);
+    g.fillStyle = urban ? "#282e42" : "#2c3a2a"; g.fillRect(0, 0, Bh * 2, Bh * 2);
+    if (coast) { g.fillStyle = "#2c6b86"; g.fillRect(0,Bh+632,Bh*2,Bh); }
     g.strokeStyle = "#2c6b86"; g.lineWidth = 34; g.lineCap = "round"; g.lineJoin = "round";
     g.beginPath(); RIVER.forEach(([x, z], k) => (k ? g.lineTo(Bh - x, Bh - z) : g.moveTo(Bh - x, Bh - z))); g.stroke();
     g.fillStyle = "#2c6b86"; g.beginPath(); g.arc(Bh - LAKE.x, Bh - LAKE.z, LAKE.r, 0, Math.PI * 2); g.fill();
@@ -539,6 +597,9 @@ export function buildTrack() {
     g.save(); g.translate(Bh - M.px[0], Bh - M.pz[0]); g.rotate(-Math.atan2(M.tx[0], M.tz[0]));
     for (let k = 0; k < 6; k++) { g.fillStyle = k % 2 ? "#111" : "#fff"; g.fillRect(-9 + k * 3, -2, 3, 4); }
     g.restore();
+    if (finish) {
+      g.fillStyle = "#ffd34d"; g.beginPath(); g.arc(Bh-M.px[finish],Bh-M.pz[finish],18,0,2*Math.PI); g.fill();
+    }
     TRK.bg = c;
   }
   TRK.N = M.N; TRK.L = M.L;
@@ -569,7 +630,8 @@ export function init() {
   RIVER = [[1300, 640], [1050, 580], [860, 545], [722, 522], [640, 505], [600, 488]].map(([x, y]) => IMG(x, y));
   LAKE = { x: IMG(585, 475)[0], z: IMG(585, 475)[1], r: 26 };
   KERB = 1.3;
-  TRK = { built: false, paths: [], main: null, group: null, bridge: [0, 0], tunnel: [0, 0], cpIdx: [], bg: null, BGH: 900, lights: [], pickups: [], hAt: null, crowd: null };
+  TRK = freshTrack("raceway-1");
+  base = { TRK, RIVER, LAKE };
   onTrackPos = (x, z) => Math.abs(z - TO.z) < 1500 && Math.abs(x - TO.x) < 1500;
   inRange = (i, r) => (r[0] <= r[1] ? i >= r[0] && i <= r[1] : i >= r[0] || i <= r[1]);
   pathY = (P, i, lat) => P.E[i] + lat * P.B[i];

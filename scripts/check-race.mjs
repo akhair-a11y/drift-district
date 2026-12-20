@@ -17,7 +17,7 @@ const fail = (msg) => { bad++; console.log("FAIL " + msg); };
 const ok = (msg) => console.log("ok   " + msg);
 // Exercise the actual room relay, including socket attachments across sleep.
 const { Room } = await import("../worker/index.js");
-const { GRID_VERSION } = await import("../src/game/race-lobby.js");
+const { GRID_VERSION, COURSES } = await import("../src/game/race-lobby.js");
 for (const n of [2, 4, 8]) {
   const sockets = Array.from({ length: n }, (_, i) => ({
     a: { id: "driver" + i, joined: i, name: "Driver" + i },
@@ -34,6 +34,13 @@ for (const n of [2, 4, 8]) {
   room = new Room(context, {});
   const ready = (s, laps) => send(s, "ready", { id, course, laps, on: true });
   ready(sockets[0], 3);
+  const sprint = COURSES.find(c => c.sprint).id;
+  send(sockets[1], "setup", { id, course: sprint, laps: 3 });
+  if (sockets[0].a.grid.course !== course) fail("guest changed the track");
+  send(sockets[0], "setup", { id, course: sprint, laps: 3 });
+  ready(sockets[1], 1);
+  if (sockets.some(s => s.a.grid.course !== sprint || s.a.grid.laps !== 1 || s.a.grid.ready.length))
+    fail("course change did not sync, clamp laps or clear stale readiness");
   send(sockets[0], "setup", { id, course, laps: 2 });
   ready(sockets[1], 3);
   if (sockets[0].a.grid.ready.length) fail("stale setup counted as ready");
@@ -192,5 +199,44 @@ for (const [index, type] of ["super", "muscle", "sedan"].entries()) {
   else ok(type + " returned, original car and damage preserved");
   step(260);
 }
+// Drive the racing line at fixed sample intervals, including the sprint's early finish.
+const tickGrid = (n = 1) => { while (n--) { t += 1 / 60; RF.raceUpdate(1 / 60); } };
+for (let index = 1; index < COURSES.length; index++) {
+  const v = V.ownCar, course = COURSES[index];
+  V.set_car(v); P.session.mode = "drive";
+  v.pos.set(RC.RACE.ring.x, 0, RC.RACE.ring.z);
+  v.group.position.copy(v.pos); v.vel.set(0, 0, 0);
+  RF.raceKey("race"); tickGrid(2);
+  for (let k = 0; k < index; k++) { RF.gridArrow("BracketRight", false); tickGrid(); }
+  RF.raceKey("race"); tickGrid(2);
+  const tr = TR.TRK, line = tr.main;
+  if (tr.course !== course.id || RC.race?.phase !== "count" || RC.race.laps !== 1 ||
+      +RC.race.km !== +(tr.distance / 1000).toFixed(2)) fail(course.name + " preview/countdown");
+  if (tr.cpDist.length !== RC.RACE.sectors + 1 ||
+      tr.cpDist.some((s, i) => s - (tr.cpDist[i - 1] || 0) < 40)) fail(course.name + " gate spacing");
+  let clip = 0;
+  for (let i = 0; i < line.N; i++) {
+    for (const d of [-9, -6, 0, 6, 9]) {
+      const y = tr.hAt(line.px[i] + line.tz[i] * d, line.pz[i] - line.tx[i] * d);
+      clip = Math.max(clip, y - line.E[i] - d * line.B[i]);
+    }
+  }
+  if (!(clip < 0.005)) fail(course.name + " terrain through road by " + clip);
+  tickGrid(365);
+  for (let i = 0; i <= line.N && RC.race.phase === "run"; i++) {
+    const j = i % line.N;
+    v.pos.set(TR.TO.x + line.px[j], line.E[j], TR.TO.z + line.pz[j]);
+    v.heading = Math.atan2(line.tx[j], line.tz[j]);
+    tickGrid();
+    if (RC.race.prog !== tr.cpDist.filter(s => s <= RC.race.dist + 1).length) {
+      fail(course.name + " gate credited at wrong distance"); break;
+    }
+  }
+  if (RC.race.phase !== "post" || Math.abs(RC.race.dist - tr.distance) > 4) {
+    fail(course.name + " finish"); RF.raceLeave("");
+  } else ok(course.name + " surface, gates and finish");
+  tickGrid(510);
+}
+TR.selectCourse(COURSES[0].id);
 console.log(bad ? `${bad} problem(s)` : "race checks passed");
 process.exit(bad ? 1 : 0);

@@ -97,7 +97,7 @@ export function init() {
       e.preventDefault();
       return;
     }
-    if (e.code.startsWith("Arrow") && gridArrow(e.code, e.repeat)) { e.preventDefault(); return; }
+    if ((e.code.startsWith("Arrow") || e.code.startsWith("Bracket")) && gridArrow(e.code, e.repeat)) { e.preventDefault(); return; }
     if (e.code.startsWith("Arrow") && actKey(e.code)) { e.preventDefault(); return; }
     switch (e.code) {
       case "KeyW": case "ArrowUp": hold(ev, "f"); break;

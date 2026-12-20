@@ -2,9 +2,12 @@
 // Clients choose a definition by key, never by a local array index.
 export const COURSES = [
   { id: "raceway-1", name: "District Raceway", detail: "River jump · tunnel · dirt shortcut", km: 2.96 },
+  { id: "breakwater-1", name: "Breakwater Run", detail: "Coastal sprint · marina hairpin", sprint: true },
+  { id: "exchange-1", name: "Neon Exchange", detail: "City circuit · warehouse cut" },
+  { id: "summit-1", name: "Summit Pass", detail: "Switchbacks · ridge tunnel" },
 ];
 export const courseById = id => COURSES.find(c => c.id === id);
-export const GRID_VERSION = 2;
+export const GRID_VERSION = 3;
 export const RIDES = [
   { label: "Keep my car", handling: "Your setup" },
   { label: "Supercar", handling: "Top speed", type: "super", color: 0xe74836 },
@@ -31,7 +34,7 @@ export function editGrid(previous, id, msg, now, newId) {
   }
   if (g.started) return undefined;
   if (msg.op === "setup" && id === g.members[0] && courseById(msg.course) && [1, 2, 3, 5].includes(msg.laps)) {
-    return { ...g, course: msg.course, laps: msg.laps, ready: [], rev: g.rev + 1, startAfter: now + 1500 };
+    return { ...g, course: msg.course, laps: courseById(msg.course).sprint ? 1 : msg.laps, ready: [], rev: g.rev + 1, startAfter: now + 1500 };
   }
   if (msg.op === "car" && Number.isInteger(msg.ride) && RIDES[msg.ride]) {
     return { ...g, rides: { ...g.rides, [id]: msg.ride }, ready: g.ready.filter(x => x !== id),

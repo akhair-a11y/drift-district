@@ -9,3 +9,5 @@ R79 next. One course in the registry so far. Add original Breakwater Run then Ne
 
 2026-12-20 16:47Z R77–78 live 9078ad1. Shared Race HQ grid, synchronized readiness, individual car choices, original car restored. Checks, Deploy, stable and seed 7 smoke confirmed. Next R79–81.
 Timing note. Local 19/20, Harbor Queen entry spiked 54 ms. Standalone check:entry passed (9.7 ms), all GitHub checks passed.
+
+R79–81 verification. Organizer uses [ ] for track, up/down for laps on circuits. Left/right changes only your own car. Enter loads the chosen track before ready. GRID_VERSION 3. New setup clears readiness. Keep the shared world clock for Neon Exchange. Course and laps identify session records. check:race now tests room authority and drives all three new racing lines including sprint finish, gates and terrain. Earlier local headless WebSocket trials with 65 ms latency plus jitter put 2, 4 and 8 drivers on Breakwater, Exchange and Summit respectively, each in one race with distinct slots.
