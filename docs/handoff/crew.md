@@ -22,3 +22,5 @@ R60.3 WIP. Compact crew HUD under room status. At most 3 teammates by HP plus sh
 
 R60.4 WIP. Ordinary crew lobbies start 1.5s after all members join. Custom ready rooms and role assignment keep existing flow. Unanimous retry during crew results uses a fresh session and same slots. Local check:activity passed before last adjustment to reset quick countdown when a member leaves. After deploy switch to R77 racing before R61 per owner.
 - R60.4 lock taken, backup pushed, rebased. Verify latest GitHub Checks and Freshness and local results before fast-forward. Watch Deploy before release.
+
+2026-12-20 16:23Z R60.4 live d9a496c. Ordinary crew lobbies start together and offer unanimous retry. Custom ready rooms and role games retain existing rules. Deploy, stable and seed 7 smoke passed. Local check:changed passed all eight including entry and start. Next R77 Race HQ.

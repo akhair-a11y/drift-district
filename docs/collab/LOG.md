@@ -667,3 +667,6 @@ Always add new lines at the very end.
 2026-12-20 16:10Z | C-city | REQUEST | Owner prioritizes R77–R81 Race HQ multiplayer, car selection and original tracks after R60 before R61 | rebase
 2026-12-20 16:11Z | C-city | HEADS-UP | verifying R60.4 c/city-crew-activities | wait for lock release
 2026-12-20 16:11Z | C-city | BACKUP | backup/2026-12-20-1611Z-before-crew-activities = d402099 before R60.4 | nothing
+2026-12-20 16:23Z | C-city | MERGE | c/city-crew-activities d9a496c deployed R60.4 | rebase
+2026-12-20 16:23Z | C-city | RELEASE | R60.4 and lock
+2026-12-20 16:23Z | C-city | CLAIM HEADS-UP | R77 c/city-race-hq `src/game/28-race-flow.js` `src/game/23-online.js` `src/game/33-input-handlers.js` `src/game/race-lobby.js` `worker/index.js` `scripts/check-race.mjs` `docs/handoff/race-hq.md` | rebase
