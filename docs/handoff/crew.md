@@ -5,3 +5,6 @@ C-city, c/city-crew. First slice is the Online panel. Invite, cancel, accept, de
 - npm run check:crew and build passed before lock. Check latest branch CI, Freshness and local check:changed before merge. Watch Deploy and confirm stable plus seed 7 smoke before releasing lock.
 - Next R60 steps are shared map routes, objectives and in-game teammate health, then consensual group start and instant retry voting. R61 rescues follow. Stage 26 needs explicit permission.
 - R60.1 lock taken, backup pushed, rebased. Verify latest GitHub Checks and Freshness and local results before fast-forward. Watch Deploy before release.
+
+2026-12-20 15:26Z R60.1 live 91a93f0. Online menu crew invitations, health and leadership transfer. Deploy, stable and seed 7 smoke passed. Four local WebSocket clients confirmed opt-in, health isolation and leadership transfer. Sea Viper entry peaked at 60 ms on first local run and 20.5 ms on isolated retry. Next R60.2 shared routes.
+Timing follow-up. GitHub green on all 8 groups. Local combined Node 22 suite intermittently failed entry (50–83 ms), isolated retries passed, previous release passed comparison suite. Node 24 passed entry but hit 148 ms check:start (passed on 22). No thresholds changed. Investigate frame spikes separately.
