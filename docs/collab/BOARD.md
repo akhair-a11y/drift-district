@@ -43,7 +43,7 @@ The other Claude takes it over without waiting: move the row back to Active lane
 | (nobody yet) | Stage 26: final whole-game perfection pass | Runs last, after every other stage. Ask first (Abdallah, 2026-12-15): don't start it until Abdallah or his friend says yes; when it's the only stage left, each Claude asks its own human and waits |
 
 ## Free to claim (in Abdallah's order)
-R60 crew tools (C-city), then R61–R76 in the shared co-op PvE queue in
+R60 crew tools (C-city), then **R77–R81 racing first** (shared lobby, individual cars and three original tracks), then R61–R76 in the shared co-op PvE queue in
 [the roadmap](../ROADMAP.md#shared-co-op-pve-queue). Codex, Claude A and Claude B can claim available items
 through REQUESTS and this board. Check dependencies and existing claims first. Stage 26 stays last. Specs: `docs/specs/`. Auto-pick (Abdallah's rule, 2026-12-15): when a lane finishes,
 claim the next one here without waiting, unless a human set another priority; human-asked bug fixes go first. Check

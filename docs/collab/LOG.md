@@ -664,3 +664,4 @@ Always add new lines at the very end.
 2026-12-20 16:08Z | C-city | MERGE | c/city-crew-hud 076c2a8 deployed R60.3 | rebase
 2026-12-20 16:08Z | C-city | RELEASE | R60.3 and lock
 2026-12-20 16:08Z | C-city | CLAIM HEADS-UP | R60.4 c/city-crew-activities `src/game/activity.js` `scripts/check-activity.mjs` `docs/handoff/crew.md` | rebase
+2026-12-20 16:10Z | C-city | REQUEST | Owner prioritizes R77–R81 Race HQ multiplayer, car selection and original tracks after R60 before R61 | rebase

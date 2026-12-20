@@ -180,6 +180,12 @@ Test each multiplayer item with two clients under latency, then check a larger c
 
 - [x] R59 Measure FPS and reduce frame spikes, input lag and online jitter on slower PCs. Retest teammate and vehicle overlap under latency. Continue stages 16–17 and R49.
 - [ ] R60 Crew and party tools. Crew HUD live (076c2a8). Optional shared GPS live (52b55b4). Invitations, party membership and health live (91a93f0). Invite friends, share waypoints, objectives and teammate health, start together in one click, vote for instant retries and keep the crew together between missions.
+- [ ] R77 Shared Race HQ lobby. Show track previews, distance, laps and live entrants. One authoritative race ID, track version, roster, unique grid slots and synchronized start per room. Confirm readiness after loading. Handle simultaneous joins, stale packets, late joins, full grid and host loss without splitting races. Test 2, 4 and 8 clients with jitter, disconnects and rematches.
+- [ ] R78 Individual car selection in the same lobby. Default to Keep my car (the eligible car driven into HQ), or pick from a performance-labelled loaner lineup. Sync each choice on the grid. Preserve the original car, upgrades and damage and return it after finish, quit or disconnect.
+- [ ] R79 Build Breakwater Run, an original coastal sprint with sweeping bends, bridge crossings, a marina hairpin and a fast waterfront finish.
+- [ ] R80 Build Neon Exchange, an original downtown night circuit with alternating boulevard straights, tight blocks, a warehouse chicane and a checkpoint-safe shortcut.
+- [ ] R81 Build Summit Pass, an original hillside course with switchbacks, a tunnel, a downhill braking section and a ridge finish.
+
 - [ ] R61 Co-op rescues. Timed revives, cover a downed teammate and recover dropped loot. Let the crew swap roles and continue after a disconnect.
 - [ ] R62 Shared getaway vehicles. Extend existing passenger and boat seats with passenger shooting, navigation and roadblock warnings. Support switching drivers and escaping by car, boat or helicopter.
 - [ ] R63 Criminal career. Expand the Meridian Job with driver, lookout and gunner roles, a shared police pursuit, an optional risky second pickup or early cash-out, split payouts and increasingly difficult unlocks.
