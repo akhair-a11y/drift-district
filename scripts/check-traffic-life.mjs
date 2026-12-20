@@ -225,5 +225,41 @@ const pick2 = () => { const c = TR.filter((t) => t.type && !t.type.bike); return
   if (ms > 1.0) fail(`traffic update ${ms.toFixed(3)} ms a frame`); else ok(`traffic update ${ms.toFixed(3)} ms a frame (${TR.length} cars)`);
 }
 
+// Detail changes must preserve every active wheel, its position and its
+// orientation. Check both directions inside the transition band.
+{
+  const camera = m["00"].camera, saved = camera.position.clone();
+  const car = TR.find(t => t.mode !== "off" && !t.type.bike);
+  const bike = T.TTYPES.find(t => t.bike);
+  const count = (near, far, label) => {
+    if (T.tWheel.count !== near || T.tRim.count !== near || T.farWheels.count !== far)
+      fail(label + " wheel counts");
+  };
+  if (!car || !bike) fail("missing wheel fixtures");
+  else {
+    const other = TR.find(t => t !== car);
+    for (const t of TR) if (t !== car) t.mode = "off";
+    const view = d => {
+      camera.position.copy(car.pos); camera.position.x += d;
+      T.renderTraffic(0);
+    };
+    view(10); count(4,0,"near");
+    const matrices = T.tWheel.instanceMatrix.array.slice(0,64);
+    view(70); count(4,0,"outbound");
+    view(90); count(0,4,"far");
+    if (!matrices.every((v,i) => v === T.farWheels.instanceMatrix.array[i])) fail("wheel moved on detail switch");
+    view(70); count(0,4,"inbound");
+    view(55); count(4,0,"returned");
+    other.type = bike; other.mode = "ai"; other.pos.copy(car.pos); other.pos.x += 150;
+    view(10); count(4,2,"mixed bike and car");
+    other.mode = car.mode = "off";
+    view(10); count(0,0,"empty");
+    const triangles = mesh => (mesh.geometry.index || mesh.geometry.attributes.position).count / 3;
+    const full = triangles(T.tWheel) + triangles(T.tRim), low = triangles(T.farWheels);
+    if (low > full / 4) fail("distant wheels too detailed");
+    else ok("traffic wheel detail " + full + " to " + low + " triangles, stable switching and no phantom wheels");
+  }
+  camera.position.copy(saved);
+}
 console.log(bad ? `\n${bad} FAIL` : "\nall ok");
 process.exit(bad ? 1 : 0);

@@ -2,7 +2,7 @@
 import * as THREE from "three";
 const _kd = { x: 0, z: 0 };
 import { BIKE_HIT_MASS, KNOCK_KILL, KNOCK_OFF, bikeSlide, ploughShares } from "./bike-fall.js";
-import { isGuest, scene } from "./00-scene.js";
+import { camera, isGuest, scene } from "./00-scene.js";
 import { N, ROAD, PLAY, _wc, circlePush, nearColliders, roadPos, unitBox } from "./01-city-layout.js";
 import { lightState } from "./02-city-build.js";
 import { NET, arriveDir, endNode, lanePoint, leaveDir, startNode, waysOut } from "./road-net.js";
@@ -27,7 +27,7 @@ import { TLIFE, clearToPass, queued, follow, junctionBusy, junctionFull, slowFor
 // state owned by this file
 export let DIRV, DIRH, LANE, STOPD, inGrid, laneX, laneZ, TCOLS;
 export let TTYPES, JACKETS, HELMETS, TRAFFIC, traffic, tWinMatS, tGlassMatV, tBody;
-export let tUp, tWheelGeo, tWheel, tHead, tTail, tSign, tCab, tBeam;
+export let farWheels, tUp, tWheelGeo, tWheel, tHead, tTail, tSign, tCab, tBeam;
 const WHITE_COL = new THREE.Color(0xffffff);
 const EMPTY_GEO = new THREE.BufferGeometry();
 EMPTY_GEO.setAttribute("position", new THREE.BufferAttribute(new Float32Array(0), 3)); EMPTY_GEO.setAttribute("normal", new THREE.BufferAttribute(new Float32Array(0), 3));
@@ -467,7 +467,22 @@ export function tPart(mesh, idx, x, y, z, rx, ry, sx, sy, sz) {
   _tl.compose(_tp, _tq2, _ts);
   mesh.setMatrixAt(idx, _tl.premultiply(_tm));
 }
+// Past street-view detail range a rim is only a few pixels wide. Draw
+// its hub and tyre as one closed, vertex-coloured wheel with the same axle.
+function simpleWheel() {
+  const profile = [[0,-.5],[.3,-.5],[.34,-.5],[.5,-.42],[.5,.42],[.34,.5],[.3,.5],[0,.5]];
+  const g = new THREE.LatheGeometry(profile.map(([r,x]) => new THREE.Vector2(r,x)), 12);
+  const rgb = [], tyre = new THREE.Color(0x141518), hub = new THREE.Color(0x81858b);
+  for (let i = 0; i < g.attributes.position.count; i++) {
+    const c = profile[i % profile.length][0] <= .3 ? hub : tyre;
+    rgb.push(c.r, c.g, c.b);
+  }
+  g.setAttribute("color", new THREE.Float32BufferAttribute(rgb, 3));
+  return g.rotateZ(Math.PI / 2);
+}
+
 export function renderTraffic(dt) {
+  let nearCount = 0, farCount = 0;
   for (const key in TSHAPE) SHAPE_N[key] = 0;
   for (const key in HEAVY) HEAVY_N[key] = 0;
   glassBegin();   // stage 15.5b: traffic windows break (traffic-glass.js draws the glass)
@@ -475,7 +490,7 @@ export function renderTraffic(dt) {
     const k = t.idx;
     if (t.mode === "off") {
       _tm.makeScale(0, 0, 0);
-      for (const [m, n] of [[tBody, 1], [tUp, 1], [tSign, 1], [tCab, 1], [tBeam, 1], [tHelm, 1], [tGlass, 3], [tWheel, 4], [tRim, 4], [tHead, 2], [tTail, 2], [tWin, 1], [tRoof, 1], [tDrv, 1], [tDHd, 1]])
+      for (const [m, n] of [[tBody, 1], [tUp, 1], [tSign, 1], [tCab, 1], [tBeam, 1], [tHelm, 1], [tGlass, 3], [tHead, 2], [tTail, 2], [tWin, 1], [tRoof, 1], [tDrv, 1], [tDHd, 1]])
         for (let q = 0; q < n; q++) m.setMatrixAt(k * n + q, _tm);
       continue;   // shaped bodies are packed per frame below, so a parked-off slot simply isn't written
 
@@ -539,12 +554,20 @@ export function renderTraffic(dt) {
     t.wheel += (t.speed / ty.wr) * dt;
     const wx = NS ? NS.neu.wheelX : ty.wx ?? b[0] / 2 - 0.06, wz = ty.wz ?? b[2] / 2 - 0.85;
     const ww = ty.bike ? 0.14 : NS ? 0.26 * NS.neu.tyreW : 0.26;
-    let w = 0;
-    for (const sx of [-1, 1])
+    // Separate thresholds keep a car near the boundary from flickering.
+    const distance2 = camera.position.distanceToSquared(t.pos);
+    t.farWheels = distance2 > (t.farWheels ? 64 * 64 : 76 * 76);
+    for (const sx of [-1, 1]) {
+      if (ty.bike && sx > 0) continue;
       for (const sz of [-1, 1]) {
-        if (ty.bike && sx > 0) { tPart(tRim, k * 4 + w, 0, -9, 0, 0, 0, 0, 0, 0); tPart(tWheel, k * 4 + w++, 0, -9, 0, 0, 0, 0, 0, 0); }
-        else { tPart(tRim, k * 4 + w, sx * wx, ty.wr, sz * wz, t.wheel, 0, ww * 1.04, ty.wr * 2, ty.wr * 2); tPart(tWheel, k * 4 + w++, sx * wx, ty.wr, sz * wz, t.wheel, 0, ww, ty.wr * 2, ty.wr * 2); }
+        if (t.farWheels) {
+          tPart(farWheels, farCount++, sx * wx, ty.wr, sz * wz, t.wheel, 0, ww, ty.wr * 2, ty.wr * 2);
+        } else {
+          tPart(tRim, nearCount, sx * wx, ty.wr, sz * wz, t.wheel, 0, ww * 1.04, ty.wr * 2, ty.wr * 2);
+          tPart(tWheel, nearCount++, sx * wx, ty.wr, sz * wz, t.wheel, 0, ww, ty.wr * 2, ty.wr * 2);
+        }
       }
+    }
     const lx = ty.lampX ?? 0.6;
     for (let q = 0; q < 2; q++) {
       const sx = q ? lx : -lx;
@@ -564,6 +587,9 @@ export function renderTraffic(dt) {
       tTail.setColorAt(k * 2 + q, t.brake ? TAIL_ON : TAIL_OFF);
     }
   }
+  tWheel.count = tRim.count = nearCount;
+  farWheels.count = farCount;
+  farWheels.instanceMatrix.needsUpdate = farCount > 0;
   for (const im of [tBody, tUp, tWheel, tRim, tHead, tTail, tSign, tCab, tBeam, tGlass, tHelm, tWin, tRoof, tDrv, tDHd]) im.instanceMatrix.needsUpdate = true;
   for (const key in TSHAPE) {
     const S = TSHAPE[key], cnt = SHAPE_N[key];
@@ -658,6 +684,9 @@ export function init() {
   tUp = new THREE.InstancedMesh(unitBox, new THREE.MeshStandardMaterial({
     color: 0xffffff, metalness: 0.5, roughness: 0.22, envMapIntensity: 1.0,
   }), TRAFFIC);
+  farWheels = new THREE.InstancedMesh(simpleWheel(),
+    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8 }), TRAFFIC * 4);
+  farWheels.count = 0;
   tWheelGeo = tyreLathe(0.5, 1);
   tWheel = new THREE.InstancedMesh(tWheelGeo,
     new THREE.MeshStandardMaterial({ color: 0x141518, roughness: 0.85 }), TRAFFIC * 4);
@@ -752,7 +781,7 @@ export function init() {
     new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.4, roughness: 0.25 }), TRAFFIC);
  // bike helmets
   tBody.castShadow = tUp.castShadow = tCab.castShadow = tHelm.castShadow = true;
-  for (const im of [tBody, tUp, tWheel, tHead, tTail, tSign, tCab, tBeam, tGlass, tHelm]) {
+  for (const im of [tBody, tUp, tWheel, farWheels, tHead, tTail, tSign, tCab, tBeam, tGlass, tHelm]) {
     im.frustumCulled = false;
     im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     scene.add(im);
