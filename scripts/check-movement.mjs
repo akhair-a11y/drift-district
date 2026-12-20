@@ -139,6 +139,43 @@ keysOff();
   if (n < 20 || ratio > 0.08) fail("friends' feet slide");
 }
 
+// Exercise the same physical-key path as the window listeners.
+{
+  const { ui } = await import("../src/game/ctx.js");
+  ui.menuCtl.current = { isOpen: false };
+  m["06"].set_startedFlag(true);
+  const H = m["33"];
+  const ev = (code, repeat = false) => ({ code, repeat, preventDefault() {} });
+  const down = (code, repeat) => H.onKeyDown(ev(code, repeat));
+  const up = code => H.onKeyUp(ev(code));
+  const cfg = ui.cfgRef.current;
+  ui.cfgRef.current = { ...cfg, binds: undefined };
+  keysOff();
+  for (const [a,b,k] of [["KeyW","ArrowUp","f"], ["KeyS","ArrowDown","b"], ["KeyA","ArrowLeft","l"],
+                          ["KeyD","ArrowRight","r"], ["ShiftLeft","ShiftRight","nitro"]]) {
+    for (const [x,y] of [[a,b],[b,a]]) {
+      down(x); down(y); down(y,true); up(x);
+      if (!K[k]) fail("lost held " + y);
+      up(y);
+      if (K[k]) fail("stuck " + y);
+    }
+  }
+  ui.cfgRef.current = { ...cfg, binds: { fwd: "KeyI", shift: "ShiftLeft" } };
+  down("KeyW");
+  if (K.f) fail("original forward binding still active");
+  down("KeyI"); down("KeyD"); down("ShiftLeft");
+  if (!K.f || !K.r || !K.nitro) fail("remapped simultaneous inputs");
+  C.mouse.l = C.mouse.r = C.mouse.m = true;
+  H.onWindowBlur();
+  down("KeyI",true);
+  if (K.f || K.r || K.nitro || C.mouse.l || C.mouse.r || C.mouse.m) fail("stuck inputs after focus loss");
+  up("KeyI"); down("KeyI");
+  if (!K.f) fail("fresh input ignored after focus returned");
+  ui.gameApi.current.releaseInputs();
+  down("ArrowUp"); up("ArrowUp");
+  if (K.f) fail("menu retained old movement keys");
+  ui.cfgRef.current = cfg;
+}
 if (bad) { console.log(`${bad} movement check(s) failed`); process.exit(1); }
 console.log("movement OK");
 process.exit(0);

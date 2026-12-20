@@ -33,6 +33,25 @@ import { knifeKey } from "./knife.js";
 
 // state owned by this file
 import { toggleDetail } from "./perf-hud.js";
+// Track physical keys so releasing one binding leaves the other held.
+// Store the action at press time, even if bindings change before keyup.
+const held = new Map();
+function hold(ev, action) {
+  if (ev.repeat && !held.has(ev.code)) return;
+  held.set(ev.code, action);
+  keys[action] = true;
+}
+export function clearHeldInputs() {
+  held.clear();
+  for (const code in freeCam.keys) freeCam.keys[code] = false;
+  mouse.m = false;
+  set_mouseSteer(0);
+  set_mousePitchIn(0);
+  set_lookBack(false);
+}
+export function onWindowBlur() {
+  ui.gameApi.current?.releaseInputs();
+}
 export let onKeyDown, onKeyUp, onMouseMove, wheelClick, onLockChange, onMouseDown, onMouseUp, onMouseLeave;
 export let onCtx, onWheel;
 
@@ -80,10 +99,10 @@ export function init() {
     }
     if (e.code.startsWith("Arrow") && actKey(e.code)) { e.preventDefault(); return; }
     switch (e.code) {
-      case "KeyW": case "ArrowUp": keys.f = true; break;
-      case "KeyS": case "ArrowDown": keys.b = true; break;
-      case "KeyA": case "ArrowLeft": keys.l = true; break;
-      case "KeyD": case "ArrowRight": keys.r = true; break;
+      case "KeyW": case "ArrowUp": hold(ev, "f"); break;
+      case "KeyS": case "ArrowDown": hold(ev, "b"); break;
+      case "KeyA": case "ArrowLeft": hold(ev, "l"); break;
+      case "KeyD": case "ArrowRight": hold(ev, "r"); break;
       case "Space": if (riding?.veh?.isBoat) { if (!e.repeat) toggleDeck(riding); break; } keys.hb = true; break;
       // on foot: C crouches, SHIFT + C lies prone (again: stand up); in a vehicle: hold to look behind
       case "KeyC": keys.dive = true; if (session.mode === "foot") { if (!e.repeat && !player.swim) toggleStance(keys.nitro); } else set_lookBack(true); break;   // (stage 28: in the water C dives, swim.js)
@@ -132,7 +151,7 @@ export function init() {
         break;
       case "ShiftLeft": case "ShiftRight":
         if (!e.repeat) { const tn = performance.now() / 1000; if (tn - lastShiftT < 0.3 && session.mode === "foot") pl.dashReq = true; set_lastShiftT(tn); }
-        keys.nitro = true; break;
+        hold(ev, "nitro"); break;
       case "KeyY": if (!e.repeat) { if (isGuest()) netEvent("rain", { v: !rainOn }); else set_rainOn(!rainOn); } break;
       case "KeyG": if (!e.repeat) toggleGraphics(); break;
       case "KeyZ": if (!e.repeat) nadeKey(true); break;   // R20: hold Z, a grenade from the belt; let go to throw (grenades.js)
@@ -147,6 +166,12 @@ export function init() {
       e.preventDefault();
   };
   onKeyUp = (ev) => {
+    const action = held.get(ev.code);
+    if (action) {
+      held.delete(ev.code);
+      keys[action] = false;
+      for (const other of held.values()) if (other === action) { keys[action] = true; break; }
+    }
     const e = remapEv(ev);
     if (!e) return;
     if (freeCam.on) freeCam.keys[e.code] = false;
@@ -154,19 +179,15 @@ export function init() {
     switch (e.code) {
       case "KeyC": keys.dive = false; set_lookBack(false); break;
       case "KeyF": eRelease(); break;
-      case "KeyW": case "ArrowUp": keys.f = false; break;
-      case "KeyS": case "ArrowDown": keys.b = false; break;
-      case "KeyA": case "ArrowLeft": keys.l = false; break;
-      case "KeyD": case "ArrowRight": keys.r = false; break;
       case "Space": keys.hb = false; break;
       case "KeyT": set_timeFast(false); netEvent("fast", { v: false }); break;
       case "Tab": closeWheel(); break;
       case "KeyX": keys.atk = false; break;
       case "KeyZ": nadeKey(false); break;
-      case "ShiftLeft": case "ShiftRight": keys.nitro = false; break;
       default: break;
     }
   };
+  window.addEventListener("blur", onWindowBlur);
   window.addEventListener("keydown", onKeyDown);
   window.addEventListener("keyup", onKeyUp);
   // mouse: aim with the cursor, LMB fire / punch, RMB lock-on + over-the-shoulder

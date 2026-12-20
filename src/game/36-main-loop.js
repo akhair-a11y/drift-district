@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { camera, envRT, mount, net, pmrem, renderer, scene } from "./00-scene.js";
 import { aoBlurMat, aoMat, aoRT, aoRT2, compositeMat, cubes, down, downMat, fsQuad, fxaaMat, ldrRT, prefilterMat, raysMat, raysRT, renderFrame, sceneRT, sizeTargets, up, upMat } from "./21-graphics.js";
 import { drawBigMap, mapCv, mapOpen, onMapDown, onMapMove, onMapUp, onMapWheel } from "./32-maps.js";
-import { onCtx, onKeyDown, onKeyUp, onLockChange, onMouseDown, onMouseLeave, onMouseMove, onMouseUp, onWheel } from "./33-input-handlers.js";
+import { onWindowBlur, onCtx, onKeyDown, onKeyUp, onLockChange, onMouseDown, onMouseLeave, onMouseMove, onMouseUp, onWheel } from "./33-input-handlers.js";
 import { detail, startFrame, submitFrame } from "./perf-hud.js";
 import { step } from "./35-step.js";
 import { updateCity } from "./city-kit.js";
@@ -43,6 +43,7 @@ export function init() {
     cancelAnimationFrame(raf);
     stopAudio();
     if (net.ws) try { net.ws.close(1000, "bye"); } catch (e) { /* closed */ }
+    window.removeEventListener("blur", onWindowBlur);
     window.removeEventListener("keydown", onKeyDown);
     window.removeEventListener("keyup", onKeyUp);
     window.removeEventListener("resize", onResize);

@@ -20,6 +20,7 @@ import { RACE, race, set_race } from "./26-race-core.js";
 import { TO, TRK } from "./27-race-track.js";
 import { raceHud, raceLeave } from "./28-race-flow.js";
 import { raceShot, tyreWorld } from "./30-race-tyres.js";
+import { clearHeldInputs } from "./33-input-handlers.js";
 import { toggleMap } from "./32-maps.js";
 
 export function init() {
@@ -36,7 +37,7 @@ export function init() {
     respawn: () => { if (race) raceLeave(); if (player.air) { player.air = null; myChute.visible = false; } set_overlayT(0); respawnPlayer(); flash("RESPAWNED · WANTED LEVEL CLEARED", "#9fe8ff", 2); },
     netLeave: () => netLeave(false),
     resetCar: () => resetCar(),
-    releaseInputs: () => { for (const k in keys) keys[k] = false; mouse.l = mouse.r = false; if (timeFast) netEvent("fast", { v: false }); set_timeFast(false); if (wheelOpen) closeWheel(); },
+    releaseInputs: () => { clearHeldInputs(); for (const k in keys) keys[k] = false; mouse.l = mouse.r = false; if (timeFast) netEvent("fast", { v: false }); set_timeFast(false); if (wheelOpen) closeWheel(); },
     selectWeapon: (i) => selectWeapon(i),
     unlockMouse: () => { if (mouseLocked) { set_unlockQuiet(true); document.exitPointerLock(); } },
     closeWheel: (i) => closeWheel(i),
