@@ -610,3 +610,4 @@ Always add new lines at the very end.
 2026-12-19 23:50Z | C-city | RELEASE | 16.2 and lock
 2026-12-19 23:50Z | C-city | CLAIM HEADS-UP | 16.3 c/city-memory `src/game/23-online.js` `scripts/check-peercar.mjs` `docs/handoff/stage-16.md` | rebase
 2026-12-20 03:04Z | C-city | HEADS-UP | verifying 16.3 c/city-memory | wait for lock release
+2026-12-20 03:04Z | C-city | BACKUP | backup/2026-12-20-0304Z-before-memory = 152a189 before 16.3 | nothing

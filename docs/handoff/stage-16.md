@@ -13,3 +13,4 @@ Run npm run check:perf for F3, repeat, settings, fake 50 FPS, draw passes, ping,
 2026-12-19 23:50Z 16.2 live 55a73d7. Spatial culling of static terrain without altering the driving surface. Deploy, stable and seed 7 simulation confirmed. Next 16.3.
 
 16.3 c/city-memory. Reproduced missing disposal of all 36 private textures across 12 simulated teammate disconnects. Free the shirt print on disconnect and private tank tread textures on swaps and disconnects, including police tanks. The peercar regression checks 12 disconnects, 6 vehicle swaps, repeat packets, duplicate leave events and scene root count. All 36 freed once. This is a targeted resource lifecycle fix, not a GPU or long-session FPS benchmark. Next 16.4 input.
+- 16.3 lock taken, backup pushed, rebased. Verify latest GitHub Checks and Freshness and local results before fast-forward. Watch Deploy before release.
