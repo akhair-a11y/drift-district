@@ -661,3 +661,6 @@ Always add new lines at the very end.
 2026-12-20 15:50Z | C-city | CLAIM HEADS-UP | R60.3 c/city-crew-hud `src/game/23-online.js` `src/DriftDistrict.jsx` `src/ui/HudParts.jsx` `scripts/check-crew.mjs` `scripts/check-hud.mjs` `docs/handoff/crew.md` | rebase
 2026-12-20 15:52Z | C-city | HEADS-UP | verifying R60.3 c/city-crew-hud | wait for lock release
 2026-12-20 15:52Z | C-city | BACKUP | backup/2026-12-20-1552Z-before-crew-hud = 6d94b64 before R60.3 | nothing
+2026-12-20 16:08Z | C-city | MERGE | c/city-crew-hud 076c2a8 deployed R60.3 | rebase
+2026-12-20 16:08Z | C-city | RELEASE | R60.3 and lock
+2026-12-20 16:08Z | C-city | CLAIM HEADS-UP | R60.4 c/city-crew-activities `src/game/activity.js` `scripts/check-activity.mjs` `docs/handoff/crew.md` | rebase

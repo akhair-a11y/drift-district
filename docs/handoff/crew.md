@@ -17,3 +17,5 @@ R60.2 WIP. Share GPS pin or current location in Online. One offer per teammate, 
 
 R60.3 WIP. Compact crew HUD under room status. At most 3 teammates by HP plus shared pin or public activity objective. No extra per-frame packets. Targeted HUD and crew checks passed. Verify latest commit before merge. Next group start and retry voting.
 - R60.3 lock taken, backup pushed, rebased. Verify latest GitHub Checks and Freshness and local results before fast-forward. Watch Deploy before release.
+
+2026-12-20 16:08Z R60.3 live 076c2a8. Compact display with crew health, shared pins and activity objectives. Deploy, stable and seed 7 smoke passed. Local check:changed passed all nine including entry and start. Next R60.4 crew activities.
