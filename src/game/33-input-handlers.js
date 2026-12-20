@@ -1,3 +1,4 @@
+import { isDowned } from "./crew-rescue.js";
 // keyboard + mouse handlers (keys, mouse look, sensitivity)
 import * as THREE from "three";
 import { menuCode } from "./free-roam-cheats.js";
@@ -92,6 +93,7 @@ export function init() {
       return;
     }
     if (ui.menuCtl.current.isOpen) return;
+    if (isDowned() && e.code !== "KeyJ") return;
     if (session.mode === "foot" && arenaKey(e.code, keys, e.repeat)) { e.preventDefault(); return; }   // the arena: C by the ring, E by a wrestler, every key in a match
     if (actBlocks("Equipment") && ["KeyZ","KeyK","KeyB","KeyL","KeyE","KeyF","KeyQ","Tab"].includes(e.code)) {
       e.preventDefault();
@@ -100,6 +102,7 @@ export function init() {
     if ((e.code.startsWith("Arrow") || e.code.startsWith("Bracket")) && gridArrow(e.code, e.repeat)) { e.preventDefault(); return; }
     if (e.code.startsWith("Arrow") && actKey(e.code)) { e.preventDefault(); return; }
     switch (e.code) {
+      case "KeyJ": hold(ev, "rescue"); break;
       case "KeyW": case "ArrowUp": hold(ev, "f"); break;
       case "KeyS": case "ArrowDown": hold(ev, "b"); break;
       case "KeyA": case "ArrowLeft": hold(ev, "l"); break;

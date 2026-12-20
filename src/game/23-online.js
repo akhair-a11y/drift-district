@@ -1,3 +1,4 @@
+import { rescueSignal } from "./crew-rescue.js";
 import { createCrew } from "./crew.js";
 // rooms, websocket, peers, name tags, host hand-over, direct messages (PvP, kills)
 import { markShot, reflectsShot, returnShot } from "./free-roam-cheats.js";
@@ -64,6 +65,8 @@ export const crew = createCrew(() => net.id, id => net.peers.has(id), netDirect,
 export function netUI() {
   for (const peer of net.peers.values()) if (!crew.includes(peer.id)) {
     peer.crewHp = peer.sentHp = undefined;
+    peer.canRescue = peer.sentRescue = false;
+    peer.rescue = null;
     peer.pin = peer.crewGoal = peer.sentGoal = null;
   }
   ui.setNetInfo({
@@ -246,6 +249,14 @@ export function directMsg(m) {
       const def = m.goal && actDef(m.goal);
       const goal = def && !def.privatePlay ? def.blurb || def.name : null;
       const hp = Math.max(0, Math.min(1000, Math.round(m.hp)));
+      from.canRescue = m.rescueVersion === 1;
+      from.rescueAt = performance.now();
+      const r = m.rescue;
+      from.rescue = !from.canRescue ? null :
+        Number.isSafeInteger(r?.aid) && r.aid > 0 ? { aid: r.aid } :
+        Number.isSafeInteger(r?.down) && r.down > 0 && Number.isInteger(r.left) && r.left >= 0 && r.left <= 20 &&
+        Number.isInteger(r.progress) && r.progress >= 0 && r.progress <= 100 ?
+          { down: r.down, left: r.left, progress: r.progress } : null;
       if (from.crewHp === hp && from.crewGoal === goal) return;
       from.crewHp = hp;
       from.crewGoal = goal;
@@ -268,7 +279,7 @@ export function directMsg(m) {
     if (session.mode === "foot") {
       const fx = Math.sin(player.heading), fz = Math.cos(player.heading);
       const blocked = m.kb && !m.rg && pl.block && -(m.dx * fx + m.dz * fz) > 0.35;   // R22: the axe goes through a guard
-      playerHurt(m.d * (m.kb ? (blocked ? 0.15 : 0.75) : 1), player.pos.x - m.dx, player.pos.z - m.dz);
+      playerHurt(m.d * (m.kb ? (blocked ? 0.15 : 0.75) : 1), player.pos.x - m.dx, player.pos.z - m.dz, false);
       if (m.kb && !blocked) {
         pl.react = 0.42; pl.reactKind = m.r || "head"; pl.reactSide = Math.random() < 0.5 ? 1 : -1;
         pl.reactAmp = m.kb > 6 ? 1.4 : 1; hitFeel(pl, pl.reactKind, pl.reactSide, pl.reactAmp);   // P1 melee: rock with the hit
@@ -280,7 +291,7 @@ export function directMsg(m) {
       set_camShake(Math.max(camShake, 0.06));
     } else if (session.mode === "drive") {
       damageVehicle(car, m.d * 0.05, car.pos.x, car.pos.z);
-      playerHurt(m.d * (car.isBike ? 0.8 : car.isHeli ? 0.15 : 0.12), car.pos.x - m.dx, car.pos.z - m.dz);
+      playerHurt(m.d * (car.isBike ? 0.8 : car.isHeli ? 0.15 : 0.12), car.pos.x - m.dx, car.pos.z - m.dz, false);
     }
     if (wasAlive && pl.hp <= 0 && from) { netDirect(from.id, { k: "kill" }); flash(`WASTED BY ${from.name.toUpperCase()}`, "#ff6b5c", 3); }
     return;
@@ -393,9 +404,12 @@ export function sendState() {
     const hp = Math.max(0, Math.round(pl.hp)), now = performance.now();
     const active = actCur();
     const goal = active && !active.def.privatePlay && active.phase !== "results" ? active.def.id : null;
-    for (const p of net.peers.values()) if (crew.includes(p.id) &&
-        (p.sentHp === undefined || now - p.sentAt >= (hp === p.sentHp && goal === p.sentGoal ? 5000 : 250))) {
-      netDirect(p.id, { k: "crewHp", hp, goal });
+    for (const p of net.peers.values()) if (crew.includes(p.id)) {
+      const rescue = rescueSignal(p.id);
+      const interval = rescue ? 150 : hp === p.sentHp && goal === p.sentGoal ? 5000 : 250;
+      if (p.sentHp !== undefined && !!rescue === p.sentRescue && now - p.sentAt < interval) continue;
+      netDirect(p.id, { k: "crewHp", hp, goal, rescueVersion: 1, rescue });
+      p.sentRescue = !!rescue;
       p.sentHp = hp; p.sentGoal = goal; p.sentAt = now;
     }
   }

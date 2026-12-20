@@ -1,3 +1,4 @@
+import { stepRescue, isDowned } from "./crew-rescue.js";
 // per-frame start: pause, slow-mo, environment, your driving input, vehicle physics for every car
 import * as THREE from "three";
 import { ui } from "./ctx.js";
@@ -33,7 +34,8 @@ export function stepDrive(dt, now) {
   now += followFrameClock(realDt);                  // online guests share the host's clock (traffic lights match), eased, never backwards
   if (hitStop > 0) { set_hitStop(hitStop - (dt)); dt *= 0.2; }   // a beat of impact on a clean hit
   set_simNow(now);
-  if (overlayT > 0) {                      // WASTED / BUSTED: slow-mo, then respawn
+  stepRescue(realDt);
+  if (overlayT > 0 && !isDowned()) {                      // WASTED / BUSTED: slow-mo, then respawn
     set_overlayT(overlayT - (dt));
     if (overlayT <= 0) respawnPlayer();
     dt *= 0.35;

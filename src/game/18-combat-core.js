@@ -1,3 +1,4 @@
+import { tryRescue } from "./crew-rescue.js";
 // weapons table, player state, tracers/muzzle flash, ray hits, applyHit, auto-target
 import { buildGunModel } from "./gun-models.js";
 import * as THREE from "three";
@@ -358,7 +359,7 @@ export function rayHit(o, d, maxD, shooter, skipVeh) {
   return _rh;
 }
 // ---- damage to the player
-export function playerHurt(amt, fx, fz) {
+export function playerHurt(amt, fx, fz, allowRescue = true) {
   if (session.mode === "drive" && car.racing) return;
   if (overlayT > 0 || amt <= 0) return;
   // The cheat now uses a real tenfold health pool, with normal damage.
@@ -368,7 +369,7 @@ export function playerHurt(amt, fx, fz) {
   pl.hurtT = 0;
   pl.flash = Math.min(1, pl.flash + amt / 35);
   if (pl.react < 0.12) { pl.react = 0.3; pl.reactKind = amt > 14 ? "head" : "body"; pl.reactSide = Math.random() < 0.5 ? 1 : -1; }
-  if (pl.hp <= 0) { pl.hp = 0; wasted(); }
+  if (pl.hp <= 0) { pl.hp = 0; if (!allowRescue || !tryRescue()) wasted(); }
 }
 // ---- reactions
 export function provoke(p) {
