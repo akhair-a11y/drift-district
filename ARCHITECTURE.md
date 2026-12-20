@@ -162,6 +162,8 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+- 2026-12-20 03:18Z 16.3 live 68bbecf. Dispose private teammate shirt and tread textures on disconnect and vehicle change.
+
 - 2026-12-19 23:50Z 16.2 live 55a73d7. Spatial culling of static terrain without altering the driving surface.
 
 - 2026-12-19 23:31Z 16.1 live ab3883f. Optional F3 display for frame times, CPU work, draw counts, ping and populations.
