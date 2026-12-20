@@ -179,7 +179,7 @@ Owner request, “We want to do more together against the game.” Codex, Claude
 Test each multiplayer item with two clients under latency, then check a larger crew where supported. Verify shared objectives, retries, disconnects and consistent rewards. Record the release commit in REQUESTS and update this checklist.
 
 - [x] R59 Measure FPS and reduce frame spikes, input lag and online jitter on slower PCs. Retest teammate and vehicle overlap under latency. Continue stages 16–17 and R49.
-- [ ] R60 Crew and party tools. Invitations, party membership and health live (91a93f0). Invite friends, share waypoints, objectives and teammate health, start together in one click, vote for instant retries and keep the crew together between missions.
+- [ ] R60 Crew and party tools. Optional shared GPS live (52b55b4). Invitations, party membership and health live (91a93f0). Invite friends, share waypoints, objectives and teammate health, start together in one click, vote for instant retries and keep the crew together between missions.
 - [ ] R61 Co-op rescues. Timed revives, cover a downed teammate and recover dropped loot. Let the crew swap roles and continue after a disconnect.
 - [ ] R62 Shared getaway vehicles. Extend existing passenger and boat seats with passenger shooting, navigation and roadblock warnings. Support switching drivers and escaping by car, boat or helicopter.
 - [ ] R63 Criminal career. Expand the Meridian Job with driver, lookout and gunner roles, a shared police pursuit, an optional risky second pickup or early cash-out, split payouts and increasingly difficult unlocks.

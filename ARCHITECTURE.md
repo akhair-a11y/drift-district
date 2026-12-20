@@ -162,6 +162,8 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+- 2026-12-20 15:50Z R60.2 live 52b55b4. Optional shared GPS destinations with routes from each player’s location.
+
 - 2026-12-20 15:26Z R60.1 live 91a93f0. Online menu crew invitations, health and leadership transfer.
 
 - 2026-12-20 15:04Z 17.5 live fe3a6a8. Restored speed lift, subtle acceleration and braking, smoother impact shake, descent follow and result framing.

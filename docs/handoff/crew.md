@@ -12,3 +12,5 @@ Timing follow-up. GitHub green on all 8 groups. Local combined Node 22 suite int
 R60.2 WIP. Share GPS pin or current location in Online. One offer per teammate, ignored until Set GPS, verified local road routing and nonmember isolation. Run build, changed, GitHub checks and Deploy. Next R60.3 teammate HUD and objectives.
 - R60.2 lock taken, backup pushed, rebased. Verify latest GitHub Checks and Freshness and local results before fast-forward. Watch Deploy before release.
 - 392d566 blocked by GPS and waypoint privacy checks. Move opt-in pin action to menu API, keep the private GPS out of networking. Both original gates and crew check passed locally. Verify new commit.
+
+2026-12-20 15:50Z R60.2 live 52b55b4. Optional shared GPS destinations with routes from each player’s location. Deploy, stable and seed 7 smoke passed. Local check:changed passed all eight including entry and start. Next R60.3 crew HUD.
