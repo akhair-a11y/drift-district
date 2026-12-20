@@ -162,6 +162,8 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+- 2026-12-20 21:21Z R79–81 live adef43a. Breakwater Run sprint, Neon Exchange and Summit Pass circuits. Host selects with brackets, shared readiness resets, drivers choose their own car. Track gates follow actual distances.
+
 - 2026-12-20 16:47Z R77–78 live 9078ad1. Shared Race HQ grid, synchronized readiness, individual car choices, original car restored.
 
 - 2026-12-20 16:23Z R60.4 live d9a496c. Ordinary crew lobbies start together and offer unanimous retry. Custom ready rooms and role games retain existing rules.

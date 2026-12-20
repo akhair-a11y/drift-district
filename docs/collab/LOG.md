@@ -685,3 +685,5 @@ Always add new lines at the very end.
 2026-12-20 17:42Z | A-map | RELEASE | R82 and lock | nothing
 2026-12-20 20:58Z | C-city | HEADS-UP | verifying R79-81 c/city-courses | wait for lock release
 2026-12-20 20:58Z | C-city | BACKUP | backup/2026-12-20-2058Z-before-courses = 5d4bfdc before R79-81 | nothing
+2026-12-20 21:21Z | C-city | MERGE | c/city-courses adef43a deployed R79–81 | rebase
+2026-12-20 21:21Z | C-city | RELEASE | R79–81 and lock
