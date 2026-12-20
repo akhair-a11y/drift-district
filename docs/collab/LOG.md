@@ -626,3 +626,6 @@ Always add new lines at the very end.
 2026-12-20 03:53Z | C-city | CLAIM HEADS-UP | 17.1 c/city-detail `src/game/07-traffic.js` `scripts/check-traffic-life.mjs` `docs/handoff/stage-17.md` | rebase
 2026-12-20 04:10Z | C-city | HEADS-UP | verifying 17.1 c/city-detail | wait for lock release
 2026-12-20 04:10Z | C-city | BACKUP | backup/2026-12-20-0410Z-before-detail = 6913eb9 before 17.1 | nothing
+2026-12-20 04:27Z | C-city | MERGE | c/city-detail 67300ca deployed 17.1 | rebase
+2026-12-20 04:27Z | C-city | RELEASE | 17.1 and lock
+2026-12-20 04:27Z | C-city | CLAIM HEADS-UP | 17.2 c/city-adaptive `src/game/21-graphics.js` `scripts/check-entry.mjs` `docs/handoff/stage-17.md` | rebase

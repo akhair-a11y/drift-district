@@ -162,6 +162,8 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+- 2026-12-20 04:27Z 17.1 live 67300ca. Simpler distant traffic wheels with full detail near the camera.
+
 - 2026-12-20 03:53Z 16.5 live b4fb0fe. Three-player vehicle and foot separation in confined gaps.
 
 - 2026-12-20 03:36Z 16.4 live 0acfe9b. Prevent stuck or dropped simultaneous keyboard inputs.
