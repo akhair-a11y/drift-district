@@ -629,3 +629,4 @@ Always add new lines at the very end.
 2026-12-20 04:27Z | C-city | MERGE | c/city-detail 67300ca deployed 17.1 | rebase
 2026-12-20 04:27Z | C-city | RELEASE | 17.1 and lock
 2026-12-20 04:27Z | C-city | CLAIM HEADS-UP | 17.2 c/city-adaptive `src/game/21-graphics.js` `scripts/check-entry.mjs` `docs/handoff/stage-17.md` | rebase
+2026-12-20 04:29Z | C-city | HEADS-UP | verifying 17.2 c/city-adaptive | wait for lock release
