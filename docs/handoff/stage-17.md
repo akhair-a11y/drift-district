@@ -12,3 +12,4 @@ In a 60-step headless start the wheel counts went from 109,056 triangles to 27,0
 2026-12-20 04:46Z 17.2 live 2f35761. Reduce bloom work under sustained load in Auto mode. Deploy, stable and seed 7 simulation confirmed. Next 17.3.
 
 17.3 c/city-smoothing. A 12 Hz packet stream with 0–65 ms variable extra delay at 60 frames/s gave RMS speed errors of 7.22 m/s for cars and helicopters, 1.44 walking, and 2.20 helicopter ascent. Damp along-track timing errors only. Legacy packets remain valid. Send steering angle and helicopter vertical speed when relevant. The same test now measures 2.30, 0.46 and 0.46 respectively, with a 200 ms prediction limit, no local control changes, and the same packet frequency. Check peercar, host migration soak and standard release gates. Next 17.4 effects.
+- 17.3 lock taken, backup pushed, rebased. Verify latest GitHub Checks and Freshness and local results before fast-forward. Watch Deploy before release.
