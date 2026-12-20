@@ -24,3 +24,5 @@ Run npm run check:perf for F3, repeat, settings, fake 50 FPS, draw passes, ping,
 
 16.5 c/city-physics. Three players in line reproduced a 9.5 cm overlap between cars and only 26 cm between players after ten updates. Resolve conflicting foot pushes at the nearest free circle intersection and correct residual car overlap on displayed bodies with the same wall sweep, without changing network anchors. Test both join orders and 140 ms packet age in check:peercar. Deliberately avoid teleporting a player through walls to resolve an impossible squeeze. This covers the simulated three-player cases, not every crowd layout or a live internet playtest. Next 17.1 distance detail.
 - 16.5 lock taken, backup pushed, rebased. Verify latest GitHub Checks and Freshness and local results before fast-forward. Watch Deploy before release.
+
+2026-12-20 03:53Z 16.5 live b4fb0fe. Three-player vehicle and foot separation in confined gaps. Deploy, stable and seed 7 simulation confirmed. Next 17.1.

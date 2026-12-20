@@ -621,3 +621,6 @@ Always add new lines at the very end.
 2026-12-20 03:36Z | C-city | CLAIM HEADS-UP | 16.5 c/city-physics `src/game/31-online-sync.js` `src/game/peer-contact.js` `scripts/check-peercar.mjs` `docs/handoff/stage-16.md` | rebase
 2026-12-20 03:39Z | C-city | HEADS-UP | verifying 16.5 c/city-physics | wait for lock release
 2026-12-20 03:39Z | C-city | BACKUP | backup/2026-12-20-0339Z-before-physics = 7bb6e55 before 16.5 | nothing
+2026-12-20 03:53Z | C-city | MERGE | c/city-physics b4fb0fe deployed 16.5 | rebase
+2026-12-20 03:53Z | C-city | RELEASE | 16.5 and lock
+2026-12-20 03:53Z | C-city | CLAIM HEADS-UP | 17.1 c/city-detail `src/game/07-traffic.js` `scripts/check-traffic-life.mjs` `docs/handoff/stage-17.md` | rebase
