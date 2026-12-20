@@ -367,6 +367,12 @@ export function sendState() {
     };
     if (car.isBoat) { m.v.berth = car.berth; m.v.pt = r2(car.body.rotation.x); m.v.rl = r2(car.body.rotation.z); }
     if (car.floatOn) m.v.fw = 1;
+    // Optional pose hints on the existing 12 Hz packet. Older clients omit them.
+    if (car.isHeli && car.airborne && car.vy) m.v.vy = r2(car.vy);
+    if (!car.isHeli && !car.isBoat && !car.isTank && !car.floatOn) {
+      const front = car.wheels.find(w => w.front);
+      if (front && Math.abs(front.g.rotation.y) > .01) m.v.steer = r2(front.g.rotation.y);
+    }
     if (car.isHeli && car.swingK) m.v.sw = r2(car.swingK);
     if (car.turret) { m.v.tu = r2(car.turret.yaw); m.v.ge = r2(car.turret.elev); if (car.turret.kick > 0.95) m.v.fk = 1; }   // stage 25: the turret, the gun and a shot   // tail swing (Shift + A / D): friends see the bank and the tail kick
     if (car.racing && car.rr) {

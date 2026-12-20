@@ -255,6 +255,51 @@ walkIn(friend, friend, "a friend's parked car");
   constrainPeerPush(friend, sp.x, sp.z, null);
   if (friend.pos.x + friend.halfW > wallX || friend.vel.x !== 4) fail("wall or impulse during proxy separation");
   L.lastCollider.off = true;
+
+  // Reproduce uneven delivery of 12 Hz position snapshots at constant
+  // speed. Measure displayed velocity after the initial second, then lose
+  // the connection and check that extrapolation stops.
+  const clock = performance.now;
+  let now = 0;
+  performance.now = () => now * 1000;
+  try {
+    P.session.mode = "foot";
+    for (const kind of ["own", "heli", "foot"]) {
+      const speed = kind === "foot" ? 5 : 25, climb = kind === "heli" ? 5 : 0;
+      let seq = 0, prevX, prevY, err = 0, vert = 0, count = 0, last;
+      A.addPeer("b", "Teammate");
+      const p = n.peers.get("b");
+      for (let i=0; i<240; i++) {
+        now = i/60;
+        if (now >= seq/12 + [0,.055,.015,.065,.02,.04][seq%6]) {
+          const x = sp.x + 25 + seq/12 * speed, y = sp.g + (climb ? 30 : 0) + seq/12 * climb;
+          const v = kind === "foot" ? null : { k:kind, x, y, z:sp.z, h:1.57, vx:speed, vy:climb, vz:0, steer:.35, hp:100, c:0x123456 };
+          last = x;
+          A.peerState({ ...foot, m:v ? "d" : "f", p:[x,y,sp.z], sp:speed, mv:[speed,0], v });
+          seq++;
+        }
+        OS.netTick(1/60, now);
+        const { x,y } = p.veh ? p.veh.pos : p;
+        if (i>60) {
+          err += ((x-prevX)*60-speed)**2;
+          vert += ((y-prevY)*60-climb)**2;
+          count++;
+        }
+        prevX = x; prevY = y;
+      }
+      const rms = Math.sqrt(err/count), vertical = Math.sqrt(vert/count);
+      if (!(rms < speed * .14 && vertical < .75)) fail(kind + " jitter " + rms + " / " + vertical);
+      else ok(kind + " speed RMS error " + rms.toFixed(2) + " m/s, vertical " + vertical.toFixed(2));
+      if (kind === "own") {
+        const wheel = p.veh.wheels.find(w => w.front);
+        if (Math.abs(wheel.g.rotation.y-.35) > .01 || wheel.t.rotation.x !== wheel.h.rotation.x) fail("remote steering");
+      }
+      for (let i=0; i<90; i++) { now += 1/60; OS.netTick(1/60, now); }
+      const end = p.veh ? p.veh.pos.x : p.x;
+      if (Math.abs(end - last - .2*speed) > .02) fail(kind + " kept moving after packet loss");
+      A.clearPeers();
+    }
+  } finally { performance.now = clock; }
 }
 console.log(bad ? `\n${bad} problem(s)` : "\nall friend-car checks passed");
 process.exit(bad ? 1 : 0);

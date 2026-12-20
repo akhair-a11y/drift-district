@@ -474,6 +474,17 @@ function clearCarGaps() {
     }
   }
 }
+// Predict only between recent packets. Small changes in arrival time should
+// not cause repeated acceleration on a straight road. Apply slower correction
+// only along the direction of travel, keeping turns and stops responsive.
+function motionAdjustment(dx, dz, vx, vz, step, k, smooth) {
+  const speed2 = vx * vx + vz * vz;
+  if (!step || speed2 < .25) return 0;
+  const error = (dx * vx + dz * vz) / speed2 - step;
+  if (Math.abs(error) >= .2) return 0;
+  const weight = Math.min(1, (.2 - Math.abs(error)) / .1);
+  return (smooth - k) * error * weight;
+}
 const nearbyFeet = [];
 export function netTick(dt, now) {
   nearbyFeet.length = 0;
@@ -483,6 +494,7 @@ export function netTick(dt, now) {
   if (!online()) return;
   const myNow = performance.now() / 1000;
   const k = 1 - Math.exp(-14 * dt);
+  const smooth = 1 - Math.exp(-4 * dt);
   const startX = player.pos.x, startZ = player.pos.z;
   let carContact = false;
   for (const p of net.peers.values()) {
@@ -491,15 +503,24 @@ export function netTick(dt, now) {
     const elapsed = Math.max(0, myNow - p.rt), age = Math.min(0.2, elapsed);
     // Advance between packets, smoothing only the error. Stop predicting
     // after a missed pair of packets instead of coasting through junctions.
-    const advance = elapsed < 0.2 ? dt * (1 - k) : 0;
+    const step = elapsed < .2 ? dt : 0;
+    const advance = step * (1 - k);
     const driving = s.m === "d" && s.v;
     // their car: extrapolate a little along its velocity, ease toward it
     if (p.veh?.group.visible && s.v) {
       const v = p.veh, sv = s.v;
       const tx = sv.x + sv.vx * age, tz = sv.z + sv.vz * age;
       if (Math.hypot(tx - p.vx, tz - p.vz) > 12) { p.vx = tx; p.vz = tz; p.vh = sv.h; }
-      else { p.vx += (tx - p.vx) * k + sv.vx * advance; p.vz += (tz - p.vz) * k + sv.vz * advance; }
-      p.vy += (sv.y - p.vy) * k;
+      else {
+        const dx = tx - p.vx, dz = tz - p.vz;
+        const travel = advance + motionAdjustment(dx, dz, sv.vx, sv.vz, step, k, smooth);
+        p.vx += dx * k + sv.vx * travel;
+        p.vz += dz * k + sv.vz * travel;
+      }
+      const climb = v.isHeli ? THREE.MathUtils.clamp(sv.vy || 0, -12, 12) : 0;
+      const dy = sv.y + climb * age - p.vy;
+      p.vy += dy * k + climb * (advance + motionAdjustment(dy, 0, climb, 0, step, k, smooth));
+      if (climb < 0) p.vy = Math.max(p.vy, Math.min(sv.y, landHeightAt(p.vx, p.vz, sv.y)));
       let dh = sv.h - p.vh;
       while (dh > Math.PI) dh -= Math.PI * 2;
       while (dh < -Math.PI) dh += Math.PI * 2;
@@ -522,7 +543,13 @@ export function netTick(dt, now) {
       }
       v.tailMat.emissiveIntensity = sv.wr ? 0 : sv.b ? 3.2 : 0.8;
       v.health = sv.hp; v.wreck = !!sv.wr;
-      for (const w of v.wheels) if (w.t) w.t.rotation.x += (Math.hypot(sv.vx, sv.vz) / (v.wr || 0.38)) * dt;
+      const spin = (sv.vx * Math.sin(v.heading) + sv.vz * Math.cos(v.heading)) * step / (v.wr || .38);
+      const steer = THREE.MathUtils.clamp(sv.steer || 0, -1.4, 1.4);
+      for (const w of v.wheels) {
+        if (w.t) w.t.rotation.x += spin;
+        if (w.h && w.t) w.h.rotation.x = w.t.rotation.x;
+        if (w.front && w.g) w.g.rotation.y += (steer - w.g.rotation.y) * k;
+      }
       if (sv.fw || v.fold || v.floatOn) {
         foldWheels(v, dt, !!sv.fw && !sv.rs && !v.wreck && v.wheels.length === 4 && !v.isTank);
         wheelWake(v, dt);
@@ -557,7 +584,11 @@ export function netTick(dt, now) {
     if (r.g.visible) {
       if (Math.hypot(s.p[0] - p.x, s.p[2] - p.z) > 6) { p.x = s.p[0]; p.z = s.p[2]; }
       const vx = s.mv?.[0] ?? Math.sin(s.h) * s.sp, vz = s.mv?.[1] ?? Math.cos(s.h) * s.sp;
-      p.x += (s.p[0] + vx * age - p.x) * k + vx * advance; p.y += (s.p[1] - p.y) * k; p.z += (s.p[2] + vz * age - p.z) * k + vz * advance;
+      const dx = s.p[0] + vx * age - p.x, dz = s.p[2] + vz * age - p.z;
+      const travel = advance + motionAdjustment(dx, dz, vx, vz, step, k, smooth);
+      p.x += dx * k + vx * travel;
+      p.y += (s.p[1] - p.y) * k;
+      p.z += dz * k + vz * travel;
       let dh = s.h - p.h;
       while (dh > Math.PI) dh -= Math.PI * 2;
       while (dh < -Math.PI) dh += Math.PI * 2;
