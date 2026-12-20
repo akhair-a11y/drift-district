@@ -13,3 +13,6 @@ In a 60-step headless start the wheel counts went from 109,056 triangles to 27,0
 
 17.3 c/city-smoothing. A 12 Hz packet stream with 0–65 ms variable extra delay at 60 frames/s gave RMS speed errors of 7.22 m/s for cars and helicopters, 1.44 walking, and 2.20 helicopter ascent. Damp along-track timing errors only. Legacy packets remain valid. Send steering angle and helicopter vertical speed when relevant. The same test now measures 2.30, 0.46 and 0.46 respectively, with a 200 ms prediction limit, no local control changes, and the same packet frequency. Check peercar, host migration soak and standard release gates. Next 17.4 effects.
 - 17.3 lock taken, backup pushed, rebased. Verify latest GitHub Checks and Freshness and local results before fast-forward. Watch Deploy before release.
+
+2026-12-20 05:01Z 17.3 live dedc624. Smooth peer motion under latency. Deploy, stable and seed 7 simulation confirmed. Next 17.4.
+Four local clients with late join and host handover. Largest visible recent-position gap 1.01 m (1554 samples, 40 ms + 20 ms jitter), 1.89 m (2155 samples with 80 ms + 60 ms jitter and 2% forced stalls). Raw maxima 23.9 and 37 m included a hidden peer at origin. Earlier undumped stress run peaked at 30.2 m, visibility unknown.

@@ -636,3 +636,6 @@ Always add new lines at the very end.
 2026-12-20 04:46Z | C-city | CLAIM HEADS-UP | 17.3 c/city-smoothing `src/game/31-online-sync.js` `src/game/23-online.js` `scripts/check-peercar.mjs` `docs/handoff/stage-17.md` | rebase
 2026-12-20 04:49Z | C-city | HEADS-UP | verifying 17.3 c/city-smoothing | wait for lock release
 2026-12-20 04:49Z | C-city | BACKUP | backup/2026-12-20-0449Z-before-smoothing = 6029918 before 17.3 | nothing
+2026-12-20 05:01Z | C-city | MERGE | c/city-smoothing dedc624 deployed 17.3 | rebase
+2026-12-20 05:01Z | C-city | RELEASE | 17.3 and lock
+2026-12-20 05:01Z | C-city | CLAIM HEADS-UP | 17.4 c/city-effects `src/game/05-player.js` `scripts/check-damage-look.mjs` `docs/handoff/stage-17.md` | rebase
