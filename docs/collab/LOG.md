@@ -649,3 +649,4 @@ Always add new lines at the very end.
 2026-12-20 15:04Z | C-city | MERGE | c/city-camera fe3a6a8 deployed 17.5 | rebase
 2026-12-20 15:04Z | C-city | RELEASE | 17.5 R59 and lock
 2026-12-20 15:04Z | C-city | CLAIM HEADS-UP | R60 c/city-crew `src/game/crew.js` `src/game/23-online.js` `src/game/22-game-api.js` `src/ui/OnlinePanel.jsx` `scripts/check-crew.mjs` `docs/handoff/crew.md` `package.json` add check:crew | rebase
+2026-12-20 15:07Z | C-city | HEADS-UP | verifying R60.1 c/city-crew | wait for lock release
