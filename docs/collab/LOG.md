@@ -619,3 +619,4 @@ Always add new lines at the very end.
 2026-12-20 03:36Z | C-city | MERGE | c/city-input 0acfe9b deployed 16.4 | rebase
 2026-12-20 03:36Z | C-city | RELEASE | 16.4 and lock
 2026-12-20 03:36Z | C-city | CLAIM HEADS-UP | 16.5 c/city-physics `src/game/31-online-sync.js` `src/game/peer-contact.js` `scripts/check-peercar.mjs` `docs/handoff/stage-16.md` | rebase
+2026-12-20 03:39Z | C-city | HEADS-UP | verifying 16.5 c/city-physics | wait for lock release
