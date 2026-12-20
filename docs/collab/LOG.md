@@ -624,3 +624,4 @@ Always add new lines at the very end.
 2026-12-20 03:53Z | C-city | MERGE | c/city-physics b4fb0fe deployed 16.5 | rebase
 2026-12-20 03:53Z | C-city | RELEASE | 16.5 and lock
 2026-12-20 03:53Z | C-city | CLAIM HEADS-UP | 17.1 c/city-detail `src/game/07-traffic.js` `scripts/check-traffic-life.mjs` `docs/handoff/stage-17.md` | rebase
+2026-12-20 04:10Z | C-city | HEADS-UP | verifying 17.1 c/city-detail | wait for lock release
