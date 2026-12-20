@@ -5,3 +5,4 @@ Free roam, on foot against the game. A compatible living crew member on the same
 Private crewHp messages carry short-lived aid intent. The downed player checks current position, crew membership, injury ID and hold time. Healthy friends can still rescue after a leader leaves. No rescuers, timeout or room disconnect returns to normal respawn. Player shots, activities, vehicle deaths, cheats and solo retain their prior paths. check:crew covers stale signals, distance, weapon recovery, a replacement medic, and disconnect.
 
 Resume by checking the board, latest branch checks and live stable ref before any further merge. Next queue item after R61 is R62 shared getaway vehicles.
+- R61 lock taken, backup pushed, rebased. Verify latest GitHub Checks and Freshness and local results before fast-forward. Watch Deploy before release.
