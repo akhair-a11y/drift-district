@@ -1,3 +1,4 @@
+import { WP, setWaypoint } from "./waypoint.js";
 import { createCrew } from "./crew.js";
 // rooms, websocket, peers, name tags, host hand-over, direct messages (PvP, kills)
 import { markShot, reflectsShot, returnShot } from "./free-roam-cheats.js";
@@ -61,14 +62,40 @@ export const crew = createCrew(() => net.id, id => net.peers.has(id), netDirect,
   flash(event === "invite" ? name + " INVITED YOU · MENU → ONLINE" :
     event === "joined" ? "JOINED " + name + "’S CREW" : name + " JOINED YOUR CREW", "#9fe870", 3);
 });
+// Send a destination, never a path. Each teammate decides when to replace
+// their GPS and plans from their own position, vehicle and heading.
+export function crewRoute(op, id) {
+  if (!online() || !crew.active()) return "Join a crew first.";
+  if (op === "follow" || op === "dismiss") {
+    const peer = net.peers.get(id);
+    if (!crew.includes(id) || !peer?.pin) return "Destination unavailable.";
+    if (op === "follow") {
+      const { x, z, label } = peer.pin;
+      setWaypoint(x, z);
+      WP.name = label;
+    }
+    peer.pin = null;
+    netUI();
+    return op === "follow" ? "GPS updated." : "";
+  }
+  if (op !== "here" && op !== "share") return "";
+  if (op === "share" && !WP.on) return "Pick a destination on the map first.";
+  const pos = op === "share" ? WP : session.mode === "drive" ? car.pos : player.pos;
+  const label = op === "share" ? WP.name || "Map pin" : "Meet here";
+  for (const p of net.peers.values()) if (crew.includes(p.id)) {
+    netDirect(p.id, { k: "crewPin", x: pos.x, z: pos.z, label });
+  }
+  return "Shared with your crew · " + label;
+}
 export function netUI() {
   for (const peer of net.peers.values()) if (!crew.includes(peer.id)) {
     peer.crewHp = peer.sentHp = undefined;
+    peer.pin = null;
   }
   ui.setNetInfo({
     state: net.state, room: net.room, id: net.id, host: net.host, err: net.err, name: net.name, pub: !!net.pub,
     crew: crew.snapshot(),
-    peers: [...net.peers.values()].map((p) => ({ id: p.id, name: p.name, hp: p.crewHp })),
+    peers: [...net.peers.values()].map((p) => ({ id: p.id, name: p.name, hp: p.crewHp, pin: p.pin })),
   });
 }
 export function hashId(s) { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; }
@@ -227,6 +254,17 @@ export function becomeHost(quiet) {
 export function directMsg(m) {
   const from = net.peers.get(m.f);
   if (m.k === "crew") { crew.receive(m); return; }
+  if (m.k === "crewPin") {
+    if (!from || !crew.includes(m.f) || ![m.x, m.z].every(n => Number.isFinite(n) && Math.abs(n) <= 20000)) return;
+    const now = performance.now();
+    if (now - from.pinTime < 1000) return;
+    from.pinTime = now;
+    const label = typeof m.label === "string" ? m.label.slice(0, 36).replace(/[\x00-\x1f<>&"\x27]/g, "").trim() : "";
+    from.pin = { x: m.x, z: m.z, label: label || "Map pin" };
+    netUI();
+    flash(from.name.toUpperCase() + " SHARED A PIN · MENU → ONLINE", "#b7edff", 3);
+    return;
+  }
   if (m.k === "crewHp") {
     if (from && crew.includes(m.f) && Number.isFinite(m.hp)) {
       from.crewHp = Math.max(0, Math.min(1000, Math.round(m.hp)));

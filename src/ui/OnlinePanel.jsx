@@ -20,6 +20,12 @@ export function OnlinePanel({ net, api, name, setName, head, btn, initialRooms =
   const [roomsErr, setRoomsErr] = useState(false);
   const crew = net.crew || { members: [], incoming: [], outgoing: [] };
   const captain = crew.members[0];
+  const [routeNote, setRouteNote] = useState("");
+  useEffect(() => { setRouteNote(""); }, [captain, net.room]);
+  function routeButton(text, op, id) {
+    return <button style={{ ...btn(), padding: "6px 10px", fontSize: 11 }}
+      onClick={() => setRouteNote(api.current?.crewRoute?.(op, id) || "")}>{text}</button>;
+  }
   const crewButton = (label, op, id) => (
     <button style={{ ...btn(), padding: "6px 10px", fontSize: 11 }}
       onClick={() => api.current?.crewAction?.(op, id)}>{label}</button>
@@ -109,6 +115,10 @@ export function OnlinePanel({ net, api, name, setName, head, btn, initialRooms =
           <div style={{ fontSize: 12, color: "#adcae0", marginBottom: 8 }}>
             {captain ? "Your crew stays together between activities in this room." : "Invite friends in this room to a crew and share health."}
           </div>
+          {captain && <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
+            {routeButton("SHARE GPS PIN", "share")}{routeButton("SHARE MY LOCATION", "here")}
+            {routeNote && <div role="status" style={{ width: "100%", fontSize: 12 }}>{routeNote}</div>}
+          </div>}
           {[{ id: net.id, name: net.name + " (you)" }, ...net.peers].map((p) => (
             <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap", padding: "8px 0", borderBottom: "1px solid rgba(255,255,255,0.07)", fontSize: 13 }}>
               <span style={{ marginRight: "auto", overflowWrap: "anywhere" }}>{p.name}</span>
@@ -121,6 +131,10 @@ export function OnlinePanel({ net, api, name, setName, head, btn, initialRooms =
                 crew.incoming.includes(p.id) ? <>{crewButton("JOIN CREW", "accept", p.id)}{crewButton("DECLINE", "decline", p.id)}</> :
                 crew.outgoing.includes(p.id) ? crewButton("CANCEL INVITE", "cancel", p.id) :
                 !crew.members.includes(p.id) && (!captain || captain === net.id) && crewButton("INVITE", "invite", p.id)}
+              {p.pin && <div style={{ display: "flex", width: "100%", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+                <span style={{ marginRight: "auto", fontSize: 12, color: "#c9b1ff", overflowWrap: "anywhere" }}>{p.pin.label}</span>
+                {routeButton("SET GPS", "follow", p.id)}{routeButton("DISMISS", "dismiss", p.id)}
+              </div>}
             </div>
           ))}
           <div style={{ fontSize: 11.5, opacity: 0.55, marginTop: 12, lineHeight: 1.5 }}>

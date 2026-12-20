@@ -8,3 +8,5 @@ C-city, c/city-crew. First slice is the Online panel. Invite, cancel, accept, de
 
 2026-12-20 15:26Z R60.1 live 91a93f0. Online menu crew invitations, health and leadership transfer. Deploy, stable and seed 7 smoke passed. Four local WebSocket clients confirmed opt-in, health isolation and leadership transfer. Sea Viper entry peaked at 60 ms on first local run and 20.5 ms on isolated retry. Next R60.2 shared routes.
 Timing follow-up. GitHub green on all 8 groups. Local combined Node 22 suite intermittently failed entry (50–83 ms), isolated retries passed, previous release passed comparison suite. Node 24 passed entry but hit 148 ms check:start (passed on 22). No thresholds changed. Investigate frame spikes separately.
+
+R60.2 WIP. Share GPS pin or current location in Online. One offer per teammate, ignored until Set GPS, verified local road routing and nonmember isolation. Run build, changed, GitHub checks and Deploy. Next R60.3 teammate HUD and objectives.
