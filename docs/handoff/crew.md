@@ -10,3 +10,4 @@ C-city, c/city-crew. First slice is the Online panel. Invite, cancel, accept, de
 Timing follow-up. GitHub green on all 8 groups. Local combined Node 22 suite intermittently failed entry (50–83 ms), isolated retries passed, previous release passed comparison suite. Node 24 passed entry but hit 148 ms check:start (passed on 22). No thresholds changed. Investigate frame spikes separately.
 
 R60.2 WIP. Share GPS pin or current location in Online. One offer per teammate, ignored until Set GPS, verified local road routing and nonmember isolation. Run build, changed, GitHub checks and Deploy. Next R60.3 teammate HUD and objectives.
+- R60.2 lock taken, backup pushed, rebased. Verify latest GitHub Checks and Freshness and local results before fast-forward. Watch Deploy before release.
