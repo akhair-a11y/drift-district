@@ -115,7 +115,7 @@ export function setUltra(on) {
   for (const m of sharedRefl) applyRefl(m);
   for (const m of reflectList) applyRefl(m);
   set_lastBakeTod(-99);   // re-bake the sky env
-  gfx.lastT = 0; gfx.slowT = gfx.fastT = 0;
+  gfx.lastT = 0; resetBudget(gfx);
   if (gfx.ultra) sizeTargets();
 }
 // turning the preview by hand: drag with the mouse anywhere outside the panel. The camera never turns by itself
@@ -198,10 +198,14 @@ function drawWorld(view) {
 // Auto mode can shed extra passes after sustained load. Keep the main
 // scene, shadows and HUD current even on a slow GPU. Hysteresis prevents
 // changing quality every time a single frame spikes.
+function resetBudget(state) {
+  state.slowT = state.fastT = state.loadTime = state.bloomTime = 0;
+  state.ema = state.frameMs = 16;
+  state.economy = state.coarseBloom = state.limited = state.skipReflection = false;
+}
 export function autoBudget(state, ms) {
   if (state.lockScale) {
-    state.economy = false;
-    state.loadTime = 0;
+    resetBudget(state);
     return;
   }
   const slow = state.ema > 28, fast = state.ema < 19;
@@ -211,7 +215,40 @@ export function autoBudget(state, ms) {
     state.economy = !state.economy;
     state.loadTime = 0;
   }
+  // Only simplify glow if lower resolution and reduced AO haven't helped.
+  // Recover it ahead of AO so the two quality jumps happen separately.
+  if (!state.economy) {
+    state.coarseBloom = false;
+    state.bloomTime = 0;
+  } else {
+    const change = state.coarseBloom ? state.ema < 22 : state.ema > 32;
+    state.bloomTime = change ? (state.bloomTime || 0) + ms : 0;
+    if (state.bloomTime >= (state.coarseBloom ? 3000 : 1700)) {
+      state.coarseBloom = !state.coarseBloom;
+      state.bloomTime = 0;
+    }
+  }
 }
+export function renderBloom(sT, width, height, bloomStart, draw = pass) {
+  // Reuse the smaller targets. Skip both largest passes under load.
+  prefilterMat.uniforms.tSrc.value = sT;
+  prefilterMat.uniforms.uTexel.value.set(1 / width, 1 / height);
+  draw(prefilterMat, down[bloomStart]);
+  for (let i = bloomStart + 1; i < 5; i++) {
+    downMat.uniforms.tSrc.value = down[i - 1].texture;
+    downMat.uniforms.uTexel.value.set(1 / down[i - 1].width, 1 / down[i - 1].height);
+    draw(downMat, down[i]);
+  }
+  for (let i = 3; i >= bloomStart; i--) {
+    const src = i === 3 ? down[4] : up[i + 1];
+    upMat.uniforms.tSrc.value = src.texture;
+    upMat.uniforms.tAdd.value = down[i].texture;
+    upMat.uniforms.uTexel.value.set(1 / src.width, 1 / src.height);
+    draw(upMat, up[i]);
+  }
+  return up[bloomStart].texture;
+}
+
 export function renderFrame(dt) {
   gfxTime += dt;
   // settings from the pause menu
@@ -228,7 +265,7 @@ export function renderFrame(dt) {
   applyShadows(S.shadows);
   // Moving cars (including interpolated peers) need a fresh depth map at
   // their rendered position every frame. Only the reflection probe can lag.
-  const skipReflection = renderBudget(gfx, dt);
+  const skipReflection = gfx.ultra && S.resScale === "auto" && renderBudget(gfx, dt);
   gfx.reflOn = gfx.ultra && S.refl;
   for (const m of sharedRefl) applyRefl(m);
   for (const m of reflectList) applyRefl(m);
@@ -242,6 +279,7 @@ export function renderFrame(dt) {
     return;
   }
   if (S.resScale !== gfx.resMode) {   // fixed or auto resolution
+    resetBudget(gfx);
     gfx.resMode = S.resScale;
     gfx.lockScale = S.resScale !== "auto";
     gfx.scale = gfx.lockScale ? S.resScale : gfx.maxScale;
@@ -307,24 +345,8 @@ export function renderFrame(dt) {
     B.tAO.value = aoRT.texture; B.uDir.value.set(1.5 / aoRT.width, 0); pass(aoBlurMat, aoRT2);
     B.tAO.value = aoRT2.texture; B.uDir.value.set(0, 1.5 / aoRT.height); pass(aoBlurMat, aoRT);
   }
-  if (S.bloom) {
-    // bloom chain
-    prefilterMat.uniforms.tSrc.value = sT;
-    prefilterMat.uniforms.uTexel.value.set(1 / rtW, 1 / rtH);
-    pass(prefilterMat, down[0]);
-    for (let i = 1; i < 5; i++) {
-      downMat.uniforms.tSrc.value = down[i - 1].texture;
-      downMat.uniforms.uTexel.value.set(1 / down[i - 1].width, 1 / down[i - 1].height);
-      pass(downMat, down[i]);
-    }
-    for (let i = 3; i >= 0; i--) {
-      const src = i === 3 ? down[4] : up[i + 1];
-      upMat.uniforms.tSrc.value = src.texture;
-      upMat.uniforms.tAdd.value = down[i].texture;
-      upMat.uniforms.uTexel.value.set(1 / src.width, 1 / src.height);
-      pass(upMat, up[i]);
-    }
-  }
+  const bloomStart = gfx.coarseBloom ? 1 : 0;
+  const glow = S.bloom ? renderBloom(sT, rtW, rtH, bloomStart) : up[0].texture;
   // sun on screen? (drives god rays + lens flare)
   const U = compositeMat.uniforms;
   _sunP.copy(SUN_DIR).multiplyScalar(600).add(camera.position).project(camera);
@@ -359,7 +381,9 @@ export function renderFrame(dt) {
   U.uCA.value = S.speedFx ? smooth(20, 45, spd) * (car.boosting ? 0.012 : 0.006) : 0;
   U.uCamPos.value.copy(camera.position);
   U.uExposure.value = renderer.toneMappingExposure;
-  U.uBloomK.value = S.bloom ? (0.32 + 0.3 * lightsOn + 0.18 * wet) / 4 : 0;
+  // The upsampler sums one sample per level, so compensate for the missing level.
+  const gain = bloomStart ? 5 / 4 : 1;
+  U.uBloomK.value = S.bloom ? (0.32 + 0.3 * lightsOn + 0.18 * wet) * gain / 4 : 0;
   U.uFilm.value = S.film ? 1 : 0;
   U.uLDR.value = gfx.hdr ? 0 : 1;
   prefilterMat.uniforms.uThresh.value = gfx.hdr ? 2.0 : 0.82;
@@ -369,7 +393,7 @@ export function renderFrame(dt) {
   U.uNight.value = nightF;
   U.tAO.value = aoRT.texture; U.uAOTexel.value.set(1 / aoRT.width, 1 / aoRT.height);
   U.uAOK.value = useAO ? 0.9 : 0;
-  U.tScene.value = sT; U.tDepth.value = dT; U.tBloom.value = up[0].texture; U.tRays.value = raysRT.texture;
+  U.tScene.value = sT; U.tDepth.value = dT; U.tBloom.value = glow; U.tRays.value = raysRT.texture;
   if (ldrRT) {
     pass(compositeMat, ldrRT);
     fxaaMat.uniforms.tSrc.value = ldrRT.texture;

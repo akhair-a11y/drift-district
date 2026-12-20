@@ -105,6 +105,27 @@ if (saved(16) || saved(32) < 50 || saved(32) !== 60 || saved(16) > 20)
   fail("adaptive reflection budget did not react to sustained load and recover");
 else ok("adaptive rendering: 60 reflection captures per 120 sustained slow frames, full rate recovered");
 
+// Quality drops in stages and has a slower recovery path. Thresholds
+// operate on the measured frame-time average, not a single long frame.
+{
+  const budget = { ema: 36 };
+  const run = (ms, n) => { budget.ema = ms; for (let i=0;i<n;i++) G.autoBudget(budget, ms); };
+  run(36, 45);
+  if (!budget.economy || budget.coarseBloom) fail("skipped first quality tier");
+  run(36, 50);
+  if (!budget.coarseBloom) fail("sustained load did not reduce bloom");
+  run(25, 150);
+  if (!budget.coarseBloom) fail("quality flickered in neutral range");
+  run(16, 190);
+  if (!budget.economy || budget.coarseBloom) fail("glow did not recover before AO");
+  run(16, 100);
+  if (budget.economy) fail("no recovery to full effects");
+  run(36, 95);
+  budget.lockScale = true;
+  run(36, 1);
+  if (budget.coarseBloom || budget.economy || budget.bloomTime) fail("manual graphics retained adaptive state");
+}
+
 // Check the actual main render, not just the budget function. A slow
 // moving scene must never present an old vehicle shadow.
 const renderer = Z.renderer, render = renderer.render;
@@ -121,6 +142,35 @@ try {
 } finally { renderer.render = render; }
 if (refreshed !== 40) fail("stale shadows during slow frames: " + refreshed + "/40");
 else ok("current shadow map on all 40 slow frames");
+// The graphics stub has no HDR framebuffer. Exercise the actual bloom
+// chain with target stand-ins, verifying dependencies and pixel counts.
+{
+  const oldDown = G.down.slice(), oldUp = G.up.slice();
+  const target = i => ({ width: 1920 >> (i+1), height: 1080 >> (i+1), texture: {} });
+  for (let i=0;i<5;i++) G.down[i] = target(i);
+  for (let i=0;i<4;i++) G.up[i] = target(i);
+  function measure(level) {
+    const input = {}, written = new Set([input]);
+    let pixels = 0, passes = 0;
+    const out = G.renderBloom(input, 1920, 1080, level, (mat, dest) => {
+      if (!written.has(mat.uniforms.tSrc.value) || (mat === G.upMat && !written.has(mat.uniforms.tAdd.value)))
+        fail("bloom read a stale target");
+      written.add(dest.texture);
+      pixels += dest.width * dest.height;
+      passes++;
+    });
+    if (!written.has(out) || out !== G.up[level].texture || passes !== 9 - 2*level) fail("wrong glow chain output");
+    return pixels;
+  }
+  try {
+    const full = measure(0), reduced = measure(1);
+    if (reduced > .26 * full || measure(0) !== full) fail("bloom cost or recovery");
+    else ok("1080p bloom target pixels " + full + " to " + reduced + " and back");
+  } finally {
+    G.down.splice(0, G.down.length, ...oldDown);
+    G.up.splice(0, G.up.length, ...oldUp);
+  }
+}
 if (failed) { console.error(`entry: ${failed} problem(s)`); process.exit(1); }
 console.log("entry: all good");
 process.exit(0);
