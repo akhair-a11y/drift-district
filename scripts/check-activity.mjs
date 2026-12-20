@@ -237,6 +237,44 @@ guard("member", () => {
   else ok("the host leaving during the countdown cancels it and puts things back");
 });
 
+guard("crew retry", () => {
+  ON.crew.receive({ f: "p2", op: "invite", token: 1 });
+  ON.crew.action("accept", "p2");
+  ON.crew.receive({ f: "p2", op: "roster", members: ["p2", "me1"] });
+  friend.st = { m: "f", p: [X0, 0, Z0], h: 0 };
+  putAt(X0 + 1, Z0);
+  A.actKey("race"); run(.2);
+  const sid = A.actNet().ao[0];
+  friend.st.ac = [sid, 0, 0, 0, 0];
+  run(1.8);
+  if (phase() !== "count") fail("confirmed crew didn't start together");
+  friend.st.ac = [sid, 2, 3, 1, 0];
+  run(7.5);
+  if (phase() !== "results") fail("crew did not finish");
+  A.actKey("race");
+  friend.st.ac = ["old", 3, 3, 1, 0, "retry"];
+  run(.2);
+  if (phase() !== "results" || A.actNet().ac[5] !== "retry") fail("stale vote counted or local vote lost");
+  friend.st.ac[0] = sid;
+  run(.1);
+  const rematch = A.actNet().ao;
+  if (phase() !== "count" || rematch[0] === sid || rematch[6].retryOf !== sid || rematch[4].join() !== "me1,p2")
+    fail("unanimous retry did not create one fresh crew countdown");
+  A.actKey("quit"); run(.2);
+  putAt(X0, Z0);
+  friend.st = { m: "f", p: [X0, 0, Z0], ao: ["again", "t1", 0, 9, ["p2"], 2, {}] };
+  run(.2);
+  friend.st.ao = ["again", "t1", 1, .3, ["p2", "me1"], 2, {}];
+  run(.2); friend.st.ao[2] = 2; run(.4);
+  friend.st.ao[2] = 3; run(.2);
+  A.actKey("race");
+  friend.st.ao = ["next", "t1", 1, 4, ["p2", "me1"], 3, { retryOf: "again" }];
+  run(.1);
+  if (phase() !== "count" || A.actCur().sid !== "next" || lastCtx.slot !== 1) fail("member missed voted countdown");
+  else ok("crew auto-start, vote isolation, unanimous retry and member slot");
+  ON.crew.reset(); A.actKey("quit"); friend.st.ao = null; run(.2);
+});
+
 guard("one", () => {
   AP.definePlace({ id: "t2", name: "OTHER GROUNDS", at: () => [X0 - 60, Z0], r: 6 });
   A.registerActivity({ id: "t2", name: "OTHER GAME", setup() {}, step() {} });

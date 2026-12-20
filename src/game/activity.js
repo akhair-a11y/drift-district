@@ -28,6 +28,7 @@ import { selectWeapon } from "./20-weapons.js";
 import { race } from "./26-race-core.js";
 import { inMatch } from "./38-wrestling.js";
 import { allPlaces, exitSpot, hasPlace, inZone, place } from "./activity-places.js";
+import { crew } from "./23-online.js";
 import { registerMinigames } from "./minigames.js";
 
 export const ACT_DEFS = [];          // registered activities, in order
@@ -137,6 +138,10 @@ export function actKey(action) {
   if (cur?.phase === "run" && cur.def.onEnter) return cur.def.onEnter(cur.ctx);
   if (cur) {
     if (cur.phase === "lobby" && isOwner()) { cur.lobbyEnd = Math.min(cur.lobbyEnd, aT); return true; }
+    if (cur.phase === "results" && crewRound() && !ownerGone()) {
+      cur.retry = true;
+      return true;
+    }
     if (cur.phase === "results" && (isOwner() || ownerGone())) { replay(); return true; }
     return true;   // (no street race from inside an activity)
   }
@@ -165,6 +170,9 @@ export function open(d) {
   const friends = online() && net.peers.size > 0;
   cur.lobbyEnd = aT + (friends ? ACT_CFG.lobby : ACT_CFG.soloLobby);
   cur.waitReady = friends && d.readyRoom;
+  // Only shorten ordinary lobbies when every invited crewmate has actually
+  // joined the zone. Keep role selection and custom ready rooms unchanged.
+  if (friends && !d.readyRoom && !d.roles && crew.active()) cur.party = crew.snapshot().members;
   if (cur.waitReady) {
     cur.params.shared = 1;
     cur.acks = Object.create(null);
@@ -348,6 +356,25 @@ export function leave(msg) {
   wrapUp(cur.keepPlace);
 }
 export function cancel(msg) { if (!cur) return; flash(msg || (cur.def.name + " CANCELLED"), "#ff6b5c", 2.2); wrapUp(false); }
+function crewRound() {
+  return online() && !cur.def.readyRoom && !cur.def.roles && cur.members.length > 1 &&
+    cur.members.every(id => crew.includes(id));
+}
+// A vote is scoped to this specific round and expires with its results.
+// The owner creates one fresh countdown. Only a voter in that same round
+// follows it, using the ordinary cleanup, setup and clock synchronization.
+function startRetry(ao) {
+  const old = cur, d = old.def;
+  const params = ao ? ao[6] : { ...(d.nextParams ? d.nextParams(old.params, old.ctx) : old.params), retryOf: old.sid };
+  wrapUp(old.keepPlace);
+  cur = newAct(d, ao ? ao[0] : Math.random().toString(36).slice(2, 8), old.owner);
+  cur.members = old.members.slice();
+  cur.names = old.names;
+  cur.params = params;
+  cur.seed = ao ? ao[5] : (Math.random() * 1e6) | 0;
+  begin();
+  cur.goAt = aT + (ao ? (ao[2] === PH.count ? ao[3] : 0) : ACT_CFG.count);
+}
 function replay() {
   const d = cur.def, solo = cur.members.length === 1, prm = d.nextParams ? d.nextParams(cur.params, cur.ctx) : {};
   wrapUp(cur.keepPlace);
@@ -431,7 +458,11 @@ export function stepActivity(dt, now) {
       const limit = d.lobbyLimit ? d.lobbyLimit(cur.params) : d.max;
       if (cur.members.length > limit) cur.members.length = limit;
       if (zoneHere() !== d) { cancel(d.name + " CANCELLED · YOU LEFT THE START"); return; }
-      const left = Math.max(0, cur.lobbyEnd - aT);
+      if (cur.party && cur.members.length >= d.min && cur.party.length === cur.members.length &&
+          cur.party.every(id => cur.members.includes(id) && crew.includes(id))) {
+        cur.quickStart ??= aT + 1.5;
+      } else cur.quickStart = null;
+      const left = Math.max(0, Math.min(cur.lobbyEnd, cur.quickStart ?? Infinity) - aT);
       hint = `${K("race")} — START NOW${d.roles ? ` · ${K("use")} — PICK ROLE` : ""} · ${K("quit")} — CANCEL`;
       if (d.readyRoom && cur.params.shared) {
         for (const id of cur.members.slice(1)) {
@@ -467,7 +498,7 @@ export function stepActivity(dt, now) {
         const issue = d.confirm(cur, lobbyPicks());
         if (issue) { flash(issue, "#ffd38a", 2); return; }
         begin(); cur.goAt = aT + ACT_CFG.count;
-      } else if (!d.readyRoom && aT >= cur.lobbyEnd) {
+      } else if (!d.readyRoom && left <= 0) {
         if (cur.members.length < d.min) { cancel(`${d.name} NEEDS ${d.min} PLAYERS`); return; }
         if (d.lobbyAssign) cur.params = { ...(cur.params || {}), ...d.lobbyAssign(lobbyPicks(), cur.members.slice(), cur.params || {}) };
         begin(); cur.goAt = aT + ACT_CFG.count;
@@ -532,6 +563,26 @@ export function stepActivity(dt, now) {
   if (cur.phase === "results") {
     const left = ACT_CFG.results - (aT - cur.resT);
     hud("");
+    if (crewRound()) {
+      const ao = net.peers.get(cur.owner)?.st?.ao;
+      if (!owner && cur.retry && ao?.[6]?.retryOf === cur.sid && ao[0] !== cur.sid && ao[1] === d.id &&
+          (ao[2] === PH.count || ao[2] === PH.run) && Array.isArray(ao[4]) &&
+          ao[4].length === cur.members.length && cur.members.every((id, i) => ao[4][i] === id)) {
+        startRetry(ao);
+        return;
+      }
+      let votes = cur.retry ? 1 : 0;
+      for (const id of cur.members) {
+        const ac = net.peers.get(id)?.st?.ac;
+        if (ac?.[0] === cur.sid && ac[1] === PH.results && ac[5] === "retry") votes++;
+      }
+      if (owner && votes === cur.members.length) { startRetry(null); return; }
+      hint = (cur.retry ? "RETRY" : K("race") + " — VOTE RETRY") + " " + votes + "/" + cur.members.length + " · " + K("quit") + " — LEAVE";
+      res(resultsHtml(d, left, false) + "<div>" + esc(hint) + "</div>");
+      if (aT - cur.resT > .9) bigFlash("");
+      if (left <= 0) wrapUp(cur.keepPlace);
+      return;
+    }
     res(resultsHtml(d, left, owner || ownerGone() || cur.members.length === 1));
     hint = (owner || ownerGone() || cur.members.length === 1) ? `${K("race")} — PLAY AGAIN · ${K("quit")} — LEAVE` : `${K("quit")} — LEAVE`;
     if (aT - cur.resT > 0.9) bigFlash("");
@@ -562,9 +613,10 @@ export function actNet() {
   const o = { ac: [cur.sid, PH[cur.phase], r2(cur.score), cur.done, cur.extra ?? 0] };
   if (cur.phase === "lobby" && cur.params.shared && !isOwner() && cur.seq)
     o.ac.push([cur.seq, cur.changes, !!cur.startVote]);
+  if (cur.phase === "results" && cur.retry) o.ac.push("retry");
   if (cur.def.readyRoom && cur.ctx) o.ac.push(Math.round(pl.hp), Math.round(pl.armor));
   if (isOwner()) {
-    const tl = cur.phase === "lobby" ? Math.max(0, cur.lobbyEnd - aT) : cur.phase === "count" ? cur.goAt - aT : cur.phase === "run" && durOf(cur) ? durOf(cur) - (aT - cur.startT) : 0;
+    const tl = cur.phase === "lobby" ? Math.max(0, Math.min(cur.lobbyEnd, cur.quickStart ?? Infinity) - aT) : cur.phase === "count" ? cur.goAt - aT : cur.phase === "run" && durOf(cur) ? durOf(cur) - (aT - cur.startT) : 0;
     o.ao = [cur.sid, cur.def.id, PH[cur.phase], r2(tl), cur.members.slice(), cur.seed, cur.params];
     if (cur.phase === "lobby" && cur.params.shared) o.ao.push(cur.acks);
     // stage 23: the host's shared game state (waves, enemies), read by members with ctx.host()
