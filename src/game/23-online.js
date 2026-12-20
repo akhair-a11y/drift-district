@@ -100,19 +100,23 @@ export function disposeGroup(g) {
     for (const m of Array.isArray(o.material) ? o.material : o.material ? [o.material] : []) if (!shared.has(m)) m.dispose();   // car glasshouse: [glass, paint]
   });
 }
-// Remote tanks have already been removed from vehicles. Free the private tread textures too.
-export function clearTankPeer(v) {
+// Remote vehicles are outside the local simulation pool. Tank tracks
+// have private scrolling textures that material disposal does not free.
+function disposePeerVehicle(v) {
   disposeVehicle(v);
   for (const t of v.treads || []) t.tex.dispose();
 }
+export { disposePeerVehicle as clearTankPeer };
 export function removePeer(id) {
   const p = net.peers.get(id);
   if (!p) return;
+  // Only the personalized shirt print belongs to this rig.
+  p.rig.label?.material.map?.dispose();
   disposeGroup(p.rig.g);
   peerNades(id, null); dropPeerNades(p);   // R20 (grenades.js)
   scene.remove(p.tag); p.tag.material.map.dispose(); p.tag.material.dispose();
-  if (p.veh) disposeVehicle(p.veh);
-  for (const c of p.copCars.values()) { if (c.v.isTank) clearTankPeer(c.v); else disposeVehicle(c.v); }
+  if (p.veh) disposePeerVehicle(p.veh);
+  for (const c of p.copCars.values()) disposePeerVehicle(c.v);
   for (const c of p.copPeds.values()) disposeGroup(c.rig.g);
   if (p.chute) disposeGroup(p.chute);
   clearPeerDrops(p);
@@ -399,7 +403,7 @@ export function peerState(m) {
   if (m.v) {
     const key = `${m.v.k}:${m.v.ty}:${m.v.c}`;
     if (key !== p.vehKey) {
-      if (p.veh) disposeVehicle(p.veh);
+      if (p.veh) disposePeerVehicle(p.veh);
       p.veh = buildRemoteVehicle(m.v); p.vehKey = key;
       p.veh.peerId = p.id; p.veh.peerCar = true;
       p.vx = m.v.x; p.vz = m.v.z; p.vh = m.v.h; p.vy = m.v.y;

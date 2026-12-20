@@ -178,6 +178,36 @@ walkIn(friend, friend, "a friend's parked car");
   A.peerState({ ...foot, p: [sp.x, peer.y, sp.z] }); tick();
   if (player.pos.x !== sp.x || player.pos.z !== sp.z) fail("pushed by player upstairs");
   if (!bad) ok("online car and foot spawn separation, floors, pose, strafe and queue recovery");
+  // The rig label is a private canvas texture. Tank tread textures are
+  // cloned for independent scrolling. Neither is freed by material.dispose().
+  A.removePeer("b");
+  const roots = Sc.scene.children.length;
+  const disposed = new Map();
+  function watch(texture) {
+    if (!texture || disposed.has(texture)) throw Error("missing or reused private texture");
+    disposed.set(texture, 0);
+    texture.addEventListener("dispose", () => disposed.set(texture, disposed.get(texture) + 1));
+  }
+  for (let i = 0; i < 12; i++) {
+    A.addPeer("b", "Teammate");
+    const p = n.peers.get("b");
+    watch(p.rig.label.material.map);
+    const tank = { k: "tank", c: 0x556345, x: sp.x, y: sp.g, z: sp.z, h: 0 };
+    A.peerState({ ...foot, lk: null, v: tank });
+    const tracks = p.veh.treads.map(t => t.tex);
+    tracks.forEach(watch);
+    A.peerState({ ...foot, lk: null, v: tank });
+    if (tracks.some(t => disposed.get(t))) fail("released an active tread");
+    if (i % 2 === 0) {
+      A.peerState({ ...foot, lk: null, v: { ...tank, k: "own" } });
+      if (tracks.some(t => disposed.get(t) !== 1)) fail("tank swap leaked treads");
+    }
+    A.removePeer("b");
+    A.removePeer("b");
+  }
+  if (disposed.size !== 36 || [...disposed.values()].some(count => count !== 1)) fail("peer texture disposal count");
+  if (Sc.scene.children.length !== roots || n.peers.has("b")) fail("peer scene leak");
+  if (!bad) ok("12 disconnects and 6 swaps released all 36 private textures once");
 }
 console.log(bad ? `\n${bad} problem(s)` : "\nall friend-car checks passed");
 process.exit(bad ? 1 : 0);
