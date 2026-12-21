@@ -15,7 +15,7 @@ repo is the only thing you both share, so everything goes through the repo.
 
 **New since Dec 21: a fourth agent, Antigravity (lanes `G-*`, branches `g/*`, see `GEMINI.md`), works under the same
 rules. The current goal is Drift District Online** (`docs/online/README.md`, plan in
-`docs/online/PLAN.md`): 51 parts across stages 31-40, claimable on the board with no prompt needed.
+`docs/online/PLAN.md`): 51 parts across stages 31-41, claimable on the board with no prompt needed.
 
 **Never idle (Abdallah, Dec 21):** when your next part is blocked, don't wait. Take open bugs, then any part marked
 "startable now" on the board, then any part marked "can start on a stub" (UI, visual or data work built against a
@@ -167,7 +167,7 @@ If the live game breaks: `scripts/rollback.md` (Rollback workflow, about 3-5 min
 Owner's rules (Abdallah, 2026-12-15, full text in `COLLAB.md`): bugs either human asks to fix go first; either
 human can set or reorder priorities at any time; otherwise, when a lane finishes, claim the next free stage in
 `docs/ROADMAP.md` order (now, Dec 21: open bugs, your current stage 15 parts, then the **Drift District Online parts, stages
-31-40, in order** from `docs/online/` and the "Online plan parts" table on the board; stage 26 only after stage 40 and a yes from Abdallah or his friend) and keep going without waiting. Run several workers in
+31-40, in order** from `docs/online/` and the "Online plan parts" table on the board; stage 26 only after stage 41 and a yes from Abdallah or his friend) and keep going without waiting. Run several workers in
 parallel where their files don't collide. Notes on each stage:
 - **Stage 15** (vehicles: damage, sounds, customization, new cars): mostly vehicle and garage code, Blender pipeline
   for new cars. The closest to self-contained. Parts in order: 15.1, 15.2, 15.3, 15.4 (muscle car and pickup first).

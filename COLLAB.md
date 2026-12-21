@@ -24,7 +24,7 @@ breaking the live game or doing the same work twice.
 
 ## Current goal: Drift District Online
 The owner's plan for one persistent online world (accounts, money, homes, owned cars, locker, missions, raids,
-leaderboards) is in `docs/online/PLAN.md`, split into 54 claimable parts in `docs/online/stage-31.md` to `stage-40.md`.
+leaderboards) is in `docs/online/PLAN.md`, split into 68 claimable parts in `docs/online/stage-31.md` to `stage-41.md`.
 Every agent picks these up by the auto-pick rule below, with no prompt from a human.
 
 ## The shared files
@@ -56,8 +56,8 @@ to `main`.
 - **Otherwise, auto-pick and keep going.** When a lane finishes, don't wait for a human: claim the next free stage
   in `docs/ROADMAP.md` order on the board and start. The order now (Dec 21): open bugs first, then the stage or
   co-op item the worker is already on, then stage 15's open parts (B's), then the **Drift District Online parts,
-  stages 31-40, in order** (`docs/online/`, claimable rows in BOARD.md "Online plan parts"; 34 and 35 in parallel
-  after 33, 37 and 38 in parallel after 36), then stage 26 (after 40, ask first). No prompt is needed to start them. Run several workers in parallel wherever their files don't collide, each with its own board
+  stages 31-41, in order** (`docs/online/`, claimable rows in BOARD.md "Online plan parts"; 34 and 35 in parallel
+  after 33, 37 and 38 in parallel after 36), then stage 26 (after 41, ask first). No prompt is needed to start them. Run several workers in parallel wherever their files don't collide, each with its own board
   row. Skip a stage (or take one part of it) when it would collide with an active lane, and take the next one.
 - **Never idle (Abdallah, 2026-12-21).** Build order is about what goes **live**, not what can be started. When
   your next part is blocked, don't wait: take, in this order, (1) open bugs; (2) any free part on the board whose

@@ -59,7 +59,7 @@ The other Claude takes it over without waiting: move the row back to Active lane
 | (nobody yet) | Stage 26: final whole-game perfection pass | Runs last, after every other stage. Ask first (Abdallah, 2026-12-15): don't start it until Abdallah or his friend says yes; when it's the only stage left, each Claude asks its own human and waits |
 
 ## Online plan parts (free to claim, in order)
-Drift District Online, stages 31-40 (`docs/online/README.md`, plan `docs/online/PLAN.md`). Any agent (A, B, C) claims a part by adding its own row in Active lanes with the part's exact files (listed in its stage file) and writing its lane in "Taken by" here. Take parts in order once their "Depends on" parts are live; 34 and 35 run in parallel after 33, 37 and 38 after 36. **Stage 35 touches car files Claude B's stage 15 may hold: check `--who` and ask B through REQUESTS.md first.** Stage 26 runs after 40.
+Drift District Online, stages 31-41 (`docs/online/README.md`, plan `docs/online/PLAN.md`). Any agent (A, B, C) claims a part by adding its own row in Active lanes with the part's exact files (listed in its stage file) and writing its lane in "Taken by" here. Take parts in order once their "Depends on" parts are live; 34 and 35 run in parallel after 33, 37 and 38 after 36. **Stage 35 touches car files Claude B's stage 15 may hold: check `--who` and ask B through REQUESTS.md first.** Stage 26 runs after 41.
 
 Status words: **startable now** = every dependency is live; **can start on a stub** = client, visual or data work that can be built
 against a mock now and merged behind a flag (or kept on its branch until its dependencies are live). Update these marks when you
@@ -103,6 +103,8 @@ merge a part that unblocks others (COLLAB.md "Never idle").
 | 37.3 | House robbery and the fence | 37.1, 34.1 (house interiors kit) | docs/online/stage-37.md | free |
 | 37.4 | Store holdup, assassination contract, car export order | 37.1, 35.1 (car values) | docs/online/stage-37.md | free |
 | 37.5 | Hook finished minigames into missions | 37.1 | docs/online/stage-37.md | free |
+| 37.7 | Mission invites and joining (crew.js R60) | 37.1 | docs/online/stage-37.md | free |
+| 37.8 | Crew rules during a mission | 37.1, 37.7 | docs/online/stage-37.md | free |
 | 37.6 | Job menu, XP and levels (refs docs/refs/online-ui/) | 37.1, 33.6 | docs/online/stage-37.md | C-jobs |
 | 38.1 | Armored truck, jewelry shop, bank jobs (co-op R64) | 36, 37.1 | docs/online/stage-38.md | free |
 | 38.2 | Courier run, boat smuggling, helicopter cargo drop (co-op R72) | 36, 37.1 | docs/online/stage-38.md | free |
@@ -121,11 +123,23 @@ merge a part that unblocks others (COLLAB.md "Never idle").
 | 40.3 | Admin account and page | 33.1 | docs/online/stage-40.md | G-40-3 (stub) |
 | 40.4 | Backups | 33.1 | docs/online/stage-40.md | G-40-4 (stub) |
 | 40.5 | Balance, tutorial and stats | 37, 38, 39 | docs/online/stage-40.md | free |
+| 41.1 | The bigger sea (and the frame-rate baseline) | 28.1, 28.2 (live) | docs/online/stage-41.md | free, **startable now** |
+| 41.2 | Gull Rock and the wreck | 41.1. **Can start on a stub** (models and layout in their own files, placed once 41.1 lands) | docs/online/stage-41.md | free, **can start on a stub** |
+| 41.3 | Coral Key | 41.1, 34.1 (the villa is a guarded home) | docs/online/stage-41.md | free, **can start on a stub** |
+| 41.4 | Kingfisher Island | 41.1 | docs/online/stage-41.md | free, **can start on a stub** |
+| 41.5 | Saltpan Rig and the Anchorage | 41.1 | docs/online/stage-41.md | free, **can start on a stub** |
+| 41.6 | Island guard AI | 39.1 (house guards), 41.2-41.5 | docs/online/stage-41.md | free |
+| 41.7 | Sea heist chain and two-person actions | 37.1, 37.7, 37.8. **Can start on a stub** (the engine against a fake mission token) | docs/online/stage-41.md | free, **can start on a stub** |
+| 41.8 | Gull Rock Cache and Deep Ledger (the first two) | 41.2, 41.6, 41.7 | docs/online/stage-41.md | free |
+| 41.9 | The Anchorage Job, Iron Tide and The Lucky Current | 41.5, 41.6, 41.7 | docs/online/stage-41.md | free |
+| 41.10 | Saltpan Rig heist and the Westwater Cut barge | 41.5, 41.6, 41.7 | docs/online/stage-41.md | free |
+| 41.11 | Kingfisher Island (the big one) | 41.4, 41.6, 41.7 | docs/online/stage-41.md | free |
+| 41.12 | Stage gate and frame-rate check | 41.8-41.11 | docs/online/stage-41.md | free |
 
 ## Free to claim (in Abdallah's order)
 **R77–R81 racing live** (shared lobby, individual cars and three original tracks), R61 rescues live, R62 getaways live, R63 roles live, remaining R63–R76 folded into Online. Original queue in
 [the roadmap](../ROADMAP.md#shared-co-op-pve-queue). Codex, Claude A and Claude B can claim available items
-through REQUESTS and this board. Check dependencies and existing claims first. Follow the Online parts table above. Stage 26 runs after stage 40. Specs: `docs/specs/`. Auto-pick (Abdallah's rule, 2026-12-15): when a lane finishes,
+through REQUESTS and this board. Check dependencies and existing claims first. Follow the Online parts table above. Stage 26 runs after stage 41. Specs: `docs/specs/`. Auto-pick (Abdallah's rule, 2026-12-15): when a lane finishes,
 claim the next one here without waiting, unless a human set another priority; human-asked bug fixes go first. Check
 the files above so it doesn't collide with an active lane (for example stage 21 needs sites on the map: coordinate
 with A-city through REQUESTS.md first).

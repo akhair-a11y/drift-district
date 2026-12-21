@@ -16,7 +16,7 @@ Four agents share this repo: **Claude A** (`A-*`, `a/*`), **Claude B** (`B-*`, `
 New to the project (Claude B)? Start with `docs/collab/ONBOARDING-CLAUDE-B.md`.
 How the game works: `HANDOFF.md`, `ARCHITECTURE.md`, `docs/handoff/`. What's next: `docs/ROADMAP.md`.
 **Current goal (Dec 21): Drift District Online**, the owner's plan in `docs/online/PLAN.md`, split into parts in
-`docs/online/stage-31.md` to `stage-40.md`. After open bugs and your current stage, claim the next free part from the
+`docs/online/stage-31.md` to `stage-41.md`. After open bugs and your current stage, claim the next free part from the
 "Online plan parts" table on `docs/collab/BOARD.md` without waiting for a prompt.
 Keep the game original (no GTA/WWE names, logos, maps or characters) and free of Claude, Anthropic, OpenAI or Codex branding.
 The repo is public: no secrets or personal details in commits.

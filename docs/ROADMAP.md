@@ -99,7 +99,7 @@ Stage 21 (sumo, drag, casino, range) must use the 22.1 activity manager, not a s
 23. [x] Batch 2, survival and combat: 23.1 shared wave/NPC combat system + Zombie survival in the freight yard or another industrial area (walker/runner/brute zombies made from existing peds, 5 waves + optional endless, 10-15 active max, pickups, police off); 23.2 Protect the VIP (reuses the wave system, VIP health bar, 3-5 waves, optional escort); 23.3 mini Battle Royale (shrinking circle on map and minimap, pickups, no respawn, cheats and wanted off, 5-8 min, optional few AI).
 24. [x] Batch 3, police and missions: 24.1 Police vs Robbers (1v1, 1v2-3, 2v2, role menu, objectives, capture, escape); 24.2 bank building with small interior (reception, tellers, security desk, vault door and room, getaway parking); 24.3 co-op bank heist (arrive, timed vault, loot bags, alarm and NPC police, escape, deliver to a safe spot, fictional money).
 25. [x] Batch 4, vehicle combat (changed Dec 13 12:35 PM, message cmsg_01CqXgG77dcF2qxEtxnZq2GRS4knaKWEJyohfc8z5sasvV: "add tanks in the map, with really good graphics and details, maybe have the tank game in the real world main map"): 25.1 highly detailed procedural tank at the stage 12 vehicle quality level or better (tracks with wheels and scrolling treads, turret, cannon, sloped armor, hatches, details, fictional paint, no real-army markings); 25.2 tanks as ordinary enterable vehicles parked in the main city (a few spots, e.g. the freight yard), with driving, turret aiming and a cannon with cooldown using existing projectiles and explosions; balance them so free-roam isn't broken (e.g. police response, limited count, respawn); 25.3 tank battle played in the main city, with a play zone around the freight/industrial area and barriers, containers and ramps added there, instead of a separate arena; 2-4 players plus solo practice vs an NPC tank.
-26. [ ] Final perfection pass (MOVED: runs after stage 40 of the online plan, see the end of this file; runs last, after everything; ASK FIRST, Abdallah Dec 15: don't start it until Abdallah or his friend says yes; when it's the only stage left, each Claude asks its own human and waits): whole-game performance and glitch hunt, graphics check, online multiplayer with real clients and injected lag for every mode and minigame (start, join, countdown, roles, scoring, win/lose, disconnect, cancel, cleanup, return to the city), no console errors. Fix everything found. Goal: smooth, with no glitches.
+26. [ ] Final perfection pass (MOVED: runs after stage 41 of the online plan, see the end of this file; runs last, after everything; ASK FIRST, Abdallah Dec 15: don't start it until Abdallah or his friend says yes; when it's the only stage left, each Claude asks its own human and waits): whole-game performance and glitch hunt, graphics check, online multiplayer with real clients and injected lag for every mode and minigame (start, join, countdown, roles, scoring, win/lose, disconnect, cancel, cleanup, return to the city), no console errors. Fix everything found. Goal: smooth, with no glitches.
 
 ## PRIORITY EDITS (do before stages 22+; added Dec 13 2:28 PM, message cmsg_01CqXgG77dcF2qxEtxnZq2GRPVGzrG6S3MJGf9Hk6qJEWV)
 Repo is now PUBLIC (Dec 13 2:28 PM), so Actions minutes are free.
@@ -203,9 +203,9 @@ Test each multiplayer item with two clients under latency, then check a larger c
 - [ ] R75 (online plan: folded into 38.3) Territory wars. Capture and defend neighborhoods against NPC gangs.
 - [ ] R76 (online plan: folded into 38.6) Random free-roam events. NPC police chases, armored truck opportunities, gang shootouts, emergency rescues, rare vehicle deliveries and spontaneous citywide challenges. Allow crews to opt in together.
 
-## Stages 31-40: Drift District Online (owner's plan, Dec 20 2026; added Dec 21)
+## Stages 31-41: Drift District Online (owner's plan, Dec 20 2026; added Dec 21)
 
-The plan is `docs/online/PLAN.md`; every stage is split into parts in `docs/online/stage-3X.md` (index: `docs/online/README.md`). Any agent claims parts on `docs/collab/BOARD.md` ("Online plan parts"). Auto-pick order (COLLAB.md): open bugs, then the stage a worker is on, then these parts in order. 34 and 35 run in parallel after 33; 37 and 38 run in parallel after 36 (38 needs 37.1). Stage 26 runs after stage 40. The co-op queue items R64-R76 are folded into these stages (table in PLAN.md, Decisions).
+The plan is `docs/online/PLAN.md`; every stage is split into parts in `docs/online/stage-3X.md` (index: `docs/online/README.md`). Any agent claims parts on `docs/collab/BOARD.md` ("Online plan parts"). Auto-pick order (COLLAB.md): open bugs, then the stage a worker is on, then these parts in order. 34 and 35 run in parallel after 33; 37 and 38 run in parallel after 36 (38 needs 37.1). Stage 26 runs after stage 41. The co-op queue items R64-R76 are folded into these stages (table in PLAN.md, Decisions).
 
 ### Stage 31: Accounts and saving ([parts](online/stage-31.md))
 - [x] 31.1 (886cffc) Server database and modules (depends on nothing)
@@ -257,6 +257,8 @@ The plan is `docs/online/PLAN.md`; every stage is split into parts in `docs/onli
 - [ ] 37.4 Store holdup, assassination contract, car export order (depends on 37.1, 35.1 (car values))
 - [ ] 37.5 Hook finished minigames into missions (depends on 37.1)
 - [ ] 37.6 Job menu, XP and levels (depends on 37.1, 33.6)
+- [ ] 37.7 Mission invites and joining (depends on 37.1; builds on crew.js R60)
+- [ ] 37.8 Crew rules during a mission (depends on 37.1, 37.7)
 
 ### Stage 38: Mission pack 2 ([parts](online/stage-38.md))
 - [ ] 38.1 Armored truck, jewelry shop, bank jobs (co-op R64) (depends on 36, 37.1)
@@ -281,5 +283,19 @@ The plan is `docs/online/PLAN.md`; every stage is split into parts in `docs/onli
 - [ ] 40.4 Backups (depends on 33.1)
 - [ ] 40.5 Balance, tutorial and stats (depends on 37, 38, 39)
 
-### After stage 40
+### Stage 41: Islands and sea heists ([parts](online/stage-41.md))
+- [ ] 41.1 The bigger sea (and the frame-rate baseline) (depends on 28.1, 28.2 (live))
+- [ ] 41.2 Gull Rock and the wreck (depends on 41.1. **Can start on a stub** (models and layout in their own files, placed once 41.1 lands))
+- [ ] 41.3 Coral Key (depends on 41.1, 34.1 (the villa is a guarded home))
+- [ ] 41.4 Kingfisher Island (depends on 41.1)
+- [ ] 41.5 Saltpan Rig and the Anchorage (depends on 41.1)
+- [ ] 41.6 Island guard AI (depends on 39.1 (house guards), 41.2-41.5)
+- [ ] 41.7 Sea heist chain and two-person actions (depends on 37.1, 37.7, 37.8. **Can start on a stub** (the engine against a fake mission token))
+- [ ] 41.8 Gull Rock Cache and Deep Ledger (the first two) (depends on 41.2, 41.6, 41.7)
+- [ ] 41.9 The Anchorage Job, Iron Tide and The Lucky Current (depends on 41.5, 41.6, 41.7)
+- [ ] 41.10 Saltpan Rig heist and the Westwater Cut barge (depends on 41.5, 41.6, 41.7)
+- [ ] 41.11 Kingfisher Island (the big one) (depends on 41.4, 41.6, 41.7)
+- [ ] 41.12 Stage gate and frame-rate check (depends on 41.8-41.11)
+
+### After stage 41
 - [ ] Stage 26 final perfection pass (ask first: Abdallah's or his friend's yes).

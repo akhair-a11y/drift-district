@@ -1,4 +1,4 @@
-# Stage 37: Mission framework and pack 1 (6 parts)
+# Stage 37: Mission framework, pack 1 and playing with friends (8 parts)
 
 Goal (PLAN.md, "Missions"): one engine runs every mission from a data file; the server reserves it, hands out a
 token, checks the result and pays. Pack 1: house robbery (6 houses first), store holdup, assassination, car export,
@@ -61,3 +61,31 @@ the fence. Runs in parallel with stage 38 once 36 is live (38 needs 37.1). Stage
   "Suggested job" line on the HUD with Ignore.
 - Checks: `check:jobmenu` (cards show the server's status and timers; a job on cooldown can't start; XP only from a
   server payout; level unlocks).
+## 37.7 Mission invites and joining (Abdallah, Dec 20: "Playing missions with friends")
+- Depends on: 37.1. Builds on the live crew system (`src/game/crew.js`, R60: invites, party, crew HUD, shared GPS):
+  don't rebuild it. Beside: 37.2-37.6.
+- Files: `src/game/missions/join.js`, `src/ui/MissionInviteCard.jsx`, `worker/missions.js` (the reservation holds the
+  accepted roster), hooks in `src/game/crew.js` (claim it or ask its owner), `scripts/check-missionjoin.mjs`.
+- Build: the leader starts a mission and picks who to invite (whole crew, chosen members, or nearby players not in
+  the crew). Each gets a card: mission name, player count, their payout share, Accept / Decline; it expires after
+  30 s (counts as decline; declining leaves you in the crew and free roam). Everyone who accepted gets a GPS route to
+  the start and a 2-minute timer; over 400 m away they can Quick travel (a short fade, then at the start point; not
+  while wanted or in another mission). Launch only when every accepted player is in the start circle; when the timer
+  runs out the leader picks Wait 1 more minute or Start without them. A crew member who missed the start or
+  reconnects can join through a Join card on the phone until the first objective is complete.
+- Checks: `check:missionjoin` (two and three clients under lag: card expiry is a decline; launch waits for everyone
+  in the circle; wait/start-without; quick travel refused while wanted; late join allowed before the first objective
+  and refused after).
+
+## 37.8 Crew rules during a mission
+- Depends on: 37.1, 37.7. Beside: 37.2-37.6.
+- Files: `src/game/missions/crew-rules.js`, `worker/missions.js` (split and scaling on the server),
+  `src/game/crew-rescue.js` (R61 revive; claim it or ask its owner), `scripts/check-missionjoin.mjs`.
+- Build: payout split evenly by default; the leader can change the split before the start, at least 15% each; the
+  server pays each share to its own account. Enemies, guard numbers and police response scale with crew size, and
+  so does the payout (+25% per extra player, capped at 4 players). Each mission is flagged Solo or crew, or Crew only
+  (2+); every heist is crew only. A downed player can be revived by a teammate within 30 s (R61); the mission fails
+  only when the whole crew is down. Leaving or disconnecting for more than 2 minutes removes you with no share; the
+  rest carry on and take over your role (one player can do both halves of a two-person action, at a slower pace).
+- Checks: split sums to the total and respects 15%; scaling numbers per crew size; Crew only refuses a solo start;
+  revive within 30 s; a 2-minute disconnect drops the share and hands the role over.
