@@ -14,7 +14,7 @@ import { USAGE_MIGRATION } from "./usage.js";
 import { ADMIN_LOG_SCHEMA } from "./admin.js";
 import { MISSIONS_SCHEMA } from "./missions.js";
 import { VEHICLES_SCHEMA, OWNED_SCHEMA } from "./vehicles.js";
-import { LOSSES_SCHEMA } from "./losses.js";
+import { LOSSES_SCHEMA, WEAPON_LOSSES_SCHEMA } from "./losses.js";
 import { OWNED_WEAPONS_SCHEMA } from "./prices.js";
 import { LOCKERS_SCHEMA } from "./lockers.js";
 
@@ -79,6 +79,8 @@ export const MIGRATIONS = [
   OWNED_WEAPONS_SCHEMA,
   // 12: guns kept in each home's weapon locker (stage 36.3, worker/lockers.js); one row per slot, each gun once
   LOCKERS_SCHEMA,
+  // 13: each death or arrest whose weapons were dealt with, once per event (stage 36.4, worker/losses.js)
+  WEAPON_LOSSES_SCHEMA,
 ];
 
 export function schemaVersion(sql) {

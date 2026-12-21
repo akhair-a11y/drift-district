@@ -88,9 +88,10 @@ Guests: nothing (no request; their local `dd_money` wallet never lost money and 
 names them as the killer. The server then drops half the loss as a bag (`cash_bags`), capped by what's left of the
 dead player's daily giving allowance ($10,000 a day, gives and bags together; past it nothing drops and the half is
 gone), so two accounts can't farm money across with staged deaths. The dead player's game draws the bag where they
-fell and tells everyone in the session (`{ k: "cash", t: "bag", id, x, y, z }`). Any signed-in player who walks
+fell and tells everyone in the session (`{ k: "cash", c: "bag", id, x, y, z }`; 36.4 moved the kind from `t`, which
+netDirect overwrote, to `c`). Any signed-in player who walks
 (2.2 m) or drives (3.6 m) over it asks `/api/bag`; the first gets it (ledger reason `bag`, an earning), the others
-are told `{ t: "gone" }`. A bag lasts 5 minutes; then the money is gone. Guests don't see bags. Kept simple: the
+are told `{ c: "gone" }`. A bag lasts 5 minutes; then the money is gone. Guests don't see bags. Kept simple: the
 bag's position is only the players' games' (the server knows its id and amount, not where it lies), so a console
 script that learns a bag's id could claim it from anywhere; the money in it was already lost by the dead player.
 

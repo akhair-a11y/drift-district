@@ -1121,3 +1121,17 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   (`craftFootHint` through `owned-cars.js` `ownedHooks.hint`, `craftDriveHint` and `craftKey` from `car-register.js`
   `regHint` / `regKey`), the desk list (plain DOM), `craftRefuse` (the online lock through `ownedRefuse`),
   `craftGpsPlaces` (uses `boat` / `heli`). Gate `check:ownedcraft`; notes `docs/handoff/owned-craft.md`.
+
+### Online plan 36.4: death and arrest weapon rules (A-death)
+- `src/game/death-weapons.js` (new): `14-law-loop.js` `wasted()` / `busted()` call `fateWithArms(kind, cashFate)`:
+  signed in and in free roam, a death halves every carried gun's rounds and drops the gun in your hand
+  (`weapon-drop.js dropOnDeath`: 60 s of game time, a number friends can ask for), an arrest takes every carried gun
+  but melee. What was dropped or taken rides the 33.5 Cash report (`give-cash.js cashFate(kind, arms)`,
+  `economy.js reportLoss(..., arms)`); the answer's `guns` replaces the owned list. `respawnPlayer` skips the kit when
+  `noFreeKit()` (signed in, free roam, list known). iamgod: only guns carried before it count.
+- `worker/losses.js`: `/api/loss` also takes `hand` / `guns`; `weaponLoss` revokes owned, non-locker guns once per
+  event id (`weapon_losses`, migration 13 in `worker/db.js`); `setArms` from `worker/world.js`.
+- Friends take a death drop: `weapon-drop.js` `nearPeerDrop` / `gunMsg` over `{ k: "cash", c: "gun" }` direct
+  messages (`give-cash.js cashMsg`; `gunLink.send`). Cash messages now carry their kind in `c` (`t` was overwritten by
+  `netDirect`, so bags and gifts never crossed the network). Gate `check:locker`; notes
+  `docs/handoff/death-weapons.md`.
