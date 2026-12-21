@@ -1,0 +1,45 @@
+# Stage 39: Guarded houses and raids (5 parts)
+
+Goal (PLAN.md, "Guarded houses", "Raids and takeovers"): owned guarded houses defended by the owner's guards, daily
+income, and raids that end in a buy-out. Raids only while the owner is online; old owner keeps 80% of the price; the
+raider's vault cut is 10% (defaults until Abdallah answers). Stage gate: `check:raids`.
+
+## 39.1 House guards and security levels
+- Depends on: 34.4, 36 (stage).
+- Files: `src/game/house-guards.js` (on the `mg-npc.js` enemy system; ask its owner on the board before editing it),
+  `worker/property.js` (security level and upkeep), `scripts/check-raids.mjs`.
+- Build: 4 guards in a house, 6 in a villa, 8 in a mansion, friendly to the owner and allowed friends; a 5-second
+  "private property" warning, then they attack; armoured, accurate, call each other, twice street enemies' damage.
+  Level 2 Patrol (+4 outside, 10% then 0.25% a day), Level 3 Fortress (cameras, alarm to the owner, a heavy gunner,
+  armoured doors that need a breach charge; +15% then 0.5% a day); unpaid upkeep switches a level off.
+- Checks: guards ignore the owner and attack a stranger after the warning; upkeep and switch-off.
+
+## 39.2 Daily house income
+- Depends on: 34.3 (vault). Beside: 39.1.
+- Files: `worker/property.js`, `scripts/check-raids.mjs`.
+- Build: each guarded house adds 1% of its price per real day to its vault, worked out from the wall clock.
+- Checks: income over several days lands in the vault, capped by the vault limit.
+
+## 39.3 Raid start, breach kit and the fight in
+- Depends on: 39.1.
+- Files: `src/game/raids.js`, `worker/raids.js`, `scripts/check-raids.mjs`.
+- Build: only while the owner is online; the raider has the full price in bank and cash and buys a breach kit from the
+  fixer (2% of the price); the owner gets an alert and a one-time Defend button; explosives from outside the property
+  line do 25% to guards; outside guards rush attackers; everyone leaving for 2 minutes resets the guards.
+- Checks: no raid on an offline owner; rockets from outside can't clear the house; the reset.
+
+## 39.4 Office capture, buy-out, vault, locker and garage
+- Depends on: 39.3.
+- Files: `src/game/raids.js`, `worker/raids.js`, `worker/money.js`, `worker/lockers.js`, `worker/vehicles.js`.
+- Build: hold the deed terminal 60 s with no defender in the room; the raider pays the list price (80% to the old
+  owner's bank, 20% removed); security resets; the raider takes 10% of the vault, the old owner gets 90% as cash at
+  next spawn; 2 random weapons to the raider, the rest to the old owner's motel locker (overflow sold at 50%); garage
+  cars go to the impound lot, free to collect.
+- Checks: two players raid an online owner start to finish; 80/20 and 10/90 splits exact in the ledger.
+
+## 39.5 Cooldowns and protections
+- Depends on: 39.4.
+- Files: `worker/raids.js`, `scripts/check-raids.mjs`.
+- Build: a raider killed can't hit that house for 2 hours; a failed raid locks it for 1 hour; a new owner is safe for
+  24 hours; during a raid the owner can't sell or empty the vault.
+- Checks: `check:raids` stage gate (all of the above).

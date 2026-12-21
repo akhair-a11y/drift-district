@@ -1,0 +1,45 @@
+# Stage 40: Fairness, admin, balance and polish (5 parts)
+
+Goal (PLAN.md, "Keeping a shared world fair", "Leaderboards", stage 40): leaderboards, passive mode, admin tools,
+backups, and tuning to the target pace (starter apartment in 1-2 hours, mansion in 20-30). 40.2-40.4 only need stage
+33 and can start early. Stage gate: `check:fairness`.
+
+## 40.1 Leaderboards
+- Depends on: 39 (stage) for the landlord and raider boards; the rest after 37.
+- Files: `worker/leaderboards.js`, `src/ui/Leaderboards.jsx` (pause menu tab and phone), `src/game/plaza-screen.js`
+  (top 3 on the downtown plaza screen), map crown via `minimap-peers.js` (HEADS-UP), `scripts/check-boards.mjs`.
+- Build: net worth (never resets), landlords, raiders, earners, most wanted (weekly, Monday midnight Arizona time);
+  worked out by the server from its own database every 5 minutes; weekly #1 gets $25,000 and a title for a week;
+  guests, cheat earnings and admin accounts left out.
+- Checks: numbers match the database; guests, cheats and admins excluded; the weekly reset pays the right winners.
+
+## 40.2 Passive mode and griefing rules
+- Depends on: 33.5.
+- Files: `src/game/passive.js`, `src/game/18-combat-core.js` (damage gate, HEADS-UP), `scripts/check-fairness.mjs`.
+- Build: toggle with a 2-minute cooldown; no damage either way and no missions while passive; can't switch on during
+  or within 5 minutes of a raid; killing a player pays only their dropped cash bag; repeat kills of one player within
+  5 minutes drop nothing; offline players' cars are never in the world.
+- Checks: each rule.
+
+## 40.3 Admin account and page
+- Depends on: 33.1.
+- Files: `worker/admin.js`, `src/ui/AdminPage.jsx` (or a page served by the worker), `scripts/check-admin.mjs`.
+- Build: the admin flag is set directly in the database, never in the repo; give/take money (ledger rows), reset a
+  password, kick, ban list, reset a player, view the ledger and the usage meter (32.5).
+- Checks: the admin page and every admin route refuse non-admins.
+
+## 40.4 Backups
+- Depends on: 33.1.
+- Files: `worker/backup.js` (scheduled export to R2 free tier, or a JSON download for the admin), `wrangler.toml`
+  (cron trigger and bucket binding: the bucket itself needs Abdallah's yes before it is created),
+  `scripts/check-backup.mjs`.
+- Build: daily export, 7 days kept.
+- Checks: a backup restores into a fresh database with every table intact.
+
+## 40.5 Balance, tutorial and stats
+- Depends on: 37, 38, 39.
+- Files: `worker/prices.js`, mission data files, `src/game/tutorial.js`, `src/ui/StatsScreen.jsx`, `scripts/check-pace.mjs`.
+- Build: tune prices, payouts, guard strength and house income to the target pace; tutorial pop-ups for new
+  accounts; a stats screen; a first-time "how to make money" phone message.
+- Checks: a fresh account played for 1 simulated hour can afford the starter apartment; no console errors in a
+  4-player 1-hour headless session.

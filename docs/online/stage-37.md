@@ -1,0 +1,50 @@
+# Stage 37: Mission framework and pack 1 (5 parts)
+
+Goal (PLAN.md, "Missions"): one engine runs every mission from a data file; the server reserves it, hands out a
+token, checks the result and pays. Pack 1: house robbery (6 houses first), store holdup, assassination, car export,
+the fence. Runs in parallel with stage 38 once 36 is live (38 needs 37.1). Stage gate: `check:missions`.
+
+## 37.1 Mission engine, tokens and payouts
+- Depends on: 36 (stage), 33.1.
+- Files: `src/game/missions/engine.js` (built on `activity.js`), `src/game/missions/format.md` (the data format),
+  `worker/missions.js` (table `missions`: reservations, tokens, cooldowns, results), `scripts/check-missions.mjs`.
+- Build: start asks the server to reserve and returns a token; solo or crew up to 4; split evenly or by a
+  leader-set split with at least 15% each; finish sends the token and what happened; the server checks the token,
+  time and loot limits and pays once; fail pays nothing; per-player cooldowns 5-60 real minutes; a 2-minute hold on
+  disconnect (with 32.3).
+- Checks: `check:missions` (token required; double payout refused; cooldown honoured; split sums to the total;
+  impossible time or loot refused and logged).
+
+## 37.2 Contacts, reputation and the job board
+- Depends on: 37.1. Beside: 37.3, 37.4.
+- Files: `src/game/missions/contacts.js`, `src/ui/JobBoard.jsx` (phone and laptop), map icons via `gps.js`
+  map uses, `worker/missions.js` (reputation).
+- Build: original contacts (a fixer, a broker, a car exporter at the docks, a gang boss, a smuggler at the marina, a
+  bail bondsman), reputation 1-5 each unlocking bigger jobs, calls when a job unlocks.
+- Checks: reputation gates a level-3 job; the board lists only jobs you can take.
+
+## 37.3 House robbery and the fence
+- Depends on: 37.1, 34.1 (house interiors kit). Beside: 37.2, 37.4.
+- Files: `src/game/missions/robbery.js`, `src/game/missions/data/houses-1.js` (6 houses), `src/game/fence.js`,
+  `scripts/check-robbery.mjs`.
+- Build: optional scouting (+10%); stealth (lock, window, view cones, alarm panel in 30 s) or loud (alarm, police in
+  60-90 s, 2 stars); guards by tier; lockers, drawers and a safe minigame (keypad or drill); valuables with weight;
+  get out and lose stars; cash at once, valuables at the fence; night pays 20% more; the house is reserved for the
+  crew and its loot respawns after about an hour.
+- Checks: one full robbery played stealth and loud by two players together; payout inside $3,000-$25,000 by tier.
+
+## 37.4 Store holdup, assassination contract, car export order
+- Depends on: 37.1, 35.1 (car values). Beside: 37.2, 37.3.
+- Files: `src/game/missions/data/pack1.js`, `src/game/missions/holdup.js`, `assassination.js`, `export.js`,
+  `scripts/check-missions.mjs`.
+- Build: holdup ($500-$2,500, the clerk may fight back), assassination ($5,000-$15,000, method bonus), car export
+  (10-25% of the listed model's value, delivered undamaged to the docks). Folds in the store part of co-op R64.
+- Checks: each completes and fails cleanly and pays inside its range.
+
+## 37.5 Hook finished minigames into missions
+- Depends on: 37.1.
+- Files: `src/game/missions/data/existing.js`, small hooks in `src/game/mg-bounty.js` (BOUNTY BOARD, co-op R69),
+  `src/game/mg-holdout.js` (LAST STAND, co-op R71), `src/game/mg-heist.js` (the Meridian Job, R63); claim each file.
+- Build: their prizes become server payouts through mission tokens (bounty $3,000-$10,000 per the plan; bondsman
+  contact); gameplay stays as built; guests keep playing them for fun with no money.
+- Checks: each pays once through the server; guest play unchanged.

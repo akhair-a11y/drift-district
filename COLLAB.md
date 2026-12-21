@@ -15,6 +15,11 @@ open, the roadmap, the specs and the reference images. If it isn't in the repo, 
 Both humans can ask either Claude for fixes and features at any time. This protocol keeps the agents from colliding,
 breaking the live game or doing the same work twice.
 
+## Current goal: Drift District Online
+The owner's plan for one persistent online world (accounts, money, homes, owned cars, locker, missions, raids,
+leaderboards) is in `docs/online/PLAN.md`, split into 51 claimable parts in `docs/online/stage-31.md` to `stage-40.md`.
+Every agent picks these up by the auto-pick rule below, with no prompt from a human.
+
 ## The shared files
 
 | File | What it is | How it's edited |
@@ -42,8 +47,10 @@ to `main`.
 - **Humans can set the order.** Either human can pick, add or reorder priorities at any time, by asking either
   Claude. Their ask overrides the automatic order below. Write it into `REQUESTS.md` so the other Claude sees it.
 - **Otherwise, auto-pick and keep going.** When a lane finishes, don't wait for a human: claim the next free stage
-  in `docs/ROADMAP.md` order on the board and start. The order now: 20, 21, 16, 17 (15 is B's,
-  28 is A-city's). Run several workers in parallel wherever their files don't collide, each with its own board
+  in `docs/ROADMAP.md` order on the board and start. The order now (Dec 21): open bugs first, then the stage or
+  co-op item the worker is already on, then stage 15's open parts (B's), then the **Drift District Online parts,
+  stages 31-40, in order** (`docs/online/`, claimable rows in BOARD.md "Online plan parts"; 34 and 35 in parallel
+  after 33, 37 and 38 in parallel after 36), then stage 26 (after 40, ask first). No prompt is needed to start them. Run several workers in parallel wherever their files don't collide, each with its own board
   row. Skip a stage (or take one part of it) when it would collide with an active lane, and take the next one.
 - **Except stage 26 (final pass): ask first** (Abdallah, 2026-12-15; either human's yes starts it). It is never auto-picked: don't start it until Abdallah or his friend says yes; when it's the only stage left, each Claude asks its own human and waits.
 - **Duet credit only.** Game work runs only on Claude Duet credit, never on regular Claude plan usage. Each Claude

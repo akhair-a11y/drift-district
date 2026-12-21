@@ -1,0 +1,33 @@
+# Stage 36: Weapons and locker (4 parts)
+
+Goal (PLAN.md, "Weapons and the locker"): guns are bought, carried and can be lost; the home locker is safe. Guests
+keep today's free gunshop. Stage gate: `check:locker`.
+
+## 36.1 Gunshop prices, ammo and armour
+- Depends on: 33.4.
+- Files: `worker/prices.js` (weapon prices), `src/game/gunshop.js`, `src/ui/GunShopMenu.jsx`, `scripts/check-prices.mjs`.
+- Build: pistol $800-2,500, SMG $4,000-8,000, shotgun $3,000-6,000, rifle $9,000-15,000, sniper $20,000, launchers
+  and heavy $40,000-60,000; ammo sold separately; body armour $1,000. Weapons owned are saved on the server (31.4).
+- Checks: buying charges the right price and saves ownership; guest still free.
+
+## 36.2 Carry limit
+- Depends on: 36.1. Beside: 36.3.
+- Files: `src/game/20-weapons.js`, `src/ui/WeaponWheel.jsx`, `scripts/check-locker.mjs`.
+- Build: 6 weapons on you, one per slot (melee, pistol, SMG, shotgun, rifle, heavy); throwables counted separately.
+  Picking up a 7th asks to swap.
+- Checks: the 7th is refused or swapped.
+
+## 36.3 Lockers
+- Depends on: 34.3 (homes), 36.1.
+- Files: `worker/lockers.js` (table `lockers`), `src/game/locker.js`, `scripts/check-locker.mjs`.
+- Build: 2-12 slots by home tier, one weapon with its ammo per slot; each home's locker is separate; cheat weapons
+  (the iamgod loadout) can't be stored and vanish when cheats go off; mission pickups are yours and can be stored.
+- Checks: store, take, full locker refuses, cheat weapon refused.
+
+## 36.4 Death and arrest weapon rules
+- Depends on: 36.2.
+- Files: `src/game/14-law-loop.js`, `src/game/weapon-drop.js`, `scripts/check-locker.mjs`.
+- Build: on death drop the weapon in your hand (others can pick it up for 60 s) and lose 50% of carried ammo; on arrest
+  police take every carried weapon except melee.
+- Checks: `check:locker` stage gate (buy, store, die: locker still full; arrest removes carried guns; cheat loadout
+  can't be stored).

@@ -1,0 +1,56 @@
+# Stage 35: Cars you own (6 parts)
+
+Goal (PLAN.md, "Cars you own"): steal, register for a value-based fee, keep it in your garage, get it back after a
+crash, call it to you. Runs in parallel with stage 34. Folds in co-op item R66 (garages and ownership).
+
+**Coordinate with Claude B's stage 15.** B's open vehicle parts hold car files (`car-model.js`, `04-vehicles.js`,
+`car-style.js`, `assets/models/*`). Before changing any of them, run `node scripts/check-claims.mjs --who <file>`; if
+B holds it, write the exact change in REQUESTS.md for B instead. New files below avoid B's files where they can.
+
+## 35.1 Car values and can't-register flags
+- Depends on: 33.1. Beside: 35.2.
+- Files: `src/game/vehicle-values.js` (every street model: tier and value, Beater / Everyday / Sport / Exotic),
+  `worker/vehicles.js` (the same table on the server), `scripts/check-carvalue.mjs`.
+- Build: values per model; flags that refuse registration: cheat-spawned, mission and minigame vehicles,
+  police/emergency/military, race event cars, another player's registered car, anything stolen with cheats on.
+- Checks: `check:carvalue` (every street model has a value; each refused kind is refused, with the shop's reason).
+
+## 35.2 Registration shops, chop shop, trackers
+- Depends on: 35.1, 34.1 (garage slots).
+- Files: `src/game/car-register.js`, `worker/vehicles.js` (table `vehicles`), shop places (2-3 "Clean Plates" shops,
+  one chop shop; ask the city lane owner before touching world files), `scripts/check-register.mjs`.
+- Build: register under 50% damage, no stars, a free slot and enough money; fee 15% of value, min $1,000; new plates
+  with your username; colour and mods kept. No slot or money: park it temporarily for 24 real hours, or sell at the
+  chop shop for 10-25%. Better cars park in richer areas; some carry a tracker (a star after 30 s unless you lose it).
+- Checks: `check:register` (each condition; fee math; chop sale; tracker star).
+
+## 35.3 Garage slots, one car out, insurance, impound
+- Depends on: 35.2.
+- Files: `src/game/owned-cars.js`, `worker/vehicles.js`, `scripts/check-ownedcar.mjs`.
+- Build: garage list per home; one personal car out at a time; locked to you and friends you allow; returns home when
+  destroyed, abandoned 10 minutes or on log-off; destroyed needs an insurance claim ($500-$5,000 by value); arrest
+  impounds it ($500 at the station); sell back at a shop for 50%.
+- Checks: `check:ownedcar` (register, log out, log in, car in garage; destroyed returns after a claim; impound fee).
+
+## 35.4 Call your car (K)
+- Depends on: 35.3.
+- Files: `src/game/call-car.js`, `src/game/33-input-handlers.js` (one key line, HEADS-UP), `scripts/check-callcar.mjs`.
+- Build: the car appears out of sight 150-300 m away on a road and drives itself to you with the traffic pathing
+  (`road-net.js`, `07-traffic.js`), parks beside you with lights flashing; map blip while it comes; no road route:
+  parks at the nearest road; 60 s cooldown.
+- Checks: `check:callcar` (arrives by road; never seen popping in; field fallback; cooldown).
+
+## 35.5 Mods and paint saved to the car
+- Depends on: 35.3.
+- Files: `worker/vehicles.js`, a small hook in the customization shop (`car-style.js` or `GarageMenu.jsx`; check B's
+  claims first), `scripts/check-ownedcar.mjs`.
+- Build: work done at the customization shop is saved to the registered car and comes back when it is taken out.
+- Checks: mods survive log-out and log-in.
+
+## 35.6 Boats and helicopters (from co-op R66)
+- Depends on: 35.3.
+- Files: `src/game/owned-cars.js`, `worker/vehicles.js`, a marina berth and a helipad spot per qualifying home or a
+  shared marina/helipad, `scripts/check-ownedcar.mjs`.
+- Build: the same ownership for boats and helicopters (values, registration at a marina office / helipad desk,
+  storage, call to the nearest berth or pad). Not in the owner's plan text; built only after 35.1-35.5, scoped small.
+- Checks: register a boat, log out and in, take it out at the berth.

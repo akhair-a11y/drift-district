@@ -99,7 +99,7 @@ Stage 21 (sumo, drag, casino, range) must use the 22.1 activity manager, not a s
 23. [x] Batch 2, survival and combat: 23.1 shared wave/NPC combat system + Zombie survival in the freight yard or another industrial area (walker/runner/brute zombies made from existing peds, 5 waves + optional endless, 10-15 active max, pickups, police off); 23.2 Protect the VIP (reuses the wave system, VIP health bar, 3-5 waves, optional escort); 23.3 mini Battle Royale (shrinking circle on map and minimap, pickups, no respawn, cheats and wanted off, 5-8 min, optional few AI).
 24. [x] Batch 3, police and missions: 24.1 Police vs Robbers (1v1, 1v2-3, 2v2, role menu, objectives, capture, escape); 24.2 bank building with small interior (reception, tellers, security desk, vault door and room, getaway parking); 24.3 co-op bank heist (arrive, timed vault, loot bags, alarm and NPC police, escape, deliver to a safe spot, fictional money).
 25. [x] Batch 4, vehicle combat (changed Dec 13 12:35 PM, message cmsg_01CqXgG77dcF2qxEtxnZq2GRS4knaKWEJyohfc8z5sasvV: "add tanks in the map, with really good graphics and details, maybe have the tank game in the real world main map"): 25.1 highly detailed procedural tank at the stage 12 vehicle quality level or better (tracks with wheels and scrolling treads, turret, cannon, sloped armor, hatches, details, fictional paint, no real-army markings); 25.2 tanks as ordinary enterable vehicles parked in the main city (a few spots, e.g. the freight yard), with driving, turret aiming and a cannon with cooldown using existing projectiles and explosions; balance them so free-roam isn't broken (e.g. police response, limited count, respawn); 25.3 tank battle played in the main city, with a play zone around the freight/industrial area and barriers, containers and ramps added there, instead of a separate arena; 2-4 players plus solo practice vs an NPC tank.
-26. [ ] Final perfection pass (runs last, after everything; ASK FIRST, Abdallah Dec 15: don't start it until Abdallah or his friend says yes; when it's the only stage left, each Claude asks its own human and waits): whole-game performance and glitch hunt, graphics check, online multiplayer with real clients and injected lag for every mode and minigame (start, join, countdown, roles, scoring, win/lose, disconnect, cancel, cleanup, return to the city), no console errors. Fix everything found. Goal: smooth, with no glitches.
+26. [ ] Final perfection pass (MOVED: runs after stage 40 of the online plan, see the end of this file; runs last, after everything; ASK FIRST, Abdallah Dec 15: don't start it until Abdallah or his friend says yes; when it's the only stage left, each Claude asks its own human and waits): whole-game performance and glitch hunt, graphics check, online multiplayer with real clients and injected lag for every mode and minigame (start, join, countdown, roles, scoring, win/lose, disconnect, cancel, cleanup, return to the city), no console errors. Fix everything found. Goal: smooth, with no glitches.
 
 ## PRIORITY EDITS (do before stages 22+; added Dec 13 2:28 PM, message cmsg_01CqXgG77dcF2qxEtxnZq2GRPVGzrG6S3MJGf9Hk6qJEWV)
 Repo is now PUBLIC (Dec 13 2:28 PM), so Actions minutes are free.
@@ -189,16 +189,94 @@ Test each multiplayer item with two clients under latency, then check a larger c
 - [x] R61 (d06a2f4) Co-op rescues. Timed revives, cover a downed teammate and recover dropped loot. Let the crew swap roles and continue after a disconnect.
 - [x] R62 (d01d544, d21d216) Shared getaway vehicles. Extend existing passenger and boat seats with passenger shooting, navigation and roadblock warnings. Support switching drivers and escaping by car, boat or helicopter.
 - [ ] R63 Criminal career. Expand the Meridian Job with driver, lookout and gunner roles, a shared police pursuit, an optional risky second pickup or early cash-out, split payouts and increasingly difficult unlocks.
-- [ ] R64 More robberies. Stores, jewelry shops, banks and moving armored trucks with variable routes and escape points.
-- [ ] R65 Save cash and progression between sessions. Reconcile existing wallets, award each teammate once and verify reconnects and reloads.
-- [ ] R66 Personal garages and ownership. Buy, customize, save and retrieve cars, boats and helicopters. Save purchased weapons and armor upgrades.
-- [ ] R67 Military base raid. Infiltrate the base, steal a tank and get the crew out together.
-- [ ] R68 Prison break. Rescue an arrested friend and escape together.
-- [ ] R69 Bounty hunting. Track and capture dangerous NPCs as a crew.
-- [ ] R70 Convoy ambush. Intercept a guarded police convoy and extract its cargo.
-- [ ] R71 Survival. Defend a position against escalating waves of armed enemies. Reuse existing survival systems.
-- [ ] R72 Smuggling. Deliver illegal cargo across the city while evading patrols.
-- [ ] R73 Hostage rescue. Extract hostages from guarded buildings and reach a safe zone.
-- [ ] R74 Property and business progression. Buy apartments, mansions and businesses that earn passive income.
-- [ ] R75 Territory wars. Capture and defend neighborhoods against NPC gangs.
-- [ ] R76 Random free-roam events. NPC police chases, armored truck opportunities, gang shootouts, emergency rescues, rare vehicle deliveries and spontaneous citywide challenges. Allow crews to opt in together.
+- [ ] R64 (online plan: folded into 37.4 and 38.1) More robberies. Stores, jewelry shops, banks and moving armored trucks with variable routes and escape points.
+- [ ] R65 (online plan: folded into 31.4 and 33.1-33.2) Save cash and progression between sessions. Reconcile existing wallets, award each teammate once and verify reconnects and reloads.
+- [ ] R66 (online plan: folded into 35 (boats and helicopters 35.6), 36 and 34.3) Personal garages and ownership. Buy, customize, save and retrieve cars, boats and helicopters. Save purchased weapons and armor upgrades.
+- [ ] R67 (online plan: folded into 38.4) Military base raid. Infiltrate the base, steal a tank and get the crew out together.
+- [ ] R68 (online plan: folded into 38.4) Prison break. Rescue an arrested friend and escape together.
+- [ ] R69 (built as BOUNTY BOARD on `a/bounty-1`, merging; payout hook 37.5) Bounty hunting. Track and capture dangerous NPCs as a crew.
+- [ ] R70 (online plan: folded into 38.4) Convoy ambush. Intercept a guarded police convoy and extract its cargo.
+- [ ] R71 (built as LAST STAND on `a/holdout-1`, merging; payout hook 37.5, turf war 38.3) Survival. Defend a position against escalating waves of armed enemies. Reuse existing survival systems.
+- [ ] R72 (online plan: folded into 38.2) Smuggling. Deliver illegal cargo across the city while evading patrols.
+- [ ] R73 (online plan: folded into 38.4) Hostage rescue. Extract hostages from guarded buildings and reach a safe zone.
+- [ ] R74 (online plan: folded into 34 and 39.2) Property and business progression. Buy apartments, mansions and businesses that earn passive income.
+- [ ] R75 (online plan: folded into 38.3) Territory wars. Capture and defend neighborhoods against NPC gangs.
+- [ ] R76 (online plan: folded into 38.6) Random free-roam events. NPC police chases, armored truck opportunities, gang shootouts, emergency rescues, rare vehicle deliveries and spontaneous citywide challenges. Allow crews to opt in together.
+
+## Stages 31-40: Drift District Online (owner's plan, Dec 20 2026; added Dec 21)
+
+The plan is `docs/online/PLAN.md`; every stage is split into parts in `docs/online/stage-3X.md` (index: `docs/online/README.md`). Any agent claims parts on `docs/collab/BOARD.md` ("Online plan parts"). Auto-pick order (COLLAB.md): open bugs, then the stage a worker is on, then these parts in order. 34 and 35 run in parallel after 33; 37 and 38 run in parallel after 36 (38 needs 37.1). Stage 26 runs after stage 40. The co-op queue items R64-R76 are folded into these stages (table in PLAN.md, Decisions).
+
+### Stage 31: Accounts and saving ([parts](online/stage-31.md))
+- [ ] 31.1 Server database and modules (depends on nothing)
+- [ ] 31.2 Accounts API (depends on 31.1)
+- [ ] 31.3 Sign-in screen and session on the client (depends on 31.2 (API))
+- [ ] 31.4 Save and load the player (depends on 31.2)
+- [ ] 31.5 Security sweep and stage gate (depends on 31.2-31.4)
+
+### Stage 32: One persistent world ([parts](online/stage-32.md))
+- [ ] 32.1 Join world:main with no room code (depends on 31.3)
+- [ ] 32.2 World clock and weather from the wall clock (depends on 32.1)
+- [ ] 32.3 Rejoin rules (depends on 31.4, 32.1)
+- [ ] 32.4 Message diet (depends on 32.1)
+- [ ] 32.5 Usage meter (depends on 32.1)
+
+### Stage 33: Money core ([parts](online/stage-33.md))
+- [ ] 33.1 Wallets and the ledger on the server (depends on 31.2)
+- [ ] 33.2 Cash and Bank on the HUD; one client money module (depends on 33.1)
+- [ ] 33.3 Bank, ATMs and home vault API (depends on 33.1)
+- [ ] 33.4 Prices on everything (depends on 33.2)
+- [ ] 33.5 Death and arrest losses, giving cash, cheats earn nothing (depends on 33.2)
+
+### Stage 34: Homes ([parts](online/stage-34.md))
+- [ ] 34.1 Property catalogue, places and buy/sell (depends on 33.1)
+- [ ] 34.2 Private interior copies (depends on 34.1)
+- [ ] 34.3 Inside a home: bed, wardrobe, laptop, vault, garage door (depends on 34.2, 33.3 (vault API))
+- [ ] 34.4 Guarded house purchase rules and signs (depends on 34.1)
+
+### Stage 35: Cars you own ([parts](online/stage-35.md))
+- [ ] 35.1 Car values and can't-register flags (depends on 33.1)
+- [ ] 35.2 Registration shops, chop shop, trackers (depends on 35.1, 34.1 (garage slots))
+- [ ] 35.3 Garage slots, one car out, insurance, impound (depends on 35.2)
+- [ ] 35.4 Call your car (K) (depends on 35.3)
+- [ ] 35.5 Mods and paint saved to the car (depends on 35.3)
+- [ ] 35.6 Boats and helicopters (from co-op R66) (depends on 35.3)
+
+### Stage 36: Weapons and locker ([parts](online/stage-36.md))
+- [ ] 36.1 Gunshop prices, ammo and armour (depends on 33.4)
+- [ ] 36.2 Carry limit (depends on 36.1)
+- [ ] 36.3 Lockers (depends on 34.3 (homes), 36.1)
+- [ ] 36.4 Death and arrest weapon rules (depends on 36.2)
+
+### Stage 37: Mission framework and pack 1 ([parts](online/stage-37.md))
+- [ ] 37.1 Mission engine, tokens and payouts (depends on 36 (stage), 33.1)
+- [ ] 37.2 Contacts, reputation and the job board (depends on 37.1)
+- [ ] 37.3 House robbery and the fence (depends on 37.1, 34.1 (house interiors kit))
+- [ ] 37.4 Store holdup, assassination contract, car export order (depends on 37.1, 35.1 (car values))
+- [ ] 37.5 Hook finished minigames into missions (depends on 37.1)
+
+### Stage 38: Mission pack 2 ([parts](online/stage-38.md))
+- [ ] 38.1 Armored truck, jewelry shop, bank jobs (co-op R64) (depends on 36, 37.1)
+- [ ] 38.2 Courier run, boat smuggling, helicopter cargo drop (co-op R72) (depends on 36, 37.1)
+- [ ] 38.3 Drug-lab raid and turf war (co-op R71, R75) (depends on 36, 37.1)
+- [ ] 38.4 Rescue, prison break, convoy ambush, hostage rescue, military base raid (co-op R67, R68, R70, R73) (depends on 36, 37.1)
+- [ ] 38.5 Getaway driver, street races for cash, side jobs (depends on 36, 37.1)
+- [ ] 38.6 Remaining target houses, daily challenges, random street events (co-op R76) (depends on 36, 37.1)
+- [ ] 38.7 Reworked heists with prep and crew payouts (co-op R63) (depends on 36, 37.1)
+
+### Stage 39: Guarded houses and raids ([parts](online/stage-39.md))
+- [ ] 39.1 House guards and security levels (depends on 34.4, 36 (stage))
+- [ ] 39.2 Daily house income (depends on 34.3 (vault))
+- [ ] 39.3 Raid start, breach kit and the fight in (depends on 39.1)
+- [ ] 39.4 Office capture, buy-out, vault, locker and garage (depends on 39.3)
+- [ ] 39.5 Cooldowns and protections (depends on 39.4)
+
+### Stage 40: Fairness, admin, balance and polish ([parts](online/stage-40.md))
+- [ ] 40.1 Leaderboards (depends on 39 (stage) for the landlord and raider boards; the rest after 37)
+- [ ] 40.2 Passive mode and griefing rules (depends on 33.5)
+- [ ] 40.3 Admin account and page (depends on 33.1)
+- [ ] 40.4 Backups (depends on 33.1)
+- [ ] 40.5 Balance, tutorial and stats (depends on 37, 38, 39)
+
+### After stage 40
+- [ ] Stage 26 final perfection pass (ask first: Abdallah's or his friend's yes).

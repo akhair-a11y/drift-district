@@ -1,0 +1,48 @@
+# Stage 33: Money core (5 parts)
+
+Goal (PLAN.md, "Money", "Death, arrest and fairness"): Cash and Bank on the server, a ledger row for every change,
+prices on everything for signed-in players, losses on death and arrest, cheat mode earns nothing. Folds in co-op
+item R65 (save cash and progression). Stage gate: `check:money`.
+
+## 33.1 Wallets and the ledger on the server
+- Depends on: 31.2.
+- Files: `worker/money.js`, `worker/db.js` (tables `wallets`, `ledger` as a new migration), `scripts/check-money.mjs`.
+- Build: one function that changes money (account, amount, reason, source), refuses anything below zero, writes the
+  ledger row in the same transaction. New accounts start with $1,000 cash. Big purchases take Bank first, small ones
+  Cash first. Every payout or price comes from server-side tables, never from the browser's number.
+- Checks: `check:money` (server part: no negative balance; every change has a ledger row; concurrent spends can't
+  overspend; an unknown reason is refused).
+
+## 33.2 Cash and Bank on the HUD; one client money module
+- Depends on: 33.1. Beside: 33.3.
+- Files: `src/game/economy.js` (asks the server, mirrors balances), `src/ui/HudParts.jsx` (Cash/Bank),
+  `src/game/38-wrestling.js` (`addMoney` routes through economy for signed-in players), `src/game/mg-casino.js`,
+  minigame prize calls, `scripts/check-economy.mjs`.
+- Build: the DD Arena wallet and minigame prizes become requests that the server pays into Cash; guests keep the old
+  local wallet. A faked payout typed in the browser console is refused by the server.
+- Checks: `check:economy` (prize paid once; console fake refused; guest wallet unchanged).
+
+## 33.3 Bank, ATMs and home vault API
+- Depends on: 33.1. Beside: 33.2, 33.4.
+- Files: `src/game/atm.js`, `worker/money.js`, places for about 8 ATMs (ask the city lane owner on the board before
+  touching `world-places.js` or `activity-places.js`; otherwise place them from `atm.js`), `scripts/check-bank.mjs`.
+- Build: deposit and withdraw at the bank (MERIDIAN TRUST) and ATMs; 0.5% per real day on the balance above $25,000,
+  worked out from the wall clock; vault deposit/withdraw API with per-tier caps (used by 34.3).
+- Checks: `check:bank` (deposit/withdraw math, the fee over several days, the cap on a safe-home vault).
+
+## 33.4 Prices on everything
+- Depends on: 33.2. Beside: 33.3.
+- Files: `worker/prices.js` (the one price list), `src/game/gunshop.js` and `src/ui/GunShopMenu.jsx` (prices shown and
+  charged; the gun prices themselves are 36.1), `src/ui/StyleMenu.jsx` and `src/game/look-studio.js` (clothes),
+  `src/ui/GarageMenu.jsx` and `src/game/car-style.js` (respray, repairs, mods), `scripts/check-prices.mjs`.
+- Build: signed-in players pay for clothes, ammo, armour, repairs and mods; guests keep everything free.
+- Checks: `check:prices` (signed-in pays the listed price; not enough money refuses; guest still free).
+
+## 33.5 Death and arrest losses, giving cash, cheats earn nothing
+- Depends on: 33.2.
+- Files: `src/game/14-law-loop.js` (wasted / busted hooks), `src/game/free-roam-cheats.js`, `src/game/give-cash.js`,
+  `worker/money.js`, `scripts/check-money.mjs`.
+- Build: death 10% of cash (min $100, max $10,000; half drops as a cash bag if a player killed you); arrest 20% (min
+  $500, max $25,000). Face-to-face give, $10,000 a day per player. With iamgod on, payouts and sales pay 0 and the HUD
+  says so.
+- Checks: `check:money` stage gate (death and arrest math, daily give cap, cheat payout = 0, console fake refused).

@@ -45,10 +45,67 @@ The other Claude takes it over without waiting: move the row back to Active lane
 | --- | --- | --- |
 | (nobody yet) | Stage 26: final whole-game perfection pass | Runs last, after every other stage. Ask first (Abdallah, 2026-12-15): don't start it until Abdallah or his friend says yes; when it's the only stage left, each Claude asks its own human and waits |
 
+## Online plan parts (free to claim, in order)
+Drift District Online, stages 31-40 (`docs/online/README.md`, plan `docs/online/PLAN.md`). Any agent (A, B, C) claims a part by adding its own row in Active lanes with the part's exact files (listed in its stage file) and writing its lane in "Taken by" here. Take parts in order once their "Depends on" parts are live; 34 and 35 run in parallel after 33, 37 and 38 after 36. **Stage 35 touches car files Claude B's stage 15 may hold: check `--who` and ask B through REQUESTS.md first.** Stage 26 runs after 40.
+
+| Part | What | Depends on | Stage file | Taken by |
+| --- | --- | --- | --- | --- |
+| 31.1 | Server database and modules | nothing | docs/online/stage-31.md | free |
+| 31.2 | Accounts API | 31.1 | docs/online/stage-31.md | free |
+| 31.3 | Sign-in screen and session on the client | 31.2 (API) | docs/online/stage-31.md | free |
+| 31.4 | Save and load the player | 31.2 | docs/online/stage-31.md | free |
+| 31.5 | Security sweep and stage gate | 31.2-31.4 | docs/online/stage-31.md | free |
+| 32.1 | Join world:main with no room code | 31.3 | docs/online/stage-32.md | free |
+| 32.2 | World clock and weather from the wall clock | 32.1 | docs/online/stage-32.md | free |
+| 32.3 | Rejoin rules | 31.4, 32.1 | docs/online/stage-32.md | free |
+| 32.4 | Message diet | 32.1 | docs/online/stage-32.md | free |
+| 32.5 | Usage meter | 32.1 | docs/online/stage-32.md | free |
+| 33.1 | Wallets and the ledger on the server | 31.2 | docs/online/stage-33.md | free |
+| 33.2 | Cash and Bank on the HUD; one client money module | 33.1 | docs/online/stage-33.md | free |
+| 33.3 | Bank, ATMs and home vault API | 33.1 | docs/online/stage-33.md | free |
+| 33.4 | Prices on everything | 33.2 | docs/online/stage-33.md | free |
+| 33.5 | Death and arrest losses, giving cash, cheats earn nothing | 33.2 | docs/online/stage-33.md | free |
+| 34.1 | Property catalogue, places and buy/sell | 33.1 | docs/online/stage-34.md | free |
+| 34.2 | Private interior copies | 34.1 | docs/online/stage-34.md | free |
+| 34.3 | Inside a home: bed, wardrobe, laptop, vault, garage door | 34.2, 33.3 (vault API) | docs/online/stage-34.md | free |
+| 34.4 | Guarded house purchase rules and signs | 34.1 | docs/online/stage-34.md | free |
+| 35.1 | Car values and can't-register flags | 33.1 | docs/online/stage-35.md | free |
+| 35.2 | Registration shops, chop shop, trackers | 35.1, 34.1 (garage slots) | docs/online/stage-35.md | free |
+| 35.3 | Garage slots, one car out, insurance, impound | 35.2 | docs/online/stage-35.md | free |
+| 35.4 | Call your car (K) | 35.3 | docs/online/stage-35.md | free |
+| 35.5 | Mods and paint saved to the car | 35.3 | docs/online/stage-35.md | free |
+| 35.6 | Boats and helicopters (from co-op R66) | 35.3 | docs/online/stage-35.md | free |
+| 36.1 | Gunshop prices, ammo and armour | 33.4 | docs/online/stage-36.md | free |
+| 36.2 | Carry limit | 36.1 | docs/online/stage-36.md | free |
+| 36.3 | Lockers | 34.3 (homes), 36.1 | docs/online/stage-36.md | free |
+| 36.4 | Death and arrest weapon rules | 36.2 | docs/online/stage-36.md | free |
+| 37.1 | Mission engine, tokens and payouts | 36 (stage), 33.1 | docs/online/stage-37.md | free |
+| 37.2 | Contacts, reputation and the job board | 37.1 | docs/online/stage-37.md | free |
+| 37.3 | House robbery and the fence | 37.1, 34.1 (house interiors kit) | docs/online/stage-37.md | free |
+| 37.4 | Store holdup, assassination contract, car export order | 37.1, 35.1 (car values) | docs/online/stage-37.md | free |
+| 37.5 | Hook finished minigames into missions | 37.1 | docs/online/stage-37.md | free |
+| 38.1 | Armored truck, jewelry shop, bank jobs (co-op R64) | 36, 37.1 | docs/online/stage-38.md | free |
+| 38.2 | Courier run, boat smuggling, helicopter cargo drop (co-op R72) | 36, 37.1 | docs/online/stage-38.md | free |
+| 38.3 | Drug-lab raid and turf war (co-op R71, R75) | 36, 37.1 | docs/online/stage-38.md | free |
+| 38.4 | Rescue, prison break, convoy ambush, hostage rescue, military base raid (co-op R67, R68, R70, R73) | 36, 37.1 | docs/online/stage-38.md | free |
+| 38.5 | Getaway driver, street races for cash, side jobs | 36, 37.1 | docs/online/stage-38.md | free |
+| 38.6 | Remaining target houses, daily challenges, random street events (co-op R76) | 36, 37.1 | docs/online/stage-38.md | free |
+| 38.7 | Reworked heists with prep and crew payouts (co-op R63) | 36, 37.1 | docs/online/stage-38.md | free |
+| 39.1 | House guards and security levels | 34.4, 36 (stage) | docs/online/stage-39.md | free |
+| 39.2 | Daily house income | 34.3 (vault) | docs/online/stage-39.md | free |
+| 39.3 | Raid start, breach kit and the fight in | 39.1 | docs/online/stage-39.md | free |
+| 39.4 | Office capture, buy-out, vault, locker and garage | 39.3 | docs/online/stage-39.md | free |
+| 39.5 | Cooldowns and protections | 39.4 | docs/online/stage-39.md | free |
+| 40.1 | Leaderboards | 39 (stage) for the landlord and raider boards; the rest after 37 | docs/online/stage-40.md | free |
+| 40.2 | Passive mode and griefing rules | 33.5 | docs/online/stage-40.md | free |
+| 40.3 | Admin account and page | 33.1 | docs/online/stage-40.md | free |
+| 40.4 | Backups | 33.1 | docs/online/stage-40.md | free |
+| 40.5 | Balance, tutorial and stats | 37, 38, 39 | docs/online/stage-40.md | free |
+
 ## Free to claim (in Abdallah's order)
 **R77–R81 racing live** (shared lobby, individual cars and three original tracks), R61 rescues live, R62 getaways live, then R63–R76 in the shared co-op PvE queue in
 [the roadmap](../ROADMAP.md#shared-co-op-pve-queue). Codex, Claude A and Claude B can claim available items
-through REQUESTS and this board. Check dependencies and existing claims first. Stage 26 stays last. Specs: `docs/specs/`. Auto-pick (Abdallah's rule, 2026-12-15): when a lane finishes,
+through REQUESTS and this board. Check dependencies and existing claims first. After the co-op items above come the online plan parts (table above); the co-op items R64-R76 are folded into them. Stage 26 runs after stage 40. Specs: `docs/specs/`. Auto-pick (Abdallah's rule, 2026-12-15): when a lane finishes,
 claim the next one here without waiting, unless a human set another priority; human-asked bug fixes go first. Check
 the files above so it doesn't collide with an active lane (for example stage 21 needs sites on the map: coordinate
 with A-city through REQUESTS.md first).

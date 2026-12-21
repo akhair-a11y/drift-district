@@ -1,0 +1,44 @@
+# Stage 38: Mission pack 2 (7 parts)
+
+Goal (PLAN.md, "Missions", mission ideas): the rest of the idea list, 20-30 target houses in total, daily challenges,
+random street events, reworked heists. Every mission is data on the 37.1 engine with a server payout inside its
+listed range. Runs beside stage 37 once 36 is live; every part needs 37.1 merged. The parts below can all run in
+parallel with each other (each has its own files). Folds in co-op items R63-R64, R67-R68, R70-R73, R75-R76.
+Stage gate: `check:missions2` (every mission completes and fails cleanly and pays inside its range).
+
+## 38.1 Armored truck, jewelry shop, bank jobs (co-op R64)
+- Files: `src/game/missions/data/robberies-2.js`, `src/game/missions/armored-truck.js`, `scripts/check-missions2.mjs`.
+- Build: stop a moving armored truck on a variable route, blow the doors, grab cash bags ($10,000-$30,000, 2-4
+  players); jewelry shop and small bank branch jobs with escape points.
+
+## 38.2 Courier run, boat smuggling, helicopter cargo drop (co-op R72)
+- Files: `src/game/missions/data/delivery.js`, `src/game/missions/courier.js`, `smuggle.js`, `cargo-drop.js`.
+- Build: courier across the map before the timer with rivals chasing ($1,000-$4,000); pick up cargo at sea past the
+  coast patrol (`coast-guard.js`, $10,000-$25,000); fly crates between rooftops ($6,000-$15,000).
+
+## 38.3 Drug-lab raid and turf war (co-op R71, R75)
+- Files: `src/game/missions/data/gangs.js`, `src/game/missions/turf.js`, `lab-raid.js`.
+- Build: clear a gang hideout and take the product ($8,000-$20,000); turf war defends or takes a corner against
+  waves, reusing LAST STAND's hold-the-point code (`mg-holdout.js`) ($4,000-$12,000).
+
+## 38.4 Rescue, prison break, convoy ambush, hostage rescue, military base raid (co-op R67, R68, R70, R73)
+- Files: `src/game/missions/data/rescues.js`, `src/game/missions/rescue.js`, `convoy.js`, `hostage.js`, `base-raid.js`.
+- Build: break a contact out of a police convoy or the station ($15,000-$35,000); hostages out of a guarded building
+  to a safe zone; the base raid steals a tank (`tank.js`, `army-response.js`) and gets the crew out together.
+
+## 38.5 Getaway driver, street races for cash, side jobs
+- Files: `src/game/missions/data/jobs.js`, `src/game/missions/side-jobs.js`, small hooks in `src/game/28-race-flow.js`
+  (claim it; races are Race HQ's) for buy-in pots.
+- Build: getaway driver ($2,000-$6,000); buy-in races, winner takes the pot (players) or a set prize (NPCs);
+  taxi, ambulance, firefighter, vigilante ($200-$1,000 a run, reuse `15-services.js`).
+
+## 38.6 Remaining target houses, daily challenges, random street events (co-op R76)
+- Files: `src/game/missions/data/houses-2.js` (to 20-30 houses), `src/game/missions/daily.js`,
+  `src/game/missions/street-events.js`, `worker/missions.js` (daily set).
+- Build: 3 daily challenges ($2,000-$5,000); random events (a mugging, a crashed armored van, a car being stolen,
+  police chases, gang shootouts, rare vehicle deliveries) that crews can opt into together ($200-$3,000).
+
+## 38.7 Reworked heists with prep and crew payouts (co-op R63)
+- Files: `src/game/mg-heist.js` (claim it; coordinate with whoever finished R63), `src/game/missions/data/heists.js`.
+- Build: the bank heist and other heists with prep missions and a crew split ($50,000-$150,000), paid through the
+  server.
