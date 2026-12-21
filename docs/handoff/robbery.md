@@ -7,7 +7,9 @@ Branch `a/online-37-3` (A-robbery). Gate `check:robbery` (in `check:all` after `
   (`HOUSES`), what each tier's house holds (`houseLoot(tier)`), and the six jobs (`ROBBERY_MISSIONS`), registered by
   `catalogue.js`.
 - `src/game/missions/robbery.js`: the houses on the built map, the interiors, the run (one activity per house,
-  `registerRobbery()` from `minigames.js`), the guards, the alarm, the police timer.
+  `registerRobbery()`, loaded by `minigames.js` with a dynamic import a moment after start-up: a static import there
+  loaded its dependencies earlier and shifted the seeded headless runs, which broke check:bounty and check:tankbattle),
+  the guards, the alarm, the police timer.
 - `src/game/fence.js`: the fence's spot (a pawn shop's back door near the Neon Mile, place id `fence`), its look.
 - `scripts/check-robbery.mjs`: the gate.
 - Small hooks elsewhere: `catalogue.js` (fields `respawn`, `flagEvery`), `worker/missions.js` (house reservation,
@@ -37,7 +39,7 @@ exactly `limits.maxLoot`. The second drawer holds the safe's code. Each player c
 at 55% (the run scales your velocity each frame).
 
 ## The run (each house is an activity of the job's id: the 37.5 bridge reserves and pays it)
-- **Start** at the front door (ENTER, on foot). Signed in: the leader's run reserves the job with the other players as
+- **Start** in the circle out front, a few steps from the door (ENTER, on foot; kept off the plot for check:dense). Signed in: the leader's run reserves the job with the other players as
   the crew (they accept in their games); the house is then theirs alone on the server.
 - **Outside:** E at the window: look in (3 s, +10%), then E again forces it (4 s, quiet). E at the door picks the lock
   (quiet); ENTER at the door kicks it in (loud at once).

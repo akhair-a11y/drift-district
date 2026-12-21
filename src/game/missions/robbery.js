@@ -50,7 +50,8 @@ import { CARRY_KG, HOUSES, ROBBERY_TIERS, houseLoot } from "./data/houses-1.js";
 
 // tuning (the checks shorten some of these)
 export const ROB = {
-  skyY: 280, skyStep: 12,    // interiors sit this high over their plots, each house 12 m above the last
+  skyY: 280, skyStep: 12,
+  startOut: 4.2, startR: 2.6,  // the start circle: this far out from the front door, this big    // interiors sit this high over their plots, each house 12 m above the last
   wallH: 3, near: 1.7,       // room height; how close you stand to use something
   scoutSec: 3, jimmySec: 4, panelSec: 2, searchSec: 1.5, keypadSec: 3,
   alarmSec: 30, police: [60, 90], stars: 2,
@@ -103,6 +104,14 @@ export function robberyHouses() {
     taken.add(best);
     const [fx, fz] = best.face, n = Math.hypot(fx, fz) || 1, ux = fx / n, uz = fz / n, half = (best.d || 10) / 2 + 0.8;
     const door = { x: best.x + ux * half, z: best.z + uz * half, h: Math.atan2(ux, uz) };
+    // where the job starts (its activity place): out front, a few steps from the door, so the start circle stays off
+    // the plot (check:dense keeps built plots and activity places apart)
+    const R = best.src && Number.isFinite(best.src.ang) && best.src.w ? best.src : null;   // the whole plot (with its garden)
+    const off = (x, z) => { if (!R) return 99; const c = Math.cos(R.ang), si = Math.sin(R.ang), dx = x - R.x, dz = z - R.z;
+      return Math.hypot(Math.max(Math.abs(dx * c + dz * si) - R.w / 2, 0), Math.max(Math.abs(-dx * si + dz * c) - R.d / 2, 0)); };
+    let out = ROB.startOut;
+    while (out < 12 && off(door.x + ux * out, door.z + uz * out) < ROB.startR + 1.4) out += 0.5;
+    const start = { x: door.x + ux * out, z: door.z + uz * out };
     // the window to scout and force: a side of the house that's open ground, else a front window beside the door
     let win = null;
     for (const s of [1, -1]) {
@@ -111,7 +120,7 @@ export function robberyHouses() {
     }
     if (!win) { const sx = uz, sz = -ux; win = { x: door.x + sx * 2.6, z: door.z + sz * 2.6, h: door.h }; }
     const tier = def.tier, k = (seen[tier] = (seen[tier] || 0) + 1);
-    houses.push({ def, tier, T: ROBBERY_TIERS[tier], tpl: TPL[tier], i, mirror: k % 2 === 0, door, win, plot: best,
+    houses.push({ def, tier, T: ROBBERY_TIERS[tier], tpl: TPL[tier], i, mirror: k % 2 === 0, door, win, start, plot: best,
       origin: { x: best.x, y: ROB.skyY + i * ROB.skyStep, z: best.z }, items: null, room: null });
   });
   return houses;
@@ -708,8 +717,8 @@ export function registerRobbery() {
   if (!NEWMAP) return;   // the old map (?map=old) has none of these plots: no robbery houses there
   for (const def of HOUSES) {
     const T = ROBBERY_TIERS[def.tier];
-    definePlace({ id: def.id, name: def.name.toUpperCase(), r: 3.2, col: ROB.col,
-      at: () => { const H = houseOf(def.id); return H ? [H.door.x, H.door.z] : [def.near[0], def.near[1]]; },
+    definePlace({ id: def.id, name: def.name.toUpperCase(), r: ROB.startR, col: ROB.col,
+      at: () => { const H = houseOf(def.id); return H ? [H.start.x, H.start.z] : [def.near[0], def.near[1]]; },
       h: () => { const H = houseOf(def.id); return H ? H.door.h : 0; } });
     ROB_DEFS.push(registerActivity({
       id: def.id, name: def.name.toUpperCase(), col: ROB.col, min: 1, max: 4, solo: true, needs: "foot",

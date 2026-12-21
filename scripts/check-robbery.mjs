@@ -175,10 +175,12 @@ const use = () => A.actKey("use");
 const hold = (x, z, sec) => { stand(x, z, 0.05); use(); stand(x, z, Math.max(0.05, sec - 0.1)); run(0.4); };
 const skip = async (sec) => { for (let i = 0; i < sec; i++) { clock.t += 1000; eng.tick(1); await eng.waitSend(); } await settle(); };
 const apiCalls = (p) => calls.filter((c) => c === p).length;
+const AP = await import("../src/game/activity-places.js");
+const atStart = (H) => { const p = AP.place(H.def.id); putAt(p.x, p.z); };
 const toRun = () => { A.actKey("race"); run(0.6); for (let i = 0; i < 600 && phase() === "count"; i++) run(1 / 60); };
 const endRun = () => { for (let i = 0; i < 15 * 60 && A.actCur(); i++) run(1 / 60); calm(); run(0.2); };
 const heal = () => { CB.pl.hp = 100; CB.pl.armor = 100; };
-run(1);
+run(1); await settle(); run(0.2);   // (minigames.js loads the robbery houses on their own, a moment after start-up)
 
 if (!NEWMAP) { console.log("the robbery houses are on the redeveloped map only: nothing more to check here"); process.exit(fails ? 1 : 0); }
 
@@ -192,7 +194,7 @@ await guard("map", async () => {
   const homes = new Set([...PD.resolveDoors(PD.plotsFrom(RS.RES)).values()].map((d) => d.plot));
   expect(hs.length === 6 && new Set(hs.map((h) => h.plot)).size === 6 && hs.every((h) => !homes.has(h.plot)), "six houses on six built plots, none of them a buyable home's", hs.map((h) => [h.def.id, h.plot.type, Math.round(h.plot.x), Math.round(h.plot.z)]));
   const clear = (x, z) => !CL.nearColliders(x, z, 1.5).some((c) => !c.off && c.h > 0.5 && !(c.y0 > 1.7) && x > c.x0 - 0.3 && x < c.x1 + 0.3 && z > c.z0 - 0.3 && z < c.z1 + 0.3);
-  expect(hs.every((h) => clear(h.door.x, h.door.z) && clear(h.win.x, h.win.z)), "every door and window spot is on open ground");
+  expect(hs.every((h) => clear(h.door.x, h.door.z) && clear(h.win.x, h.win.z) && clear(h.start.x, h.start.z)), "every door, window and start spot is on open ground");
   expect(R.ROB_DEFS.length === 6 && hs.every((h) => { const p = A.actDef(h.def.id); return p && p.needs === "foot"; }), "each house is an activity (start on foot at its door)");
   const fs = F.fenceSpot();
   expect(fs.wall && clear(fs.x, fs.z) && Math.hypot(fs.x - F.FENCE.near[0], fs.z - F.FENCE.near[1]) < 61, "the fence: open ground by a building near the Neon Mile", fs);
@@ -217,7 +219,7 @@ await guard("guest", async () => {
   ACC.playAsGuest(); ECO.startEconomy(); await settle();
   calls.length = 0;
   const w0 = WR.wallet || 0, H = R.houseOf("rob-linden");
-  calm(); putAt(H.door.x, H.door.z); toRun();
+  calm(); atStart(H); toRun();
   if (phase() !== "run") { fail(`guest: the robbery didn't start (${phase()})`); return; }
   expect(H.cols.every((c) => !c.off) && H.room.group.visible, "the run switches its house's inside on");
   hold(H.door.x, H.door.z, H.T.lockSec);
@@ -263,7 +265,7 @@ function online2(H) {
 }
 function offline2() { ON.removePeer("p2"); net.state = "off"; net.ws = null; run(0.3); }
 async function startCrew(H, peer) {
-  calm(); putAt(H.door.x, H.door.z);
+  calm(); atStart(H);
   A.actKey("race"); run(0.3);
   const sid = A.actCur().sid;
   peer.st.ac = [sid, 0, 0, 0, 0]; run(0.3);
@@ -339,7 +341,7 @@ await guard("spotted", async () => {
   S_(16 * 60);
   const H = R.houseOf("rob-harlow");
   TW.set_tod(13);
-  calm(); putAt(H.door.x, H.door.z); toRun();
+  calm(); atStart(H); toRun();
   await settle(); run(0.1); await settle();
   const guards = D().sq ? D().sq.peds : [];
   expect(phase() === "run" && guards.length === ROBBERY_TIERS.mid.guards && guards.every((p) => Math.abs(p.pos.y - H.origin.y) < 0.1), `Harlow Street: ${guards.length} guards on the floor inside`, guards.length);
@@ -360,7 +362,7 @@ await guard("loud at night", async () => {
   const H = R.houseOf("rob-sable");
   TW.set_tod(23);
   const l0 = cash(LEAD);
-  calm(); putAt(H.door.x, H.door.z); toRun();
+  calm(); atStart(H); toRun();
   await settle(); run(0.1); await settle();
   expect(phase() === "run" && eng.current() && eng.current().id === "rob-sable" && HS().n === 1, "Sable Court at 23:00: reserved, a night job");
   const guards = D().sq.peds;

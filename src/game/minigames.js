@@ -16,7 +16,6 @@ import { registerDeathmatch } from "./mg-deathmatch.js";
 import { registerZombies } from "./mg-zombies.js";
 import { registerHoldout } from "./mg-holdout.js";
 import { registerBounty } from "./mg-bounty.js";
-import { registerRobbery } from "./missions/robbery.js";
 
 let done = false;
 export function registerMinigames() {
@@ -37,5 +36,7 @@ export function registerMinigames() {
   registerMotorsport();   // 21.1 and 21.2
   registerCasino();
   registerRange();
-  registerRobbery();      // 37.3 house robberies (one activity per house) and the fence
+  // 37.3 house robberies (one activity per house) and the fence: loaded on its own, a moment later (a static import
+  // here would load the houses' dependencies earlier at start-up, which reorders the seeded headless runs)
+  import("./missions/robbery.js").then((m) => m.registerRobbery()).catch((e) => console.error(e));
 }
