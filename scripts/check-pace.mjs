@@ -5,8 +5,8 @@
 //    through the real server code (worker-harness: the World Durable Object, /api/mission/start + finish with plausible
 //    loot within each job's limits, /api/prize, /api/buy, /api/loss, /api/home/buy) with realistic play times on a fake
 //    clock. Targets (PLAN.md "Money": starter apartment fast, mansion in about 20-30 hours; stage 40.5: within an hour):
-//    the starter apartment (the cheapest buyable home) is affordable in 40-60 minutes for the median account (most
-//    accounts within the hour, none in under 30 minutes), a guarded house takes hours (3+), the mansion 18-32 hours.
+//    the $40,000 starter apartment (the cheapest buyable home) is affordable in 55-90 minutes for the median account (most
+//    accounts within 90 minutes, none in under 40 or over 120), a guarded house takes hours (3+), the mansion 18-32 hours.
 //    The purchase itself goes through /api/home/buy (the server says it's affordable, not this script).
 //  - Stats: /api/stats matches the database (jobs, earned this week and in all, the biggest payout, homes, cars, guns,
 //    reputation, deaths, arrests), a new week starts at 0, guests get 401; the screen and the MENU > ONLINE row render.
@@ -30,10 +30,10 @@ const REPORT = process.argv.includes("--report");
 // ---------------------------------------------------------------- the targets (docs/handoff/pace.md)
 export const PACE = {
   seeds: 24,                  // short runs (fresh accounts), seeds 1..24
-  aptMedian: [40, 60],        // minutes of play until the starter apartment is bought, the median account
-  aptMostBy: 60,              // at least half the accounts within the hour
-  aptFastest: 25,             // nobody sooner than this (not much faster)
-  aptSlowest: 90,             // nobody slower than this
+  aptMedian: [55, 90],        // minutes of play until the $40,000 starter apartment is bought, the median account (PLAN: "about 1-2 hours"; the owner kept $40,000 on Dec 21)
+  aptMostBy: 90,              // at least half the accounts within 90 minutes
+  aptFastest: 40,             // nobody sooner than this (not much faster)
+  aptSlowest: 120,            // nobody slower than this
   houseHours: [3, 8],         // the first guarded house ($150,000), hours of play (3 hours a day)
   mansionHours: [18, 32],     // the landmark mansion ($1,500,000) after the apartment and a house (PLAN: about 20-30)
 };
@@ -203,7 +203,7 @@ await guard("pace: the first hour", async () => {
   }
   const med = median(mins), within = mins.filter((m) => m <= PACE.aptMostBy).length;
   expect(med >= PACE.aptMedian[0] && med <= PACE.aptMedian[1], `the median fresh account buys the starter apartment after ${med} minutes of play (target ${PACE.aptMedian.join("-")})`, [...mins].sort((a, b) => a - b));
-  expect(within * 2 >= mins.length, `${within} of ${mins.length} accounts afford it within the hour`, mins);
+  expect(within * 2 >= mins.length, `${within} of ${mins.length} accounts afford it within ${PACE.aptMostBy} minutes`, mins);
   expect(Math.min(...mins) >= PACE.aptFastest && Math.max(...mins) <= PACE.aptSlowest, `fastest ${Math.min(...mins)} min, slowest ${Math.max(...mins)} min (not under ${PACE.aptFastest}, not over ${PACE.aptSlowest})`);
   // the run the stats are checked on: one hour of seed 1, apartment bought on the way
   STATS_RUN = await simulate({ seed: 1, hours: 1, stopAtEnd: false });

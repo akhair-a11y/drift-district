@@ -16,9 +16,9 @@ const expect = (c, m, info) => (c ? ok(m) : fail(m + (info !== undefined ? ": " 
 const count = (k) => PROPERTIES.filter((p) => p.kind === k).length;
 expect(count("motel") === 1 && count("apartment") === 6 && count("house") === 6 && count("villa") === 3 && count("mansion") === 2, "1 motel, 6 apartments, 6 houses, 3 villas, 2 mansions");
 const inRange = (k, lo, hi) => PROPERTIES.filter((p) => p.kind === k).every((p) => p.price >= lo && p.price <= hi);
-// 40.5 (docs/handoff/pace.md): the starter apartment is $25,000 so a new account can buy it in its first hour; the other five stay in the plan's $40,000-$90,000
+// the starter apartment is the plan's $40,000 (Abdallah, Dec 21: "Go back to $40,000"); the other five stay in the plan's $40,000-$90,000
 const aptRest = PROPERTIES.filter((p) => p.kind === "apartment" && p.id !== "apt-ridge-1");
-expect(PROPERTY["apt-ridge-1"].price === 25000 && aptRest.length === 5 && aptRest.every((p) => p.price >= 40000 && p.price <= 90000) && inRange("house", 150000, 350000) && inRange("villa", 500000, 900000) && inRange("mansion", 1500000, 1500000) && PROPERTY.motel.price === 0, "prices inside the plan's ranges (the starter apartment $25,000 since 40.5)");
+expect(PROPERTY["apt-ridge-1"].price === 40000 && aptRest.length === 5 && aptRest.every((p) => p.price >= 40000 && p.price <= 90000) && inRange("house", 150000, 350000) && inRange("villa", 500000, 900000) && inRange("mansion", 1500000, 1500000) && PROPERTY.motel.price === 0, "prices inside the plan's ranges (the starter apartment $40,000, the owner's price)");
 const slots = { motel: [1, 2, 0], apartment: [2, 4, 20000], house: [4, 6, 250000], villa: [6, 8, 1000000], mansion: [10, 12, null] };
 expect(PROPERTIES.every((p) => { const s = slots[p.kind]; return p.garage === s[0] && p.locker === s[1] && p.vault === s[2]; }), "garage, locker and vault per kind as in the plan");
 expect(new Set(PROPERTIES.map((p) => p.id)).size === PROPERTIES.length && PROPERTIES.every((p) => !/gta|rockstar|los santos|vinewood/i.test(p.name)), "ids unique, names original");
@@ -39,14 +39,14 @@ for (const u of users) { const me = W.sql.exec("SELECT id FROM users WHERE name 
 const idA = ids.Owner_A, WL = W.world.wallet;
 expect(WL.balance(idA).cash === 1000, "a new account starts with $1,000 (33.1)", WL.balance(idA));
 r = await W.call("/api/home/buy", { token: A.token, id: "apt-ridge-1" });
-expect(!r.ok && /Not enough money/.test(r.error) && WL.balance(idA).cash === 1000, "can't afford a $25,000 apartment on $1,000; nothing taken", [r, WL.balance(idA)]);
+expect(!r.ok && /Not enough money/.test(r.error) && WL.balance(idA).cash === 1000, "can't afford a $40,000 apartment on $1,000; nothing taken", [r, WL.balance(idA)]);
 WL.change(idA, 100000, "prize", "check-property:fund");
 r = await W.call("/api/home/buy", { token: A.token, id: "apt-ridge-1" });
 const b1 = WL.balance(idA);
-expect(r.ok && b1.cash + b1.bank === 101000 - 25000, "the real wallet pays the apartment", [r, b1]);
+expect(r.ok && b1.cash + b1.bank === 101000 - 40000, "the real wallet pays the apartment", [r, b1]);
 r = await W.call("/api/home/sell", { token: A.token, id: "apt-ridge-1" });
 const b2 = WL.balance(idA);
-expect(r.ok && b2.cash + b2.bank === 76000 + 12500, "selling pays half back into the wallet", [r, b2]);
+expect(r.ok && b2.cash + b2.bank === 61000 + 20000, "selling pays half back into the wallet", [r, b2]);
 const led = W.db.prepare("SELECT reason FROM ledger WHERE user_id = ? ORDER BY id").all(idA).map((x) => x.reason);
 expect(JSON.stringify(led) === JSON.stringify(["opening", "prize", "home", "sale"]), "every change has a ledger row", led);
 const wallet = new Map([[ids.Owner_A, 5_000_000], [ids.Owner_B, 1_000_000], [ids.Owner_C, 50_000]]);

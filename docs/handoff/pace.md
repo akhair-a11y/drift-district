@@ -102,3 +102,6 @@ the same World, one simulated hour: crew jobs through the mission engine every 8
 invite), solo jobs, side-job prizes, a death or an arrest each, stats and boards reads. No console errors or unhandled
 rejections; every player's ledger adds up to their Cash + Bank; their stats match the database; the tutorial got through
 every card, held back by an objective card, never over one.
+
+## Owner's decision (Dec 21 22:27Z)
+Abdallah: "Go back to $40,000" for the starter apartment. `property-data.js` is back at $40,000; the pay changes (low-tier houses, side jobs) and the chop shop fix stay. `check:pace` targets now: median 55-90 min (measured 68.9), at least half within 90 min (23 of 24 within the hour's old target list), fastest at least 40, slowest at most 120 (53.2-99.7). `check:property` expects $40,000 (buy $40,000, sell back $20,000); `check:boards` Rich_A $228,000 again. The tutorial reads the price from the data, so it says $40,000.
