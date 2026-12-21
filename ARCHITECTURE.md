@@ -870,3 +870,16 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   localStorage `dd_session`, offline falls back to guest), `src/ui/AccountPanel.jsx` (sign-in screen and account
   chip), hook in `src/DriftDistrict.jsx` (username becomes the player name). Gate `check:signin`. Notes:
   `docs/handoff/online.md`.
+
+### Online plan 41.1: the bigger sea (A-sea)
+- The sea grows south (+z) and east (+x) only: `SEA_FAR = { e: 700, s: 700 }` (`world-plan.js`) next to `SEA_MARGIN`
+  (150 m, still the west and north margin); `PLAY` (`01-city-layout.js`) is x -590..1120, z -590..1080 on the new map.
+  The edge (people clamped, `coastPush`, boats clamped) reads `PLAY`, so it moved out at sea only.
+- `src/game/sea-far.js` (new): `farBed` (past the ground grid the bed shelves from 7.5 m at 150 m out to about 32 m at
+  420 m; installed into `terrainAt` through `terrain.js` `setOutsideFn`), `SEA_BED` hooks for the islands, `farOut`,
+  `seaNearBox` / `seaBox`, `buildSeaLook` (world-build.js calls it: the depth-shaded water grid at its old size, the
+  deep ring carries the far sea) and a coarse far sea floor drawn only under water (built on the first dive).
+- Maps: `32-maps.js` `drawSeaBack` (the sea out to the edge under the map picture, full map and minimap via
+  `35e-step-hud.js`); the full map zooms out further on the new map.
+- Gate `check:bigsea`; perf `scripts/sea-perf.mjs` (mainland frame time, before/after in `docs/handoff/sea.md`: within
+  5%, same draw calls). Island spots for 41.2-41.5 in world coordinates: `docs/handoff/sea.md`.

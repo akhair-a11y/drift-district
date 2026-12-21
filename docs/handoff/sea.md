@@ -99,6 +99,15 @@ the old sides, 31-33 m from 450 m out, deepening going out, the whole far sea we
 runs down), coming back up (it fills); the Coast Guard launches and closes on a wanted boat far out, staying on the sea;
 nothing spawned at sea; the far floor only under water; the near water grid not grown; the maps' sea box.
 
+## A trap for the islands: new meshes shift the seeded checks
+
+three.js gives every new mesh, geometry and material an id from `Math.random`, which headless.mjs seeds. A mesh built
+at load moves every later random number, so every seeded check sees a different city, traffic and people. With the far
+floor built at load, `check:trafficlife` (seed 1) failed its crash test; it fails seeds 3 and 4 on `main` too, so the
+check is seed-sensitive, not the sea. The floor is now built on the first dive and the boot is random-for-random the
+same as `main`. Islands that build meshes at load will shift the seeds the same way: build far shapes lazily (when a
+player comes within range) or expect to retune seed-sensitive checks.
+
 ## Next steps
 
 - 41.2-41.5: the islands at the spots above, each with a `SEA_BED` shelf, a far simple shape, its own shallow water.
