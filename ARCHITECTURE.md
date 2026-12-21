@@ -1221,3 +1221,13 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   `passive.raid(uid, phase)`.
 - Gate `check:raidflow` (`scripts/check-raidflow.mjs`) runs against real `worker-harness.mjs` World; notes
   `docs/handoff/raids.md`. Drop-in mount into `worker/db.js` and `worker/world.js` waits on A's batch.
+
+### Online plan 39.4 (standalone): office capture, buy-out, vault, locker and garage (G-39-4, 77c2e13)
+- `src/game/raids.js`: added `computeBuyoutSplit` (80% owner bank / 20% removed), `computeVaultSplit` (10% raider cash /
+  90% owner spawn cash), `stepCaptureTerminal` (60 s uncontested hold, paused if defender enters or raider leaves), and
+  `planLockerTransfer` (2 random to raider, rest to owner's motel locker, overflow sold at 50%).
+- `worker/raids.js`: added `raid_pending_cash` table, `capture_ms` column, `creditWallet` (exact `ledger` rows),
+  `recordCapture`, `completeTakeover` (deed transfer, security reset to 1, vault reset, locker transfer using `GUNS`,
+  registered garage cars moved to free impound `due = 0`), and `claimSpawnCash`.
+- Gate `check:raidflow` verifies all splits and exact ledger rows on real `worker-harness.mjs` World; notes
+  `docs/handoff/raids.md`. Drop-in mount into `worker/db.js` and `worker/world.js` waits on A's batch.

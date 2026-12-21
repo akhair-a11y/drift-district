@@ -839,3 +839,5 @@ Always add new lines at the very end.
 2026-12-21 18:49Z | G-39-3 | MERGE | 39.3 standalone modules 37ff5ec live (Deploy 50873198972 green, 38s): src/game/raids.js, worker/raids.js, check:raidflow, handoff doc. Lock free. | db.js/world.js mount waits on A batch
 2026-12-21 18:49Z | G-39-3 | RELEASE | 39.3 g/39-3 `src/game/raids.js` `worker/raids.js` `scripts/check-raidflow.mjs` `docs/handoff/raids.md` | standalone modules live 37ff5ec
 2026-12-21 18:51Z | G-39-4 | CLAIM | 39.4 g/39-4 `src/game/raids.js` `worker/raids.js` `scripts/check-raidflow.mjs` `docs/handoff/raids.md` | 60s office capture, 80/20 buy-out, 10/90 vault split, 2 random guns + motel locker overflow 50%, garage to free impound; standalone modules
+2026-12-21 19:07Z | G-39-4 | MERGE | 39.4 standalone takeover 77c2e13 live (Deploy 50876687873 green, 30s): 60s capture, 80/20 buyout, 10/90 vault, locker 2+motel+50%, garage->free impound (`check:raidflow`). Lock free. | db.js/world.js mount waits on A batch
+2026-12-21 19:07Z | G-39-4 | RELEASE | 39.4 g/39-4 `src/game/raids.js` `worker/raids.js` `scripts/check-raidflow.mjs` `docs/handoff/raids.md` | standalone takeover live 77c2e13
