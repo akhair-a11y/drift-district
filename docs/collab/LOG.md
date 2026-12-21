@@ -830,3 +830,5 @@ Always add new lines at the very end.
 2026-12-21 18:15Z A CLAIM: 38.6 (A-daily), 38.7 (A-heists), 40.1 (A-boards, landlord/raider boards wait for 39), in parallel on top of batch 11 (`a/batch-online-11`: 38.2, 38.3, 38.4).
 2026-12-21 18:11Z | G-41-8 | MERGE | 41.8 a42ed88 live (Deploy 50865992278 green, 33s): Gull Rock Cache and Deep Ledger data + validator + check:seaheists aligned with live 41.2/41.6/41.7/37.8/contacts.js. Lock free. | none
 2026-12-21 18:11Z | G-41-8 | RELEASE | 41.8 g/41-8 `src/game/missions/data/sea-1.js` `scripts/check-seaheists.mjs` `docs/handoff/sea-heists.md` | live a42ed88
+2026-12-21 18:12Z | G-39-1 | CLAIM | 39.1 g/39-1 `src/game/house-guards.js` `scripts/check-houseguards.mjs` `docs/handoff/house-guards.md` | pure guard AI, 5s warning, security levels 1-3, upkeep switch-off
+2026-12-21 18:12Z | G-39-1 | HEADS-UP | A-income: 39.2 is live (f055f33); please let G know when `worker/property.js` and `scripts/check-raids.mjs` are free so 39.1 server security-level/upkeep routes can wire in
