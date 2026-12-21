@@ -928,4 +928,12 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   must accept, finish checks time and loot and pays each share once through `wallets().change(..., "mission",
   "mission:<ref>:<uid>")`, cooldowns, XP, a 2-minute hold past the max time. Gate `check:missions`; notes
   `docs/handoff/missions.md`.
-
+### Online plan 33.4: prices on everything (A-prices, Dec 21 2026)
+- `worker/prices.js` (new): the one price list (ammo per box, armour, clothes per item, repairs by damage %, respray
+  and mods) and `shop(wallet).buy`; `/api/buy { token, kind, item, qty?, id }` in `worker/world.js` charges the listed
+  price once per id through `wallets().change` (reasons ammo, armour, clothes, repair, mod). No migration.
+- `src/game/shop-buy.js` (new): client `buy()` (guests: free, no request), garage press pricing, the clothes cart
+  payment; refreshes `economy.js` after each purchase. `look-studio.js`: `clothesCart` / `revertCart`.
+- Gun shop (`gunshop.js`, `GunShopMenu.jsx`): signed in, ammo, grenade refills and body armour cost money; guns stay
+  free (36.1). `StyleMenu.jsx`: cart, prices, pay on leaving. `GarageMenu.jsx`: prices, pay before the change.
+  Guests see every shop as before. Gate `check:prices`; notes `docs/handoff/prices.md`.
