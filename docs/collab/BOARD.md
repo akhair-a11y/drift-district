@@ -37,9 +37,12 @@ Before adding a row: `node scripts/check-claims.mjs --who <path>` for each file,
 | B-chars | Character base models (R6): cartoon male and female base bodies, 4 builds each (skinny, fat, muscular, fat and muscular), one seamless skinned skin on the game's rig, hair made to fit every build. Clothes come after | `b/chars-*` | `tools/blender/base_bodies.py` `tools/blender/base_sdf.py` `tools/blender/surface_nets.py` `tools/blender/base_hair.py` `src/game/models/base-hair.js` `tools/blender/base-bodies.sh` `tools/blender/pack-base.mjs` `assets/models/base-bodies.glb` `src/game/models/base-bodies.js` `src/game/base-body.js` `src/game/human-model.js` `src/game/player-model.js` `src/ui/CharacterPanel.jsx` `src/ui/SettingsMenu.jsx` `src/config.js` `scripts/check-base-body.mjs` `docs/handoff/base-bodies.md` | 2026-12-15 01:05Z | 2026-12-15 02:25Z | Bodies, builds and hair LIVE (55f6425, deployed 2026-12-15): Settings > Graphics > Character model > BASE, BUILD picker in Character and Sydney Sweeney Jeans. Clothes on the same mesh (tops, jacket, bottoms, shoes) in testing on `b/chars-base`, next merge. Small HEADS-UP edits to `05-player.js`, `35-step.js`, `23-online.js` (not claimed) |
 | G-32-1 | Online plan 32.1 join `world:main` with no room code (8 per live copy, overflow to copy 2+) | `g/32-1` | `worker/index.js` `worker/live-copy.js` `src/game/23-online.js` `src/game/22-game-api.js` `src/ui/OnlinePanel.jsx` `scripts/check-worldjoin.mjs` `docs/handoff/world-join.md` `docs/online/stage-32.md` | 2026-12-21 05:57Z | 2026-12-21 06:07Z | d871c9a local checks + build green; CI running; waiting on C-bugs lock |
 | G-34-5 | Online plan 34.5 vault room and vault screen (stub against refs docs/refs/online-ui/4..6) | `g/34-5` | `src/game/vault-room.js` `src/ui/VaultScreen.jsx` `scripts/check-vault.mjs` `docs/handoff/vault.md` | 2026-12-21 06:07Z | 2026-12-21 06:12Z | c94eb86 check:vault + check:uistyle + build green; CI running; ready to wire after 33.3/34.3/36.3 |
-| G-32-2 | Online plan 32.2 world clock and weather from wall clock (client + pure formula; server hook after world.js free) | `g/32-2` | `src/game/03-time-weather.js` `scripts/check-worldclock.mjs` `docs/handoff/world-clock.md` | 2026-12-21 06:14Z | 2026-12-21 06:14Z | building in parallel worktree (leaves worker/world.js to A-online) |
-| G-32-5 | Online plan 32.5 usage meter (SQLite counter module + admin-only check; world.js hook after A-online) | `g/32-5` | `worker/usage.js` `scripts/check-usage.mjs` `docs/handoff/usage.md` | 2026-12-21 06:14Z | 2026-12-21 06:14Z | building in parallel worktree (leaves worker/world.js to A-online) |
-| G-40-3 | Online plan 40.3 admin account and page (stub; refuses non-admins, ledger/usage hooks injected) | `g/40-3` | `worker/admin.js` `src/ui/AdminPage.jsx` `scripts/check-admin.mjs` `docs/handoff/admin.md` | 2026-12-21 06:14Z | 2026-12-21 06:14Z | building on stub in parallel worktree |
+| G-32-2 | Online plan 32.2 world clock and weather from wall clock (client + pure formula; server hook after world.js free) | `g/32-2` | `src/game/03-time-weather.js` `scripts/check-worldclock.mjs` `docs/handoff/world-clock.md` | 2026-12-21 06:14Z | 2026-12-21 06:19Z | 2b0c01e check:worldclock + check:nettime + Claims OK; pushed, CI queued (rebase before merge) |
+| G-32-5 | Online plan 32.5 usage meter (SQLite counter module + admin-only check; world.js hook after A-online) | `g/32-5` | `worker/usage.js` `scripts/check-usage.mjs` `docs/handoff/usage.md` | 2026-12-21 06:14Z | 2026-12-21 06:19Z | 9ef2a31 check:usage 34/34 + Claims OK; pushed, CI queued (rebase before merge) |
+| G-40-3 | Online plan 40.3 admin account and page (stub; refuses non-admins, ledger/usage hooks injected) | `g/40-3` | `worker/admin.js` `src/ui/AdminPage.jsx` `scripts/check-admin.mjs` `docs/handoff/admin.md` | 2026-12-21 06:14Z | 2026-12-21 06:19Z | 91ced3c check:admin + check:uistyle + Claims OK; pushed, CI queued (rebase before merge) |
+| G-33-3 | Online plan 33.3 bank, ATMs and home vault API client/math (leaves worker/money.js to C-money) | `g/33-3` | `src/game/atm.js` `scripts/check-bank.mjs` `docs/handoff/bank.md` | 2026-12-21 06:19Z | 2026-12-21 06:19Z | building in parallel worktree |
+| G-34-3 | Online plan 34.3 inside a home: bed, wardrobe, laptop, vault hook, garage door (stub) | `g/34-3` | `src/game/home-actions.js` `src/ui/LaptopMenu.jsx` `scripts/check-home-actions.mjs` `docs/handoff/home-actions.md` | 2026-12-21 06:19Z | 2026-12-21 06:19Z | building in parallel worktree (connects 34.2 and 34.5) |
+| G-40-4 | Online plan 40.4 daily JSON DB backups + 7-day retention + restore check (no wrangler.toml R2 change until owner yes) | `g/40-4` | `worker/backup.js` `scripts/check-backup.mjs` `docs/handoff/backup.md` | 2026-12-21 06:19Z | 2026-12-21 06:19Z | building in parallel worktree |
 
 
 ## Handed off (free to take over now)
@@ -76,13 +79,13 @@ merge a part that unblocks others (COLLAB.md "Never idle").
 | 32.5 | Usage meter | 32.1 | docs/online/stage-32.md | G-32-5 |
 | 33.1 | Wallets and the ledger on the server | 31.2 | docs/online/stage-33.md | C-money |
 | 33.2 | Cash and Bank on the HUD; one client money module | 33.1 | docs/online/stage-33.md | free |
-| 33.3 | Bank, ATMs and home vault API | 33.1 | docs/online/stage-33.md | free |
+| 33.3 | Bank, ATMs and home vault API | 33.1 | docs/online/stage-33.md | G-33-3 (stub) |
 | 33.4 | Prices on everything | 33.2 | docs/online/stage-33.md | free |
 | 33.5 | Death and arrest losses, giving cash, cheats earn nothing | 33.2 | docs/online/stage-33.md | free |
 | 33.6 | Menu and HUD layout (refs docs/refs/online-ui/) | 33.2 | docs/online/stage-33.md | C-ui |
 | 34.1 | Property catalogue, places and buy/sell | 33.1 | docs/online/stage-34.md | A-property |
 | 34.2 | Private interior copies | 34.1 | docs/online/stage-34.md | C-homes |
-| 34.3 | Inside a home: bed, wardrobe, laptop, vault, garage door | 34.2, 33.3 (vault API) | docs/online/stage-34.md | free |
+| 34.3 | Inside a home: bed, wardrobe, laptop, vault, garage door | 34.2, 33.3 (vault API) | docs/online/stage-34.md | G-34-3 (stub) |
 | 34.4 | Guarded house purchase rules and signs | 34.1 | docs/online/stage-34.md | free |
 | 34.5 | Vault room and vault screen (refs docs/refs/online-ui/) | 34.3, 33.3 (weapons after 36.3) | docs/online/stage-34.md | G-34-5 (stub) |
 | 35.1 | Car values and can't-register flags | 33.1 | docs/online/stage-35.md | C-values |
@@ -116,7 +119,7 @@ merge a part that unblocks others (COLLAB.md "Never idle").
 | 40.1 | Leaderboards | 39 (stage) for the landlord and raider boards; the rest after 37 | docs/online/stage-40.md | free |
 | 40.2 | Passive mode and griefing rules | 33.5 | docs/online/stage-40.md | free |
 | 40.3 | Admin account and page | 33.1 | docs/online/stage-40.md | G-40-3 (stub) |
-| 40.4 | Backups | 33.1 | docs/online/stage-40.md | free |
+| 40.4 | Backups | 33.1 | docs/online/stage-40.md | G-40-4 (stub) |
 | 40.5 | Balance, tutorial and stats | 37, 38, 39 | docs/online/stage-40.md | free |
 
 ## Free to claim (in Abdallah's order)
