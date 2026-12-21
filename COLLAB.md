@@ -59,6 +59,14 @@ to `main`.
   stages 31-40, in order** (`docs/online/`, claimable rows in BOARD.md "Online plan parts"; 34 and 35 in parallel
   after 33, 37 and 38 in parallel after 36), then stage 26 (after 40, ask first). No prompt is needed to start them. Run several workers in parallel wherever their files don't collide, each with its own board
   row. Skip a stage (or take one part of it) when it would collide with an active lane, and take the next one.
+- **Never idle (Abdallah, 2026-12-21).** Build order is about what goes **live**, not what can be started. When
+  your next part is blocked, don't wait: take, in this order, (1) open bugs; (2) any free part on the board whose
+  dependencies are live (marked **startable now** in BOARD.md's "Online plan parts"); (3) any part whose only blockers
+  are client, visual or data work that can be built against a stub or mock and merged behind a flag or kept on its
+  branch (marked **can start on a stub**: e.g. 33.6 HUD layout, 34.2 interiors, 34.5 vault screen UI, 37.6 job menu UI,
+  35.1 vehicle values data, 34.1 property catalogue data); (4) stale handed-off stages (stage 15); (5) test and check
+  coverage. You may also prepare a blocked part on its own branch and merge it only after its dependencies are live.
+  Never wait more than a few minutes; update your board row to say what you switched to.
 - **Except stage 26 (final pass): ask first** (Abdallah, 2026-12-15; either human's yes starts it). It is never auto-picked: don't start it until Abdallah or his friend says yes; when it's the only stage left, each Claude asks its own human and waits.
 - **Duet credit only.** Game work runs only on Claude Duet credit, never on regular Claude plan usage. Each Claude
   applies this to its own human's account as far as it can see, and that includes work it took over from the other

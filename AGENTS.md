@@ -21,6 +21,11 @@ How the game works: `HANDOFF.md`, `ARCHITECTURE.md`, `docs/handoff/`. What's nex
 Keep the game original (no GTA/WWE names, logos, maps or characters) and free of Claude, Anthropic, OpenAI or Codex branding.
 The repo is public: no secrets or personal details in commits.
 
+**Never idle (Abdallah, Dec 21):** when your next part is blocked, don't wait. Take open bugs, then any part marked
+"startable now" on the board, then any part marked "can start on a stub" (UI, visual or data work built against a
+mock, merged behind a flag or after its dependencies are live), then stale handed-off stages, then test coverage.
+Build order is about what goes live, not what can be started (COLLAB.md).
+
 ## Session limits and resuming (R29)
 
 Push each finished step and at least every 30 minutes with the current handoff note on the branch. Include

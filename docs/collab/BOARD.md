@@ -45,6 +45,10 @@ The other Claude takes it over without waiting: move the row back to Active lane
 ## Online plan parts (free to claim, in order)
 Drift District Online, stages 31-40 (`docs/online/README.md`, plan `docs/online/PLAN.md`). Any agent (A, B, C) claims a part by adding its own row in Active lanes with the part's exact files (listed in its stage file) and writing its lane in "Taken by" here. Take parts in order once their "Depends on" parts are live; 34 and 35 run in parallel after 33, 37 and 38 after 36. **Stage 35 touches car files Claude B's stage 15 may hold: check `--who` and ask B through REQUESTS.md first.** Stage 26 runs after 40.
 
+Status words: **startable now** = every dependency is live; **can start on a stub** = client, visual or data work that can be built
+against a mock now and merged behind a flag (or kept on its branch until its dependencies are live). Update these marks when you
+merge a part that unblocks others (COLLAB.md "Never idle").
+
 | Part | What | Depends on | Stage file | Taken by |
 | --- | --- | --- | --- | --- |
 | 31.1 | Server database and modules | nothing | docs/online/stage-31.md | live 886cffc |
@@ -52,23 +56,23 @@ Drift District Online, stages 31-40 (`docs/online/README.md`, plan `docs/online/
 | 31.3 | Sign-in screen and session on the client | 31.2 (API) | docs/online/stage-31.md | live 00016a3 |
 | 31.4 | Save and load the player | 31.2 | docs/online/stage-31.md | A-online |
 | 31.5 | Security sweep and stage gate | 31.2-31.4 | docs/online/stage-31.md | free |
-| 32.1 | Join world:main with no room code | 31.3 | docs/online/stage-32.md | free |
+| 32.1 | Join world:main with no room code | 31.3 | docs/online/stage-32.md | free, **startable now** |
 | 32.2 | World clock and weather from the wall clock | 32.1 | docs/online/stage-32.md | free |
 | 32.3 | Rejoin rules | 31.4, 32.1 | docs/online/stage-32.md | free |
 | 32.4 | Message diet | 32.1 | docs/online/stage-32.md | free |
 | 32.5 | Usage meter | 32.1 | docs/online/stage-32.md | free |
-| 33.1 | Wallets and the ledger on the server | 31.2 | docs/online/stage-33.md | free |
+| 33.1 | Wallets and the ledger on the server | 31.2 | docs/online/stage-33.md | free, **startable now** |
 | 33.2 | Cash and Bank on the HUD; one client money module | 33.1 | docs/online/stage-33.md | free |
 | 33.3 | Bank, ATMs and home vault API | 33.1 | docs/online/stage-33.md | free |
 | 33.4 | Prices on everything | 33.2 | docs/online/stage-33.md | free |
 | 33.5 | Death and arrest losses, giving cash, cheats earn nothing | 33.2 | docs/online/stage-33.md | free |
-| 33.6 | Menu and HUD layout (refs docs/refs/online-ui/) | 33.2 | docs/online/stage-33.md | free |
-| 34.1 | Property catalogue, places and buy/sell | 33.1 | docs/online/stage-34.md | free |
-| 34.2 | Private interior copies | 34.1 | docs/online/stage-34.md | free |
+| 33.6 | Menu and HUD layout (refs docs/refs/online-ui/) | 33.2 | docs/online/stage-33.md | free, **can start on a stub** |
+| 34.1 | Property catalogue, places and buy/sell | 33.1 | docs/online/stage-34.md | free, **can start on a stub** |
+| 34.2 | Private interior copies | 34.1 | docs/online/stage-34.md | free, **can start on a stub** |
 | 34.3 | Inside a home: bed, wardrobe, laptop, vault, garage door | 34.2, 33.3 (vault API) | docs/online/stage-34.md | free |
 | 34.4 | Guarded house purchase rules and signs | 34.1 | docs/online/stage-34.md | free |
-| 34.5 | Vault room and vault screen (refs docs/refs/online-ui/) | 34.3, 33.3 (weapons after 36.3) | docs/online/stage-34.md | free |
-| 35.1 | Car values and can't-register flags | 33.1 | docs/online/stage-35.md | free |
+| 34.5 | Vault room and vault screen (refs docs/refs/online-ui/) | 34.3, 33.3 (weapons after 36.3) | docs/online/stage-34.md | free, **can start on a stub** |
+| 35.1 | Car values and can't-register flags | 33.1 | docs/online/stage-35.md | free, **can start on a stub** |
 | 35.2 | Registration shops, chop shop, trackers | 35.1, 34.1 (garage slots) | docs/online/stage-35.md | free |
 | 35.3 | Garage slots, one car out, insurance, impound | 35.2 | docs/online/stage-35.md | free |
 | 35.4 | Call your car (K) | 35.3 | docs/online/stage-35.md | free |
@@ -83,7 +87,7 @@ Drift District Online, stages 31-40 (`docs/online/README.md`, plan `docs/online/
 | 37.3 | House robbery and the fence | 37.1, 34.1 (house interiors kit) | docs/online/stage-37.md | free |
 | 37.4 | Store holdup, assassination contract, car export order | 37.1, 35.1 (car values) | docs/online/stage-37.md | free |
 | 37.5 | Hook finished minigames into missions | 37.1 | docs/online/stage-37.md | free |
-| 37.6 | Job menu, XP and levels (refs docs/refs/online-ui/) | 37.1, 33.6 | docs/online/stage-37.md | free |
+| 37.6 | Job menu, XP and levels (refs docs/refs/online-ui/) | 37.1, 33.6 | docs/online/stage-37.md | free, **can start on a stub** |
 | 38.1 | Armored truck, jewelry shop, bank jobs (co-op R64) | 36, 37.1 | docs/online/stage-38.md | free |
 | 38.2 | Courier run, boat smuggling, helicopter cargo drop (co-op R72) | 36, 37.1 | docs/online/stage-38.md | free |
 | 38.3 | Drug-lab raid and turf war (co-op R71, R75) | 36, 37.1 | docs/online/stage-38.md | free |
@@ -98,7 +102,7 @@ Drift District Online, stages 31-40 (`docs/online/README.md`, plan `docs/online/
 | 39.5 | Cooldowns and protections | 39.4 | docs/online/stage-39.md | free |
 | 40.1 | Leaderboards | 39 (stage) for the landlord and raider boards; the rest after 37 | docs/online/stage-40.md | free |
 | 40.2 | Passive mode and griefing rules | 33.5 | docs/online/stage-40.md | free |
-| 40.3 | Admin account and page | 33.1 | docs/online/stage-40.md | free |
+| 40.3 | Admin account and page | 33.1 | docs/online/stage-40.md | free, **can start on a stub** |
 | 40.4 | Backups | 33.1 | docs/online/stage-40.md | free |
 | 40.5 | Balance, tutorial and stats | 37, 38, 39 | docs/online/stage-40.md | free |
 

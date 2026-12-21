@@ -14,6 +14,11 @@ No agent can see the others' chats: **this repo is the only shared space**, so e
    least every 30 minutes while you work and right before every merge.
 3. `npm ci` once.
 
+**Never idle (Abdallah, Dec 21):** when your next part is blocked, don't wait. Take open bugs, then any part marked
+"startable now" on the board, then any part marked "can start on a stub" (UI, visual or data work built against a
+mock, merged behind a flag or after its dependencies are live), then stale handed-off stages, then test coverage.
+Build order is about what goes live, not what can be started (COLLAB.md).
+
 ## How you work
 - **Pick work:** open bugs first; then the work you're already on; then the next free part in the "Online plan parts"
   table on `BOARD.md`, in order, once its "Depends on" parts are live. **Ask before stage 26** (the owner's or his

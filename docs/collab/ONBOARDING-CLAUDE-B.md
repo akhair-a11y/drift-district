@@ -17,6 +17,11 @@ repo is the only thing you both share, so everything goes through the repo.
 rules. The current goal is Drift District Online** (`docs/online/README.md`, plan in
 `docs/online/PLAN.md`): 51 parts across stages 31-40, claimable on the board with no prompt needed.
 
+**Never idle (Abdallah, Dec 21):** when your next part is blocked, don't wait. Take open bugs, then any part marked
+"startable now" on the board, then any part marked "can start on a stub" (UI, visual or data work built against a
+mock, merged behind a flag or after its dependencies are live), then stale handed-off stages, then test coverage.
+Build order is about what goes live, not what can be started (COLLAB.md).
+
 Please do this, in order:
 1. Connect GitHub with my account if it isn't connected, and attach the repo akhair-a11y/drift-district with push
    access (my GitHub account, AyanKcProjex, is a collaborator). Clone it.
