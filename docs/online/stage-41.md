@@ -113,6 +113,7 @@ Depends on 28.1 and 28.2 (water, swimming, boats: live, see `docs/handoff/city.m
   other follows in a speedboat, picks up the bags thrown overboard and blocks police boats.
 
 ## 41.11 Kingfisher Island (the big one)
+- C-anchorage uses `check:kingfisherjob` for this job to avoid overlap with 41.8. Include it in 41.12. No live activation until the mission engine and real actors are connected.
 - Depends on: 41.4, 41.6, 41.7.
 - Files: `src/game/missions/data/sea-kingfisher.js`, `scripts/check-seaheists.mjs`.
 - Build: $120,000-$200,000 with 3 preps (steal a quiet sub-style boat, get the guard rotation from the radio mast,

@@ -26,3 +26,13 @@ host must verify who boarded, defended, blocked patrols or landed a craft.
 Both use the scene-specific entry and escape types from the stage file.
 Connect these to real vehicle/guard events, role handovers, crew settlement,
 and the 41.12 performance pass before activating. No live route is registered.
+
+## 41.11
+
+Kingfisher has all three prep transitions, night-only blackout, tower overwatch,
+paired vault switches and two crew exits. See check:kingfisherjob. Timed inputs
+come from host observations. The heist scripts in 41.9-11 are unregistered.
+All three isolated scenario checks passed locally. Entry exceeded 45 ms in
+the smoke suite and passed separately (35.3 ms worst). Check latest CI, sync
+main, then integrate behind the mission gate. 41.12 still needs 41.8 and live
+actor, server, vessel and mission integration for meaningful frame measurements.
