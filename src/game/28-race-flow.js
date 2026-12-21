@@ -538,7 +538,7 @@ function raceObjTick() {
     objProgress(null, prog - lap * nCp, nCp);
   }
 }
-function raceObjEnd(pass, pos, n) {
+function raceObjEnd(pass, pos, n) {   // (40.6: once: ending it makes objActive false)
   if (!race || !race.objId || !objActive(race.objId)) return;
   if (pass) objEnd({ pass: true, headline: pos === 1 && n > 1 ? "YOU WIN" : "FINISHED", tone: pos === 1 ? "good" : "neutral", lines: [`${n > 1 ? ordinal(pos) + " of " + n + " · " : ""}${fmtT(race.finishT)}`] });
   else objEnd({ pass: false, reason: "You left the race" });
@@ -648,6 +648,7 @@ export function raceUpdate(dt) {
   }
   if (race.phase === "post") {
     const rows = race.rows, win = rows.find((r) => !r.out && r.fin > 0) || rows[0];
+    if (race.objId && objActive(race.objId)) objEnd({ pass: false, reason: "The race ended before you finished" });   // 40.6 (out of time)
     if (!raceCam) {
       // 38.5: a solo grid won against the AI rivals asks its set prize; a race with a pot reports who this game saw win
       if (race.rivals.length) npcRacePrize(race, rows);
