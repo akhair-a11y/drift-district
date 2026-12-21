@@ -23,9 +23,9 @@ import { definePlace } from "../activity-places.js";
 import { NEWMAP } from "../map-mode.js";
 import { openDry } from "../mg-bounty.js";
 import { terrainAt } from "../terrain.js";
-import { clearWaypoint } from "../waypoint.js";
 import { CARGO, CARGOS } from "./data/delivery.js";
-import { dropVehicle, followHost, gpsTo, hostState, makeBeacon, siteXZ, usd } from "./courier.js";
+import { dropVehicle, followHost, hostState, makeBeacon, siteXZ, usd } from "./courier.js";
+import { jobMarks, jobStep, xz } from "./job-steps.js";
 
 export const CD = { col: "#ffa94d", startR: 4, outFor: 45, minFromPad: 20 };
 export function configureCargo(o = {}) { Object.assign(CD, o); }
@@ -108,12 +108,11 @@ function tidy(ctx) {
   for (const m of D.meshes || []) { if (m.parent) m.parent.remove(m); if (m.userData.lineGeo) m.userData.lineGeo.dispose(); }
   D.meshes = []; D.hook = null; D.stack = null;
   if (D.jobHeli) { dropVehicle(D.jobHeli); D.jobHeli = null; }
-  if (D.gps) { D.gps = 0; clearWaypoint(); }
   beacon(null);
 }
 function setup(c, ctx) {
   const D = ctx.data;
-  D.gps = 0; D.meshes = []; D.jobHeli = null; D.heli = null;
+  D.meshes = []; D.jobHeli = null; D.heli = null;
   if (!ctx.owner) return;   // (friends: the leader's game owns the helicopter and the crates)
   const st = cargoStart(c), R = cargoRoofs(c);
   D.R = R; D.hold = 0; D.outT = 0;
@@ -147,8 +146,25 @@ function nextCrate(ctx, c) {
   ctx.setScore(S.loot); ctx.finish(S.loot);
   flash(`CARGO DELIVERED · ${S.done} / ${c.drops.length} · ${usd(S.loot)}`, "#9fe870", 2.6);
 }
+// 40.6: the tracker: for each crate, hook it on the pickup roof, then set it down on its own roof (two steps a crate;
+// the roofs are the same for the crew: cargoRoofs)
+function cdSteps(ctx, c) {
+  const R = cargoRoofs(c), out = [];
+  c.drops.forEach((_, i) => {
+    out.push({ id: "hook" + i, text: `Hook crate ${i + 1} on the pickup roof`, at: xz(R.pick), kind: "collect" });
+    out.push({ id: "drop" + i, text: `Set crate ${i + 1} down on its roof`, at: xz(R.drops[i]), kind: "deliver" });
+  });
+  return out;
+}
+function cdTrack(ctx, c, S) {
+  const R = cargoRoofs(c), k = Math.min(c.drops.length - 1, S.k) * 2 + (S.carry ? 1 : 0);
+  jobStep(ctx, k);
+  jobMarks(ctx, `${S.k}|${S.carry}`, () => (S.carry ? [{ at: xz(R.drops[Math.min(c.drops.length - 1, S.k)]), kind: "dropoff", label: "Drop roof" }]
+    : [{ at: xz(R.pick), kind: "pickup", label: "Crates" }]));
+}
 function step(dt, ctx, c) {
   const D = ctx.data;
+  { const S0 = hostState(ctx); if (S0 && !S0.won && !S0.lost) cdTrack(ctx, c, S0); }   // 40.6 (the crew follows the leader's state)
   if (!ctx.owner) {
     followHost(ctx, hostState(ctx), (S) => `${c.name.toLowerCase()} · crate ${Math.min(S.k + 1, c.drops.length)} / ${c.drops.length} · ${S.done} delivered<br><b>${S.carry ? "THE LEADER'S FLYING A CRATE" : "THE LEADER'S HOOKING A CRATE"}</b> · ${S.d} m`);
     return;
@@ -166,7 +182,7 @@ function step(dt, ctx, c) {
     if (S.won || S.lost) return;
   }
   const T = S.carry ? R.drops[S.k] : R.pick;
-  gpsTo(D, T, S.carry ? "DROP ROOF" : "PICKUP ROOF"); beacon(T, CD.col, T.y);
+  beacon(T, CD.col, T.y);
   const d = Math.hypot(v.pos.x - T.x, v.pos.z - T.z);
   S.d = Math.round(d);
   D.hold = aboard && overRoof(v, T) ? D.hold + dt : 0;
@@ -213,6 +229,7 @@ export function registerCargoDrops() {
         "W / S fly, A / D turn, Space up, Shift down.",
       ],
       canStart: () => (cargoStart(c) && cargoRoofs(c).pick ? "" : "NOT ON THIS MAP"),
+      objectives: (ctx) => cdSteps(ctx, c),   // 40.6
       setup: (ctx) => setup(c, ctx),
       stepCount(dt, ctx) {   // held over the circle through the countdown, rotor spinning
         const D = ctx.data, v = D.jobHeli, s = D.slot;

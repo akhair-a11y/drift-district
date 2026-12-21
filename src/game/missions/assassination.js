@@ -34,9 +34,9 @@ import { NEWMAP } from "../map-mode.js";
 import { openDry } from "../mg-bounty.js";
 import { clearHostEnemies, endSquad, hostRigCount, mgHurt, newSquad, playerTargets, showHostEnemies, spawnEnemy, squadNet, stepHostEnemies, streetStep, tickSquad } from "../mg-npc.js";
 import { NET, nearestRoad } from "../road-net.js";
-import { WP, clearWaypoint, setWaypoint } from "../waypoint.js";
 import { WORLD } from "../world-net.js";
 import { CONTRACT, CONTRACTS, METHODS } from "./data/pack1.js";
+import { jobMarks, jobStep } from "./job-steps.js";
 
 // tuning (the checks read these)
 export const AS = {
@@ -290,11 +290,8 @@ function step(dt, ctx, c) {
   if (sh.dead) {
     if (!D.starMe) { D.starMe = 1; if (Math.hypot(f.x - sh.kx, f.z - sh.kz) < AS.starR) { const want = sh.loud ? 2 : 1; if ((law.stars | 0) < want) addStars(want - (law.stars | 0)); } }
     caseMesh(D, sh);
-    if (D.gps) { D.gps = 0; clearWaypoint(); }
-  } else if (sh.tx != null) {   // the GPS follows the target
-    D.gpsT = (D.gpsT || 0) - dt;
-    if (D.gpsT <= 0) { D.gpsT = 1; setWaypoint(sh.tx, sh.tz); WP.name = "TARGET"; WP.placeId = ""; D.gps = 1; }
   }
+  asTrack(ctx, c, sh);   // 40.6: the tracker follows the target (its first step's target moves with them)
   ctx.setExtra([law.stars | 0]);
   ctx.setScore(sh.cs ? c.briefcase : 0);
   const dist = sh.dead ? Math.hypot(f.x - sh.kx, f.z - sh.kz) : sh.tx != null ? Math.hypot(f.x - sh.tx, f.z - sh.tz) : 0;
@@ -312,6 +309,30 @@ function step(dt, ctx, c) {
   }
   const tl = ctx.left;
   ctx.hud(`${sh.mf ? "METHOD BONUS · " : ""}${Number.isFinite(tl) ? `${actFmt(Math.max(0, tl))} left` : ""}<br>${parts.filter(Boolean).join(" · ")}`);
+}
+// 40.6: the tracker: the target (moving), the briefcase by the body, get clear, lose the cops
+function asSteps(ctx, c) {
+  return [
+    { id: "kill", text: `Take out the target (${c.method} bonus)`.slice(0, 40), at: ctx ? () => asTarget(ctx) : (contractSpots(c.id) || { route: [null] }).route[0], kind: "kill" },
+    { id: "case", text: "Grab the briefcase (optional)", at: ctx ? () => { const sh = shared(ctx); return sh && sh.dead ? [sh.kx, sh.kz] : null; } : null, kind: "collect" },
+    { id: "clear", text: `Get ${CONTRACT.clearR} m clear of the body`, kind: "escape" },
+    { id: "cops", text: "Lose the cops", kind: "escape" },
+  ];
+}
+// where the target is now: the host's own ped, else the host's last word on it, else their first spot
+function asTarget(ctx) {
+  const D = ctx.data, sh = shared(ctx);
+  if (sh && sh.dead) return null;
+  if (ctx.owner && D.tg && !D.tg.mgDead) return [D.tg.pos.x, D.tg.pos.z];
+  if (sh && sh.tx != null) return [sh.tx, sh.tz];
+  return D.spots ? D.spots.route[0].slice() : null;
+}
+function asTrack(ctx, c, sh) {
+  const f = myPos(), dist = sh.dead ? Math.hypot(f.x - sh.kx, f.z - sh.kz) : 0;
+  const k = !sh.dead ? 0 : !sh.cs && dist < CONTRACT.clearR ? 1 : dist < CONTRACT.clearR ? 2 : 3;
+  jobStep(ctx, k);
+  jobMarks(ctx, `${sh.dead}|${sh.cs}`, () => (!sh.dead ? [{ at: () => asTarget(ctx), kind: "kill", label: "Target" }]
+    : !sh.cs ? [{ at: [sh.kx + 0.5, sh.kz], kind: "pickup", label: "Briefcase" }] : []));
 }
 function onUse(ctx, c) {
   const D = ctx.data, sh = shared(ctx);
@@ -347,9 +368,10 @@ export function registerContracts() {
         "Take the briefcase from the body (+$1,000), get clear and lose the cops.",
       ],
       canStart: () => (contractSpots(c.id) ? "" : "THIS CONTRACT ISN'T ON THIS MAP"),
+      objectives: (ctx) => asSteps(ctx, c),   // 40.6
       setup(ctx) {
         const D = ctx.data;
-        D.spots = contractSpots(c.id); D.gps = 0; D.starMe = 0; D.kill = null;
+        D.spots = contractSpots(c.id); D.starMe = 0; D.kill = null;
         let seed = ctx.seed || 1;
         D.rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
         if (ctx.owner) D.S = { st: "hunt", al: 0, sus: 0, dead: 0, kx: 0, kz: 0, cs: 0, away: 0, mf: 0, loud: 0, won: 0, lost: 0, loot: 0, tx: null, tz: null, g: 0 };
@@ -396,7 +418,6 @@ function tidy(ctx) {
   if (D.sq) { endSquad(D.sq); D.sq = null; }
   clearHostEnemies();
   if (D.caseM) { scene.remove(D.caseM); D.caseM = null; }
-  if (D.gps) { D.gps = 0; clearWaypoint(); }
 }
 export const contractPlace = (id) => place(id);
 export const __test = { onKill, takeCase, fleeSpot };

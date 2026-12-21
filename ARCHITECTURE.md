@@ -1347,3 +1347,20 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   street events and heist preps; the street race (`28-race-flow.js`) and the DD Arena match (`38-wrestling.js`) begin
   their own trackers. The bounty board, side jobs and preps use the step's target instead of the player's waypoint.
   Gate `check:objectivesmg` (after `check:objectives`); table in `docs/handoff/objectives.md` "Steps per activity".
+
+### Online plan 40.6: the jobs' own objective steps (A-objectives, the job files)
+- `src/game/missions/job-steps.js` (new): `jobStep(ctx, k, have?, need?)`, `jobMarks(ctx, key, make)`, `jobTimer(ctx,
+  left)`, `jobTracked(ctx)`: a job works out its current step from its own (shared) state every frame; these move the
+  tracker only on a change and only while it shows that run (`"a:<id>:<sid>"`).
+- `objectives` on every activity in robbery.js (one eight-step list for all 24 houses), holdup.js, assassination.js,
+  export.js, armored-truck.js, jewelry-bank.js, courier.js, smuggle.js, cargo-drop.js, lab-raid.js, turf.js, rescue.js
+  (+ `getawaySteps` / `getawayAt` shared with convoy.js), convoy.js, hostage.js, base-raid.js; each list reads with no
+  run too (`ctx` null: the board, the checks). Steps, targets (moving ones as functions: the truck, the convoy, the
+  target, the client), markers (cases, bags, the safe, the alarm panel, the vault door, hostages, crates, tanks, the
+  fence, drop-offs) and progress (`n/m`) per job: `docs/handoff/objectives.md` "Steps per job (A, the job files)".
+  The courier's own timer replaces the run's limit on the tracker.
+- None of these files sets the purple waypoint any more (the `gps` / `gpsTo` helpers stay exported for other files);
+  `missions/engine.js`'s `guide` (a minigame job taken on the board) points the tracker's step at the start
+  (`guideNow`: only a step with no target of its own) and leaves the player's waypoint alone.
+- Gate `check:objectivesjobs` (after `check:objectives`); `check:pack1` and `check:mghook` now read the tracker's
+  target where they read the waypoint.

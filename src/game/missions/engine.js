@@ -34,14 +34,13 @@ import { callsFor, contactName, levelsOf, minRepOf, repNeedText } from "./contac
 import { actBusy, onActivityTick, setMissionBridge } from "../activity.js";
 import { place } from "../activity-places.js";
 import { net } from "../00-scene.js";
-import { WP, setWaypoint } from "../waypoint.js";
 import { sessionToken } from "../account.js";
 import { car } from "../04-vehicles.js";
 import { player, session } from "../05-player.js";
 import { flash } from "../14-law-loop.js";
 import { god } from "../18-combat-core.js";
 import { passiveOn } from "../passive.js";   // 40.2: no jobs while passive (the server refuses them too)
-import { objActive, objBegin, objEnd, objPaid, objStep, onObjIdle, registerObjSource } from "../objectives.js";   // 40.6: the objective tracker
+import { objActive, objBegin, objEnd, objPaid, objStep, objTarget, objTargetNow, onObjIdle, registerObjSource } from "../objectives.js";   // 40.6: the objective tracker
 
 export const MISSION_PHASES = Object.freeze(["idle", "starting", "run", "finishing", "done", "failed"]);
 const STASH = "dd_mission";
@@ -348,6 +347,7 @@ function missionTracker() {
       objBegin({ id: id(def), title: o.title, subtitle: "JOB", steps: o.steps.map((s) => ({ text: s.text, kind: s.kind, count: s.count, at: where(s) })),
         timer: () => Math.max(0, def.limits.maxTime - t0 - (Date.now() - wall) / 1000), job: def.id, src: "mission", defaults: !o.own, payout: null, card: !st.retrack });
       if (st.step > 0 && (!def.objectives || def.objectives.steps.length === def.steps.length)) objStep(st.step);   // a resumed job
+      guideNow();
     },
     // (own `objectives` with another number of steps than the data's: the mission's code ticks them with objStep)
     step(def, i) { if (objActive(id(def)) && (!def.objectives || def.objectives.steps.length === def.steps.length)) objStep(i); },
@@ -356,6 +356,18 @@ function missionTracker() {
       else if (r.pass && r.payout > 0) objPaid(def.id, r.payout);   // a minigame job: its run's end card, if it's still up
     },
   };
+}
+// 40.6: the way to a step's place (a minigame job taken on the board: the minigame's start) is the tracker's yellow
+// route, never the player's own purple waypoint (that stays theirs). The tracker's step already points at its place;
+// a step of the job's own `objectives` with no target of its own is pointed there. The engine asks before the job's
+// tracker begins (begin -> enterStep), so the place waits for it (kept for the job: its steps come back after a
+// minigame or a table used the tracker, retrack).
+let guideAt = null;   // { id: the job, place }
+function guideNow() {
+  const c = missions.current();
+  if (!guideAt || !c || guideAt.id !== c.id || !objActive("m:" + c.id)) return;
+  const p = place(guideAt.place);
+  if (p && !objTargetNow()) objTarget([p.x, p.z]);
 }
 registerObjSource("missions", () => {
   const made = new Set(missionDefaulted());
@@ -384,8 +396,8 @@ export const missions = createMissionEngine({
   cheats: () => !!god,
   flash: (t, c, d) => { try { flash(t, c, d); } catch { /* HUD not ready */ } },
   storage: (() => { try { return globalThis.localStorage || null; } catch { return null; } })(),
-  // 37.5: a minigame job taken on the board: the GPS shows the way to the minigame's start
-  guide: (s) => { try { const p = place(s.place); if (p) { setWaypoint(p.x, p.z); WP.name = p.name || s.text || ""; WP.placeId = ""; } } catch { /* no map yet */ } },
+  // 37.5: a minigame job taken on the board: the way to the minigame's start (40.6: on the objective tracker)
+  guide: (s) => { const c = missions.current(); guideAt = s.place && c ? { id: c.id, place: s.place } : null; try { guideNow(); } catch { /* no map yet */ } },
   track: missionTracker(),
 });
 onObjIdle(() => missions.retrack());   // 40.6

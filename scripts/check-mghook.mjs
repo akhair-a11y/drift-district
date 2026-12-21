@@ -112,6 +112,7 @@ const BK = await import("../src/game/bank.js");
 const BH = await import("../src/game/mg-bounty.js");
 const HZ = await import("../src/game/mg-heist.js");
 const WPm = await import("../src/game/waypoint.js");
+const OB = await import("../src/game/objectives.js");
 const NEWMAP = (await import("../src/game/map-mode.js")).NEWMAP;
 const EN = await import("../src/game/missions/engine.js");
 const eng = EN.missions, bridge = EN.minigameJobs;
@@ -177,7 +178,8 @@ await guard("guest", async () => {
   endRun();
   // a job taken on the board, as a guest: local only
   const r = await eng.start("bounty-board");
-  expect(r.ok && r.guest && eng.current().phase === "run" && WPm.WP.on, "guest: the board's Bounty Board runs for fun, the GPS shows the way to the start", r);
+  const bp = AP.place("bounty"), ot = OB.objState();   // 40.6: the way to the start is the tracker's yellow route, not the purple waypoint
+  expect(r.ok && r.guest && eng.current().phase === "run" && ot.on && ot.src === "mission" && ot.target && Math.hypot(ot.target[0] - bp.x, ot.target[1] - bp.z) < 1 && !WPm.WP.on, "guest: the board's Bounty Board runs for fun, the tracker shows the way to the start", { r, t: ot.target, wp: WPm.WP.on });
   startBounty(); winBounty(); await settle();
   await skip(130);
   const cur = eng.current();
@@ -288,7 +290,8 @@ await guard("board job", async () => {
   const c0 = cash(LEAD), starts = apiCalls("/api/mission/start");
   const r = await eng.start("meridian-job");
   const hp = AP.place("heist");
-  expect(r.ok && eng.current().phase === "run" && WPm.WP.on && Math.hypot(WPm.WP.x - hp.x, WPm.WP.z - hp.z) < 1, "the board's Start reserves the Meridian Job and the GPS shows the way to the Meridian Trust lot", r);
+  const ot = OB.objState();   // 40.6: the tracker's yellow route, not the purple waypoint
+  expect(r.ok && eng.current().phase === "run" && ot.on && ot.target && Math.hypot(ot.target[0] - hp.x, ot.target[1] - hp.z) < 1 && !WPm.WP.on, "the board's Start reserves the Meridian Job and the tracker shows the way to the Meridian Trust lot", { r, t: ot.target, wp: WPm.WP.on });
   const ref = eng.current().ref;
   const b = BK.BANK;
   calm(); putAt(hp.x, hp.z); run(0.5); toRun();

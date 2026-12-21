@@ -39,15 +39,15 @@ import { actCur, actFmt, onActivityNetTick, onActivityTick, registerActivity } f
 import { definePlace, place } from "../activity-places.js";
 import { addDeck, DECKS } from "../decks.js";
 import { RES } from "../dense-residential.js";
-import { FENCE, atFence, fenceSpot, registerFence, stepFence } from "../fence.js";
+import { atFence, fenceSpot, registerFence, stepFence } from "../fence.js";
 import { M, glow, makeRoom, std } from "../interior-kit.js";
 import { NEWMAP } from "../map-mode.js";
 import { clearHostEnemies, endSquad, hostRigCount, mgHurt, newSquad, playerTargets, showHostEnemies, spawnEnemy, squadNet, stepHostEnemies, tickSquad } from "../mg-npc.js";
 import { plotsFrom, resolveDoors } from "../property-data.js";
 import { stanceLow } from "../stance.js";
-import { WP, clearWaypoint, setWaypoint } from "../waypoint.js";
 import { CARRY_KG, HOUSES as HOUSES_1, ROBBERY_TIERS, houseLoot } from "./data/houses-1.js";
 import { HOUSES_2, HOUSE_CONTACT_NAME } from "./data/houses-2.js";
+import { jobMarks, jobStep, xz } from "./job-steps.js";
 // 38.6: every house, 37.3's six first (their plots and interiors stay where they were), then houses-2.js's
 const HOUSES = [...HOUSES_1, ...HOUSES_2];
 
@@ -684,9 +684,7 @@ function step(dt, ctx, H) {
     if (atFence(f.x, f.z) && !D.sold) { D.sold = 1; act(ctx, H, "sell"); flash(`SOLD TO THE FENCE · ${money(cv)}`, "#9fe870", 2.2); }
   }
   if (!mine.length) D.sold = 0;
-  // the GPS: to the fence while I carry valuables out
-  if (sh.st === "fence" && mine.length) { const s = fenceSpot(); if (!WP.on || Math.hypot(WP.x - s.x, WP.z - s.z) > 1) { setWaypoint(s.x, s.z); WP.name = FENCE.name; WP.placeId = ""; D.gps = 1; } }
-  else if (D.gps) { D.gps = 0; clearWaypoint(); }
+  robTrack(ctx, H, sh);   // 40.6: the tracker's step (the fence is its last step's target: the yellow route)
   ctx.setExtra([D.in ? 1 : 0, law.stars | 0]);
   ctx.setScore(sh.c + sh.s);
   ctx.hud(hudLine(ctx, H, sh, kg, cv));
@@ -735,11 +733,12 @@ export function registerRobbery() {
         "Get out and lose any stars. Cash pays at once; take the valuables to the fence across town.",
       ],
       canStart: () => (houseOf(def.id) ? "" : "THIS HOUSE ISN'T ON THIS MAP"),
+      objectives: (ctx) => robSteps(ctx, def),   // 40.6: the same eight steps at every house, with its own targets
       setup(ctx) {
         const H = houseOf(def.id), D = ctx.data;
         buildInterior(H);
         activate(H, true);
-        D.H = H; D.in = 0; D.task = null; D.held = 0; D.polMe = 0; D.sold = 0; D.gps = 0;
+        D.H = H; D.in = 0; D.task = null; D.held = 0; D.polMe = 0; D.sold = 0;
         let seed = ctx.seed || 1;
         D.rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
         if (ctx.owner) {
@@ -815,11 +814,66 @@ function tidy(ctx) {
   if (D.in) goOut(ctx, H, true);
   if (D.sq) { endSquad(D.sq); D.sq = null; }
   clearHostEnemies();
-  if (D.gps) { D.gps = 0; clearWaypoint(); }
   D.task = null;
   activate(H, false);
 }
+// ---------------------------------------------------------------- 40.6: the objective tracker
+// one step list for every house (the targets are the house's own): scout, in, the panel, search, the safe, out, the
+// cops, the fence. The current step comes from the shared state every frame (robTrack), so the crew sees the same.
+export const ROB_STEPS = Object.freeze(["scout", "in", "panel", "search", "safe", "out", "cops", "fence"]);
+// (ctx null: the list as the board or a check reads it before a run)
+function robSteps(ctx, def) {
+  const H = (ctx && ctx.data.H) || houseOf(def.id), run = (f) => (H && ctx ? f : null);
+  return [
+    { id: "scout", text: "Look in the side window (optional)", at: xz(H && H.win) },
+    { id: "in", text: "Pick the lock or kick the door in", at: xz(H && H.door), kind: "steal" },
+    { id: "panel", text: "Cut the alarm panel", at: H ? xz(panelAt(H)) : null, kind: "hack" },
+    { id: "search", text: "Search the house", at: run(() => robNext(ctx)), kind: "collect" },
+    { id: "safe", text: "Open the safe", at: run(() => xz(itemsOf(H).find((it) => it.kind === "safe"))), kind: "steal" },
+    { id: "out", text: "Get out of the house", at: run(() => xz(ctx.data.via === "win" ? winIn(H) : doorIn(H))), kind: "escape" },
+    { id: "cops", text: "Lose the cops", kind: "escape" },
+    { id: "fence", text: "Sell the valuables at the fence", at: () => xz(fenceSpot()), kind: "deliver" },
+  ];
+}
+// what's left to search (cash, and valuables I can still carry), by index
+function robLeft(ctx, H, sh) {
+  const items = itemsOf(H), mine = (sh.cy && sh.cy[ctx.me]) || [], kg = carriedKg(H, mine), out = [];
+  items.forEach((it, i) => { if (sh.tk[i] !== "1" && (it.kind === "cash" || (it.kind === "valuable" && kg + it.kg <= CARRY_KG))) out.push(i); });
+  return out;
+}
+// the search step's target: the nearest thing left to search inside, the door from outside
+function robNext(ctx) {
+  const D = ctx.data, H = D.H, sh = shared(ctx);
+  if (!D.in || !sh) return xz(H.door);
+  let best = null, bd = Infinity;
+  for (const i of robLeft(ctx, H, sh)) { const it = itemsOf(H)[i], d = Math.hypot(it.x - player.pos.x, it.z - player.pos.z); if (d < bd) { bd = d; best = it; } }
+  return xz(best || H.door);
+}
+function robTrack(ctx, H, sh) {
+  const D = ctx.data, items = itemsOf(H), si = items.findIndex((it) => it.kind === "safe");
+  const all = items.filter((it) => it.kind !== "safe").length, took = items.filter((it, i) => it.kind !== "safe" && sh.tk[i] === "1").length;
+  let k;
+  if (sh.st === "fence") k = 7;
+  else if (sh.st === "escape") k = 6;
+  else if (!sh.entered) k = sh.sc ? 1 : 0;
+  else if (sh.al === 1) k = 2;
+  else if (robLeft(ctx, H, sh).length) k = 3;
+  else if (si >= 0 && sh.tk[si] !== "1") k = 4;
+  else k = D.in ? 5 : 3;
+  jobStep(ctx, k, k === 3 ? took : null, all);
+  // markers: inside, what's left (the safe as a target), the alarm panel while it counts; out front, the window and
+  // the door; on the way to the fence, the fence
+  jobMarks(ctx, `${D.in ? 1 : 0}|${sh.tk}|${sh.al}|${sh.st}|${sh.entered}`, () => {
+    if (sh.st === "fence") return [{ at: xz(fenceSpot()), kind: "dropoff", label: "Fence" }];
+    if (!sh.entered) return [{ at: xz(H.win), kind: "go", label: "Window" }, { at: xz(H.door), kind: "go", label: "Door" }];
+    if (!D.in) return [];
+    const list = [];
+    items.forEach((it, i) => { if (sh.tk[i] !== "1") list.push({ at: xz(it), kind: it.kind === "safe" ? "target" : "pickup", label: it.kind === "safe" ? "Safe" : it.kind === "cash" ? "Cash" : it.name }); });
+    if (sh.al === 1) list.push({ at: xz(panelAt(H)), kind: "target", label: "Alarm panel" });
+    return list;
+  });
+}
 export const robberyPlace = (id) => place(id);
 // for the checks
-export const __test = { itemsOf, panelAt, doorIn, winIn, doorOut, boxes, local, insideBox, apply };
+export const __test = { itemsOf, panelAt, doorIn, winIn, doorOut, boxes, local, insideBox, apply, robLeft };
 export const __build = buildInterior;

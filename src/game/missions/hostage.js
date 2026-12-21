@@ -29,9 +29,10 @@ import { WORLD } from "../world-net.js";
 import { HOSTAGE, HOSTAGES, RESCUE, hostageLoot } from "./data/rescues.js";
 import {
   LOOKS, activateRoom, applyFollow, bar, beacon, buildRoom, dropFollowers, endGuards, enemyNet, enterRoom, follower, followTarget, friendEnemies,
-  gps, guardsLeft, insideRoom, leaveRoom, mgHurt, myPos, openNear, postSquad, report, rng, roomDoorIn, roomUpkeep, roomW, sendAct, sharedOf,
+  guardsLeft, insideRoom, leaveRoom, mgHurt, myPos, openNear, postSquad, report, rng, roomDoorIn, roomUpkeep, roomW, sendAct, sharedOf,
   showFollowers, stepFollowers, usd,
 } from "./rescue.js";
+import { jobMarks, jobStep, xz } from "./job-steps.js";
 
 export const HS = {
   col: "#e86a5a", W: 14, D: 10, wallH: 3.2, door: [0, 4.3],
@@ -176,12 +177,42 @@ function step(dt, ctx) {
     else { T.t += dt; if (T.t >= T.sec) { D.task = null; done(ctx, T); } }
   }
   const mine = sh.fl.filter((f) => f.f === ctx.me && (f.st === "free" || f.st === "car") && !f.in).length;
-  if (mine) { gps(D, H.safe, "SAFE ZONE"); beacon(H.safe, HS.col); }
-  else { gps(D, D.in ? null : H.door, "HOSTAGES"); beacon(null); }
+  hsTrack(ctx, sh);   // 40.6: the tracker (the door, the hostages, the way out, the safe zone: the yellow route)
+  if (mine) beacon(H.safe, HS.col); else beacon(null);
   if (R.mk) { const u = D.in && !D.task ? useTarget(ctx, sh) : null; R.mk.visible = !!(u && u.kind !== "out"); if (u) R.mk.position.set(u.x, R.origin.y + 1.9, u.z); }
   report(ctx);
   ctx.setScore(sh.saved || 0);
   ctx.hud(hudLine(ctx, sh, mine));
+}
+// 40.6: the tracker: in, cut the hostages loose (n/m), get them out, the safe zone (saved n/m)
+function hsSteps(ctx, def) {
+  const H = (ctx && ctx.data.H) || hostageOf(def.id);
+  return [
+    { id: "in", text: "Go into the building", at: xz(H && H.door) },
+    { id: "free", text: "Cut the hostages loose", at: ctx && H ? () => hsNext(ctx) : null, kind: "talk" },
+    { id: "out", text: "Get the hostages out", at: H ? () => xz(roomDoorIn(H.R)) : null, kind: "escape" },
+    { id: "safe", text: "Get them to the safe zone", at: xz(H && H.safe), kind: "deliver" },
+  ];
+}
+function hsNext(ctx) {
+  const sh = sharedOf(ctx);
+  if (!sh || !ctx.data.in) return xz(ctx.data.H.door);
+  let best = null, bd = Infinity;
+  for (const f of sh.fl) if (f.st === "held") { const d = Math.hypot(f.x - player.pos.x, f.z - player.pos.z); if (d < bd) { bd = d; best = [f.x, f.z]; } }
+  return best;
+}
+function hsTrack(ctx, sh) {
+  const H = ctx.data.H, n = sh.fl.length, held = sh.fl.filter((f) => f.st === "held").length, dead = sh.dead || 0;
+  const k = !sh.entered ? 0 : held ? 1 : sh.fl.some((f) => (f.st === "free" || f.st === "car") && f.in) ? 2 : 3;
+  jobStep(ctx, k, k === 1 ? n - held - dead : k === 3 ? sh.saved || 0 : null, k === 1 ? n - dead : n - dead);
+  jobMarks(ctx, `${k}|${sh.fl.map((f) => f.st[0]).join("")}`, () => {
+    const list = [];
+    sh.fl.forEach((f, i) => {
+      if (f.st === "held" || f.st === "free" || f.st === "car") list.push({ at: () => { const s2 = sharedOf(ctx), q = s2 && s2.fl && s2.fl[i]; return q && (q.st === "held" || q.st === "free") ? [q.x, q.z] : null; }, kind: "pickup", label: "Hostage" });
+    });
+    if (k === 3) list.push({ at: xz(H.safe), kind: "dropoff", label: "Safe zone" });
+    return list;
+  });
 }
 function hudLine(ctx, sh, mine) {
   const D = ctx.data, H = D.H, u = D.task ? null : useTarget(ctx, sh), parts = [];
@@ -218,9 +249,10 @@ export function register() {
         `Each one saved pays $${def.per.toLocaleString("en-US")} on top of the fee. All of them dead: the job's off.`,
       ],
       canStart: () => (hostageOf(def.id) ? "" : "THIS PLACE ISN'T ON THIS MAP"),
+      objectives: (ctx) => hsSteps(ctx, def),   // 40.6
       setup(ctx) {
         const H = hostageOf(def.id), D = ctx.data;
-        D.H = H; D.in = 0; D.task = null; D.held = 0; D.t = 0; D.fp = []; D.gps = 0;
+        D.H = H; D.in = 0; D.task = null; D.held = 0; D.t = 0; D.fp = [];
         D.rng = rng((ctx.seed || 1) * 13 + 5);
         buildRoom(H.R); activateRoom(H.R, true);
         if (ctx.owner) D.S = { st: "door", entered: 0, ex: HOSTAGE.execFirst, fl: HS.spots.slice(0, def.hostages).map(([x, z]) => { const w = roomW(H.R, x, z); return follower(w.x, w.z, 1); }),
@@ -275,7 +307,7 @@ function tidy(ctx) {
   endGuards(D);
   dropFollowers(D);
   D.task = null;
-  gps(D, null); beacon(null);
+  beacon(null);
   if (H) activateRoom(H.R, false);
 }
 export const hostagePlace = (id) => place(id);

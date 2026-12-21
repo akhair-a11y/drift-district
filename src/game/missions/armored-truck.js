@@ -41,8 +41,8 @@ import { openDry } from "../mg-bounty.js";
 import { clearHostEnemies, endSquad, hostRigCount, mgHurt, newSquad, playerTargets, showHostEnemies, spawnEnemy, squadNet, stepHostEnemies, tickSquad } from "../mg-npc.js";
 import { nearestRoad, routeBetween } from "../road-net.js";
 import { roadY } from "../road-surface.js";
-import { WP, clearWaypoint, setWaypoint } from "../waypoint.js";
 import { CARRY_KG, TRUCK, TRUCKS } from "./data/robberies-2.js";
+import { jobMarks, jobStep, xz } from "./job-steps.js";
 import { minigameJobs } from "./engine.js";
 
 export const TK = { startR: 2.6, col: "#4fb3a8", dropSec: 360, look: 6, guardsMax: 5, paint: 0x2f3a40 };
@@ -453,10 +453,7 @@ function step(dt, ctx) {
     if (Math.hypot(player.pos.x - T.x, player.pos.z - T.z) > TRUCK.backR + 0.8 || session.mode !== "foot" || !useTarget(ctx, sh)) { D.task = null; flash("STOPPED", "#ffd38a", 1); }
     else { T.t += dt; if (T.t >= T.sec) { D.task = null; act(ctx, T.kind); } }
   }
-  // the GPS: the truck while you hunt it
-  D.gpsT = (D.gpsT || 0) - dt;
-  if (v && !sh.doors && D.gpsT <= 0) { D.gpsT = 1; setWaypoint(v.pos.x, v.pos.z); WP.name = "ARMORED TRUCK"; WP.placeId = ""; D.gps = 1; }
-  else if (sh.doors && D.gps && mine) { clearWaypoint(); D.gps = 0; }
+  tkTrack(ctx, sh, mine, mp);   // 40.6: the tracker follows the truck (its first steps' targets move with it)
   showBags(ctx, sh);
   ctx.setExtra([law.stars | 0]);
   ctx.setScore((sh.cy ? Object.values(sh.cy).reduce((s, n) => s + n, 0) : 0) * D.def.bag);
@@ -478,6 +475,27 @@ function hudLine(ctx, sh, mine) {
   const tl = ctx.left, carried = sh.cy ? Object.values(sh.cy).reduce((s, n) => s + n, 0) : 0;
   return `${D.def.name.toUpperCase()} · bags ${carried} (${money(carried * D.def.bag)})${mine ? ` · you carry ${mine} (${mine * TRUCK.kg}/${CARRY_KG} kg)` : ""}` +
     `${Number.isFinite(tl) ? ` · ${actFmt(Math.max(0, tl))} left` : ""}<br>${parts.join(" · ")}`;
+}
+// 40.6: the tracker: stop the truck (moving), blow the doors, grab the bags (n/m), get clear, lose the cops
+function tkSteps(ctx) {
+  const D = ctx ? ctx.data : {}, truck = () => (D.v && vehicles.indexOf(D.v) >= 0 ? [D.v.pos.x, D.v.pos.z] : null), back = () => (D.v && vehicles.indexOf(D.v) >= 0 ? xz(backOf(D.v)) : null);
+  return [
+    { id: "stop", text: "Stop the armored truck", at: truck, kind: "kill" },
+    { id: "doors", text: "Blow the back doors", at: back, kind: "hack" },
+    { id: "bags", text: "Grab the cash bags", at: back, kind: "collect" },
+    { id: "clear", text: `Get ${TRUCK.clearR} m clear of the truck`, kind: "escape" },
+    { id: "cops", text: "Lose the cops", kind: "escape" },
+  ];
+}
+function tkTrack(ctx, sh, mine, mp) {
+  const D = ctx.data, far = Math.hypot(mp.x - sh.sx, mp.z - sh.sz) >= TRUCK.clearR;
+  const k = !sh.stop ? 0 : !sh.doors ? 1 : sh.st === "grab" || (sh.left > 0 && !mine) ? 2 : !far ? 3 : 4;
+  jobStep(ctx, k, k === 2 ? D.def.bags - sh.left : null, D.def.bags);
+  const live = () => D.v && vehicles.indexOf(D.v) >= 0;
+  jobMarks(ctx, `${k}|${sh.left > 0 ? 1 : 0}|${live() ? 1 : 0}`, () => (!live() ? []
+    : k === 0 ? [{ at: () => (live() ? [D.v.pos.x, D.v.pos.z] : null), kind: "kill", label: "Truck" }]
+      : k === 1 ? [{ at: () => (live() ? xz(backOf(D.v)) : null), kind: "target", label: "Doors" }]
+        : sh.left > 0 ? [{ at: () => (live() ? xz(backOf(D.v)) : null), kind: "pickup", label: "Bags" }] : []));
 }
 // the bags at the back of the open truck (one mesh each, on the road behind it)
 let bagGeo = null, bagMat = null;
@@ -524,6 +542,7 @@ export function registerTrucks() {
         "Pays with a crew of 2-4 signed in. Don't take six minutes: then it makes its drop.",
       ],
       canStart: () => (loopPath(def, 0) ? "" : "THE TRUCK'S ROUTE ISN'T ON THIS MAP"),
+      objectives: (ctx) => tkSteps(ctx),   // 40.6
       setup(ctx) {
         const D = ctx.data;
         D.def = def; D.ctx = ctx; D.task = null; D.alMe = 0; D.blMe = 0; D.t = 0; D.v = null; D.sq = null;
@@ -590,7 +609,6 @@ function tidy(ctx) {
   clearHostEnemies();
   if (D.bags && D.bags.parent) D.bags.parent.remove(D.bags);
   D.bags = null;
-  if (D.gps) { clearWaypoint(); D.gps = 0; }
   dropTruck(D);
 }
 export const truckPlace = (id) => place(id);

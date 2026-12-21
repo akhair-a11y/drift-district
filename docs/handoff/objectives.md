@@ -154,3 +154,28 @@ ticks on, and ends with a pass or fail card). `→` = the next step; `(n/m)` = i
 
 The side jobs, the bounty board and the heist preps no longer set the player's purple waypoint as their guide: the
 job's current spot is the tracker step's target (side-jobs.js and heist-prep.js keep it on `D.gpsAt`).
+## Steps per job (A, the job files)
+
+Each job works out its current step from its own state every frame (the host's shared state: the crew sees the same
+steps) and calls `jobStep` / `jobMarks` / `jobTimer` (`src/game/missions/job-steps.js`). The lists read with no run
+too (`actObjectives(def, null)`). Gate `check:objectivesjobs`.
+
+| Job (activity ids) | Steps (target · markers) |
+| --- | --- |
+| Robbery, all 24 houses (`rob-*`) | Look in the side window (optional) (the window) → Pick the lock or kick the door in (the door) → Cut the alarm panel (the panel; while it counts) → Search the house n/m (the nearest drawer or valuable I can still carry) → Open the safe → Get out of the house (the door or window inside) → Lose the cops → Sell the valuables at the fence (the fence). Markers: window and door out front; inside what's left, the safe, the panel; the fence |
+| Store holdup (`hold-pike`, `hold-arcade`, `hold-eastgate`) | Go into the store → Hold up the clerk: keep them covered ($ in the bag / the till; the clerk) → Grab the cash at the counter (the clerk down) → Get out of the store → Lose the cops. Markers: the clerk, the bag |
+| Contract (`hit-ledger`, `hit-courier`, `hit-harbour`) | Take out the target (method bonus) (the target, moving) → Grab the briefcase (optional) (the body) → Get 60 m clear of the body → Lose the cops. Markers: the target, the briefcase |
+| Export order (`export-sedan`, `-suv`, `-muscle`) | Find a sedan (parked or in traffic) (the nearest parked one, every 4 s) → Drive it to export bay N → Stop in bay N. Markers: the parked car, the bay |
+| Armored truck (`truck-midtown`, `truck-harbour`) | Stop the armored truck (the truck, moving) → Blow the back doors (the back) → Grab the cash bags n/m → Get 150 m clear of the truck → Lose the cops. Markers: the truck, the doors, the bags |
+| Jewelry shop (`jewel-marina`) | Go into the shop → Smash the display cases n/m → Get out with the loot → Get to the getaway spot → Go back for more, or call it (ENTER). Markers: the cases, the getaway spot |
+| Bank branch (`bank-branch`) | Go into the bank → Empty the tellers' drawers n/m → Open the vault: keycard or drill (the desk, then the reader) → Take the vault's cash bags n/m → Get out with the loot → Get to the getaway spot → Go back for more, or call it. Markers: drawers, the keycard, the vault door, the bags, the getaway spot |
+| Courier (`courier-uptown`, `courier-docks`) | Drive the package to the drop → Stop at the drop. The job's own timer; markers: the drop, the rivals (moving) |
+| Smuggling (`smuggle-east`, `smuggle-south`) | Head out to the cargo at sea → Stop beside the crates to load → Run the cargo to the cove (crates left n/m) → Stop at the cove with no stars. Markers: the crates or the cove, patrol boats chasing you |
+| Cargo drop (`cargo-towers`, `cargo-harbour`) | For each crate: Hook crate i on the pickup roof → Set crate i down on its roof. Markers: the pickup or the drop roof |
+| Lab raid (`lab-drycreek`, `lab-docks`) | Go into the lab → Take out the gunmen n/m → Take the crates off the tables n/m → Get out with the product → Get 140 m away, no stars → Go back for more, or call it. Markers: the crates |
+| Turf war (`turf-eastridge`, `turf-midtown`, `turf-neon`) | (take corners: Take the corner: stand in the ring, the bar as %) → Hold the corner: wave i of N, one a wave, all at the ring |
+| Prison break (`prison-break`) | Go in by the precinct's back door → Take the keys, or cut the lock → Unlock the cell → Get the client out → Get them in a car (the client, moving) → Lose the cops → Drive to the safehouse. Markers: the keys, the cell, the client, the safehouse |
+| Convoy ambush (`convoy-ambush`) | Stop the prisoner convoy (the van, moving) → Break open the van's back doors → Get him in a car → Lose the cops → Drive to the safehouse. Markers: the van and its escorts, the doors, the prisoner, the safehouse |
+| Hostage rescue (`hostage-walkup`, `hostage-offices`) | Go into the building → Cut the hostages loose n/m (the nearest) → Get the hostages out → Get them to the safe zone (saved n/m). Markers: the hostages, the safe zone |
+| Base raid (`base-raid`) | Get into the tank yard → Take a tank (the nearest in the bays) → Drive the tank to the drop-off → The whole crew to the drop-off. Markers: the tanks, the drop-off |
+| A minigame job taken on the board (`missions/engine.js` `guide`) | The tracker's step points at the minigame's start (a step of the job's own `objectives` with no target is pointed there); the player's purple waypoint is never set or moved |
