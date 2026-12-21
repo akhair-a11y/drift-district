@@ -207,7 +207,7 @@ function tidy(ctx) {
   for (const p of [D.fare, D.patient, ...(D.crew || []).map((c) => c.p)]) releasePed(p, true);
   D.fare = D.patient = null;
   if (D.crew) for (const c of D.crew) c.p = null;
-  if (D.sus) { if (D.sus.motorInput) D.sus.motorInput = null; try { disposeVehicle(D.sus); } catch { /* gone */ } D.sus = null; }
+  if (D.sus) { D.sus.motorInput = null; dropVehicle(D.sus); D.sus = null; }
   if (D.v) { dropVehicle(D.v); D.v = null; }
   if (D.gps) { D.gps = 0; clearWaypoint(); }
   beacon(null);
@@ -321,7 +321,7 @@ const STEPS = {
     if (!v || !vehicles.includes(v)) { ctx.lose("THE SUSPECT GOT AWAY"); return; }
     const d = dist(f, v.pos.x, v.pos.z);
     if (d < SJ.spotR) D.seen = 1;
-    if (v.wreck || v.health <= SJ.downAt) {
+    if (v.wreck || v.health <= SJ.downAt || car === v) {   // (pulling the suspect out of their car counts too)
       v.motorInput = D.stop; D.ph = "done"; win(ctx, "SUSPECT DOWN"); return;
     }
     if (D.seen && d > SJ.escapeR) { ctx.lose("THE SUSPECT GOT AWAY"); return; }
