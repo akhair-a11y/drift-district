@@ -56,3 +56,9 @@ only ever set by hand in the database.
   Guests make no save call. Gate `check:save`.
 - 32.3 rejoin rules (A-online): `src/game/resume.js`. `resumeHooks` (homeSpawn, inSafePlace, missionHold, carHome) are
   where stages 34, 35 and 37 plug in. `/api/load` also returns `now` (server clock). Gate `check:resume`.
+- 33.1 money (C-money's branch, taken over by A): `worker/money.js` `wallets(storage)`; migration 3 (wallets, ledger)
+  after 34.1's migration 2. `world.js` builds `this.wallet` and passes `moneyFor(...)` to the homes code, so buying a
+  home now pays from the wallet (reasons "home", "sale", "refund" in the ledger). A new account opens with $1,000 on
+  first access. No money route faces the browser yet (33.2 adds the HUD and balances).
+- 32.1 (Antigravity's branch, taken over by A): join `world:main` live copies with no room code (`worker/live-copy.js`),
+  gate `check:worldjoin`; notes `docs/handoff/world-join.md`.

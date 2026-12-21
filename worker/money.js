@@ -24,7 +24,8 @@ const order = new Map([
   ["registration", "bank"], ["home", "bank"], ["insurance", "bank"],
   ["weapon", "cash"], ["ammo", "cash"], ["armour", "cash"],
   ["clothes", "cash"], ["repair", "cash"], ["mod", "cash"],
-  ["deposit", "deposit"], ["withdraw", "withdraw"]
+  ["deposit", "deposit"], ["withdraw", "withdraw"],
+  ["sale", "credit"], ["refund", "credit"]   // 34.1: selling a home back, giving back a payment that a race lost
 ]);
 
 // storage is the World Durable Object's storage. Never await between the

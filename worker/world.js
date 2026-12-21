@@ -19,8 +19,20 @@ import { migrate } from "./db.js";
 import { Accounts } from "./accounts.js";
 import { Saves } from "./saves.js";
 import { Property } from "./property.js";
+import { wallets } from "./money.js";
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+
+// 34.1: the home code's pay/refund on top of the wallets (Bank first for a home; each payment gets its own source id)
+let seq = 0;
+export function moneyFor(w, now) {
+  const src = (why) => `${why}:${now()}:${++seq}`;
+  const say = (e) => (/insufficient/i.test(e.message) ? "Not enough money." : "The payment didn't go through.");
+  return {
+    pay(uid, amount, why) { try { w.change(uid, amount, "home", src(why)); return { ok: true }; } catch (e) { return { ok: false, error: say(e) }; } },
+    refund(uid, amount, why) { try { if (amount > 0) w.change(uid, amount, why.startsWith("sell") ? "sale" : "refund", src(why)); return { ok: true }; } catch (e) { return { ok: false, error: say(e) }; } },
+  };
+}
 
 export class World {
   constructor(ctx, env, now) {
@@ -30,7 +42,8 @@ export class World {
     migrate(this.sql);   // runs once per wake; a no-op when already current
     this.acc = new Accounts(this.sql, now);
     this.saves = new Saves(this.sql, now);
-    this.prop = new Property(this.sql, now, null);   // 34.1: money joins when stage 33 is live (worker/money.js)
+    this.wallet = wallets(ctx.storage, now || Date.now);   // 33.1 (worker/money.js): the only place money changes
+    this.prop = new Property(this.sql, now, moneyFor(this.wallet, now || Date.now));   // 34.1 homes pay through it
   }
 
   async fetch(req) {

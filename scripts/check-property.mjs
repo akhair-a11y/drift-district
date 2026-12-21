@@ -26,10 +26,27 @@ const W = await makeWorld();
 const users = [];
 for (const n of ["Owner_A", "Owner_B", "Owner_C"]) users.push(await W.call("/api/signup", { name: n, password: "long enough 1" }));
 const [A, B, C] = users;
+const realMoney = W.world.prop.money;
+W.world.prop.money = null;
 let r = await W.call("/api/home/buy", { token: A.token, id: "apt-ridge-1" });
-expect(!r.ok && /soon/.test(r.error), "closed until stage 33's money is live", r);
+expect(!r.ok && /soon/.test(r.error), "closed while no money module is wired", r);
+W.world.prop.money = realMoney;
 const ids = {};
 for (const u of users) { const me = W.sql.exec("SELECT id FROM users WHERE name = ?", (await W.call("/api/me", { token: u.token })).name).toArray()[0]; ids[u.name] = me.id; }
+// with the real wallets (stage 33.1): a new account has $1,000, a home is paid from it, selling pays half back
+const idA = ids.Owner_A, WL = W.world.wallet;
+expect(WL.balance(idA).cash === 1000, "a new account starts with $1,000 (33.1)", WL.balance(idA));
+r = await W.call("/api/home/buy", { token: A.token, id: "apt-ridge-1" });
+expect(!r.ok && /Not enough money/.test(r.error) && WL.balance(idA).cash === 1000, "can't afford a $40,000 apartment on $1,000; nothing taken", [r, WL.balance(idA)]);
+WL.change(idA, 100000, "prize", "check-property:fund");
+r = await W.call("/api/home/buy", { token: A.token, id: "apt-ridge-1" });
+const b1 = WL.balance(idA);
+expect(r.ok && b1.cash + b1.bank === 101000 - 40000, "the real wallet pays the apartment", [r, b1]);
+r = await W.call("/api/home/sell", { token: A.token, id: "apt-ridge-1" });
+const b2 = WL.balance(idA);
+expect(r.ok && b2.cash + b2.bank === 61000 + 20000, "selling pays half back into the wallet", [r, b2]);
+const led = W.db.prepare("SELECT reason FROM ledger WHERE user_id = ? ORDER BY id").all(idA).map((x) => x.reason);
+expect(JSON.stringify(led) === JSON.stringify(["opening", "prize", "home", "sale"]), "every change has a ledger row", led);
 const wallet = new Map([[ids.Owner_A, 5_000_000], [ids.Owner_B, 1_000_000], [ids.Owner_C, 50_000]]);
 const log = [];
 W.world.prop.money = {

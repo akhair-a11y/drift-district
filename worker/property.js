@@ -7,7 +7,7 @@
   - Guarded houses, villas and mansions: one owner at a time (first come first served; a unique index enforces it),
     at most MAX_GUARDED (2) per player.
   - Buying pays the list price (Bank first, then Cash: stage 33's money module decides); selling refunds SELL_BACK
-    of what was paid. Until stage 33's money is live, `pay` is null and buying/selling answers "not open yet".
+    of what was paid. world.js passes stage 33's wallets (moneyFor in world.js); with money null buying/selling answers "not open yet".
   - A guarded home under raid can't be sold (stage 39 sets `raidLock`).
 */
 import { KINDS, MAX_GUARDED, PROPERTY, PROPERTIES, isGuarded } from "../src/game/property-data.js";

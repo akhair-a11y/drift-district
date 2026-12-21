@@ -34,6 +34,7 @@
     "check:worlddb": "node scripts/check-worlddb.mjs",
     "check:money": "node scripts/check-money.mjs",
     "check:accounts": "node scripts/check-accounts.mjs",
+    "check:property": "node scripts/check-property.mjs",
     "check:save": "node scripts/check-save.mjs",
     "check:resume": "node scripts/check-resume.mjs",
     "check:secrets": "node scripts/check-secrets.mjs",
