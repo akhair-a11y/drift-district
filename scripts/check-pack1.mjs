@@ -261,7 +261,9 @@ await guard("guest", async () => {
   endRun();
   // an export, for fun
   const o = EXPORT_ORDERS[0], B = EX.bayOf(o);
-  calm(); atStart(o.id); toRun();
+  calm(); atStart(o.id); toRun(); run(0.2);
+  const WPm = await import("../src/game/waypoint.js"), pk = EX.__test.parkedOf(o, P.player.pos.x, P.player.pos.z);
+  expect(pk ? WPm.WP.on && Math.hypot(WPm.WP.x - pk.x, WPm.WP.z - pk.z) < 1 && /PARKED SEDAN/.test(WPm.WP.name) : !WPm.WP.on, "the GPS shows the nearest parked sedan (if there is one)", { pk: pk && [pk.x, pk.z], wp: [WPm.WP.on, WPm.WP.name] });
   const v = V.buildFromTraffic(T7.TTYPES.find((x) => x.name === o.model), 0x2244aa); v.origin = "street";
   v.pos.set(B.x + 40, 0, B.z); v.vel.set(0, 0, 0); V.set_car(v); P.session.mode = "drive";
   run(0.3);

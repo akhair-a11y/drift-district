@@ -76,7 +76,7 @@ export const fitsOrder = (o, v) => !!v && v !== ownCar && isStreet(v) && !isMine
 function parkedOf(o, x, z) {
   let best = null, bd = Infinity;
   for (const p of PARKED || []) {
-    if (p.taken || p.v) continue;
+    if (p.taken) continue;
     const ty = p.ty || TTYPES.find((t) => t.name === p.type) || (PARK_TYPES && PARK_TYPES.length ? PARK_TYPES[(p.id * 7) % PARK_TYPES.length] : null);
     if (!ty || ty.name !== o.model) continue;
     const d = Math.hypot(p.x - x, p.z - z);
