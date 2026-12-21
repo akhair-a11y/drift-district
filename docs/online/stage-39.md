@@ -13,6 +13,11 @@ raider's vault cut is 10% (defaults until Abdallah answers). Stage gate: `check:
   Level 2 Patrol (+4 outside, 10% then 0.25% a day), Level 3 Fortress (cameras, alarm to the owner, a heavy gunner,
   armoured doors that need a breach charge; +15% then 0.5% a day); unpaid upkeep switches a level off.
 - Checks: guards ignore the owner and attack a stranger after the warning; upkeep and switch-off.
+- **Built (pure module, `G-39-1`, live `9dd91c0`)**: `src/game/house-guards.js` (zero DOM/Three imports: tiers 4/6/8
+  from `property-data.js`, 2x street `gunman` damage, armoured/accurate, 5 s private-property warning, owner/friend
+  ignore, call-for-help alerts, Level 2 Patrol / Level 3 Fortress costs and features, unpaid upkeep switch-off, outside
+  explosive 25% damage, reset). Gate `check:houseguards`; notes `docs/handoff/house-guards.md`. Server routes in
+  `worker/property.js` and `scripts/check-raids.mjs` wait on `A-income` releasing those files.
 
 ## 39.2 Daily house income
 - Depends on: 34.3 (vault). Beside: 39.1.

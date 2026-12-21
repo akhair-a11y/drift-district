@@ -291,7 +291,7 @@ The plan is `docs/online/PLAN.md`; every stage is split into parts in `docs/onli
 - [x] 41.5 (2fb0939) Saltpan Rig and the Anchorage (depends on 41.1)
 - [x] 41.6 (2fb0939) Island guard AI (depends on 39.1 (house guards), 41.2-41.5)
 - [x] 41.7 (2fb0939) Sea heist chain and two-person actions (depends on 37.1, 37.7, 37.8. **Can start on a stub** (the engine against a fake mission token))
-- [ ] 41.8 Gull Rock Cache and Deep Ledger (the first two) (depends on 41.2, 41.6, 41.7)
+- [x] 41.8 Gull Rock Cache and Deep Ledger (the first two) (depends on 41.2, 41.6, 41.7) (live a42ed88)
 - [ ] 41.9 The Anchorage Job, Iron Tide and The Lucky Current (depends on 41.5, 41.6, 41.7)
 - [ ] 41.10 Saltpan Rig heist and the Westwater Cut barge (depends on 41.5, 41.6, 41.7)
 - [ ] 41.11 Kingfisher Island (the big one) (depends on 41.4, 41.6, 41.7)

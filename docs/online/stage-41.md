@@ -91,6 +91,12 @@ Depends on 28.1 and 28.2 (water, swimming, boats: live, see `docs/handoff/city.m
   boat at the cave mouth, snipes the guard at the lamp switch and fights off the smugglers' boat. **Deep Ledger**
   ($30,000-$50,000): the diver cuts the strongroom open while oxygen runs down; the partner sends down air tanks on a
   line, fights the rival salvage crew whose divers come down, and winches up heavy loot.
+- **Built** (`G-41-8`, live `a42ed88`): `src/game/missions/data/sea-1.js` (`GULL_ROCK_CACHE`, `DEEP_LEDGER`,
+  `SEA_HEISTS_1`, `SEA_HEIST_DEFAULTS`, `validateSeaHeistDef`, `seaHeistById`, `toSeaChainConfig`), pure JS aligned
+  with live `41.2` (`GULL_ROCK_SPEC`, `WRECK_SPEC`), `41.6` (`createIsleGuardSystem`), `41.7` (`sea-chain.js`,
+  `two-person.js`), `37.8` (`crew-rules.js`), and `contacts.js` (`smuggler`). Gate `check:seaheists`; notes
+  `docs/handoff/sea-heists.md`. Registry wiring (`catalogue.js`, `worker/missions.js`) deferred to `41.12` while
+  `A-robbery`/`A-missions` hold those files.
 
 ## 41.9 The Anchorage Job, Iron Tide and The Lucky Current
 - Depends on: 41.5, 41.6, 41.7.

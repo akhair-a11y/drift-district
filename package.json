@@ -200,7 +200,9 @@
     "check:kingfisher": "node scripts/check-kingfisher.mjs",
     "check:saltpan": "node scripts/check-saltpan.mjs",
     "check:isleguards": "node scripts/check-isleguards.mjs",
-    "check:seachain": "node scripts/check-seachain.mjs"
+    "check:seachain": "node scripts/check-seachain.mjs",
+    "check:seaheists": "node scripts/check-seaheists.mjs",
+    "check:houseguards": "node scripts/check-houseguards.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.2",
