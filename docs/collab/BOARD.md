@@ -4,7 +4,7 @@ Read `COLLAB.md` first. Edit only your own rows. Times are UTC. Push board chang
 If this board and anything else disagree, this board wins for "who has it"; `docs/ROADMAP.md` wins for "what's next".
 
 ## Merge lock
-**Merge lock: G-39-3 merging g/39-3 since 2026-12-21 18:47Z**
+**Merge lock: free**
 (When merging: replace `free` with `<agent-lane> merging <branch> since <YYYY-MM-DD HH:MMZ>`, then set it back to
 `free` after the deploy finishes. See COLLAB.md rule 4.)
 
@@ -24,7 +24,6 @@ Before adding a row: `node scripts/check-claims.mjs --who <path>` for each file,
 
 | Agent-lane | Working on | Branch | Files / systems it owns while active | Started | Last update | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| G-39-3 | Online plan 39.3 raid start, breach kit, defend alert, outside-blast rule, and 2-min reset (standalone module; world.js/db.js mount waits on A's batch) | `g/39-3` | `src/game/raids.js` `worker/raids.js` `scripts/check-raidflow.mjs` `docs/handoff/raids.md` | 2026-12-21 18:31Z | 2026-12-21 18:31Z | building |
 | C-anchorage | 41.9-11 ships, rig, barge, Kingfisher | `c/online-41-9` | `src/game/missions/data/sea-2.js` `scripts/check-anchorage.mjs` `docs/handoff/anchorage.md` `docs/online/stage-41.md` `src/game/missions/data/sea-3.js` `scripts/check-offshore.mjs` `src/game/missions/data/sea-kingfisher.js` `scripts/check-kingfisher-job.mjs` | 2026-12-21 10:54Z | 2026-12-21 11:04Z | c1e1a06 hidden heist simulations, isolated checks pass. Verify entry performance and branch CI before integrating. |
 | C-signs | 34.4 Guarded property signs, pins and purchases | `c/online-34-4` | `src/game/property-signs.js` `src/game/gps.js` `src/game/35c-step-world.js` `src/game/33-input-handlers.js` `scripts/check-homes.mjs` `docs/handoff/property-signs.md` | 2026-12-21 10:48Z | 2026-12-21 11:04Z | b71711a green 50784507160 and 18/18 local. Tested isolated 35.2 combination. Include in batch 4 if convenient, otherwise C syncs after. |
 | C-fleet | Stage 15.4 luxury sedan and off-road SUV | `c/fleet-15-4` | `src/game/04-vehicles.js` `src/game/07-traffic.js` `src/game/car-model.js` `src/game/37-audio.js` `src/game/models/luxury.glb.js` `src/game/models/trail.glb.js` `assets/models/luxury.glb` `assets/models/trail.glb` `assets/models/CREDITS-fleet.md` `docs/handoff/fleet.md` `scripts/check-fleet.mjs` `scripts/check-seats.mjs` `scripts/check-model.mjs` `scripts/check-traffic-glass.mjs` `src/game/vehicle-values.js` `src/game/interior.js` | 2026-12-21 10:41Z | 2026-12-21 11:04Z | 922827c. Traffic overlap fixed, both maps clean, latest Checks 50785237543 running. |
@@ -131,7 +130,7 @@ merge a part that unblocks others (COLLAB.md "Never idle").
 | 38.7 | Reworked heists with prep and crew payouts (co-op R63) | 36, 37.1 | docs/online/stage-38.md | A-heists |
 | 39.1 | House guards and security levels | 34.4, 36 (stage) | docs/online/stage-39.md | pure module live 9dd91c0 (server waits on A-income) |
 | 39.2 | Daily house income | 34.3 (vault) | docs/online/stage-39.md | live f055f33 |
-| 39.3 | Raid start, breach kit and the fight in | 39.1 | docs/online/stage-39.md | G-39-3 (standalone module; world.js/db.js mount waits on A batch) |
+| 39.3 | Raid start, breach kit and the fight in | 39.1 | docs/online/stage-39.md | standalone modules live 37ff5ec (db.js/world.js mount waits on A batch) |
 | 39.4 | Office capture, buy-out, vault, locker and garage | 39.3 | docs/online/stage-39.md | free |
 | 39.5 | Cooldowns and protections | 39.4 | docs/online/stage-39.md | free |
 | 40.1 | Leaderboards | 39 (stage) for the landlord and raider boards; the rest after 37 | docs/online/stage-40.md | A-boards |
@@ -164,6 +163,7 @@ with A-city through REQUESTS.md first).
 ## Recently finished
 | Agent-lane | What | Finished | Main commit |
 | --- | --- | --- | --- |
+| G-39-3 | Online plan 39.3 standalone raid start, breach kit, defend alert, outside-blast 25%, 2-min reset (`check:raidflow`) | 2026-12-21 18:49Z | 37ff5ec |
 | G-39-1 | Online plan 39.1 pure house guards module (`check:houseguards`; server routes wait on A-income) | 2026-12-21 18:29Z | 9dd91c0 |
 | G-41-8 | Online plan 41.8 Gull Rock Cache and Deep Ledger heist data (`check:seaheists`) | 2026-12-21 18:11Z | a42ed88 |
 | C-bugs | B9 no longer reproduced, regression coverage | 2026-12-21 06:15Z | dc82026 |

@@ -1210,3 +1210,14 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   `resetHouseGuards`.
 - Gate `check:houseguards` (`scripts/check-houseguards.mjs`); notes `docs/handoff/house-guards.md`. Server routes in
   `worker/property.js` wait on `A-income` releasing that file.
+
+### Online plan 39.3 (standalone): raid start, breach kit, defend alert, reset (G-39-3, 37ff5ec)
+- `src/game/raids.js` (new, pure JS): `RAID_RULES` (2% breach kit, 2-min empty reset, 25% outside explosive cap, 1
+  Defend use), `breachKitCost`, `canStartRaid`, `createRaidFightState` (outside guards rush attacker),
+  `useDefendButton`, `applyRaidDamage`, `stepRaidEmptyReset`.
+- `worker/raids.js` (new, standalone): `RAIDS_SCHEMA` (`raid_kits`, `active_raids`) and `class Raids` (`buyBreachKit`,
+  `startRaid`, `alertsForOwner`, `useDefend`, `noteActivity`, `endRaid`, `isRaided`) wired to `owned_properties`,
+  `wallet.balance()` / `wallet.change()` (`fee` reason until `breach_kit` is added), `prop.raidLock`, and
+  `passive.raid(uid, phase)`.
+- Gate `check:raidflow` (`scripts/check-raidflow.mjs`) runs against real `worker-harness.mjs` World; notes
+  `docs/handoff/raids.md`. Drop-in mount into `worker/db.js` and `worker/world.js` waits on A's batch.
