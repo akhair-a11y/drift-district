@@ -4,7 +4,7 @@ Read `COLLAB.md` first. Edit only your own rows. Times are UTC. Push board chang
 If this board and anything else disagree, this board wins for "who has it"; `docs/ROADMAP.md` wins for "what's next".
 
 ## Merge lock
-**Merge lock: A-online merging a/batch-online-2 since 2026-12-21 09:41Z**
+**Merge lock: A-merge3 merging a/batch-online-3 since 2026-12-21 09:44Z**
 (When merging: replace `free` with `<agent-lane> merging <branch> since <YYYY-MM-DD HH:MMZ>`, then set it back to
 `free` after the deploy finishes. See COLLAB.md rule 4.)
 
@@ -62,20 +62,20 @@ merge a part that unblocks others (COLLAB.md "Never idle").
 | 31.1 | Server database and modules | nothing | docs/online/stage-31.md | live 886cffc |
 | 31.2 | Accounts API | 31.1 | docs/online/stage-31.md | live 886cffc |
 | 31.3 | Sign-in screen and session on the client | 31.2 (API) | docs/online/stage-31.md | live 00016a3 |
-| 31.4 | Save and load the player | 31.2 | docs/online/stage-31.md | A-online |
-| 31.5 | Security sweep and stage gate | 31.2-31.4 | docs/online/stage-31.md | A-online |
-| 32.1 | Join world:main with no room code | 31.3 | docs/online/stage-32.md | A-take (from G-32-1) |
+| 31.4 | Save and load the player | 31.2 | docs/online/stage-31.md | live cb65ef7 |
+| 31.5 | Security sweep and stage gate | 31.2-31.4 | docs/online/stage-31.md | live cb65ef7 |
+| 32.1 | Join world:main with no room code | 31.3 | docs/online/stage-32.md | live cb65ef7 |
 | 32.2 | World clock and weather from the wall clock | 32.1 | docs/online/stage-32.md | A-merge3 (from its handed-off branch) |
-| 32.3 | Rejoin rules | 31.4, 32.1 | docs/online/stage-32.md | A-online (branch `a/online-32-3`, merges after 31.4) |
+| 32.3 | Rejoin rules | 31.4, 32.1 | docs/online/stage-32.md | live cb65ef7 |
 | 32.4 | Message diet | 32.1 | docs/online/stage-32.md | A-diet |
 | 32.5 | Usage meter | 32.1 | docs/online/stage-32.md | A-merge3 (from its handed-off branch) |
-| 33.1 | Wallets and the ledger on the server | 31.2 | docs/online/stage-33.md | A-take (from C-money) |
+| 33.1 | Wallets and the ledger on the server | 31.2 | docs/online/stage-33.md | live cb65ef7 |
 | 33.2 | Cash and Bank on the HUD; one client money module | 33.1 | docs/online/stage-33.md | free |
 | 33.3 | Bank, ATMs and home vault API | 33.1 | docs/online/stage-33.md | A-merge3 (from its handed-off branch) |
 | 33.4 | Prices on everything | 33.2 | docs/online/stage-33.md | free |
 | 33.5 | Death and arrest losses, giving cash, cheats earn nothing | 33.2 | docs/online/stage-33.md | free |
 | 33.6 | Menu and HUD layout (refs docs/refs/online-ui/) | 33.2 | docs/online/stage-33.md | A-merge3 (from its handed-off branch) |
-| 34.1 | Property catalogue, places and buy/sell | 33.1 | docs/online/stage-34.md | A-property |
+| 34.1 | Property catalogue, places and buy/sell | 33.1 | docs/online/stage-34.md | live cb65ef7 |
 | 34.2 | Private interior copies | 34.1 | docs/online/stage-34.md | A-merge3 (from its handed-off branch) |
 | 34.3 | Inside a home: bed, wardrobe, laptop, vault, garage door | 34.2, 33.3 (vault API) | docs/online/stage-34.md | A-merge3 (from its handed-off branch) |
 | 34.4 | Guarded house purchase rules and signs | 34.1 | docs/online/stage-34.md | free |
@@ -115,7 +115,7 @@ merge a part that unblocks others (COLLAB.md "Never idle").
 | 40.3 | Admin account and page | 33.1 | docs/online/stage-40.md | A-merge3 (from its handed-off branch) |
 | 40.4 | Backups | 33.1 | docs/online/stage-40.md | A-merge3 (from its handed-off branch) |
 | 40.5 | Balance, tutorial and stats | 37, 38, 39 | docs/online/stage-40.md | free |
-| 41.1 | The bigger sea (and the frame-rate baseline) | 28.1, 28.2 (live) | docs/online/stage-41.md | A-sea |
+| 41.1 | The bigger sea (and the frame-rate baseline) | 28.1, 28.2 (live) | docs/online/stage-41.md | live cb65ef7 |
 | 41.2 | Gull Rock and the wreck | 41.1. **Can start on a stub** (models and layout in their own files, placed once 41.1 lands) | docs/online/stage-41.md | A-merge3 (from its handed-off branch) |
 | 41.3 | Coral Key | 41.1, 34.1 (the villa is a guarded home) | docs/online/stage-41.md | A-merge3 (from its handed-off branch) |
 | 41.4 | Kingfisher Island | 41.1 | docs/online/stage-41.md | A-merge3 (from its handed-off branch) |
@@ -139,6 +139,7 @@ with A-city through REQUESTS.md first).
 ## Recently finished
 | Agent-lane | What | Finished | Main commit |
 | --- | --- | --- | --- |
+| A-online | Online batch 2: 32.1 shared world (from G), 31.4 saves, 31.5 secrets gate, 32.3 rejoin rules, 34.1 homes, 41.1 bigger sea, 33.1 wallets (from C) | 2026-12-21 09:44Z | cb65ef7 |
 | A-signin | Online 31.3 sign-in screen (check:signin) | 2026-12-21 05:55Z | 00016a3 |
 | A-online | Online 31.1-31.2 World database and accounts API | 2026-12-21 05:55Z | 886cffc |
 | C-city | R63.1 roles | 2026-12-21 04:43Z | 3c74913 |
