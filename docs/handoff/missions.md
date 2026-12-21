@@ -56,7 +56,8 @@ Guests can run missions for fun: no server call, no money ("No pay as a guest"),
 "Sign in to play crew jobs"). `missionList()` shows guests real jobs only (`{ includeTest: true }` adds test jobs).
 
 ## How the next parts plug in
-- 37.2 contacts and reputation: add a `rep` table and a gate in `Missions.start` (the `contact` field is there).
+- 37.2 contacts and reputation: built (a/online-37-2), see `docs/handoff/contacts.md`. No rep table: reputation is
+  summed from the `rep` each finished job wrote into its `result`; `minRep` gate in `Missions.start`; `status().rep`.
 - 37.3 / 37.4 / 38: data files under `src/game/missions/data/`, imported at the bottom of `catalogue.js`; new step
   kinds with `registerStepKind`; loot with `missions.addLoot`, bonus flags (`scouted`, `night`) with `setFlag`.
   Night pay should be checked on the server's world clock before it's trusted.

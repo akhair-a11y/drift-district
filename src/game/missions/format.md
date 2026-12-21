@@ -13,6 +13,8 @@ broken one (so a bad data file fails `check:missions` instead of shipping). Put 
 | `id` | string | Unique, 2-40 of `a-z 0-9 -`. Used by the server, the cooldowns and the job menu. |
 | `name` | string | Shown on the job card and the HUD (1-40 characters). |
 | `contact` | string | The contact who gives the job (37.2): `fixer`, `broker`, `exporter`, `boss`, `smuggler`, `bondsman`. |
+| `minRep` | number | Reputation level 1-5 the leader needs with the contact (default 1; 37.2). The board shows the job locked one level early ("Rep 3 with ..."). |
+| `repXp` | number | Reputation XP with the contact a finished, paid job gives each player in it (default: `xp`; 37.2). |
 | `start` | string or `{ at: [x, z], r }` | Where the job starts: a place id from `activity-places.js` (preferred), or a point. |
 | `crew` | `{ min, max }` | Players, 1-4. |
 | `crewOnly` | boolean | `true`: 2 or more players only ("Crew only" on the card). Default `false` ("Solo or crew"). |

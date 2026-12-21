@@ -11,7 +11,7 @@
     /api/mission/finish { token, mtoken, result: { loot, flags, cheats, time } }
                         -> { ok, total, shares: { name: $ }, xp, cooldownUntil }   pays ONCE
     /api/mission/fail   { token, mtoken? }  the leader ends it (no pay); a crew member leaves it (no share)
-    /api/mission/status { token }  -> { ok, now, active, invites, cooldowns, xp, jobs, missions: [{ id, status, until }] }
+    /api/mission/status { token }  -> { ok, now, name, active, invites, cooldowns, xp, jobs, rep, missions: [{ id, status, until, need }] }
 
   Tokens: 32 random bytes (hex), only the SHA-256 is stored. Each reservation also has a public `ref` (12 hex) that
   crew invites and the ledger use, so no live token is ever written to the ledger, a log or a backup.
@@ -23,9 +23,18 @@
   A reservation expires after the mission's max time + 2 minutes (the disconnect hold); an expired one pays nothing.
   Cheats on: the mission finishes with no pay and no XP (33.5 adds the server's own cheat rule).
   Test missions (`test: true` in the data) only start when allowTest is on (the checks; never on the live world).
+
+  37.2 reputation (src/game/missions/contacts.js): each job names its contact and may need a reputation level
+  (`minRep`, 1-5). A finished, paid job earns its contact reputation XP (`repXp`, default the job's XP) for every
+  member in it; the amount and the contact are written into that job's `result` at the time it pays, so the XP a
+  player earned never changes when the data is rebalanced later. Reputation per contact = the sum over the jobs the
+  player finished in (leader or accepted, not cheated). No new table. Start refuses a job whose minRep is above the
+  leader's level with that contact; status returns { rep: { contact: { level, xp, floor, next } } } and lists gated
+  jobs as { status: "locked", need }; finish returns the leader's new standing and the calls a level-up makes.
 */
 import { sha256 } from "./accounts.js";
-import { MISSION_LIMITS, allMissions, crewOnlyOf, missionById } from "../src/game/missions/catalogue.js";
+import { CONTACT_IDS, MISSION_LIMITS, allMissions, crewOnlyOf, missionById } from "../src/game/missions/catalogue.js";
+import { callsFor, contactName, levelsOf, minRepOf, repProgress, repXpOf } from "../src/game/missions/contacts.js";
 import { computeEligiblePayoutSplit, computePayoutSplit, scaleForCrew, validateMissionStart } from "../src/game/missions/crew-rules.js";
 
 export const MISSIONS_SCHEMA = `
@@ -102,6 +111,23 @@ export class Missions {
     return r && r.until > this.now() ? r.until : 0;
   }
   members(ref) { return this.q("SELECT user_id, name, status, share FROM mission_members WHERE ref = ? ORDER BY rowid", ref); }
+  // 37.2: reputation XP per contact, from the jobs this account finished in ({ fixer: 1200, ... }, every contact)
+  repXp(userId) {
+    const out = Object.fromEntries(CONTACT_IDS.map((id) => [id, 0]));
+    const rows = this.q(`SELECT m.mission_id, m.result FROM missions m JOIN mission_members k ON k.ref = m.ref
+      WHERE k.user_id = ? AND k.status IN ('leader', 'accepted') AND m.state = 'done'`, userId);
+    for (const r of rows) {
+      let res = null;
+      try { res = JSON.parse(r.result || "null"); } catch { /* a bad row earns nothing */ }
+      if (!res || res.cheats) continue;
+      const def = missionById(r.mission_id);
+      const contact = typeof res.contact === "string" ? res.contact : def && def.contact;
+      const xp = Number.isSafeInteger(res.rep) ? res.rep : repXpOf(def);
+      if (Object.hasOwn(out, contact) && xp > 0) out[contact] += xp;
+    }
+    return out;
+  }
+  levels(userId) { return levelsOf(this.repXp(userId)); }
 
   async handle(path, b, u) {
     switch (path) {
@@ -123,6 +149,10 @@ export class Missions {
     if (this.busy(u.id)) return { ok: false, error: "You're already on a job." };
     const cd = this.cooldown(u.id, def.id);
     if (cd) return { ok: false, error: `You can do this job again in ${mmss(cd - this.now())}.`, cooldownUntil: cd };
+    // 37.2: the leader needs the job's reputation level with its contact (the crew rides on the leader's standing)
+    const need = minRepOf(def);
+    if (need > 1 && this.levels(u.id)[def.contact] < need)
+      return { ok: false, error: `You need Rep ${need} with ${contactName(def.contact)} for this job.`, need, contact: def.contact };
     // the crew: the leader first, then the invited names (each must be a real, free account)
     const names = [u.name];
     const ids = [u.id];
@@ -223,8 +253,10 @@ export class Missions {
     const state = { memberIds: all, members: Object.fromEntries(this.members(m.ref).map((k) => [k.name, { eligible: IN.includes(k.status) }])) };
     const split = computeEligiblePayoutSplit(state, total, m.split ? JSON.parse(m.split) : null);
     if (!split.ok) return { ok: false, error: split.error };
+    const before = this.levels(m.leader_id);
+    const rep = cheats ? 0 : repXpOf(def);   // 37.2: reputation with the contact, frozen into the result as it pays
     const got = this.q("UPDATE missions SET state = 'done', ended = ?, total = ?, result = ? WHERE ref = ? AND state = 'running' RETURNING ref",
-      this.now(), total, JSON.stringify({ loot, flags, cheats }), m.ref);
+      this.now(), total, JSON.stringify({ loot, flags, cheats, contact: def.contact, rep }), m.ref);
     if (!got.length) return { ok: false, error: "This job is already over." };
     const until = this.now() + def.cooldown * 60000;
     const shares = {};
@@ -239,7 +271,9 @@ export class Missions {
       this.q("INSERT INTO mission_cooldowns (user_id, mission_id, until) VALUES (?, ?, ?) ON CONFLICT(user_id, mission_id) DO UPDATE SET until = excluded.until", k.user_id, def.id, until);
       if (!cheats) this.q("INSERT INTO mission_xp (user_id, xp, jobs) VALUES (?, ?, 1) ON CONFLICT(user_id) DO UPDATE SET xp = xp + excluded.xp, jobs = jobs + 1", k.user_id, def.xp);
     }
-    return { ok: true, id: def.id, ref: m.ref, total, shares, xp: cheats ? 0 : def.xp, cheats, cooldownUntil: until };
+    const xpNow = this.repXp(m.leader_id), after = levelsOf(xpNow);
+    return { ok: true, id: def.id, ref: m.ref, total, shares, xp: cheats ? 0 : def.xp, cheats, cooldownUntil: until,
+      rep: { contact: def.contact, gained: rep, ...repProgress(xpNow[def.contact]) }, calls: callsFor(before, after, (d) => this.open(d)) };
   }
 
   async fail(u, b) {
@@ -278,8 +312,11 @@ export class Missions {
     });
     const cooldowns = Object.fromEntries(this.q("SELECT mission_id, until FROM mission_cooldowns WHERE user_id = ? AND until > ?", u.id, t).map((r) => [r.mission_id, r.until]));
     const x = this.q("SELECT xp, jobs FROM mission_xp WHERE user_id = ?", u.id)[0] || { xp: 0, jobs: 0 };
+    const repXp = this.repXp(u.id), levels = levelsOf(repXp);
+    const rep = Object.fromEntries(CONTACT_IDS.map((id) => [id, repProgress(repXp[id])]));
     const missions = allMissions().filter((d) => this.open(d)).map((d) => (active && active.id === d.id
-      ? { id: d.id, status: "active" } : cooldowns[d.id] ? { id: d.id, status: "cooldown", until: cooldowns[d.id] } : { id: d.id, status: "ready" }));
-    return { ok: true, now: t, active, invites, cooldowns, xp: x.xp, jobs: x.jobs, missions };
+      ? { id: d.id, status: "active" } : levels[d.contact] < minRepOf(d) ? { id: d.id, status: "locked", need: minRepOf(d) }
+        : cooldowns[d.id] ? { id: d.id, status: "cooldown", until: cooldowns[d.id] } : { id: d.id, status: "ready" }));
+    return { ok: true, now: t, name: u.name, active, invites, cooldowns, xp: x.xp, jobs: x.jobs, rep, missions };
   }
 }

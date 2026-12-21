@@ -30,6 +30,14 @@ the fence. Runs in parallel with stage 38 once 36 is live (38 needs 37.1). Stage
   bail bondsman), reputation 1-5 each unlocking bigger jobs, calls when a job unlocks.
 - Checks: reputation gates a level-3 job; the board lists only jobs you can take.
 
+- Built (A-jobs, a/online-37-2): `src/game/missions/contacts.js` (six original contacts, reputation 1-5 from XP
+  0/500/1,500/3,500/7,000, calls, board sections), reputation on the server in `worker/missions.js` (earned per
+  finished job and frozen into its result; no new table; `start` gates `minRep` on the leader; `status` returns
+  `rep`), the board as `src/ui/job-board.jsx` + `JobMenu.jsx` contact mode (O opens it; a Jobs button on phones;
+  `LaptopMenu.jsx` can show it), mounted from `src/main.jsx`. Gate `check:contacts`. Map icons wait for `gps.js`
+  (held by C-signs). Notes `docs/handoff/contacts.md`. Real jobs come with 37.3/37.4: until then the board shows the
+  contacts and "No jobs here yet" on the live world.
+
 ## 37.3 House robbery and the fence
 - Depends on: 37.1, 34.1 (house interiors kit). Beside: 37.2, 37.4.
 - Files: `src/game/missions/robbery.js`, `src/game/missions/data/houses-1.js` (6 houses), `src/game/fence.js`,

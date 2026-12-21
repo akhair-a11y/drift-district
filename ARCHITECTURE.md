@@ -954,3 +954,18 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 - Gun shop (`gunshop.js`, `GunShopMenu.jsx`): signed in, ammo, grenade refills and body armour cost money; guns stay
   free (36.1). `StyleMenu.jsx`: cart, prices, pay on leaving. `GarageMenu.jsx`: prices, pay before the change.
   Guests see every shop as before. Gate `check:prices`; notes `docs/handoff/prices.md`.
+### Online plan 37.2: contacts, reputation and the job board (A-jobs, Dec 21 2026)
+- `src/game/missions/contacts.js` (pure, shared with the Worker): six original contacts (Nadia Voss fixer, Elliot
+  Crane broker, Rosa Quintero car exporter, Dez Holloway gang boss, Iko Brandt smuggler, Walt Pruitt bail bondsman),
+  reputation levels 1-5 from XP (`REP_XP` 0 / 500 / 1,500 / 3,500 / 7,000), `callsFor` (a call per level-up, with the
+  jobs it unlocked), `boardSections` (only jobs you can take, plus the next level as locked). Mission data: `contact`
+  is checked against `CONTACT_IDS`, new optional `minRep` (1-5) and `repXp` (default the job's `xp`).
+- `worker/missions.js`: reputation = the sum of `rep` frozen into each finished, uncheated job's `result` for the
+  players in it (no new table, no migration). `start` refuses a job above the leader's level; `status` returns `rep`
+  per contact and `locked` rows; `finish` returns the leader's new standing and `calls`.
+- `engine.js`: rows carry `contact`, `contactName`, `minRep`; gated jobs are `locked` ("Rep 3 with ..."; guests stay
+  at level 1); `rep()`, `takeCalls()` (a level-up seen on a refresh; localStorage `dd_rep_seen` per account name).
+- `src/ui/job-board.jsx` (imported by `src/main.jsx`): the board on O (own React root, capture key listener added at
+  load so it runs before the game and the radio), `JobMenu.jsx` in contact mode, call cards, a Jobs button on phones,
+  a status refresh every 5 min while signed in. `LaptopMenu.jsx` takes `jobBoard` for its Jobs tab.
+  Gate `check:contacts`; notes `docs/handoff/contacts.md`.
