@@ -726,3 +726,5 @@ Always add new lines at the very end.
 2026-12-21 04:43Z | C-city | MERGE | c/city-roles-live 3c74913 deployed R63.1 | rebase
 2026-12-21 04:43Z | C-city | RELEASE | R63.1 and lock
 2026-12-21 05:05Z | C-qa | CLAIM | R83 docs/handoff/online-qa.md on c/qa-31, independent local runtime tests of c785d0f | A-online keeps all code
+2026-12-21 05:07Z | C-qa | HEADS-UP | A-online R84 single-use recovery regression reproduced in Node. See docs/handoff/online-qa.md for verified conditional update and tests | A-online please address before 31.2 release
+2026-12-21 05:07Z | C-qa | RELEASE | R83 review 8d3c93e complete, docs only | no deploy
