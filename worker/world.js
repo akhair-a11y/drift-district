@@ -37,6 +37,7 @@
                                                    ping, event and claim are the /api/car/* routes, by id)
                                                 -> 35.3 garage, one car out, insurance, impound, sell back, friends
     /api/lockers, /api/locker/store, /api/locker/take -> weapon lockers in your homes (36.3, worker/lockers.js)
+    /api/passive { token, on? } -> passive mode (40.2, worker/passive.js); missions refused while it's on
     /api/loss, /api/give, /api/bag, /api/cheats -> death/arrest losses, giving cash, cash bags, the cheat flag (33.5, worker/losses.js)
                   36.4: /api/loss also takes hand (death) / guns (arrest): those guns stop being yours, once per event
     /api/admin/*  { token, ... }                -> admins only (40.3, worker/admin.js; usage 32.5; JSON backup 40.4)
@@ -55,6 +56,7 @@ import { exportDatabase } from "./backup.js";
 import { Missions } from "./missions.js";
 import { Vehicles } from "./vehicles.js";
 import { Losses } from "./losses.js";
+import { Passive } from "./passive.js";
 import { Lockers } from "./lockers.js";
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
@@ -116,6 +118,9 @@ export class World {
     this.lockers = new Lockers(this.sql, now || Date.now, { homesOf: (uid) => this.prop.mine(uid).map((m) => m.id), arms: this.arms, cheatsOn: (uid) => this.losses.flag(uid).on });
     // 36.4: a death drops the gun in your hand, an arrest takes the guns you carry (not melee, not locker guns), once per event
     this.losses.setArms(this.arms, (uid, w) => this.lockers.holds(uid, w), GUNS);
+    // 40.2: passive mode (no missions, no bags) and the repeat-kill rule; raids (39.3) call this.passive.raid(uid, phase)
+    this.passive = new Passive(this.sql, now || Date.now);
+    this.losses.setFair(this.passive);
     this.store.written();   // waking up (migrations) isn't a request
     // 40.3: admin routes. No money route: an admin can read the ledger but not make money (the server decides money).
     this.admin = new AdminService(this.sql, {
@@ -224,6 +229,9 @@ export class World {
       case "/api/mission/status": {   // 37.1: reserve, join, finish (pays once), fail or leave, status (worker/missions.js)
         const u = await this.acc.who(token);
         if (!u) return json({ ok: false, error: "signed out" }, 401);
+        // 40.2: no missions while passive (declining an invite still works)
+        if ((url.pathname === "/api/mission/start" || (url.pathname === "/api/mission/accept" && b.accept)) && this.passive.isOn(u.id))
+          return json({ ok: false, error: "Turn passive mode off to do jobs.", passive: true }, 403);
         // 33.5: with the account's cheat flag on, a finished mission pays nothing (whatever the browser says)
         if (url.pathname === "/api/mission/finish" && this.losses.cheating(u.id)) b.result = { ...(b.result && typeof b.result === "object" ? b.result : {}), cheats: true };
         return json(await this.missions.handle(url.pathname, b, u));
@@ -263,6 +271,12 @@ export class World {
         const u = await this.acc.who(token);
         if (!u) return json({ ok: false, error: "signed out" }, 401);
         const { status, ...r } = this.losses.handle(url.pathname, b, u);
+        return json(r, r.ok ? 200 : status || 400);
+      }
+      case "/api/passive": {   // 40.2: passive mode, 2-minute cooldown, not during or within 5 minutes of a raid (worker/passive.js)
+        const u = await this.acc.who(token);
+        if (!u) return json({ ok: false, error: "Sign in to use passive mode." }, 401);
+        const { status, ...r } = this.passive.handle(b, u);
         return json(r, r.ok ? 200 : status || 400);
       }
       case "/api/admin/backup": {   // 40.4: the whole database as checksummed JSON, admins only (sessions left out)

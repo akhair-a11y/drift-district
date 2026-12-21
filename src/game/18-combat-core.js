@@ -29,6 +29,7 @@ import { shootTrafficGlass } from "./traffic-glass.js";
 import { NEWMAP } from "./map-mode.js";
 import { buildAxeModel } from "./axe.js";
 import { fofProvoke, fofShots } from "./npc-fof.js";
+import { passiveBlocks } from "./passive-pvp.js";   // 40.2 (HEADS-UP): passive players take and deal no PvP damage
 import { WATER_HIT, WATER_Y, splash, waterAt } from "./water.js";
 const _pst = { stc: [0, 0], heading: 0 };   // the player's stance, for the hit test
 
@@ -312,6 +313,7 @@ export function rayHit(o, d, maxD, shooter, skipVeh) {
   }
   for (const p of remoteTargets) {
     if (Math.abs(p.pos.x - o.x) > maxD || Math.abs(p.pos.z - o.z) > maxD) continue;
+    if (p.pvp && ghostPeer(p)) continue;   // 40.2: a passive friend (or me passive): shots pass through
     const t = personHit(o, d, p.pos, p.state === "down", p);
     if (t < best) { best = t; kind = "ped"; obj = p; }
   }
@@ -382,6 +384,7 @@ export function provoke(p) {
 }
 export function hitPed(p, dmg, dx, dz, byPlayer, gunshot = false) {
   if (byPlayer && p.mg?.canDamage && !p.mg.canDamage(p)) return;
+  if (p.remote && p.pvp && ghostPeer(p)) return;   // 40.2: either of us passive: no hit, no blood
   if (p.remote && p.pvp) {   // another player: their game takes the hit
     netDirect(p.peer.id, { k: "pvp", gunshot, d: Math.round(dmg), dx: Math.round(dx * 100) / 100, dz: Math.round(dz * 100) / 100 });
     for (let i = 0; i < 3; i++) spawnP(p.pos.x, p.pos.y + 1.2, p.pos.z, dx * 2 + rr2(-1, 1), rr2(0.5, 1.8), dz * 2 + rr2(-1, 1), rr2(0.08, 0.16), 0.35, 0x7a1414);
@@ -466,10 +469,12 @@ export function shotsHeard(x, z, byPlayer) {
   }
   if (byPlayer) crime("shots");
 }
+// 40.2: a friend I can't hurt right now (either of us passive): bullets pass through, no lock-on, no hit
+export const ghostPeer = (p) => !!(p && p.remote && p.pvp && p.peer && passiveBlocks(p.peer.id));
 export function targetables() {
   const out = [];
   for (const p of peds) if (p.seat === 0 && !(p.state === "down" && p.ko)) out.push({ pos: p.pos, ped: p });
-  for (const p of remoteTargets) if (p.state !== "down") out.push({ pos: p.pos, ped: p });
+  for (const p of remoteTargets) if (p.state !== "down" && !ghostPeer(p)) out.push({ pos: p.pos, ped: p });
   return out;
 }
 // lock-on: the target nearest the cursor on screen (or nearest ahead for keyboard play)
@@ -527,6 +532,7 @@ export function findAuto(range, melee, threatOnly) {
     const cos = (dx * _cf.x + dz * _cf.z) / d, th = isThreat(p);
     if (threatOnly && !th) continue;
     if (p.pvp && !th) continue;   // friends are only auto-targeted once they've hit you
+    if (p.pvp && ghostPeer(p)) continue;   // 40.2: passive
     if (cos < minCos && !(th && d < (melee ? 3.2 : 14))) continue;    // threats close by count from any side
     const score = d * (1.8 - cos) - (th ? (melee ? 3 : 30) : 0);
     if (score < bs && (melee || hasLOS(from, p.pos))) { bs = score; best = p; }

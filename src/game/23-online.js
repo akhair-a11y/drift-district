@@ -41,6 +41,7 @@ import { clearPeerDrops, dropNet, pickupNet } from "./weapon-drop.js";
 import { cashMsg } from "./give-cash.js";   // online 33.5: cash bags and gifts between signed-in players
 import { STANCE } from "./stance.js";
 import { axeShoveVel, axeSound } from "./axe.js";
+import { passiveBlocks, passiveNet } from "./passive-pvp.js";   // 40.2: passive mode (no PvP either way)
 
 // state owned by this file
 export let PEER_LOOKS, r2;
@@ -57,6 +58,7 @@ export function netSend(o) { if (net.ws && net.ws.readyState === 1) net.ws.send(
 export function netEvent(k, o = {}) { if (isGuest()) netSend({ t: "e", k, ...o }); }
 export function netDirect(to, o) {
   if (o.k === "pvp" && actFriendly(to)) return;
+  if ((o.k === "pvp" || o.k === "carhit") && passiveBlocks(to)) return;   // 40.2: either of us passive
   if (online() && o.k === "pvp" && o.gunshot) o.shot = markShot(net.peers.get(to));
   if (online()) netSend({ t: "d", to, ...o });
 }
@@ -289,6 +291,7 @@ export function directMsg(m) {
   if (m.k === "pvp") {
     if (session.mode === "foot" && inStyle(player.pos.x, player.pos.z)) return;   // the studio is a safe zone
     if (actFriendly(m.f)) return;   // stage 23: a teammate in a co-op minigame
+    if (passiveBlocks(m.f)) return;   // 40.2: either of us passive (and no kill credit)
     if (from) from.hitMeT = performance.now() / 1000;   // now they're fair game for your auto-aim
     if (overlayT > 0) return;
     if (from && m.gunshot && m.d > 0 && reflectsShot(m.shot)) {
@@ -333,6 +336,7 @@ export function directMsg(m) {
     return;
   }
   if (m.k === "carhit") {
+    if (passiveBlocks(m.f)) return;   // 40.2
     if (session.mode === "drive") {
       if (from) { car.hitBy = from.id; car.hitT = performance.now() / 1000; }   // stage 25.3: who knocked out my tank
       if (m.d >= 300 && !car.racing && !car.wreck && !car.armor) { car.health = 0; explodeVehicle(car); } else damageVehicle(car, Math.min(car.armor ? 120 : 60, m.d), car.pos.x, car.pos.z);
@@ -375,6 +379,7 @@ export function sendState(gate) {
   if (m.m === "f" && !riding && !player.air && m.sp > 0) m.mv = [r2(player.vel.x), r2(player.vel.z)];
   if (player.air && player.air.chute) m.cs = player.air.cs | 0;   // the parachute's colours
   if (law.stars > 0) m.ws = law.stars;   // P6: my stars, so friends' police can come after me too (cop-targets.js)
+  passiveNet(m);   // 40.2: ps: 1 while I'm passive (friends see a ghost name tag and can't hurt me)
   if (STANCE.c > 0.01 || STANCE.p > 0.01) m.stc = [r2(STANCE.c), r2(STANCE.p)];   // P2: crouched / prone (pose and hitbox)
   // stage 14.6: the pack on my back, and where my gun arm points while I shoot under the canopy
   const pk = chutePackState(); if (pk) m.pk = pk;
@@ -486,7 +491,7 @@ export function peerState(m) {
     addTracer(_shA, _shB, true); muzzleFlash(_shA, false);
     fofNetShot(peds, _shA, _shB);   // R24: my street people react to a friend's gunfire too (npc-fof.js)
   }
-  if (m.bm) peerBooms(m.bm);   // their explosions
+  if (m.bm) peerBooms(m.bm, passiveBlocks(m.f));   // their explosions (40.2: shown, but no harm with either of us passive)
   peerRockets(m.f, m.rq || []);   // a friend's rockets in the air (net-rockets.js)
   peerNades(m.f, m);   // R20: a friend's grenades in the air (grenades.js)
   if (m.lk) {

@@ -39,6 +39,7 @@ import { car } from "../04-vehicles.js";
 import { player, session } from "../05-player.js";
 import { flash } from "../14-law-loop.js";
 import { god } from "../18-combat-core.js";
+import { passiveOn } from "../passive.js";   // 40.2: no jobs while passive (the server refuses them too)
 
 export const MISSION_PHASES = Object.freeze(["idle", "starting", "run", "finishing", "done", "failed"]);
 const STASH = "dd_mission";
@@ -327,7 +328,7 @@ export const missions = createMissionEngine({
   token: () => sessionToken(),
   focus: () => (session && session.mode === "foot" ? player && player.pos : car && car.pos) || null,
   placeOf: (id) => place(id),
-  blocked: () => (actBusy() ? "Finish your activity first." : null),
+  blocked: () => (actBusy() ? "Finish your activity first." : passiveOn() ? "Turn passive mode off to do jobs." : null),   // 40.2
   cheats: () => !!god,
   flash: (t, c, d) => { try { flash(t, c, d); } catch { /* HUD not ready */ } },
   storage: (() => { try { return globalThis.localStorage || null; } catch { return null; } })(),

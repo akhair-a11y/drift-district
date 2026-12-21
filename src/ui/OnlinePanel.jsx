@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { T, btnStyle } from "./hudTheme.js";
 import { newRoomCode, inviteLink, cleanName, inputStyle } from "../config.js";
+import { onPassive, passiveUi, togglePassive } from "../game/passive.js";   // 40.2
 
 // the open (public) rooms, from the game server's lobby: asked for only while this panel is open and you're not in a
 // room, every LOBBY_POLL_MS (the menu is the only place that asks, so playing costs the server nothing)
@@ -10,6 +11,32 @@ export async function fetchRooms() {
   if (!r.ok) throw new Error("lobby " + r.status);
   const j = await r.json();
   return Array.isArray(j.rooms) ? j.rooms : [];
+}
+
+// 40.2 passive mode (src/game/passive.js): signed-in players switch it here; guests see a one-line note
+function PassiveRow({ head, btn }) {
+  const [p, setP] = useState(passiveUi);
+  useEffect(() => {
+    const off = onPassive(setP);
+    const timer = setInterval(() => setP(passiveUi()), 1000);   // the cooldown counts down while the menu is open
+    return () => { off(); clearInterval(timer); };
+  }, []);
+  if (!p.signed) return <div data-passive="guest" style={{ fontSize: 11.5, opacity: 0.55, marginTop: 10 }}>Sign in to use passive mode.</div>;
+  const wait = p.why && !p.busy ? p.why : "";
+  return (
+    <>
+      <div style={head}>PASSIVE MODE</div>
+      <div style={{ display: "flex", gap: 10, marginTop: 8, flexWrap: "wrap", alignItems: "center" }}>
+        <button data-passive={p.on ? "on" : "off"} disabled={!!wait || p.busy} onClick={() => togglePassive()}
+          style={{ ...btn(), opacity: wait || p.busy ? 0.5 : 1, borderColor: p.on ? "#9fd8ff" : undefined, color: p.on ? "#9fd8ff" : undefined }}>
+          {p.busy ? "…" : p.on ? "PASSIVE · ON" : "PASSIVE · OFF"}
+        </button>
+        <span style={{ fontSize: 12, opacity: 0.65 }}>
+          {wait || p.note || (p.on ? "Players can't hurt you and you can't hurt them. No jobs. Minigames still count." : "Turn on to cruise: no player damage either way, no jobs. 2-minute cooldown.")}
+        </span>
+      </div>
+    </>
+  );
 }
 
 export function OnlinePanel({ net, api, name, setName, head, btn, initialRooms = null }) {
@@ -130,6 +157,7 @@ export function OnlinePanel({ net, api, name, setName, head, btn, initialRooms =
               </div>
             </>
           )}
+          <PassiveRow head={head} btn={btn} />
           <div style={head}>PLAYERS · {net.peers.length + 1}/8</div>
           <div style={{ fontSize: 12, color: "#adcae0", marginBottom: 8 }}>
             {captain ? "Your crew stays together between activities in this room." : "Invite friends in this room to a crew and share health."}

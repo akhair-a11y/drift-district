@@ -135,7 +135,7 @@ export function updateChain(dt) {
 }
 // a friend's explosions (their state message's bm): show and play them, blow the barrel or pump they name, and knock
 // and hurt me if I'm on foot right there. Nothing chains from them here.
-export function peerBooms(bm) {
+export function peerBooms(bm, safe = false) {   // safe (40.2): a passive player in it: the blast shows, nobody is hurt
   for (let i = 0; i + 4 < bm.length; i += 5) {
     const x = bm[i], y = bm[i + 1], z = bm[i + 2], power = bm[i + 3] || 1, id = bm[i + 4];
     chainStats.got++;
@@ -148,7 +148,7 @@ export function peerBooms(bm) {
     boomFx(x, Math.max(0.3, y), z, power);
     const cd = Math.hypot(camera.position.x - x, camera.position.z - z);
     set_camShake(Math.max(camShake, 1.2 * (1 - Math.min(1, cd / 60))));
-    if (session.mode === "foot") {
+    if (session.mode === "foot" && !safe) {
       const dx = player.pos.x - x, dz = player.pos.z - z, d = Math.hypot(dx, dz);
       if (d < 10 && Math.abs(player.pos.y - y) < 6) { playerHurt(130 * (1 - d / 10), x, z); knockPlayer((dx / (d || 1)) * 12, (dz / (d || 1)) * 12, 12); }
     }
