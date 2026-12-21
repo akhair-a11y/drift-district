@@ -36,6 +36,7 @@ export function LaptopMenu({
   playerId = null,
   cars = [],
   jobs = [],
+  jobBoard = null,   // 37.2: the job board (src/ui/job-board.jsx JobBoardPanel) for the Jobs tab; the old list otherwise
   security = null,
   initialTab = "overview",
   onAction,
@@ -310,7 +311,9 @@ export function LaptopMenu({
           {tab === "jobs" && (
             <div data-laptop-section="jobs">
               <div style={{ ...menuHead, marginTop: 10 }}>Contracts &amp; work</div>
-              {jobs.length > 0 ? (
+              {jobBoard ? (
+                <div data-laptop-jobboard>{jobBoard}</div>
+              ) : jobs.length > 0 ? (
                 jobs.map((job) => (
                   <MRow key={job.id || job.title} title={job.title} hint={job.description || "Server-verified payout"}>
                     <span style={{ fontFamily: HUD_MONO, fontSize: 12.5, color: HC.gold, marginRight: 6 }}>

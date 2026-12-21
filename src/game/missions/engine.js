@@ -21,9 +21,12 @@
 //    disconnect state on current().crew (names) with createCrewMissionState.
 //  - 41.7 sea-chain.js: createSeaHeistChain({ token: current().mtoken, crewIds: current().crew, ... }); its
 //    computeFinalPayout is display only: finish with addLoot(extraLootValue) and setFlag("scouted"); the server pays.
+//  - 37.2 contacts (contacts.js): rows carry contact and minRep; the server's status gives rep per contact (rep()),
+//    gated jobs come back "locked" ("Rep 3 with ..."); a level-up seen on a refresh queues a call (takeCalls()).
 //  - 37.3+ mission kinds: registerStepKind(kind, { begin(ctx), tick(ctx, dt) -> true when the step is done }), and
 //    game code calls signal(name) for "signal" steps, addLoot($) and setFlag(flag).
 import { STEP_KINDS, allMissions, crewOnlyOf, missionById } from "./catalogue.js";
+import { callsFor, contactName, levelsOf, minRepOf, repNeedText } from "./contacts.js";
 import { actBusy, onActivityTick } from "../activity.js";
 import { place } from "../activity-places.js";
 import { sessionToken } from "../account.js";
@@ -34,6 +37,7 @@ import { god } from "../18-combat-core.js";
 
 export const MISSION_PHASES = Object.freeze(["idle", "starting", "run", "finishing", "done", "failed"]);
 const STASH = "dd_mission";
+const SEEN = "dd_rep_seen";   // 37.2: the reputation levels this browser last showed, per account name (for calls)
 
 // step kinds: each { begin(ctx), tick(ctx, dt) -> true when done }; ctx = { step, mission, deps, t (seconds in step) }
 const KINDS = new Map();
@@ -60,6 +64,8 @@ export function createMissionEngine(deps) {
   let cur = null;          // the running mission
   let server = null;       // last /api/mission/status answer, and the wall clock when it came: { ..., at }
   let busy = false;
+  let calls = [];          // 37.2: contact calls waiting to be shown (takeCalls)
+  let seenMem = {};        // the same as SEEN when there's no storage
   const subs = new Set();
   const changed = () => { const s = current(); for (const f of subs) { try { f(s); } catch { /* the listener's problem */ } } };
   const serverNow = () => (server ? server.now + (D.wall() - server.at) : D.wall());
@@ -80,9 +86,29 @@ export function createMissionEngine(deps) {
     const token = D.token();
     if (!token) { server = null; return null; }
     const r = await D.post("/api/mission/status", { token });
-    if (r && r.ok) { server = { ...r, at: D.wall() }; resume(); changed(); }
+    if (r && r.ok) { server = { ...r, at: D.wall() }; noteRep(r); resume(); changed(); }
     return r;
   }
+
+  // 37.2: compare the server's reputation levels with the ones this browser last saw for this account; a level that
+  // went up queues its contact's call. The first look on a browser only remembers (no calls for old level-ups).
+  function noteRep(r) {
+    if (!r.rep || typeof r.name !== "string") return;
+    const now = levelsOf(Object.fromEntries(Object.entries(r.rep).map(([k, v]) => [k, (v && v.xp) || 0])));
+    let all = seenMem;
+    try { const j = D.storage && JSON.parse(D.storage.getItem(SEEN) || "null"); if (j && typeof j === "object") all = j; } catch { /* no storage */ }
+    const key = r.name.toLowerCase(), prev = all[key];
+    if (prev && typeof prev === "object") {
+      const listed = new Set((r.missions || []).map((m) => m.id));
+      for (const c of callsFor(prev, now, (d) => listed.has(d.id))) calls.push(c);
+    }
+    all = { ...all, [key]: prev ? Object.fromEntries(Object.keys(now).map((k) => [k, Math.max(now[k], prev[k] || 1)])) : now };
+    seenMem = all;
+    try { D.storage?.setItem(SEEN, JSON.stringify(all)); } catch { /* no storage */ }
+  }
+  function takeCalls() { const c = calls; calls = []; return c; }
+  // reputation per contact from the last status ({ fixer: { level, xp, floor, next }, ... }), null for guests
+  const rep = () => (server && server.rep) || null;
 
   // rows for the 37.6 job menu (JobMenu.jsx fields); test missions only when asked (or when the server lists them)
   function missionList({ includeTest = false } = {}) {
@@ -96,12 +122,13 @@ export function createMissionEngine(deps) {
       if (cur && cur.def.id === d.id && cur.phase !== "done" && cur.phase !== "failed") status = "active";
       else if (cur && cur.phase !== "done" && cur.phase !== "failed") status = "locked";
       else if (s && s.status === "active") status = "active";
+      else if ((s && s.status === "locked") || (!listed && minRepOf(d) > 1)) status = "rep";   // 37.2: reputation too low (guests: level 1)
       else if (s && s.status === "cooldown" && s.until > now) { status = "cooldown"; until = s.until; }
-      return { id: d.id, name: d.name, description: d.description, contact: d.contact, tab: d.tab, group: d.group,
-        risk: d.risk, tags: d.tags.slice(), payout: d.payout.max, payoutMin: d.payout.min, xp: d.xp,
+      const unlock = status === "rep" ? (listed ? repNeedText(d) : "Sign in: " + repNeedText(d)) : status === "locked" ? "Finish your current job first" : undefined;
+      return { id: d.id, name: d.name, description: d.description, contact: d.contact, contactName: contactName(d.contact), minRep: minRepOf(d),
+        tab: d.tab, group: d.group, risk: d.risk, tags: d.tags.slice(), payout: d.payout.max, payoutMin: d.payout.min, xp: d.xp,
         crew: d.crew.min === d.crew.max ? String(d.crew.min) : `${d.crew.min}-${d.crew.max}`, crewOnly: crewOnlyOf(d),
-        test: d.test, status, until, cooldownSec: until ? Math.ceil((until - now) / 1000) : 0,
-        unlock: status === "locked" ? "Finish your current job first" : undefined };
+        test: d.test, status: status === "rep" ? "locked" : status, until, cooldownSec: until ? Math.ceil((until - now) / 1000) : 0, unlock };
     });
   }
 
@@ -131,6 +158,7 @@ export function createMissionEngine(deps) {
     const crew = Array.isArray(opts.crew) ? opts.crew.filter((n) => typeof n === "string") : [];
     if (!token) {   // guest: for fun only, solo, no server, no money
       if (crewOnlyOf(def)) return { ok: false, error: "Sign in to play crew jobs." };
+      if (minRepOf(def) > 1) return { ok: false, error: "Sign in to earn reputation for this job." };   // 37.2: guests stay at level 1
       begin(def, { guest: true, crew: ["YOU"] });
       return { ok: true, guest: true };
     }
@@ -209,6 +237,7 @@ export function createMissionEngine(deps) {
     if (r && r.ok) {
       c.phase = "done"; c.result = r; stash(null);
       D.flash(r.cheats ? "JOB DONE (NO PAY WITH CHEATS ON)" : `JOB DONE  $${r.total.toLocaleString("en-US")}`, "#9fe870", 2.4);
+      if (!r.cheats) await refresh();   // 37.2: new reputation (and the contact's call if a level went up)
     } else if (r && (r.offline || Number.isFinite(r.retryIn))) {
       // the server can't be reached, or its clock says it's still too soon: tick sends again a little later
       c.error = r.offline ? "Can't reach the server; trying again." : null;
@@ -247,10 +276,10 @@ export function createMissionEngine(deps) {
   const onChange = (f) => { subs.add(f); return () => subs.delete(f); };
   const status = () => server;
   function configure(o = {}) { Object.assign(D, o); }
-  function reset() { cur = null; server = null; busy = false; sending = null; }
+  function reset() { cur = null; server = null; busy = false; sending = null; calls = []; }
 
   return { start, finish, fail, tick, signal, addLoot, setFlag, clear, refresh, missionList, current, status, acceptInvite,
-    onChange, configure, reset, serverNow, resume, waitSend: () => sending || Promise.resolve() };
+    onChange, configure, reset, serverNow, resume, rep, takeCalls, waitSend: () => sending || Promise.resolve() };
 }
 
 // ---------------------------------------------------------------- the game's engine

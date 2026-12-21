@@ -8,6 +8,9 @@ export const RISKS = Object.freeze(["Low", "Medium", "High", "Extreme"]);
 export const TAGS = Object.freeze(["Armed", "On the move", "Stealth", "Driving", "Boat", "Air"]);
 export const TABS = Object.freeze(["Jobs", "Side jobs", "Contracts"]);
 export const GROUPS = Object.freeze(["Heists", "Robberies", "Street jobs", "Racing", "Bounties", "Turf"]);
+// 37.2: who gives the job (the characters are in contacts.js); a job may need a reputation level 1-5 with them
+export const CONTACT_IDS = Object.freeze(["fixer", "broker", "exporter", "boss", "smuggler", "bondsman"]);
+export const REP_MAX = 5;
 // step kinds the engine knows; later parts add their own with engine.registerStepKind()
 export const STEP_KINDS = new Set(["goto", "hold", "signal"]);
 
@@ -28,7 +31,8 @@ export function checkMission(m) {
   if (!m || typeof m !== "object") return ["not an object"];
   if (typeof m.id !== "string" || !ID.test(m.id)) bad.push("id: 2-40 of a-z, 0-9, -");
   if (typeof m.name !== "string" || !m.name.trim() || m.name.length > 40) bad.push("name: 1-40 characters");
-  if (typeof m.contact !== "string" || !m.contact) bad.push("contact: a contact id");
+  if (!CONTACT_IDS.includes(m.contact)) bad.push("contact: " + CONTACT_IDS.join("/"));
+  if (m.minRep !== undefined && (!int(m.minRep) || m.minRep < 1 || m.minRep > REP_MAX)) bad.push("minRep: reputation level 1-5 with the contact");
   const start = m.start;
   if (!(typeof start === "string" && start) && !(start && Array.isArray(start.at) && start.at.length === 2 && start.at.every(Number.isFinite)))
     bad.push("start: a place id or { at: [x, z], r }");
@@ -64,7 +68,7 @@ export function registerMissions(list) {
   for (const m of [].concat(list)) {
     const bad = checkMission(m);
     if (bad.length) throw new Error(`mission ${m && m.id}: ${bad.join("; ")}`);
-    const def = Object.freeze({ tags: [], tab: "Jobs", group: "Street jobs", description: "", bonuses: {}, crewOnly: false, heist: false, test: false, ...m });
+    const def = Object.freeze({ tags: [], tab: "Jobs", group: "Street jobs", description: "", bonuses: {}, crewOnly: false, heist: false, test: false, minRep: 1, ...m });
     const k = LIST.findIndex((x) => x.id === def.id);
     if (k >= 0) LIST[k] = def; else LIST.push(def);
     BY_ID.set(def.id, def);
