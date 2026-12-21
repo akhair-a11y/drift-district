@@ -704,3 +704,4 @@ Always add new lines at the very end.
 2026-12-21 00:17Z | C-city | BACKUP | backup/2026-12-21-0017Z-before-swap = 019ef32 before R62.2 | nothing
 2026-12-21 00:30Z | C-city | MERGE | c/city-swap d21d216 deployed R62.2 | rebase
 2026-12-21 00:30Z | C-city | RELEASE | R62.2 and lock
+2026-12-21 00:31Z | C-city | CLAIM HEADS-UP | R63.1 c/city-roles `src/game/mg-heist.js` `src/game/activity.js` `scripts/check-heist.mjs` `docs/handoff/meridian.md` | rebase
