@@ -55,7 +55,7 @@ storable with no change here.
 ## Known gaps
 - The stash rounds of a gun put away at the gun shop live in memory only (36.2); after a reload such a gun goes into
   the locker with a fresh box.
-- Locker raids (stage 39) and the death/arrest rules (36.4) aren't built; 36.4 adds its stage-gate cases to
-  `check:locker`.
+- Locker raids (stage 39) aren't built. 36.4 is (`docs/handoff/death-weapons.md`): locker guns are never taken on a
+  death or an arrest (`holds`); its stage-gate cases are in `check:locker`.
 - `/api/admin/reset-player` doesn't clear `lockers` (worker/admin.js not in this lane).
 - Gate: `check:locker` (plus `check:carry`, `check:gunsowned`, `check:worldwire`).

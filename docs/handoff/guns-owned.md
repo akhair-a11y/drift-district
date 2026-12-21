@@ -58,11 +58,16 @@ Ammo boxes, grenade refills and body armour keep their 33.4 prices (`docs/handof
 | Rocket launcher | $50,000 |
 | Fists, bat, axe | free |
 
+## 36.4 death and arrest
+A death drops the gun in your hand (60 s, anyone can take it, then it's gone) and the server revokes it; an arrest
+takes every carried gun but melee and the server revokes the ones you own that aren't in a locker. Notes:
+`docs/handoff/death-weapons.md`.
+
 ## Known gaps
 - Accounts that played before 36.1 lose the free guns their save held (no grandfathering: an old save can't be told
   from a faked one). They keep their money.
-- The respawn still tops up ammo of owned guns to half the starting amount for free (14-law-loop.js, A-losses' file;
-  36.4 sets the death rules).
+- ~~The respawn still tops up ammo of owned guns to half the starting amount for free~~ 36.4: signed in, in free
+  roam, the respawn gives no kit and no top-up (`death-weapons.js noFreeKit`).
 - The Tactical Belt (grenades.js) is still taken free; refills cost (33.4).
 - The 3D shop interior still has its "EVERYTHING FREE" boards and FREE tags (true for guests).
 - `/api/admin/reset-player` clears the save but not `owned_weapons` (worker/admin.js not in this lane).

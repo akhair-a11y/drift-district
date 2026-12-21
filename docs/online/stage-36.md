@@ -56,3 +56,13 @@ keep today's free gunshop. Stage gate: `check:locker`.
   police take every carried weapon except melee.
 - Checks: `check:locker` stage gate (buy, store, die: locker still full; arrest removes carried guns; cheat loadout
   can't be stored).
+- Built (A-death, `a/online-36-4`): signed in, free roam only (guests and minigames unchanged). Death: every carried
+  gun keeps half its rounds; the gun in your hand drops where you fell for 60 s (you or a friend online can take it:
+  E asks the dropper's game, the first one gets it as a street pickup), then it's gone. The dropped gun is lost (PLAN:
+  "Everything else stays with you"): `/api/loss { hand }` revokes it. Arrest: the police take every carried gun but
+  melee; `/api/loss { guns }` revokes the ones you own that aren't in a locker (`Lockers.holds`). Both once per event
+  id (table `weapon_losses`, migration 13), recorded even when no Cash was lost; a second report is refused
+  (`armsAgain`). The respawn gives no free kit or top-up any more (signed in). iamgod: only guns carried before it
+  are reported. Fix: cash messages between players used `t`, which netDirect overwrote, so they never arrived; now
+  `c`. `src/game/death-weapons.js`, `weapon-drop.js` (`dropOnDeath`, friend pickup), `worker/losses.js`
+  (`weaponLoss`). Gate `check:locker` (36.4 cases); notes `docs/handoff/death-weapons.md`.
