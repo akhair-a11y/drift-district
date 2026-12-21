@@ -17,8 +17,9 @@ Branch `a/bounty-1` (Claude A worker). Not merged yet: the coordinator merges an
      away for 10 s: lost, back to TRACK with a fresh circle.
   3. CAPTURE: at or under 30% health the target gives up (kneels, hands up) instead of dying. A single non-headshot
      hit that would kill it leaves it on 1 health instead; a knock-out (punch, car) gives up too unless it went past
-     -40. Headshots (1000 damage) kill. Hold E (the use key) within 2.4 m for 2 s to cuff it (let go or step away:
-     stopped). A target left alone (nobody within 25 m) for 14 s gets up and runs again.
+     -40. Headshots (1000 damage) kill. Hold E (the use key) within 2.4 m for 2 s to cuff it (let go after 0.2 s or
+     step away: stopped; a quick tap, like the phone's Use button, keeps going while you stay next to it; the keyup
+     comes from a window listener in mg-bounty.js, `useReleased()`). A target left alone (nobody within 25 m) for 14 s gets up and runs again.
   4. DELIVER: once cuffed it kneels with hands behind its back, then after 1.2 s is taken away by whoever cuffed it.
      They bring it to the drop-off (the start, r + 4 m) within 150 s (anyone in the crew, if they're out). Backup:
      2 gunmen on the streets 45 m round them every 22 s (6 alive at most). Too slow: it got away, no pay.
@@ -59,7 +60,7 @@ taken, then delivering pays the full bounty once; bounty 2 tougher with more gua
 shot after giving up = half; three bounties = finished and a win with the right score; quitting puts every ped
 back; as host with a fake friend: compact state, a friend's cuff from 30 m doesn't count, next to it does, only the
 cuffer delivers, pay split in half and in the host state; as member: host's target (kneeling) and guards drawn and
-shootable, HUD follows, my cuff goes to the host, payouts once, host leaving ends it. hideout() checked over 171
+shootable, HUD follows, letting go of E half way stops it, holding it sends my cuff to the host, payouts once, host leaving ends it. hideout() checked over 171
 seed/bounty pairs: all valid (93-327 m out).
 
 ## Where I stopped / next steps

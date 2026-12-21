@@ -66,6 +66,7 @@ const woundAndCuff = () => {
   run(1.5);   // (a knocked-down target gets back up on its knees)
   putAt(mk.pos.x + 1.2, mk.pos.z);
   if (!A.actKey("use")) return "the use key next to it didn't start cuffing";
+  run(0.05); BM.useReleased();   // a quick tap (the phone's Use button) still cuffs if you stay next to it
   run(BB.cuffT + 0.3);
   if (D().st !== ST.deliver || !mk.mgCuffed) return `not cuffed after ${BB.cuffT + 0.3} s (st ${D().st})`;
   return "";
@@ -251,7 +252,13 @@ guard("member", () => {
   if (tg.length !== 3) fail(`${tg.length} shootable (want 3)`);
   if (!/GAVE UP/.test(card())) fail(`HUD: ${card()}`);
   if (fails === gf) ok("member: the host's target (on its knees) and guards drawn and shootable, the HUD follows the host");
+  // holding the key and letting go half way stops it
   putAt(ex + 1.2, ez); sent.length = 0;
+  if (!A.actKey("use")) fail("the use key next to the host's target didn't start cuffing");
+  run(0.8); BM.useReleased(); run(2);
+  if (sent.some((o) => o.k === "mg" && o.bc === 0)) fail("letting go of the key half way still cuffed");
+  else ok("member: letting go of the use key half way stops the cuffing");
+  sent.length = 0;
   if (!A.actKey("use")) fail("the use key next to the host's target didn't start cuffing");
   for (let i = 0; i < 10; i++) { h.st.ao = [...h.st.ao]; run(0.25); }
   if (!sent.some((o) => o.t === "d" && o.to === "h1" && o.k === "mg" && o.bc === 0)) fail("my cuff didn't go to the host");
