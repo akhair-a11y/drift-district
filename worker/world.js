@@ -45,7 +45,7 @@ export class World {
       case "/api/save": case "/api/load": {   // 31.4: the signed-in player's save (worker/saves.js)
         const u = await this.acc.who(token);
         if (!u) return json({ ok: false, error: "signed out" }, 401);
-        if (url.pathname === "/api/load") return json({ ok: true, save: this.saves.load(u.id) });
+        if (url.pathname === "/api/load") return json({ ok: true, save: this.saves.load(u.id), now: this.acc.now() });
         return json(this.saves.save(u.id, b.data, !!b.final));
       }
       case "/api/me": { const u = await this.acc.who(token); return json(u ? { ok: true, name: u.name, admin: u.admin } : { ok: false }); }
