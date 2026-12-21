@@ -49,7 +49,7 @@ export const BB = {
   graceT: 0.8,         // just after giving up, the same burst doesn't kill it
   standUpT: 14, standUpR: 25,   // nobody within 25 m of a target that gave up for 14 s: it gets up and runs again
   tireT: 25, tire: 0.8,
-  cuffR: 2.4, cuffT: 2, takenT: 1.2,
+  cuffR: 2.4, cuffT: 2, takenT: 1.2, tapT: 0.2,   // letting go of the use key after tapT stops the cuffing
   deliverT: 150, dropPad: 4, backupEvery: 22, backupN: 2, backupMax: 6, gapT: 4,
   bounties: [
     { guards: 2, hpMul: 1.3, near: 110, far: 190, r: 120, pay: 2000, gunShare: 0.5, gHp: 1 },
@@ -285,9 +285,10 @@ function listen() {
   globalThis.addEventListener("keyup", (ev) => {
     let code = "KeyE";
     try { code = (ui.cfgRef.current.binds || DEFAULT_BINDS).use; } catch { /* defaults */ }
-    if (ev.code === code) useUps++;
+    if (ev.code === code) useReleased();
   });
 }
+export function useReleased() { useUps++; }   // (the keyup listener; the check calls it too)
 function waypoint(D, x, z, name) {
   setWaypoint(x, z); WP.name = name; WP.placeId = ""; D.wpOurs = true;
 }
@@ -343,6 +344,7 @@ BOUNTY = registerActivity({
     let cuffTxt = "";
     if (D.cuff) {
       const near = sh.mk && Math.hypot(player.pos.x - sh.mk[0], player.pos.z - sh.mk[1]) < BB.cuffR + 0.6;
+      if (useUps !== D.cuff.ups && D.cuff.t < BB.tapT) D.cuff.ups = useUps;   // a quick tap (the phone's Use button) keeps going: stay next to it
       if (sh.st !== ST.down || sh.b !== D.cuff.b || !near || session.mode !== "foot" || useUps !== D.cuff.ups) { D.cuff = null; if (sh.st === ST.down) flash("CUFFING STOPPED", "#ffd38a", 1.2); }
       else {
         D.cuff.t += dt;
