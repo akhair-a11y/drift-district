@@ -1,7 +1,10 @@
 import React from "react";
+import { usd } from "../game/shop-buy.js";
 
 // P7: the "3INCH PUNISHER" gun shop menu (state from gunshop.js gunShopState(), actions through gunApi)
 // R14: everything is free: TAKE a gun, top up its ammo, or TAKE EVERYTHING (every gun, ammo filled to the cap)
+// 33.4: signed in (ui.paid), ammo boxes, grenade refills and body armour show their price and are paid before you get
+// them (gunshop.js paidBuy); guns stay free until 36.1. Guests see exactly the free shop above.
 export function GunShopMenu({ ui, api, glass, kbd }) {
   const call = (fn, arg) => () => api.current && api.current[fn] && api.current[fn](arg);
   const head = { marginTop: 14, fontSize: 10, letterSpacing: 2.5, opacity: 0.6, fontWeight: 700 };
@@ -16,7 +19,9 @@ export function GunShopMenu({ ui, api, glass, kbd }) {
   const guns = ui.items;
   const ammo = ui.items.filter((it) => !it.melee && it.owned);
   const belt = ui.belt;   // R20: the Tactical Belt (grenades.js beltShopItem)
-  const allDone = ui.items.every((it) => it.owned && (it.melee || it.full)) && (!belt || belt.full);
+  const paid = !!ui.paid, busy = !!ui.busy, armour = paid ? ui.armour : null;
+  const allDone = paid ? ui.items.every((it) => it.owned) && (!belt || belt.owned)
+    : ui.items.every((it) => it.owned && (it.melee || it.full)) && (!belt || belt.full);
   const handLabel = (it) => (it.melee ? "MELEE" : it.hands === 1 ? "ONE-HANDED · DRIVER CAN USE" : "TWO-HANDED");
   return (
     <div style={{ ...glass, pointerEvents: "auto", position: "absolute", top: "50%", right: 22, transform: "translateY(-50%)", zIndex: 20,
@@ -26,12 +31,13 @@ export function GunShopMenu({ ui, api, glass, kbd }) {
         background: "linear-gradient(90deg,#ffe2d4,#ff4a32)", WebkitBackgroundClip: "text", color: "transparent" }}>3INCH PUNISHER</div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginTop: 2 }}>
         <div style={{ fontSize: 10.5, letterSpacing: 1.5, opacity: 0.55 }}>GUNS · AMMO · ESC OR E TO LEAVE</div>
-        <div style={{ fontWeight: 900, fontSize: 18, color: "#8dff9a", letterSpacing: 1.5 }}>ALL FREE</div>
+        {paid ? <div style={{ fontWeight: 900, fontSize: 16, color: "#8dff9a", letterSpacing: 1.2 }}>CASH {usd(ui.cash || 0)}</div>
+          : <div style={{ fontWeight: 900, fontSize: 18, color: "#8dff9a", letterSpacing: 1.5 }}>ALL FREE</div>}
       </div>
       <div style={{ ...btn(!allDone), width: "100%", marginTop: 12, padding: "11px 0", fontSize: 14, letterSpacing: 1.6, boxSizing: "border-box" }}
-        onClick={allDone ? undefined : call("takeAll")}>{allDone ? "FULLY LOADED" : "TAKE EVERYTHING · FREE"}</div>
+        onClick={allDone ? undefined : call("takeAll")}>{paid ? (allDone ? "EVERY GUN TAKEN" : "TAKE ALL GUNS · FREE") : allDone ? "FULLY LOADED" : "TAKE EVERYTHING · FREE"}</div>
+      {(belt || armour) && <div style={head}>GEAR</div>}
       {belt && (<>
-        <div style={head}>GEAR</div>
         <div style={row}>
           <div style={{ flex: 1 }}>
             <div style={{ fontWeight: 800, fontSize: 13, letterSpacing: 0.8 }}>{belt.name}</div>
@@ -39,9 +45,20 @@ export function GunShopMenu({ ui, api, glass, kbd }) {
           </div>
           {belt.full
             ? <div style={{ ...btn(false), background: "transparent" }}>FULL</div>
-            : <div style={btn(true)} onClick={call("takeBelt")}>{belt.owned ? "REFILL · FREE" : "TAKE · FREE"}</div>}
+            : <div style={btn(!busy)} onClick={busy ? undefined : call("takeBelt")}>{belt.owned ? (paid ? "REFILL · " + usd(belt.refill || 0) : "REFILL · FREE") : "TAKE · FREE"}</div>}
         </div>
       </>)}
+      {armour && (
+        <div style={row}>
+          <div style={{ flex: 1 }}>
+            <div style={{ fontWeight: 800, fontSize: 13, letterSpacing: 0.8 }}>{armour.name}</div>
+            <div style={tag}>{armour.level} / 100 · FILLS TO 100</div>
+          </div>
+          {armour.full
+            ? <div style={{ ...btn(false), background: "transparent" }}>FULL</div>
+            : <div style={btn(!busy)} onClick={busy ? undefined : call("buyArmour")}>BUY · {usd(armour.price)}</div>}
+        </div>
+      )}
       <div style={head}>GUNS</div>
       {guns.map((it) => (
         <div key={it.id} style={row}>
@@ -63,7 +80,7 @@ export function GunShopMenu({ ui, api, glass, kbd }) {
           </div>
           {it.full
             ? <div style={{ ...btn(false), background: "transparent" }}>FULL</div>
-            : <div style={btn(true)} onClick={call("buyAmmo", it.id)}>+{it.box} · FREE</div>}
+            : <div style={btn(!busy)} onClick={busy ? undefined : call("buyAmmo", it.id)}>+{it.box} · {paid ? usd(it.boxPrice) : "FREE"}</div>}
         </div>
       ))}
       <button style={{ width: "100%", marginTop: 14, padding: "11px 0", borderRadius: 10, fontWeight: 800, fontSize: 13, letterSpacing: 1.2, cursor: "pointer",

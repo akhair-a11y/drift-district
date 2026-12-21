@@ -50,6 +50,16 @@ Preparation on c/money-33-1. Open wallets lazily on first server access so migra
 - Build: signed-in players pay for clothes, ammo, armour, repairs and mods; guests keep everything free.
 - Checks: `check:prices` (signed-in pays the listed price; not enough money refuses; guest still free).
 
+- Built (A-prices, a/online-33-4): `worker/prices.js` (the one price list) + `/api/buy { token, kind, item, qty?, id }`
+  in `worker/world.js` (the server looks up the price and charges it once per purchase id through `wallets().change`;
+  unknown items refused; not enough money refused with the price). Client `src/game/shop-buy.js` (new): signed-in
+  players pay first, then get the item, and the HUD refreshes; guests stay free with no request. Gun shop: ammo boxes,
+  grenade refills and a new BODY ARMOUR row priced (guns and the belt stay free for 36.1). SWEENEY JEANS: a cart of
+  what you changed (`look-studio.js` `clothesCart`), paid on DONE / leaving, refused pieces put back. Ayan Autos:
+  respray, finish, rims, neon, tint, spoiler, engine, brakes, handling, nitro and repairs (by damage %) priced. Gate
+  `check:prices`. Notes and the table: `docs/handoff/prices.md`. Gap: Settings > Character still changes clothes for
+  free (B-chars' `CharacterPanel.jsx`).
+
 ## 33.5 Death and arrest losses, giving cash, cheats earn nothing
 - Depends on: 33.2.
 - Files: `src/game/14-law-loop.js` (wasted / busted hooks), `src/game/free-roam-cheats.js`, `src/game/give-cash.js`,

@@ -16,6 +16,7 @@
     /api/wallet   { token }                     -> { ok, cash, bank } (33.3; the bank fee is settled first)
     /api/bank     { token, type, amount }       -> { ok, cash, bank } (33.3; "deposit" Cash->Bank, "withdraw" Bank->Cash)
     /api/prize    { token, kind, id }           -> { ok, amount, cash, bank } (33.2, worker/prizes.js; the amount is the server's)
+    /api/buy      { token, kind, item, qty?, id } -> { ok, price, cash, bank } (33.4, worker/prices.js; the price is the server's)
     /api/mission/start|accept|finish|fail|status -> missions (37.1, worker/missions.js; the server decides the pay)
     /api/cars     { token }                     -> { ok, cars: [...], slots: { total, used } } (35.2, worker/vehicles.js)
     /api/car/register, /api/car/park, /api/car/chop { token, car: { key, model, col, mods, damage, wanted, flags, regId? } }
@@ -29,6 +30,7 @@ import { Saves } from "./saves.js";
 import { Property } from "./property.js";
 import { wallets } from "./money.js";
 import { prizes } from "./prizes.js";
+import { shop } from "./prices.js";
 import { UsageMeter } from "./usage.js";
 import { AdminService } from "./admin.js";
 import { exportDatabase } from "./backup.js";
@@ -140,6 +142,12 @@ export class World {
         const u = await this.acc.who(token);
         if (!u) return json({ ok: false, error: "signed out" }, 401);
         const { status, ...r } = this.prizes.pay(u.id, b.kind, b.id);
+        return json(r, r.ok ? 200 : status || 400);
+      }
+      case "/api/buy": {   // 33.4: the browser names what it buys; the price comes from worker/prices.js, charged once per id
+        const u = await this.acc.who(token);
+        if (!u) return json({ ok: false, error: "signed out" }, 401);
+        const { status, ...r } = shop(this.wallet).buy(u.id, b);
         return json(r, r.ok ? 200 : status || 400);
       }
       case "/api/mission/start": case "/api/mission/accept": case "/api/mission/finish": case "/api/mission/fail":
