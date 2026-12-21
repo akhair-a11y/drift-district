@@ -76,3 +76,11 @@ Stage gate: `check:missions2` (every mission completes and fails cleanly and pay
 - Files: `src/game/mg-heist.js` (claim it; coordinate with whoever finished R63), `src/game/missions/data/heists.js`.
 - Build: the bank heist and other heists with prep missions and a crew split ($50,000-$150,000), paid through the
   server.
+- **Built** (A-heists, `a/online-38-7`, gate `check:heists`, notes `docs/handoff/heists.md`): two heists, each a crew-only
+  finale (2-4) and its prep jobs, all real jobs through the 37.5 bridge. The Meridian Vault (the fixer, Rep 3: two
+  keycards turned together at the time lock, the drill, 8 bags, $50,000-$114,000) with three preps (steal the getaway
+  van, grab the time-lock keycard, case the bank); the Dockside Consignment (the broker, Rep 4: cut a container's lock
+  in the yard, 8 crates, $60,000-$150,000) with two preps (steal the box truck, grab the manifest). Preps pay a flat
+  $2,000 and count for 2 hours, or until the leader's next finished finale; `worker/missions.js` refuses a finale until
+  its leader's preps are done and lists `prep: { done, missing, of, until }` on its status row. Crew split by the
+  leader (15% at least each) and +25% per extra player, as every job. The plain Meridian Job (37.5) is unchanged.

@@ -1272,3 +1272,16 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   canvas texture), `src/game/minimap-peers.js` (`setCrown`: a gold crown on the #1 net-worth player's minimap mark while
   they're online), `src/ui/Leaderboards.jsx` (top 10 and your rank), mounted as MENU > ONLINE > LEADERBOARDS
   (`OnlinePanel.jsx`). Gate `check:boards` (in `check:all` after `check:fairness`); notes `docs/handoff/leaderboards.md`.
+
+### Online plan 38.7: reworked heists with prep jobs and crew payouts (A-heists)
+- `src/game/missions/data/heists.js` (pure): two heists (the Meridian Vault, the Dockside Consignment), each a crew-only
+  finale and 2-3 prep jobs; `prepStatus` (the window, a finale uses the preps up); registered in `catalogue.js`.
+- `worker/missions.js`: `requires` on a finale: `start` checks the leader's finished preps (`preps()`), `status` lists
+  the count on the finale's row. No new table (finished preps are mission rows).
+- `src/game/missions/heist-prep.js`: the prep runs (steal, grab, scout; host-owned, crew 1-4), the finales' places (the
+  bank with keycard readers, a container in the yard) and the signed-in prep gate; loaded last in `minigames.js`'s
+  dynamic-import chain.
+- `src/game/mg-heist.js`: `registerHeistFinale(H, site, deps)` beside the untouched plain Meridian Job: the two-person
+  time lock (`two-person.js`), the drill, the alarm and host-owned guards, bags to a safe spot, whole-bag loot.
+- Gate `check:heists` (in `check:all` after `check:missions2`); notes `docs/handoff/heists.md`.
+

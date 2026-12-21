@@ -26,11 +26,14 @@ import { WEAPONS, pl } from "./18-combat-core.js";
 import { addMoney } from "./38-wrestling.js";
 import { serverMoney } from "./economy.js";
 import { JOB_LOOT } from "./missions/data/existing.js";   // 37.5: bags delivered, as mission loot
-import { actFmt, dismountNow, onActivityTick, registerActivity } from "./activity.js";
+import { actCur, actFmt, dismountNow, onActivityNetTick, onActivityTick, registerActivity } from "./activity.js";
 import { definePlace, place } from "./activity-places.js";
 import { BANK, setVault, stepBank } from "./bank.js";
 import { seeded } from "./interior-kit.js";
 import { pickSpot } from "./mg-pvr.js";
+import { clearHostEnemies, endSquad, hostRigCount, newSquad, playerTargets, showHostEnemies, spawnEnemy, squadNet, stepHostEnemies, tickSquad } from "./mg-npc.js";   // 38.7 (the finales' guards)
+import { createTwoPersonAction, triggerHalf } from "./missions/two-person.js";   // 38.7 (the time lock's two keycards)
+import { finaleLoot } from "./missions/data/heists.js";   // 38.7 (pure data)
 
 export const HEIST = { drill: 15, doorR: 2.6, grabR: 1.3, carry: 2, safeR: 10, safeD: [320, 480], wrapT: 5, alarmStars: 3, pay: 750, time: 480,
   guns: { pistol: [12, 60], smg: [30, 120] } };
@@ -299,3 +302,285 @@ export function registerHeist() {
   });
 }
 export { actFmt };
+
+// ---------------------------------------------------------------- 38.7: the reworked heists' finales
+// The big heists of src/game/missions/data/heists.js (the Meridian Vault in this bank, the Dockside Consignment in a
+// container at the docks) are each one activity of the heist's id, registered by missions/heist-prep.js (loaded a
+// moment after start-up, with the other jobs) through registerHeistFinale(H, site, deps). The plain Meridian Job above
+// stays as it was. A finale is a crew job (2-4, the server refuses it alone, and until the leader's preps are done):
+//  1. The way in: H.keycards: two of the crew stand at the two time-lock readers at the same moment (two-person.js
+//     "keycards"; a crew of one, or one left, turns both within 15 s, then drills at 55%); then the drill at the door
+//     (H.drill seconds with someone standing there).
+//  2. Open: the alarm (H.stars for everyone), the guards come (H.guards + 1 per extra crew member, at most guardsMax,
+//     the street gunmen's own AI), the bags (H.carry each: walk over one).
+//  3. Drive them to the safe spot (seeded, H.safeD metres off): done when every bag is in, or the crew waits there
+//     with some in. Loot = bags delivered x H.bag (data/heists.js finaleLoot); the server caps it and pays once.
+//  Lost: everyone out, the loot gone, time up. Guests play it for fun: no pay.
+// site: { ready(), at() -> [x, z], h, prepare(on), door() -> {x, z}, readers() -> [{x, z}, {x, z}] | null,
+//   loot(n) -> [{x, y, z}], bays() -> [{x, z, h}], open(on, instant), posts() -> [[x, z]], center() -> {x, z},
+//   step?(dt), crate?: true (crates instead of bags) }
+// deps: { safeSpot(rnd, x, z, lo, hi) -> [x, z], canStart() -> reason | "", prepLine() -> text | "" }
+
+export const FIN = { doorR: 2.4, readerR: 1.4, grabR: 1.4, safeR: 10, wrapT: 5, starR: 160 };
+const FS = { arrive: 0, cards: 1, drill: 2, open: 3 };
+export const FINALE_DEFS = {};
+const finMeshes = new Map();   // heist id -> its bag (or crate) meshes, made on first use
+
+function finBags(H, site) {
+  if (finMeshes.has(H.id)) return finMeshes.get(H.id);
+  const out = [];
+  const mat = new THREE.MeshStandardMaterial({ color: site.crate ? 0x8a6a3e : 0x24282c, roughness: 0.85 });
+  const band = new THREE.MeshStandardMaterial({ color: site.crate ? 0x3a3f46 : 0x8a6a2a, roughness: 0.6 });
+  for (let k = 0; k < H.bags; k++) {
+    const g = new THREE.Group();
+    if (site.crate) {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.55, 0.6), mat); b.castShadow = true; g.add(b);
+      const s = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.08, 0.62), band); s.position.y = 0.1; g.add(s);
+    } else {
+      const b = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.7, 10).rotateZ(Math.PI / 2), mat); b.castShadow = true; g.add(b);
+      const s = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.025, 6, 14), band); s.position.y = 0.26; g.add(s);
+    }
+    g.visible = false; scene.add(g); out.push(g);
+  }
+  finMeshes.set(H.id, out);
+  return out;
+}
+// the shared state as I see it: the host's own, or the host's last message
+function finState(ctx) {
+  if (ctx.owner) return ctx.data.S;
+  const h = ctx.host();
+  if (!h || !Array.isArray(h.d)) return null;
+  const d = h.d;
+  return { st: d[0], drill: d[1], alarm: d[2], bags: d[3], delivered: d[4], end: d[5], ka: d[6], kb: d[7], why: d[8] || "" };
+}
+// who's still in it (the host's view): member ids
+function finAlive(ctx) {
+  return ctx.members.filter((id) => {
+    if (id === ctx.me) return ctx.done !== 2;
+    const q = ctx.peers().find((r) => r.id === id);
+    return q && !q.gone && q.done !== 2;
+  });
+}
+const nearXZ = (p, P, r) => !!p && !!P && Math.hypot(p.x - P.x, p.z - P.z) < r;
+
+function finHostTick(dt, ctx, H, site) {
+  const D = ctx.data, S = D.S;
+  if (!S || S.end) return;
+  if (D.sq) tickSquad(D.sq, dt);
+  const alive = finAlive(ctx);
+  S.bags.forEach((b, k) => { if (b >= 0 && b < DONE && !alive.includes(ctx.members[b])) S.bags[k] = LOST; });
+  if (!alive.length) { S.end = 2; S.why = "EVERYONE'S OUT"; return; }
+  // 1. the time lock: two keycards turned together (a crew of one turns both within 15 s, then drills slower)
+  if (S.st <= FS.cards && H.keycards) {
+    const R = site.readers(), now = ctx.t * 1000, fb = alive.length < 2;
+    const at = R.map((P) => alive.find((id) => nearXZ(posOf(ctx, id), P, FIN.readerR)) || null);
+    if (at[0] || at[1]) S.st = FS.cards;
+    for (const [k, side] of [[0, "a"], [1, "b"]]) {
+      if (!at[k] || D.kc.completed) continue;
+      const r = triggerHalf(D.kc, String(at[k]), side, now, { disconnectedFallback: fb });
+      D.kc = r.action;
+    }
+    S.ka = D.kc.sides.a ? 1 : 0; S.kb = D.kc.sides.b ? 1 : 0;
+    if (D.kc.completed) { S.st = FS.drill; S.speed = D.kc.speedMult || 1; }
+    return;
+  }
+  if (S.st < FS.open) {
+    const door = site.door();
+    if (alive.some((id) => nearXZ(posOf(ctx, id), door, FIN.doorR))) {
+      S.st = FS.drill;
+      S.drill = Math.min(1, S.drill + (dt * (S.speed || 1)) / H.drill);
+    }
+    if (S.drill >= 1) { S.st = FS.open; S.alarm = 0; finGuards(ctx, H, site); }
+    return;
+  }
+  S.alarm += dt;
+  const L = D.loot;
+  for (let k = 0; k < S.bags.length; k++) {
+    if (S.bags[k] !== IN) continue;
+    for (const id of alive) {
+      const p = posOf(ctx, id), slot = ctx.members.indexOf(id);
+      if (!p || S.bags.filter((b) => b === slot).length >= H.carry) continue;
+      if (nearXZ(p, L[k], FIN.grabR) && Math.abs((p.y || 0) - L[k].y) < 2) { S.bags[k] = slot; break; }
+    }
+  }
+  const sp = D.safe;
+  for (const id of alive) {
+    const p = posOf(ctx, id), slot = ctx.members.indexOf(id);
+    if (nearXZ(p, sp, FIN.safeR)) S.bags.forEach((b, k) => { if (b === slot) S.bags[k] = DONE; });
+  }
+  S.delivered = S.bags.filter((b) => b === DONE).length;
+  const carried = S.bags.some((b) => b >= 0 && b < DONE), inside = S.bags.some((b) => b === IN);
+  const allSafe = alive.every((id) => nearXZ(posOf(ctx, id), sp, FIN.safeR));
+  S.safeT = S.delivered > 0 && !carried && allSafe ? (S.safeT || 0) + dt : 0;
+  if (S.delivered === S.bags.length || S.safeT >= FIN.wrapT) { S.end = 1; return; }
+  if (!carried && !inside && !S.delivered) { S.end = 2; S.why = "THE LOOT IS GONE"; }
+}
+// the guards come once it's open (the host's game owns them; friends see the host's copies)
+function finGuards(ctx, H, site) {
+  const D = ctx.data;
+  if (D.sq) return;
+  D.sq = newSquad({ targets: () => playerTargets(ctx, !ctx.done) });
+  D.sq.frozen = false; D.sq.T = D.sq.targets();   // (the peds may step before the squad's next tick)
+  const n = Math.min(H.guardsMax, H.guards + Math.max(0, ctx.members.length - 1)), posts = site.posts();
+  for (let i = 0; i < n && posts.length; i++) {
+    const [x, z] = posts[i % posts.length];
+    spawnEnemy(D.sq, "gunman", x, z, { name: "guard", look: { skin: [0xf1c8a4, 0xc68642, 0x8d5524], top: [0x23324a], bot: [0x1d2026], hair: [0x1a1a1f] } });
+  }
+}
+function finTidy(ctx, H, site) {
+  const D = ctx.data;
+  if (D.sq) { endSquad(D.sq); D.sq = null; }
+  clearHostEnemies();
+  site.open(false, true);
+  site.prepare(false);
+  for (const g of finMeshes.get(H.id) || []) g.visible = false;
+  if (D.alarmOn) { law.stars = 0; law.heat = 0; }
+  for (const v of D.vehs || []) {
+    if (car === v) {
+      if (session.mode === "drive") dismountNow(v.pos.x + 3, v.pos.z, v.heading);
+      set_car(ownCar); attachHeadlights(ownCar);
+    }
+    disposeVehicle(v);
+  }
+  D.vehs = [];
+}
+
+export function registerHeistFinale(H, site, deps = {}) {
+  if (FINALE_DEFS[H.id]) return FINALE_DEFS[H.id];
+  const dp = { safeSpot: (rnd, x, z, lo, hi) => pickSpot(rnd, x, z, lo, hi, null), canStart: () => "", prepLine: () => "", vehicle: "van", ...deps };
+  definePlace({ id: H.id, name: H.name.toUpperCase(), at: () => site.at(), h: () => site.h || 0, r: 5.5, col: H.col });
+  const pay = (n) => "$" + finaleLoot(H, n).toLocaleString("en-US");
+  const F = registerActivity({
+    id: H.id, name: H.name.toUpperCase(), col: H.col, min: 1, max: 4, solo: true, scoreLabel: "LOOT $", lowWins: false, scoreUnit: "",
+    blurb: H.desc, duration: H.time,
+    noPolice: (ctx) => !ctx.data.alarmOn, noCheats: true, noWeapons: false, noPvp: true, restore: true,
+    rules: () => [
+      ...(H.keycards ? ["Two of you turn the time-lock keycards together (stand at both readers), then drill the vault door."] : [`Cut the container's lock: stand at its doors for ${H.drill} s.`]),
+      `The alarm, the guards and ${H.stars} stars come when it opens. Grab the ${site.crate ? "crates" : "bags"} (${H.carry} each).`,
+      `Drive them to the safe spot. $${H.bag.toLocaleString("en-US")} each, up to ${pay(H.bags)} plus the fee, split by the leader (crew of 2-4).`,
+      ...(dp.prepLine() ? [dp.prepLine()] : []),
+    ],
+    canStart: () => (site.ready() ? dp.canStart() : "NOT ON THIS MAP"),
+    setup(ctx) {
+      const D = ctx.data, rnd = seeded(((ctx.seed || 7) % 2147483646) + 1);
+      site.prepare(true);
+      site.open(false, true);
+      const c = site.center(), sp = dp.safeSpot(rnd, c.x, c.z, H.safeD[0], H.safeD[1]);
+      D.safe = { x: sp[0], z: sp[1] };
+      D.loot = site.loot(H.bags);
+      D.kc = createTwoPersonAction("keycards", { roleA: "left reader", roleB: "right reader" });
+      D.S = ctx.owner ? { st: FS.arrive, drill: 0, alarm: -1, bags: D.loot.map(() => IN), delivered: 0, end: 0, why: "", ka: 0, kb: 0, speed: 1 } : null;
+      D.alarmOn = false; D.vehs = []; D.lastBags = 0; D.openSeen = false; D.sq = null;
+      finBags(H, site).forEach((g, k) => { const L = D.loot[k]; g.position.set(L.x, L.y + 0.27, L.z); g.rotation.set(0, k * 0.7, 0); g.visible = true; });
+      // my getaway vehicle (the one the prep stole), in my bay
+      const bays = site.bays(), bay = bays[ctx.slot % bays.length];
+      const ty = TTYPES.find((t) => t.name === dp.vehicle) || TTYPES[0];
+      const v = buildFromTraffic(ty, [0x1d2024, 0x2b3a2b, 0x3a2b2b, 0x2b2f3a][ctx.slot % 4]);
+      v.heistCar = true; v.mission = true;
+      Object.assign(v.mods, { engine: 2, brakes: 2, handling: 1 });
+      applyStyleMods(v);
+      v.pos.set(bay.x, landHeightAt(bay.x, bay.z, 0.5), bay.z); v.heading = bay.h || 0; v.vel.set(0, 0, 0); v.lastGH = v.pos.y;
+      v.group.position.copy(v.pos); v.group.rotation.set(0, v.heading, 0);
+      if (!vehicles.includes(v)) vehicles.push(v);
+      D.vehs.push(v);
+      const [sx, sz] = site.at();
+      dismountNow(sx + (ctx.slot - 1.5) * 1.4, sz, site.h || 0);
+      giveGuns({ pistol: [12, 60], smg: [30, 150], rifle: [30, 240] });
+      flash(`${H.name.toUpperCase()} · ${ctx.solo ? "SOLO (NO PAY)" : "CREW OF " + ctx.members.length}`, H.col, 2.4);
+    },
+    step(dt, ctx) {
+      const D = ctx.data, S = finState(ctx);
+      if (site.step) site.step(dt);
+      ctx.setExtra([law.stars]);
+      if (!S) { ctx.hud("waiting for the leader"); if (!ctx.owner && ctx.t > 10) ctx.lose("HOST LEFT"); return; }
+      if (S.st >= FS.open && !D.openSeen) {
+        D.openSeen = true; site.open(true);
+        flash(site.crate ? "THE CONTAINER IS OPEN · ALARM!" : "THE VAULT IS OPEN · ALARM!", "#ff5a4a", 2.6);
+      }
+      if (S.st >= FS.open && !D.alarmOn) {
+        D.alarmOn = true;
+        const me = myPos(), c = site.center();
+        if (Math.hypot(me.x - c.x, me.z - c.z) < FIN.starR && law.stars < H.stars) addStars(H.stars - law.stars);
+      }
+      const mine = ctx.slot;
+      const M = finMeshes.get(H.id) || [];
+      M.forEach((g, k) => {
+        const b = S.bags[k];
+        if (b === IN) { const L = D.loot[k]; g.position.set(L.x, L.y + 0.27, L.z); g.visible = true; return; }
+        if (b === DONE || b === LOST || b == null) { g.visible = false; return; }
+        const id = ctx.members[b], p = posOf(ctx, id);
+        if (!p) { g.visible = false; return; }
+        const n = S.bags.slice(0, k).filter((q) => q === b).length;
+        g.visible = !(id === ctx.me && session.mode === "drive");
+        g.position.set(p.x, (p.y || 0) + 1.25 + n * 0.3, p.z); g.rotation.y = id === ctx.me ? player.heading : 0;
+      });
+      const carry = S.bags.filter((b) => b === mine).length;
+      if (carry > D.lastBags) flash(`${site.crate ? "CRATE" : "BAG"} ${carry}/${H.carry}`, H.col, 1.2);
+      D.lastBags = carry;
+      ctx.setScore(finaleLoot(H, S.delivered));
+      if (S.end === 1) { ctx.finish(finaleLoot(H, S.delivered)); return; }
+      if (S.end === 2) { ctx.lose(S.why || "FAILED"); return; }
+      if (ctx.left <= 0) { ctx.lose("TIME UP"); return; }
+      const me = myPos(), m = (P) => Math.round(Math.hypot(P.x - me.x, P.z - me.z));
+      const left = S.bags.filter((b) => b === IN).length, what = site.crate ? "crates" : "bags";
+      const tally = `${what}: carrying ${carry} · delivered ${S.delivered}/${S.bags.length}`;
+      if (S.st === FS.arrive || S.st === FS.cards) {
+        if (H.keycards) {
+          const R = site.readers();
+          ctx.hud(`THE TIME LOCK · stand at both keycard readers together (${S.ka ? "left ✓" : "left"} · ${S.kb ? "right ✓" : "right"}) · ${Math.min(m(R[0]), m(R[1]))} m`);
+        } else ctx.hud(`THE WAY IN · go to the ${site.crate ? "container's doors" : "vault door"} · ${m(site.door())} m`);
+      } else if (S.st === FS.drill) ctx.hud(`${site.crate ? "CUT THE LOCK" : "THE DRILL"} · stay at the door · ${Math.round(S.drill * 100)}%${(S.speed || 1) < 1 ? " (one keycard holder: slower)" : ""}`);
+      else if (carry && left && carry < H.carry) ctx.hud(`GRAB · ${left} ${what} left, or go · safe spot ${m(D.safe)} m · ${tally}`);
+      else if (carry) ctx.hud(`ESCAPE · get them to the safe spot · ${m(D.safe)} m · ${tally}`);
+      else if (left) ctx.hud(`GRAB · walk over the ${what} (${left} left) · ${tally}`);
+      else if (S.delivered) ctx.hud(`WAIT AT THE SAFE SPOT TO FINISH (${FIN.wrapT} s, the whole crew) · ${m(D.safe)} m · ${tally}`);
+      else ctx.hud(`MEET AT THE SAFE SPOT · ${m(D.safe)} m · ${tally}`);
+    },
+    hostNet(ctx) {
+      const S = ctx.data.S;
+      return S ? [S.st, Math.round(S.drill * 100) / 100, Math.round(S.alarm * 10) / 10, S.bags.slice(), S.delivered, S.end, S.ka, S.kb, S.end === 2 ? S.why : 0, ctx.data.sq ? squadNet(ctx.data.sq) : []] : null;
+    },
+    drawMini(g, fx, fz, MS, zoom, R, ctx) {
+      const D = ctx.data, S = finState(ctx);
+      const pin = (P, col) => {
+        let dx = (fx - P.x) * MS, dy = (fz - P.z) * MS;
+        const L = Math.hypot(dx, dy);
+        if (L > R) { dx *= R / L; dy *= R / L; }
+        g.fillStyle = col; g.strokeStyle = "#15151c"; g.lineWidth = 1.5 / zoom;
+        g.beginPath(); g.arc(dx, dy, 5 / zoom, 0, Math.PI * 2); g.fill(); g.stroke();
+      };
+      if (S && S.st >= FS.open) pin(D.safe, "#4cff7a"); else pin(site.door(), H.col);
+    },
+    drawBig(dot, label, ring, ctx) {
+      const D = ctx.data, d = site.door();
+      ring(D.safe.x, D.safe.z, FIN.safeR, "#4cff7a"); label("SAFE SPOT", D.safe.x, D.safe.z, "#4cff7a", -14);
+      label(site.crate ? "THE CONTAINER" : "THE VAULT", d.x, d.z, H.col, -14);
+    },
+    result(ctx) { const S = finState(ctx); return !!S && S.end === 1; },
+    // the job's loot: whole bags delivered (the host's count); the server caps and checks it
+    missionLoot(ctx) { const S = finState(ctx); return S ? finaleLoot(H, S.delivered) : 0; },
+    onEnd(ctx, res) {
+      if (!res.won) return;
+      const S = finState(ctx), n = S.delivered;
+      flash(`${n} ${site.crate ? "CRATE" : "BAG"}${n === 1 ? "" : "S"} DELIVERED · ${pay(n)}${serverMoney() ? "" : " (NO PAY AS A GUEST)"}`, "#9fe870", 3);
+    },
+    winText: "HEIST DONE",
+    cleanup(ctx) { finTidy(ctx, H, site); },
+  });
+  FINALE_DEFS[H.id] = F;
+  onActivityTick((dt, now, def, phase) => {
+    if (def !== F) return;
+    const c = actCur();
+    if (c && c.ctx && c.ctx.owner && phase === "run") finHostTick(dt, c.ctx, H, site);
+  });
+  onActivityNetTick((dt) => {
+    const c = actCur(), ctx = c && c.ctx;
+    const mine = c && c.def === F && (c.phase === "count" || c.phase === "run") && ctx && !ctx.owner;
+    if (!mine) { if (c && c.def === F && hostRigCount()) clearHostEnemies(); return; }
+    const h = ctx.host();
+    if (h && Array.isArray(h.d) && h.d[9]) showHostEnemies(h.d[9], h.p);
+    stepHostEnemies(dt);
+  });
+  return F;
+}
+export const __finTest = { finState, finHostTick, FS };

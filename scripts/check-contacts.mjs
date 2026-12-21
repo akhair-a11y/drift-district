@@ -29,11 +29,12 @@ import { JOBS_MISSIONS } from "../src/game/missions/data/jobs.js";
 import { DELIVERY_MISSIONS } from "../src/game/missions/data/delivery.js";
 import { GANG_MISSIONS } from "../src/game/missions/data/gangs.js";
 import { RESCUES_MISSIONS } from "../src/game/missions/data/rescues.js";
+import { HEISTS_MISSIONS } from "../src/game/missions/data/heists.js";
 // 37.5: the real jobs (the minigames) are on every board; the lists below compare this check's own jobs
 // 37.3: so are the robbery houses (the fixer's, Rep 1-3): their names are in the fixer's level-up calls too
 const MINI = new Set(EXISTING_MISSIONS.map((m) => m.id));
-const REAL = new Set([...MINI, ...ROBBERY_MISSIONS.map((m) => m.id), ...PACK1_MISSIONS.map((m) => m.id), ...ROBBERIES2_MISSIONS.map((m) => m.id), ...JOBS_MISSIONS.map((m) => m.id), ...DELIVERY_MISSIONS.map((m) => m.id), ...GANG_MISSIONS.map((m) => m.id), ...RESCUES_MISSIONS.map((m) => m.id)]);   // (37.3 houses, 37.4 pack 1, 38.1 robberies 2, 38.5 getaways, 38.2 delivery: real jobs)
-const houseNames = (lv) => [...ROBBERY_MISSIONS, ...ROBBERIES2_MISSIONS, ...JOBS_MISSIONS].filter((m) => m.contact === "fixer" && m.minRep === lv).map((m) => m.name);   // (the fixer's real jobs at that level)
+const REAL = new Set([...MINI, ...ROBBERY_MISSIONS.map((m) => m.id), ...PACK1_MISSIONS.map((m) => m.id), ...ROBBERIES2_MISSIONS.map((m) => m.id), ...JOBS_MISSIONS.map((m) => m.id), ...DELIVERY_MISSIONS.map((m) => m.id), ...GANG_MISSIONS.map((m) => m.id), ...RESCUES_MISSIONS.map((m) => m.id), ...HEISTS_MISSIONS.map((m) => m.id)]);   // (37.3 houses, 37.4 pack 1, 38.1 robberies 2, 38.5 getaways, 38.2 delivery: real jobs)
+const houseNames = (lv) => [...ROBBERY_MISSIONS, ...ROBBERIES2_MISSIONS, ...JOBS_MISSIONS, ...HEISTS_MISSIONS].filter((m) => m.contact === "fixer" && m.minRep === lv).map((m) => m.name);   // (the fixer's real jobs at that level)
 const sameSet = (a, b) => a.length === b.length && [...a].sort().join() === [...b].sort().join();
 
 let fails = 0;
