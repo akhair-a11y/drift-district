@@ -89,8 +89,8 @@ send it (called with no gate, as tests and `driver-swap.js` do, it always sends)
 - Rate: my state (`"s"`) goes out at `DIET.hz` = 10 Hz (was 12). The look refresh in it stays every 2 s.
 - Skip rule: a tick is skipped only when the new state is the same as the last one sent (every field, numbers to 0.015,
   the look left out) and both have no movement (on-foot speed, move vector, car velocity all under 0.05 m/s; not in the
-  air, tumbling or mid-attack; treading water bobs, so it still sends). Shots, explosions, rockets, grenades in the air and the look are never held back; a
-  new peer in the room (or a rejoin) gets my state at once.
+  air, tumbling or mid-attack; treading water bobs, so it still sends). Shots, explosions, rockets, grenades in the air
+  and the look are never held back; a new peer in the room (or a rejoin) gets my state at once.
 - Keep-alive: `DIET.keep` = 1 s while idle. `DIET.close` = 0.5 s while anything checks a friend's state freshness:
   in a crew (`crew-rescue.js` wants < 1.2 s, `driver-swap.js` and `getaway.js` < 1.5 s), riding with someone or
   carrying a rider, in a race, a minigame or a wrestling match. Peers never time anyone out: leaving is the server's
