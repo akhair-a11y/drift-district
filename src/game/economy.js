@@ -7,19 +7,25 @@
   decides whether and how much to pay (worker/prizes.js).
   Guests: nothing here runs and no request is made. The old local wallet (localStorage dd_money, 38-wrestling.js
   addMoney / wallet) works exactly as before.
-  Cheat mode (iamgod): no prize is asked for while it's on (cheats() below; 33.5 adds the server-side flag).
+  Cheat mode (iamgod): no prize is asked for while it's on (cheats() below). 33.5: the server keeps its own flag per
+  account (worker/losses.js): syncCheats() tells it when iamgod turns on or off (and asks on sign-in); while the flag
+  is on, every earning is refused by the server whatever the browser sends, and econ.noEarn shows "Cheats on: no
+  earnings" in the top bar.
+  33.5 also: reportLoss(kind, killer) (a death or an arrest: the server takes its share of Cash, once per event),
+  giveCash(name, amount) (face to face, the server checks the daily cap) and pickBag(id) (a dropped cash bag).
 
   econ (read it anywhere):  { on, loaded, cash, bank, last, error }
     on      true while signed in (the server's wallet is the money); false for guests
     loaded  true once the server's balances arrived
     last    the last prize paid { kind, amount } (the HUD shows "+$1,000" for a moment)
+    noEarn  33.5: true while cheats are on (here or by the server's flag): the HUD says "Cheats on: no earnings"
   startEconomy() once from the React shell. configureEconomy() swaps the network, clock and cheat test (check:economy).
 */
 import { account, onAccount, sessionToken } from "./account.js";
 import { PRIZES } from "../../worker/prizes.js";   // only to skip asking for a prize that doesn't exist; amounts stay the server's
 
 export const ECON = { every: 30, timeoutMs: 8000 };
-export const econ = { on: false, loaded: false, cash: 0, bank: 0, last: null, error: "" };
+export const econ = { on: false, loaded: false, cash: 0, bank: 0, last: null, error: "", noEarn: false };
 
 const env = {
   fetch: (...a) => globalThis.fetch(...a),
@@ -96,7 +102,74 @@ export const hasPrize = (kind) => Object.prototype.hasOwnProperty.call(PRIZES, k
 let started = false, timer = null, offAcc = null;
 function follow(a) {
   if (a.state === "signed") { set({ on: true, loaded: false, error: "" }); refreshEcon(); }
-  else { sent.clear(); set({ on: false, loaded: false, cash: 0, bank: 0, last: null, error: "" }); }
+  else { sent.clear(); set({ on: false, loaded: false, cash: 0, bank: 0, last: null, error: "", noEarn: false }); }
+  cheat.told = null; cheat.until = 0; cheat.at = -1e12;   // 33.5: tell the server again for this account
+}
+
+/* ---------------- 33.5: losses, giving, cash bags, the cheat flag ---------------- */
+export const LOSS_EVERY = { cheatPingMs: 10 * 60000 };
+const cheat = { told: null, until: 0, at: -1e12, busy: false };   // what the server was last told, its flag's end
+const note = (t, c) => { if (env.notify && t) { try { env.notify(t, c); } catch (e) { /* the HUD's problem */ } } };
+const dollars = (n) => "$" + Math.round(n).toLocaleString("en-US");
+const noEarnNow = () => serverMoney() && (cheatsOn() || cheat.until > env.now());
+function showNoEarn() { const v = noEarnNow(); if (econ.noEarn !== v) set({ noEarn: v }); }
+
+// call often (the law loop does, every frame): tells the server when iamgod turns on or off, re-tells it every
+// 10 minutes while it stays on, and on sign-in (on: false starts the server's 10-minute cool-down, if any)
+export function syncCheats() {
+  showNoEarn();
+  const token = sessionToken();
+  if (!serverMoney() || !token || cheat.busy) return null;
+  const on = cheatsOn(), t = env.now();
+  if (cheat.told === on && !(on && t - cheat.at > LOSS_EVERY.cheatPingMs)) return null;
+  cheat.busy = true; cheat.told = on; cheat.at = t;
+  return post("/api/cheats", { token, on }).then((r) => {
+    cheat.busy = false;
+    if (r && r.ok) cheat.until = Number(r.until) || 0;
+    else if (!r || r.offline) cheat.told = null;   // try again next time
+    showNoEarn();
+    return r;
+  });
+}
+
+// a one-off menu code (free-roam-cheats.js): no earnings for the server's cool-down (10 minutes)
+export function cheatUsed() {
+  const token = sessionToken();
+  if (!serverMoney() || !token) return Promise.resolve({ ok: false, skipped: "guest" });
+  return post("/api/cheats", { token, used: true }).then((r) => { if (r && r.ok) cheat.until = Math.max(cheat.until, Number(r.until) || 0); showNoEarn(); return r; });
+}
+
+// a death ("death") or an arrest ("arrest") in free roam, signed in: the server takes its share of Cash (once per
+// event id; Bank is safe). killer: the player who killed you (half of the loss drops as a cash bag), else omitted.
+// Resolves { ok, lost, cash, bank, bag } | { ok: false, skipped: "guest" | "bad" } | { ok: false, error }
+export async function reportLoss(kind, killer, id) {
+  if (!serverMoney()) return { ok: false, skipped: "guest" };
+  if (kind !== "death" && kind !== "arrest") return { ok: false, skipped: "bad" };
+  const token = sessionToken();
+  const body = { token, kind, id: id || prizeId(kind) };
+  if (typeof killer === "string" && killer) body.killer = killer.slice(0, 24);
+  const r = await post("/api/loss", body);
+  if (take(r) && r.lost > 0 && !r.again)
+    note(`-${dollars(r.lost)} CASH · ${kind === "arrest" ? "BAIL" : "HOSPITAL"}${r.bag ? " · HALF DROPPED" : ""}`, "#ff8a7a");
+  else if (!r.ok) refreshEcon();
+  return r;
+}
+
+// give Cash to another signed-in player by name (face to face; give-cash.js asks). The server checks everything.
+export async function giveCash(to, amount, id) {
+  if (!serverMoney()) return { ok: false, skipped: "guest" };
+  if (typeof to !== "string" || !to || !Number.isSafeInteger(amount) || amount <= 0) return { ok: false, skipped: "bad" };
+  const r = await post("/api/give", { token: sessionToken(), to, amount, id: id || prizeId("give") });
+  if (!take(r)) refreshEcon();
+  return r;
+}
+
+// pick up a dropped cash bag (its server id); resolves { ok, amount } | { ok: false, error, gone? }
+export async function pickBag(id) {
+  if (!serverMoney()) return { ok: false, skipped: "guest" };
+  const r = await post("/api/bag", { token: sessionToken(), id: String(id || "") });
+  if (take(r)) note("+" + dollars(r.amount) + " CASH", "#9fe870");
+  return r;
 }
 export function startEconomy() {
   if (started) return;

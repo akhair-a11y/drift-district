@@ -66,3 +66,48 @@ Not mounted yet: the 33.6 side list and the N menu. Why: N is the radio key (and
 garage and look studio are menus you open at their place in the world, and Settings is its own full-screen menu.
 Mounting them needs: a new menu key or a radio rebind (owner's call), embedded modes for those panels, moving the
 top-left stack (MENU, room chip, crew, hints) for the rail, and the input lock. Gates: `check:economy`, `check:menu`.
+
+# Online 33.5 losses, giving cash, cash bags, cheats earn nothing (A-losses, a/online-33-5)
+
+**Death and arrest.** `14-law-loop.js` `wasted()` / `busted()` call `give-cash.js` `cashFate(kind)`. Signed in and in
+free roam (no activity running for you, no race, no race test drive), it sends `/api/loss { token, kind, id, killer? }`
+once (no amount: the server works it out from the Cash it holds). Death: 10% of Cash, min $100, max $10,000; arrest:
+20%, min $500, max $25,000; never more than the Cash you carry (no Cash, no loss); Bank is never touched. The event
+id is the ledger source (`death:<id>` / `arrest:<id>` rows), so a report sent twice is taken once (`again: true`).
+Logging out while wanted (resume.js) goes through `busted()` and costs the arrest. Deaths inside minigames, the
+arena and races cost nothing. The player sees `-$1,000 CASH · HOSPITAL` (or `· BAIL`) once the server answers.
+Guests: nothing (no request; their local `dd_money` wallet never lost money and still doesn't).
+
+**Cash bags.** A death within 2 s of a hit from another player (`23-online.js` stamps `peer.hitMeT` on every hit)
+names them as the killer. The server then drops half the loss as a bag (`cash_bags`), capped by what's left of the
+dead player's daily giving allowance ($10,000 a day, gives and bags together; past it nothing drops and the half is
+gone), so two accounts can't farm money across with staged deaths. The dead player's game draws the bag where they
+fell and tells everyone in the session (`{ k: "cash", t: "bag", id, x, y, z }`). Any signed-in player who walks
+(2.2 m) or drives (3.6 m) over it asks `/api/bag`; the first gets it (ledger reason `bag`, an earning), the others
+are told `{ t: "gone" }`. A bag lasts 5 minutes; then the money is gone. Guests don't see bags. Kept simple: the
+bag's position is only the players' games' (the server knows its id and amount, not where it lies), so a console
+script that learns a bag's id could claim it from anywhere; the money in it was already lost by the dead player.
+
+**Giving cash.** On foot within 4 m of a friend on foot, a line shows `H — GIVE CASH TO <NAME>` (H, the horn key, on foot only; O went to the 37.2 job board; was free in the
+game's key map; `remapEv` is honoured; it's a capture listener in `give-cash.js`, so `33-input-handlers.js` is
+untouched). H opens a small panel: $100 / $500 / $1,000 / $5,000 / $10,000 or any whole amount; Enter gives, Esc
+closes; while it's open the game gets no keys. `/api/give { token, to, amount, id }`: whole dollars, Cash only, at
+most $10,000 a day per giver (rolling 24 h, bags dropped included), the recipient must be an account with a live
+session (seen in the last 5 minutes), never yourself; `id` makes a double press pay once. One transaction writes
+`give` (giver) and `gift` (recipient) rows with the same source. The friend's game gets `{ t: "gift" }` and only
+re-reads its balance (no number from another player is shown or trusted).
+
+**Cheats earn nothing.** `economy.js` `syncCheats()` (called every frame by `updateCash`) tells `/api/cheats` when
+iamgod turns on (`on: true`: the account's flag holds for 6 hours, refreshed every 10 minutes while it stays on) or
+off (`on: false`: earnings come back 10 minutes later), and on sign-in. A menu code (`racer`, `leavemealone`,
+`floatywheels`, `myballs`) sends `used: true`: 10 minutes. Sign-out doesn't clear the flag (else signing out and in
+would). While it's on, `wallets().change` refuses every earning (`EARNINGS`: `prize`, `mission`, `bag`, `carsale`)
+with "Cheats on: no earnings": prizes answer 403 (also one typed in the console), a flagged leader's mission
+finishes with `cheats: true` (pays $0, no XP; a flagged crew member's own share is refused and logged `pay_failed`),
+a bag stays for someone else. A home sold back (`sale`) still refunds: it's your own purchase, not earnings. Gifts
+and losses work as usual. The top bar shows "Cheats on: no earnings" (`econ.noEarn`, `TopBar.jsx`) while iamgod is
+on or the server's flag runs. iamgod itself works exactly as before.
+
+**Not done / limits.** The browser decides when you died or were busted (as for every fight in the game); a modified
+browser could skip reporting a loss, never make money. The give panel is keyboard and mouse only (no touch button
+yet). Car sales (35.x) should pay with reason `carsale` so the flag covers them.

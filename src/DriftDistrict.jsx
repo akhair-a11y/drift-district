@@ -122,9 +122,9 @@ export default function DriftDistrict() {
   // online 33.2: the server's Cash and Bank for signed-in players (guests: null, nothing asked, nothing shown)
   const [money, setMoney] = useState(null);
   useEffect(() => {
-    const off = onEcon((e) => setMoney(e.on && e.loaded ? { cash: e.cash, bank: e.bank } : null));
+    const off = onEcon((e) => setMoney(e.on && e.loaded ? { cash: e.cash, bank: e.bank, noEarn: !!e.noEarn } : null));   // 33.5: noEarn
     startEconomy();
-    setMoney(econState.on && econState.loaded ? { cash: econState.cash, bank: econState.bank } : null);
+    setMoney(econState.on && econState.loaded ? { cash: econState.cash, bank: econState.bank, noEarn: !!econState.noEarn } : null);
     return off;
   }, []);
   const [view, setView] = useState(() => ({ w: typeof window !== "undefined" ? window.innerWidth : 1920, h: typeof window !== "undefined" ? window.innerHeight : 1080 }));

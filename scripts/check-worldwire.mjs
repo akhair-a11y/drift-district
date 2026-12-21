@@ -17,8 +17,8 @@ const fail = (m) => { fails++; console.log("FAIL " + m); };
 const ok = (m) => console.log("ok   " + m);
 const expect = (c, m, info) => (c ? ok(m) : fail(m + (info !== undefined ? ": " + JSON.stringify(info) : "")));
 
-expect(MIGRATIONS.length === 8, "eight migrations in order (saves, homes, wallets, usage, bank fees, admin log, missions, vehicles)", MIGRATIONS.length);
-expect(/daily_usage/.test(MIGRATIONS[3]) && /bank_fees/.test(MIGRATIONS[4]) && /admin_log/.test(MIGRATIONS[5]) && /mission_members/.test(MIGRATIONS[6]) && /CREATE TABLE IF NOT EXISTS vehicles/.test(MIGRATIONS[7]), "4 usage, 5 bank fees, 6 admin log, 7 missions (37.1), 8 vehicles (35.2)");
+expect(MIGRATIONS.length === 9, "nine migrations in order (saves, homes, wallets, usage, bank fees, admin log, missions, vehicles, cheat flags and cash bags)", MIGRATIONS.length);
+expect(/daily_usage/.test(MIGRATIONS[3]) && /bank_fees/.test(MIGRATIONS[4]) && /admin_log/.test(MIGRATIONS[5]) && /mission_members/.test(MIGRATIONS[6]) && /CREATE TABLE IF NOT EXISTS vehicles/.test(MIGRATIONS[7]) && /cash_bags/.test(MIGRATIONS[8]), "4 usage, 5 bank fees, 6 admin log, 7 missions (37.1), 8 vehicles (35.2), 9 cheat flags and cash bags (33.5)");
 
 const W = await makeWorld();
 const { call, raw, clock, db } = W;

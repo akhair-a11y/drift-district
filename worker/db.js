@@ -14,6 +14,7 @@ import { USAGE_MIGRATION } from "./usage.js";
 import { ADMIN_LOG_SCHEMA } from "./admin.js";
 import { MISSIONS_SCHEMA } from "./missions.js";
 import { VEHICLES_SCHEMA } from "./vehicles.js";
+import { LOSSES_SCHEMA } from "./losses.js";
 
 export const MIGRATIONS = [
   // 1: accounts, sessions, saves (stage 31)
@@ -68,6 +69,8 @@ export const MIGRATIONS = [
   MISSIONS_SCHEMA,
   // 8: registered, temporarily parked and chopped cars (stage 35.2, worker/vehicles.js)
   VEHICLES_SCHEMA,
+  // 9: the cheat flag and dropped cash bags (stage 33.5, worker/losses.js)
+  LOSSES_SCHEMA,
 ];
 
 export function schemaVersion(sql) {

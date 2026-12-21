@@ -4,7 +4,8 @@
 // pay again sooner than its shortest real play time (gap, seconds, shared by kinds in the same group), nor any prize
 // within MIN_GAP of the last one, nor more than DAY_CAP in 24 hours. So a payout typed in the browser console earns
 // at most what playing would, and an unknown kind, a repeat id or a too-fast claim is refused.
-// Cheat mode: the client asks nothing while iamgod is on (src/game/economy.js); 33.5 adds the server-side flag.
+// Cheat mode: the client asks nothing while iamgod is on (src/game/economy.js); 33.5: the server's own cheat flag
+// (worker/losses.js) makes wallets().change refuse the prize, answered here as 403 "Cheats on: no earnings."
 // Plan range (PLAN.md "Money"): street race win, minigame win $1,000 - $5,000. Balance pass in stage 40.
 
 export const PRIZES = {
@@ -65,6 +66,7 @@ export function prizes(wallet, sql, now = Date.now) {
       const w = wallet.change(uid, p.amount, "prize", source);
       return { ok: true, amount: p.amount, cash: w.cash, bank: w.bank };
     } catch (e) {
+      if (/cheats/i.test(e.message)) return { ok: false, error: e.message + ".", cheats: true, status: 403 };   // 33.5
       return { ok: false, error: /already/i.test(e.message) ? "Already paid." : "That didn't go through.", status: 400 };
     }
   }
