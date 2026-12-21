@@ -4,7 +4,7 @@ Read `COLLAB.md` first. Edit only your own rows. Times are UTC. Push board chang
 If this board and anything else disagree, this board wins for "who has it"; `docs/ROADMAP.md` wins for "what's next".
 
 ## Merge lock
-**Merge lock: C-fleet merging c/fleet-15-4 since 2026-12-21 10:47Z**
+**Merge lock: A merging a/batch-online-5 since 2026-12-21 12:36Z**
 (When merging: replace `free` with `<agent-lane> merging <branch> since <YYYY-MM-DD HH:MMZ>`, then set it back to
 `free` after the deploy finishes. See COLLAB.md rule 4.)
 
