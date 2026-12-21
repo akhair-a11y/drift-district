@@ -41,7 +41,7 @@ import { player, session } from "../05-player.js";
 import { flash } from "../14-law-loop.js";
 import { god } from "../18-combat-core.js";
 import { passiveOn } from "../passive.js";   // 40.2: no jobs while passive (the server refuses them too)
-import { objActive, objBegin, objEnd, objPaid, objStep, registerObjSource } from "../objectives.js";   // 40.6: the objective tracker
+import { objActive, objBegin, objEnd, objPaid, objStep, onObjIdle, registerObjSource } from "../objectives.js";   // 40.6: the objective tracker
 
 export const MISSION_PHASES = Object.freeze(["idle", "starting", "run", "finishing", "done", "failed"]);
 const STASH = "dd_mission";
@@ -323,10 +323,12 @@ export function createMissionEngine(deps) {
   const onChange = (f) => { subs.add(f); return () => subs.delete(f); };
   const status = () => server;
   function configure(o = {}) { Object.assign(D, o); }
+  // 40.6: put a running board job back on the tracker (after a minigame or a table had it)
+  function retrack() { if (cur && cur.phase === "run" && !cur.fromActivity) track("begin", cur.def, { ...cur, retrack: true }); }
   function reset() { cur = null; server = null; busy = false; sending = null; calls = []; }
 
   return { start, finish, fail, tick, signal, addLoot, setFlag, cheat, leaveJob, clear, refresh, missionList, current, status, acceptInvite, claimDaily,
-    onChange, configure, reset, serverNow, resume, rep, takeCalls, waitSend: () => sending || Promise.resolve() };
+    onChange, configure, reset, serverNow, resume, rep, takeCalls, retrack, waitSend: () => sending || Promise.resolve() };
 }
 
 // ---------------------------------------------------------------- 40.6: jobs on the objective tracker
@@ -344,7 +346,7 @@ function missionTracker() {
       const o = missionObjectives(def);
       const t0 = st.elapsed || 0, wall = Date.now();
       objBegin({ id: id(def), title: o.title, subtitle: "JOB", steps: o.steps.map((s) => ({ text: s.text, kind: s.kind, count: s.count, at: where(s) })),
-        timer: () => Math.max(0, def.limits.maxTime - t0 - (Date.now() - wall) / 1000), job: def.id, src: "mission", defaults: !o.own, payout: null });
+        timer: () => Math.max(0, def.limits.maxTime - t0 - (Date.now() - wall) / 1000), job: def.id, src: "mission", defaults: !o.own, payout: null, card: !st.retrack });
       if (st.step > 0 && (!def.objectives || def.objectives.steps.length === def.steps.length)) objStep(st.step);   // a resumed job
     },
     // (own `objectives` with another number of steps than the data's: the mission's code ticks them with objStep)
@@ -386,6 +388,7 @@ export const missions = createMissionEngine({
   guide: (s) => { try { const p = place(s.place); if (p) { setWaypoint(p.x, p.z); WP.name = p.name || s.text || ""; WP.placeId = ""; } } catch { /* no map yet */ } },
   track: missionTracker(),
 });
+onObjIdle(() => missions.retrack());   // 40.6
 // the mission steps in the activity manager's frame (stage 22's world ticks), before the law and combat
 onActivityTick((dt) => missions.tick(dt));
 export const missionList = (o) => missions.missionList(o);

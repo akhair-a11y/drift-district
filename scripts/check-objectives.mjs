@@ -280,6 +280,11 @@ await guard("missions", async () => {
   seen.push([O.objState().cur, near(O.objState().target, [bank.x, bank.z])]);
   putAt(bank.x, bank.z); run(0.2);
   seen.push([O.objState().cur, near(O.objState().target, [plaza.x, plaza.z]), O.objState().steps[0].done]);
+  // a table or minigame takes the tracker over for a while: the running job's steps come back after, at its step
+  O.objBegin({ id: "table", title: "Table", steps: ["Play a hand"], card: false }); run(0.1); O.objClear(); run(0.1);
+  const back = O.objState();
+  expect(back.on && back.id === "m:courier-test" && back.cur === 1 && back.steps[0].done && !back.card && near(back.target, [plaza.x, plaza.z]),
+    "after something else used the tracker, the running job's steps come back (step 2, no title card)", { id: back.id, cur: back.cur });
   putAt(plaza.x, plaza.z); run(0.2);
   seen.push([O.objState().steps.every((s) => s.done)]);
   for (let i = 0; i < 40 && eng.current() && eng.current().phase !== "done"; i++) { run(0.5); await eng.waitSend(); }

@@ -76,7 +76,7 @@ export function objBegin(o) {
   S.on = true; S.id = String(o.id || o.title); S.title = o.title.trim().slice(0, 40); S.subtitle = o.subtitle ? String(o.subtitle).slice(0, 60) : "";
   S.steps = o.steps.map(normStep).filter((s) => s.text); S.cur = 0; S.timer = normTimer(o.timer); S.payout = Number.isFinite(o.payout) ? o.payout : null;
   S.markers = normMarkers(o.markers); S.over = null; S.end = null; S.card = o.card === false ? 0 : CARD_SEC; S.job = o.job ? String(o.job) : "";
-  S.src = o.src || "api"; S.defaults = !!o.defaults; S.begun = S.t;
+  S.src = o.src || "api"; S.defaults = !!o.defaults; S.begun = S.t; idleSent = false;
   G.route = []; G.has = false; G.near = false; G.check = 0;
   bump();
   return S.id;
@@ -115,7 +115,7 @@ export function objEnd(o = {}) {
   S.end = { pass, headline: o.headline ? String(o.headline).slice(0, 30) : pass ? (S.src === "mission" || S.job ? "JOB DONE" : "COMPLETE") : "FAILED",
     reason: o.reason ? String(o.reason).slice(0, 60) : "", payout: pay, lines: (o.lines || []).slice(0, 3).map((l) => String(l).slice(0, 60)),
     t: END_SEC, id: S.id, job: S.job, title: S.title, tone: o.tone || (pass ? "good" : "bad") };
-  S.on = false; S.card = 0; S.markers = []; G.has = false;
+  S.on = false; S.card = 0; S.markers = []; G.has = false; idleSent = true;
   bump();
 }
 // the server paid (a prize, a job's finish): show the amount on the end card if it's still up for that run or job
@@ -125,7 +125,12 @@ export function objPaid(id, amount) {
   e.payout = amount; e.t = Math.max(e.t, 2.6); bump();
   return true;
 }
-export function objClear() { S.on = false; S.end = null; S.card = 0; S.markers = []; S.steps = []; S.id = ""; G.has = false; bump(); }
+export function objClear() { S.on = false; S.end = null; S.card = 0; S.markers = []; S.steps = []; S.id = ""; G.has = false; idleSent = false; bump(); }
+// called once each time the tracker goes quiet (ended and its card gone, or cleared): a job taken on the board that's
+// still running puts its own steps back after a minigame or a table took the tracker over (missions/engine.js)
+const IDLE = [];
+let idleSent = true;
+export function onObjIdle(f) { if (!IDLE.includes(f)) IDLE.push(f); }
 export const objActive = (id) => S.on && (id == null || S.id === id);
 
 // where the current step points now ([x, z] or null)
@@ -161,7 +166,8 @@ export function objState() {
 export function stepObjectives(dt, fpos) {
   S.t += dt;
   if (S.card > 0) { S.card -= dt; if (S.card <= 0) bump(); }
-  if (S.end && S.end.t > 0) { S.end.t -= dt; if (S.end.t <= 0) bump(); }
+  if (S.end && S.end.t > 0) { S.end.t -= dt; if (S.end.t <= 0) { bump(); idleSent = false; } }
+  if (!idleSent && !S.on && !(S.end && S.end.t > 0)) { idleSent = true; for (const f of IDLE) { try { f(); } catch (e) { console.error(e); } } }
   if (fpos) { fx = fpos.x; fz = fpos.z; }
   const tg = S.on ? objTargetNow() : null;
   if (tg && fpos) {
