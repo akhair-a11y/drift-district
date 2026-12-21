@@ -46,6 +46,14 @@ Stage gate: `check:missions2` (every mission completes and fails cleanly and pay
 - Files: `src/game/missions/data/rescues.js`, `src/game/missions/rescue.js`, `convoy.js`, `hostage.js`, `base-raid.js`.
 - Build: break a contact out of a police convoy or the station ($15,000-$35,000); hostages out of a guarded building
   to a safe zone; the base raid steals a tank (`tank.js`, `army-response.js`) and gets the crew out together.
+- Built (A-rescues, `a/online-38-4`, gate `check:rescues`, notes `docs/handoff/rescues.md`): five real jobs through the
+  37.5 bridge. The convoy ambush (the gang boss, Rep 3, crew 2-4: a prisoner van between two cruisers on a road loop;
+  stop it, break or blow the van's lock, the prisoner into a car and to the safehouse with no stars) and the prison
+  break (the bondsman, Rep 3, crew 2-4: the precinct's cells, keys or a cut lock, out, the car, the safehouse), both
+  $15,000 + a speed top-up, $15,000-$35,000; two hostage rescues (the bondsman Rep 2, $10,000-$18,000; the broker Rep 3,
+  $13,000-$25,000; crew 1-4: free the hostages before the kidnappers' clock, walk or drive them to the safe zone); the
+  base raid (the gang boss, Rep 4, crew 2-4: the tank yard's soldiers, a tank, 5 stars and the army's tank, the tank
+  and the whole crew to the drop-off; $25,000 + the tank's condition, $25,000-$50,000).
 
 ## 38.5 Getaway driver, street races for cash, side jobs
 - Files: `src/game/missions/data/jobs.js`, `src/game/missions/side-jobs.js`, small hooks in `src/game/28-race-flow.js`

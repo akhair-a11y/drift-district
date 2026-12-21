@@ -74,6 +74,9 @@ Guests can run missions for fun: no server call, no money ("No pay as a guest"),
 - 38.3: built (A-gangs, a/online-38-3): two lab raids and three turf corners from the gang boss as real jobs (data
   `data/gangs.js`, activities in `lab-raid.js` and `turf.js`, LAST STAND's hold helpers exported from `mg-holdout.js`;
   no server code; gate `check:gangs`), see `docs/handoff/gangs.md`.
+- 38.4: built (A-rescues, a/online-38-4): the convoy ambush and the prison break (crew 2-4), two hostage rescues (crew
+  1-4) and the military base raid (crew 2-4) as real jobs (data `data/rescues.js`; activities in `convoy.js`, `rescue.js`,
+  `hostage.js`, `base-raid.js`; no server code; gate `check:rescues`), see `docs/handoff/rescues.md`.
 - 37.3 / 37.4 / 38: data files under `src/game/missions/data/`, imported at the bottom of `catalogue.js`; new step
   kinds with `registerStepKind`; loot with `missions.addLoot`, bonus flags (`scouted`, `night`) with `setFlag`.
   Night pay should be checked on the server's world clock before it's trusted.

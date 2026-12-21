@@ -12,6 +12,7 @@ import { ROBBERIES2_MISSIONS } from "./data/robberies-2.js";
 import { JOBS_MISSIONS } from "./data/jobs.js";
 import { DELIVERY_MISSIONS } from "./data/delivery.js";
 import { GANG_MISSIONS } from "./data/gangs.js";
+import { RESCUES_MISSIONS } from "./data/rescues.js";
 
 export const RISKS = Object.freeze(["Low", "Medium", "High", "Extreme"]);
 export const TAGS = Object.freeze(["Armed", "On the move", "Stealth", "Driving", "Boat", "Air"]);
@@ -142,3 +143,5 @@ registerMissions(JOBS_MISSIONS);
 registerMissions(DELIVERY_MISSIONS);
 // 38.3: the gang boss's lab raids and turf wars (data/gangs.js)
 registerMissions(GANG_MISSIONS);
+// 38.4: the convoy ambush, the prison break, hostage rescues and the military base raid (data/rescues.js)
+registerMissions(RESCUES_MISSIONS);

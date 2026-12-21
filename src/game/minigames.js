@@ -46,5 +46,6 @@ export function registerMinigames() {
     .then(() => Promise.all([import("./missions/armored-truck.js"), import("./missions/jewelry-bank.js")])).then(([t, j]) => { t.registerTrucks(); j.registerShops(); }).catch((e) => console.error(e))
     .then(() => import("./missions/side-jobs.js")).then((j) => j.registerSideJobs()).catch((e) => console.error(e))   // 38.5 getaway + side jobs
     .then(() => Promise.all([import("./missions/courier.js"), import("./missions/smuggle.js"), import("./missions/cargo-drop.js")])).then(([c, s, d]) => { c.registerCouriers(); s.registerSmuggling(); d.registerCargoDrops(); }).catch((e) => console.error(e))   // 38.2 courier, smuggling, cargo drop
-    .then(() => Promise.all([import("./missions/lab-raid.js"), import("./missions/turf.js")])).then(([l, t]) => { l.registerLabs(); t.registerTurf(); }).catch((e) => console.error(e));   // 38.3 lab raids + turf wars
+    .then(() => Promise.all([import("./missions/lab-raid.js"), import("./missions/turf.js")])).then(([l, t]) => { l.registerLabs(); t.registerTurf(); }).catch((e) => console.error(e))   // 38.3 lab raids + turf wars
+    .then(() => Promise.all([import("./missions/rescue.js"), import("./missions/convoy.js"), import("./missions/hostage.js"), import("./missions/base-raid.js")])).then((ms) => ms.forEach((x) => x.register())).catch((e) => console.error(e));   // 38.4 rescues
 }
