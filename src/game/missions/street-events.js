@@ -38,6 +38,7 @@ import { payRun } from "./side-jobs.js";
 // tuning (the checks shorten some of these)
 export const SE = {
   auto: !globalThis.__DD_HEADLESS,   // spawn on their own (the checks switch it on themselves)
+  claim: !globalThis.__DD_HEADLESS,  // ask the server to pay a daily challenge as soon as a status shows it done
   first: 120, every: [180, 360],     // seconds of free roam before the first event, and between events
   dist: [60, 130],                   // how far from you one starts
   life: 120, farR: 320,              // it fades if nobody steps in this long, or once you're this far off
@@ -208,7 +209,7 @@ function onGo(kind, ctx) {
       }
     }
     D.n0 = D.S.peds.length;
-    D.S.frozen = false;
+    D.S.T = D.S.targets();   // (the ped loop may step them before the squad's first tick; they stand still until it)
   }
   if (kind === "carjack" || kind === "chase") {   // the car pulls away from the curb
     const [type, hp] = kind === "carjack" ? SE.thief : SE.suspect;
@@ -247,23 +248,24 @@ function newTarget(D, v) {   // a junction far from you, for the car to run to
 // the host's fight (mugging, shootout, van): enemies, then (the van) the cash
 function hostFight(dt, ctx) {
   const D = ctx.data, S = D.S;
-  if (!S || D.won || D.lost) return;
+  if (!S || D.st === "won" || D.lost) return;
   tickSquad(S, dt);
+  S.frozen = false;
   const left = livingEnemies(S);
   if (D.st === "fight" && left === 0 && D.n0 > 0) {
     if (D.kind === "van") { D.st = "grab"; flash("GUARDS DOWN · TAKE THE CASH FROM THE BACK OF THE VAN", SE.col, 2.4); }
-    else { D.won = 1; D.st = "won"; }
+    else D.st = "won";
   }
   if (D.st === "grab" && D.van) {
     const s = Math.sin(D.van.heading), c = Math.cos(D.van.heading), r = D.van.halfL + 0.9, bx = D.van.pos.x - s * r, bz = D.van.pos.z - c * r;
     const at = (S.T || []).some((t) => t.alive && t.foot && Math.hypot(t.x - bx, t.z - bz) < SE.grabR);
     D.grab = at ? D.grab + dt : Math.max(0, D.grab - dt * 0.5);
-    if (D.grab >= SE.grabSec) { D.won = 1; D.st = "won"; }
+    if (D.grab >= SE.grabSec) D.st = "won";
   }
 }
 function shared(ctx) {   // { st, l, g, v, x } from the host (mine, or theirs)
   const D = ctx.data;
-  if (ctx.owner) return { st: D.st, l: D.S ? livingEnemies(D.S) : 0, g: D.grab, v: D.won, x: D.lost };
+  if (ctx.owner) return { st: D.st, l: D.S ? livingEnemies(D.S) : 0, g: D.grab, v: D.st === "won" ? 1 : 0, x: D.lost };
   const h = ctx.host();
   return h && h.d ? { ...h.d, age: h.age } : null;
 }
@@ -372,7 +374,7 @@ export function registerStreetEvents() {
       hostNet(ctx) {
         const D = ctx.data;
         if (!D.S) return null;
-        return { st: D.st, l: livingEnemies(D.S), g: Math.round(D.grab * 10) / 10, v: D.won ? 1 : 0, x: D.lost ? 1 : 0, e: squadNet(D.S) };
+        return { st: D.st, l: livingEnemies(D.S), g: Math.round(D.grab * 10) / 10, v: D.st === "won" ? 1 : 0, x: D.lost ? 1 : 0, e: squadNet(D.S) };
       },
       onDirect(m) { if (m.k === "mg") mgHurt(m); },
       result: (ctx) => ctx.done === 1 && !!ctx.data.won,
@@ -403,11 +405,16 @@ export function registerStreetEvents() {
     if (h && h.d && h.d.e) showHostEnemies(h.d.e, h.p);
     stepHostEnemies(dt);
   });
-  // a daily challenge just paid: say so (the server pays it; this only shows it)
-  let paidSeen = null;
+  // 38.6 dailies: a status that shows one done and not yet paid asks the server to pay it (once per status; the server
+  // counts and pays, the browser only asks), and a newly paid one flashes. (Off in the headless checks: SE.claim.)
+  let paidSeen = null, claiming = false;
   missions.onChange(() => {
     const dl = (missions.status() || {}).daily;
     if (!dl || !dl.list) return;
+    if (SE.claim && !claiming && serverMoney() && dl.list.some((x) => x.done && !x.paid && !x.held)) {
+      claiming = true;
+      missions.claimDaily().catch(() => {}).finally(() => { claiming = false; });
+    }
     const now = new Set(dl.list.filter((x) => x.paid).map((x) => dl.day + ":" + x.id));
     if (paidSeen) for (const x of dl.list) if (x.paid && !paidSeen.has(dl.day + ":" + x.id)) flash(`DAILY DONE · ${x.text.toUpperCase()} · +${usd(x.reward)}`, "#9fe870", 3);
     paidSeen = now;

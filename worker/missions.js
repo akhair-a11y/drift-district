@@ -44,8 +44,9 @@
   counted here from this server's own records of that day: finished, paid, not cheated missions the player was in
   (leader or accepted; the checked loot and flags, the crew size) and the ledger's prizes and race pots. Complete:
   paid once, wallets().change(uid, reward, "mission", "daily:<day>:<id>"). status returns { daily: { day, resetAt,
-  list: [{ id, text, reward, need, have, done, paid }] } }; finish settles every crew member's dailies and returns
-  the leader's (with `paidNow`). No table: the set is worked out again on each call, the ledger keeps what was paid.
+  list: [{ id, text, reward, need, have, done, paid }] } } (counts only); /api/mission/daily { token } pays every one
+  that's done and not yet paid (the game asks as soon as a status shows one done) and answers the same with `paidNow`.
+  No table: the set is worked out again on each call, the ledger keeps what was paid.
 */
 import { sha256 } from "./accounts.js";
 import { CONTACT_IDS, MISSION_LIMITS, allMissions, crewOnlyOf, missionById } from "../src/game/missions/catalogue.js";
@@ -167,9 +168,10 @@ export class Missions {
     return false;
   }
 
-  // 38.6: the day's three challenges for this account, counted from this server's records, each paid once when done.
-  // Returns { day, resetAt, list: [{ id, text, reward, need, have, done, paid }], paidNow: [{ id, text, reward }] }
-  daily(userId) {
+  // 38.6: the day's three challenges for this account, counted from this server's records; pay: each one done and
+  // not yet paid is paid now, once. Returns { day, resetAt, list: [{ id, text, reward, need, have, done, paid }],
+  // paidNow: [{ id, text, reward }] }
+  daily(userId, pay = false) {
     const t = this.now(), day = dailyDay(t), from = dayStartMs(t), to = nextResetMs(t);
     const picks = pickDaily(userId, day, levelsOf(this.repXp(userId, from))).map(dailyById).filter(Boolean);
     const runs = [];
@@ -191,7 +193,7 @@ export class Missions {
     const list = picks.map((c) => {
       const have = dailyHave(c, records), done = have >= c.need, src = `daily:${day}:${c.id}`;
       let paid = paidSet.has(src), held = false;
-      if (done && !paid && this.wallet) {
+      if (pay && done && !paid && this.wallet) {
         try { this.wallet.change(userId, c.reward, "mission", src); paid = true; paidNow.push({ id: c.id, text: c.text, reward: c.reward }); }
         catch (e) { if (/already/i.test(String(e.message || e))) paid = true; else held = true; }   // (33.5 cheat flag on: paid once it's off)
       }
@@ -207,6 +209,7 @@ export class Missions {
       case "/api/mission/finish": return this.finish(u, b);
       case "/api/mission/fail": return this.fail(u, b);
       case "/api/mission/status": return this.status(u);
+      case "/api/mission/daily": { this.sweep(); const d = this.daily(u.id, true); return { ok: true, ...d }; }   // 38.6: pay what's done
       default: return { ok: false, error: "unknown" };
     }
   }
@@ -354,11 +357,8 @@ export class Missions {
       if (!cheats) this.q("INSERT INTO mission_xp (user_id, xp, jobs) VALUES (?, ?, 1) ON CONFLICT(user_id) DO UPDATE SET xp = xp + excluded.xp, jobs = jobs + 1", k.user_id, def.xp);
     }
     const xpNow = this.repXp(m.leader_id), after = levelsOf(xpNow);
-    // 38.6: the crew's dailies this job may have finished (each paid once); the leader's go back with the answer
-    let daily = null;
-    if (!cheats) for (const k of crew) { const dl = this.daily(k.user_id); if (k.user_id === m.leader_id) daily = dl; }
     return { ok: true, id: def.id, ref: m.ref, total, shares, xp: cheats ? 0 : def.xp, cheats, cooldownUntil: until,
-      rep: { contact: def.contact, gained: rep, ...repProgress(xpNow[def.contact]) }, calls: callsFor(before, after, (d) => this.open(d)), daily };
+      rep: { contact: def.contact, gained: rep, ...repProgress(xpNow[def.contact]) }, calls: callsFor(before, after, (d) => this.open(d)) };
   }
 
   async fail(u, b) {
