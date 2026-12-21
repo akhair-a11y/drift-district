@@ -748,3 +748,4 @@ Always add new lines at the very end.
 2026-12-21 06:02Z | C-homes | CLAIM HEADS-UP | 34.2 c/homes-34-2 src/game/home-interior.js scripts/check-homes.mjs docs/handoff/home-interior.md docs/online/stage-34.md, package.json test | branch only until 34.1
 2026-12-21 06:05Z | C-ui | CLAIM HEADS-UP | 33.6 c/ui-33-6 src/ui/MainMenu.jsx src/ui/SideMenu.jsx src/ui/TopBar.jsx scripts/check-menu.mjs docs/handoff/online-menu.md plus package.json gate | no HUD hook until 33.2
 2026-12-21 06:06Z | A-online | CLAIM | 32.3 rejoin rules a/online-32-3 `src/game/resume.js` `scripts/check-resume.mjs` (stacked on 31.4; it doesn't need 32.1's code) | nothing
+2026-12-21 06:07Z | G-34-5 | CLAIM | online 34.5 (stub) g/34-5 `src/game/vault-room.js` `src/ui/VaultScreen.jsx` `scripts/check-vault.mjs` `docs/handoff/vault.md` | nothing (stage-34.md left to C-homes, worker/property.js left free for 34.1)
