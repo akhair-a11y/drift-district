@@ -41,6 +41,14 @@ unchanged. Old localStorage saves are **not** imported (Decisions, PLAN.md). Sta
 - Checks: `check:signin` (headless: create, reload signed in, sign out, guest path unchanged: free gunshop, cheats,
   nothing sent to the save API).
 
+- Built (A-signin, Dec 21): `src/game/account.js` (client; `dd_session` holds `{ token, name }` only),
+  `src/ui/AccountPanel.jsx` (Sign in / Create account / Forgot password / recovery code shown once / Play as guest,
+  and the account chip), a small hook in `src/DriftDistrict.jsx`. Sign out sits on the account chip (top centre,
+  shown before play and while paused) instead of `SettingsMenu.jsx`, which another worker had claimed. Create account
+  and reset ask for the password twice. An unreachable API (no worker under `npm run dev`, an outage, a 6 s timeout)
+  shows "Sign-in is offline, play as guest." and keeps a saved token for next time. No game module reads the account
+  yet, so guest play is today's game unchanged. Gate `check:signin`.
+
 ## 31.4 Save and load the player
 - Depends on: 31.2. Beside: 31.3.
 - Files: `worker/saves.js`, `src/game/save.js`, `scripts/check-save.mjs`.

@@ -29,5 +29,20 @@ bytes (hex), only SHA-256 stored, idle sessions expire after 180 days. Admin and
 only ever set by hand in the database.
 
 ## Where it stands
-- 31.1 and 31.2 built on `a/online-31-1`. Next: 31.3 client sign-in screen (`src/game/account.js`,
-  `src/ui/AccountPanel.jsx`), 31.4 saves (`worker/saves.js`, `src/game/save.js`), 31.5 secrets sweep.
+- 31.1 and 31.2 built on `a/online-31-1`.
+- 31.3 built on `a/online-31-3` (client side):
+  - `src/game/account.js`: `account` (`state` loading/none/signed/guest/offline, `name`, `guest`, `admin`),
+    `loadSession()`, `signUp`, `signIn`, `recover`, `signOut`, `playAsGuest`, `showSignIn`, `onAccount(fn)`,
+    `sessionToken()` (for 31.4), `nameFor()`, `configure({ fetch, storage })` (the check injects the in-Node World).
+    localStorage `dd_session` = `{ token, name }` only; passwords are never stored or logged.
+  - On load `loadSession()` posts `/api/me` (with the saved token, or empty to see if the API is there). Valid token:
+    signed in, no sign-in screen. Dead token: cleared, sign-in screen. API unreachable (fetch error, non-JSON answer
+    such as the Vite dev page, 6 s timeout): state `offline`, the panel says "Sign-in is offline, play as guest." and
+    the saved token is kept. Picking guest makes no more API calls.
+  - `src/ui/AccountPanel.jsx`: the sign-in screen (z 35, above touch controls, after the loading screen) and the
+    account chip (top centre, before play and while paused: name + Sign out, or Guest + Sign in). Keys typed in the
+    panel stop there (the game listens on `window`).
+  - Name: `DriftDistrict.jsx` subscribes with `onAccount` and sets `playerName` to the username (`nameFor`), which the
+    Online tab and invite box already pass to `netJoin`; while signed in the name can't be edited. Sign out gives a
+    fresh `PlayerNN`.
+- Next: 31.4 saves (`worker/saves.js`, `src/game/save.js`; use `sessionToken()` and `onAccount`), 31.5 secrets sweep.

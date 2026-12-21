@@ -57,6 +57,8 @@ import { RadioHud } from "./ui/RadioHud.jsx";
 import { GpsPanel } from "./ui/GpsPanel.jsx";
 import { glass, HC, HUD_FONT, HUD_MONO, HUD_CSS, capLabel, MM_PX, MM_SIZE, T, btnStyle } from "./ui/hudTheme.js";
 import { CrewStatus, Icon, MeterRow } from "./ui/HudParts.jsx";
+import { AccountPanel, AccountChip } from "./ui/AccountPanel.jsx";
+import { account as accountState, loadSession, onAccount, signOut, showSignIn, nameFor } from "./game/account.js";
 
 export default function DriftDistrict() {
   const mountRef = useRef(null);
@@ -105,6 +107,14 @@ export default function DriftDistrict() {
   const [wheel, setWheel] = useState(null);   // weapon wheel contents while TAB is held
   const [netInfo, setNetInfo] = useState({ state: "off", room: "", id: null, host: null, err: "", name: "", peers: [] });
   const [playerName, setPlayerName] = useState(() => "Player" + Math.floor(10 + Math.random() * 90));
+  // online plan 31.3: the account (src/game/account.js). A signed-in username is the player name; guests keep PlayerNN.
+  const [acct, setAcct] = useState(() => ({ ...accountState }));
+  const [acctOpen, setAcctOpen] = useState(false);   // the sign-in screen (src/ui/AccountPanel.jsx)
+  useEffect(() => {
+    const off = onAccount((a) => { setAcct(a); setPlayerName((cur) => nameFor(a, cur)); });
+    loadSession().then((a) => setAcctOpen(a.state === "none" || a.state === "offline"));
+    return off;
+  }, []);
   const [invite] = useState(() => { try { return (new URL(window.location.href).searchParams.get("room") || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8); } catch (e) { return ""; } });
   const [inviteOpen, setInviteOpen] = useState(true);
   const wheelSel = useRef(0);
@@ -481,18 +491,27 @@ export default function DriftDistrict() {
       {menu && (
         <SettingsMenu cfg={cfg} setCfg={setCfg} tab={menu} setTab={(t) => { lastTab.current = t; setMenu(t); }}
           api={gameApi} info={info} setInfo={setInfo} onClose={closeMenu} glass={glassStyle} kbd={kbd}
-          net={netInfo} name={playerName} setName={setPlayerName} look={look} setLook={setLook} />
+          net={netInfo} name={playerName} setName={acct.state === "signed" ? () => {} : setPlayerName} look={look} setLook={setLook} />
       )}
 
+      {/* account chip (31.3): before play and while paused */}
+      {load >= 1 && !acctOpen && (!started || menu) && !mapOn && (
+        <AccountChip account={acct} onSignOut={() => { signOut(); setPlayerName("Player" + Math.floor(10 + Math.random() * 90)); setAcctOpen(true); }}
+          onSignIn={() => { showSignIn(); setAcctOpen(true); }} />
+      )}
+
+      {/* sign-in screen (31.3): before play when there's no valid session; never blocks guest play */}
+      {load >= 1 && acctOpen && <AccountPanel account={acct} onClose={() => setAcctOpen(false)} />}
+
       {/* invited via a room link: pick a name and jump in */}
-      {invite && inviteOpen && netInfo.state === "off" && !menu && (
+      {invite && inviteOpen && netInfo.state === "off" && !menu && !acctOpen && acct.state !== "loading" && (
         <div style={{ ...glassStyle, pointerEvents: "auto", position: "absolute", left: "50%", top: "38%", transform: "translate(-50%,-50%)",
           padding: "20px 24px", width: "min(360px, 88vw)", background: "rgba(18,16,38,0.82)", zIndex: 12, animation: "fadeIn 0.5s ease",
           boxShadow: "0 20px 60px rgba(0,0,0,0.5)" }}>
           <div style={{ fontSize: 11, letterSpacing: 2.5, opacity: 0.6, fontWeight: 700 }}>YOU'RE INVITED</div>
           <div style={{ fontSize: 22, fontWeight: 900, letterSpacing: 1, marginTop: 4 }}>Room <span style={{ fontFamily: "ui-monospace, Menlo, monospace", letterSpacing: 4 }}>{invite}</span></div>
           <div style={{ fontSize: 12, opacity: 0.6, marginTop: 12 }}>Your name</div>
-          <input value={playerName} maxLength={16} autoFocus onChange={(e) => setPlayerName(cleanName(e.target.value))}
+          <input value={playerName} maxLength={16} autoFocus readOnly={acct.state === "signed"} onChange={(e) => setPlayerName(cleanName(e.target.value))}
             onKeyDown={(e) => { if (e.key === "Enter" && gameApi.current) { gameApi.current.netJoin(invite, playerName); setInviteOpen(false); } }}
             style={{ ...inputStyle, width: "100%", boxSizing: "border-box", marginTop: 6 }} />
           <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
@@ -516,7 +535,7 @@ export default function DriftDistrict() {
       )}
 
       {/* start hint */}
-      {load >= 1 && !started && !(invite && inviteOpen && netInfo.state === "off") && (
+      {load >= 1 && !started && !acctOpen && acct.state !== "loading" && !(invite && inviteOpen && netInfo.state === "off") && (
         <div
           style={{
             ...glassStyle, position: "absolute", left: "50%", top: "58%",

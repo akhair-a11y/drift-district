@@ -864,3 +864,9 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   `worker/accounts.js` (sign-up/in/out, recovery, PBKDF2, lockout, sessions), `worker/blocklist.js`.
   `worker/index.js` exports `World` and routes `/api/`; `wrangler.toml` binding `WORLD`, migration v3.
   Harness `scripts/worker-harness.mjs`; gates `check:worlddb`, `check:accounts`. Notes: `docs/handoff/online.md`.
+
+### Online plan 31.3: sign-in screen (A-signin)
+- `src/game/account.js` (client for `/api/signup|signin|signout|recover|me`, session `{ token, name }` in
+  localStorage `dd_session`, offline falls back to guest), `src/ui/AccountPanel.jsx` (sign-in screen and account
+  chip), hook in `src/DriftDistrict.jsx` (username becomes the player name). Gate `check:signin`. Notes:
+  `docs/handoff/online.md`.
