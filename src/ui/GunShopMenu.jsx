@@ -7,6 +7,7 @@ import { usd } from "../game/shop-buy.js";
 // them (gunshop.js paidBuy). Guests see exactly the free shop above.
 // 36.1: signed in, each gun shows BUY · $price (bought once, then yours on the server); a gun that's yours but not on
 // you shows TAKE · YOURS; melee stays TAKE · FREE. No TAKE ALL GUNS when signed in.
+// 36.2: signed in, one weapon per slot: a gun whose slot is taken says SWAPS YOUR <gun> (gunshop.js slotRoom).
 export function GunShopMenu({ ui, api, glass, kbd }) {
   const call = (fn, arg) => () => api.current && api.current[fn] && api.current[fn](arg);
   const head = { marginTop: 14, fontSize: 10, letterSpacing: 2.5, opacity: 0.6, fontWeight: 700 };
@@ -65,7 +66,7 @@ export function GunShopMenu({ ui, api, glass, kbd }) {
         <div key={it.id} style={row}>
           <div style={{ flex: 1 }}>
             <div style={{ fontWeight: 800, fontSize: 13, letterSpacing: 0.8 }}>{it.name}</div>
-            <div style={tag}>{handLabel(it)}{paid && it.yours ? " · YOURS" : ""}</div>
+            <div style={tag}>{handLabel(it)}{paid && it.yours ? " · YOURS" : ""}{it.swaps ? " · SWAPS YOUR " + it.swaps : ""}</div>
           </div>
           {it.owned
             ? <div style={{ ...btn(false), background: "transparent" }}>{paid && !it.melee && !it.yours ? "ON YOU" : "OWNED"}</div>

@@ -1,4 +1,6 @@
 // pickups, weapon select/wheel, helicopter minigun + homing missiles, per-frame combat (firing, reload)
+// 36.2: the carry limit (carry-limit.js) runs here each frame; street pickups whose slot is taken ask to swap; the
+// wheel's state lists the six carry slots (carrySlots)
 import * as THREE from "three";
 import { hexCss } from "../config.js";
 import { ui } from "./ctx.js";
@@ -26,7 +28,8 @@ import { actBlocks, actCur } from "./activity.js";
 import { SLOT_NAME, carryOrder, finishSwap, handShows, loadout, slotKey, slotOf, startSwap, swapPose, swapState, syncLoadout, updateCarry } from "./holsters.js";
 import { buildWeapon, gunGroup, gunMat, woodMat } from "./18-combat-core.js";
 import { scene } from "./00-scene.js";
-import { dropArms, holdingHeldOnly, stepDrops } from "./weapon-drop.js";
+import { dropArms, dropToGround, holdingHeldOnly, stepDrops } from "./weapon-drop.js";
+import { CARRY_NAME, CARRY_SLOTS, carryBlocker, carrySlot, enforceCarry, inSlot, setCarryOffer } from "./carry-limit.js";   // 36.2 one weapon per slot
 import { carryOpen, closeCarry } from "./carry-panel.js";
 const COURSE_JUMP = 6;   // m/s: the fastest run-up a jump keeps on the obstacle course (walking is 5.3)
 
@@ -34,12 +37,13 @@ const COURSE_JUMP = 6;   // m/s: the fastest run-up a jump keeps on the obstacle
 export let heliGun, wheelOpen, wheelState, _hgP, _hgN;
 
 export function updatePickups(dt) {
+  let offer = null;
   for (const pk of pickups) {
     if (pk.t > 0) { pk.t -= dt; if (pk.t <= 0) pk.g.visible = true; continue; }
     pk.g.rotation.y += dt * 2;
     pk.g.position.y = (pk.y0 || 0) + 0.95 + Math.sin(simNow * 2.5 + pk.pos.x) * 0.12;   // y0: the ground under it (stage 27 new map)
     const from = session.mode === "foot" ? player.pos : session.mode === "drive" ? car.pos : null;
-    if (!from || Math.hypot(from.x - pk.pos.x, from.z - pk.pos.z) > (session.mode === "foot" ? 1.3 : 2.4)) continue;
+    if (!from || Math.hypot(from.x - pk.pos.x, from.z - pk.pos.z) > (session.mode === "foot" ? 1.3 : 2.4)) { pk.told = false; continue; }
     let msg = null;
     if (pk.kind === "health") { if (pl.hp >= maxHP()) continue; pl.hp = Math.min(maxHP(), pl.hp + maxHP() / 2); msg = "+ HEALTH"; }
     else if (pk.kind === "armor") { if (pl.armor >= 100) continue; pl.armor = Math.min(100, pl.armor + 50); msg = "+ ARMOR"; }
@@ -47,6 +51,14 @@ export function updatePickups(dt) {
       const w = WEAPONS[WI[pk.kind]], inv = pl.inv[pk.kind];
       const fresh = !inv.owned;
       if (w.melee && !fresh) continue;
+      // 36.2 (signed in): its slot holds another weapon. On foot it asks (E swaps, walking away keeps yours); from a
+      // car it is left where it is. Never taken on its own.
+      const old = fresh && carryBlocker(pk.kind);
+      if (old) {
+        if (session.mode === "foot") { if (!offer) offer = { id: pk.kind, old, accept: () => swapPickup(pk, old) }; }
+        else if (!pk.told) { pk.told = true; flash(`${CARRY_NAME[carrySlot(pk.kind)]} SLOT TAKEN: ${w.name} LEFT`, "#ffd27a", 1.2); }
+        continue;
+      }
       inv.owned = true;
       if (!w.melee) inv.res += w.mag * 3;
       if (fresh) { if (!w.melee) inv.mag = w.mag; selectWeapon(WI[pk.kind]); syncLoadout(pl, curW().id, simNow); }
@@ -56,6 +68,20 @@ export function updatePickups(dt) {
     pk.g.visible = false; pk.t = 45;
     flash(msg, hexCss(pk.col), 1.3);
   }
+  setCarryOffer(offer);
+}
+// 36.2: E on a street pickup whose slot is taken: yours goes on the ground, the pickup's gun comes into your hand
+function swapPickup(pk, old) {
+  const w = WEAPONS[WI[pk.kind]], inv = pl.inv[pk.kind], ow = WEAPONS[WI[old]];
+  if (pk.t > 0 || inv.owned || !pl.inv[old] || !pl.inv[old].owned || session.mode !== "foot") return false;
+  if (Math.hypot(player.pos.x - pk.pos.x, player.pos.z - pk.pos.z) > 1.6) return false;
+  dropToGround(old);
+  inv.owned = true;
+  if (!w.melee) { inv.res += w.mag * 3; inv.mag = w.mag; }
+  selectWeapon(WI[pk.kind]); syncLoadout(pl, curW().id, simNow);
+  pk.g.visible = false; pk.t = 45;
+  flash(`SWAPPED: ${w.name} IN, ${ow.name} LEFT ON THE GROUND`, hexCss(pk.col), 1.4);
+  return true;
 }
 function practicing() {
   const a = actCur();
@@ -115,6 +141,18 @@ export function heliAim(out) {
   _hgN.set((mouse.x / mount.clientWidth) * 2 - 1, -(mouse.y / mount.clientHeight) * 2 + 1);
   raycaster.setFromCamera(_hgN, camera);
   return out.copy(rayHit(raycaster.ray.origin, raycaster.ray.direction, 320, "player", car).point);
+}
+// 36.2: the six carry slots, each with what it holds: { slot, label, wi (weapon number, -1 empty), name, owned, mag,
+// res, melee, more (how many others share it: a guest or under iamgod carries more than one) }. An empty melee slot
+// shows your fists (always with you).
+export function carrySlots() {
+  return CARRY_SLOTS.map((slot) => {
+    const ids = inSlot(slot), held = WEAPONS[pl.wi] && WEAPONS[pl.wi].id;
+    const id = ids.includes(held) ? held : ids[0] || (slot === "melee" ? "fists" : null);
+    const w = id ? WEAPONS[WI[id]] : null, inv = id ? pl.inv[id] : null;
+    return { slot, label: CARRY_NAME[slot], wi: w ? WI[id] : -1, name: w ? w.name : "EMPTY", owned: !!w, mag: inv ? inv.mag : 0, res: inv ? inv.res : 0,
+      melee: !!(w && w.melee), more: Math.max(0, ids.length - 1) };
+  });
 }
 // ---- missile lock (helicopter missiles and the rocket launcher)
 // Only a target held inside a small window round the crosshair, in range and in clear view, can lock: hold it there
@@ -219,6 +257,13 @@ export function updateCombat(dt) {
   stepDrops(dt);   // R15.7 things dropped on the ground (weapon-drop.js)
   if (carryOpen && session.mode !== "foot") closeCarry();
   stepGunShop(dt, simNow);   // P7: gun shop ring + menu guard, cop ammo drops (gunshop.js)
+  // 36.2 (signed in): one weapon per slot. Over it (iamgod or a minigame just ended, the respawn kit, a load) the extra
+  // ones are put away: say so only for guns you had for a while, not the kit's or a load's
+  const trimmed = enforceCarry(simNow);
+  if (trimmed) {
+    const told = trimmed.filter((x) => x.age > 1);
+    if (told.length) flash("ONE WEAPON PER SLOT · " + told.map((x) => WEAPONS[WI[x.id]].name + (x.stowed ? " PUT AWAY" : " GONE")).join(", "), "#ffd27a", 1.8);
+  }
   // R15: two handguns and two long guns carried at most (holsters.js); the gun in your hand always has its place
   syncLoadout(pl, curW().id, simNow);
   let w = curW();
@@ -398,6 +443,7 @@ export function init() {
   }) : ({
     items: WEAPONS.map((w) => ({ name: w.name, owned: pl.inv[w.id].owned, mag: pl.inv[w.id].mag, res: pl.inv[w.id].res, melee: !!w.melee })),
     cur: pl.wi,
+    slots: carrySlots(),   // 36.2: the six slots (WeaponWheel.jsx draws these; items stays by weapon number for the menu)
   });
   // ---- helicopter weapons: a nose minigun and homing missiles off the side pylons
   _hgP = new THREE.Vector3(), _hgN = new THREE.Vector2();

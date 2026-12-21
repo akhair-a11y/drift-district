@@ -13,6 +13,8 @@
 //    server). A gun you own but don't carry is handed back free. No TAKE ALL GUNS when signed in; melee stays free.
 //    Signed in, the respawn kit is only the guns you own (applyKit). Street pickups, police drops, minigame loadouts
 //    and iamgod still work for the session but aren't recorded as yours.
+//    36.2 (online): signed in, one weapon per slot (carry-limit.js). Taking a gun whose slot is taken puts the old one
+//    away if it's yours (TAKE · YOURS hands it back with its rounds) or leaves it on the floor; the row says SWAPS (slotRoom).
 //  - R14 fit-out: handgun pegboards on the front wall, long guns over the ammo shelves, two lit glass display
 //    islands with a featured gun on a riser, free ammo crates at the counter ends, track lights, "EVERYTHING FREE"
 //    neon inside and in the windows, FREE tags on every gun. The guns are drawn with buildWeapon (18-combat-core.js),
@@ -44,6 +46,8 @@ import { groundDecal } from "./ground-order.js";
 import { beltShopItem, takeBelt } from "./grenades.js";   // R20: the Tactical Belt row (B-nades)
 import { paying, buy, AMMO, ARMOUR, GUNS, usd } from "./shop-buy.js";   // 33.4: signed-in players pay for ammo and armour
 import { onOwnedGuns, ownsGun, ownedKnown } from "./guns-owned.js";   // 36.1: the guns the server says you own
+import { carryBlocker, stowGun, takeStash } from "./carry-limit.js";   // 36.2: one weapon per slot (signed in)
+import { dropToGround } from "./weapon-drop.js";
 import { SimplifyModifier } from "three/examples/jsm/modifiers/SimplifyModifier.js";
 import { BufferGeometryUtils } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
@@ -143,6 +147,7 @@ export function gunShopState() {
       const price = priceOf(w);
       return { id: w.id, name: w.name, melee: !!w.melee, hands: w.melee ? 0 : isOneHanded(w) ? 1 : 2, owned: !!inv.owned, price, free: !price,
         yours: paid && !w.melee && ownsGun(w.id),   // 36.1: the server has it as yours (handed back free if not carried)
+        swaps: !inv.owned && carryBlocker(w.id) ? WEAPONS[WI[carryBlocker(w.id)]].name : null,   // 36.2: its slot is taken by this
         mag: inv.mag, res: inv.res, box: w.melee ? 0 : bn, boxPrice: w.melee ? 0 : paid ? AMMO[w.id] || 0 : bp, full: !w.melee && inv.res + bn > ammoCap(w) };
     }),
   };
@@ -197,9 +202,11 @@ export function buyGun(id, quiet = false) {
       return `BOUGHT: ${w.name}`;
     }, true);
   }
+  const made = slotRoom(w);                                                   // 36.2 (signed in): melee swaps too
   inv.owned = true;
   if (!w.melee) { inv.mag = w.mag; inv.res += boxOf(w)[0]; }                 // comes loaded, with one box of rounds
   saveGun(id);
+  if (made && !quiet) { flash(`TAKEN: ${w.name} · ${made}`, "#ff5a3a", 1.6); refresh(); return true; }
   if (!quiet) { flash(`TAKEN: ${w.name} · FREE`, "#ff5a3a", 1.4); refresh(); }
   return true;
 }
@@ -237,11 +244,27 @@ async function paidBuy(kind, item, qty, give, orAlready = false) {
   refresh();
   return !!(r && r.ok);
 }
-// a gun into your hands' reach: loaded, with one box of rounds (what the free shop always gave)
+// a gun into your hands' reach: loaded, with one box of rounds (what the free shop always gave). 36.2: a gun of yours
+// that was put away comes back with the rounds it had; its slot taken, the one there makes room (slotRoom).
 function handOver(w) {
   const inv = pl.inv[w.id];
+  const made = slotRoom(w);
   inv.owned = true;
-  if (!w.melee) { inv.mag = w.mag; inv.res += boxOf(w)[0]; }
+  const st = takeStash(w.id);
+  if (st && !w.melee) { inv.mag = st[0]; inv.res = st[1]; }
+  else if (!w.melee) { inv.mag = w.mag; inv.res += boxOf(w)[0]; }
+  if (made) flash(`${w.name} IN · ${made}`, "#ffc83a", 1.8);
+}
+// 36.2 (signed in, carry-limit.js): one weapon per slot. Taking a gun here whose slot is taken: the one you carry there
+// is put away if it is yours on the server (owned, not carried: TAKE · YOURS hands it back here, 36.3 lockers will keep
+// it), else (a pickup, a minigame's) it is left on the shop floor. Returns what happened to it, for the message.
+function slotRoom(w) {
+  const old = carryBlocker(w.id);
+  if (!old) return "";
+  const name = WEAPONS[WI[old]].name;
+  if (ownsGun(old)) { stowGun(old); return `${name} PUT AWAY (TAKE IT BACK HERE)`; }
+  dropToGround(old);
+  return `${name} LEFT ON THE FLOOR`;
 }
 
 /* ---------------- 36.1: owned guns, from the server (signed in) ---------------- */
@@ -260,13 +283,11 @@ export function syncOwnedGuns() {
   const who = account.name;
   const first = syncedFor !== who;   // the first list since this sign-in: strip what isn't yours
   syncedFor = who;
-  for (const w of WEAPONS) {
-    if (w.melee || !(w.id in GUNS)) continue;
-    const inv = pl.inv[w.id];
-    if (!inv) continue;
-    if (ownsGun(w.id)) { if (first && !inv.owned) handOver(w); }
-    else if (first && inv.owned) { inv.owned = false; inv.mag = 0; inv.res = 0; }
-  }
+  // strip first, then hand back (36.2: one per slot, so a guest's gun leaving frees the slot for one you own); an
+  // owned gun whose slot is already filled stays owned, not carried (the save may then pick which one, enforceCarry)
+  const guns = WEAPONS.filter((w) => !w.melee && w.id in GUNS && pl.inv[w.id]);
+  if (first) for (const w of guns) if (!ownsGun(w.id) && pl.inv[w.id].owned) { const inv = pl.inv[w.id]; inv.owned = false; inv.mag = 0; inv.res = 0; }
+  if (first) for (const w of guns) if (ownsGun(w.id) && !pl.inv[w.id].owned && !carryBlocker(w.id)) handOver(w);
   if (!pl.inv[curW().id] || !pl.inv[curW().id].owned) { pl.wi = WI.fists; pl.reloadT = 0; pl.atk = null; }
   refresh();
   return true;
