@@ -38,10 +38,16 @@
   player finished in (leader or accepted, not cheated). No new table. Start refuses a job whose minRep is above the
   leader's level with that contact; status returns { rep: { contact: { level, xp, floor, next } } } and lists gated
   jobs as { status: "locked", need }; finish returns the leader's new standing and the calls a level-up makes.
+
+  38.7 heists (src/game/missions/data/heists.js): a finale with `requires: { jobs, within }` starts only once the
+  leader finished each of those prep jobs (as leader or accepted crew, no cheats) in the last `within` minutes and
+  since their own last finished finale of it (data/heists.js prepStatus); status adds `prep: { done, missing, of,
+  until }` to its row. No new table: the finished preps are mission rows.
 */
 import { sha256 } from "./accounts.js";
 import { CONTACT_IDS, MISSION_LIMITS, allMissions, crewOnlyOf, missionById } from "../src/game/missions/catalogue.js";
 import { callsFor, contactName, levelsOf, minRepOf, repProgress, repXpOf } from "../src/game/missions/contacts.js";
+import { prepStatus } from "../src/game/missions/data/heists.js";
 import { computeEligiblePayoutSplit, computePayoutSplit, scaleForCrew, validateMissionStart } from "../src/game/missions/crew-rules.js";
 
 export const MISSIONS_SCHEMA = `
@@ -157,6 +163,24 @@ export class Missions {
     return false;
   }
 
+  // 38.7: a heist finale's preps for this account (null for a job with none): the latest finish of each prep and of
+  // the finale itself inside the window (cheated preps don't count; any finished finale uses the preps up)
+  preps(def, userId) {
+    const R = def && def.requires;
+    if (!R) return null;
+    const ids = [...R.jobs, def.id], at = {};
+    const rows = this.q(`SELECT m.mission_id, m.ended, m.result FROM missions m JOIN mission_members k ON k.ref = m.ref
+      WHERE k.user_id = ? AND k.status IN ('leader', 'accepted') AND m.state = 'done' AND m.ended > ? AND m.mission_id IN (${ids.map(() => "?").join(", ")})`,
+    userId, this.now() - R.within * 60000, ...ids);
+    for (const r of rows) {
+      let res = null;
+      try { res = JSON.parse(r.result || "null"); } catch { /* a bad row counts as nothing */ }
+      if (r.mission_id !== def.id && (!res || res.cheats)) continue;
+      at[r.mission_id] = Math.max(at[r.mission_id] || 0, r.ended);
+    }
+    return prepStatus(def, at, at[def.id] || 0, this.now());
+  }
+
   async handle(path, b, u) {
     switch (path) {
       case "/api/mission/start": return this.start(u, b);
@@ -185,6 +209,10 @@ export class Missions {
     const need = minRepOf(def);
     if (need > 1 && this.levels(u.id)[def.contact] < need)
       return { ok: false, error: `You need Rep ${need} with ${contactName(def.contact)} for this job.`, need, contact: def.contact };
+    // 38.7: a heist finale needs the leader's prep jobs done first
+    const pr = this.preps(def, u.id);
+    if (pr && pr.missing.length)
+      return { ok: false, error: `Do the prep jobs first: ${pr.missing.map((id) => (missionById(id) || {}).name || id).join(", ")}.`, preps: pr };
     // the crew: the leader first, then the invited names (each must be a real, free account)
     const names = [u.name];
     const ids = [u.id];
@@ -354,13 +382,15 @@ export class Missions {
     const repXp = this.repXp(u.id), levels = levelsOf(repXp);
     const rep = Object.fromEntries(CONTACT_IDS.map((id) => [id, repProgress(repXp[id])]));
     // 37.3: a house another crew holds is "taken"; a robbed house waits for its loot (the later of that and my cooldown)
-    const missions = allMissions().filter((d) => this.open(d)).map((d) => {
+    const row = (d) => {
       if (active && active.id === d.id) return { id: d.id, status: "active" };
       if (levels[d.contact] < minRepOf(d)) return { id: d.id, status: "locked", need: minRepOf(d) };
       if (this.heldBy(d)) return { id: d.id, status: "taken" };
       const until = Math.max(cooldowns[d.id] || 0, this.respawnUntil(d));
       return until ? { id: d.id, status: "cooldown", until } : { id: d.id, status: "ready" };
-    });
+    };
+    // 38.7: a heist finale's row says how far the preps are
+    const missions = allMissions().filter((d) => this.open(d)).map((d) => (d.requires ? { ...row(d), prep: this.preps(d, u.id) } : row(d)));
     return { ok: true, now: t, name: u.name, active, invites, cooldowns, xp: x.xp, jobs: x.jobs, rep, missions };
   }
 }
