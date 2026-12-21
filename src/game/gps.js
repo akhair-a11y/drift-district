@@ -1,3 +1,4 @@
+import { homePins } from "./property-signs.js";
 import { shoreCounters } from "./waterfront.js";
 // GPS (stage 18.4), built on the stage 8 waypoint (waypoint.js: road routes, minimap and full-map route,
 // light beacon, cleared on arrival). This file adds named places you can pick from the full map, the
@@ -34,6 +35,7 @@ export const fmtDist = (m) => (m >= 1000 ? (m / 1000).toFixed(1) + " km" : Math.
 // dock, a lift that goes up, a tank bay, a registered minigame), so a place gets its marker back by itself once
 // something playable is built there. check:mapuses proves every marker points at something usable.
 export const USES = {
+  home: "guarded property",
   car: "your car", race: "races", tune: "customize your car", clothes: "clothes and looks", guns: "weapons and ammo",
   respray: "respray: fix the car, lose the police", wrestle: "wrestling", heli: "fly a helicopter", lift: "lift to the roof",
   activity: "minigame", boat: "take a boat", tank: "take a tank", jumps: "stunt ramps",
@@ -112,6 +114,7 @@ export function gpsPlaces() {
     const S = p.id.startsWith("site:") && byId.get(p.id.slice(5));
     out.push({ ...p, use: S ? siteUse(S) : "" });
   }
+  out.push(...homePins());
   return out.map(describePlace);
 }
 // what the full map pins, labels and searches: the places where you can do something
@@ -202,6 +205,7 @@ export function stepGps(fpos, fhead) {
 
 // One set of line icons for the map and the GPS results (16 x 16).
 const types = [
+  [/^home:/, "Homes", "guarded house villa mansion property", "#84edb3", "M1 8L8 2L15 8M3 7V14H6V10H10V14H13V7"],
   [/heliport|helipad/i, "Aviation", "helicopter aircraft flying landing", "#ffd38a", "M4 2V14M12 2V14M4 8H12"],
   [/punisher/i, "Weapons", "gun shop weapons ammo rifle pistol", "#ff9475", "M8 1V5M8 11V15M1 8H5M11 8H15M8 3A5 5 0 1 1 7.99 3"],
   [/police hq|precinct/i, "Police", "cops station law enforcement", "#83beff", "M8 1L14 4V8Q14 12 8 15Q2 12 2 8V4Z"],

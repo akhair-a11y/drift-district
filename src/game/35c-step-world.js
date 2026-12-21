@@ -1,6 +1,8 @@
+import { updateSigns } from "./property-signs.js";
+import { RES } from "./dense-residential.js";
 // per-frame world: traffic, pedestrians, police, services, combat, races, online
-import { isGuest } from "./00-scene.js";
-import { beacon, updateSignals } from "./02-city-build.js";
+import { isGuest, scene } from "./00-scene.js";
+import { beacon, updateSignals, groundHeightAt } from "./02-city-build.js";
 import { car, vehicles } from "./04-vehicles.js";
 import { boxDist, player, session, tTop, vehTop } from "./05-player.js";
 import { focusPos, renderTraffic, traffic, updateTraffic } from "./07-traffic.js";
@@ -22,12 +24,13 @@ import { raceUpdate } from "./28-race-flow.js";
 import { netTick } from "./31-online-sync.js";
 
 import { inMatch } from "./38-wrestling.js";
-import { stepActivity } from "./activity.js";
+import { actCur, stepActivity } from "./activity.js";
 
 import { detail } from "./perf-hud.js";
 export function stepWorld(dt, now) {
   /* --- world simulation: traffic, pedestrians, police, signals --- */
   stepActivity(dt, now);               // minigames (stage 22): before the law and combat so it can switch them off
+  updateSigns(scene, RES, session.mode === "foot" ? player.pos : car.pos, session.mode === "foot" && !riding && player.down <= 0 && !actCur(), groundHeightAt);
   const aiStart = detail && performance.now();
   updateTraffic(dt, now);
   updatePeds(dt, now);

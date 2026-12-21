@@ -1,3 +1,4 @@
+import { useSign } from "./property-signs.js";
 import { swapKey } from "./driver-swap.js";
 import { navigatorKey } from "./getaway.js";
 import { isDowned } from "./crew-rescue.js";
@@ -130,6 +131,7 @@ export function init() {
         if (!e.repeat && nearStyleRing()) { openStyle(); break; }
         if (!e.repeat && nearGunRing()) { openGunShop(); break; }
         if (!e.repeat) { const lf = nearLift(player, session); if (lf) { useLift(lf, player, camState); break; } }
+        if (!e.repeat && session.mode === "foot" && !riding && player.down <= 0) useSign(text => flash(text, "#84edb3", 4));
         break;
       case "KeyF":   // vehicles: get in / out, steal, jump out; next to a friend tap takes their car, hold rides along
         if (!e.repeat && riding) { endRide(false); break; }
