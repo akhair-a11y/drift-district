@@ -22,6 +22,7 @@ import { bestTyre } from "./30-race-tyres.js";
 import { STANCE, standUp, stanceDrop, stanceLow } from "./stance.js";
 import { findLedge, startClimb } from "./climb.js";
 import { stepGunShop } from "./gunshop.js";
+import { stepLocker } from "./locker.js";   // 36.3
 import { airFire, aimYaw, bestOneHanded, handling, handsOf, inArc, isOneHanded, skydive, skyGun } from "./handed.js";
 import { driveGunUp } from "./driveby.js";
 import { actBlocks, actCur } from "./activity.js";
@@ -257,6 +258,7 @@ export function updateCombat(dt) {
   stepDrops(dt);   // R15.7 things dropped on the ground (weapon-drop.js)
   if (carryOpen && session.mode !== "foot") closeCarry();
   stepGunShop(dt, simNow);   // P7: gun shop ring + menu guard, cop ammo drops (gunshop.js)
+  stepLocker();   // 36.3: weapon lockers beside your homes' doors (locker.js; signed in only)
   // 36.2 (signed in): one weapon per slot. Over it (iamgod or a minigame just ended, the respawn kit, a load) the extra
   // ones are put away: say so only for guns you had for a while, not the kit's or a load's
   const trimmed = enforceCarry(simNow);

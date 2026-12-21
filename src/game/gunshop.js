@@ -45,7 +45,7 @@ import { aoBox, aoEdge, paintedFloor } from "./interiors.js";
 import { groundDecal } from "./ground-order.js";
 import { beltShopItem, takeBelt } from "./grenades.js";   // R20: the Tactical Belt row (B-nades)
 import { paying, buy, AMMO, ARMOUR, GUNS, usd } from "./shop-buy.js";   // 33.4: signed-in players pay for ammo and armour
-import { onOwnedGuns, ownsGun, ownedKnown } from "./guns-owned.js";   // 36.1: the guns the server says you own
+import { inLocker, onOwnedGuns, ownedFree, ownsGun, ownedKnown } from "./guns-owned.js";   // 36.1: the guns the server says you own (36.3: lockers)
 import { carryBlocker, stowGun, takeStash } from "./carry-limit.js";   // 36.2: one weapon per slot (signed in)
 import { dropToGround } from "./weapon-drop.js";
 import { SimplifyModifier } from "three/examples/jsm/modifiers/SimplifyModifier.js";
@@ -146,7 +146,8 @@ export function gunShopState() {
       const inv = pl.inv[w.id], [bn, bp] = boxOf(w);
       const price = priceOf(w);
       return { id: w.id, name: w.name, melee: !!w.melee, hands: w.melee ? 0 : isOneHanded(w) ? 1 : 2, owned: !!inv.owned, price, free: !price,
-        yours: paid && !w.melee && ownsGun(w.id),   // 36.1: the server has it as yours (handed back free if not carried)
+        yours: paid && !w.melee && ownedFree(w.id),   // 36.1: the server has it as yours (handed back free if not carried)
+        locker: paid && !w.melee && inLocker(w.id),   // 36.3: yours, kept in one of your home lockers (taken out there)
         swaps: !inv.owned && carryBlocker(w.id) ? WEAPONS[WI[carryBlocker(w.id)]].name : null,   // 36.2: its slot is taken by this
         mag: inv.mag, res: inv.res, box: w.melee ? 0 : bn, boxPrice: w.melee ? 0 : paid ? AMMO[w.id] || 0 : bp, full: !w.melee && inv.res + bn > ammoCap(w) };
     }),
@@ -195,6 +196,7 @@ export function buyGun(id, quiet = false) {
   const inv = pl.inv[id];
   if (inv.owned) { if (!quiet) flash("YOU ALREADY HAVE THE " + w.name, "#ffd27a", 1.2); return false; }
   if (paying() && gunPrice(w) > 0) {
+    if (inLocker(id)) { if (!quiet) flash(`YOUR ${w.name} IS IN YOUR LOCKER AT HOME`, "#ffd27a", 1.8); return false; }   // 36.3
     if (ownsGun(id)) { handOver(w); if (!quiet) { flash(`TAKEN: ${w.name} · YOURS`, "#ff5a3a", 1.4); refresh(); } return true; }
     return paidBuy("weapon", id, 1, (r) => {
       if (r && r.owned) { if (!inv.owned) handOver(w); return `${w.name} · ALREADY YOURS`; }   // bought before (another tab)
@@ -262,7 +264,7 @@ function slotRoom(w) {
   const old = carryBlocker(w.id);
   if (!old) return "";
   const name = WEAPONS[WI[old]].name;
-  if (ownsGun(old)) { stowGun(old); return `${name} PUT AWAY (TAKE IT BACK HERE)`; }
+  if (ownedFree(old)) { stowGun(old); return `${name} PUT AWAY (TAKE IT BACK HERE)`; }   // 36.3: not a copy of a gun in your locker
   dropToGround(old);
   return `${name} LEFT ON THE FLOOR`;
 }
@@ -283,11 +285,12 @@ export function syncOwnedGuns() {
   const who = account.name;
   const first = syncedFor !== who;   // the first list since this sign-in: strip what isn't yours
   syncedFor = who;
-  // strip first, then hand back (36.2: one per slot, so a guest's gun leaving frees the slot for one you own); an
+  // strip first, then hand back (36.2: one per slot, so a guest's gun leaving frees the slot for one you own; 36.3: a
+  // carried copy of a gun that sits in your locker is a leftover too); an
   // owned gun whose slot is already filled stays owned, not carried (the save may then pick which one, enforceCarry)
   const guns = WEAPONS.filter((w) => !w.melee && w.id in GUNS && pl.inv[w.id]);
-  if (first) for (const w of guns) if (!ownsGun(w.id) && pl.inv[w.id].owned) { const inv = pl.inv[w.id]; inv.owned = false; inv.mag = 0; inv.res = 0; }
-  if (first) for (const w of guns) if (ownsGun(w.id) && !pl.inv[w.id].owned && !carryBlocker(w.id)) handOver(w);
+  if (first) for (const w of guns) if (!ownedFree(w.id) && pl.inv[w.id].owned) { const inv = pl.inv[w.id]; inv.owned = false; inv.mag = 0; inv.res = 0; }
+  if (first) for (const w of guns) if (ownedFree(w.id) && !pl.inv[w.id].owned && !carryBlocker(w.id)) handOver(w);   // 36.3: not the ones in a locker
   if (!pl.inv[curW().id] || !pl.inv[curW().id].owned) { pl.wi = WI.fists; pl.reloadT = 0; pl.atk = null; }
   refresh();
   return true;
@@ -300,7 +303,7 @@ export function applyKit() {
   if (!KIT) KIT = { ...START_AMMO };
   const own = paying() && ownedKnown();
   for (const id of Object.keys(KIT)) {
-    if (!own || ownsGun(id)) START_AMMO[id] = KIT[id];
+    if (!own || ownedFree(id)) START_AMMO[id] = KIT[id];   // 36.3: a gun in your locker stays there
     else delete START_AMMO[id];
   }
 }

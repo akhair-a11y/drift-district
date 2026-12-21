@@ -6,7 +6,8 @@ import { usd } from "../game/shop-buy.js";
 // 33.4: signed in (ui.paid), ammo boxes, grenade refills and body armour show their price and are paid before you get
 // them (gunshop.js paidBuy). Guests see exactly the free shop above.
 // 36.1: signed in, each gun shows BUY · $price (bought once, then yours on the server); a gun that's yours but not on
-// you shows TAKE · YOURS; melee stays TAKE · FREE. No TAKE ALL GUNS when signed in.
+// you shows TAKE · YOURS (36.3: IN YOUR LOCKER when it's kept in a home locker); melee stays TAKE · FREE. No TAKE ALL
+// GUNS when signed in.
 // 36.2: signed in, one weapon per slot: a gun whose slot is taken says SWAPS YOUR <gun> (gunshop.js slotRoom).
 export function GunShopMenu({ ui, api, glass, kbd }) {
   const call = (fn, arg) => () => api.current && api.current[fn] && api.current[fn](arg);
@@ -66,12 +67,14 @@ export function GunShopMenu({ ui, api, glass, kbd }) {
         <div key={it.id} style={row}>
           <div style={{ flex: 1 }}>
             <div style={{ fontWeight: 800, fontSize: 13, letterSpacing: 0.8 }}>{it.name}</div>
-            <div style={tag}>{handLabel(it)}{paid && it.yours ? " · YOURS" : ""}{it.swaps ? " · SWAPS YOUR " + it.swaps : ""}</div>
+            <div style={tag}>{handLabel(it)}{paid && (it.yours || it.locker) ? " · YOURS" : ""}{it.swaps ? " · SWAPS YOUR " + it.swaps : ""}</div>
           </div>
           {it.owned
             ? <div style={{ ...btn(false), background: "transparent" }}>{paid && !it.melee && !it.yours ? "ON YOU" : "OWNED"}</div>
             : !paid || !it.price
               ? <div style={btn(!busy)} onClick={busy ? undefined : call("buyGun", it.id)}>TAKE · FREE</div>
+              : it.locker
+                ? <div style={{ ...btn(false), background: "transparent" }}>IN YOUR LOCKER</div>
               : it.yours
                 ? <div style={btn(!busy)} onClick={busy ? undefined : call("buyGun", it.id)}>TAKE · YOURS</div>
                 : <div style={btn(!busy)} onClick={busy ? undefined : call("buyGun", it.id)}>BUY · {usd(it.price)}</div>}

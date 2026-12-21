@@ -10,8 +10,9 @@
     /api/recover  { name, code, password }      -> { ok, token, name, recovery }   new password, new code
     /api/me       { token }                     -> { ok, name, admin } or { ok: false }
     /api/save     { token, data, final? }       -> { ok, at } or { ok: false, wait } (31.4, worker/saves.js)
-    /api/load     { token }                     -> { ok, save, guns }  (save is null for a new account; 36.1: the save's
-                                                   weapons checked against the guns you own, guns = that list)
+    /api/load     { token }                     -> { ok, save, guns, stored }  (save is null for a new account; 36.1: the
+                                                   save's weapons checked against the guns you own, guns = that list;
+                                                   36.3: a gun in one of your lockers isn't carried, stored = those)
     /api/guns     { token }                     -> { ok, guns: [...], prices } (36.1, worker/prices.js: the guns you own)
     /api/homes    { token? }                    -> { ok, open, homes: [{ id, name, kind, price, ..., owner, mine }] } (34.1)
     /api/home/buy, /api/home/sell { token, id } -> { ok, ... } or { ok: false, error } (closed until money is live)
@@ -28,6 +29,7 @@
     /api/car/home { token }  /api/car/claim { token, id }  /api/car/release { token, id }  /api/car/sell { token, id, trip }
     /api/car/regparked { token, id }  /api/car/friends { token, op, name? }  /api/car/call { token, id? } (35.4)
                                                 -> 35.3 garage, one car out, insurance, impound, sell back, friends
+    /api/lockers, /api/locker/store, /api/locker/take -> weapon lockers in your homes (36.3, worker/lockers.js)
     /api/loss, /api/give, /api/bag, /api/cheats -> death/arrest losses, giving cash, cash bags, the cheat flag (33.5, worker/losses.js)
     /api/admin/*  { token, ... }                -> admins only (40.3, worker/admin.js; usage 32.5; JSON backup 40.4)
   The token can also come as "Authorization: Bearer <token>". Answers are never cached.
@@ -45,6 +47,7 @@ import { exportDatabase } from "./backup.js";
 import { Missions } from "./missions.js";
 import { Vehicles } from "./vehicles.js";
 import { Losses } from "./losses.js";
+import { Lockers } from "./lockers.js";
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 
@@ -97,6 +100,8 @@ export class World {
     this.cars = new Vehicles(this.sql, now || Date.now, this.wallet, (uid) => this.prop.mine(uid).map((m) => m.id));   // 35.2
     this.losses = new Losses(this.sql, this.wallet, now || Date.now);   // 33.5: losses, giving, cash bags, cheat flag
     this.arms = armory(this.sql, now || Date.now);   // 36.1: the guns each player owns (bought at the gun shop)
+    // 36.3: a weapon locker in each home you own; only your own guns go in, none while iamgod is on
+    this.lockers = new Lockers(this.sql, now || Date.now, { homesOf: (uid) => this.prop.mine(uid).map((m) => m.id), arms: this.arms, cheatsOn: (uid) => this.losses.flag(uid).on });
     this.store.written();   // waking up (migrations) isn't a request
     // 40.3: admin routes. No money route: an admin can read the ledger but not make money (the server decides money).
     this.admin = new AdminService(this.sql, {
@@ -131,8 +136,8 @@ export class World {
         const u = await this.acc.who(token);
         if (!u) return json({ ok: false, error: "signed out" }, 401);
         if (url.pathname === "/api/load") {   // 36.1: a gun you don't own on the server isn't given back, whatever the save says
-          const guns = this.arms.list(u.id);
-          return json({ ok: true, save: keepOwned(this.saves.load(u.id), guns), guns, now: this.acc.now() });
+          const guns = this.arms.list(u.id), stored = this.lockers.stored(u.id);   // 36.3: guns in a locker aren't on you
+          return json({ ok: true, save: keepOwned(this.saves.load(u.id), guns.filter((g) => !stored.includes(g))), guns, stored, now: this.acc.now() });
         }
         return json(this.saves.save(u.id, b.data, !!b.final));
       }
@@ -168,7 +173,13 @@ export class World {
       case "/api/guns": {   // 36.1: the guns you own (the shop and the respawn kit go by it)
         const u = await this.acc.who(token);
         if (!u) return json({ ok: false, error: "signed out" }, 401);
-        return json({ ok: true, guns: this.arms.list(u.id), prices: GUNS });
+        return json({ ok: true, guns: this.arms.list(u.id), stored: this.lockers.stored(u.id), prices: GUNS });
+      }
+      case "/api/lockers": case "/api/locker/store": case "/api/locker/take": {   // 36.3 (worker/lockers.js)
+        const u = await this.acc.who(token);
+        if (!u) return json({ ok: false, error: "Sign in to use your locker." }, 401);
+        const { status, ...r } = this.lockers.handle(url.pathname, b, u);
+        return json(r, r.ok ? 200 : status || 400);
       }
       case "/api/mission/start": case "/api/mission/accept": case "/api/mission/finish": case "/api/mission/fail":
       case "/api/mission/status": {   // 37.1: reserve, join, finish (pays once), fail or leave, status (worker/missions.js)
