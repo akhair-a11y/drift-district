@@ -190,6 +190,9 @@ These are used by many systems; changes there break other lanes most often. Edit
 - World layout and places: `src/game/world-plan.js`, `world-layout.js`, `world-sites.js`, `activity-places.js`,
   `01-city-layout.js`, `02-city-build.js` (Claude A's city lane owns these while stage 27/28 run).
 - Online play: `src/game/23-online.js`, `31-online-sync.js`, `worker/index.js` (the room server).
+- The world server: `worker/world.js` (add one `case` block per route) and `worker/db.js` (append one migration at
+  the end; never edit a shipped one; if two branches both append, the second to merge renumbers by rebasing).
+  Nobody claims these two; each system keeps its own module (`worker/<system>.js`).
 - Cores: `05-player.js`, `34-vehicle-physics.js`, `18-combat-core.js`, `39-warmup.js`, the main loop.
 - Test harness and gates: `scripts/headless.mjs`, `package.json` (scripts), `.github/workflows/*`.
 - In `package.json` everyone adds check lines to `check:all`: on a conflict keep **both** sides' lines.
