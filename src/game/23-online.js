@@ -38,6 +38,7 @@ import { _shA, _shB, applyWorld, buildRemoteVehicle, hostEvent } from "./31-onli
 import { applyLook as applyCarLook, packLook } from "./car-style.js";
 import { wrState, wrestleNet } from "./38-wrestling.js";
 import { clearPeerDrops, dropNet, pickupNet } from "./weapon-drop.js";
+import { cashMsg } from "./give-cash.js";   // online 33.5: cash bags and gifts between signed-in players
 import { STANCE } from "./stance.js";
 import { axeShoveVel, axeSound } from "./axe.js";
 
@@ -283,6 +284,7 @@ export function directMsg(m) {
     return;
   }
   if (m.k === "hydrant") { if (from) breakHydrant(m.i); return; }
+  if (m.k === "cash") { cashMsg(m, from); return; }   // 33.5: a dropped cash bag, a bag picked up, a gift (give-cash.js)
   if (m.k === "returnShot") { if (from && !actFriendly(m.f)) returnShot(from, m.shot); return; }
   if (m.k === "pvp") {
     if (session.mode === "foot" && inStyle(player.pos.x, player.pos.z)) return;   // the studio is a safe zone

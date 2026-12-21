@@ -1263,7 +1263,7 @@ export function stepArena(dt, now = 0) {
 export function init() {
   hold = null; glow = 0; match = null; hud = null; wallet = loadMoney();
   // 33.2: no prize asked for while iamgod is on; a paid prize shows as a note; signed in, `wallet` is the server's Cash
-  configureEconomy({ cheats: () => god, notify: (t) => flash(t, "#9fe870", 2.2) });
+  configureEconomy({ cheats: () => god, notify: (t, c) => flash(t, c || "#9fe870", 2.2) });
   if (econOff) econOff();
   econOff = onEcon((e) => { wallet = e.on ? (e.loaded ? e.cash : 0) : loadMoney(); });
   arena = buildArena(scene, site("arena").x, site("arena").z);

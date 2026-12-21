@@ -18,6 +18,7 @@ import { PLIFE, noteSeen, roadblockSpot } from "./police-life.js";   // stage 20
 import { friendsCopsSee, refreshTargets } from "./cop-targets.js";
 import { STATIONS, RESPRAY, SPRAY_COLS, helis, hideHeli, updateHeli, updatePD } from "./13-police-heli-hq.js";
 import { START_AMMO, WEAPONS, WI, curW, godOn, maxHP, pl } from "./18-combat-core.js";
+import { cashFate, initCash, updateCash } from "./give-cash.js";   // online 33.5: what a death or an arrest costs
 
 // state owned by this file
 export let overlayT, msgHideAt, lastFate;
@@ -37,8 +38,9 @@ export function bigText(text, color) {
   if (el) { el.textContent = text; el.style.color = color; el.style.opacity = "1"; }
   if (ui.mountRef.current) ui.mountRef.current.style.filter = "grayscale(0.85) brightness(0.8)";
 }
-export function wasted() { if (overlayT > 0) return; overlayT = 3.4; lastFate = "wasted"; bigText("wasted", "#d6413b"); }
-export function busted() { if (overlayT > 0) return; overlayT = 3.4; lastFate = "busted"; bigText("busted", "#6aa8ff"); }
+// 33.5: signed in and in free roam, the server takes its share of Cash (cashFate; guests and minigames: nothing)
+export function wasted() { if (overlayT > 0) return; overlayT = 3.4; lastFate = "wasted"; bigText("wasted", "#d6413b"); cashFate("death"); }
+export function busted() { if (overlayT > 0) return; overlayT = 3.4; lastFate = "busted"; bigText("busted", "#6aa8ff"); cashFate("arrest"); }
 export function clearPolice() {
   clearArmy();
   clearGuard();
@@ -171,10 +173,12 @@ export function updateLaw(dt) {
     }
   }
   if (ui.msgRef.current && simNow > msgHideAt) ui.msgRef.current.style.opacity = "0";
+  updateCash(dt);   // 33.5: cash bags, the give-cash prompt, telling the server about iamgod
 }
 
 export function init() {
   /* ---------------- BUSTED / WASTED ---------------- */
   overlayT = 0, msgHideAt = 0;
   lastFate = "";
+  initCash();
 }
