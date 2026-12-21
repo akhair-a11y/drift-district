@@ -35,6 +35,7 @@ import { inLocker, ownedFree, ownsGun, setStoredGuns } from "./guns-owned.js";
 import { GUNS } from "./shop-buy.js";
 import { ammoCap, boxOf } from "./gunshop.js";
 import { NEWMAP } from "./map-mode.js";
+import { own } from "./owned-cars.js";
 import { PROPERTY, doorOf, plotsFrom, resolveDoors } from "./property-data.js";
 import { wetStep } from "./road-surface.js";
 
@@ -288,7 +289,7 @@ function render() {
 // a key (after the player's own key map): true when the locker used it
 export function lockerKey(code) {
   if (lk.open && (code === "KeyE" || code === "Escape")) { closeLocker(); return true; }
-  if (code === "KeyE" && !carryOffer && !(overlayT > 0) && nearLocker()) return openLocker();
+  if (code === "KeyE" && !carryOffer && !(overlayT > 0) && !(own && own.menu) && nearLocker()) return openLocker();   // (the garage list open: E is its)
   return false;
 }
 function onKey(ev) {
@@ -329,7 +330,7 @@ let ringsFor = -1;
 export function stepLocker() {
   if (!started) startLocker();
   if (!signed()) { if (lk.open) closeLocker(); return; }
-  if (ringsFor !== lk.homes.length && doorOf("motel")) { ringsFor = lk.homes.length; markers(); }   // the doors appear once the world is built
+  if (ringsFor !== lk.homes.length && lk.loaded) { markers(); if (rings.length) ringsFor = lk.homes.length; }   // the doors appear once the world is built
   for (const r of rings) r.visible = Math.hypot(player.pos.x - r.position.x, player.pos.z - r.position.z) < LOCKER.ringSeen;
   if (lk.open) {
     for (const k in keys) keys[k] = false;   // you stand still while the panel is open

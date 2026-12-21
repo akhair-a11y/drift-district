@@ -236,6 +236,9 @@ await guard("client: store and take", async () => {
   for (const g of ["pistol", "smg", "shotgun"]) { const r = await G.buyGun(g); await settle(); if (!r) fail("couldn't buy the " + g); }
   expect(ids().join() === "pistol,shotgun,smg" && LK.lk.loaded && LK.homeOf("motel"), "signed in: bought a pistol, SMG and shotgun; the locker list has loaded", ids());
   standAt(spotOf("motel")); step(2);
+  const SC = await import("../src/game/00-scene.js"), ms = spotOf("motel");
+  const ring = SC.scene.children.find((o) => o.name === "locker-ring" && Math.hypot(o.position.x - ms.x, o.position.z - ms.z) < 0.1);
+  expect(ring && ring.visible, "a tan ring marks the motel locker", ring && ring.position);
   expect(LK.lockerHint("E") === "E — WEAPON LOCKER (0 OF 2)" && !OC.ownedHint("E"), "beside the motel door: \"E — WEAPON LOCKER (0 OF 2)\" (not the garage's prompt)", [LK.lockerHint("E"), OC.ownedHint("E")]);
   expect(LK.lockerKey("KeyE") === true && LK.lk.open && LK.lk.open.at === "motel", "E opens the motel locker");
   await settle();
@@ -289,6 +292,8 @@ await guard("client: cheats", async () => {
   expect(!r.ok && lockerCalls() === n0 && !LK.lk.open, "  (refused before any call; the open panel closes)", r);
   expect(LK.lockerKey("KeyE") === true && !LK.lk.open, "  E at the locker only says to turn cheats off");
   C.set_god(false); step(3);
+  for (let i = 0; i < 60 && W.world.losses.flag(uid).on; i++) { await settle(); step(1); }   // the game tells the server iamgod is off
+  expect(!W.world.losses.flag(uid).on, "iamgod off: the server's flag follows (lockers open again)");
   expect(CL.CARRY_SLOTS.every((s) => CL.inSlot(s).length <= 1), "iamgod off: back to one gun a slot (36.2 trims the rest)", ids());
   const left = ids().filter((g) => !GO.ownedFree(g));
   expect(left.length && left.every((g) => !LK.canStore(g).ok) && /your own is in a locker/i.test(LK.canStore("smg").why), "  what iamgod left you (session only, never yours) can't be stored; its SMG is a copy of the one in your locker", left.map((g) => [g, LK.canStore(g).why]));
