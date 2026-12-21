@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { T, btnStyle } from "./hudTheme.js";
 import { newRoomCode, inviteLink, cleanName, inputStyle } from "../config.js";
 import { onPassive, passiveUi, togglePassive } from "../game/passive.js";   // 40.2
+import { Leaderboards } from "./Leaderboards.jsx";   // 40.1
 
 // the open (public) rooms, from the game server's lobby: asked for only while this panel is open and you're not in a
 // room, every LOBBY_POLL_MS (the menu is the only place that asks, so playing costs the server nothing)
@@ -39,7 +40,21 @@ function PassiveRow({ head, btn }) {
   );
 }
 
-export function OnlinePanel({ net, api, name, setName, head, btn, initialRooms = null }) {
+// 40.1 the leaderboards (Leaderboards.jsx): closed until asked for, so the menu costs the server nothing by itself
+function BoardsRow({ head, btn, initialOpen = false }) {
+  const [open, setOpen] = useState(initialOpen);
+  return (
+    <>
+      <div style={{ ...head, display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
+        <span>LEADERBOARDS</span>
+        <button data-boards-toggle={open ? "1" : "0"} style={{ ...btn(), padding: "4px 10px", fontSize: 10.5 }} onClick={() => setOpen(!open)}>{open ? "HIDE" : "SHOW"}</button>
+      </div>
+      {open ? <Leaderboards btn={btn} /> : <div style={{ fontSize: 11.5, opacity: 0.55, marginTop: 6 }}>Net worth, this week's top earners and most wanted. Weekly #1s win $25,000.</div>}
+    </>
+  );
+}
+
+export function OnlinePanel({ net, api, name, setName, head, btn, initialRooms = null, boardsOpen = false }) {
   const [code, setCode] = useState("");
   const [copied, setCopied] = useState(false);
   const [pub, setPub] = useState(true);              // new rooms are public unless you untick it
@@ -191,6 +206,7 @@ export function OnlinePanel({ net, api, name, setName, head, btn, initialRooms =
           <button data-leave-world={net.world ? "1" : undefined} style={{ ...btn(), marginTop: 14 }} onClick={() => api.current && api.current.netLeave()}>{net.world ? "LEAVE WORLD" : "LEAVE ROOM"}</button>
         </>
       )}
+      <BoardsRow head={head} btn={btn} initialOpen={boardsOpen} />
     </>
   );
 }

@@ -19,6 +19,7 @@ import { friendsCopsSee, refreshTargets } from "./cop-targets.js";
 import { STATIONS, RESPRAY, SPRAY_COLS, helis, hideHeli, updateHeli, updatePD } from "./13-police-heli-hq.js";
 import { START_AMMO, WEAPONS, WI, curW, godOn, maxHP, pl } from "./18-combat-core.js";
 import { cashFate, initCash, updateCash } from "./give-cash.js";   // online 33.5: what a death or an arrest costs
+import { updateBoards } from "./plaza-screen.js";   // online 40.1: leaderboards (crown, plaza screen)
 import { fateWithArms, noFreeKit, stepDeathWeapons } from "./death-weapons.js";   // online 36.4: and what it does to your weapons
 
 // state owned by this file
@@ -179,6 +180,7 @@ export function updateLaw(dt) {
   }
   if (ui.msgRef.current && simNow > msgHideAt) ui.msgRef.current.style.opacity = "0";
   updateCash(dt);   // 33.5: cash bags, the give-cash prompt, telling the server about iamgod
+  updateBoards(focusPos);   // 40.1: the leaderboards poll, the map crown and the plaza screen (plaza-screen.js)
 }
 
 export function init() {
