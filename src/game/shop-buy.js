@@ -7,13 +7,16 @@
   nothing and shows the message. After every purchase the money HUD is refreshed (economy.js refreshEcon).
   Guests: buy() answers { ok: true, free: true } at once, with no request; the shops look and work exactly as before.
   The price tables are imported only to show prices; the browser never sends an amount.
+  36.1: guns too (kind "weapon"): bought once, then the server records them as yours (guns-owned.js keeps its list;
+  buy() passes on the list each answer carries). fetchOwnedGuns() asks for the list on its own (/api/guns).
 */
 import { sessionToken } from "./account.js";
 import { serverMoney, refreshEcon } from "./economy.js";
 import { priceFor } from "../../worker/prices.js";
 import { clothesCart, revertCart } from "./look-studio.js";
+import { setOwnedGuns } from "./guns-owned.js";
 
-export { AMMO, ARMOUR, CLOTHES, MODS, REPAIR, priceFor } from "../../worker/prices.js";
+export { AMMO, ARMOUR, CLOTHES, MODS, REPAIR, GUNS, FREE_MELEE, priceFor } from "../../worker/prices.js";
 
 const env = { fetch: (...a) => globalThis.fetch(...a), timeoutMs: 8000, now: () => Date.now() };
 // swap the network for the headless check (scripts/check-prices.mjs)
@@ -48,9 +51,20 @@ export async function buy(kind, item, qty = 1) {
   const token = sessionToken();
   if (!token) return { ok: false, error: "Sign in again to buy." };
   const r = await post("/api/buy", { token, kind, item, qty, id: buyId() });
+  if (r && Array.isArray(r.guns)) setOwnedGuns(r.guns);   // 36.1: a gun bought (or already yours): the server's list
   try { await refreshEcon(); } catch (e) { /* the HUD catches up on its next read */ }   // the HUD shows what the server holds now
   if (r && r.ok) return r;
-  return { ok: false, error: r && r.error ? String(r.error) : "The shop is offline. Try again." };
+  return { ok: false, error: r && r.error ? String(r.error) : "The shop is offline. Try again.", owned: !!(r && r.owned) };
+}
+// 36.1: the guns the server says you own (signed in); resolves the list or null (guest, offline)
+export async function fetchOwnedGuns() {
+  if (!serverMoney()) return null;
+  const token = sessionToken();
+  if (!token) return null;
+  const r = await post("/api/guns", { token });
+  if (!r || !r.ok || !Array.isArray(r.guns)) return null;
+  setOwnedGuns(r.guns);
+  return r.guns;
 }
 
 /* ---------------- Ayan Autos (src/ui/GarageMenu.jsx) ---------------- */

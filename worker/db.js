@@ -15,6 +15,7 @@ import { ADMIN_LOG_SCHEMA } from "./admin.js";
 import { MISSIONS_SCHEMA } from "./missions.js";
 import { VEHICLES_SCHEMA } from "./vehicles.js";
 import { LOSSES_SCHEMA } from "./losses.js";
+import { OWNED_WEAPONS_SCHEMA } from "./prices.js";
 
 export const MIGRATIONS = [
   // 1: accounts, sessions, saves (stage 31)
@@ -71,6 +72,8 @@ export const MIGRATIONS = [
   VEHICLES_SCHEMA,
   // 9: the cheat flag and dropped cash bags (stage 33.5, worker/losses.js)
   LOSSES_SCHEMA,
+  // 10: guns each player owns (stage 36.1, worker/prices.js armory); melee is never recorded
+  OWNED_WEAPONS_SCHEMA,
 ];
 
 export function schemaVersion(sql) {

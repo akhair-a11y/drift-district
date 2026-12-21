@@ -5,7 +5,8 @@
 // Guests never reach this file: their shops stay free and make no request (src/game/shop-buy.js).
 // The browser imports the tables only to show the prices; a number it sends is never used.
 // Plan ranges (PLAN.md "Money"): ammo $50-$500, armour $1,000, clothes $20-$5,000, respray/repairs/mods $200-$30,000.
-// Gun prices themselves are stage 36.1 (the guns stay free until then). Balance pass in stage 40.
+// 36.1: guns are bought once (kind "weapon", reason "weapon") and then owned: the server keeps the list
+// (table owned_weapons, armory() below) and gives back only those on load. Balance pass in stage 40.
 
 // ammo: one box of a gun's rounds (the box sizes are the gun shop's, src/game/gunshop.js AMMO_BOX); grenades one each
 export const AMMO = {
@@ -95,9 +96,23 @@ export const MODS = {
 // Later (a server-side car record, stage 35) the server can check the damage itself.
 export const REPAIR = { base: 200, perPct: 20 };
 
+// 36.1 guns (PLAN.md "Weapons and the locker": pistol $800-2,500, SMG $4,000-8,000, shotgun $3,000-6,000, rifle
+// $9,000-15,000, sniper $20,000, launchers and heavy $40,000-60,000). Bought once, then yours (owned_weapons).
+// Melee (fists, the bat, the axe) is free for everyone and never recorded.
+export const GUNS = {
+  pistol: 1200,    // the handgun
+  revolver: 2200,  // the heavy handgun
+  smg: 5500,
+  shotgun: 4000,
+  rifle: 12000,    // the assault rifle
+  sniper: 20000,
+  rpg: 50000,      // the rocket launcher (heavy)
+};
+export const FREE_MELEE = ["fists", "bat", "axe"];
+
 export const MAX_QTY = 10;   // most boxes (or grenades) in one purchase
 // kind -> the wallet's reason (worker/money.js: all of these take Cash first)
-export const REASON = { ammo: "ammo", armour: "armour", clothes: "clothes", repair: "repair", mod: "mod" };
+export const REASON = { ammo: "ammo", armour: "armour", clothes: "clothes", repair: "repair", mod: "mod", weapon: "weapon" };
 const own = (o, k) => typeof k === "string" && Object.prototype.hasOwnProperty.call(o, k);
 
 // the price of one purchase, or null when it isn't for sale (unknown kind or item, bad quantity)
@@ -109,6 +124,7 @@ export function priceOf(kind, item, qty = 1) {
   if (kind === "armour") return own(ARMOUR, item) ? ARMOUR[item] : null;
   if (kind === "clothes") return own(CLOTHES, item) ? CLOTHES[item] : null;
   if (kind === "mod") return own(MODS, item) ? MODS[item] : null;
+  if (kind === "weapon") return own(GUNS, item) ? GUNS[item] : null;
   return null;
 }
 // repair: qty is the damage % (1-100); anything above 100 is charged as 100
@@ -121,23 +137,65 @@ export const priceFor = (kind, item, qty) => (kind === "repair" ? (item === "car
 const ID = /^[A-Za-z0-9._-]{4,40}$/;
 const usd = (n) => "$" + Number(n).toLocaleString("en-US");
 
-// wallet: wallets(storage) from money.js. { ok, price, cash, bank } or { ok: false, error, status, price? }.
+/* ---------------- 36.1: owned weapons (table owned_weapons, migration 10 in worker/db.js) ---------------- */
+// One row per gun a player owns. `how` says where it came from ("bought" here; later parts may add mission pickups
+// or take rows away on arrest / a locker raid: 36.3, 36.4). Melee is never recorded (always free).
+export const OWNED_WEAPONS_SCHEMA = `CREATE TABLE IF NOT EXISTS owned_weapons (
+     user_id INTEGER NOT NULL,
+     weapon TEXT NOT NULL,            -- a gun id from GUNS (src/game/18-combat-core.js WEAPONS)
+     at INTEGER NOT NULL,             -- server time it became yours
+     how TEXT NOT NULL DEFAULT 'bought',
+     PRIMARY KEY (user_id, weapon)
+   );`;
+export function armory(sql, now = Date.now) {
+  return {
+    list: (uid) => sql.exec("SELECT weapon FROM owned_weapons WHERE user_id = ? ORDER BY weapon", uid).toArray().map((r) => r.weapon),
+    owns: (uid, w) => sql.exec("SELECT 1 AS y FROM owned_weapons WHERE user_id = ? AND weapon = ?", uid, w).toArray().length > 0,
+    // true when it was added (false: already owned or not a gun)
+    grant(uid, w, how = "bought") {
+      if (!own(GUNS, w)) return false;
+      if (this.owns(uid, w)) return false;
+      sql.exec("INSERT INTO owned_weapons (user_id, weapon, at, how) VALUES (?, ?, ?, ?)", uid, w, now(), String(how).slice(0, 16));
+      return true;
+    },
+    revoke(uid, w) { sql.exec("DELETE FROM owned_weapons WHERE user_id = ? AND weapon = ?", uid, w); },
+  };
+}
+// a loaded save's weapon list, checked against what the server says you own: guns you don't own are left out
+// (a faked or old save can't hand them back); melee stays (free). Returns a copy; the stored save is untouched.
+export function keepOwned(save, owned) {
+  if (!save || typeof save !== "object" || !save.weapons || typeof save.weapons !== "object") return save;
+  const have = new Set(owned || []), weapons = {};
+  for (const [id, v] of Object.entries(save.weapons)) if (FREE_MELEE.includes(id) || have.has(id)) weapons[id] = v;
+  return { ...save, weapons };
+}
+
+// wallet: wallets(storage) from money.js; arms: armory(sql) (without it guns aren't for sale).
+// { ok, price, cash, bank, guns? } or { ok: false, error, status, price? }.
 // No await anywhere: the look-up and the charge run as one piece of the Durable Object's single thread.
-export function shop(wallet) {
+export function shop(wallet, arms = null) {
   function buy(uid, b = {}) {
     const kind = b.kind, item = b.item, qty = b.qty === undefined || b.qty === null ? 1 : b.qty;
     if (!own(REASON, kind)) return { ok: false, error: "That isn't for sale.", status: 400 };
     const price = priceFor(kind, item, qty);
-    if (price === null) return { ok: false, error: "That isn't for sale.", status: 400 };
+    if (price === null || (kind === "weapon" && !arms)) return { ok: false, error: "That isn't for sale.", status: 400 };
     if (typeof b.id !== "string" || !ID.test(b.id)) return { ok: false, error: "Bad purchase id.", status: 400 };
     const source = `${kind}:${item}:${b.id}`;
     if (source.length > 128) return { ok: false, error: "That isn't for sale.", status: 400 };
+    if (kind === "weapon" && arms.owns(uid, item)) return { ok: false, error: "You already own that gun.", owned: true, guns: arms.list(uid), status: 409 };
     let have;
     try { have = wallet.balance(uid); } catch (e) { return { ok: false, error: "That didn't go through.", status: 400 }; }
     if (have.cash + have.bank < price)
       return { ok: false, error: `Not enough money. That costs ${usd(price)}; you have ${usd(have.cash + have.bank)}.`, price, status: 402 };
     try {
       const w = wallet.change(uid, price, REASON[kind], source);
+      if (kind === "weapon") {   // 36.1: paid, so it's yours (if recording it fails, the money goes back)
+        try { arms.grant(uid, item, "bought"); } catch (e) {
+          try { wallet.change(uid, price, "refund", source + ":back"); } catch (e2) { /* the ledger shows both */ }
+          return { ok: false, error: "That didn't go through.", status: 400 };
+        }
+        return { ok: true, price, cash: w.cash, bank: w.bank, guns: arms.list(uid) };
+      }
       return { ok: true, price, cash: w.cash, bank: w.bank };
     } catch (e) {
       if (/already/i.test(e.message)) return { ok: false, error: "Already paid.", status: 409 };

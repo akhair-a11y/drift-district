@@ -7,8 +7,12 @@
 //    2026-12-15: "everything should be free"): take one gun, top up one gun's ammo, or TAKE EVERYTHING (every gun,
 //    ammo filled to the cap). Your cash is never touched. Guns you take are kept between visits (localStorage).
 //    33.4 (online): signed-in players pay for ammo boxes, grenade refills and body armour (worker/prices.js, charged
-//    by the server before they get it; guns and the belt stay free until 36.1). Guests: all free, as above.
-//    Not while you're wanted.
+//    by the server before they get it). Guests: all free, as above. Not while you're wanted.
+//    36.1 (online): signed-in players buy each gun once (worker/prices.js GUNS, reason "weapon"); the server records
+//    it (owned_weapons) and gives back only owned guns on sign-in (guns-owned.js; the save's list is checked by the
+//    server). A gun you own but don't carry is handed back free. No TAKE ALL GUNS when signed in; melee stays free.
+//    Signed in, the respawn kit is only the guns you own (applyKit). Street pickups, police drops, minigame loadouts
+//    and iamgod still work for the session but aren't recorded as yours.
 //  - R14 fit-out: handgun pegboards on the front wall, long guns over the ammo shelves, two lit glass display
 //    islands with a featured gun on a riser, free ammo crates at the counter ends, track lights, "EVERYTHING FREE"
 //    neon inside and in the windows, FREE tags on every gun. The guns are drawn with buildWeapon (18-combat-core.js),
@@ -29,6 +33,7 @@ import { keys } from "./06-skids-input.js";
 import { peds } from "./08-peds.js";
 import { law } from "./11-wanted.js";
 import { flash } from "./14-law-loop.js";
+import { account, onAccount } from "./account.js";
 import { START_AMMO, WEAPONS, WI, buildWeapon, curW, mouse, pl, set_unlockQuiet } from "./18-combat-core.js";
 import { wallet } from "./38-wrestling.js";
 import { isOneHanded } from "./handed.js";
@@ -37,18 +42,20 @@ import { cnv, toTex, grain, rrect, pool, std, glow, M, makeRoom, palette, palUV,
 import { aoBox, aoEdge, paintedFloor } from "./interiors.js";
 import { groundDecal } from "./ground-order.js";
 import { beltShopItem, takeBelt } from "./grenades.js";   // R20: the Tactical Belt row (B-nades)
-import { paying, buy, AMMO, ARMOUR, usd } from "./shop-buy.js";   // 33.4: signed-in players pay for ammo and armour
+import { paying, buy, AMMO, ARMOUR, GUNS, usd } from "./shop-buy.js";   // 33.4: signed-in players pay for ammo and armour
+import { onOwnedGuns, ownsGun, ownedKnown } from "./guns-owned.js";   // 36.1: the guns the server says you own
 import { SimplifyModifier } from "three/examples/jsm/modifiers/SimplifyModifier.js";
 import { BufferGeometryUtils } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
-/* ---------------- everything is free (R14) ---------------- */
-// ammo boxes [rounds, price]: the price is 0 for every box and every gun, a gun added later included
+/* ---------------- everything is free for guests (R14) ---------------- */
+// ammo boxes [rounds, price]: for a guest the price is 0 for every box and every gun, a gun added later included.
+// 36.1: signed in, a gun costs its GUNS price (worker/prices.js, charged by the server); melee stays free.
 export const FREE = true;
-export const GUN_PRICE = { bat: 0, pistol: 0, revolver: 0, smg: 0, shotgun: 0, rifle: 0, sniper: 0, rpg: 0 };
 export const AMMO_BOX = { pistol: [48, 0], revolver: [24, 0], smg: [120, 0], rifle: [90, 0], shotgun: [24, 0], sniper: [15, 0], rpg: [4, 0] };
-export const priceOf = () => 0;
+export const gunPrice = (w) => (w && !w.melee && GUNS[w.id] > 0 ? GUNS[w.id] : 0);   // the signed-in price (0 = free)
+export const priceOf = (w) => (paying() ? gunPrice(w) : 0);
 export const boxOf = (w) => [AMMO_BOX[w.id] ? AMMO_BOX[w.id][0] : Math.max(1, w.mag * 4), 0];
-export const ammoCap = (w) => Math.max(boxOf(w)[0] * 8, ((START_AMMO && START_AMMO[w.id]) || 0) * 2);   // the most spare rounds you can buy up to
+export const ammoCap = (w) => Math.max(boxOf(w)[0] * 8, (kitAmmo(w.id) || 0) * 2);   // the most spare rounds you can buy up to
 export const forSale = () => WEAPONS.filter((w) => w.id !== "fists");
 
 /* ---------------- cop ammo drops ---------------- */
@@ -133,12 +140,14 @@ export function gunShopState() {
     belt: beltShopItem(),   // R20: the Tactical Belt (grenades.js): 5 grenades and the knife, free; refills the grenades
     items: forSale().map((w) => {
       const inv = pl.inv[w.id], [bn, bp] = boxOf(w);
-      return { id: w.id, name: w.name, melee: !!w.melee, hands: w.melee ? 0 : isOneHanded(w) ? 1 : 2, owned: !!inv.owned, price: priceOf(w), free: true,
+      const price = priceOf(w);
+      return { id: w.id, name: w.name, melee: !!w.melee, hands: w.melee ? 0 : isOneHanded(w) ? 1 : 2, owned: !!inv.owned, price, free: !price,
+        yours: paid && !w.melee && ownsGun(w.id),   // 36.1: the server has it as yours (handed back free if not carried)
         mag: inv.mag, res: inv.res, box: w.melee ? 0 : bn, boxPrice: w.melee ? 0 : paid ? AMMO[w.id] || 0 : bp, full: !w.melee && inv.res + bn > ammoCap(w) };
     }),
   };
   if (paid) {
-    st.paid = true; st.busy = shopBusy;
+    st.paid = true; st.busy = shopBusy; st.listed = ownedKnown();
     if (st.belt) st.belt = { ...st.belt, free: false, refill: st.belt.owned ? (st.belt.cap - st.belt.n) * AMMO.grenade : 0 };
     st.armour = { name: "BODY ARMOUR", price: ARMOUR.vest, level: Math.round(pl.armor || 0), full: (pl.armor || 0) >= 100 };
   }
@@ -158,11 +167,12 @@ export function openGunShop() {
 }
 export function closeGunShop() { if (!gunOpen) return; gunOpen = false; refresh(); }
 
-// guns bought here stay yours between visits
+// guns taken here stay yours between visits (guests: this browser's localStorage; signed in: the server, 36.1)
 const SAVE = "dd_guns";
 function savedGuns() { try { const a = JSON.parse(localStorage.getItem(SAVE) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
-function saveGun(id) { const a = savedGuns(); if (!a.includes(id)) a.push(id); try { localStorage.setItem(SAVE, JSON.stringify(a)); } catch (e) { /* private mode */ } }
+function saveGun(id) { if (paying()) return; const a = savedGuns(); if (!a.includes(id)) a.push(id); try { localStorage.setItem(SAVE, JSON.stringify(a)); } catch (e) { /* private mode */ } }
 export function restoreGuns() {
+  if (paying()) return;   // 36.1: signed in, only the server's list gives guns back (syncOwnedGuns)
   for (const id of savedGuns()) {
     const w = WEAPONS[WI[id]];
     if (!w || pl.inv[id].owned) continue;
@@ -171,12 +181,22 @@ export function restoreGuns() {
   }
 }
 
-// "buy" = take it: free, no cash check, the wallet is never touched
+// "buy" = take it: free, no cash check, the wallet is never touched (guests; melee for everyone).
+// 36.1, signed in: a gun is paid once (the server charges and records it), then handed over; a gun the server
+// already has as yours is handed back free. Resolves true when it was handed over.
 export function buyGun(id, quiet = false) {
   const w = WEAPONS[WI[id]];
   if (!w || w.id === "fists") return false;
   const inv = pl.inv[id];
   if (inv.owned) { if (!quiet) flash("YOU ALREADY HAVE THE " + w.name, "#ffd27a", 1.2); return false; }
+  if (paying() && gunPrice(w) > 0) {
+    if (ownsGun(id)) { handOver(w); if (!quiet) { flash(`TAKEN: ${w.name} · YOURS`, "#ff5a3a", 1.4); refresh(); } return true; }
+    return paidBuy("weapon", id, 1, (r) => {
+      if (r && r.owned) { if (!inv.owned) handOver(w); return `${w.name} · ALREADY YOURS`; }   // bought before (another tab)
+      if (!inv.owned) handOver(w);
+      return `BOUGHT: ${w.name}`;
+    }, true);
+  }
   inv.owned = true;
   if (!w.melee) { inv.mag = w.mag; inv.res += boxOf(w)[0]; }                 // comes loaded, with one box of rounds
   saveGun(id);
@@ -200,18 +220,72 @@ export function buyAmmo(id, quiet = false) {
 // changes and the message shows. Resolves true when paid and given.
 let shopBusy = false;
 export const gunShopBusy = () => shopBusy;
-async function paidBuy(kind, item, qty, give) {
+// orAlready: a gun the server says you already own counts as done (given, no charge)
+async function paidBuy(kind, item, qty, give, orAlready = false) {
   if (shopBusy) return false;
   shopBusy = true; refresh();
   let r;
   try { r = await buy(kind, item, qty); } finally { shopBusy = false; }
   if (r && r.ok) {
-    const what = give();
+    const what = give(r);
     flash(`${what} · ${usd(r.price || 0)}`, "#ffc83a", 1.3);
+  } else if (orAlready && r && r.owned) {
+    flash(give(r), "#ffc83a", 1.3);
+    refresh();
+    return true;
   } else flash(String((r && r.error) || "THAT DIDN'T GO THROUGH").toUpperCase(), "#ff6b5c", 1.8);
   refresh();
   return !!(r && r.ok);
 }
+// a gun into your hands' reach: loaded, with one box of rounds (what the free shop always gave)
+function handOver(w) {
+  const inv = pl.inv[w.id];
+  inv.owned = true;
+  if (!w.melee) { inv.mag = w.mag; inv.res += boxOf(w)[0]; }
+}
+
+/* ---------------- 36.1: owned guns, from the server (signed in) ---------------- */
+// The server's list (guns-owned.js) puts the inventory right once it arrives (sign-in / load, a purchase):
+//  - a gun you don't own on the server is taken away (the free starting kit, a guest's free guns, a faked save);
+//  - a gun you own but don't carry is given back loaded with a box (a save written before you bought it). The save,
+//    already checked by the server, then sets the exact rounds (save.js applySave).
+// Only on sign-in and load: guns picked up later in the session (street pickups, police drops, minigame loadouts,
+// iamgod) stay usable until you sign in again, but they are never recorded as yours.
+let syncWanted = false, syncedFor = null;
+export function syncOwnedGuns() {
+  if (!pl || !pl.inv) { syncWanted = true; return false; }
+  syncWanted = false;
+  applyKit();
+  if (!ownedKnown()) return false;
+  const who = account.name;
+  const first = syncedFor !== who;   // the first list since this sign-in: strip what isn't yours
+  syncedFor = who;
+  for (const w of WEAPONS) {
+    if (w.melee || !(w.id in GUNS)) continue;
+    const inv = pl.inv[w.id];
+    if (!inv) continue;
+    if (ownsGun(w.id)) { if (first && !inv.owned) handOver(w); }
+    else if (first && inv.owned) { inv.owned = false; inv.mag = 0; inv.res = 0; }
+  }
+  if (!pl.inv[curW().id] || !pl.inv[curW().id].owned) { pl.wi = WI.fists; pl.reloadT = 0; pl.atk = null; }
+  refresh();
+  return true;
+}
+// The respawn kit (14-law-loop.js respawnPlayer gives every gun in START_AMMO): signed in with the list known, it is
+// only the guns you own; a guest (or signed out) gets the full kit back. The kit's numbers are kept in KIT.
+let KIT = null;
+export function applyKit() {
+  if (!START_AMMO) return;
+  if (!KIT) KIT = { ...START_AMMO };
+  const own = paying() && ownedKnown();
+  for (const id of Object.keys(KIT)) {
+    if (!own || ownsGun(id)) START_AMMO[id] = KIT[id];
+    else delete START_AMMO[id];
+  }
+}
+export const kitAmmo = (id) => (KIT ? KIT[id] : START_AMMO && START_AMMO[id]);
+onOwnedGuns(() => { if (!ownedKnown()) { syncedFor = null; applyKit(); } else syncOwnedGuns(); });
+onAccount(() => { if (!paying()) { syncedFor = null; applyKit(); } });
 // body armour, filled to 100 (signed in only; guests find it on the street as before)
 export function buyArmour() {
   if (!paying()) return false;
@@ -225,17 +299,10 @@ export function buyBelt() {
   if (b.full) return false;
   return paidBuy("ammo", "grenade", b.cap - b.n, () => { takeBelt(true); return `+${b.cap - b.n} GRENADES`; });
 }
-// TAKE EVERYTHING: every gun, each loaded, spare ammo filled to the cap. Signed in (33.4): every gun and the belt,
-// still free, but ammo is bought box by box (TAKE ALL GUNS)
+// TAKE EVERYTHING: every gun, each loaded, spare ammo filled to the cap (guests). Signed in (36.1) there is no take-all:
+// guns are bought one at a time.
 export function takeAll() {
-  if (paying()) {
-    let guns = 0;
-    const belt = !beltShopItem().owned && takeBelt(true);
-    for (const w of forSale()) if (buyGun(w.id, true)) guns++;
-    flash(guns || belt ? `TOOK ${guns} GUN${guns === 1 ? "" : "S"}${belt ? " AND THE BELT" : ""} · FREE · AMMO IS SOLD BY THE BOX` : "YOU HAVE EVERY GUN", "#ff5a3a", 1.6);
-    refresh();
-    return guns + (belt ? 1 : 0) > 0;
-  }
+  if (paying()) { flash("GUNS ARE BOUGHT ONE AT A TIME", "#ffd27a", 1.4); return false; }
   let guns = 0, rounds = 0;
   const belt = takeBelt(true);   // R20: the Tactical Belt, grenades filled
   for (const w of forSale()) {
@@ -252,7 +319,10 @@ export function takeAll() {
 
 let restored = false;
 export function stepGunShop(dt, now) {
-  if (!restored && pl) { restored = true; restoreGuns(); }
+  if (!restored && pl) { restored = true; restoreGuns(); applyKit(); }
+  if (syncWanted && pl) syncOwnedGuns();
+  // 36.1: signed in, never left holding a gun you don't have (the respawn picks the pistol, which may not be yours)
+  if (pl && paying() && ownedKnown() && pl.inv[curW().id] && !pl.inv[curW().id].owned) { pl.wi = WI.fists; pl.reloadT = 0; }
   for (const g of GUNSHOPS) if (g.ring) g.ring.material.opacity = 0.55 + 0.3 * Math.sin(now * 3);
   if (gunOpen && (session.mode !== "foot" || pl.hp <= 0 || law.stars > 0 || !nearGunRing())) closeGunShop();
   stepAmmoDrops(dt, now);

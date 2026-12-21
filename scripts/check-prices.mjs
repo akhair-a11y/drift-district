@@ -10,7 +10,7 @@
 // Exit code 1 on any failure.   npm run check:prices
 import { makeWorld } from "./worker-harness.mjs";
 import { bootGame } from "./headless.mjs";
-import { AMMO, ARMOUR, CLOTHES, MODS, REPAIR, priceFor, MAX_QTY } from "../worker/prices.js";
+import { AMMO, ARMOUR, CLOTHES, MODS, REPAIR, GUNS, priceFor, MAX_QTY } from "../worker/prices.js";
 
 let fails = 0;
 const fail = (m) => { fails++; console.log("FAIL " + m); };
@@ -31,6 +31,10 @@ await guard("table", async () => {
   expect(all.every((p) => Number.isSafeInteger(p) && p > 0), "every price is a whole positive dollar amount");
   expect(Object.values(AMMO).every((p) => p >= 50 && p <= 500), "ammo $50-$500 (PLAN.md)", AMMO);
   expect(ARMOUR.vest === 1000, "body armour $1,000 (PLAN.md)");
+  // 36.1: gun prices by class (PLAN.md "Weapons and the locker")
+  const band = { pistol: [800, 2500], revolver: [800, 2500], smg: [4000, 8000], shotgun: [3000, 6000], rifle: [9000, 15000], sniper: [20000, 20000], rpg: [40000, 60000] };
+  expect(Object.keys(band).every((g) => Number.isSafeInteger(GUNS[g]) && GUNS[g] >= band[g][0] && GUNS[g] <= band[g][1]) && Object.keys(GUNS).length === Object.keys(band).length,
+    "gun prices by class: pistols $800-2,500, SMG $4-8K, shotgun $3-6K, rifle $9-15K, sniper $20K, launcher $40-60K (PLAN.md)", GUNS);
   expect(Object.values(CLOTHES).every((p) => p >= 20 && p <= 5000), "clothes $20-$5,000 (PLAN.md)");
   expect(Object.values(MODS).every((p) => p >= 200 && p <= 30000) && REPAIR.base >= 200 && priceFor("repair", "car", 100) <= 30000,
     "respray, repairs and mods $200-$30,000 (PLAN.md)");
@@ -94,7 +98,7 @@ await guard("server", async () => {
 
   // unknown things and bad input
   const bad = [
-    ["food", "burger"], ["weapon", "pistol"], ["prize", "drag"], ["ammo", "laser"], ["ammo", "__proto__"], ["ammo", "constructor"],
+    ["food", "burger"], ["weapon", "bat"], ["weapon", "fists"], ["weapon", "axe"], ["weapon", "laser"], ["weapon", "__proto__"], ["weapon", "pistol", 2], ["prize", "drag"], ["ammo", "laser"], ["ammo", "__proto__"], ["ammo", "constructor"],
     ["armour", "tank"], ["clothes", "outfit:golden_suit"], ["clothes", "toString"], ["mod", "turbo"], ["mod", "engine:4"], ["mod", "engine:0"],
     ["repair", "plane", 10], ["repair", "car", 0], ["repair", "car", -5], ["repair", "car", 2.5], ["ammo", "pistol", 0], ["ammo", "pistol", -1],
     ["ammo", "pistol", MAX_QTY + 1], ["ammo", "pistol", 1.5], ["ammo", "pistol", "3"], ["armour", "vest", 2], ["clothes", "top:tee", 3], ["", ""], [null, null], [5, 5],
@@ -292,8 +296,18 @@ await guard("menus", async () => {
       "guest gun shop: ALL FREE, free ammo and refills, no $ anywhere, no armour row");
     const paidGun = renderToStaticMarkup(React.createElement(GunShopMenu, { ui: { items: items.map((it) => ({ ...it, boxPrice: AMMO[it.id] || 0 })), belt: { ...belt, refill: 450 },
       cash: 1234, paid: true, armour: { name: "BODY ARMOUR", price: 1000, level: 20, full: false } }, api: gunApi, glass: {}, kbd: {} }));
-    expect(/CASH \$1,234/.test(paidGun) && /\+48 · \$120/.test(paidGun) && /REFILL · \$450/.test(paidGun) && /BODY ARMOUR/.test(paidGun) && /BUY · \$1,000/.test(paidGun) && /TAKE ALL GUNS · FREE/.test(paidGun),
-      "signed-in gun shop: Cash, ammo $120 a box, grenade refill, body armour $1,000, guns still free");
+    expect(/CASH \$1,234/.test(paidGun) && /\+48 · \$120/.test(paidGun) && /REFILL · \$450/.test(paidGun) && /BODY ARMOUR/.test(paidGun) && /BUY · \$1,000/.test(paidGun),
+      "signed-in gun shop: Cash, ammo $120 a box, grenade refill, body armour $1,000");
+    // 36.1: signed in, guns are priced, a gun that's yours is handed back free, melee stays free, no take-all
+    const gunRows = [{ id: "smg", name: "SMG", owned: false, hands: 2, price: GUNS.smg, box: 120, boxPrice: AMMO.smg },
+      { id: "sniper", name: "SNIPER RIFLE", owned: false, yours: true, hands: 2, price: GUNS.sniper, box: 15, boxPrice: AMMO.sniper },
+      { id: "rifle", name: "ASSAULT RIFLE", owned: true, hands: 2, price: GUNS.rifle, mag: 30, res: 0, box: 90, boxPrice: AMMO.rifle },
+      { id: "bat", name: "BAT", melee: true, owned: false, hands: 0, price: 0, box: 0, boxPrice: 0 }];
+    const gunsPaid = renderToStaticMarkup(React.createElement(GunShopMenu, { ui: { items: gunRows, cash: 50, paid: true }, api: gunApi, glass: {}, kbd: {} }));
+    expect(/BUY · \$5,500/.test(gunsPaid) && /TAKE · YOURS/.test(gunsPaid) && /ON YOU/.test(gunsPaid) && /TAKE · FREE/.test(gunsPaid) && !/TAKE ALL|TAKE EVERYTHING/.test(gunsPaid),
+      "signed-in gun shop: BUY · $5,500 (SMG), TAKE · YOURS (owned, not carried), ON YOU (a pickup), the bat TAKE · FREE, no take-all",
+      gunsPaid.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 500));
+    expect(/TAKE EVERYTHING · FREE/.test(guestGun) && /TAKE · FREE/.test(guestGun), "guest gun shop: TAKE EVERYTHING · FREE and free guns, as before");
     const gui = { name: "Car", health: 70, paint: 0x111111, rim: 0xb9bdc6, neon: null, engine: 0, brakes: 0, nitro: false, finish: 0, tint: 0, spoiler: 0, handling: 0,
       canSpoiler: true, finishes: ["STOCK", "GLOSS", "METALLIC", "MATTE"], tints: ["STOCK", "LIGHT", "DARK", "LIMO"], spoilers: ["NONE", "LIP", "WING", "GT WING"], stored: 0, own: true };
     const guestGarage = renderToStaticMarkup(React.createElement(GarageMenu, { ui: gui, api: { current: null }, glass: {}, kbd: {} }));

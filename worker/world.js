@@ -10,13 +10,16 @@
     /api/recover  { name, code, password }      -> { ok, token, name, recovery }   new password, new code
     /api/me       { token }                     -> { ok, name, admin } or { ok: false }
     /api/save     { token, data, final? }       -> { ok, at } or { ok: false, wait } (31.4, worker/saves.js)
-    /api/load     { token }                     -> { ok, save }  (save is null for a new account)
+    /api/load     { token }                     -> { ok, save, guns }  (save is null for a new account; 36.1: the save's
+                                                   weapons checked against the guns you own, guns = that list)
+    /api/guns     { token }                     -> { ok, guns: [...], prices } (36.1, worker/prices.js: the guns you own)
     /api/homes    { token? }                    -> { ok, open, homes: [{ id, name, kind, price, ..., owner, mine }] } (34.1)
     /api/home/buy, /api/home/sell { token, id } -> { ok, ... } or { ok: false, error } (closed until money is live)
     /api/wallet   { token }                     -> { ok, cash, bank } (33.3; the bank fee is settled first)
     /api/bank     { token, type, amount }       -> { ok, cash, bank } (33.3; "deposit" Cash->Bank, "withdraw" Bank->Cash)
     /api/prize    { token, kind, id }           -> { ok, amount, cash, bank } (33.2, worker/prizes.js; the amount is the server's)
-    /api/buy      { token, kind, item, qty?, id } -> { ok, price, cash, bank } (33.4, worker/prices.js; the price is the server's)
+    /api/buy      { token, kind, item, qty?, id } -> { ok, price, cash, bank } (33.4, worker/prices.js; the price is the server's;
+                                                   36.1: kind "weapon" buys a gun once and records it, answer has guns)
     /api/mission/start|accept|finish|fail|status -> missions (37.1, worker/missions.js; the server decides the pay)
     /api/cars     { token }                     -> { ok, cars: [...], slots: { total, used } } (35.2, worker/vehicles.js)
     /api/car/register, /api/car/park, /api/car/chop { token, car: { key, model, col, mods, damage, wanted, flags, regId? } }
@@ -31,7 +34,7 @@ import { Saves } from "./saves.js";
 import { Property } from "./property.js";
 import { wallets } from "./money.js";
 import { prizes } from "./prizes.js";
-import { shop } from "./prices.js";
+import { shop, armory, keepOwned, GUNS } from "./prices.js";
 import { UsageMeter } from "./usage.js";
 import { AdminService } from "./admin.js";
 import { exportDatabase } from "./backup.js";
@@ -89,6 +92,7 @@ export class World {
     this.missions = new Missions(this.sql, now || Date.now, this.wallet, { allowTest: !!(env && env.DEV_MISSIONS === "1") });
     this.cars = new Vehicles(this.sql, now || Date.now, this.wallet, (uid) => this.prop.mine(uid).map((m) => m.id));   // 35.2
     this.losses = new Losses(this.sql, this.wallet, now || Date.now);   // 33.5: losses, giving, cash bags, cheat flag
+    this.arms = armory(this.sql, now || Date.now);   // 36.1: the guns each player owns (bought at the gun shop)
     this.store.written();   // waking up (migrations) isn't a request
     // 40.3: admin routes. No money route: an admin can read the ledger but not make money (the server decides money).
     this.admin = new AdminService(this.sql, {
@@ -122,7 +126,10 @@ export class World {
       case "/api/save": case "/api/load": {   // 31.4: the signed-in player's save (worker/saves.js)
         const u = await this.acc.who(token);
         if (!u) return json({ ok: false, error: "signed out" }, 401);
-        if (url.pathname === "/api/load") return json({ ok: true, save: this.saves.load(u.id), now: this.acc.now() });
+        if (url.pathname === "/api/load") {   // 36.1: a gun you don't own on the server isn't given back, whatever the save says
+          const guns = this.arms.list(u.id);
+          return json({ ok: true, save: keepOwned(this.saves.load(u.id), guns), guns, now: this.acc.now() });
+        }
         return json(this.saves.save(u.id, b.data, !!b.final));
       }
       case "/api/homes": { const u = await this.acc.who(token); return json({ ok: true, ...this.prop.list(u ? u.id : 0) }); }   // 34.1
@@ -151,8 +158,13 @@ export class World {
       case "/api/buy": {   // 33.4: the browser names what it buys; the price comes from worker/prices.js, charged once per id
         const u = await this.acc.who(token);
         if (!u) return json({ ok: false, error: "signed out" }, 401);
-        const { status, ...r } = shop(this.wallet).buy(u.id, b);
+        const { status, ...r } = shop(this.wallet, this.arms).buy(u.id, b);
         return json(r, r.ok ? 200 : status || 400);
+      }
+      case "/api/guns": {   // 36.1: the guns you own (the shop and the respawn kit go by it)
+        const u = await this.acc.who(token);
+        if (!u) return json({ ok: false, error: "signed out" }, 401);
+        return json({ ok: true, guns: this.arms.list(u.id), prices: GUNS });
       }
       case "/api/mission/start": case "/api/mission/accept": case "/api/mission/finish": case "/api/mission/fail":
       case "/api/mission/status": {   // 37.1: reserve, join, finish (pays once), fail or leave, status (worker/missions.js)
