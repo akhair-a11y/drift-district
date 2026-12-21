@@ -896,3 +896,9 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   `35e-step-hud.js`); the full map zooms out further on the new map.
 - Gate `check:bigsea`; perf `scripts/sea-perf.mjs` (mainland frame time, before/after in `docs/handoff/sea.md`: within
   5%, same draw calls). Island spots for 41.2-41.5 in world coordinates: `docs/handoff/sea.md`.
+### Online plan 32.4: message diet (A-diet, Dec 21 2026)
+- `src/game/31-online-sync.js` `DIET` (`hz` 10, `keep` 1 s, `close` 0.5 s, `predict` 0.2 s) and `dietGate`: my state
+  goes out at 10 Hz (was 12) and is skipped while nothing moved and nothing changed, with keep-alives;
+  `23-online.js` `sendState(gate)` asks the gate (no gate: always sends). Events, direct messages, the race grid and the
+  host's world are unchanged. Idle 720 -> 60 messages a minute, moving 720 -> 600. Gate `check:netdiet`; notes in
+  `docs/handoff/online.md`.
