@@ -28,6 +28,8 @@ backups, and tuning to the target pace (starter apartment in 1-2 hours, mansion 
   password, kick, ban list, reset a player, view the ledger and the usage meter (32.5).
 - Checks: the admin page and every admin route refuse non-admins.
 
+- Built (folded in by A-merge3, a/batch-online-3): `worker/admin.js` wired into `worker/world.js` (`/api/admin/overview`, `ban`, `kick`, `reset-password`, `ledger`, `usage`, `reset-player`; each checks `users.admin`), migration 6 `admin_log`. `/api/admin/money` deliberately answers 501 (no money from a browser) and kick has no live hook yet. `src/ui/AdminPage.jsx` is not mounted. Gates `check:admin`, `check:worldwire`. Notes `docs/handoff/admin.md`.
+
 ## 40.4 Backups
 - Depends on: 33.1.
 - Files: `worker/backup.js` (scheduled export to R2 free tier, or a JSON download for the admin), `wrangler.toml`
@@ -35,6 +37,8 @@ backups, and tuning to the target pace (starter apartment in 1-2 hours, mansion 
   `scripts/check-backup.mjs`.
 - Build: daily export, 7 days kept.
 - Checks: a backup restores into a fresh database with every table intact.
+
+- Built (folded in by A-merge3, a/batch-online-3): `worker/backup.js` (export, checksummed restore, now ordered by foreign keys, 7-day pruning). Wired: `/api/admin/backup` gives an admin the whole database as a JSON download (sessions and sign-in failures left out). Not done: the daily R2 copy and cron; they need an R2 bucket binding in `wrangler.toml`, which waits for the owner's yes. Gates `check:backup`, `check:worldwire`. Notes `docs/handoff/backup.md`.
 
 ## 40.5 Balance, tutorial and stats
 - Depends on: 37, 38, 39.

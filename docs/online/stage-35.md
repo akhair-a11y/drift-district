@@ -17,6 +17,8 @@ Prepared on c/values-35-1. The Worker imports the display catalogue directly to 
   police/emergency/military, race event cars, another player's registered car, anything stolen with cheats on.
 - Checks: `check:carvalue` (every street model has a value; each refused kind is refused, with the shop's reason).
 
+- Built (folded in by A-merge3, a/batch-online-3): `src/game/vehicle-values.js` and `worker/vehicles.js` `registrationQuote`, gate `check:carvalue`. No route and nothing on screen until 35.2. Notes `docs/handoff/vehicle-values.md`.
+
 ## 35.2 Registration shops, chop shop, trackers
 - Depends on: 35.1, 34.1 (garage slots).
 - Files: `src/game/car-register.js`, `worker/vehicles.js` (table `vehicles`), shop places (2-3 "Clean Plates" shops,

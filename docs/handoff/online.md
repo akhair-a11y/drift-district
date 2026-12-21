@@ -24,6 +24,11 @@ the work stands. Update it with every merge.
 | `/api/save` | `{ token, data, final? }` | `{ ok, at }`, `{ ok: false, wait }` within 5 s (a final save always goes), 401 signed out |
 | `/api/load` | `{ token }` | `{ ok, save }` (`null` for a new account) |
 | `/api/me` | `{ token }` or `Authorization: Bearer` | `{ ok, name, admin }` or `{ ok: false }` |
+| `/api/wallet` | `{ token }` | `{ ok, cash, bank }` (33.3; the bank fee is settled first) |
+| `/api/bank` | `{ token, type: "deposit" \| "withdraw", amount }` | `{ ok, cash, bank }` or `{ ok: false, error }` (own money only) |
+| `/api/admin/overview`, `ban`, `kick`, `reset-password`, `ledger`, `usage`, `reset-player` | `{ token, ... }` | admins only (`users.admin`), else 403 (40.3, `worker/admin.js`) |
+| `/api/admin/money` | | 501: not wired on purpose (no money from a browser) |
+| `/api/admin/backup` | `{ token }` | admins only: the database as checksummed JSON, a download (40.4; no sessions) |
 
 Rules: usernames 3-16 `[A-Za-z0-9_]`, not case-sensitive, blocklist (`worker/blocklist.js`); passwords 8-128;
 PBKDF2-SHA256 100,000 rounds with a 128-bit salt; 5 wrong in 10 minutes lock the name 10 minutes; tokens are 32 random
@@ -62,3 +67,16 @@ only ever set by hand in the database.
   first access. No money route faces the browser yet (33.2 adds the HUD and balances).
 - 32.1 (Antigravity's branch, taken over by A): join `world:main` live copies with no room code (`worker/live-copy.js`),
   gate `check:worldjoin`; notes `docs/handoff/world-join.md`.
+- Third batch (A-merge3, `a/batch-online-3`): migrations now 1 saves, 2 homes, 3 wallets, 4 `daily_usage`, 5
+  `bank_fees`, 6 `admin_log`. `world.js` wraps `ctx.storage` once (`countingStorage`) so the usage meter sees every
+  row written. Gate for the wiring: `check:worldwire`.
+  - 32.2 world clock: helpers only (`syncFromWallClock`); not called yet, every sky unchanged.
+  - 32.5 usage meter: live on the server (counts each `/api` request and its rows); admins read it.
+  - 33.3 bank: `/api/wallet`, `/api/bank` and the daily fee live on the server; no ATM in the world or screen yet.
+  - 33.6 menu and HUD, 34.3 laptop, 34.5 vault screen, 37.6 job menu, 37.7 invite card, 40.3 admin page: built,
+    not mounted (hidden) until their server pieces (33.2, 34.3 server, 37.1) are live.
+  - 34.2 private interiors, 35.1 car values, 37.8 crew rules, 41.6 guards, 41.7 sea chain: pure modules, not wired.
+  - 40.3 admin routes live (admin flag only; money route 501; kick has no live hook yet). 40.4: admin JSON backup
+    live; daily R2 copy waits for the owner's yes on an R2 binding in `wrangler.toml`.
+  - 41.2-41.5 islands: placed at sea.md's spots in their files, not built into the world yet (no import, no
+    `SEA_BED`); build them lazily when a player comes near.

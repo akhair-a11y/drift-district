@@ -61,6 +61,8 @@ the fence. Runs in parallel with stage 38 once 36 is live (38 needs 37.1). Stage
   "Suggested job" line on the HUD with Ignore.
 - Checks: `check:jobmenu` (cards show the server's status and timers; a job on cooldown can't start; XP only from a
   server payout; level unlocks).
+
+- Built (folded in by A-merge3, a/batch-online-3): `src/ui/JobMenu.jsx`, gate `check:jobmenu`. Hidden: not mounted (waits for 37.1's server jobs and 33.6's menu). Notes `docs/handoff/job-menu.md`.
 ## 37.7 Mission invites and joining (Abdallah, Dec 20: "Playing missions with friends")
 - Depends on: 37.1. Builds on the live crew system (`src/game/crew.js`, R60: invites, party, crew HUD, shared GPS):
   don't rebuild it. Beside: 37.2-37.6.
@@ -77,6 +79,8 @@ the fence. Runs in parallel with stage 38 once 36 is live (38 needs 37.1). Stage
   in the circle; wait/start-without; quick travel refused while wanted; late join allowed before the first objective
   and refused after).
 
+- Built (folded in by A-merge3, a/batch-online-3): `src/game/missions/join.js` and `src/ui/MissionInviteCard.jsx`, gate `check:missionjoin`. Hidden: not mounted (waits for 37.1). Notes `docs/handoff/mission-join.md`.
+
 ## 37.8 Crew rules during a mission
 - Depends on: 37.1, 37.7. Beside: 37.2-37.6.
 - Files: `src/game/missions/crew-rules.js`, `worker/missions.js` (split and scaling on the server),
@@ -89,3 +93,5 @@ the fence. Runs in parallel with stage 38 once 36 is live (38 needs 37.1). Stage
   rest carry on and take over your role (one player can do both halves of a two-person action, at a slower pace).
 - Checks: split sums to the total and respects 15%; scaling numbers per crew size; Crew only refuses a solo start;
   revive within 30 s; a 2-minute disconnect drops the share and hands the role over.
+
+- Built (folded in by A-merge3, a/batch-online-3): `src/game/missions/crew-rules.js` (pure; payouts are worked out for the server to use, never paid from the browser), gate `check:crewrules`. Not wired (waits for 37.1). Notes `docs/handoff/crew-rules.md`.

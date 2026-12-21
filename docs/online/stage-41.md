@@ -33,6 +33,8 @@ Depends on 28.1 and 28.2 (water, swimming, boats: live, see `docs/handoff/city.m
 - Checks: `check:isles` (solid where they should be, the cave and the strongroom reachable by swimming, simple far
   shapes beyond 300 m, nothing spawned while nobody is near).
 
+- Built (folded in by A-merge3, a/batch-online-3): `src/game/isles/gull-rock.js`, `wreck.js`, `far-lod.js` (simple shape past 300 m), gate `check:isles`. Spots moved to `docs/handoff/sea.md`'s (Gull Rock (-400, 590), the wreck (-180, 690)). Not in the world yet: no game import, no `SEA_BED` shelf; build lazily when a player comes near (seeded checks, sea.md).
+
 ## 41.3 Coral Key
 - Depends on: 41.1, 34.1 (the villa is a guarded home). **Can start on a stub.**
 - Files: `src/game/isles/coral-key.js`, an entry in `src/game/property-data.js` for the island villa (ask its owner),
@@ -40,17 +42,23 @@ Depends on 28.1 and 28.2 (water, swimming, boats: live, see `docs/handoff/city.m
 - Build: ~180 m resort island ~450 m south: resort, beach bar, helipad, one guarded villa for sale reachable only by
   boat or helicopter (strong to defend in raids). Resort security only during heists.
 
+- Built (folded in by A-merge3, a/batch-online-3): `src/game/isles/coral-key.js` at (40, 780), gate `check:coralkey`. Not in the world yet; its villa entry is not added to `property-data.js` (that would change the live homes list).
+
 ## 41.4 Kingfisher Island
 - Depends on: 41.1. **Can start on a stub.**
 - Files: `src/game/isles/kingfisher.js`, `scripts/check-isles.mjs`.
 - Build: ~350 m island ~650 m south-east: the mansion with a vault below, docks, helipad, guard towers with
   searchlights, a generator, a radio mast. The heavy dressing only within about 300 m.
 
+- Built (folded in by A-merge3, a/batch-online-3): `src/game/isles/kingfisher.js` at (780, 740), gate `check:kingfisher`. Not in the world yet; nothing spawns while idle.
+
 ## 41.5 Saltpan Rig and the Anchorage
 - Depends on: 41.1. **Can start on a stub.**
 - Files: `src/game/isles/saltpan-rig.js` (~80 m offshore platform ~500 m east: crane, cargo deck, server room),
   `src/game/isles/anchorage.js` (open water ~350 m south-east: moorings where a superyacht, a freighter and a casino
   boat appear only while their heist is on), `scripts/check-isles.mjs`.
+
+- Built (folded in by A-merge3, a/batch-online-3): `src/game/isles/saltpan-rig.js` at (830, -60) and `anchorage.js` at (550, 500), gate `check:saltpan`. Not in the world yet.
 
 ## 41.6 Island guard AI
 - Depends on: 39.1 (house guards), 41.2-41.5.
@@ -60,6 +68,8 @@ Depends on 28.1 and 28.2 (water, swimming, boats: live, see `docs/handoff/city.m
   it), radios (a guard who sees a body or a cut fence calls it in), an alarm that brings patrol boats and, on
   Kingfisher Island, a helicopter; killing the radio-desk guard or cutting the radio mast delays the alarm.
 - Checks: detection slower in the dark and crouched; a body seen raises the alarm; cutting the mast delays it.
+
+- Built (folded in by A-merge3, a/batch-online-3): `src/game/isles/isle-guards.js` (pure), gate `check:isleguards`. Guards are created only by a heist or a landing; not wired yet.
 
 ## 41.7 Sea heist chain and two-person actions
 - Depends on: 37.1, 37.7, 37.8. **Can start on a stub** (the engine against a fake mission token).
@@ -71,6 +81,8 @@ Depends on 28.1 and 28.2 (water, swimming, boats: live, see `docs/handoff/city.m
   `scripts/check-seachain.mjs`.
 - Checks: every two-person action needs two players or the slower disconnect fallback; scouting adds 10%; the
   cooldown holds; payouts go through the 37.1 server checks and the crew split.
+
+- Built (folded in by A-merge3, a/batch-online-3): `src/game/missions/sea-chain.js` and `two-person.js` (pure, against a mock mission token), gate `check:seachain`. Not wired (waits for 37.1).
 
 ## 41.8 Gull Rock Cache and Deep Ledger (the first two)
 - Depends on: 41.2, 41.6, 41.7.

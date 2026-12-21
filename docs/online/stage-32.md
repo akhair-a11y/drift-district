@@ -20,6 +20,8 @@ the world feels continuous without running all night; the message diet keeps us 
   rejoin sees the same sky; nothing simulates while nobody is online.
 - Checks: `check:worldclock` (two clients agree; leaving and rejoining an hour later moves the clock an hour).
 
+- Built (folded in by A-merge3, a/batch-online-3): `worldClockAt` / `syncFromWallClock` in `src/game/03-time-weather.js` (960 s game day from 2026-01-01 UTC, two showers per day), gate `check:worldclock`. Not wired yet: nothing calls `syncFromWallClock`, so every sky (guest, host, room) is unchanged; the hook goes where a player joins `world:main` (32.1). Notes `docs/handoff/world-clock.md`.
+
 ## 32.3 Rejoin rules
 - Depends on: 31.4, 32.1. Beside: 32.2.
 - Files: `src/game/resume.js`, `worker/saves.js`, `scripts/check-resume.mjs`.
@@ -48,3 +50,5 @@ the world feels continuous without running all night; the message diet keeps us 
 - Build: the world server counts incoming messages and database writes per UTC day and warns at 80% of the free
   limits (100,000 requests, 100,000 rows written). Shown to admin accounts only.
 - Checks: `check:usage` (counts add up; the warning trips at 80%; non-admins can't read it).
+
+- Built (folded in by A-merge3, a/batch-online-3): `worker/usage.js` `UsageMeter`, migration 4 `daily_usage`; `worker/world.js` counts every `/api` request and the rows it writes (Cloudflare's `rowsWritten`, wrapped storage) and reads it to admins only through `/api/admin/usage` and `/api/admin/overview`. Gates `check:usage`, `check:worldwire`. Live server-side once merged; nothing new on screen (the admin page isn't mounted yet). Notes `docs/handoff/usage.md`.

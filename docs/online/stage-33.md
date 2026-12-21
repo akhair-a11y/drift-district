@@ -32,6 +32,8 @@ Preparation on c/money-33-1. Open wallets lazily on first server access so migra
   worked out from the wall clock; vault deposit/withdraw API with per-tier caps (used by 34.3).
 - Checks: `check:bank` (deposit/withdraw math, the fee over several days, the cap on a safe-home vault).
 
+- Built (folded in by A-merge3, a/batch-online-3): `src/game/atm.js` (rules, 8 ATM spots, fee and vault math), gate `check:bank`. Wired: `/api/wallet` (balances) and `/api/bank` (`deposit` / `withdraw`, a player's own money only, through `wallets().change`), and the 0.5% daily fee above $25,000 settled from the wall clock before every wallet read or change (`worker/money.js` `settle`, migration 5 `bank_fees`, ledger reason `fee`). Gate `check:worldwire`. Not yet: ATM props in the world and the ATM screen (needs 33.2's HUD balances); the vault deposit/withdraw route waits for 34.3's server side.
+
 ## 33.4 Prices on everything
 - Depends on: 33.2. Beside: 33.3.
 - Files: `worker/prices.js` (the one price list), `src/game/gunshop.js` and `src/ui/GunShopMenu.jsx` (prices shown and
@@ -59,3 +61,5 @@ Preparation on c/money-33-1. Open wallets lazily on first server access so migra
   layout keeps the touch stick clear.
 - Checks: `check:menu` (every tab opens from the side list and from N; Esc closes; nothing overlaps the minimap or
   the touch stick at 3 screen sizes; guest layout has no money).
+
+- Built (folded in by A-merge3, a/batch-online-3): `src/ui/MainMenu.jsx`, `SideMenu.jsx`, `TopBar.jsx`, gate `check:menu`. Hidden: not mounted anywhere (waits for 33.2's balance mirror and a HUD claim). Notes `docs/handoff/online-menu.md`.
