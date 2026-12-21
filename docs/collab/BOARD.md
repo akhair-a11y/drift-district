@@ -24,6 +24,7 @@ Before adding a row: `node scripts/check-claims.mjs --who <path>` for each file,
 
 | Agent-lane | Working on | Branch | Files / systems it owns while active | Started | Last update | Status |
 | --- | --- | --- | --- | --- | --- | --- |
+| C-signs | 34.4 Guarded property signs, pins and purchases | `c/online-34-4` | `src/game/property-signs.js` `src/game/gps.js` `src/game/35c-step-world.js` `src/game/33-input-handlers.js` `scripts/check-homes.mjs` `docs/handoff/property-signs.md` | 2026-12-21 10:48Z | 2026-12-21 10:48Z | Building while fleet CI runs. No city geometry edits |
 | C-fleet | Stage 15.4 luxury sedan and off-road SUV | `c/fleet-15-4` | `src/game/04-vehicles.js` `src/game/07-traffic.js` `src/game/car-model.js` `src/game/37-audio.js` `src/game/models/luxury.glb.js` `src/game/models/trail.glb.js` `assets/models/luxury.glb` `assets/models/trail.glb` `assets/models/CREDITS-fleet.md` `docs/handoff/fleet.md` `scripts/check-fleet.mjs` `scripts/check-seats.mjs` `scripts/check-model.mjs` `scripts/check-traffic-glass.mjs` `src/game/vehicle-values.js` `src/game/interior.js` | 2026-12-21 10:41Z | 2026-12-21 10:47Z | 15.4 verifying on latest main |
 | A-diet | Online plan 32.4 message diet (10 Hz, skip idle) | `a/online-32-4` | `src/game/31-online-sync.js` `scripts/check-netdiet.mjs` | 2026-12-21 09:09Z | 2026-12-21 09:09Z | building (also small edits in `src/game/23-online.js`, held by A-take, branch listed there) |
 | A-econ | Online plan 33.2 Cash and Bank on the HUD, client money module, prizes paid by the server; mount the 33.6 menu/top bar | `a/online-33-2*` | `src/game/economy.js` `src/ui/TopBar.jsx` `src/ui/SideMenu.jsx` `src/ui/MainMenu.jsx` `src/ui/HudParts.jsx` `src/game/38-wrestling.js` `src/game/mg-casino.js` `src/DriftDistrict.jsx` `scripts/check-economy.mjs` `scripts/check-menu.mjs` | 2026-12-21 09:47Z | 2026-12-21 09:47Z | building |
@@ -75,7 +76,7 @@ merge a part that unblocks others (COLLAB.md "Never idle").
 | 34.1 | Property catalogue, places and buy/sell | 33.1 | docs/online/stage-34.md | live cb65ef7 |
 | 34.2 | Private interior copies | 34.1 | docs/online/stage-34.md | live 2fb0939 |
 | 34.3 | Inside a home: bed, wardrobe, laptop, vault, garage door | 34.2, 33.3 (vault API) | docs/online/stage-34.md | live 2fb0939 |
-| 34.4 | Guarded house purchase rules and signs | 34.1 | docs/online/stage-34.md | free |
+| 34.4 | Guarded house purchase rules and signs | 34.1 | docs/online/stage-34.md | C-signs |
 | 34.5 | Vault room and vault screen (refs docs/refs/online-ui/) | 34.3, 33.3 (weapons after 36.3) | docs/online/stage-34.md | live 2fb0939 |
 | 35.1 | Car values and can't-register flags | 33.1 | docs/online/stage-35.md | live 2fb0939 |
 | 35.2 | Registration shops, chop shop, trackers | 35.1, 34.1 (garage slots) | docs/online/stage-35.md | A-register |
