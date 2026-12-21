@@ -96,3 +96,18 @@ Prepared on c/values-35-1. The Worker imports the display catalogue directly to 
 - Build: the same ownership for boats and helicopters (values, registration at a marina office / helipad desk,
   storage, call to the nearest berth or pad). Not in the owner's plan text; built only after 35.1-35.5, scoped small.
 - Checks: register a boat, log out and in, take it out at the berth.
+
+- Built (A-owncraft, a/online-35-6, scoped small): one shared marina and one shared helipad (new map only; guests see
+  nothing and make no call). **MARINA OFFICE** desk on the quay in front of Marina Bay's harbour office (300.5, 65);
+  **HELIPAD DESK** at the west edge of the main helipads' apron (-73, -106). Bring one of the public boats (Bayrunner,
+  Sea Viper, Harbor Queen; never the Coast Patrol launch) into the water by the marina, stopped, or land one of the
+  helipads' helicopters by the desk: "E — REGISTER THIS BOAT ($X)". The cars' fee (15%, min $1,000) from
+  `src/game/craft-values.js` (Bayrunner $45,000, Sea Viper $120,000, Harbor Queen $240,000, helicopter $300,000); you
+  step out, the public one goes back to its dock / pad and yours waits at a berth / pad by the desk. Up to 3 of each,
+  no plates, no garage slot, one boat and one helicopter out beside your car. The desk's list: Take out, Bring it here,
+  Claim insurance. Calling: on foot at any dock berth or ground helipad, "E — CALL YOUR BOAT / HELICOPTER HERE": it
+  appears at the nearest free spot there you can't see (else the nearest); nothing drives there; one call a minute per
+  kind. Destroyed: the cars' insurance claim; busted: back to its berth / pad (no impound); abandoned / logged off /
+  signed out: home, all by the 35.3 routes. Server: `worker/vehicles.js` `registerCraft`, `craftOut`, `callCraft`,
+  `craftRows`; rows in `vehicles` with `home` = `marina` / `helipad` (no migration; `CARS_ONLY` keeps every car query
+  to cars). Routes `/api/craft/register|out|call`. Gate `check:ownedcraft`; notes `docs/handoff/owned-craft.md`.

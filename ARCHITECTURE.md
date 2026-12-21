@@ -1104,3 +1104,20 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 - `guns-owned.js` `setStoredGuns` / `inLocker` / `ownedFree` (from `save.js`); `gunshop.js` hands back, gives in the
   respawn kit and puts away only `ownedFree` guns (`GunShopMenu.jsx` IN YOUR LOCKER); `carry-limit.js` stows only
   those. Gate `check:locker`; notes `docs/handoff/lockers.md`.
+### Online plan 35.6: boats and helicopters you own (A-owncraft)
+- `src/game/craft-values.js` (new, pure data, also imported by the Worker): `craftValues` (`boat:motor`, `boat:speed`,
+  `boat:cruiser`, `heli`; the Coast Patrol launch has none), `CRAFT_HOMES` (`marina`, `helipad`), `CRAFT_MAX` = 3.
+- `worker/vehicles.js`: boats and helicopters are rows of `vehicles` whose `home` is `marina` or `helipad` (no
+  migration). `CARS_ONLY` keeps the car queries (slots, the garage list, the car call, one car out) to cars; car routes
+  refuse a craft id (out at a door, call, sell back, mods). `bringOut` sends home only one of the same kind (car, boat,
+  helicopter). `event` "arrested" on a craft sends it home (no impound). New: `craftRows` (listed as `craft` on
+  `/api/cars`), `checkCraft`, `registerCraft`, `craftOut`, `callCraft` (cooldown per kind in `this.calls`). Ping,
+  event, claim and sign-out reuse the 35.3 routes. Routes `/api/craft/register`, `/api/craft/out`, `/api/craft/call`
+  in `worker/world.js`.
+- `src/game/owned-craft.js` (new): the two desks (`DESKS`, ring and sign built on a local generator, signed-in only),
+  berth / pad finding (`spotsNear`, `berthOk` with the hull's waterline and room ahead, `padOk` with the rotor's
+  clearance, `pickSpot` out of sight first, `callAnchors`), `spawnCraft` / `adoptCraft` / `dropCraft`,
+  `stepOwnedCraft` (pings, destroyed, busted, the swap after registering, released wrecks cleared), prompts and E
+  (`craftFootHint` through `owned-cars.js` `ownedHooks.hint`, `craftDriveHint` and `craftKey` from `car-register.js`
+  `regHint` / `regKey`), the desk list (plain DOM), `craftRefuse` (the online lock through `ownedRefuse`),
+  `craftGpsPlaces` (uses `boat` / `heli`). Gate `check:ownedcraft`; notes `docs/handoff/owned-craft.md`.
