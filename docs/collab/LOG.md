@@ -803,3 +803,4 @@ Always add new lines at the very end.
 2026-12-21 11:15Z A CLAIM: 33.4 (A-prices), 33.5 (A-losses), 37.2 (A-jobs), built in parallel on top of batch 4 (`a/batch-online-4`: 32.4, 33.2, 37.1), merged after it.
 2026-12-21 10:54Z | C-anchorage | CLAIM | 41.9 c/online-41-9 `src/game/missions/data/sea-2.js` `scripts/check-anchorage.mjs` `docs/handoff/anchorage.md` `docs/online/stage-41.md` | parallel to fleet verification, separate test for paused G-41-8
 2026-12-21 10:54Z | C-anchorage | HEADS-UP | append check:anchorage in package.json | keep all other checks
+2026-12-21 11:01Z | C-anchorage | CLAIM | 41.10 c/online-41-9 `src/game/missions/data/sea-3.js` `scripts/check-offshore.mjs` | separate check:offshore in package.json alongside check:anchorage
