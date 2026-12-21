@@ -1364,3 +1364,26 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   (`guideNow`: only a step with no target of its own) and leaves the player's waypoint alone.
 - Gate `check:objectivesjobs` (after `check:objectives`); `check:pack1` and `check:mghook` now read the tracker's
   target where they read the waypoint.
+
+### Online plan 40.6 follow-ups: crews, the insides high above the city, the friend's arena match (A-objpolish)
+- `src/game/objectives.js`: a target or marker's `at` may carry a height (`[x, z, y]` or `{ x, y, z }`). A height more
+  than `SKY_Y` (150 m) over the ground is a floor of one of the insides built over their lots: the light column (short,
+  2.8 m, gem at head height) and the diamonds stand on that floor while you're on foot on it (within 6 m), on the ground
+  otherwise; a target with no height near you (40 m) while you're up on such a floor uses your floor (an inside a job
+  didn't mark). The maps only use x and z. `objState()` adds `beaconY`, `indoor`, `markerYs`. `objPaid` also finds the
+  last ended run's card (`S.lastEnd`, up to 90 s): a payout that arrives after the card went, or after another
+  tracker began, brings the card back for a moment with the amount (a failed run takes none).
+- `src/game/missions/job-steps.js`: `xzy(p, y)`. robbery.js, holdup.js, lab-raid.js, jewelry-bank.js, rescue.js
+  (prison break) and hostage.js give their inside targets and markers the room's floor (`H.origin.y` / `R.origin.y`).
+- courier.js and rescue.js: the unused `gpsTo` / `gps` helpers (the player's purple waypoint) are gone; no mission,
+  job or minigame file sets or clears the purple waypoint (getaway.js's route a passenger sends the driver stays: a
+  player's own pick).
+- `src/game/38-wrestling.js`: the friend's mirrored DD Arena match shows its own tracker (`WRESTLING · VS <name>`, the
+  style ticked, "Wear your opponent down", the pin and its count from the snapshots, YOU WIN / Pinned / No contest);
+  the prize lands on the end card (a guest's at once, the server's when it answers). `28-race-flow.js`: an AI grid's
+  prize and a won pot land on the race's end card.
+- Crews: every activity's steps come from the host's shared state (`ctx.host()` / hostNet), so a friend's tracker
+  follows the leader's; checked on six kinds (robbery, holdup, armored truck, turf, the Meridian finale, Last Stand).
+  Per-player by design: the nearest thing to search / carry, each one's own way in (outside: "Go into the store").
+- `src/ui/hudTheme.js`: phones: the panel never taller than a third of the screen (clear of the touch buttons).
+- Gate `check:objectivescrew` (`scripts/check-objectives-crew.mjs`, after `check:objectivesjobs`).

@@ -25,7 +25,6 @@ import { NEWMAP } from "../map-mode.js";
 import { openDry } from "../mg-bounty.js";
 import { NET, nearestRoad, pointAt, routeBetween } from "../road-net.js";
 import { roadY, wetStep } from "../road-surface.js";
-import { WP, clearWaypoint, setWaypoint } from "../waypoint.js";
 import { WORLD } from "../world-net.js";
 import { COURIER, COURIERS, courierLoot, courierTimer, courierTop, packageCondition } from "./data/delivery.js";
 import { jobMarks, jobStep, jobTimer, xz } from "./job-steps.js";
@@ -53,12 +52,8 @@ export function makeBeacon() {
     m.position.set(P.x, (Number.isFinite(y) ? y : landHeightAt(P.x, P.z, 0)) + 30, P.z); m.visible = true;
   };
 }
-// the GPS waypoint on P (null: off). D.gps remembers that this run set it.
-export function gpsTo(D, P, name) {
-  if (!P) { if (D.gps) { D.gps = 0; clearWaypoint(); } return; }
-  if (!WP.on || Math.hypot(WP.x - P.x, WP.z - P.z) > 1) { setWaypoint(P.x, P.z); WP.name = name; WP.placeId = ""; }
-  D.gps = 1;
-}
+// (40.6: no job sets the player's own purple waypoint any more: the way to a job's spot is the objective tracker's
+// yellow route, objectives.js)
 // get out of (if you're in it) and remove a job vehicle
 export function dropVehicle(v) {
   if (!v) return;

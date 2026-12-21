@@ -39,11 +39,10 @@ import { NEWMAP } from "../map-mode.js";
 import { openDry } from "../mg-bounty.js";
 import { clearHostEnemies, endSquad, hostRigCount, mgHurt, newSquad, playerTargets, showHostEnemies, spawnEnemy, squadNet, stepHostEnemies, streetStep, tickSquad } from "../mg-npc.js";
 import { nearestRoad } from "../road-net.js";
-import { WP, clearWaypoint, setWaypoint } from "../waypoint.js";
 import { WORLD } from "../world-net.js";
 import { PRISON, RESCUE, rescueLoot } from "./data/rescues.js";
 import { minigameJobs } from "./engine.js";
-import { jobMarks, jobStep, xz } from "./job-steps.js";
+import { jobMarks, jobStep, xz, xzy } from "./job-steps.js";
 
 // ---------------------------------------------------------------- small helpers (shared by the 38.4 jobs)
 export function rng(seed) {   // mulberry32: the run's own numbers
@@ -115,11 +114,7 @@ export function beacon(P, col) {
   beaconMesh.material.color.set(col || "#ffd34d");
   beaconMesh.position.set(P.x, landHeightAt(P.x, P.z, 0) + 30, P.z); beaconMesh.visible = true;
 }
-export function gps(D, P, name) {
-  if (!P) { if (D.gps) { D.gps = 0; clearWaypoint(); } return; }
-  if (!WP.on || Math.hypot(WP.x - P.x, WP.z - P.z) > 1) { setWaypoint(P.x, P.z); WP.name = name; WP.placeId = ""; }
-  D.gps = 1;
-}
+// (40.6: no job sets the player's own purple waypoint any more: the way is the objective tracker's yellow route)
 // each player's own alarm stars (once, up to `want`, when within reach)
 export function stamp(D, want, near) {
   if ((D.stamped || 0) >= want || !near) return;
@@ -549,9 +544,9 @@ function pbSteps(ctx) {
   const R = P.R, fol = () => { const sh = ctx && sharedOf(ctx); return sh && sh.fl ? sh.fl[0] : null; };
   return [
     { id: "in", text: "Go in by the precinct's back door", at: xz(P.start) },
-    { id: "keys", text: "Take the keys, or cut the lock", at: xz(roomW(R, PB.keys[0], PB.keys[1])), kind: "collect" },
-    { id: "cell", text: "Unlock the cell", at: xz(roomW(R, PB.cellUse[0], PB.cellUse[1])), kind: "hack" },
-    { id: "out", text: "Get the client out", at: () => xz(roomDoorIn(R)), kind: "escape" },
+    { id: "keys", text: "Take the keys, or cut the lock", at: xzy(roomW(R, PB.keys[0], PB.keys[1]), R.origin.y), kind: "collect" },
+    { id: "cell", text: "Unlock the cell", at: xzy(roomW(R, PB.cellUse[0], PB.cellUse[1]), R.origin.y), kind: "hack" },
+    { id: "out", text: "Get the client out", at: () => xzy(roomDoorIn(R), R.origin.y), kind: "escape" },
     ...getawaySteps(fol, P.safe),
   ];
 }
@@ -561,8 +556,8 @@ function pbTrack(ctx, sh, f, mine) {
   jobStep(ctx, k);
   jobMarks(ctx, `${k}|${sh.keys}|${sh.open}`, () => {
     if (!sh.entered) return [];
-    if (!sh.open) return [...(sh.keys ? [] : [{ at: xz(roomW(R, PB.keys[0], PB.keys[1])), kind: "pickup", label: "Keys" }]), { at: xz(roomW(R, PB.cell[0], PB.cell[1])), kind: "target", label: "Cell" }];
-    return [{ at: () => { const s2 = sharedOf(ctx), q = s2 && s2.fl && s2.fl[0]; return q && q.st !== "car" ? [q.x, q.z] : null; }, kind: "pickup", label: "Client" },
+    if (!sh.open) return [...(sh.keys ? [] : [{ at: xzy(roomW(R, PB.keys[0], PB.keys[1]), R.origin.y), kind: "pickup", label: "Keys" }]), { at: xzy(roomW(R, PB.cell[0], PB.cell[1]), R.origin.y), kind: "target", label: "Cell" }];
+    return [{ at: () => { const s2 = sharedOf(ctx), q = s2 && s2.fl && s2.fl[0]; return q && q.st !== "car" ? (q.in ? [q.x, q.z, R.origin.y] : [q.x, q.z]) : null; }, kind: "pickup", label: "Client" },
       { at: xz(D.P.safe), kind: "dropoff", label: "Safehouse" }];
   });
 }

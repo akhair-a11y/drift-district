@@ -17,7 +17,7 @@ import { makeNameTag, netDirect } from "./23-online.js";
 import { sfxPunch as _sfxPunch, sfxRing as _sfxRing } from "./37-audio.js";
 import { RING, buildArena } from "./arena-model.js";
 import { configureEconomy, econ, onEcon, prizeId, requestPrize, serverMoney } from "./economy.js";   // 33.2
-import { objActive, objBegin, objEnd, objProgress, objStep } from "./objectives.js";   // 40.6: the objective tracker
+import { objActive, objBegin, objEnd, objPaid, objProgress, objStep } from "./objectives.js";   // 40.6: the objective tracker
 import { FIN_MULT, MOVES, MOVE_NAMES, RISE_F, STYLES, STYLE_KEYS, grappleEnd, poseFighter } from "./wrestle-moves.js";
 
 // state owned by this file
@@ -653,21 +653,22 @@ function separate(a, b) {
 }
 
 // ---------------- 40.6: the match on the objective tracker (not an activity: begun here) ----------------
-// your style, wear them down, the pin and its count; the end card: you win, or pinned / no contest. (A friend's
-// mirrored match shows on their own side's game, not here.)
+// your style, wear them down, the pin and its count; the end card: you win, or pinned / no contest. A friend's
+// mirrored match (m.mirror: they challenged you, their game runs it) shows the same from your side: "a" is you there
+// too (the snapshots swap the sides), your style was picked before you accepted (ticked), the phase, the pin and the
+// count come with their snapshots.
 let wrObjN = 0;
 function wrObj(m) {
-  if (m.mirror) return;
   if (!m.objId) {
     m.objId = "wr:" + (++wrObjN);
     try {
-      objBegin({ id: m.objId, title: "DD ARENA", subtitle: "WRESTLING · ONE FALL", steps: [{ id: "style", text: "Pick your style (1-4)" },
+      objBegin({ id: m.objId, title: "DD ARENA", subtitle: m.mirror ? ("WRESTLING · VS " + String(m.b.name || "A FRIEND")).slice(0, 40) : "WRESTLING · ONE FALL", steps: [{ id: "style", text: "Pick your style (1-4)" },
         { id: "wear", text: "Wear your opponent down", kind: "kill" }, { id: "pin", text: "Pin them (X) for the 3-count", kind: "win", count: 3 }] });
     } catch (e) { console.error(e); return; }
   }
   if (!objActive(m.objId)) return;
   if (m.phase === "end") {
-    if (m.winner === "a") objEnd({ pass: true, headline: "YOU WIN" });
+    if (m.winner === "a") objEnd({ pass: true, headline: "YOU WIN", payout: m.objPay || null });   // (a guest's prize; signed in: objPaid when the server pays)
     else objEnd({ pass: false, reason: m.winner === "b" ? "Pinned" : "No contest" });
     return;
   }
@@ -1154,10 +1155,12 @@ export function addMoney(n, kind, id) {
 // a match's prize (win, or a small fee for showing up): the result line under the ring
 function payMatch(m, youWon) {
   const prize = youWon ? PRIZE.win : PRIZE.lose;
-  if (!serverMoney()) { addMoney(prize); return youWon ? `YOU WIN  +$${prize}` : `YOU LOSE  +$${prize} FOR SHOWING UP`; }
+  if (!serverMoney()) { addMoney(prize); m.objPay = youWon ? prize : 0; return youWon ? `YOU WIN  +$${prize}` : `YOU LOSE  +$${prize} FOR SHOWING UP`; }
   if (god) return youWon ? "YOU WIN  · CHEATS ON, NO PRIZE" : "YOU LOSE";
   m.prizeId = m.prizeId || prizeId("m");
-  addMoney(0, youWon ? "arena-win" : "arena-lose", m.prizeId);
+  // 40.6: the server's prize on the match's end card when it answers (late too)
+  const p = youWon ? requestPrize("arena-win", m.prizeId) : (addMoney(0, "arena-lose", m.prizeId), null), oid = m.objId;
+  if (p && p.then) p.then((r) => { if (oid && r && r.ok && r.amount > 0) objPaid(oid, r.amount); }).catch(() => {});
   return youWon ? "YOU WIN" : "YOU LOSE  · PAID FOR SHOWING UP";
 }
 let econOff = null;

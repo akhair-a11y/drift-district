@@ -32,7 +32,7 @@ import {
   guardsLeft, insideRoom, leaveRoom, mgHurt, myPos, openNear, postSquad, report, rng, roomDoorIn, roomUpkeep, roomW, sendAct, sharedOf,
   showFollowers, stepFollowers, usd,
 } from "./rescue.js";
-import { jobMarks, jobStep, xz } from "./job-steps.js";
+import { jobMarks, jobStep, xz, xzy } from "./job-steps.js";
 
 export const HS = {
   col: "#e86a5a", W: 14, D: 10, wallH: 3.2, door: [0, 4.3],
@@ -190,7 +190,7 @@ function hsSteps(ctx, def) {
   return [
     { id: "in", text: "Go into the building", at: xz(H && H.door) },
     { id: "free", text: "Cut the hostages loose", at: ctx && H ? () => hsNext(ctx) : null, kind: "talk" },
-    { id: "out", text: "Get the hostages out", at: H ? () => xz(roomDoorIn(H.R)) : null, kind: "escape" },
+    { id: "out", text: "Get the hostages out", at: H ? () => xzy(roomDoorIn(H.R), H.R.origin.y) : null, kind: "escape" },
     { id: "safe", text: "Get them to the safe zone", at: xz(H && H.safe), kind: "deliver" },
   ];
 }
@@ -198,7 +198,7 @@ function hsNext(ctx) {
   const sh = sharedOf(ctx);
   if (!sh || !ctx.data.in) return xz(ctx.data.H.door);
   let best = null, bd = Infinity;
-  for (const f of sh.fl) if (f.st === "held") { const d = Math.hypot(f.x - player.pos.x, f.z - player.pos.z); if (d < bd) { bd = d; best = [f.x, f.z]; } }
+  for (const f of sh.fl) if (f.st === "held") { const d = Math.hypot(f.x - player.pos.x, f.z - player.pos.z); if (d < bd) { bd = d; best = [f.x, f.z, ctx.data.H.R.origin.y]; } }
   return best;
 }
 function hsTrack(ctx, sh) {
@@ -208,7 +208,7 @@ function hsTrack(ctx, sh) {
   jobMarks(ctx, `${k}|${sh.fl.map((f) => f.st[0]).join("")}`, () => {
     const list = [];
     sh.fl.forEach((f, i) => {
-      if (f.st === "held" || f.st === "free" || f.st === "car") list.push({ at: () => { const s2 = sharedOf(ctx), q = s2 && s2.fl && s2.fl[i]; return q && (q.st === "held" || q.st === "free") ? [q.x, q.z] : null; }, kind: "pickup", label: "Hostage" });
+      if (f.st === "held" || f.st === "free" || f.st === "car") list.push({ at: () => { const s2 = sharedOf(ctx), q = s2 && s2.fl && s2.fl[i]; return q && (q.st === "held" || q.st === "free") ? (q.in ? [q.x, q.z, H.R.origin.y] : [q.x, q.z]) : null; }, kind: "pickup", label: "Hostage" });
     });
     if (k === 3) list.push({ at: xz(H.safe), kind: "dropoff", label: "Safe zone" });
     return list;

@@ -36,3 +36,7 @@ export function jobTimer(ctx, left) {
 }
 // small helpers for step targets
 export const xz = (p) => (p ? [p.x, p.z] : null);
+// a point inside one of the insides built high above a lot (robbery, holdup, lab, jewelry and bank, rescues): [x, z,
+// the room's floor]. The tracker draws the light column and the markers on that floor while you're up there (the
+// ground under it otherwise); the maps use x and z.
+export const xzy = (p, y) => (!p ? null : Array.isArray(p) ? [p[0], p[1], y] : [p.x, p.z, y]);
