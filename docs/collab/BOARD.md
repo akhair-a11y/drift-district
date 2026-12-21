@@ -24,7 +24,8 @@ Before adding a row: `node scripts/check-claims.mjs --who <path>` for each file,
 
 | Agent-lane | Working on | Branch | Files / systems it owns while active | Started | Last update | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| C-jobs | 37.6 job menu UI | `c/jobs-37-6` | `src/ui/JobMenu.jsx` `scripts/check-jobmenu.mjs` `docs/handoff/job-menu.md` | 2026-12-21 06:08Z | 2026-12-21 06:08Z | Mock mission list only until 37.1 and 33.6 |
+| C-values | 35.1 street model data | `c/values-35-1` | `src/game/vehicle-values.js` `worker/vehicles.js` `scripts/check-carvalue.mjs` `docs/handoff/vehicle-values.md` `docs/online/stage-35.md` | 2026-12-21 06:10Z | 2026-12-21 06:10Z | Static table and server eligibility, hold for 33.1 |
+| C-jobs | 37.6 job menu UI | `c/jobs-37-6` | `src/ui/JobMenu.jsx` `scripts/check-jobmenu.mjs` `docs/handoff/job-menu.md` | 2026-12-21 06:08Z | 2026-12-21 06:10Z | 462ddc2 UI prepared, integration after 37.1 and 33.6 |
 | C-ui | 33.6 menu and HUD | `c/ui-33-6` | `src/ui/MainMenu.jsx` `src/ui/SideMenu.jsx` `src/ui/TopBar.jsx` `scripts/check-menu.mjs` `docs/handoff/online-menu.md` | 2026-12-21 06:05Z | 2026-12-21 06:08Z | c7bd3af tested with injected panels. Integrate after 33.2. |
 | C-homes | 34.2 private interiors | `c/homes-34-2` | `src/game/home-interior.js` `scripts/check-homes.mjs` `docs/handoff/home-interior.md` `docs/online/stage-34.md` | 2026-12-21 06:02Z | 2026-12-21 06:05Z | 1e6b92c mock tests pass, city integration after 34.1 |
 | C-money | 33.1 server wallets and ledger | `c/money-33-1` | `worker/money.js` `scripts/check-money.mjs` `docs/online/stage-33.md` `docs/handoff/money.md` | 2026-12-21 05:59Z | 2026-12-21 06:02Z | 0f244cb passes SQLite and local Worker, awaiting db.js release from A-online. |
@@ -79,7 +80,7 @@ merge a part that unblocks others (COLLAB.md "Never idle").
 | 34.3 | Inside a home: bed, wardrobe, laptop, vault, garage door | 34.2, 33.3 (vault API) | docs/online/stage-34.md | free |
 | 34.4 | Guarded house purchase rules and signs | 34.1 | docs/online/stage-34.md | free |
 | 34.5 | Vault room and vault screen (refs docs/refs/online-ui/) | 34.3, 33.3 (weapons after 36.3) | docs/online/stage-34.md | G-34-5 (stub) |
-| 35.1 | Car values and can't-register flags | 33.1 | docs/online/stage-35.md | free, **can start on a stub** |
+| 35.1 | Car values and can't-register flags | 33.1 | docs/online/stage-35.md | C-values |
 | 35.2 | Registration shops, chop shop, trackers | 35.1, 34.1 (garage slots) | docs/online/stage-35.md | free |
 | 35.3 | Garage slots, one car out, insurance, impound | 35.2 | docs/online/stage-35.md | free |
 | 35.4 | Call your car (K) | 35.3 | docs/online/stage-35.md | free |

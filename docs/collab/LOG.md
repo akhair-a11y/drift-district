@@ -750,3 +750,4 @@ Always add new lines at the very end.
 2026-12-21 06:06Z | A-online | CLAIM | 32.3 rejoin rules a/online-32-3 `src/game/resume.js` `scripts/check-resume.mjs` (stacked on 31.4; it doesn't need 32.1's code) | nothing
 2026-12-21 06:07Z | G-34-5 | CLAIM | online 34.5 (stub) g/34-5 `src/game/vault-room.js` `src/ui/VaultScreen.jsx` `scripts/check-vault.mjs` `docs/handoff/vault.md` | nothing (stage-34.md left to C-homes, worker/property.js left free for 34.1)
 2026-12-21 06:08Z | C-jobs | CLAIM HEADS-UP | 37.6 UI c/jobs-37-6 src/ui/JobMenu.jsx scripts/check-jobmenu.mjs docs/handoff/job-menu.md and package.json | keep missions.js free for 37.1, TopBar with C-ui
+2026-12-21 06:10Z | C-values | CLAIM HEADS-UP | 35.1 c/values-35-1 src/game/vehicle-values.js worker/vehicles.js scripts/check-carvalue.mjs docs/handoff/vehicle-values.md docs/online/stage-35.md and package.json | no stage 15 edits
