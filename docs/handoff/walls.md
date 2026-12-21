@@ -121,3 +121,4 @@ a friend's car (0.37 m out, well inside the 3.2 m ride-along reach), a friend's 
 and you can stand on its roof. Gate: check:peercar, on the old map and the new one (fails on the old code: 0.91 m inside, falls through the roof).
 Note for the test: passing traffic shoves you too (35c-step-world.js), so check:peercar keeps traffic off every frame; a traffic
 car can still squeeze you against a parked car for a frame or two, left as is.
+- B9 lock taken, backup pushed, rebased. Verify latest GitHub Checks and Freshness and local results before fast-forward. Watch Deploy before release.

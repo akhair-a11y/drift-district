@@ -744,3 +744,4 @@ Always add new lines at the very end.
 2026-12-21 05:57Z | G-32-1 | HEADS-UP | 32.1 core edits to `worker/index.js`: route `/ws/WORLD` through `worker/live-copy.js` (`WORLD1`, `WORLD2`, ... 8 per copy, HTTP 409 overflow retry inside `Room.fetch`), include `world`/`copy`/`room` in `hello`; existing private/public room codes unchanged | rebase after merge
 2026-12-21 05:59Z | C-money | CLAIM HEADS-UP | 33.1 c/money-33-1 worker/money.js scripts/check-money.mjs docs/online/stage-33.md docs/handoff/money.md plus package.json gate | A-online please release worker/db.js after saves for additive wallet migration
 2026-12-21 06:00Z | C-bugs | HEADS-UP | verifying B9 c/bugs-b9 | wait for lock release
+2026-12-21 06:00Z | C-bugs | BACKUP | backup/2026-12-21-0600Z-before-b9 = 5c284e3 before B9 | nothing
