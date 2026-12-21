@@ -4,7 +4,7 @@ Read `COLLAB.md` first. Edit only your own rows. Times are UTC. Push board chang
 If this board and anything else disagree, this board wins for "who has it"; `docs/ROADMAP.md` wins for "what's next".
 
 ## Merge lock
-**Merge lock: A merging a/batch-online-6 since 2026-12-21 13:49Z**
+**Merge lock: free**
 (When merging: replace `free` with `<agent-lane> merging <branch> since <YYYY-MM-DD HH:MMZ>`, then set it back to
 `free` after the deploy finishes. See COLLAB.md rule 4.)
 
@@ -90,11 +90,11 @@ merge a part that unblocks others (COLLAB.md "Never idle").
 | 34.5 | Vault room and vault screen (refs docs/refs/online-ui/) | 34.3, 33.3 (weapons after 36.3) | docs/online/stage-34.md | live 2fb0939 |
 | 35.1 | Car values and can't-register flags | 33.1 | docs/online/stage-35.md | live 2fb0939 |
 | 35.2 | Registration shops, chop shop, trackers | 35.1, 34.1 (garage slots) | docs/online/stage-35.md | live ec38da5 |
-| 35.3 | Garage slots, one car out, insurance, impound | 35.2 | docs/online/stage-35.md | A-owncar |
+| 35.3 | Garage slots, one car out, insurance, impound | 35.2 | docs/online/stage-35.md | live c8132a7 |
 | 35.4 | Call your car (K) | 35.3 | docs/online/stage-35.md | A-callcar |
 | 35.5 | Mods and paint saved to the car | 35.3 | docs/online/stage-35.md | free |
 | 35.6 | Boats and helicopters (from co-op R66) | 35.3 | docs/online/stage-35.md | free |
-| 36.1 | Gunshop prices, ammo and armour | 33.4 | docs/online/stage-36.md | A-guns |
+| 36.1 | Gunshop prices, ammo and armour | 33.4 | docs/online/stage-36.md | live c8132a7 |
 | 36.2 | Carry limit | 36.1 | docs/online/stage-36.md | A-carry |
 | 36.3 | Lockers | 34.3 (homes), 36.1 | docs/online/stage-36.md | free |
 | 36.4 | Death and arrest weapon rules | 36.2 | docs/online/stage-36.md | free |
@@ -102,7 +102,7 @@ merge a part that unblocks others (COLLAB.md "Never idle").
 | 37.2 | Contacts, reputation and the job board | 37.1 | docs/online/stage-37.md | live ec38da5 |
 | 37.3 | House robbery and the fence | 37.1, 34.1 (house interiors kit) | docs/online/stage-37.md | A-robbery |
 | 37.4 | Store holdup, assassination contract, car export order | 37.1, 35.1 (car values) | docs/online/stage-37.md | free |
-| 37.5 | Hook finished minigames into missions | 37.1 | docs/online/stage-37.md | A-mghook |
+| 37.5 | Hook finished minigames into missions | 37.1 | docs/online/stage-37.md | live c8132a7 |
 | 37.7 | Mission invites and joining (crew.js R60) | 37.1 | docs/online/stage-37.md | live 2fb0939 |
 | 37.8 | Crew rules during a mission | 37.1, 37.7 | docs/online/stage-37.md | live 2fb0939 |
 | 37.6 | Job menu, XP and levels (refs docs/refs/online-ui/) | 37.1, 33.6 | docs/online/stage-37.md | live 2fb0939 |
