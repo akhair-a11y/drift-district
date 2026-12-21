@@ -41,7 +41,7 @@ import { allPlaces, definePlace, place } from "./activity-places.js";
 import { NEWMAP } from "./map-mode.js";
 import { NET, nearestRoad, routeBetween } from "./road-net.js";
 import { wetStep } from "./road-surface.js";
-import { WP, clearWaypoint, setWaypoint } from "./waypoint.js";
+import { objRun } from "./obj-run.js";   // 40.6: the objective tracker's steps
 import { SEA_Y } from "./world-plan.js";
 import { KINDS, NPC, clearHostEnemies, endSquad, hostRigCount, livingEnemies, mgHurt, newSquad, playerTargets, releaseEnemy, roadSpot, showHostEnemies, spawnEnemy, squadNet, stepHostEnemies, tickSquad } from "./mg-npc.js";
 
@@ -294,8 +294,33 @@ function listen() {
   });
 }
 export function useReleased() { useUps++; }   // (the keyup listener; the check calls it too)
-function waypoint(D, x, z, name) {
-  setWaypoint(x, z); WP.name = name; WP.placeId = ""; D.wpOurs = true;
+// 40.6: the tracker's steps (the GPS guide: the search circle, the mark, the drop-off; the player's own waypoint
+// stays theirs). The same loop for each of the three bounties.
+const OBJ_I = { [ST.track]: 0, [ST.chase]: 1, [ST.down]: 2, [ST.deliver]: 3 };
+function bountySteps(ctx) {
+  const v = () => ctx.data.view, mkAt = () => { const sh = v(); return sh && sh.mk ? [sh.mk[0], sh.mk[1]] : null; };
+  return { steps: [
+    { id: "find", text: "Find the mark in the circle", at: () => { const sh = v(); return sh && sh.c && sh.st === ST.track ? [sh.c[0], sh.c[1]] : null; } },
+    { id: "take", text: "Wound them until they give up", kind: "kill", at: mkAt },
+    { id: "cuff", text: `Hold ${useKey()} next to them to cuff them`, kind: "hold", at: mkAt },
+    { id: "deliver", text: "Bring them to the bondsman", kind: "deliver", at: () => dropXZ() },
+    { id: "clear", text: "Clear all three bounties", kind: "win" },
+  ] };
+}
+function bountyObj(ctx, sh) {
+  const T = objRun(ctx, BB.id);
+  if (!T.on) return;
+  const n = BB.bounties.length, b = Math.min(sh.b + (sh.st === ST.gap ? 1 : 0), n - 1);
+  T.step(sh.st === ST.over ? 4 : sh.st === ST.gap ? 0 : OBJ_I[sh.st] ?? 0);
+  if (sh.st === ST.track || sh.st === ST.gap) T.progress(b + 1, n);
+  const mk = sh.mk && sh.st !== ST.track && sh.st !== ST.gap;
+  T.marks((mk ? "m" : "") + (sh.st === ST.deliver ? "d" : ""), () => [
+    ...(mk ? [{ at: () => { const s = ctx.data.view; return s && s.mk ? [s.mk[0], s.mk[1]] : null; }, kind: "target", label: sh.n || "MARK" }] : []),
+    ...(sh.st === ST.deliver ? [{ at: dropXZ(), kind: "dropoff", label: "BONDSMAN" }] : []),
+  ]);
+  // the delivery clock while a cuffed mark is on the way in, else the run's own
+  if (sh.st === ST.deliver) T.timer("d" + sh.b, () => { const s = ctx.data.view; return s && s.st === ST.deliver ? s.tl : null; });
+  else T.timer("run", () => (ctx.done ? null : ctx.left));
 }
 
 export let BOUNTY = null;
@@ -307,6 +332,7 @@ BOUNTY = registerActivity({
   id: BB.id, name: BB.name, col: BB.col, min: 1, max: 4, solo: true,
   blurb: "Track down three dangerous bounties as a crew. Alive pays double.",
   duration: BB.duration, scoreLabel: "BOUNTY $", lowWins: false, noPolice: true, noCheats: true, noWeapons: false, noPvp: true, restore: true,
+  objectives: bountySteps,
   rules: () => [
     "Three bounties, each more dangerous. Search the amber circle: it shrinks as you close in.",
     `Wound a target until it gives up, then hold ${useKey()} next to it to cuff it. Dead or alive: alive pays double.`,
@@ -314,7 +340,7 @@ BOUNTY = registerActivity({
   ],
   setup(ctx) {
     const D = ctx.data;
-    D.got = {}; D.earned = 0; D.cuff = null; D.lastKey = ""; D.wpOurs = false; D.paid = []; D.b = 0; D.st = ST.track;
+    D.got = {}; D.earned = 0; D.cuff = null; D.paid = []; D.b = 0; D.st = ST.track;
     loadout();
     if (ctx.owner) startBounty(ctx, 0);
     flash(BB.name, BB.col, 2);
@@ -341,11 +367,8 @@ BOUNTY = registerActivity({
       if (per > 0) { addMoney(per); D.earned += per; flash(serverMoney() ? `BOUNTY IN · ${kind === 1 ? "ALIVE" : "DEAD"}` : `+$${per} · ${kind === 1 ? "ALIVE" : "DEAD"}`, "#9fe870", 2.4); }
     }
     ctx.setScore(D.earned); ctx.setExtra(`$${D.earned}`);
+    bountyObj(ctx, sh);   // 40.6: the tracker's step, target, markers and clock (the GPS guide)
     if (sh.st === ST.over) { flash("BOUNTY BOARD CLEARED", "#ffd34d", 2.6); ctx.finish(D.earned); return; }
-    // the GPS: the search circle's middle while tracking, the drop-off while delivering
-    const key = sh.b + ":" + (sh.st === ST.deliver ? "d" : sh.st === ST.track ? "t" : "");
-    if (key !== D.lastKey && sh.c && (sh.st === ST.track || sh.st === ST.deliver)) { D.lastKey = key; waypoint(D, sh.c[0], sh.c[1], sh.st === ST.deliver ? BB.placeName : "BOUNTY SEARCH"); }
-    else if (sh.st === ST.track && sh.c && D.wpOurs && Math.hypot(WP.x - sh.c[0], WP.z - sh.c[1]) > 40) waypoint(D, sh.c[0], sh.c[1], "BOUNTY SEARCH");
     // cuffing (holding the use key next to it)
     let cuffTxt = "";
     if (D.cuff) {
@@ -414,8 +437,6 @@ function stopAll(ctx) {
   const D = ctx.data;
   if (D.S) { endSquad(D.S); D.S = null; }
   D.mark = null; D.cuff = null;
-  if (D.wpOurs && (WP.name === "BOUNTY SEARCH" || WP.name === BB.placeName)) clearWaypoint();
-  D.wpOurs = false;
   clearHostEnemies();
 }
 // the host runs the bounties

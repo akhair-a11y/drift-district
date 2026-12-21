@@ -31,7 +31,8 @@ import { registerHeistFinale } from "../mg-heist.js";
 import { clearHostEnemies, endSquad, hostRigCount, newSquad, playerTargets, showHostEnemies, spawnEnemy, squadNet, stepHostEnemies, tickSquad } from "../mg-npc.js";
 import { pickSpot } from "../mg-pvr.js";
 import { roadY, wetStep } from "../road-surface.js";
-import { curbNear, dropVehicle, gpsTo, makeBeacon, rng, roadBeside, siteXZ } from "./courier.js";
+import { curbNear, dropVehicle, makeBeacon, rng, roadBeside, siteXZ } from "./courier.js";
+import { foeMarks, objRun } from "../obj-run.js";   // 40.6: the objective tracker's steps (its target is the prep's GPS)
 import { missions } from "./engine.js";
 import { HEISTS, HEIST_RULES, PREPS, heistById, prepStatus } from "./data/heists.js";
 
@@ -162,6 +163,35 @@ function spawnMinders(ctx, p) {
   }
 }
 
+// ---------------------------------------------------------------- 40.6: the tracker
+// where the prep sends you now (the tracker's current step points here; the player's own waypoint stays theirs)
+function gpsTo(D, P) { D.gpsAt = P || null; }
+const gpsXZ = (ctx) => () => { const P = ctx && ctx.data && ctx.data.gpsAt; return P ? [P.x, P.z] : null; };
+function prepSteps(p, ctx) {
+  const at = gpsXZ(ctx);
+  if (p.kind === "steal") return [{ id: "take", text: `Take the ${p.vehicle} at the curb`, kind: "steal", at },
+    { id: "cops", text: "Lose the police", kind: "escape" }, { id: "drop", text: "Bring it to the lockup", kind: "deliver", at }];
+  if (p.kind === "grab") return [{ id: "take", text: "Take the case: stand over it", kind: "collect", at },
+    { id: "cops", text: "Lose the police", kind: "escape" }, { id: "drop", text: "Get the case to the lockup", kind: "deliver", at }];
+  return Array.from({ length: p.points || 3 }, (_, i) => ({ id: "pt" + i, text: `Photos from lookout point ${i + 1}`, kind: "hold", at }));
+}
+function prepObj(p, ctx, S) {
+  const T = objRun(ctx, p.id), D = ctx.data, sp = D.sp;
+  if (!T.on) return;
+  if (p.kind === "steal") T.step(!S.took ? 0 : law.stars > 0 ? 1 : 2);
+  else if (p.kind === "grab") {
+    const id = S.holder >= 0 ? ctx.members[S.holder] : null;
+    T.step(S.holder < 0 ? 0 : starsOf(ctx, id) > 0 ? 1 : 2);
+    const h = !ctx.owner && ctx.host(), fm = foeMarks(D, ctx.owner ? D.sq : null, h && h.d ? h.d.e : null, 8, "");
+    const ground = S.holder < 0;
+    T.marks((ground ? "c" : "") + fm.key, () => [...(ground ? [{ at: [S.ix, S.iz], kind: "pickup", label: "CASE" }] : []), ...fm.list]);
+  } else {
+    const k = S.h.findIndex((h) => h < p.hold);
+    if (k >= 0) { T.step(k); T.progress(Math.round((S.h[k] / p.hold) * 100), 100); }
+    T.marks(S.h.map((h) => (h >= p.hold ? 1 : 0)).join(""), () => sp.points.map((P, i) => (S.h[i] >= p.hold ? null : { at: [P.x, P.z], kind: "go", label: "LOOKOUT " + (i + 1) })).filter(Boolean));
+  }
+}
+
 // ---------------------------------------------------------------- the prep activities
 let caseMesh = null;
 function caseAt(x, y, z) {
@@ -177,13 +207,13 @@ function tidy(ctx) {
   if (D.sq) { endSquad(D.sq); D.sq = null; }
   clearHostEnemies();
   if (D.v) { dropVehicle(D.v); D.v = null; }
-  gpsTo(D, null);
+  gpsTo(D, null);   // (40.6: the tracker's target; nothing on the player's own waypoint)
   caseAt(null);
   beacon(null);
 }
 function setup(p, ctx) {
   const D = ctx.data, sp = prepSpots(p);
-  D.sp = sp; D.v = null; D.sq = null; D.gps = 0; D.tookSeen = 0;
+  D.sp = sp; D.v = null; D.sq = null; D.gpsAt = null; D.tookSeen = 0;
   if (!sp) return;
   D.S = !ctx.owner ? null
     : p.kind === "steal" ? { took: 0, at: 0, won: 0, lost: 0, why: "" }
@@ -211,9 +241,10 @@ function step(p, dt, ctx) {
   if (S.won) { tidy(ctx); ctx.finish(0); return; }
   if (ctx.left <= 0) { ctx.lose("TIME UP"); return; }
   const t = `${actFmt(Math.max(0, ctx.left))} left · ${p.name.replace(/^.*prep: /, "").toLowerCase()}<br>`;
+  prepObj(p, ctx, S);   // 40.6
   if (p.kind === "steal") {
     const v = D.v, tgt = S.took ? sp.to.road : v ? v.pos : sp.from.road;
-    gpsTo(D, tgt, S.took ? "THE LOCKUP" : "THE VEHICLE"); beacon(tgt, S.took ? "#9fe870" : HP.col);
+    gpsTo(D, tgt); beacon(tgt, S.took ? "#9fe870" : HP.col);
     if (!S.took) ctx.hud(t + (ctx.owner ? `<b>TAKE THE ${p.vehicle.toUpperCase()}</b> at the curb · ${dist(tgt)} m` : "<b>THE LEADER TAKES THE VEHICLE</b> · ride along or cover them"));
     else if (law.stars > 0) ctx.hud(t + `<b>LOSE THE POLICE</b> · then the lockup, ${dist(tgt)} m`);
     else ctx.hud(t + `<b>BRING IT TO THE LOCKUP</b> · stop in the beacon · ${dist(tgt)} m`);
@@ -223,7 +254,7 @@ function step(p, dt, ctx) {
     if (S.holder < 0) caseAt(S.ix, landHeightAt(S.ix, S.iz, 0) + 0.18, S.iz);
     else { const hp = posOf(ctx, ctx.members[S.holder]); if (hp && !(mine && session.mode === "drive")) caseAt(hp.x, (hp.y || 0) + 1.1, hp.z); else caseAt(null); }
     const tgt = S.holder < 0 ? { x: S.ix, z: S.iz } : sp.to.road;
-    gpsTo(D, tgt, S.holder < 0 ? "THE CASE" : "THE LOCKUP"); beacon(tgt, S.holder < 0 ? HP.col : "#9fe870");
+    gpsTo(D, tgt); beacon(tgt, S.holder < 0 ? HP.col : "#9fe870");
     if (S.holder < 0) ctx.hud(t + `<b>TAKE THE CASE</b> · stand over it · ${dist(tgt)} m`);
     else if (mine && law.stars > 0) ctx.hud(t + `<b>LOSE THE POLICE</b> · then the lockup, ${dist(tgt)} m`);
     else if (mine) ctx.hud(t + `<b>GET THE CASE TO THE LOCKUP</b> · ${dist(tgt)} m`);
@@ -231,7 +262,7 @@ function step(p, dt, ctx) {
   } else {
     const k = S.h.findIndex((h) => h < p.hold), P = k >= 0 ? sp.points[k] : null;
     const done = S.h.filter((h) => h >= p.hold).length;
-    if (P) { gpsTo(D, P, "LOOKOUT POINT"); beacon(P, HP.col); }
+    if (P) { gpsTo(D, P); beacon(P, HP.col); }
     const here = P && near(me(), P, HP.pointR);
     ctx.hud(t + (law.stars > 0 ? "<b>LOSE THE HEAT</b> · no photos with the police on you"
       : here ? `<b>TAKING PHOTOS</b> · hold still · ${Math.round((S.h[k] / p.hold) * 100)}%`
@@ -248,6 +279,7 @@ export function registerPrep(p) {
   const D = PREP_DEFS[p.id] = registerActivity({
     id: p.id, name: p.name.toUpperCase(), col: HP.col, min: 1, max: 4, solo: true,
     blurb: p.desc,
+    objectives: (ctx) => prepSteps(p, ctx),
     noPolice: false, noCheats: true, noWeapons: false, noPvp: true, restore: false,
     duration: HP.time, scoreLabel: "PREP", lowWins: true,
     rules: () => [

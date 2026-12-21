@@ -21,6 +21,7 @@ import { KERB, TO, TRK, buildTrack, selectCourse, nearestOn, onTrackPos } from "
 import { buyIn, canStake, configureRacePot, leavePot, npcRacePrize, pot, potStatus, reportPot, startPot } from "./race-pot.js";
 import { RACE_POT, potKey } from "./missions/data/jobs.js";
 import { serverMoney } from "./economy.js";
+import { objActive, objBegin, objEnd, objProgress, objStep } from "./objectives.js";   // 40.6: the objective tracker
 
 // state owned by this file
 export let onTrack, archNext, archAfter, myRaceId, newRR, gridSpot, raceCtlMode, _seatW;
@@ -506,6 +507,42 @@ export function pickupTick(dt, t) {
     }
   }
 }
+// 40.6: the street race on the objective tracker: one step a lap ("Lap 2 of 3", the checkpoints as its progress) or,
+// for a sprint, the checkpoints then the line; the next checkpoint is the target (the GPS and the light column); the
+// finish shows the place and the time on the end card, leaving shows the fail card. Not an activity: begun here.
+let raceObjN = 0;
+function raceObjBegin() {
+  const c = courseById(race.course), sprint = !!c?.sprint, nCp = TRK.cpIdx.length || 1;
+  const steps = sprint ? [{ id: "cps", text: "Hit every checkpoint", kind: "drive", count: nCp }, { id: "line", text: "Cross the finish line", kind: "win" }]
+    : Array.from({ length: race.laps }, (_, k) => ({ id: "lap" + (k + 1), text: k === race.laps - 1 && race.laps > 1 ? `Final lap: lap ${k + 1} of ${race.laps}` : `Lap ${k + 1} of ${race.laps}`, kind: "drive", count: nCp }));
+  const at = () => {
+    if (!race || !TRK.main || !TRK.cpIdx.length || race.prog >= race.laps * TRK.cpIdx.length) return null;
+    const i = TRK.cpIdx[race.prog % TRK.cpIdx.length];
+    return [TO.x + TRK.main.px[i], TO.z + TRK.main.pz[i]];
+  };
+  for (const s of steps) s.at = at;
+  race.objId = "race:" + (race.id || "solo") + ":" + (++raceObjN);
+  race.objSprint = sprint;
+  try { objBegin({ id: race.objId, title: c?.name || "DISTRICT RACEWAY", subtitle: "STREET RACE", steps, timer: null }); } catch (e) { console.error(e); race.objId = ""; }
+}
+function raceObjTick() {
+  if (!race.objId || !objActive(race.objId)) return;
+  const nCp = TRK.cpIdx.length || 1, prog = Math.min(race.prog, race.laps * nCp);
+  if (race.objSprint) {
+    const i = prog >= race.laps * nCp - 1 ? 1 : 0;
+    if (race.objI !== i) { race.objI = i; objStep(i); }
+    if (!i) objProgress(null, prog % nCp, nCp);
+  } else {
+    const lap = Math.min(race.laps - 1, Math.floor(prog / nCp));
+    if (race.objI !== lap) { race.objI = lap; objStep(lap); }
+    objProgress(null, prog - lap * nCp, nCp);
+  }
+}
+function raceObjEnd(pass, pos, n) {
+  if (!race || !race.objId || !objActive(race.objId)) return;
+  if (pass) objEnd({ pass: true, headline: pos === 1 && n > 1 ? "YOU WIN" : "FINISHED", tone: pos === 1 ? "good" : "neutral", lines: [`${n > 1 ? ordinal(pos) + " of " + n + " · " : ""}${fmtT(race.finishT)}`] });
+  else objEnd({ pass: false, reason: "You left the race" });
+}
 export function raceUpdate(dt) {
   const nowR = performance.now() / 1000, gapR = raceReal ? nowR - raceReal : dt;
   set_raceReal(nowR);
@@ -523,6 +560,7 @@ export function raceUpdate(dt) {
   if (!TRK.built && session.mode === "drive" && Math.hypot(car.pos.x - RACE.ring.x, car.pos.z - RACE.ring.z) < 30) buildTrack();
   raceCtl(racing ? (race.phase === "count" || (race.phase === "run" && t - race.startT < 7) ? 2 : 1) : 0);
   if (!race || race.phase === "left") {
+    if (race) raceObjEnd(false);   // 40.6: the fail card (once: it ends the tracker)
     if (race && t - race.leftT > 4) set_race(null);
     if (!race && session.mode === "drive" && car.racing) raceReturn(0);
     const lob = openLobbyNearby();
@@ -542,6 +580,7 @@ export function raceUpdate(dt) {
     raceBig(n > 3 ? "READY" : String(Math.max(1, n)), n > 3 ? "#ffffff" : "#ffd34d", n > 3 ? 80 : 150);
     TRK.lights.forEach((m, k) => m.color.setHex(n <= 3 && k < (4 - n) * 2 - 1 ? 0xff2020 : 0x220606));
     raceHud(`<b style="color:#ffd34d">${courseById(race.course)?.name || "DISTRICT RACEWAY"}</b> · ${courseById(race.course)?.sprint ? "Sprint" : race.laps + (race.laps === 1 ? " lap" : " laps")} · ${(TRK.distance / 1000).toFixed(2)} km`);
+    if (!race.objId) raceObjBegin();   // 40.6
     if (t >= race.goAt) {
       race.phase = "run"; race.startT = race.goAt; race.lapT = race.goAt; raceBig("GO!", "#9fe870", 160); race.goShown = t;
       TRK.lights.forEach((m) => m.color.setHex(0x20ff40));
@@ -585,6 +624,8 @@ export function raceUpdate(dt) {
     if (!race.firstFinT && rows.some((r) => r.fin > 0 && !r.ai)) race.firstFinT = t;
     const humans = rows.filter((r) => !r.ai);
     const allIn = humans.every((r) => r.fin > 0 || r.out);
+    raceObjTick();   // 40.6
+    if (race.phase === "done" && race.finishT) raceObjEnd(true, rows.findIndex((r) => r.me) + 1, rows.length);
     if (allIn || (race.firstFinT && t - race.firstFinT > 45)) { race.phase = "post"; race.postT = t; }
     else {
       if (race.phase === "run") { placeArch(archNext, race.prog); if (race.prog + 1 < race.laps * nCp) placeArch(archAfter, race.prog + 1); }

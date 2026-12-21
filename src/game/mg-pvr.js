@@ -30,6 +30,7 @@ import { plainBlock, roadSpot } from "./mg-npc.js";
 import { NEWMAP } from "./map-mode.js";
 import { nearestRoad } from "./road-net.js";
 import { site } from "./world-sites.js";
+import { objRun } from "./obj-run.js";   // 40.6: the objective tracker's steps
 
 export const PVR = { head: 10, mp: 360, solo: 300, catchR: 3.5, catchY: 3, catchT: 2, slow: 2.5, surrenderR: 8, grabR: 4.5, escR: 9,
   objD: [170, 330], escD: [220, 420], soloStars: 2,
@@ -100,6 +101,27 @@ function lights(v, on) {
   v.lbB.color.setHex(0x2060ff).multiplyScalar(on && !ph ? 3.2 : 0.35);
 }
 
+// 40.6: the tracker's steps by role. Robbers: the seeded goods (the marked car where it is), then the escape point.
+// Cops: held for the head start, then the arrests (how many are down); the goods and the escape point as markers.
+function pvrSteps(ctx) {
+  const D = ctx && ctx.data;
+  if (!D || !D.role) return [{ text: "Grab the goods, then escape" }];
+  const xz = (P) => () => (P ? [P.x, P.z] : null);
+  if (D.role === "cop") return [{ id: "wait", text: "Wait: the robbers get a head start" }, { id: "arrest", text: "Arrest every robber", kind: "kill", count: D.robbers.length }];
+  const o = OBJ[D.obj];
+  return [{ id: "goods", text: o.verb, kind: o.k === "car" ? "steal" : "collect", at: o.k === "car" ? () => (D.marked ? [D.marked.pos.x, D.marked.pos.z] : null) : xz(D.objP) },
+    { id: "escape", text: o.k === "car" ? "Drive it to the escape point" : "Reach the escape point", kind: "escape", at: xz(D.escP) }];
+}
+function pvrObj(ctx, left) {
+  const T = objRun(ctx, "pvr"), D = ctx.data;
+  if (!T.on) return;
+  if (D.role === "cop") { T.step(ctx.t < PVR.head ? 0 : 1); T.progress(D.robbers.length - left, D.robbers.length); }
+  else T.step(D.got ? 1 : 0);
+  const showObj = D.role === "cop" || !D.got;
+  T.marks(showObj ? "oe" : "e", () => [...(showObj ? [{ at: [D.objP.x, D.objP.z], kind: "pickup", label: OBJ[D.obj].k === "car" ? "CAR" : "GOODS" }] : []),
+    { at: [D.escP.x, D.escP.z], kind: "escape", label: "ESCAPE" }]);
+}
+
 export let PVR_DEF = null;
 export function registerPvr() {
   // the start: the street on the east side of the precinct (stage 27 can move it here)
@@ -113,6 +135,7 @@ export function registerPvr() {
   PVR_DEF = registerActivity({
     id: "pvr", name: "POLICE VS ROBBERS", col: "#4a8dff", min: 1, max: 4, solo: true, scoreLabel: "TIME", lowWins: true,
     blurb: "Cops chase, robbers grab the goods and run.",
+    objectives: pvrSteps,
     roles: ["c", "r"], roleNames: ROLE, lobbyAssign: assignRoles,
     duration: (ctx) => (ctx.solo ? PVR.solo : PVR.mp),
     noPolice: (ctx) => !ctx.solo, noCheats: true, noWeapons: false, noPvp: false, restore: true,
@@ -178,6 +201,7 @@ export function registerPvr() {
       // capture notices, for everyone
       for (const q of ctx.peers()) if (D.robbers.includes(q.id) && (q.done === 2 || q.gone) && !D.outSeen[q.id]) { D.outSeen[q.id] = 1; flash(`${q.name} ${q.gone ? "LEFT" : q.extra === "SURRENDERED" ? "SURRENDERED" : q.extra === "WASTED" ? "WAS WASTED" : "WAS ARRESTED"}`, "#4a8dff", 2.4); }
       const escaped = ctx.peers().find((q) => D.robbers.includes(q.id) && q.done === 1);
+      pvrObj(ctx, robbersLeft());   // 40.6
       if (D.role === "cop") {
         if (escaped) { ctx.lose("GOT AWAY"); flash(`${escaped.name} GOT AWAY`, "#ff6b5c", 2.4); return; }
         if (!robbersLeft()) { ctx.finish(t); flash("EVERY ROBBER IS DOWN", "#9fe870", 2.4); return; }

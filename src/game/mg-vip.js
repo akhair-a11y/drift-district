@@ -18,6 +18,7 @@ import { selectWeapon } from "./20-weapons.js";
 import { actCur, actFmt, onActivityNetTick, onActivityTick, registerActivity } from "./activity.js";
 import { landmarkPoint } from "./world-sites.js";
 import { definePlace, place, toWorld } from "./activity-places.js";
+import { objRun } from "./obj-run.js";   // 40.6: the objective tracker's steps
 import { KINDS, NPC, clearHostEnemies, endSquad, hostRigCount, livingEnemies, makeArena, mgHurt, newSquad, playerTargets, showHostEnemies, spawnEnemy, spawnSpot, squadNet, stepHostEnemies, tickSquad } from "./mg-npc.js";
 
 export const VP = {
@@ -153,11 +154,27 @@ function pickups() {
     else { pl.hp = Math.min(100, pl.hp + 40); flash("+40 HEALTH", "#9fe870", 1); }
   }
 }
+// 40.6: the tracker's steps: in position by the VIP, then one step a wave (enemies down as progress); the VIP and the
+// pickups still up are markers
+const vipAt = () => vw(place(VP.id), VIP_AT[0], VIP_AT[1]);
+const vipSteps = [{ id: "prep", text: "Get in position by the VIP", at: vipAt },
+  ...VP.waves.map((_, k) => ({ id: "w" + (k + 1), text: `Wave ${k + 1}: keep the VIP alive`, kind: "defend", at: vipAt }))];
+function vipObj(ctx, sh) {
+  const T = objRun(ctx, VP.id);
+  if (!T.on) return;
+  const n = VP.waves.length;
+  T.step(sh.st === "wave" ? Math.min(n, sh.w) : sh.st === "rest" ? Math.min(n, sh.w + 1) : 0);
+  if (sh.st === "wave") { const size = waveSize(sh.w, ctx.members.length); T.progress(Math.max(0, size - (sh.left || 0)), size); }
+  const P = Y && Y.p, on = Y ? Y.pk.map((k) => (k.on ? 1 : 0)).join("") : "";
+  T.marks(on, () => [{ at: vipAt(), kind: "defend", label: "VIP" },
+    ...(P ? Y.pk.filter((k) => k.on).map((k) => ({ at: vw(P, k.x, k.z), kind: "pickup", label: k.k ? "AMMO" : "HEALTH" })) : [])]);
+}
 const scoreOf = (waves, kills, hp) => waves * VP.waveScore + kills * VP.killScore + Math.round(hp);
 
 VIP = registerActivity({
   id: VP.id, name: "PROTECT THE VIP", col: "#f0d060", min: 1, max: 4, solo: true,
   blurb: "Keep the VIP alive through every wave.",
+  objectives: vipSteps,
   scoreLabel: "SCORE", lowWins: false, noPolice: true, noCheats: true, noWeapons: false, noPvp: true, restore: true,
   rules: () => [
     `Keep the VIP in white alive through ${VP.waves.length} waves.`,
@@ -188,6 +205,7 @@ VIP = registerActivity({
     if (sh.lost) { flash("THE VIP IS DOWN", "#ff6b5c", 2.6); ctx.lose("VIP DOWN"); return; }
     if (sh.won) { const sc = scoreOf(VP.waves.length, kills, sh.hp); flash("THE VIP IS SAFE", "#ffd34d", 2.6); ctx.finish(sc); return; }
     pickups();
+    vipObj(ctx, sh);   // 40.6
     const [cx, cz] = center(), mp = myPos(), out = Math.hypot(mp.x - cx, mp.z - cz) > VP.outR;
     D.outT = out ? D.outT + dt : 0;
     if (D.outT > VP.outT) { ctx.lose("LEFT THE VIP"); return; }

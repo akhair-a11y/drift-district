@@ -34,6 +34,7 @@ import { roadY, wetStep } from "../road-surface.js";
 import { EVENT_KINDS, STREET_EVENTS, eventKind } from "./daily.js";
 import { missions } from "./engine.js";
 import { payRun } from "./side-jobs.js";
+import { foeMarks, objRun } from "../obj-run.js";   // 40.6: the objective tracker's steps
 
 // tuning (the checks shorten some of these)
 export const SE = {
@@ -280,6 +281,7 @@ function stepRun(dt, ctx) {
     if (!sh) { ctx.hud("waiting for the host"); return; }
     if (!ctx.owner && sh.age > 3.5 && ctx.t > 4) { ctx.lose("HOST LEFT"); return; }
     if (sh.v) { win(k === "van" ? "CASH TAKEN" : k === "mugging" ? "MUGGER DOWN" : "SHOOTOUT OVER"); return; }
+    sevObj(ctx, sh);   // 40.6
     const off = dist(f, P.x, P.z) > SE.outR;
     D.outT = off ? D.outT + dt : 0;
     if (D.outT > SE.outT) { ctx.lose("LEFT THE SCENE"); return; }
@@ -307,6 +309,7 @@ function stepRun(dt, ctx) {
       D.cop.motorInput = D.cinp;
     }
     beacon(v.pos);
+    sevObj(ctx, null);   // 40.6
     ctx.hud(`${tl}${E.name.toLowerCase()} · pays ${usd(E.pay)}<br><b>${D.seen ? (k === "chase" ? "TAKE THE SUSPECT DOWN" : "STOP THE THIEF") : "FIND THE CAR"}</b> · ${Math.round(d)} m · damage ${Math.round(100 - v.health)}% (stopped at ${100 - SE.downAt}%)`);
     return;
   }
@@ -317,7 +320,51 @@ function stepRun(dt, ctx) {
     const inIt = session.mode === "drive" && car === v, d = dist(v.pos, Q.rx, Q.rz);
     beacon(inIt ? { x: Q.rx, z: Q.rz } : v.pos);
     if (inIt && d < SE.dropR && Math.hypot(v.vel.x, v.vel.z) < SE.stopSpeed) { win("DELIVERED"); return; }
+    sevObj(ctx, null);   // 40.6
     ctx.hud(`${tl}${E.name.toLowerCase()} · pays ${usd(E.pay)}<br><b>${inIt ? "DELIVER IT" : "GET IN THE CAR"}</b> · ${Math.round(inIt ? d : dist(f, v.pos.x, v.pos.z))} m · don't wreck it`);
+  }
+}
+// 40.6: the tracker's steps for each event: get to the scene, the fight (enemies down as progress, the ones still up
+// marked), the van's cash; the car events: find the car, then stop it (damage as progress); the rare car: get in,
+// deliver it. The targets follow the scene, the car, the drop-off.
+const SEV_NEAR = 30;
+function sevSteps(k, ctx) {
+  const D = ctx && ctx.data, scene = () => (D && D.ev && Number.isFinite(D.ev.x) ? [D.ev.x, D.ev.z] : null);
+  const carAt = (key) => () => { const v = D && D[key]; return v ? [v.pos.x, v.pos.z] : null; };
+  const vanBack = () => { const v = D && D.van; if (!v) return scene(); const r = v.halfL + 0.9; return [v.pos.x - Math.sin(v.heading) * r, v.pos.z - Math.cos(v.heading) * r]; };
+  if (k === "mugging") return [{ id: "go", text: "Get to the mugging", at: scene }, { id: "fight", text: "Take the mugger down", kind: "kill", at: scene }];
+  if (k === "shootout") return [{ id: "go", text: "Get to the shootout", at: scene }, { id: "fight", text: "Take out both crews", kind: "kill", at: scene }];
+  if (k === "van") return [{ id: "go", text: "Get to the crashed van", at: scene }, { id: "fight", text: "Take out the guards", kind: "kill", at: scene },
+    { id: "grab", text: "Grab the cash from the back doors", kind: "hold", at: vanBack }];
+  if (k === "carjack") return [{ id: "find", text: "Find the stolen car", at: carAt("sus") }, { id: "stop", text: "Ram or shoot it until it stops", kind: "kill", at: carAt("sus") }];
+  if (k === "chase") return [{ id: "find", text: "Find the suspect's car", at: carAt("sus") }, { id: "stop", text: "Ram or shoot it until it stops", kind: "kill", at: carAt("sus") }];
+  return [{ id: "get", text: "Get in the rare car", kind: "steal", at: carAt("rare") },
+    { id: "drop", text: "Deliver it to the buyer", kind: "deliver", at: () => (D && D.drop ? [D.drop.rx, D.drop.rz] : null) }];
+}
+function sevObj(ctx, sh) {
+  const D = ctx.data, k = D.kind, T = objRun(ctx, ACT(k)), f = focus(), P = D.ev;
+  if (!T.on || D.won || D.lost) return;
+  if (sh) {   // the fights
+    if (dist(f, P.x, P.z) < SEV_NEAR || (sh.l || 0) < (D.oMax || 0) || sh.st === "grab") D.oNear = 1;
+    D.oMax = Math.max(D.oMax || 0, sh.l || 0);
+    T.step(sh.st === "grab" ? 2 : D.oNear ? 1 : 0);
+    if (sh.st === "grab") T.progress(Math.round(Math.min(1, (sh.g || 0) / SE.grabSec) * 100), 100);
+    else if (D.oNear) T.progress(D.oMax - (sh.l || 0), D.oMax);
+    const fm = foeMarks(D, ctx.owner ? D.S : null, ctx.owner ? null : sh.e, 12, "");
+    T.marks(sh.st === "grab" ? "" : fm.key, () => (sh.st === "grab" ? [] : fm.list));
+    return;
+  }
+  if (k === "carjack" || k === "chase") {
+    const v = D.sus, hp0 = (k === "carjack" ? SE.thief : SE.suspect)[1];
+    T.step(D.seen ? 1 : 0);
+    if (D.seen && v) T.progress(Math.round(hp0 - Math.max(SE.downAt, v.health)), hp0 - SE.downAt);
+    T.marks(v ? "s" : "", () => (v ? [{ at: () => [v.pos.x, v.pos.z], kind: "target", label: k === "chase" ? "SUSPECT" : "THIEF" }] : []));
+  } else if (k === "rare") {
+    const inIt = session.mode === "drive" && car === D.rare;
+    if (inIt) D.oIn = 1;
+    T.step(D.oIn ? 1 : 0);
+    T.target(D.oIn && !inIt ? "car" : "", D.oIn && !inIt ? () => (D.rare ? [D.rare.pos.x, D.rare.pos.z] : null) : null);   // got out: back to the car
+    T.marks(D.drop ? "d" : "", () => (D.drop ? [{ at: [D.drop.rx, D.drop.rz], kind: "dropoff", label: "BUYER" }] : []));
   }
 }
 function tidy(ctx) {
@@ -360,6 +407,7 @@ export function registerStreetEvents() {
       id: ACT(k), place: OFF, name: E.name, col: SE.col, min: 1, max: E.max, solo: true,
       needs: k === "carjack" || k === "chase" ? "car" : k === "rare" ? "foot" : "",
       blurb: `${E.text}. Step in for ${usd(E.pay)}.`,
+      objectives: (ctx) => sevSteps(k, ctx),
       noPolice: true, noCheats: true, noWeapons: false, noPvp: true, restore: false,
       duration: SE.dur[k], scoreLabel: "PAY", lowWins: false,
       rules: () => RULES[k],

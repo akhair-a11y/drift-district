@@ -7,6 +7,7 @@ import { session } from "./05-player.js";
 import { TTYPES } from "./07-traffic.js";
 import { dismountNow, registerActivity, seatNow } from "./activity.js";
 import { definePlace } from "./activity-places.js";
+import { objRun } from "./obj-run.js";   // 40.6: the objective tracker's steps
 
 const Y = 11, Z = 420, EDGE = 26, START = -200, FINISH = 200;
 const colors = [0xff5532, 0x18baff, 0xffca25, 0x71e495];
@@ -128,9 +129,15 @@ function stop(ctx) {
   for (const v of d.cars) disposeVehicle(v);
   d.cars = [];
 }
+// 40.6: the tracker's steps. Sumo: push the others off (how many are off), last car on wins. Drag: the launch, the
+// line (the target), then waiting for the rival
+const sumoSteps = [{ id:"push",text:"Push the others off the edge",kind:"kill" },{ id:"last",text:"Be the last car on the platform",kind:"win" }];
+const dragSteps = [{ id:"launch",text:"Launch on green: floor it",kind:"drive" },{ id:"line",text:"Reach the chequered line",kind:"drive",at:[FINISH,Z] },
+  { id:"wait",text:"Wait for the other car" }];
 function sumo(dt,ctx) {
   const v = ctx.data.mine;
   const rivals = ctx.peers().filter(p=>!p.gone && !p.done);
+  { const T = objRun(ctx,"sumo"), all = Math.max(1,ctx.members.length-1); T.step(rivals.length ? 0 : 1); T.progress(all-rivals.length,all); }   // 40.6
   ctx.setScore(ctx.t);
   if (v.out || v.wreck) {
     v.vel.set(0,0,0);
@@ -147,6 +154,7 @@ function sprint(dt,ctx) {
     v.motorHold = true;
     v.vel.set(0,0,0);
   }
+  objRun(ctx,"drag").step(d.mine.time ? 2 : d.mine.pos.x>START+15 ? 1 : 0);   // 40.6
   if (d.mine.time && (!d.bot || d.bot.time || ctx.left<=0)) ctx.finish(d.mine.time);
   else if (d.mine.time) ctx.hud("FINISHED · "+d.mine.time.toFixed(2)+" s");
   else ctx.hud(Math.ceil(FINISH-d.mine.pos.x)+" m · Shift for nitro");
@@ -159,6 +167,7 @@ export function registerMotorsport() {
       id,name,col,min:drag ? 1 : 2,max:drag ? 2 : 4,solo:drag,noWeapons:true,noPvp:true,
       trackDepartures:true,photoFinish:drag,
       duration:drag ? 45 : 150,lowWins:drag,
+      objectives:drag ? dragSteps : sumoSteps,
       blurb:drag ? "400 m sprint against a friend or the computer." : "Last car on the platform wins.",
       rules:drag ? ["Launch on green. Hold Shift for nitro.","400 m to the chequered line. Fastest time wins."] :
         ["Push the other cars over the striped edge.","Stay on the platform to win."],

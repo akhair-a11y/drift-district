@@ -34,6 +34,7 @@ import { pickSpot } from "./mg-pvr.js";
 import { clearHostEnemies, endSquad, hostRigCount, newSquad, playerTargets, showHostEnemies, spawnEnemy, squadNet, stepHostEnemies, tickSquad } from "./mg-npc.js";   // 38.7 (the finales' guards)
 import { createTwoPersonAction, triggerHalf } from "./missions/two-person.js";   // 38.7 (the time lock's two keycards)
 import { finaleLoot } from "./missions/data/heists.js";   // 38.7 (pure data)
+import { foeMarks, objRun } from "./obj-run.js";   // 40.6: the objective tracker's steps
 
 export const HEIST = { drill: 15, doorR: 2.6, grabR: 1.3, carry: 2, safeR: 10, safeD: [320, 480], wrapT: 5, alarmStars: 3, pay: 750, time: 480,
   guns: { pistol: [12, 60], smg: [30, 120] } };
@@ -162,6 +163,37 @@ function hostTick(dt, ctx) {
   if (S.stage === ST.open && !carried && !inVault && !S.delivered) { S.end = 2; S.why = "THE LOOT IS GONE"; }
 }
 
+// 40.6: the tracker's steps: to the vault door, the drill, the bags (markers on the ones still in the vault), the
+// safe spot, the crew waiting there. HS: the step for the shared state (bags carried by me, still in the vault)
+const mid = (L) => (L && L.length ? [L.reduce((a, p) => a + p.x, 0) / L.length, L.reduce((a, p) => a + p.z, 0) / L.length] : null);
+const HS = { door: 0, drill: 1, grab: 2, go: 3, wait: 4 };
+function heistSteps(ctx) {
+  const D = ctx && ctx.data, safe = () => (D && D.safe ? [D.safe.x, D.safe.z] : null);
+  return { steps: [
+    { id: "door", text: "Get to the vault door", at: () => [BANK.vault.x, BANK.vault.z + 1.3] },
+    { id: "drill", text: "Hold the door while it drills", kind: "hold", at: () => [BANK.vault.x, BANK.vault.z + 1.3] },
+    { id: "grab", text: "Grab the loot bags", kind: "collect", at: () => mid(BANK.loot) },
+    { id: "go", text: "Get the bags to the safe spot", kind: "deliver", at: safe },
+    { id: "wait", text: "Wait there with the crew", kind: "hold", at: safe },
+  ] };
+}
+function heistObj(ctx, S, carry, inVault, carryMax, loot, safe, stage, foes) {
+  const T = objRun(ctx, ctx.data.__oid);
+  if (!T.on) return;
+  const i = !stage.open ? (stage.drill ? HS.drill : HS.door)
+    : carry && inVault && carry < carryMax ? HS.grab : carry ? HS.go : inVault ? HS.grab : S.delivered ? HS.wait : HS.go;
+  T.step(i);
+  if (i === HS.drill) T.progress(Math.round(S.drill * 100), 100);
+  else if (i === HS.grab) T.progress(S.bags.length - inVault, S.bags.length);
+  else if (i === HS.go) T.progress(S.delivered, S.bags.length);
+  const open = stage.open, mask = open ? S.bags.map((b) => (b === IN ? 1 : 0)).join("") : "", f = foes || { key: "", list: [] };
+  T.marks(mask + "|" + f.key, () => [
+    ...(open ? S.bags.map((b, k) => (b === IN ? { at: [loot[k].x, loot[k].z], kind: "pickup", label: "" } : null)).filter(Boolean) : []),
+    ...(open ? [{ at: [safe.x, safe.z], kind: "dropoff", label: "SAFE SPOT" }] : []),
+    ...f.list,
+  ].slice(0, 24));
+}
+
 export let HEIST_DEF = null;
 export function registerHeist() {
   // the start: the bank's getaway lot, in front of the doors (follows the bank's place)
@@ -176,6 +208,7 @@ export function registerHeist() {
   HEIST_DEF = registerActivity({
     id: "heist", name: "THE MERIDIAN JOB", col: "#3fd0a0", min: 1, max: 4, solo: true, scoreLabel: "LOOT $", lowWins: false, scoreUnit: "",
     blurb: "Crack the vault at Meridian Trust and get the bags to the safe spot.",
+    objectives: heistSteps,
     roles: ROLES, roleNames: NAMES, lobbyAssign: heistRoles, crewPickTime: 8,
     duration: HEIST.time,
     noPolice: (ctx) => !ctx.data.alarmOn, noCheats: true, noWeapons: false, noPvp: true, restore: true,
@@ -191,7 +224,7 @@ export function registerHeist() {
       D.job = !ctx.solo && ROLES.includes(ctx.params.jobs?.[ctx.slot]) ? ctx.params.jobs[ctx.slot] : null;
       D.safe = { x: sp[0], z: sp[1] };
       D.S = ctx.owner ? { stage: ST.arrive, drill: 0, alarm: -1, bags: B.loot.map(() => IN), delivered: 0, end: 0, why: "" } : null;
-      D.alarmOn = false; D.vehs = []; D.lastBags = 0; D.vaultSeen = false;
+      D.alarmOn = false; D.vehs = []; D.lastBags = 0; D.vaultSeen = false; D.__oid = "heist";
       Hctx = ctx;
       setVault(false, true);
       bagMeshes().forEach((g, k) => { const L = B.loot[k]; g.position.set(L.x, 0.27, L.z); g.rotation.set(0, k, 0); g.visible = true; });
@@ -235,6 +268,7 @@ export function registerHeist() {
       const carry = S.bags.filter((b) => b === mine).length;
       if (carry > D.lastBags) flash(`LOOT BAG ${carry}/${HEIST.carry}`, "#3fd0a0", 1.2);
       D.lastBags = carry;
+      heistObj(ctx, S, carry, S.bags.filter((b) => b === IN).length, HEIST.carry, B.loot, D.safe, { open: S.stage >= ST.open, drill: S.stage === ST.drill });   // 40.6
       ctx.setScore(S.delivered * HEIST.pay);
       if (S.end === 1) { ctx.finish(S.delivered * HEIST.pay); return; }
       if (S.end === 2) { ctx.lose(S.why || "FAILED"); return; }
@@ -445,6 +479,21 @@ function finTidy(ctx, H, site) {
   D.vehs = [];
 }
 
+// 40.6: a finale's steps: the time lock's two readers (or the container's doors), the drill (or the cutter), the bags
+// or crates, the safe spot, the crew there; the guards are marked once they come
+function finaleSteps(H, site, ctx) {
+  const D = ctx && ctx.data, safe = () => (D && D.safe ? [D.safe.x, D.safe.z] : null), door = () => { const d = site.door(); return d ? [d.x, d.z] : null; };
+  const what = site.crate ? "crates" : "bags";
+  return { steps: [
+    H.keycards ? { id: "door", text: "Turn both keycards at once", kind: "hold", at: () => { const R = site.readers && site.readers(); return R ? [R[0].x, R[0].z] : door(); } }
+      : { id: "door", text: "Get to the container's doors", at: door },
+    { id: "drill", text: site.crate ? "Hold the doors while you cut" : "Hold the door while it drills", kind: "hold", at: door },
+    { id: "grab", text: `Grab the ${what}`, kind: "collect", at: () => (D && D.loot ? mid(D.loot) : door()) },
+    { id: "go", text: `Get the ${what} to the safe spot`, kind: "deliver", at: safe },
+    { id: "wait", text: "Wait there with the crew", kind: "hold", at: safe },
+  ] };
+}
+
 export function registerHeistFinale(H, site, deps = {}) {
   if (FINALE_DEFS[H.id]) return FINALE_DEFS[H.id];
   const dp = { safeSpot: (rnd, x, z, lo, hi) => pickSpot(rnd, x, z, lo, hi, null), canStart: () => "", prepLine: () => "", vehicle: "van", ...deps };
@@ -453,6 +502,7 @@ export function registerHeistFinale(H, site, deps = {}) {
   const F = registerActivity({
     id: H.id, name: H.name.toUpperCase(), col: H.col, min: 1, max: 4, solo: true, scoreLabel: "LOOT $", lowWins: false, scoreUnit: "",
     blurb: H.desc, duration: H.time,
+    objectives: (ctx) => finaleSteps(H, site, ctx),
     noPolice: (ctx) => !ctx.data.alarmOn, noCheats: true, noWeapons: false, noPvp: true, restore: true,
     rules: () => [
       ...(H.keycards ? ["Two of you turn the time-lock keycards together (stand at both readers), then drill the vault door."] : [`Cut the container's lock: stand at its doors for ${H.drill} s.`]),
@@ -470,7 +520,7 @@ export function registerHeistFinale(H, site, deps = {}) {
       D.loot = site.loot(H.bags);
       D.kc = createTwoPersonAction("keycards", { roleA: "left reader", roleB: "right reader" });
       D.S = ctx.owner ? { st: FS.arrive, drill: 0, alarm: -1, bags: D.loot.map(() => IN), delivered: 0, end: 0, why: "", ka: 0, kb: 0, speed: 1 } : null;
-      D.alarmOn = false; D.vehs = []; D.lastBags = 0; D.openSeen = false; D.sq = null;
+      D.alarmOn = false; D.vehs = []; D.lastBags = 0; D.openSeen = false; D.sq = null; D.__oid = H.id;
       finBags(H, site).forEach((g, k) => { const L = D.loot[k]; g.position.set(L.x, L.y + 0.27, L.z); g.rotation.set(0, k * 0.7, 0); g.visible = true; });
       // my getaway vehicle (the one the prep stole), in my bay
       const bays = site.bays(), bay = bays[ctx.slot % bays.length];
@@ -517,6 +567,17 @@ export function registerHeistFinale(H, site, deps = {}) {
       const carry = S.bags.filter((b) => b === mine).length;
       if (carry > D.lastBags) flash(`${site.crate ? "CRATE" : "BAG"} ${carry}/${H.carry}`, H.col, 1.2);
       D.lastBags = carry;
+      {   // 40.6: the tracker (the readers as markers while the time lock waits; the guards once they come)
+        const left = S.bags.filter((b) => b === IN).length, h = !ctx.owner && ctx.host();
+        let extra = null;
+        if (S.st >= FS.open) extra = foeMarks(D, ctx.owner ? D.sq : null, h && Array.isArray(h.d) ? h.d[9] : null, 12, "GUARD");
+        else if (H.keycards) {
+          const R = site.readers() || [];
+          extra = { key: "cards" + S.ka + S.kb, list: R.map((P, k) => ((k ? S.kb : S.ka) ? null : { at: [P.x, P.z], kind: "go", label: k ? "RIGHT READER" : "LEFT READER" })).filter(Boolean) };
+        }
+        heistObj(ctx, S, carry, left, H.carry, D.loot, D.safe, { open: S.st >= FS.open, drill: S.st === FS.drill }, extra);
+        if (H.keycards && S.st <= FS.cards) objRun(ctx, H.id).progress((S.ka ? 1 : 0) + (S.kb ? 1 : 0), 2);
+      }
       ctx.setScore(finaleLoot(H, S.delivered));
       if (S.end === 1) { ctx.finish(finaleLoot(H, S.delivered)); return; }
       if (S.end === 2) { ctx.lose(S.why || "FAILED"); return; }
