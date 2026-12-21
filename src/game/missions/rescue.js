@@ -43,6 +43,7 @@ import { WP, clearWaypoint, setWaypoint } from "../waypoint.js";
 import { WORLD } from "../world-net.js";
 import { PRISON, RESCUE, rescueLoot } from "./data/rescues.js";
 import { minigameJobs } from "./engine.js";
+import { jobMarks, jobStep, xz } from "./job-steps.js";
 
 // ---------------------------------------------------------------- small helpers (shared by the 38.4 jobs)
 export function rng(seed) {   // mulberry32: the run's own numbers
@@ -522,14 +523,48 @@ function pbStep(dt, ctx) {
     else { T.t += dt; if (T.t >= T.sec) { D.task = null; pbDone(ctx, T); } }
   }
   const f = sh.fl[0], mine = f && f.f === ctx.me;
-  // the GPS: the back door, then the safehouse for whoever has the client
-  if (!sh.open) { gps(D, D.in ? null : P.start, "PRECINCT BACK DOOR"); beacon(null); }
-  else if (mine && !f.in) { gps(D, P.safe, "SAFEHOUSE"); beacon(P.safe, PB.col); }
-  else { gps(D, null); beacon(null); }
+  // 40.6: the tracker (the back door, the keys, the cell, the client, the safehouse: the yellow route); the
+  // safehouse's beacon for whoever has the client
+  pbTrack(ctx, sh, f, mine);
+  if (sh.open && mine && !f.in) beacon(P.safe, PB.col); else beacon(null);
   if (R.mk) { const u = D.in && !D.task ? pbUse(ctx) : null; R.mk.visible = !!(u && u.kind !== "out"); if (u) R.mk.position.set(u.x, R.origin.y + 1.9, u.z); }
   report(ctx);
   ctx.setScore(sh.open ? 1 : 0);
   ctx.hud(pbHud(ctx, sh, f, mine));
+}
+// 40.6: the objective tracker's steps for a freed follower's getaway (the prison break, the convoy): get them in a car,
+// lose the cops, the safehouse. `who`: the follower; `safe`: { x, z }
+export function getawaySteps(who, safe, them = "them") {
+  return [
+    { id: "car", text: `Get ${them} in a car (drive up to ${them})`, at: () => { const f = who(); return f && !f.in && f.st === "free" ? [f.x, f.z] : null; }, kind: "talk" },
+    { id: "cops", text: "Lose the cops", kind: "escape" },
+    { id: "safe", text: "Drive to the safehouse", at: xz(safe), kind: "deliver" },
+  ];
+}
+// which of those three is current (0, 1, 2): the follower out and on foot, in a car with stars about, in a car
+export const getawayAt = (sh, f, mine) => (f.st !== "car" ? 0 : (mine && (law.stars | 0) > 0) || sh.st === "cops" ? 1 : 2);
+function pbSteps(ctx) {
+  const P = (ctx && ctx.data.P) || prisonPlace();
+  if (!P) return [{ text: "Break the client out" }];
+  const R = P.R, fol = () => { const sh = ctx && sharedOf(ctx); return sh && sh.fl ? sh.fl[0] : null; };
+  return [
+    { id: "in", text: "Go in by the precinct's back door", at: xz(P.start) },
+    { id: "keys", text: "Take the keys, or cut the lock", at: xz(roomW(R, PB.keys[0], PB.keys[1])), kind: "collect" },
+    { id: "cell", text: "Unlock the cell", at: xz(roomW(R, PB.cellUse[0], PB.cellUse[1])), kind: "hack" },
+    { id: "out", text: "Get the client out", at: () => xz(roomDoorIn(R)), kind: "escape" },
+    ...getawaySteps(fol, P.safe),
+  ];
+}
+function pbTrack(ctx, sh, f, mine) {
+  const D = ctx.data, R = D.P.R;
+  const k = !sh.entered ? 0 : !sh.open ? (sh.keys ? 2 : 1) : f.in ? 3 : 4 + getawayAt(sh, f, mine);
+  jobStep(ctx, k);
+  jobMarks(ctx, `${k}|${sh.keys}|${sh.open}`, () => {
+    if (!sh.entered) return [];
+    if (!sh.open) return [...(sh.keys ? [] : [{ at: xz(roomW(R, PB.keys[0], PB.keys[1])), kind: "pickup", label: "Keys" }]), { at: xz(roomW(R, PB.cell[0], PB.cell[1])), kind: "target", label: "Cell" }];
+    return [{ at: () => { const s2 = sharedOf(ctx), q = s2 && s2.fl && s2.fl[0]; return q && q.st !== "car" ? [q.x, q.z] : null; }, kind: "pickup", label: "Client" },
+      { at: xz(D.P.safe), kind: "dropoff", label: "Safehouse" }];
+  });
 }
 function pbHud(ctx, sh, f, mine) {
   const D = ctx.data, u = D.task ? null : pbUse(ctx), parts = [];
@@ -571,9 +606,10 @@ export function register() {
       "Pays with a crew of 2-4 signed in.",
     ],
     canStart: () => (prisonPlace() ? "" : "NOT ON THIS MAP"),
+    objectives: (ctx) => pbSteps(ctx),   // 40.6
     setup(ctx) {
       const D = ctx.data, P = prisonPlace();
-      D.P = P; D.in = 0; D.task = null; D.held = 0; D.stamped = 0; D.t = 0; D.gps = 0; D.fp = [];
+      D.P = P; D.in = 0; D.task = null; D.held = 0; D.stamped = 0; D.t = 0; D.fp = [];
       buildRoom(P.R); activateRoom(P.R, true); cellOpen(P.R, false);
       if (ctx.owner) { const c = roomW(P.R, PB.cell[0], PB.cell[1]); D.S = { st: "door", entered: 0, keys: 0, open: 0, al: 0, out: 0, rel: null, fl: [follower(c.x, c.z, 1)], won: 0, lost: 0, loot: 0, why: "" }; }
       flash("PRISON BREAK", PB.col, 2);
@@ -627,7 +663,7 @@ function pbTidy(ctx) {
   endGuards(D);
   dropFollowers(D);
   D.task = null;
-  gps(D, null); beacon(null);
+  beacon(null);
   if (P) activateRoom(P.R, false);
 }
 export const rescuePlace = (id) => place(id);

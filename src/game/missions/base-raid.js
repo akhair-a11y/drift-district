@@ -29,9 +29,10 @@ import { tickSquad } from "../mg-npc.js";
 import { YARD, fillBay } from "../tank-yard.js";
 import { BASE, RESCUE, tankLoot } from "./data/rescues.js";
 import {
-  LOOKS, bar, beacon, clearStars, crewOf, endGuards, enemyNet, friendEnemies, gps, guardsLeft, mgHurt, myPos, openNear, paidRun, postSquad,
+  LOOKS, bar, beacon, clearStars, crewOf, endGuards, enemyNet, friendEnemies, guardsLeft, mgHurt, myPos, openNear, paidRun, postSquad,
   report, sharedOf, siteXZ, stamp, usd,
 } from "./rescue.js";
+import { jobMarks, jobStep, xz } from "./job-steps.js";
 
 export const BR = {
   col: "#8fb35a", startR: 2.6, zoneR: 40, range: 34, acc: 0.34, shot: [0.8, 1.3], lostTank: 45,
@@ -105,11 +106,30 @@ function step(dt, ctx) {
   const inTank = session.mode === "drive" && car && car.isTank && !car.wreck;
   if (sh.al) stamp(D, BASE.alarmStars, Math.hypot(mp.x - B.yard.x, mp.z - B.yard.z) < RESCUE.starR);
   if (sh.took && inTank) stamp(D, BASE.tankStars, true);
-  if (!sh.took) { gps(D, B.yard, "TANK YARD"); beacon(null); }
-  else { gps(D, B.drop, "DROP-OFF"); beacon(B.drop, BR.col); }
+  brTrack(ctx, sh, mp);   // 40.6: the tracker (the yard, a tank, the drop-off: the yellow route)
+  if (sh.took) beacon(B.drop, BR.col); else beacon(null);
   report(ctx);
   ctx.setScore(sh.took ? 1 : 0);
   ctx.hud(hudLine(ctx, sh, inTank));
+}
+// 40.6: the tracker: into the yard, take a tank (the yard's tanks marked), drive it to the drop-off, the crew with it
+const yardTanks = () => (YARD && YARD.bays ? YARD.bays.filter((b) => b.v && !b.v.wreck).map((b) => b.v) : []);
+function brSteps(ctx) {
+  const B = (ctx && ctx.data.B) || baseSpots();
+  if (!B) return [{ text: "Steal a tank from the yard" }];
+  return [
+    { id: "yard", text: "Get into the tank yard", at: xz(B.yard) },
+    { id: "tank", text: "Take a tank", at: () => { const t = yardTanks(), mp = myPos(); let best = null, bd = Infinity; for (const v of t) { const d = Math.hypot(v.pos.x - mp.x, v.pos.z - mp.z); if (d < bd) { bd = d; best = [v.pos.x, v.pos.z]; } } return best || xz(B.yard); }, kind: "steal" },
+    { id: "drop", text: "Drive the tank to the drop-off", at: xz(B.drop), kind: "deliver" },
+    { id: "crew", text: `The whole crew to the drop-off`, at: xz(B.drop), kind: "go" },
+  ];
+}
+function brTrack(ctx, sh, mp) {
+  const B = ctx.data.B, inYard = Math.hypot(mp.x - B.yard.x, mp.z - B.yard.z) < BR.zoneR * 0.75;
+  const k = !sh.took ? (inYard || sh.al ? 1 : 0) : sh.wait ? 3 : 2;
+  jobStep(ctx, k);
+  const tanks = k <= 1 ? yardTanks() : [];
+  jobMarks(ctx, `${k}|${tanks.length}`, () => (k <= 1 ? tanks.map((v) => ({ at: () => [v.pos.x, v.pos.z], kind: "pickup", label: "Tank" })) : [{ at: xz(B.drop), kind: "dropoff", label: "Drop-off" }]));
 }
 function hudLine(ctx, sh, inTank) {
   const D = ctx.data, B = D.B, parts = [], mp = myPos();
@@ -148,9 +168,10 @@ export function register() {
       "Pays with a crew of 2-4 signed in.",
     ],
     canStart: () => (baseSpots() ? "" : "THE TANK YARD ISN'T ON THIS MAP"),
+    objectives: (ctx) => brSteps(ctx),   // 40.6
     setup(ctx) {
       const D = ctx.data;
-      D.B = baseSpots(); D.t = 0; D.stamped = 0; D.gps = 0; D.noTank = 0; D.brought = false; D.cleared = 0; D.in = 0;
+      D.B = baseSpots(); D.t = 0; D.stamped = 0; D.noTank = 0; D.brought = false; D.cleared = 0; D.in = 0;
       if (ctx.owner) D.S = { st: "in", al: 0, took: 0, drv: "", gl: null, wait: 0, won: 0, lost: 0, loot: 0, hp: 0, why: "" };
       flash("BASE RAID", BR.col, 2);
     },
@@ -187,7 +208,7 @@ export function register() {
 function tidy(ctx) {
   const D = ctx.data;
   endGuards(D);
-  gps(D, null); beacon(null);
+  beacon(null);
 }
 export const basePlace = (id) => place(id);
 // for the checks

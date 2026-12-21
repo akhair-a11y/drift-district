@@ -27,6 +27,7 @@ import { definePlace, place } from "../activity-places.js";
 import { NEWMAP } from "../map-mode.js";
 import { openDry } from "../mg-bounty.js";
 import { holdBar, ringCount, steerToHold, waveSizeOf } from "../mg-holdout.js";
+import { jobStep } from "./job-steps.js";
 import { NPC, arenaBlocked, clearHostEnemies, endSquad, hostRigCount, livingEnemies, makeArena, mgHurt, newSquad, playerTargets, showHostEnemies, spawnEnemy, spawnSpot, squadNet, stepHostEnemies, tickSquad } from "../mg-npc.js";
 import { CORNERS, TURF, turfUnits } from "./data/gangs.js";
 
@@ -270,6 +271,12 @@ function makeDef(C) {
       `A breather between waves: health and ammo back. Down and you're out${ctx.solo ? "" : ", your friends fight on"}; 10 s out of the area and you're out.`,
     ],
     canStart: () => (cornerSite(C.id) ? "" : "THIS CORNER ISN'T ON THIS MAP"),
+    // 40.6: the tracker: (take: clear the ring and stand in it) then one step a wave, all at the ring
+    objectives: (ctx) => {
+      const s = ctx ? ctx.data.site : cornerSite(C.id), ring = s ? [s.cx, s.cz] : null;
+      return [...(take ? [{ id: "take", text: "Take the corner: stand in the ring", at: ring, kind: "hold" }] : []),
+        ...C.waves.map((_, i) => ({ id: "w" + (i + 1), text: `Hold the corner: wave ${i + 1} of ${C.waves.length}`, at: ring, kind: "defend" }))];
+    },
     setup(ctx) {
       const D = ctx.data, s = cornerSite(C.id);
       D.site = s; D.outT = 0; D.myK = 0; D.lastW = 0; D.lastSt = take ? "take" : "prep"; D.t0 = 0;
@@ -293,6 +300,10 @@ function makeDef(C) {
       const kills = myKills(ctx), score = sh.held * C.perWave;
       ctx.setScore(score); ctx.setExtra(`H${sh.held} · ${kills}K`);
       if (sh.won) { const loot = units * C.perWave; ctx.setScore(loot); flash("THE CORNER IS DEZ'S", "#ffd34d", 2.6); ctx.finish(loot); return; }
+      // 40.6: the current step (the take, then the wave being fought or coming next) and its progress
+      const base = take ? 1 : 0, wi = sh.st === "take" ? -1 : sh.st === "wave" ? sh.w - 1 : sh.w;
+      if (wi < 0) jobStep(ctx, 0, Math.round((sh.tk || 0) * 100), 100);
+      else jobStep(ctx, base + Math.min(C.waves.length - 1, Math.max(0, wi)));
       const mp = myPos(), out = Math.hypot(mp.x - s.cx, mp.z - s.cz) > TW.outR;
       D.outT = out ? D.outT + dt : 0;
       if (D.outT > TW.outT) { ctx.lose("LEFT THE CORNER"); return; }

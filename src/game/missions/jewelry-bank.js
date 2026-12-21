@@ -43,9 +43,9 @@ import { NEWMAP } from "../map-mode.js";
 import { openDry } from "../mg-bounty.js";
 import { clearHostEnemies, endSquad, hostRigCount, mgHurt, newSquad, playerTargets, showHostEnemies, spawnEnemy, squadNet, stepHostEnemies, tickSquad } from "../mg-npc.js";
 import { nearestRoad } from "../road-net.js";
-import { WP, clearWaypoint, setWaypoint } from "../waypoint.js";
 import { WORLD } from "../world-net.js";
 import { BANK, CARRY_KG, JEWEL, SHOP, SHOPS } from "./data/robberies-2.js";
+import { jobMarks, jobStep, xz } from "./job-steps.js";
 
 // tuning (the checks read these)
 export const JB = {
@@ -496,9 +496,7 @@ function step(dt, ctx, H) {
     if (!near(T, SHOP.near + 0.6) || session.mode !== "foot" || !useTarget(ctx, H)) { D.task = null; flash("STOPPED", "#ffd38a", 1); }
     else { T.t += dt; if (T.t >= T.sec) { D.task = null; done(ctx, H, T); } }
   }
-  // the GPS: to the getaway spot while I carry something out
-  if (mine.v > 0 && !D.in) { if (!WP.on || Math.hypot(WP.x - E.x, WP.z - E.z) > 1) { setWaypoint(E.x, E.z); WP.name = "GETAWAY"; WP.placeId = ""; D.gps = 1; } }
-  else if (D.gps && !mine.v) { clearWaypoint(); D.gps = 0; }
+  jbTrack(ctx, H, sh, mine);   // 40.6: the tracker (the getaway spot is a step's target: the yellow route)
   // a marker over the nearest thing to take
   if (H.mk) { const u = D.in && !D.task ? useTarget(ctx, H) : null; H.mk.visible = !!(u && u.kind !== "out"); if (u) H.mk.position.set(u.x, H.origin.y + 1.9, u.z); }
   ctx.setExtra([D.in ? 1 : 0, law.stars | 0]);
@@ -517,6 +515,67 @@ function hudLine(ctx, H, sh, mine) {
   if (ctx.owner && sh.dl && !sh.won) parts.push("ENTER — call it (once everyone's out and nothing's carried)");
   const tl = ctx.left;
   return `banked ${money(sh.dl || 0)}${mine.v ? ` · you carry ${money(mine.v)}${mine.kg ? ` (${mine.kg}/${CARRY_KG} kg)` : ""}` : ""}${Number.isFinite(tl) ? ` · ${actFmt(Math.max(0, tl))} left` : ""}<br>${parts.join(" · ")}`;
+}
+
+// ---------------------------------------------------------------- 40.6: the objective tracker
+// the shop: in, smash the cases (n/m), out, the getaway spot, then call it or go back in. The bank: in, the tellers'
+// drawers (n/m), open the vault (the keycard from the desk at the reader, or the drill), the bags (n/m), out, the
+// getaway spot, call it. The current step comes from the shared state (the crew sees the same).
+function jbSteps(ctx, def) {
+  const H = (ctx && ctx.data.H) || shopOf(def.id), B = JB.bank;
+  if (!H) return [{ text: def === BANK ? "Rob the bank" : "Rob the jewelry shop" }];
+  const E = H.escape, inner = () => xz(doorIn(H));
+  const out = [
+    { id: "out", text: "Get out with the loot", at: inner, kind: "escape" },
+    { id: "getaway", text: "Get to the getaway spot", at: xz(E), kind: "deliver" },
+    { id: "call", text: "Go back for more, or call it (ENTER)", at: xz(H.door) },
+  ];
+  if (def === JEWEL) return [{ id: "in", text: "Go into the shop", at: xz(H.door) },
+    { id: "cases", text: "Smash the display cases", at: ctx ? () => jbNext(ctx, "case") : null, kind: "collect" }, ...out];
+  return [{ id: "in", text: "Go into the bank", at: xz(H.door) },
+    { id: "tellers", text: "Empty the tellers' drawers", at: ctx ? () => jbNext(ctx, "teller") : null, kind: "collect" },
+    { id: "vault", text: "Open the vault: keycard or drill", at: () => { const sh = ctx && shared(ctx); return xz(sh && sh.card ? W(H, B.reader[0], B.reader[1]) : W(H, B.drawer[0], B.drawer[1])); }, kind: "hack" },
+    { id: "bags", text: "Take the vault's cash bags", at: ctx ? () => jbNext(ctx, "bag") : null, kind: "collect" }, ...out];
+}
+// what's left of a kind that I can still carry: indexes
+function jbLeft(ctx, H, sh, kind) {
+  const mine = carryOf(sh, ctx.me), out = [];
+  itemsOf(H).forEach((it, i) => { if (it.kind === kind && !(sh.tk || [])[i] && mine.kg + it.kg <= CARRY_KG) out.push(i); });
+  return out;
+}
+function jbNext(ctx, kind) {
+  const D = ctx.data, H = D.H, sh = shared(ctx);
+  if (!sh || !D.in) return xz(H.door);
+  let best = null, bd = Infinity;
+  for (const i of jbLeft(ctx, H, sh, kind)) { const u = itemsOf(H)[i].use, d = Math.hypot(u.x - player.pos.x, u.z - player.pos.z); if (d < bd) { bd = d; best = u; } }
+  return xz(best || doorIn(H));
+}
+function jbTrack(ctx, H, sh, mine) {
+  const D = ctx.data, def = H.def, items = itemsOf(H), bank = def === BANK, o = bank ? 4 : 2;   // o: the first of the shared tail (out)
+  const of = (kind) => items.filter((it) => it.kind === kind).length, took = (kind) => items.filter((it, i) => it.kind === kind && (sh.tk || [])[i]).length;
+  let k, have = null, need = 0;
+  if (!sh.entered) k = 0;
+  else if (mine.v && !D.in) k = o + 1;
+  else if (!D.in && !mine.v) k = sh.dl ? o + 2 : 0;
+  else if (sh.here) k = o;
+  else if (!bank) { if (jbLeft(ctx, H, sh, "case").length) { k = 1; have = took("case"); need = of("case"); } else k = o; }
+  else if (jbLeft(ctx, H, sh, "teller").length) { k = 1; have = took("teller"); need = of("teller"); }
+  else if (!sh.vault) k = 2;
+  else if (jbLeft(ctx, H, sh, "bag").length) { k = 3; have = took("bag"); need = of("bag"); }
+  else k = o;
+  jobStep(ctx, k, have, need);
+  jobMarks(ctx, `${D.in ? 1 : 0}|${(sh.tk || []).join("")}|${sh.card}|${sh.vault}|${mine.v ? 1 : 0}|${sh.here}`, () => {
+    if (mine.v && !D.in) return [{ at: xz(H.escape), kind: "dropoff", label: "Getaway" }];
+    if (!D.in || sh.here) return [];
+    const list = [];
+    items.forEach((it, i) => { if (!(sh.tk || [])[i] && (it.kind !== "bag" || sh.vault)) list.push({ at: xz(it), kind: "pickup", label: it.kind === "case" ? "Case" : it.kind === "teller" ? "Drawer" : "Bag" }); });
+    if (bank && !sh.vault) {
+      const B = JB.bank;
+      if (!sh.card) list.push({ at: xz(W(H, B.drawer[0], B.drawer[1])), kind: "pickup", label: "Keycard" });
+      list.push({ at: xz(W(H, sh.card ? B.reader[0] : B.drill[0], sh.card ? B.reader[1] : B.drill[1])), kind: "target", label: "Vault door" });
+    }
+    return list;
+  });
 }
 
 // ---------------------------------------------------------------- the activities (one per place)
@@ -548,6 +607,7 @@ export function registerShops() {
         "The leader calls it with ENTER once something is banked, or it ends when the shop is empty.",
       ],
       canStart: () => (shopOf(def.id) ? "" : "THIS PLACE ISN'T ON THIS MAP"),
+      objectives: (ctx) => jbSteps(ctx, def),   // 40.6
       setup(ctx) {
         const H = shopOf(def.id), D = ctx.data;
         buildInside(H);
@@ -602,7 +662,6 @@ function tidy(ctx) {
   if (D.sq) { endSquad(D.sq); D.sq = null; }
   clearHostEnemies();
   D.task = null;
-  if (D.gps) { clearWaypoint(); D.gps = 0; }
   activate(H, false);
   if (H && H.dyn) H.dyn.visible = false;
 }

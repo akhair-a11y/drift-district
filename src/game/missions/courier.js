@@ -28,6 +28,7 @@ import { roadY, wetStep } from "../road-surface.js";
 import { WP, clearWaypoint, setWaypoint } from "../waypoint.js";
 import { WORLD } from "../world-net.js";
 import { COURIER, COURIERS, courierLoot, courierTimer, courierTop, packageCondition } from "./data/delivery.js";
+import { jobMarks, jobStep, jobTimer, xz } from "./job-steps.js";
 
 // ---------------------------------------------------------------- shared helpers (smuggle.js, cargo-drop.js)
 export function rng(seed) {   // mulberry32: the run's own numbers, so a replay of a seed is the same job
@@ -177,12 +178,11 @@ function tidy(ctx) {
   for (const R of D.rivals || []) { R.v.motorInput = null; dropVehicle(R.v); }
   D.rivals = [];
   if (D.van) { dropVehicle(D.van); D.van = null; }
-  if (D.gps) { D.gps = 0; clearWaypoint(); }
   beacon(null);
 }
 function setup(c, ctx) {
   const D = ctx.data, sp = courierSpots(c);
-  D.sp = sp; D.won = 0; D.loot = 0; D.dmg = 0; D.gps = 0; D.rivals = []; D.respawns = 0; D.van = null; D.lastV = null; D.lastHp = 0;
+  D.sp = sp; D.won = 0; D.loot = 0; D.dmg = 0; D.rivals = []; D.respawns = 0; D.van = null; D.lastV = null; D.lastHp = 0;
   D.rnd = rng(ctx.seed || 1);
   D.timer = courierTimer(routeLength(c));
   if (!sp) return;
@@ -228,8 +228,14 @@ function step(dt, ctx, c) {
     }
   }
   const P = sp.to.road;
-  gpsTo(D, P, "THE DROP"); beacon(P, CR.col);
+  beacon(P, CR.col);
   const d = Math.hypot(f.x - P.x, f.z - P.z), slow = session.mode !== "drive" || speedOf(car) < COURIER.stopSpeed;
+  // 40.6: the tracker (the drop is its target: the yellow route), the job's own timer, the rivals marked
+  jobTimer(ctx, () => Math.max(0, D.timer - ctx.t));
+  jobStep(ctx, d < COURIER.dropR * 5 ? 1 : 0);
+  const live = D.rivals.filter((R) => !R.out);
+  jobMarks(ctx, `${live.length}|${live.map((R) => R.v.id ?? "").join(",")}`, () => [{ at: xz(P), kind: "dropoff", label: "Drop" },
+    ...live.map((R) => ({ at: () => (R.out ? null : [R.v.pos.x, R.v.pos.z]), kind: "kill", label: "Rival" }))]);
   if (d < COURIER.dropR && slow) {
     D.loot = courierLoot(c, left / D.timer, D.dmg);
     D.won = 1; ctx.setScore(D.loot); ctx.finish(D.loot);
@@ -261,6 +267,11 @@ export function registerCouriers() {
         `Pays $${c.payout.min.toLocaleString("en-US")}-$${c.payout.max.toLocaleString("en-US")}: the quicker and the cleaner, the more.`,
       ],
       canStart: () => (courierSpots(c) ? "" : "NOT ON THIS MAP"),
+      // 40.6: the tracker's steps (the drop's road spot is their target)
+      objectives: (ctx) => { const sp = ctx ? ctx.data.sp : courierSpots(c), P = sp ? sp.to.road : null; return [
+        { id: "drive", text: "Drive the package to the drop", at: xz(P), kind: "deliver" },
+        { id: "stop", text: "Stop at the drop", at: xz(P), kind: "deliver" },
+      ]; },
       setup: (ctx) => setup(c, ctx),
       step: (dt, ctx) => { if (!ctx.data.won) step(dt, ctx, c); },
       result: (ctx) => ctx.done === 1 && !!ctx.data.won,

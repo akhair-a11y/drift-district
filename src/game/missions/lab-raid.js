@@ -38,6 +38,7 @@ import { openDry } from "../mg-bounty.js";
 import { clearHostEnemies, endSquad, hostRigCount, mgHurt, newSquad, playerTargets, showHostEnemies, spawnEnemy, squadNet, stepHostEnemies, tickSquad } from "../mg-npc.js";
 import { WORLD } from "../world-net.js";
 import { CARRY_KG, LAB, LABS } from "./data/gangs.js";
+import { jobMarks, jobStep, xz } from "./job-steps.js";
 
 // tuning and the two rooms (local metres, the front wall +z; the checks read these)
 //  tables: [cx, cz, w, d] (cook tables, solid), crates: [x, z] on the tables (in order: data LABS crates), props:
@@ -443,7 +444,47 @@ function step(dt, ctx, H) {
   if (H.mk) { const u = D.in && !D.task ? useTarget(ctx, H) : null; H.mk.visible = !!(u && u.kind === "take"); if (u) H.mk.position.set(u.x, H.origin.y + 1.9, u.z); }
   ctx.setExtra([D.in ? 1 : 0, law.stars | 0]);
   ctx.setScore((sh.dl || 0) + mine.v);
+  lbTrack(ctx, H, sh, mine, far);   // 40.6
   ctx.hud(hudLine(ctx, H, sh, mine, far));
+}
+// 40.6: the tracker: in, the gunmen (n/m down), the crates (n/m), out, get clear (no stars), then call it or go back in
+function lbSteps(ctx, def) {
+  const H = (ctx && ctx.data.H) || labOf(def.id);
+  return [
+    { id: "in", text: "Go into the lab", at: xz(H && H.door) },
+    { id: "gunmen", text: "Take out the gunmen", kind: "kill" },
+    { id: "crates", text: "Take the crates off the tables", at: ctx && H ? () => lbNext(ctx) : null, kind: "collect" },
+    { id: "out", text: "Get out with the product", at: H ? () => xz(doorIn(H)) : null, kind: "escape" },
+    { id: "away", text: `Get ${LAB.clearR} m away, no stars`, kind: "escape" },
+    { id: "call", text: "Go back for more, or call it (ENTER)", at: xz(H && H.door) },
+  ];
+}
+function lbNext(ctx) {
+  const D = ctx.data, H = D.H, sh = shared(ctx);
+  if (!sh || !D.in) return xz(H.door);
+  const mine = carryOf(sh, ctx.me);
+  let best = null, bd = Infinity;
+  itemsOf(H).forEach((it, i) => { if ((sh.tk || [])[i] || mine.kg + it.kg > CARRY_KG) return; const d = Math.hypot(it.use.x - player.pos.x, it.use.z - player.pos.z); if (d < bd) { bd = d; best = it.use; } });
+  return xz(best || doorIn(H));
+}
+function lbTrack(ctx, H, sh, mine) {
+  const D = ctx.data, items = itemsOf(H), took = (sh.tk || []).filter(Boolean).length;
+  D.objN = Math.max(D.objN || 0, sh.left || 0, D.n0 || 0);   // (the gunmen at the start: the host knows, a friend sees the most)
+  const fits = items.some((it, i) => !(sh.tk || [])[i] && mine.kg + it.kg <= CARRY_KG);
+  let k, have = null, need = 0;
+  if (!sh.entered) k = 0;
+  else if (mine.v && !D.in) k = 4;
+  else if (!D.in) k = sh.dl ? 5 : sh.left ? 0 : 2;
+  else if (sh.left > 0) { k = 1; have = D.objN - sh.left; need = D.objN; }
+  else if (fits) { k = 2; have = took; need = items.length; }
+  else k = 3;
+  jobStep(ctx, k, have, need);
+  jobMarks(ctx, `${D.in ? 1 : 0}|${sh.left > 0 ? 1 : 0}|${(sh.tk || []).join("")}`, () => {
+    if (!D.in || sh.left > 0) return [];
+    const list = [];
+    items.forEach((it, i) => { if (!(sh.tk || [])[i]) list.push({ at: xz(it), kind: "pickup", label: "Crate" }); });
+    return list;
+  });
 }
 function hudLine(ctx, H, sh, mine, far) {
   const D = ctx.data, u = D.task ? null : useTarget(ctx, H), parts = [];
@@ -489,6 +530,7 @@ export function registerLabs() {
         "The leader calls it with ENTER once something is banked, or it ends when the tables are empty.",
       ],
       canStart: () => (labOf(def.id) ? "" : "THIS PLACE ISN'T ON THIS MAP"),
+      objectives: (ctx) => lbSteps(ctx, def),   // 40.6
       setup(ctx) {
         const H = labOf(def.id), D = ctx.data;
         buildInside(H);

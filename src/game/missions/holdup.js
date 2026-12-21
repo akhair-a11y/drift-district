@@ -37,6 +37,7 @@ import { openDry } from "../mg-bounty.js";
 import { clearHostEnemies, endSquad, hostRigCount, mgHurt, newSquad, playerTargets, showHostEnemies, spawnEnemy, squadNet, stepHostEnemies, tickSquad } from "../mg-npc.js";
 import { WORLD } from "../world-net.js";
 import { HOLDUP, PACK1_STEP, STORES } from "./data/pack1.js";
+import { jobMarks, jobStep, xz } from "./job-steps.js";
 
 // tuning (the checks read these)
 export const HU = {
@@ -390,7 +391,33 @@ function step(dt, ctx, H) {
   }
   ctx.setExtra([D.in ? 1 : 0, law.stars | 0]);
   ctx.setScore(sh.got || r50(sh.bag || 0));
+  huTrack(ctx, H, sh);   // 40.6
   ctx.hud(hudLine(ctx, H, sh));
+}
+// 40.6: the tracker: in, cover the clerk (the bag filling), the cash at the counter if the clerk is down, out, the cops
+function huSteps(ctx, def) {
+  const H = (ctx && ctx.data.H) || storeOf(def.id);
+  return [
+    { id: "in", text: "Go into the store", at: xz(H && H.door) },
+    { id: "cover", text: "Hold up the clerk: keep them covered", at: ctx && H ? () => huClerk(ctx) : null, kind: "hold" },
+    { id: "till", text: "Grab the cash at the counter", at: H ? xz(counterUse(H)) : null, kind: "collect" },
+    { id: "out", text: "Get out of the store", at: H ? xz(doorIn(H)) : null, kind: "escape" },
+    { id: "cops", text: "Lose the cops", kind: "escape" },
+  ];
+}
+const huClerk = (ctx) => { const p = ctx.owner ? clerkPed(ctx) : null; return p && !p.mgDead ? [p.pos.x, p.pos.z] : xz(clerkAt(ctx.data.H)); };
+function huTrack(ctx, H, sh) {
+  const D = ctx.data;
+  const k = sh.st === "escape" ? 4 : !sh.entered || (!D.in && !sh.got) ? 0 : sh.got ? 3 : sh.ck === 4 ? 2 : 1;
+  jobStep(ctx, k, k === 1 ? r50(sh.bag || 0) : null, H.def.till);
+  jobMarks(ctx, `${k}|${sh.ck}|${sh.bag >= PACK1_STEP ? 1 : 0}`, () => {
+    if (k === 1 || k === 2) {
+      const list = sh.ck === 4 ? [] : [{ at: () => huClerk(ctx), kind: "target", label: "Clerk" }];
+      if (sh.ck === 4 || sh.bag >= PACK1_STEP) list.push({ at: xz(counterUse(H)), kind: "pickup", label: "Bag" });
+      return list;
+    }
+    return [];
+  });
 }
 function hudLine(ctx, H, sh) {
   const D = ctx.data, u = D.task ? null : useTarget(ctx, H), parts = [];
@@ -431,6 +458,7 @@ export function registerHoldups() {
         "Get out and lose the cops to keep the cash.",
       ],
       canStart: () => (storeOf(def.id) ? "" : "THIS STORE ISN'T ON THIS MAP"),
+      objectives: (ctx) => huSteps(ctx, def),   // 40.6
       setup(ctx) {
         const H = storeOf(def.id), D = ctx.data;
         buildInside(H);

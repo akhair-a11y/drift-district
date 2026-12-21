@@ -26,9 +26,9 @@ import { BOAT_TYPES, buildBoat, clearAt, fitGuard } from "../boat.js";
 import { NEWMAP } from "../map-mode.js";
 import { openDry } from "../mg-bounty.js";
 import { WATER_Y, waterAt } from "../water.js";
-import { clearWaypoint } from "../waypoint.js";
 import { SMUGGLE, SMUGGLES, cratesLeft } from "./data/delivery.js";
-import { dropVehicle, followHost, gpsTo, hostState, makeBeacon, rng, speedOf, usd } from "./courier.js";
+import { dropVehicle, followHost, hostState, makeBeacon, rng, speedOf, usd } from "./courier.js";
+import { jobMarks, jobStep } from "./job-steps.js";
 
 export const SM = { col: "#3fe0c0", startR: 4, outFor: 45 };
 export function configureSmuggle(o = {}) { Object.assign(SM, o); }
@@ -116,12 +116,11 @@ function tidy(ctx) {
   D.patrols = [];
   freeMesh(meshes.crates); freeMesh(meshes.deck); meshes.crates = meshes.deck = null;
   if (D.jobBoat) { dropVehicle(D.jobBoat); D.jobBoat = null; }
-  if (D.gps) { D.gps = 0; clearWaypoint(); }
   beacon(null);
 }
 function setup(s, ctx) {
   const D = ctx.data;
-  D.won = 0; D.gps = 0; D.patrols = []; D.jobBoat = null; D.boat = null;
+  D.won = 0; D.patrols = []; D.jobBoat = null; D.boat = null;
   if (!ctx.owner) return;   // (friends: the leader's game owns the boat, the patrols and the cargo)
   const st = smuggleStart(s);
   D.S = { ph: "pick", c: s.crates, dmg: 0, spot: 0, won: 0, lost: 0, why: "", loot: 0, d: 0 };
@@ -144,8 +143,30 @@ function setup(s, ctx) {
   flash(`${s.name.toUpperCase()} · ${s.crates} CRATES`, SM.col, 2.4);
 }
 function lose(ctx, why) { const S = ctx.data.S; S.lost = 1; S.why = why; ctx.lose(why); }
+// 40.6: the tracker: out to the crates (the run's pickup spot, the same for the crew: seeded), load them, run them to
+// the cove (crates left as its progress), land them with no stars. The patrol boats are marked once they've seen you.
+function smSteps(ctx, s) {
+  const pk = smugglePickup(s, ctx ? ctx.seed : 1), P = [pk[0], pk[1]], C = [s.cove[0], s.cove[1]];
+  return [
+    { id: "out", text: "Head out to the cargo at sea", at: P, kind: "go" },
+    { id: "load", text: "Stop beside the crates to load", at: P, kind: "collect" },
+    { id: "run", text: "Run the cargo to the cove", at: C, kind: "deliver" },
+    { id: "land", text: "Stop at the cove with no stars", at: C, kind: "deliver" },
+  ];
+}
+function smTrack(ctx, s, S) {
+  const D = ctx.data, near = S.d > 0 && S.d < (S.ph === "pick" ? SMUGGLE.pickR * 2 : SMUGGLE.dropR * 3);
+  const k = S.ph === "pick" ? (near ? 1 : 0) : near ? 3 : 2;
+  jobStep(ctx, k, k >= 2 ? S.c : null, s.crates);
+  const hunt = ctx.owner ? (D.patrols || []).filter((P) => P.chase > 0) : [];
+  jobMarks(ctx, `${S.ph}|${hunt.length}`, () => [
+    ...(S.ph === "pick" ? [{ at: () => { const pk = smugglePickup(s, ctx.seed); return [pk[0], pk[1]]; }, kind: "pickup", label: "Crates" }] : [{ at: [s.cove[0], s.cove[1]], kind: "dropoff", label: "Cove" }]),
+    ...hunt.map((P) => ({ at: () => [P.v.pos.x, P.v.pos.z], kind: "kill", label: "Patrol" })),
+  ]);
+}
 function step(dt, ctx, s) {
   const D = ctx.data;
+  { const S0 = hostState(ctx); if (S0 && !S0.won && !S0.lost) smTrack(ctx, s, S0); }   // 40.6 (the crew follows the leader's state)
   if (!ctx.owner) {
     followHost(ctx, hostState(ctx), (S) => `${s.name.toLowerCase()} · ${S.c} crate${S.c === 1 ? "" : "s"}<br><b>${S.ph === "pick" ? "THE LEADER'S PICKING UP THE CARGO" : S.spot ? "SPOTTED · LOSE THE PATROL" : "RUN IT TO THE COVE"}</b> · ${S.d} m`);
     return;
@@ -195,7 +216,7 @@ function step(dt, ctx, s) {
   const slow = speedOf(v) < SMUGGLE.slow;
   if (S.ph === "pick") {
     const P = { x: D.pick[0], z: D.pick[1] }, d = Math.hypot(v.pos.x - P.x, v.pos.z - P.z);
-    gpsTo(D, P, "THE CARGO"); beacon(P, SM.col, WATER_Y);
+    beacon(P, SM.col, WATER_Y);
     D.hold = aboard && d < SMUGGLE.pickR && slow ? D.hold + dt : 0;
     S.d = Math.round(d);
     if (D.hold >= SMUGGLE.pickSec) {
@@ -209,7 +230,7 @@ function step(dt, ctx, s) {
     return;
   }
   const C = { x: s.cove[0], z: s.cove[1] }, d = Math.hypot(v.pos.x - C.x, v.pos.z - C.z);
-  gpsTo(D, C, "THE COVE"); beacon(C, SM.col, WATER_Y);
+  beacon(C, SM.col, WATER_Y);
   S.d = Math.round(d);
   const clean = !(law.stars | 0);
   D.hold = aboard && d < SMUGGLE.dropR && slow && clean ? D.hold + dt : 0;
@@ -246,6 +267,7 @@ export function registerSmuggling() {
         `${s.crates} crates, ${usd(s.crate)} each: hits wash them overboard. Land them with no stars.`,
       ],
       canStart: () => (smuggleStart(s) ? "" : "NOT ON THIS MAP"),
+      objectives: (ctx) => smSteps(ctx, s),   // 40.6
       setup: (ctx) => setup(s, ctx),
       step: (dt, ctx) => { const S = ctx.data.S; if (!(S && (S.won || S.lost))) step(dt, ctx, s); },
       hostNet(ctx) {

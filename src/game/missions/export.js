@@ -30,9 +30,9 @@ import { NEWMAP } from "../map-mode.js";
 import { openDry } from "../mg-bounty.js";
 import { isMine } from "../owned-cars.js";
 import { NET, nearestRoad } from "../road-net.js";
-import { WP, clearWaypoint, setWaypoint } from "../waypoint.js";
 import { landHeightAt } from "../02-city-build.js";
 import { EXPORT, EXPORT_ORDERS, exportCondition, exportLoot, exportPay } from "./data/pack1.js";
+import { jobMarks, jobStep, xz } from "./job-steps.js";
 
 export const EX = { col: "#3ac0c8", roadGap: [3, 14] };
 
@@ -133,23 +133,35 @@ function step(dt, ctx, o) {
       D.v = null;
     }
   }
-  // the GPS: to a parked one of the model while you look, then to the bay
+  // 40.6: the tracker: to a parked one of the model while you look (the nearest, checked every 4 s), then to the bay
   const f = session.mode === "drive" ? car.pos : player.pos;
-  if (D.v && B) { if (!WP.on || Math.hypot(WP.x - B.x, WP.z - B.z) > 1) { setWaypoint(B.x, B.z); WP.name = `EXPORT BAY ${o.bay}`; WP.placeId = ""; D.gps = 1; } }
-  else if (!D.v) {
+  if (!D.v) {
     D.gpsT = (D.gpsT || 0) - dt;
-    if (D.gpsT <= 0) {
-      D.gpsT = 4;
-      const p = parkedOf(o, f.x, f.z);
-      if (p) { setWaypoint(p.x, p.z); WP.name = `PARKED ${o.model.toUpperCase()}`; WP.placeId = ""; D.gps = 1; }
-      else if (D.gps) { D.gps = 0; clearWaypoint(); }
-    }
+    if (D.gpsT <= 0) { D.gpsT = 4; D.park = parkedOf(o, f.x, f.z); }
   }
+  exTrack(ctx, o, sh, B, f);
   const pay = exportPay(o.model, o.share), tl = ctx.left;
   const line = D.v ? `<b>BRING THE ${o.model.toUpperCase()} TO BAY ${o.bay}</b> · ${B ? Math.round(Math.hypot(f.x - B.x, f.z - B.z)) : "?"} m · condition ${Math.round(exportCondition(D.v.health) * 100)}% ($${exportLoot(o, D.v.health).toLocaleString("en-US")})`
     : sh.got ? `a crew member has the ${o.model}` : `<b>FIND A ${o.model.toUpperCase()}</b> (parked or in traffic) · pays up to $${pay.toLocaleString("en-US")} clean`;
   ctx.setScore(D.v ? exportLoot(o, D.v.health) : 0);
   ctx.hud(`${Number.isFinite(tl) ? `${actFmt(Math.max(0, tl))} left · ` : ""}export order for Rosa<br>${line}`);
+}
+
+// 40.6: the tracker's steps: find the model (the nearest parked one, if any), bring it to the bay, stop in it
+function exSteps(ctx, o) {
+  const B = bayOf(o);
+  return [
+    { id: "find", text: `Find a ${o.model} (parked or in traffic)`, at: ctx ? () => xz(ctx.data.park) : null, kind: "steal" },
+    { id: "bring", text: `Drive it to export bay ${o.bay}`, at: xz(B), kind: "deliver" },
+    { id: "stop", text: `Stop in bay ${o.bay}`, at: xz(B), kind: "deliver" },
+  ];
+}
+function exTrack(ctx, o, sh, B, f) {
+  const D = ctx.data, near = B && Math.hypot(f.x - B.x, f.z - B.z) < EXPORT.bayR * 5;
+  const k = !(D.v || sh.got) ? 0 : D.v && near ? 2 : 1;
+  jobStep(ctx, k);
+  const pk = D.park;
+  jobMarks(ctx, `${k}|${pk ? pk.id ?? pk.x : ""}`, () => (k === 0 ? (pk ? [{ at: xz(pk), kind: "pickup", label: o.model }] : []) : B ? [{ at: xz(B), kind: "dropoff", label: `Bay ${o.bay}` }] : []));
 }
 
 // ---------------------------------------------------------------- the activities (one per order)
@@ -174,9 +186,10 @@ export function registerExports() {
         "Damage costs you, down to a quarter. A wrecked car is no use to Rosa.",
       ],
       canStart: () => (bayOf(o) ? "" : "THE DOCKS AREN'T ON THIS MAP"),
+      objectives: (ctx) => exSteps(ctx, o),   // 40.6
       setup(ctx) {
         const D = ctx.data;
-        D.v = null; D.sent = 0; D.wrecked = 0; D.gps = 0; D.gpsT = 0;
+        D.v = null; D.sent = 0; D.wrecked = 0; D.gpsT = 0; D.park = null;
         if (ctx.owner) D.S = { st: "find", got: 0, del: 0, h: 0, loot: 0, won: 0, lost: 0 };
         flash(`EXPORT ORDER · ${o.model.toUpperCase()}`, EX.col, 2);
       },
@@ -203,7 +216,6 @@ export function registerExports() {
 function tidy(ctx) {
   const D = ctx.data;
   if (D.v) D.v.mission = false;
-  if (D.gps) { D.gps = 0; clearWaypoint(); }
 }
 export const exportPlace = (id) => place(id);
 export const __test = { apply, parkedOf, handOver };

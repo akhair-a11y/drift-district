@@ -39,9 +39,10 @@ import { roadY } from "../road-surface.js";
 import { CONVOY, RESCUE, rescueLoot } from "./data/rescues.js";
 import { backOf, loopPath, meetSpot } from "./armored-truck.js";
 import {
-  LOOKS, applyFollow, bar, beacon, crewOf, dropFollowers, endGuards, enemyNet, follower, followTarget, friendEnemies, gps, mgHurt, myPos,
+  LOOKS, applyFollow, bar, beacon, crewOf, dropFollowers, endGuards, enemyNet, follower, followTarget, friendEnemies, getawayAt, getawaySteps, mgHurt, myPos,
   openNear, paidRun, report, sendAct, sharedOf, showFollowers, stamp, stepFollowers, usd,
 } from "./rescue.js";
+import { jobMarks, jobStep, xz } from "./job-steps.js";
 
 export const CV = { col: "#e8b04a", startR: 2.6, look: 7, paint: 0xe8ecf0, stripe: 0x1d3a8a };
 
@@ -309,12 +310,30 @@ function step(dt, ctx) {
     else { T.t += dt; if (T.t >= T.sec) { D.task = null; sendAct(ctx, apply, T.kind); } }
   }
   const f = sh.fl[0], mine = f && f.f === ctx.me;
-  if (!sh.open && v) { D.gpsT = (D.gpsT || 0) - dt; if (D.gpsT <= 0) { D.gpsT = 1; gps(D, { x: v.pos.x, z: v.pos.z }, "PRISONER VAN"); } beacon(null); }
-  else if (mine) { gps(D, D.sp.safe, "SAFEHOUSE"); beacon(D.sp.safe, CV.col); }
-  else { gps(D, null); beacon(null); }
+  cvTrack(ctx, sh, f, mine);   // 40.6: the tracker follows the van, then the prisoner, then the safehouse
+  if (sh.open && mine) beacon(D.sp.safe, CV.col); else beacon(null);
   report(ctx);
   ctx.setScore(sh.open ? 1 : 0);
   ctx.hud(hudLine(ctx, sh, f, mine));
+}
+// 40.6: the tracker: stop the convoy (the van, moving), open the van, then the getaway (rescue.js getawaySteps)
+function cvSteps(ctx) {
+  const D = ctx ? ctx.data : { sp: convoySpots() }, van = () => (alive(D.v) ? [D.v.pos.x, D.v.pos.z] : null);
+  const fol = () => { const sh = ctx && sharedOf(ctx); return sh && sh.fl ? sh.fl[0] : null; };
+  return [
+    { id: "stop", text: "Stop the prisoner convoy", at: van, kind: "kill" },
+    { id: "doors", text: "Break open the van's back doors", at: () => (alive(D.v) ? xz(backOf(D.v)) : null), kind: "hack" },
+    ...getawaySteps(fol, D.sp ? D.sp.safe : null, "him"),
+  ];
+}
+function cvTrack(ctx, sh, f, mine) {
+  const D = ctx.data, k = !sh.stop ? 0 : !sh.open ? 1 : 2 + getawayAt(sh, f, mine);
+  jobStep(ctx, k);
+  jobMarks(ctx, `${k}|${alive(D.v) ? 1 : 0}`, () => (k === 0 ? [{ at: () => (alive(D.v) ? [D.v.pos.x, D.v.pos.z] : null), kind: "kill", label: "Van" },
+    ...D.e.map((e) => ({ at: () => (alive(e) ? [e.pos.x, e.pos.z] : null), kind: "target", label: "Escort" }))]
+    : k === 1 ? [{ at: () => (alive(D.v) ? xz(backOf(D.v)) : null), kind: "target", label: "Van doors" }]
+      : [{ at: () => { const s2 = sharedOf(ctx), q = s2 && s2.fl && s2.fl[0]; return q && q.st === "free" ? [q.x, q.z] : null; }, kind: "pickup", label: "Prisoner" },
+        { at: xz(D.sp && D.sp.safe), kind: "dropoff", label: "Safehouse" }]));
 }
 function hudLine(ctx, sh, f, mine) {
   const D = ctx.data, u = D.task ? null : useTarget(ctx, sh), parts = [], v = D.v, mp = myPos();
@@ -353,9 +372,10 @@ export function register() {
       "Pays with a crew of 2-4 signed in. Seven minutes and the convoy gets to the lockup.",
     ],
     canStart: () => (convoySpots() ? "" : "THE CONVOY'S ROUTE ISN'T ON THIS MAP"),
+    objectives: (ctx) => cvSteps(ctx),   // 40.6
     setup(ctx) {
       const D = ctx.data;
-      D.sp = convoySpots(); D.task = null; D.stamped = 0; D.t = 0; D.v = null; D.e = []; D.ehp = [100, 100]; D.sq = null; D.fp = []; D.gps = 0;
+      D.sp = convoySpots(); D.task = null; D.stamped = 0; D.t = 0; D.v = null; D.e = []; D.ehp = [100, 100]; D.sq = null; D.fp = [];
       D.spd = 0; D.blockT = 0; D.jamT = 0; D.shoveT = 0;
       const li = (ctx.seed || 0) % CONVOY.loops.length;
       D.li = convoyLoop(li) ? li : 0;
@@ -413,7 +433,7 @@ function tidy(ctx) {
   D.task = null;
   endGuards(D);
   dropFollowers(D);
-  gps(D, null); beacon(null);
+  beacon(null);
   dropAll(D);
 }
 export const convoyPlace = (id) => place(id);
