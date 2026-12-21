@@ -188,7 +188,7 @@ function replay(label, hz, gated, predict, path, secs, isCar) {
       const msg = round2(isCar
         ? { t: "s", m: "d", p: [st.x, 0, st.z], h: st.h, sp: 0, w: 0, a: 0, v: { k: "own", ty: -1, c: 0x2266aa, x: st.x, y: sp.g, z: st.z, h: st.h, vx: st.vx, vz: st.vz, b: 0, hp: 100, wr: 0, lk: 0 } }
         : { t: "s", m: "f", p: [st.x, sp.g, st.z], h: st.h, sp: Math.hypot(st.vx, st.vz), mv: [st.vx, st.vz], w: 0, a: 0, tl: 0, ai: 0 });
-      if (!gated || OS.dietGate(msg)) { sentN++; lastArr = Math.max(lastArr, T + 0.04 + rnd() * 0.1); q.push([lastArr, { ...msg, f: "c" }]); }
+      if (!gated || OS.dietGate(msg)) { sentN++; lastArr = Math.max(lastArr, T + 0.04 + rnd() * JIT); q.push([lastArr, { ...msg, f: "c" }]); }
     }
     while (q.length && q[0][0] <= T) ON.peerState(q.shift()[1]);
     OS.netTick(dt, simT);
@@ -216,16 +216,17 @@ function carPath(t) {
   else if (t < 13) { const u = t - 11; s = V0 * 7 + V0 / 4 * u * u; v = V0 * u / 2; }
   else { s = V0 * 8 + V0 * (t - 13); v = V0; }
   const a = s / R, tx = -Math.sin(a), tz = Math.cos(a);
-  return { x: cx + Math.cos(a) * R, z: cz + Math.sin(a) * R, vx: tx * v, vz: tz * v, h: Math.atan2(tx, tz), parked: t >= 8.3 && t < 11 };
+  return { x: cx + Math.cos(a) * R, z: cz + Math.sin(a) * R, vx: tx * v, vz: tz * v, h: Math.atan2(tx, tz), parked: t >= 8.4 && t < 11 };
 }
 // a friend walking at 4.5 m/s on a 12 m circle, standing still for 1 s (t 5-6), then walking on
 function footPath(t) {
   const R = 12, V0 = 4.5, cx = sp.x - R, cz = sp.z;
   const s = t < 5 ? V0 * t : t < 6 ? V0 * 5 : V0 * (t - 1), v = t >= 5 && t < 6 ? 0 : V0;
   const a = s / R, tx = -Math.sin(a), tz = Math.cos(a);
-  return { x: cx + Math.cos(a) * R, z: cz + Math.sin(a) * R, vx: tx * v, vz: tz * v, h: Math.atan2(tx, tz), parked: t >= 5.3 && t < 6 };
+  return { x: cx + Math.cos(a) * R, z: cz + Math.sin(a) * R, vx: tx * v, vz: tz * v, h: Math.atan2(tx, tz), parked: t >= 5.4 && t < 6 };
 }
-const PRED = 0.25;
+const PRED = Number(process.env.PRED || OS.DIET.predict);
+const JIT = Number(process.env.JIT || 0.1);   // network delay 40 ms + up to this much
 const carOld = replay("car at 12 Hz (before)", 12, false, 0.2, carPath, 18, true);
 const carNew = replay("car at 10 Hz with the diet", 10, true, PRED, carPath, 18, true);
 const footOld = replay("walking at 12 Hz (before)", 12, false, 0.2, footPath, 10, false);

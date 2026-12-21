@@ -483,10 +483,11 @@ function clearCarGaps() {
 //   close  keep-alive while state freshness is checked: a crew (crew-rescue.js wants < 1.2 s, driver-swap.js and
 //          getaway.js < 1.5 s), riding with someone, a race, a minigame or a wrestling match
 // on = false (tests only) sends every tick at hz, as before 32.4.
-export const DIET = { hz: 10, keep: 1, close: 0.5, on: true, predict: 0.25 };
+export const DIET = { hz: 10, keep: 1, close: 0.5, on: true, predict: 0.2 };
 export const dietStats = { sent: 0, skipped: 0 };
-// predict: how long a friend's last state is extrapolated, and moved along, after it arrives: two and a half packets
-// at 10 Hz (was 0.2 s, 2.4 packets at 12 Hz). An idle friend's last state has no speed, so the gaps between
+// predict: how long a friend's last state is extrapolated, and moved along, after it arrives (unchanged by 32.4:
+// 0.2 s is two packets at 10 Hz; check:netdiet measured 0.25 s no smoother at 40-140 ms delay, and check:peercar
+// holds a lost connection to 0.2 s of coasting). An idle friend's last state has no speed, so the gaps between
 // keep-alives hold them still.
 const ONE_SHOT = ["sh", "bm", "rq", "gq", "lk"];   // shots, booms, rockets and grenades in the air, my look: always sent
 const SLOW = 0.05;                                   // m/s: below this, "not moving"
