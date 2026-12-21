@@ -1340,3 +1340,10 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   `missionObjectives`, `defaultStepText`, `missionDefaulted`. `missions/engine.js`: the `track` dep
   (`missionTracker()` on the game's engine only; test engines don't touch the HUD).
 - Gate `check:objectives` (in `check:all` after `check:hud`); notes `docs/handoff/objectives.md`.
+- 2026-12-21 (40.6, the minigames' steps): `src/game/obj-run.js` (`objRun(ctx, id)`: change-only `step` / `progress` /
+  `marks` / `target` / `timer` for an activity's own step code; `foeMarks` marks the enemies still up). Real
+  `objectives` and step calls in every `mg-*.js` minigame (bounty, casino, deathmatch, heist + the 38.7 finales,
+  heli races, holdout, manhunt, sumo, drag, obstacle, pvr, range, royale, tank battle, vip, zombies), side jobs,
+  street events and heist preps; the street race (`28-race-flow.js`) and the DD Arena match (`38-wrestling.js`) begin
+  their own trackers. The bounty board, side jobs and preps use the step's target instead of the player's waypoint.
+  Gate `check:objectivesmg` (after `check:objectives`); table in `docs/handoff/objectives.md` "Steps per activity".

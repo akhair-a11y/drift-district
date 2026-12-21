@@ -41,7 +41,7 @@ import { NEWMAP } from "../map-mode.js";
 import { openDry } from "../mg-bounty.js";
 import { NET, nearestRoad, pointAt } from "../road-net.js";
 import { roadY, wetStep } from "../road-surface.js";
-import { WP, clearWaypoint, setWaypoint } from "../waypoint.js";
+import { objRun } from "../obj-run.js";   // 40.6: the objective tracker's steps (its target is the job's GPS)
 import { WORLD } from "../world-net.js";
 import { GETAWAY, GETAWAYS, SIDE_IDS, SIDE_JOBS, getawayCondition, getawayLoot, sideKind, sidePay, sideTier } from "./data/jobs.js";
 
@@ -153,10 +153,46 @@ function beacon(P, col) {
   beaconMesh.material.color.set(col || "#ffd34d");
   beaconMesh.position.set(P.x, landHeightAt(P.x, P.z, 0) + 30, P.z); beaconMesh.visible = true;
 }
-function gps(D, P, name) {
-  if (!P) { if (D.gps) { D.gps = 0; clearWaypoint(); } return; }
-  if (!WP.on || Math.hypot(WP.x - P.x, WP.z - P.z) > 1) { setWaypoint(P.x, P.z); WP.name = name; WP.placeId = ""; }
-  D.gps = 1;
+// where the job sends you now (the tracker's current step points here; the player's own waypoint stays theirs)
+function gps(D, P, name) { D.gpsAt = P || null; D.gpsName = P ? name : ""; }
+const gpsXZ = (ctx) => () => { const P = ctx && ctx.data && ctx.data.gpsAt; return P ? [P.x, P.z] : null; };
+// 40.6: the tracker's steps for each job (its phase picks the step; the target is wherever gps() points)
+const SJ_STEPS = {
+  taxi: (at) => [{ id: "pick", text: "Pick up the fare at the curb", at }, { id: "ride", text: "Drive the fare to their stop", kind: "drive", at }],
+  ambulance: (at) => [{ id: "pick", text: "Get to the patient and stop", at }, { id: "load", text: "Hold still while they load", kind: "hold", at },
+    { id: "back", text: "Bring them back to the clinic", kind: "deliver", at }],
+  fire: (at) => [{ id: "go", text: "Drive the engine to the fire", kind: "drive", at }, { id: "hose", text: `Park within ${SJ.fireR} m and hose it`, kind: "kill", at }],
+  vigilante: (at) => [{ id: "find", text: "Find the suspect's car", at }, { id: "down", text: "Ram or shoot it until it stops", kind: "kill", at }],
+};
+function sjObj(ctx, svc) {
+  const T = objRun(ctx, IDS[svc]), D = ctx.data;
+  if (!T.on || D.ph === "done") return;
+  if (svc === "taxi") T.step(D.ph === "ride" ? 1 : 0);
+  else if (svc === "ambulance") T.step(D.ph === "back" ? 2 : D.hold > 0 ? 1 : 0);
+  else if (svc === "fire") {
+    const live = D.fires.filter((q) => q.hp > 0), P = D.gpsAt;
+    T.step(P && inJob(D) && dist(car.pos, P.x, P.z) < SJ.fireR ? 1 : 0);
+    T.progress(D.fires.length - live.length, D.fires.length);
+    T.marks(live.length + ":" + D.fires.length, () => live.map((q) => ({ at: [q.x, q.z], kind: "target", label: "FIRE" })));
+  } else if (svc === "vigilante") {
+    const hp0 = SJ.suspectCar[D.tier - 1][1], v = D.sus;
+    T.step(D.seen ? 1 : 0);
+    if (D.seen && v) T.progress(Math.round(hp0 - Math.max(SJ.downAt, v.health)), hp0 - SJ.downAt);
+    T.marks(v ? "s" : "", () => (v ? [{ at: () => [v.pos.x, v.pos.z], kind: "target", label: "SUSPECT" }] : []));
+  }
+}
+// the getaway: the job (wait outside), the pickup (the crew getting in), losing the cops, the safehouse
+const GA_STEPS = (at) => [{ id: "go", text: "Wait outside the job, stopped", at }, { id: "pick", text: "Pull up and let the crew in", kind: "hold", at },
+  { id: "cops", text: "Lose the cops", kind: "escape" }, { id: "drop", text: "Drop the crew at the safehouse", kind: "deliver", at }];
+function gaObj(ctx, g) {
+  const T = objRun(ctx, g.id), D = ctx.data;
+  if (!T.on || D.ph === "done") return;
+  T.step({ go: 0, out: 1, escape: 2, drop: 3 }[D.ph] ?? 0);
+  if (D.ph === "out") {
+    T.progress(D.aboard, GETAWAY.crew);
+    if (!D.aboard) T.timer("win", () => (D.ph === "out" && !D.aboard ? Math.max(0, GETAWAY.window - (ctx.t - D.outT)) : null));
+    else T.timer("run", () => (ctx.done ? null : ctx.left));
+  } else T.timer("run", () => (ctx.done ? null : ctx.left));
 }
 // a vehicle for the job, on the road beside its start, you at the wheel
 function spawnFor(svc, R) {
@@ -209,7 +245,7 @@ function tidy(ctx) {
   if (D.crew) for (const c of D.crew) c.p = null;
   if (D.sus) { D.sus.motorInput = null; dropVehicle(D.sus); D.sus = null; }
   if (D.v) { dropVehicle(D.v); D.v = null; }
-  if (D.gps) { D.gps = 0; clearWaypoint(); }
+  D.gpsAt = null;
   beacon(null);
 }
 // the run's scene (seeded): where the fare / patient / fires / suspect are and the tier it pays
@@ -347,7 +383,7 @@ function newTarget(D, v) {   // a junction far from you (seeded), for the suspec
 }
 function setupService(svc, ctx) {
   const D = ctx.data, S = startOf(svc);
-  D.ph = "pick"; D.hold = 0; D.outT = 0; D.won = 0; D.gps = 0;
+  D.ph = "pick"; D.hold = 0; D.outT = 0; D.won = 0; D.gpsAt = null;
   planScene(svc, ctx);
   D.v = spawnFor(svc, S.road);
   seatNow(D.v);
@@ -377,7 +413,7 @@ function crewStep(c) { return () => (c.run ? 5.2 : 0); }
 function setupGetaway(g, ctx) {
   const D = ctx.data, sp = getawaySpots(g), rnd = rng(ctx.seed || 1);
   D.sp = sp; D.ph = "go"; D.outAt = GETAWAY.wait[0] + rnd() * (GETAWAY.wait[1] - GETAWAY.wait[0]);
-  D.crew = []; D.aboard = 0; D.cv = null; D.tPick = 0; D.loot = 0; D.gps = 0; D.won = 0;
+  D.crew = []; D.aboard = 0; D.cv = null; D.tPick = 0; D.loot = 0; D.gpsAt = null; D.won = 0;
   flash(`${g.name.toUpperCase()} · BE OUTSIDE WHEN THEY COME OUT`, SJ.col.getaway, 2.4);
 }
 function getawayStep(dt, ctx, g) {
@@ -462,6 +498,7 @@ export function registerSideJobs() {
       h: () => { const S = startOf(svc); return S ? S.h : 0; } });
     SIDE_DEFS[svc] = registerActivity({
       id, name: nm, col, min: 1, max: 1, solo: true,
+      objectives: (ctx) => SJ_STEPS[svc](gpsXZ(ctx)),
       blurb: { taxi: "Pick up fares and drive them to their stop.", ambulance: "Get patients to the clinic.", fire: "Put out fires around town.", vigilante: "Run down suspects from the police scanner." }[svc],
       noPolice: true, noCheats: true, noWeapons: svc !== "vigilante", noPvp: true, restore: true,
       duration: SJ.duration[svc], scoreLabel: "PAY", lowWins: false,
@@ -475,6 +512,7 @@ export function registerSideJobs() {
         if (svc === "fire" && !D.fires.length) { ctx.lose("NO CALLS RIGHT NOW"); return; }
         if (!common(dt, ctx, svc)) return;
         STEPS[svc](dt, ctx);
+        sjObj(ctx, svc);   // 40.6
       },
       result: (ctx) => ctx.done === 1 && !!ctx.data.won,
       winText: { taxi: "FARE PAID", ambulance: "PATIENT SAVED", fire: "FIRES OUT", vigilante: "SUSPECT DOWN" }[svc],
@@ -494,6 +532,7 @@ export function registerSideJobs() {
     SIDE_DEFS[g.id] = registerActivity({
       id: g.id, name: "GETAWAY", col: SJ.col.getaway, min: 1, max: 1, solo: true, needs: "car",
       blurb: g.desc,
+      objectives: (ctx) => GA_STEPS(gpsXZ(ctx)),
       noPolice: false, noCheats: true, noWeapons: false, noPvp: true, restore: false,
       duration: GETAWAY.maxTime - 60, scoreLabel: "TOP-UP", lowWins: false,
       rules: () => [
@@ -503,7 +542,7 @@ export function registerSideJobs() {
       ],
       canStart: () => (getawaySpots(g) ? "" : "NOT ON THIS MAP"),
       setup: (ctx) => setupGetaway(g, ctx),
-      step: (dt, ctx) => { if (!ctx.data.won) getawayStep(dt, ctx, g); },
+      step: (dt, ctx) => { if (!ctx.data.won) { getawayStep(dt, ctx, g); gaObj(ctx, g); } },   // (40.6: the tracker)
       result: (ctx) => ctx.done === 1 && !!ctx.data.won,
       // 37.5 bridge: the top-up the run measured; the server caps it at the job's own range
       missionLoot: (ctx) => (ctx.data.won ? ctx.data.loot : 0),

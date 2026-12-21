@@ -298,7 +298,8 @@ await guard("missions", async () => {
 await guard("audit", () => {
   const a = O.objAudit();
   const files = Object.keys(a.byFile);
-  expect(a.total >= 100 && a.defaults > 0 && a.ids.includes("bounty") && !a.ids.includes("objt") && a.ids.includes("obj-default-test") && files.length >= 5,
+  // (bounty has its own steps since the minigame wiring: the audit's deliberate example is the test job with no texts)
+  expect(a.total >= 100 && a.defaults > 0 && !a.ids.includes("bounty") && !a.ids.includes("objt") && a.ids.includes("obj-default-test") && files.length >= 1,
     `objAudit(): ${a.defaults} of ${a.total} activities and jobs still show only a made-up step, in ${files.length} files`, a.byFile);
   for (const f of files.sort()) console.log(`       ${f}: ${a.byFile[f].length} (${a.byFile[f].slice(0, 6).join(", ")}${a.byFile[f].length > 6 ? ", ..." : ""})`);
 });

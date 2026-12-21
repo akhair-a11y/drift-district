@@ -24,6 +24,7 @@ import { flash } from "./14-law-loop.js";
 import { WEAPONS, WI, pl } from "./18-combat-core.js";
 import { selectWeapon } from "./20-weapons.js";
 import { actCur, actFmt, onActivityNetTick, onActivityTick, registerActivity } from "./activity.js";
+import { objRun } from "./obj-run.js";   // 40.6: the objective tracker's steps
 import { definePlace, place, toWorld } from "./activity-places.js";
 import { NEWMAP } from "./map-mode.js";
 import { JOB_LOOT } from "./missions/data/existing.js";   // 37.5: waves held, as mission loot
@@ -273,9 +274,30 @@ function pickups() {
 }
 const bar = (v) => `<span style="display:inline-block;vertical-align:middle;width:64px;height:8px;background:#222;border:1px solid #555"><span style="display:block;height:100%;width:${Math.round(v * 100)}%;background:${v > 0.6 ? "#ff6b5c" : "#ffb347"}"></span></span>`;
 
+// 40.6: the tracker's steps: get to the mast, then one step a wave (endless: hold, breather, hold ...), with the
+// enemies down in the wave as its progress; the mast is the target, the pickups still up are markers
+function holdSteps(endless) {
+  const mast = () => center();
+  if (endless) return [{ id: "prep", text: "Get ready at the mast", at: mast }, { id: "wave", text: "Hold the mast: stop the wave", kind: "defend", at: mast },
+    { id: "rest", text: "Breather: grab health and ammo", kind: "collect", at: mast }];
+  return [{ id: "prep", text: "Get ready at the mast", at: mast },
+    ...HD.waves.map((_, k) => ({ id: "w" + (k + 1), text: `Wave ${k + 1}: hold the mast`, kind: "defend", at: mast }))];
+}
+function holdObj(ctx, sh, endless) {
+  const T = objRun(ctx, endless ? HD.id + "-endless" : HD.id);
+  if (!T.on) return;
+  const n = HD.waves.length;
+  if (endless) T.step(sh.st === "wave" ? 1 : sh.st === "rest" ? 2 : 0);
+  else T.step(sh.st === "wave" ? Math.min(n, sh.w) : sh.st === "rest" ? Math.min(n, sh.w + 1) : 0);
+  if (sh.st === "wave") { const size = waveSize(sh.w, ctx.members.length); T.progress(Math.max(0, size - (sh.left || 0)), size); }
+  const P = Y && Y.p, on = Y ? Y.pk.map((k) => (k.on ? 1 : 0)).join("") : "";
+  T.marks(on, () => (P ? Y.pk.filter((k) => k.on).map((k) => ({ at: [P.x + k.x, P.z + k.z], kind: "pickup", label: k.k ? "AMMO" : "HEALTH" })) : []));
+}
+
 function makeDef(endless) {
   const id = endless ? HD.id + "-endless" : HD.id;
   return registerActivity({
+    objectives: holdSteps(endless),
     id, name: endless ? "LAST STAND ENDLESS" : "LAST STAND", col: "#5ad1ff", min: 1, max: 4, solo: true,
     blurb: endless ? "Armed waves that never stop. Hold the mast as long as you can." : `Hold Fort Halcyon through ${HD.waves.length} waves.`,
     scoreLabel: "SCORE", lowWins: false, noPolice: true, noCheats: true, noWeapons: false, noPvp: true, restore: true,
@@ -309,6 +331,7 @@ function makeDef(endless) {
       ctx.setScore(score); ctx.setExtra(`W${sh.w} · ${kills}K`);
       if (sh.won) { const s = HD.waves.length * HD.waveScore + kills * HD.killScore; ctx.setScore(s); flash("YOU HELD THE LINE", "#ffd34d", 2.6); ctx.finish(s); return; }
       pickups();
+      holdObj(ctx, sh, endless);   // 40.6
       // stay in the area
       const [cx, cz] = center(), mp = myPos(), out = Math.hypot(mp.x - cx, mp.z - cz) > HD.outR;
       D.outT = out ? D.outT + dt : 0;

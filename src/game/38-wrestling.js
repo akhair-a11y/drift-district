@@ -17,6 +17,7 @@ import { makeNameTag, netDirect } from "./23-online.js";
 import { sfxPunch as _sfxPunch, sfxRing as _sfxRing } from "./37-audio.js";
 import { RING, buildArena } from "./arena-model.js";
 import { configureEconomy, econ, onEcon, prizeId, requestPrize, serverMoney } from "./economy.js";   // 33.2
+import { objActive, objBegin, objEnd, objProgress, objStep } from "./objectives.js";   // 40.6: the objective tracker
 import { FIN_MULT, MOVES, MOVE_NAMES, RISE_F, STYLES, STYLE_KEYS, grappleEnd, poseFighter } from "./wrestle-moves.js";
 
 // state owned by this file
@@ -218,6 +219,7 @@ export function pickStyle(k) {
 export function endMatch() {
   if (!match) return;
   const m = match;
+  if (m.objId && objActive(m.objId)) objEnd({ pass: m.winner === "a", headline: m.winner === "a" ? "YOU WIN" : undefined, reason: m.winner === "b" ? "Pinned" : "You left the ring" });   // 40.6
   const friend = m.mirror ? m.remote : m.b.peer;
   if (friend) {
     netDirect(friend, { k: "wr", a: "quit" });
@@ -650,11 +652,34 @@ function separate(a, b) {
   else if (d <= 1e-4) { a.x -= 0.2; }
 }
 
-// ---------------- the frame ----------------
+// ---------------- 40.6: the match on the objective tracker (not an activity: begun here) ----------------
+// your style, wear them down, the pin and its count; the end card: you win, or pinned / no contest. (A friend's
+// mirrored match shows on their own side's game, not here.)
+let wrObjN = 0;
+function wrObj(m) {
+  if (m.mirror) return;
+  if (!m.objId) {
+    m.objId = "wr:" + (++wrObjN);
+    try {
+      objBegin({ id: m.objId, title: "DD ARENA", subtitle: "WRESTLING · ONE FALL", steps: [{ id: "style", text: "Pick your style (1-4)" },
+        { id: "wear", text: "Wear your opponent down", kind: "kill" }, { id: "pin", text: "Pin them (X) for the 3-count", kind: "win", count: 3 }] });
+    } catch (e) { console.error(e); return; }
+  }
+  if (!objActive(m.objId)) return;
+  if (m.phase === "end") {
+    if (m.winner === "a") objEnd({ pass: true, headline: "YOU WIN" });
+    else objEnd({ pass: false, reason: m.winner === "b" ? "Pinned" : "No contest" });
+    return;
+  }
+  const mine = m.phase === "pin" && m.a.st === "pin", i = m.phase === "pick" ? 0 : mine || m.b.st === "down" ? 2 : 1;
+  if (m.objI !== i) { m.objI = i; objStep(i); }
+  if (i === 2) objProgress(null, mine ? m.count : 0, 3);
+}
 export function stepMatch(dt, now) {
   const m = match;
   if (!m) return;
   if (session.mode !== "foot") { endMatch(); return; }
+  wrObj(m);
   m.t += dt; m.wall = performance.now();
   readInput();
   if (m.mirror) return stepMirror(dt, now);

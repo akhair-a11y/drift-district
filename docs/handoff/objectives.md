@@ -106,3 +106,51 @@ registered activity without `objectives`, and every job whose step texts were ma
 prints it grouped by file (the activity's file comes from the stack when it registers). On 2026-12-21: 93 of 159
 (every activity: the 16 minigames, the 37.x-38.x job activities, side jobs, street events); no job needed made-up
 texts. Give an activity `objectives` and it drops off the list.
+
+## Steps per activity (the minigames, side jobs, street events, heist preps and finales, the race, the arena)
+
+Wired with `src/game/obj-run.js` (`objRun(ctx, id)`: `step`, `progress`, `marks`, `target`, `timer`, each reaching the
+tracker only when its value changed and only while the tracker shows that run; `foeMarks` marks the hostile enemies
+still up, the host's own squad or the host's rows as a friend sees them). Gate: `npm run check:objectivesmg`
+(`scripts/check-objectives-mg.mjs`: no made-up steps, and each one started for real shows its first step and target,
+ticks on, and ends with a pass or fail card). `→` = the next step; `(n/m)` = its progress; `[...]` = markers.
+
+| id | steps |
+| --- | --- |
+| `bounty` | Find the mark in the circle (bounty 1/3; the circle's middle) → Wound them until they give up (the mark) → Hold E next to them to cuff them → Bring them to the bondsman (the drop-off; the delivery clock) → Clear all three bounties. Loops for each bounty. [the mark once spotted, the bondsman] |
+| `casino` | Blackjack: Deal a hand → E to hit, ENTER to stand → Deal again, or leave. Slots: Spin the reels → Watch the reels → Spin again, or leave (a table: no title or end card) |
+| `deathmatch` | Round 1..N: be the last one standing (or: wipe out the other team) (foes out / foes) → Win the most rounds [the live pickups; fighters aren't marked] |
+| `heist` | Get to the vault door → Hold the door while it drills (%) → Grab the loot bags (taken/6) → Get the bags to the safe spot (in/6) → Wait there with the crew [bags still in the vault, the safe spot] |
+| `vault-meridian` | Turn both keycards at once (0-2/2) [the two readers] → Hold the door while it drills (%) → Grab the bags → Get the bags to the safe spot → Wait there with the crew [bags, safe spot, the guards] |
+| `dock-consignment` | Get to the container's doors → Hold the doors while you cut (%) → Grab the crates → Get the crates to the safe spot → Wait there with the crew [crates, safe spot, the guards] |
+| `heli-skyline`, `heli-hop`, `heli-ringroad` | Fly through the rings in order (ring k/n; the next ring) → Fly through the finish ring |
+| `holdout` | Get ready at the mast → Wave 1..8: hold the mast (enemies down / wave size) [the pickups still up] |
+| `holdout-endless` | Get ready at the mast → Hold the mast: stop the wave ↔ Breather: grab health and ammo |
+| `manhunt` | solo: Get away: the police are coming → Hold out at 3 stars → Hold out at 4 stars. Fugitive: Head start: get away → Stay free until time runs out. Hunter: Wait while the fugitive runs → Search where they were last seen (the last sighting) → Get within 4 m to catch them |
+| `sumo` | Push the others off the edge (off / rivals) → Be the last car on the platform |
+| `drag` | Launch on green: floor it → Reach the chequered line (the line) → Wait for the other car |
+| `obstacle` | Checkpoint 1: over the stones → Checkpoint 2: past the barriers → Checkpoint 3: climb the wall → Ride the lift to the finish (each the target) |
+| `pvr` | Robber: the seeded goods (Pick up the marked package / Grab the loot at Quik-Stop Mart / Take the marked car) → Reach the escape point (or drive it there). Cop: Wait: the robbers get a head start → Arrest every robber (down / robbers) [the goods, the escape point] |
+| `range` | Hit the lit target (aim for orange) [the lit board] → Score 150 points (or 300 as a team) (points / goal) → Keep scoring until time runs out |
+| `royale` | Loot the crates and gear up [the crates left] → Get inside the circle (whenever you're out; its middle) → Be the last one standing (out / rivals) |
+| `tankbattle` | Find the AI tank / a rival tank (the nearest) → Knock it out (k/3) / Knock out 5 tanks first (k/5); outside the green wall the zone's middle is the target |
+| `vip` | Get in position by the VIP → Wave 1..4: keep the VIP alive (enemies down / wave size) [the VIP, the pickups] |
+| `zombies` | Get ready in the yard → Wave 1..5: kill the zombies (down / wave size) [the pickups] |
+| `zombies-endless` | Get ready in the yard → Survive the wave ↔ Breather: grab health and ammo |
+| `sj-taxi` | Pick up the fare at the curb → Drive the fare to their stop |
+| `sj-ambulance` | Get to the patient and stop → Hold still while they load → Bring them back to the clinic |
+| `sj-fire` | Drive the engine to the fire → Park within 18 m and hose it (out / fires) [the fires] |
+| `sj-vigilante` | Find the suspect's car → Ram or shoot it until it stops (damage) [the suspect] |
+| `getaway-casino`, `getaway-bank` | Wait outside the job, stopped → Pull up and let the crew in (in/3; the 25 s window as the timer) → Lose the cops → Drop the crew at the safehouse |
+| `sev-mugging` / `sev-shootout` | Get to the mugging / shootout → Take the mugger down / Take out both crews (down / enemies) [the enemies] |
+| `sev-van` | Get to the crashed van → Take out the guards [the guards] → Grab the cash from the back doors (%) |
+| `sev-carjack` / `sev-chase` | Find the stolen car / the suspect's car → Ram or shoot it until it stops (damage) [the car] |
+| `sev-rare` | Get in the rare car → Deliver it to the buyer [the buyer] (out of the car: the car is the target) |
+| `prep-vault-van`, `prep-dock-truck` | Take the van / truck at the curb → Lose the police → Bring it to the lockup |
+| `prep-vault-card`, `prep-dock-manifest` | Take the case: stand over it [the case, the minders] → Lose the police → Get the case to the lockup |
+| `prep-vault-scout` | Photos from lookout point 1..3 (% held) [the points left] |
+| street race (28-race-flow.js, not an activity) | Lap 1 of 3 → Lap 2 of 3 → Final lap: lap 3 of 3 (checkpoints k/n each; the next checkpoint is the target), or a sprint: Hit every checkpoint → Cross the finish line. End card: YOU WIN / FINISHED with the place and time; leaving: FAILED · You left the race |
+| DD Arena (38-wrestling.js, not an activity) | Pick your style (1-4) → Wear your opponent down → Pin them (X) for the 3-count (the count). End card: YOU WIN, or FAILED · Pinned / No contest / You left the ring |
+
+The side jobs, the bounty board and the heist preps no longer set the player's purple waypoint as their guide: the
+job's current spot is the tracker step's target (side-jobs.js and heist-prep.js keep it on `D.gpsAt`).
