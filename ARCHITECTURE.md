@@ -896,3 +896,15 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   `35e-step-hud.js`); the full map zooms out further on the new map.
 - Gate `check:bigsea`; perf `scripts/sea-perf.mjs` (mainland frame time, before/after in `docs/handoff/sea.md`: within
   5%, same draw calls). Island spots for 41.2-41.5 in world coordinates: `docs/handoff/sea.md`.
+### Online plan 37.1: missions engine, server reservation, tokens and payouts (A-missions)
+- `src/game/missions/catalogue.js` (pure, shared with the Worker): the mission list, `registerMissions` /
+  `checkMission` (format in `src/game/missions/format.md`), built-in test job `courier-test` (never started by the
+  live server). `src/game/missions/engine.js`: `createMissionEngine(deps)` and the game's `missions` instance, stepped
+  by `activity.js` `onActivityTick`; step kinds `goto`, `hold`, `signal` (+ `registerStepKind`); not imported by the
+  game yet (37.6 mounts it).
+- `worker/missions.js` + migration 7 (`missions`, `mission_members`, `mission_cooldowns`, `mission_xp`,
+  `mission_log`): `/api/mission/start|accept|finish|fail|status`. Random mission token (hash stored), invited crew
+  must accept, finish checks time and loot and pays each share once through `wallets().change(..., "mission",
+  "mission:<ref>:<uid>")`, cooldowns, XP, a 2-minute hold past the max time. Gate `check:missions`; notes
+  `docs/handoff/missions.md`.
+

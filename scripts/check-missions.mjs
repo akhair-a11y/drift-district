@@ -7,7 +7,8 @@
 //  - one payout per player through the wallets (reason "mission", one ledger row each); fail pays nothing;
 //  - per-player cooldowns (fake clock), XP per account, cheats pay nothing and give no XP;
 //  - crews: invites must be accepted, the crew bonus (+25% per extra player, max 4), the split sums to the total and
-//    keeps 15% each, a member who leaves or never accepts gets nothing; crew-only refuses a solo start;
+//    keeps 15% each, a member who leaves or never accepts gets nothing; crew-only refuses a solo start and a
+//    finish when nobody joined;
 //  - a reservation outlives its max time by the 2-minute hold, then expires with no pay;
 //  - the test mission runs start to finish through engine.js in the game, signed in (paid) and as a guest (no
 //    server call, no pay), and missionList() shows ready / active / cooldown for the 37.6 job menu.
@@ -173,6 +174,11 @@ r = await call("/api/mission/status", { token: B.token });
 expect(r.cooldowns["crew-test"] && r.xp === 250, "the member gets the cooldown and the XP", r);
 
 S(11 * 60);
+const lone = await call("/api/mission/start", { token: A.token, id: "crew-test", crew: ["Mate_E"] });
+S(15);
+r = await call("/api/mission/finish", { token: A.token, mtoken: lone.mtoken, result: { loot: 0 } });
+expect(!r.ok && logs("crew_short") === 1, "a crew-only job nobody joined can't be finished solo (logged)", r);
+await call("/api/mission/fail", { token: A.token, mtoken: lone.mtoken });
 const c4 = await call("/api/mission/start", { token: A.token, id: "crew-test", crew: ["Mate_B", "Mate_C", "Mate_D"] });
 for (const u of [B, C, D]) await call("/api/mission/accept", { token: u.token, ref: c4.ref, accept: true });
 S(15);

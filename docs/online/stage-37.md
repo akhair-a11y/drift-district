@@ -15,6 +15,13 @@ the fence. Runs in parallel with stage 38 once 36 is live (38 needs 37.1). Stage
 - Checks: `check:missions` (token required; double payout refused; cooldown honoured; split sums to the total;
   impossible time or loot refused and logged).
 
+- Built (A-missions, a/online-37-1): `src/game/missions/engine.js` (on the activity manager's frame; `missions`,
+  `missionList()`), `src/game/missions/catalogue.js` (shared data + `checkMission`; built-in `courier-test`, a test
+  job the live server never starts), `src/game/missions/format.md`, `worker/missions.js` (routes
+  `/api/mission/start|accept|finish|fail|status`, migration 7), gate `check:missions`. Crew members accept the
+  server's invite before they count; payouts use crew-rules.js. Guests play for fun with no money. Not mounted (37.6).
+  Notes `docs/handoff/missions.md`.
+
 ## 37.2 Contacts, reputation and the job board
 - Depends on: 37.1. Beside: 37.3, 37.4.
 - Files: `src/game/missions/contacts.js`, `src/ui/JobBoard.jsx` (phone and laptop), map icons via `gps.js`

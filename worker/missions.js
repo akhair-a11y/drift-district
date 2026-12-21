@@ -69,7 +69,7 @@ export const MISSIONS_SCHEMA = `
     user_id INTEGER NOT NULL,
     ref TEXT,
     mission_id TEXT,
-    kind TEXT NOT NULL,               -- too_fast | too_much_loot | bad_result | not_leader | replay | expired | pay_failed
+    kind TEXT NOT NULL,               -- too_fast | too_much_loot | bad_result | not_leader | replay | expired | crew_short | pay_failed
     detail TEXT                       -- JSON, never a token
   );
   CREATE INDEX IF NOT EXISTS mission_log_at ON mission_log(at);
@@ -204,6 +204,12 @@ export class Missions {
     if (loot > def.limits.maxLoot) {
       this.log(u.id, m.ref, def.id, "too_much_loot", { loot, max: def.limits.maxLoot });
       return { ok: false, error: "That's more loot than the job holds." };
+    }
+    // a crew-only job needs its minimum crew to have joined at some point (members who later left count)
+    const joined = this.members(m.ref).filter((k) => k.status === "leader" || k.status === "accepted" || k.status === "left").length;
+    if (crewOnlyOf(def) && joined < def.crew.min) {
+      this.log(u.id, m.ref, def.id, "crew_short", { joined, min: def.crew.min });
+      return { ok: false, error: `This job needs at least ${def.crew.min} players.` };
     }
     const flags = Array.isArray(r.flags) ? [...new Set(r.flags.filter((f) => typeof f === "string" && Object.hasOwn(def.bonuses, f)))] : [];
     const cheats = !!r.cheats;

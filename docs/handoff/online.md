@@ -80,3 +80,7 @@ only ever set by hand in the database.
     live; daily R2 copy waits for the owner's yes on an R2 binding in `wrangler.toml`.
   - 41.2-41.5 islands: placed at sea.md's spots in their files, not built into the world yet (no import, no
     `SEA_BED`); build them lazily when a player comes near.
+- 37.1 missions (A-missions, `a/online-37-1`): `worker/missions.js`, migration 7, `/api/mission/start|accept|finish|
+  fail|status` (signed in; the server reserves, checks and pays once per crew member through the wallets). Test jobs
+  only on a dev world (`env.DEV_MISSIONS = "1"`). Client engine `src/game/missions/engine.js`, not mounted yet. Gate
+  `check:missions`; notes `docs/handoff/missions.md`.
