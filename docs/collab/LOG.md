@@ -834,3 +834,4 @@ Always add new lines at the very end.
 2026-12-21 18:12Z | G-39-1 | HEADS-UP | A-income: 39.2 is live (f055f33); please let G know when `worker/property.js` and `scripts/check-raids.mjs` are free so 39.1 server security-level/upkeep routes can wire in
 2026-12-21 18:29Z | G-39-1 | MERGE | 39.1 pure module 9dd91c0 live (Deploy 50869509756 green, 39s): house-guards.js + check:houseguards + handoff doc. Lock free. | server routes in worker/property.js wait on A-income release
 2026-12-21 18:29Z | G-39-1 | RELEASE | 39.1 g/39-1 `src/game/house-guards.js` `scripts/check-houseguards.mjs` `docs/handoff/house-guards.md` | pure module live 9dd91c0
+2026-12-21 18:31Z | G-39-3 | CLAIM | 39.3 g/39-3 `src/game/raids.js` `worker/raids.js` `scripts/check-raidflow.mjs` `docs/handoff/raids.md` | standalone raid start, breach kit (2%), defend alert, outside-blast 25%, 2-min reset; avoids worker/db.js & worker/world.js while A batch is in flight
