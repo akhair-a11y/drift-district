@@ -33,13 +33,13 @@ COLLAB.md rule 9. Big features that belong to a roadmap stage go in `docs/ROADMA
 | R67 | 2026-12-19 23:14Z | Owner | either | Military base raid. Infiltrate the base, steal a tank and get the crew out together. | open |
 | R68 | 2026-12-19 23:14Z | Owner | either | Prison break. Rescue an arrested friend and escape together. | open |
 | R69 | 2026-12-19 23:14Z | Owner | either | Bounty hunting. Track and capture dangerous NPCs as a crew. | done 494ab01 |
-| R70 | 2026-12-19 23:14Z | Owner | either | Convoy ambush. Intercept a guarded police convoy and extract its cargo. | open |
+| R70 | 2026-12-19 23:14Z | Owner | either | Convoy ambush. Intercept a guarded police convoy and extract its cargo. | done (online 38.4, live 73c34ee) |
 | R71 | 2026-12-19 23:14Z | Owner | either | Survival. Defend a position against escalating waves of armed enemies. Reuse existing survival systems. | done 494ab01 |
-| R72 | 2026-12-19 23:14Z | Owner | either | Smuggling. Deliver illegal cargo across the city while evading patrols. | open |
-| R73 | 2026-12-19 23:14Z | Owner | either | Hostage rescue. Extract hostages from guarded buildings and reach a safe zone. | open |
+| R72 | 2026-12-19 23:14Z | Owner | either | Smuggling. Deliver illegal cargo across the city while evading patrols. | done (online 38.2, live 73c34ee) |
+| R73 | 2026-12-19 23:14Z | Owner | either | Hostage rescue. Extract hostages from guarded buildings and reach a safe zone. | done (online 38.4, live 73c34ee) |
 | R74 | 2026-12-19 23:14Z | Owner | either | Property and business progression. Buy apartments, mansions and businesses that earn passive income. | open |
-| R75 | 2026-12-19 23:14Z | Owner | either | Territory wars. Capture and defend neighborhoods against NPC gangs. | open |
-| R76 | 2026-12-19 23:14Z | Owner | either | Random free-roam events. NPC police chases, armored truck opportunities, gang shootouts, emergency rescues, rare vehicle deliveries and spontaneous citywide challenges. Allow crews to opt in together. | open |
+| R75 | 2026-12-19 23:14Z | Owner | either | Territory wars. Capture and defend neighborhoods against NPC gangs. | done (online 38.3, live 73c34ee) |
+| R76 | 2026-12-19 23:14Z | Owner | either | Random free-roam events. NPC police chases, armored truck opportunities, gang shootouts, emergency rescues, rare vehicle deliveries and spontaneous citywide challenges. Allow crews to opt in together. | done (online 38.6, live 73c34ee) |
 | R58 | 2026-12-19 21:51Z | Owner | C-city | Visible impact splashes, boat wakes and moving water | done (aacbb1a) |
 | R57 | 2026-12-19 03:04Z | Owner | C-city | “floatywheels” turns wheels horizontal and lets cars drive on water with original spray and wake effects | done (96e9707) |
 | R54 | 2026-12-18 23:09Z | Owner | C-city | racer spawns a very fast, strong race car | done (66b586a) |

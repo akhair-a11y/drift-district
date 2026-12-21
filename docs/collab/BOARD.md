@@ -4,7 +4,7 @@ Read `COLLAB.md` first. Edit only your own rows. Times are UTC. Push board chang
 If this board and anything else disagree, this board wins for "who has it"; `docs/ROADMAP.md` wins for "what's next".
 
 ## Merge lock
-**Merge lock: A merging a/batch-online-13 since 2026-12-21 22:25Z**
+**Merge lock: free**
 (When merging: replace `free` with `<agent-lane> merging <branch> since <YYYY-MM-DD HH:MMZ>`, then set it back to
 `free` after the deploy finishes. See COLLAB.md rule 4.)
 
@@ -125,18 +125,18 @@ merge a part that unblocks others (COLLAB.md "Never idle").
 | 37.8 | Crew rules during a mission | 37.1, 37.7 | docs/online/stage-37.md | live 2fb0939 |
 | 37.6 | Job menu, XP and levels (refs docs/refs/online-ui/) | 37.1, 33.6 | docs/online/stage-37.md | live 2fb0939 |
 | 38.1 | Armored truck, jewelry shop, bank jobs (co-op R64) | 36, 37.1 | docs/online/stage-38.md | live fa9c192 |
-| 38.2 | Courier run, boat smuggling, helicopter cargo drop (co-op R72) | 36, 37.1 | docs/online/stage-38.md | A-delivery |
-| 38.3 | Drug-lab raid and turf war (co-op R71, R75) | 36, 37.1 | docs/online/stage-38.md | A-gangs |
-| 38.4 | Rescue, prison break, convoy ambush, hostage rescue, military base raid (co-op R67, R68, R70, R73) | 36, 37.1 | docs/online/stage-38.md | A-rescues |
+| 38.2 | Courier run, boat smuggling, helicopter cargo drop (co-op R72) | 36, 37.1 | docs/online/stage-38.md | live 73c34ee |
+| 38.3 | Drug-lab raid and turf war (co-op R71, R75) | 36, 37.1 | docs/online/stage-38.md | live 73c34ee |
+| 38.4 | Rescue, prison break, convoy ambush, hostage rescue, military base raid (co-op R67, R68, R70, R73) | 36, 37.1 | docs/online/stage-38.md | live 73c34ee |
 | 38.5 | Getaway driver, street races for cash, side jobs | 36, 37.1 | docs/online/stage-38.md | live fa9c192 |
-| 38.6 | Remaining target houses, daily challenges, random street events (co-op R76) | 36, 37.1 | docs/online/stage-38.md | A-daily |
-| 38.7 | Reworked heists with prep and crew payouts (co-op R63) | 36, 37.1 | docs/online/stage-38.md | A-heists |
+| 38.6 | Remaining target houses, daily challenges, random street events (co-op R76) | 36, 37.1 | docs/online/stage-38.md | live 73c34ee |
+| 38.7 | Reworked heists with prep and crew payouts (co-op R63) | 36, 37.1 | docs/online/stage-38.md | live 73c34ee |
 | 39.1 | House guards and security levels | 34.4, 36 (stage) | docs/online/stage-39.md | pure module live 9dd91c0 (server waits on A-income) |
 | 39.2 | Daily house income | 34.3 (vault) | docs/online/stage-39.md | live f055f33 |
 | 39.3 | Raid start, breach kit and the fight in | 39.1 | docs/online/stage-39.md | standalone modules live 37ff5ec (db.js/world.js mount waits on A batch) |
 | 39.4 | Office capture, buy-out, vault, locker and garage | 39.3 | docs/online/stage-39.md | standalone takeover live 77c2e13 (db.js/world.js mount waits on A batch) |
 | 39.5 | Cooldowns and protections | 39.4 | docs/online/stage-39.md | G-39-5 (standalone modules; db.js/world.js mount waits on A batch) |
-| 40.1 | Leaderboards | 39 (stage) for the landlord and raider boards; the rest after 37 | docs/online/stage-40.md | A-boards |
+| 40.1 | Leaderboards | 39 (stage) for the landlord and raider boards; the rest after 37 | docs/online/stage-40.md | live 73c34ee |
 | 40.2 | Passive mode and griefing rules | 33.5 | docs/online/stage-40.md | live fa9c192 |
 | 40.3 | Admin account and page | 33.1 | docs/online/stage-40.md | live 2fb0939 |
 | 40.4 | Backups | 33.1 | docs/online/stage-40.md | live 2fb0939 |
