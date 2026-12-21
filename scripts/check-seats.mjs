@@ -46,7 +46,7 @@ const step = (n = 1, each) => {
 
 /* ---- 1. seat counts ---- */
 {
-  const want = { "Ayan GT": 1, Police: 3, Ambulance: 1, "Fire Truck": 3, Helicopter: 2, sedan: 3, suv: 3, truck: 1, taxi: 3, super: 1, van: 1, bus: 3, muscle: 1, pickup: 1 };
+  const want = { "Ayan GT": 1, Police: 3, Ambulance: 1, "Fire Truck": 3, Helicopter: 2, sedan: 3, suv: 3, truck: 1, taxi: 3, super: 1, van: 1, bus: 3, muscle: 1, pickup: 1, luxury: 3, trail: 3 };
   const cars = [["Ayan GT", V.ownCar], ["Police", m["12"].buildPolice()], ["Ambulance", V.buildEmergency("ems")], ["Fire Truck", V.buildEmergency("fire")],
     ["Helicopter", V.buildHeli(0xffffff)], ...T.TTYPES.filter((ty) => !ty.bike).map((ty) => [ty.name, V.buildFromTraffic(ty, 0x888888)])];
   const got = [];

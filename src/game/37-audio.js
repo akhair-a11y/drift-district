@@ -336,6 +336,8 @@ const ENGINE = {
   van:    { f0: 38, f1: 250, roll: 1.5, half: 0.15, c0: 550, c1: 2600, bodyF: 280, bodyG: 3, nz: 0.04 },
   diesel: { f0: 30, f1: 120, roll: 1.25, half: 0.2, c0: 450, c1: 1900, bodyF: 180, bodyG: 5, nz: 0.08 },    // truck / bus / fire truck
   bike:   { f0: 46, f1: 440, roll: 1.1, half: 0.05, c0: 1000, c1: 6500, bodyF: 700, bodyG: 3, nz: 0.05 },
+  luxury: { f0: 49, f1: 310, roll: 1.7, half: .12, c0: 470, c1: 2600, bodyF: 340, bodyG: 2, nz: .018 },
+  trail:  { f0: 35, f1: 251, roll: 1.3, half: .38, c0: 550, c1: 2800, bodyF: 245, bodyG: 5, nz: .045 },
   muscle: { f0: 34, f1: 300, roll: 1.25, half: 0.55, c0: 600, c1: 3800, bodyF: 240, bodyG: 6, nz: 0.04 },   // stage 15.2: big lumpy V8, deep and loud
 };
 const SPORTY = { sports: 0, super: 0, bike: 0, muscle: 1 };   // engines that pop on a shift or lift-off (value: deeper pops)

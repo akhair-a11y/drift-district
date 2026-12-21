@@ -69,7 +69,7 @@ const countOn = (tg) => ({ whole: tg.whole.count, zones: tg.zones.map((z) => z.c
 
 for (const mode of ["new", "classic"]) {
   T.syncTrafficModels(mode);
-  for (const name of ["sedan", "taxi", "suv", "super", "van", "truck", "bus", "muscle", "pickup"]) {
+  for (const name of ["sedan", "taxi", "suv", "super", "van", "truck", "bus", "muscle", "pickup", "luxury", "trail"]) {
     place(name);
     const tg = shape(name), before = countOn(tg);
     const gsB = tg.box || (() => { const box = new THREE.Box3(); for (const g of ty(name).glass) box.union(new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(0, g[3], g[4]), new THREE.Vector3(g[0], g[1], g[2]))); return box; })();

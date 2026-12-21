@@ -650,8 +650,8 @@ export function init() {
     0x9e1c22, 0x1f3d7a, 0x234c3a, 0xbfae92, 0x6a2a4a, 0x2c6f8a];
   // body [w,h,l,y], up [w,h,l,y,z]; glass = extra dark-glass boxes; wx/wz override axle placement
   TTYPES = [
-    { name: "sedan", body: [1.84, 0.55, 4.2, 0.56], up: [1.58, 0.5, 2.0, 1.07, -0.2], wr: 0.36, half: 1.2, mass: 1.0, weight: 0.27 },
-    { name: "suv", body: [1.96, 0.78, 4.6, 0.68], up: [1.82, 0.66, 2.7, 1.38, -0.45], wr: 0.42, half: 1.35, mass: 1.35, weight: 0.16 },
+    { name: "sedan", body: [1.84, 0.55, 4.2, 0.56], up: [1.58, 0.5, 2.0, 1.07, -0.2], wr: 0.36, half: 1.2, mass: 1.0, weight: 0.24 },
+    { name: "suv", body: [1.96, 0.78, 4.6, 0.68], up: [1.82, 0.66, 2.7, 1.38, -0.45], wr: 0.42, half: 1.35, mass: 1.35, weight: 0.13 },
     { name: "truck", body: [2.1, 0.72, 5.6, 0.62], up: [2.14, 1.9, 3.6, 1.95, -0.95], wr: 0.44, half: 1.8, mass: 2.3, weight: 0.07, box: true,
       glass: [[2.04, 0.5, 0.9, 1.9, 1.85], [1.8, 0.55, 0.05, 1.9, 2.56]] },
     { name: "taxi", body: [1.84, 0.55, 4.2, 0.56], up: [1.58, 0.5, 2.0, 1.07, -0.2], wr: 0.36, half: 1.2, mass: 1.0, weight: 0.09, taxi: true },
@@ -670,6 +670,11 @@ export function init() {
       cols: [0xd2461a, 0x16171b, 0x9e1c22, 0x1f3d7a, 0xf2c200, 0x234c3a, 0xe6e6e3, 0x5a5f68] },
     { name: "pickup", body: [1.82, 0.72, 5.5, 0.7], up: [1.7, 0.48, 1.5, 1.28, 0.15], wr: 0.334, half: 1.6, mass: 1.4, weight: 0.04, wz: 1.537, twoDoor: [0.817, 1.146, -0.02], seatX: 0.36,
       cols: [0x1c2a52, 0xe6e6e3, 0x8a1c1c, 0x16171b, 0x5a5f68, 0x3e5a3a, 0xbfae92, 0xa7abb2] },
+    // Append so existing traffic model indices stay stable for network peers.
+    { name: "luxury", body: [1.9, .65, 4.84, .61], up: [1.64,.57,2.48,1.23,-.2], wr: .341, half: 1.42, mass: 1.24, weight: .03, wz: 1.43,
+      hinges: [.836, -.102], cols: [0x142139,0x15161a,0x544e4b,0xd9d4cb,0x481f2b] },
+    { name: "trail", body: [2.09,.84,4.81,.75], up: [1.84,.65,2.76,1.47,-.33], wr: .375, half: 1.44, mass: 1.48, weight: .03, wz: 1.389,
+      hinges: [.762, -.096], cols: [0x344734,0x944723,0xbca17a,0x27272a,0x3d5267] },
   ];
   for (const ty of TTYPES) ty.rad = ty.body[0] / 2 + 0.03;
   JACKETS = [0x1a1a1f, 0x3a2a20, 0x2a3550, 0x5a1a1a, 0x2a2a2a];
@@ -704,14 +709,14 @@ export function init() {
     depthWrite: false, side: THREE.DoubleSide,
   }), TRAFFIC);
                                                           // night headlight beams
-  SEE_THRU = { sedan: 1, suv: 1, taxi: 1, super: 1, muscle: 1, pickup: 1 };
+  SEE_THRU = { sedan: 1, suv: 1, taxi: 1, super: 1, muscle: 1, pickup: 1, luxury: 1, trail: 1 };
   // shaped bodies for the common types (one instanced set per shape; index = traffic slot)
   tPaintMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, metalness: 0.55, roughness: 0.34, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.1 });
   tTrimMat = new THREE.MeshStandardMaterial({ color: 0x17191f, metalness: 0, roughness: 0.62 });
   TSHAPE = {};
-  for (const key of ["sedan", "suv", "super", "van", "muscle", "pickup"]) {
+  for (const key of ["sedan", "suv", "super", "van", "muscle", "pickup", "luxury", "trail"]) {
     const ty = TTYPES.find((t) => t.name === key);
-    const shp = carShape(key, { ...ty, wz: ty.wz ?? ty.body[2] / 2 - 0.85, oneBox: key === "van", rails: key === "suv", twinPipe: key === "super", rake: key === "super" ? 2.0 : key === "suv" ? 0.9 : key === "van" ? 0.5 : 1.25, rear: key === "suv" ? 0.25 : key === "super" ? 1.3 : 0.8 });
+    const shp = carShape(key, { ...ty, wz: ty.wz ?? ty.body[2] / 2 - 0.85, oneBox: key === "van", rails: key === "suv" || key === "trail", twinPipe: key === "super", rake: key === "super" ? 2.0 : key === "suv" ? 0.9 : key === "van" ? 0.5 : 1.25, rear: key === "suv" ? 0.25 : key === "super" ? 1.3 : 0.8 });
     ty.shape = shp;
     const mk = (geo, mat, colored) => { if (!geo) return null; const m = new THREE.InstancedMesh(geo, mat, TRAFFIC); m.frustumCulled = false; m.castShadow = true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); if (colored) m.setColorAt(0, _wc.setHex(0xffffff)); scene.add(m); return m; };
     TSHAPE[key] = { body: mk(shp.body, tPaintMat, true), roof: mk(shp.roof, tPaintMat, true), glass: mk(shp.glass, key === "van" ? tGlassMatV : tWinMatS, false), trim: mk(shp.liner ? mergeGeos([shp.trim, shp.liner]) : shp.trim, tTrimMat, false),
