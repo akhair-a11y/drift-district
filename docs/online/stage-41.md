@@ -93,6 +93,7 @@ Depends on 28.1 and 28.2 (water, swimming, boats: live, see `docs/handoff/city.m
   line, fights the rival salvage crew whose divers come down, and winches up heavy loot.
 
 ## 41.9 The Anchorage Job, Iron Tide and The Lucky Current
+- C-anchorage uses `check:anchorage` for this slice so 41.8 can keep its own test file. Include it in the 41.12 gate. The scripts are hidden until the mission server and scene are connected. See `docs/handoff/anchorage.md`.
 - Depends on: 41.5, 41.6, 41.7.
 - Files: `src/game/missions/data/sea-2.js`, `scripts/check-seaheists.mjs`.
 - Build: **The Anchorage Job** ($50,000-$80,000): waiter disguise (prep) to the safe while the partner climbs the
