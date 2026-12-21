@@ -16,6 +16,7 @@
     /api/wallet   { token }                     -> { ok, cash, bank } (33.3; the bank fee is settled first)
     /api/bank     { token, type, amount }       -> { ok, cash, bank } (33.3; "deposit" Cash->Bank, "withdraw" Bank->Cash)
     /api/prize    { token, kind, id }           -> { ok, amount, cash, bank } (33.2, worker/prizes.js; the amount is the server's)
+    /api/mission/start|accept|finish|fail|status -> missions (37.1, worker/missions.js; the server decides the pay)
     /api/admin/*  { token, ... }                -> admins only (40.3, worker/admin.js; usage 32.5; JSON backup 40.4)
   The token can also come as "Authorization: Bearer <token>". Answers are never cached.
 */
@@ -28,6 +29,7 @@ import { prizes } from "./prizes.js";
 import { UsageMeter } from "./usage.js";
 import { AdminService } from "./admin.js";
 import { exportDatabase } from "./backup.js";
+import { Missions } from "./missions.js";
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 
@@ -74,6 +76,8 @@ export class World {
     this.prizes = prizes(this.wallet, this.sql, now || Date.now);   // 33.2: minigame and DD Arena prizes
     this.prop = new Property(this.sql, now, moneyFor(this.wallet, now || Date.now));   // 34.1 homes pay through it
     this.usage = new UsageMeter(this.sql, now || Date.now);   // 32.5
+    // 37.1: missions pay through the wallets; test missions only on a dev world (env DEV_MISSIONS = "1"; the checks)
+    this.missions = new Missions(this.sql, now || Date.now, this.wallet, { allowTest: !!(env && env.DEV_MISSIONS === "1") });
     this.store.written();   // waking up (migrations) isn't a request
     // 40.3: admin routes. No money route: an admin can read the ledger but not make money (the server decides money).
     this.admin = new AdminService(this.sql, {
@@ -132,6 +136,12 @@ export class World {
         if (!u) return json({ ok: false, error: "signed out" }, 401);
         const { status, ...r } = this.prizes.pay(u.id, b.kind, b.id);
         return json(r, r.ok ? 200 : status || 400);
+      }
+      case "/api/mission/start": case "/api/mission/accept": case "/api/mission/finish": case "/api/mission/fail":
+      case "/api/mission/status": {   // 37.1: reserve, join, finish (pays once), fail or leave, status (worker/missions.js)
+        const u = await this.acc.who(token);
+        if (!u) return json({ ok: false, error: "signed out" }, 401);
+        return json(await this.missions.handle(url.pathname, b, u));
       }
       case "/api/admin/backup": {   // 40.4: the whole database as checksummed JSON, admins only (sessions left out)
         const u = await this.acc.who(token);

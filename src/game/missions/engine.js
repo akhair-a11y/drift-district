@@ -1,0 +1,281 @@
+// Online plan 37.1: the mission engine. One engine runs every mission from its data (src/game/missions/catalogue.js,
+// format in format.md). It rides on the activity manager's frame (activity.js onActivityTick), so a mission steps
+// in the same place minigames do, and it won't start while a minigame is running for you.
+//
+// Lifecycle (like an activity's lobby -> run -> results): idle -> starting (asking the server) -> run (steps in
+// order) -> finishing (waits for the minimum time, then sends the result) -> done | failed.
+//
+// The server decides money (worker/missions.js): start reserves the job and returns a mission token (kept here, in
+// memory and in localStorage for a reload inside the 2-minute hold); finish sends the token with what happened
+// (loot, bonus flags, cheats on); the server checks it and pays each crew member once. Nothing here pays anyone.
+// Guests: missions run for fun with no server call and no money (finish says "No pay as a guest").
+// Cheats: if the cheat was on at any point during the mission, finish sends cheats: true and the server pays nothing.
+//
+// For later parts:
+//  - 37.6 job menu: missionList() gives the rows JobMenu.jsx takes (status ready | cooldown (until, seconds) |
+//    active | locked), refresh() asks the server for fresh status, start(id) is its reserve().
+//  - 37.7 join.js: start(id, { crew: getAcceptedIds(lobby) mapped to account names, split: lobby.shareByPlayer })
+//    once the lobby can launch; crew members answer the server's invite with acceptInvite(ref, true|false) (their
+//    invites come in status().invites); current().firstObjectiveDone feeds lateJoinCheck().
+//  - 37.8 crew-rules.js: the server already uses its split and crew bonus; the browser keeps its revive and
+//    disconnect state on current().crew (names) with createCrewMissionState.
+//  - 41.7 sea-chain.js: createSeaHeistChain({ token: current().mtoken, crewIds: current().crew, ... }); its
+//    computeFinalPayout is display only: finish with addLoot(extraLootValue) and setFlag("scouted"); the server pays.
+//  - 37.3+ mission kinds: registerStepKind(kind, { begin(ctx), tick(ctx, dt) -> true when the step is done }), and
+//    game code calls signal(name) for "signal" steps, addLoot($) and setFlag(flag).
+import { STEP_KINDS, allMissions, crewOnlyOf, missionById } from "./catalogue.js";
+import { actBusy, onActivityTick } from "../activity.js";
+import { place } from "../activity-places.js";
+import { sessionToken } from "../account.js";
+import { car } from "../04-vehicles.js";
+import { player, session } from "../05-player.js";
+import { flash } from "../14-law-loop.js";
+import { god } from "../18-combat-core.js";
+
+export const MISSION_PHASES = Object.freeze(["idle", "starting", "run", "finishing", "done", "failed"]);
+const STASH = "dd_mission";
+
+// step kinds: each { begin(ctx), tick(ctx, dt) -> true when done }; ctx = { step, mission, deps, t (seconds in step) }
+const KINDS = new Map();
+export function registerStepKind(kind, impl) { KINDS.set(kind, impl); STEP_KINDS.add(kind); }
+registerStepKind("goto", {   // reach a place (an activity-places.js id, or { at: [x, z], r })
+  tick(ctx) {
+    const s = ctx.step, p = s.place ? ctx.deps.placeOf(s.place) : s.at ? { x: s.at[0], z: s.at[1], r: s.r || 6 } : null;
+    const f = ctx.deps.focus();
+    if (!p || !f) return false;
+    return Math.hypot(f.x - p.x, f.z - p.z) <= (s.r || p.r || 6);
+  },
+});
+registerStepKind("hold", { tick: (ctx) => ctx.t >= (ctx.step.seconds || 0) });   // wait (a timed hack, a hold-out)
+registerStepKind("signal", { tick: (ctx) => ctx.signalled });                       // game code calls signal(name)
+
+const msg = (r, fallback) => (r && typeof r.error === "string" ? r.error : fallback);
+
+// deps: post(path, body) -> Promise<json>, token() -> session token or null (guest), focus() -> { x, z },
+// placeOf(id) -> { x, z, r } | null, blocked() -> reason string | null, cheats() -> bool, wall() -> ms,
+// flash(text, color), storage { getItem, setItem, removeItem } | null
+export function createMissionEngine(deps) {
+  const D = { post: async () => ({ ok: false, offline: true }), token: () => null, focus: () => null, placeOf: () => null,
+    blocked: () => null, cheats: () => false, wall: () => Date.now(), flash: () => {}, storage: null, ...deps };
+  let cur = null;          // the running mission
+  let server = null;       // last /api/mission/status answer, and the wall clock when it came: { ..., at }
+  let busy = false;
+  const subs = new Set();
+  const changed = () => { const s = current(); for (const f of subs) { try { f(s); } catch { /* the listener's problem */ } } };
+  const serverNow = () => (server ? server.now + (D.wall() - server.at) : D.wall());
+  const stash = (v) => { try { if (v) D.storage?.setItem(STASH, JSON.stringify(v)); else D.storage?.removeItem(STASH); } catch { /* no storage */ } };
+  const unstash = () => { try { return JSON.parse(D.storage?.getItem(STASH) || "null"); } catch { return null; } };
+
+  function current() {
+    if (!cur) return null;
+    const s = cur.def.steps[cur.step];
+    return { id: cur.def.id, name: cur.def.name, phase: cur.phase, guest: cur.guest, ref: cur.ref, mtoken: cur.mtoken,
+      crew: cur.crew.slice(), step: cur.step, steps: cur.def.steps.length, text: s ? s.text || "" : "", elapsed: cur.elapsed,
+      timeLeft: Math.max(0, cur.def.limits.maxTime - cur.elapsed), loot: cur.loot, flags: [...cur.flags], cheated: cur.cheated,
+      firstObjectiveDone: cur.step > 0 || cur.phase === "finishing" || cur.phase === "done", result: cur.result, error: cur.error };
+  }
+
+  // fresh status from the server (signed in only); keeps the cooldowns, XP, invites and a running job
+  async function refresh() {
+    const token = D.token();
+    if (!token) { server = null; return null; }
+    const r = await D.post("/api/mission/status", { token });
+    if (r && r.ok) { server = { ...r, at: D.wall() }; resume(); changed(); }
+    return r;
+  }
+
+  // rows for the 37.6 job menu (JobMenu.jsx fields); test missions only when asked (or when the server lists them)
+  function missionList({ includeTest = false } = {}) {
+    const now = serverNow();
+    const listed = server ? new Map(server.missions.map((m) => [m.id, m])) : null;
+    // signed in: what the server lists (test jobs only on a dev world); guests: every real job; includeTest adds test jobs
+    const shown = (d) => (includeTest && d.test) || (listed ? listed.has(d.id) : !d.test);
+    return allMissions().filter(shown).map((d) => {
+      const s = listed && listed.get(d.id);
+      let status = "ready", until;
+      if (cur && cur.def.id === d.id && cur.phase !== "done" && cur.phase !== "failed") status = "active";
+      else if (cur && cur.phase !== "done" && cur.phase !== "failed") status = "locked";
+      else if (s && s.status === "active") status = "active";
+      else if (s && s.status === "cooldown" && s.until > now) { status = "cooldown"; until = s.until; }
+      return { id: d.id, name: d.name, description: d.description, contact: d.contact, tab: d.tab, group: d.group,
+        risk: d.risk, tags: d.tags.slice(), payout: d.payout.max, payoutMin: d.payout.min, xp: d.xp,
+        crew: d.crew.min === d.crew.max ? String(d.crew.min) : `${d.crew.min}-${d.crew.max}`, crewOnly: crewOnlyOf(d),
+        test: d.test, status, until, cooldownSec: until ? Math.ceil((until - now) / 1000) : 0,
+        unlock: status === "locked" ? "Finish your current job first" : undefined };
+    });
+  }
+
+  function begin(def, extra) {
+    cur = { def, phase: "run", step: 0, stepT: 0, signalled: false, elapsed: 0, loot: 0, flags: new Set(), cheated: !!D.cheats(),
+      guest: true, ref: null, mtoken: null, crew: [], result: null, error: null, ...extra };
+    enterStep();
+    D.flash(def.name.toUpperCase(), "#ffd34d", 2);
+    changed();
+  }
+  function enterStep() {
+    cur.stepT = 0; cur.signalled = false;
+    const s = cur.def.steps[cur.step];
+    const k = s && KINDS.get(s.kind);
+    if (k && k.begin) k.begin(ctx());
+  }
+  const ctx = () => ({ step: cur.def.steps[cur.step], mission: cur.def, deps: D, t: cur.stepT, signalled: cur.signalled, state: cur });
+
+  // reserve and start; opts.crew: account names (the leader is added by the server), opts.split: { name: pct }
+  async function start(id, opts = {}) {
+    if (busy || (cur && (cur.phase === "starting" || cur.phase === "run" || cur.phase === "finishing"))) return { ok: false, error: "You're already on a job." };
+    const def = missionById(id);
+    if (!def) return { ok: false, error: "No such job." };
+    const why = D.blocked();
+    if (why) return { ok: false, error: why };
+    const token = D.token();
+    const crew = Array.isArray(opts.crew) ? opts.crew.filter((n) => typeof n === "string") : [];
+    if (!token) {   // guest: for fun only, solo, no server, no money
+      if (crewOnlyOf(def)) return { ok: false, error: "Sign in to play crew jobs." };
+      begin(def, { guest: true, crew: ["YOU"] });
+      return { ok: true, guest: true };
+    }
+    busy = true;
+    cur = null;
+    try {
+      const r = await D.post("/api/mission/start", { token, id, crew, split: opts.split || undefined });
+      if (!r || !r.ok) return { ok: false, error: msg(r, "Couldn't start the job.") };
+      begin(def, { guest: false, ref: r.ref, mtoken: r.mtoken, crew: r.crew.map((c) => c.name) });
+      stash({ ref: r.ref, mtoken: r.mtoken, id: def.id, step: 0 });
+      await refresh();
+      return { ok: true, ref: r.ref };
+    } finally { busy = false; }
+  }
+
+  // a running job the server still holds for me after a reload (inside its 2-minute hold): pick it back up
+  function resume() {
+    const a = server && server.active;
+    if (cur || !a || !a.leader) return false;
+    const s = unstash(), def = missionById(a.id);
+    if (!s || s.ref !== a.ref || !def) return false;
+    begin(def, { guest: false, ref: a.ref, mtoken: s.mtoken, crew: a.crew.filter((c) => c.status === "leader" || c.status === "accepted").map((c) => c.name),
+      step: Math.min(def.steps.length - 1, Math.max(0, s.step | 0)), elapsed: Math.max(0, (server.now - a.started) / 1000) });
+    return true;
+  }
+
+  async function acceptInvite(ref, accept = true) {
+    const token = D.token();
+    if (!token) return { ok: false, error: "Sign in to join a job." };
+    const r = await D.post("/api/mission/accept", { token, ref, accept: !!accept });
+    await refresh();
+    return r || { ok: false, error: "Couldn't answer the invite." };
+  }
+
+  function stepDone() {
+    cur.step++;
+    if (cur.mtoken) stash({ ref: cur.ref, mtoken: cur.mtoken, id: cur.def.id, step: cur.step });
+    if (cur.step >= cur.def.steps.length) { cur.phase = "finishing"; changed(); return; }
+    enterStep();
+    const s = cur.def.steps[cur.step];
+    if (s && s.text) D.flash(s.text.toUpperCase(), "#ffd34d", 1.8);
+    changed();
+  }
+
+  let sending = null;
+  // one frame (seconds). Called from the activity manager's frame (see the bottom of this file) or by a check.
+  function tick(dt) {
+    if (!cur || !(dt > 0)) return;
+    if (cur.phase !== "run" && cur.phase !== "finishing") return;
+    cur.elapsed += dt;
+    if (D.cheats()) cur.cheated = true;
+    if (cur.elapsed > cur.def.limits.maxTime) { fail("time"); return; }
+    if (cur.phase === "run") {
+      cur.stepT += dt;
+      const s = cur.def.steps[cur.step], k = s && KINDS.get(s.kind);
+      if (!k) { stepDone(); return; }   // a kind this build doesn't know: skip it rather than stick
+      if (k.tick(ctx(), dt)) stepDone();
+      return;
+    }
+    // finishing: the server refuses an impossibly fast result, so wait out the minimum time first
+    if (!sending && cur.elapsed >= cur.def.limits.minTime && cur.elapsed >= (cur.retryAt || 0)) sending = finish().finally(() => { sending = null; });
+  }
+
+  async function finish() {
+    const c = cur;
+    if (!c || c.phase !== "finishing") return { ok: false, error: "Nothing to finish." };
+    if (c.guest) {
+      c.phase = "done"; c.result = { ok: true, guest: true, total: 0, shares: {}, xp: 0 };
+      D.flash(c.def.name.toUpperCase() + " DONE (NO PAY AS A GUEST)", "#9fe870", 2.4);
+      changed();
+      return c.result;
+    }
+    const result = { loot: c.loot, flags: [...c.flags], cheats: c.cheated || !!D.cheats(), time: Math.round(c.elapsed) };
+    const r = await D.post("/api/mission/finish", { token: D.token(), mtoken: c.mtoken, result });
+    if (cur !== c) return r;
+    if (r && r.ok) {
+      c.phase = "done"; c.result = r; stash(null);
+      D.flash(r.cheats ? "JOB DONE (NO PAY WITH CHEATS ON)" : `JOB DONE  $${r.total.toLocaleString("en-US")}`, "#9fe870", 2.4);
+    } else if (r && (r.offline || Number.isFinite(r.retryIn))) {
+      // the server can't be reached, or its clock says it's still too soon: tick sends again a little later
+      c.error = r.offline ? "Can't reach the server; trying again." : null;
+      c.retryAt = c.elapsed + (r.offline ? 5 : Math.min(30, Math.max(1, r.retryIn)));
+    } else {
+      c.phase = "failed"; c.error = msg(r, "The job didn't pay out."); c.result = r || null; stash(null);
+      D.flash(c.error.toUpperCase(), "#ff6b5c", 2.4);
+    }
+    changed();
+    return r;
+  }
+
+  // end the job with no pay (time ran out, the crew went down, arrested, the target escaped, or the player quit)
+  async function fail(reason = "quit") {
+    const c = cur;
+    if (!c || c.phase === "done" || c.phase === "failed") return { ok: false };
+    c.phase = "failed"; c.error = reason; stash(null);
+    D.flash(c.def.name.toUpperCase() + " FAILED", "#ff6b5c", 2.2);
+    changed();
+    if (c.guest || !D.token()) return { ok: true, guest: true };
+    const r = await D.post("/api/mission/fail", { token: D.token(), mtoken: c.mtoken || undefined });
+    await refresh();
+    return r;
+  }
+
+  // game code: a "signal" step named `name` is done; loot taken ($ value); a bonus flag the data lists (scouted...)
+  function signal(name) {
+    if (!cur || cur.phase !== "run") return false;
+    const s = cur.def.steps[cur.step];
+    if (s && s.kind === "signal" && (!s.name || s.name === name)) { cur.signalled = true; return true; }
+    return false;
+  }
+  function addLoot(v) { if (cur && cur.phase === "run" && Number.isFinite(v) && v > 0) { cur.loot += Math.round(v); changed(); } }
+  function setFlag(f) { if (cur && typeof f === "string") cur.flags.add(f); }
+  function clear() { if (cur && (cur.phase === "done" || cur.phase === "failed")) { cur = null; changed(); } }
+  const onChange = (f) => { subs.add(f); return () => subs.delete(f); };
+  const status = () => server;
+  function configure(o = {}) { Object.assign(D, o); }
+  function reset() { cur = null; server = null; busy = false; sending = null; }
+
+  return { start, finish, fail, tick, signal, addLoot, setFlag, clear, refresh, missionList, current, status, acceptInvite,
+    onChange, configure, reset, serverNow, resume, waitSend: () => sending || Promise.resolve() };
+}
+
+// ---------------------------------------------------------------- the game's engine
+// POST like save.js: { ok: false, offline: true } when the API can't be reached (6 s timeout)
+async function post(path, body) {
+  let timer;
+  try {
+    const res = await Promise.race([
+      globalThis.fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body || {}) }),
+      new Promise((_, no) => { timer = setTimeout(() => no(new Error("timeout")), 6000); }),
+    ]);
+    const j = await res.json();
+    return j && typeof j.ok === "boolean" ? j : { ok: false, offline: true };
+  } catch { return { ok: false, offline: true }; } finally { clearTimeout(timer); }
+}
+export const missions = createMissionEngine({
+  post,
+  token: () => sessionToken(),
+  focus: () => (session && session.mode === "foot" ? player && player.pos : car && car.pos) || null,
+  placeOf: (id) => place(id),
+  blocked: () => (actBusy() ? "Finish your activity first." : null),
+  cheats: () => !!god,
+  flash: (t, c, d) => { try { flash(t, c, d); } catch { /* HUD not ready */ } },
+  storage: (() => { try { return globalThis.localStorage || null; } catch { return null; } })(),
+});
+// the mission steps in the activity manager's frame (stage 22's world ticks), before the law and combat
+onActivityTick((dt) => missions.tick(dt));
+export const missionList = (o) => missions.missionList(o);

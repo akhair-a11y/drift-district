@@ -106,3 +106,7 @@ send it (called with no gate, as tests and `driver-swap.js` do, it always sends)
   and 40-140 ms delay: worst frame jump past their real motion 0.08 m (12 Hz: 0.06-0.08), lag 2.18 m at 18 m/s
   (12 Hz: 2.21), no drift while parked.
 - Gate `check:netdiet` (also replays the 12 Hz way for the "before" numbers: `DIET.on = false`, `DIET.hz = 12`).
+- 37.1 missions (A-missions, `a/online-37-1`): `worker/missions.js`, migration 7, `/api/mission/start|accept|finish|
+  fail|status` (signed in; the server reserves, checks and pays once per crew member through the wallets). Test jobs
+  only on a dev world (`env.DEV_MISSIONS = "1"`). Client engine `src/game/missions/engine.js`, not mounted yet. Gate
+  `check:missions`; notes `docs/handoff/missions.md`.
