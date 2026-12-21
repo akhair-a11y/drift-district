@@ -23,6 +23,7 @@ import { YARD } from "./tank-yard.js";
 import { ramps } from "./02-city-build.js";
 import { DECKS } from "./decks.js";
 import { WORLD } from "./world-net.js";
+import { regGpsPlaces } from "./car-register.js";
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 export const fmtDist = (m) => (m >= 1000 ? (m / 1000).toFixed(1) + " km" : Math.max(0, Math.round(m / 10) * 10) + " m");
@@ -37,6 +38,7 @@ export const USES = {
   car: "your car", race: "races", tune: "customize your car", clothes: "clothes and looks", guns: "weapons and ammo",
   respray: "respray: fix the car, lose the police", wrestle: "wrestling", heli: "fly a helicopter", lift: "lift to the roof",
   activity: "minigame", boat: "take a boat", tank: "take a tank", jumps: "stunt ramps",
+  plates: "register a stolen car", chop: "sell a stolen car",   // 35.2 (car-register.js; signed-in players only)
 };
 // places built round jump ramps you can drive (a place counts only while its ramps are really there: jumpsAt)
 export const JUMP_SITES = ["stunt", "skatepark", "dirtbike"];
@@ -86,6 +88,7 @@ export function gpsPlaces() {
     out.push({ id: "lift" + k, name: nm, group: "Rooftops", use: "lift", at: () => [l.x, l.z] });
   });
   out.push(...actGpsPlaces().map((p) => ({ ...p, use: "activity" })));   // minigames (stage 22)
+  out.push(...regGpsPlaces());   // 35.2: Clean Plates shops and the chop shop (signed in only)
   // the boats' docks (stage 28.2): one place per dock with a boat waiting at it
   for (const D of DOCKS) {
     const bs = near(BOAT_SPOTS, D.x, D.z, Math.max(D.w, D.d) + 10);

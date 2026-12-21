@@ -10,6 +10,7 @@ import { act as grenade } from "./grenades.js";
 import { knifeOut } from "./knife.js";
 import { NEWMAP } from "./map-mode.js";
 import { SITES } from "./world-plan.js";
+import { objRun } from "./obj-run.js";   // 40.6: the objective tracker's steps
 
 const site = SITES.find(p=>p.id==="gunshop");
 const X = site.x+11, Z = site.z-8;
@@ -84,6 +85,21 @@ function reset(ctx) {
   if (ctx.data.lane!=null) light(ctx.data,-1);
   pl.reloadT=0;
 }
+// 40.6: the tracker's steps: the first hit on the lit board (marked), the points goal (solo or the team's), then
+// keep scoring until the clock runs out
+function rangeSteps(ctx) {
+  const goal = (ctx && ctx.data && ctx.data.goal) || GOAL;
+  return [{ id:"hit",text:"Hit the lit target (aim for orange)",kind:"kill" },{ id:"goal",text:`Score ${goal} points${ctx && !ctx.solo ? " as a team" : ""}`,kind:"kill",count:goal },
+    { id:"more",text:"Keep scoring until time runs out",kind:"kill" }];
+}
+function rangeObj(ctx,total) {
+  const T=objRun(ctx,"range"), d=ctx.data;
+  if (!T.on) return;
+  T.step(total>=d.goal ? 2 : d.hits || total ? 1 : 0);
+  if (total<d.goal) T.progress(total,d.goal);
+  const b=d.index>=0 && boards[d.lane] && boards[d.lane][d.index];
+  T.marks(b ? "b"+d.index : "",()=>b ? [{at:[b.face.position.x,b.face.position.z],kind:"target",label:distances[d.index]+" M"}] : []);
+}
 export function registerRange() {
   if (!NEWMAP) return;
   const id="range", name="SHOOTING RANGE", col="#ffb550";
@@ -93,6 +109,7 @@ export function registerRange() {
     noPvp:true,teamScore:true,trackDepartures:true,practiceShot,noEquipment:true,
     noPolice:ctx=>!ctx.done && (actCur()?.phase==="count" || inLane(ctx.data)),
     canStart:()=>grenade.ph!=="none" || knifeOut() ? "PUT AWAY THE BELT ITEM FIRST" : "",
+    objectives:rangeSteps,
     blurb:"Beat the clock alone or hit a shared score with a friend.",
     rules:["Stay between the yellow lines. Aim for orange.","10 points per hit, 15 for the centre. Reload with R.","45 seconds · 150 solo or 300 as a team."],
     setup(ctx) {
@@ -112,6 +129,7 @@ export function registerRange() {
       const d=ctx.data;
       if (!inLane(d)) { reset(ctx); ctx.lose("LEFT LANE"); return; }
       const total=ctx.peers().reduce((s,p)=>s+p.score,d.points);
+      rangeObj(ctx,total);   // 40.6
       ctx.hud(stats(d)+" · "+distances[d.index]+" m · "+(ctx.solo ? "Goal " : "Team ")+total+"/"+d.goal);
       if (ctx.left<=0) ctx.finish(d.points);
     },

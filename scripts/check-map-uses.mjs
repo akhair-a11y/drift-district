@@ -7,6 +7,7 @@
 //   heli      a flyable helicopter on its pad   lift     a lift that goes up to a roof
 //   activity  a registered minigame start       boat     a drivable boat waiting there
 //   tank      the tank yard's bays              jumps    drivable jump ramps (at least 3)
+//   plates    a Clean Plates registration ring  chop     the chop shop's ring (35.2, signed-in players only)
 // It also proves the places with nothing to do (police stations, food counters, landmarks, plain buildings, lake
 // shores) are kept off the map and out of the search, that the map and the GPS panel read mapPlaces, and it prints
 // the list of places kept and left off.   npm run check:mapuses
@@ -25,6 +26,7 @@ const RC = await import("../src/game/26-race-core.js");
 const GA = await import("../src/game/17-garage-style.js");
 const CB = await import("../src/game/02-city-build.js");
 const DK = await import("../src/game/decks.js");
+const RG = await import("../src/game/car-register.js");   // 35.2 shops (signed-in players' map only)
 const V = m["04"], PH = m["13"];
 const { NEWMAP } = await import("../src/game/map-mode.js");
 
@@ -47,6 +49,8 @@ const VERIFY = {
   activity: (xz, p) => ACT.ACT_DEFS.some((q) => "act:" + q.id === p.id) && ACT.actGpsPlaces().some((q) => q.id === p.id),
   boat: (xz) => BT.BOATS.some((v) => v.isBoat && d(xz, v.pos.x, v.pos.z) < 60),
   tank: (xz) => TY.YARD && TY.YARD.bays.length > 0 && TY.YARD.bays.every((b) => d(xz, b.x, b.z) < 40),
+  plates: (xz) => RG.SHOPS.some((q) => q.kind === "plates" && d(xz, q.x, q.z) < 3 && RG.shopAt(q.x, q.z) === q),
+  chop: (xz) => RG.SHOPS.some((q) => q.kind === "chop" && d(xz, q.x, q.z) < 3 && RG.shopAt(q.x, q.z) === q),
   jumps: (xz) => CB.ramps.filter((r) => d(xz, r.x, r.z) < 35).length
     + DK.DECKS.filter((q) => q.ya !== q.yb && d(xz, (q.x0 + q.x1) / 2, (q.z0 + q.z1) / 2) < 35).length >= 3,
 };

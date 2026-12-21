@@ -15,6 +15,7 @@ import { actBusy } from "./activity.js";
 import { NEWMAP } from "./map-mode.js";
 import { NET, nearestRoad, lanePoint } from "./road-net.js";
 import { wetStep, roadY } from "./road-surface.js";
+import { cheatUsed } from "./economy.js";   // online 33.5: a menu code means no earnings for a while (signed in)
 
 let reflect = false;
 const free = () => !actBusy() && (!race || race.phase === "left") && !(session.mode === "drive" && car.racing) && overlayT <= 0;
@@ -62,6 +63,7 @@ export function menuCode(buf) {
   const code = ["floatywheels", "leavemealone", "myballs", "racer"].find(s => buf.endsWith(s));
   if (!code) return false;
   if (!free()) { flash("FREE ROAM ONLY", "#ffd38a", 2); return true; }
+  cheatUsed();   // 33.5: signed in, the server pays no earnings for the next 10 minutes (guests: nothing asked)
   if (code === "floatywheels") {
     flash(toggleFloat() ? "FLOATYWHEELS ON" : "FLOATYWHEELS OFF", "#9fe8ff", 2);
   } else if (code === "racer") {

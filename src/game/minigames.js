@@ -36,4 +36,18 @@ export function registerMinigames() {
   registerMotorsport();   // 21.1 and 21.2
   registerCasino();
   registerRange();
+  // 37.3 house robberies (one activity per house) and the fence: loaded on its own, a moment later (a static import
+  // here would load the houses' dependencies earlier at start-up, which reorders the seeded headless runs)
+  import("./missions/robbery.js").then((m) => m.registerRobbery()).catch((e) => console.error(e))
+    // 37.4 pack 1: store holdups, assassination contracts, car export orders (loaded the same way, after the houses)
+    .then(() => Promise.all([import("./missions/holdup.js"), import("./missions/assassination.js"), import("./missions/export.js")]))
+    .then(([h, a, x]) => { h.registerHoldups(); a.registerContracts(); x.registerExports(); }).catch((e) => console.error(e))
+    // 38.1: armored trucks, the jewelry shop and the bank branch (the same way, after pack 1)
+    .then(() => Promise.all([import("./missions/armored-truck.js"), import("./missions/jewelry-bank.js")])).then(([t, j]) => { t.registerTrucks(); j.registerShops(); }).catch((e) => console.error(e))
+    .then(() => import("./missions/side-jobs.js")).then((j) => j.registerSideJobs()).catch((e) => console.error(e))   // 38.5 getaway + side jobs
+    .then(() => Promise.all([import("./missions/courier.js"), import("./missions/smuggle.js"), import("./missions/cargo-drop.js")])).then(([c, s, d]) => { c.registerCouriers(); s.registerSmuggling(); d.registerCargoDrops(); }).catch((e) => console.error(e))   // 38.2 courier, smuggling, cargo drop
+    .then(() => Promise.all([import("./missions/lab-raid.js"), import("./missions/turf.js")])).then(([l, t]) => { l.registerLabs(); t.registerTurf(); }).catch((e) => console.error(e))   // 38.3 lab raids + turf wars
+    .then(() => Promise.all([import("./missions/rescue.js"), import("./missions/convoy.js"), import("./missions/hostage.js"), import("./missions/base-raid.js")])).then((ms) => ms.forEach((x) => x.register())).catch((e) => console.error(e))   // 38.4 rescues
+    .then(() => import("./missions/heist-prep.js")).then((h) => h.registerHeists()).catch((e) => console.error(e))   // 38.7 heists: preps + finales
+    .then(() => import("./missions/street-events.js")).then((s) => s.registerStreetEvents()).catch((e) => console.error(e));   // 38.6 street events
 }

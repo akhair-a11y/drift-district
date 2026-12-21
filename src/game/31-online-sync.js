@@ -1,7 +1,7 @@
 import { peerBoxHit, constrainPeerPush, clearFootGap } from "./peer-contact.js";
 import { roadY } from "./road-surface.js";
 // world snapshots host->guests, guest events, peer interpolation, remote cars
-import { actHides, actNetTick } from "./activity.js";
+import { actCur, actHides, actNetTick } from "./activity.js";
 import * as THREE from "three";
 import { ui } from "./ctx.js";
 import { camera, fastNow, hostFastReq, isGuest, net, netClockOff, online, remoteTargets, remoteVehs, set_guestFast, set_netClockOff } from "./00-scene.js";
@@ -24,6 +24,7 @@ import { crashDmg, damageTraffic, damageVehicle, killRider, massRatio, simNow, t
 import { crime } from "./11-wanted.js";
 import { BIKE_HIT_MASS, KNOCK_KILL, KNOCK_OFF, ploughShares } from "./bike-fall.js";
 import { COP_LOOK, buildPolice } from "./12-police.js";
+import { passiveBlocks } from "./passive-pvp.js";   // 40.2: a passive player isn't run over by a friend's car
 import { airLimbs, hipPivot, hitByVehicle, makeChute, tumbleLift, tumbleQuat } from "./16-onfoot-falls.js";
 import { paintChute } from "./chute-model.js";
 import { applyLook as applyCarLook } from "./car-style.js";
@@ -31,12 +32,12 @@ import { poseClimbPeer } from "./climb.js";
 import { WEAPONS, WI, buildWeapon, gunMat, woodMat } from "./18-combat-core.js";
 import { carryFromNet, updateCarry } from "./holsters.js";
 import { posePeerNades } from "./grenades.js";
-import { disposeGroup, netEvent, netSend, r2, sendState } from "./23-online.js";
+import { crew, disposeGroup, netEvent, netSend, r2, sendState } from "./23-online.js";
 import { hullWorld, peerDeck } from "./boat-deck.js";
 import { myVehKey, riding, seatLocal, seatWorld } from "./25-passengers.js";
 import { doorSeat } from "./seat-fit.js";
 import { latAccel, leanOut, leanStep, leanTarget, resetLean, driverTwist, clampDriver } from "./driveby.js";
-import { RACE, raceSkinTick, setFlats, setRaceSkin } from "./26-race-core.js";
+import { RACE, race, raceSkinTick, setFlats, setRaceSkin } from "./26-race-core.js";
 import { onTrackPos } from "./27-race-track.js";
 import { markParkTaken, parkTakenList } from "./24-parked.js";
 import { _seatW } from "./28-race-flow.js";
@@ -58,7 +59,7 @@ function syncPeerGun(p, s) {
   for (const c of [...p.gun.children]) { p.gun.remove(c); c.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
   if (w.id !== "fists") p.gun.add(buildWeapon(w, gunMat, woodMat));
 }
-// the lean spring for a friend (their aim comes in at 12 Hz; the spring runs here every frame)
+// the lean spring for a friend (their aim comes in at 10 Hz; the spring runs here every frame)
 function peerLean(p, aiming, yaw, seat, bike, v, dt) {
   const db = p.db || (p.db = { l: 0, v: 0, w: 0 });
   return leanStep(db, leanTarget(aiming, yaw, seat, bike), latAccel(db, v.vel, v.heading, dt), dt);
@@ -347,7 +348,7 @@ export function remoteVehContact(v, moving) {
   if (moving && v.vel.lengthSq() > 1 && v.pos.y - pedGround(v.pos.x, v.pos.z) < 1.5) vehicleVsPeds(v.pos.x, v.pos.z, v.heading, v.halfW, v.halfL, v.vel, v);
   if (moving && session.mode === "foot" && !riding && player.down <= 0 && v.vel.length() > 5 && Math.abs(v.pos.y - player.pos.y) < 1.5 &&
     player.pos.y < v.pos.y + vehTop(v) - 0.45 &&
-    boxDist(player.pos.x, player.pos.z, v.pos.x, v.pos.z, v.heading, v.halfW, v.halfL) < 0.35) hitByVehicle(v.vel.x, v.vel.z, v.vel.length());
+    boxDist(player.pos.x, player.pos.z, v.pos.x, v.pos.z, v.heading, v.halfW, v.halfL) < 0.35 && !passiveBlocks(v.peerId)) hitByVehicle(v.vel.x, v.vel.z, v.vel.length());
   return boxContact;
 }
 export function updateRemoteCops(p, s, dt, age, k) {
@@ -474,6 +475,62 @@ function clearCarGaps() {
     }
   }
 }
+// ---- 32.4 message diet (docs/handoff/online.md): my state ("s") goes out at 10 Hz (was 12), and not at all while
+// nothing moves and nothing changed since the last one sent, apart from a keep-alive. Nothing else is touched:
+// events ("e"), direct messages ("d"), the race grid and the host's world ("w", 8 Hz) go out as before.
+//   hz     sends a second while anything changes
+//   keep   s between keep-alives while idle (parked, standing, a menu open, an interior), so friends' interpolation
+//          and anything that asks "is their state fresh" keep working; leaving is the server's "leave", not a timeout
+//   close  keep-alive while state freshness is checked: a crew (crew-rescue.js wants < 1.2 s, driver-swap.js and
+//          getaway.js < 1.5 s), riding with someone, a race, a minigame or a wrestling match
+// on = false (tests only) sends every tick at hz, as before 32.4.
+export const DIET = { hz: 10, keep: 1, close: 0.5, on: true, predict: 0.2 };
+export const dietStats = { sent: 0, skipped: 0 };
+// predict: how long a friend's last state is extrapolated, and moved along, after it arrives (unchanged by 32.4:
+// 0.2 s is two packets at 10 Hz; check:netdiet measured 0.25 s no smoother at 40-140 ms delay, and check:peercar
+// holds a lost connection to 0.2 s of coasting). An idle friend's last state has no speed, so the gaps between
+// keep-alives hold them still.
+const ONE_SHOT = ["sh", "bm", "rq", "gq", "lk"];   // shots, booms, rockets and grenades in the air, my look: always sent
+const SLOW = 0.05;                                   // m/s: below this, "not moving"
+let dietLast = null, dietAt = -1e9, dietWho = "";
+export function resetDiet() { dietLast = null; dietAt = -1e9; dietWho = ""; }
+// the same state as the last one sent (to the 2 cm / 0.015 rad the packet carries; the top-level look is left out)
+function sameState(a, b, top) {
+  if (a === b) return true;
+  if (typeof a === "number" && typeof b === "number") return Math.abs(a - b) < 0.015;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object" || Array.isArray(a) !== Array.isArray(b)) return false;
+  const ka = Object.keys(a), kb = Object.keys(b);
+  let na = 0, nb = 0;
+  for (const k of ka) if (!(top && k === "lk") && a[k] !== undefined) { na++; if (!sameState(a[k], b[k], false)) return false; }
+  for (const k of kb) if (!(top && k === "lk") && b[k] !== undefined) nb++;
+  return na === nb;
+}
+const slow = (x) => !x || Math.abs(x) < SLOW;
+function stillState(m) {
+  if (!slow(m.sp) || m.ai || m.tb || m.at) return false;
+  if (m.mv && !(slow(m.mv[0]) && slow(m.mv[1]))) return false;
+  if (m.v && !(slow(m.v.vx) && slow(m.v.vz) && slow(m.v.vy))) return false;
+  return true;
+}
+function closeWatch() {
+  if (riding || race || inMatch() || actCur()) return true;
+  if (crew.active()) return true;
+  for (const p of net.peers.values()) if (p.st?.rd && p.st.rd[0] === net.id) return true;   // someone riding with me
+  return false;
+}
+// sendState's gate: true = send this one
+export function dietGate(m) {
+  const now = performance.now() / 1000;
+  let who = net.id || "";
+  for (const id of net.peers.keys()) who += "," + id;   // someone new joined (or I rejoined): they get me at once
+  const send = () => { dietLast = m; dietAt = now; dietWho = who; dietStats.sent++; return true; };
+  if (!DIET.on || !dietLast || who !== dietWho || !(net.ws && net.ws.readyState === 1)) return send();
+  for (const k of ONE_SHOT) if (m[k]) return send();
+  if (now - dietAt >= (closeWatch() ? DIET.close : DIET.keep) - 1e-6) return send();
+  if (!stillState(m) || !stillState(dietLast) || !sameState(m, dietLast, true)) return send();
+  dietStats.skipped++;
+  return false;
+}
 // Predict only between recent packets. Small changes in arrival time should
 // not cause repeated acceleration on a straight road. Apply slower correction
 // only along the direction of travel, keeping turns and stops responsive.
@@ -500,10 +557,10 @@ export function netTick(dt, now) {
   for (const p of net.peers.values()) {
     const s = p.st;
     if (!s) continue;
-    const elapsed = Math.max(0, myNow - p.rt), age = Math.min(0.2, elapsed);
+    const elapsed = Math.max(0, myNow - p.rt), age = Math.min(DIET.predict, elapsed);
     // Advance between packets, smoothing only the error. Stop predicting
     // after a missed pair of packets instead of coasting through junctions.
-    const step = elapsed < .2 ? dt : 0;
+    const step = elapsed < DIET.predict ? dt : 0;
     const advance = step * (1 - k);
     const driving = s.m === "d" && s.v;
     // their car: extrapolate a little along its velocity, ease toward it
@@ -559,7 +616,7 @@ export function netTick(dt, now) {
         v.spool = THREE.MathUtils.clamp((v.spool || 0) + (driving ? 0.5 : -0.25) * dt, 0, 1);
         v.rotor.rotation.y += v.spool * 30 * dt; v.tailRotor.rotation.x += v.spool * 42 * dt;
         if (v.heliParts) heliRotorFx(v.heliParts, v.spool, simNow);
-        // tail swing (Shift + A / D): bank into it, nose down a touch, tail kicking out, eased so 12 Hz updates look smooth
+        // tail swing (Shift + A / D): bank into it, nose down a touch, tail kicking out, eased so 10 Hz updates look smooth
         const sw = sv.sw || 0;
         v.swingK = (v.swingK || 0) + (sw - (v.swingK || 0)) * Math.min(1, 8 * dt);
         heliSwingPose(v, v.swingK, dt);
@@ -706,7 +763,7 @@ export function netTick(dt, now) {
   }
   // send mine
   net.sendT -= dt;
-  if (net.sendT <= 0) { net.sendT = Math.max(0, net.sendT + 1 / 12); sendState(); }
+  if (net.sendT <= 0) { net.sendT = Math.max(0, net.sendT + 1 / DIET.hz); sendState(DIET.on ? dietGate : null); }   // 32.4: 10 Hz, idle skipped
   if (!isGuest() && net.peers.size) {
     net.worldT -= dt;
     if (net.worldT <= 0) {

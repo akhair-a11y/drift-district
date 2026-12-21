@@ -16,6 +16,7 @@ import { simNow } from "./10-damage-explosions.js";
 import { flash } from "./14-law-loop.js";
 import { actFmt, registerActivity } from "./activity.js";
 import { definePlace } from "./activity-places.js";
+import { objRun } from "./obj-run.js";   // 40.6: the objective tracker's steps
 
 export const MH = { head: 20, ping: 30, pingR: 70, pingOff: 45, catchR: 4, catchY: 3, mp: 300, solo: 180, stars: [[0, 2], [60, 3], [120, 4]] };
 
@@ -35,7 +36,18 @@ function pingOffset(seed, k) {
 const peerPos = (p) => (p.st && p.st.m === "d" && p.veh ? p.veh.pos : { x: p.x, y: p.y, z: p.z });
 const myPos = () => (session.mode === "drive" ? car.pos : player.pos);
 
+// 40.6: the tracker's steps by role: solo (the stars climb), the fugitive (head start, then stay free), a hunter
+// (held, then the last sighting's circle as the target)
+function mhSteps(ctx) {
+  const D = ctx && ctx.data;
+  if (!D || ctx.solo) return [{ id: "run", text: "Get away: the police are coming", kind: "escape" }, { id: "s3", text: "Hold out at 3 stars", kind: "survive" }, { id: "s4", text: "Hold out at 4 stars", kind: "survive" }];
+  if (D.role === "fugitive") return [{ id: "head", text: "Head start: get away", kind: "escape" }, { id: "free", text: "Stay free until time runs out", kind: "survive" }];
+  return [{ id: "wait", text: "Wait while the fugitive runs" }, { id: "hunt", text: "Search where they were last seen", kind: "kill", at: () => (D.ping ? [D.ping.x, D.ping.z] : null) },
+    { id: "catch", text: "Get within 4 m to catch them", kind: "kill" }];
+}
+
 MANHUNT = registerActivity({
+  objectives: mhSteps,
   id: "manhunt", name: "MANHUNT", col: "#ff6a4a", min: 1, max: 4, solo: true, scoreLabel: "TIME",
   blurb: "One runs, everyone else hunts.",
   duration: (ctx) => (ctx.solo ? MH.solo : MH.mp),
@@ -66,11 +78,13 @@ MANHUNT = registerActivity({
       let want = 0; for (const [at, s] of MH.stars) if (t >= at) want = s;
       if (law.stars < want) addStars(want - law.stars);
       law.lastSeen = simNow; law.hideMsg = false;   // they always know roughly where you are: no evading in a manhunt
+      objRun(ctx, "manhunt").step(t >= MH.stars[2][0] ? 2 : t >= MH.stars[1][0] ? 1 : 0);   // 40.6
       if (ctx.left <= 0) { ctx.finish(MH.solo); return; }
       ctx.hud(`${law.stars} stars · hold out`);
       return;
     }
     const fugP = D.role === "hunter" ? net.peers.get(D.fug) : null;
+    objRun(ctx, "manhunt").step(t < MH.head ? 0 : 1);   // 40.6
     if (D.role === "fugitive") {
       if (ctx.left <= 0) { ctx.finish(MH.mp); return; }
       if (t < MH.head) { ctx.hud(`HEAD START · ${actFmt(MH.head - t)}`); return; }

@@ -26,6 +26,7 @@ import { definePlace, place, toWorld } from "./activity-places.js";
 import { seeded } from "./interior-kit.js";
 import { roadSpot, streetStep } from "./mg-npc.js";
 import { TANK, aimTankAt, buildTank, clearTank, fireTank } from "./tank.js";
+import { objRun } from "./obj-run.js";   // 40.6: the objective tracker's steps
 
 export const TB = { R: 72, mp: 300, solo: 240, goal: 5, soloGoal: 3, lives: 3, respawn: 4, outGrace: 4, outDps: 9,
   npc: { far: 48, near: 24, fire: [3.2, 4.6], err: 1.8, range: 110 } };
@@ -45,6 +46,33 @@ export function spawnSpots(P, seed) {
     out.push({ x, z, h: Math.atan2(Z.x - x, Z.z - z) });
   }
   return out;
+}
+// 40.6: the tracker's steps: find a tank to fight (the AI tank, or the nearest rival), then the knock-outs
+// (3 practice, first to 5); out of the green wall, the target is the zone's middle until you're back in
+function rivalTank(ctx) {
+  const D = ctx && ctx.data;
+  if (!D || !D.myTank) return null;
+  const me = D.myTank.pos;
+  let best = null, bd = 1e9;
+  const cands = [];
+  if (D.npc && !D.npc.wreck) cands.push(D.npc.pos);
+  for (const q of ctx.peers()) if (q.p && q.p.veh && !q.gone && !q.done) cands.push(q.p.veh.pos);
+  for (const p of cands) { const d = Math.hypot(p.x - me.x, p.z - me.z); if (d < bd) { bd = d; best = p; } }
+  return best ? { p: best, d: bd } : null;
+}
+function tankSteps(ctx) {
+  const solo = !ctx || ctx.solo, at = () => { const r = rivalTank(ctx); return r ? [r.p.x, r.p.z] : null; };
+  return solo ? [{ id: "find", text: "Find the AI tank", at }, { id: "ko", text: "Knock it out", kind: "kill", count: TB.soloGoal, at }]
+    : [{ id: "find", text: "Find a rival tank", at }, { id: "ko", text: `Knock out ${TB.goal} tanks first`, kind: "kill", count: TB.goal, at }];
+}
+function tankObj(ctx, out) {
+  const T = objRun(ctx, "tankbattle"), D = ctx.data;
+  if (!T.on) return;
+  const r = rivalTank(ctx);
+  if (D.kills || D.deaths || (r && r.d < 70)) D.oFound = true;
+  T.step(D.oFound ? 1 : 0);
+  if (D.oFound) T.progress(D.kills, ctx.solo ? TB.soloGoal : TB.goal);
+  T.target(out ? "zone" : "", out ? [D.Z.x, D.Z.z] : null);
 }
 let wall = null;
 function showWall(Z) {
@@ -154,6 +182,7 @@ export function registerTankBattle() {
   TB_DEF = registerActivity({
     id: "tankbattle", name: "TANK BATTLE", col: "#9fb86a", min: 1, max: 4, solo: true, scoreLabel: "KILLS", lowWins: false,
     blurb: "Tanks in the docks. Knock the others out.",
+    objectives: tankSteps,
     duration: (ctx) => (ctx.solo ? TB.solo : TB.mp),
     noPolice: true, noCheats: true, noWeapons: false, noPvp: false, restore: true,
     rules: (ctx) => ctx.solo
@@ -199,6 +228,7 @@ export function registerTankBattle() {
       // the zone
       const p = me ? me.pos : car.pos, out = Math.hypot(p.x - D.Z.x, p.z - D.Z.z) > TB.R;
       D.outT = out && !D.deadT ? D.outT + dt : 0;
+      tankObj(ctx, out && !D.deadT);   // 40.6
       if (D.outT > TB.outGrace && me && !me.wreck) me.health = Math.max(0, me.health - TB.outDps * dt);
       // the end
       if (ctx.solo) {

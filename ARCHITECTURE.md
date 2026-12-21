@@ -896,3 +896,508 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   `35e-step-hud.js`); the full map zooms out further on the new map.
 - Gate `check:bigsea`; perf `scripts/sea-perf.mjs` (mainland frame time, before/after in `docs/handoff/sea.md`: within
   5%, same draw calls). Island spots for 41.2-41.5 in world coordinates: `docs/handoff/sea.md`.
+### Online plan 32.4: message diet (A-diet, Dec 21 2026)
+- `src/game/31-online-sync.js` `DIET` (`hz` 10, `keep` 1 s, `close` 0.5 s, `predict` 0.2 s) and `dietGate`: my state
+  goes out at 10 Hz (was 12) and is skipped while nothing moved and nothing changed, with keep-alives;
+  `23-online.js` `sendState(gate)` asks the gate (no gate: always sends). Events, direct messages, the race grid and the
+  host's world are unchanged. Idle 720 -> 60 messages a minute, moving 720 -> 600. Gate `check:netdiet`; notes in
+  `docs/handoff/online.md`.
+### Online plan 33.2: Cash and Bank on the HUD, prizes paid by the server (A-econ, Dec 21 2026)
+- `src/game/economy.js` (new): the one client money module. Signed in: mirrors `{ cash, bank }` from `/api/wallet`
+  (on sign-in, every 30 s, after every prize), `econ` + `onEcon`, `requestPrize(kind, id)` (no amount is ever sent;
+  nothing asked while iamgod is on), `serverMoney()`. Guests: no request at all.
+- `worker/prizes.js` (new) + `/api/prize` in `worker/world.js`: the prize table (amount, pace per kind or group, 20 s
+  between any two prizes, $75,000 a day), paid once per run id through `wallets().change(uid, amount, "prize",
+  "<kind>:<id>")`. No migration.
+- `38-wrestling.js` `addMoney(n, kind, id)`: guests keep the local `dd_money` wallet; signed in, only a prize kind
+  goes (to the server). `wallet` mirrors the server's Cash while signed in (gun shop). DD Arena results pay
+  `arena-win` / `arena-lose`. `activity.js` `runPrize`: a won run asks for the activity's prize (not with iamgod on
+  now or at the start). `mg-heist.js`, `mg-bounty.js`: on-screen amounts only for guests.
+- HUD: `MainMenu.jsx` `MoneyHud` / `moneyPlace` / `TOP_BAR` (the 33.6 top bar with Cash, Bank and a level
+  placeholder, top centre on wide screens; one line in the top-left stack on phones), mounted in `DriftDistrict.jsx`.
+  The 33.6 side list and N menu stay unmounted. Gate `check:economy`; `check:menu` covers the mounted state. Notes:
+  `docs/handoff/money.md`.
+### Online plan 37.1: missions engine, server reservation, tokens and payouts (A-missions)
+- `src/game/missions/catalogue.js` (pure, shared with the Worker): the mission list, `registerMissions` /
+  `checkMission` (format in `src/game/missions/format.md`), built-in test job `courier-test` (never started by the
+  live server). `src/game/missions/engine.js`: `createMissionEngine(deps)` and the game's `missions` instance, stepped
+  by `activity.js` `onActivityTick`; step kinds `goto`, `hold`, `signal` (+ `registerStepKind`); not imported by the
+  game yet (37.6 mounts it).
+- `worker/missions.js` + migration 7 (`missions`, `mission_members`, `mission_cooldowns`, `mission_xp`,
+  `mission_log`): `/api/mission/start|accept|finish|fail|status`. Random mission token (hash stored), invited crew
+  must accept, finish checks time and loot and pays each share once through `wallets().change(..., "mission",
+  "mission:<ref>:<uid>")`, cooldowns, XP, a 2-minute hold past the max time. Gate `check:missions`; notes
+  `docs/handoff/missions.md`.
+
+
+### Online plan 35.2: registration shops, chop shop, trackers (A-register)
+- `worker/vehicles.js`: `Vehicles` (table `vehicles`, migration 7 in `worker/db.js`, `VEHICLES_SCHEMA`): `register`
+  (15% of the catalogue value, min $1,000, through `wallets().change(uid, fee, "registration", "reg:<key>")`; plates
+  from the username; a free garage slot = the slots of the homes you own, the motel room counts 1), `park` (24 real
+  hours, no slot, at most 2), `chop` (10-20% by tier and damage, `chopShare`; reason `"carsale"`, an earning, source `"chop:<key>"`;
+  4 min cooldown, 4 a day), `list`. Each refusal has a `code` and the shop's reason; one action per car key.
+  Routes in `worker/world.js`: `/api/cars`, `/api/car/register`, `/api/car/park`, `/api/car/chop`.
+- `src/game/car-register.js` (new): `SHOPS` (3 Clean Plates shops, Rustbucket Salvage chop shop, new map only; ring and
+  sign), `carReport` (key, model, colour, mods, damage, wanted, flags), `regHint` / `regKey` (E in a car on a ring),
+  trackers (`meetCar`, `stepTracker`: some Sport/Exotic street cars; a star after 30 s unless no police within 200 m),
+  `regGpsPlaces` (map uses `plates` and `chop`, signed-in players only). Guests: no shops on the map, no trackers,
+  no API call. One-line hooks: `35c-step-world.js` (step), `35b-step-people.js` (prompt), `33-input-handlers.js` (E),
+  `gps.js` (places, uses), `09-carjack.js` (`v.origin = "street"`).
+- Gate `check:register`; `check:mapuses` knows the two new uses; `check:worldwire` expects 7 migrations. Notes
+  `docs/handoff/registration.md`.
+### Online plan 33.4: prices on everything (A-prices, Dec 21 2026)
+- `worker/prices.js` (new): the one price list (ammo per box, armour, clothes per item, repairs by damage %, respray
+  and mods) and `shop(wallet).buy`; `/api/buy { token, kind, item, qty?, id }` in `worker/world.js` charges the listed
+  price once per id through `wallets().change` (reasons ammo, armour, clothes, repair, mod). No migration.
+- `src/game/shop-buy.js` (new): client `buy()` (guests: free, no request), garage press pricing, the clothes cart
+  payment; refreshes `economy.js` after each purchase. `look-studio.js`: `clothesCart` / `revertCart`.
+- Gun shop (`gunshop.js`, `GunShopMenu.jsx`): signed in, ammo, grenade refills and body armour cost money; guns stay
+  free (36.1). `StyleMenu.jsx`: cart, prices, pay on leaving. `GarageMenu.jsx`: prices, pay before the change.
+  Guests see every shop as before. Gate `check:prices`; notes `docs/handoff/prices.md`.
+### Online plan 37.2: contacts, reputation and the job board (A-jobs, Dec 21 2026)
+- `src/game/missions/contacts.js` (pure, shared with the Worker): six original contacts (Nadia Voss fixer, Elliot
+  Crane broker, Rosa Quintero car exporter, Dez Holloway gang boss, Iko Brandt smuggler, Walt Pruitt bail bondsman),
+  reputation levels 1-5 from XP (`REP_XP` 0 / 500 / 1,500 / 3,500 / 7,000), `callsFor` (a call per level-up, with the
+  jobs it unlocked), `boardSections` (only jobs you can take, plus the next level as locked). Mission data: `contact`
+  is checked against `CONTACT_IDS`, new optional `minRep` (1-5) and `repXp` (default the job's `xp`).
+- `worker/missions.js`: reputation = the sum of `rep` frozen into each finished, uncheated job's `result` for the
+  players in it (no new table, no migration). `start` refuses a job above the leader's level; `status` returns `rep`
+  per contact and `locked` rows; `finish` returns the leader's new standing and `calls`.
+- `engine.js`: rows carry `contact`, `contactName`, `minRep`; gated jobs are `locked` ("Rep 3 with ..."; guests stay
+  at level 1); `rep()`, `takeCalls()` (a level-up seen on a refresh; localStorage `dd_rep_seen` per account name).
+- `src/ui/job-board.jsx` (imported by `src/main.jsx`): the board on O (own React root, capture key listener added at
+  load so it runs before the game and the radio), `JobMenu.jsx` in contact mode, call cards, a Jobs button on phones,
+  a status refresh every 5 min while signed in. `LaptopMenu.jsx` takes `jobBoard` for its Jobs tab.
+  Gate `check:contacts`; notes `docs/handoff/contacts.md`.
+### Online plan 33.5: death and arrest losses, giving cash, cash bags, cheats earn nothing (A-losses)
+- `worker/losses.js` (new) + migration 8 (`cheat_flags`, `cash_bags`): `/api/loss` (death 10% of Cash, min $100, max
+  $10,000; arrest 20%, min $500, max $25,000; Cash only, once per event id; a player kill drops half as a cash bag,
+  within the dead player's daily giving allowance), `/api/give` (Cash to a signed-in player by name, $10,000 a day per
+  giver, never yourself), `/api/bag` (first to ask gets it, 5 minutes), `/api/cheats` (iamgod on: no earnings for 6
+  hours, refreshed while on; off: 10-minute cool-down; a menu code: 10 minutes). All routed from one block in
+  `worker/world.js`; a flagged leader's mission finishes with `cheats: true`.
+- `worker/money.js`: reasons `death`, `arrest`, `give` (Cash only), `gift`, `bag`, `carsale` (credits); `EARNINGS`
+  (prize, mission, bag, carsale) refused while `opts.noEarn(id)` (the cheat flag); `transfer()` for gives (two rows,
+  one transaction). `worker/prizes.js` answers a flagged claim 403 "Cheats on: no earnings."
+- Game: `src/game/give-cash.js` (new): `cashFate` from `14-law-loop.js` `wasted()` / `busted()` (signed in, free roam
+  only), the killer from `hitMeT` (2 s), cash bags (meshes, `{ k: "cash" }` direct messages via `23-online.js`
+  `directMsg`, pick up by walking or driving over), the O key give panel (4 m, on foot), `updateCash` each frame from
+  `updateLaw`. `economy.js`: `reportLoss`, `giveCash`, `pickBag`, `syncCheats`, `cheatUsed`, `econ.noEarn`;
+  `free-roam-cheats.js` menu codes call `cheatUsed()`. HUD: `TopBar.jsx` "Cheats on: no earnings" (from
+  `DriftDistrict.jsx` `money.noEarn`). Guests: unchanged, no requests. Gate `check:money`; notes
+  `docs/handoff/money.md`.
+### Online plan 37.5: the finished minigames as missions (A-mghook)
+- `src/game/missions/data/existing.js` (new, no imports): `EXISTING_MISSIONS` (Bounty Board / bail bondsman,
+  Last Stand / gang boss, the Meridian Job / fixer: real jobs, Rep 1, solo or crew), `JOB_LOOT` and `bountyLoot`.
+  `catalogue.js` imports it and registers it at the bottom; new optional fields `minigame` and `lootStep`,
+  `missionByMinigame(actId)`; step kind `minigame`.
+- `src/game/missions/engine.js`: the `minigame` step kind (board: GPS to the start via dep `guide`; done on
+  `signal(<activity id>)`), `start(id, { fromActivity, cheated })`, quiet `fail`, `cheat()`, `leaveJob()`, and
+  `createMinigameBridge` / `minigameJobs` (registered with `activity.js setMissionBridge`).
+- `src/game/activity.js`: calls the bridge at run start (`go`) and end (`toResults`, `wrapUp`) for activities that
+  run as missions, with `def.missionLoot(ctx)`; `runPrize` skips them. `mg-bounty.js`, `mg-holdout.js`,
+  `mg-heist.js`: `missionLoot` (marks, waves, bags). `worker/prizes.js`: `bounty`, `holdout`, `holdout-endless`,
+  `heist` removed. `worker/missions.js`: loot must be a whole number of `lootStep`. Guests unchanged, no API calls.
+  Gate `check:mghook`; notes `docs/handoff/missions.md`.
+
+### Online plan 35.3: garage slots, one car out, insurance, impound, sell back (A-owncar)
+- `worker/vehicles.js` + migration 10 (`vehicles.state/trip/seen/near/due`, table `car_friends`): take out at your
+  home's door (one car out), pings (3 min silent = logged off, 10 min nobody near = abandoned: home), events per trip
+  (destroyed -> insurance claim $500-$5,000 by value, reason `insurance`; arrested -> impound, $500 reason `fee`, the
+  car comes out at the station), sell back 50% once (`carsale`), register a parked car later, friends allowed to
+  drive. Routes `/api/car/*` in one block of `worker/world.js`; `/api/cars` returns states, homes, friends.
+- `src/game/owned-cars.js` (new): garage prompt and DOM list at doors (`property-data.js` doors), spawn at the drive
+  or kerb, the out car kept off stolen-car clean-ups (`stored`), busted seen from `overlayT`/`lastFate`, HUD refresh.
+  Hooks: `car-register.js` (step, E, sell-back prompt, registration adopts the car), `35b-step-people.js` (prompt
+  line), `25-passengers.js` `yankRequest` (refuse a friend not allowed). Gate `check:ownedcar`; notes
+  `docs/handoff/owned-cars.md`. `check:worldwire` now expects 10 migrations.
+### Online plan 36.1: gun prices, owned weapons on the server (A-guns)
+- `worker/prices.js`: `GUNS` (pistol $1,200 ... rocket launcher $50,000; melee free), kind `weapon` in `/api/buy`
+  (reason `weapon`, once per gun), `armory(sql)` over the new `owned_weapons` table (migration 10, `worker/db.js`),
+  `keepOwned`. `worker/world.js`: `/api/load` filters the save's weapons to owned guns plus melee and returns `guns`;
+  new `/api/guns`.
+- Game: `src/game/guns-owned.js` (new: the server's list), `save.js` hands it over on load, `shop-buy.js` after a
+  purchase. `gunshop.js`: `syncOwnedGuns` (first list after sign-in strips guns you don't own, hands back owned ones),
+  paid `buyGun`, TAKE · YOURS, no take-all signed in, `applyKit` (the respawn kit = your own guns), guests unchanged.
+  `GunShopMenu.jsx`: BUY · $price / TAKE · YOURS / ON YOU. Gate `check:gunsowned`; notes `docs/handoff/guns-owned.md`.
+### Online plan 37.3: house robbery and the fence (A-robbery)
+- `src/game/missions/data/houses-1.js` (pure): six houses as real fixer jobs (low/mid/high, Rep 1/2/3, $3,000-$19,000
+  plus +10% scouted, +20% night), what each tier's house holds. `catalogue.js` registers them (new fields `respawn`,
+  `flagEvery`). `worker/missions.js`: one crew per house while it runs, its loot back an hour after it pays, the night
+  flag at most once per 12 minutes per leader (`flag_capped` in the log); status `taken`.
+- `src/game/missions/robbery.js`: one activity per house at its front door (registered from `minigames.js`), run
+  through the 37.5 bridge (`engine.js` now also sends the activity's `missionFlags`). Interiors are box houses built
+  once with `interior-kit.js`, high above their plots (decks for floor and ceiling, colliders switched on only during
+  a run); guards are `mg-npc.js` peds with their own step (`nav`, view cones, a grid to chase on). Police stars wait
+  while you're inside. `src/game/fence.js`: the fence (place `fence`) where valuables are sold. Gate `check:robbery`;
+  notes `docs/handoff/robbery.md`.
+
+### Online plan 35.4: call your car (A-owncar)
+- `src/game/call-car.js` (new): Shift+K on foot (a window capture listener, so plain K stays the knife and
+  `33-input-handlers.js` is untouched) or "Call it" in the garage list calls your car. `spawnPlan` picks a road spot
+  150-300 m away out of the camera's view and away from other players; `planPath` routes it with `road-net.js`
+  `routeBetween`, kept to the right lane, ending at the kerb beside you; `stepCallCar` drives it with the real physics
+  through `v.motorInput` (lookahead steering, slows for bends, brakes for traffic, people and you, passes a parked car,
+  backs up when stuck, skips ahead unseen after three tries or a jam that never clears), then hazards. No road where you
+  stand: it parks at the nearest road point. Blip: `drawCallMini` (one line in `35e-step-hud.js`) and `callGpsPlaces`
+  ("YOUR CAR" on the full map through `car-register.js` `regGpsPlaces`).
+- `worker/vehicles.js` `Vehicles.call` + route `/api/car/call { id? }` in `worker/world.js`: the car out, else the one
+  you drove last (or the chosen one) comes out; wrecked/impounded refused; 60 s cooldown per player kept in the World
+  object's memory (no migration). `owned-cars.js`: `ownedCall`/`ownedNow`/`ownedSigned`, `setCallHook`, "Call it" on
+  out rows and cars at another home. Gate `check:callcar`; notes `docs/handoff/call-car.md`.
+
+### Online plan 36.2: carry limit, one weapon per slot (A-carry)
+- Signed-in players carry at most 6 weapons, one per slot: melee (bat, axe), pistol (pistol, revolver), SMG,
+  shotgun, rifle (assault rifle, sniper rifle), heavy (rocket launcher). Fists take no slot; the Tactical Belt's
+  grenades and knife aren't weapons here and never count. Guests play as today (PLAN.md: guest play unchanged).
+- `src/game/carry-limit.js` (new): the slot map (`CARRY_OF`, `carrySlot`), `carryActive()` (signed in, not under
+  iamgod or a running minigame), `carryBlocker(id)`, `stowGun` (owned, not carried, rounds kept in `stash`) and
+  `enforceCarry(now)`, run each frame from `20-weapons.js` `updateCombat`, which trims anything over one a slot
+  (held gun first, then the one you've had longest, then the save's, then one you own) after iamgod or a minigame
+  ends, the respawn kit, or a load.
+- Swaps: `20-weapons.js` `updatePickups` offers a swap at a street pickup whose slot is taken (on foot; from a car it
+  is left); `weapon-drop.js` shows it (`dropPrompt`), takes it on E (`pickupKey`), swaps a gun picked up off the
+  ground, and has `dropToGround(id)` (the swapped gun lies at your feet with its rounds; 36.4 can reuse it).
+  `gunshop.js` `slotRoom`: buying or TAKE · YOURS puts your old gun away if it's yours, else leaves it on the floor;
+  `syncOwnedGuns` strips first, then hands back only into free slots; rows carry `swaps` (`GunShopMenu.jsx` SWAPS YOUR).
+- Wheel: `wheelState()` adds `slots` (`carrySlots()`), drawn by `WeaponWheel.jsx`; `items` stays by weapon number for
+  the pause menu. Gate `check:carry`; notes `docs/handoff/guns-owned.md` (carry limit).
+
+### Online plan 37.4: store holdups, assassination contracts, car export orders (A-pack1)
+- `src/game/missions/data/pack1.js` (pure, shared with the server; one import, the 35.1 car catalogue): three 24/7
+  stores (`STORES`, the gang boss, Rep 1, $500 + the bag up to the till: $500-$2,500, `respawn` 15 min per store),
+  three contracts (`CONTRACTS`, the broker, Rep 2, fee + a $1,000 briefcase as loot, a +25% bonus flag for the
+  client's method: $5,000-$15,000), three export orders (`EXPORT_ORDERS`, Rosa, Rep 1-2: `payout.max` = the order's
+  10-25% share of the model's catalogue value, worked out here so the server pays from the same numbers; damage scales
+  the loot, `exportLoot`). `PACK1_MISSIONS` is registered by `catalogue.js`.
+- `src/game/missions/holdup.js`, `assassination.js`, `export.js`: one activity per job (the job's id), loaded by
+  `minigames.js` with a dynamic import after the robbery houses; the 37.5 bridge reserves and pays each. Holdup: a box
+  shop inside high over each store's lot (like the houses), the clerk an mg-npc ped who fills the bag while covered by a
+  gun, fights back by chance; the silent alarm's stars on the way out. Contract: the target and 2-5 guards (mg-npc peds
+  with this file's own step) at a spot or walking street corners; the alarm makes the target run (it can get away);
+  the method checked when the target goes down. Export: three bays at the docks; a street car of the model stopped in
+  its bay is delivered and taken off your hands. No server change: `respawn`, `bonuses`, `lootStep` and the caps
+  already do it. Gate `check:pack1`; notes `docs/handoff/pack1.md`.
+### Online plan 35.5: mods and paint saved to the registered car (A-owncar)
+- `src/game/car-mods-save.js` (new): `startCarMods` (from `car-register.js` `stepCarRegister`) sets three hooks in
+  `shop-buy.js` (`setGarageHooks`): `tag` names your registered car out on a paid Ayan Autos purchase, `free` sends the
+  car's whole look (`lookOf`) after a free change, `refused` turns the car into a plain one when the server no longer
+  has it out. Other cars and guests: no hook fires.
+- `worker/vehicles.js`: `cleanLook` keeps all ten mods (levels 0-3); `modChange(item, val)` maps a `MODS` item to a
+  stored change (colours only from `MOD_PAINTS`/`MOD_RIMS`/`MOD_NEONS`, the shop's lists); `Vehicles.modTag` (checked
+  before the charge), `saveMod` (after it), `saveFree` (free differences only). Routes in `worker/world.js`: `/api/buy`
+  takes `car: { id, trip, val }` for kind `mod` (answers `saved`, `look`); `/api/car/mods { id, trip, look }`. No
+  migration (the `look` JSON column from 35.2).
+- `owned-cars.js` `spawnOwned` restores finish, tint, spoiler and handling as well; `GarageMenu.jsx` shows
+  "SAVED TO YOUR CAR". Gate `check:carmods`; notes `docs/handoff/car-mods.md`.
+### Online plan 36.3: weapon lockers in homes (A-locker)
+- `worker/lockers.js` (new, table `lockers`, migration 12 in `worker/db.js`): a locker per home you own (the motel
+  room is everyone's), slots by tier from `property-data.js` `locker` (motel 2, apartment 4, house 6, villa 8,
+  mansion 12), one gun with its rounds per slot. Only guns in `owned_weapons` go in (pickups, melee and the iamgod
+  loadout don't), none while the cheat flag says iamgod is on, each gun in one locker at a time (unique index),
+  rounds capped per gun (`LOCKER_AMMO`). Take can swap (`put`: the carried gun into the same slot). Sold homes keep
+  their rows (take only). Routes `/api/lockers`, `/api/locker/store`, `/api/locker/take` in `worker/world.js`;
+  `/api/load` leaves locker guns out of the save's weapons and answers `stored` (also on `/api/guns`).
+- `src/game/locker.js` (new): the locker spot beside each owned home's door (clear of the garage door's E), a tan
+  ring, the prompt (`lockerHint`, one line in `35b-step-people.js`), E through its own capture listener, a plain DOM
+  panel (Store / Take / Swap), `stepLocker` from `20-weapons.js` `updateCombat`. Signed in only; guests unchanged.
+- `guns-owned.js` `setStoredGuns` / `inLocker` / `ownedFree` (from `save.js`); `gunshop.js` hands back, gives in the
+  respawn kit and puts away only `ownedFree` guns (`GunShopMenu.jsx` IN YOUR LOCKER); `carry-limit.js` stows only
+  those. Gate `check:locker`; notes `docs/handoff/lockers.md`.
+### Online plan 35.6: boats and helicopters you own (A-owncraft)
+- `src/game/craft-values.js` (new, pure data, also imported by the Worker): `craftValues` (`boat:motor`, `boat:speed`,
+  `boat:cruiser`, `heli`; the Coast Patrol launch has none), `CRAFT_HOMES` (`marina`, `helipad`), `CRAFT_MAX` = 3.
+- `worker/vehicles.js`: boats and helicopters are rows of `vehicles` whose `home` is `marina` or `helipad` (no
+  migration). `CARS_ONLY` keeps the car queries (slots, the garage list, the car call, one car out) to cars; car routes
+  refuse a craft id (out at a door, call, sell back, mods). `bringOut` sends home only one of the same kind (car, boat,
+  helicopter). `event` "arrested" on a craft sends it home (no impound). New: `craftRows` (listed as `craft` on
+  `/api/cars`), `checkCraft`, `registerCraft`, `craftOut`, `callCraft` (cooldown per kind in `this.calls`). Ping,
+  event, claim and sign-out reuse the 35.3 routes. Routes `/api/craft/register`, `/api/craft/out`, `/api/craft/call`
+  in `worker/world.js`.
+- `src/game/owned-craft.js` (new): the two desks (`DESKS`, ring and sign built on a local generator, signed-in only),
+  berth / pad finding (`spotsNear`, `berthOk` with the hull's waterline and room ahead, `padOk` with the rotor's
+  clearance, `pickSpot` out of sight first, `callAnchors`), `spawnCraft` / `adoptCraft` / `dropCraft`,
+  `stepOwnedCraft` (pings, destroyed, busted, the swap after registering, released wrecks cleared), prompts and E
+  (`craftFootHint` through `owned-cars.js` `ownedHooks.hint`, `craftDriveHint` and `craftKey` from `car-register.js`
+  `regHint` / `regKey`), the desk list (plain DOM), `craftRefuse` (the online lock through `ownedRefuse`),
+  `craftGpsPlaces` (uses `boat` / `heli`). Gate `check:ownedcraft`; notes `docs/handoff/owned-craft.md`.
+
+### Online plan 36.4: death and arrest weapon rules (A-death)
+- `src/game/death-weapons.js` (new): `14-law-loop.js` `wasted()` / `busted()` call `fateWithArms(kind, cashFate)`:
+  signed in and in free roam, a death halves every carried gun's rounds and drops the gun in your hand
+  (`weapon-drop.js dropOnDeath`: 60 s of game time, a number friends can ask for), an arrest takes every carried gun
+  but melee. What was dropped or taken rides the 33.5 Cash report (`give-cash.js cashFate(kind, arms)`,
+  `economy.js reportLoss(..., arms)`); the answer's `guns` replaces the owned list. `respawnPlayer` skips the kit when
+  `noFreeKit()` (signed in, free roam, list known). iamgod: only guns carried before it count.
+- `worker/losses.js`: `/api/loss` also takes `hand` / `guns`; `weaponLoss` revokes owned, non-locker guns once per
+  event id (`weapon_losses`, migration 13 in `worker/db.js`); `setArms` from `worker/world.js`.
+- Friends take a death drop: `weapon-drop.js` `nearPeerDrop` / `gunMsg` over `{ k: "cash", c: "gun" }` direct
+  messages (`give-cash.js cashMsg`; `gunLink.send`). Cash messages now carry their kind in `c` (`t` was overwritten by
+  `netDirect`, so bags and gifts never crossed the network). Gate `check:locker`; notes
+  `docs/handoff/death-weapons.md`.
+### Online plan 39.2: daily house income (A-income)
+- `worker/property.js`: `home_vaults` (migration 13 in `worker/db.js`) holds each owned home's vault cash, `accrued`
+  (the World clock time income was worked out to) and `earned`. `accrue(user, id)` adds 1% of a guarded home's list
+  price per real day (`INCOME_RATE`, `incomePerDay`), in whole dollars with the part-dollar carried, capped by the
+  vault limit (time spent full earns nothing); called by `/api/homes` (answers `stored`, `earned`, `income`),
+  `vault`, `move` and `sell`. Buying starts a fresh row; selling pays the vault out (reason `sale`) and deletes it.
+- `worker/world.js`: `/api/vault`, `/api/vault/move` (cash only, the `VaultScreen.jsx` move shape); `moneyFor` adds
+  `cashOf`, `stash`, `unstash`. `worker/money.js`: reasons `vault_deposit` (Cash only), `vault_withdraw` (credit).
+  The cheat flag doesn't stop the income (the house's money, like `sale`). Server only: the vault screen isn't
+  mounted yet. Gate `check:raids` (stage 39); notes `docs/handoff/house-income.md`.
+### Online plan 38.1: armored trucks, the jewelry shop, the bank branch (A-rob2)
+- `src/game/missions/data/robberies-2.js` (pure, no imports): two truck jobs (`TRUCKS`: the gang boss Rep 2, the broker
+  Rep 3; `crewOnly`, crew 2-4; $10,000 + $2,000 a bag, $10,000-$30,000; three road loops each), the jewelry shop
+  (`JEWEL`, the fixer Rep 2, ten cases, $5,000-$15,000) and the bank branch (`BANK`, the fixer Rep 3, tellers and four
+  vault bags, $15,000-$40,000); `ROBBERIES2_MISSIONS` is registered by `catalogue.js`. One crew per job at a time with a
+  restock (`respawn`); loot in whole bags / $250s / $500s (`lootStep`). No server change.
+- `src/game/missions/armored-truck.js`: one activity per truck job, loaded by `minigames.js` with a dynamic import after
+  pack 1; the 37.5 bridge reserves and pays it. The host's game drives the truck (a dressed box truck, `kind`
+  "armored", `noEnter`, `chain`, `armor` 1, `v.motorInput` as 35.4's called car) round its loop; an engine meter
+  (bullets and bumps x4, blasts as they are) or being boxed in for 3 s stops it; guards (mg-npc) get out; a blast or a
+  planted charge opens the back; bags 8 kg, 24 kg a player; won 150 m clear with no stars. Friends drive a copy
+  (`motorHold`) from the host's state and send their hits / plant / grab.
+- `src/game/missions/jewelry-bank.js`: the shop and the bank as activities at their doors (lots found from `near`), box
+  interiors 440 m + 12 m x index above their lots (interior-kit.js), the alarm and the police timer, the bank's guards
+  (stationary mg-npc gunmen), keycard or drill for the vault, a getaway spot that banks what you carry and clears your
+  stars; the leader calls it with ENTER.
+- `05-player.js nearestVehicle` skips `v.noEnter`. Gate `check:missions2` (the stage-38 gate, in `check:all` after
+  `check:pack1`); notes `docs/handoff/robberies-2.md`.
+
+### Online plan 38.5: getaway driver, street races for cash, side jobs (A-sidejobs)
+- `src/game/missions/data/jobs.js` (pure): two getaway jobs from the fixer (real jobs, `JOBS_MISSIONS`, registered in
+  `catalogue.js`), the side jobs' prize tiers (`SIDE_PRIZES`), the AI-race prizes and the buy-in pot rules.
+- `src/game/missions/side-jobs.js` (loaded by `minigames.js` after pack 1, redeveloped map only): activities
+  `getaway-casino`, `getaway-bank` (37.5 bridge pays base + top-up for time and condition), `sj-taxi`,
+  `sj-ambulance`, `sj-fire`, `sj-vigilante` (one `/api/prize` per won run, kind `sj-<svc>-<tier>`; a "too soon"
+  waits the server's word). Reuses `15-services.js` (`reachable`, `hoseSpray`, `serviceInput` for the suspect).
+- Street races: `race-lobby.js` `grid.buyIn` (organizer: Shift + up/down); `src/game/race-pot.js` pays the buy-in on
+  ready, starts / reports / leaves the pot, asks the AI-race prize; `28-race-flow.js` calls it.
+- `worker/race-pots.js` (migration 15): `/api/race/buyin|leave|start|finish|pot`. The pot pays the racer every paid
+  racer's report names (still in, self-confirmed, a possible time); anything else refunds every buy-in. Reasons
+  `race` (Cash only) and `racepot` (earnings) in `worker/money.js`. Gate `check:sidejobs`; notes
+  `docs/handoff/side-jobs.md`.
+
+### Online plan 40.2: passive mode and griefing rules (A-passive)
+- `worker/passive.js` (new): `Passive` (`status`, `set` with the 2-minute cooldown, `isOn`, `raid(uid, phase)` for
+  39.3, `killed(victim, killerName)` for the repeat-kill rule); tables `passive_mode`, `pvp_kills` (migration 15 in
+  `worker/db.js`). `worker/world.js`: `/api/passive`; `/api/mission/start` and accepting an invite refused while
+  passive. `worker/losses.js` `setFair`: no bag for a repeat kill of the same player within 5 minutes, or with a
+  passive victim or killer (`noBag: true`).
+- `src/game/passive.js` (new, imports only `account.js`): state, server calls, `passiveUi` for the menu, the client
+  raid hook `passiveRaid`. `src/game/passive-pvp.js` (new): `passiveBlocks(peerId)`, `passiveNet` (`ps: 1` in my
+  state), ghost-blue name tags. Gates: `23-online.js` (`netDirect`, the `pvp` / `carhit` handlers, friends'
+  explosions), `18-combat-core.js` `ghostPeer` (hits, rays pass through, no lock-on), `19-melee-npc.js meleeHit`,
+  `chain-boom.js peerBooms(bm, safe)`, `missions/engine.js blocked`. Toggle: MENU → ONLINE (`OnlinePanel.jsx`
+  `PassiveRow`). Not inside minigames; guests have none. Gate `check:fairness`; notes `docs/handoff/passive.md`.
+
+### Online plan 38.2: courier run, boat smuggling, helicopter cargo drop (A-delivery)
+- `src/game/missions/data/delivery.js` (new, pure): `COURIERS`, `SMUGGLES`, `CARGOS` and their tuning, the courier
+  top-up maths, `DELIVERY_MISSIONS` (six real jobs, registered at the bottom of `catalogue.js`; no server change).
+- `src/game/missions/courier.js` (new): the courier activities (job van, rival cars on `v.motorInput` using
+  `15-services.js serviceInput`) and the helpers the other two share (`curbNear`, `gpsTo`, `makeBeacon`,
+  `dropVehicle`, `hostState` / `followHost` for crew jobs owned by the leader's game).
+- `src/game/missions/smuggle.js` (new): job boat, floating cargo, patrol boats (`boat.js buildBoat("patrol")` +
+  `fitGuard`, steered by `steerBoat` on `v.motorInput`, not `v.guard`, so `coast-guard.js` leaves them alone); a
+  sighting adds 2 stars, which brings the coast guard's own launches.
+- `src/game/missions/cargo-drop.js` (new): job helicopter, `flatRoof` / `roofAt` (open flat roofs from the colliders
+  and `landHeightAt`), hook / set-down by hovering low and slow.
+- `minigames.js`: one chained dynamic import after 38.5's side jobs. Gate `check:delivery` (in `check:all` after
+  `check:missions2`); notes `docs/handoff/delivery.md`.
+
+### Online plan 38.3: lab raids and turf wars (A-gangs)
+- `src/game/missions/data/gangs.js` (new, pure): `LAB`/`LABS` (two labs on built lots, crates, gunmen), `TURF`/`CORNERS`
+  (three corners: defend or take, waves, per-wave pay), `GANG_MISSIONS` (five real jobs, all the gang boss's, group
+  "Turf"), registered at the bottom of `catalogue.js`.
+- `src/game/missions/lab-raid.js` (new, `registerLabs`): one activity per lab: a room built lazily 500 m above its lot
+  (`makeRoom`, decks, colliders off outside a run), mg-npc gunmen with their own step (view cones, close in, shoot),
+  crates once they're down, 2 stars on stepping out after the shooting, 140 m clear with no stars banks. Host-owned
+  state (`hostNet`), friends' actions as `{ k: "mg", lb: 1 }`.
+- `src/game/missions/turf.js` (new, `registerTurf`): one activity per corner: a ring and flag built lazily, spawn spots
+  checked against the run's flow grid, a take bar (garrison) then waves with LAST STAND's hold bar.
+- `src/game/mg-holdout.js`: the hold-the-point maths exported as `waveSizeOf`, `steerToHold`, `ringCount`, `holdBar`
+  (LAST STAND unchanged). `minigames.js`: one chained dynamic import after the side jobs.
+- Gate `check:gangs`; notes `docs/handoff/gangs.md`.
+### Online plan 38.4: convoy ambush, prison break, hostage rescue, military base raid (A-rescues)
+- `src/game/missions/data/rescues.js` (pure, no imports): `CONVOY` (the gang boss Rep 3, crew-only 2-4), `PRISON` (the
+  bondsman Rep 3, crew-only 2-4), both $15,000 + a speed top-up (`rescueLoot`, whole $2,500s) = $15,000-$35,000;
+  `HOSTAGES` (the bondsman Rep 2 and the broker Rep 3, crew 1-4, the fee + so much a hostage saved, $10,000-$25,000);
+  `BASE` (the gang boss Rep 4, crew-only 2-4, $25,000 + the tank's condition `tankLoot`, $25,000-$50,000).
+  `RESCUES_MISSIONS` is registered by `catalogue.js`. No server change.
+- `src/game/missions/rescue.js`: the prison break (the precinct's cells, a box room 520 m above it) and the shared kit:
+  followers (`S.fl`, moved by the host, shown as borrowed street peds everywhere, follow / board a car / come out of a
+  building with a player), `buildRoom` / `activateRoom` (interior-kit.js rooms with colliders off outside a run),
+  `postSquad` (mg-npc gunmen holding posts, shooting once armed), `crewOf` / `report` (each player's extra
+  `[inside, stars, in a tank, tank health]`).
+- `src/game/missions/convoy.js`: a van and two cruisers placed along an `armored-truck.js loopPath` loop (`motorHold`),
+  stopped by damage, an escort down or being boxed in; officers get out; the lock (E) or a blast frees the prisoner.
+- `src/game/missions/hostage.js`: two buildings on `block` lots; kidnappers shoot a tied hostage every 25 s while any
+  stands; free (E), out, to the safe zone.
+- `src/game/missions/base-raid.js`: soldiers at the tank yard (`tank-yard.js`), any tank taken gives its driver 5 stars
+  (`army-response.js` reacts as it is), the tank and the whole crew at the drop-off win.
+- `minigames.js` loads the four after 38.5 (one chained dynamic import, each exports `register`). Gate `check:rescues`
+  (in `check:all` after `check:missions2`); `check:contacts` counts the five as real jobs; notes
+  `docs/handoff/rescues.md`.
+### Online plan 41.8: Gull Rock Cache and Deep Ledger data (G-41-8, a42ed88)
+- `src/game/missions/data/sea-1.js` (new, pure JS): exports `GULL_ROCK_CACHE` ($20,000-$35,000, `gull-rock`,
+  `drive_shoot`), `DEEP_LEDGER` ($30,000-$50,000, `wreck`, `hack_defend`), `SEA_HEISTS_1`, `SEA_HEIST_DEFAULTS`
+  (derived from `sea-chain.js`, `two-person.js`, `crew-rules.js`), `validateSeaHeistDef`, `seaHeistById`, and
+  `toSeaChainConfig`. Contact is live `smuggler` (Iko Brandt); `worldAnchors` match `GULL_ROCK_SPEC` and `WRECK_SPEC`.
+- Gate `check:seaheists` (`scripts/check-seaheists.mjs`) validates both definitions directly against live `41.2`,
+  `41.6`, `41.7`, `37.8`, and `contacts.js`, plus negative schema and brand hygiene tests. Notes
+  `docs/handoff/sea-heists.md`.
+
+### Online plan 39.1 (pure module): house guards and security levels (G-39-1, 9dd91c0)
+- `src/game/house-guards.js` (new, pure JS): guard counts from `property-data.js` (`house` 4, `villa` 6, `mansion` 8),
+  `HOUSE_GUARD_TUNING` (150 hp armoured, 18 dmg = 2x street `gunman`, 0.72 acc, 5 s private-property warning, 28 m
+  call-for-help, 25% outside explosive multiplier), `SECURITY_LEVELS` (L1 Base, L2 Patrol +4 outside / 10% / 0.25%/day,
+  L3 Fortress +heavy gunner/cameras/owner alarm/armoured doors / 15% / 0.5%/day), `securityCosts`,
+  `effectiveSecurityLevel` and `computeUpkeepDue` (unpaid upkeep switches paid levels off), `houseGuardNpcKinds`
+  (`mg-npc.js` adapter), and immutable `createHouseGuardSystem` / `stepHouseGuards` / `applyGuardDamage` /
+  `resetHouseGuards`.
+- Gate `check:houseguards` (`scripts/check-houseguards.mjs`); notes `docs/handoff/house-guards.md`. Server routes in
+  `worker/property.js` wait on `A-income` releasing that file.
+
+### Online plan 40.1: leaderboards (A-boards)
+- `worker/leaderboards.js` (`Leaderboards`, wired in `worker/world.js` as `this.boards`, route `/api/boards { token? }`):
+  net worth (Cash + Bank + vault cash + homes at list price + registered vehicles; never resets), earners (weekly:
+  ledger `prize`/`mission`/`carsale`), most wanted (weekly: 2 heat per paid job + 1 per full-bail arrest, from the
+  ledger), landlords and raiders (shape only, "After raids" until 39.3-39.5). Admin and banned accounts left out; cheat
+  earnings never reach the ledger. Worked out on a read when the copy is 5 minutes old or from an earlier week.
+- Weekly reset Monday 00:00 Arizona (UTC-7): the first read after it pays each live weekly board's #1 $25,000 once
+  (new ledger reason `board` in `worker/money.js`, credit, not an earning; source `board:<board>:<week>`), and the
+  winners carry a title ("Top Earner", "Most Wanted") on the boards for the next week. No migration.
+- Client: `src/game/plaza-screen.js` (polls `/api/boards` every 2 minutes when signed in or online, called from
+  `14-law-loop.js` next to `updateCash`; builds the CENTRAL PLAZA screen lazily within 220 m: top 3 of each board on a
+  canvas texture), `src/game/minimap-peers.js` (`setCrown`: a gold crown on the #1 net-worth player's minimap mark while
+  they're online), `src/ui/Leaderboards.jsx` (top 10 and your rank), mounted as MENU > ONLINE > LEADERBOARDS
+  (`OnlinePanel.jsx`). Gate `check:boards` (in `check:all` after `check:fairness`); notes `docs/handoff/leaderboards.md`.
+
+### Online plan 38.7: reworked heists with prep jobs and crew payouts (A-heists)
+- `src/game/missions/data/heists.js` (pure): two heists (the Meridian Vault, the Dockside Consignment), each a crew-only
+  finale and 2-3 prep jobs; `prepStatus` (the window, a finale uses the preps up); registered in `catalogue.js`.
+- `worker/missions.js`: `requires` on a finale: `start` checks the leader's finished preps (`preps()`), `status` lists
+  the count on the finale's row. No new table (finished preps are mission rows).
+- `src/game/missions/heist-prep.js`: the prep runs (steal, grab, scout; host-owned, crew 1-4), the finales' places (the
+  bank with keycard readers, a container in the yard) and the signed-in prep gate; loaded last in `minigames.js`'s
+  dynamic-import chain.
+- `src/game/mg-heist.js`: `registerHeistFinale(H, site, deps)` beside the untouched plain Meridian Job: the two-person
+  time lock (`two-person.js`), the drill, the alarm and host-owned guards, bags to a safe spot, whole-bag loot.
+- Gate `check:heists` (in `check:all` after `check:missions2`); notes `docs/handoff/heists.md`.
+
+### Online plan 38.6: more target houses, daily challenges, random street events (A-daily)
+- `src/game/missions/data/houses-2.js` (pure; imports `houses-1.js`): 18 more robbery houses (`HOUSES_2`,
+  `HOUSES2_MISSIONS`, registered by `catalogue.js`), the fixer's and the broker's, Rep 1-3 by tier; `robbery.js` builds
+  and registers `houses-1.js` then `houses-2.js` (24 in all; the first six keep their plots and interior heights).
+- `src/game/missions/daily.js` (pure, shared): the Arizona day (UTC-7), `DAILY` (15 challenges, $2,000-$5,000),
+  `pickDaily` (seeded by account and day, reputation at the day's start, one per family), `dailyHave` (counts the
+  server's records), and the street events' table (`STREET_EVENTS`, `EVENT_PRIZES`: $300-$3,000, group `street`).
+- `worker/missions.js`: `daily(userId, pay)`; `status` carries `daily` (counts only); `/api/mission/daily` pays the done
+  ones once (`mission`, `daily:<day>:<id>`); `repXp(userId, before)`. `worker/world.js`: the route added to the
+  missions case. `worker/prizes.js`: `...EVENT_PRIZES`. No migration.
+- `src/game/missions/street-events.js`: six events as activities `sev-<kind>` whose place exists only while an event
+  is live (`place: "sev-none"` otherwise); spawned every 3-6 min of free roam (`SE.auto`, off headless), E in the
+  circle opens the lobby, friends see the host's event at its spot and join by walking in; the host runs the enemies
+  (mg-npc), each winner asks for the `ev-<kind>` prize (`side-jobs.js payRun`). It also asks `/api/mission/daily`
+  when a status shows a done daily (`engine.js claimDaily`) and flashes "DAILY DONE". Loaded by `minigames.js` with one
+  chained dynamic import after 38.4.
+- `src/ui/job-board.jsx`: `boardData().daily` and the "Today" box (`TodayList`). Gate `check:daily` (after
+  `check:missions2`); `check:robbery` counts every house on the map; `check:contacts` counts the new houses.
+### Online plan 39.3 (standalone): raid start, breach kit, defend alert, reset (G-39-3, 37ff5ec)
+- `src/game/raids.js` (new, pure JS): `RAID_RULES` (2% breach kit, 2-min empty reset, 25% outside explosive cap, 1
+  Defend use), `breachKitCost`, `canStartRaid`, `createRaidFightState` (outside guards rush attacker),
+  `useDefendButton`, `applyRaidDamage`, `stepRaidEmptyReset`.
+- `worker/raids.js` (new, standalone): `RAIDS_SCHEMA` (`raid_kits`, `active_raids`) and `class Raids` (`buyBreachKit`,
+  `startRaid`, `alertsForOwner`, `useDefend`, `noteActivity`, `endRaid`, `isRaided`) wired to `owned_properties`,
+  `wallet.balance()` / `wallet.change()` (`fee` reason until `breach_kit` is added), `prop.raidLock`, and
+  `passive.raid(uid, phase)`.
+- Gate `check:raidflow` (`scripts/check-raidflow.mjs`) runs against real `worker-harness.mjs` World; notes
+  `docs/handoff/raids.md`. Drop-in mount into `worker/db.js` and `worker/world.js` waits on A's batch.
+
+### Online plan 39.4 (standalone): office capture, buy-out, vault, locker and garage (G-39-4, 77c2e13)
+- `src/game/raids.js`: added `computeBuyoutSplit` (80% owner bank / 20% removed), `computeVaultSplit` (10% raider cash /
+  90% owner spawn cash), `stepCaptureTerminal` (60 s uncontested hold, paused if defender enters or raider leaves), and
+  `planLockerTransfer` (2 random to raider, rest to owner's motel locker, overflow sold at 50%).
+- `worker/raids.js`: added `raid_pending_cash` table, `capture_ms` column, `creditWallet` (exact `ledger` rows),
+  `recordCapture`, `completeTakeover` (deed transfer, security reset to 1, vault reset, locker transfer using `GUNS`,
+  registered garage cars moved to free impound `due = 0`), and `claimSpawnCash`.
+- Gate `check:raidflow` verifies all splits and exact ledger rows on real `worker-harness.mjs` World; notes
+  `docs/handoff/raids.md`. Drop-in mount into `worker/db.js` and `worker/world.js` waits on A's batch.
+
+### Online plan 40.6: the mission objective tracker, core (A-objectives)
+- `src/game/objectives.js`: one tracker at a time (`objBegin` ... `objEnd`, `objState`, `objAudit`), stepped by
+  `35e-step-hud.js` (`stepObjectives` after `updateWaypoint`; route re-plans only when the target moves 6 m or you
+  leave it; the panel's DOM is rewritten only when the state, the distance in 10 m steps or the timer's second
+  changes); `drawObjMini` (minimap, after the waypoint) and `drawObjBig` (`32-maps.js`, after the waypoint); a lazy
+  beacon group and one `InstancedMesh` for up to 24 markers; nothing goes online.
+- `src/game/waypoint.js`: `followRoute(G, dt, x, z)`, `planGuide`, `guideArrive`, `drawRouteMini`, `drawRouteBig`
+  (the waypoint's own follower and drawing, now shared by any guide object; the waypoint behaves as before).
+- `src/ui/ObjectivePanel.jsx`: the panel (last in the top-right stack) and the title / end cards; refs `objRef`,
+  `objCardRef`, `objEndRef` in `DriftDistrict.jsx`; phone rules in `hudTheme.js` `HUD_CSS`.
+- `src/game/activity.js`: `registerActivity` checks `objectives` and records the registering file; `actObjectives`;
+  the tracker opens after `setup`, closes at results (`objClose`) or in `wrapUp`; `runPrize` passes the amount on.
+- `src/game/missions/catalogue.js` (pure): `checkMission` requires a step text (or a valid `objectives`),
+  `missionObjectives`, `defaultStepText`, `missionDefaulted`. `missions/engine.js`: the `track` dep
+  (`missionTracker()` on the game's engine only; test engines don't touch the HUD).
+- Gate `check:objectives` (in `check:all` after `check:hud`); notes `docs/handoff/objectives.md`.
+- 2026-12-21 (40.6, the minigames' steps): `src/game/obj-run.js` (`objRun(ctx, id)`: change-only `step` / `progress` /
+  `marks` / `target` / `timer` for an activity's own step code; `foeMarks` marks the enemies still up). Real
+  `objectives` and step calls in every `mg-*.js` minigame (bounty, casino, deathmatch, heist + the 38.7 finales,
+  heli races, holdout, manhunt, sumo, drag, obstacle, pvr, range, royale, tank battle, vip, zombies), side jobs,
+  street events and heist preps; the street race (`28-race-flow.js`) and the DD Arena match (`38-wrestling.js`) begin
+  their own trackers. The bounty board, side jobs and preps use the step's target instead of the player's waypoint.
+  Gate `check:objectivesmg` (after `check:objectives`); table in `docs/handoff/objectives.md` "Steps per activity".
+
+### Online plan 40.6: the jobs' own objective steps (A-objectives, the job files)
+- `src/game/missions/job-steps.js` (new): `jobStep(ctx, k, have?, need?)`, `jobMarks(ctx, key, make)`, `jobTimer(ctx,
+  left)`, `jobTracked(ctx)`: a job works out its current step from its own (shared) state every frame; these move the
+  tracker only on a change and only while it shows that run (`"a:<id>:<sid>"`).
+- `objectives` on every activity in robbery.js (one eight-step list for all 24 houses), holdup.js, assassination.js,
+  export.js, armored-truck.js, jewelry-bank.js, courier.js, smuggle.js, cargo-drop.js, lab-raid.js, turf.js, rescue.js
+  (+ `getawaySteps` / `getawayAt` shared with convoy.js), convoy.js, hostage.js, base-raid.js; each list reads with no
+  run too (`ctx` null: the board, the checks). Steps, targets (moving ones as functions: the truck, the convoy, the
+  target, the client), markers (cases, bags, the safe, the alarm panel, the vault door, hostages, crates, tanks, the
+  fence, drop-offs) and progress (`n/m`) per job: `docs/handoff/objectives.md` "Steps per job (A, the job files)".
+  The courier's own timer replaces the run's limit on the tracker.
+- None of these files sets the purple waypoint any more (the `gps` / `gpsTo` helpers stay exported for other files);
+  `missions/engine.js`'s `guide` (a minigame job taken on the board) points the tracker's step at the start
+  (`guideNow`: only a step with no target of its own) and leaves the player's waypoint alone.
+- Gate `check:objectivesjobs` (after `check:objectives`); `check:pack1` and `check:mghook` now read the tracker's
+  target where they read the waypoint.
+
+### Online plan 40.6 follow-ups: crews, the insides high above the city, the friend's arena match (A-objpolish)
+- `src/game/objectives.js`: a target or marker's `at` may carry a height (`[x, z, y]` or `{ x, y, z }`). A height more
+  than `SKY_Y` (150 m) over the ground is a floor of one of the insides built over their lots: the light column (short,
+  2.8 m, gem at head height) and the diamonds stand on that floor while you're on foot on it (within 6 m), on the ground
+  otherwise; a target with no height near you (40 m) while you're up on such a floor uses your floor (an inside a job
+  didn't mark). The maps only use x and z. `objState()` adds `beaconY`, `indoor`, `markerYs`. `objPaid` also finds the
+  last ended run's card (`S.lastEnd`, up to 90 s): a payout that arrives after the card went, or after another
+  tracker began, brings the card back for a moment with the amount (a failed run takes none).
+- `src/game/missions/job-steps.js`: `xzy(p, y)`. robbery.js, holdup.js, lab-raid.js, jewelry-bank.js, rescue.js
+  (prison break) and hostage.js give their inside targets and markers the room's floor (`H.origin.y` / `R.origin.y`).
+- courier.js and rescue.js: the unused `gpsTo` / `gps` helpers (the player's purple waypoint) are gone; no mission,
+  job or minigame file sets or clears the purple waypoint (getaway.js's route a passenger sends the driver stays: a
+  player's own pick).
+- `src/game/38-wrestling.js`: the friend's mirrored DD Arena match shows its own tracker (`WRESTLING · VS <name>`, the
+  style ticked, "Wear your opponent down", the pin and its count from the snapshots, YOU WIN / Pinned / No contest);
+  the prize lands on the end card (a guest's at once, the server's when it answers). `28-race-flow.js`: an AI grid's
+  prize and a won pot land on the race's end card.
+- Crews: every activity's steps come from the host's shared state (`ctx.host()` / hostNet), so a friend's tracker
+  follows the leader's; checked on six kinds (robbery, holdup, armored truck, turf, the Meridian finale, Last Stand).
+  Per-player by design: the nearest thing to search / carry, each one's own way in (outside: "Go into the store").
+- `src/ui/hudTheme.js`: phones: the panel never taller than a third of the screen (clear of the touch buttons).
+- Gate `check:objectivescrew` (`scripts/check-objectives-crew.mjs`, after `check:objectivesjobs`).
+### Online plan 40.5: balance, the tutorial and stats (A-balance, a/online-40-5)
+- `scripts/check-pace.mjs` (new, gate `check:pace` after `check:boards`): a seeded economy simulation of fresh accounts
+  through the real World (`simulate()`, `CATS`, targets in `PACE`), the stats route against the database, the tutorial
+  controller, and a 4-player simulated hour in one booted game with no console errors.
+- Tuning (old -> new): starter apartment `apt-ridge-1` $40,000 -> $25,000 (`property-data.js`); `ROBBERY_TIERS.low`
+  $3,000-$6,000 -> $5,500-$8,500 (`houses-1.js`, loot unchanged); `SIDE_JOBS` tiers -> $500 / $750 / $1,000 (`jobs.js`).
+  Median minutes to the starter apartment 77.8 -> 52.2. Expectations moved in `check:robbery`, `check:property`,
+  `check:boards`. Table and reasons: `docs/handoff/pace.md`.
+- `worker/stats.js` (new): `Stats.read(u)`, every number a query (jobs, earned week/total by the Earners board's
+  reasons, biggest payout, homes, cars, guns, reputation, deaths, arrests); route `/api/stats` in `worker/world.js`.
+- `src/ui/StatsScreen.jsx` (new) in a STATS row of `OnlinePanel.jsx` (MENU > ONLINE > STATS).
+- `src/game/tutorial.js` (new, imported by `src/main.jsx`): `createTutorial` (queue, once per account in localStorage
+  `dd_tutorial_v1`, held while an objective title/end card, the pause menu or the title screen is up), `tipHtml`, and
+  a small DOM card on the left in the browser.

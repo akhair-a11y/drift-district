@@ -18,6 +18,9 @@ import { PLIFE, noteSeen, roadblockSpot } from "./police-life.js";   // stage 20
 import { friendsCopsSee, refreshTargets } from "./cop-targets.js";
 import { STATIONS, RESPRAY, SPRAY_COLS, helis, hideHeli, updateHeli, updatePD } from "./13-police-heli-hq.js";
 import { START_AMMO, WEAPONS, WI, curW, godOn, maxHP, pl } from "./18-combat-core.js";
+import { cashFate, initCash, updateCash } from "./give-cash.js";   // online 33.5: what a death or an arrest costs
+import { updateBoards } from "./plaza-screen.js";   // online 40.1: leaderboards (crown, plaza screen)
+import { fateWithArms, noFreeKit, stepDeathWeapons } from "./death-weapons.js";   // online 36.4: and what it does to your weapons
 
 // state owned by this file
 export let overlayT, msgHideAt, lastFate;
@@ -37,8 +40,11 @@ export function bigText(text, color) {
   if (el) { el.textContent = text; el.style.color = color; el.style.opacity = "1"; }
   if (ui.mountRef.current) ui.mountRef.current.style.filter = "grayscale(0.85) brightness(0.8)";
 }
-export function wasted() { if (overlayT > 0) return; overlayT = 3.4; lastFate = "wasted"; bigText("wasted", "#d6413b"); }
-export function busted() { if (overlayT > 0) return; overlayT = 3.4; lastFate = "busted"; bigText("busted", "#6aa8ff"); }
+// 33.5: signed in and in free roam, the server takes its share of Cash (cashFate; guests and minigames: nothing)
+// 36.4: the same report carries the weapon rules (death-weapons.js): a death drops the gun in your hand and halves your
+// rounds, an arrest takes every gun you carry except melee
+export function wasted() { if (overlayT > 0) return; overlayT = 3.4; lastFate = "wasted"; bigText("wasted", "#d6413b"); fateWithArms("death", cashFate); }
+export function busted() { if (overlayT > 0) return; overlayT = 3.4; lastFate = "busted"; bigText("busted", "#6aa8ff"); fateWithArms("arrest", cashFate); }
 export function clearPolice() {
   clearArmy();
   clearGuard();
@@ -57,8 +63,9 @@ export function respawnPlayer() {
   clearPolice();
   repairVehicle(ownCar);
   pl.hp = maxHP(); pl.armor = 0; pl.flash = 0; pl.lock = null; pl.reloadT = 0;
-  // you always walk out with at least the starting kit
-  for (const w of WEAPONS) if (START_AMMO[w.id] !== undefined) {   // (R15.7: not the bat: that is off the street only)
+  // you always walk out with at least the starting kit (36.4: signed in, in free roam, no free kit or top-up: you keep
+  // what you carry, death-weapons.js; guests and minigames as before)
+  if (!noFreeKit()) for (const w of WEAPONS) if (START_AMMO[w.id] !== undefined) {   // (R15.7: not the bat: that is off the street only)
     const inv = pl.inv[w.id];
     inv.owned = true;
     if (START_AMMO[w.id] && inv.mag + inv.res < START_AMMO[w.id] / 2) { inv.mag = w.mag; inv.res = Math.round(START_AMMO[w.id] / 2); }
@@ -73,6 +80,7 @@ export function respawnPlayer() {
 /* ---------------- per-frame law + order ---------------- */
 export function updateLaw(dt) {
   refreshTargets(dt);   // P6: who's wanted right now, me and friends online (cop-targets.js)
+  stepDeathWeapons();   // 36.4: the guns you carried before iamgod went on (death-weapons.js)
   // witness reports arrive a few seconds after the crime
   for (let i = law.reports.length - 1; i >= 0; i--)
     if (simNow >= law.reports[i].t) { const r = law.reports.splice(i, 1)[0]; if (Math.random() < REPORT_CHANCE) addHeat(r.h); }
@@ -171,10 +179,13 @@ export function updateLaw(dt) {
     }
   }
   if (ui.msgRef.current && simNow > msgHideAt) ui.msgRef.current.style.opacity = "0";
+  updateCash(dt);   // 33.5: cash bags, the give-cash prompt, telling the server about iamgod
+  updateBoards(focusPos);   // 40.1: the leaderboards poll, the map crown and the plaza screen (plaza-screen.js)
 }
 
 export function init() {
   /* ---------------- BUSTED / WASTED ---------------- */
   overlayT = 0, msgHideAt = 0;
   lastFate = "";
+  initCash();
 }

@@ -15,6 +15,13 @@ the fence. Runs in parallel with stage 38 once 36 is live (38 needs 37.1). Stage
 - Checks: `check:missions` (token required; double payout refused; cooldown honoured; split sums to the total;
   impossible time or loot refused and logged).
 
+- Built (A-missions, a/online-37-1): `src/game/missions/engine.js` (on the activity manager's frame; `missions`,
+  `missionList()`), `src/game/missions/catalogue.js` (shared data + `checkMission`; built-in `courier-test`, a test
+  job the live server never starts), `src/game/missions/format.md`, `worker/missions.js` (routes
+  `/api/mission/start|accept|finish|fail|status`, migration 7), gate `check:missions`. Crew members accept the
+  server's invite before they count; payouts use crew-rules.js. Guests play for fun with no money. Not mounted (37.6).
+  Notes `docs/handoff/missions.md`.
+
 ## 37.2 Contacts, reputation and the job board
 - Depends on: 37.1. Beside: 37.3, 37.4.
 - Files: `src/game/missions/contacts.js`, `src/ui/JobBoard.jsx` (phone and laptop), map icons via `gps.js`
@@ -22,6 +29,14 @@ the fence. Runs in parallel with stage 38 once 36 is live (38 needs 37.1). Stage
 - Build: original contacts (a fixer, a broker, a car exporter at the docks, a gang boss, a smuggler at the marina, a
   bail bondsman), reputation 1-5 each unlocking bigger jobs, calls when a job unlocks.
 - Checks: reputation gates a level-3 job; the board lists only jobs you can take.
+
+- Built (A-jobs, a/online-37-2): `src/game/missions/contacts.js` (six original contacts, reputation 1-5 from XP
+  0/500/1,500/3,500/7,000, calls, board sections), reputation on the server in `worker/missions.js` (earned per
+  finished job and frozen into its result; no new table; `start` gates `minRep` on the leader; `status` returns
+  `rep`), the board as `src/ui/job-board.jsx` + `JobMenu.jsx` contact mode (O opens it; a Jobs button on phones;
+  `LaptopMenu.jsx` can show it), mounted from `src/main.jsx`. Gate `check:contacts`. Map icons wait for `gps.js`
+  (held by C-signs). Notes `docs/handoff/contacts.md`. Real jobs come with 37.3/37.4: until then the board shows the
+  contacts and "No jobs here yet" on the live world.
 
 ## 37.3 House robbery and the fence
 - Depends on: 37.1, 34.1 (house interiors kit). Beside: 37.2, 37.4.
@@ -33,6 +48,16 @@ the fence. Runs in parallel with stage 38 once 36 is live (38 needs 37.1). Stage
   crew and its loot respawns after about an hour.
 - Checks: one full robbery played stealth and loud by two players together; payout inside $3,000-$25,000 by tier.
 
+- Built (A-robbery, a/online-37-3): `src/game/missions/data/houses-1.js` (six houses on Sunset Heights plots no
+  buyable home uses: two cottages $3,000-$6,000 Rep 1, two houses $6,000-$12,000 Rep 2 with 2 guards, two houses
+  $12,000-$19,000 Rep 3 with 3 guards; +10% scouted, +20% night: the top is $24,700), `src/game/missions/robbery.js`
+  (one activity per house through the 37.5 bridge: window scouting, lock / window / kicked door, the 30 s alarm
+  panel, guards with view cones, drawers, lockers, valuables with weight, the safe by code or drill, police 60-90 s
+  after it goes loud with 2 stars; interiors built lazily as box houses above their plots), `src/game/fence.js` (a
+  pawn back room near the Neon Mile; valuables sold there; one mission token pays cash + fenced). Server
+  (`worker/missions.js`): one crew per house, loot back after an hour, the night bonus at most once per 12 minutes per
+  leader. Guests play for fun (no pay, no API call). Gate `check:robbery`. Notes `docs/handoff/robbery.md`.
+
 ## 37.4 Store holdup, assassination contract, car export order
 - Depends on: 37.1, 35.1 (car values). Beside: 37.2, 37.3.
 - Files: `src/game/missions/data/pack1.js`, `src/game/missions/holdup.js`, `assassination.js`, `export.js`,
@@ -41,6 +66,16 @@ the fence. Runs in parallel with stage 38 once 36 is live (38 needs 37.1). Stage
   (10-25% of the listed model's value, delivered undamaged to the docks). Folds in the store part of co-op R64.
 - Checks: each completes and fails cleanly and pays inside its range.
 
+- Built (A-pack1, a/online-37-4): `src/game/missions/data/pack1.js` (three 24/7 stores on the Neon Mile from the gang
+  boss, Rep 1, $500 + the bag, $500-$2,500, one crew per store and its till back after 15 min; three contracts from the
+  broker, Rep 2, fee + a $1,000 briefcase, +25% for the client's method (melee / from a car / no alarm),
+  $5,000-$15,000; three export orders from Rosa, Rep 1-2, a sedan, an SUV and a muscle car at 25/20/15% of the 35.1
+  catalogue value, damage taking it down to a quarter), `holdup.js` (aim at the clerk to fill the bag; a clerk who
+  fights back by chance; the silent alarm's 1-2 stars), `assassination.js` (a target at a spot or on a route with 2-5
+  guards; the alarm makes it run and it can get away), `export.js` (three bays at the docks; the car is taken on
+  delivery). All through the 37.5 bridge (one token pays once, crew split); guests play for fun with no API call. No
+  server change. Gate `check:pack1`. Notes `docs/handoff/pack1.md`.
+
 ## 37.5 Hook finished minigames into missions
 - Depends on: 37.1.
 - Files: `src/game/missions/data/existing.js`, small hooks in `src/game/mg-bounty.js` (BOUNTY BOARD, co-op R69),
@@ -48,6 +83,14 @@ the fence. Runs in parallel with stage 38 once 36 is live (38 needs 37.1). Stage
 - Build: their prizes become server payouts through mission tokens (bounty $3,000-$10,000 per the plan; bondsman
   contact); gameplay stays as built; guests keep playing them for fun with no money.
 - Checks: each pays once through the server; guest play unchanged.
+
+- Built (A-mghook, a/online-37-5): `src/game/missions/data/existing.js` (Bounty Board from the bail bondsman,
+  $3,000-$10,000 by marks; Last Stand from the gang boss, $2,000-$4,000 by waves; the Meridian Job from the fixer,
+  $2,000-$5,000 by bags; all Rep 1, solo or crew), the minigame bridge in `engine.js` (`minigameJobs`, called from
+  `activity.js` go / results / wrap-up; leader reserves, crew members accept, a win reports the measured loot, a loss
+  fails), `missionLoot` in `mg-bounty.js`, `mg-holdout.js`, `mg-heist.js`, the three (and `holdout-endless`) removed
+  from `worker/prizes.js`, `lootStep` checked by `worker/missions.js`. Gate `check:mghook`. Notes
+  `docs/handoff/missions.md` ("Minigames as jobs").
 
 ## 37.6 Job menu, XP and levels (Abdallah's references)
 - Depends on: 37.1, 33.6 (the menu). Beside: 37.2-37.5.

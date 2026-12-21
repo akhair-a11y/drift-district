@@ -38,8 +38,10 @@ import { _shA, _shB, applyWorld, buildRemoteVehicle, hostEvent } from "./31-onli
 import { applyLook as applyCarLook, packLook } from "./car-style.js";
 import { wrState, wrestleNet } from "./38-wrestling.js";
 import { clearPeerDrops, dropNet, pickupNet } from "./weapon-drop.js";
+import { cashMsg } from "./give-cash.js";   // online 33.5: cash bags and gifts between signed-in players
 import { STANCE } from "./stance.js";
 import { axeShoveVel, axeSound } from "./axe.js";
+import { passiveBlocks, passiveNet } from "./passive-pvp.js";   // 40.2: passive mode (no PvP either way)
 
 // state owned by this file
 export let PEER_LOOKS, r2;
@@ -56,6 +58,7 @@ export function netSend(o) { if (net.ws && net.ws.readyState === 1) net.ws.send(
 export function netEvent(k, o = {}) { if (isGuest()) netSend({ t: "e", k, ...o }); }
 export function netDirect(to, o) {
   if (o.k === "pvp" && actFriendly(to)) return;
+  if ((o.k === "pvp" || o.k === "carhit") && passiveBlocks(to)) return;   // 40.2: either of us passive
   if (online() && o.k === "pvp" && o.gunshot) o.shot = markShot(net.peers.get(to));
   if (online()) netSend({ t: "d", to, ...o });
 }
@@ -283,10 +286,12 @@ export function directMsg(m) {
     return;
   }
   if (m.k === "hydrant") { if (from) breakHydrant(m.i); return; }
+  if (m.k === "cash") { cashMsg(m, from); return; }   // 33.5: a dropped cash bag, a bag picked up, a gift (give-cash.js)
   if (m.k === "returnShot") { if (from && !actFriendly(m.f)) returnShot(from, m.shot); return; }
   if (m.k === "pvp") {
     if (session.mode === "foot" && inStyle(player.pos.x, player.pos.z)) return;   // the studio is a safe zone
     if (actFriendly(m.f)) return;   // stage 23: a teammate in a co-op minigame
+    if (passiveBlocks(m.f)) return;   // 40.2: either of us passive (and no kill credit)
     if (from) from.hitMeT = performance.now() / 1000;   // now they're fair game for your auto-aim
     if (overlayT > 0) return;
     if (from && m.gunshot && m.d > 0 && reflectsShot(m.shot)) {
@@ -331,6 +336,7 @@ export function directMsg(m) {
     return;
   }
   if (m.k === "carhit") {
+    if (passiveBlocks(m.f)) return;   // 40.2
     if (session.mode === "drive") {
       if (from) { car.hitBy = from.id; car.hitT = performance.now() / 1000; }   // stage 25.3: who knocked out my tank
       if (m.d >= 300 && !car.racing && !car.wreck && !car.armor) { car.health = 0; explodeVehicle(car); } else damageVehicle(car, Math.min(car.armor ? 120 : 60, m.d), car.pos.x, car.pos.z);
@@ -354,7 +360,9 @@ export function directMsg(m) {
     if (v) damageVehicle(v, m.d, v.pos.x, v.pos.z);
   } else copNetMsg(m);   // P6: a friend's officer shot or cuffed me (cop-targets.js)
 }
-export function sendState() {
+// gate (32.4 message diet, 31-online-sync.js dietGate): the 10 Hz send asks it whether this state needs to go out;
+// called with no gate (tests, one-off sends) it always sends. Returns the state either way.
+export function sendState(gate) {
   const drive = session.mode === "drive" || session.mode === "garage";
   const m = {
     t: "s", m: drive ? "d" : session.mode === "foot" ? "f" : "x",
@@ -371,6 +379,7 @@ export function sendState() {
   if (m.m === "f" && !riding && !player.air && m.sp > 0) m.mv = [r2(player.vel.x), r2(player.vel.z)];
   if (player.air && player.air.chute) m.cs = player.air.cs | 0;   // the parachute's colours
   if (law.stars > 0) m.ws = law.stars;   // P6: my stars, so friends' police can come after me too (cop-targets.js)
+  passiveNet(m);   // 40.2: ps: 1 while I'm passive (friends see a ghost name tag and can't hurt me)
   if (STANCE.c > 0.01 || STANCE.p > 0.01) m.stc = [r2(STANCE.c), r2(STANCE.p)];   // P2: crouched / prone (pose and hitbox)
   // stage 14.6: the pack on my back, and where my gun arm points while I shoot under the canopy
   const pk = chutePackState(); if (pk) m.pk = pk;
@@ -379,7 +388,7 @@ export function sendState() {
   if (pl.carry) m.cr = carryNet(pl.carry);   // R15: the guns on my body (holsters.js), so friends see them where I carry them
   if (m.a && (player.air || riding || session.mode === "drive")) { m.ay = r2(pl.aimYaw || 0); m.ap = r2(pl.aimPitch || 0); }   // 14.8: in freefall and hops too; P5: a passenger's aim, from the car's nose; P4: a driver's too
   // my look every couple of seconds (and whenever it changes)
-  net.lookT = (net.lookT || 0) - 1 / 12;
+  net.lookT = (net.lookT || 0) - 1 / 10;   // (one call per 10 Hz send, 32.4)
   const L = effLook(ui.lookRef.current);   // stage 24: friends see an activity's outfit (the police uniform) too
   if (net.lookT <= 0 || L !== net.lookSent) {
     net.lookT = 2; net.lookSent = L;
@@ -452,7 +461,7 @@ export function sendState() {
     if (car.isBoat) { m.v.berth = car.berth; m.v.pt = r2(car.body.rotation.x); m.v.rl = r2(car.body.rotation.z); }
     if (car.airborne) m.v.inAir = 1;
     if (car.floatOn) m.v.fw = 1;
-    // Optional pose hints on the existing 12 Hz packet. Older clients omit them.
+    // Optional pose hints on the existing 10 Hz packet. Older clients omit them.
     if (car.isHeli && car.airborne && car.vy) m.v.vy = r2(car.vy);
     if (!car.isHeli && !car.isBoat && !car.isTank && !car.floatOn) {
       const front = car.wheels.find(w => w.front);
@@ -465,7 +474,8 @@ export function sendState() {
       Object.assign(m.v, { rs: 1, tp, pt: r2(car.rr.pitch), rl: r2(car.rr.roll), bo: car.boosting ? 1 : 0 });
     }
   }
-  netSend(m);
+  if (!gate || gate(m)) netSend(m);
+  return m;
 }
 export function peerState(m) {
   const p = net.peers.get(m.f);
@@ -481,7 +491,7 @@ export function peerState(m) {
     addTracer(_shA, _shB, true); muzzleFlash(_shA, false);
     fofNetShot(peds, _shA, _shB);   // R24: my street people react to a friend's gunfire too (npc-fof.js)
   }
-  if (m.bm) peerBooms(m.bm);   // their explosions
+  if (m.bm) { if (passiveBlocks(m.f)) peerBooms(m.bm, true); else peerBooms(m.bm); }   // their explosions (40.2: either of us passive: shown, no harm)
   peerRockets(m.f, m.rq || []);   // a friend's rockets in the air (net-rockets.js)
   peerNades(m.f, m);   // R20: a friend's grenades in the air (grenades.js)
   if (m.lk) {

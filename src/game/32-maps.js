@@ -19,6 +19,7 @@ import { race, rtNow } from "./26-race-core.js";
 import { TO, TRK } from "./27-race-track.js";
 import { onTrack } from "./28-race-flow.js";
 import { clearWaypoint, drawWaypointBig, hitsWaypoint, setWaypoint } from "./waypoint.js";
+import { drawObjBig } from "./objectives.js";   // 40.6: the current objective's route, pin and markers
 import { NET, sectionRect } from "./road-net.js";
 import { NEWMAP } from "./map-mode.js";
 import { DISTRICTS, LAKES, SEA_Y } from "./world-plan.js";
@@ -122,6 +123,7 @@ export function drawBigMap() {
   // you
   const fp = session.mode === "drive" ? car.pos : player.pos, hd = session.mode === "drive" ? car.heading : player.heading;
   drawWaypointBig(g, X, Y, fp.x, fp.z);
+  drawObjBig(g, X, Y, fp.x, fp.z);
   g.save(); g.translate(X(fp.x), Y(fp.z)); g.rotate(-hd);
   g.fillStyle = "#ffffff"; g.strokeStyle = "rgba(0,0,0,0.7)"; g.lineWidth = 1.5;
   g.beginPath(); g.moveTo(0, -11); g.lineTo(8, 8); g.lineTo(0, 4); g.lineTo(-8, 8); g.closePath(); g.fill(); g.stroke();
