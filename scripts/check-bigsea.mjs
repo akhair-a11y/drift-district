@@ -186,14 +186,16 @@ for (const [side, x, z, h, edge] of [
   const cars = V.vehicles.filter((v) => far(v) && !v.isBoat).length, boats = V.vehicles.filter((v) => far(v) && v.isBoat && v !== boat).length;
   if (traffic + peds + cars + boats) fail(`at sea: ${traffic} traffic, ${peds} people, ${cars} cars, ${boats} other boats`);
   else ok("nothing spawned out at sea (no traffic, people, cars or boats)");
-  const F = SF.SEAFAR.floor, Wt = SF.SEAFAR.water;
-  if (!F) fail("no far sea floor");
+  const Wt = SF.SEAFAR.water;
+  // (the floor is built the first time the camera goes under: the diving above may have built it already)
+  SF.floorFor({ position: { x: 100, y: 30, z: 100 } }); const onLand = !!SF.SEAFAR.floor?.visible;
+  SF.floorFor({ position: { x: 100, y: SEA_Y + 2, z: BOUNDS.z1 + 500 } }); const onTop = !!SF.SEAFAR.floor?.visible;
+  SF.floorFor({ position: { x: 100, y: SEA_Y - 6, z: BOUNDS.z1 + 500 } }); const under = !!SF.SEAFAR.floor?.visible;
+  const F = SF.SEAFAR.floor;
+  SF.floorFor({ position: { x: 100, y: 30, z: 100 } });
+  if (!F) fail("no far sea floor under the water");
   else {
     const tris = F.geometry.index.count / 3;
-    SF.floorFor({ position: { x: 100, y: 30, z: 100 } }); const onLand = F.visible;
-    SF.floorFor({ position: { x: 100, y: SEA_Y + 2, z: BOUNDS.z1 + 500 } }); const onTop = F.visible;
-    SF.floorFor({ position: { x: 100, y: SEA_Y - 6, z: BOUNDS.z1 + 500 } }); const under = F.visible;
-    SF.floorFor({ position: { x: 100, y: 30, z: 100 } });
     if (onLand || onTop) fail(`the far sea floor is drawn above the water (on land ${onLand}, on the surface ${onTop})`);
     else if (!under) fail("under the far sea the floor isn't drawn");
     else if (tris > 20000) fail(`the far floor is ${tris} triangles (want under 20k)`);
