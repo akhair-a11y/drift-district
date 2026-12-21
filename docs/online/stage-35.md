@@ -8,6 +8,8 @@ crash, call it to you. Runs in parallel with stage 34. Folds in co-op item R66 (
 B holds it, write the exact change in REQUESTS.md for B instead. New files below avoid B's files where they can.
 
 ## 35.1 Car values and can't-register flags
+
+Prepared on c/values-35-1. The Worker imports the display catalogue directly to prevent price drift. Registration remains disabled until the server can supply trusted vehicle records. The ten values are initial tuning within the plan ranges.
 - Depends on: 33.1. Beside: 35.2.
 - Files: `src/game/vehicle-values.js` (every street model: tier and value, Beater / Everyday / Sport / Exotic),
   `worker/vehicles.js` (the same table on the server), `scripts/check-carvalue.mjs`.
