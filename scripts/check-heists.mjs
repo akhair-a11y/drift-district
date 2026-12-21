@@ -389,6 +389,8 @@ await guard("sign in", async () => {
   const list = eng.missionList();
   expect(ECO.econ.on && [...PREP_IDS, ...FIN_IDS].every((id) => list.some((j) => j.id === id)), "signed in (Rep 4): the preps and both finales are on the board", list.filter((j) => j.group === "Heists").map((j) => [j.id, j.status]));
   expect(A.actDef(VAULT.id).canStart() === "PREP FIRST · 0/3 DONE (JOB BOARD)" && HP.prepRow(VAULT.id).missing.length === 3, "the vault's circle refuses a signed-in leader with no preps", A.actDef(VAULT.id).canStart());
+  const vr = list.find((j) => j.id === VAULT.id), pr = list.find((j) => j.id === VAULT.preps[0].id);
+  expect(vr.status === "locked" && vr.unlock === "Do the prep jobs first: 0/3 done" && vr.crewOnly && pr.status === "ready", "the job board: the vault locked (\"Do the prep jobs first: 0/3 done\"), its preps ready", { vr, pr: pr.status });
 });
 
 const paid = async (min, want, l0, m0, label) => {
@@ -427,6 +429,7 @@ await guard("signed-in preps", async () => {
   endRun(); eng.clear();
   await eng.refresh();
   expect(A.actDef(VAULT.id).canStart() === "" && HP.prepRow(VAULT.id).done.length === 3, "all three preps: the vault's circle lets me start", A.actDef(VAULT.id).canStart());
+  expect(eng.missionList().find((j) => j.id === VAULT.id).status === "ready", "and the board shows it ready");
 });
 
 await guard("signed-in vault, crew of two", async () => {

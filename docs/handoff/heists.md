@@ -14,6 +14,8 @@ Branch `a/online-38-7`. Gate `check:heists` (in `check:all` after `check:mission
   Meridian Job, which is untouched (same id, data, code path and checks).
 - `worker/missions.js`: `preps(def, userId)`; `start` refuses a finale whose preps aren't done ("Do the prep jobs first:
   ..."); `status` adds `prep: { done, missing, of, until }` to a finale's row. No new table.
+- `src/game/missions/engine.js missionList`: a finale whose server row has preps missing (and isn't on cooldown) is
+  `locked` with unlock text "Do the prep jobs first: n/m done" (the job board shows it like a Rep lock).
 - `scripts/check-heists.mjs`; `check-contacts.mjs` counts the seven as real jobs.
 
 ## The jobs
@@ -71,8 +73,6 @@ Preps: cooldown 20 min, max 15 min (the run 10 min), min 30-45 s.
   except while its finale runs; its door collider goes off once the doors open.
 
 ## Not done / later
-- The job board shows a finale as "ready" even with preps missing (the engine's rows don't carry `prep` yet; the circle
-  and the server refuse it with the count). A "Preps 1/3" label on JobMenu would read `status().missions[].prep`.
 - The keycards with two real players are checked through `two-person.js`'s own rules (the headless check plays solo,
   the fallback path); no second live browser in the check.
 - Prep perks are fixed (the preps unlock the finale; they don't change it, e.g. a skipped scout doesn't add guards).

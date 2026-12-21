@@ -13,7 +13,8 @@
 //
 // For later parts:
 //  - 37.6 job menu: missionList() gives the rows JobMenu.jsx takes (status ready | cooldown (until, seconds) |
-//    active | locked), refresh() asks the server for fresh status, start(id) is its reserve().
+//    active | locked; 38.7: a heist finale before its preps is locked, "Do the prep jobs first: n/m done"), refresh()
+//    asks the server for fresh status, start(id) is its reserve().
 //  - 37.7 join.js: start(id, { crew: getAcceptedIds(lobby) mapped to account names, split: lobby.shareByPlayer })
 //    once the lobby can launch; crew members answer the server's invite with acceptInvite(ref, true|false) (their
 //    invites come in status().invites); current().firstObjectiveDone feeds lateJoinCheck().
@@ -137,12 +138,14 @@ export function createMissionEngine(deps) {
       else if ((s && s.status === "locked") || (!listed && minRepOf(d) > 1)) status = "rep";   // 37.2: reputation too low (guests: level 1)
       else if (s && s.status === "taken") status = "taken";   // 37.3: another crew holds this house now
       else if (s && s.status === "cooldown" && s.until > now) { status = "cooldown"; until = s.until; }
+      else if (s && s.prep && Array.isArray(s.prep.missing) && s.prep.missing.length) status = "prep";   // 38.7: a heist finale before its preps
       const unlock = status === "rep" ? (listed ? repNeedText(d) : "Sign in: " + repNeedText(d)) : status === "locked" ? "Finish your current job first"
-        : status === "taken" ? "Another crew is on this job" : undefined;
+        : status === "taken" ? "Another crew is on this job"
+          : status === "prep" ? `Do the prep jobs first: ${s.prep.done.length}/${s.prep.of} done` : undefined;
       return { id: d.id, name: d.name, description: d.description, contact: d.contact, contactName: contactName(d.contact), minRep: minRepOf(d),
         tab: d.tab, group: d.group, risk: d.risk, tags: d.tags.slice(), payout: d.payout.max, payoutMin: d.payout.min, xp: d.xp,
         crew: d.crew.min === d.crew.max ? String(d.crew.min) : `${d.crew.min}-${d.crew.max}`, crewOnly: crewOnlyOf(d),
-        test: d.test, status: status === "rep" || status === "taken" ? "locked" : status, until, cooldownSec: until ? Math.ceil((until - now) / 1000) : 0, unlock };
+        test: d.test, status: status === "rep" || status === "taken" || status === "prep" ? "locked" : status, until, cooldownSec: until ? Math.ceil((until - now) / 1000) : 0, unlock };
     });
   }
 
