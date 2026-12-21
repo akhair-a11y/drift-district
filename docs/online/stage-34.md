@@ -15,6 +15,8 @@ the home half of co-op item R74. Stage gate: `check:homes`.
   refused, not enough money refused).
 
 ## 34.2 Private interior copies
+
+Branch preparation uses an injected admission service until the property API is live. The membership stub exists only in check-homes. No door is enabled in the city.
 - Depends on: 34.1. Beside: 34.3.
 - Files: `src/game/home-interior.js` (one template per tier on `interior-kit.js` / `interiors.js`, furniture swaps),
   `scripts/check-homes.mjs`.
