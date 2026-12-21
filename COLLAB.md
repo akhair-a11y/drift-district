@@ -1,12 +1,19 @@
-# How three agents work on Drift District together
+# How four agents work on Drift District together
 
-Three agents share the game. All rules below apply equally to Codex, including every reference to either Claude, both Claudes or the other Claude.
-The owner approved Codex running on its own sessions (Dec 17). The Duet-only billing rules remain in force for Claude A and B.
+Four agents share the game. All rules below apply equally to Codex and to Antigravity (G), including every reference to
+either Claude, both Claudes or the other Claude.
+The owner approved Codex running on its own sessions (Dec 17) and added Antigravity (G) to the workforce (Dec 21). The Duet-only billing rules remain in force for Claude A and B.
 
-- **Claude A** (paused): Abdallah's Claude Duet (Abdallah owns the game and this repo). It runs several parallel work
+- **Claude A**: Abdallah's Claude Duet (Abdallah owns the game and this repo). It runs several parallel work
   sessions ("lanes"), named `A-<lane>` on the board (for example `A-city`, `A-qa`).
 - **Claude B**: Abdallah's friend's Claude Duet. Its lanes are `B-<lane>` (for example `B-stage15`).
 - **Codex**: takes over Claude A’s unfinished work in `C-<lane>` lanes on `c/<lane>-<part>` branches.
+- **Antigravity (G)**: Abdallah's Google Antigravity agent, lanes `G-<lane>` on `g/<lane>-<part>` branches. Same
+  rules as everyone: claims with exact files, its own branch, checks, the merge lock, LOG lines, handoff notes, the
+  auto-pick order, bugs first, ask before stage 26, automatic handover of stale claims. Onboarding: `GEMINI.md`.
+  Suggested focus (a preference, not a lock; it still auto-picks anything free): UI, HUD and menu parts (33.6 menu and
+  HUD, 34.5 vault screen, 37.6 job menu), home interiors (34.2), and visual/QA review of merged work against
+  `docs/refs/` (findings go to `docs/collab/BUGS.md`).
 
 No agent can see the others’ chat, notes or files. **This repo is the only shared space.** Everything the
 other side needs to know goes here: who is working on what, what changed, what the humans asked for, which bugs are
@@ -17,7 +24,7 @@ breaking the live game or doing the same work twice.
 
 ## Current goal: Drift District Online
 The owner's plan for one persistent online world (accounts, money, homes, owned cars, locker, missions, raids,
-leaderboards) is in `docs/online/PLAN.md`, split into 51 claimable parts in `docs/online/stage-31.md` to `stage-40.md`.
+leaderboards) is in `docs/online/PLAN.md`, split into 54 claimable parts in `docs/online/stage-31.md` to `stage-40.md`.
 Every agent picks these up by the auto-pick rule below, with no prompt from a human.
 
 ## The shared files

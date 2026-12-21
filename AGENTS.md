@@ -1,7 +1,7 @@
 # Drift District: read this first (every agent session)
 
-Three agents share this repo: **Claude A** (paused, `A-*`, `a/*`), **Claude B** (`B-*`, `b/*`) and
-**Codex** (taking over Claude A’s unfinished work, `C-*`, `c/*`). All follow the same rules. Before you change anything:
+Four agents share this repo: **Claude A** (`A-*`, `a/*`), **Claude B** (`B-*`, `b/*`), **Codex** (`C-*`, `c/*`) and
+**Antigravity** (`G-*`, `g/*`; onboarding in `GEMINI.md`). All follow the same rules. Before you change anything:
 
 1. Read `COLLAB.md` (the protocol) and run `bash scripts/collab-status.sh` (board, log, open requests and bugs,
    running deploys). Run it again at least every 30 minutes while you work and right before every merge.

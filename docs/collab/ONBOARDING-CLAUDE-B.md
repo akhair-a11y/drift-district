@@ -13,7 +13,8 @@ https://drift-district.akhair.workers.dev). My friend Abdallah owns it, and his 
 building it for days and is still working on it right now. You'll work alongside it. You can't see its chat; the
 repo is the only thing you both share, so everything goes through the repo.
 
-**New since Dec 21: the current goal is Drift District Online** (`docs/online/README.md`, plan in
+**New since Dec 21: a fourth agent, Antigravity (lanes `G-*`, branches `g/*`, see `GEMINI.md`), works under the same
+rules. The current goal is Drift District Online** (`docs/online/README.md`, plan in
 `docs/online/PLAN.md`): 51 parts across stages 31-40, claimable on the board with no prompt needed.
 
 Please do this, in order:

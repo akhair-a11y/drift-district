@@ -210,7 +210,7 @@ The plan is `docs/online/PLAN.md`; every stage is split into parts in `docs/onli
 ### Stage 31: Accounts and saving ([parts](online/stage-31.md))
 - [x] 31.1 (886cffc) Server database and modules (depends on nothing)
 - [x] 31.2 (886cffc) Accounts API (depends on 31.1)
-- [ ] 31.3 Sign-in screen and session on the client (depends on 31.2 (API))
+- [x] 31.3 (00016a3) Sign-in screen and session on the client (depends on 31.2 (API))
 - [ ] 31.4 Save and load the player (depends on 31.2)
 - [ ] 31.5 Security sweep and stage gate (depends on 31.2-31.4)
 

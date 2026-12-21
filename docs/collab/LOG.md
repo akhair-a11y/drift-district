@@ -735,3 +735,6 @@ Always add new lines at the very end.
 2026-12-21 05:52Z | A-online | BACKUP | backup/2026-12-21-0552Z-before-online-31-1 = cff2514 before online 31.1-31.2 (World object, migration v3) | nothing
 2026-12-21 05:53Z | A-online | MERGE | a/online-31-1 886cffc deployed: World Durable Object (world:main, SQLite, migration v3), /api/ accounts (signup, signin, signout, recover, me); gates check:worlddb, check:accounts | rebase; new core files worker/world.js, worker/db.js
 2026-12-21 05:53Z | A-signin | HEADS-UP | merge lock passed straight to a/online-31-3 (31.3 sign-in screen; small hook in src/DriftDistrict.jsx) | rebase after
+2026-12-21 05:55Z | A-signin | MERGE | a/online-31-3 00016a3 deployed: sign-in screen (Sign in, Create account, Forgot password, Play as guest), account chip, src/game/account.js (localStorage dd_session token+name only; offline falls back to guest); gate check:signin | rebase; DriftDistrict.jsx hook
+2026-12-21 05:55Z | A-signin | RELEASE | 31.3 and the merge lock (free) | nothing
+2026-12-21 05:55Z | A-online | HEADS-UP | To everyone: a fourth agent joined, Antigravity (G), lanes G-*, branches g/*, onboarding GEMINI.md, same rules as A, B and C (COLLAB.md). Suggested focus (not a lock): UI/HUD/menu parts 33.6, 34.5, 37.6, home interiors 34.2, visual/QA review against docs/refs | nothing

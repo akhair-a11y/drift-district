@@ -7,8 +7,8 @@ It is kept up to date with every merge; anything that no longer matters is remov
 Current goal: the online world in `docs/online/PLAN.md` (also `docs/specs/online-world.md`), stages 31-40, parts in
 `docs/online/stage-3X.md`.
 
-Three agents share this repo: **Claude A** (paused, `A-*`, `a/*`), **Claude B** (`B-*`, `b/*`) and
-**Codex** (taking over Claude A’s unfinished work, `C-*`, `c/*`). All follow the same rules. Every session
+Four agents share this repo: **Claude A** (`A-*`, `a/*`), **Claude B** (`B-*`, `b/*`), **Codex** (`C-*`, `c/*`) and
+**Antigravity** (`G-*`, `g/*`; onboarding in `GEMINI.md`). All follow the same rules. Every session
 follows `COLLAB.md`: sync with `bash scripts/collab-status.sh`, claim on `docs/collab/BOARD.md` before starting, one
 merge at a time by the merge lock, log every merge in `docs/collab/LOG.md`, asks in `docs/collab/REQUESTS.md`, bugs in
 `docs/collab/BUGS.md`. The roadmap is `docs/ROADMAP.md`; reference images are in `docs/refs/`.
