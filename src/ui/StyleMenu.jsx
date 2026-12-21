@@ -61,10 +61,10 @@ export function StyleMenu({ look, setLook, cfg, setCfg, title, onDone }) {
     onDone();
   };
   const finishRef = useRef(finish); finishRef.current = finish;
-  useEffect(() => () => {   // closed by the game (not DONE): pay what's in the cart in the background
+  useEffect(() => { liveRef.current = true; return () => {   // closed by the game (not DONE): pay the cart in the background
     liveRef.current = false;
     if (paidRef.current && !doneRef.current && !busyRef.current) checkout();
-  }, []);   // eslint-disable-line react-hooks/exhaustive-deps
+  }; }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   const [st, setSt] = useState({ col: "cats", cat: 0, row: 0, kept: look });
   const stRef = useRef(st); stRef.current = st;
   const cats = buildCats(look, cfg, setCfg);
