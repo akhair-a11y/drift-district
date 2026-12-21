@@ -725,3 +725,4 @@ Always add new lines at the very end.
 2026-12-21 04:27Z | C-city | BACKUP | backup/2026-12-21-0427Z-before-roles-live = 267f9be before R63.1 | nothing
 2026-12-21 04:43Z | C-city | MERGE | c/city-roles-live 3c74913 deployed R63.1 | rebase
 2026-12-21 04:43Z | C-city | RELEASE | R63.1 and lock
+2026-12-21 05:05Z | C-qa | CLAIM | R83 docs/handoff/online-qa.md on c/qa-31, independent local runtime tests of c785d0f | A-online keeps all code
