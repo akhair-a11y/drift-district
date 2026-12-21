@@ -824,3 +824,4 @@ Always add new lines at the very end.
 2026-12-21 16:39Z | A | BACKUP | backup/2026-12-21-1638Z-before-online-batch-9 = 7f2fcf2 before batch 9 (35.6, 36.4, 39.2) | nothing
 2026-12-21 16:42Z | A | MERGE | batch 9 f055f33 live (Deploy green): 35.6 owned boats and helicopters (marina desk, helipad desk), 36.4 death and arrest gun rules (hand gun dropped and lost on death, carried guns taken on arrest, no free respawn kit for signed-in players), 39.2 daily house income into home vaults (server only). Migrations 13 weapon losses, 14 home vaults. Lock free. | none
 2026-12-21 16:58Z A CLAIM: 38.2 (A-delivery), 38.3 (A-gangs), 38.4 (A-rescues), in parallel on top of batch 10 (`a/batch-online-10`: 38.1, 38.5, 40.2). Migrations 15 race pots, 16 passive mode.
+2026-12-21 17:40Z | A | BACKUP | backup/2026-12-21-1739Z-before-online-batch-10 = fede50d3 before batch 10 (38.1, 38.5, 40.2) | nothing
