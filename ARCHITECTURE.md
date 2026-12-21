@@ -162,6 +162,8 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+- 2026-12-21 04:43Z R63.1 live 3c74913. Meridian Job crew roles and police escalation. E picks a preference. The host assigns unique roles, coordinates backup and keeps assignments on crew retries.
+
 - 2026-12-21 00:30Z R62.2 live d21d216. Press I as a crew passenger to request the wheel. Stop or land and press I to approve. The other riders retain their seats.
 
 - 2026-12-21 00:10Z R62.1 live d01d544. U offers a GPS destination to the crew driver. U accepts for 15 seconds. A new roadblock alerts crew in the same car.

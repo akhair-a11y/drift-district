@@ -8,3 +8,5 @@ Remaining R63 moves to Online 38.7 after the mission framework. Keep the optiona
 
 Local real-worker WebSocket trials at 65 ms latency plus 35 ms jitter. Two and four clients joined one round per group with matching role lists. Simulated host alarm at 60 s yielded four stars on each client. Solo and multiplayer headless heist checks passed.
 - R63.1 lock taken, backup pushed, rebased. Verify latest GitHub Checks and Freshness and local results before fast-forward. Watch Deploy before release.
+
+2026-12-21 04:43Z R63.1 live 3c74913. Meridian Job crew roles and police escalation. E picks a preference. The host assigns unique roles, coordinates backup and keeps assignments on crew retries. Checks, Deploy, stable and seed 7 smoke confirmed. Local changed suite 7/8, startup p95 34.32 vs 17.47 ms. Isolated startup rerun passed. Combined heist, bounty, holdout and copcap checks passed.

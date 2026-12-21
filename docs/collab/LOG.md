@@ -723,3 +723,5 @@ Always add new lines at the very end.
 2026-12-21 04:26Z | A-online | CLAIM HEADS-UP | online 31.1 + 31.2 a/online-31-* `worker/world.js` `worker/db.js` `worker/accounts.js` `worker/blocklist.js` `scripts/worker-harness.mjs` `scripts/check-worlddb.mjs` `scripts/check-accounts.mjs`; small edits to core `worker/index.js` (export World, /api/ route) and `wrangler.toml` (WORLD binding, migration v3) | nothing until merge
 2026-12-21 04:27Z | C-city | HEADS-UP | verifying R63.1 c/city-roles-live | wait for lock release
 2026-12-21 04:27Z | C-city | BACKUP | backup/2026-12-21-0427Z-before-roles-live = 267f9be before R63.1 | nothing
+2026-12-21 04:43Z | C-city | MERGE | c/city-roles-live 3c74913 deployed R63.1 | rebase
+2026-12-21 04:43Z | C-city | RELEASE | R63.1 and lock

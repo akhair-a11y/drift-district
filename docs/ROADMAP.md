@@ -188,7 +188,7 @@ Test each multiplayer item with two clients under latency, then check a larger c
 
 - [x] R61 (d06a2f4) Co-op rescues. Timed revives, cover a downed teammate and recover dropped loot. Let the crew swap roles and continue after a disconnect.
 - [x] R62 (d01d544, d21d216) Shared getaway vehicles. Extend existing passenger and boat seats with passenger shooting, navigation and roadblock warnings. Support switching drivers and escaping by car, boat or helicopter.
-- [ ] R63 Criminal career. Expand the Meridian Job with driver, lookout and gunner roles, a shared police pursuit, an optional risky second pickup or early cash-out, split payouts and increasingly difficult unlocks.
+- [ ] R63 (roles and pursuit live 3c74913, remainder in Online 38.7) Criminal career. Expand the Meridian Job with driver, lookout and gunner roles, a shared police pursuit, an optional risky second pickup or early cash-out, split payouts and increasingly difficult unlocks.
 - [ ] R64 (online plan: folded into 37.4 and 38.1) More robberies. Stores, jewelry shops, banks and moving armored trucks with variable routes and escape points.
 - [ ] R65 (online plan: folded into 31.4 and 33.1-33.2) Save cash and progression between sessions. Reconcile existing wallets, award each teammate once and verify reconnects and reloads.
 - [ ] R66 (online plan: folded into 35 (boats and helicopters 35.6), 36 and 34.3) Personal garages and ownership. Buy, customize, save and retrieve cars, boats and helicopters. Save purchased weapons and armor upgrades.
