@@ -19,7 +19,7 @@
   - Signed in only. A guest (account.guest) sees no shops on the map, gets no trackers and makes no API call; at a
     shop the prompt says "sign in to register cars".
   Hooks: stepCarRegister (35c-step-world.js), regHint (35b-step-people.js prompt), regKey (33-input-handlers.js, E),
-  regGpsPlaces (gps.js map places, uses "plates" and "chop"), and v.origin = "street" set by 09-carjack.js startJack
+  regGpsPlaces (gps.js map places, uses "plates" and "chop"; 35.4 adds "YOUR CAR" while it's called), and v.origin = "street" set by 09-carjack.js startJack
   (parked cars are known by v.parkSpot). Gate: check:register.
 */
 import * as THREE from "three";
@@ -40,6 +40,7 @@ import { NEWMAP } from "./map-mode.js";
 import { streetValue } from "./vehicle-values.js";
 import { isMine, ownedHint, ownedKey, registeredNow, sellBack, sellQuote, stepOwnedCars } from "./owned-cars.js";   // 35.3
 import { refreshEcon } from "./economy.js";
+import { callGpsPlaces, startCallCar, stepCallCar } from "./call-car.js";   // 35.4
 
 // the shops: drive-in rings beside a road, on dry, level, open ground (check:register proves it)
 export const SHOP_R = 5;
@@ -231,6 +232,7 @@ export function stepCarRegister(dt) {
   if (!NEWMAP) return;
   buildShops();
   stepOwnedCars(dt);   // 35.3: your car out, garage doors, insurance, impound (owned-cars.js)
+  startCallCar(); stepCallCar(dt);   // 35.4: Shift+K calls your car; it drives itself to you (call-car.js)
   if (session.mode === "drive" && car && car !== ownCar) { meetCar(car); stepTracker(car, dt); }
   if (regState.offer && regState.offer.v !== car) regState.offer = null;
   // a parked or sold car goes once you're out of it
@@ -246,5 +248,6 @@ export function stepCarRegister(dt) {
 // signed-in players only: a guest's map stays as it was
 export function regGpsPlaces() {
   if (!NEWMAP || !signed()) return [];
-  return SHOPS.map((s) => ({ id: "reg:" + s.id, name: s.name, group: "Places", use: s.kind === "chop" ? "chop" : "plates", at: () => [s.x, s.z] }));
+  return SHOPS.map((s) => ({ id: "reg:" + s.id, name: s.name, group: "Places", use: s.kind === "chop" ? "chop" : "plates", at: () => [s.x, s.z] }))
+    .concat(callGpsPlaces());   // 35.4: your car while it drives to you (call-car.js)
 }
