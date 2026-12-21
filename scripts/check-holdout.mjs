@@ -19,6 +19,7 @@ import { bootGame } from "./headless.mjs";
 const store = new Map();
 globalThis.localStorage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
 const m = await bootGame();
+if (!(await import("../src/game/map-mode.js")).NEWMAP) { console.log("Last Stand is on the redeveloped map only (DD_NEWMAP=0): nothing to check"); process.exit(0); }
 const { ui } = await import("../src/game/ctx.js");
 const A = await import("../src/game/activity.js");
 const AP = await import("../src/game/activity-places.js");
