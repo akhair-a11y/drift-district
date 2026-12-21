@@ -10,6 +10,7 @@ import { ROBBERY_MISSIONS } from "./data/houses-1.js";
 import { PACK1_MISSIONS } from "./data/pack1.js";
 import { ROBBERIES2_MISSIONS } from "./data/robberies-2.js";
 import { JOBS_MISSIONS } from "./data/jobs.js";
+import { GANG_MISSIONS } from "./data/gangs.js";
 
 export const RISKS = Object.freeze(["Low", "Medium", "High", "Extreme"]);
 export const TAGS = Object.freeze(["Armed", "On the move", "Stealth", "Driving", "Boat", "Air"]);
@@ -136,3 +137,5 @@ registerMissions(PACK1_MISSIONS);
 registerMissions(ROBBERIES2_MISSIONS);
 // 38.5: getaway driver jobs (data/jobs.js; side jobs and races pay as prizes, not missions)
 registerMissions(JOBS_MISSIONS);
+// 38.3: the gang boss's lab raids and turf wars (data/gangs.js)
+registerMissions(GANG_MISSIONS);
