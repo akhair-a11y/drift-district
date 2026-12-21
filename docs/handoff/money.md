@@ -12,7 +12,7 @@ entry inside the same SQLite transaction. This avoids writing all dormant accoun
 on a migration. Existing saves and guest local money stay untouched. The banking
 and shopping reason codes are internal primitives for later stages.
 
-Before release, claim worker/db.js once A-online releases it. Append walletSchema
-to MIGRATIONS, adapt the older-schema test to exercise the real migration, and
-verify check:worlddb, check:money and check:accounts. No player-facing activation
-until the earlier Online stages are live. Run branch CI on current main again.
+The shared db.js now appends walletSchema. Preserve migration order when rebasing.
+The migration test starts before this version with a user and a save. Local Wrangler
+also passed two simultaneous $800 purchases against $1,000 and a restart with $200
+and two ledger entries. No player-facing activation until stages 31 and 32 are live.

@@ -9,6 +9,8 @@
   sql.exec(query, ...bindings) -> cursor with toArray() / one().
 */
 
+import { walletSchema } from "./money.js";
+
 export const MIGRATIONS = [
   // 1: accounts, sessions, saves (stage 31)
   `CREATE TABLE IF NOT EXISTS users (
@@ -40,6 +42,7 @@ export const MIGRATIONS = [
      data TEXT NOT NULL,              -- JSON, see worker/saves.js
      updated INTEGER NOT NULL
    );`,
+  walletSchema,  // 33.1 server balances and audit history
 ];
 
 export function schemaVersion(sql) {

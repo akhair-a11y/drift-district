@@ -1,17 +1,32 @@
 // SQLite-backed tests of the internal Worker ledger. No network calls.
 import assert from "node:assert/strict";
 import { makeWorld } from "./worker-harness.mjs";
+import { MIGRATIONS, migrate, schemaVersion } from "../worker/db.js";
+import { DatabaseSync } from "node:sqlite";
+import { fakeSql } from "./worker-harness.mjs";
 import { wallets, walletSchema } from "../worker/money.js";
 
-const { db, sql, call, clock } = await makeWorld();
+const db = new DatabaseSync(":memory:");
+const sql = fakeSql(db);
+const previous = MIGRATIONS.indexOf(walletSchema);
+assert.ok(previous >= 1);
+schemaVersion(sql);
+for (const migration of MIGRATIONS.slice(0,previous)) sql.exec(migration);
+sql.exec("INSERT INTO meta (k,v) VALUES ('schema_version', ?)", String(previous));
+const first = 1;
+sql.exec("INSERT INTO users (id,name,name_key,pw_salt,pw_hash,rc_salt,rc_hash,created) VALUES (?,?,?,?,?,?,?,?)",
+  first, ...Array.from({length:6},()=>crypto.randomUUID()), Date.now());
+sql.exec("INSERT INTO saves (user_id,data,updated) VALUES (?,?,?)",first,"{}",Date.now());
+const { call, clock } = await makeWorld({db});
+assert.equal(schemaVersion(sql), MIGRATIONS.length);
+assert.equal(sql.exec("SELECT data FROM saves WHERE user_id = ?", first).one().data,"{}");
 const create = async () => {
   const name = "Test_" + crypto.randomUUID().slice(0, 8);
   const signup = await call("/api/signup", { name, password: crypto.randomUUID() });
   assert.ok(signup.ok);
   return db.prepare("SELECT id FROM users WHERE name = ?").get(name).id;
 };
-const first = await create();
-sql.exec(walletSchema);
+
 const second = await create();
 const storage = {
   sql,
@@ -66,7 +81,7 @@ assert.throws(() => change(second, 10, "mission", "job"), /test fault/);
 assert.deepEqual(balance(second), { cash: 200, bank: 0 });
 console.log("ok   competing spends serialize and failed ledger insert rolls back the debit or credit");
 
-sql.exec(walletSchema);
+migrate(sql);
 for (const id of [first, second]) {
   let cash = 0, bank = 0;
   for (const r of rows(id)) {
