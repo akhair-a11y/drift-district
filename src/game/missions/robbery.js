@@ -1,5 +1,5 @@
 // Online plan 37.3: house robbery (PLAN.md "Missions": "House robbery, in detail"). Six target houses
-// (data/houses-1.js), each one real job from the fixer, each run as an activity of the same id at the house's front
+// (data/houses-1.js; 38.6 adds data/houses-2.js, the fixer's and the broker's), each one real job, each run as an activity of the same id at the house's front
 // door, so the 37.5 minigame bridge (missions/engine.js) reserves the job, invites the crew by account name, and pays
 // once through the server when the run is won (loot = the cash taken + the valuables sold at the fence; bonus flags
 // scouted and night). Guests can play every house for fun: no pay and no API call (the bridge does nothing for them).
@@ -46,7 +46,10 @@ import { clearHostEnemies, endSquad, hostRigCount, mgHurt, newSquad, playerTarge
 import { plotsFrom, resolveDoors } from "../property-data.js";
 import { stanceLow } from "../stance.js";
 import { WP, clearWaypoint, setWaypoint } from "../waypoint.js";
-import { CARRY_KG, HOUSES, ROBBERY_TIERS, houseLoot } from "./data/houses-1.js";
+import { CARRY_KG, HOUSES as HOUSES_1, ROBBERY_TIERS, houseLoot } from "./data/houses-1.js";
+import { HOUSES_2, HOUSE_CONTACT_NAME } from "./data/houses-2.js";
+// 38.6: every house, 37.3's six first (their plots and interiors stay where they were), then houses-2.js's
+const HOUSES = [...HOUSES_1, ...HOUSES_2];
 
 // tuning (the checks shorten some of these)
 export const ROB = {
@@ -722,7 +725,7 @@ export function registerRobbery() {
       h: () => { const H = houseOf(def.id); return H ? H.door.h : 0; } });
     ROB_DEFS.push(registerActivity({
       id: def.id, name: def.name.toUpperCase(), col: ROB.col, min: 1, max: 4, solo: true, needs: "foot",
-      blurb: `${T.label}-tier house robbery for Nadia Voss.`,
+      blurb: `${T.label}-tier house robbery for ${HOUSE_CONTACT_NAME[def.contact] || "Nadia Voss"}.`,
       noPolice: false, noCheats: true, noWeapons: false, noPvp: true, restore: false,
       duration: T.maxTime - 60, scoreLabel: "LOOT", lowWins: false, trackDepartures: true,
       rules: () => [

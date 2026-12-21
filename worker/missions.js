@@ -38,11 +38,20 @@
   player finished in (leader or accepted, not cheated). No new table. Start refuses a job whose minRep is above the
   leader's level with that contact; status returns { rep: { contact: { level, xp, floor, next } } } and lists gated
   jobs as { status: "locked", need }; finish returns the leader's new standing and the calls a level-up makes.
+
+  38.6 daily challenges (src/game/missions/daily.js): three a day per player, picked by a seeded shuffle of the account
+  and the Arizona day (UTC-7) among the challenges the player's reputation at the day's start opens. Progress is
+  counted here from this server's own records of that day: finished, paid, not cheated missions the player was in
+  (leader or accepted; the checked loot and flags, the crew size) and the ledger's prizes and race pots. Complete:
+  paid once, wallets().change(uid, reward, "mission", "daily:<day>:<id>"). status returns { daily: { day, resetAt,
+  list: [{ id, text, reward, need, have, done, paid }] } }; finish settles every crew member's dailies and returns
+  the leader's (with `paidNow`). No table: the set is worked out again on each call, the ledger keeps what was paid.
 */
 import { sha256 } from "./accounts.js";
 import { CONTACT_IDS, MISSION_LIMITS, allMissions, crewOnlyOf, missionById } from "../src/game/missions/catalogue.js";
 import { callsFor, contactName, levelsOf, minRepOf, repProgress, repXpOf } from "../src/game/missions/contacts.js";
 import { computeEligiblePayoutSplit, computePayoutSplit, scaleForCrew, validateMissionStart } from "../src/game/missions/crew-rules.js";
+import { dailyById, dailyDay, dailyHave, dayStartMs, nextResetMs, pickDaily } from "../src/game/missions/daily.js";
 
 export const MISSIONS_SCHEMA = `
   CREATE TABLE IF NOT EXISTS missions (
@@ -119,10 +128,11 @@ export class Missions {
   }
   members(ref) { return this.q("SELECT user_id, name, status, share FROM mission_members WHERE ref = ? ORDER BY rowid", ref); }
   // 37.2: reputation XP per contact, from the jobs this account finished in ({ fixer: 1200, ... }, every contact)
-  repXp(userId) {
+  // (38.6: `before`, a server time: only jobs that ended before it, for the daily set's reputation at the day's start)
+  repXp(userId, before = 0) {
     const out = Object.fromEntries(CONTACT_IDS.map((id) => [id, 0]));
     const rows = this.q(`SELECT m.mission_id, m.result FROM missions m JOIN mission_members k ON k.ref = m.ref
-      WHERE k.user_id = ? AND k.status IN ('leader', 'accepted') AND m.state = 'done'`, userId);
+      WHERE k.user_id = ? AND k.status IN ('leader', 'accepted') AND m.state = 'done'${before ? " AND m.ended < ?" : ""}`, ...(before ? [userId, before] : [userId]));
     for (const r of rows) {
       let res = null;
       try { res = JSON.parse(r.result || "null"); } catch { /* a bad row earns nothing */ }
@@ -155,6 +165,39 @@ export class Missions {
       if (res && !res.cheats && Array.isArray(res.flags) && res.flags.includes(flag)) return true;
     }
     return false;
+  }
+
+  // 38.6: the day's three challenges for this account, counted from this server's records, each paid once when done.
+  // Returns { day, resetAt, list: [{ id, text, reward, need, have, done, paid }], paidNow: [{ id, text, reward }] }
+  daily(userId) {
+    const t = this.now(), day = dailyDay(t), from = dayStartMs(t), to = nextResetMs(t);
+    const picks = pickDaily(userId, day, levelsOf(this.repXp(userId, from))).map(dailyById).filter(Boolean);
+    const runs = [];
+    for (const r of this.q(`SELECT m.ref, m.mission_id, m.result FROM missions m JOIN mission_members k ON k.ref = m.ref
+      WHERE k.user_id = ? AND k.status IN ('leader', 'accepted') AND m.state = 'done' AND m.ended >= ? AND m.ended < ?`, userId, from, to)) {
+      let res = null;
+      try { res = JSON.parse(r.result || "null"); } catch { /* a bad row counts for nothing */ }
+      if (!res || res.cheats) continue;
+      const crew = this.q("SELECT COUNT(*) AS n FROM mission_members WHERE ref = ? AND status IN ('leader', 'accepted')", r.ref)[0].n;
+      runs.push({ id: r.mission_id, loot: Number(res.loot) || 0, flags: Array.isArray(res.flags) ? res.flags : [], crew });
+    }
+    let prizes = [], paidSet = new Set();
+    try {   // (the ledger is the wallets' table: none without money)
+      prizes = this.q("SELECT reason, source FROM ledger WHERE user_id = ? AND reason IN ('prize', 'racepot') AND at >= ? AND at < ?", userId, from, to)
+        .map((p) => ({ reason: p.reason, kind: String(p.source).split(":")[0] }));
+      paidSet = new Set(this.q("SELECT source FROM ledger WHERE user_id = ? AND reason = 'mission' AND source LIKE ?", userId, `daily:${day}:%`).map((p) => p.source));
+    } catch { /* no ledger yet */ }
+    const records = { runs, prizes }, paidNow = [];
+    const list = picks.map((c) => {
+      const have = dailyHave(c, records), done = have >= c.need, src = `daily:${day}:${c.id}`;
+      let paid = paidSet.has(src), held = false;
+      if (done && !paid && this.wallet) {
+        try { this.wallet.change(userId, c.reward, "mission", src); paid = true; paidNow.push({ id: c.id, text: c.text, reward: c.reward }); }
+        catch (e) { if (/already/i.test(String(e.message || e))) paid = true; else held = true; }   // (33.5 cheat flag on: paid once it's off)
+      }
+      return { id: c.id, text: c.text, reward: c.reward, need: c.need, have: Math.min(have, c.need), done, paid, ...(held ? { held } : {}) };
+    });
+    return { day, resetAt: to, list, paidNow };
   }
 
   async handle(path, b, u) {
@@ -311,8 +354,11 @@ export class Missions {
       if (!cheats) this.q("INSERT INTO mission_xp (user_id, xp, jobs) VALUES (?, ?, 1) ON CONFLICT(user_id) DO UPDATE SET xp = xp + excluded.xp, jobs = jobs + 1", k.user_id, def.xp);
     }
     const xpNow = this.repXp(m.leader_id), after = levelsOf(xpNow);
+    // 38.6: the crew's dailies this job may have finished (each paid once); the leader's go back with the answer
+    let daily = null;
+    if (!cheats) for (const k of crew) { const dl = this.daily(k.user_id); if (k.user_id === m.leader_id) daily = dl; }
     return { ok: true, id: def.id, ref: m.ref, total, shares, xp: cheats ? 0 : def.xp, cheats, cooldownUntil: until,
-      rep: { contact: def.contact, gained: rep, ...repProgress(xpNow[def.contact]) }, calls: callsFor(before, after, (d) => this.open(d)) };
+      rep: { contact: def.contact, gained: rep, ...repProgress(xpNow[def.contact]) }, calls: callsFor(before, after, (d) => this.open(d)), daily };
   }
 
   async fail(u, b) {
@@ -361,6 +407,6 @@ export class Missions {
       const until = Math.max(cooldowns[d.id] || 0, this.respawnUntil(d));
       return until ? { id: d.id, status: "cooldown", until } : { id: d.id, status: "ready" };
     });
-    return { ok: true, now: t, name: u.name, active, invites, cooldowns, xp: x.xp, jobs: x.jobs, rep, missions };
+    return { ok: true, now: t, name: u.name, active, invites, cooldowns, xp: x.xp, jobs: x.jobs, rep, missions, daily: this.daily(u.id) };
   }
 }
