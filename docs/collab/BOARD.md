@@ -24,6 +24,7 @@ Before adding a row: `node scripts/check-claims.mjs --who <path>` for each file,
 
 | Agent-lane | Working on | Branch | Files / systems it owns while active | Started | Last update | Status |
 | --- | --- | --- | --- | --- | --- | --- |
+| G-39-5 | Online plan 39.5 raid cooldowns and protections (2h killed raider, 1h failed raid, 24h new owner, sell/vault lock) | `g/39-5` | `src/game/raids.js` `worker/raids.js` `scripts/check-raidflow.mjs` `docs/handoff/raids.md` | 2026-12-21 19:08Z | 2026-12-21 19:08Z | building |
 | C-anchorage | 41.9-11 ships, rig, barge, Kingfisher | `c/online-41-9` | `src/game/missions/data/sea-2.js` `scripts/check-anchorage.mjs` `docs/handoff/anchorage.md` `docs/online/stage-41.md` `src/game/missions/data/sea-3.js` `scripts/check-offshore.mjs` `src/game/missions/data/sea-kingfisher.js` `scripts/check-kingfisher-job.mjs` | 2026-12-21 10:54Z | 2026-12-21 11:04Z | c1e1a06 hidden heist simulations, isolated checks pass. Verify entry performance and branch CI before integrating. |
 | C-signs | 34.4 Guarded property signs, pins and purchases | `c/online-34-4` | `src/game/property-signs.js` `src/game/gps.js` `src/game/35c-step-world.js` `src/game/33-input-handlers.js` `scripts/check-homes.mjs` `docs/handoff/property-signs.md` | 2026-12-21 10:48Z | 2026-12-21 11:04Z | b71711a green 50784507160 and 18/18 local. Tested isolated 35.2 combination. Include in batch 4 if convenient, otherwise C syncs after. |
 | C-fleet | Stage 15.4 luxury sedan and off-road SUV | `c/fleet-15-4` | `src/game/04-vehicles.js` `src/game/07-traffic.js` `src/game/car-model.js` `src/game/37-audio.js` `src/game/models/luxury.glb.js` `src/game/models/trail.glb.js` `assets/models/luxury.glb` `assets/models/trail.glb` `assets/models/CREDITS-fleet.md` `docs/handoff/fleet.md` `scripts/check-fleet.mjs` `scripts/check-seats.mjs` `scripts/check-model.mjs` `scripts/check-traffic-glass.mjs` `src/game/vehicle-values.js` `src/game/interior.js` | 2026-12-21 10:41Z | 2026-12-21 11:04Z | 922827c. Traffic overlap fixed, both maps clean, latest Checks 50785237543 running. |
@@ -132,7 +133,7 @@ merge a part that unblocks others (COLLAB.md "Never idle").
 | 39.2 | Daily house income | 34.3 (vault) | docs/online/stage-39.md | live f055f33 |
 | 39.3 | Raid start, breach kit and the fight in | 39.1 | docs/online/stage-39.md | standalone modules live 37ff5ec (db.js/world.js mount waits on A batch) |
 | 39.4 | Office capture, buy-out, vault, locker and garage | 39.3 | docs/online/stage-39.md | standalone takeover live 77c2e13 (db.js/world.js mount waits on A batch) |
-| 39.5 | Cooldowns and protections | 39.4 | docs/online/stage-39.md | free |
+| 39.5 | Cooldowns and protections | 39.4 | docs/online/stage-39.md | G-39-5 (standalone modules; db.js/world.js mount waits on A batch) |
 | 40.1 | Leaderboards | 39 (stage) for the landlord and raider boards; the rest after 37 | docs/online/stage-40.md | A-boards |
 | 40.2 | Passive mode and griefing rules | 33.5 | docs/online/stage-40.md | live fa9c192 |
 | 40.3 | Admin account and page | 33.1 | docs/online/stage-40.md | live 2fb0939 |
