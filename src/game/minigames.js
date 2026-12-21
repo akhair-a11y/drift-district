@@ -41,5 +41,7 @@ export function registerMinigames() {
   import("./missions/robbery.js").then((m) => m.registerRobbery()).catch((e) => console.error(e))
     // 37.4 pack 1: store holdups, assassination contracts, car export orders (loaded the same way, after the houses)
     .then(() => Promise.all([import("./missions/holdup.js"), import("./missions/assassination.js"), import("./missions/export.js")]))
-    .then(([h, a, x]) => { h.registerHoldups(); a.registerContracts(); x.registerExports(); }).catch((e) => console.error(e));
+    .then(([h, a, x]) => { h.registerHoldups(); a.registerContracts(); x.registerExports(); }).catch((e) => console.error(e))
+    // 38.1: armored trucks, the jewelry shop and the bank branch (the same way, after pack 1)
+    .then(() => Promise.all([import("./missions/armored-truck.js"), import("./missions/jewelry-bank.js")])).then(([t, j]) => { t.registerTrucks(); j.registerShops(); }).catch((e) => console.error(e));
 }

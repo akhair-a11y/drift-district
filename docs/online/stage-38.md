@@ -10,6 +10,13 @@ Stage gate: `check:missions2` (every mission completes and fails cleanly and pay
 - Files: `src/game/missions/data/robberies-2.js`, `src/game/missions/armored-truck.js`, `scripts/check-missions2.mjs`.
 - Build: stop a moving armored truck on a variable route, blow the doors, grab cash bags ($10,000-$30,000, 2-4
   players); jewelry shop and small bank branch jobs with escape points.
+- Built (A-rob2, `a/online-38-1`): two truck jobs (the gang boss's Midtown run, Rep 2; the broker's Harbour run,
+  Rep 3; crew 2-4, $10,000 + $2,000 a bag, $10,000-$30,000), each on one of three road loops per run; stop it (shot up,
+  rammed, boxed in), blow the back (any blast or a planted charge), grab the bags (24 kg a player), get clear. The
+  jewelry shop (fixer, Rep 2, $5,000-$15,000: smash cases before the police, 45 s) and the bank branch (fixer, Rep 3,
+  $15,000-$40,000: tellers, keycard or drill, vault bags, two guards), each with a getaway spot. Also adds
+  `jewelry-bank.js` and `check:missions2` (this stage's gate, it grows with each part); notes
+  `docs/handoff/robberies-2.md`.
 
 ## 38.2 Courier run, boat smuggling, helicopter cargo drop (co-op R72)
 - Files: `src/game/missions/data/delivery.js`, `src/game/missions/courier.js`, `smuggle.js`, `cargo-drop.js`.
