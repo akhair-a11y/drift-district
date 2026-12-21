@@ -42,6 +42,7 @@ import { isMine, ownedHint, ownedKey, registeredNow, sellBack, sellQuote, stepOw
 import { refreshEcon } from "./economy.js";
 import { callGpsPlaces, startCallCar, stepCallCar } from "./call-car.js";   // 35.4
 import { startCarMods } from "./car-mods-save.js";   // 35.5
+import { craftDriveHint, craftGpsPlaces, craftKey, stepOwnedCraft } from "./owned-craft.js";   // 35.6
 
 // the shops: drive-in rings beside a road, on dry, level, open ground (check:register proves it)
 export const SHOP_R = 5;
@@ -147,6 +148,8 @@ export function nearShop() {
 
 // the prompt line at a shop (35b-step-people.js)
 export function regHint(kU) {
+  const ch = craftDriveHint(kU);   // 35.6: a boat at the marina, a helicopter at the helipad desk (owned-craft.js)
+  if (ch) return ch;
   const s = nearShop();
   if (!s) return "";
   if (!signed()) return s.kind === "chop" ? "SIGN IN TO SELL CARS HERE" : "SIGN IN TO REGISTER CARS";
@@ -197,6 +200,7 @@ export function applyAnswer(v, kind, r) {
 // E at a shop (33-input-handlers.js): true when the key was used here
 export function regKey() {
   if (ownedKey()) return true;   // 35.3: a garage door of yours, or a police station with your impounded car
+  if (craftKey()) return true;   // 35.6: the marina / helipad desks, registering or calling a boat or helicopter
   const s = nearShop();
   if (!s) return false;
   if (!signed()) { flash(s.kind === "chop" ? "SIGN IN TO SELL CARS HERE" : "SIGN IN TO REGISTER CARS", "#ffd38a", 2.5); return true; }
@@ -235,6 +239,7 @@ export function stepCarRegister(dt) {
   stepOwnedCars(dt);   // 35.3: your car out, garage doors, insurance, impound (owned-cars.js)
   startCallCar(); stepCallCar(dt);   // 35.4: Shift+K calls your car; it drives itself to you (call-car.js)
   startCarMods();   // 35.5: Ayan Autos work on your registered car is saved to it (car-mods-save.js)
+  stepOwnedCraft(dt);   // 35.6: boats and helicopters you own (owned-craft.js)
   if (session.mode === "drive" && car && car !== ownCar) { meetCar(car); stepTracker(car, dt); }
   if (regState.offer && regState.offer.v !== car) regState.offer = null;
   // a parked or sold car goes once you're out of it
@@ -251,5 +256,6 @@ export function stepCarRegister(dt) {
 export function regGpsPlaces() {
   if (!NEWMAP || !signed()) return [];
   return SHOPS.map((s) => ({ id: "reg:" + s.id, name: s.name, group: "Places", use: s.kind === "chop" ? "chop" : "plates", at: () => [s.x, s.z] }))
-    .concat(callGpsPlaces());   // 35.4: your car while it drives to you (call-car.js)
+    .concat(callGpsPlaces())   // 35.4: your car while it drives to you (call-car.js)
+    .concat(craftGpsPlaces());   // 35.6: the marina office and the helipad desk (owned-craft.js)
 }

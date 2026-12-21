@@ -29,6 +29,9 @@
     /api/car/home { token }  /api/car/claim { token, id }  /api/car/release { token, id }  /api/car/sell { token, id, trip }
     /api/car/regparked { token, id }  /api/car/friends { token, op, name? }  /api/car/call { token, id? } (35.4)
     /api/car/mods { token, id, trip, look: { col, mods } } (35.5: free changes only; paid ones ride on /api/buy's car tag)
+    /api/craft/register { token, craft: { key, model, col, damage, wanted, flags } }  /api/craft/out { token, id }
+    /api/craft/call { token, kind: boat | heli, id? }  (35.6 boats and helicopters; /api/cars lists them as `craft`;
+                                                   ping, event and claim are the /api/car/* routes, by id)
                                                 -> 35.3 garage, one car out, insurance, impound, sell back, friends
     /api/lockers, /api/locker/store, /api/locker/take -> weapon lockers in your homes (36.3, worker/lockers.js)
     /api/loss, /api/give, /api/bag, /api/cheats -> death/arrest losses, giving cash, cash bags, the cheat flag (33.5, worker/losses.js)
@@ -232,6 +235,13 @@ export class World {
         if (p === "regparked") return json(C.registerParked(u.id, u.name, b.id));
         if (p === "call") return json(C.call(u.id, b.id));   // 35.4 call your car (cooldown kept here)
         return json(C.friends(u.id, String(b.op || "list"), b.name));
+      }
+      case "/api/craft/register": case "/api/craft/out": case "/api/craft/call": {   // 35.6 boats and helicopters (worker/vehicles.js)
+        const u = await this.acc.who(token);
+        if (!u) return json({ ok: false, error: "Sign in to keep boats and helicopters." }, 401);
+        if (url.pathname === "/api/craft/register") return json(this.cars.registerCraft(u.id, b.craft && typeof b.craft === "object" ? b.craft : null));
+        if (url.pathname === "/api/craft/out") return json(this.cars.craftOut(u.id, b.id));
+        return json(this.cars.callCraft(u.id, String(b.kind || ""), b.id));
       }
       case "/api/loss": case "/api/give": case "/api/bag": case "/api/cheats": {   // 33.5 (worker/losses.js)
         const u = await this.acc.who(token);

@@ -12,6 +12,7 @@
 import { streetValue } from "../src/game/vehicle-values.js";
 import { PROPERTY } from "../src/game/property-data.js";
 import { PAINTS } from "../src/config.js";
+import { CRAFT_HOMES, CRAFT_MAX, craftKindOfHome, craftValue } from "../src/game/craft-values.js";   // 35.6
 
 const blocked = [
   ["cheatSpawned", "Cheat vehicles cannot be registered."],
@@ -139,6 +140,10 @@ export function modChange(item, val) {
 }
 function readLook(json) { let x = null; try { x = JSON.parse(json); } catch (e) { x = null; } return cleanLook(x || {}); }
 export const sellPrice = (value) => Math.max(1, Math.round((Number(value) || 0) * SELL_RATE));
+// 35.6: boats and helicopters share the vehicles table; their `home` is the shared "marina" or "helipad" (no
+// migration). Every car query keeps to the rest (parked cars have no home yet).
+export const CARS_ONLY = "(home IS NULL OR home NOT IN ('marina', 'helipad'))";
+const isCraft = (r) => !!r && craftKindOfHome(r.home) !== null;
 
 export class Vehicles {
   // homesOf(uid) -> [prop ids the player owns]; wallet = worker/money.js wallets() (null: shops closed)
@@ -152,7 +157,7 @@ export class Vehicles {
   slots(uid) {
     const homes = ["motel", ...this.homesOf(uid).filter((id) => id !== "motel" && PROPERTY[id])]
       .map((id) => ({ id, slots: PROPERTY[id].garage || 0 }));
-    const used = new Map(this.q("SELECT home, COUNT(*) AS n FROM vehicles WHERE owner = ? AND status = 'registered' GROUP BY home", uid).map((r) => [r.home, Number(r.n)]));
+    const used = new Map(this.q("SELECT home, COUNT(*) AS n FROM vehicles WHERE owner = ? AND status = 'registered' AND " + CARS_ONLY + " GROUP BY home", uid).map((r) => [r.home, Number(r.n)]));
     const total = homes.reduce((a, h) => a + h.slots, 0);
     const taken = [...used.values()].reduce((a, n) => a + n, 0);
     // the biggest garage first, the motel room last
@@ -250,12 +255,12 @@ export class Vehicles {
   list(uid) {
     this.expire(uid);
     const back = this.settle(uid);
-    const cars = this.q("SELECT id, model, value, look, damage, plate, home, status, until, state, trip, due FROM vehicles WHERE owner = ? AND status IN ('registered', 'parked') ORDER BY id", uid)
+    const cars = this.q("SELECT id, model, value, look, damage, plate, home, status, until, state, trip, due FROM vehicles WHERE owner = ? AND status IN ('registered', 'parked') AND " + CARS_ONLY + " ORDER BY id", uid)
       .map((r) => ({ id: Number(r.id), model: r.model, value: Number(r.value), look: JSON.parse(r.look), damage: Number(r.damage), plate: r.plate || null, home: r.home || null, status: r.status, until: r.until == null ? null : Number(r.until),
         state: r.status === "registered" ? r.state : null, trip: Number(r.trip) || 0, due: r.due == null ? null : Number(r.due),
         claim: insuranceFee(r.value), sell: sellPrice(r.value), fee: regFee(Number(r.value)) }));
     const s = this.slots(uid);
-    return { cars, slots: { total: s.total, used: s.used, free: s.free }, homes: this.myHomes(uid), friends: this.friendNames(uid), back };
+    return { cars, slots: { total: s.total, used: s.used, free: s.free }, homes: this.myHomes(uid), friends: this.friendNames(uid), back, craft: this.craftRows(uid), craftMax: CRAFT_MAX };
   }
 
   plateFor(uid, name) {
@@ -289,7 +294,7 @@ export class Vehicles {
   takeOut(uid, id, at) {
     this.settle(uid);
     const r = this.mine(uid, id);
-    if (!r || r.status !== "registered") return { ok: false, code: "car", error: "That isn't one of your cars." };
+    if (!r || r.status !== "registered" || isCraft(r)) return { ok: false, code: "car", error: "That isn't one of your cars." };
     const homes = this.myHomes(uid);
     if (!homes.includes(String(at || ""))) return { ok: false, code: "door", error: "You don't own this garage." };
     if (homes.includes(r.home) && r.home !== at) return { ok: false, code: "door", error: `It's in the garage at ${PROPERTY[r.home] ? PROPERTY[r.home].name : "another home"}.` };
@@ -300,8 +305,10 @@ export class Vehicles {
   }
   bringOut(uid, r) {
     const t = this.now();
-    const prev = this.q("SELECT id FROM vehicles WHERE owner = ? AND status = 'registered' AND state = 'out' AND id != ?", uid, r.id).map((x) => Number(x.id));
-    if (prev.length) this.q("UPDATE vehicles SET state = 'home' WHERE owner = ? AND status = 'registered' AND state = 'out' AND id != ?", uid, r.id);
+    // 35.6: one of each kind out: a car, a boat, a helicopter (a boat coming out doesn't send your car home)
+    const same = isCraft(r) ? "home = '" + r.home + "'" : CARS_ONLY;
+    const prev = this.q("SELECT id FROM vehicles WHERE owner = ? AND status = 'registered' AND state = 'out' AND id != ? AND " + same, uid, r.id).map((x) => Number(x.id));
+    if (prev.length) this.q("UPDATE vehicles SET state = 'home' WHERE owner = ? AND status = 'registered' AND state = 'out' AND id != ? AND " + same, uid, r.id);
     this.q("UPDATE vehicles SET state = 'out', trip = trip + 1, seen = ?, near = ? WHERE id = ?", t, t, r.id);
     return { ok: true, car: this.carOut({ ...r, trip: r.trip + 1 }), sentHome: prev };
   }
@@ -338,8 +345,9 @@ export class Vehicles {
       this.q("UPDATE vehicles SET state = 'wrecked', due = ? WHERE id = ? AND state = 'out'", due, r.id);
       return { ok: true, state: "wrecked", due };
     }
-    this.q("UPDATE vehicles SET state = ? WHERE id = ? AND state = 'out'", kind === "arrested" ? "impound" : "home", r.id);
-    return { ok: true, state: kind === "arrested" ? "impound" : "home", fee: kind === "arrested" ? IMPOUND_FEE : 0 };
+    const impound = kind === "arrested" && !isCraft(r);   // 35.6: boats and helicopters aren't impounded: back to the berth / pad
+    this.q("UPDATE vehicles SET state = ? WHERE id = ? AND state = 'out'", impound ? "impound" : "home", r.id);
+    return { ok: true, state: impound ? "impound" : "home", fee: impound ? IMPOUND_FEE : 0 };
   }
   // logging off or signing out: every car you have out goes home
   allHome(uid) {
@@ -387,6 +395,7 @@ export class Vehicles {
   sellBack(uid, id, trip) {
     const { r, err } = this.outTrip(uid, id, trip);
     if (err) return err;
+    if (isCraft(r)) return { ok: false, code: "car", error: "Boats and helicopters aren't sold back here." };   // 35.6
     const paid = sellPrice(r.value);
     const bad = this.pay(uid, paid, "carsale", `carsale:${r.id}`, "");
     if (bad) return bad;
@@ -420,9 +429,9 @@ export class Vehicles {
     let r = null;
     if (id != null && id !== "") {
       r = this.mine(uid, id);
-      if (!r || r.status !== "registered") return { ok: false, code: "car", error: "That isn't one of your cars." };
+      if (!r || r.status !== "registered" || isCraft(r)) return { ok: false, code: "car", error: "That isn't one of your cars." };
     } else {
-      const rows = this.q("SELECT id, state FROM vehicles WHERE owner = ? AND status = 'registered' ORDER BY (state = 'out') DESC, (state = 'home') DESC, trip DESC, id DESC", uid);
+      const rows = this.q("SELECT id, state FROM vehicles WHERE owner = ? AND status = 'registered' AND " + CARS_ONLY + " ORDER BY (state = 'out') DESC, (state = 'home') DESC, trip DESC, id DESC", uid);
       if (!rows.length) return { ok: false, code: "none", error: "You don't own a car yet. Register one at Clean Plates." };
       r = this.mine(uid, rows[0].id);
     }
@@ -446,6 +455,7 @@ export class Vehicles {
     if (!tag || typeof tag !== "object") return { err: { ok: false, code: "car", error: "That isn't one of your cars." } };
     const { r, err } = this.outTrip(uid, tag.id, tag.trip);
     if (err) return { err };
+    if (isCraft(r)) return { err: { ok: false, code: "car", error: "That isn't one of your cars." } };   // 35.6
     const change = modChange(item, tag.val);
     if (!change) return { err: { ok: false, code: "mod", error: "That isn't for sale." } };
     return { r, change };
@@ -463,6 +473,7 @@ export class Vehicles {
   saveFree(uid, id, trip, sent) {
     const { r, err } = this.outTrip(uid, id, trip);
     if (err) return err;
+    if (isCraft(r)) return { ok: false, code: "car", error: "That isn't one of your cars." };   // 35.6
     if (!sent || typeof sent !== "object") return { ok: false, code: "bad", error: "Nothing to save." };
     // (a key the browser left out stays as stored: a short save never takes anything off)
     const was = readLook(r.look), sm = sent.mods && typeof sent.mods === "object" ? sent.mods : {};
@@ -478,6 +489,90 @@ export class Vehicles {
     const look = { col: was.col, mods: { ...was.mods, ...now.mods, rim: was.mods.rim } };   // (rim: STOCK stays as it was stored)
     this.q("UPDATE vehicles SET look = ? WHERE id = ?", JSON.stringify(look), r.id);
     return { ok: true, look };
+  }
+
+  /* ---------------- 35.6: boats and helicopters (from co-op R66) ---------------- */
+  // Same rows as cars (no migration): model "boat:<kind>" or "heli" (src/game/craft-values.js), home "marina" or
+  // "helipad" (the one shared marina and helipad), no plates, no garage slot: up to CRAFT_MAX of each kind. They come
+  // out at the berth / pad, ping, are destroyed (insurance) and go home exactly as cars do (the routes above), one of
+  // each kind out at a time. Arrested with one out: it goes back to its berth (no impound for boats and helicopters).
+  craftRows(uid) {
+    return this.q("SELECT id, model, value, look, damage, home, state, trip, due FROM vehicles WHERE owner = ? AND status = 'registered' AND home IN ('marina', 'helipad') ORDER BY id", uid)
+      .map((r) => ({ id: Number(r.id), model: r.model, kind: craftKindOfHome(r.home), name: (craftValue(r.model) || {}).name || r.model, value: Number(r.value),
+        look: readLook(r.look), damage: Number(r.damage), home: r.home, state: r.state, trip: Number(r.trip) || 0, due: r.due == null ? null : Number(r.due), claim: insuranceFee(r.value) }));
+  }
+  // the boat or helicopter the browser brought to the marina / helipad desk: one of the public ones (boat.js docks,
+  // the helipads), by model from the catalogue; flags, damage and the wanted level as reported (capped, like cars)
+  checkCraft(uid, c) {
+    if (!c || typeof c !== "object") return { ok: false, code: "car", error: "Bring a boat or a helicopter first." };
+    if (typeof c.key !== "string" || !KEY.test(c.key)) return { ok: false, code: "car", error: "This one can't be checked." };
+    const f = c.flags && typeof c.flags === "object" ? c.flags : {}, model = String(c.model || "").slice(0, 24);
+    if (f.police || model === "boat:patrol") return { ok: false, code: "flag", error: "Coast Patrol boats are restricted." };
+    for (const [flag, error] of blocked) if (f[flag]) return { ok: false, code: "flag", error };
+    const q = craftValue(model);
+    if (!q || f.public !== true) return { ok: false, code: "flag", error: "Only the marina's boats and the helipads' helicopters can be registered." };
+    if (this.q("SELECT 1 FROM vehicles WHERE owner = ? AND car_key = ?", uid, c.key).length) return { ok: false, code: "done", error: "This one has already been dealt with." };
+    const damage = int(c.damage, 0, 100), wanted = int(c.wanted, 0, 5);
+    if (damage == null || wanted == null) return { ok: false, code: "car", error: "This one can't be checked." };
+    if (wanted > 0) return { ok: false, code: "wanted", error: "Lose the police first." };
+    if (damage >= MAX_DAMAGE) return { ok: false, code: "damage", error: "Too damaged: it needs to be below 50% damage." };
+    const home = CRAFT_HOMES[q.kind];
+    const n = Number(this.q("SELECT COUNT(*) AS n FROM vehicles WHERE owner = ? AND status = 'registered' AND home = ?", uid, home)[0].n);
+    if (n >= CRAFT_MAX) return { ok: false, code: "full", error: `You already keep ${CRAFT_MAX} ${q.kind === "boat" ? "boats at the marina" : "helicopters at the helipad"}.` };
+    return { ok: true, model, q, home, damage, look: JSON.stringify(cleanLook({ col: c.col, mods: {} })), count: n };
+  }
+  // register at the marina office / helipad desk: the cars' fee (15%, min $1,000), no plates; it's yours and out
+  registerCraft(uid, c) {
+    const k = this.checkCraft(uid, c);
+    if (!k.ok) return k;
+    const fee = k.q.fee;
+    const bad = this.pay(uid, fee, "registration", "reg:" + c.key, "registering it");
+    if (bad) return bad;
+    try {
+      this.q("INSERT INTO vehicles (owner, car_key, model, value, look, damage, home, status, paid, created) VALUES (?, ?, ?, ?, ?, ?, ?, 'registered', ?, ?)",
+        uid, c.key, k.model, k.q.value, k.look, k.damage, k.home, fee, this.now());
+    } catch (e) {   // the same one twice at once: give the fee back
+      try { this.wallet.change(uid, fee, "refund", "reg-refund:" + c.key); } catch { /* already refunded */ }
+      return { ok: false, code: "done", error: "This one has already been dealt with." };
+    }
+    const id = Number(this.q("SELECT id FROM vehicles WHERE owner = ? AND car_key = ?", uid, c.key)[0].id);
+    const out = this.bringOut(uid, this.mine(uid, id));
+    return { ok: true, id, kind: k.q.kind, name: k.q.name, fee, value: k.q.value, home: k.home, count: k.count + 1, max: CRAFT_MAX, trip: out.car.trip, car: out.car, sentHome: out.sentHome };
+  }
+  // take one out at its desk (the berth / pad there)
+  craftOut(uid, id) {
+    this.settle(uid);
+    const r = this.mine(uid, id);
+    if (!r || r.status !== "registered" || !isCraft(r)) return { ok: false, code: "car", error: "That isn't one of yours." };
+    if (r.state === "wrecked") return { ok: false, code: "wrecked", due: r.due, error: `It was destroyed: claim the insurance (${money$(r.due || insuranceFee(r.value))}) first.` };
+    if (r.state === "out") return { ok: false, code: "out", error: "It's already out." };
+    return this.bringOut(uid, r);
+  }
+  // call your boat / helicopter to a berth / pad (the browser picks the nearest one; nothing drives there): one call a
+  // minute per kind (the cars' cooldown, kept here). `id` picks one; none = the one out, else the one used last
+  callCraft(uid, kind, id) {
+    if (kind !== "boat" && kind !== "heli") return { ok: false, code: "bad", error: "A boat or a helicopter." };
+    this.settle(uid);
+    const t = this.now(), ck = "craft:" + kind + ":" + uid, last = this.calls.get(ck) || 0;
+    if (t - last < CALL_COOLDOWN_MS) { const wait = Math.ceil((CALL_COOLDOWN_MS - (t - last)) / 1000); return { ok: false, code: "cooldown", wait, error: `You can call it again in ${wait} s.` }; }
+    const home = CRAFT_HOMES[kind], what = kind === "boat" ? "boat" : "helicopter";
+    let r = null;
+    if (id != null && id !== "") {
+      r = this.mine(uid, id);
+      if (!r || r.status !== "registered" || r.home !== home) return { ok: false, code: "car", error: "That isn't one of yours." };
+    } else {
+      const rows = this.q("SELECT id FROM vehicles WHERE owner = ? AND status = 'registered' AND home = ? ORDER BY (state = 'out') DESC, (state = 'home') DESC, trip DESC, id DESC", uid, home);
+      if (!rows.length) return { ok: false, code: "none", error: `You don't own a ${what} yet. Register one at the ${kind === "boat" ? "marina office" : "helipad desk"}.` };
+      r = this.mine(uid, rows[0].id);
+    }
+    if (r.state === "wrecked") return { ok: false, code: "wrecked", due: r.due, error: `Your ${what} was destroyed: claim the insurance (${money$(r.due || insuranceFee(r.value))}) at the ${kind === "boat" ? "marina office" : "helipad desk"} first.` };
+    this.calls.set(ck, t);
+    if (this.calls.size > 5000) for (const [key, at] of this.calls) if (t - at >= CALL_COOLDOWN_MS) this.calls.delete(key);
+    if (r.state === "out") {   // already out: same trip, it's moved to the berth / pad
+      this.q("UPDATE vehicles SET seen = ?, near = ? WHERE id = ?", t, t, r.id);
+      return { ok: true, called: true, already: true, car: this.carOut(r), sentHome: [] };
+    }
+    return { ...this.bringOut(uid, r), called: true, already: false };
   }
 
   // friends who may drive your cars (online: they can take it from you; anyone else is refused)
