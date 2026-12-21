@@ -17,6 +17,11 @@ Depends on 28.1 and 28.2 (water, swimming, boats: live, see `docs/handoff/city.m
   (`scripts/sea-perf.mjs` on the same routes as `check:perf`) into `docs/handoff/sea.md`.
 - Checks: `check:bigsea` (a boat reaches 650 m out south and east; the land edge is unchanged elsewhere; swimming and
   the Coast Guard work out there); mainland frame time within 5% of the recorded baseline.
+- **Built** (A-sea, branch `a/online-41-1`): `SEA_FAR` in `world-plan.js` (700 m south and east; west and north keep
+  `SEA_MARGIN`), `PLAY` grown in `01-city-layout.js`, `src/game/sea-far.js` (deeper bed past 150 m out, about 32 m from
+  420 m; `SEA_BED` hooks for islands; far floor only under water), `terrain.js` `setOutsideFn`, maps (`drawSeaBack`).
+  `map-edge.js` (old map only) and `water.js` needed no change. Baseline and after, island spots in world
+  coordinates: `docs/handoff/sea.md`. Gate `check:bigsea`.
 
 ## 41.2 Gull Rock and the wreck
 - Depends on: 41.1. **Can start on a stub** (models and layout in their own files, placed once 41.1 lands).
