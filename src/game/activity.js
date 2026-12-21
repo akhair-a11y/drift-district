@@ -171,8 +171,8 @@ export function open(d) {
   cur.lobbyEnd = aT + (friends ? ACT_CFG.lobby : ACT_CFG.soloLobby);
   cur.waitReady = friends && d.readyRoom;
   // Only shorten ordinary lobbies when every invited crewmate has actually
-  // joined the zone. Keep role selection and custom ready rooms unchanged.
-  if (friends && !d.readyRoom && !d.roles && crew.active()) cur.party = crew.snapshot().members;
+  // joined the zone. Optional crew roles have a longer selection window.
+  if (friends && !d.readyRoom && (!d.roles || d.crewPickTime) && crew.active()) cur.party = crew.snapshot().members;
   if (cur.waitReady) {
     cur.params.shared = 1;
     cur.acks = Object.create(null);
@@ -357,7 +357,7 @@ export function leave(msg) {
 }
 export function cancel(msg) { if (!cur) return; flash(msg || (cur.def.name + " CANCELLED"), "#ff6b5c", 2.2); wrapUp(false); }
 function crewRound() {
-  return online() && !cur.def.readyRoom && !cur.def.roles && cur.members.length > 1 &&
+  return online() && !cur.def.readyRoom && (!cur.def.roles || cur.def.crewPickTime) && cur.members.length > 1 &&
     cur.members.every(id => crew.includes(id));
 }
 // A vote is scoped to this specific round and expires with its results.
@@ -393,13 +393,14 @@ export function stepActivity(dt, now) {
   const me = myId();
   // Two people can edit before either offer crosses the network. Elect
   // one host by ID, independent of packet order, before freezing the roster.
-  if (cur?.phase === "lobby" && cur.params.shared && isOwner()) {
+  if (cur?.phase === "lobby" && (cur.params.shared || cur.def.crewPickTime) && isOwner()) {
     for (const p of net.peers.values()) {
       const ao = p.st?.ao;
-      if (ao?.[1] === cur.def.id && ao[2] === PH.lobby && ao[6]?.shared && p.id < me) {
-        const start = cur.requestStart;
+      if (ao?.[1] === cur.def.id && ao[2] === PH.lobby && (ao[6]?.shared || cur.def.crewPickTime) && p.id < me) {
+        const start = cur.requestStart, pick = cur.extra;
         join({p, ao, def:cur.def});
-        if (start) cur.def.sharedKey(cur, "race", false);
+        if (cur.def.crewPickTime) cur.extra = pick;
+        if (start && cur.params.shared) cur.def.sharedKey(cur, "race", false);
         break;
       }
     }
@@ -460,7 +461,7 @@ export function stepActivity(dt, now) {
       if (zoneHere() !== d) { cancel(d.name + " CANCELLED · YOU LEFT THE START"); return; }
       if (cur.party && cur.members.length >= d.min && cur.party.length === cur.members.length &&
           cur.party.every(id => cur.members.includes(id) && crew.includes(id))) {
-        cur.quickStart ??= aT + 1.5;
+        cur.quickStart ??= aT + (d.crewPickTime || 1.5);
       } else cur.quickStart = null;
       const left = Math.max(0, Math.min(cur.lobbyEnd, cur.quickStart ?? Infinity) - aT);
       hint = `${K("race")} — START NOW${d.roles ? ` · ${K("use")} — PICK ROLE` : ""} · ${K("quit")} — CANCEL`;

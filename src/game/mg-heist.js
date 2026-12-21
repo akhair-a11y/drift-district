@@ -14,6 +14,7 @@ import * as THREE from "three";
 import { net, scene } from "./00-scene.js";
 import { landHeightAt } from "./02-city-build.js";
 import { attachHeadlights, buildFromTraffic, car, disposeVehicle, ownCar, set_car, vehicles } from "./04-vehicles.js";
+import { applyStyleMods } from "./car-style.js";
 import { player, session } from "./05-player.js";
 import { TTYPES } from "./07-traffic.js";
 import { addStars, law } from "./11-wanted.js";
@@ -30,6 +31,45 @@ export const HEIST = { drill: 15, doorR: 2.6, grabR: 1.3, carry: 2, safeR: 10, s
   guns: { pistol: [12, 60], smg: [30, 120] } };
 const IN = -1, DONE = 100, LOST = 101;
 const ST = { arrive: 0, drill: 1, open: 2 };
+
+const ROLES = ["driver", "lookout", "gunner", "tech"];
+const NAMES = { driver: "DRIVER", lookout: "LOOKOUT", gunner: "GUNNER", tech: "VAULT TECH" };
+const JOBS = {
+  driver: "Get the crew out in your upgraded SUV with nitro.",
+  lookout: "Call out police. Your scanner marks nearby patrols for the crew.",
+  gunner: "Cover the crew with a rifle and extra ammunition.",
+  tech: "Stand at the vault door to drill 50% faster.",
+};
+
+// Honor explicit picks before filling empty slots. One host sends the final
+// order in the countdown parameters so a late packet can't change roles.
+export function heistRoles(picks, members) {
+  if (members.length < 2) return { jobs: [] };
+  const left = new Set(ROLES);
+  const jobs = members.map(id => left.delete(picks[id]) ? picks[id] : null);
+  const spare = [...left];
+  return { jobs: jobs.map(job => job || spare.shift()) };
+}
+function lookoutActive(ctx) {
+  if (!Array.isArray(ctx.params.jobs)) return false;
+  const slot = ctx.params.jobs.indexOf("lookout");
+  if (slot < 0) return false;
+  if (slot === ctx.slot) return ctx.done !== 2;
+  return ctx.peers().some(q => q.id === ctx.members[slot] && !q.gone && q.done !== 2);
+}
+function pursuit(ctx, S) {
+  if (S.stage < ST.open || S.end || ctx.done) return;
+  const D = ctx.data;
+  // Single escalation per wave. Avoid restarting a chase after a clean escape.
+  const wave = ctx.solo ? 0 : S.alarm >= 120 ? 2 : S.alarm >= 60 ? 1 : 0;
+  if (D.alarmOn && wave <= D.wave) return;
+  const chased = !D.alarmOn || law.stars > 0;
+  D.alarmOn = true; D.wave = wave;
+  if (!chased) return;
+  const stars = HEIST.alarmStars + wave;
+  if (law.stars < stars) addStars(stars - law.stars);
+  if (wave) flash(wave === 1 ? "ROADBLOCK UNITS DISPATCHED" : "MILITARY RESPONSE", "#ff9a68", 2.5);
+}
 
 let Hctx = null;        // the running heist's ctx (for the host's tick, which runs even when the host is out)
 let bagM = [];          // bag meshes, one per loot spot
@@ -77,8 +117,14 @@ function hostTick(dt, ctx) {
   if (!alive.length) { S.end = 2; S.why = "EVERYONE'S OUT"; return; }
   const door = { x: B.vault.x, z: B.vault.z + 1.3 };
   if (S.stage < ST.open) {
-    const atDoor = alive.some((id) => { const p = posOf(ctx, id); return p && Math.hypot(p.x - door.x, p.z - door.z) < HEIST.doorR; });
-    if (atDoor) { S.stage = ST.drill; S.drill = Math.min(1, S.drill + dt / HEIST.drill); }
+    let speed = 0;
+    for (const id of alive) {
+      const p = posOf(ctx, id);
+      if (!p || Math.hypot(p.x - door.x, p.z - door.z) >= HEIST.doorR) continue;
+      const tech = ctx.params.jobs?.[ctx.members.indexOf(id)] === "tech";
+      speed = Math.max(speed, tech ? 1.5 : 1);
+    }
+    if (speed) { S.stage = ST.drill; S.drill = Math.min(1, S.drill + speed * dt / HEIST.drill); }
     if (S.drill >= 1) { S.stage = ST.open; S.alarm = 0; }
   } else S.alarm += dt;
   if (S.stage === ST.open) {
@@ -122,9 +168,11 @@ export function registerHeist() {
   HEIST_DEF = registerActivity({
     id: "heist", name: "THE MERIDIAN JOB", col: "#3fd0a0", min: 1, max: 4, solo: true, scoreLabel: "LOOT $", lowWins: false, scoreUnit: "",
     blurb: "Crack the vault at Meridian Trust and get the bags to the safe spot.",
+    roles: ROLES, roleNames: NAMES, lobbyAssign: heistRoles, crewPickTime: 8,
     duration: HEIST.time,
     noPolice: (ctx) => !ctx.data.alarmOn, noCheats: true, noWeapons: false, noPvp: true, restore: true,
-    rules: () => [
+    rules: ctx => [
+      ...(ctx.data.job ? [NAMES[ctx.data.job] + " · " + JOBS[ctx.data.job]] : []),
       "Go in and stand at the vault door while the drill runs.",
       "The alarm goes off when it opens: grab the loot bags (2 each), the police are coming.",
       "Drive the bags to the safe spot on your map. $" + HEIST.pay + " a bag for each of you.",
@@ -132,6 +180,7 @@ export function registerHeist() {
     setup(ctx) {
       const D = ctx.data, B = BANK, rnd = seeded(((ctx.seed || 7) % 2147483646) + 1);
       const sp = pickSpot(rnd, B.x, B.z, HEIST.safeD[0], HEIST.safeD[1], null);
+      D.job = !ctx.solo && ROLES.includes(ctx.params.jobs?.[ctx.slot]) ? ctx.params.jobs[ctx.slot] : null;
       D.safe = { x: sp[0], z: sp[1] };
       D.S = ctx.owner ? { stage: ST.arrive, drill: 0, alarm: -1, bags: B.loot.map(() => IN), delivered: 0, end: 0, why: "" } : null;
       D.alarmOn = false; D.vehs = []; D.lastBags = 0; D.vaultSeen = false;
@@ -143,6 +192,10 @@ export function registerHeist() {
       const ty = TTYPES.find((t) => t.name === "suv") || TTYPES[0];
       const v = buildFromTraffic(ty, [0x1d2024, 0x2b3a2b, 0x3a2b2b, 0x2b2f3a][ctx.slot % 4]);
       v.heistCar = true;
+      if (D.job === "driver") {
+        Object.assign(v.mods, { engine: 2, brakes: 2, handling: 2, nitro: true });
+        applyStyleMods(v);
+      }
       v.pos.set(bay.x, landHeightAt(bay.x, bay.z, 0.5), bay.z); v.heading = 0; v.vel.set(0, 0, 0); v.lastGH = v.pos.y;
       v.group.position.copy(v.pos); v.group.rotation.set(0, v.heading, 0);
       if (!vehicles.includes(v)) vehicles.push(v);
@@ -150,14 +203,15 @@ export function registerHeist() {
       if (session.mode !== "foot") dismountNow(B.door.x + (ctx.slot - 1.5) * 1.4, B.door.z + 3, Math.PI);
       else { const pd = place("heist"); dismountNow(pd.x + (ctx.slot - 1.5) * 1.4, pd.z - 2, Math.PI); }
       giveGuns(HEIST.guns);
-      flash(ctx.solo ? "THE MERIDIAN JOB · SOLO" : "THE MERIDIAN JOB · CREW OF " + ctx.members.length, "#3fd0a0", 2.4);
+      if (D.job === "gunner") giveGuns({ rifle: [30, 360] });
+      flash(ctx.solo ? "THE MERIDIAN JOB · SOLO" : "THE MERIDIAN JOB · " + (NAMES[D.job] || "CREW"), "#3fd0a0", 2.4);
     },
     step(dt, ctx) {
       const D = ctx.data, S = state(ctx), B = BANK;
       if (!S) { ctx.hud("waiting for the host"); return; }
       // the vault door and the alarm, the same for everyone
       if (S.stage >= ST.open && !D.vaultSeen) { D.vaultSeen = true; setVault(true); flash("THE VAULT IS OPEN · ALARM!", "#ff5a4a", 2.6); }
-      if (S.stage >= ST.open && !D.alarmOn) { D.alarmOn = true; if (law.stars < HEIST.alarmStars) addStars(HEIST.alarmStars - law.stars); }
+      pursuit(ctx, S);
       // bags: in the vault, on my back, on a friend
       const mine = ctx.slot;
       bagM.forEach((g, k) => {
@@ -178,7 +232,9 @@ export function registerHeist() {
       if (S.end === 2) { ctx.lose(S.why || "FAILED"); return; }
       if (ctx.left <= 0) { ctx.lose("TIME UP"); return; }
       const me = myPos(), inVault = S.bags.filter((b) => b === IN).length;
-      const bags = `bags: carrying ${carry} · delivered ${S.delivered}/${S.bags.length}`;
+      const until = D.wave === 0 ? 60 : 120;
+      const clock = D.job && D.wave < 2 && law.stars > 0 ? " · backup " + Math.ceil(until - S.alarm) + "s" : "";
+      const bags = (D.job ? NAMES[D.job] + " · " : "") + `bags: carrying ${carry} · delivered ${S.delivered}/${S.bags.length}${clock}`;
       if (S.stage === ST.arrive) ctx.hud(`ARRIVE · go inside to the vault door (behind the counter) · ${Math.round(Math.hypot(B.vault.x - me.x, B.vault.z + 1.3 - me.z))} m`);
       else if (S.stage === ST.drill) ctx.hud(`THE VAULT · stay at the door · drilling ${Math.round(S.drill * 100)}%`);
       else if (carry && inVault && carry < HEIST.carry) ctx.hud(`GRAB · ${inVault} bags left in the vault, or go · safe spot ${Math.round(Math.hypot(D.safe.x - me.x, D.safe.z - me.z))} m · ${bags}`);
@@ -197,6 +253,16 @@ export function registerHeist() {
         g.fillStyle = col; g.strokeStyle = "#15151c"; g.lineWidth = 1.5 / zoom;
         g.beginPath(); g.arc(dx, dy, 5 / zoom, 0, Math.PI * 2); g.fill(); g.stroke();
       };
+      if (S && S.stage >= ST.open && lookoutActive(ctx)) {
+        const mark = v => {
+          if (!v.wreck && Math.hypot(v.pos.x - fx, v.pos.z - fz) < 110) pin(v.pos, "#ff795e");
+        };
+        for (const v of vehicles) if (v.kind === "police" && v.ai?.active) mark(v);
+        for (const id of ctx.members) {
+          const peer = net.peers.get(id);
+          if (peer) for (const { v } of peer.copCars.values()) mark(v);
+        }
+      }
       if (S && S.stage >= ST.open) pin(D.safe, "#4cff7a"); else pin({ x: BANK.vault.x, z: BANK.vault.z }, "#3fd0a0");
     },
     drawBig(dot, label, ring, ctx) {
