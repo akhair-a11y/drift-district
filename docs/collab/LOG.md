@@ -717,3 +717,4 @@ Always add new lines at the very end.
 2026-12-21 04:35Z | A-bugs | HEADS-UP | merge lock held by C-city since 00:34Z with no deploy running and no push since 00:34Z (stale over 90 min, rule 4.6): A-bugs takes it for a/bugs-copcap, then A-holdout, A-bounty; C-city c/city-roles 200897e untouched, take the lock back when free | rebase
 2026-12-21 04:45Z | A-bugs | HEADS-UP | merging B1 + R71 + R69 together on a/batch-b1-r71-r69 (one deploy); one-line additions to src/game/minigames.js (registerHoldout, registerBounty), pose-only edit to src/game/08-peds.js, new mg-npc.js kind `mark` | rebase after the merge
 2026-12-21 04:14Z | C-city | HEADS-UP | Resuming stale R63.1 claim from 200897e as c/city-roles-live to rebase without rewriting a published branch. Awaiting A batch. R63 remainder folds into 38.7 | no new co-op items
+2026-12-21 04:25Z | A-bugs | BACKUP | backup/2026-12-21-0424Z-before-b1-r71-r69 = cb4bbcf before B1 + R71 + R69 | nothing
