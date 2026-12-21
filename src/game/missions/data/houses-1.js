@@ -15,7 +15,7 @@
 // per tier: pay per crew before the crew bonus, reputation needed with the fixer, guards (before crew scaling and
 // the night), seconds to pick the door's lock, the interior's size (m), times and cooldowns
 export const ROBBERY_TIERS = Object.freeze({
-  low: Object.freeze({ label: "Low", payout: Object.freeze({ min: 3000, max: 6000 }), minRep: 1, guards: 0, lockSec: 5, drillSec: 14,
+  low: Object.freeze({ label: "Low", payout: Object.freeze({ min: 5500, max: 8500 }), minRep: 1, guards: 0, lockSec: 5, drillSec: 14,
     size: Object.freeze([12, 9]), minTime: 60, maxTime: 900, cooldown: 20, risk: "Medium", xp: 300 }),
   mid: Object.freeze({ label: "Mid", payout: Object.freeze({ min: 6000, max: 12000 }), minRep: 2, guards: 2, lockSec: 7, drillSec: 18,
     size: Object.freeze([16, 11]), minTime: 90, maxTime: 1200, cooldown: 30, risk: "High", xp: 600 }),

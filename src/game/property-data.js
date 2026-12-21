@@ -22,7 +22,7 @@ const P = (id, name, kind, price, garage, locker, vault, where) => ({ id, name, 
 export const PROPERTIES = [
   P("motel", "Starlite Motor Inn, room 6", "motel", 0, 1, 2, 0, { areas: ["sunset"], types: ["cottage"], pick: 0 }),
   // apartments: private copies, anyone can own each one
-  P("apt-ridge-1", "Eastridge Court 1A", "apartment", 40000, 2, 4, 20000, { areas: ["eastridge"], types: ["townrow"], pick: 0, shared: true }),
+  P("apt-ridge-1", "Eastridge Court 1A", "apartment", 25000, 2, 4, 20000, { areas: ["eastridge"], types: ["townrow"], pick: 0, shared: true }),
   P("apt-ridge-2", "Eastridge Court 2C", "apartment", 48000, 2, 4, 20000, { areas: ["eastridge"], types: ["townrow"], pick: 0, shared: true }),
   P("apt-ridge-3", "Ridgeview Flats 4B", "apartment", 55000, 2, 4, 20000, { areas: ["eastridge"], types: ["townrow"], pick: 0, shared: true }),
   P("apt-ridge-4", "Ridgeview Flats 7A", "apartment", 64000, 2, 4, 20000, { areas: ["eastridge"], types: ["townrow"], pick: 0, shared: true }),

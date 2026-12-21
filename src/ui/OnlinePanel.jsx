@@ -3,6 +3,7 @@ import { T, btnStyle } from "./hudTheme.js";
 import { newRoomCode, inviteLink, cleanName, inputStyle } from "../config.js";
 import { onPassive, passiveUi, togglePassive } from "../game/passive.js";   // 40.2
 import { Leaderboards } from "./Leaderboards.jsx";   // 40.1
+import { StatsScreen } from "./StatsScreen.jsx";   // 40.5
 
 // the open (public) rooms, from the game server's lobby: asked for only while this panel is open and you're not in a
 // room, every LOBBY_POLL_MS (the menu is the only place that asks, so playing costs the server nothing)
@@ -54,7 +55,21 @@ function BoardsRow({ head, btn, initialOpen = false }) {
   );
 }
 
-export function OnlinePanel({ net, api, name, setName, head, btn, initialRooms = null, boardsOpen = false }) {
+// 40.5 your stats (StatsScreen.jsx, /api/stats): closed until asked for, like the boards
+function StatsRow({ head, btn, initialOpen = false }) {
+  const [open, setOpen] = useState(initialOpen);
+  return (
+    <>
+      <div style={{ ...head, display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
+        <span>STATS</span>
+        <button data-stats-toggle={open ? "1" : "0"} style={{ ...btn(), padding: "4px 10px", fontSize: 10.5 }} onClick={() => setOpen(!open)}>{open ? "HIDE" : "SHOW"}</button>
+      </div>
+      {open ? <StatsScreen btn={btn} /> : <div style={{ fontSize: 11.5, opacity: 0.55, marginTop: 6 }}>Jobs done, money earned, your biggest payout, homes, cars, guns and reputation.</div>}
+    </>
+  );
+}
+
+export function OnlinePanel({ net, api, name, setName, head, btn, initialRooms = null, boardsOpen = false, statsOpen = false }) {
   const [code, setCode] = useState("");
   const [copied, setCopied] = useState(false);
   const [pub, setPub] = useState(true);              // new rooms are public unless you untick it
@@ -206,6 +221,7 @@ export function OnlinePanel({ net, api, name, setName, head, btn, initialRooms =
           <button data-leave-world={net.world ? "1" : undefined} style={{ ...btn(), marginTop: 14 }} onClick={() => api.current && api.current.netLeave()}>{net.world ? "LEAVE WORLD" : "LEAVE ROOM"}</button>
         </>
       )}
+      <StatsRow head={head} btn={btn} initialOpen={statsOpen} />
       <BoardsRow head={head} btn={btn} initialOpen={boardsOpen} />
     </>
   );

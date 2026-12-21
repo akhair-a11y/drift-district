@@ -62,6 +62,16 @@ backups, and tuning to the target pace (starter apartment in 1-2 hours, mansion 
   accounts; a stats screen; a first-time "how to make money" phone message.
 - Checks: a fresh account played for 1 simulated hour can afford the starter apartment; no console errors in a
   4-player 1-hour headless session.
+- **Built (a/online-40-5):** `scripts/check-pace.mjs` simulates fresh signed-in accounts through the real server code
+  (a realistic mix of side jobs, Rep 1 jobs and what they open, prizes, one death or arrest, a pistol, ammo, armour and
+  repairs, a few failed jobs). Before: the median account needed 77.8 minutes for the $40,000 starter. Tuned: the
+  starter apartment $40,000 -> $25,000 (a decision for Abdallah: the plan said $40,000), low-tier houses $3,000-$6,000 ->
+  $5,500-$8,500, side jobs to $500 / $750 / $1,000. After: median 52.2 minutes, 20 of 24 accounts within the hour; the
+  first guarded house ~3.3 hours and the mansion ~22 hours of play (already inside the plan, untouched). Tutorial
+  (`src/game/tutorial.js`): a phone message on how to make money and five tips (money, the job board O, the checklist,
+  Clean Plates, homes), once per account, queued behind the objective cards. Stats: `/api/stats` (`worker/stats.js`)
+  and MENU > ONLINE > STATS (`src/ui/StatsScreen.jsx`). A 4-player simulated hour logs no console errors. Gate
+  `check:pace`; notes `docs/handoff/pace.md`.
 
 ## 40.6 Mission objective tracker (Abdallah, Dec 21, high priority)
 - Owner's ask (Dec 21 11:05 AM Phoenix): "like there's a small taskbar in the corner that tells you what to do, and

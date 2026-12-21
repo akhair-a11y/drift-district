@@ -39,10 +39,10 @@ up, wasted, busted, leaving.
 ## Side jobs (one prize per finished run)
 | Service | Start circle | Vehicle | Tier by | Pay a run (tier 1 / 2 / 3) | Gap (s) |
 | --- | --- | --- | --- | --- | --- |
-| Taxi (`sj-taxi`) | taxi rank west of the hotel | a taxi | fare distance (<450 / <750 / more m) | $250 / $500 / $800 | 35 / 50 / 70 |
-| Ambulance (`sj-ambulance`) | clinic by the mall | ambulance | patient's distance from the clinic (<300 / <500 / more) | $300 / $600 / $1,000 | 35 / 50 / 70 |
-| Firefighter (`sj-fire`) | Station 7 by the construction site | fire engine | fires (1 / 2 / 3) | $350 / $650 / $900 | 30 / 40 / 50 |
-| Vigilante (`sj-vigilante`) | police scanner east of the police HQ | police cruiser | suspect's car (sedan / muscle / super) | $300 / $600 / $1,000 | 25 / 35 / 45 |
+| Taxi (`sj-taxi`) | taxi rank west of the hotel | a taxi | fare distance (<450 / <750 / more m) | $500 / $750 / $1,000 (40.5; was $250 / $500 / $800) | 35 / 50 / 70 |
+| Ambulance (`sj-ambulance`) | clinic by the mall | ambulance | patient's distance from the clinic (<300 / <500 / more) | $500 / $750 / $1,000 (40.5; was $300 / $600 / $1,000) | 35 / 50 / 70 |
+| Firefighter (`sj-fire`) | Station 7 by the construction site | fire engine | fires (1 / 2 / 3) | $500 / $750 / $1,000 (40.5; was $350 / $650 / $900) | 30 / 40 / 50 |
+| Vigilante (`sj-vigilante`) | police scanner east of the police HQ | police cruiser | suspect's car (sedan / muscle / super) | $500 / $750 / $1,000 (40.5; was $300 / $600 / $1,000) | 25 / 35 / 45 |
 
 Each run is solo, police off (no wanted level), cheats off, put back where you started (`restore: true`). The job's
 vehicle waits on the road beside the circle with you at the wheel (`v.mission`, never registrable); it's taken away

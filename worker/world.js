@@ -42,6 +42,8 @@
                   36.4: /api/loss also takes hand (death) / guns (arrest): those guns stop being yours, once per event
     /api/race/buyin|leave|start|finish|pot { token, pot, ... } -> street race buy-in pots (38.5, worker/race-pots.js; the buy-in is
                                                    in the pot's key, the winner is paid only when every racer's own report agrees)
+    /api/stats    { token }                     -> { ok, jobs, earned: { week, total }, biggest, homes, cars, craft, guns, rep, deaths,
+                                                   arrests, since } (40.5, worker/stats.js; signed in only)
     /api/boards   { token? }                    -> { ok, at, week, resetsAt, boards, crown, titles } (40.1, worker/leaderboards.js:
                                                    worked out from the database at most every 5 minutes; anyone may read)
     /api/admin/*  { token, ... }                -> admins only (40.3, worker/admin.js; usage 32.5; JSON backup 40.4)
@@ -64,6 +66,7 @@ import { Passive } from "./passive.js";
 import { Lockers } from "./lockers.js";
 import { RacePots } from "./race-pots.js";
 import { Leaderboards } from "./leaderboards.js";
+import { Stats } from "./stats.js";   // 40.5
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 
@@ -130,6 +133,7 @@ export class World {
     this.losses.setFair(this.passive);
     // 40.1: the leaderboards (cached 5 minutes; the weekly #1 prizes are paid on the first read after Monday 00:00 Arizona)
     this.boards = new Leaderboards(this.sql, now || Date.now, this.wallet);
+    this.stats = new Stats(this.sql, now || Date.now, this.missions);   // 40.5: your own stats, read from the tables above
     this.store.written();   // waking up (migrations) isn't a request
     // 40.3: admin routes. No money route: an admin can read the ledger but not make money (the server decides money).
     this.admin = new AdminService(this.sql, {
@@ -303,6 +307,11 @@ export class World {
       case "/api/boards": {   // 40.1: anyone may read; signed in adds your own rank (admins aren't on the boards)
         const u = token ? await this.acc.who(token) : null;
         return json(this.boards.read(u));
+      }
+      case "/api/stats": {   // 40.5 (worker/stats.js): your own numbers, every one a query on what the server recorded
+        const u = await this.acc.who(token);
+        if (!u) return json({ ok: false, error: "Sign in to see your stats." }, 401);
+        return json(this.stats.read(u));
       }
       case "/api/me": { const u = await this.acc.who(token); return json(u ? { ok: true, name: u.name, admin: u.admin } : { ok: false }); }
       case "/api/admin/overview": case "/api/admin/money": case "/api/admin/ban": case "/api/admin/kick":
