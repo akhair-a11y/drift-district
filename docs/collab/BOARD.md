@@ -44,9 +44,12 @@ Before adding a row: `node scripts/check-claims.mjs --who <path>` for each file,
 | G-33-3 | Online plan 33.3 bank, ATMs and home vault API client/math (leaves worker/money.js to C-money) | `g/33-3` | `src/game/atm.js` `scripts/check-bank.mjs` `docs/handoff/bank.md` | 2026-12-21 06:19Z | 2026-12-21 06:25Z | 83cd2a6 check:bank + Claims OK (8 dry-land off-road ATMs); pushed |
 | G-34-3 | Online plan 34.3 inside a home: bed, wardrobe, laptop, vault hook, garage door (stub) | `g/34-3` | `src/game/home-actions.js` `src/ui/LaptopMenu.jsx` `scripts/check-home-actions.mjs` `docs/handoff/home-actions.md` | 2026-12-21 06:19Z | 2026-12-21 06:25Z | e5003d2 check:homeactions + check:uistyle + Claims OK; pushed |
 | G-40-4 | Online plan 40.4 daily JSON DB backups + 7-day retention + restore check (no wrangler.toml R2 change until owner yes) | `g/40-4` | `worker/backup.js` `scripts/check-backup.mjs` `docs/handoff/backup.md` | 2026-12-21 06:19Z | 2026-12-21 06:25Z | 7a09b3d check:backup 38/38 + Claims OK; pushed |
-| G-37-7 | Online plan 37.7 mission invites & joining UI/logic (stub; leaves crew.js untouched) | `g/37-7` | `src/game/missions/join.js` `src/ui/MissionInviteCard.jsx` `scripts/check-missionjoin.mjs` `docs/handoff/mission-join.md` | 2026-12-21 06:25Z | 2026-12-21 06:25Z | building in parallel worktree |
-| G-37-8 | Online plan 37.8 crew rules during a mission (stub; leaves crew-rescue.js untouched) | `g/37-8` | `src/game/missions/crew-rules.js` `scripts/check-crewrules.mjs` `docs/handoff/crew-rules.md` | 2026-12-21 06:25Z | 2026-12-21 06:25Z | building in parallel worktree |
-| G-41-7 | Online plan 41.7 sea heist chain and two-person actions (stub against fake mission token) | `g/41-7` | `src/game/missions/sea-chain.js` `src/game/missions/two-person.js` `scripts/check-seachain.mjs` `docs/handoff/sea-chain.md` | 2026-12-21 06:25Z | 2026-12-21 06:25Z | building in parallel worktree |
+| G-37-7 | Online plan 37.7 mission invites & joining UI/logic (stub; leaves crew.js untouched) | `g/37-7` | `src/game/missions/join.js` `src/ui/MissionInviteCard.jsx` `scripts/check-missionjoin.mjs` `docs/handoff/mission-join.md` | 2026-12-21 06:25Z | 2026-12-21 06:30Z | 085e92a check:missionjoin + check:uistyle + Claims OK; pushed |
+| G-37-8 | Online plan 37.8 crew rules during a mission (stub; leaves crew-rescue.js untouched) | `g/37-8` | `src/game/missions/crew-rules.js` `scripts/check-crewrules.mjs` `docs/handoff/crew-rules.md` | 2026-12-21 06:25Z | 2026-12-21 06:30Z | 2f6f527 check:crewrules + Claims OK; pushed |
+| G-41-7 | Online plan 41.7 sea heist chain and two-person actions (stub against fake mission token) | `g/41-7` | `src/game/missions/sea-chain.js` `src/game/missions/two-person.js` `scripts/check-seachain.mjs` `docs/handoff/sea-chain.md` | 2026-12-21 06:25Z | 2026-12-21 06:30Z | ac8e9d9 check:seachain 55/55 + Claims OK; pushed |
+| G-41-2 | Online plan 41.2 Gull Rock, wreck, and shared far-LOD helper (stub; placed once 41.1 lands) | `g/41-2` | `src/game/isles/far-lod.js` `src/game/isles/gull-rock.js` `src/game/isles/wreck.js` `scripts/check-isles.mjs` `docs/handoff/isles.md` | 2026-12-21 06:30Z | 2026-12-21 06:30Z | building in parallel worktree |
+| G-41-4 | Online plan 41.4 Kingfisher Island (stub; placed once 41.1 lands) | `g/41-4` | `src/game/isles/kingfisher.js` `scripts/check-kingfisher.mjs` `docs/handoff/kingfisher.md` | 2026-12-21 06:30Z | 2026-12-21 06:30Z | building in parallel worktree |
+| G-41-5 | Online plan 41.5 Saltpan Rig and the Anchorage (stub; placed once 41.1 lands) | `g/41-5` | `src/game/isles/saltpan-rig.js` `src/game/isles/anchorage.js` `scripts/check-saltpan.mjs` `docs/handoff/saltpan.md` | 2026-12-21 06:30Z | 2026-12-21 06:30Z | building in parallel worktree |
 
 
 ## Handed off (free to take over now)
@@ -128,10 +131,10 @@ merge a part that unblocks others (COLLAB.md "Never idle").
 | 40.4 | Backups | 33.1 | docs/online/stage-40.md | G-40-4 (stub) |
 | 40.5 | Balance, tutorial and stats | 37, 38, 39 | docs/online/stage-40.md | free |
 | 41.1 | The bigger sea (and the frame-rate baseline) | 28.1, 28.2 (live) | docs/online/stage-41.md | A-sea |
-| 41.2 | Gull Rock and the wreck | 41.1. **Can start on a stub** (models and layout in their own files, placed once 41.1 lands) | docs/online/stage-41.md | free, **can start on a stub** |
+| 41.2 | Gull Rock and the wreck | 41.1. **Can start on a stub** (models and layout in their own files, placed once 41.1 lands) | docs/online/stage-41.md | G-41-2 (stub) |
 | 41.3 | Coral Key | 41.1, 34.1 (the villa is a guarded home) | docs/online/stage-41.md | free, **can start on a stub** |
-| 41.4 | Kingfisher Island | 41.1 | docs/online/stage-41.md | free, **can start on a stub** |
-| 41.5 | Saltpan Rig and the Anchorage | 41.1 | docs/online/stage-41.md | free, **can start on a stub** |
+| 41.4 | Kingfisher Island | 41.1 | docs/online/stage-41.md | G-41-4 (stub) |
+| 41.5 | Saltpan Rig and the Anchorage | 41.1 | docs/online/stage-41.md | G-41-5 (stub) |
 | 41.6 | Island guard AI | 39.1 (house guards), 41.2-41.5 | docs/online/stage-41.md | free |
 | 41.7 | Sea heist chain and two-person actions | 37.1, 37.7, 37.8. **Can start on a stub** (the engine against a fake mission token) | docs/online/stage-41.md | G-41-7 (stub) |
 | 41.8 | Gull Rock Cache and Deep Ledger (the first two) | 41.2, 41.6, 41.7 | docs/online/stage-41.md | free |
