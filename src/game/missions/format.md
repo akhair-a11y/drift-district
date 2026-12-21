@@ -34,6 +34,7 @@ broken one (so a bad data file fails `check:missions` instead of shipping). Put 
 | `minigame` | string | 37.5: the activity id this job runs (BOUNTY BOARD `bounty`, LAST STAND `holdout`, the Meridian Job `heist`). Starting that minigame reserves the job for a signed-in player; its win pays (see `docs/handoff/missions.md`). |
 | `lootStep` | number | 37.5: loot comes in whole numbers of this many dollars (a mark, a wave, a bag); the server refuses anything else. |
 | `respawn` | number | 37.3: real minutes, 5-180. One crew at a time (others get "Another crew is on this job", board status `taken`), and after it pays nobody can take it again for this long (a robbed house's loot comes back). |
+| `objectives` | `{ title?, steps: [{ text, place? \| at?, kind?, count? }] }` | 40.6: what the objective tracker shows for a job taken on the board (default: the steps' texts and places). Every job needs at least one step text (`checkMission`); see `docs/handoff/objectives.md`. |
 | `flagEvery` | `{ flag: minutes }` | 37.3: a bonus flag the server can't check (`night`: the game clock is the browser's) counts at most once in this many real minutes per leader; a repeat is dropped (logged `flag_capped`). |
 
 ## Steps

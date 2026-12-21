@@ -83,11 +83,13 @@ export function actObjectives(d, ctx) {
   let o = d.objectives, own = o !== undefined;
   try { if (typeof o === "function") o = o(ctx); } catch (e) { console.error(e); o = null; }
   if (Array.isArray(o)) o = { steps: o };
-  const def = { title: d.name, steps: [{ text: d.objText || d.blurb || "Win " + d.name, at: null, kind: "win" }] };
+  const def = { title: d.name, steps: [{ text: shortText(d.objText || d.blurb) || "Win " + d.name, at: null, kind: "win" }] };
   if (!o || objProblems({ title: o.title || d.name, steps: o.steps }).length) { o = def; own = false; }
   return { title: o.title || d.name, subtitle: o.subtitle, steps: o.steps, markers: o.markers, defaults: !own };
 }
 registerObjSource("activities", () => { registerMinigames(); return ACT_DEFS.map((d) => ({ id: d.id, kind: "activity", file: d.srcFile, defaults: d.objectives === undefined })); });
+// a blurb as a short step: its first sentence when it runs long
+const shortText = (t) => { t = String(t || "").trim(); if (t.length <= 72) return t; const k = t.indexOf(". "); return (k > 12 && k < 88 ? t.slice(0, k + 1) : t.slice(0, 86).replace(/\s+\S*$/, "") + "…"); };
 function objOpen(c) {
   const d = c.def, job = missionByMinigame(d.id), o = actObjectives(d, c.ctx);
   try {

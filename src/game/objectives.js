@@ -171,13 +171,14 @@ export function stepObjectives(dt, fpos) {
     } else followRoute(G, dt, fx, fz);
     G.near = Math.hypot(G.x - fx, G.z - fz) < guideArrive() + 2;
   } else if (G.has && !tg) { G.has = false; G.route = []; }
-  updateWorld(dt);
+  try { updateWorld(dt); } catch (e) { if (!worldErr) { worldErr = true; console.error(e); } }   // never take the frame down
   renderHud();
 }
+let worldErr = false;
 
 /* ---------------------------------------------------------------- the world: beacon and markers (built lazily) */
 let beacon = null, inst = null, instN = 0;
-const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), _c = new THREE.Color();
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), _c = new THREE.Color(), _up = new THREE.Vector3(0, 1, 0);
 function buildBeacon() {
   const mat = new THREE.MeshBasicMaterial({ color: 0xe9c46a, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide });
   const g = new THREE.Group();
@@ -218,7 +219,7 @@ function updateWorld() {
     const m = S.markers[i], p = at(m.at);
     if (!p) continue;
     if (m.y == null || m.px !== p[0] || m.pz !== p[1]) { m.y = landHeightAt(p[0], p[1], 60); m.px = p[0]; m.pz = p[1]; }
-    _q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, S.t * 1.8 + i);
+    _q.setFromAxisAngle(_up, S.t * 1.8 + i);
     _p.set(p[0], m.y + 2.6 + 0.25 * Math.sin(S.t * 2.4 + i), p[1]); _s.set(1, 1.4, 1);
     inst.setMatrixAt(k, _m.compose(_p, _q, _s));
     inst.setColorAt(k, _c.set(KIND_COL[m.kind] || OBJ_COL));

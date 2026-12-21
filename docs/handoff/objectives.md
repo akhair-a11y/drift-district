@@ -1,0 +1,108 @@
+# Mission objective tracker (online plan 40.6, A-objectives)
+
+One shared tracker for every mission, job, heist, minigame and activity, online and offline, guests too. Code:
+`src/game/objectives.js`. Gate: `npm run check:objectives`.
+
+## What players see
+
+- **Checklist panel**, top-right, last in the stack under the clock, wanted stars and weapon card (so it never
+  overlaps them): a small caps line (`JOB`, `ACTIVITY` or your subtitle), the title, the last finished step ticked
+  (older ones counted: "2 done"), the current step highlighted with its progress (`2/4`) and the distance to its
+  target, the next two steps dimmed, and a `TIME` line when the job has a timer (amber under 30 s, red under 10 s).
+  Phones: a narrower panel with the current step only (short screens drop the ticked row too).
+- **Title card** low in the middle for ~3 s when it starts (subtitle, title, the first step).
+- **Pass / fail card** high in the middle for ~4 s at the end: `JOB DONE · $12,500`, `COMPLETE`, `FINISHED`, or
+  `FAILED · the target got away`, with up to three extra lines (`2nd of 4`).
+- **Map**: a yellow route (the GPS road route, `waypoint.js`'s planner) and a yellow pin to the current step's
+  target on the minimap (pinned to the rim when it's off the map) and the full map (with the step's name and the
+  distance). The player's own purple waypoint is separate and stays as it is.
+- **World**: a yellow light column with a spinning gem over the current target, and small spinning diamonds over
+  the markers (red: targets, green: pickups, yellow: drop-offs, blue: escape points). Built the first time they're
+  needed, one instanced mesh for all markers.
+
+## API (`import { ... } from "./objectives.js"`, or `"../objectives.js"` from `missions/`)
+
+```js
+objBegin({ id, title, subtitle?, steps: [{ id?, text, at?, kind?, count? }], timer?, payout?, markers?, card? })
+objStep(i | id)               // go to step i (or the step with that id); earlier steps tick; objStep() = next
+objProgress(i | null, have, need)   // "2/4" on step i (null: the current one)
+objTarget(posOrFn | null)     // point the current step somewhere else (cleared by objStep)
+objMarkers([{ at, kind, label }])   // world + map markers (replaces the list; up to 24)
+objTimer(sec | { until } | () => secondsLeft | null)
+objEnd({ pass, headline?, reason?, payout?, lines?, tone? })   // the pass / fail card
+objPaid(id, amount)           // the server paid: put the amount on the end card if it's still up
+objClear()                    // nothing shown
+objState()                    // snapshot for checks: { on, title, cur, steps, target, route, left, timer, markers, end, ... }
+objAudit()                    // which activities and jobs still have only a made-up step
+```
+
+- `at` is `[x, z]`, `{ x, z }`, a function returning either (a moving target, read every frame: a car, a ped), or
+  `null` (no marker, no route). The route re-plans only when the target moves more than 6 m or you leave the route.
+- `kind`: `go` (default), `kill`, `collect`, `hold`, `escape`, `deliver`, `defend`, `talk`, `drive`, `steal`,
+  `hack`, `survive`, `win` (a label for now; marker colours come from the marker's `kind`: `kill`/`target`,
+  `collect`/`pickup`, `deliver`/`dropoff`, `escape`, `defend`, else yellow).
+- One tracker at a time: `objBegin` replaces whatever was showing. `objBegin` throws on a list with no title or no
+  step text. Each player's own; nothing goes online (a crew member running the same activity gets the same steps
+  from the activity's own `objectives`).
+
+## Automatic (nothing to do for it to show)
+
+- **Activities** (`activity.js`): every run gets a tracker when its countdown starts (after `setup`, so steps can
+  point at what setup placed): the activity's `objectives`, else one default step (its `objText`, else the first
+  sentence of its `blurb`). The timer is its `duration` while it runs. Results end it: won → `JOB DONE` (a job) or
+  `COMPLETE` (or the activity's `winText`); finished but not first → `FINISHED`; out → `FAILED · <msg>` (`TIME UP`,
+  `WASTED` ...). Leaving or cancelling mid-run → `FAILED · You left` / `Cancelled`. A won prize's amount lands on the
+  card when the server answers. Tables (`privatePlay`, the casino) get no title or end card.
+- **Jobs from the board** (`missions/engine.js`): a job taken on the board gets its title, its steps (the data's
+  `objectives`, else its steps' texts), a route to each step's place, a timer (`limits.maxTime`), ticks as steps
+  finish and the end card (`JOB DONE · $total`, `No pay as a guest`, `FAILED · Time ran out` / `You quit the job`).
+  When the job is a minigame, starting it swaps to the minigame's own tracker; the job's pay lands on its end card.
+- **Required**: `registerActivity` throws without a `name` or with an empty / text-less `objectives` list;
+  `checkMission` (shared with the server) refuses a job whose steps have no text and checks the `objectives` field.
+  A job registered with no step texts at all gets made-up ones (`defaultStepText`) and is listed by the audit.
+
+## Giving an activity real steps (the next workers)
+
+```js
+registerActivity({
+  id: "lab-drycreek", name: "DRY CREEK LAB", ...,
+  // a list, or (ctx) => a list or { title?, subtitle?, steps, markers? } (read when the run starts)
+  objectives: (ctx) => ({
+    steps: [
+      { id: "in", text: "Get inside the lab", at: [lab.x, lab.z] },
+      { id: "guards", text: "Take out the guards", kind: "kill", count: 6 },
+      { id: "stash", text: "Grab the product", kind: "collect", at: () => stashSpot(ctx) },
+      { id: "out", text: "Lose the cops", kind: "escape" },
+    ],
+  }),
+  step(dt, ctx) {
+    if (insideNow && ctx.data.st === 0) { ctx.data.st = 1; objStep("guards"); }
+    objProgress(null, guardsDown, 6);
+    objMarkers(guardsAlive.map((g) => ({ at: () => [g.pos.x, g.pos.z], kind: "target" })));
+    ...
+  },
+});
+```
+
+Where a mission file sets the purple waypoint as its guide today (`setWaypoint(...)` in courier, rescue, export,
+assassination, bounty, robbery), switch it to the step's `at` or `objTarget(...)` so the yellow route shows instead
+and the player's own waypoint stays theirs. `objEnd` is called for you at results; call it yourself only for an end
+the activity manager doesn't see.
+
+For a mission's data (board guidance before the run starts):
+
+```js
+{ id: "courier-test", ..., steps: [{ kind: "goto", place: "bank", text: "Pick up the package at the bank" }, ...],
+  objectives: { title: "Test Courier", steps: [{ text: "Pick up the package", place: "bank" }, { text: "Drop it at the plaza", place: "manhunt" }] } }
+```
+
+With `objectives` the tracker shows those steps; the engine still ticks them when they match the data's steps one
+to one (else the mission's code calls `objStep`).
+
+## The audit
+
+`objAudit()` → `{ total, defaults, ids, byFile: { "missions/robbery.js": ["rob-linden", ...], ... } }`: every
+registered activity without `objectives`, and every job whose step texts were made up. `npm run check:objectives`
+prints it grouped by file (the activity's file comes from the stack when it registers). On 2026-12-21: 93 of 159
+(every activity: the 16 minigames, the 37.x-38.x job activities, side jobs, street events); no job needed made-up
+texts. Give an activity `objectives` and it drops off the list.
