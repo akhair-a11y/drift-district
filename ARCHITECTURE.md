@@ -1062,3 +1062,18 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   `syncOwnedGuns` strips first, then hands back only into free slots; rows carry `swaps` (`GunShopMenu.jsx` SWAPS YOUR).
 - Wheel: `wheelState()` adds `slots` (`carrySlots()`), drawn by `WeaponWheel.jsx`; `items` stays by weapon number for
   the pause menu. Gate `check:carry`; notes `docs/handoff/guns-owned.md` (carry limit).
+
+### Online plan 36.3: weapon lockers in homes (A-locker)
+- `worker/lockers.js` (new, table `lockers`, migration 12 in `worker/db.js`): a locker per home you own (the motel
+  room is everyone's), slots by tier from `property-data.js` `locker` (motel 2, apartment 4, house 6, villa 8,
+  mansion 12), one gun with its rounds per slot. Only guns in `owned_weapons` go in (pickups, melee and the iamgod
+  loadout don't), none while the cheat flag says iamgod is on, each gun in one locker at a time (unique index),
+  rounds capped per gun (`LOCKER_AMMO`). Take can swap (`put`: the carried gun into the same slot). Sold homes keep
+  their rows (take only). Routes `/api/lockers`, `/api/locker/store`, `/api/locker/take` in `worker/world.js`;
+  `/api/load` leaves locker guns out of the save's weapons and answers `stored` (also on `/api/guns`).
+- `src/game/locker.js` (new): the locker spot beside each owned home's door (clear of the garage door's E), a tan
+  ring, the prompt (`lockerHint`, one line in `35b-step-people.js`), E through its own capture listener, a plain DOM
+  panel (Store / Take / Swap), `stepLocker` from `20-weapons.js` `updateCombat`. Signed in only; guests unchanged.
+- `guns-owned.js` `setStoredGuns` / `inLocker` / `ownedFree` (from `save.js`); `gunshop.js` hands back, gives in the
+  respawn kit and puts away only `ownedFree` guns (`GunShopMenu.jsx` IN YOUR LOCKER); `carry-limit.js` stows only
+  those. Gate `check:locker`; notes `docs/handoff/lockers.md`.

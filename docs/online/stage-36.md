@@ -39,6 +39,15 @@ keep today's free gunshop. Stage gate: `check:locker`.
 - Build: 2-12 slots by home tier, one weapon with its ammo per slot; each home's locker is separate; cheat weapons
   (the iamgod loadout) can't be stored and vanish when cheats go off; mission pickups are yours and can be stored.
 - Checks: store, take, full locker refuses, cheat weapon refused.
+- Built (A-locker, `a/online-36-3`): `worker/lockers.js` (table `lockers`, migration 12) and `src/game/locker.js`.
+  Slots by tier: motel 2, apartment 4, house 6, villa 8, mansion 12 (`property-data.js` `locker`). The locker stands
+  beside each owned home's door (the interiors of 34.2/34.5 aren't live yet; move `spotsFor` to the vault room's
+  lockers when they are); E opens a panel: Store from your carried guns or guns put away at the gun shop, Take, or
+  Swap when the carry limit has that slot filled by a gun of yours. The server checks ownership (`owned_weapons`),
+  one locker per gun, the iamgod flag, the slot count and a per-gun rounds cap. Mission pickups: no mission records
+  a gun as yours yet, so only owned guns can be stored (a mission that grants one with `armory().grant(uid, gun,
+  "mission")` makes it storable). A gun in a locker isn't given back on load, by the shop or by the respawn kit.
+  Gate `check:locker` (the 36.4 stage-gate cases go into it later); notes `docs/handoff/lockers.md`.
 
 ## 36.4 Death and arrest weapon rules
 - Depends on: 36.2.
