@@ -8,6 +8,8 @@
 //   activity  a registered minigame start       boat     a drivable boat waiting there
 //   tank      the tank yard's bays              jumps    drivable jump ramps (at least 3)
 //   plates    a Clean Plates registration ring  chop     the chop shop's ring (35.2, signed-in players only)
+//   job       a registered job start (a mission's activity, or a side-job circle)   fence  the robbery fence's spot
+//   home      a guarded home's door (34.4)      boards   the plaza's leaderboard screen (40.1, signed in / online)
 // It also proves the places with nothing to do (police stations, food counters, landmarks, plain buildings, lake
 // shores) are kept off the map and out of the search, that the map and the GPS panel read mapPlaces, and it prints
 // the list of places kept and left off.   npm run check:mapuses
@@ -27,8 +29,14 @@ const GA = await import("../src/game/17-garage-style.js");
 const CB = await import("../src/game/02-city-build.js");
 const DK = await import("../src/game/decks.js");
 const RG = await import("../src/game/car-register.js");   // 35.2 shops (signed-in players' map only)
+const FN = await import("../src/game/fence.js");
+const PDATA = await import("../src/game/property-data.js");
+const PZ = await import("../src/game/plaza-screen.js");
 const V = m["04"], PH = m["13"];
 const { NEWMAP } = await import("../src/game/map-mode.js");
+// the job starts register a moment after boot (minigames.js loads the mission files): wait for them (job map)
+ACT.actGpsPlaces();
+for (let t = 0; NEWMAP && t < 100 && !ACT.ACT_DEFS.some((q) => q.id === "dock-consignment"); t++) await new Promise((r) => setTimeout(r, 100));
 
 let bad = 0;
 const fail = (msg) => { bad++; console.log("FAIL " + msg); };
@@ -51,6 +59,11 @@ const VERIFY = {
   tank: (xz) => TY.YARD && TY.YARD.bays.length > 0 && TY.YARD.bays.every((b) => d(xz, b.x, b.z) < 40),
   plates: (xz) => RG.SHOPS.some((q) => q.kind === "plates" && d(xz, q.x, q.z) < 3 && RG.shopAt(q.x, q.z) === q),
   chop: (xz) => RG.SHOPS.some((q) => q.kind === "chop" && d(xz, q.x, q.z) < 3 && RG.shopAt(q.x, q.z) === q),
+  job: (xz, p) => ACT.ACT_DEFS.some((q) => "act:" + q.id === p.id) && ACT.actGpsPlaces().some((q) => q.id === p.id && d(xz, ...q.at()) < 1)
+    && !!GPS.jobOfActivity(p.id.slice(4)),
+  fence: (xz) => FN.atFence(xz[0], xz[1]),
+  home: (xz, p) => { const dr = PDATA.doorOf(p.id.slice(5)); return !!dr && PDATA.isGuarded(PDATA.PROPERTY[p.id.slice(5)]) && d(xz, dr.x, dr.z) < 3; },
+  boards: (xz) => PZ.boardsWanted() && !!PZ.boards.data && d(xz, PZ.screenSpot().x, PZ.screenSpot().z) < 3,
   jumps: (xz) => CB.ramps.filter((r) => d(xz, r.x, r.z) < 35).length
     + DK.DECKS.filter((q) => q.ya !== q.yb && d(xz, (q.x0 + q.x1) / 2, (q.z0 + q.z1) / 2) < 35).length >= 3,
 };

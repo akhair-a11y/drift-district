@@ -1,12 +1,14 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { filterPlaces, gpsClear, mapPlaces, gpsTo, fmtDist } from "../game/gps.js";
+import { filterPlaces, gpsClear, mapPlaces, gpsTo, fmtDist, jobCount, jobLayer, setJobLayer } from "../game/gps.js";
 import { WP } from "../game/waypoint.js";
 import { HC, capLabel } from "./hudTheme.js";
 
 // GPS list on the full map (stage 18.4): pick a named place to route there, or clear the route.
 // Clicking the map still drops a waypoint anywhere, as before.
 export function GpsPanel({ open, glassStyle }) {
-  const places = useMemo(() => (open ? mapPlaces() : []), [open]);   // R82: only places where you can do something
+  const [jobs, setJobs] = useState(jobLayer);   // the JOBS layer (gps.js job map): job starts on the map and in this list
+  const places = useMemo(() => (open ? mapPlaces() : []), [open, jobs]);   // R82: only places where you can do something
+  const jobsHere = useMemo(() => (open ? jobCount() : 0), [open, jobs]);
   const [query, setQuery] = useState("");
   const [type, setType] = useState("");
   const results = useMemo(() => filterPlaces(places, query, type), [places, query, type]);
@@ -30,7 +32,15 @@ export function GpsPanel({ open, glassStyle }) {
     <div data-gps-panel="" style={{ ...glassStyle, pointerEvents: "auto", position: "absolute", top: 56, right: 14, width: "min(238px, 36vw)", maxHeight: "calc(100% - 150px)",
       display: "flex", flexDirection: "column", padding: "10px 10px 8px", background: "rgba(16,14,34,0.78)" }}
       onMouseDown={(e) => e.stopPropagation()} onWheel={(e) => e.stopPropagation()}>
-      <div style={{ ...capLabel, marginBottom: 6 }}>GPS</div>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
+        <div style={capLabel}>GPS</div>
+        <button data-jobs-layer={jobs ? "on" : "off"} aria-pressed={jobs} title="Show the jobs you can take now on the map"
+          onClick={() => setJobs(setJobLayer(!jobs))}
+          style={{ ...row(jobs), width: "auto", margin: 0, padding: "3px 9px", fontSize: 10, color: jobs ? "#1c1606" : HC.text,
+            background: jobs ? "#ffc23d" : "rgba(255,255,255,0.05)", border: jobs ? "1px solid #ffd77a" : "1px solid rgba(255,255,255,0.14)" }}>
+          JOBS {jobs ? "ON" : "OFF"}{jobsHere ? " · " + jobsHere : ""}
+        </button>
+      </div>
       <input aria-label="Search places" type="search" placeholder="Name, activity or service" value={query}
         style={{ ...row(false), boxSizing: "border-box", cursor: "text", letterSpacing: 0, padding: "9px 10px" }}
         onChange={e => setQuery(e.target.value)}

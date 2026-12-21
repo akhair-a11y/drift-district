@@ -124,6 +124,22 @@ await signs.refresh();
 assert.deepEqual(signs.pins(),[]);
 console.log("Guarded lots, confirmation, competing buyer, duplicate input, owner pins and logout OK");
 
+// A-signs: your own house is marked as yours on the pin and the board; pressing E there buys nothing
+{
+  const own = [], mineCalls = [];
+  const signs2 = directory(new Map([[house,door]]), async (route) => {
+    if (route === "homes") return {ok:true,open:true,homes:[{id:house,price:150000,owner:"Me",mine:true}]};
+    mineCalls.push(route); return {ok:false};
+  }, () => "mock");
+  await signs2.refresh();
+  assert.match(signs2.pins()[0].name,/Yours/);
+  assert.equal(signs2.pins()[0].mine,true);
+  await signs2.use(house,0,t=>own.push(t)); await signs2.use(house,100,t=>own.push(t));
+  assert.deepEqual(mineCalls,[]);
+  assert.match(own[0],/Your home/);
+  console.log("Own house pin and board say yours; no purchase request");
+}
+
 // Check the signed-in path in the actual city, including elevated villa plots.
 const { bootGame } = await import("./headless.mjs");
 await bootGame();

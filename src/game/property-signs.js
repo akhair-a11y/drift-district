@@ -1,6 +1,14 @@
-// Guarded lots only. The server decides availability, price and ownership.
+// Online plan 34.4: guarded property signs, owner pins and purchases (C-signs built it; A-signs finished it).
+// Guarded lots only. The server decides availability, price and ownership; the browser only asks and shows.
+//  - A board by each guarded home's door: FOR SALE with the list price, or PRIVATE RESIDENCE with the owner's name
+//    (YOUR HOME on your own). E twice within 5 s buys it through /api/home/buy (worker/property.js checks money, the
+//    two-house limit and that nobody else got there first).
+//  - Map pins (gps.js, use "home"): houses for sale with the price, owned ones with the owner's name, yours marked.
+//  - Property lines for stage 39 (guards and raids): propertyLine / guardedLine(id) (the plot's rectangle) and
+//    guardArea(id) (the centre and radius house-guards.js createHouseGuardSystem takes). They come from the map's own
+//    plots, so they work for guests and before the first server answer too; rights are still checked on the server.
 import * as THREE from "three";
-import { PROPERTY, isGuarded, plotsFrom, resolveDoors } from "./property-data.js";
+import { PROPERTY, doorOf, isGuarded, plotsFrom, resolveDoors } from "./property-data.js";
 import { account, sessionToken } from "./account.js";
 
 export function propertyLine({ x, z, face, w, d }) {
@@ -34,19 +42,19 @@ export function directory(doors, post = request, token = sessionToken) {
     rows = data.homes.filter(h => isGuarded(PROPERTY[h.id]) && doors.has(h.id)).map(h => {
       const door = doors.get(h.id);
       return { ...door, id: h.id, name: PROPERTY[h.id].name, line: propertyLine(door.plot),
-        owner: h.owner, price: h.price, sale: data.open && !h.owner };
+        owner: h.owner, price: h.price, sale: data.open && !h.owner, mine: !!(h.mine && h.owner) };
     });
   }
   function pins() {
     return rows.filter(r => r.sale || r.owner).map(r => ({
-      id: "home:" + r.id, name: r.name + " · " + (r.owner || "For sale " + money(r.price)),
-      group: "Homes", use: "home", at: () => [r.x, r.z],
+      id: "home:" + r.id, name: r.name + " · " + (r.mine ? "Yours" : r.owner || "For sale " + money(r.price)),
+      group: "Homes", use: "home", mine: r.mine, at: () => [r.x, r.z],
     }));
   }
   async function use(id, now, say) {
     const r = rows.find(row => row.id === id), key = token();
     if (!key || !r || pending) return;
-    if (!r.sale) return say(r.owner ? "Owned by " + r.owner : "Sales closed");
+    if (!r.sale) return say(r.mine ? "Your home: " + r.name : r.owner ? "Owned by " + r.owner : "Sales closed");
     if (confirm?.id !== id || confirm.price !== r.price || now >= confirm.until) {
       confirm = { id, price: r.price, until: now + 5000 };
       return say("Press E again to buy " + r.name + " for " + money(r.price));
@@ -76,7 +84,7 @@ function makeBoard(row, y) {
   g.strokeStyle = g.fillStyle = row.sale ? "#84edb3" : "#a8dcff";
   g.lineWidth = 5; g.strokeRect(8,8,496,240);
   g.textAlign = "center"; g.font = "bold 34px sans-serif";
-  g.fillText(row.sale ? "FOR SALE" : "PRIVATE RESIDENCE",256,62);
+  g.fillText(row.sale ? "FOR SALE" : row.mine ? "YOUR HOME" : "PRIVATE RESIDENCE",256,62);
   g.fillStyle = "#ffffff"; g.font = "bold 54px sans-serif";
   g.fillText(row.owner || money(row.price),256,144,462);
   g.font = "bold 24px sans-serif";
@@ -93,7 +101,21 @@ function makeBoard(row, y) {
 let book, world, identity, next = 0, poll = 0, near;
 const boards = new Map();
 export const homePins = () => book?.pins() || [];
-export const guardedLine = id => book?.rows().find(r => r.id === id)?.line;
+// Stage 39's property lines: from the signed-in directory when it has the home, else from the map's own plots.
+function plotOf(id) {
+  if (!isGuarded(PROPERTY[id])) return null;
+  const row = book?.rows().find(r => r.id === id);
+  return row ? row.plot : doorOf(id)?.plot || null;
+}
+export function guardedLine(id) {
+  const plot = plotOf(id);
+  return plot ? propertyLine(plot) : undefined;
+}
+// { center: { x, z }, propertyRadius } for house-guards.js createHouseGuardSystem: the circle round the plot's corners
+export function guardArea(id) {
+  const plot = plotOf(id);
+  return plot ? { center: { x: plot.x, z: plot.z }, propertyRadius: Math.round((Math.hypot(plot.w, plot.d) / 2 + 1) * 10) / 10 } : null;
+}
 export function useSign(say) {
   if (!near || identity !== sessionToken()) return false;
   void book.use(near, performance.now(), say);
@@ -128,7 +150,7 @@ export function updateSigns(scene, res, pos, canUse, ground, now = performance.n
     const d = Math.hypot(pos.x-r.x,pos.z-r.z);
     if (d > 55) continue;
     visible.add(r.id);
-    const label = r.owner || r.price;
+    const label = (r.mine ? "*" : "") + (r.owner || r.price);
     if (boards.has(r.id) && boards.get(r.id).label !== label) remove(r.id);
     if (!boards.has(r.id)) {
       const mesh = makeBoard(r,ground(r.x,r.z));

@@ -25,6 +25,10 @@ import { ramps } from "./02-city-build.js";
 import { DECKS } from "./decks.js";
 import { WORLD } from "./world-net.js";
 import { regGpsPlaces } from "./car-register.js";
+import { missionByMinigame } from "./missions/catalogue.js";   // pure data (activity.js imports it too)
+import { contactName, minRepOf } from "./missions/contacts.js";
+import { FENCE, atFence, fencePlace, fenceSpot } from "./fence.js";
+import { boards, boardsWanted, screenSpot } from "./plaza-screen.js";
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 export const fmtDist = (m) => (m >= 1000 ? (m / 1000).toFixed(1) + " km" : Math.max(0, Math.round(m / 10) * 10) + " m");
@@ -41,7 +45,58 @@ export const USES = {
   respray: "respray: fix the car, lose the police", wrestle: "wrestling", heli: "fly a helicopter", lift: "lift to the roof",
   activity: "minigame", boat: "take a boat", tank: "take a tank", jumps: "stunt ramps",
   plates: "register a stolen car", chop: "sell a stolen car",   // 35.2 (car-register.js; signed-in players only)
+  job: "start a job", fence: "sell robbery valuables", boards: "see the leaderboards",   // job map (A-signs, Dec 21)
 };
+
+/* ---------------- Job map (A-signs, Dec 21): job starts on the full map and in the GPS list ----------------
+   Every job start the game registers (robbery houses, holdup stores, contract corners, export bays, truck meeting
+   spots, the jewelry shop and the bank, courier / smuggling / cargo starts, labs, turf corners, rescues, hostages, the
+   base raid, heist preps and finales, getaways, the side-job circles) is a place with the use "job", plus the fence.
+   Icons follow the job board's groups (JobMenu.jsx: Robberies store, Heists vault, Street jobs package, Turf flag,
+   Bounties / Contracts target; side jobs a briefcase), all in the jobs' gold. To keep the map clean (R82, the owner's
+   clean layout) the map and the GPS list show only the jobs you can take now (the board's own status: not locked by
+   reputation, not cooling down or taken by another crew; before the board has loaded, level-1 jobs), and only while
+   the JOBS layer is on (the toggle at the top of the GPS panel, on by default, remembered on this browser). A job the
+   GPS is routing to stays pinned either way. Guests see the same jobs a guest can take. Contacts work by phone (no
+   place in the world), so each job pin carries its contact's name in the search instead. */
+export const JOB_USES = new Set(["job", "fence"]);
+const JOB_COL = "#ffc23d";
+const JOB_LOOK = {
+  Robberies: ["Jobs · Robberies", "robbery rob house holdup store jewelry bank armored truck loot", "M2 6L3 2H13L14 6ZM2 6V14H14V6M6 14V10H10V14"],
+  Heists: ["Jobs · Heists", "heist prep finale vault raid rescue convoy prison base", "M2 2H14V14H2ZM8 5A3 3 0 1 1 7.99 5M8 8L10 6M4 14V15M12 14V15"],
+  "Street jobs": ["Jobs · Street", "street courier smuggling cargo export getaway hostage delivery", "M8 1L14 4V12L8 15L2 12V4ZM2 4L8 7L14 4M8 7V15"],
+  Turf: ["Jobs · Turf", "turf gang lab corner war", "M4 14V2M4 2H13L11 5L13 8H4M2 14H8"],
+  Bounties: ["Jobs · Contracts", "bounty contract hit target", "M8 2A6 6 0 1 1 7.99 2M8 5.5A2.5 2.5 0 1 1 7.99 5.5M8 1V3M8 13V15M1 8H3M13 8H15"],
+  Racing: ["Jobs · Street", "race racing driving", "M8 1L14 4V12L8 15L2 12V4ZM2 4L8 7L14 4M8 7V15"],
+  "Side jobs": ["Jobs · Side jobs", "side job taxi ambulance firefighter fire vigilante service", "M2 5H14V13H2ZM6 5V3H10V5M2 9H14"],
+};
+JOB_LOOK.Contracts = JOB_LOOK.Bounties;
+const lookOf = ([type, words, icon], color = JOB_COL) => [null, type, "job jobs " + words, color, icon];
+// the job an activity start runs as: { kind, mission } (a side job has no mission), or null for a plain minigame
+export function jobOfActivity(id) {
+  if (typeof id !== "string") return null;
+  if (id.startsWith("sj-")) return { kind: "Side jobs", mission: null };
+  const m = missionByMinigame(id);
+  if (!m || m.id !== id) return null;   // BOUNTY BOARD, LAST STAND, THE MERIDIAN JOB: minigames first (Activities)
+  return { kind: m.tab === "Contracts" ? "Contracts" : JOB_LOOK[m.group] ? m.group : "Street jobs", mission: m };
+}
+// which jobs you can take now: the board's own list (missions/engine.js, loaded lazily like the board), else level 1
+let engine = null, engineAsked = false;
+function jobStatuses() {
+  if (!engineAsked) { engineAsked = true; import("./missions/engine.js").then((m) => { engine = m.missions; placesVersion++; }).catch(() => { /* no board */ }); }
+  try { return engine ? new Map(engine.missionList().map((r) => [r.id, r.status])) : null; } catch { return null; }
+}
+const canTake = (st, m) => !m || (st ? ["ready", "active"].includes(st.get(m.id)) : minRepOf(m) <= 1);
+const LAYER_KEY = "dd-map-jobs";
+const store = () => { try { return globalThis.localStorage || null; } catch { return null; } };
+export let jobLayer = (() => { try { return store()?.getItem(LAYER_KEY) !== "0"; } catch { return true; } })();
+// bumped when what the map should pin changes (the JOBS toggle, the board loading): 32-maps.js re-reads mapPlaces
+export let placesVersion = 0;
+export function setJobLayer(on) {
+  jobLayer = !!on; placesVersion++;
+  try { store()?.setItem(LAYER_KEY, jobLayer ? "1" : "0"); } catch { /* no storage */ }
+  return jobLayer;
+}
 // places built round jump ramps you can drive (a place counts only while its ramps are really there: jumpsAt)
 export const JUMP_SITES = ["stunt", "skatepark", "dirtbike"];
 const near = (list, x, z, r) => list.filter((q) => Math.hypot(q.x - x, q.z - z) < r);
@@ -89,7 +144,24 @@ export function gpsPlaces() {
     const nm = l.name === "garage" ? "PARKING GARAGE" : (l.name || "rooftop").toUpperCase() + " ROOF";
     out.push({ id: "lift" + k, name: nm, group: "Rooftops", use: "lift", at: () => [l.x, l.z] });
   });
-  out.push(...actGpsPlaces().map((p) => ({ ...p, use: "activity" })));   // minigames (stage 22)
+  // minigames (stage 22) and job starts (the job map above)
+  const st = jobStatuses();
+  for (const p of actGpsPlaces()) {
+    const j = jobOfActivity(p.id.slice(4)), m = j && j.mission;
+    if (!j) { out.push({ ...p, use: "activity" }); continue; }
+    out.push({ ...p, name: m ? m.name.toUpperCase() : p.name, group: "Jobs", use: "job", job: j.kind, open: canTake(st, m),
+      contact: m ? contactName(m.contact) : "", look: lookOf(JOB_LOOK[j.kind]) });
+  }
+  // the fence (37.3): where a robbery crew sells the valuables; it's a job place too
+  if (fencePlace()) out.push({ id: "fence", name: FENCE.name + " (FENCE)", group: "Jobs", use: "fence", open: true,
+    look: lookOf(["Jobs · Robberies", "fence pawn sell valuables robbery", "M11 4H7A2 2 0 0 0 7 8H9A2 2 0 0 1 9 12H5M8 2V14"], FENCE.col),
+    at: () => { const f = fenceSpot(); return f ? [f.x, f.z] : null; } });
+  // 40.1: the plaza's leaderboard screen, while it has something to show (signed in, or in the shared world)
+  let lb = null;
+  try { lb = screenSpot(); } catch { lb = null; }
+  if (lb) out.push({ id: "boards", name: "LEADERBOARDS", group: "Places", use: boardsWanted() && boards.data ? "boards" : "",
+    look: [null, "Leaderboards", "leaderboard top players ranking crown weekly", "#c9b6ff", "M2 14V9H5V14M6.5 14V4H9.5V14M11 14V7H14V14M1 14H15"],
+    at: () => [lb.x, lb.z] });
   out.push(...regGpsPlaces());   // 35.2: Clean Plates shops and the chop shop (signed in only)
   // the boats' docks (stage 28.2): one place per dock with a boat waiting at it
   for (const D of DOCKS) {
@@ -121,7 +193,12 @@ export function gpsPlaces() {
   return out.map(describePlace);
 }
 // what the full map pins, labels and searches: the places where you can do something
-export function mapPlaces() { return gpsPlaces().filter((p) => p.use); }
+// (job starts: only the ones you can take now, while the JOBS layer is on, or the one the GPS is routing to)
+export function mapPlaces() {
+  return gpsPlaces().filter((p) => p.use && (!JOB_USES.has(p.use) || (jobLayer && p.open) || (WP.on && WP.placeId === p.id)));
+}
+// how many job places the JOBS layer would add now (the GPS panel's toggle shows it)
+export const jobCount = () => gpsPlaces().filter((p) => JOB_USES.has(p.use) && p.open).length;
 
 // set the GPS to a named place (centres the full map on it too). Returns false if it can't be reached now.
 export function gpsTo(id) {
@@ -225,8 +302,9 @@ const types = [
   [/.*/, "Landmarks", "city destination", "#e4ebfa", "M8 15Q2 9 2 7A6 6 0 0 1 14 7Q14 10 8 15ZM8 5A2 2 0 1 1 7.99 5"],
 ];
 function describePlace(p) {
-  const [, type, words, color, icon] = types.find(([test]) => test.test(p.id + " " + p.name));
-  return { ...p, use: p.use || "", type, color, icon, search: [p.name, type, words, p.group, p.id, USES[p.use] || ""].join(" ").toLowerCase() };
+  const [, type, words, color, icon] = p.look || types.find(([test]) => test.test(p.id + " " + p.name));
+  const { look, ...q } = p;
+  return { ...q, use: p.use || "", type, color, icon, search: [p.name, type, words, p.group, p.id, USES[p.use] || "", p.contact || ""].join(" ").toLowerCase() };
 }
 export function filterPlaces(places, query = "", type = "") {
   const terms = query.toLowerCase().trim().split(/\s+/);
