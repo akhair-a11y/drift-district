@@ -9,7 +9,7 @@
 //  - the look: the water grid with its depth stays the size it was (BOUNDS + SEA_MARGIN, water-look.js), and the
 //    deep-sea ring plane already reaches the horizon (+-2500 m), so the far sea costs no new surface. A coarse sea
 //    floor (one mesh, 20 m cells, no shadows) is drawn round the ground grid, and only while the camera is under the
-//    water: on the mainland and on the surface it adds no draw call.
+//    water (built the first time it goes under): on the mainland and on the surface it adds no draw call.
 // No traffic at sea: nothing here spawns anything.   Gate: npm run check:bigsea.   Handoff: docs/handoff/sea.md.
 import * as THREE from "three";
 import { camera, scene } from "./00-scene.js";
@@ -52,7 +52,8 @@ export const SEAFAR = { floor: null, water: null };
 export function buildSeaLook(plan) {
   const water = buildWaterLook(plan, seaNearBox());
   SEAFAR.water = water;
-  SEAFAR.floor = buildFloor();
+  SEAFAR.floor = null;   // built the first time the camera goes under (a new mesh draws on the shared random numbers
+                         // for its ids: built at load it would shift every seeded check's city, traffic and people)
   // the floor shows only while the camera is under the water (checked from the water's own draw, one frame late)
   for (const o of [water.near, water.ring]) {
     const prev = o.onBeforeRender;
@@ -64,10 +65,9 @@ export function buildSeaLook(plan) {
   return water;
 }
 export function floorFor(cam) {
-  const F = SEAFAR.floor;
-  if (!F) return;
-  const p = cam.position;
-  F.visible = p.y < SEA_Y - 0.05 && terrainAt(p.x, p.z) < p.y;
+  const p = cam.position, under = p.y < SEA_Y - 0.05 && terrainAt(p.x, p.z) < p.y;
+  if (!SEAFAR.floor) { if (!under || !NEWMAP) return; SEAFAR.floor = buildFloor(); }
+  SEAFAR.floor.visible = under;
 }
 // one coarse mesh over the sea box, with the ground grid's box (BOUNDS + 40 m, world-net.js) left open: the drawn
 // ground covers that; at its edge the floor takes the grid's own heights so the two meet
