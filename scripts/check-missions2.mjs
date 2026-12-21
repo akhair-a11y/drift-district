@@ -238,16 +238,17 @@ await guard("guest", async () => {
   calm(); atStart("truck-midtown"); toRun(0);
   if (phase() !== "run") { fail(`guest: the truck job didn't start (${phase()})`); return; }
   const v = D().v, p0 = v.pos.clone();
-  run(6);
-  expect(V.vehicles.includes(v) && v.kind === "armored" && v.noEnter && v.pos.distanceTo(p0) > 15 && !HS().stop, "guest: the cash truck drives its loop (on its own, nobody can get in)", { moved: v.pos.distanceTo(p0) });
+  let far = 0;
+  for (let i = 0; i < 40 && far < 25; i++) { run(0.5); far = Math.max(far, v.pos.distanceTo(p0)); }
+  expect(V.vehicles.includes(v) && v.kind === "armored" && v.noEnter && far >= 25 && !HS().stop, "guest: the cash truck drives its loop (on its own, nobody can get in)", { moved: far });
   expect(P.nearestVehicle && (() => { putAt(v.pos.x + v.halfW + 1, v.pos.z); return P.nearestVehicle(4) !== v; })(), "you can't get in the truck (it's not offered)");
   putAt(v.pos.x + 40, v.pos.z); heal();
   truckStopShot();
   expect(HS().stop && /SHOT/.test(HS().why) && D().sq && D().sq.peds.length === TRUCKS[0].guards && LW.law.stars >= TRUCK.stars, `guest: shot up (bullets count x${TRUCK.shotMul}), it stops; ${TRUCKS[0].guards} guards get out; it radios in (2 stars)`, { stop: HS().stop, eng: HS().eng, why: HS().why, g: D().sq && D().sq.peds.length, stars: LW.law.stars });
-  killGuards(); heal();
+  killGuards(); heal(); run(3); heal();
   const sx = v.pos.x, sz = v.pos.z;
-  run(1);
-  expect(Math.hypot(v.pos.x - sx, v.pos.z - sz) < 1.5 && v.health >= TRUCK.floor && !v.wreck, "stopped, it stays put and never burns");
+  run(2);
+  expect(Math.hypot(v.pos.x - sx, v.pos.z - sz) < 0.5 && v.health >= TRUCK.floor && !v.wreck, "stopped, it stays put and never burns");
   // a blast at the back: the doors
   const b = TR.backOf(v);
   DX.explodeAt(b.x - Math.sin(v.heading) * 1.5, b.z - Math.cos(v.heading) * 1.5, 1, null, true); run(0.1); heal();

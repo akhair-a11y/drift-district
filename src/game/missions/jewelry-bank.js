@@ -27,7 +27,7 @@
 // out and reports [inside, stars] as their extra.
 import * as THREE from "three";
 import { online, scene } from "../00-scene.js";
-import { addCollider, lastCollider } from "../01-city-layout.js";
+import { addCollider, lastCollider, nearColliders } from "../01-city-layout.js";
 import { landHeightAt } from "../02-city-build.js";
 import { car } from "../04-vehicles.js";
 import { player, session } from "../05-player.js";
@@ -71,6 +71,7 @@ function lotOf(def, WORLD) {
   }
   return best;
 }
+const solidAt = (x, z, pad) => nearColliders(x, z, pad + 1).some((c) => !c.off && c.h > 0.5 && !(c.y0 > 1.7) && x > c.x0 - pad && x < c.x1 + pad && z > c.z0 - pad && z < c.z1 + pad);
 // the getaway spot: open dry ground near `escape`, a few metres off a road
 function escapeSpot(def) {
   for (let r = 0; r < 50; r += 2)
@@ -93,8 +94,13 @@ export function shopPlaces() {
     const q4 = Math.round(ang / (Math.PI / 2)) * (Math.PI / 2);
     if (Math.abs(ang - q4) < 0.06) ang = q4;
     const ux = -Math.sin(ang), uz = Math.cos(ang);   // the front, in the world
-    const front = lot.d / 2 - 2.5;
-    const door = { x: lot.x + ux * (front + 0.8), z: lot.z + uz * (front + 0.8) };
+    // the door: the first spot out from the lot's middle, past its front, that the building doesn't stand on
+    let door = null;
+    for (let out = lot.d / 2 - 1.7; out < lot.d / 2 + 4 && !door; out += 0.25) {
+      const x = lot.x + ux * out, z = lot.z + uz * out;
+      if (!solidAt(x, z, 0.35)) door = { x, z };
+    }
+    door = door || { x: lot.x + ux * (lot.d / 2 + 0.5), z: lot.z + uz * (lot.d / 2 + 0.5) };
     let start = null;
     for (let out = lot.d / 2 + SHOP.startR + 1.4; out < lot.d / 2 + 16 && !start; out += 0.5)
       for (const side of [0, 1.5, -1.5, 3, -3, 4.5, -4.5]) {

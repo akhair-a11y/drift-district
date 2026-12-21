@@ -1145,3 +1145,21 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   `cashOf`, `stash`, `unstash`. `worker/money.js`: reasons `vault_deposit` (Cash only), `vault_withdraw` (credit).
   The cheat flag doesn't stop the income (the house's money, like `sale`). Server only: the vault screen isn't
   mounted yet. Gate `check:raids` (stage 39); notes `docs/handoff/house-income.md`.
+### Online plan 38.1: armored trucks, the jewelry shop, the bank branch (A-rob2)
+- `src/game/missions/data/robberies-2.js` (pure, no imports): two truck jobs (`TRUCKS`: the gang boss Rep 2, the broker
+  Rep 3; `crewOnly`, crew 2-4; $10,000 + $2,000 a bag, $10,000-$30,000; three road loops each), the jewelry shop
+  (`JEWEL`, the fixer Rep 2, ten cases, $5,000-$15,000) and the bank branch (`BANK`, the fixer Rep 3, tellers and four
+  vault bags, $15,000-$40,000); `ROBBERIES2_MISSIONS` is registered by `catalogue.js`. One crew per job at a time with a
+  restock (`respawn`); loot in whole bags / $250s / $500s (`lootStep`). No server change.
+- `src/game/missions/armored-truck.js`: one activity per truck job, loaded by `minigames.js` with a dynamic import after
+  pack 1; the 37.5 bridge reserves and pays it. The host's game drives the truck (a dressed box truck, `kind`
+  "armored", `noEnter`, `chain`, `armor` 1, `v.motorInput` as 35.4's called car) round its loop; an engine meter
+  (bullets and bumps x4, blasts as they are) or being boxed in for 3 s stops it; guards (mg-npc) get out; a blast or a
+  planted charge opens the back; bags 8 kg, 24 kg a player; won 150 m clear with no stars. Friends drive a copy
+  (`motorHold`) from the host's state and send their hits / plant / grab.
+- `src/game/missions/jewelry-bank.js`: the shop and the bank as activities at their doors (lots found from `near`), box
+  interiors 440 m + 12 m x index above their lots (interior-kit.js), the alarm and the police timer, the bank's guards
+  (stationary mg-npc gunmen), keycard or drill for the vault, a getaway spot that banks what you carry and clears your
+  stars; the leader calls it with ENTER.
+- `05-player.js nearestVehicle` skips `v.noEnter`. Gate `check:missions2` (the stage-38 gate, in `check:all` after
+  `check:pack1`); notes `docs/handoff/robberies-2.md`.
