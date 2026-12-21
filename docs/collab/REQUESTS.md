@@ -29,9 +29,9 @@ COLLAB.md rule 9. Big features that belong to a roadmap stage go in `docs/ROADMA
 | R66 | 2026-12-19 23:14Z | Owner | either | Personal garages and ownership. Buy, customize, save and retrieve cars, boats and helicopters. Save purchased weapons and armor upgrades. | open |
 | R67 | 2026-12-19 23:14Z | Owner | either | Military base raid. Infiltrate the base, steal a tank and get the crew out together. | open |
 | R68 | 2026-12-19 23:14Z | Owner | either | Prison break. Rescue an arrested friend and escape together. | open |
-| R69 | 2026-12-19 23:14Z | Owner | either | Bounty hunting. Track and capture dangerous NPCs as a crew. | taken by A-bounty |
+| R69 | 2026-12-19 23:14Z | Owner | either | Bounty hunting. Track and capture dangerous NPCs as a crew. | done 494ab01 |
 | R70 | 2026-12-19 23:14Z | Owner | either | Convoy ambush. Intercept a guarded police convoy and extract its cargo. | open |
-| R71 | 2026-12-19 23:14Z | Owner | either | Survival. Defend a position against escalating waves of armed enemies. Reuse existing survival systems. | taken by A-holdout |
+| R71 | 2026-12-19 23:14Z | Owner | either | Survival. Defend a position against escalating waves of armed enemies. Reuse existing survival systems. | done 494ab01 |
 | R72 | 2026-12-19 23:14Z | Owner | either | Smuggling. Deliver illegal cargo across the city while evading patrols. | open |
 | R73 | 2026-12-19 23:14Z | Owner | either | Hostage rescue. Extract hostages from guarded buildings and reach a safe zone. | open |
 | R74 | 2026-12-19 23:14Z | Owner | either | Property and business progression. Buy apartments, mansions and businesses that earn passive income. | open |

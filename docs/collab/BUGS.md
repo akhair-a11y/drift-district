@@ -11,7 +11,7 @@ Bugs found by the automated QA runs (headless, real game code; no human play-tes
 owns the code, how to reproduce it, and the check gate that proves the fix. The QA lane fixes small bugs in areas no
 one else is changing; everything else is handed to its owner here. Mark an entry FIXED with the commit when done.
 
-## B1. Officers on foot pile up in a long chase until the city has no civilians  (IN PROGRESS, A-bugs on a/bugs-copcap, Dec 21; still 24 officers on foot on b044255)
+## B1. Officers on foot pile up in a long chase until the city has no civilians  (FIXED on main in 494ab01 by A-bugs, Dec 21: officers on foot capped at STAR_COPS*2+2; gate check:copcap)
 - Found Dec 14, ~04:30 UTC by the QA police soak.
 - What happens: with 5 stars held (the iamgod cheat keeps them forever, and a long chase without it does the same),
   each police car that pulls up sends out two officers (`deployOfficers`, 12-police.js). A deployed car is cleared

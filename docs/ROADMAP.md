@@ -194,9 +194,9 @@ Test each multiplayer item with two clients under latency, then check a larger c
 - [ ] R66 (online plan: folded into 35 (boats and helicopters 35.6), 36 and 34.3) Personal garages and ownership. Buy, customize, save and retrieve cars, boats and helicopters. Save purchased weapons and armor upgrades.
 - [ ] R67 (online plan: folded into 38.4) Military base raid. Infiltrate the base, steal a tank and get the crew out together.
 - [ ] R68 (online plan: folded into 38.4) Prison break. Rescue an arrested friend and escape together.
-- [ ] R69 (built as BOUNTY BOARD on `a/bounty-1`, merging; payout hook 37.5) Bounty hunting. Track and capture dangerous NPCs as a crew.
+- [x] R69 (494ab01, BOUNTY BOARD live; payout hook 37.5) Bounty hunting. Track and capture dangerous NPCs as a crew.
 - [ ] R70 (online plan: folded into 38.4) Convoy ambush. Intercept a guarded police convoy and extract its cargo.
-- [ ] R71 (built as LAST STAND on `a/holdout-1`, merging; payout hook 37.5, turf war 38.3) Survival. Defend a position against escalating waves of armed enemies. Reuse existing survival systems.
+- [x] R71 (494ab01, LAST STAND live; payout hook 37.5, turf war 38.3) Survival. Defend a position against escalating waves of armed enemies. Reuse existing survival systems.
 - [ ] R72 (online plan: folded into 38.2) Smuggling. Deliver illegal cargo across the city while evading patrols.
 - [ ] R73 (online plan: folded into 38.4) Hostage rescue. Extract hostages from guarded buildings and reach a safe zone.
 - [ ] R74 (online plan: folded into 34 and 39.2) Property and business progression. Buy apartments, mansions and businesses that earn passive income.
