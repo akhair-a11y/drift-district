@@ -9,6 +9,8 @@
   sql.exec(query, ...bindings) -> cursor with toArray() / one().
 */
 
+import { walletSchema } from "./money.js";
+
 export const MIGRATIONS = [
   // 1: accounts, sessions, saves (stage 31)
   `CREATE TABLE IF NOT EXISTS users (
@@ -50,6 +52,8 @@ export const MIGRATIONS = [
      PRIMARY KEY (user_id, prop_id)
    );
    CREATE UNIQUE INDEX IF NOT EXISTS owned_guarded_one ON owned_properties(prop_id) WHERE guarded = 1;`,
+  // 3: wallets and the ledger (stage 33.1, worker/money.js)
+  walletSchema,
 ];
 
 export function schemaVersion(sql) {

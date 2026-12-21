@@ -1,5 +1,5 @@
 // 33.1. Worker-only accounting. No request handler accepts a balance or payout.
-// Register this additive migration in db.js once the saves lane releases it.
+// Appended to the numbered migrations in db.js.
 export const walletSchema = `
   CREATE TABLE IF NOT EXISTS wallets (
     user_id INTEGER PRIMARY KEY REFERENCES users(id),
