@@ -16,3 +16,6 @@
 - **Gate:** `check:property`.
 - **Next:** when C-money's 33.1 lands, set `this.prop.money` in `world.js` to its pay/refund (Bank first for big
   purchases). 34.4 adds For sale signs and map pins from `doorOf`.
+- **Income and vault cash (39.2):** each owned home has a `home_vaults` row (migration 13); guarded homes earn 1% of
+  their price a day into it, worked out from the server clock on read; `/api/vault`, `/api/vault/move`; selling pays
+  the vault out. Notes `docs/handoff/house-income.md`.

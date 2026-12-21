@@ -17,6 +17,7 @@ import { VEHICLES_SCHEMA, OWNED_SCHEMA } from "./vehicles.js";
 import { LOSSES_SCHEMA, WEAPON_LOSSES_SCHEMA } from "./losses.js";
 import { OWNED_WEAPONS_SCHEMA } from "./prices.js";
 import { LOCKERS_SCHEMA } from "./lockers.js";
+import { HOME_VAULTS_SCHEMA } from "./property.js";
 
 export const MIGRATIONS = [
   // 1: accounts, sessions, saves (stage 31)
@@ -81,6 +82,8 @@ export const MIGRATIONS = [
   LOCKERS_SCHEMA,
   // 13: each death or arrest whose weapons were dealt with, once per event (stage 36.4, worker/losses.js)
   WEAPON_LOSSES_SCHEMA,
+  // 14: cash in each home's vault and when its daily income was last worked out (stage 39.2, worker/property.js)
+  HOME_VAULTS_SCHEMA,
 ];
 
 export function schemaVersion(sql) {

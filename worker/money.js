@@ -41,7 +41,8 @@ const order = new Map([
   // 33.5 (worker/losses.js): death and arrest take Cash only (Bank is safe); giving moves Cash to Cash; a cash bag
   // dropped by a player killed by another pays whoever picks it up; carsale is for the car sales to come (35.x)
   ["death", "cashonly"], ["arrest", "cashonly"], ["give", "cashonly"],
-  ["gift", "credit"], ["bag", "credit"], ["carsale", "credit"]
+  ["gift", "credit"], ["bag", "credit"], ["carsale", "credit"],
+  ["vault_deposit", "cashonly"], ["vault_withdraw", "credit"]   // 39.2: Cash into / out of your own home vault
 ]);
 // 33.5: money earned (not moved, given or refunded). While the account's cheat flag is on these pay nothing:
 // change() refuses them (opts.noEarn). A home sold back ("sale") is your own purchase coming back, not earnings.
