@@ -435,8 +435,6 @@ export class Missions {
     };
     // 38.7: a heist finale's row says how far the preps are
     const missions = allMissions().filter((d) => this.open(d)).map((d) => (d.requires ? { ...row(d), prep: this.preps(d, u.id) } : row(d)));
-    return { ok: true, now: t, name: u.name, active, invites, cooldowns, xp: x.xp, jobs: x.jobs, rep, missions };
-    });
     return { ok: true, now: t, name: u.name, active, invites, cooldowns, xp: x.xp, jobs: x.jobs, rep, missions, daily: this.daily(u.id) };
   }
 }
