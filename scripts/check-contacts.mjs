@@ -22,8 +22,13 @@ import { makeWorld } from "./worker-harness.mjs";
 import { CONTACT_IDS, TEST_MISSION, checkMission, registerMissions } from "../src/game/missions/catalogue.js";
 import { CONTACTS, REP_XP, callsFor, levelsOf, repLevel, repProgress, boardSections } from "../src/game/missions/contacts.js";
 import { EXISTING_MISSIONS } from "../src/game/missions/data/existing.js";
+import { ROBBERY_MISSIONS } from "../src/game/missions/data/houses-1.js";
 // 37.5: the real jobs (the minigames) are on every board; the lists below compare this check's own jobs
-const REAL = new Set(EXISTING_MISSIONS.map((m) => m.id));
+// 37.3: so are the robbery houses (the fixer's, Rep 1-3): their names are in the fixer's level-up calls too
+const MINI = new Set(EXISTING_MISSIONS.map((m) => m.id));
+const REAL = new Set([...MINI, ...ROBBERY_MISSIONS.map((m) => m.id)]);
+const houseNames = (lv) => ROBBERY_MISSIONS.filter((m) => m.minRep === lv).map((m) => m.name);
+const sameSet = (a, b) => a.length === b.length && [...a].sort().join() === [...b].sort().join();
 
 let fails = 0;
 const fail = (m) => { fails++; console.log("FAIL " + m); };
@@ -86,14 +91,14 @@ expect(!r.ok && /Rep 3 with Nadia Voss/.test(r.error) && r.need === 3, "level 1:
 
 r = await run(A, "fixer-run-test");
 expect(r.ok && r.rep && r.rep.contact === "fixer" && r.rep.gained === 800 && r.rep.level === 2 && r.rep.xp === 800, "a finished job earns reputation with its contact (800 -> level 2)", r.rep);
-expect(r.calls.length === 1 && r.calls[0].contact === "fixer" && r.calls[0].level === 2 && r.calls[0].unlocks.join() === "fixer l2 test" && /New: fixer l2 test/.test(r.calls[0].text), "level 2: the fixer calls, naming the job that just unlocked", r.calls);
+expect(r.calls.length === 1 && r.calls[0].contact === "fixer" && r.calls[0].level === 2 && sameSet(r.calls[0].unlocks, [...houseNames(2), "fixer l2 test"]) && /fixer l2 test/.test(r.calls[0].text), "level 2: the fixer calls, naming the jobs that just unlocked (this check's and the level-2 houses)", r.calls);
 r = await call("/api/mission/start", { token: A.token, id: "fixer-l3-test" });
 expect(!r.ok && /Rep 3/.test(r.error), "level 2: still refused", r);
 r = await call("/api/mission/status", { token: A.token });
 expect(r.rep.fixer.level === 2 && r.rep.broker.level === 1 && r.missions.find((m) => m.id === "fixer-l2-test").status === "ready", "the level-2 job is open; other contacts are unchanged", r.rep);
 
 r = await run(A, "fixer-run-test");
-expect(r.ok && r.rep.level === 3 && r.rep.xp === 1600 && r.calls.length === 1 && r.calls[0].level === 3 && r.calls[0].unlocks.join() === "fixer l3 test", "a second job: level 3, the call names the level-3 job", r);
+expect(r.ok && r.rep.level === 3 && r.rep.xp === 1600 && r.calls.length === 1 && r.calls[0].level === 3 && sameSet(r.calls[0].unlocks, [...houseNames(3), "fixer l3 test"]), "a second job: level 3, the call names the level-3 jobs", r);
 r = await run(A, "fixer-l3-test");
 expect(r.ok && r.total > 0 && r.rep.xp === 1800 && !r.calls.length, "level 3: the server allows the level-3 job (and pays it); no call without a level-up", r);
 r = await call("/api/mission/start", { token: A.token, id: "fixer-l5-test" });
@@ -123,7 +128,8 @@ registerMissions(job("fixer-run-test", "fixer", 1, 800));
 // calls (pure): one per contact that went up, only jobs this world offers
 const cl = callsFor({ fixer: 1, broker: 2 }, { fixer: 3, broker: 2, boss: 1 }, (d) => d.test);
 expect(cl.length === 1 && cl[0].contact === "fixer" && cl[0].unlocks.join() === "fixer l2 test,fixer l3 test", "callsFor: two levels at once lists every job unlocked in between", cl);
-expect(callsFor({ fixer: 1 }, { fixer: 3 }).every((c) => !c.unlocks.length), "callsFor: test jobs aren't announced on the live world");
+const live = callsFor({ fixer: 1 }, { fixer: 3 });
+expect(live.every((c) => c.unlocks.every((n) => !/ test$/.test(n))) && sameSet(live[0].unlocks, [...houseNames(2), ...houseNames(3)]), "callsFor: test jobs aren't announced on the live world (the real robbery houses are)", live);
 
 // ---------------------------------------------------------------- the engine, the board and the calls
 const E_ = await import("../src/game/missions/engine.js");
@@ -208,7 +214,7 @@ try {
   d = JB.boardData(eng, { state: "guest" });
   const own = d.jobs.filter((j) => !REAL.has(j.id));
   expect(ids(own) === "guest-l1-check:ready guest-l2-check:locked" && own[1].unlock === "Sign in: Rep 2 with Walt Pruitt" && d.note === JB.GUEST_NOTE, "guest board: level-1 jobs ready, higher ones say sign in, the note says no money or reputation", d);
-  expect(ids(d.jobs.filter((j) => REAL.has(j.id))) === "bounty-board:ready last-stand:ready meridian-job:ready", "guest board: the three minigame jobs (37.5) are ready to play for fun", ids(d.jobs));
+  expect(ids(d.jobs.filter((j) => MINI.has(j.id))) === "bounty-board:ready last-stand:ready meridian-job:ready", "guest board: the three minigame jobs (37.5) are ready to play for fun", ids(d.jobs));
   out = html(React.createElement(JB.JobBoardScreen, { engine: eng, account: { state: "guest" }, onClose() {} }));
   expect(/Playing as a guest/.test(out) && /guest l1 check/.test(out) && /O or Esc to close/.test(out), "the full-screen board renders for a guest");
   r = await eng.start("guest-l2-check");
