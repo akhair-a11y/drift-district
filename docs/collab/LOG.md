@@ -818,3 +818,4 @@ Always add new lines at the very end.
 2026-12-21 14:50Z | A | BACKUP | backup/2026-12-21-1449Z-before-online-batch-7 = b986858 before batch 7 (35.4, 36.2, 37.3) | nothing
 2026-12-21 14:53Z | A | MERGE | batch 7 3f4e3c1 live (Deploy green): 35.4 call your car (Shift+K, or Call it in the garage list), 36.2 carry limit (6 slots, signed-in only; swaps drop the old gun), 37.3 house robbery (6 Sunset Heights houses, fixer jobs, the fence by the Neon Mile). Lock free. | none
 2026-12-21 14:58Z A CLAIM: 35.6 (A-boats), 36.4 (A-deathrules), 39.2 (A-income), in parallel on top of batch 8 (`a/batch-online-8`: 35.5, 36.3, 37.4).
+2026-12-21 15:29Z | A | BACKUP | backup/2026-12-21-1528Z-before-online-batch-8 = c8dac26 before batch 8 (35.5, 36.3, 37.4) | nothing
