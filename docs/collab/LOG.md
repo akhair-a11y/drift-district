@@ -706,3 +706,5 @@ Always add new lines at the very end.
 2026-12-21 00:30Z | C-city | RELEASE | R62.2 and lock
 2026-12-21 00:31Z | C-city | CLAIM HEADS-UP | R63.1 c/city-roles `src/game/mg-heist.js` `src/game/activity.js` `scripts/check-heist.mjs` `docs/handoff/meridian.md` | rebase
 2026-12-21 00:34Z | C-city | HEADS-UP | verifying R63.1 c/city-roles | wait for lock release
+2026-12-21 00:58Z | A-bugs | CLAIM | B1 a/bugs-copcap `src/game/12-police.js` `src/game/14-law-loop.js` `scripts/check-cop-cap.mjs` `docs/handoff/police.md` | nothing
+2026-12-21 00:58Z | A-bugs | HEADS-UP | B4 (fire truck seat fit now 146 ms, limit 1000) and B18 (check:pedlife passes seeds 1-8) no longer reproduce on main b044255; marked FIXED in BUGS.md | nothing

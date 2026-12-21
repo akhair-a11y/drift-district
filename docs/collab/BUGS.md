@@ -11,7 +11,7 @@ Bugs found by the automated QA runs (headless, real game code; no human play-tes
 owns the code, how to reproduce it, and the check gate that proves the fix. The QA lane fixes small bugs in areas no
 one else is changing; everything else is handed to its owner here. Mark an entry FIXED with the commit when done.
 
-## B1. Officers on foot pile up in a long chase until the city has no civilians  (OPEN, owner: police thread)
+## B1. Officers on foot pile up in a long chase until the city has no civilians  (IN PROGRESS, A-bugs on a/bugs-copcap, Dec 21; still 24 officers on foot on b044255)
 - Found Dec 14, ~04:30 UTC by the QA police soak.
 - What happens: with 5 stars held (the iamgod cheat keeps them forever, and a long chase without it does the same),
   each police car that pulls up sends out two officers (`deployOfficers`, 12-police.js). A deployed car is cleared
@@ -47,7 +47,7 @@ one else is changing; everything else is handed to its owner here. Mark an entry
 - Gate: `check:walls` (seeds 1 and 7, cars/bikes/police/foot/knockdowns/skydives at 60/30/20 fps, ~36 s).
   Fails on the old code (35 and 32 pass-throughs), clean after.
 
-## B4. `check:model` fails on CI now and then: Fire Truck seat fit over 1 s  (OPEN, owner: Blender car thread)
+## B4. `check:model` fails on CI now and then: Fire Truck seat fit over 1 s  (FIXED: no longer reproduces on main b044255, Dec 21: seats fitted in 146 ms new / 83 ms classic; checked by A-bugs)
 - Seen Dec 14 on 4 branch runs in a row (qa-walls, qa-wrestle-finish, qa-round1, blender-players):
   "Fire Truck new: fitting the front seats took 1002-1277 ms (the start-up warm-up does this in one frame)",
   even after e036220 (best of two runs). The CI runners are slower than this machine; nothing in those branches
@@ -64,7 +64,7 @@ one else is changing; everything else is handed to its owner here. Mark an entry
   first-seconds cost to find (the user's P9 ask), and the gate needs a steadier measure (median of 3 runs, or
   compare the same scripted route twice) so it doesn't fail other lanes' merges by chance.
 
-## B18. `check:pedlife` passes on the default seed only by luck: any change elsewhere tips it over  (OPEN, owner: A-qa, found by B-npcs Dec 15 11:50Z)
+## B18. `check:pedlife` passes on the default seed only by luck: any change elsewhere tips it over  (FIXED: on main b044255, Dec 21, `check:pedlife` passes HEADLESS_SEED 1-8; checked by A-bugs; found by B-npcs Dec 15 11:50Z)
 - On `s20-peds` alone (4dfcfe7's code, nothing of mine), `HEADLESS_SEED=n node scripts/check-ped-life.mjs` fails 4 of 6
   seeds: 2 "far walker slowed to 0.72 m/s"; 4 "car on the sidewalk: walked round it 5 of 6 times, pinned 1" (and the
   0.627 ms frame budget); 6 "only 0 swings" (one of the pair is knocked down 7 frames into the scuffle) and far walker
