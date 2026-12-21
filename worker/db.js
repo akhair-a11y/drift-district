@@ -9,7 +9,9 @@
   sql.exec(query, ...bindings) -> cursor with toArray() / one().
 */
 
-import { walletSchema } from "./money.js";
+import { walletSchema, bankFeeSchema } from "./money.js";
+import { USAGE_MIGRATION } from "./usage.js";
+import { ADMIN_LOG_SCHEMA } from "./admin.js";
 
 export const MIGRATIONS = [
   // 1: accounts, sessions, saves (stage 31)
@@ -54,6 +56,12 @@ export const MIGRATIONS = [
    CREATE UNIQUE INDEX IF NOT EXISTS owned_guarded_one ON owned_properties(prop_id) WHERE guarded = 1;`,
   // 3: wallets and the ledger (stage 33.1, worker/money.js)
   walletSchema,
+  // 4: requests and rows written per UTC day (stage 32.5, worker/usage.js); counts only, no names
+  USAGE_MIGRATION,
+  // 5: when each wallet's bank fee was last worked out (stage 33.3, worker/money.js)
+  bankFeeSchema,
+  // 6: what admins did (stage 40.3, worker/admin.js); never passwords, hashes, tokens or codes
+  ADMIN_LOG_SCHEMA,
 ];
 
 export function schemaVersion(sql) {

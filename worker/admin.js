@@ -22,6 +22,18 @@ export const ADMIN_ROUTES = [
   "/api/admin/reset-player",
 ];
 
+// migration 6 in worker/db.js; ensureTable() runs it too (idempotent) for standalone use and the checks
+export const ADMIN_LOG_SCHEMA = `CREATE TABLE IF NOT EXISTS admin_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  admin_id INTEGER NOT NULL,
+  admin_name TEXT NOT NULL,
+  action TEXT NOT NULL,
+  target TEXT,
+  detail TEXT,
+  at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS admin_log_at ON admin_log(at);`;
+
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const ALLOWED_BALANCES = new Set(["cash", "bank"]);
 
@@ -75,18 +87,7 @@ export class AdminService {
   }
 
   ensureTable() {
-    this.sql.exec(
-      `CREATE TABLE IF NOT EXISTS admin_log (
-         id INTEGER PRIMARY KEY AUTOINCREMENT,
-         admin_id INTEGER NOT NULL,
-         admin_name TEXT NOT NULL,
-         action TEXT NOT NULL,
-         target TEXT,
-         detail TEXT,
-         at INTEGER NOT NULL
-       )`
-    );
-    this.sql.exec("CREATE INDEX IF NOT EXISTS admin_log_at ON admin_log(at)");
+    this.sql.exec(ADMIN_LOG_SCHEMA);
   }
 
   async requireAdmin(token) {

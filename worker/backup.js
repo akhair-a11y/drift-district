@@ -209,10 +209,24 @@ export async function restoreDatabase(sql, dump, { migrateFn, expectedChecksum }
       }
     }
 
+    // Foreign keys (33.1 wallets/ledger, 33.3 bank_fees): parents go in first and come out last.
+    // (A-merge3: the alphabetical order failed once wallets referenced users.)
+    const parentsOf = (t) => sql.exec(`PRAGMA foreign_key_list("${t}")`).toArray().map((r) => r.table);
+    const byName = new Map(validated.map((v) => [v.tableName, v]));
+    const ordered = [];
+    const seen = new Set();
+    const visit = (t, depth = 0) => {
+      if (seen.has(t) || !byName.has(t) || depth > 64) return;
+      seen.add(t);
+      for (const p of parentsOf(t)) if (p !== t) visit(p, depth + 1);
+      ordered.push(byName.get(t));
+    };
+    for (const { tableName } of validated) visit(tableName);
+    for (const { tableName } of [...ordered].reverse()) sql.exec(`DELETE FROM "${tableName}"`);
+
     let tablesRestored = 0;
     let rowsRestored = 0;
-    for (const { tableName, columns, rows } of validated) {
-      sql.exec(`DELETE FROM "${tableName}"`);
+    for (const { tableName, columns, rows } of ordered) {
       if (columns.length > 0 && rows.length > 0) {
         const colList = columns.map((c) => `"${c}"`).join(", ");
         const placeholders = columns.map(() => "?").join(", ");

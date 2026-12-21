@@ -1,5 +1,16 @@
 // 33.1. Worker-only accounting. No request handler accepts a balance or payout.
 // Appended to the numbered migrations in db.js.
+// 33.3 (folded in by A-merge3): the bank's daily fee (src/game/atm.js calcDailyBankFee, from the wall clock) is
+// settled here before any read or change; its clock lives in bank_fees (migration 5). Deposit and withdraw only move
+// a player's own money between Cash and Bank.
+import { calcDailyBankFee } from "../src/game/atm.js";
+
+export const bankFeeSchema = `
+  CREATE TABLE IF NOT EXISTS bank_fees (
+    user_id INTEGER PRIMARY KEY REFERENCES wallets(user_id),
+    last_fee INTEGER NOT NULL        -- ms; fees are charged per full real day since then
+  );
+`;
 export const walletSchema = `
   CREATE TABLE IF NOT EXISTS wallets (
     user_id INTEGER PRIMARY KEY REFERENCES users(id),
@@ -25,7 +36,8 @@ const order = new Map([
   ["weapon", "cash"], ["ammo", "cash"], ["armour", "cash"],
   ["clothes", "cash"], ["repair", "cash"], ["mod", "cash"],
   ["deposit", "deposit"], ["withdraw", "withdraw"],
-  ["sale", "credit"], ["refund", "credit"]   // 34.1: selling a home back, giving back a payment that a race lost
+  ["sale", "credit"], ["refund", "credit"],   // 34.1: selling a home back, giving back a payment that a race lost
+  ["fee", "bank"]   // 33.3: the bank's daily fee on the balance above $25,000 (always <= Bank)
 ]);
 
 // storage is the World Durable Object's storage. Never await between the
@@ -55,6 +67,19 @@ export function wallets(storage, now = Date.now) {
     return post(id, { cash: 0, bank: 0 }, startingCash, 0, "opening", "starter");
   }
 
+  // 33.3: charge the bank fee for every full day since the last one (inside the caller's transaction).
+  // The first call only starts the clock. The ledger source is the day the fee covers up to, so it can't repeat.
+  function settle(id, w) {
+    const row = query("SELECT last_fee FROM bank_fees WHERE user_id = ?", id)[0];
+    const t = now();
+    if (!row) { query("INSERT INTO bank_fees (user_id, last_fee) VALUES (?, ?)", id, t); return w; }
+    const f = calcDailyBankFee(w.bank, Number(row.last_fee), t);
+    if (f.days <= 0) return w;
+    query("UPDATE bank_fees SET last_fee = ? WHERE user_id = ?", f.nextFeeMs, id);
+    if (!(f.fee > 0) || f.fee > w.bank) return w;
+    return post(id, w, w.cash, w.bank - f.fee, "fee", "day:" + f.nextFeeMs);
+  }
+
   // Internal callers supply a server-validated event id and a positive integer
   // from the server catalogue or verified result. The reason controls direction.
   function change(id, amount, reason, source) {
@@ -63,7 +88,7 @@ export function wallets(storage, now = Date.now) {
         typeof source !== "string" || !source.trim() || source.length > 128)
       throw new Error("Invalid transaction");
     return storage.transactionSync(() => {
-      const old = open(id);
+      const old = settle(id, open(id));
       if (query("SELECT 1 FROM ledger WHERE user_id = ? AND reason = ? AND source = ?", id, reason, source).length)
         throw new Error("Already processed");
       let { cash, bank } = old;
@@ -78,5 +103,12 @@ export function wallets(storage, now = Date.now) {
       return post(id, old, cash, bank, reason, source);
     });
   }
-  return { balance: id => storage.transactionSync(() => open(id)), change };
+  // newest ledger rows (admin page, 40.3): one player or everyone
+  function ledger(id, limit = 50) {
+    const n = Math.max(1, Math.min(200, Math.floor(Number(limit)) || 50));
+    const cols = "id, user_id, reason, source, at, amount, cash_delta, bank_delta, cash_after, bank_after";
+    return id ? query(`SELECT ${cols} FROM ledger WHERE user_id = ? ORDER BY id DESC LIMIT ?`, id, n)
+      : query(`SELECT ${cols} FROM ledger ORDER BY id DESC LIMIT ?`, n);
+  }
+  return { balance: id => storage.transactionSync(() => settle(id, open(id))), change, ledger };
 }

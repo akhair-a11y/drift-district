@@ -13,6 +13,9 @@
     /api/load     { token }                     -> { ok, save }  (save is null for a new account)
     /api/homes    { token? }                    -> { ok, open, homes: [{ id, name, kind, price, ..., owner, mine }] } (34.1)
     /api/home/buy, /api/home/sell { token, id } -> { ok, ... } or { ok: false, error } (closed until money is live)
+    /api/wallet   { token }                     -> { ok, cash, bank } (33.3; the bank fee is settled first)
+    /api/bank     { token, type, amount }       -> { ok, cash, bank } (33.3; "deposit" Cash->Bank, "withdraw" Bank->Cash)
+    /api/admin/*  { token, ... }                -> admins only (40.3, worker/admin.js; usage 32.5; JSON backup 40.4)
   The token can also come as "Authorization: Bearer <token>". Answers are never cached.
 */
 import { migrate } from "./db.js";
@@ -20,6 +23,9 @@ import { Accounts } from "./accounts.js";
 import { Saves } from "./saves.js";
 import { Property } from "./property.js";
 import { wallets } from "./money.js";
+import { UsageMeter } from "./usage.js";
+import { AdminService } from "./admin.js";
+import { exportDatabase } from "./backup.js";
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 
@@ -34,19 +40,55 @@ export function moneyFor(w, now) {
   };
 }
 
+// 32.5: count the rows each request writes (Cloudflare's cursor.rowsWritten; 1 per write statement where a stand-in
+// has no count). Wraps ctx.storage so every module (and the wallets' transactions) goes through it.
+const WRITE = /^\s*(INSERT|UPDATE|DELETE|REPLACE|CREATE|DROP|ALTER)\b/i;
+function countingStorage(storage) {
+  const pending = [];
+  const sql = {
+    exec(query, ...b) {
+      const c = storage.sql.exec(query, ...b);
+      if (WRITE.test(query)) pending.push(c);
+      return c;
+    },
+  };
+  const written = () => pending.splice(0).reduce((n, c) => n + (typeof c.rowsWritten === "number" ? c.rowsWritten : 1), 0);
+  return { sql, transactionSync: (fn) => storage.transactionSync(fn), written };
+}
+
+let bankSeq = 0;
+const moneyError = (e) => (/insufficient/i.test(e.message) ? "Not enough money." : "That didn't go through.");
+
 export class World {
   constructor(ctx, env, now) {
     this.ctx = ctx;
     this.env = env;
-    this.sql = ctx.storage.sql;
+    this.store = countingStorage(ctx.storage);   // 32.5: same storage, counted
+    this.sql = this.store.sql;
     migrate(this.sql);   // runs once per wake; a no-op when already current
     this.acc = new Accounts(this.sql, now);
     this.saves = new Saves(this.sql, now);
-    this.wallet = wallets(ctx.storage, now || Date.now);   // 33.1 (worker/money.js): the only place money changes
+    this.wallet = wallets(this.store, now || Date.now);   // 33.1 (worker/money.js): the only place money changes
     this.prop = new Property(this.sql, now, moneyFor(this.wallet, now || Date.now));   // 34.1 homes pay through it
+    this.usage = new UsageMeter(this.sql, now || Date.now);   // 32.5
+    this.store.written();   // waking up (migrations) isn't a request
+    // 40.3: admin routes. No money route: an admin can read the ledger but not make money (the server decides money).
+    this.admin = new AdminService(this.sql, {
+      who: (token) => this.acc.who(token),
+      now: now || Date.now,
+      money: { ledger: ({ userId, limit }) => this.wallet.ledger(userId, limit) },
+      usage: { todayFor: (actor) => this.usage.statusFor(actor), historyFor: (actor, days) => this.usage.historyFor(actor, days) },
+    });
   }
 
   async fetch(req) {
+    try { return await this.route(req); }
+    finally {   // 32.5: one row per UTC day; never lets the meter break a request
+      try { this.usage.record({ requests: 1, dbWrites: this.store.written() + 1 }); this.store.written(); } catch { /* ignore */ }
+    }
+  }
+
+  async route(req) {
     const url = new URL(req.url);
     if (req.method !== "POST") return json({ ok: false, error: "POST only" }, 405);
     let b = {};
@@ -71,7 +113,31 @@ export class World {
         if (!u) return json({ ok: false, error: "signed out" }, 401);
         return json(url.pathname.endsWith("/buy") ? this.prop.buy(u.id, String(b.id || "")) : this.prop.sell(u.id, String(b.id || "")));
       }
+      case "/api/wallet": case "/api/bank": {   // 33.3: balances; moving your own money between Cash and Bank
+        const u = await this.acc.who(token);
+        if (!u) return json({ ok: false, error: "signed out" }, 401);
+        try {
+          if (url.pathname === "/api/wallet") return json({ ok: true, ...this.wallet.balance(u.id) });
+          const amount = b.amount;
+          if ((b.type !== "deposit" && b.type !== "withdraw") || !Number.isSafeInteger(amount) || amount <= 0 || amount > 1e12)
+            return json({ ok: false, error: "Enter a whole dollar amount." }, 400);
+          return json({ ok: true, ...this.wallet.change(u.id, amount, b.type, `atm:${this.acc.now()}:${++bankSeq}`) });
+        } catch (e) { return json({ ok: false, error: moneyError(e) }); }
+      }
+      case "/api/admin/backup": {   // 40.4: the whole database as checksummed JSON, admins only (sessions left out)
+        const u = await this.acc.who(token);
+        if (!u || !u.admin) return json({ ok: false, error: "Forbidden" }, 403);
+        const dump = await exportDatabase(this.sql, { now: () => this.acc.now(), excludeTables: ["sessions", "login_fails"] });
+        this.admin.audit(u, "backup", null, { tables: Object.keys(dump.tables).length });
+        return new Response(JSON.stringify(dump), { headers: { "content-type": "application/json", "cache-control": "no-store", "content-disposition": `attachment; filename="drift-district-${dump.createdAt.slice(0, 10)}.json"` } });
+      }
       case "/api/me": { const u = await this.acc.who(token); return json(u ? { ok: true, name: u.name, admin: u.admin } : { ok: false }); }
+      case "/api/admin/overview": case "/api/admin/money": case "/api/admin/ban": case "/api/admin/kick":
+      case "/api/admin/reset-password": case "/api/admin/ledger": case "/api/admin/usage": case "/api/admin/reset-player": {
+        // 40.3 (worker/admin.js ADMIN_ROUTES): each route checks the admin flag; /money answers 501 (no money service)
+        const res = await this.admin.handle(url.pathname, b, token);
+        return json(res, res.status || (res.ok ? 200 : 400));
+      }
       default: return json({ ok: false, error: "unknown" }, 404);
     }
   }
