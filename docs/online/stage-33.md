@@ -24,6 +24,14 @@ Preparation on c/money-33-1. Open wallets lazily on first server access so migra
   local wallet. A faked payout typed in the browser console is refused by the server.
 - Checks: `check:economy` (prize paid once; console fake refused; guest wallet unchanged).
 
+- Built (A-econ, a/online-33-2): `src/game/economy.js` (mirror of the server's Cash and Bank, `requestPrize`),
+  `worker/prizes.js` + `/api/prize` (prize table, pays once per run id, pace per kind, $75,000 a day), DD Arena and
+  every activity win pay server prizes for signed-in players (`38-wrestling.js` `addMoney(n, kind, id)`,
+  `activity.js` `runPrize`); guests keep the local wallet and make no request; nothing asked with iamgod on (the
+  server-side flag is 33.5). HUD: the 33.6 top bar (Cash, Bank, level placeholder) mounted as `MoneyHud`; the side
+  list and N menu not mounted yet (reasons and next steps in `docs/handoff/money.md`). Casino chips stay practice
+  chips. Gate `check:economy`; `check:menu` updated.
+
 ## 33.3 Bank, ATMs and home vault API
 - Depends on: 33.1. Beside: 33.2, 33.4.
 - Files: `src/game/atm.js`, `worker/money.js`, places for about 8 ATMs (ask the city lane owner on the board before

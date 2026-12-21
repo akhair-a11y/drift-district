@@ -21,6 +21,7 @@ import { addStars, law } from "./11-wanted.js";
 import { flash } from "./14-law-loop.js";
 import { WEAPONS, pl } from "./18-combat-core.js";
 import { addMoney } from "./38-wrestling.js";
+import { serverMoney } from "./economy.js";
 import { actFmt, dismountNow, onActivityTick, registerActivity } from "./activity.js";
 import { definePlace, place } from "./activity-places.js";
 import { BANK, setVault, stepBank } from "./bank.js";
@@ -271,7 +272,8 @@ export function registerHeist() {
       label("THE VAULT", BANK.vault.x, BANK.vault.z, "#3fd0a0", -14);
     },
     result(ctx) { const S = state(ctx); return !!S && S.end === 1; },
-    onEnd(ctx, res) { if (res.won) { const S = state(ctx); const pay = S.delivered * HEIST.pay; addMoney(pay); flash(`+$${pay} · ${S.delivered} BAG${S.delivered === 1 ? "" : "S"}`, "#9fe870", 3); } },
+    // guests: $750 a bag into the local wallet; signed in, the server pays the heist prize (activity.js, 33.2)
+    onEnd(ctx, res) { if (res.won) { const S = state(ctx); const pay = S.delivered * HEIST.pay, bags = `${S.delivered} BAG${S.delivered === 1 ? "" : "S"}`; addMoney(pay); flash(serverMoney() ? bags + " DELIVERED" : `+$${pay} · ${bags}`, "#9fe870", 3); } },
     winText: "HEIST DONE",
     cleanup(ctx) {
       const D = ctx.data;

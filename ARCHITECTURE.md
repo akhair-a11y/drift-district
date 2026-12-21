@@ -902,3 +902,18 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   `23-online.js` `sendState(gate)` asks the gate (no gate: always sends). Events, direct messages, the race grid and the
   host's world are unchanged. Idle 720 -> 60 messages a minute, moving 720 -> 600. Gate `check:netdiet`; notes in
   `docs/handoff/online.md`.
+### Online plan 33.2: Cash and Bank on the HUD, prizes paid by the server (A-econ, Dec 21 2026)
+- `src/game/economy.js` (new): the one client money module. Signed in: mirrors `{ cash, bank }` from `/api/wallet`
+  (on sign-in, every 30 s, after every prize), `econ` + `onEcon`, `requestPrize(kind, id)` (no amount is ever sent;
+  nothing asked while iamgod is on), `serverMoney()`. Guests: no request at all.
+- `worker/prizes.js` (new) + `/api/prize` in `worker/world.js`: the prize table (amount, pace per kind or group, 20 s
+  between any two prizes, $75,000 a day), paid once per run id through `wallets().change(uid, amount, "prize",
+  "<kind>:<id>")`. No migration.
+- `38-wrestling.js` `addMoney(n, kind, id)`: guests keep the local `dd_money` wallet; signed in, only a prize kind
+  goes (to the server). `wallet` mirrors the server's Cash while signed in (gun shop). DD Arena results pay
+  `arena-win` / `arena-lose`. `activity.js` `runPrize`: a won run asks for the activity's prize (not with iamgod on
+  now or at the start). `mg-heist.js`, `mg-bounty.js`: on-screen amounts only for guests.
+- HUD: `MainMenu.jsx` `MoneyHud` / `moneyPlace` / `TOP_BAR` (the 33.6 top bar with Cash, Bank and a level
+  placeholder, top centre on wide screens; one line in the top-left stack on phones), mounted in `DriftDistrict.jsx`.
+  The 33.6 side list and N menu stay unmounted. Gate `check:economy`; `check:menu` covers the mounted state. Notes:
+  `docs/handoff/money.md`.

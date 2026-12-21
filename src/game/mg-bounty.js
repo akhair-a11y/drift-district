@@ -31,6 +31,7 @@ import { WEAPONS, WI, pl, rayHit } from "./18-combat-core.js";
 import { selectWeapon } from "./20-weapons.js";
 import { netDirect } from "./23-online.js";
 import { addMoney } from "./38-wrestling.js";
+import { serverMoney } from "./economy.js";
 import { actCur, actFmt, onActivityNetTick, onActivityTick, registerActivity } from "./activity.js";
 import { allPlaces, definePlace, place } from "./activity-places.js";
 import { NEWMAP } from "./map-mode.js";
@@ -332,7 +333,8 @@ BOUNTY = registerActivity({
     for (const [b, per, kind] of sh.pd || []) {
       if (D.got[b]) continue;
       D.got[b] = 1;
-      if (per > 0) { addMoney(per); D.earned += per; flash(`+$${per} · ${kind === 1 ? "ALIVE" : "DEAD"}`, "#9fe870", 2.4); }
+      // guests: the bounty's price into the local wallet; signed in, the server pays for clearing the board (33.2)
+      if (per > 0) { addMoney(per); D.earned += per; flash(serverMoney() ? `BOUNTY IN · ${kind === 1 ? "ALIVE" : "DEAD"}` : `+$${per} · ${kind === 1 ? "ALIVE" : "DEAD"}`, "#9fe870", 2.4); }
     }
     ctx.setScore(D.earned); ctx.setExtra(`$${D.earned}`);
     if (sh.st === ST.over) { flash("BOUNTY BOARD CLEARED", "#ffd34d", 2.6); ctx.finish(D.earned); return; }

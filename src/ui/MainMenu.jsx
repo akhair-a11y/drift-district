@@ -1,11 +1,14 @@
 // 33.6. Render only after the caller supplies the in-game panels and input lock.
 // The component never mutates game state or requests balances on its own.
+// 33.2 mounts MoneyHud (below): the top bar alone (Cash, Bank, level) fed by src/game/economy.js. The side list and
+// the N menu (MainMenu) stay unmounted until their panels are wired: see docs/handoff/money.md.
 import React, { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { HUD_FONT, T, HC } from "./hudTheme.js";
 import { SideMenu, sections, menuLayout } from "./SideMenu.jsx";
 import { TopBar } from "./TopBar.jsx";
 export { menuLayout, sections };
+export const TOP_BAR = { top: 8, height: 46, maxWidth: 360 };   // 33.2 (MoneyHud below)
 
 const css = `
 .dd33{position:absolute;inset:0;pointer-events:none;font:600 14px ${HUD_FONT};color:${T.text}}
@@ -39,7 +42,27 @@ const css = `
 .dd33-small .dd33-level progress{width:56px}
 .dd33-small .dd33-tabs button{padding:0 12px}
 .dd33-small .dd33-dialog header>button{min-height:44px}
+.dd33-hud .dd33-top{top:${TOP_BAR.top}px;max-width:${TOP_BAR.maxWidth}px;overflow:hidden}
+.dd33-hud .dd33-wallet{line-height:15px}
+.dd33-inline{position:static;inset:auto}
+.dd33-inline .dd33-top{position:static;transform:none;padding:5px 11px;border-radius:10px;background:${T.panel}}
+.dd33-inline .dd33-wallet{display:flex;gap:12px;font-size:12px}
 `;
+
+// 33.2: where the money sits on the live HUD. Wide screens: the top bar, top centre, in TOP_BAR's box (clear of the
+// MENU button top left, the clock and weapon stack top right, and the street-race card at 58 px). Small screens and
+// phones (touch, or narrower than 920 px like menuLayout): one line in the top-left stack under MENU, so it can't
+// cover anything.
+export const moneyPlace = (width,height,touch) => touch || width < 920 ? "stack" : "top";
+export function MoneyHud({width,height,touch,wallet,level,xp,next,place}) {
+  if (!wallet) return null;
+  const where = place || moneyPlace(width,height,touch);
+  const inline = where === "stack";
+  return <div className={inline ? "dd33 dd33-inline" : "dd33 dd33-hud"} data-money={where}>
+    <style>{css}</style>
+    <TopBar wallet={wallet} level={inline ? null : level} xp={xp} next={next} compact={inline}/>
+  </div>;
+}
 
 export function menuKey(event,active) {
   if (event.defaultPrevented || event.repeat || event.isComposing || event.ctrlKey || event.altKey || event.metaKey)
