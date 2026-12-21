@@ -26,8 +26,8 @@
                 wipe it). While it's on,
                 prizes, mission pay, cash bags and car sales pay $0 (worker/money.js EARNINGS / noEarn).
 
-  Tables (made here on wake, CREATE IF NOT EXISTS, additive like a migration; LOSSES_SCHEMA can become one):
-    cheat_flags (user_id, on_now, until)   cash_bags (id, dropper, amount, made, taken_by, taken_at)
+  Tables (migration 8 in db.js, LOSSES_SCHEMA): cheat_flags (user_id, on_now, until),
+    cash_bags (id, dropper, amount, made, taken_by, taken_at)
 */
 import { NO_EARN } from "./money.js";
 
@@ -72,7 +72,6 @@ export class Losses {
   // sql: the World's storage.sql; wallet: wallets() from money.js; now(): ms
   constructor(sql, wallet, now = Date.now) {
     this.sql = sql; this.wallet = wallet; this.now = now;
-    sql.exec(LOSSES_SCHEMA);
   }
   q(query, ...b) { return this.sql.exec(query, ...b).toArray(); }
 
