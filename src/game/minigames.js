@@ -14,11 +14,8 @@ import { registerRoyale } from "./mg-royale.js";
 import { registerVip } from "./mg-vip.js";
 import { registerDeathmatch } from "./mg-deathmatch.js";
 import { registerZombies } from "./mg-zombies.js";
-<<<<<<< HEAD
 import { registerHoldout } from "./mg-holdout.js";
-=======
 import { registerBounty } from "./mg-bounty.js";
->>>>>>> 1ed078c (A-bounty R69: BOUNTY BOARD co-op bounty hunting (track, spot, surrender, cuff, deliver))
 
 let done = false;
 export function registerMinigames() {
