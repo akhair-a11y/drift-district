@@ -14,6 +14,9 @@
 //  4. DELIVER: once cuffed it's taken by whoever cuffed it; they bring it to the drop-off (the start) within the time
 //     limit (anyone in the crew, if they're out), while backup gunmen come after them. Too slow: it gets away (no pay).
 // Pay: the bounty's price, split equally across the crew, added to everyone's money (addMoney) once per bounty.
+// Signed in (37.5): BOUNTY BOARD is the bail bondsman's job "Bounty Board" (src/game/missions/data/existing.js): the
+// host reserves it when the run starts, the crew accepts, and a cleared board pays once through the server, with
+// the marks brought in as the loot (missionLoot below; alive pays double). Guests keep the local pay above.
 // Score: the money you made. A win: all three bounties done with something earned.
 // Online: the host's game runs the target and guards (friends see and shoot them through mg-npc.js); the circle,
 // the stage, the time left and the payouts go out in the host's activity state; a friend's cuffing is a direct
@@ -32,6 +35,7 @@ import { selectWeapon } from "./20-weapons.js";
 import { netDirect } from "./23-online.js";
 import { addMoney } from "./38-wrestling.js";
 import { serverMoney } from "./economy.js";
+import { bountyLoot } from "./missions/data/existing.js";   // 37.5: the marks brought in, as mission loot
 import { actCur, actFmt, onActivityNetTick, onActivityTick, registerActivity } from "./activity.js";
 import { allPlaces, definePlace, place } from "./activity-places.js";
 import { NEWMAP } from "./map-mode.js";
@@ -333,7 +337,7 @@ BOUNTY = registerActivity({
     for (const [b, per, kind] of sh.pd || []) {
       if (D.got[b]) continue;
       D.got[b] = 1;
-      // guests: the bounty's price into the local wallet; signed in, the server pays for clearing the board (33.2)
+      // guests: the bounty's price into the local wallet; signed in, the server pays the Bounty Board job (37.5)
       if (per > 0) { addMoney(per); D.earned += per; flash(serverMoney() ? `BOUNTY IN · ${kind === 1 ? "ALIVE" : "DEAD"}` : `+$${per} · ${kind === 1 ? "ALIVE" : "DEAD"}`, "#9fe870", 2.4); }
     }
     ctx.setScore(D.earned); ctx.setExtra(`$${D.earned}`);
@@ -399,6 +403,8 @@ BOUNTY = registerActivity({
     label(sh.st === ST.deliver ? "DROP-OFF" : "BOUNTY", sh.c[0], sh.c[1], BB.col, -10);
   },
   result: (ctx) => ctx.done === 1 && ctx.data.earned > 0,
+  // 37.5: the job's loot, from the host's settled marks (alive, dead or got away); the server caps and checks it
+  missionLoot: (ctx) => bountyLoot(ctx.data.paid),
   winText: "BOUNTIES CLAIMED",
   finishText: "BOARD CLEARED",
   onEnd(ctx) { stopAll(ctx); },

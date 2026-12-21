@@ -3,6 +3,9 @@
 // The data format is described in src/game/missions/format.md. Later parts add missions as data files
 // (37.3 houses, 37.4 pack 1, 37.5 existing minigames, 38 the rest) and call registerMissions() from a module both
 // sides import (add that module's import at the bottom of this file so the server sees the same list).
+// A data file with no imports of its own (like data/existing.js) can instead export its list: import it here and
+// register it at the bottom (imports run before this file's body, so a data file can't call registerMissions itself).
+import { EXISTING_MISSIONS } from "./data/existing.js";
 
 export const RISKS = Object.freeze(["Low", "Medium", "High", "Extreme"]);
 export const TAGS = Object.freeze(["Armed", "On the move", "Stealth", "Driving", "Boat", "Air"]);
@@ -12,7 +15,7 @@ export const GROUPS = Object.freeze(["Heists", "Robberies", "Street jobs", "Raci
 export const CONTACT_IDS = Object.freeze(["fixer", "broker", "exporter", "boss", "smuggler", "bondsman"]);
 export const REP_MAX = 5;
 // step kinds the engine knows; later parts add their own with engine.registerStepKind()
-export const STEP_KINDS = new Set(["goto", "hold", "signal"]);
+export const STEP_KINDS = new Set(["goto", "hold", "signal", "minigame"]);
 
 export const MISSION_LIMITS = Object.freeze({
   crewMax: 4,            // PLAN.md: solo or crew up to 4
@@ -55,6 +58,8 @@ export function checkMission(m) {
     if (!m.bonuses || typeof m.bonuses !== "object") bad.push("bonuses: { flag: rate }");
     else for (const [k, v] of Object.entries(m.bonuses)) if (!Number.isFinite(v) || v < 0 || v > 1) bad.push(`bonuses.${k}: a rate 0-1`);
   }
+  if (m.lootStep !== undefined && (!int(m.lootStep) || m.lootStep < 1)) bad.push("lootStep: whole dollars >= 1");
+  if (m.minigame !== undefined && (typeof m.minigame !== "string" || !ID.test(m.minigame))) bad.push("minigame: an activity id");
   if (m.tab !== undefined && !TABS.includes(m.tab)) bad.push("tab: " + TABS.join("/"));
   if (m.group !== undefined && !GROUPS.includes(m.group)) bad.push("group: " + GROUPS.join("/"));
   return bad;
@@ -77,6 +82,8 @@ export function registerMissions(list) {
 export const missionById = (id) => (typeof id === "string" && BY_ID.get(id)) || null;
 export const allMissions = () => LIST.slice();
 export const crewOnlyOf = (m) => !!(m && (m.crewOnly || m.heist));
+// 37.5: the real job a finished minigame runs as (activity id -> mission), or null
+export const missionByMinigame = (actId) => (typeof actId === "string" && LIST.find((m) => m.minigame === actId && !m.test)) || null;
 
 // The built-in test mission: a courier run between two places that already exist (the bank and the central plaza).
 // `test: true`: the live server never starts it (no money can be made from it); the checks and a dev world turn
@@ -104,3 +111,6 @@ export const TEST_MISSION = {
   test: true,
 };
 registerMissions(TEST_MISSION);
+
+// 37.5: BOUNTY BOARD, LAST STAND and the Meridian Job as real jobs (data/existing.js)
+registerMissions(EXISTING_MISSIONS);

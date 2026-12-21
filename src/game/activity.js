@@ -31,6 +31,7 @@ import { allPlaces, exitSpot, hasPlace, inZone, place } from "./activity-places.
 import { crew } from "./23-online.js";
 import { registerMinigames } from "./minigames.js";
 import { prizeId, requestPrize, serverMoney } from "./economy.js";   // 33.2: won runs pay a server prize
+import { missionByMinigame } from "./missions/catalogue.js";   // 37.5: minigames that run as real missions
 
 export const ACT_DEFS = [];          // registered activities, in order
 export const PH = { lobby: 0, count: 1, run: 2, results: 3 };
@@ -319,6 +320,8 @@ function begin() {
 function go() {
   cur.phase = "run"; cur.startT = aT;
   if (cur.def.onGo) cur.def.onGo(cur.ctx);
+  const c = cur, cheated = !!(c.snap && c.snap.god);
+  withJobs(c, (j) => j.go(c.def, c.ctx, { cheated }));   // 37.5: a signed-in leader reserves the job, a crew member joins it
   if (!cur.def.privatePlay) bigFlash("GO!", "#9fe870");
 }
 function rowsNow() {
@@ -338,20 +341,41 @@ function toResults() {
   cur.rows = rowsNow();
   const mine = cur.rows.findIndex((r) => r.me), won = cur.def.result ? cur.def.result(cur.ctx, cur.rows) : (cur.done === 1 && mine === 0);
   cur.res = { won, place: mine + 1 };
+  const loot = won && cur.def.missionLoot ? cur.def.missionLoot(cur.ctx) : 0;   // 37.5: what the game measured (before onEnd tidies up)
   if (cur.def.onEnd) cur.def.onEnd(cur.ctx, cur.res);
-  if (won) runPrize(cur);
+  if (missionByMinigame(cur.def.id)) jobEnd(cur, won, loot);   // 37.5: paid by the mission, not as a prize
+  else if (won) runPrize(cur);
   bigFlash(won ? (cur.def.winText || "YOU WIN") : cur.done === 1 ? (cur.def.finishText || "FINISHED") : cur.msg || "OUT", won ? "#ffd34d" : cur.done === 1 ? "#9fe870" : "#ff6b5c");
 }
 // 33.2: a won run asks the server for its prize (signed in only; worker/prizes.js decides the amount and pays a run
 // once). Nothing while iamgod is on, or if it was on when the run started (activities switch it off while they run).
 function runPrize(c) {
-  if (!serverMoney() || god || (c.snap && c.snap.god)) return;
+  if (!serverMoney() || god || (c.snap && c.snap.god) || missionByMinigame(c.def.id)) return;
   requestPrize(c.def.id, prizeId(c.sid));
+}
+// 37.5: BOUNTY BOARD, LAST STAND and the Meridian Job are real missions (src/game/missions/data/existing.js). The
+// mission engine (missions/engine.js) registers its minigame bridge here when it loads; when the run starts, a
+// signed-in leader reserves the job (crew members accept its invite), a win reports the measured loot and the server
+// pays once, a loss or leaving early fails it. Guests: no bridge call unless they took the job on the board (for fun,
+// no API call either way), so their play and their local wallet stay as they were.
+let jobBridge = null;
+export function setMissionBridge(b) { jobBridge = b || null; }
+function withJobs(c, f) {
+  if (!missionByMinigame(c.def.id)) return;
+  if (jobBridge) { f(jobBridge); return; }
+  if (!serverMoney()) return;   // a guest with no board job: nothing to do
+  import("./missions/engine.js").then(() => { if (jobBridge) f(jobBridge); }).catch(() => { /* no missions this run */ });
+}
+function jobEnd(c, won, loot = 0) {
+  if (c.jobEnded) return;
+  c.jobEnded = true;
+  withJobs(c, (j) => j.end(c.def, c.ctx, !!won, loot));
 }
 // tidy up and put everything back (cancel, leave, results over)
 function wrapUp(keepPlace) {
   if (!cur) return;
   const d = cur.def;
+  if (cur.ctx && (cur.phase === "count" || cur.phase === "run")) jobEnd(cur, false);   // 37.5: left or cancelled mid-run
   if (cur.ctx && d.cleanup) { try { d.cleanup(cur.ctx); } catch (e) { console.error(e); } }
   if (cur.snap) putBack(cur.snap, keepPlace ? { ...d, restore: false } : d);
   cur = null;
