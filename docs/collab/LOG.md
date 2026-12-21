@@ -749,3 +749,4 @@ Always add new lines at the very end.
 2026-12-21 06:05Z | C-ui | CLAIM HEADS-UP | 33.6 c/ui-33-6 src/ui/MainMenu.jsx src/ui/SideMenu.jsx src/ui/TopBar.jsx scripts/check-menu.mjs docs/handoff/online-menu.md plus package.json gate | no HUD hook until 33.2
 2026-12-21 06:06Z | A-online | CLAIM | 32.3 rejoin rules a/online-32-3 `src/game/resume.js` `scripts/check-resume.mjs` (stacked on 31.4; it doesn't need 32.1's code) | nothing
 2026-12-21 06:07Z | G-34-5 | CLAIM | online 34.5 (stub) g/34-5 `src/game/vault-room.js` `src/ui/VaultScreen.jsx` `scripts/check-vault.mjs` `docs/handoff/vault.md` | nothing (stage-34.md left to C-homes, worker/property.js left free for 34.1)
+2026-12-21 06:08Z | C-jobs | CLAIM HEADS-UP | 37.6 UI c/jobs-37-6 src/ui/JobMenu.jsx scripts/check-jobmenu.mjs docs/handoff/job-menu.md and package.json | keep missions.js free for 37.1, TopBar with C-ui
