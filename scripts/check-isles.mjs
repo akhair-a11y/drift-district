@@ -202,6 +202,26 @@ const assert = (cond, msg) => (cond ? ok(msg) : fail(msg));
   wreck.dispose();
 }
 
+// A-merge3: the islands' default spots are the ones docs/handoff/sea.md gives now that 41.1's far sea is live,
+// all inside the sea box and out past the old 150 m strip.
+{
+  const { seaBox, farOut } = await import("../src/game/sea-far.js");
+  const { CORAL_KEY_SPEC } = await import("../src/game/isles/coral-key.js");
+  const { KINGFISHER_SPEC } = await import("../src/game/isles/kingfisher.js");
+  const { SALTPAN_RIG_SPEC } = await import("../src/game/isles/saltpan-rig.js");
+  const { ANCHORAGE_SPEC } = await import("../src/game/isles/anchorage.js");
+  const box = seaBox();
+  const spots = [
+    ["Gull Rock", GULL_ROCK_SPEC.defaultCenter, [-400, 590]], ["the wreck", WRECK_SPEC.defaultCenter, [-180, 690]],
+    ["Coral Key", CORAL_KEY_SPEC.defaultCenter, [40, 780]], ["the Anchorage", ANCHORAGE_SPEC.defaultCenter, [550, 500]],
+    ["Saltpan Rig", SALTPAN_RIG_SPEC.defaultCenter, [830, -60]], ["Kingfisher Island", KINGFISHER_SPEC.defaultCenter, [780, 740]],
+  ];
+  for (const [n, c, [x, z]] of spots) {
+    assert(c.x === x && c.z === z, `${n} at (${x}, ${z}) as in sea.md (got ${c.x}, ${c.z})`);
+    assert(c.x > box.x0 && c.x < box.x1 && c.z > box.z0 && c.z < box.z1 && farOut(c.x, c.z) > 150, `${n} in the far sea, inside the edge`);
+  }
+}
+
 if (bad) {
   console.log(`\ncheck:isles FAILED (${bad} failure${bad === 1 ? "" : "s"})`);
   process.exit(1);

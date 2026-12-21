@@ -11,7 +11,7 @@ export const GULL_ROCK_SPEC = Object.freeze({
   id: "gull-rock",
   name: "Gull Rock",
   // ~305 m south-southeast of the Lantern Point lighthouse site (-360, 276)
-  defaultCenter: Object.freeze({ x: -330, z: 580 }),
+  defaultCenter: Object.freeze({ x: -400, z: 590 }), // docs/handoff/sea.md (41.1): ~300 m south of Lantern Point
   defaultSeaY: 0,
   diameter: 60,
   radius: 30,

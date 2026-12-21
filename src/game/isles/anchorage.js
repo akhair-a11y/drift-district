@@ -10,7 +10,7 @@ const WATER_Y = SEA_Y;
 export const ANCHORAGE_SPEC = Object.freeze({
   id: "anchorage",
   name: "The Anchorage",
-  defaultCenter: Object.freeze({ x: 560, z: 500 }), // ~368 m south-east of Coral Point [300, 240]
+  defaultCenter: Object.freeze({ x: 550, z: 500 }), // docs/handoff/sea.md (41.1): ~350 m south-east of Coral Point [300, 240]
   seaY: WATER_Y,
   lodDist: 300,
   moorings: Object.freeze([

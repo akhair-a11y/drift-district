@@ -16,7 +16,7 @@ export const SALTPAN_RIG_SPEC = Object.freeze({
   id: "saltpan-rig",
   name: "Saltpan Rig",
   footprint: Object.freeze({ width: 80, depth: 80 }),
-  defaultCenter: Object.freeze({ x: 850, z: -40 }), // ~500 m east of the docks / east shore
+  defaultCenter: Object.freeze({ x: 830, z: -60 }), // docs/handoff/sea.md (41.1): ~500 m east of the marina shore
   seaY: WATER_Y,
   lodDist: 300,
   levels: Object.freeze({

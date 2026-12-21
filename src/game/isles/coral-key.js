@@ -5,7 +5,7 @@
 import * as THREE from "three";
 
 // South beach shore sits near z = 322 in world-plan.js; +z is south.
-const DEFAULT_CENTER = Object.freeze({ x: 20, z: 772 });
+const DEFAULT_CENTER = Object.freeze({ x: 40, z: 780 }); // docs/handoff/sea.md (41.1): ~450 m south of Palmera Beach
 
 export const CORAL_KEY_SPEC = Object.freeze({
   id: "coral-key",

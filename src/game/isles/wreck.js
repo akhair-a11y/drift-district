@@ -11,7 +11,7 @@ export const WRECK_SPEC = Object.freeze({
   id: "wreck",
   name: "Sunken Cargo Wreck",
   // Roughly midway between Gull Rock (-330, 580) and Coral Key (-20, 770)
-  defaultCenter: Object.freeze({ x: -175, z: 675 }),
+  defaultCenter: Object.freeze({ x: -180, z: 690 }), // docs/handoff/sea.md (41.1): between Gull Rock and Coral Key, ~22 m deep
   defaultSeaY: 0,
   depth: 20, // 20 m below sea surface (within the 15-25 m spec range)
   length: 44,

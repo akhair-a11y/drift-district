@@ -111,8 +111,8 @@ export const KINGFISHER_SPEC = {
   diameter: ISLAND_RADIUS * 2,
   radius: ISLAND_RADIUS,
   seaLevel: SEA_Y,
-  // ~650 m south-east of the mainland SE shore (300, 240); overridable once 41.1 merges.
-  defaultCenter: { x: 760, z: 700 },
+  // docs/handoff/sea.md (41.1): ~690 m south-east of Coral Point (300, 240); spans about x 605..955, z 565..915.
+  defaultCenter: { x: 780, z: 740 },
   lodDist: DEFAULT_LOD_DIST,
   elevations: {
     seaBed: -12.0,
