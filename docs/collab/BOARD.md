@@ -36,6 +36,9 @@ Before adding a row: `node scripts/check-claims.mjs --who <path>` for each file,
 | B-chars | Character base models (R6): cartoon male and female base bodies, 4 builds each (skinny, fat, muscular, fat and muscular), one seamless skinned skin on the game's rig, hair made to fit every build. Clothes come after | `b/chars-*` | `tools/blender/base_bodies.py` `tools/blender/base_sdf.py` `tools/blender/surface_nets.py` `tools/blender/base_hair.py` `src/game/models/base-hair.js` `tools/blender/base-bodies.sh` `tools/blender/pack-base.mjs` `assets/models/base-bodies.glb` `src/game/models/base-bodies.js` `src/game/base-body.js` `src/game/human-model.js` `src/game/player-model.js` `src/ui/CharacterPanel.jsx` `src/ui/SettingsMenu.jsx` `src/config.js` `scripts/check-base-body.mjs` `docs/handoff/base-bodies.md` | 2026-12-15 01:05Z | 2026-12-15 02:25Z | Bodies, builds and hair LIVE (55f6425, deployed 2026-12-15): Settings > Graphics > Character model > BASE, BUILD picker in Character and Sydney Sweeney Jeans. Clothes on the same mesh (tops, jacket, bottoms, shoes) in testing on `b/chars-base`, next merge. Small HEADS-UP edits to `05-player.js`, `35-step.js`, `23-online.js` (not claimed) |
 | G-32-1 | Online plan 32.1 join `world:main` with no room code (8 per live copy, overflow to copy 2+) | `g/32-1` | `worker/index.js` `worker/live-copy.js` `src/game/23-online.js` `src/game/22-game-api.js` `src/ui/OnlinePanel.jsx` `scripts/check-worldjoin.mjs` `docs/handoff/world-join.md` `docs/online/stage-32.md` | 2026-12-21 05:57Z | 2026-12-21 06:07Z | d871c9a local checks + build green; CI running; waiting on C-bugs lock |
 | G-34-5 | Online plan 34.5 vault room and vault screen (stub against refs docs/refs/online-ui/4..6) | `g/34-5` | `src/game/vault-room.js` `src/ui/VaultScreen.jsx` `scripts/check-vault.mjs` `docs/handoff/vault.md` | 2026-12-21 06:07Z | 2026-12-21 06:12Z | c94eb86 check:vault + check:uistyle + build green; CI running; ready to wire after 33.3/34.3/36.3 |
+| G-32-2 | Online plan 32.2 world clock and weather from wall clock (client + pure formula; server hook after world.js free) | `g/32-2` | `src/game/03-time-weather.js` `scripts/check-worldclock.mjs` `docs/handoff/world-clock.md` | 2026-12-21 06:14Z | 2026-12-21 06:14Z | building in parallel worktree (leaves worker/world.js to A-online) |
+| G-32-5 | Online plan 32.5 usage meter (SQLite counter module + admin-only check; world.js hook after A-online) | `g/32-5` | `worker/usage.js` `scripts/check-usage.mjs` `docs/handoff/usage.md` | 2026-12-21 06:14Z | 2026-12-21 06:14Z | building in parallel worktree (leaves worker/world.js to A-online) |
+| G-40-3 | Online plan 40.3 admin account and page (stub; refuses non-admins, ledger/usage hooks injected) | `g/40-3` | `worker/admin.js` `src/ui/AdminPage.jsx` `scripts/check-admin.mjs` `docs/handoff/admin.md` | 2026-12-21 06:14Z | 2026-12-21 06:14Z | building on stub in parallel worktree |
 
 
 ## Handed off (free to take over now)
@@ -66,10 +69,10 @@ merge a part that unblocks others (COLLAB.md "Never idle").
 | 31.4 | Save and load the player | 31.2 | docs/online/stage-31.md | A-online |
 | 31.5 | Security sweep and stage gate | 31.2-31.4 | docs/online/stage-31.md | A-online |
 | 32.1 | Join world:main with no room code | 31.3 | docs/online/stage-32.md | G-32-1 |
-| 32.2 | World clock and weather from the wall clock | 32.1 | docs/online/stage-32.md | free |
+| 32.2 | World clock and weather from the wall clock | 32.1 | docs/online/stage-32.md | G-32-2 |
 | 32.3 | Rejoin rules | 31.4, 32.1 | docs/online/stage-32.md | A-online (branch `a/online-32-3`, merges after 31.4) |
 | 32.4 | Message diet | 32.1 | docs/online/stage-32.md | free |
-| 32.5 | Usage meter | 32.1 | docs/online/stage-32.md | free |
+| 32.5 | Usage meter | 32.1 | docs/online/stage-32.md | G-32-5 |
 | 33.1 | Wallets and the ledger on the server | 31.2 | docs/online/stage-33.md | C-money |
 | 33.2 | Cash and Bank on the HUD; one client money module | 33.1 | docs/online/stage-33.md | free |
 | 33.3 | Bank, ATMs and home vault API | 33.1 | docs/online/stage-33.md | free |
@@ -111,7 +114,7 @@ merge a part that unblocks others (COLLAB.md "Never idle").
 | 39.5 | Cooldowns and protections | 39.4 | docs/online/stage-39.md | free |
 | 40.1 | Leaderboards | 39 (stage) for the landlord and raider boards; the rest after 37 | docs/online/stage-40.md | free |
 | 40.2 | Passive mode and griefing rules | 33.5 | docs/online/stage-40.md | free |
-| 40.3 | Admin account and page | 33.1 | docs/online/stage-40.md | free, **can start on a stub** |
+| 40.3 | Admin account and page | 33.1 | docs/online/stage-40.md | G-40-3 (stub) |
 | 40.4 | Backups | 33.1 | docs/online/stage-40.md | free |
 | 40.5 | Balance, tutorial and stats | 37, 38, 39 | docs/online/stage-40.md | free |
 
