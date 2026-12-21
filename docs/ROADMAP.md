@@ -187,7 +187,7 @@ Test each multiplayer item with two clients under latency, then check a larger c
 - [x] R81 (adef43a) Build Summit Pass, an original hillside course with switchbacks, a tunnel, a downhill braking section and a ridge finish.
 
 - [x] R61 (d06a2f4) Co-op rescues. Timed revives, cover a downed teammate and recover dropped loot. Let the crew swap roles and continue after a disconnect.
-- [ ] R62 (navigation and warnings live d01d544) Shared getaway vehicles. Extend existing passenger and boat seats with passenger shooting, navigation and roadblock warnings. Support switching drivers and escaping by car, boat or helicopter.
+- [x] R62 (d01d544, d21d216) Shared getaway vehicles. Extend existing passenger and boat seats with passenger shooting, navigation and roadblock warnings. Support switching drivers and escaping by car, boat or helicopter.
 - [ ] R63 Criminal career. Expand the Meridian Job with driver, lookout and gunner roles, a shared police pursuit, an optional risky second pickup or early cash-out, split payouts and increasingly difficult unlocks.
 - [ ] R64 More robberies. Stores, jewelry shops, banks and moving armored trucks with variable routes and escape points.
 - [ ] R65 Save cash and progression between sessions. Reconcile existing wallets, award each teammate once and verify reconnects and reloads.

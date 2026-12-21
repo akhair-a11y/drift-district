@@ -13,3 +13,5 @@ R62.2 driver swaps. As a seated crew passenger, press I to ask. The driver stops
 
 Local worker tests at 65 ms latency plus 35 ms jitter covered 4 clients in a sedan and 2 in a personal car, boat and helicopter. Initial personal car trial left two drivers. Buffered a receipt arriving before the new vehicle snapshot. Three repeat trials passed. Both directions passed across all four vehicle types. Headless only. Next R63 Meridian Job roles and shared pursuits.
 - R62.2 lock taken, backup pushed, rebased. Verify latest GitHub Checks and Freshness and local results before fast-forward. Watch Deploy before release.
+
+2026-12-21 00:30Z R62.2 live d21d216. Press I as a crew passenger to request the wheel. Stop or land and press I to approve. The other riders retain their seats. Checks, Deploy, stable and seed 7 smoke confirmed.
