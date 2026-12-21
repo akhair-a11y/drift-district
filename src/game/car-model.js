@@ -168,7 +168,7 @@ export const MODELS = {
   // stage 15.4: two cars from the CC0 "Rally Cars Low Poly 3D Models" pack (Kayque Rotondo; assets/models/CREDITS-cars.md), split into
   // the parts above by tools/cars/pack-car.mjs: a rear-drive coupe as the muscle car and a sports pickup
   muscle: { glb: MUSCLE_GLB, name: "Muscle Car", wheels: "gt", wr: 0.336, tyreW: 0.95, wheelX: 0.795, plates: [0.5, 0.6] },
-  luxury: { glb: LUXURY_GLB, name: "Luxury Sedan", wheels: "gt", wr: .341, tyreW: .94, wheelX: .814, plates: [.55,.63] },
+  luxury: { glb: LUXURY_GLB, name: "Luxury Sedan", wheels: "gt", wr: .357, tyreW: .98, wheelX: .851, plates: [.55,.63] },
   trail: { glb: TRAIL_GLB, name: "Off-road SUV", wheels: "gt", wr: .375, tyreW: 1.06, wheelX: .902, plates: [.62,.73] },
   pickup: { glb: PICKUP_GLB, name: "Pickup", wheels: "gt", wr: 0.334, tyreW: 0.95, wheelX: 0.753, plates: [0.52, 0.62] },
 };

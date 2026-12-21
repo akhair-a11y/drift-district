@@ -714,7 +714,7 @@ export function init() {
     heli: { maxSpd: 46, engine: 0, brake: 0, grip: 0, hbGrip: 0, steer: 0, wb: 3, mass: 2.2, camD: 13, camH: 4.6, seatY: 0.6 },
     tank: { maxSpd: 17, engine: 4.2, brake: 9, grip: 13, hbGrip: 7, steer: 0.5, wb: 3.6, mass: 9, camD: 13.5, camH: 5.4, seatY: 0.3 },   // stage 25 (tank.js): slow, very heavy, turns on the spot
     muscle: { maxSpd: 74, engine: 10.5, brake: 10, grip: 8.4, hbGrip: 1.8, steer: 0.58, wb: 2.7, mass: 1.15, camD: 8.0, camH: 3.0, seatY: 0.02, sound: "muscle" },   // stage 15.4: big V8, loose rear
-    luxury: { sound: "luxury", maxSpd: 65, engine: 7.6, brake: 10.1, grip: 8.8, hbGrip: 2.6, steer: .54, wb: 2.86, mass: 1.24, camD: 8.4, camH: 3.2, seatY: .15 },
+    luxury: { sound: "luxury", maxSpd: 65, engine: 7.6, brake: 10.1, grip: 8.8, hbGrip: 2.6, steer: .54, wb: 2.99, mass: 1.24, camD: 8.4, camH: 3.2, seatY: .15 },
     trail: { sound: "trail", maxSpd: 48, engine: 6.6, brake: 9.4, grip: 8.5, hbGrip: 2.7, steer: .59, wb: 2.78, mass: 1.48, camD: 8.7, camH: 3.5, seatY: .24 },
     pickup: { maxSpd: 52, engine: 6.2, brake: 9, grip: 7.8, hbGrip: 2.4, steer: 0.55, wb: 3.1, mass: 1.4, camD: 9.0, camH: 3.5, seatY: 0.25 },
     police: { maxSpd: 60, engine: 7.6, brake: 11, grip: 9.2, hbGrip: 2.3, steer: 0.6, wb: 2.7, mass: 1.15, camD: 7.8, camH: 3.0, seatY: 0.05 },

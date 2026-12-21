@@ -191,6 +191,8 @@ export function fpSetup(v, eye, skip) {
     const lift = sill - 0.03 - p.y;
     ck.wheel.position.y += lift; ck.dials.position.y += lift;
   }
+  // The luxury sedan has a low windscreen. Drop the column and its instruments together.
+  if (v.cm?.key === "luxury") { ck.wheel.position.y -= 0.022; ck.dials.position.y -= 0.022; }
   // and once moved it has to stay inside the car (where it was, check:fit already proves that): where the windscreen
   // leans in over it, bring it back toward you
   const moved = ck.wheel.position.y - y0 > 0.001;

@@ -8,5 +8,6 @@ handling, Off-road SUV lower top speed and higher mass. Verify check:fleet,
 check:model, check:seats, check:trafficglass, check:changed and full GitHub suite.
 The model gate found front passenger shoulders peeking through both new bodies in
 the initial fit. Updated nominal seat heights passed the model test on both sides.
-No live release yet. Before merging 35.1 add luxury and trail to the value table
-once this pair is on main. Keep old model indices stable.
+35.1 is live. The new cars use Sport 72000 and Everyday 34000 catalogue entries.
+The first local changed run passed 91/94. Rerun fit, entry and cockpit after cabin
+and traffic driver adjustments. Both cars clear the focused cockpit probe.

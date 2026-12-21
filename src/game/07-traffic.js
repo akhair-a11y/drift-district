@@ -674,8 +674,8 @@ export function init() {
     { name: "pickup", body: [1.82, 0.72, 5.5, 0.7], up: [1.7, 0.48, 1.5, 1.28, 0.15], wr: 0.334, half: 1.6, mass: 1.4, weight: 0.04, wz: 1.537, twoDoor: [0.817, 1.146, -0.02], seatX: 0.36,
       cols: [0x1c2a52, 0xe6e6e3, 0x8a1c1c, 0x16171b, 0x5a5f68, 0x3e5a3a, 0xbfae92, 0xa7abb2] },
     // Append so existing traffic model indices stay stable for network peers.
-    { name: "luxury", body: [1.9, .65, 4.84, .61], up: [1.64,.57,2.48,1.23,-.2], wr: .341, half: 1.42, mass: 1.24, weight: .03, wz: 1.43,
-      hinges: [.836, -.102], cols: [0x142139,0x15161a,0x544e4b,0xd9d4cb,0x481f2b] },
+    { name: "luxury", body: [1.99, .68, 5.06, .64], up: [1.64,.57,2.48,1.23,-.2], wr: .357, half: 1.49, mass: 1.24, weight: .03, wz: 1.495,
+      hinges: [.874, -.107], cols: [0x142139,0x15161a,0x544e4b,0xd9d4cb,0x481f2b] },
     { name: "trail", body: [2.09,.84,4.81,.75], up: [1.84,.65,2.76,1.47,-.33], wr: .375, half: 1.44, mass: 1.48, weight: .03, wz: 1.389,
       hinges: [.762, -.096], cols: [0x344734,0x944723,0xbca17a,0x27272a,0x3d5267] },
   ];
