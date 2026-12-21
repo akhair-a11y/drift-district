@@ -72,7 +72,8 @@ export function netUI() {
     peer.pin = peer.crewGoal = peer.sentGoal = null;
   }
   ui.setNetInfo({
-    state: net.state, room: net.room, id: net.id, host: net.host, err: net.err, name: net.name, pub: !!net.pub,
+    state: net.state, room: net.room, world: net.world || "", copy: net.copy || 0,
+    id: net.id, host: net.host, err: net.err, name: net.name, pub: !!net.pub,
     crew: crew.snapshot(),
     peers: [...net.peers.values()].map((p) => ({ id: p.id, name: p.name, hp: p.crewHp, pin: p.pin, goal: p.crewGoal })),
   });
@@ -141,40 +142,51 @@ export function removePeer(id) {
 }
 export function clearPeers() { if (race?.shared) raceLeave("RACE DISCONNECTED"); crew.reset(); for (const id of [...net.peers.keys()]) removePeer(id); }
 // ---- connect / leave
+function openNetSocket(path, name, { pub, world = "" } = {}) {
+  net.name = (name || "Player").trim().slice(0, 16) || "Player";
+  net.world = world; net.copy = 0;
+  net.state = "connecting"; net.err = ""; net.pub = !!pub; netUI();
+  const proto = location.protocol === "https:" ? "wss" : "ws";
+  let ws;
+  const pq = pub === undefined ? "" : `&pub=${pub ? 1 : 0}`;
+  try { ws = new WebSocket(`${proto}://${location.host}/ws/${path}?name=${encodeURIComponent(net.name)}${pq}`); }
+  catch (e) { net.state = "error"; net.err = "Can't reach the game server"; netUI(); return false; }
+  net.ws = ws;
+  ws.onmessage = (ev) => { if (net.ws === ws) { try { netMsg(JSON.parse(ev.data)); } catch (e) { console.error("net message failed", e); } } };
+  ws.onclose = () => {
+    if (net.ws !== ws) return;
+    const wasOn = net.state === "on", wasGuest = isGuest(), wasWorld = !!net.world;
+    net.ws = null; clearPeers();
+    net.state = "error"; net.err = wasOn ? (wasWorld ? "Disconnected from the world" : "Disconnected from the room") : net.err || "Can't reach the game server";
+    net.host = net.id; net.world = ""; net.copy = 0;
+    if (wasGuest) becomeHost(true);
+    netUI();
+    if (wasOn) flash("DISCONNECTED", "#ff6b5c", 2);
+  };
+  return true;
+}
+// join the shared persistent world (world:main) with no room code; the server routes to the first copy with room
+export function netJoinWorld(name) {
+  netLeave(true);
+  net.room = "WORLD";
+  openNetSocket("WORLD", name, { world: "world:main" });
+}
 // pub: only when creating a room: true lists it in the Online menu's open rooms, false keeps it code-only
 export function netJoin(room, name, pub) {
   netLeave(true);
   room = String(room || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
   if (!room) return;
-  net.room = room; net.name = (name || "Player").trim().slice(0, 16) || "Player";
-  net.state = "connecting"; net.err = ""; netUI();
-  const proto = location.protocol === "https:" ? "wss" : "ws";
-  let ws;
-  const pq = pub === undefined ? "" : `&pub=${pub ? 1 : 0}`;
-  net.pub = !!pub;
-  try { ws = new WebSocket(`${proto}://${location.host}/ws/${room}?name=${encodeURIComponent(net.name)}${pq}`); }
-  catch (e) { net.state = "error"; net.err = "Can't reach the game server"; netUI(); return; }
-  net.ws = ws;
-  ws.onmessage = (ev) => { if (net.ws === ws) { try { netMsg(JSON.parse(ev.data)); } catch (e) { console.error("net message failed", e); } } };
-  ws.onclose = () => {
-    if (net.ws !== ws) return;
-    const wasOn = net.state === "on", wasGuest = isGuest();
-    net.ws = null; clearPeers();
-    net.state = "error"; net.err = wasOn ? "Disconnected from the room" : net.err || "Can't reach the game server";
-    net.host = net.id;
-    if (wasGuest) becomeHost(true);
-    netUI();
-    if (wasOn) flash("DISCONNECTED", "#ff6b5c", 2);
-  };
+  net.room = room;
+  if (!openNetSocket(room, name, { pub })) return;
   try { const u = new URL(location.href); u.searchParams.set("room", room); history.replaceState(null, "", u); } catch (e) { /* file:// */ }
 }
 // the host lists the room in the Online menu or makes it code-only (the server only takes it from the host)
-export function netSetPub(on) { if (net.state === "on" && net.host === net.id) netSend({ t: "pub", on: !!on }); }
+export function netSetPub(on) { if (net.state === "on" && net.host === net.id && !net.world) netSend({ t: "pub", on: !!on }); }
 export function netLeave(silent) {
   const wasGuest = isGuest();
   if (net.ws) { const ws = net.ws; net.ws = null; try { ws.close(1000, "leave"); } catch (e) { /* closed */ } }
   clearPeers();
-  net.state = "off"; net.host = net.id; net.pub = false; resetWorldFollow();
+  net.state = "off"; net.host = net.id; net.pub = false; net.world = ""; net.copy = 0; resetWorldFollow();
   if (wasGuest) becomeHost(true);
   if (!silent) { try { const u = new URL(location.href); u.searchParams.delete("room"); history.replaceState(null, "", u); } catch (e) { /* file:// */ } }
   netUI();
@@ -182,10 +194,14 @@ export function netLeave(silent) {
 export function netMsg(m) {
   switch (m.t) {
     case "hello": {
-      net.id = m.id; net.host = m.host; net.state = "on"; net.err = ""; net.pub = !!m.pub; resetWorldFollow();
+      net.id = m.id; net.host = m.host; net.state = "on"; net.err = ""; net.pub = !!m.pub;
+      net.world = m.world || ""; net.copy = m.copy || 0;
+      if (m.room) net.room = m.room;
+      resetWorldFollow();
       for (const p of m.peers) addPeer(p.id, p.name);
       if (isGuest()) becomeGuest();
-      flash(m.peers.length ? `JOINED ROOM ${net.room}` : `ROOM ${net.room} · SHARE THE LINK`, "#9fe8ff", 2.2);
+      if (net.world) flash(m.peers.length ? `JOINED WORLD · COPY ${net.copy}` : `WORLD · COPY ${net.copy} · WAITING FOR PLAYERS`, "#9fe8ff", 2.2);
+      else flash(m.peers.length ? `JOINED ROOM ${net.room}` : `ROOM ${net.room} · SHARE THE LINK`, "#9fe8ff", 2.2);
       netUI();
       break;
     }
