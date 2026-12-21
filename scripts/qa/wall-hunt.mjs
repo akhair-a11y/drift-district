@@ -173,6 +173,35 @@ for (const what of WHAT) for (const fps of FPS) for (let tr = 0; tr < TRIALS; tr
     px = p.x; pz = p.z; py = p.y;
   }
 }
+// B9's original building moved. Restore its exact box after the random trials,
+// isolating it from today's street furniture without changing the seeded hunt.
+if (SEED === 7 && FPS.includes(30)) {
+  const { simVehicle } = await import("../../src/game/34-vehicle-physics.js");
+  for (const c of L.nearColliders(294, 100, 20)) c.off = true;
+  L.addCollider(289.75, 295.61, 101.86, 105.26, 2.9);
+  const wall = L.lastCollider;
+  for (const kind of ["car", "police"]) if (WHAT.includes(kind)) {
+    const v = designs[kind]();
+    V.set_car(v); P.session.mode = "drive";
+    for (let milli = 200; milli <= 260; milli += 2) {
+      const h = milli / 1000;
+      desc = `B9 ${kind} 30fps 90 m/s heading ${h}`;
+      v.pos.set(294.2, CB.groundHeightAt(294.2, 90.8), 90.8);
+      v.vel.set(Math.sin(h) * 90, 0, Math.cos(h) * 90);
+      Object.assign(v, {heading:h, steer:0, vy:0, airborne:false, lastGH:v.pos.y, health:1e9, wreck:false, burnT:0, roll:0, pitch:0});
+      let depth = 0;
+      for (let frame = 0; frame < 8; frame++) {
+        simVehicle(v, 1/30, {f:true, steer:0});
+        depth = Math.max(depth, obbDepth(v, wall));
+      }
+      if (depth > worstClip) { worstClip = depth; worstDesc = desc; }
+      if (!Number.isFinite(depth + v.pos.z) || (milli === 200 && v.vel.z >= 0) || (milli === 260 && v.pos.z < wall.z1))
+        note("corner-replay", "expected a bounce at 0.20 and clearance at 0.26");
+      if (depth > CLIP) note("body-clip", depth.toFixed(3) + " m");
+      trials++;
+    }
+  }
+}
 console.log(`seed ${SEED}: ${trials} trials (${WHAT.join(",")} at ${FPS.join("/")} fps) in ${((Date.now() - t0) / 1000).toFixed(0)} s; deepest car body overlap ${worstClip.toFixed(2)} m`);
 for (const [k, e] of issues) { console.log(`  ${k} x${e.n}`); for (const x of e.ex) console.log("     " + x); }
 process.exit(issues.size ? 1 : 0);

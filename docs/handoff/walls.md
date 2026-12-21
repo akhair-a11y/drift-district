@@ -110,7 +110,7 @@ living-world AI; replace it freely there.
 The Meridian Trust bank (bank.js) is hollow like the garages, so it gets a roof slab too (addRoofOf on its roof trim)
 and a drop spot in check:roofdrop. check:heist's "blocked" test skips roof slabs (y0 >= 2), same rule as the others.
 The wall hunter aims only at standing walls (no y0 > 0.5), so adding a roof slab doesn't reshuffle a seed's trials.
-Known older issue left for the vehicles lane: bugs.md B9 (car corner graze at 90 m/s, 30 fps).
+B9 regression covered by seed 7. The original box moved, so the hunter rebuilds it after the random hunt and replays 31 headings each for the player and police cars at 90 m/s and 30 fps. No clipping reproduced. No physics changes.
 
 ### Walking through a friend's car online (Dec 14)
 His report: online, he stood inside PLAYER42's parked car with the ride-along prompt showing. Friends' cars are drawn
@@ -121,3 +121,4 @@ a friend's car (0.37 m out, well inside the 3.2 m ride-along reach), a friend's 
 and you can stand on its roof. Gate: check:peercar, on the old map and the new one (fails on the old code: 0.91 m inside, falls through the roof).
 Note for the test: passing traffic shoves you too (35c-step-world.js), so check:peercar keeps traffic off every frame; a traffic
 car can still squeeze you against a parked car for a frame or two, left as is.
+- B9 lock taken, backup pushed, rebased. Verify latest GitHub Checks and Freshness and local results before fast-forward. Watch Deploy before release.
