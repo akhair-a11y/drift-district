@@ -113,6 +113,7 @@ export const OFF_MS = 3 * 60 * 1000;        // no word from the browser for 3 mi
 export const IMPOUND_FEE = 500;             // to get it back at a police station
 export const SELL_RATE = 0.5;               // selling a registered car back at a Clean Plates shop
 export const FRIENDS_MAX = 12;
+export const CALL_COOLDOWN_MS = 60 * 1000;   // 35.4: one call to your car a minute
 // the insurance claim after a wreck: 2% of the value, in $50 steps, $500-$5,000
 export const insuranceFee = (value) => Math.max(500, Math.min(5000, Math.round((Number(value) || 0) * 0.02 / 50) * 50));
 export const sellPrice = (value) => Math.max(1, Math.round((Number(value) || 0) * SELL_RATE));
@@ -121,6 +122,7 @@ export class Vehicles {
   // homesOf(uid) -> [prop ids the player owns]; wallet = worker/money.js wallets() (null: shops closed)
   constructor(sql, now = () => Date.now(), wallet = null, homesOf = () => []) {
     this.sql = sql; this.now = now; this.wallet = wallet; this.homesOf = homesOf;
+    this.calls = new Map();   // 35.4: uid -> when they last called a car (the cooldown; a restart forgets it, at worst one early call)
   }
   q(query, ...b) { return this.sql.exec(query, ...b).toArray(); }
 
@@ -384,6 +386,33 @@ export class Vehicles {
     const plate = this.plateFor(uid, name);
     this.q("UPDATE vehicles SET status = 'registered', state = 'home', plate = ?, home = ?, value = ?, paid = ?, until = NULL WHERE id = ? AND status = 'parked'", plate, s.free, q.value, fee, r.id);
     return { ok: true, id: r.id, plate, fee, home: s.free, slots: { total: s.total, used: s.used + 1 } };
+  }
+
+  // 35.4 call your car: the car out comes to you, or one from your garage comes out and drives to you. One call a
+  // minute per player (CALL_COOLDOWN_MS, kept here: the browser can't skip it). `id` picks the car (the garage list's
+  // "Call it"); none = the car out, else the one you drove last. Wrecked and impounded cars can't come.
+  call(uid, id) {
+    this.settle(uid);
+    const t = this.now(), last = this.calls.get(uid) || 0;
+    if (t - last < CALL_COOLDOWN_MS) { const wait = Math.ceil((CALL_COOLDOWN_MS - (t - last)) / 1000); return { ok: false, code: "cooldown", wait, error: `You can call your car again in ${wait} s.` }; }
+    let r = null;
+    if (id != null && id !== "") {
+      r = this.mine(uid, id);
+      if (!r || r.status !== "registered") return { ok: false, code: "car", error: "That isn't one of your cars." };
+    } else {
+      const rows = this.q("SELECT id, state FROM vehicles WHERE owner = ? AND status = 'registered' ORDER BY (state = 'out') DESC, (state = 'home') DESC, trip DESC, id DESC", uid);
+      if (!rows.length) return { ok: false, code: "none", error: "You don't own a car yet. Register one at Clean Plates." };
+      r = this.mine(uid, rows[0].id);
+    }
+    if (r.state === "wrecked") return { ok: false, code: "wrecked", due: r.due, error: `Your ${r.model} was destroyed: claim the insurance (${money$(r.due || insuranceFee(r.value))}) at your garage first.` };
+    if (r.state === "impound") return { ok: false, code: "impound", error: `Your ${r.model} is impounded: get it back at a police station ($500).` };
+    this.calls.set(uid, t);
+    if (this.calls.size > 5000) for (const [k, at] of this.calls) if (t - at >= CALL_COOLDOWN_MS) this.calls.delete(k);
+    if (r.state === "out") {   // already out: the same trip, it just drives over
+      this.q("UPDATE vehicles SET seen = ?, near = ? WHERE id = ?", t, t, r.id);
+      return { ok: true, called: true, already: true, car: this.carOut(r), sentHome: [] };
+    }
+    return { ...this.bringOut(uid, r), called: true, already: false };
   }
 
   // friends who may drive your cars (online: they can take it from you; anyone else is refused)

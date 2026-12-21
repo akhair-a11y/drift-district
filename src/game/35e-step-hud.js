@@ -26,6 +26,7 @@ import { drawWaypointMini, drawWaypointTag, updateWaypoint } from "./waypoint.js
 import { starsHtml, stepHudDom, weaponHtml } from "./hud-dom.js";
 import { airFire } from "./handed.js";
 import { drawPeerMarks, peerMarks } from "./minimap-peers.js";
+import { drawCallMini } from "./call-car.js";
 
 export function stepHud(dt, now, drifting, view) {
   const { onFoot, fpos, fvel, fhead, speed01 } = view;
@@ -93,6 +94,7 @@ export function stepHud(dt, now, drifting, view) {
       }
     }
     drawActMini(g, fpos.x, fpos.z, MS, mmZoom, (C - 9) / mmZoom);   // minigame starts (stage 22)
+    drawCallMini(g, fpos.x, fpos.z, MS, mmZoom, (C - 9) / mmZoom);   // 35.4: your car on its way to you (call-car.js)
     g.restore();
     // friends online: always shown, pinned to the rim pointing their way when they're off the map (R25)
     drawPeerMarks(g, peerMarks(net.peers.values(), fpos, fhead, MS, mmZoom, C, actHides), W);

@@ -72,6 +72,10 @@ function call(path, body = {}) {
   if (!signed() || !token) return Promise.resolve({ ok: false, skipped: true });
   return post(path, { token, ...body }).then((r) => { own.last = r; return r; });
 }
+// 35.4 (call-car.js): the same signed-in call, clock and check that this file uses
+export const ownedCall = (path, body) => call(path, body);
+export const ownedNow = () => env.now();
+export const ownedSigned = () => signed();
 const money = () => { try { refreshEcon(); } catch (e) { /* the HUD catches up on its own */ } };
 
 /* ---------------- the garage list ---------------- */
@@ -341,6 +345,11 @@ export function ownedRefuse(v, from) {
   return true;
 }
 
+// 35.4: "Call it" in the list (call-car.js sets the handler, so this file doesn't import it)
+let callHook = null;
+export function setCallHook(fn) { callHook = fn; }
+function callFromMenu(id) { closeMenu(); if (callHook) callHook(id); }
+
 /* ---------------- the garage list on screen (plain DOM) ---------------- */
 let el = null;
 export function openMenu(at) {
@@ -365,8 +374,8 @@ export function menuRows(at) {
     if (c.status === "parked") rows.push({ c, label, note: `parked for the day (${Math.max(0, Math.ceil(((c.until || 0) - env.now()) / 3600000))} h left)`, act: own.slots && own.slots.free ? ["register", `Register ${fmt$(c.fee)}`] : null });
     else if (c.state === "wrecked") rows.push({ c, label, note: "destroyed", act: ["claim", `Claim insurance ${fmt$(c.due || c.claim)}`] });
     else if (c.state === "impound") rows.push({ c, label, note: "impounded: $500 at a police station", act: null });
-    else if (c.state === "out") rows.push({ c, label, note: "out", act: null });
-    else if (c.home !== at && own.homes.includes(c.home)) rows.push({ c, label, note: `in the garage at ${homeName(c.home)}`, act: null });
+    else if (c.state === "out") rows.push({ c, label, note: "out", act: ["call", "Call it"] });   // 35.4: it drives to you
+    else if (c.home !== at && own.homes.includes(c.home)) rows.push({ c, label, note: `in the garage at ${homeName(c.home)}`, act: ["call", "Call it"] });
     else rows.push({ c, label, note: `sells back for ${fmt$(c.sell)}`, act: ["out", "Take out"] });
   }
   return rows;
@@ -383,7 +392,7 @@ function renderMenu() {
   for (const r of rows) {
     const line = h("div", "display:flex;align-items:center;justify-content:space-between;margin:4px 0");
     line.appendChild(h("span", "", `${r.label} — ${r.note}`));
-    if (r.act) line.appendChild(btn(r.act[1], () => (r.act[0] === "out" ? takeOut(r.c.id, at) : r.act[0] === "claim" ? claimInsurance(r.c.id) : registerParked(r.c.id))));
+    if (r.act) line.appendChild(btn(r.act[1], () => (r.act[0] === "out" ? takeOut(r.c.id, at) : r.act[0] === "claim" ? claimInsurance(r.c.id) : r.act[0] === "call" ? callFromMenu(r.c.id) : registerParked(r.c.id))));
     el.appendChild(line);
   }
   el.appendChild(h("div", "font:700 13px sans-serif;margin:12px 0 4px", "FRIENDS WHO MAY DRIVE YOUR CARS"));

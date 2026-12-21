@@ -1031,3 +1031,17 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   a run); guards are `mg-npc.js` peds with their own step (`nav`, view cones, a grid to chase on). Police stars wait
   while you're inside. `src/game/fence.js`: the fence (place `fence`) where valuables are sold. Gate `check:robbery`;
   notes `docs/handoff/robbery.md`.
+
+### Online plan 35.4: call your car (A-owncar)
+- `src/game/call-car.js` (new): Shift+K on foot (a window capture listener, so plain K stays the knife and
+  `33-input-handlers.js` is untouched) or "Call it" in the garage list calls your car. `spawnPlan` picks a road spot
+  150-300 m away out of the camera's view and away from other players; `planPath` routes it with `road-net.js`
+  `routeBetween`, kept to the right lane, ending at the kerb beside you; `stepCallCar` drives it with the real physics
+  through `v.motorInput` (lookahead steering, slows for bends, brakes for traffic, people and you, passes a parked car,
+  backs up when stuck, skips ahead unseen after three tries or a jam that never clears), then hazards. No road where you
+  stand: it parks at the nearest road point. Blip: `drawCallMini` (one line in `35e-step-hud.js`) and `callGpsPlaces`
+  ("YOUR CAR" on the full map through `car-register.js` `regGpsPlaces`).
+- `worker/vehicles.js` `Vehicles.call` + route `/api/car/call { id? }` in `worker/world.js`: the car out, else the one
+  you drove last (or the chosen one) comes out; wrecked/impounded refused; 60 s cooldown per player kept in the World
+  object's memory (no migration). `owned-cars.js`: `ownedCall`/`ownedNow`/`ownedSigned`, `setCallHook`, "Call it" on
+  out rows and cars at another home. Gate `check:callcar`; notes `docs/handoff/call-car.md`.
