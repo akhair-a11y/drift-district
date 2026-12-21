@@ -38,5 +38,8 @@ export function registerMinigames() {
   registerRange();
   // 37.3 house robberies (one activity per house) and the fence: loaded on its own, a moment later (a static import
   // here would load the houses' dependencies earlier at start-up, which reorders the seeded headless runs)
-  import("./missions/robbery.js").then((m) => m.registerRobbery()).catch((e) => console.error(e));
+  import("./missions/robbery.js").then((m) => m.registerRobbery()).catch((e) => console.error(e))
+    // 37.4 pack 1: store holdups, assassination contracts, car export orders (loaded the same way, after the houses)
+    .then(() => Promise.all([import("./missions/holdup.js"), import("./missions/assassination.js"), import("./missions/export.js")]))
+    .then(([h, a, x]) => { h.registerHoldups(); a.registerContracts(); x.registerExports(); }).catch((e) => console.error(e));
 }
