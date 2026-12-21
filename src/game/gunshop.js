@@ -6,6 +6,8 @@
 //  - Stand on the red ring at the counter and press E: a menu hands out every gun and ammo box FOR FREE (R14,
 //    2026-12-15: "everything should be free"): take one gun, top up one gun's ammo, or TAKE EVERYTHING (every gun,
 //    ammo filled to the cap). Your cash is never touched. Guns you take are kept between visits (localStorage).
+//    33.4 (online): signed-in players pay for ammo boxes, grenade refills and body armour (worker/prices.js, charged
+//    by the server before they get it; guns and the belt stay free until 36.1). Guests: all free, as above.
 //    Not while you're wanted.
 //  - R14 fit-out: handgun pegboards on the front wall, long guns over the ammo shelves, two lit glass display
 //    islands with a featured gun on a riser, free ammo crates at the counter ends, track lights, "EVERYTHING FREE"
@@ -35,6 +37,7 @@ import { cnv, toTex, grain, rrect, pool, std, glow, M, makeRoom, palette, palUV,
 import { aoBox, aoEdge, paintedFloor } from "./interiors.js";
 import { groundDecal } from "./ground-order.js";
 import { beltShopItem, takeBelt } from "./grenades.js";   // R20: the Tactical Belt row (B-nades)
+import { paying, buy, AMMO, ARMOUR, usd } from "./shop-buy.js";   // 33.4: signed-in players pay for ammo and armour
 import { SimplifyModifier } from "three/examples/jsm/modifiers/SimplifyModifier.js";
 import { BufferGeometryUtils } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
@@ -124,15 +127,22 @@ export const inGunShop = (x, z) => GUNSHOPS.some((g) => x > g.x0 && x < g.x1 && 
 
 export function gunShopState() {
   const cash = wallet || 0;
-  return {
-    open: gunOpen, cash, free: true,
+  const paid = paying();   // 33.4: signed in, ammo, grenade refills and armour cost money (guns stay free until 36.1)
+  const st = {
+    open: gunOpen, cash, free: !paid,
     belt: beltShopItem(),   // R20: the Tactical Belt (grenades.js): 5 grenades and the knife, free; refills the grenades
     items: forSale().map((w) => {
       const inv = pl.inv[w.id], [bn, bp] = boxOf(w);
       return { id: w.id, name: w.name, melee: !!w.melee, hands: w.melee ? 0 : isOneHanded(w) ? 1 : 2, owned: !!inv.owned, price: priceOf(w), free: true,
-        mag: inv.mag, res: inv.res, box: w.melee ? 0 : bn, boxPrice: w.melee ? 0 : bp, full: !w.melee && inv.res + bn > ammoCap(w) };
+        mag: inv.mag, res: inv.res, box: w.melee ? 0 : bn, boxPrice: w.melee ? 0 : paid ? AMMO[w.id] || 0 : bp, full: !w.melee && inv.res + bn > ammoCap(w) };
     }),
   };
+  if (paid) {
+    st.paid = true; st.busy = shopBusy;
+    if (st.belt) st.belt = { ...st.belt, free: false, refill: st.belt.owned ? (st.belt.cap - st.belt.n) * AMMO.grenade : 0 };
+    st.armour = { name: "BODY ARMOUR", price: ARMOUR.vest, level: Math.round(pl.armor || 0), full: (pl.armor || 0) >= 100 };
+  }
+  return st;
 }
 const refresh = () => { if (ui.setGunUI) ui.setGunUI(gunOpen ? gunShopState() : null); };
 
@@ -179,12 +189,53 @@ export function buyAmmo(id, quiet = false) {
   const inv = pl.inv[id], [n] = boxOf(w);
   if (!inv.owned) { if (!quiet) flash("TAKE THE " + w.name + " FIRST", "#ffd27a", 1.2); return false; }
   if (inv.res + n > ammoCap(w)) { if (!quiet) flash("YOU CAN'T CARRY MORE " + w.name + " AMMO", "#ffd27a", 1.2); return false; }
+  if (paying()) return paidBuy("ammo", w.id, 1, () => { inv.res += n; return `+${n} ${w.name} ROUNDS`; });   // 33.4
   inv.res += n;
   if (!quiet) { flash(`+${n} ${w.name} ROUNDS · FREE`, "#ffc83a", 1.2); refresh(); }
   return true;
 }
-// TAKE EVERYTHING: every gun, each loaded, spare ammo filled to the cap
+
+/* ---------------- 33.4: signed-in players pay (guests never get here) ---------------- */
+// One purchase at a time: the server charges first (worker/prices.js), then the item is given. Refused = nothing
+// changes and the message shows. Resolves true when paid and given.
+let shopBusy = false;
+export const gunShopBusy = () => shopBusy;
+async function paidBuy(kind, item, qty, give) {
+  if (shopBusy) return false;
+  shopBusy = true; refresh();
+  let r;
+  try { r = await buy(kind, item, qty); } finally { shopBusy = false; }
+  if (r && r.ok) {
+    const what = give();
+    flash(`${what} · ${usd(r.price || 0)}`, "#ffc83a", 1.3);
+  } else flash(String((r && r.error) || "THAT DIDN'T GO THROUGH").toUpperCase(), "#ff6b5c", 1.8);
+  refresh();
+  return !!(r && r.ok);
+}
+// body armour, filled to 100 (signed in only; guests find it on the street as before)
+export function buyArmour() {
+  if (!paying()) return false;
+  if ((pl.armor || 0) >= 100) { flash("YOUR ARMOUR IS FULL", "#ffd27a", 1.2); return false; }
+  return paidBuy("armour", "vest", 1, () => { pl.armor = 100; return "BODY ARMOUR 100"; });
+}
+// the Tactical Belt: the belt itself is free like the guns (36.1 prices weapons); signed in, a refill pays per grenade
+export function buyBelt() {
+  const b = beltShopItem();
+  if (!paying() || !b.owned) { const r = takeBelt(); refresh(); return r; }
+  if (b.full) return false;
+  return paidBuy("ammo", "grenade", b.cap - b.n, () => { takeBelt(true); return `+${b.cap - b.n} GRENADES`; });
+}
+// TAKE EVERYTHING: every gun, each loaded, spare ammo filled to the cap. Signed in (33.4): every gun and the belt,
+// still free, but ammo is bought box by box (TAKE ALL GUNS)
 export function takeAll() {
+  if (paying()) {
+    let guns = 0;
+    const belt = !beltShopItem().owned && takeBelt(true);
+    for (const w of forSale()) if (buyGun(w.id, true)) guns++;
+    flash(guns || belt ? `TOOK ${guns} GUN${guns === 1 ? "" : "S"}${belt ? " AND THE BELT" : ""} · FREE · AMMO IS SOLD BY THE BOX` : "YOU HAVE EVERY GUN", "#ff5a3a", 1.6);
+    refresh();
+    return guns + (belt ? 1 : 0) > 0;
+  }
   let guns = 0, rounds = 0;
   const belt = takeBelt(true);   // R20: the Tactical Belt, grenades filled
   for (const w of forSale()) {
@@ -497,7 +548,7 @@ export function buildGunShop(id = "gunshop") {
   const ring = new THREE.Mesh(new THREE.RingGeometry(1.0, 1.25, 40).rotateX(-Math.PI / 2), groundDecal(new THREE.MeshBasicMaterial({ color: RED, transparent: true, opacity: 0.8 }), 0.06));
   ring.position.set(shop.rx, 0.06, shop.rz); scene.add(ring); shop.ring = ring;
   if (!ui.gunApi) ui.gunApi = { current: null };
-  ui.gunApi.current = { buyGun: (id) => buyGun(id), buyAmmo: (id) => buyAmmo(id), takeAll, close: closeGunShop, takeBelt: () => { const r = takeBelt(); refresh(); return r; } };
+  ui.gunApi.current = { buyGun: (id) => buyGun(id), buyAmmo: (id) => buyAmmo(id), takeAll, close: closeGunShop, takeBelt: () => buyBelt(), buyArmour: () => buyArmour() };
   gunOpen = false;
   return shop;
 }

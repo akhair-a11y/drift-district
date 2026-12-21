@@ -5,6 +5,8 @@
 // the scene's own lights, its average comes out as the swatch after tone mapping; the sky's reflection is switched off
 // on it. When the preview closes, everything goes back. check:swatch measures the result.
 import * as THREE from "three";
+import { mhLook } from "./base-body.js";                 // 33.4 clothesCart (below)
+import { CLOTHES } from "../../worker/prices.js";        // 33.4: the server's price list, shown only (the server charges)
 
 // ---- the game's tone curve (three's ACESFilmicToneMapping, the same curve as the ultra composite) and its inverse ----
 const IN = [[0.59719, 0.35458, 0.04823], [0.076, 0.90834, 0.01566], [0.0284, 0.13383, 0.83777]];
@@ -96,4 +98,41 @@ export function lookStudio(rig, on, { hemi, sun, exposure, spot }) {
     m.emissive.setRGB((1 - FORM) * _t[0], (1 - FORM) * _t[1], (1 - FORM) * _t[2]);
     m.envMapIntensity = 0;
   }
+}
+
+// ---- 33.4: what a change of look costs at SWEENEY JEANS (signed-in players; guests change everything for free) ----
+// clothesCart(before, after, base) lists the priced changes from the look you walked in with (before) to the one you
+// leave with (after): [{ key, item, price, label }], item as in worker/prices.js CLOTHES. base = the BASE bodies
+// (their MakeHuman slots, from mhLook); otherwise the NEW / CLASSIC body's own fields. Taking a piece off, skin, eyes,
+// body shape, the character model and a body's default pieces cost nothing. revertCart(look, before, items) puts the listed pieces back.
+const BASE_SLOTS = ["outfit", "shoes", "hat", "glasses", "ears", "neck", "wrist", "ankle", "bag", "hair", "brows"];
+const CLASSIC = [["topType", "top", "tee"], ["botType", "bottom", "pants"], ["shoeType", "shoe", "sneakers"], ["hat", "cap", "none"],
+  ["style", "haircut", "short"], ["facial", "facial", "none"]];
+const DYES = { base: ["hair"], classic: ["top", "bot", "shoe", "jacket", "hatCol", "hair"] };
+const priced = (item) => (Object.prototype.hasOwnProperty.call(CLOTHES, item) ? CLOTHES[item] : 0);
+export function clothesCart(before, after, base) {
+  const out = [], add = (key, item, label) => { const price = priced(item); if (price > 0) out.push({ key, item, price, label }); };
+  const a = before || {}, b = after || {};
+  if (base) {
+    const ma = mhLook(a), mb = mhLook(b);
+    // only a piece you picked costs money: the body's own default pieces (after a reset or a change of body) are free
+    const picked = (s) => !!(b.mh && b.mh[s] !== undefined);
+    for (const s of BASE_SLOTS) if (ma[s] !== mb[s] && mb[s] !== "none" && picked(s)) add("mh." + s, s + ":" + mb[s], s.toUpperCase());
+  } else {
+    for (const [k, slot, d] of CLASSIC) { const va = a[k] ?? d, vb = b[k] ?? d; if (va !== vb && vb !== "none") add(k, slot + ":" + vb, slot.toUpperCase()); }
+    if (!!a.shades !== !!b.shades && b.shades) add("shades", "shades:on", "SUNGLASSES");
+    if ((a.back || "") !== (b.back || "")) add("back", "print:back", "BACK PRINT");
+  }
+  for (const k of DYES[base ? "base" : "classic"]) if (a[k] !== b[k] && b[k] !== undefined) add(k, "dye:" + k, k === "hair" ? "HAIR COLOUR" : "DYE");
+  return out;
+}
+export const cartTotal = (cart) => cart.reduce((s, x) => s + x.price, 0);
+// put the listed (unpaid) pieces back to what you walked in with
+export function revertCart(look, before, items) {
+  let l = { ...look };
+  for (const it of items) {
+    if (it.key.startsWith("mh.")) { const s = it.key.slice(3); l = { ...l, mh: { ...(l.mh || {}), [s]: mhLook(before)[s] } }; }
+    else l[it.key] = before[it.key];
+  }
+  return l;
 }
