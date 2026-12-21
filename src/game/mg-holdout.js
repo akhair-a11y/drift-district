@@ -118,6 +118,37 @@ const localOf = (P, x, z) => { const dx = x - P.x, dz = z - P.z, c = Math.cos(P.
 const myPos = () => (session.mode === "drive" ? car.pos : player.pos);
 const center = () => { const p = site(); return [p.x, p.z]; };
 
+// ---------------------------------------------------------------- the hold-the-point pieces (38.3: the turf wars,
+// missions/turf.js, hold a street corner the same way)
+// enemies in wave w (1-based) for a crew of n: the list's size, 3 more a wave past its end, +perExtra a player
+export function waveSizeOf(waves, w, n, perExtra) { const base = w <= waves.length ? waves[w - 1] : waves[waves.length - 1] + 3 * (w - waves.length); return Math.round(base * (1 + perExtra * (n - 1))); }
+// who goes for the point (hx, hz, ring R): brawlers always, unless a player is within pushNear (then they fight);
+// rivals push until they're in the ring, then fight from it; gunmen hang back and shoot
+export function steerToHold(S, hx, hz, R, pushNear) {
+  for (const p of S.peds) {
+    if (p.mgDead || !p.mgHostile) continue;
+    const dh = Math.hypot(p.pos.x - hx, p.pos.z - hz);
+    let near = false;
+    for (const t of S.T) if (t.alive && Math.hypot(t.x - p.pos.x, t.z - p.pos.z) < pushNear) { near = true; break; }
+    if (p.mgKind === "thug") p.mgGoal = near ? "players" : "vip";
+    else if (p.mgKind === "rival") p.mgGoal = !near && dh > R - 0.5 ? "vip" : dh < R - 1.5 || near ? "players" : p.mgGoal;
+    else p.mgGoal = "players";
+  }
+}
+// living enemies (foes) and living players (mates) in the ring
+export function ringCount(S, hx, hz, R) {
+  let foes = 0, mates = 0;
+  for (const p of S.peds) if (p.mgHostile && !p.mgDead && Math.hypot(p.pos.x - hx, p.pos.z - hz) < R) foes++;
+  for (const t of S.T || []) if (t.alive && Math.hypot(t.x - hx, t.z - hz) < R) mates++;
+  return { foes, mates };
+}
+// the capture bar (0-1): foes in the ring with no player there fill it in capT s; a player there drains it in drainT s
+export function holdBar(cap, foes, mates, dt, capT, drainT) {
+  if (mates) return Math.max(0, cap - dt / drainT);
+  if (foes) return Math.min(1, cap + dt / capT);
+  return cap;
+}
+
 export let HOLDOUT = null, HOLDOUT_ENDLESS = null;
 export const holdoutYard = () => Y;   // (for the check)
 export const holdoutSpawns = () => SPAWNS.map(([x, z]) => hw(site(), x, z));
@@ -128,7 +159,7 @@ definePlace({ id: HD.id, name: HD.name, at: () => [HD.at[0] + STARTS[0][0], HD.a
 definePlace({ id: HD.id + "-endless", name: HD.name, at: () => { const s = site(); return [s.x + STARTS[1][0], s.z + STARTS[1][1]]; }, h: 0, r: 4, col: "#2f8fc8" });
 
 // ---------------------------------------------------------------- host: the waves and the hold
-function waveSize(w, n) { const base = w <= HD.waves.length ? HD.waves[w - 1] : HD.waves[HD.waves.length - 1] + 3 * (w - HD.waves.length); return Math.round(base * (1 + HD.perExtra * (n - 1))); }
+function waveSize(w, n) { return waveSizeOf(HD.waves, w, n, HD.perExtra); }
 // the next enemy's kind: the first of a wave is always a gunman; then a rising share of guns, rivals from wave 3
 function kindFor(D) {
   if (D.spawned === 0) return "gunman";
@@ -155,26 +186,12 @@ function hostStart(ctx) {
 }
 // who goes for the point: brawlers always, unless a player is close (then they fight); rivals push until they're in
 // the ring, then fight from it; gunmen hang back and shoot
-function steer(S) {
-  for (const p of S.peds) {
-    if (p.mgDead || !p.mgHostile) continue;
-    const dh = Math.hypot(p.pos.x - holdPt.pos.x, p.pos.z - holdPt.pos.z);
-    let near = false;
-    for (const t of S.T) if (t.alive && Math.hypot(t.x - p.pos.x, t.z - p.pos.z) < HD.pushNear) { near = true; break; }
-    if (p.mgKind === "thug") p.mgGoal = near ? "players" : "vip";
-    else if (p.mgKind === "rival") p.mgGoal = !near && dh > HD.holdR - 0.5 ? "vip" : dh < HD.holdR - 1.5 || near ? "players" : p.mgGoal;
-    else p.mgGoal = "players";
-  }
-}
+function steer(S) { steerToHold(S, holdPt.pos.x, holdPt.pos.z, HD.holdR, HD.pushNear); }
 // the capture bar: enemies in the ring and no living player there fills it; a player there drains it
 function capture(D, dt) {
-  const S = D.S, R = HD.holdR, hx = holdPt.pos.x, hz = holdPt.pos.z;
-  let foes = 0, mates = 0;
-  for (const p of S.peds) if (p.mgHostile && !p.mgDead && Math.hypot(p.pos.x - hx, p.pos.z - hz) < R) foes++;
-  for (const t of S.T) if (t.alive && Math.hypot(t.x - hx, t.z - hz) < R) mates++;
+  const { foes, mates } = ringCount(D.S, holdPt.pos.x, holdPt.pos.z, HD.holdR);
   D.foesIn = foes; D.matesIn = mates;
-  if (mates) D.cap = Math.max(0, D.cap - dt / HD.drainT);
-  else if (foes) D.cap = Math.min(1, D.cap + dt / HD.capT);
+  D.cap = holdBar(D.cap, foes, mates, dt, HD.capT, HD.drainT);
   if (D.cap >= 1) { D.lost = true; D.over = true; }
 }
 function hostTick(dt, ctx) {

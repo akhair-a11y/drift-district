@@ -1205,3 +1205,16 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 - `minigames.js`: one chained dynamic import after 38.5's side jobs. Gate `check:delivery` (in `check:all` after
   `check:missions2`); notes `docs/handoff/delivery.md`.
 
+### Online plan 38.3: lab raids and turf wars (A-gangs)
+- `src/game/missions/data/gangs.js` (new, pure): `LAB`/`LABS` (two labs on built lots, crates, gunmen), `TURF`/`CORNERS`
+  (three corners: defend or take, waves, per-wave pay), `GANG_MISSIONS` (five real jobs, all the gang boss's, group
+  "Turf"), registered at the bottom of `catalogue.js`.
+- `src/game/missions/lab-raid.js` (new, `registerLabs`): one activity per lab: a room built lazily 500 m above its lot
+  (`makeRoom`, decks, colliders off outside a run), mg-npc gunmen with their own step (view cones, close in, shoot),
+  crates once they're down, 2 stars on stepping out after the shooting, 140 m clear with no stars banks. Host-owned
+  state (`hostNet`), friends' actions as `{ k: "mg", lb: 1 }`.
+- `src/game/missions/turf.js` (new, `registerTurf`): one activity per corner: a ring and flag built lazily, spawn spots
+  checked against the run's flow grid, a take bar (garrison) then waves with LAST STAND's hold bar.
+- `src/game/mg-holdout.js`: the hold-the-point maths exported as `waveSizeOf`, `steerToHold`, `ringCount`, `holdBar`
+  (LAST STAND unchanged). `minigames.js`: one chained dynamic import after the side jobs.
+- Gate `check:gangs`; notes `docs/handoff/gangs.md`.
