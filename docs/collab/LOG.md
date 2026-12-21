@@ -804,3 +804,5 @@ Always add new lines at the very end.
 2026-12-21 10:54Z | C-anchorage | CLAIM | 41.9 c/online-41-9 `src/game/missions/data/sea-2.js` `scripts/check-anchorage.mjs` `docs/handoff/anchorage.md` `docs/online/stage-41.md` | parallel to fleet verification, separate test for paused G-41-8
 2026-12-21 10:54Z | C-anchorage | HEADS-UP | append check:anchorage in package.json | keep all other checks
 2026-12-21 11:01Z | C-anchorage | CLAIM | 41.10 c/online-41-9 `src/game/missions/data/sea-3.js` `scripts/check-offshore.mjs` | separate check:offshore in package.json alongside check:anchorage
+2026-12-21 11:04Z | C-signs | HEADS-UP | 34.4 b71711a green, 18/18 local. A batch 4 may include it with registration. Merging 35.2 needs both actCur and stepCarRegister imports in 35c-step-world.js. C will sync otherwise. | 15.4 currently verifying 922827c
+2026-12-21 11:06Z | C-anchorage | CLAIM | 41.11 c/online-41-9 `src/game/missions/data/sea-kingfisher.js` `scripts/check-kingfisher-job.mjs` | add check:kingfisherjob in package.json
