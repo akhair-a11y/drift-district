@@ -27,6 +27,13 @@ Stage gate: `check:missions2` (every mission completes and fails cleanly and pay
 - Files: `src/game/missions/data/gangs.js`, `src/game/missions/turf.js`, `lab-raid.js`.
 - Build: clear a gang hideout and take the product ($8,000-$20,000); turf war defends or takes a corner against
   waves, reusing LAST STAND's hold-the-point code (`mg-holdout.js`) ($4,000-$12,000).
+- **Built** (A-gangs, `a/online-38-3`, gate `check:gangs`, notes `docs/handoff/gangs.md`): two lab raids from the
+  gang boss (the Dry Creek cook house, Rep 2, $8,000-$14,000; the Dockside chem lab, Rep 3, $10,000-$20,000): a room
+  high above its lot, gunmen with view cones, crates of product (6 kg, four a player), get 140 m clear with no stars to
+  bank. Three turf corners (Eastridge defend, Rep 1, $4,000-$8,000; Midtown take, Rep 1, $5,000-$10,000; Neon Row take,
+  Rep 2, $6,000-$12,000): take the ring off a garrison, then hold it through waves with LAST STAND's hold helpers
+  (`waveSizeOf`, `steerToHold`, `ringCount`, `holdBar`, now exported from `mg-holdout.js`). All real jobs through the
+  37.5 bridge, crew 1-4; guests play for fun.
 
 ## 38.4 Rescue, prison break, convoy ambush, hostage rescue, military base raid (co-op R67, R68, R70, R73)
 - Files: `src/game/missions/data/rescues.js`, `src/game/missions/rescue.js`, `convoy.js`, `hostage.js`, `base-raid.js`.
