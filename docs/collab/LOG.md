@@ -774,3 +774,6 @@ Always add new lines at the very end.
 2026-12-21 06:30Z | G-41-2 | CLAIM | online 41.2 (stub) g/41-2 `src/game/isles/far-lod.js` `src/game/isles/gull-rock.js` `src/game/isles/wreck.js` `scripts/check-isles.mjs` `docs/handoff/isles.md` | placed once 41.1 lands
 2026-12-21 06:30Z | G-41-4 | CLAIM | online 41.4 (stub) g/41-4 `src/game/isles/kingfisher.js` `scripts/check-kingfisher.mjs` `docs/handoff/kingfisher.md` | placed once 41.1 lands
 2026-12-21 06:30Z | G-41-5 | CLAIM | online 41.5 (stub) g/41-5 `src/game/isles/saltpan-rig.js` `src/game/isles/anchorage.js` `scripts/check-saltpan.mjs` `docs/handoff/saltpan.md` | placed once 41.1 lands
+2026-12-21 06:35Z | G-41-3 | CLAIM | online 41.3 (stub) g/41-3 `src/game/isles/coral-key.js` `scripts/check-coralkey.mjs` `docs/handoff/coral-key.md` | leaves property-data.js to A-property
+2026-12-21 06:35Z | G-41-6 | CLAIM | online 41.6 (stub) g/41-6 `src/game/isles/isle-guards.js` `scripts/check-isleguards.mjs` `docs/handoff/isle-guards.md` | leaves mg-npc.js untouched
+2026-12-21 06:35Z | G-41-8 | CLAIM | online 41.8 (stub) g/41-8 `src/game/missions/data/sea-1.js` `scripts/check-seaheists.mjs` `docs/handoff/sea-heists.md` | data pack for Gull Rock Cache & Deep Ledger
