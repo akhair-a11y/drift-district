@@ -7,6 +7,8 @@
 //  - the bat (and the axe) are held only: no holster, no number key; holding one, Q and the number keys do nothing
 //    until you drop it.
 //  - friends see what you dropped, lying where it fell, and see you crouch and reach for it.
+//  - 36.2 (signed in, carry-limit.js): one weapon per slot. E on a gun whose slot is taken swaps: yours goes down
+//    (dropToGround) and this one comes up; the prompt says so. E also takes the swap a street pickup offers.
 import * as THREE from "three";
 import { scene } from "./00-scene.js";
 import { player, session } from "./05-player.js";
@@ -18,6 +20,7 @@ import { reachArm } from "./gun-hold.js";
 import { finishSwap, loadout, slotOf, swapping, syncLoadout } from "./holsters.js";
 import { simNow } from "./10-damage-explosions.js";
 import { placeGun } from "./grip-hands.js";
+import { CARRY_NAME, carryBlocker, carryOffer, carrySlot, setCarryOffer } from "./carry-limit.js";   // 36.2 one weapon per slot
 
 // carried in the hands only: no place on the body, so to use anything else you drop it
 export const HELD_ONLY = new Set(["bat", "axe"]);
@@ -65,17 +68,7 @@ export function dropHeld() {
   // where it leaves the hand (the hand model's world place this frame)
   if (model) { model.updateWorldMatrix(true, false); model.matrixWorld.decompose(mesh.position, mesh.quaternion, _v); }
   else mesh.position.set(player.pos.x, player.pos.y + 1, player.pos.z);
-  scene.add(mesh);
-  const h = player.heading, fx = Math.sin(h), fz = Math.cos(h);
-  const it = {
-    id: w.id, mag: w.melee ? 0 : inv.mag, res: w.melee ? 0 : inv.res, mesh,
-    pos: mesh.position, q: mesh.quaternion, qRest: restQuat(h + 1.2 + (Math.random() - 0.5) * 0.8, new THREE.Quaternion()),
-    vel: new THREE.Vector3(fx * 0.4 + (player.vel ? player.vel.x * 0.6 : 0), 0.2, fz * 0.4 + (player.vel ? player.vel.z * 0.6 : 0)),
-    spin: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize().multiplyScalar(5 + Math.random() * 3),
-    rest: false, age: 0, bounced: false, ...halfThick(mesh),
-  };
-  DROPS.push(it);
-  while (DROPS.length > MAX) removeItem(DROPS[0]);
+  layDown(w, inv, mesh, 0.4);
   // the hand lets go: empty hand, no holster motion
   inv.owned = false; inv.mag = 0; inv.res = 0;
   pl.prevWi = WI.fists; pl.wi = WI.fists; pl.reloadT = 0; pl.atk = null; pl.lock = null; pl.cool = Math.max(pl.cool || 0, 0.25);
@@ -84,6 +77,36 @@ export function dropHeld() {
   DA.t = 0;
   flash("DROPPED " + w.name, "#c9f6ff", 1.1);
   return true;
+}
+// a new thing on the ground: it falls from where the mesh is, tumbling, and lies down by your feet
+function layDown(w, inv, mesh, push) {
+  scene.add(mesh);
+  const h = player.heading, fx = Math.sin(h), fz = Math.cos(h);
+  const it = {
+    id: w.id, mag: w.melee ? 0 : inv.mag, res: w.melee ? 0 : inv.res, mesh,
+    pos: mesh.position, q: mesh.quaternion, qRest: restQuat(h + 1.2 + (Math.random() - 0.5) * 0.8, new THREE.Quaternion()),
+    vel: new THREE.Vector3(fx * push + (player.vel ? player.vel.x * 0.6 : 0), 0.2, fz * push + (player.vel ? player.vel.z * 0.6 : 0)),
+    spin: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize().multiplyScalar(5 + Math.random() * 3),
+    rest: false, age: 0, bounced: false, ...halfThick(mesh),
+  };
+  DROPS.push(it);
+  while (DROPS.length > MAX) removeItem(DROPS[0]);
+  return it;
+}
+/** 36.2: put a weapon you carry on the ground at your feet, with its rounds (a swap gives it up; 36.4 can drop the one
+ *  in your hand on death the same way). Off you at once; the hand empties if it held it. Returns the thing dropped. */
+export function dropToGround(id) {
+  const w = WEAPONS[WI[id]], inv = pl.inv[id];
+  if (!w || id === "fists" || !inv || !inv.owned) return null;
+  const mesh = modelFor(id), h = player.heading + 0.9;
+  mesh.position.set(player.pos.x + Math.sin(h) * 0.35, player.pos.y + 0.9, player.pos.z + Math.cos(h) * 0.35);
+  mesh.quaternion.setFromEuler(new THREE.Euler(Math.PI / 2, h, 0));
+  const it = layDown(w, inv, mesh, 0.25);
+  inv.owned = false; inv.mag = 0; inv.res = 0;
+  if (WEAPONS[pl.wi].id === id) { pl.prevWi = WI.fists; pl.wi = WI.fists; pl.reloadT = 0; pl.atk = null; pl.lock = null; finishSwap(); }
+  else if (pl.prevWi != null && WEAPONS[pl.prevWi] && WEAPONS[pl.prevWi].id === id) pl.prevWi = WI.fists;
+  syncLoadout(pl, WEAPONS[pl.wi].id, simNow);
+  return it;
 }
 function removeItem(it) {
   const i = DROPS.indexOf(it);
@@ -103,11 +126,16 @@ export function nearDrop() {
   return best;
 }
 export function dropPrompt(kU) {
+  // 36.2: a street pickup whose slot is taken asks first (20-weapons.js updatePickups sets the offer)
+  if (carryOffer && session.mode === "foot") return `${kU} — SWAP YOUR ${WEAPONS[WI[carryOffer.old]].name} FOR THE ${WEAPONS[WI[carryOffer.id]].name} · WALK AWAY TO KEEP IT`;
   const it = nearDrop();
-  return it ? `${kU} — PICK UP ${WEAPONS[WI[it.id]].name}` : "";
+  if (!it) return "";
+  const old = carryBlocker(it.id);   // 36.2: one weapon per slot (signed in): taking it leaves yours here
+  return old ? `${kU} — SWAP YOUR ${WEAPONS[WI[old]].name} FOR THE ${WEAPONS[WI[it.id]].name} (${CARRY_NAME[carrySlot(it.id)]} SLOT)` : `${kU} — PICK UP ${WEAPONS[WI[it.id]].name}`;
 }
 /** E: pick up the nearest thing on the ground. Returns true if a pick-up started. */
 export function pickupKey() {
+  if (carryOffer && session.mode === "foot" && !PU.on && !swapping()) { const o = carryOffer; setCarryOffer(null); return o.accept() !== false; }   // 36.2 swap at a street pickup
   const it = nearDrop();
   if (!it || swapping()) return false;
   PU.on = true; PU.t = 0; PU.item = it; PU.grabbed = false; PU.want0 = STANCE.want;
@@ -122,6 +150,9 @@ export const pickingUp = () => PU.on;
 function take(it) {   // into your inventory, and into your hand if it is held-only or your hand is empty
   removeItem(it);
   const w = WEAPONS[WI[it.id]], inv = pl.inv[it.id];
+  // 36.2: its slot is taken (signed in): yours goes down where this one lay, this one comes up
+  const old = carryBlocker(it.id), oldName = old && WEAPONS[WI[old]].name;
+  if (old) dropToGround(old);
   const had = inv.owned;
   inv.owned = true;
   if (!w.melee) { if (had) inv.res += it.mag + it.res; else { inv.mag = it.mag; inv.res = it.res; } }
@@ -134,7 +165,8 @@ function take(it) {   // into your inventory, and into your hand if it is held-o
     if (!w.melee && inv.mag <= 0 && inv.res > 0) pl.reloadT = w.reload;
   } else syncLoadout(pl, hand, simNow);
   const s = slotOf(loadout(pl), it.id);
-  flash((had ? "+ AMMO: " : "PICKED UP ") + w.name + (s && !HELD_ONLY.has(it.id) && WI[it.id] !== pl.wi ? "  ·  ON YOUR BODY" : ""), "#c9f6ff", 1.2);
+  if (old) flash(`SWAPPED: ${w.name} IN, ${oldName} LEFT ON THE GROUND`, "#c9f6ff", 1.4);
+  else flash((had ? "+ AMMO: " : "PICKED UP ") + w.name + (s && !HELD_ONLY.has(it.id) && WI[it.id] !== pl.wi ? "  ·  ON YOUR BODY" : ""), "#c9f6ff", 1.2);
 }
 
 // each frame: things in the air fall, things on the ground stay; the pick-up runs

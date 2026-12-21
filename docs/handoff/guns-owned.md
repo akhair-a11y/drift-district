@@ -67,3 +67,53 @@ Ammo boxes, grenade refills and body armour keep their 33.4 prices (`docs/handof
 - The 3D shop interior still has its "EVERYTHING FREE" boards and FREE tags (true for guests).
 - `/api/admin/reset-player` clears the save but not `owned_weapons` (worker/admin.js not in this lane).
 - Gate: `check:gunsowned` (plus `check:prices`, `check:save`).
+
+# Online 36.2: carry limit (A-carry, a/online-36-2)
+
+Signed in: 6 weapons on you, one per slot. Guests: no limit (PLAN.md "Guest play ... plays exactly like today's game").
+
+## Slots (`src/game/carry-limit.js` `CARRY_OF`)
+| Slot | Weapons |
+| --- | --- |
+| Melee | baseball bat, battle axe (fists are always there and take no slot) |
+| Pistol | pistol, revolver |
+| SMG | SMG |
+| Shotgun | shotgun |
+| Rifle | assault rifle, sniper rifle |
+| Heavy | rocket launcher |
+A weapon added later without a line in `CARRY_OF` is guessed from its stats (`carrySlot`). The Tactical Belt
+(grenades, knife, grenades.js) isn't in `WEAPONS` and never counts.
+
+## How it works
+- "On you" is still `pl.inv[id].owned`. `carryActive()` = signed in (`guns-owned.js signedIn`, tests can set
+  `carryRule.force`) and not bypassed: iamgod (`godOn`) or any running minigame (`actCur`; deathmatch, royale, heist
+  and bounty hand out loadouts and activity.js puts your guns back after).
+- `carryBlocker(id)`: the other weapon in id's slot, or null. Every place that gives a weapon checks it:
+  - street pickups (`20-weapons.js updatePickups`): on foot it offers a swap (`carryOffer`); the prompt (weapon-drop
+    `dropPrompt`) says "E — SWAP YOUR PISTOL FOR THE REVOLVER · WALK AWAY TO KEEP IT"; E (`pickupKey`) drops yours
+    (`dropToGround`) and hands you the new one. From a car the pickup is left ("PISTOL SLOT TAKEN").
+  - a gun on the ground (`weapon-drop.js take`): E swaps, the prompt says so; yours goes down where you stand.
+  - the gun shop (`gunshop.js slotRoom`, from `buyGun` / `handOver`): your old gun is put away if the server has it as
+    yours (`stowGun`: off you, rounds kept in `stash`, TAKE · YOURS hands it back with them), else (a pickup, a
+    minigame's) it's left on the shop floor. Rows carry `swaps` ("SWAPS YOUR PISTOL" in GunShopMenu.jsx).
+  - `syncOwnedGuns` (sign-in): strips guns you don't own first, then hands back owned guns only into free slots.
+- `enforceCarry(now)` each frame (20-weapons `updateCombat`): anything over one a slot is trimmed. Kept first: the
+  gun in your hand, then the one you've had longest, then one the loaded save has, then one you own. Trimmed guns
+  you own are stowed; others (iamgod's, the free kit's, a pickup's) are gone. Covers iamgod off, a minigame ending,
+  the respawn kit (14-law-loop.js hands out the pistol even when you carry the revolver), a load. A message only for
+  guns you had over a second ("ONE WEAPON PER SLOT · SNIPER RIFLE GONE").
+- The wheel: `wheelState().slots` (`carrySlots()`: label, weapon number, name, rounds, `more` when a guest carries
+  several) drawn by `WeaponWheel.jsx`. `items` stays by weapon number (the pause menu's loadout list picks by index).
+  The wheel itself isn't opened in play since R15 (TAB is a quick swap); number keys and Q still go by the holster
+  places (holsters.js), unchanged.
+
+## For 36.3 / 36.4
+- Lockers: a stowed gun is "owned, not carried" (`ownsGun(id) && !pl.inv[id].owned`), its rounds in `stash[id]`
+  (`takeStash`). A locker can take those, and `stowGun(id)` puts a carried gun away.
+- Death: `dropToGround(id)` lays a weapon at your feet with its rounds (others can pick it up), no hand motion.
+
+## Known gaps
+- Stowed rounds live in memory only: after a reload a stowed gun comes back at the shop with a fresh box.
+- Number keys and Q still go by the four holster places, so with three long guns (shotgun, rifle, heavy) one of them
+  is reached through the carry panel (L) or by picking it in the pause menu, as before 36.2.
+- Gate: `check:carry` (plus `check:gunsowned`, `check:drop`, `check:holsters`).

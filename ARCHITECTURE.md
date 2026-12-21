@@ -1045,3 +1045,20 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   you drove last (or the chosen one) comes out; wrecked/impounded refused; 60 s cooldown per player kept in the World
   object's memory (no migration). `owned-cars.js`: `ownedCall`/`ownedNow`/`ownedSigned`, `setCallHook`, "Call it" on
   out rows and cars at another home. Gate `check:callcar`; notes `docs/handoff/call-car.md`.
+
+### Online plan 36.2: carry limit, one weapon per slot (A-carry)
+- Signed-in players carry at most 6 weapons, one per slot: melee (bat, axe), pistol (pistol, revolver), SMG,
+  shotgun, rifle (assault rifle, sniper rifle), heavy (rocket launcher). Fists take no slot; the Tactical Belt's
+  grenades and knife aren't weapons here and never count. Guests play as today (PLAN.md: guest play unchanged).
+- `src/game/carry-limit.js` (new): the slot map (`CARRY_OF`, `carrySlot`), `carryActive()` (signed in, not under
+  iamgod or a running minigame), `carryBlocker(id)`, `stowGun` (owned, not carried, rounds kept in `stash`) and
+  `enforceCarry(now)`, run each frame from `20-weapons.js` `updateCombat`, which trims anything over one a slot
+  (held gun first, then the one you've had longest, then the save's, then one you own) after iamgod or a minigame
+  ends, the respawn kit, or a load.
+- Swaps: `20-weapons.js` `updatePickups` offers a swap at a street pickup whose slot is taken (on foot; from a car it
+  is left); `weapon-drop.js` shows it (`dropPrompt`), takes it on E (`pickupKey`), swaps a gun picked up off the
+  ground, and has `dropToGround(id)` (the swapped gun lies at your feet with its rounds; 36.4 can reuse it).
+  `gunshop.js` `slotRoom`: buying or TAKE · YOURS puts your old gun away if it's yours, else leaves it on the floor;
+  `syncOwnedGuns` strips first, then hands back only into free slots; rows carry `swaps` (`GunShopMenu.jsx` SWAPS YOUR).
+- Wheel: `wheelState()` adds `slots` (`carrySlots()`), drawn by `WeaponWheel.jsx`; `items` stays by weapon number for
+  the pause menu. Gate `check:carry`; notes `docs/handoff/guns-owned.md` (carry limit).

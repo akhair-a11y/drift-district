@@ -23,6 +23,15 @@ keep today's free gunshop. Stage gate: `check:locker`.
 - Build: 6 weapons on you, one per slot (melee, pistol, SMG, shotgun, rifle, heavy); throwables counted separately.
   Picking up a 7th asks to swap.
 - Checks: the 7th is refused or swapped.
+- Built (A-carry, `a/online-36-2`): signed-in players only (PLAN.md keeps guest play as today). Slots: melee (bat,
+  axe), pistol (pistol, revolver), SMG, shotgun, rifle (assault rifle and sniper rifle), heavy (rocket launcher); fists
+  take none; the Tactical Belt (grenades, knife) never counts. A street pickup or a gun on the ground whose slot is
+  taken asks first (E swaps, walking away keeps yours); the gun you give up lies on the ground with its rounds
+  (`weapon-drop.js` `dropToGround`, for 36.4 too). The gun shop puts your old gun away if it's yours (owned, not
+  carried: TAKE · YOURS hands it back with its rounds; 36.3 lockers can store it: `carry-limit.js` `stowGun`/`stash`)
+  or leaves a pickup on the floor. iamgod and a running minigame bypass the limit; when they end, and after the
+  respawn kit or a load, `enforceCarry` trims to one a slot. The wheel's state lists the 6 slots. Gate `check:carry`
+  (the plan's `check:locker` name is left to 36.3); notes `docs/handoff/guns-owned.md`.
 
 ## 36.3 Lockers
 - Depends on: 34.3 (homes), 36.1.
