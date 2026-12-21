@@ -205,7 +205,8 @@
     "check:isleguards": "node scripts/check-isleguards.mjs",
     "check:seachain": "node scripts/check-seachain.mjs",
     "check:seaheists": "node scripts/check-seaheists.mjs",
-    "check:houseguards": "node scripts/check-houseguards.mjs"
+    "check:houseguards": "node scripts/check-houseguards.mjs",
+    "check:raidflow": "node scripts/check-raidflow.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.2",

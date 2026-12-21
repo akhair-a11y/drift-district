@@ -37,6 +37,11 @@ raider's vault cut is 10% (defaults until Abdallah answers). Stage gate: `check:
   fixer (2% of the price); the owner gets an alert and a one-time Defend button; explosives from outside the property
   line do 25% to guards; outside guards rush attackers; everyone leaving for 2 minutes resets the guards.
 - Checks: no raid on an offline owner; rockets from outside can't clear the house; the reset.
+- **Built (standalone, `G-39-3`, live `37ff5ec`)**: `src/game/raids.js` (`RAID_RULES`, `breachKitCost` 2%,
+  `canStartRaid`, `createRaidFightState`, `useDefendButton`, `applyRaidDamage` 25% outside blast, `stepRaidEmptyReset`
+  2 min), `worker/raids.js` (`RAIDS_SCHEMA`, `class Raids` tested against real `World`/`Property`/`Wallet`/`Passive`).
+  Gate `check:raidflow`; notes `docs/handoff/raids.md`. Mounting `RAIDS_SCHEMA` in `worker/db.js` and `/api/raid/*`
+  in `worker/world.js` (plus `"breach_kit"` reason in `worker/money.js`) waits on A's in-flight batch.
 
 ## 39.4 Office capture, buy-out, vault, locker and garage
 - Depends on: 39.3.
@@ -46,6 +51,12 @@ raider's vault cut is 10% (defaults until Abdallah answers). Stage gate: `check:
   next spawn; 2 random weapons to the raider, the rest to the old owner's motel locker (overflow sold at 50%); garage
   cars go to the impound lot, free to collect.
 - Checks: two players raid an online owner start to finish; 80/20 and 10/90 splits exact in the ledger.
+- **Built (standalone, `G-39-4`, live `77c2e13`)**: `src/game/raids.js` (`computeBuyoutSplit` 80/20,
+  `computeVaultSplit` 10/90, `stepCaptureTerminal` 60 s uncontested, `planLockerTransfer` 2 random + motel + 50%
+  overflow), `worker/raids.js` (`raid_pending_cash`, `recordCapture`, `completeTakeover`, `claimSpawnCash`,
+  garage cars moved to impound `due=0`). Gate `check:raidflow` verifies exact ledger rows on real
+  `worker-harness.mjs` World; notes `docs/handoff/raids.md`. Mounting into `worker/db.js` / `worker/world.js` waits
+  on A's batch.
 
 ## 39.5 Cooldowns and protections
 - Depends on: 39.4.

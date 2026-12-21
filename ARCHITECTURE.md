@@ -1303,3 +1303,23 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   chained dynamic import after 38.4.
 - `src/ui/job-board.jsx`: `boardData().daily` and the "Today" box (`TodayList`). Gate `check:daily` (after
   `check:missions2`); `check:robbery` counts every house on the map; `check:contacts` counts the new houses.
+### Online plan 39.3 (standalone): raid start, breach kit, defend alert, reset (G-39-3, 37ff5ec)
+- `src/game/raids.js` (new, pure JS): `RAID_RULES` (2% breach kit, 2-min empty reset, 25% outside explosive cap, 1
+  Defend use), `breachKitCost`, `canStartRaid`, `createRaidFightState` (outside guards rush attacker),
+  `useDefendButton`, `applyRaidDamage`, `stepRaidEmptyReset`.
+- `worker/raids.js` (new, standalone): `RAIDS_SCHEMA` (`raid_kits`, `active_raids`) and `class Raids` (`buyBreachKit`,
+  `startRaid`, `alertsForOwner`, `useDefend`, `noteActivity`, `endRaid`, `isRaided`) wired to `owned_properties`,
+  `wallet.balance()` / `wallet.change()` (`fee` reason until `breach_kit` is added), `prop.raidLock`, and
+  `passive.raid(uid, phase)`.
+- Gate `check:raidflow` (`scripts/check-raidflow.mjs`) runs against real `worker-harness.mjs` World; notes
+  `docs/handoff/raids.md`. Drop-in mount into `worker/db.js` and `worker/world.js` waits on A's batch.
+
+### Online plan 39.4 (standalone): office capture, buy-out, vault, locker and garage (G-39-4, 77c2e13)
+- `src/game/raids.js`: added `computeBuyoutSplit` (80% owner bank / 20% removed), `computeVaultSplit` (10% raider cash /
+  90% owner spawn cash), `stepCaptureTerminal` (60 s uncontested hold, paused if defender enters or raider leaves), and
+  `planLockerTransfer` (2 random to raider, rest to owner's motel locker, overflow sold at 50%).
+- `worker/raids.js`: added `raid_pending_cash` table, `capture_ms` column, `creditWallet` (exact `ledger` rows),
+  `recordCapture`, `completeTakeover` (deed transfer, security reset to 1, vault reset, locker transfer using `GUNS`,
+  registered garage cars moved to free impound `due = 0`), and `claimSpawnCash`.
+- Gate `check:raidflow` verifies all splits and exact ledger rows on real `worker-harness.mjs` World; notes
+  `docs/handoff/raids.md`. Drop-in mount into `worker/db.js` and `worker/world.js` waits on A's batch.

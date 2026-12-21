@@ -62,3 +62,25 @@ backups, and tuning to the target pace (starter apartment in 1-2 hours, mansion 
   accounts; a stats screen; a first-time "how to make money" phone message.
 - Checks: a fresh account played for 1 simulated hour can afford the starter apartment; no console errors in a
   4-player 1-hour headless session.
+
+## 40.6 Mission objective tracker (Abdallah, Dec 21, high priority)
+- Owner's ask (Dec 21 11:05 AM Phoenix): "like there's a small taskbar in the corner that tells you what to do, and
+  maybe in the map it also gives you a little marker to where to go. Make sure all the missions in this game do that.
+  All the mini games or missions, everything has that little thing ... Like everything, make sure everything missions
+  usually have in those other games. Our game has it."
+- Depends on: nothing (works on every existing mission, job, heist, minigame and activity, online and offline).
+- Files: `src/game/objectives.js` (one shared tracker), `src/ui/ObjectivePanel.jsx` or DOM in `src/game/hud-dom.js`,
+  `src/game/waypoint.js` (an objective route beside the player's own waypoint), `src/game/32-maps.js` (map marker),
+  `src/game/35e-step-hud.js` (minimap marker), `src/game/activity.js` and `src/game/missions/engine.js` (every activity
+  and mission gets it automatically), then each mission and minigame file for its own step texts and targets,
+  `scripts/check-objectives.mjs`.
+- Build: a small checklist panel in a screen corner (current step highlighted, next steps below, ticks as steps
+  finish); a marker on the minimap and full map plus a GPS route to the current objective (reuse `waypoint.js`'s
+  route; a different colour from the player's own waypoint); a mission title card on start; a timer where the job has
+  one; short objective text; markers above targets, pickups and drop-offs in the world; a pass or fail screen with the
+  payout or the reason. The mission engine and the activity manager require objective steps, so a new mission or
+  minigame without them fails its check. Audit and wire every existing one (16 minigames, the 37.x-38.x jobs, side
+  jobs, races, events, sea heists).
+- Checks: `check:objectives` (every registered activity and mission shows a title, at least one step and a target;
+  steps tick in order on a scripted run of a sample of each kind; the map and minimap marker and route point at the
+  current step; pass and fail screens show).

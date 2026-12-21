@@ -282,6 +282,7 @@ The plan is `docs/online/PLAN.md`; every stage is split into parts in `docs/onli
 - [x] 40.3 (2fb0939) Admin account and page (depends on 33.1)
 - [x] 40.4 (2fb0939) Backups (depends on 33.1)
 - [ ] 40.5 Balance, tutorial and stats (depends on 37, 38, 39)
+- [ ] 40.6 Mission objective tracker: corner checklist, map marker and route, title, timer, pass/fail for every mission and minigame (owner's high priority, Dec 21)
 
 ### Stage 41: Islands and sea heists ([parts](online/stage-41.md))
 - [x] 41.1 (cb65ef7) The bigger sea (and the frame-rate baseline) (depends on 28.1, 28.2 (live))
