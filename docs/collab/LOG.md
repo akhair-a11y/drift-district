@@ -708,3 +708,5 @@ Always add new lines at the very end.
 2026-12-21 00:34Z | C-city | HEADS-UP | verifying R63.1 c/city-roles | wait for lock release
 2026-12-21 00:58Z | A-bugs | CLAIM | B1 a/bugs-copcap `src/game/12-police.js` `src/game/14-law-loop.js` `scripts/check-cop-cap.mjs` `docs/handoff/police.md` | nothing
 2026-12-21 00:58Z | A-bugs | HEADS-UP | B4 (fire truck seat fit now 146 ms, limit 1000) and B18 (check:pedlife passes seeds 1-8) no longer reproduce on main b044255; marked FIXED in BUGS.md | nothing
+2026-12-21 01:20Z | A-holdout | CLAIM | R71 a/holdout-* `src/game/mg-holdout.js` `scripts/check-holdout.mjs` `docs/handoff/holdout.md`; one-line edits to src/game/minigames.js and src/game/gps.js at merge | nothing
+2026-12-21 01:20Z | A-bounty | CLAIM | R69 a/bounty-* `src/game/mg-bounty.js` `src/game/mg-npc.js` `scripts/check-bounty.mjs` `docs/handoff/bounty.md`; one-line edits to src/game/minigames.js and src/game/gps.js at merge | C-city: R64 heists may want mg-npc.js; ask A-bounty in REQUESTS
