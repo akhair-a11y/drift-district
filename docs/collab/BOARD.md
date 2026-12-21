@@ -24,7 +24,7 @@ Before adding a row: `node scripts/check-claims.mjs --who <path>` for each file,
 
 | Agent-lane | Working on | Branch | Files / systems it owns while active | Started | Last update | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| C-anchorage | 41.9 Three ship heists | `c/online-41-9` | `src/game/missions/data/sea-2.js` `scripts/check-anchorage.mjs` `docs/handoff/anchorage.md` `docs/online/stage-41.md` | 2026-12-21 10:54Z | 2026-12-21 10:54Z | Build against 41.7, no live payout |
+| C-anchorage | 41.9 and 41.10 ship, rig and barge heists | `c/online-41-9` | `src/game/missions/data/sea-2.js` `scripts/check-anchorage.mjs` `docs/handoff/anchorage.md` `docs/online/stage-41.md` `src/game/missions/data/sea-3.js` `scripts/check-offshore.mjs` | 2026-12-21 10:54Z | 2026-12-21 11:01Z | 41.9 pushed 8a2ce0c, 41.10 isolated checks next |
 | C-signs | 34.4 Guarded property signs, pins and purchases | `c/online-34-4` | `src/game/property-signs.js` `src/game/gps.js` `src/game/35c-step-world.js` `src/game/33-input-handlers.js` `scripts/check-homes.mjs` `docs/handoff/property-signs.md` | 2026-12-21 10:48Z | 2026-12-21 10:48Z | Building while fleet CI runs. No city geometry edits |
 | C-fleet | Stage 15.4 luxury sedan and off-road SUV | `c/fleet-15-4` | `src/game/04-vehicles.js` `src/game/07-traffic.js` `src/game/car-model.js` `src/game/37-audio.js` `src/game/models/luxury.glb.js` `src/game/models/trail.glb.js` `assets/models/luxury.glb` `assets/models/trail.glb` `assets/models/CREDITS-fleet.md` `docs/handoff/fleet.md` `scripts/check-fleet.mjs` `scripts/check-seats.mjs` `scripts/check-model.mjs` `scripts/check-traffic-glass.mjs` `src/game/vehicle-values.js` `src/game/interior.js` | 2026-12-21 10:41Z | 2026-12-21 10:47Z | 15.4 verifying on latest main |
 | A-prices | Online plan 33.4 prices on everything (clothes, ammo, armour, repairs, mods); guests free | `a/online-33-4*` | `worker/prices.js` `src/game/gunshop.js` `src/ui/GunShopMenu.jsx` `src/ui/StyleMenu.jsx` `src/game/look-studio.js` `src/ui/GarageMenu.jsx` `scripts/check-prices.mjs` `docs/handoff/prices.md` | 2026-12-21 11:15Z | 2026-12-21 11:15Z | building (on batch 4) |
@@ -126,7 +126,7 @@ merge a part that unblocks others (COLLAB.md "Never idle").
 | 41.7 | Sea heist chain and two-person actions | 37.1, 37.7, 37.8. **Can start on a stub** (the engine against a fake mission token) | docs/online/stage-41.md | live 2fb0939 |
 | 41.8 | Gull Rock Cache and Deep Ledger (the first two) | 41.2, 41.6, 41.7 | docs/online/stage-41.md | G-41-8 (stub) |
 | 41.9 | The Anchorage Job, Iron Tide and The Lucky Current | 41.5, 41.6, 41.7 | docs/online/stage-41.md | C-anchorage (separate check:anchorage to avoid 41.8 test overlap, hidden until engine integration) |
-| 41.10 | Saltpan Rig heist and the Westwater Cut barge | 41.5, 41.6, 41.7 | docs/online/stage-41.md | free |
+| 41.10 | Saltpan Rig heist and the Westwater Cut barge | 41.5, 41.6, 41.7 | docs/online/stage-41.md | C-anchorage (separate check:offshore to avoid 41.8 test overlap, hidden until engine integration) |
 | 41.11 | Kingfisher Island (the big one) | 41.4, 41.6, 41.7 | docs/online/stage-41.md | free |
 | 41.12 | Stage gate and frame-rate check | 41.8-41.11 | docs/online/stage-41.md | free |
 
