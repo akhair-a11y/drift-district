@@ -124,7 +124,7 @@ export function tipHtml(tip, left = 0) {
   return head + body +
     `<div style="height:2px;margin-top:9px;background:${HC.track};border-radius:2px"><div data-tut="bar" style="height:2px;width:${Math.round(bar * 100)}%;background:${HC.gold};border-radius:2px"></div></div>` +
     `<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:7px;font-size:10.5px;letter-spacing:1px;font-weight:600">` +
-    `<span data-tut="skip" style="cursor:pointer;color:${T.dim}">SKIP</span><span data-tut="next" style="cursor:pointer;color:${T.text}">NEXT ›</span></div>`;
+    `<span data-tut="skip" style="cursor:pointer;pointer-events:auto;padding:2px 4px;color:${T.dim}">SKIP</span><span data-tut="next" style="cursor:pointer;pointer-events:auto;padding:2px 4px;color:${T.text}">NEXT ›</span></div>`;
 }
 
 // ---------------------------------------------------------------- the browser
@@ -135,7 +135,7 @@ async function install() {
   el.id = "dd-tutorial";
   el.style.cssText = `position:fixed;left:calc(16px + env(safe-area-inset-left));top:38%;width:300px;max-width:calc(100vw - 32px);z-index:44;` +
     `display:none;padding:11px 13px;background:${T.panel};backdrop-filter:${T.blur};-webkit-backdrop-filter:${T.blur};border:1px solid ${T.line};` +
-    `border-radius:${T.radius}px;box-shadow:0 8px 24px rgba(0,0,0,0.22);color:${T.text};font-family:${HUD_FONT};font-size:12.5px;line-height:1.45;pointer-events:auto`;
+    `border-radius:${T.radius}px;box-shadow:0 8px 24px rgba(0,0,0,0.22);color:${T.text};font-family:${HUD_FONT};font-size:12.5px;line-height:1.45;pointer-events:none`;   // only NEXT / SKIP take a click or a tap (the touch stick stays free)
   document.body.appendChild(el);
   const draw = (s) => { el.style.display = s.cur ? "" : "none"; el.innerHTML = s.cur ? tipHtml(s.cur, s.left) : ""; };
   tutorial = createTutorial({
