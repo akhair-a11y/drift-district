@@ -845,3 +845,6 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ### R82 map shows only playable places (A-map)
 - `gps.js` gives each named place a `use`; `mapPlaces()` (full map pins and the GPS panel) lists only places with one; docks with boats added; police stations, food counters, landmarks and plain sites left off. Gate `check:mapuses`. Notes: `docs/handoff/map-markers.md`.
+
+### R71 Last Stand (A-holdout)
+- New co-op minigame **LAST STAND** (and **LAST STAND ENDLESS**) at **FORT HALCYON**, open ground in the far south-west of the new map (`src/game/mg-holdout.js`, registered in `minigames.js`). A sandbag compound (solid only while playing) round a radio mast; 8 escalating waves of armed gangs (gunmen, brawlers, rivals from wave 3, armoured ones from wave 4) from the shared enemy system (`mg-npc.js`, unchanged). Hold the ring round the mast: enemies in it with nobody there fill a capture bar (12 s) that loses the game. Breathers between waves. 1 to 4 players, police and the cheat off, no PvP; host runs the enemies, friends see them. Score: waves x 500 + kills x 100. Gate `check:holdout`. Notes: `docs/handoff/holdout.md`.
