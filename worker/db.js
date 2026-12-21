@@ -40,6 +40,16 @@ export const MIGRATIONS = [
      data TEXT NOT NULL,              -- JSON, see worker/saves.js
      updated INTEGER NOT NULL
    );`,
+  // 2: homes owned (stage 34.1). The catalogue is src/game/property-data.js; a guarded home has one owner (unique index)
+  `CREATE TABLE IF NOT EXISTS owned_properties (
+     user_id INTEGER NOT NULL,
+     prop_id TEXT NOT NULL,
+     guarded INTEGER NOT NULL DEFAULT 0,
+     price INTEGER NOT NULL,          -- what was paid (selling refunds part of it)
+     bought INTEGER NOT NULL,
+     PRIMARY KEY (user_id, prop_id)
+   );
+   CREATE UNIQUE INDEX IF NOT EXISTS owned_guarded_one ON owned_properties(prop_id) WHERE guarded = 1;`,
 ];
 
 export function schemaVersion(sql) {

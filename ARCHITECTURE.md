@@ -880,3 +880,7 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 ### Online plan 32.3: rejoin rules (A-online, Dec 21 2026)
 - `src/game/resume.js` decides where a returning player appears (back within 30 min, home, or arrested if they left
   wanted); `save.js` applies it after a load; `/api/load` returns the server clock. Gate `check:resume`.
+### Online plan 34.1: home catalogue and ownership (A-property, Dec 21 2026)
+- `src/game/property-data.js` (18 homes, doors on built plots), `worker/property.js` (buy/sell, one owner per guarded
+  home, 2 per player; closed until stage 33 money), migration 2 `owned_properties`, `/api/homes`, `/api/home/buy|sell`.
+  Gate `check:property`. Notes: `docs/handoff/property.md`.
