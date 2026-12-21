@@ -1,4 +1,4 @@
-# Stage 33: Money core (5 parts)
+# Stage 33: Money core and HUD (6 parts)
 
 Goal (PLAN.md, "Money", "Death, arrest and fairness"): Cash and Bank on the server, a ledger row for every change,
 prices on everything for signed-in players, losses on death and arrest, cheat mode earns nothing. Folds in co-op
@@ -46,3 +46,14 @@ item R65 (save cash and progression). Stage gate: `check:money`.
   $500, max $25,000). Face-to-face give, $10,000 a day per player. With iamgod on, payouts and sales pay 0 and the HUD
   says so.
 - Checks: `check:money` stage gate (death and arrest math, daily give cap, cheat payout = 0, console fake refused).
+
+## 33.6 Menu and HUD layout (Abdallah's references, PLAN.md "UI and interiors")
+- Depends on: 33.2. Beside: 33.3-33.5.
+- Files: `src/ui/MainMenu.jsx` (one full-screen tabbed menu, key N), `src/ui/SideMenu.jsx` (left list above the
+  minimap), `src/ui/TopBar.jsx` (Cash, Bank, level, XP bar, at most two "now on" buttons), a small hook in
+  `src/ui/HudParts.jsx` (HEADS-UP), `scripts/check-menu.mjs`. References: `docs/refs/online-ui/1-*.png`, `2-*.png`.
+- Build: the clean edge layout and one-press menu from PLAN.md; existing panels (Garage, Style, Gunshop, Online,
+  Settings) open as its tabs instead of separate pop-ups; guests see the same layout without money. The phone
+  layout keeps the touch stick clear.
+- Checks: `check:menu` (every tab opens from the side list and from N; Esc closes; nothing overlaps the minimap or
+  the touch stick at 3 screen sizes; guest layout has no money).

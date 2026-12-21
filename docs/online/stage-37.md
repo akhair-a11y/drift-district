@@ -1,4 +1,4 @@
-# Stage 37: Mission framework and pack 1 (5 parts)
+# Stage 37: Mission framework and pack 1 (6 parts)
 
 Goal (PLAN.md, "Missions"): one engine runs every mission from a data file; the server reserves it, hands out a
 token, checks the result and pays. Pack 1: house robbery (6 houses first), store holdup, assassination, car export,
@@ -48,3 +48,16 @@ the fence. Runs in parallel with stage 38 once 36 is live (38 needs 37.1). Stage
 - Build: their prizes become server payouts through mission tokens (bounty $3,000-$10,000 per the plan; bondsman
   contact); gameplay stays as built; guests keep playing them for fun with no money.
 - Checks: each pays once through the server; guest play unchanged.
+
+## 37.6 Job menu, XP and levels (Abdallah's references)
+- Depends on: 37.1, 33.6 (the menu). Beside: 37.2-37.5.
+- Files: `src/ui/JobMenu.jsx` (the Jobs tab of the 33.6 menu; replaces the plain `JobBoard.jsx` list of 37.2 or wraps
+  it), `worker/missions.js` (XP and level per account), `src/ui/TopBar.jsx` (level and XP bar, HEADS-UP to its owner),
+  `scripts/check-jobmenu.mjs`. References: `docs/refs/online-ui/2-*.png`, `3-*.png`.
+- Build: sub-tabs Jobs / Side jobs / Contracts; sections (Heists, Robberies, Street jobs, Racing, Bounties, Turf), two
+  cards per row; each card: icon, name, risk tag (Low/Medium/High/Extreme), tags (Armed, On the move), payout, XP,
+  status (Ready, Opens in mm:ss, Next in mm:ss, In progress, or what unlocks it); hover or tap shows a description and
+  crew size; start from the card. XP from finished jobs on the server, levels that unlock jobs with reputation; a
+  "Suggested job" line on the HUD with Ignore.
+- Checks: `check:jobmenu` (cards show the server's status and timers; a job on cooldown can't start; XP only from a
+  server payout; level unlocks).

@@ -221,18 +221,20 @@ The plan is `docs/online/PLAN.md`; every stage is split into parts in `docs/onli
 - [ ] 32.4 Message diet (depends on 32.1)
 - [ ] 32.5 Usage meter (depends on 32.1)
 
-### Stage 33: Money core ([parts](online/stage-33.md))
+### Stage 33: Money core and HUD ([parts](online/stage-33.md))
 - [ ] 33.1 Wallets and the ledger on the server (depends on 31.2)
 - [ ] 33.2 Cash and Bank on the HUD; one client money module (depends on 33.1)
 - [ ] 33.3 Bank, ATMs and home vault API (depends on 33.1)
 - [ ] 33.4 Prices on everything (depends on 33.2)
 - [ ] 33.5 Death and arrest losses, giving cash, cheats earn nothing (depends on 33.2)
+- [ ] 33.6 Menu and HUD layout (depends on 33.2; Abdallah's references in docs/refs/online-ui/)
 
 ### Stage 34: Homes ([parts](online/stage-34.md))
 - [ ] 34.1 Property catalogue, places and buy/sell (depends on 33.1)
 - [ ] 34.2 Private interior copies (depends on 34.1)
 - [ ] 34.3 Inside a home: bed, wardrobe, laptop, vault, garage door (depends on 34.2, 33.3 (vault API))
 - [ ] 34.4 Guarded house purchase rules and signs (depends on 34.1)
+- [ ] 34.5 Vault room and vault screen (depends on 34.3, 33.3; weapons section after 36.3)
 
 ### Stage 35: Cars you own ([parts](online/stage-35.md))
 - [ ] 35.1 Car values and can't-register flags (depends on 33.1)
@@ -254,6 +256,7 @@ The plan is `docs/online/PLAN.md`; every stage is split into parts in `docs/onli
 - [ ] 37.3 House robbery and the fence (depends on 37.1, 34.1 (house interiors kit))
 - [ ] 37.4 Store holdup, assassination contract, car export order (depends on 37.1, 35.1 (car values))
 - [ ] 37.5 Hook finished minigames into missions (depends on 37.1)
+- [ ] 37.6 Job menu, XP and levels (depends on 37.1, 33.6)
 
 ### Stage 38: Mission pack 2 ([parts](online/stage-38.md))
 - [ ] 38.1 Armored truck, jewelry shop, bank jobs (co-op R64) (depends on 36, 37.1)

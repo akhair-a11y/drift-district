@@ -48,3 +48,14 @@ with a line here.
 Screenshots of fixed bugs, references for finished stages 19, 27 and 30 (garage, rooftop, third-party map
 screenshots, old before/after map renders, Cinder Yard deathmatch refs). They are still in git history:
 `git log --diff-filter=D --name-only -- docs/refs` lists them, and `git show <commit>^:<path>` brings one back.
+
+## Online plan: menus, home and vault (Abdallah, Dec 21; third-party screenshots, layout only)
+Abdallah's ask: "similar layout and not clustered and easy to access like here and similar interior of house, and u can
+choose missions to do like this and vaults and all that". Copy the layout and feel only: no names, item names, icons,
+currencies or logos from these pictures. Used by `docs/online/PLAN.md` "UI and interiors" (parts 33.6, 34.5, 37.6).
+| File | What | Used for |
+| --- | --- | --- |
+| `online-ui/1-hud-side-menu-bedroom.png` | clean left-side menu list, money and level at the top, key hints at the right; a simple bedroom (bed, wardrobe, desk, armchair, rug, plant, big windows) | 33.6 menu and HUD, 34.2 home interior |
+| `online-ui/2-missions-menu-heists.png`, `online-ui/3-missions-menu-street-jobs.png` | one tabbed menu; mission list in grouped sections, each row with icon, name, risk and tags, payout, XP and a status/timer | 37.6 mission menu |
+| `online-ui/4-home-vault-door.png`, `online-ui/5-vault-room-lockers.png` | a vault room behind a heavy door: weapon lockers and a safe | 34.5 vault room |
+| `online-ui/6-vault-ui-stored-backpack.png` | vault screen: Stored on the left (cash with quick amounts and a raid limit, then sections with slot counts), what you carry on the right | 34.5 vault screen |

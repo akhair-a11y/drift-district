@@ -8,16 +8,17 @@ parts small enough for one worker each. Every agent (Claude A `A-*`, Claude B `B
 | --- | --- | --- | --- |
 | 31 Accounts and saving | [stage-31.md](stage-31.md) | 5 | nothing (the open bug list first, per the plan) |
 | 32 One persistent world | [stage-32.md](stage-32.md) | 5 | 31 |
-| 33 Money core | [stage-33.md](stage-33.md) | 5 | 31 (32 for live testing) |
-| 34 Homes | [stage-34.md](stage-34.md) | 4 | 33 |
+| 33 Money core and HUD | [stage-33.md](stage-33.md) | 6 | 31 (32 for live testing) |
+| 34 Homes | [stage-34.md](stage-34.md) | 5 | 33 |
 | 35 Cars you own | [stage-35.md](stage-35.md) | 6 | 33 |
 | 36 Weapons and locker | [stage-36.md](stage-36.md) | 4 | 33, 34.1 (lockers live in homes) |
-| 37 Mission framework + pack 1 | [stage-37.md](stage-37.md) | 5 | 36 |
+| 37 Mission framework + pack 1 | [stage-37.md](stage-37.md) | 6 | 36 |
 | 38 Mission pack 2 | [stage-38.md](stage-38.md) | 7 | 36, 37.1 (the framework) |
 | 39 Guarded houses and raids | [stage-39.md](stage-39.md) | 5 | 34, 36, 37.1 |
 | 40 Fairness, admin, balance, polish | [stage-40.md](stage-40.md) | 5 | 39 (40.2-40.4 can start after 33) |
 
-Total: 51 parts. Stage 26 (final pass, ask first) moves to after stage 40.
+Total: 54 parts (33.6 menu and HUD, 34.5 vault room and screen, 37.6 job menu added Dec 21 from Abdallah's
+reference screenshots in `docs/refs/online-ui/`). Stage 26 (final pass, ask first) moves to after stage 40.
 
 ## What can run in parallel
 - **Inside a stage**, each file lists which parts can run side by side ("Beside:").

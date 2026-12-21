@@ -641,6 +641,41 @@ players can win too.
   signed-in players appear; guests and anything earned with cheats on
   are left out. Admin accounts are hidden from the boards.
 
+## UI and interiors (Abdallah, Dec 21 2026)
+
+Abdallah sent six reference screenshots (`docs/refs/online-ui/`, layout only, nothing copied) and asked for "similar
+layout and not clustered and easy to access like here and similar interior of house, and u can choose missions to do
+like this and vaults and all that". Everything below uses original names.
+
+**Menu and HUD (part 33.6).** The screen stays clean: the city fills it and the HUD sits at the edges.
+- Top bar: Cash and Bank, level and XP bar, and at most two highlighted buttons for what's on now (events, a daily
+  challenge).
+- Left side: one short list of menu entries with an icon each (Jobs, Shop, Garage, Home, Crew, Police record, Settings),
+  above the minimap. A small "Payday" or income line sits on top of the list when there's money to collect.
+- Right side: the controls for what you're holding or driving, as key hints, and a "Suggested job" line with Ignore.
+- One menu key (N) opens a single full-screen menu with the same entries as top tabs, so every screen is one press
+  away. Esc or the X closes it. Works the same on the phone layout.
+
+**Job menu (part 37.6).** The Jobs tab has sub-tabs Jobs, Side jobs and Contracts. Jobs are grouped in sections
+(Heists, Robberies, Street jobs, Racing, Bounties, Turf), two cards per row. Each card shows an icon, the job's name,
+a risk tag (Low, Medium, High, Extreme) and tags such as Armed or On the move, the payout and XP, and a status: Ready,
+Opens in 10:00 (cooldown), Next in 3:52 (a timed opportunity), In progress, or what unlocks it. Hovering or tapping
+a card shows a short description and the crew size. Starting a job from the card asks the server to reserve it
+(37.1). Jobs also earn XP toward a level shown in the top bar; levels unlock jobs alongside contact reputation.
+
+**Home interiors (parts 34.2-34.3).** Lived-in, simple rooms: a bedroom with a bed, wardrobe, desk and chair,
+armchair, rug, plants and big windows; stairs or a door down to the vault room. Bigger tiers add rooms, not clutter.
+
+**Vault room and vault screen (part 34.5).** Every home except the motel has a vault room behind a heavy door, with
+weapon lockers and a safe. Opening the safe shows the vault screen:
+- Left, **Stored**: Cash (stored / cap) with Take out $1,000, $10,000 and All, and the **raid limit** (the most a
+  raider could take in a takeover: 10% of the vault by the stage 39 default, shown only for guarded homes); then
+  collapsible sections with slot counts: Weapons (the locker, 36.3), Armour, Gear, Loot (valuables waiting for the
+  fence, 37.3).
+- Right, **On you**: Cash with Put in $1,000, $10,000 and All; the weapons you carry (6 slots, 36.2), each with a lock
+  for the one in your hand.
+- The server makes every move (33.3, 36.3); the screen only asks.
+
 ## Build stages 31–40
 
 Ten stages, in order; each must pass its checks and be playable live

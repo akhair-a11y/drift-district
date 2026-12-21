@@ -1,4 +1,4 @@
-# Stage 34: Homes (4 parts)
+# Stage 34: Homes (5 parts)
 
 Goal (PLAN.md, "Houses and properties"): the starter motel, 6 private apartments and 11 one-owner guarded houses
 (6 houses, 3 villas, 2 mansions), buyable now and raidable from stage 39. Runs in parallel with stage 35. Folds in
@@ -18,7 +18,9 @@ the home half of co-op item R74. Stage gate: `check:homes`.
 - Depends on: 34.1. Beside: 34.3.
 - Files: `src/game/home-interior.js` (one template per tier on `interior-kit.js` / `interiors.js`, furniture swaps),
   `scripts/check-homes.mjs`.
-- Build: the door of a safe home takes you into your own copy; ten owners of one apartment each see only their own.
+- Build: rooms after Abdallah's references (`docs/refs/online-ui/1-*.png`; PLAN.md "UI and interiors"): a bedroom with
+  bed, wardrobe, desk and chair, armchair, rug, plants and big windows, simple and uncluttered. The door of a safe home
+  takes you into your own copy; ten owners of one apartment each see only their own.
   The owner can invite friends in. Inside, PvP is off and police can't follow.
 - Checks: two players own the same apartment and each sees only their own interior; PvP off and police blocked inside.
 
@@ -36,3 +38,14 @@ the home half of co-op item R74. Stage gate: `check:homes`.
 - Build: For sale sign buys at list price; the map shows owned houses with the owner's name; property lines stored
   for stage 39's guards and raids.
 - Checks: `check:homes` stage gate (all of the above).
+
+## 34.5 Vault room and vault screen (Abdallah's references)
+- Depends on: 34.3, 33.3 (vault API); the Weapons section needs 36.3 (build Cash first, add sections as they land).
+- Files: `src/game/vault-room.js` (the room behind a heavy door, weapon lockers, a safe; per tier on `interior-kit.js`),
+  `src/ui/VaultScreen.jsx`, `worker/property.js` (one "move" route that the server checks), `scripts/check-vault.mjs`.
+  References: `docs/refs/online-ui/4-*.png`, `5-*.png`, `6-*.png`.
+- Build: Stored (left): Cash stored/cap, Take out $1,000 / $10,000 / All, raid limit on guarded homes (10% of the vault,
+  stage 39 default); collapsible Weapons, Armour, Gear, Loot with slot counts. On you (right): Cash with Put in
+  $1,000 / $10,000 / All, carried weapons (the one in your hand locked). Every move is a server request.
+- Checks: `check:vault` (put in / take out move the right amounts and respect the cap and slots; the raid limit shows
+  only on guarded homes; a faked move from the console is refused).

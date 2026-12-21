@@ -62,10 +62,12 @@ Drift District Online, stages 31-40 (`docs/online/README.md`, plan `docs/online/
 | 33.3 | Bank, ATMs and home vault API | 33.1 | docs/online/stage-33.md | free |
 | 33.4 | Prices on everything | 33.2 | docs/online/stage-33.md | free |
 | 33.5 | Death and arrest losses, giving cash, cheats earn nothing | 33.2 | docs/online/stage-33.md | free |
+| 33.6 | Menu and HUD layout (refs docs/refs/online-ui/) | 33.2 | docs/online/stage-33.md | free |
 | 34.1 | Property catalogue, places and buy/sell | 33.1 | docs/online/stage-34.md | free |
 | 34.2 | Private interior copies | 34.1 | docs/online/stage-34.md | free |
 | 34.3 | Inside a home: bed, wardrobe, laptop, vault, garage door | 34.2, 33.3 (vault API) | docs/online/stage-34.md | free |
 | 34.4 | Guarded house purchase rules and signs | 34.1 | docs/online/stage-34.md | free |
+| 34.5 | Vault room and vault screen (refs docs/refs/online-ui/) | 34.3, 33.3 (weapons after 36.3) | docs/online/stage-34.md | free |
 | 35.1 | Car values and can't-register flags | 33.1 | docs/online/stage-35.md | free |
 | 35.2 | Registration shops, chop shop, trackers | 35.1, 34.1 (garage slots) | docs/online/stage-35.md | free |
 | 35.3 | Garage slots, one car out, insurance, impound | 35.2 | docs/online/stage-35.md | free |
@@ -81,6 +83,7 @@ Drift District Online, stages 31-40 (`docs/online/README.md`, plan `docs/online/
 | 37.3 | House robbery and the fence | 37.1, 34.1 (house interiors kit) | docs/online/stage-37.md | free |
 | 37.4 | Store holdup, assassination contract, car export order | 37.1, 35.1 (car values) | docs/online/stage-37.md | free |
 | 37.5 | Hook finished minigames into missions | 37.1 | docs/online/stage-37.md | free |
+| 37.6 | Job menu, XP and levels (refs docs/refs/online-ui/) | 37.1, 33.6 | docs/online/stage-37.md | free |
 | 38.1 | Armored truck, jewelry shop, bank jobs (co-op R64) | 36, 37.1 | docs/online/stage-38.md | free |
 | 38.2 | Courier run, boat smuggling, helicopter cargo drop (co-op R72) | 36, 37.1 | docs/online/stage-38.md | free |
 | 38.3 | Drug-lab raid and turf war (co-op R71, R75) | 36, 37.1 | docs/online/stage-38.md | free |
