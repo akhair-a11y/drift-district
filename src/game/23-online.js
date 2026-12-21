@@ -354,7 +354,9 @@ export function directMsg(m) {
     if (v) damageVehicle(v, m.d, v.pos.x, v.pos.z);
   } else copNetMsg(m);   // P6: a friend's officer shot or cuffed me (cop-targets.js)
 }
-export function sendState() {
+// gate (32.4 message diet, 31-online-sync.js dietGate): the 10 Hz send asks it whether this state needs to go out;
+// called with no gate (tests, one-off sends) it always sends. Returns the state either way.
+export function sendState(gate) {
   const drive = session.mode === "drive" || session.mode === "garage";
   const m = {
     t: "s", m: drive ? "d" : session.mode === "foot" ? "f" : "x",
@@ -379,7 +381,7 @@ export function sendState() {
   if (pl.carry) m.cr = carryNet(pl.carry);   // R15: the guns on my body (holsters.js), so friends see them where I carry them
   if (m.a && (player.air || riding || session.mode === "drive")) { m.ay = r2(pl.aimYaw || 0); m.ap = r2(pl.aimPitch || 0); }   // 14.8: in freefall and hops too; P5: a passenger's aim, from the car's nose; P4: a driver's too
   // my look every couple of seconds (and whenever it changes)
-  net.lookT = (net.lookT || 0) - 1 / 12;
+  net.lookT = (net.lookT || 0) - 1 / 10;   // (one call per 10 Hz send, 32.4)
   const L = effLook(ui.lookRef.current);   // stage 24: friends see an activity's outfit (the police uniform) too
   if (net.lookT <= 0 || L !== net.lookSent) {
     net.lookT = 2; net.lookSent = L;
@@ -452,7 +454,7 @@ export function sendState() {
     if (car.isBoat) { m.v.berth = car.berth; m.v.pt = r2(car.body.rotation.x); m.v.rl = r2(car.body.rotation.z); }
     if (car.airborne) m.v.inAir = 1;
     if (car.floatOn) m.v.fw = 1;
-    // Optional pose hints on the existing 12 Hz packet. Older clients omit them.
+    // Optional pose hints on the existing 10 Hz packet. Older clients omit them.
     if (car.isHeli && car.airborne && car.vy) m.v.vy = r2(car.vy);
     if (!car.isHeli && !car.isBoat && !car.isTank && !car.floatOn) {
       const front = car.wheels.find(w => w.front);
@@ -465,7 +467,8 @@ export function sendState() {
       Object.assign(m.v, { rs: 1, tp, pt: r2(car.rr.pitch), rl: r2(car.rr.roll), bo: car.boosting ? 1 : 0 });
     }
   }
-  netSend(m);
+  if (!gate || gate(m)) netSend(m);
+  return m;
 }
 export function peerState(m) {
   const p = net.peers.get(m.f);
