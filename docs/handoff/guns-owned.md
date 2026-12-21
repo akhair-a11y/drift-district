@@ -108,6 +108,9 @@ A weapon added later without a line in `CARRY_OF` is guessed from its stats (`ca
   places (holsters.js), unchanged.
 
 ## For 36.3 / 36.4
+- 36.3 is built: `docs/handoff/lockers.md`. A gun in a locker is owned but neither carried nor "put away"
+  (`guns-owned.js` `inLocker`; `ownedFree` = owned and not in a locker is what the shop, the respawn kit and the carry
+  limit now go by).
 - Lockers: a stowed gun is "owned, not carried" (`ownsGun(id) && !pl.inv[id].owned`), its rounds in `stash[id]`
   (`takeStash`). A locker can take those, and `stowGun(id)` puts a carried gun away.
 - Death: `dropToGround(id)` lays a weapon at your feet with its rounds (others can pick it up), no hand motion.

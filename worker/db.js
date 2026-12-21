@@ -16,6 +16,7 @@ import { MISSIONS_SCHEMA } from "./missions.js";
 import { VEHICLES_SCHEMA, OWNED_SCHEMA } from "./vehicles.js";
 import { LOSSES_SCHEMA } from "./losses.js";
 import { OWNED_WEAPONS_SCHEMA } from "./prices.js";
+import { LOCKERS_SCHEMA } from "./lockers.js";
 
 export const MIGRATIONS = [
   // 1: accounts, sessions, saves (stage 31)
@@ -76,6 +77,8 @@ export const MIGRATIONS = [
   OWNED_SCHEMA,
   // 11: guns each player owns (stage 36.1, worker/prices.js armory); melee is never recorded
   OWNED_WEAPONS_SCHEMA,
+  // 12: guns kept in each home's weapon locker (stage 36.3, worker/lockers.js); one row per slot, each gun once
+  LOCKERS_SCHEMA,
 ];
 
 export function schemaVersion(sql) {

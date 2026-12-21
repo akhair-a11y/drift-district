@@ -14,7 +14,7 @@
 // Buying a gun at the shop whose slot is taken puts your old one away if it is yours, else leaves it on the floor
 // (gunshop.js handOver). check:carry covers all of it.
 import { WEAPONS, WI, godOn, pl } from "./18-combat-core.js";
-import { ownsGun, signedIn } from "./guns-owned.js";
+import { ownedFree, ownsGun, signedIn } from "./guns-owned.js";
 import { onAccount } from "./account.js";
 import { actCur } from "./activity.js";
 import { saveState } from "./save.js";
@@ -99,7 +99,7 @@ export function enforceCarry(now = 0) {
     if (ids.length < 2) continue;
     ids.sort((a, b) => (b === held) - (a === held) || (got[a] ?? now) - (got[b] ?? now) || (b in saved) - (a in saved) || ownsGun(b) - ownsGun(a) || WI[a] - WI[b]);
     for (const id of ids.slice(1)) {
-      const age = now - (got[id] ?? now), stowed = ownsGun(id);
+      const age = now - (got[id] ?? now), stowed = ownedFree(id);   // 36.3: a copy of a gun in your locker isn't yours
       if (stowed) stowGun(id);
       else { const inv = pl.inv[id]; inv.owned = false; inv.mag = 0; inv.res = 0; leaveHand(id); }
       delete got[id];
