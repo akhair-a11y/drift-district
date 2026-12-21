@@ -25,10 +25,15 @@
 //    gated jobs come back "locked" ("Rep 3 with ..."); a level-up seen on a refresh queues a call (takeCalls()).
 //  - 37.3+ mission kinds: registerStepKind(kind, { begin(ctx), tick(ctx, dt) -> true when the step is done }), and
 //    game code calls signal(name) for "signal" steps, addLoot($) and setFlag(flag).
-import { STEP_KINDS, allMissions, crewOnlyOf, missionById } from "./catalogue.js";
+//  - 37.5 minigames as jobs (data/existing.js): a "minigame" step is the whole minigame. createMinigameBridge (the
+//    bottom of this file) ties the activity manager's runs to it: start reserves (or picks up a job taken on the
+//    board), a win reports loot and signals the step, a loss fails it; crew members accept the leader's invite.
+import { STEP_KINDS, allMissions, crewOnlyOf, missionById, missionByMinigame } from "./catalogue.js";
 import { callsFor, contactName, levelsOf, minRepOf, repNeedText } from "./contacts.js";
-import { actBusy, onActivityTick } from "../activity.js";
+import { actBusy, onActivityTick, setMissionBridge } from "../activity.js";
 import { place } from "../activity-places.js";
+import { net } from "../00-scene.js";
+import { WP, setWaypoint } from "../waypoint.js";
 import { sessionToken } from "../account.js";
 import { car } from "../04-vehicles.js";
 import { player, session } from "../05-player.js";
@@ -52,15 +57,21 @@ registerStepKind("goto", {   // reach a place (an activity-places.js id, or { at
 });
 registerStepKind("hold", { tick: (ctx) => ctx.t >= (ctx.step.seconds || 0) });   // wait (a timed hack, a hold-out)
 registerStepKind("signal", { tick: (ctx) => ctx.signalled });                       // game code calls signal(name)
+// 37.5: a whole minigame ({ kind: "minigame", name: <activity id>, place }); taken on the board, the GPS shows the
+// way to its start; done when the minigame bridge signals a win (signal(name))
+registerStepKind("minigame", {
+  begin(ctx) { if (!ctx.state.fromActivity && ctx.step.place) ctx.deps.guide(ctx.step); },
+  tick: (ctx) => ctx.signalled,
+});
 
 const msg = (r, fallback) => (r && typeof r.error === "string" ? r.error : fallback);
 
 // deps: post(path, body) -> Promise<json>, token() -> session token or null (guest), focus() -> { x, z },
 // placeOf(id) -> { x, z, r } | null, blocked() -> reason string | null, cheats() -> bool, wall() -> ms,
-// flash(text, color), storage { getItem, setItem, removeItem } | null
+// flash(text, color), storage { getItem, setItem, removeItem } | null, guide(step) shows the way to a step's place
 export function createMissionEngine(deps) {
   const D = { post: async () => ({ ok: false, offline: true }), token: () => null, focus: () => null, placeOf: () => null,
-    blocked: () => null, cheats: () => false, wall: () => Date.now(), flash: () => {}, storage: null, ...deps };
+    blocked: () => null, cheats: () => false, wall: () => Date.now(), flash: () => {}, storage: null, guide: () => {}, ...deps };
   let cur = null;          // the running mission
   let server = null;       // last /api/mission/status answer, and the wall clock when it came: { ..., at }
   let busy = false;
@@ -136,7 +147,7 @@ export function createMissionEngine(deps) {
     cur = { def, phase: "run", step: 0, stepT: 0, signalled: false, elapsed: 0, loot: 0, flags: new Set(), cheated: !!D.cheats(),
       guest: true, ref: null, mtoken: null, crew: [], result: null, error: null, ...extra };
     enterStep();
-    D.flash(def.name.toUpperCase(), "#ffd34d", 2);
+    if (!cur.fromActivity) D.flash(def.name.toUpperCase(), "#ffd34d", 2);   // (a minigame shows its own name)
     changed();
   }
   function enterStep() {
@@ -147,19 +158,23 @@ export function createMissionEngine(deps) {
   }
   const ctx = () => ({ step: cur.def.steps[cur.step], mission: cur.def, deps: D, t: cur.stepT, signalled: cur.signalled, state: cur });
 
-  // reserve and start; opts.crew: account names (the leader is added by the server), opts.split: { name: pct }
+  // reserve and start; opts.crew: account names (the leader is added by the server), opts.split: { name: pct };
+  // 37.5: opts.fromActivity (the minigame bridge: its own minigame is the one running), opts.cheated (the cheat was on
+  // when the minigame started; activities switch it off while they run)
   async function start(id, opts = {}) {
     if (busy || (cur && (cur.phase === "starting" || cur.phase === "run" || cur.phase === "finishing"))) return { ok: false, error: "You're already on a job." };
     const def = missionById(id);
     if (!def) return { ok: false, error: "No such job." };
-    const why = D.blocked();
+    const fromActivity = !!(opts.fromActivity && def.minigame);
+    const why = fromActivity ? null : D.blocked();
     if (why) return { ok: false, error: why };
+    const extra0 = { fromActivity, cheated: !!opts.cheated || !!D.cheats() };
     const token = D.token();
     const crew = Array.isArray(opts.crew) ? opts.crew.filter((n) => typeof n === "string") : [];
     if (!token) {   // guest: for fun only, solo, no server, no money
       if (crewOnlyOf(def)) return { ok: false, error: "Sign in to play crew jobs." };
       if (minRepOf(def) > 1) return { ok: false, error: "Sign in to earn reputation for this job." };   // 37.2: guests stay at level 1
-      begin(def, { guest: true, crew: ["YOU"] });
+      begin(def, { ...extra0, guest: true, crew: ["YOU"] });
       return { ok: true, guest: true };
     }
     busy = true;
@@ -167,7 +182,7 @@ export function createMissionEngine(deps) {
     try {
       const r = await D.post("/api/mission/start", { token, id, crew, split: opts.split || undefined });
       if (!r || !r.ok) return { ok: false, error: msg(r, "Couldn't start the job.") };
-      begin(def, { guest: false, ref: r.ref, mtoken: r.mtoken, crew: r.crew.map((c) => c.name) });
+      begin(def, { ...extra0, guest: false, ref: r.ref, mtoken: r.mtoken, crew: r.crew.map((c) => c.name) });
       stash({ ref: r.ref, mtoken: r.mtoken, id: def.id, step: 0 });
       await refresh();
       return { ok: true, ref: r.ref };
@@ -250,12 +265,13 @@ export function createMissionEngine(deps) {
     return r;
   }
 
-  // end the job with no pay (time ran out, the crew went down, arrested, the target escaped, or the player quit)
-  async function fail(reason = "quit") {
+  // end the job with no pay (time ran out, the crew went down, arrested, the target escaped, or the player quit);
+  // quiet: no "FAILED" on the HUD (the minigame bridge swapping a board job for one with the crew)
+  async function fail(reason = "quit", { quiet = false } = {}) {
     const c = cur;
     if (!c || c.phase === "done" || c.phase === "failed") return { ok: false };
     c.phase = "failed"; c.error = reason; stash(null);
-    D.flash(c.def.name.toUpperCase() + " FAILED", "#ff6b5c", 2.2);
+    if (!quiet) D.flash(c.def.name.toUpperCase() + " FAILED", "#ff6b5c", 2.2);
     changed();
     if (c.guest || !D.token()) return { ok: true, guest: true };
     const r = await D.post("/api/mission/fail", { token: D.token(), mtoken: c.mtoken || undefined });
@@ -267,18 +283,27 @@ export function createMissionEngine(deps) {
   function signal(name) {
     if (!cur || cur.phase !== "run") return false;
     const s = cur.def.steps[cur.step];
-    if (s && s.kind === "signal" && (!s.name || s.name === name)) { cur.signalled = true; return true; }
+    if (s && (s.kind === "signal" || s.kind === "minigame") && (!s.name || s.name === name)) { cur.signalled = true; return true; }
     return false;
   }
   function addLoot(v) { if (cur && cur.phase === "run" && Number.isFinite(v) && v > 0) { cur.loot += Math.round(v); changed(); } }
   function setFlag(f) { if (cur && typeof f === "string") cur.flags.add(f); }
+  function cheat() { if (cur) cur.cheated = true; }   // 37.5: the cheat was on when the minigame began (it pays $0)
+  // 37.5: a crew member leaves the job they accepted (no share); the leader uses fail()
+  async function leaveJob() {
+    const token = D.token();
+    if (!token) return { ok: false, guest: true };
+    const r = await D.post("/api/mission/fail", { token });
+    await refresh();
+    return r;
+  }
   function clear() { if (cur && (cur.phase === "done" || cur.phase === "failed")) { cur = null; changed(); } }
   const onChange = (f) => { subs.add(f); return () => subs.delete(f); };
   const status = () => server;
   function configure(o = {}) { Object.assign(D, o); }
   function reset() { cur = null; server = null; busy = false; sending = null; calls = []; }
 
-  return { start, finish, fail, tick, signal, addLoot, setFlag, clear, refresh, missionList, current, status, acceptInvite,
+  return { start, finish, fail, tick, signal, addLoot, setFlag, cheat, leaveJob, clear, refresh, missionList, current, status, acceptInvite,
     onChange, configure, reset, serverNow, resume, rep, takeCalls, waitSend: () => sending || Promise.resolve() };
 }
 
@@ -304,7 +329,106 @@ export const missions = createMissionEngine({
   cheats: () => !!god,
   flash: (t, c, d) => { try { flash(t, c, d); } catch { /* HUD not ready */ } },
   storage: (() => { try { return globalThis.localStorage || null; } catch { return null; } })(),
+  // 37.5: a minigame job taken on the board: the GPS shows the way to the minigame's start
+  guide: (s) => { try { const p = place(s.place); if (p) { setWaypoint(p.x, p.z); WP.name = p.name || s.text || ""; WP.placeId = ""; } } catch { /* no map yet */ } },
 });
 // the mission steps in the activity manager's frame (stage 22's world ticks), before the law and combat
 onActivityTick((dt) => missions.tick(dt));
 export const missionList = (o) => missions.missionList(o);
+
+// ---------------------------------------------------------------- 37.5: the finished minigames as jobs
+// BOUNTY BOARD, LAST STAND and the Meridian Job (data/existing.js) are real jobs. activity.js calls this bridge when a
+// run of one of them starts (go) and when it ends (end: won, with the loot the game measured, or lost / left):
+//  - a signed-in run owner is the leader: the run's job taken on the board is picked up, or the job is reserved now
+//    (from the start point), with the other players in the run invited as the crew (by their account names; a name
+//    the server refuses is dropped and the rest tried again). A board job taken solo is swapped for one with the
+//    crew when friends play too (a failed job sets no cooldown). On cooldown or busy: the run is just for fun.
+//  - a signed-in crew member looks for the leader's invite for a few seconds and accepts it (joining the run is the
+//    yes); a member whose own run is lost or left leaves the job (no share), like the old prize was per player.
+//  - a win reports the loot and signals the "minigame" step; the engine sends the finish once the job's minimum time
+//    is up and the server pays every accepted member their share, once. A loss fails the job (no pay, no cooldown).
+//  - guests: nothing, unless they took the job on the board, which then plays out locally (no API call, no pay).
+// deps: engine, signedIn(), peerName(peer id) -> account name | null, flash(text, color, sec), sleep(ms), pollMs, pollTries
+export function createMinigameBridge(deps) {
+  const B = { signedIn: () => false, peerName: () => null, flash: () => {}, sleep: (ms) => new Promise((res) => setTimeout(res, ms)),
+    pollMs: 2000, pollTries: 12, ...deps };
+  let run = null;   // this browser's run: { sid, job, role: none | leader | member | guest, ended, won, pending, ref }
+  const E = () => B.engine;
+  const live = (c) => c && (c.phase === "starting" || c.phase === "run" || c.phase === "finishing");
+  const note = (t) => B.flash(t, "#ffd38a", 2.8);
+
+  function go(def, ctx, { cheated = false } = {}) {
+    const job = missionByMinigame(def.id);
+    if (!job) return null;
+    const r = { sid: ctx.sid, job, role: "none", ended: false, won: false, pending: null, ref: null };
+    run = r;
+    const c = E().current(), mine = !!(c && c.id === job.id && c.phase === "run");
+    if (mine && c.guest) { r.role = "guest"; if (cheated) E().cheat(); return r; }   // a guest's board job: local only
+    if (!B.signedIn()) return r;                                                   // a guest: the minigame as it was
+    if (live(c) && !mine) { note(`NO PAY THIS RUN · FINISH ${String(c.name).toUpperCase()} FIRST`); return r; }
+    r.pending = (ctx.owner ? lead(r, ctx, mine, cheated) : join(r, ctx, mine)).catch(() => {});
+    return r;
+  }
+
+  async function lead(r, ctx, mine, cheated) {
+    const me = ctx.me, crew = [];
+    for (const id of ctx.members) { const n = id === me ? null : B.peerName(id); if (n && !crew.includes(n)) crew.push(n); }
+    if (mine) {
+      if (!crew.length) { r.role = "leader"; if (cheated) E().cheat(); return; }
+      await E().fail("crew", { quiet: true });   // swap the solo board job for one with the crew (no cooldown for a fail)
+    }
+    let names = crew.slice();
+    for (let i = 0; i <= crew.length; i++) {
+      const s = await E().start(r.job.id, { fromActivity: true, crew: names, cheated });
+      if (s && s.ok) { r.role = "leader"; return; }
+      const err = String((s && s.error) || "").toLowerCase();
+      const who = names.slice().sort((a, b) => b.length - a.length).find((n) => err.includes(n.toLowerCase()));
+      if (!who) { if (!r.ended) note("NO PAY THIS RUN · " + String((s && s.error) || "the job didn't start").toUpperCase()); return; }
+      names = names.filter((n) => n !== who);
+    }
+  }
+
+  async function join(r, ctx, mine) {
+    if (mine) await E().fail("joined a crew", { quiet: true });   // my own board job gives way to the leader's
+    const h = ctx.host ? ctx.host() : null, leader = h && h.p && typeof h.p.name === "string" ? h.p.name.toLowerCase() : null;
+    for (let i = 0; i < B.pollTries; i++) {
+      await B.sleep(B.pollMs);
+      if (r.ended || run !== r) return;
+      await E().refresh();
+      const inv = ((E().status() || {}).invites || []).find((v) => v.id === r.job.id && (!leader || String(v.leader).toLowerCase() === leader));
+      if (!inv) continue;
+      const a = await E().acceptInvite(inv.ref, true);
+      if (a && a.ok) {
+        r.role = "member"; r.ref = inv.ref;
+        B.flash(`ON THE JOB${Number.isFinite(inv.sharePct) ? ` · ${inv.sharePct}% OF THE PAY` : ""}`, "#9fe870", 2.2);
+      }
+      return;
+    }
+  }
+
+  async function end(def, ctx, won, loot = 0) {
+    const r = run;
+    if (!r || r.sid !== ctx.sid || r.ended || r.job.minigame !== def.id) return;
+    r.ended = true; r.won = !!won;
+    if (r.pending) await r.pending;
+    const c = E().current();
+    if (r.role === "leader" || r.role === "guest") {
+      if (!c || c.id !== r.job.id || c.phase !== "run") return;
+      if (won) { if (loot > 0) E().addLoot(loot); E().signal(def.id); }
+      else await E().fail("lost", { quiet: true });   // the minigame already said how it ended
+    } else if (r.role === "member") {
+      if (won) B.flash("JOB DONE · YOUR SHARE IS PAID WITH THE LEADER'S", "#9fe870", 2.6);
+      else await E().leaveJob();
+    }
+  }
+
+  const configure = (o = {}) => { Object.assign(B, o); };
+  return { go, end, configure, run: () => run, reset: () => { run = null; } };
+}
+export const minigameJobs = createMinigameBridge({
+  engine: missions,
+  signedIn: () => !!sessionToken(),
+  peerName: (id) => { const p = net.peers && net.peers.get(id); return p && typeof p.name === "string" && p.name ? p.name : null; },
+  flash: (t, c, d) => { try { flash(t, c, d); } catch { /* HUD not ready */ } },
+});
+setMissionBridge(minigameJobs);

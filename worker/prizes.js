@@ -7,6 +7,7 @@
 // Cheat mode: the client asks nothing while iamgod is on (src/game/economy.js); 33.5: the server's own cheat flag
 // (worker/losses.js) makes wallets().change refuse the prize, answered here as 403 "Cheats on: no earnings."
 // Plan range (PLAN.md "Money"): street race win, minigame win $1,000 - $5,000. Balance pass in stage 40.
+// Minigames that became missions (37.5) aren't in this table: the mission pays them (see the note in PRIZES).
 
 export const PRIZES = {
   // DD Arena (src/game/38-wrestling.js): win, or a small fee for showing up. A match takes 40 s or more.
@@ -28,10 +29,9 @@ export const PRIZES = {
   vip: { amount: 3000, gap: 120 },
   zombies: { amount: 3000, gap: 150 },
   "zombies-endless": { amount: 3000, gap: 150, group: "zombies" },
-  holdout: { amount: 3000, gap: 150 },
-  "holdout-endless": { amount: 3000, gap: 150, group: "holdout" },
-  bounty: { amount: 4000, gap: 180 },   // clearing the bounty board (the guest game pays per catch instead)
-  heist: { amount: 5000, gap: 180 },    // the Meridian job (the guest game pays $750 a bag)
+  // 37.5: BOUNTY BOARD (bounty), LAST STAND (holdout; its endless mode never wins, so never paid) and the Meridian Job
+  // (heist) are no longer prizes: they're real missions paid once through /api/mission/finish (worker/missions.js,
+  // src/game/missions/data/existing.js), so a claim for them here is refused as an unknown prize.
 };
 export const MIN_GAP = 20;          // seconds between any two prizes (no two games end that close)
 export const DAY_CAP = 75000;       // most prize money in any 24 hours

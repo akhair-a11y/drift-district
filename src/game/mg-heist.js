@@ -7,7 +7,10 @@
 //  4. Escape: drive the bags to the safe spot (seeded, a few hundred metres away, on the map). Bags are handed in
 //     as soon as you reach it. Done when every bag is in, or the crew is all at the safe spot with some delivered.
 //  Fails if everyone is out (wasted or busted), the loot is gone (carriers went down, nothing left), or time runs out.
-//  Pay: each crew member gets $750 per bag delivered, in the same wallet as DD Arena and the gun shop.
+//  Pay: each crew member gets $750 per bag delivered, in the same wallet as DD Arena and the gun shop (guests).
+//  Signed in (37.5): the fixer's job "The Meridian Job" (src/game/missions/data/existing.js): the host reserves it when
+//  the run starts, the crew accepts, and a won heist pays once through the server, with the bags delivered as the
+//  loot (missionLoot below).
 // The host decides everything (bags, drill, alarm, delivery) from where the crew is; members only read the host's
 // short state: hostNet = [stage, drill, alarm seconds, bags, delivered, end]. Nothing else goes over the network.
 import * as THREE from "three";
@@ -22,6 +25,7 @@ import { flash } from "./14-law-loop.js";
 import { WEAPONS, pl } from "./18-combat-core.js";
 import { addMoney } from "./38-wrestling.js";
 import { serverMoney } from "./economy.js";
+import { JOB_LOOT } from "./missions/data/existing.js";   // 37.5: bags delivered, as mission loot
 import { actFmt, dismountNow, onActivityTick, registerActivity } from "./activity.js";
 import { definePlace, place } from "./activity-places.js";
 import { BANK, setVault, stepBank } from "./bank.js";
@@ -272,7 +276,9 @@ export function registerHeist() {
       label("THE VAULT", BANK.vault.x, BANK.vault.z, "#3fd0a0", -14);
     },
     result(ctx) { const S = state(ctx); return !!S && S.end === 1; },
-    // guests: $750 a bag into the local wallet; signed in, the server pays the heist prize (activity.js, 33.2)
+    // 37.5: the job's loot: the bags delivered (the host's count); the server caps and checks it
+    missionLoot(ctx) { const S = state(ctx); return S ? Math.max(0, S.delivered | 0) * JOB_LOOT.heist.perBag : 0; },
+    // guests: $750 a bag into the local wallet; signed in, the server pays the Meridian Job (37.5, activity.js)
     onEnd(ctx, res) { if (res.won) { const S = state(ctx); const pay = S.delivered * HEIST.pay, bags = `${S.delivered} BAG${S.delivered === 1 ? "" : "S"}`; addMoney(pay); flash(serverMoney() ? bags + " DELIVERED" : `+$${pay} · ${bags}`, "#9fe870", 3); } },
     winText: "HEIST DONE",
     cleanup(ctx) {

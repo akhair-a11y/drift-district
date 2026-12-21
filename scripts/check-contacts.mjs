@@ -21,6 +21,9 @@ import { bootGame } from "./headless.mjs";
 import { makeWorld } from "./worker-harness.mjs";
 import { CONTACT_IDS, TEST_MISSION, checkMission, registerMissions } from "../src/game/missions/catalogue.js";
 import { CONTACTS, REP_XP, callsFor, levelsOf, repLevel, repProgress, boardSections } from "../src/game/missions/contacts.js";
+import { EXISTING_MISSIONS } from "../src/game/missions/data/existing.js";
+// 37.5: the real jobs (the minigames) are on every board; the lists below compare this check's own jobs
+const REAL = new Set(EXISTING_MISSIONS.map((m) => m.id));
 
 let fails = 0;
 const fail = (m) => { fails++; console.log("FAIL " + m); };
@@ -161,7 +164,7 @@ try {
   await call("/api/mission/finish", { token: A.token, mtoken: a3.mtoken, result: { loot: 0 } });
   await eng.refresh();
   d = JB.boardData(eng, { state: "signed" });
-  const fx = ids(d.jobs.filter((j) => j.contact === "fixer" && j.id !== "courier-test"));
+  const fx = ids(d.jobs.filter((j) => j.contact === "fixer" && j.id !== "courier-test" && !REAL.has(j.id)));
   const a3row = d.jobs.find((j) => j.id === "fixer-l3-test");
   expect(fx === "fixer-l2-test:ready fixer-l3-test:cooldown fixer-run-test:ready" && a3row.cooldownSec > 280, "level 3: the level-2 and level-3 jobs are on the board (one on cooldown); the level-5 job isn't", fx);
   out = html(React.createElement(JB.JobBoardPanel, { engine: eng, account: { state: "signed" } }));
@@ -203,7 +206,9 @@ try {
   token = null; eng.reset(); apiCalls = 0;
   await eng.refresh();
   d = JB.boardData(eng, { state: "guest" });
-  expect(ids(d.jobs) === "guest-l1-check:ready guest-l2-check:locked" && d.jobs[1].unlock === "Sign in: Rep 2 with Walt Pruitt" && d.note === JB.GUEST_NOTE, "guest board: level-1 jobs ready, higher ones say sign in, the note says no money or reputation", d);
+  const own = d.jobs.filter((j) => !REAL.has(j.id));
+  expect(ids(own) === "guest-l1-check:ready guest-l2-check:locked" && own[1].unlock === "Sign in: Rep 2 with Walt Pruitt" && d.note === JB.GUEST_NOTE, "guest board: level-1 jobs ready, higher ones say sign in, the note says no money or reputation", d);
+  expect(ids(d.jobs.filter((j) => REAL.has(j.id))) === "bounty-board:ready last-stand:ready meridian-job:ready", "guest board: the three minigame jobs (37.5) are ready to play for fun", ids(d.jobs));
   out = html(React.createElement(JB.JobBoardScreen, { engine: eng, account: { state: "guest" }, onClose() {} }));
   expect(/Playing as a guest/.test(out) && /guest l1 check/.test(out) && /O or Esc to close/.test(out), "the full-screen board renders for a guest");
   r = await eng.start("guest-l2-check");

@@ -10,6 +10,9 @@
 // drains it. Between waves: a breather (health back, ammo topped up, pickups back). Hold 8 waves to win, or ENDLESS.
 // 1 to 4 players, co-op, police and the cheat off, no PvP. Down and you're out; leaving the area puts you out.
 // Score: waves held x 500 + your kills x 100.
+// Signed in (37.5): LAST STAND is the gang boss's job "Last Stand" (src/game/missions/data/existing.js): the host
+// reserves it when the run starts, the crew accepts, and holding all 8 waves pays once through the server (the
+// waves held are the loot, missionLoot below). ENDLESS stays just for fun. Guests: no money, as before.
 // The host's game runs the enemies and the capture bar; friends see the enemies through mg-npc.js (showHostEnemies)
 // and the wave and bar through the host's compact state. Every piece is local to the place "holdout".
 import * as THREE from "three";
@@ -23,6 +26,7 @@ import { selectWeapon } from "./20-weapons.js";
 import { actCur, actFmt, onActivityNetTick, onActivityTick, registerActivity } from "./activity.js";
 import { definePlace, place, toWorld } from "./activity-places.js";
 import { NEWMAP } from "./map-mode.js";
+import { JOB_LOOT } from "./missions/data/existing.js";   // 37.5: waves held, as mission loot
 import { NPC, clearHostEnemies, endSquad, hostRigCount, livingEnemies, makeArena, mgHurt, newSquad, playerTargets, showHostEnemies, spawnEnemy, spawnSpot, squadNet, stepHostEnemies, tickSquad } from "./mg-npc.js";
 
 export const HD = {
@@ -305,6 +309,8 @@ function makeDef(endless) {
     },
     onDirect(m) { if (m.k === "mg") mgHurt(m); },
     result: (ctx) => ctx.done === 1,
+    // 37.5: the job's loot: the waves held (a win holds them all); the server caps and checks it
+    missionLoot: (ctx) => { const sh = shared(ctx); return sh && sh.won ? HD.waves.length * JOB_LOOT.holdout.perWave : 0; },
     winText: "YOU HELD THE LINE",
     finishText: "HELD",
     onEnd(ctx) { stopAll(ctx); },

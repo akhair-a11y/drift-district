@@ -23,6 +23,8 @@
   A reservation expires after the mission's max time + 2 minutes (the disconnect hold); an expired one pays nothing.
   Cheats on: the mission finishes with no pay and no XP (33.5 adds the server's own cheat rule).
   Test missions (`test: true` in the data) only start when allowTest is on (the checks; never on the live world).
+  37.5: the real jobs BOUNTY BOARD, LAST STAND and the Meridian Job (src/game/missions/data/existing.js) start on the
+  live world; their loot must also be a whole number of the job's `lootStep` (marks, waves, bags).
 
   37.2 reputation (src/game/missions/contacts.js): each job names its contact and may need a reputation level
   (`minRep`, 1-5). A finished, paid job earns its contact reputation XP (`repXp`, default the job's XP) for every
@@ -235,6 +237,8 @@ export class Missions {
       this.log(u.id, m.ref, def.id, "too_much_loot", { loot, max: def.limits.maxLoot });
       return { ok: false, error: "That's more loot than the job holds." };
     }
+    // 37.5: a job whose loot comes in fixed amounts (marks, waves, bags) only takes whole numbers of them
+    if (def.lootStep && loot % def.lootStep) { this.log(u.id, m.ref, def.id, "bad_result", { loot, step: def.lootStep }); return { ok: false, error: "That result doesn't add up." }; }
     // a crew-only job needs its minimum crew to have joined at some point (members who later left count)
     const joined = this.members(m.ref).filter((k) => k.status === "leader" || k.status === "accepted" || k.status === "left").length;
     if (crewOnlyOf(def) && joined < def.crew.min) {
