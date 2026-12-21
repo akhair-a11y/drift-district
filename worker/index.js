@@ -1,4 +1,5 @@
 import { editGrid } from "../src/game/race-lobby.js";
+export { World } from "./world.js";   // online plan stage 31: accounts and the world database
 /*
   Drift District game server (Cloudflare Worker + Durable Objects).
 
@@ -7,6 +8,7 @@ import { editGrid } from "../src/game/race-lobby.js";
     pub is read only when the room is empty (the player creating it): 1 lists the room
     publicly, 0 (or none) keeps it code-only.
   - GET /lobby lists the public rooms ({ rooms: [{ code, host, n, max, full }] }).
+  - /api/... goes to the World object "world:main" (worker/world.js: accounts, and later saves and money).
 
   Lobby: one Durable Object ("lobby") keeps the public list. A room tells it when its player
   count, host or privacy changes, and every 5 minutes while anyone is in it; entries not heard
@@ -222,6 +224,7 @@ export default {
       if (!room) return new Response("Missing room code", { status: 400 });
       return env.ROOMS.get(env.ROOMS.idFromName(room)).fetch(req);
     }
+    if (url.pathname.startsWith("/api/") && env.WORLD) return env.WORLD.get(env.WORLD.idFromName("world:main")).fetch(req);
     if (url.pathname === "/lobby" && req.method === "GET") return env.LOBBY.get(env.LOBBY.idFromName("lobby")).fetch("https://lobby/list");
     return env.ASSETS.fetch(req);
   },

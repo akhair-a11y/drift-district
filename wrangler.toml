@@ -18,6 +18,11 @@ class_name = "Room"
 name = "LOBBY"
 class_name = "Lobby"
 
+# the online world (stage 31+): accounts, saves and later money, in SQLite. One object, "world:main"
+[[durable_objects.bindings]]
+name = "WORLD"
+class_name = "World"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Room"]
@@ -25,3 +30,7 @@ new_sqlite_classes = ["Room"]
 [[migrations]]
 tag = "v2"
 new_sqlite_classes = ["Lobby"]
+
+[[migrations]]
+tag = "v3"
+new_sqlite_classes = ["World"]

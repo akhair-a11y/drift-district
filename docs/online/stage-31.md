@@ -15,6 +15,8 @@ unchanged. Old localStorage saves are **not** imported (Decisions, PLAN.md). Sta
 - Checks: `check:worlddb` (fresh database migrates to the latest version; running migrations twice changes nothing;
   an old version with rows migrates without losing them).
 
+- Built (A-online, Dec 21): as planned. The API answers are listed in `docs/handoff/online.md`.
+
 ## 31.2 Accounts API
 - Depends on: 31.1.
 - Files: `worker/accounts.js`, `worker/blocklist.js`, `scripts/check-accounts.mjs`.
@@ -24,6 +26,9 @@ unchanged. Old localStorage saves are **not** imported (Decisions, PLAN.md). Sta
   sign-up also returns a one-time recovery code (stored hashed). Responses never contain the password, hash or salt.
 - Checks: `check:accounts` (create, duplicate name in other case refused, bad names refused, wrong password,
   lockout and unlock, token reuse after sign-out refused, recovery code works once, no hash in any response).
+
+- Built (A-online, Dec 21): as planned, plus a 180-day idle expiry on sessions and the same answer for a missing
+  user and a wrong password. API: `docs/handoff/online.md`.
 
 ## 31.3 Sign-in screen and session on the client
 - Depends on: 31.2 (API). Beside: 31.4.

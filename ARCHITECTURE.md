@@ -858,3 +858,9 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 - New co-op minigame **BOUNTY BOARD** (`src/game/mg-bounty.js`), start at the **BAIL BONDS OFFICE** on the plaza in front of the police HQ. Three bounties in a row (more guards, a tougher target, a wider search each time): track the target in a search circle that shrinks as you close in (map, minimap, GPS, "last seen" on the HUD), spot it (it runs, its guards fight), wound it until it gives up (kneels, hands up), hold E next to it for 2 s to cuff it, then whoever cuffed it brings it back before the time runs out while backup gunmen chase. Dead or alive: a kill pays half. Pay split across the crew with `addMoney`, once per bounty. Police and the cheat off, no PvP, 1 to 4 players.
 - `mg-npc.js`: new kind `mark` (flees along the streets, fires back up close, gives up instead of dying when the activity says so), `releaseEnemy()`, net flags 256 (gave up) and 512 (cuffed) with kneeling rigs for friends. `08-peds.js`: the kneeling pose. Every other kind unchanged.
 - Online: the host runs the NPCs and sends `{ b, st, c, tl, pd, n, e }`; a friend's cuff is a direct `mg` message with `bc` that the host checks by distance. Handoff: `docs/handoff/bounty.md`. New gate `npm run check:bounty` (in `check:all`).
+
+### Online plan 31.1-31.2: world database and accounts (A-online, Dec 21 2026)
+- `worker/world.js` (`World` Durable Object, `world:main`, `/api/*`), `worker/db.js` (add-only migrations),
+  `worker/accounts.js` (sign-up/in/out, recovery, PBKDF2, lockout, sessions), `worker/blocklist.js`.
+  `worker/index.js` exports `World` and routes `/api/`; `wrangler.toml` binding `WORLD`, migration v3.
+  Harness `scripts/worker-harness.mjs`; gates `check:worlddb`, `check:accounts`. Notes: `docs/handoff/online.md`.
