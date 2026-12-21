@@ -15,6 +15,9 @@
     /api/home/buy, /api/home/sell { token, id } -> { ok, ... } or { ok: false, error } (closed until money is live)
     /api/wallet   { token }                     -> { ok, cash, bank } (33.3; the bank fee is settled first)
     /api/bank     { token, type, amount }       -> { ok, cash, bank } (33.3; "deposit" Cash->Bank, "withdraw" Bank->Cash)
+    /api/cars     { token }                     -> { ok, cars: [...], slots: { total, used } } (35.2, worker/vehicles.js)
+    /api/car/register, /api/car/park, /api/car/chop { token, car: { key, model, col, mods, damage, wanted, flags, regId? } }
+                                                -> { ok, ... } or { ok: false, code, error } (35.2: the server decides)
     /api/admin/*  { token, ... }                -> admins only (40.3, worker/admin.js; usage 32.5; JSON backup 40.4)
   The token can also come as "Authorization: Bearer <token>". Answers are never cached.
 */
@@ -26,6 +29,7 @@ import { wallets } from "./money.js";
 import { UsageMeter } from "./usage.js";
 import { AdminService } from "./admin.js";
 import { exportDatabase } from "./backup.js";
+import { Vehicles } from "./vehicles.js";
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 
@@ -71,6 +75,7 @@ export class World {
     this.wallet = wallets(this.store, now || Date.now);   // 33.1 (worker/money.js): the only place money changes
     this.prop = new Property(this.sql, now, moneyFor(this.wallet, now || Date.now));   // 34.1 homes pay through it
     this.usage = new UsageMeter(this.sql, now || Date.now);   // 32.5
+    this.cars = new Vehicles(this.sql, now || Date.now, this.wallet, (uid) => this.prop.mine(uid).map((m) => m.id));   // 35.2
     this.store.written();   // waking up (migrations) isn't a request
     // 40.3: admin routes. No money route: an admin can read the ledger but not make money (the server decides money).
     this.admin = new AdminService(this.sql, {
@@ -123,6 +128,14 @@ export class World {
             return json({ ok: false, error: "Enter a whole dollar amount." }, 400);
           return json({ ok: true, ...this.wallet.change(u.id, amount, b.type, `atm:${this.acc.now()}:${++bankSeq}`) });
         } catch (e) { return json({ ok: false, error: moneyError(e) }); }
+      }
+      case "/api/cars": case "/api/car/register": case "/api/car/park": case "/api/car/chop": {   // 35.2 (worker/vehicles.js)
+        const u = await this.acc.who(token);
+        if (!u) return json({ ok: false, error: "Sign in to register cars." }, 401);
+        if (url.pathname === "/api/cars") return json({ ok: true, ...this.cars.list(u.id) });
+        const c = b.car && typeof b.car === "object" ? b.car : null;
+        if (url.pathname === "/api/car/register") return json(this.cars.register(u.id, u.name, c));
+        return json(url.pathname === "/api/car/park" ? this.cars.park(u.id, c) : this.cars.chop(u.id, c));
       }
       case "/api/admin/backup": {   // 40.4: the whole database as checksummed JSON, admins only (sessions left out)
         const u = await this.acc.who(token);

@@ -91,6 +91,7 @@ export function returnToTraffic(v) {
 }
 export function startJack(t) {
   const v = buildFromTraffic(t.type, t.col);
+  v.origin = "street";   // 35.2: a street car, registrable at a Clean Plates shop (car-register.js)
   v.col2 = t.col2; v.col3 = t.col3;
   v.pos.set(t.pos.x, 0, t.pos.z);
   v.heading = t.heading;
