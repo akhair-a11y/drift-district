@@ -250,13 +250,23 @@ export function updateTrafficAI(t, dt, now) {
   // obstacles ahead: cars, the player, pedestrians
   const look = 7 + t.speed * 1.3;
   let blocked = false, blockStatic = false;
-  const obs = (ox, oz, latLim, gap, ohx, ohz, isStatic, vLead = 0) => {
+  const obs = (ox, oz, latLim, gap, ohx, ohz, isStatic, vLead = 0, other) => {
     const dx = ox - t.pos.x, dz = oz - t.pos.z;
-    if (Math.abs(dx) > look + 3 || Math.abs(dz) > look + 3) return;
+    // Measure the reaction window from the bumpers. At a crawl a bus
+    // and an SUV already touch before their centres get within 7 m.
+    const range = look + Math.max(0, gap - 6);
+    if (Math.abs(dx) > range + 3 || Math.abs(dz) > range + 3) return;
     const ahead = dx * fx + dz * fz;
-    if (ahead <= 0.5 || ahead > look) return;
+    if (ahead <= 0.5 || ahead > range) return;
     if (Math.abs(dx * fz - dz * fx) > latLim) return;
     if (ohx !== undefined && t.waitT > 3 && Math.abs(ohx * fx + ohz * fz) < 0.5) return;
+    // A suddenly stopped queue can leave less than a frame of braking
+    // room. Keep the follower behind the actual rear bumper on its lane.
+    if (other && other.mode === "ai" && other.speed < .3 && t.seg === 0 && other.seg === 0 &&
+        other.e === t.e && other.dir === t.dir && other.s > t.s) {
+      const clearance = t.type.half + other.type.half + t.type.rad + other.type.rad + .1;
+      stopLine = Math.min(stopLine, other.s - clearance);
+    }
     desired = Math.min(desired, follow(t.speed, ahead, gap, vLead));   // stage 20.2: a time gap, matching the car ahead
     blocked = true;
     if (isStatic) blockStatic = true;
@@ -266,7 +276,7 @@ export function updateTrafficAI(t, dt, now) {
   t.knotT = t.seg === 1 && t.speed < 1.5 ? (t.knotT || 0) + dt : 0;
   const knot = t.knotT > 8;
   for (const o of traffic)
-    if (o !== t && o.mode !== "off" && !(knot && o.speed < 1.5 && (o.seg === 1 || (o.mode === "ai" && o.len - o.s < 3)) && (o.knotT || 0) < t.knotT)) obs(o.pos.x, o.pos.z, 1.8, 3 + o.type.half + t.type.half, Math.sin(o.heading), Math.cos(o.heading), o.mode !== "ai", o.vel.x * fx + o.vel.z * fz);
+    if (o !== t && o.mode !== "off" && !(knot && o.speed < 1.5 && (o.seg === 1 || (o.mode === "ai" && o.len - o.s < 3)) && (o.knotT || 0) < t.knotT)) obs(o.pos.x, o.pos.z, 1.8, 3 + o.type.half + t.type.half, Math.sin(o.heading), Math.cos(o.heading), o.mode !== "ai", o.vel.x * fx + o.vel.z * fz, o);
   for (const v of vehicles) obs(v.pos.x, v.pos.z, v.halfW + 0.95, 4 + t.type.half, Math.sin(v.heading), Math.cos(v.heading), v.vel.length() < 0.5, v.vel.x * fx + v.vel.z * fz);
   if (session.mode === "foot") obs(player.pos.x, player.pos.z, 1.5, 2.2 + t.type.half);
   for (const p of peds) if (p.seat === 0) obs(p.pos.x, p.pos.z, 1.5, 2.2 + t.type.half, undefined, undefined, p.state === "down");
@@ -290,7 +300,7 @@ export function updateTrafficAI(t, dt, now) {
     const full = t.fullT > 0 && t.fullT < 20, busy = occupied || (t.busyT > 0 && t.busyT < 6);
     t.holdT = full || busy ? Math.max(t.fullT, t.busyT) : 0;
     if (full || busy) {
-      stopLine = t.len - setback;
+      stopLine = Math.min(stopLine, t.len - setback);
       const rem = stopLine - t.s;
       desired = Math.min(desired, Math.sqrt(Math.max(0, 10 * rem)));
       if (rem < 0.05) desired = 0;
