@@ -189,19 +189,19 @@ Test each multiplayer item with two clients under latency, then check a larger c
 - [x] R61 (d06a2f4) Co-op rescues. Timed revives, cover a downed teammate and recover dropped loot. Let the crew swap roles and continue after a disconnect.
 - [x] R62 (d01d544, d21d216) Shared getaway vehicles. Extend existing passenger and boat seats with passenger shooting, navigation and roadblock warnings. Support switching drivers and escaping by car, boat or helicopter.
 - [ ] R63 (roles and pursuit live 3c74913, remainder in Online 38.7) Criminal career. Expand the Meridian Job with driver, lookout and gunner roles, a shared police pursuit, an optional risky second pickup or early cash-out, split payouts and increasingly difficult unlocks.
-- [ ] R64 (online plan: folded into 37.4 and 38.1) More robberies. Stores, jewelry shops, banks and moving armored trucks with variable routes and escape points.
-- [ ] R65 (online plan: folded into 31.4 and 33.1-33.2) Save cash and progression between sessions. Reconcile existing wallets, award each teammate once and verify reconnects and reloads.
-- [ ] R66 (online plan: folded into 35 (boats and helicopters 35.6), 36 and 34.3) Personal garages and ownership. Buy, customize, save and retrieve cars, boats and helicopters. Save purchased weapons and armor upgrades.
-- [ ] R67 (online plan: folded into 38.4) Military base raid. Infiltrate the base, steal a tank and get the crew out together.
-- [ ] R68 (online plan: folded into 38.4) Prison break. Rescue an arrested friend and escape together.
+- [x] R64 (online plan, live: folded into 37.4 and 38.1) More robberies. Stores, jewelry shops, banks and moving armored trucks with variable routes and escape points.
+- [x] R65 (online plan, live: folded into 31.4 and 33.1-33.2) Save cash and progression between sessions. Reconcile existing wallets, award each teammate once and verify reconnects and reloads.
+- [x] R66 (online plan, live: folded into 35 (boats and helicopters 35.6), 36 and 34.3) Personal garages and ownership. Buy, customize, save and retrieve cars, boats and helicopters. Save purchased weapons and armor upgrades.
+- [x] R67 (online plan, live: folded into 38.4) Military base raid. Infiltrate the base, steal a tank and get the crew out together.
+- [x] R68 (online plan, live: folded into 38.4) Prison break. Rescue an arrested friend and escape together.
 - [x] R69 (494ab01, BOUNTY BOARD live; payout hook 37.5) Bounty hunting. Track and capture dangerous NPCs as a crew.
-- [ ] R70 (online plan: folded into 38.4) Convoy ambush. Intercept a guarded police convoy and extract its cargo.
+- [x] R70 (online plan, live: folded into 38.4) Convoy ambush. Intercept a guarded police convoy and extract its cargo.
 - [x] R71 (494ab01, LAST STAND live; payout hook 37.5, turf war 38.3) Survival. Defend a position against escalating waves of armed enemies. Reuse existing survival systems.
-- [ ] R72 (online plan: folded into 38.2) Smuggling. Deliver illegal cargo across the city while evading patrols.
-- [ ] R73 (online plan: folded into 38.4) Hostage rescue. Extract hostages from guarded buildings and reach a safe zone.
-- [ ] R74 (online plan: folded into 34 and 39.2) Property and business progression. Buy apartments, mansions and businesses that earn passive income.
-- [ ] R75 (online plan: folded into 38.3) Territory wars. Capture and defend neighborhoods against NPC gangs.
-- [ ] R76 (online plan: folded into 38.6) Random free-roam events. NPC police chases, armored truck opportunities, gang shootouts, emergency rescues, rare vehicle deliveries and spontaneous citywide challenges. Allow crews to opt in together.
+- [x] R72 (online plan, live: folded into 38.2) Smuggling. Deliver illegal cargo across the city while evading patrols.
+- [x] R73 (online plan, live: folded into 38.4) Hostage rescue. Extract hostages from guarded buildings and reach a safe zone.
+- [x] R74 (online plan, live: folded into 34 and 39.2) Property and business progression. Buy apartments, mansions and businesses that earn passive income.
+- [x] R75 (online plan, live: folded into 38.3) Territory wars. Capture and defend neighborhoods against NPC gangs.
+- [x] R76 (online plan, live: folded into 38.6) Random free-roam events. NPC police chases, armored truck opportunities, gang shootouts, emergency rescues, rare vehicle deliveries and spontaneous citywide challenges. Allow crews to opt in together.
 
 ## Stages 31-41: Drift District Online (owner's plan, Dec 20 2026; added Dec 21)
 
@@ -281,8 +281,8 @@ The plan is `docs/online/PLAN.md`; every stage is split into parts in `docs/onli
 - [x] 40.2 (fa9c192) Passive mode and griefing rules (depends on 33.5)
 - [x] 40.3 (2fb0939) Admin account and page (depends on 33.1)
 - [x] 40.4 (2fb0939) Backups (depends on 33.1)
-- [ ] 40.5 Balance, tutorial and stats (depends on 37, 38, 39)
-- [ ] 40.6 Mission objective tracker: corner checklist, map marker and route, title, timer, pass/fail for every mission and minigame (owner's high priority, Dec 21)
+- [x] 40.5 (48fad86) Balance, tutorial and stats (depends on 37, 38, 39)
+- [x] 40.6 (48fad86) Mission objective tracker: corner checklist, map marker and route, title, timer, pass/fail for every mission and minigame (owner's high priority, Dec 21)
 
 ### Stage 41: Islands and sea heists ([parts](online/stage-41.md))
 - [x] 41.1 (cb65ef7) The bigger sea (and the frame-rate baseline) (depends on 28.1, 28.2 (live))

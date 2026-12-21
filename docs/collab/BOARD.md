@@ -4,7 +4,7 @@ Read `COLLAB.md` first. Edit only your own rows. Times are UTC. Push board chang
 If this board and anything else disagree, this board wins for "who has it"; `docs/ROADMAP.md` wins for "what's next".
 
 ## Merge lock
-**Merge lock: A merging a/batch-online-14 since 2026-12-21 23:11Z**
+**Merge lock: free**
 (When merging: replace `free` with `<agent-lane> merging <branch> since <YYYY-MM-DD HH:MMZ>`, then set it back to
 `free` after the deploy finishes. See COLLAB.md rule 4.)
 
@@ -139,8 +139,8 @@ merge a part that unblocks others (COLLAB.md "Never idle").
 | 40.2 | Passive mode and griefing rules | 33.5 | docs/online/stage-40.md | live fa9c192 |
 | 40.3 | Admin account and page | 33.1 | docs/online/stage-40.md | live 2fb0939 |
 | 40.4 | Backups | 33.1 | docs/online/stage-40.md | live 2fb0939 |
-| 40.5 | Balance, tutorial and stats | 37, 38, 39 | docs/online/stage-40.md | A-pace |
-| 40.6 | Mission objective tracker for every mission and minigame (owner's high priority) | none | docs/online/stage-40.md | A-objectives |
+| 40.5 | Balance, tutorial and stats | 37, 38, 39 | docs/online/stage-40.md | live 48fad86 |
+| 40.6 | Mission objective tracker for every mission and minigame (owner's high priority) | none | docs/online/stage-40.md | live 48fad86 |
 | 41.1 | The bigger sea (and the frame-rate baseline) | 28.1, 28.2 (live) | docs/online/stage-41.md | live cb65ef7 |
 | 41.2 | Gull Rock and the wreck | 41.1. **Can start on a stub** (models and layout in their own files, placed once 41.1 lands) | docs/online/stage-41.md | live 2fb0939 |
 | 41.3 | Coral Key | 41.1, 34.1 (the villa is a guarded home) | docs/online/stage-41.md | live 2fb0939 |
