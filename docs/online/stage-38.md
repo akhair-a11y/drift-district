@@ -22,6 +22,13 @@ Stage gate: `check:missions2` (every mission completes and fails cleanly and pay
 - Files: `src/game/missions/data/delivery.js`, `src/game/missions/courier.js`, `smuggle.js`, `cargo-drop.js`.
 - Build: courier across the map before the timer with rivals chasing ($1,000-$4,000); pick up cargo at sea past the
   coast patrol (`coast-guard.js`, $10,000-$25,000); fly crates between rooftops ($6,000-$15,000).
+- **Built** (A-delivery, `a/online-38-2`, gate `check:delivery`, notes `docs/handoff/delivery.md`): two courier runs
+  (the fixer's and the smuggler's, Rep 1, solo, $1,000-$2,500 and $1,500-$4,000: a timer from the road route, two or
+  three rival cars that chase and ram, top-up for time and the package's condition); two smuggling runs from Iko Brandt
+  (Rep 2 $10,000-$20,000 and Rep 3 $10,000-$25,000, crew 1-4: a job boat, cargo at sea, patrol boats that spot (2
+  stars, the coast guard joins) and board you, crates washed overboard by hits, land at the cove with no stars); two
+  cargo drops (the smuggler's and the broker's, Rep 2, $6,000-$12,000 and $7,000-$15,000: a job helicopter, hook each
+  crate on a roof and set it down on its own roof, a knock drops it). All through the 37.5 bridge.
 
 ## 38.3 Drug-lab raid and turf war (co-op R71, R75)
 - Files: `src/game/missions/data/gangs.js`, `src/game/missions/turf.js`, `lab-raid.js`.
