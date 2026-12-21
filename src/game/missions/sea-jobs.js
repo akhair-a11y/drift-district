@@ -438,7 +438,7 @@ function guardStep(S, p, dt, hit) {
       p.mgCd = rr(0.9, 1.6); p.mgFired = ((p.mgFired | 0) + 1) & 7;
       const o = new THREE.Vector3(p.pos.x + Math.sin(p.heading) * 0.5, p.pos.y + 1.4, p.pos.z + Math.cos(p.heading) * 0.5);
       try { muzzleFlash(o, false); addTracer(o, new THREE.Vector3(best.x + rr(-1, 1), (best.foot ? best.y : WATER_Y) + 1.2, best.z + rr(-1, 1)), true); } catch { /* headless */ }
-      if (Math.random() < Math.max(0.12, 0.5 - bd / 120)) hit(best);
+      if (Math.random() < Math.max(0.08, 0.32 - bd / 150)) hit(best);
     }
   }
   if (G) G(p.pos);
@@ -766,4 +766,4 @@ export function registerSeaJobs() {
     stepHostEnemies(dt);
   });
 }
-export const __test = { SHIPS, SHIP_STATE, shipOn, shipPt, rigOn, rigPt, bargeOn, cutBridges, cutDrop, quaySpot, startOf, rideSpot, scriptOf, myBlocks, crewOf, site, LADDERS, RIG_CLIMB, BARGE, bargeLocal };
+export const __test = { guardsUp, guardSpots, SHIPS, SHIP_STATE, shipOn, shipPt, rigOn, rigPt, bargeOn, cutBridges, cutDrop, quaySpot, startOf, rideSpot, scriptOf, myBlocks, crewOf, site, LADDERS, RIG_CLIMB, BARGE, bargeLocal };

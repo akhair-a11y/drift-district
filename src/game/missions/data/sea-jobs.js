@@ -42,13 +42,13 @@ const top = (hi) => Math.floor(hi / (1 + SEA_JOB_RULES.scoutRate) / SEA_JOB_RULE
 // `at` (world x, z: the Anchorage's moorings, the Saltpan Rig, the Westwater Cut). roles: [A, B] for the tracker.
 export const SEA_JOBS = Object.freeze([
   { id: "anchorage-job", part: "41.9", name: "The Anchorage Job", contact: "smuggler", minRep: 4, range: [50000, 80000], xp: 2600, risk: "Extreme",
-    vessel: "superyacht", start: [312, 236], ride: "speed", roles: ["Waiter", "Climber"], extraName: "the antique compass",
+    vessel: "superyacht", start: [260, 260], ride: "speed", roles: ["Waiter", "Climber"], extraName: "the antique compass",
     desc: "A collector's superyacht sits at the Anchorage with a safe nobody's supposed to know about. One of you serves drinks, the other comes up the anchor chain." },
   { id: "iron-tide", part: "41.9", name: "Iron Tide", contact: "broker", minRep: 4, range: [60000, 90000], xp: 2800, risk: "Extreme",
-    vessel: "freighter", start: [330, 262], ride: "cruiser", roles: ["Spotter", "Crane operator"], extraName: "the sealed dispatch bag",
+    vessel: "freighter", start: [311, 205], ride: "cruiser", roles: ["Spotter", "Crane operator"], extraName: "the sealed dispatch bag",
     desc: "Elliot's client wants one container off the freighter at the Anchorage. Bring the work barge alongside, read the manifest, lift the right box." },
   { id: "lucky-current", part: "41.9", name: "The Lucky Current", contact: "broker", minRep: 5, range: [70000, 110000], xp: 3200, risk: "Extreme",
-    vessel: "casino_boat", start: [352, 226], ride: "speed", roles: ["Player", "Diver"], extraName: "the high-limit chips",
+    vessel: "casino_boat", start: [321, 169], ride: "speed", roles: ["Player", "Diver"], extraName: "the high-limit chips",
     desc: "The floating casino's cash cage takes two keycards at once: the manager's, from his own table, and the crew's, from below the waterline." },
   { id: "saltpan-rig", part: "41.10", name: "Saltpan Rig", contact: "smuggler", minRep: 4, range: [60000, 100000], xp: 3000, risk: "Extreme",
     rig: "saltpan", base: "hp-docks", off: [-26, 30], boats: [330, 40], roles: ["Hacker", "Defender"], extraName: "the drive in the crane cab",
