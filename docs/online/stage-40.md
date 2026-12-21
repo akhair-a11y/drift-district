@@ -84,3 +84,16 @@ backups, and tuning to the target pace (starter apartment in 1-2 hours, mansion 
 - Checks: `check:objectives` (every registered activity and mission shows a title, at least one step and a target;
   steps tick in order on a scripted run of a sample of each kind; the map and minimap marker and route point at the
   current step; pass and fail screens show).
+- **Built (core, a/online-40-6):** `src/game/objectives.js`: one shared tracker (`objBegin`, `objStep`, `objProgress`,
+  `objTarget`, `objMarkers`, `objTimer`, `objEnd`, `objPaid`, `objClear`, `objState`, `objAudit`). The checklist panel
+  is the last piece of the top-right HUD stack (`src/ui/ObjectivePanel.jsx`; phones: narrow, current step only), a
+  title card on begin, a pass / fail card with the payout or the reason, a yellow GPS route and pin on the minimap and
+  the full map (`waypoint.js` now shares its route follower and drawing with it; the purple waypoint is untouched), a
+  light column over the target and instanced diamonds over markers (built lazily). Automatic: every activity run
+  (`activity.js`: its `objectives`, else its blurb as one default step; the result or leaving ends it; a prize lands
+  on the card) and every job taken on the board (`missions/engine.js`: its steps or `objectives`, places as targets,
+  `limits.maxTime` as the timer, ticks, the end card with the pay). Required: `registerActivity` and `checkMission`
+  refuse a list with no title or no step text; jobs with no step texts get made-up ones and are listed. Not yet: real
+  steps for each activity (`objAudit()`: 93 of 159 still default, every activity; the next workers wire them, see
+  `docs/handoff/objectives.md`), crew members don't mirror the leader's tracker beyond the shared activity steps.
+  Gate `check:objectives`.

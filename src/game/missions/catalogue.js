@@ -35,6 +35,7 @@ export const MISSION_LIMITS = Object.freeze({
 });
 
 const ID = /^[a-z0-9][a-z0-9-]{1,39}$/;
+const okText = (t) => typeof t === "string" && !!t.trim() && t.length <= 90;
 const int = (n) => Number.isSafeInteger(n);
 
 // problems with one mission definition ([] = fine)
@@ -76,6 +77,17 @@ export function checkMission(m) {
     if (!m.flagEvery || typeof m.flagEvery !== "object") bad.push("flagEvery: { flag: minutes }");
     else for (const [k, v] of Object.entries(m.flagEvery)) if (!int(v) || v < 1 || v > 120) bad.push(`flagEvery.${k}: 1-120 real minutes`);
   }
+  // 40.6: every job shows a title and at least one step on the objective tracker (objectives.js). `objectives` is
+  // optional: { title?, steps: [{ text, place? | at?, kind? }] }; without it the tracker uses the steps' texts.
+  if (m.objectives !== undefined) {
+    const o = m.objectives;
+    if (!o || typeof o !== "object" || !Array.isArray(o.steps) || !o.steps.length) bad.push("objectives: { title?, steps: [{ text, place? | at? }, ...] }");
+    else {
+      if (o.title !== undefined && (typeof o.title !== "string" || !o.title.trim() || o.title.length > 40)) bad.push("objectives.title: 1-40 characters");
+      o.steps.forEach((s, i) => { if (!s || !okText(s.text)) bad.push(`objectives.steps[${i}].text: 1-90 characters`); });
+    }
+  } else if (Array.isArray(m.steps) && m.steps.length && !m.steps.some((s) => s && okText(s.text)))
+    bad.push("objectives: at least one step needs a text for the objective tracker (40.6)");
   if (m.tab !== undefined && !TABS.includes(m.tab)) bad.push("tab: " + TABS.join("/"));
   if (m.group !== undefined && !GROUPS.includes(m.group)) bad.push("group: " + GROUPS.join("/"));
   return bad;
@@ -84,9 +96,35 @@ export function checkMission(m) {
 const LIST = [];
 const BY_ID = new Map();
 
+// 40.6: what a step says on the objective tracker when its data gives no text (a default; objAudit lists the job)
+export function defaultStepText(s) {
+  const where = s && typeof s.place === "string" ? " " + s.place.replace(/-/g, " ") : "";
+  if (!s) return "Do the job";
+  if (s.kind === "goto") return where ? "Go to" + where : "Go to the marked spot";
+  if (s.kind === "minigame") return where ? "Start the job at" + where : "Start the job";
+  if (s.kind === "hold") return "Hold on" + (s.seconds ? ` for ${s.seconds} s` : "");
+  return "Do the job";
+}
+const DEFAULTED = new Set();   // ids whose step texts were made up here (objAudit, 40.6)
+export const missionDefaulted = () => [...DEFAULTED];
+// the objective tracker's title and steps for a job: its `objectives` if it has them, else its steps' texts (a
+// default text where a step has none). Places stay ids here (pure); the engine turns them into map positions.
+export function missionObjectives(m) {
+  const o = m && m.objectives;
+  if (o && Array.isArray(o.steps) && o.steps.length)
+    return { title: o.title || m.name, steps: o.steps.map((s) => ({ text: s.text, place: s.place, at: s.at, kind: s.kind, count: s.count })), own: true };
+  return { title: m.name, steps: (m.steps || []).map((s) => ({ text: okText(s.text) ? s.text : defaultStepText(s), place: s.place, at: s.at,
+    kind: s.kind === "goto" ? "go" : s.kind === "minigame" ? "go" : s.kind })), own: !DEFAULTED.has(m.id) };
+}
+
 // add or replace missions (a bad one throws, so a broken data file fails its check instead of shipping)
 export function registerMissions(list) {
-  for (const m of [].concat(list)) {
+  for (let m of [].concat(list)) {
+    // 40.6: a job whose steps have no text at all gets made-up ones (so it still shows on the tracker), and is listed
+    if (m && typeof m === "object" && m.objectives === undefined && Array.isArray(m.steps) && m.steps.length && !m.steps.some((s) => s && okText(s.text))) {
+      m = { ...m, steps: m.steps.map((s) => (s && typeof s === "object" ? { ...s, text: defaultStepText(s) } : s)) };
+      DEFAULTED.add(m.id);
+    } else if (m && m.id) DEFAULTED.delete(m.id);
     const bad = checkMission(m);
     if (bad.length) throw new Error(`mission ${m && m.id}: ${bad.join("; ")}`);
     const def = Object.freeze({ tags: [], tab: "Jobs", group: "Street jobs", description: "", bonuses: {}, crewOnly: false, heist: false, test: false, minRep: 1, ...m });

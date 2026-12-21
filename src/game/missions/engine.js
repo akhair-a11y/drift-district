@@ -29,7 +29,7 @@
 //  - 37.5 minigames as jobs (data/existing.js): a "minigame" step is the whole minigame. createMinigameBridge (the
 //    bottom of this file) ties the activity manager's runs to it: start reserves (or picks up a job taken on the
 //    board), a win reports loot and signals the step, a loss fails it; crew members accept the leader's invite.
-import { STEP_KINDS, allMissions, crewOnlyOf, missionById, missionByMinigame } from "./catalogue.js";
+import { STEP_KINDS, allMissions, crewOnlyOf, missionById, missionByMinigame, missionDefaulted, missionObjectives } from "./catalogue.js";
 import { callsFor, contactName, levelsOf, minRepOf, repNeedText } from "./contacts.js";
 import { actBusy, onActivityTick, setMissionBridge } from "../activity.js";
 import { place } from "../activity-places.js";
@@ -41,6 +41,7 @@ import { player, session } from "../05-player.js";
 import { flash } from "../14-law-loop.js";
 import { god } from "../18-combat-core.js";
 import { passiveOn } from "../passive.js";   // 40.2: no jobs while passive (the server refuses them too)
+import { objActive, objBegin, objEnd, objPaid, objStep, onObjIdle, registerObjSource } from "../objectives.js";   // 40.6: the objective tracker
 
 export const MISSION_PHASES = Object.freeze(["idle", "starting", "run", "finishing", "done", "failed"]);
 const STASH = "dd_mission";
@@ -70,10 +71,12 @@ const msg = (r, fallback) => (r && typeof r.error === "string" ? r.error : fallb
 
 // deps: post(path, body) -> Promise<json>, token() -> session token or null (guest), focus() -> { x, z },
 // placeOf(id) -> { x, z, r } | null, blocked() -> reason string | null, cheats() -> bool, wall() -> ms,
-// flash(text, color), storage { getItem, setItem, removeItem } | null, guide(step) shows the way to a step's place
+// flash(text, color), storage { getItem, setItem, removeItem } | null, guide(step) shows the way to a step's place,
+// track: 40.6's objective tracker hooks { begin(def, state), step(def, i), end(def, { pass, reason, payout, guest }) } | null
 export function createMissionEngine(deps) {
   const D = { post: async () => ({ ok: false, offline: true }), token: () => null, focus: () => null, placeOf: () => null,
-    blocked: () => null, cheats: () => false, wall: () => Date.now(), flash: () => {}, storage: null, guide: () => {}, ...deps };
+    blocked: () => null, cheats: () => false, wall: () => Date.now(), flash: () => {}, storage: null, guide: () => {}, track: null, ...deps };
+  const track = (k, ...a) => { const T = D.track; if (T && T[k]) { try { T[k](...a); } catch (e) { console.error(e); } } };
   let cur = null;          // the running mission
   let server = null;       // last /api/mission/status answer, and the wall clock when it came: { ..., at }
   let busy = false;
@@ -154,6 +157,7 @@ export function createMissionEngine(deps) {
       guest: true, ref: null, mtoken: null, crew: [], result: null, error: null, ...extra };
     enterStep();
     if (!cur.fromActivity) D.flash(def.name.toUpperCase(), "#ffd34d", 2);   // (a minigame shows its own name)
+    track("begin", def, cur);   // 40.6 (a minigame's run already shows its own steps; the tracker only notes the job)
     changed();
   }
   function enterStep() {
@@ -217,6 +221,7 @@ export function createMissionEngine(deps) {
   function stepDone() {
     cur.step++;
     if (cur.mtoken) stash({ ref: cur.ref, mtoken: cur.mtoken, id: cur.def.id, step: cur.step });
+    track("step", cur.def, cur.step);   // 40.6: tick it on the tracker
     if (cur.step >= cur.def.steps.length) { cur.phase = "finishing"; changed(); return; }
     enterStep();
     const s = cur.def.steps[cur.step];
@@ -249,6 +254,7 @@ export function createMissionEngine(deps) {
     if (c.guest) {
       c.phase = "done"; c.result = { ok: true, guest: true, total: 0, shares: {}, xp: 0 };
       D.flash(c.def.name.toUpperCase() + " DONE (NO PAY AS A GUEST)", "#9fe870", 2.4);
+      track("end", c.def, { pass: true, guest: true, reason: "No pay as a guest" });
       changed();
       return c.result;
     }
@@ -258,6 +264,7 @@ export function createMissionEngine(deps) {
     if (r && r.ok) {
       c.phase = "done"; c.result = r; stash(null);
       D.flash(r.cheats ? "JOB DONE (NO PAY WITH CHEATS ON)" : `JOB DONE  $${r.total.toLocaleString("en-US")}`, "#9fe870", 2.4);
+      track("end", c.def, { pass: true, payout: r.cheats ? 0 : r.total, reason: r.cheats ? "No pay with cheats on" : "" });
       if (!r.cheats) await refresh();   // 37.2: new reputation (and the contact's call if a level went up)
     } else if (r && (r.offline || Number.isFinite(r.retryIn))) {
       // the server can't be reached, or its clock says it's still too soon: tick sends again a little later
@@ -266,6 +273,7 @@ export function createMissionEngine(deps) {
     } else {
       c.phase = "failed"; c.error = msg(r, "The job didn't pay out."); c.result = r || null; stash(null);
       D.flash(c.error.toUpperCase(), "#ff6b5c", 2.4);
+      track("end", c.def, { pass: false, reason: c.error });
     }
     changed();
     return r;
@@ -277,7 +285,7 @@ export function createMissionEngine(deps) {
     const c = cur;
     if (!c || c.phase === "done" || c.phase === "failed") return { ok: false };
     c.phase = "failed"; c.error = reason; stash(null);
-    if (!quiet) D.flash(c.def.name.toUpperCase() + " FAILED", "#ff6b5c", 2.2);
+    if (!quiet) { D.flash(c.def.name.toUpperCase() + " FAILED", "#ff6b5c", 2.2); track("end", c.def, { pass: false, reason }); }
     changed();
     if (c.guest || !D.token()) return { ok: true, guest: true };
     const r = await D.post("/api/mission/fail", { token: D.token(), mtoken: c.mtoken || undefined });
@@ -315,11 +323,44 @@ export function createMissionEngine(deps) {
   const onChange = (f) => { subs.add(f); return () => subs.delete(f); };
   const status = () => server;
   function configure(o = {}) { Object.assign(D, o); }
+  // 40.6: put a running board job back on the tracker (after a minigame or a table had it)
+  function retrack() { if (cur && cur.phase === "run" && !cur.fromActivity) track("begin", cur.def, { ...cur, retrack: true }); }
   function reset() { cur = null; server = null; busy = false; sending = null; calls = []; }
 
   return { start, finish, fail, tick, signal, addLoot, setFlag, cheat, leaveJob, clear, refresh, missionList, current, status, acceptInvite, claimDaily,
-    onChange, configure, reset, serverNow, resume, rep, takeCalls, waitSend: () => sending || Promise.resolve() };
+    onChange, configure, reset, serverNow, resume, rep, takeCalls, retrack, waitSend: () => sending || Promise.resolve() };
 }
+
+// ---------------------------------------------------------------- 40.6: jobs on the objective tracker
+// A job taken on the board gets the tracker straight away: its title, its steps (the data's `objectives`, else its
+// steps' texts), a marker and route to each step's place, the timer (limits.maxTime), ticks as steps finish, and the
+// pass / fail card (with the pay when the server pays). A minigame job's run shows the minigame's own steps
+// (activity.js); the job's pay then lands on that run's end card.
+const FAIL_WHY = { time: "Time ran out", quit: "You quit the job", lost: "The run was lost", crew: "", "joined a crew": "" };
+function missionTracker() {
+  const id = (def) => "m:" + def.id;
+  const where = (s) => (Array.isArray(s.at) ? () => s.at : typeof s.place === "string" ? () => { const p = place(s.place); return p ? [p.x, p.z] : null; } : null);
+  return {
+    begin(def, st) {
+      if (st.fromActivity) return;   // the running minigame already shows its own tracker
+      const o = missionObjectives(def);
+      const t0 = st.elapsed || 0, wall = Date.now();
+      objBegin({ id: id(def), title: o.title, subtitle: "JOB", steps: o.steps.map((s) => ({ text: s.text, kind: s.kind, count: s.count, at: where(s) })),
+        timer: () => Math.max(0, def.limits.maxTime - t0 - (Date.now() - wall) / 1000), job: def.id, src: "mission", defaults: !o.own, payout: null, card: !st.retrack });
+      if (st.step > 0 && (!def.objectives || def.objectives.steps.length === def.steps.length)) objStep(st.step);   // a resumed job
+    },
+    // (own `objectives` with another number of steps than the data's: the mission's code ticks them with objStep)
+    step(def, i) { if (objActive(id(def)) && (!def.objectives || def.objectives.steps.length === def.steps.length)) objStep(i); },
+    end(def, r) {
+      if (objActive(id(def))) objEnd({ pass: r.pass, payout: r.payout, reason: r.pass ? r.reason : FAIL_WHY[r.reason] ?? r.reason, tone: r.pass && r.guest ? "neutral" : undefined });
+      else if (r.pass && r.payout > 0) objPaid(def.id, r.payout);   // a minigame job: its run's end card, if it's still up
+    },
+  };
+}
+registerObjSource("missions", () => {
+  const made = new Set(missionDefaulted());
+  return allMissions().filter((d) => !d.test).map((d) => ({ id: d.id, kind: "mission", file: "missions/data (" + (d.group || "jobs") + ")", defaults: made.has(d.id) }));
+});
 
 // ---------------------------------------------------------------- the game's engine
 // POST like save.js: { ok: false, offline: true } when the API can't be reached (6 s timeout)
@@ -345,7 +386,9 @@ export const missions = createMissionEngine({
   storage: (() => { try { return globalThis.localStorage || null; } catch { return null; } })(),
   // 37.5: a minigame job taken on the board: the GPS shows the way to the minigame's start
   guide: (s) => { try { const p = place(s.place); if (p) { setWaypoint(p.x, p.z); WP.name = p.name || s.text || ""; WP.placeId = ""; } } catch { /* no map yet */ } },
+  track: missionTracker(),
 });
+onObjIdle(() => missions.retrack());   // 40.6
 // the mission steps in the activity manager's frame (stage 22's world ticks), before the law and combat
 onActivityTick((dt) => missions.tick(dt));
 export const missionList = (o) => missions.missionList(o);

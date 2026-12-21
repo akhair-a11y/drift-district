@@ -1323,3 +1323,20 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   registered garage cars moved to free impound `due = 0`), and `claimSpawnCash`.
 - Gate `check:raidflow` verifies all splits and exact ledger rows on real `worker-harness.mjs` World; notes
   `docs/handoff/raids.md`. Drop-in mount into `worker/db.js` and `worker/world.js` waits on A's batch.
+
+### Online plan 40.6: the mission objective tracker, core (A-objectives)
+- `src/game/objectives.js`: one tracker at a time (`objBegin` ... `objEnd`, `objState`, `objAudit`), stepped by
+  `35e-step-hud.js` (`stepObjectives` after `updateWaypoint`; route re-plans only when the target moves 6 m or you
+  leave it; the panel's DOM is rewritten only when the state, the distance in 10 m steps or the timer's second
+  changes); `drawObjMini` (minimap, after the waypoint) and `drawObjBig` (`32-maps.js`, after the waypoint); a lazy
+  beacon group and one `InstancedMesh` for up to 24 markers; nothing goes online.
+- `src/game/waypoint.js`: `followRoute(G, dt, x, z)`, `planGuide`, `guideArrive`, `drawRouteMini`, `drawRouteBig`
+  (the waypoint's own follower and drawing, now shared by any guide object; the waypoint behaves as before).
+- `src/ui/ObjectivePanel.jsx`: the panel (last in the top-right stack) and the title / end cards; refs `objRef`,
+  `objCardRef`, `objEndRef` in `DriftDistrict.jsx`; phone rules in `hudTheme.js` `HUD_CSS`.
+- `src/game/activity.js`: `registerActivity` checks `objectives` and records the registering file; `actObjectives`;
+  the tracker opens after `setup`, closes at results (`objClose`) or in `wrapUp`; `runPrize` passes the amount on.
+- `src/game/missions/catalogue.js` (pure): `checkMission` requires a step text (or a valid `objectives`),
+  `missionObjectives`, `defaultStepText`, `missionDefaulted`. `missions/engine.js`: the `track` dep
+  (`missionTracker()` on the game's engine only; test engines don't touch the HUD).
+- Gate `check:objectives` (in `check:all` after `check:hud`); notes `docs/handoff/objectives.md`.

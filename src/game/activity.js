@@ -32,6 +32,7 @@ import { crew } from "./23-online.js";
 import { registerMinigames } from "./minigames.js";
 import { prizeId, requestPrize, serverMoney } from "./economy.js";   // 33.2: won runs pay a server prize
 import { missionByMinigame } from "./missions/catalogue.js";   // 37.5: minigames that run as real missions
+import { objActive, objBegin, objClear, objEnd, objPaid, objProblems, registerObjSource } from "./objectives.js";   // 40.6: the objective tracker
 
 export const ACT_DEFS = [];          // registered activities, in order
 export const PH = { lobby: 0, count: 1, run: 2, results: 3 };
@@ -57,11 +58,55 @@ export const actHides = (id) => !!(cur && cur.phase === "run" && cur.def.hidePee
 export function registerActivity(def) {
   const d = { min: 1, max: 4, solo: true, noPolice: true, noCheats: true, noWeapons: false, noRaces: true, restore: true,
     lowWins: true, scoreLabel: "TIME", rules: [], ...def };
+  // 40.6: every activity shows a title and at least one step on the objective tracker. `objectives` (optional): a list
+  // of steps ({ id?, text, at?, kind?, count? }), or (ctx) => a list or { title?, subtitle?, steps, markers? }; without
+  // it the tracker shows one made-up step (its blurb), and objAudit() lists it. A bad fixed list throws here.
+  if (typeof d.name !== "string" || !d.name.trim()) throw new Error(`activity ${d.id}: needs a name (the tracker's title)`);
+  if (Array.isArray(d.objectives)) { const bad = objProblems({ title: d.name, steps: d.objectives }); if (bad.length) throw new Error(`activity ${d.id} objectives: ${bad.join("; ")}`); }
+  else if (d.objectives !== undefined && typeof d.objectives !== "function") throw new Error(`activity ${d.id} objectives: a list of steps or (ctx) => steps`);
+  if (!d.srcFile) d.srcFile = callerFile();
   const k = ACT_DEFS.findIndex((q) => q.id === d.id);
   if (k >= 0) ACT_DEFS[k] = d; else ACT_DEFS.push(d);
   return d;
 }
 export const actDef = (id) => ACT_DEFS.find((d) => d.id === id) || null;
+// the file that called registerActivity (for objAudit's grouping; dev only, "?" when the stack doesn't say)
+function callerFile() {
+  try {
+    const lines = String(new Error().stack || "").split("\n").slice(1);
+    for (const l of lines) { const m = l.match(/(src\/game\/[\w./-]+\.js)/); if (m && !/\/activity\.js$/.test(m[1])) return m[1].replace(/^src\/game\//, ""); }
+  } catch { /* no stack */ }
+  return "?";
+}
+// 40.6: the objective tracker's list for a run: the activity's own `objectives`, else its blurb as one default step
+export function actObjectives(d, ctx) {
+  let o = d.objectives, own = o !== undefined;
+  try { if (typeof o === "function") o = o(ctx); } catch (e) { console.error(e); o = null; }
+  if (Array.isArray(o)) o = { steps: o };
+  const def = { title: d.name, steps: [{ text: shortText(d.objText || d.blurb) || "Win " + d.name, at: null, kind: "win" }] };
+  if (!o || objProblems({ title: o.title || d.name, steps: o.steps }).length) { o = def; own = false; }
+  return { title: o.title || d.name, subtitle: o.subtitle, steps: o.steps, markers: o.markers, defaults: !own };
+}
+registerObjSource("activities", () => { registerMinigames(); return ACT_DEFS.map((d) => ({ id: d.id, kind: "activity", file: d.srcFile, defaults: d.objectives === undefined })); });
+// a blurb as a short step: its first sentence when it runs long
+const shortText = (t) => { t = String(t || "").trim(); if (t.length <= 72) return t; const k = t.indexOf(". "); return (k > 12 && k < 88 ? t.slice(0, k + 1) : t.slice(0, 86).replace(/\s+\S*$/, "") + "…"); };
+function objOpen(c) {
+  const d = c.def, job = missionByMinigame(d.id), o = actObjectives(d, c.ctx);
+  try {
+    objBegin({ id: "a:" + d.id + ":" + c.sid, title: o.title, subtitle: o.subtitle || (job ? "JOB" : d.privatePlay ? "" : "ACTIVITY"), steps: o.steps, markers: o.markers,
+      timer: durOf(c) && !d.privatePlay ? () => (cur === c && c.phase === "run" ? c.ctx.left : null) : null, job: job ? job.id : "", src: "activity", defaults: o.defaults,
+      card: !d.privatePlay });
+  } catch (e) { console.error(e); }
+}
+// the end of a run on the tracker: won, finished (not first) or out, with the reason and any measured payout
+function objClose(c, won) {
+  const d = c.def, mine = c.rows.findIndex((r) => r.me);
+  const lines = c.rows.length > 1 && !d.teamScore && mine >= 0 ? [`${ordinal(mine + 1)} of ${c.rows.length}`] : [];
+  const pay = d.objPayout ? Number(d.objPayout(c.ctx, won)) : null;
+  objEnd({ pass: !!won, headline: won ? (missionByMinigame(d.id) ? "JOB DONE" : d.winText || "COMPLETE") : c.done === 1 ? (d.finishText || "FINISHED") : "FAILED",
+    tone: won ? "good" : c.done === 1 ? "neutral" : "bad", reason: won ? "" : c.msg || (c.done === 1 ? "" : "Out"), payout: pay, lines });
+}
+const ordinal = (n) => n + (n % 10 === 1 && n % 100 !== 11 ? "st" : n % 10 === 2 && n % 100 !== 12 ? "nd" : n % 10 === 3 && n % 100 !== 13 ? "rd" : "th");
 const placeOf = (d) => place(d.place || d.id);
 const myId = () => (online() ? net.id : "me");
 const myName = () => (net.name || "YOU").toUpperCase();
@@ -316,6 +361,7 @@ function begin() {
   if (flag(d, "noPolice")) clearPolice();
   switchOff(d);
   if (d.setup) d.setup(cur.ctx);
+  objOpen(cur);   // 40.6: the objective tracker for this run (after setup, so steps can point at what it placed)
 }
 function go() {
   cur.phase = "run"; cur.startT = aT;
@@ -343,6 +389,7 @@ function toResults() {
   cur.res = { won, place: mine + 1 };
   const loot = won && cur.def.missionLoot ? cur.def.missionLoot(cur.ctx) : 0;   // 37.5: what the game measured (before onEnd tidies up)
   if (cur.def.onEnd) cur.def.onEnd(cur.ctx, cur.res);
+  if (objActive("a:" + cur.def.id + ":" + cur.sid)) objClose(cur, won);   // 40.6: the pass / fail card
   if (missionByMinigame(cur.def.id)) jobEnd(cur, won, loot);   // 37.5: paid by the mission, not as a prize
   else if (won) runPrize(cur);
   bigFlash(won ? (cur.def.winText || "YOU WIN") : cur.done === 1 ? (cur.def.finishText || "FINISHED") : cur.msg || "OUT", won ? "#ffd34d" : cur.done === 1 ? "#9fe870" : "#ff6b5c");
@@ -351,7 +398,8 @@ function toResults() {
 // once). Nothing while iamgod is on, or if it was on when the run started (activities switch it off while they run).
 function runPrize(c) {
   if (!serverMoney() || god || (c.snap && c.snap.god) || missionByMinigame(c.def.id)) return;
-  requestPrize(c.def.id, prizeId(c.sid));
+  const p = requestPrize(c.def.id, prizeId(c.sid));
+  if (p && p.then) p.then((r) => { if (r && r.ok && r.amount > 0) objPaid("a:" + c.def.id + ":" + c.sid, r.amount); }).catch(() => {});   // 40.6
 }
 // 37.5: BOUNTY BOARD, LAST STAND and the Meridian Job are real missions (src/game/missions/data/existing.js). The
 // mission engine (missions/engine.js) registers its minigame bridge here when it loads; when the run starts, a
@@ -377,6 +425,11 @@ function wrapUp(keepPlace) {
   const d = cur.def;
   if (cur.ctx && (cur.phase === "count" || cur.phase === "run")) jobEnd(cur, false);   // 37.5: left or cancelled mid-run
   if (cur.ctx && d.cleanup) { try { d.cleanup(cur.ctx); } catch (e) { console.error(e); } }
+  // 40.6: a run that ends without results (left, cancelled, out in the countdown): fail card, or nothing for a table
+  if (objActive("a:" + d.id + ":" + cur.sid)) {
+    if (d.privatePlay) objClear();
+    else objEnd({ pass: false, reason: cur.objWhy || (lastFate && overlayT > 0 ? (lastFate === "busted" ? "BUSTED" : "WASTED") : "You left") });
+  }
   if (cur.snap) putBack(cur.snap, keepPlace ? { ...d, restore: false } : d);
   cur = null;
   hud(""); res(""); bigFlash("");
@@ -387,7 +440,7 @@ export function leave(msg) {
   if (msg) flash(msg, "#ffd38a", 1.8);
   wrapUp(cur.keepPlace);
 }
-export function cancel(msg) { if (!cur) return; flash(msg || (cur.def.name + " CANCELLED"), "#ff6b5c", 2.2); wrapUp(false); }
+export function cancel(msg) { if (!cur) return; flash(msg || (cur.def.name + " CANCELLED"), "#ff6b5c", 2.2); cur.objWhy = "Cancelled"; wrapUp(false); }
 function crewRound() {
   return online() && !cur.def.readyRoom && (!cur.def.roles || cur.def.crewPickTime) && cur.members.length > 1 &&
     cur.members.every(id => crew.includes(id));
@@ -740,5 +793,5 @@ function bigFlash(text, col) {
 }
 
 // a fresh game (new session) starts with no activity
-export function resetActivity() { if (cur) wrapUp(false); cur = null; hint = ""; inviteSeen = ""; }
+export function resetActivity() { if (cur) wrapUp(false); cur = null; hint = ""; inviteSeen = ""; objClear(); }
 export const actPhaseName = (i) => PHN[i];
