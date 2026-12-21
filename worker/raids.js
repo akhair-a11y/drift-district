@@ -45,6 +45,13 @@ export const RAIDS_SCHEMA = `
     reason TEXT NOT NULL,
     created_at INTEGER NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS raid_cooldowns (
+    scope TEXT NOT NULL,              -- 'raider_killed' | 'failed_raid' | 'new_owner_shield'
+    property_id TEXT NOT NULL,
+    user_id INTEGER NOT NULL DEFAULT 0, -- 0 for property-wide locks, raider id for killed ban
+    until INTEGER NOT NULL,
+    PRIMARY KEY (scope, property_id, user_id)
+  );
 `;
 
 export class Raids {
@@ -94,9 +101,75 @@ export class Raids {
     return !!this.activeRow(propertyId);
   }
 
+  setCooldown(scope, propertyId, userId, until) {
+    this.q(
+      `INSERT INTO raid_cooldowns (scope, property_id, user_id, until)
+       VALUES (?, ?, ?, ?)
+       ON CONFLICT(scope, property_id, user_id) DO UPDATE SET until = excluded.until`,
+      scope,
+      propertyId,
+      userId,
+      until
+    );
+  }
+
+  cooldownsFor(uid, propertyId) {
+    const rows = this.q(
+      `SELECT scope, user_id, until FROM raid_cooldowns
+       WHERE property_id = ? AND (user_id = 0 OR user_id = ?)`,
+      propertyId,
+      uid
+    );
+    let raiderBannedUntil = 0;
+    let failedLockUntil = 0;
+    let newOwnerShieldUntil = 0;
+    for (const r of rows) {
+      const u = Number(r.until) || 0;
+      if (r.scope === "raider_killed" && Number(r.user_id) === uid) raiderBannedUntil = Math.max(raiderBannedUntil, u);
+      if (r.scope === "failed_raid" && Number(r.user_id) === 0) failedLockUntil = Math.max(failedLockUntil, u);
+      if (r.scope === "new_owner_shield" && Number(r.user_id) === 0) newOwnerShieldUntil = Math.max(newOwnerShieldUntil, u);
+    }
+    return { raiderBannedUntil, failedLockUntil, newOwnerShieldUntil };
+  }
+
+  /**
+   * Grants 24-hour raid protection to a new owner (called on capture or property purchase).
+   */
+  protectNewOwner(propertyId, nowMs = this.now()) {
+    const until = nowMs + RAID_RULES.newOwnerShieldMs;
+    this.setCooldown("new_owner_shield", propertyId, 0, until);
+    return until;
+  }
+
+  /**
+   * Marks an active raid failed: sets a 1-hour lock on the house, and if the raider
+   * was killed, bans that raider from hitting this house for 2 hours.
+   */
+  failRaid(propertyId, { raiderKilled = false } = {}) {
+    const row = this.activeRow(propertyId);
+    if (!row) return { ok: false, error: "No active raid." };
+    const t = this.now();
+    const failedLockUntil = t + RAID_RULES.failedRaidCooldownMs;
+    this.setCooldown("failed_raid", propertyId, 0, failedLockUntil);
+    let raiderBannedUntil = 0;
+    if (raiderKilled) {
+      raiderBannedUntil = t + RAID_RULES.raiderKilledCooldownMs;
+      this.setCooldown("raider_killed", propertyId, Number(row.raider_id), raiderBannedUntil);
+    }
+    this.endRaid(propertyId, raiderKilled ? "raider_killed" : "failed");
+    return {
+      ok: true,
+      propertyId,
+      raiderId: Number(row.raider_id),
+      raiderKilled: Boolean(raiderKilled),
+      failedLockUntil,
+      raiderBannedUntil,
+    };
+  }
+
   /**
    * Buys a breach kit from the fixer for a guarded property (2% of list price).
-   * Refuses non-guarded properties, unowned/own properties, offline owners, and duplicate kits.
+   * Refuses non-guarded properties, unowned/own properties, offline owners, active cooldowns, and duplicate kits.
    */
   buyBreachKit(uid, propertyId) {
     const prop = PROPERTY[propertyId];
@@ -105,10 +178,14 @@ export class Raids {
     if (!ownerId) return { ok: false, error: "Nobody owns this property.", status: 404 };
     if (ownerId === uid) return { ok: false, error: "You can't buy a breach kit for your own house.", status: 400 };
     if (!this.isOnline(ownerId)) return { ok: false, error: "The owner must be online.", status: 409 };
+    const t = this.now();
+    const cd = this.cooldownsFor(uid, propertyId);
+    if (cd.newOwnerShieldUntil > t) return { ok: false, error: "This new owner is protected for 24 hours.", status: 409 };
+    if (cd.failedLockUntil > t) return { ok: false, error: "This house is locked down after a failed raid.", status: 409 };
+    if (cd.raiderBannedUntil > t) return { ok: false, error: "You were killed here recently — wait 2 hours before raiding again.", status: 409 };
     if (this.hasKit(uid, propertyId)) return { ok: false, error: "You already have a breach kit for this house.", status: 409 };
 
     const cost = breachKitCost(prop);
-    const t = this.now();
     try {
       this.wallet.change(uid, cost, "fee", "raid_kit:" + propertyId + ":" + t);
     } catch {
@@ -126,13 +203,14 @@ export class Raids {
   }
 
   /**
-   * Starts a raid if the owner is online, the raider holds the full list price in
-   * cash + bank, and the raider owns a breach kit (consumed on start).
+   * Starts a raid if the owner is online, no cooldown/protection blocks it, the raider
+   * holds the full list price in cash + bank, and the raider owns a breach kit (consumed on start).
    */
   startRaid(uid, propertyId) {
     const prop = PROPERTY[propertyId];
     const ownerId = prop ? this.ownerOf(propertyId) : null;
     const w = this.wallet.balance(uid);
+    const t = this.now();
     const check = canStartRaid({
       property: prop,
       ownerId,
@@ -142,13 +220,14 @@ export class Raids {
       raiderBank: w?.bank ?? 0,
       hasBreachKit: this.hasKit(uid, propertyId),
       activeRaid: this.isRaided(propertyId),
+      cooldowns: this.cooldownsFor(uid, propertyId),
+      nowMs: t,
     });
     if (!check.ok) return { ok: false, error: check.error, status: 409 };
 
     const kit = this.q("SELECT cost FROM raid_kits WHERE user_id = ? AND property_id = ?", uid, propertyId)[0];
     this.q("DELETE FROM raid_kits WHERE user_id = ? AND property_id = ?", uid, propertyId);
 
-    const t = this.now();
     this.q(
       `INSERT INTO active_raids (property_id, owner_id, raider_id, price, kit_cost, started_at, defend_used, capture_ms, empty_since, status)
        VALUES (?, ?, ?, ?, ?, ?, 0, 0, NULL, 'active')
@@ -236,8 +315,8 @@ export class Raids {
       this.q("UPDATE active_raids SET empty_since = ? WHERE property_id = ?", emptySince, propertyId);
     }
     if (t - emptySince >= RAID_RULES.emptyResetMs) {
-      this.endRaid(propertyId, "reset");
-      return { ok: true, didReset: true, status: "reset" };
+      const f = this.failRaid(propertyId, { raiderKilled: false });
+      return { ok: true, didReset: true, status: "reset", failedLockUntil: f.failedLockUntil };
     }
     return { ok: true, didReset: false, emptySince, remainingMs: RAID_RULES.emptyResetMs - (t - emptySince) };
   }
@@ -440,7 +519,8 @@ export class Raids {
       );
     }
 
-    // 7. End raid + unlock passive timer
+    // 7. End raid + unlock passive timer + 24h new-owner raid shield
+    const newOwnerShieldUntil = this.protectNewOwner(propertyId, t);
     this.endRaid(propertyId, "captured");
 
     return {
@@ -450,6 +530,7 @@ export class Raids {
       oldOwnerId: ownerId,
       newOwnerId: raiderId,
       securityResetTo: 1,
+      newOwnerShieldUntil,
       buyout,
       vault: vaultSplit,
       locker: {

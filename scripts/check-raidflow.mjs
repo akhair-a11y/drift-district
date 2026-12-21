@@ -193,8 +193,20 @@ assert.equal(raids.isRaided(house.id), true);
 assert.equal(W.world.passive.isOn(owner.id), false);
 assert.equal(W.world.passive.handle({ on: true }, { id: owner.id }).ok, false);
 
-// Property sell blocked by raidLock while raid is active
+// Property sell & vault emptying blocked by raidLock while raid is active
 assert.equal(W.world.prop.sell(owner.id, house.id).ok, false);
+W.sql.exec(
+  `INSERT INTO home_vaults (user_id, prop_id, cash, accrued, earned)
+   VALUES (?, ?, 10000, ?, 10000)
+   ON CONFLICT(user_id, prop_id) DO UPDATE SET cash = 10000, accrued = excluded.accrued`,
+  owner.id,
+  house.id,
+  W.clock.t
+);
+assert.equal(
+  W.world.prop.move(owner.id, house.id, { kind: "cash", dir: "out", amount: 100 }).ok,
+  false
+);
 
 // Owner receives alert with one-time Defend button
 const alerts = raids.alertsForOwner(owner.id);
@@ -204,13 +216,18 @@ assert.equal(raids.useDefend(raider.id, house.id).ok, false);
 assert.equal(raids.useDefend(owner.id, house.id).ok, true);
 assert.equal(raids.useDefend(owner.id, house.id).ok, false);
 
-// Empty property for 2 minutes resets raid and releases raidLock
+// Empty property for 2 minutes resets raid, releases raidLock, and sets 1h failed-raid lock (39.5)
 assert.equal(raids.noteActivity(house.id, 0).didReset, false);
 W.clock.t += 119999;
 assert.equal(raids.noteActivity(house.id, 0).didReset, false);
 W.clock.t += 1;
-assert.equal(raids.noteActivity(house.id, 0).didReset, true);
+const resetRes = raids.noteActivity(house.id, 0);
+assert.equal(resetRes.didReset, true);
 assert.equal(raids.isRaided(house.id), false);
+assert.equal(raids.buyBreachKit(raider.id, house.id).ok, false); // blocked during 1h lock
+W.clock.t += RAID_RULES.failedRaidCooldownMs - 1;
+assert.equal(raids.buyBreachKit(raider.id, house.id).ok, false);
+W.clock.t += 1; // 1h expired: allowed again!
 
 // 3. Stage 39.4 pure splits & 60s capture terminal checks
 assert.deepEqual(computeBuyoutSplit(150000), { total: 150000, ownerBank: 120000, removed: 30000 });
@@ -357,6 +374,46 @@ assert.ok(ledgerReasons.some((r) => r.user_id === raider.id && r.reason === "rai
 assert.ok(ledgerReasons.some((r) => r.user_id === owner.id && r.reason === "raid_vault_owner" && r.cash_delta === 45000 && r.bank_delta === 0));
 assert.ok(ledgerReasons.some((r) => r.user_id === owner.id && r.reason === "raid_locker_sale" && r.bank_delta === took.locker.overflowPayout && r.cash_delta === 0));
 
+// 5. Stage 39.5 cooldowns & protections
+// 5a. New owner (`raider`) has 24h protection after capture
+assert.ok(took.newOwnerShieldUntil > W.clock.t);
+assert.equal(raids.buyBreachKit(owner.id, house.id).ok, false);
+W.clock.t += RAID_RULES.newOwnerShieldMs - 1;
+assert.equal(raids.buyBreachKit(owner.id, house.id).ok, false);
+W.clock.t += 1; // 24h expired!
+
+// 5b. Raider killed on a house -> 1h lock for everyone, 2h ban for that killed raider on THAT house only
+const third = await sign("RaidThird");
+const otherHouse = PROPERTY["house-willow"];
+online.add(third.id);
+W.world.wallet.change(owner.id, 300000, "prize", "seed-owner-2");
+W.world.wallet.change(third.id, 300000, "prize", "seed-third");
+assert.equal(W.world.prop.buy(owner.id, otherHouse.id).ok, true);
+
+assert.equal(raids.buyBreachKit(owner.id, house.id).ok, true);
+assert.equal(raids.startRaid(owner.id, house.id).ok, true);
+const failRes = raids.failRaid(house.id, { raiderKilled: true });
+assert.equal(failRes.ok, true);
+assert.equal(raids.isRaided(house.id), false);
+
+// At t + 0: both killed raider (`owner`) and bystander (`third`) are blocked by 1h failed-raid lock
+assert.equal(raids.buyBreachKit(owner.id, house.id).ok, false);
+assert.equal(raids.buyBreachKit(third.id, house.id).ok, false);
+
+// At t + 1h: bystander (`third`) CAN raid house again, killed raider (`owner`) STILL banned for 2nd hour!
+W.clock.t += RAID_RULES.failedRaidCooldownMs;
+assert.equal(raids.buyBreachKit(third.id, house.id).ok, true);
+assert.equal(raids.buyBreachKit(owner.id, house.id).ok, false);
+
+// At t + 2h - 1ms: still banned; at t + 2h: allowed again
+W.clock.t += RAID_RULES.failedRaidCooldownMs - 1;
+assert.equal(raids.buyBreachKit(owner.id, house.id).ok, false);
+W.clock.t += 1;
+assert.equal(raids.buyBreachKit(owner.id, house.id).ok, true);
+
+// Killed-raider ban on `house` does NOT block raiding a different house (`otherHouse`)
+assert.equal(raids.buyBreachKit(raider.id, otherHouse.id).ok, true);
+
 console.log(
-  "check:raidflow passed (39.3 start/kit/defend/blast/reset + 39.4 60s capture, 80/20 buyout, 10/90 vault, locker 2+motel+50%, garage->free impound)"
+  "check:raidflow passed (39.3 start/kit/defend/blast/reset + 39.4 60s capture, 80/20, 10/90, locker, garage + 39.5 2h/1h/24h/locks)"
 );
