@@ -199,7 +199,7 @@ export class Missions {
     const elapsed = this.now() - m.started;
     if (elapsed < def.limits.minTime * 1000) {
       this.log(u.id, m.ref, def.id, "too_fast", { elapsed, min: def.limits.minTime * 1000 });
-      return { ok: false, error: "That was impossibly fast." };
+      return { ok: false, error: "That was impossibly fast.", retryIn: Math.ceil((def.limits.minTime * 1000 - elapsed) / 1000) };
     }
     if (loot > def.limits.maxLoot) {
       this.log(u.id, m.ref, def.id, "too_much_loot", { loot, max: def.limits.maxLoot });

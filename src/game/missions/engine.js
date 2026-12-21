@@ -191,7 +191,7 @@ export function createMissionEngine(deps) {
       return;
     }
     // finishing: the server refuses an impossibly fast result, so wait out the minimum time first
-    if (!sending && cur.elapsed >= cur.def.limits.minTime) sending = finish().finally(() => { sending = null; });
+    if (!sending && cur.elapsed >= cur.def.limits.minTime && cur.elapsed >= (cur.retryAt || 0)) sending = finish().finally(() => { sending = null; });
   }
 
   async function finish() {
@@ -209,8 +209,10 @@ export function createMissionEngine(deps) {
     if (r && r.ok) {
       c.phase = "done"; c.result = r; stash(null);
       D.flash(r.cheats ? "JOB DONE (NO PAY WITH CHEATS ON)" : `JOB DONE  $${r.total.toLocaleString("en-US")}`, "#9fe870", 2.4);
-    } else if (r && r.offline) {
-      c.error = "Can't reach the server; trying again."; c.elapsed = Math.max(c.elapsed, c.def.limits.minTime);   // tick resends
+    } else if (r && (r.offline || Number.isFinite(r.retryIn))) {
+      // the server can't be reached, or its clock says it's still too soon: tick sends again a little later
+      c.error = r.offline ? "Can't reach the server; trying again." : null;
+      c.retryAt = c.elapsed + (r.offline ? 5 : Math.min(30, Math.max(1, r.retryIn)));
     } else {
       c.phase = "failed"; c.error = msg(r, "The job didn't pay out."); c.result = r || null; stash(null);
       D.flash(c.error.toUpperCase(), "#ff6b5c", 2.4);

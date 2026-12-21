@@ -262,6 +262,21 @@ const cd = list.find((m) => m.id === "courier-test");
 expect(cd.status === "cooldown" && cd.cooldownSec > 280 && cd.cooldownSec <= 300, "missionList() shows the cooldown in seconds", cd);
 eng.clear();
 
+// the server's clock says it's still too soon (or the server can't be reached): the engine sends again later
+S(5 * 60 + 1);
+let realPost = (p, b) => call(p, b), fake = 0;
+eng.configure({ post: async (p, b) => { calls++; if (p === "/api/mission/finish" && fake-- > 0) return fake === 0 ? { ok: false, offline: true } : { ok: false, error: "That was impossibly fast.", retryIn: 2 }; return realPost(p, b); } });
+await eng.refresh();
+await eng.start("courier-test");
+fake = 2;
+const live = async (sec) => { for (let i = 0; i < sec * 2; i++) { frames(0.5); await eng.waitSend(); } };   // replies land between frames
+goTo(bank); frames(0.2); goTo(plaza); await live(10.5);
+expect(eng.current().phase === "finishing", "a too-soon answer doesn't fail the job: it waits and sends again", eng.current());
+await live(8);
+expect(eng.current().phase === "done" && eng.current().result.total === 1000 && fake <= 0, "after the retries the job pays", eng.current());
+eng.configure({ post: async (p, b) => { calls++; return call(p, b); } });
+eng.clear();
+
 // time runs out
 eng.reset(); token = D.token; await eng.refresh();
 await eng.start("courier-test");
