@@ -62,6 +62,15 @@ Prepared on c/values-35-1. The Worker imports the display catalogue directly to 
   parks at the nearest road; 60 s cooldown.
 - Checks: `check:callcar` (arrives by road; never seen popping in; field fallback; cooldown).
 
+- Built (A-owncar, a/online-35-4): key **Shift+K** on foot (plain K stays the knife; a capture listener in
+  `src/game/call-car.js`, so `33-input-handlers.js` wasn't edited) and a **Call it** button in the garage list (the car
+  out, or a car kept at another home). Server `Vehicles.call` / `/api/car/call { id? }`: the car out comes, else the one
+  you drove last comes out of its garage (one car out); destroyed or impounded can't come; 60 s cooldown per player on
+  the server (in memory, no migration) and in the browser. The car appears 150-300 m away on a road, out of the camera's
+  view and 120 m+ from other players, drives the road network with its own physics (`v.motorInput`), parks at the kerb
+  beside you with amber hazards for 30 s; no road within 25 m: it parks at the nearest road point and its blip stays.
+  Blip on the minimap (`35e-step-hud.js`, one line) and "YOUR CAR" on the full map. Notes `docs/handoff/call-car.md`.
+
 ## 35.5 Mods and paint saved to the car
 - Depends on: 35.3.
 - Files: `worker/vehicles.js`, a small hook in the customization shop (`car-style.js` or `GarageMenu.jsx`; check B's

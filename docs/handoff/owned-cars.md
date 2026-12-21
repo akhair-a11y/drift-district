@@ -58,7 +58,7 @@ Branch `a/online-35-3`. Gate `check:ownedcar`. PLAN.md "Cars you own", "Owning i
   `car-register.js`. Doors: `property-data.js` `resolveDoors(plotsFrom(RES))` (called lazily if nobody did).
 
 ## Left for later
-- 35.4 call your car (K), 35.5 mods saved from the customization shop (only colour, engine, brakes, nitro, rim and
+- 35.4 call your car is built (Shift+K, "Call it": `docs/handoff/call-car.md`). 35.5 mods saved from the customization shop (only colour, engine, brakes, nitro, rim and
   neon come back today: what 35.2 stores), 35.6 boats and helicopters.
 - Garage doors are on the new map only (the old map `?map=old` has no plots); the station works on both but the
   feature is new-map only like 35.2.
