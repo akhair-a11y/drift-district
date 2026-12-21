@@ -1145,3 +1145,15 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   `cashOf`, `stash`, `unstash`. `worker/money.js`: reasons `vault_deposit` (Cash only), `vault_withdraw` (credit).
   The cheat flag doesn't stop the income (the house's money, like `sale`). Server only: the vault screen isn't
   mounted yet. Gate `check:raids` (stage 39); notes `docs/handoff/house-income.md`.
+### Online plan 40.2: passive mode and griefing rules (A-passive)
+- `worker/passive.js` (new): `Passive` (`status`, `set` with the 2-minute cooldown, `isOn`, `raid(uid, phase)` for
+  39.3, `killed(victim, killerName)` for the repeat-kill rule); tables `passive_mode`, `pvp_kills` (migration 15 in
+  `worker/db.js`). `worker/world.js`: `/api/passive`; `/api/mission/start` and accepting an invite refused while
+  passive. `worker/losses.js` `setFair`: no bag for a repeat kill of the same player within 5 minutes, or with a
+  passive victim or killer (`noBag: true`).
+- `src/game/passive.js` (new, imports only `account.js`): state, server calls, `passiveUi` for the menu, the client
+  raid hook `passiveRaid`. `src/game/passive-pvp.js` (new): `passiveBlocks(peerId)`, `passiveNet` (`ps: 1` in my
+  state), ghost-blue name tags. Gates: `23-online.js` (`netDirect`, the `pvp` / `carhit` handlers, friends'
+  explosions), `18-combat-core.js` `ghostPeer` (hits, rays pass through, no lock-on), `19-melee-npc.js meleeHit`,
+  `chain-boom.js peerBooms(bm, safe)`, `missions/engine.js blocked`. Toggle: MENU → ONLINE (`OnlinePanel.jsx`
+  `PassiveRow`). Not inside minigames; guests have none. Gate `check:fairness`; notes `docs/handoff/passive.md`.

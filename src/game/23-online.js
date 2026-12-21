@@ -491,7 +491,7 @@ export function peerState(m) {
     addTracer(_shA, _shB, true); muzzleFlash(_shA, false);
     fofNetShot(peds, _shA, _shB);   // R24: my street people react to a friend's gunfire too (npc-fof.js)
   }
-  if (m.bm) peerBooms(m.bm, passiveBlocks(m.f));   // their explosions (40.2: shown, but no harm with either of us passive)
+  if (m.bm) { if (passiveBlocks(m.f)) peerBooms(m.bm, true); else peerBooms(m.bm); }   // their explosions (40.2: either of us passive: shown, no harm)
   peerRockets(m.f, m.rq || []);   // a friend's rockets in the air (net-rockets.js)
   peerNades(m.f, m);   // R20: a friend's grenades in the air (grenades.js)
   if (m.lk) {
