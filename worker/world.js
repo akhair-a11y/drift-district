@@ -9,10 +9,13 @@
     /api/signout  { token }                     -> { ok }
     /api/recover  { name, code, password }      -> { ok, token, name, recovery }   new password, new code
     /api/me       { token }                     -> { ok, name, admin } or { ok: false }
+    /api/homes    { token? }                    -> { ok, open, homes: [{ id, name, kind, price, ..., owner, mine }] } (34.1)
+    /api/home/buy, /api/home/sell { token, id } -> { ok, ... } or { ok: false, error } (closed until money is live)
   The token can also come as "Authorization: Bearer <token>". Answers are never cached.
 */
 import { migrate } from "./db.js";
 import { Accounts } from "./accounts.js";
+import { Property } from "./property.js";
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 
@@ -23,6 +26,7 @@ export class World {
     this.sql = ctx.storage.sql;
     migrate(this.sql);   // runs once per wake; a no-op when already current
     this.acc = new Accounts(this.sql, now);
+    this.prop = new Property(this.sql, now, null);   // 34.1: money joins when stage 33 is live (worker/money.js)
   }
 
   async fetch(req) {
@@ -38,6 +42,12 @@ export class World {
       case "/api/signin": return json(await this.acc.signIn(b.name, b.password));
       case "/api/signout": return json(await this.acc.signOut(token));
       case "/api/recover": return json(await this.acc.recover(b.name, b.code, b.password));
+      case "/api/homes": { const u = await this.acc.who(token); return json({ ok: true, ...this.prop.list(u ? u.id : 0) }); }   // 34.1
+      case "/api/home/buy": case "/api/home/sell": {
+        const u = await this.acc.who(token);
+        if (!u) return json({ ok: false, error: "signed out" }, 401);
+        return json(url.pathname.endsWith("/buy") ? this.prop.buy(u.id, String(b.id || "")) : this.prop.sell(u.id, String(b.id || "")));
+      }
       case "/api/me": { const u = await this.acc.who(token); return json(u ? { ok: true, name: u.name, admin: u.admin } : { ok: false }); }
       default: return json({ ok: false, error: "unknown" }, 404);
     }

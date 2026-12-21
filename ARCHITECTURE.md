@@ -870,3 +870,8 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   localStorage `dd_session`, offline falls back to guest), `src/ui/AccountPanel.jsx` (sign-in screen and account
   chip), hook in `src/DriftDistrict.jsx` (username becomes the player name). Gate `check:signin`. Notes:
   `docs/handoff/online.md`.
+
+### Online plan 34.1: home catalogue and ownership (A-property, Dec 21 2026)
+- `src/game/property-data.js` (18 homes, doors on built plots), `worker/property.js` (buy/sell, one owner per guarded
+  home, 2 per player; closed until stage 33 money), migration 2 `owned_properties`, `/api/homes`, `/api/home/buy|sell`.
+  Gate `check:property`. Notes: `docs/handoff/property.md`.
