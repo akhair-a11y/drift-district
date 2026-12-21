@@ -12,3 +12,4 @@ existing panels in embedded mode, coordinate input focus with game controls, and
 verify key conflicts and mobile safe areas. Do not mount alongside duplicate HUD
 elements. Layout checks are headless and use injected content. Real panels, gameplay
 focus and visual placement need verification after wiring.
+QA follow-up: place the account summary through the account slot rather than overlaying the existing centered chip. check:menu now budgets eight rail rows when payday is present. Startup spike 160.5 ms in local smoke, startup passed in isolation.
