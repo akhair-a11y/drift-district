@@ -15,6 +15,7 @@ import { GANG_MISSIONS } from "./data/gangs.js";
 import { RESCUES_MISSIONS } from "./data/rescues.js";
 import { HEISTS_MISSIONS } from "./data/heists.js";
 import { HOUSES2_MISSIONS } from "./data/houses-2.js";
+import { SEA_JOBS_MISSIONS } from "./data/sea-jobs.js";
 
 export const RISKS = Object.freeze(["Low", "Medium", "High", "Extreme"]);
 export const TAGS = Object.freeze(["Armed", "On the move", "Stealth", "Driving", "Boat", "Air"]);
@@ -189,3 +190,5 @@ registerMissions(RESCUES_MISSIONS);
 registerMissions(HEISTS_MISSIONS);
 // 38.6: eighteen more robbery houses, from the fixer and the broker (data/houses-2.js)
 registerMissions(HOUSES2_MISSIONS);
+// 41.9-41.10: the sea heists, the Anchorage ships, the Saltpan Rig and the Westwater Cut barge (data/sea-jobs.js)
+registerMissions(SEA_JOBS_MISSIONS);
