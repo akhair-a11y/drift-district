@@ -1062,3 +1062,16 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   `syncOwnedGuns` strips first, then hands back only into free slots; rows carry `swaps` (`GunShopMenu.jsx` SWAPS YOUR).
 - Wheel: `wheelState()` adds `slots` (`carrySlots()`), drawn by `WeaponWheel.jsx`; `items` stays by weapon number for
   the pause menu. Gate `check:carry`; notes `docs/handoff/guns-owned.md` (carry limit).
+
+### Online plan 35.5: mods and paint saved to the registered car (A-owncar)
+- `src/game/car-mods-save.js` (new): `startCarMods` (from `car-register.js` `stepCarRegister`) sets three hooks in
+  `shop-buy.js` (`setGarageHooks`): `tag` names your registered car out on a paid Ayan Autos purchase, `free` sends the
+  car's whole look (`lookOf`) after a free change, `refused` turns the car into a plain one when the server no longer
+  has it out. Other cars and guests: no hook fires.
+- `worker/vehicles.js`: `cleanLook` keeps all ten mods (levels 0-3); `modChange(item, val)` maps a `MODS` item to a
+  stored change (colours only from `MOD_PAINTS`/`MOD_RIMS`/`MOD_NEONS`, the shop's lists); `Vehicles.modTag` (checked
+  before the charge), `saveMod` (after it), `saveFree` (free differences only). Routes in `worker/world.js`: `/api/buy`
+  takes `car: { id, trip, val }` for kind `mod` (answers `saved`, `look`); `/api/car/mods { id, trip, look }`. No
+  migration (the `look` JSON column from 35.2).
+- `owned-cars.js` `spawnOwned` restores finish, tint, spoiler and handling as well; `GarageMenu.jsx` shows
+  "SAVED TO YOUR CAR". Gate `check:carmods`; notes `docs/handoff/car-mods.md`.
