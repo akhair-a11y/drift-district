@@ -43,7 +43,8 @@ const order = new Map([
   ["death", "cashonly"], ["arrest", "cashonly"], ["give", "cashonly"],
   ["gift", "credit"], ["bag", "credit"], ["carsale", "credit"],
   ["vault_deposit", "cashonly"], ["vault_withdraw", "credit"],   // 39.2: Cash into / out of your own home vault
-  ["race", "cashonly"], ["racepot", "credit"]   // 38.5 (worker/race-pots.js): a street race's buy-in from Cash; the pot to its winner
+  ["race", "cashonly"], ["racepot", "credit"],   // 38.5 (worker/race-pots.js): a street race's buy-in from Cash; the pot to its winner
+  ["board", "credit"]   // 40.1 (worker/leaderboards.js): a weekly board's $25,000 to its #1, source board:<board>:<week>
 ]);
 // 33.5: money earned (not moved, given or refunded). While the account's cheat flag is on these pay nothing:
 // change() refuses them (opts.noEarn). A home sold back ("sale") is your own purchase coming back, not earnings.
