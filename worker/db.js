@@ -13,7 +13,7 @@ import { walletSchema, bankFeeSchema } from "./money.js";
 import { USAGE_MIGRATION } from "./usage.js";
 import { ADMIN_LOG_SCHEMA } from "./admin.js";
 import { MISSIONS_SCHEMA } from "./missions.js";
-import { VEHICLES_SCHEMA } from "./vehicles.js";
+import { VEHICLES_SCHEMA, OWNED_SCHEMA } from "./vehicles.js";
 import { LOSSES_SCHEMA } from "./losses.js";
 
 export const MIGRATIONS = [
@@ -71,6 +71,8 @@ export const MIGRATIONS = [
   VEHICLES_SCHEMA,
   // 9: the cheat flag and dropped cash bags (stage 33.5, worker/losses.js)
   LOSSES_SCHEMA,
+  // 10: where each registered car is (home, out, wrecked, impound), its trips, and who may drive your cars (35.3)
+  OWNED_SCHEMA,
 ];
 
 export function schemaVersion(sql) {

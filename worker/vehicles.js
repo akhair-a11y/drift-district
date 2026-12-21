@@ -87,6 +87,36 @@ function cleanLook(c) {
 const plateBase = (name) => String(name || "DRIVER").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6) || "DRIVER";
 const money$ = (n) => "$" + Number(n).toLocaleString("en-US");
 
+/* ---------------- 35.3: garage slots, one car out, insurance, impound, sell back ---------------- */
+// migration 10 in worker/db.js: where each registered car is and what it needs, and who may drive your cars.
+//   state  home (in its garage) | out (in the world, one per owner) | wrecked (needs the insurance claim `due`) |
+//          impound (at the police station, $500)
+//   trip   counts the times it came out: the browser's events (destroyed, arrested, home) name the trip they are
+//          about, so each event applies once and only to the car that is out now
+//   seen   the browser's last word about the out car (a ping every 30 s); none for OFF_MS = logged off: home
+//   near   the last time its owner was in it or within 100 m; none for ABANDON_MS = abandoned: home
+export const OWNED_SCHEMA = `
+  ALTER TABLE vehicles ADD COLUMN state TEXT NOT NULL DEFAULT 'home';
+  ALTER TABLE vehicles ADD COLUMN trip INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE vehicles ADD COLUMN seen INTEGER;
+  ALTER TABLE vehicles ADD COLUMN near INTEGER;
+  ALTER TABLE vehicles ADD COLUMN due INTEGER;
+  CREATE INDEX IF NOT EXISTS vehicles_state ON vehicles(owner, state);
+  CREATE TABLE IF NOT EXISTS car_friends (
+    owner INTEGER NOT NULL,
+    friend INTEGER NOT NULL,
+    PRIMARY KEY (owner, friend)
+  );
+`;
+export const ABANDON_MS = 10 * 60 * 1000;   // not driven and no owner within ~100 m for 10 minutes: home
+export const OFF_MS = 3 * 60 * 1000;        // no word from the browser for 3 minutes: logged off, home
+export const IMPOUND_FEE = 500;             // to get it back at a police station
+export const SELL_RATE = 0.5;               // selling a registered car back at a Clean Plates shop
+export const FRIENDS_MAX = 12;
+// the insurance claim after a wreck: 2% of the value, in $50 steps, $500-$5,000
+export const insuranceFee = (value) => Math.max(500, Math.min(5000, Math.round((Number(value) || 0) * 0.02 / 50) * 50));
+export const sellPrice = (value) => Math.max(1, Math.round((Number(value) || 0) * SELL_RATE));
+
 export class Vehicles {
   // homesOf(uid) -> [prop ids the player owns]; wallet = worker/money.js wallets() (null: shops closed)
   constructor(sql, now = () => Date.now(), wallet = null, homesOf = () => []) {
@@ -141,8 +171,7 @@ export class Vehicles {
       return /insufficient/i.test(e.message) ? { ok: false, code: "money", canPark: true, fee, error: `Not enough money: registering costs ${money$(fee)}.` }
         : { ok: false, code: "pay", error: "The payment didn't go through." };
     }
-    const n = Number(this.q("SELECT COUNT(*) AS n FROM vehicles WHERE owner = ? AND plate IS NOT NULL", uid)[0].n);
-    const plate = plateBase(name) + (n ? " " + (n + 1) : "");
+    const plate = this.plateFor(uid, name);
     try {
       this.q("INSERT INTO vehicles (owner, car_key, model, value, look, damage, plate, home, status, paid, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'registered', ?, ?)",
         uid, c.key, k.model, k.value, k.look, k.damage, plate, s.free, fee, this.now());
@@ -151,7 +180,9 @@ export class Vehicles {
       return { ok: false, code: "done", error: "This car has already been dealt with." };
     }
     const id = Number(this.q("SELECT id FROM vehicles WHERE owner = ? AND car_key = ?", uid, c.key)[0].id);
-    return { ok: true, id, plate, fee, value: k.value, home: s.free, slots: { total: s.total, used: s.used + 1 } };
+    // 35.3: the car you just registered is your one car out (you're in it); one already out goes home
+    const out = this.bringOut(uid, this.mine(uid, id));
+    return { ok: true, id, plate, fee, value: k.value, home: s.free, slots: { total: s.total, used: s.used + 1 }, trip: out.car.trip, sentHome: out.sentHome };
   }
 
   // park it in your garage for 24 real hours (no slot, no fee); at most PARK_MAX at once
@@ -190,12 +221,187 @@ export class Vehicles {
   // parked cars past their 24 hours are gone
   expire(uid) { this.q("UPDATE vehicles SET status = 'expired' WHERE owner = ? AND status = 'parked' AND until <= ?", uid, this.now()); }
 
-  // your garage list: registered and parked cars, and the slots
+  // your garage list: registered and parked cars, the slots, your homes (garage doors), who may drive your cars.
+  // 35.3: each registered car's state (home, out, wrecked, impound), its trip, the claim due and the sell-back price
   list(uid) {
     this.expire(uid);
-    const cars = this.q("SELECT id, model, value, look, damage, plate, home, status, until FROM vehicles WHERE owner = ? AND status IN ('registered', 'parked') ORDER BY id", uid)
-      .map((r) => ({ id: Number(r.id), model: r.model, value: Number(r.value), look: JSON.parse(r.look), damage: Number(r.damage), plate: r.plate || null, home: r.home || null, status: r.status, until: r.until == null ? null : Number(r.until) }));
+    const back = this.settle(uid);
+    const cars = this.q("SELECT id, model, value, look, damage, plate, home, status, until, state, trip, due FROM vehicles WHERE owner = ? AND status IN ('registered', 'parked') ORDER BY id", uid)
+      .map((r) => ({ id: Number(r.id), model: r.model, value: Number(r.value), look: JSON.parse(r.look), damage: Number(r.damage), plate: r.plate || null, home: r.home || null, status: r.status, until: r.until == null ? null : Number(r.until),
+        state: r.status === "registered" ? r.state : null, trip: Number(r.trip) || 0, due: r.due == null ? null : Number(r.due),
+        claim: insuranceFee(r.value), sell: sellPrice(r.value), fee: regFee(Number(r.value)) }));
     const s = this.slots(uid);
-    return { cars, slots: { total: s.total, used: s.used } };
+    return { cars, slots: { total: s.total, used: s.used, free: s.free }, homes: this.myHomes(uid), friends: this.friendNames(uid), back };
+  }
+
+  plateFor(uid, name) {
+    const n = Number(this.q("SELECT COUNT(*) AS n FROM vehicles WHERE owner = ? AND plate IS NOT NULL", uid)[0].n);
+    return plateBase(name) + (n ? " " + (n + 1) : "");
+  }
+  myHomes(uid) { return ["motel", ...this.homesOf(uid).filter((id) => id !== "motel" && PROPERTY[id])]; }
+  // one of your registered cars (any state), or null
+  mine(uid, id) {
+    const n = Number(id);
+    if (!Number.isSafeInteger(n) || n <= 0) return null;
+    const r = this.q("SELECT id, model, value, look, plate, home, status, state, trip, seen, near, due, car_key FROM vehicles WHERE id = ? AND owner = ?", n, uid)[0];
+    return r ? { ...r, id: Number(r.id), value: Number(r.value), trip: Number(r.trip) || 0 } : null;
+  }
+  carOut(r) { return { id: r.id, model: r.model, look: JSON.parse(r.look), plate: r.plate, home: r.home, trip: r.trip, value: r.value }; }
+
+  // cars that are out with no word from the browser (logged off) or nobody near them (abandoned) go home
+  settle(uid) {
+    const t = this.now(), back = [];
+    for (const r of this.q("SELECT id, seen, near FROM vehicles WHERE owner = ? AND status = 'registered' AND state = 'out'", uid)) {
+      const why = t - Number(r.seen || 0) >= OFF_MS ? "logged off" : t - Number(r.near || 0) >= ABANDON_MS ? "abandoned" : null;
+      if (!why) continue;
+      this.q("UPDATE vehicles SET state = 'home' WHERE id = ? AND state = 'out'", r.id);
+      back.push({ id: Number(r.id), why });
+    }
+    return back;
+  }
+
+  // take a car out of its garage at one of your homes' doors (`at`). One personal car out at a time: the one already
+  // out goes home first. A wrecked car needs its claim, an impounded one the station.
+  takeOut(uid, id, at) {
+    this.settle(uid);
+    const r = this.mine(uid, id);
+    if (!r || r.status !== "registered") return { ok: false, code: "car", error: "That isn't one of your cars." };
+    const homes = this.myHomes(uid);
+    if (!homes.includes(String(at || ""))) return { ok: false, code: "door", error: "You don't own this garage." };
+    if (homes.includes(r.home) && r.home !== at) return { ok: false, code: "door", error: `It's in the garage at ${PROPERTY[r.home] ? PROPERTY[r.home].name : "another home"}.` };
+    if (r.state === "wrecked") return { ok: false, code: "wrecked", due: r.due, error: `It was destroyed: claim the insurance (${money$(r.due || insuranceFee(r.value))}) first.` };
+    if (r.state === "impound") return { ok: false, code: "impound", error: "It's impounded: get it back at a police station ($500)." };
+    if (r.state === "out") return { ok: false, code: "out", error: "It's already out." };
+    return this.bringOut(uid, r);
+  }
+  bringOut(uid, r) {
+    const t = this.now();
+    const prev = this.q("SELECT id FROM vehicles WHERE owner = ? AND status = 'registered' AND state = 'out' AND id != ?", uid, r.id).map((x) => Number(x.id));
+    if (prev.length) this.q("UPDATE vehicles SET state = 'home' WHERE owner = ? AND status = 'registered' AND state = 'out' AND id != ?", uid, r.id);
+    this.q("UPDATE vehicles SET state = 'out', trip = trip + 1, seen = ?, near = ? WHERE id = ?", t, t, r.id);
+    return { ok: true, car: this.carOut({ ...r, trip: r.trip + 1 }), sentHome: prev };
+  }
+
+  // the out car's trip, checked: yours, registered, out, and the trip the browser names
+  outTrip(uid, id, trip) {
+    const r = this.mine(uid, id);
+    if (!r || r.status !== "registered") return { err: { ok: false, code: "car", error: "That isn't one of your cars." } };
+    if (r.state !== "out" || int(trip, 0, 2 ** 31) !== r.trip) return { err: { ok: false, code: "notout", home: true, state: r.state, error: "That car isn't out." } };
+    return { r };
+  }
+
+  // every ~30 s while a car is out: near = its owner is in it or within ~100 m
+  ping(uid, id, trip, near) {
+    const gone = this.settle(uid).find((x) => x.id === Number(id));
+    if (gone) return { ok: true, home: true, why: gone.why };
+    const { r, err } = this.outTrip(uid, id, trip);
+    if (err) return err;
+    const t = this.now();
+    this.q("UPDATE vehicles SET seen = ?" + (near === true ? ", near = ?" : "") + " WHERE id = ?", ...(near === true ? [t, t, r.id] : [t, r.id]));
+    const n = near === true ? t : Number(r.near || 0);
+    if (t - n >= ABANDON_MS) { this.q("UPDATE vehicles SET state = 'home' WHERE id = ?", r.id); return { ok: true, home: true, why: "abandoned" }; }
+    return { ok: true, home: false };
+  }
+
+  // what happened to the out car, as the browser saw it. Once per trip (the state moves on), only while it's out:
+  //   destroyed -> wrecked, the insurance claim is due; arrested -> impound; home -> back in its garage (log-off)
+  event(uid, id, trip, kind) {
+    if (!["destroyed", "arrested", "home"].includes(kind)) return { ok: false, code: "bad", error: "Unknown event." };
+    const { r, err } = this.outTrip(uid, id, trip);
+    if (err) return err;
+    if (kind === "destroyed") {
+      const due = insuranceFee(r.value);
+      this.q("UPDATE vehicles SET state = 'wrecked', due = ? WHERE id = ? AND state = 'out'", due, r.id);
+      return { ok: true, state: "wrecked", due };
+    }
+    this.q("UPDATE vehicles SET state = ? WHERE id = ? AND state = 'out'", kind === "arrested" ? "impound" : "home", r.id);
+    return { ok: true, state: kind === "arrested" ? "impound" : "home", fee: kind === "arrested" ? IMPOUND_FEE : 0 };
+  }
+  // logging off or signing out: every car you have out goes home
+  allHome(uid) {
+    const ids = this.q("SELECT id FROM vehicles WHERE owner = ? AND status = 'registered' AND state = 'out'", uid).map((x) => Number(x.id));
+    if (ids.length) this.q("UPDATE vehicles SET state = 'home' WHERE owner = ? AND status = 'registered' AND state = 'out'", uid);
+    return { ok: true, home: ids };
+  }
+
+  pay(uid, amount, reason, source, what) {
+    if (!this.wallet) return { ok: false, code: "closed", error: "That opens soon." };
+    try { this.wallet.change(uid, amount, reason, source); return null; }
+    catch (e) {
+      if (/insufficient/i.test(e.message)) return { ok: false, code: "money", error: `Not enough money: ${what} costs ${money$(amount)}.` };
+      if (/already/i.test(e.message)) return { ok: false, code: "done", error: "That's already been paid." };
+      if (/cheats/i.test(e.message)) return { ok: false, code: "cheats", error: "Cheats on: no earnings." };
+      return { ok: false, code: "pay", error: "The payment didn't go through." };
+    }
+  }
+
+  // the insurance claim after a wreck (Bank first): the car is back in its garage
+  claim(uid, id) {
+    const r = this.mine(uid, id);
+    if (!r || r.status !== "registered") return { ok: false, code: "car", error: "That isn't one of your cars." };
+    if (r.state !== "wrecked") return { ok: false, code: "state", error: "That car doesn't need a claim." };
+    const due = Number(r.due) || insuranceFee(r.value);
+    const bad = this.pay(uid, due, "insurance", `ins:${r.id}:${r.trip}`, "the claim");
+    if (bad) return bad;
+    this.q("UPDATE vehicles SET state = 'home', due = NULL WHERE id = ?", r.id);
+    return { ok: true, paid: due, state: "home" };
+  }
+
+  // get an impounded car back at a police station: $500, and it comes out there
+  release(uid, id) {
+    this.settle(uid);
+    const r = this.mine(uid, id);
+    if (!r || r.status !== "registered") return { ok: false, code: "car", error: "That isn't one of your cars." };
+    if (r.state !== "impound") return { ok: false, code: "state", error: "That car isn't impounded." };
+    const bad = this.pay(uid, IMPOUND_FEE, "fee", `impound:${r.id}:${r.trip}`, "the impound fee");
+    if (bad) return bad;
+    this.q("UPDATE vehicles SET state = 'home' WHERE id = ?", r.id);
+    return { ...this.bringOut(uid, r), paid: IMPOUND_FEE };
+  }
+
+  // sell a registered car back at a Clean Plates shop for 50% of its value, once (you drive it in: it must be out)
+  sellBack(uid, id, trip) {
+    const { r, err } = this.outTrip(uid, id, trip);
+    if (err) return err;
+    const paid = sellPrice(r.value);
+    const bad = this.pay(uid, paid, "carsale", `carsale:${r.id}`, "");
+    if (bad) return bad;
+    this.q("UPDATE vehicles SET status = 'soldback', state = 'home', paid = ? WHERE id = ?", paid, r.id);
+    return { ok: true, paid, value: r.value };
+  }
+
+  // a car parked for the day (35.2) registered later from the garage, once a slot is free: the 35.2 fee
+  registerParked(uid, name, id) {
+    this.expire(uid);
+    const r = this.mine(uid, id);
+    if (!r || r.status !== "parked") return { ok: false, code: "car", error: "That car isn't parked at your home." };
+    const q = streetValue(r.model);
+    if (!q) return { ok: false, code: "flag", error: "Only verified street vehicles can be registered." };
+    const s = this.slots(uid), fee = regFee(q.value);
+    if (!s.free) return { ok: false, code: "slot", error: "No free garage slot." };
+    const bad = this.pay(uid, fee, "registration", "reg:" + r.car_key, "registering");
+    if (bad) return bad;
+    const plate = this.plateFor(uid, name);
+    this.q("UPDATE vehicles SET status = 'registered', state = 'home', plate = ?, home = ?, value = ?, paid = ?, until = NULL WHERE id = ? AND status = 'parked'", plate, s.free, q.value, fee, r.id);
+    return { ok: true, id: r.id, plate, fee, home: s.free, slots: { total: s.total, used: s.used + 1 } };
+  }
+
+  // friends who may drive your cars (online: they can take it from you; anyone else is refused)
+  friendNames(uid) {
+    return this.q("SELECT u.name FROM car_friends f JOIN users u ON u.id = f.friend WHERE f.owner = ? ORDER BY u.name_key", uid).map((x) => x.name);
+  }
+  friends(uid, op, name) {
+    if (op === "list") return { ok: true, friends: this.friendNames(uid) };
+    const key = String(name || "").trim().toLowerCase().slice(0, 40);
+    const u = key && this.q("SELECT id, name FROM users WHERE name_key = ?", key)[0];
+    if (!u) return { ok: false, code: "name", error: "No player by that name." };
+    if (Number(u.id) === uid) return { ok: false, code: "name", error: "That's you." };
+    if (op === "add") {
+      const n = Number(this.q("SELECT COUNT(*) AS n FROM car_friends WHERE owner = ?", uid)[0].n);
+      if (n >= FRIENDS_MAX) return { ok: false, code: "full", error: `At most ${FRIENDS_MAX} friends.` };
+      this.q("INSERT OR IGNORE INTO car_friends (owner, friend) VALUES (?, ?)", uid, Number(u.id));
+    } else if (op === "remove") this.q("DELETE FROM car_friends WHERE owner = ? AND friend = ?", uid, Number(u.id));
+    else return { ok: false, code: "bad", error: "Add or remove." };
+    return { ok: true, friends: this.friendNames(uid) };
   }
 }
