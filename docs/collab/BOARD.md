@@ -4,7 +4,7 @@ Read `COLLAB.md` first. Edit only your own rows. Times are UTC. Push board chang
 If this board and anything else disagree, this board wins for "who has it"; `docs/ROADMAP.md` wins for "what's next".
 
 ## Merge lock
-**Merge lock: A merging a/batch-online-9 since 2026-12-21 16:39Z**
+**Merge lock: free**
 (When merging: replace `free` with `<agent-lane> merging <branch> since <YYYY-MM-DD HH:MMZ>`, then set it back to
 `free` after the deploy finishes. See COLLAB.md rule 4.)
 
@@ -102,11 +102,11 @@ merge a part that unblocks others (COLLAB.md "Never idle").
 | 35.3 | Garage slots, one car out, insurance, impound | 35.2 | docs/online/stage-35.md | live c8132a7 |
 | 35.4 | Call your car (K) | 35.3 | docs/online/stage-35.md | live 3f4e3c1 |
 | 35.5 | Mods and paint saved to the car | 35.3 | docs/online/stage-35.md | live 72142a3 |
-| 35.6 | Boats and helicopters (from co-op R66) | 35.3 | docs/online/stage-35.md | A-boats |
+| 35.6 | Boats and helicopters (from co-op R66) | 35.3 | docs/online/stage-35.md | live f055f33 |
 | 36.1 | Gunshop prices, ammo and armour | 33.4 | docs/online/stage-36.md | live c8132a7 |
 | 36.2 | Carry limit | 36.1 | docs/online/stage-36.md | live 3f4e3c1 |
 | 36.3 | Lockers | 34.3 (homes), 36.1 | docs/online/stage-36.md | live 72142a3 |
-| 36.4 | Death and arrest weapon rules | 36.2 | docs/online/stage-36.md | A-deathrules |
+| 36.4 | Death and arrest weapon rules | 36.2 | docs/online/stage-36.md | live f055f33 |
 | 37.1 | Mission engine, tokens and payouts | 36 (stage), 33.1 | docs/online/stage-37.md | live ec38da5 |
 | 37.2 | Contacts, reputation and the job board | 37.1 | docs/online/stage-37.md | live ec38da5 |
 | 37.3 | House robbery and the fence | 37.1, 34.1 (house interiors kit) | docs/online/stage-37.md | live 3f4e3c1 |
@@ -123,7 +123,7 @@ merge a part that unblocks others (COLLAB.md "Never idle").
 | 38.6 | Remaining target houses, daily challenges, random street events (co-op R76) | 36, 37.1 | docs/online/stage-38.md | free |
 | 38.7 | Reworked heists with prep and crew payouts (co-op R63) | 36, 37.1 | docs/online/stage-38.md | free |
 | 39.1 | House guards and security levels | 34.4, 36 (stage) | docs/online/stage-39.md | free |
-| 39.2 | Daily house income | 34.3 (vault) | docs/online/stage-39.md | A-income |
+| 39.2 | Daily house income | 34.3 (vault) | docs/online/stage-39.md | live f055f33 |
 | 39.3 | Raid start, breach kit and the fight in | 39.1 | docs/online/stage-39.md | free |
 | 39.4 | Office capture, buy-out, vault, locker and garage | 39.3 | docs/online/stage-39.md | free |
 | 39.5 | Cooldowns and protections | 39.4 | docs/online/stage-39.md | free |

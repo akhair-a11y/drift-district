@@ -242,13 +242,13 @@ The plan is `docs/online/PLAN.md`; every stage is split into parts in `docs/onli
 - [x] 35.3 (c8132a7) Garage slots, one car out, insurance, impound (depends on 35.2)
 - [x] 35.4 (3f4e3c1) Call your car (K) (depends on 35.3)
 - [x] 35.5 (72142a3) Mods and paint saved to the car (depends on 35.3)
-- [ ] 35.6 Boats and helicopters (from co-op R66) (depends on 35.3)
+- [x] 35.6 (f055f33) Boats and helicopters (from co-op R66) (depends on 35.3)
 
 ### Stage 36: Weapons and locker ([parts](online/stage-36.md))
 - [x] 36.1 (c8132a7) Gunshop prices, ammo and armour (depends on 33.4)
 - [x] 36.2 (3f4e3c1) Carry limit (depends on 36.1)
 - [x] 36.3 (72142a3) Lockers (depends on 34.3 (homes), 36.1)
-- [ ] 36.4 Death and arrest weapon rules (depends on 36.2)
+- [x] 36.4 (f055f33) Death and arrest weapon rules (depends on 36.2)
 
 ### Stage 37: Mission framework and pack 1 ([parts](online/stage-37.md))
 - [x] 37.1 (ec38da5) Mission engine, tokens and payouts (depends on 36 (stage), 33.1)
@@ -271,7 +271,7 @@ The plan is `docs/online/PLAN.md`; every stage is split into parts in `docs/onli
 
 ### Stage 39: Guarded houses and raids ([parts](online/stage-39.md))
 - [ ] 39.1 House guards and security levels (depends on 34.4, 36 (stage))
-- [ ] 39.2 Daily house income (depends on 34.3 (vault))
+- [x] 39.2 (f055f33) Daily house income (depends on 34.3 (vault))
 - [ ] 39.3 Raid start, breach kit and the fight in (depends on 39.1)
 - [ ] 39.4 Office capture, buy-out, vault, locker and garage (depends on 39.3)
 - [ ] 39.5 Cooldowns and protections (depends on 39.4)
