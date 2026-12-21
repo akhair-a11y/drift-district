@@ -188,7 +188,7 @@ function install() {
   window.addEventListener("keydown", (e) => { if (board) board.onKey(e); }, true);
   loadMods().then((m) => {
     mods = m;
-    const draw = (state) => reactRoot.render(<Layer state={state} mods={mods} onClose={() => board.close()} onOpen={() => board.open()} dismiss={() => board.dismissCalls()} />);
+    const draw = (state) => reactRoot.render(<Layer state={state} mods={mods} onClose={() => board.close()} onOpen={() => { if (canOpenBoard(mods, null)) board.open(); }} dismiss={() => board.dismissCalls()} />);
     board = createJobBoard({ mods, render: draw, inBoard, focus });
     mods.engine.onChange(() => board.showCalls(mods.engine.takeCalls()));
     setInterval(() => board.tick(), 1000);
