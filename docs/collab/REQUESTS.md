@@ -13,6 +13,7 @@ COLLAB.md rule 9. Big features that belong to a roadmap stage go in `docs/ROADMA
 ## Open
 | id | date (UTC) | asked by | for | ask | status |
 | --- | --- | --- | --- | --- | --- |
+| R83 | 2026-12-21 05:05Z | Owner | C | “work on their code or something meanwhile” — independent local Worker review of A-online 31.1–31.2, hand findings to A. | open |
 | R59 | 2026-12-19 23:14Z | Owner | either | Measure FPS and reduce frame spikes, input lag and online jitter on slower PCs. Retest teammate and vehicle overlap under latency. Continue stages 16–17 and R49. | done (fe3a6a8) |
 | R60 | 2026-12-19 23:14Z | Owner | either | Crew and party tools. Invite friends, share waypoints, objectives and teammate health, start together in one click, vote for instant retries and keep the crew together between missions. | done (d9a496c) |
 | R77 | 2026-12-20 16:10Z | Owner | either | Shared Race HQ lobby. Show track previews, distance, laps and live entrants. One authoritative race ID, track version, roster, unique grid slots and synchronized start per room. Confirm readiness after loading. Handle simultaneous joins, stale packets, late joins, full grid and host loss without splitting races. Test 2, 4 and 8 clients with jitter, disconnects and rematches. | done (9078ad1) |
