@@ -38,6 +38,8 @@ import { floats } from "./float-wheels.js";
 import { groundDecal } from "./ground-order.js";
 import { NEWMAP } from "./map-mode.js";
 import { streetValue } from "./vehicle-values.js";
+import { isMine, ownedHint, ownedKey, registeredNow, sellBack, sellQuote, stepOwnedCars } from "./owned-cars.js";   // 35.3
+import { refreshEcon } from "./economy.js";
 
 // the shops: drive-in rings beside a road, on dry, level, open ground (check:register proves it)
 export const SHOP_R = 5;
@@ -148,6 +150,10 @@ export function regHint(kU) {
   if (!signed()) return s.kind === "chop" ? "SIGN IN TO SELL CARS HERE" : "SIGN IN TO REGISTER CARS";
   if (regState.busy) return s.kind === "chop" ? "THE CHOP SHOP LOOKS IT OVER…" : "CHECKING THE CAR…";
   if (car.regGone) return "";
+  if (isMine(car)) {   // 35.3: your own registered car sells back here (Clean Plates), not at the chop shop
+    const p = sellQuote(car);
+    return s.kind === "chop" ? "YOUR OWN CAR: SELL IT BACK AT CLEAN PLATES" : `${kU} — SELL IT BACK` + (p ? ` (${fmt$(p)}, 50%)` : "");
+  }
   const q = streetValue(modelOf(car));
   if (s.kind === "chop") return `${kU} — SELL TO THE CHOP SHOP` + (q && isStreet(car) ? ` (ABOUT ${fmt$(q.value * 0.1)}-${fmt$(q.value * 0.25)})` : "");
   if (regState.offer && regState.offer.v === car) return `${kU} — PARK IT AT HOME FOR 24 H`;
@@ -172,10 +178,12 @@ export function applyAnswer(v, kind, r) {
     return;
   }
   regState.offer = null;
+  try { refreshEcon(); } catch (e) { /* the money HUD catches up on its own */ }
   if (kind === "register") {
     v.regId = r.id; v.plate = r.plate;
     if (v.tracker) v.tracker.done = true;   // new plates, the tracker is gone
     flash(`REGISTERED · PLATES ${r.plate} · ${fmt$(r.fee)}`, "#9fe870", 3.5);
+    registeredNow(v, r);   // 35.3: it's your car out now
   } else {
     v.regGone = true;
     if (v.tracker) v.tracker.done = true;
@@ -186,10 +194,12 @@ export function applyAnswer(v, kind, r) {
 
 // E at a shop (33-input-handlers.js): true when the key was used here
 export function regKey() {
+  if (ownedKey()) return true;   // 35.3: a garage door of yours, or a police station with your impounded car
   const s = nearShop();
   if (!s) return false;
   if (!signed()) { flash(s.kind === "chop" ? "SIGN IN TO SELL CARS HERE" : "SIGN IN TO REGISTER CARS", "#ffd38a", 2.5); return true; }
   if (regState.busy || car.regGone) return true;
+  if (isMine(car)) { if (s.kind !== "chop") sellBack(car); return true; }   // 35.3: sell your own car back (50%)
   const v = car, token = sessionToken();
   if (!token) return true;
   const kind = s.kind === "chop" ? "chop" : regState.offer && regState.offer.v === v ? "park" : "register";
@@ -220,6 +230,7 @@ export function stepTracker(v, dt) {
 export function stepCarRegister(dt) {
   if (!NEWMAP) return;
   buildShops();
+  stepOwnedCars(dt);   // 35.3: your car out, garage doors, insurance, impound (owned-cars.js)
   if (session.mode === "drive" && car && car !== ownCar) { meetCar(car); stepTracker(car, dt); }
   if (regState.offer && regState.offer.v !== car) regState.offer = null;
   // a parked or sold car goes once you're out of it

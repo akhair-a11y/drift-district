@@ -20,6 +20,7 @@ import { clampRidePoint, rideAimStep } from "./ride-aim.js";
 import { netDirect } from "./23-online.js";
 
 import { doorSeat, seatFit } from "./seat-fit.js";
+import { ownedRefuse } from "./owned-cars.js";   // 35.3: cars locked to their owner
 
 // state owned by this file
 export let riding, rideAsk, carSwap, rideSeats, _seat, pendingSeats;
@@ -214,6 +215,7 @@ export function sendHome(v) {
 export function yankRequest(from) {
   const v = car;
   if (session.mode !== "drive" || v.isBoat || v.racing || v.vel.length() > TAKE_MAX + 2 || (v.isHeli && v.airborne)) { netDirect(from.id, { k: "yanked", ok: 0 }); return; }
+  if (ownedRefuse(v, from)) { netDirect(from.id, { k: "yanked", ok: 0 }); return; }   // 35.3: your car is locked to you and friends you allow
   const d = vehData(v);
   jumpOut();   // out through the driver's door: a stumble and a roll on the road
   if (v.stored) { set_car(ownCar); attachHeadlights(ownCar); }

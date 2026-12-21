@@ -1000,3 +1000,14 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   `heist` removed. `worker/missions.js`: loot must be a whole number of `lootStep`. Guests unchanged, no API calls.
   Gate `check:mghook`; notes `docs/handoff/missions.md`.
 
+### Online plan 35.3: garage slots, one car out, insurance, impound, sell back (A-owncar)
+- `worker/vehicles.js` + migration 10 (`vehicles.state/trip/seen/near/due`, table `car_friends`): take out at your
+  home's door (one car out), pings (3 min silent = logged off, 10 min nobody near = abandoned: home), events per trip
+  (destroyed -> insurance claim $500-$5,000 by value, reason `insurance`; arrested -> impound, $500 reason `fee`, the
+  car comes out at the station), sell back 50% once (`carsale`), register a parked car later, friends allowed to
+  drive. Routes `/api/car/*` in one block of `worker/world.js`; `/api/cars` returns states, homes, friends.
+- `src/game/owned-cars.js` (new): garage prompt and DOM list at doors (`property-data.js` doors), spawn at the drive
+  or kerb, the out car kept off stolen-car clean-ups (`stored`), busted seen from `overlayT`/`lastFate`, HUD refresh.
+  Hooks: `car-register.js` (step, E, sell-back prompt, registration adopts the car), `35b-step-people.js` (prompt
+  line), `25-passengers.js` `yankRequest` (refuse a friend not allowed). Gate `check:ownedcar`; notes
+  `docs/handoff/owned-cars.md`. `check:worldwire` now expects 10 migrations.

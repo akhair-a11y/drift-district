@@ -21,6 +21,10 @@
     /api/cars     { token }                     -> { ok, cars: [...], slots: { total, used } } (35.2, worker/vehicles.js)
     /api/car/register, /api/car/park, /api/car/chop { token, car: { key, model, col, mods, damage, wanted, flags, regId? } }
                                                 -> { ok, ... } or { ok: false, code, error } (35.2: the server decides)
+    /api/car/out { token, id, at }  /api/car/ping { token, id, trip, near }  /api/car/event { token, id, trip, kind }
+    /api/car/home { token }  /api/car/claim { token, id }  /api/car/release { token, id }  /api/car/sell { token, id, trip }
+    /api/car/regparked { token, id }  /api/car/friends { token, op, name? }
+                                                -> 35.3 garage, one car out, insurance, impound, sell back, friends
     /api/loss, /api/give, /api/bag, /api/cheats -> death/arrest losses, giving cash, cash bags, the cheat flag (33.5, worker/losses.js)
     /api/admin/*  { token, ... }                -> admins only (40.3, worker/admin.js; usage 32.5; JSON backup 40.4)
   The token can also come as "Authorization: Bearer <token>". Answers are never cached.
@@ -169,6 +173,21 @@ export class World {
         const c = b.car && typeof b.car === "object" ? b.car : null;
         if (url.pathname === "/api/car/register") return json(this.cars.register(u.id, u.name, c));
         return json(url.pathname === "/api/car/park" ? this.cars.park(u.id, c) : this.cars.chop(u.id, c));
+      }
+      case "/api/car/out": case "/api/car/ping": case "/api/car/event": case "/api/car/home": case "/api/car/claim":
+      case "/api/car/release": case "/api/car/sell": case "/api/car/regparked": case "/api/car/friends": {   // 35.3 (worker/vehicles.js)
+        const u = await this.acc.who(token);
+        if (!u) return json({ ok: false, error: "Sign in to use your garage." }, 401);
+        const C = this.cars, p = url.pathname.slice(9);
+        if (p === "out") return json(C.takeOut(u.id, b.id, b.at));
+        if (p === "ping") return json(C.ping(u.id, b.id, b.trip, b.near === true));
+        if (p === "event") return json(C.event(u.id, b.id, b.trip, String(b.kind || "")));
+        if (p === "home") return json(C.allHome(u.id));
+        if (p === "claim") return json(C.claim(u.id, b.id));
+        if (p === "release") return json(C.release(u.id, b.id));
+        if (p === "sell") return json(C.sellBack(u.id, b.id, b.trip));
+        if (p === "regparked") return json(C.registerParked(u.id, u.name, b.id));
+        return json(C.friends(u.id, String(b.op || "list"), b.name));
       }
       case "/api/loss": case "/api/give": case "/api/bag": case "/api/cheats": {   // 33.5 (worker/losses.js)
         const u = await this.acc.who(token);
