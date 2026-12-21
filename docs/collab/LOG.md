@@ -697,3 +697,5 @@ Always add new lines at the very end.
 2026-12-20 23:55Z | C-city | HEADS-UP | R62.1 claim scripts/check-getaway.mjs instead of scripts/check-crew.mjs for dedicated gate
 2026-12-20 23:57Z | C-city | HEADS-UP | verifying R62.1 c/city-getaway | wait for lock release
 2026-12-20 23:57Z | C-city | BACKUP | backup/2026-12-20-2357Z-before-getaway = 266d96c before R62.1 | nothing
+2026-12-21 00:10Z | C-city | MERGE | c/city-getaway d01d544 deployed R62.1 | rebase
+2026-12-21 00:10Z | C-city | RELEASE | R62.1 and lock

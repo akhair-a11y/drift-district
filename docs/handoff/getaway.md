@@ -6,3 +6,5 @@ Next R62.2 consensual driver changes. Keep seats, hull and vehicle condition, ca
 
 Headless checks passed locally including two and four real WebSocket clients on a local worker with 65 ms latency and 35 ms jitter. All riders had distinct seats, the driver accepted a 127 point route and all received a test 150 m roadblock alert.
 - R62.1 lock taken, backup pushed, rebased. Verify latest GitHub Checks and Freshness and local results before fast-forward. Watch Deploy before release.
+
+2026-12-21 00:10Z R62.1 live d01d544. U offers a GPS destination to the crew driver. U accepts for 15 seconds. A new roadblock alerts crew in the same car. Checks, Deploy, stable and seed 7 smoke confirmed.

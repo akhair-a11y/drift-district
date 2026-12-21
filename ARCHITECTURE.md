@@ -162,6 +162,8 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ## Changelog
 
+- 2026-12-21 00:10Z R62.1 live d01d544. U offers a GPS destination to the crew driver. U accepts for 15 seconds. A new roadblock alerts crew in the same car.
+
 - 2026-12-20 21:45Z R61 live d06a2f4. Free-roam crew revives via private health messages with local injury and proximity checks. Hold J to revive, E to recover the dropped weapon.
 
 - 2026-12-20 21:21Z R79–81 live adef43a. Breakwater Run sprint, Neon Exchange and Summit Pass circuits. Host selects with brackets, shared readiness resets, drivers choose their own car. Track gates follow actual distances.
