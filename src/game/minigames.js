@@ -14,6 +14,7 @@ import { registerRoyale } from "./mg-royale.js";
 import { registerVip } from "./mg-vip.js";
 import { registerDeathmatch } from "./mg-deathmatch.js";
 import { registerZombies } from "./mg-zombies.js";
+import { registerHoldout } from "./mg-holdout.js";
 
 let done = false;
 export function registerMinigames() {
@@ -23,6 +24,7 @@ export function registerMinigames() {
   registerHeliRaces();    // 22.3
   registerObstacle();     // 22.4
   registerZombies();      // 23.1
+  registerHoldout();      // R71 (Last Stand)
   registerVip();          // 23.2
   registerRoyale();       // 23.3
   registerPvr();          // 24.1
