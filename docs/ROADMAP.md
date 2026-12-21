@@ -261,11 +261,11 @@ The plan is `docs/online/PLAN.md`; every stage is split into parts in `docs/onli
 - [x] 37.8 (2fb0939) Crew rules during a mission (depends on 37.1, 37.7)
 
 ### Stage 38: Mission pack 2 ([parts](online/stage-38.md))
-- [ ] 38.1 Armored truck, jewelry shop, bank jobs (co-op R64) (depends on 36, 37.1)
+- [x] 38.1 (fa9c192) Armored truck, jewelry shop, bank jobs (co-op R64) (depends on 36, 37.1)
 - [ ] 38.2 Courier run, boat smuggling, helicopter cargo drop (co-op R72) (depends on 36, 37.1)
 - [ ] 38.3 Drug-lab raid and turf war (co-op R71, R75) (depends on 36, 37.1)
 - [ ] 38.4 Rescue, prison break, convoy ambush, hostage rescue, military base raid (co-op R67, R68, R70, R73) (depends on 36, 37.1)
-- [ ] 38.5 Getaway driver, street races for cash, side jobs (depends on 36, 37.1)
+- [x] 38.5 (fa9c192) Getaway driver, street races for cash, side jobs (depends on 36, 37.1)
 - [ ] 38.6 Remaining target houses, daily challenges, random street events (co-op R76) (depends on 36, 37.1)
 - [ ] 38.7 Reworked heists with prep and crew payouts (co-op R63) (depends on 36, 37.1)
 
@@ -278,7 +278,7 @@ The plan is `docs/online/PLAN.md`; every stage is split into parts in `docs/onli
 
 ### Stage 40: Fairness, admin, balance and polish ([parts](online/stage-40.md))
 - [ ] 40.1 Leaderboards (depends on 39 (stage) for the landlord and raider boards; the rest after 37)
-- [ ] 40.2 Passive mode and griefing rules (depends on 33.5)
+- [x] 40.2 (fa9c192) Passive mode and griefing rules (depends on 33.5)
 - [x] 40.3 (2fb0939) Admin account and page (depends on 33.1)
 - [x] 40.4 (2fb0939) Backups (depends on 33.1)
 - [ ] 40.5 Balance, tutorial and stats (depends on 37, 38, 39)
