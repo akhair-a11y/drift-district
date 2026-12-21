@@ -51,7 +51,7 @@ export const CORNERS = Object.freeze([
   { id: "turf-eastridge", name: "Eastridge corner", at: [238, -156], mode: "defend", area: "Eastridge",
     minRep: 1, fee: 4000, perWave: 1000, waves: [5, 6, 8, 10], garrison: 0, xp: 500, risk: "Medium", cooldown: 20, respawn: 15,
     desc: "The Kestrels want Dez's Eastridge corner. Stand on it and hold it through four waves." },
-  { id: "turf-midtown", name: "Midtown corner", at: [-56, -72], mode: "take", area: "Midtown",
+  { id: "turf-midtown", name: "Midtown corner", at: [-56, -112], mode: "take", area: "Midtown",
     minRep: 1, fee: 5000, perWave: 1250, waves: [6, 8, 10], garrison: 5, xp: 650, risk: "Medium", cooldown: 20, respawn: 15,
     desc: "Five Kestrels hold a Midtown corner Dez wants. Take it, then hold it while they come back for it." },
   { id: "turf-neon", name: "Neon Row corner", at: [44, 146], mode: "take", area: "the Neon district",
