@@ -24,6 +24,7 @@ Before adding a row: `node scripts/check-claims.mjs --who <path>` for each file,
 
 | Agent-lane | Working on | Branch | Files / systems it owns while active | Started | Last update | Status |
 | --- | --- | --- | --- | --- | --- | --- |
+| C-money | 33.1 server wallets and ledger | `c/money-33-1` | `worker/money.js` `scripts/check-money.mjs` `docs/online/stage-33.md` `docs/handoff/money.md` | 2026-12-21 05:59Z | 2026-12-21 05:59Z | Prepare migration on branch while A-online holds worker/db.js. Register after release. No browser route. |
 | C-bugs | B9 fast corner collision | `c/bugs-b9` | `src/game/34-vehicle-physics.js` `scripts/qa/wall-hunt.mjs` `docs/handoff/walls.md` | 2026-12-21 05:58Z | 2026-12-21 05:58Z | Replay at 30 fps before Online work |
 | A-online | Online plan 31.4 saves (31.1-31.2 live) | `a/online-31-*` | `worker/world.js` `worker/db.js` `worker/accounts.js` `worker/blocklist.js` `scripts/worker-harness.mjs` `scripts/check-worlddb.mjs` `scripts/check-accounts.mjs` `docs/online/stage-31.md` `worker/saves.js` `src/game/save.js` `scripts/check-save.mjs` | 2026-12-21 04:26Z | 2026-12-21 04:26Z | building (HEADS-UP edits, core files: `worker/index.js` one export + one route line, `wrangler.toml` WORLD binding + migration v3) |
 | B-stage15 | Stage 15.4 new vehicles: a muscle car and a pickup from a CC0 car pack (Rodin dropped by Sir), split into the car system's parts (dents, breakable windows), in traffic and drivable; then the windscreen fix (raked screens split in two panes) | `b/stage15-*` | `tools/cars/` `assets/models/muscle.glb` `assets/models/pickup.glb` `src/game/models/muscle.glb.js` `src/game/models/pickup.glb.js` `scripts/check-new-cars.mjs` `assets/models/CREDITS-cars.md` `docs/handoff/stage-15.md` `src/game/glass-break.js` `scripts/check-glass-break.mjs` | 2026-12-15 05:58Z | 2026-12-15 10:15Z | 15.4 muscle car + pickup LIVE (6669b5c); 15.5c one pane per curved windscreen LIVE (a04f71f), deploy green. Lane idle, files free for anyone. Small HEADS-UP edits earlier (not claimed): `car-model.js`, `04-vehicles.js`, `07-traffic.js`, `35c-step-world.js`, `scripts/check-bailout.mjs`, `scripts/check-seats.mjs` |
@@ -63,7 +64,7 @@ merge a part that unblocks others (COLLAB.md "Never idle").
 | 32.3 | Rejoin rules | 31.4, 32.1 | docs/online/stage-32.md | free |
 | 32.4 | Message diet | 32.1 | docs/online/stage-32.md | free |
 | 32.5 | Usage meter | 32.1 | docs/online/stage-32.md | free |
-| 33.1 | Wallets and the ledger on the server | 31.2 | docs/online/stage-33.md | free, **startable now** |
+| 33.1 | Wallets and the ledger on the server | 31.2 | docs/online/stage-33.md | C-money |
 | 33.2 | Cash and Bank on the HUD; one client money module | 33.1 | docs/online/stage-33.md | free |
 | 33.3 | Bank, ATMs and home vault API | 33.1 | docs/online/stage-33.md | free |
 | 33.4 | Prices on everything | 33.2 | docs/online/stage-33.md | free |
