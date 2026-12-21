@@ -19,6 +19,7 @@ import { pl } from "./18-combat-core.js";
 import { actFmt, dismountNow, onActivityTick, registerActivity } from "./activity.js";
 import { definePlace, place, toWorld } from "./activity-places.js";
 import { MOVING_TOPS } from "./moving-tops.js";
+import { objRun } from "./obj-run.js";   // 40.6: the objective tracker's steps
 
 export const OB = { id: "obstacle", fallY: 7, mp: 240, solo: 180, knock: 5.5, hop: 3.2, knockCool: 0.7, barLo: 0.3, barHi: 1.0, barR: 0.55, thick: 0.6 };
 
@@ -239,7 +240,16 @@ export function registerObstacle() {
   definePlace({ id: OB.id, name: "OBSTACLE COURSE", at: () => siteXZ("stunt"), h: 0, r: 6, col: "#5ad17a",
     pieces: { plats: PLATS, ramps: RAMPS, movers: MOVERS, bars: BARS, checkpoints: CPS, slots: SLOTS } });
   onActivityTick(tick);
+  // 40.6: the tracker's steps: each checkpoint (the next one the target), then the finish up the lift
+  const at = (k) => () => { if (!C) return null; const q = k < CPS.length ? cpWorld(k) : finishSpot(); return q ? [q.x, q.z] : null; };
+  const obSteps = [
+    { id: "cp1", text: "Checkpoint 1: over the stones", at: at(1) },
+    { id: "cp2", text: "Checkpoint 2: past the barriers", at: at(2) },
+    { id: "cp3", text: "Checkpoint 3: climb the wall", at: at(3) },
+    { id: "fin", text: "Ride the lift to the finish", kind: "win", at: at(CPS.length) },
+  ];
   OBSTACLE = registerActivity({
+    objectives: obSteps,
     id: OB.id, name: "OBSTACLE COURSE", col: "#5ad17a", min: 1, max: 4, solo: true, scoreLabel: "TIME",
     blurb: "Up over the Stunt Park: jumps, a ramp, barriers, moving platforms, a wall. First to the finish wins.",
     duration: (ctx) => (ctx.solo ? OB.solo : OB.mp),
@@ -285,6 +295,7 @@ export function registerObstacle() {
           return;
         }
       }
+      objRun(ctx, OB.id).step(Math.min(D.cp, CPS.length - 1));   // 40.6
       let place = 1;
       for (const q of ctx.peers()) if (!q.gone && (q.done === 1 || (q.done === 0 && (Number(q.extra) || 0) > D.cp))) place++;
       const n = ctx.members.length;

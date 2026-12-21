@@ -43,6 +43,12 @@ the world feels continuous without running all night; the message diet keeps us 
 - Checks: `check:netdiet` (messages per minute standing still and driving, against limits); `check:nettime`,
   `check:mmpeers`, `check:peercar`, `check:copnet` still pass.
 
+- Built (A-diet, Dec 21): `31-online-sync.js` `DIET` / `dietGate`: state at 10 Hz, a tick skipped when nothing moved
+  and nothing changed since the last one sent, keep-alive every 1 s (0.5 s in a crew, a ride, a race, a minigame or a
+  match); shots, booms, rockets, grenades and the look always go; the receiver and the host's 8 Hz world are unchanged.
+  Measured: idle (standing, menus, parked, interiors) 720 -> 60 a minute, walking and driving 720 -> 600, a mixed
+  third each 720 -> 420 (42% less). Gate `check:netdiet`; notes in `docs/handoff/online.md` ("32.4 message diet").
+
 ## 32.5 Usage meter
 - Depends on: 32.1.
 - Files: `worker/usage.js`, `worker/world.js` (counters table), a small admin view (the admin page itself is 40.3),

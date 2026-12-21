@@ -19,6 +19,7 @@ import { actFmt, dismountNow, registerActivity, seatNow } from "./activity.js";
 import { definePlace, piece, place } from "./activity-places.js";
 import { NEWMAP } from "./map-mode.js";
 import { heliRoute, heliSite } from "./world-heli.js";
+import { objRun } from "./obj-run.js";   // 40.6: the objective tracker's steps
 
 export const HR = { ringR: 7, hitR: 8.5, startY: 16, mp: 240, solo: 180, crashT: 1.2 };
 
@@ -104,8 +105,18 @@ export function registerHeliRaces() {
   }
 }
 
+// 40.6: the tracker's steps: the rings in order (count, the next one as the target), then the finish ring
+function heliSteps(id, ctx) {
+  const ring = (k) => () => { const D = ctx && ctx.data, R = D && D.rings, q = R && R[Math.min(k == null ? D.k : k, R.length - 1)]; return q ? [q.x, q.z] : null; };
+  return [
+    { id: "rings", text: "Fly through the rings in order", kind: "drive", at: ring(null), count: Math.max(1, heliRings(id).length - 1) },
+    { id: "finish", text: "Fly through the finish ring", kind: "win", at: ring(1e9) },
+  ];
+}
+
 function makeRace(id, name, col) {
   return {
+    objectives: (ctx) => heliSteps(id, ctx),
     id, name, col, min: 1, max: 4, solo: true, scoreLabel: "TIME",
     blurb: "Fly the rings in order. First through the last one wins.",
     duration: (ctx) => (ctx.solo ? HR.solo : HR.mp),
@@ -159,6 +170,7 @@ function makeRace(id, name, col) {
         }
         D.last.copy(me);
       } else if (v && !v.wreck) D.last.copy(v.pos);
+      { const T = objRun(ctx, id); T.step(D.k >= rings.length - 1 ? 1 : 0); if (D.k < rings.length - 1) T.progress(D.k, rings.length - 1); }   // 40.6
       // the HUD line: ring count, distance, climb or dive, your place
       const R = rings[D.k], p = me || v.pos;
       const dist = Math.hypot(R.x - p.x, R.z - p.z), dy = R.y - p.y;

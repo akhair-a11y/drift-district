@@ -15,6 +15,9 @@ import { overlayT } from "./14-law-loop.js";
 import { poseAir, poseTumble, updateAir, updateTumble } from "./16-onfoot-falls.js";
 import { nearStyleRing } from "./17-garage-style.js";
 import { gunOpen, nearGunRing } from "./gunshop.js";
+import { regHint } from "./car-register.js";
+import { ownedHint } from "./owned-cars.js";   // 35.3
+import { lockerHint } from "./locker.js";   // 36.3
 import { arenaPrompt, hold as wrHold, match as wrMatch, stepHold } from "./38-wrestling.js";
 import { WI, _aimPt, aimPoint, curW, findAuto, godOn, gunGroup, gunModels, isThreat, pl } from "./18-combat-core.js";
 import { friendRideNear, rideVehicle, riding, seatLocal, updateRide } from "./25-passengers.js";
@@ -621,10 +624,13 @@ export function stepPeople(dt, now) {
     else if (nearLift(player, session)) txt = liftPrompt(nearLift(player, session), kU);
     else if (dropPrompt(kU)) txt = dropPrompt(kU);   // R15.7 something dropped at your feet
     else if (session.mode === "foot" && arenaPrompt("C")) txt = arenaPrompt("C");
+    else if (ownedHint(kU)) txt = ownedHint(kU);   // 35.3 your garage door, your impounded car (owned-cars.js)
+    else if (lockerHint(kU)) txt = lockerHint(kU);   // 36.3 the weapon locker beside your home's door (locker.js)
     else if (session.mode === "foot") {
       if (nearestVehicle(2.8)) txt = kE + " — GET IN";
       else if (nearestTraffic(2.6)) txt = kE + " — STEAL CAR";
-    } else if (session.mode === "drive" && car.isHeli && car.airborne) txt = car.health <= 0 ? `ON FIRE — ${kE} TO JUMP!` : kE + " — JUMP OUT (PARACHUTE)";
+    } else if (session.mode === "drive" && regHint(kU)) txt = regHint(kU);   // 35.2 Clean Plates / chop shop (car-register.js)
+    else if (session.mode === "drive" && car.isHeli && car.airborne) txt = car.health <= 0 ? `ON FIRE — ${kE} TO JUMP!` : kE + " — JUMP OUT (PARACHUTE)";
     else if (session.mode === "drive") {
       if (!car.wreck && car.health <= 0) txt = `ENGINE ON FIRE — ${kE} TO BAIL OUT!`;
       else if (car.vel.length() < 3.5 && !car.racing) txt = kE + " — GET OUT";

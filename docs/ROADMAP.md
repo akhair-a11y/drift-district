@@ -189,19 +189,19 @@ Test each multiplayer item with two clients under latency, then check a larger c
 - [x] R61 (d06a2f4) Co-op rescues. Timed revives, cover a downed teammate and recover dropped loot. Let the crew swap roles and continue after a disconnect.
 - [x] R62 (d01d544, d21d216) Shared getaway vehicles. Extend existing passenger and boat seats with passenger shooting, navigation and roadblock warnings. Support switching drivers and escaping by car, boat or helicopter.
 - [ ] R63 (roles and pursuit live 3c74913, remainder in Online 38.7) Criminal career. Expand the Meridian Job with driver, lookout and gunner roles, a shared police pursuit, an optional risky second pickup or early cash-out, split payouts and increasingly difficult unlocks.
-- [ ] R64 (online plan: folded into 37.4 and 38.1) More robberies. Stores, jewelry shops, banks and moving armored trucks with variable routes and escape points.
-- [ ] R65 (online plan: folded into 31.4 and 33.1-33.2) Save cash and progression between sessions. Reconcile existing wallets, award each teammate once and verify reconnects and reloads.
-- [ ] R66 (online plan: folded into 35 (boats and helicopters 35.6), 36 and 34.3) Personal garages and ownership. Buy, customize, save and retrieve cars, boats and helicopters. Save purchased weapons and armor upgrades.
-- [ ] R67 (online plan: folded into 38.4) Military base raid. Infiltrate the base, steal a tank and get the crew out together.
-- [ ] R68 (online plan: folded into 38.4) Prison break. Rescue an arrested friend and escape together.
+- [x] R64 (online plan, live: folded into 37.4 and 38.1) More robberies. Stores, jewelry shops, banks and moving armored trucks with variable routes and escape points.
+- [x] R65 (online plan, live: folded into 31.4 and 33.1-33.2) Save cash and progression between sessions. Reconcile existing wallets, award each teammate once and verify reconnects and reloads.
+- [x] R66 (online plan, live: folded into 35 (boats and helicopters 35.6), 36 and 34.3) Personal garages and ownership. Buy, customize, save and retrieve cars, boats and helicopters. Save purchased weapons and armor upgrades.
+- [x] R67 (online plan, live: folded into 38.4) Military base raid. Infiltrate the base, steal a tank and get the crew out together.
+- [x] R68 (online plan, live: folded into 38.4) Prison break. Rescue an arrested friend and escape together.
 - [x] R69 (494ab01, BOUNTY BOARD live; payout hook 37.5) Bounty hunting. Track and capture dangerous NPCs as a crew.
-- [ ] R70 (online plan: folded into 38.4) Convoy ambush. Intercept a guarded police convoy and extract its cargo.
+- [x] R70 (online plan, live: folded into 38.4) Convoy ambush. Intercept a guarded police convoy and extract its cargo.
 - [x] R71 (494ab01, LAST STAND live; payout hook 37.5, turf war 38.3) Survival. Defend a position against escalating waves of armed enemies. Reuse existing survival systems.
-- [ ] R72 (online plan: folded into 38.2) Smuggling. Deliver illegal cargo across the city while evading patrols.
-- [ ] R73 (online plan: folded into 38.4) Hostage rescue. Extract hostages from guarded buildings and reach a safe zone.
-- [ ] R74 (online plan: folded into 34 and 39.2) Property and business progression. Buy apartments, mansions and businesses that earn passive income.
-- [ ] R75 (online plan: folded into 38.3) Territory wars. Capture and defend neighborhoods against NPC gangs.
-- [ ] R76 (online plan: folded into 38.6) Random free-roam events. NPC police chases, armored truck opportunities, gang shootouts, emergency rescues, rare vehicle deliveries and spontaneous citywide challenges. Allow crews to opt in together.
+- [x] R72 (online plan, live: folded into 38.2) Smuggling. Deliver illegal cargo across the city while evading patrols.
+- [x] R73 (online plan, live: folded into 38.4) Hostage rescue. Extract hostages from guarded buildings and reach a safe zone.
+- [x] R74 (online plan, live: folded into 34 and 39.2) Property and business progression. Buy apartments, mansions and businesses that earn passive income.
+- [x] R75 (online plan, live: folded into 38.3) Territory wars. Capture and defend neighborhoods against NPC gangs.
+- [x] R76 (online plan, live: folded into 38.6) Random free-roam events. NPC police chases, armored truck opportunities, gang shootouts, emergency rescues, rare vehicle deliveries and spontaneous citywide challenges. Allow crews to opt in together.
 
 ## Stages 31-41: Drift District Online (owner's plan, Dec 20 2026; added Dec 21)
 
@@ -218,15 +218,15 @@ The plan is `docs/online/PLAN.md`; every stage is split into parts in `docs/onli
 - [x] 32.1 (cb65ef7) Join world:main with no room code (depends on 31.3)
 - [x] 32.2 (2fb0939) World clock and weather from the wall clock (depends on 32.1)
 - [x] 32.3 (cb65ef7) Rejoin rules (depends on 31.4, 32.1)
-- [ ] 32.4 Message diet (depends on 32.1)
+- [x] 32.4 (ec38da5) Message diet (depends on 32.1)
 - [x] 32.5 (2fb0939) Usage meter (depends on 32.1)
 
 ### Stage 33: Money core and HUD ([parts](online/stage-33.md))
 - [x] 33.1 (cb65ef7) Wallets and the ledger on the server (depends on 31.2)
-- [ ] 33.2 Cash and Bank on the HUD; one client money module (depends on 33.1)
+- [x] 33.2 (ec38da5) Cash and Bank on the HUD; one client money module (depends on 33.1)
 - [x] 33.3 (2fb0939) Bank, ATMs and home vault API (depends on 33.1)
-- [ ] 33.4 Prices on everything (depends on 33.2)
-- [ ] 33.5 Death and arrest losses, giving cash, cheats earn nothing (depends on 33.2)
+- [x] 33.4 (ec38da5) Prices on everything (depends on 33.2)
+- [x] 33.5 (ec38da5) Death and arrest losses, giving cash, cheats earn nothing (depends on 33.2)
 - [x] 33.6 (2fb0939) Menu and HUD layout (depends on 33.2; Abdallah's references in docs/refs/online-ui/)
 
 ### Stage 34: Homes ([parts](online/stage-34.md))
@@ -238,50 +238,51 @@ The plan is `docs/online/PLAN.md`; every stage is split into parts in `docs/onli
 
 ### Stage 35: Cars you own ([parts](online/stage-35.md))
 - [x] 35.1 (2fb0939) Car values and can't-register flags (depends on 33.1)
-- [ ] 35.2 Registration shops, chop shop, trackers (depends on 35.1, 34.1 (garage slots))
-- [ ] 35.3 Garage slots, one car out, insurance, impound (depends on 35.2)
-- [ ] 35.4 Call your car (K) (depends on 35.3)
-- [ ] 35.5 Mods and paint saved to the car (depends on 35.3)
-- [ ] 35.6 Boats and helicopters (from co-op R66) (depends on 35.3)
+- [x] 35.2 (ec38da5) Registration shops, chop shop, trackers (depends on 35.1, 34.1 (garage slots))
+- [x] 35.3 (c8132a7) Garage slots, one car out, insurance, impound (depends on 35.2)
+- [x] 35.4 (3f4e3c1) Call your car (K) (depends on 35.3)
+- [x] 35.5 (72142a3) Mods and paint saved to the car (depends on 35.3)
+- [x] 35.6 (f055f33) Boats and helicopters (from co-op R66) (depends on 35.3)
 
 ### Stage 36: Weapons and locker ([parts](online/stage-36.md))
-- [ ] 36.1 Gunshop prices, ammo and armour (depends on 33.4)
-- [ ] 36.2 Carry limit (depends on 36.1)
-- [ ] 36.3 Lockers (depends on 34.3 (homes), 36.1)
-- [ ] 36.4 Death and arrest weapon rules (depends on 36.2)
+- [x] 36.1 (c8132a7) Gunshop prices, ammo and armour (depends on 33.4)
+- [x] 36.2 (3f4e3c1) Carry limit (depends on 36.1)
+- [x] 36.3 (72142a3) Lockers (depends on 34.3 (homes), 36.1)
+- [x] 36.4 (f055f33) Death and arrest weapon rules (depends on 36.2)
 
 ### Stage 37: Mission framework and pack 1 ([parts](online/stage-37.md))
-- [ ] 37.1 Mission engine, tokens and payouts (depends on 36 (stage), 33.1)
-- [ ] 37.2 Contacts, reputation and the job board (depends on 37.1)
-- [ ] 37.3 House robbery and the fence (depends on 37.1, 34.1 (house interiors kit))
-- [ ] 37.4 Store holdup, assassination contract, car export order (depends on 37.1, 35.1 (car values))
-- [ ] 37.5 Hook finished minigames into missions (depends on 37.1)
+- [x] 37.1 (ec38da5) Mission engine, tokens and payouts (depends on 36 (stage), 33.1)
+- [x] 37.2 (ec38da5) Contacts, reputation and the job board (depends on 37.1)
+- [x] 37.3 (3f4e3c1) House robbery and the fence (depends on 37.1, 34.1 (house interiors kit))
+- [x] 37.4 (72142a3) Store holdup, assassination contract, car export order (depends on 37.1, 35.1 (car values))
+- [x] 37.5 (c8132a7) Hook finished minigames into missions (depends on 37.1)
 - [x] 37.6 (2fb0939) Job menu, XP and levels (depends on 37.1, 33.6)
 - [x] 37.7 (2fb0939) Mission invites and joining (depends on 37.1; builds on crew.js R60)
 - [x] 37.8 (2fb0939) Crew rules during a mission (depends on 37.1, 37.7)
 
 ### Stage 38: Mission pack 2 ([parts](online/stage-38.md))
-- [ ] 38.1 Armored truck, jewelry shop, bank jobs (co-op R64) (depends on 36, 37.1)
-- [ ] 38.2 Courier run, boat smuggling, helicopter cargo drop (co-op R72) (depends on 36, 37.1)
-- [ ] 38.3 Drug-lab raid and turf war (co-op R71, R75) (depends on 36, 37.1)
-- [ ] 38.4 Rescue, prison break, convoy ambush, hostage rescue, military base raid (co-op R67, R68, R70, R73) (depends on 36, 37.1)
-- [ ] 38.5 Getaway driver, street races for cash, side jobs (depends on 36, 37.1)
-- [ ] 38.6 Remaining target houses, daily challenges, random street events (co-op R76) (depends on 36, 37.1)
-- [ ] 38.7 Reworked heists with prep and crew payouts (co-op R63) (depends on 36, 37.1)
+- [x] 38.1 (fa9c192) Armored truck, jewelry shop, bank jobs (co-op R64) (depends on 36, 37.1)
+- [x] 38.2 (73c34ee) Courier run, boat smuggling, helicopter cargo drop (co-op R72) (depends on 36, 37.1)
+- [x] 38.3 (73c34ee) Drug-lab raid and turf war (co-op R71, R75) (depends on 36, 37.1)
+- [x] 38.4 (73c34ee) Rescue, prison break, convoy ambush, hostage rescue, military base raid (co-op R67, R68, R70, R73) (depends on 36, 37.1)
+- [x] 38.5 (fa9c192) Getaway driver, street races for cash, side jobs (depends on 36, 37.1)
+- [x] 38.6 (73c34ee) Remaining target houses, daily challenges, random street events (co-op R76) (depends on 36, 37.1)
+- [x] 38.7 (73c34ee) Reworked heists with prep and crew payouts (co-op R63) (depends on 36, 37.1)
 
 ### Stage 39: Guarded houses and raids ([parts](online/stage-39.md))
 - [ ] 39.1 House guards and security levels (depends on 34.4, 36 (stage))
-- [ ] 39.2 Daily house income (depends on 34.3 (vault))
+- [x] 39.2 (f055f33) Daily house income (depends on 34.3 (vault))
 - [ ] 39.3 Raid start, breach kit and the fight in (depends on 39.1)
 - [ ] 39.4 Office capture, buy-out, vault, locker and garage (depends on 39.3)
 - [ ] 39.5 Cooldowns and protections (depends on 39.4)
 
 ### Stage 40: Fairness, admin, balance and polish ([parts](online/stage-40.md))
-- [ ] 40.1 Leaderboards (depends on 39 (stage) for the landlord and raider boards; the rest after 37)
-- [ ] 40.2 Passive mode and griefing rules (depends on 33.5)
+- [x] 40.1 (73c34ee) Leaderboards (depends on 39 (stage) for the landlord and raider boards; the rest after 37)
+- [x] 40.2 (fa9c192) Passive mode and griefing rules (depends on 33.5)
 - [x] 40.3 (2fb0939) Admin account and page (depends on 33.1)
 - [x] 40.4 (2fb0939) Backups (depends on 33.1)
-- [ ] 40.5 Balance, tutorial and stats (depends on 37, 38, 39)
+- [x] 40.5 (48fad86) Balance, tutorial and stats (depends on 37, 38, 39)
+- [x] 40.6 (48fad86) Mission objective tracker: corner checklist, map marker and route, title, timer, pass/fail for every mission and minigame (owner's high priority, Dec 21)
 
 ### Stage 41: Islands and sea heists ([parts](online/stage-41.md))
 - [x] 41.1 (cb65ef7) The bigger sea (and the frame-rate baseline) (depends on 28.1, 28.2 (live))
@@ -291,7 +292,7 @@ The plan is `docs/online/PLAN.md`; every stage is split into parts in `docs/onli
 - [x] 41.5 (2fb0939) Saltpan Rig and the Anchorage (depends on 41.1)
 - [x] 41.6 (2fb0939) Island guard AI (depends on 39.1 (house guards), 41.2-41.5)
 - [x] 41.7 (2fb0939) Sea heist chain and two-person actions (depends on 37.1, 37.7, 37.8. **Can start on a stub** (the engine against a fake mission token))
-- [ ] 41.8 Gull Rock Cache and Deep Ledger (the first two) (depends on 41.2, 41.6, 41.7)
+- [x] 41.8 Gull Rock Cache and Deep Ledger (the first two) (depends on 41.2, 41.6, 41.7) (live a42ed88)
 - [ ] 41.9 The Anchorage Job, Iron Tide and The Lucky Current (depends on 41.5, 41.6, 41.7)
 - [ ] 41.10 Saltpan Rig heist and the Westwater Cut barge (depends on 41.5, 41.6, 41.7)
 - [ ] 41.11 Kingfisher Island (the big one) (depends on 41.4, 41.6, 41.7)

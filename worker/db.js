@@ -12,6 +12,14 @@
 import { walletSchema, bankFeeSchema } from "./money.js";
 import { USAGE_MIGRATION } from "./usage.js";
 import { ADMIN_LOG_SCHEMA } from "./admin.js";
+import { MISSIONS_SCHEMA } from "./missions.js";
+import { VEHICLES_SCHEMA, OWNED_SCHEMA } from "./vehicles.js";
+import { LOSSES_SCHEMA, WEAPON_LOSSES_SCHEMA } from "./losses.js";
+import { OWNED_WEAPONS_SCHEMA } from "./prices.js";
+import { LOCKERS_SCHEMA } from "./lockers.js";
+import { HOME_VAULTS_SCHEMA } from "./property.js";
+import { RACE_POTS_SCHEMA } from "./race-pots.js";
+import { PASSIVE_SCHEMA } from "./passive.js";
 
 export const MIGRATIONS = [
   // 1: accounts, sessions, saves (stage 31)
@@ -62,6 +70,26 @@ export const MIGRATIONS = [
   bankFeeSchema,
   // 6: what admins did (stage 40.3, worker/admin.js); never passwords, hashes, tokens or codes
   ADMIN_LOG_SCHEMA,
+  // 7: mission reservations, crews, cooldowns, XP and the log of impossible results (stage 37.1, worker/missions.js)
+  MISSIONS_SCHEMA,
+  // 8: registered, temporarily parked and chopped cars (stage 35.2, worker/vehicles.js)
+  VEHICLES_SCHEMA,
+  // 9: the cheat flag and dropped cash bags (stage 33.5, worker/losses.js)
+  LOSSES_SCHEMA,
+  // 10: where each registered car is (home, out, wrecked, impound), its trips, and who may drive your cars (35.3)
+  OWNED_SCHEMA,
+  // 11: guns each player owns (stage 36.1, worker/prices.js armory); melee is never recorded
+  OWNED_WEAPONS_SCHEMA,
+  // 12: guns kept in each home's weapon locker (stage 36.3, worker/lockers.js); one row per slot, each gun once
+  LOCKERS_SCHEMA,
+  // 13: each death or arrest whose weapons were dealt with, once per event (stage 36.4, worker/losses.js)
+  WEAPON_LOSSES_SCHEMA,
+  // 14: cash in each home's vault and when its daily income was last worked out (stage 39.2, worker/property.js)
+  HOME_VAULTS_SCHEMA,
+  // 15: street race buy-in pots and each racer's own finish report (stage 38.5, worker/race-pots.js)
+  RACE_POTS_SCHEMA,
+  // 16: passive mode (switches, raid lock) and player kills for the repeat-kill rule (stage 40.2, worker/passive.js)
+  PASSIVE_SCHEMA,
 ];
 
 export function schemaVersion(sql) {

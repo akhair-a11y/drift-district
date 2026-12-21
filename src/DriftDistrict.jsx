@@ -57,9 +57,12 @@ import { RadioHud } from "./ui/RadioHud.jsx";
 import { GpsPanel } from "./ui/GpsPanel.jsx";
 import { glass, HC, HUD_FONT, HUD_MONO, HUD_CSS, capLabel, MM_PX, MM_SIZE, T, btnStyle } from "./ui/hudTheme.js";
 import { CrewStatus, Icon, MeterRow } from "./ui/HudParts.jsx";
+import { ObjectiveCards, ObjectivePanel } from "./ui/ObjectivePanel.jsx";   // 40.6: the mission objective tracker
 import { AccountPanel, AccountChip } from "./ui/AccountPanel.jsx";
 import { account as accountState, loadSession, onAccount, signOut, showSignIn, nameFor } from "./game/account.js";
 import { startSaves, saveNow } from "./game/save.js";   // online 31.4: the signed-in player's save
+import { econ as econState, onEcon, startEconomy } from "./game/economy.js";   // online 33.2: Cash and Bank from the server
+import { MoneyHud, moneyPlace } from "./ui/MainMenu.jsx";
 
 export default function DriftDistrict() {
   const mountRef = useRef(null);
@@ -103,6 +106,7 @@ export default function DriftDistrict() {
   const scopeRef = useRef(null);
   const raceHudRef = useRef(null), raceBigRef = useRef(null), raceResRef = useRef(null), mapRef = useRef(null), raceDashRef = useRef(null);
   const actHudRef = useRef(null), actBigRef = useRef(null), actResRef = useRef(null);   // minigames (stage 22, activity.js)
+  const objRef = useRef(null), objCardRef = useRef(null), objEndRef = useRef(null);   // 40.6: objective tracker (objectives.js)
   const raceCtlRef = useRef(null), raceLockRef = useRef(null), wIconRef = useRef(null);
   const [mapOn, setMapOn] = useState(false);
   const [wheel, setWheel] = useState(null);   // weapon wheel contents while TAB is held
@@ -117,6 +121,22 @@ export default function DriftDistrict() {
     startSaves();   // online 31.4: load on sign-in, save every 30 s and on close (src/game/save.js)
     return off;
   }, []);
+  // online 33.2: the server's Cash and Bank for signed-in players (guests: null, nothing asked, nothing shown)
+  const [money, setMoney] = useState(null);
+  useEffect(() => {
+    const off = onEcon((e) => setMoney(e.on && e.loaded ? { cash: e.cash, bank: e.bank, noEarn: !!e.noEarn } : null));   // 33.5: noEarn
+    startEconomy();
+    setMoney(econState.on && econState.loaded ? { cash: econState.cash, bank: econState.bank, noEarn: !!econState.noEarn } : null);
+    return off;
+  }, []);
+  const [view, setView] = useState(() => ({ w: typeof window !== "undefined" ? window.innerWidth : 1920, h: typeof window !== "undefined" ? window.innerHeight : 1080 }));
+  useEffect(() => {
+    const fit = () => setView({ w: window.innerWidth, h: window.innerHeight });
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, []);
+  const touchUi = typeof document !== "undefined" && !!document.getElementById("touch-controls");
+  const moneyWhere = moneyPlace(view.w, view.h, touchUi);
   const [invite] = useState(() => { try { return (new URL(window.location.href).searchParams.get("room") || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8); } catch (e) { return ""; } });
   const [inviteOpen, setInviteOpen] = useState(true);
   const wheelSel = useRef(0);
@@ -161,7 +181,7 @@ export default function DriftDistrict() {
   // the game: every file in ./game/ is a module; each one sets itself up in order (see ARCHITECTURE.md)
   useEffect(() => {
     if (!mountRef.current) return;
-    Object.assign(ui, { mountRef, speedRef, driftRef, airRef, vignetteRef, promptRef, minimapRef, zoneRef, clockRef, perfRef, starsRef, healthRef, healthWrapRef, msgRef, bigRef, fadeRef, setMode, setFreeCamOn, setStarted, setLoad, setGarageUI, garageApi, nitroRef, crossRef, hitRef, weapRef, hpRef, godRef, setStyleUI, styleApi, setGunUI, gunApi, armRef, hurtRef, nitroWrapRef, hintRef, stamRef, scopeRef, raceHudRef, raceBigRef, raceResRef, actHudRef, actBigRef, actResRef, mapRef, raceDashRef, raceCtlRef, raceLockRef, wIconRef, driveRef, gearRef, revRef, hpTxtRef, armRowRef, stamRowRef, promptViewRef, gpsRef, setMapOn, setWheel, setNetInfo, wheelSel, setCfg, lookRef, setLook, menuTabRef, cfgRef, menuOpenRef, gameApi, menuCtl });
+    Object.assign(ui, { mountRef, speedRef, driftRef, airRef, vignetteRef, promptRef, minimapRef, zoneRef, clockRef, perfRef, starsRef, healthRef, healthWrapRef, msgRef, bigRef, fadeRef, setMode, setFreeCamOn, setStarted, setLoad, setGarageUI, garageApi, nitroRef, crossRef, hitRef, weapRef, hpRef, godRef, setStyleUI, styleApi, setGunUI, gunApi, armRef, hurtRef, nitroWrapRef, hintRef, stamRef, scopeRef, raceHudRef, raceBigRef, raceResRef, actHudRef, actBigRef, actResRef, objRef, objCardRef, objEndRef, mapRef, raceDashRef, raceCtlRef, raceLockRef, wIconRef, driveRef, gearRef, revRef, hpTxtRef, armRowRef, stamRowRef, promptViewRef, gpsRef, setMapOn, setWheel, setNetInfo, wheelSel, setCfg, lookRef, setLook, menuTabRef, cfgRef, menuOpenRef, gameApi, menuCtl });
     let cleanup;
     for (const init of GAME_INITS) { const r = init(); if (typeof r === "function") cleanup = r; }
     return cleanup;
@@ -225,6 +245,8 @@ export default function DriftDistrict() {
           </span>
           MENU <span style={{ ...kbd, marginRight: 0, fontSize: 10 }}>ESC</span>
         </div>
+        {/* online 33.2: Cash and Bank on small screens and phones (wide screens: the top bar, below) */}
+        {moneyWhere === "stack" && <MoneyHud wallet={money} place="stack" />}
         {netInfo.state !== "off" && (
           <div onClick={() => { lastTab.current = "online"; openMenu(); }} style={{ ...glassStyle, pointerEvents: "auto", cursor: "pointer",
             padding: "6px 12px", fontSize: 11.5, fontWeight: 700, letterSpacing: 1.2, display: "flex", alignItems: "center", gap: 8 }}>
@@ -251,7 +273,15 @@ export default function DriftDistrict() {
           fontFamily: HUD_MONO, color: HC.cream }}>18:18</div>
         <div ref={starsRef} style={{ ...glassStyle, display: "flex", gap: 2, padding: "5px 8px", opacity: 0, transition: "opacity 0.5s" }} />
         <div ref={wIconRef} className="keep" style={{ ...glassStyle, padding: "7px 12px", display: "none", alignItems: "center", gap: 10, minWidth: 160, justifyContent: "flex-end" }} />
+        {/* 40.6: the objective checklist (current step, next steps, ticks, timer), last in the stack so nothing overlaps */}
+        <ObjectivePanel panelRef={objRef} />
       </div>
+
+      {/* online 33.2: the top bar (Cash, Bank, level) for signed-in players on wide screens; hidden under menus,
+          the map, the free camera and the account chip so nothing sits on top of anything */}
+      {moneyWhere === "top" && started && !menu && !mapOn && !freeCamOn && !acctOpen && !styleUI && (
+        <MoneyHud wallet={money} place="top" level={1} xp={0} next={100} />
+      )}
 
       {/* race controls + tyre lock reticle */}
       <div ref={raceCtlRef} className="keep" style={{ ...glassStyle, display: "none", position: "absolute", left: 16, top: 120, padding: "10px 14px", maxWidth: 300, zIndex: 4, pointerEvents: "none", transition: "opacity .4s" }} />
@@ -451,6 +481,9 @@ export default function DriftDistrict() {
       <div ref={actResRef} className="keep" style={{ ...glassStyle, display: "none", position: "absolute", left: "50%", top: "56%", transform: "translateX(-50%)",
         padding: "14px 22px", fontSize: 14, minWidth: 260, zIndex: 6, pointerEvents: "none", textAlign: "center" }} />
 
+      {/* 40.6: the objective title card (begin) and pass / fail card (end) */}
+      <ObjectiveCards cardRef={objCardRef} endRef={objEndRef} />
+
       {/* full map */}
       <div style={{ position: "absolute", inset: 0, zIndex: 8, display: mapOn ? "block" : "none", background: "#121119" }}>
         <canvas ref={mapRef} style={{ width: "100%", height: "100%", display: "block", cursor: "grab" }} />
@@ -459,7 +492,7 @@ export default function DriftDistrict() {
         </div>
         <div className="keep" style={{ ...glassStyle, position: "absolute", bottom: 14, left: 14, padding: "8px 12px", fontSize: 11, lineHeight: 1.7 }}>
           <div><span style={{ color: "#ffffff" }}>▲</span> You &nbsp; <span style={{ color: T.friend }}>●</span> Friends &nbsp; <span style={{ color: "#2ee6d0" }}>●</span> Your cars</div>
-          <div><span style={{ color: "#ff3040" }}>●</span> Police &nbsp; <span style={{ color: "#ffd34d" }}>- -</span> Race route &nbsp; <span style={{ color: "#9fe870" }}>●</span> Pickups &nbsp; <span style={{ color: "#b36bff" }}>━</span> Waypoint route</div>
+          <div><span style={{ color: "#ff3040" }}>●</span> Police &nbsp; <span style={{ color: "#ffd34d" }}>- -</span> Race route &nbsp; <span style={{ color: "#9fe870" }}>●</span> Pickups &nbsp; <span style={{ color: "#b36bff" }}>━</span> Waypoint route &nbsp; <span style={{ color: HC.gold }}>━</span> Objective</div>
         </div>
         <div className="keep" style={{ ...glassStyle, position: "absolute", top: 14, right: 14, padding: "8px 14px", fontSize: 11, fontWeight: 700, letterSpacing: 1, cursor: "pointer" }}
           onClick={() => gameApi.current && gameApi.current.closeMap()}>CLOSE</div>

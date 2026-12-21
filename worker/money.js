@@ -37,12 +37,24 @@ const order = new Map([
   ["clothes", "cash"], ["repair", "cash"], ["mod", "cash"],
   ["deposit", "deposit"], ["withdraw", "withdraw"],
   ["sale", "credit"], ["refund", "credit"],   // 34.1: selling a home back, giving back a payment that a race lost
-  ["fee", "bank"]   // 33.3: the bank's daily fee on the balance above $25,000 (always <= Bank)
+  ["fee", "bank"],   // 33.3: the bank's daily fee on the balance above $25,000 (always <= Bank)
+  // 33.5 (worker/losses.js): death and arrest take Cash only (Bank is safe); giving moves Cash to Cash; a cash bag
+  // dropped by a player killed by another pays whoever picks it up; carsale: a car sold back (35.3) or to the chop shop (35.2)
+  ["death", "cashonly"], ["arrest", "cashonly"], ["give", "cashonly"],
+  ["gift", "credit"], ["bag", "credit"], ["carsale", "credit"],
+  ["vault_deposit", "cashonly"], ["vault_withdraw", "credit"],   // 39.2: Cash into / out of your own home vault
+  ["race", "cashonly"], ["racepot", "credit"],   // 38.5 (worker/race-pots.js): a street race's buy-in from Cash; the pot to its winner
+  ["board", "credit"]   // 40.1 (worker/leaderboards.js): a weekly board's $25,000 to its #1, source board:<board>:<week>
 ]);
+// 33.5: money earned (not moved, given or refunded). While the account's cheat flag is on these pay nothing:
+// change() refuses them (opts.noEarn). A home sold back ("sale") is your own purchase coming back, not earnings.
+export const EARNINGS = new Set(["prize", "mission", "bag", "carsale", "racepot"]);
+export const NO_EARN = "Cheats on: no earnings";
 
 // storage is the World Durable Object's storage. Never await between the
 // authorization check and the write. A thrown error rolls back both tables.
-export function wallets(storage, now = Date.now) {
+// opts.noEarn(id) -> true while that account's cheat flag is on (33.5, worker/losses.js): earnings are refused.
+export function wallets(storage, now = Date.now, opts = {}) {
   const query = (sql, ...args) => storage.sql.exec(sql, ...args).toArray();
   const read = id => query("SELECT cash, bank FROM wallets WHERE user_id = ?", id)[0];
 
@@ -87,12 +99,14 @@ export function wallets(storage, now = Date.now) {
     if (!mode || !Number.isSafeInteger(amount) || amount <= 0 ||
         typeof source !== "string" || !source.trim() || source.length > 128)
       throw new Error("Invalid transaction");
+    if (EARNINGS.has(reason) && opts.noEarn && opts.noEarn(id)) throw new Error(NO_EARN);
     return storage.transactionSync(() => {
       const old = settle(id, open(id));
       if (query("SELECT 1 FROM ledger WHERE user_id = ? AND reason = ? AND source = ?", id, reason, source).length)
         throw new Error("Already processed");
       let { cash, bank } = old;
       if (mode === "credit") cash += amount;
+      else if (mode === "cashonly") cash -= amount;   // 33.5: never touches Bank; short of Cash -> Insufficient
       else if (mode === "deposit") { cash -= amount; bank += amount; }
       else if (mode === "withdraw") { bank -= amount; cash += amount; }
       else {
@@ -103,6 +117,19 @@ export function wallets(storage, now = Date.now) {
       return post(id, old, cash, bank, reason, source);
     });
   }
+  // 33.5: hand Cash from one player to another (give / gift rows, both in one transaction, same source)
+  function transfer(from, to, amount, source) {
+    if (!Number.isSafeInteger(amount) || amount <= 0 || from === to ||
+        typeof source !== "string" || !source.trim() || source.length > 128) throw new Error("Invalid transaction");
+    return storage.transactionSync(() => {
+      const a = settle(from, open(from)), b = settle(to, open(to));
+      if (query("SELECT 1 FROM ledger WHERE (user_id = ? AND reason = 'give' AND source = ?) OR (user_id = ? AND reason = 'gift' AND source = ?)",
+        from, source, to, source).length) throw new Error("Already processed");
+      const left = post(from, a, a.cash - amount, a.bank, "give", source);
+      post(to, b, b.cash + amount, b.bank, "gift", source);
+      return left;
+    });
+  }
   // newest ledger rows (admin page, 40.3): one player or everyone
   function ledger(id, limit = 50) {
     const n = Math.max(1, Math.min(200, Math.floor(Number(limit)) || 50));
@@ -110,5 +137,5 @@ export function wallets(storage, now = Date.now) {
     return id ? query(`SELECT ${cols} FROM ledger WHERE user_id = ? ORDER BY id DESC LIMIT ?`, id, n)
       : query(`SELECT ${cols} FROM ledger ORDER BY id DESC LIMIT ?`, n);
   }
-  return { balance: id => storage.transactionSync(() => settle(id, open(id))), change, ledger };
+  return { balance: id => storage.transactionSync(() => settle(id, open(id))), change, transfer, ledger };
 }

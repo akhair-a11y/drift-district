@@ -18,7 +18,10 @@ const a = await W.call("/api/signup", { name: "Saver_1", password: "long enough 
 const b = await W.call("/api/signup", { name: "Saver_2", password: "long enough 2" });
 let r = await W.call("/api/load", { token: a.token });
 expect(r.ok && r.save === null, "a new account has no save", r);
-r = await W.call("/api/save", { token: a.token, data: { pos: { x: 12.5, y: 1, z: -40, h: 1.2 }, mode: "drive", hp: 250, armor: -5, stars: 9, weapons: { pistol: [12, 60], "../x": [1, 1], smg: ["a", 5] }, look: { hair: 2 }, cfg: { mouseCam: true }, money: 999999, admin: 1 } });
+// 36.1: a save gives back only the guns the server has as yours (worker/prices.js armory): Saver_1 owns these three
+const aId = W.db.prepare("SELECT id FROM users WHERE name = 'Saver_1'").get().id;
+for (const g of ["pistol", "smg", "shotgun"]) W.world.arms.grant(aId, g, "bought");
+r = await W.call("/api/save", { token: a.token, data: { pos: { x: 12.5, y: 1, z: -40, h: 1.2 }, mode: "drive", hp: 250, armor: -5, stars: 9, weapons: { pistol: [12, 60], "../x": [1, 1], smg: ["a", 5], rifle: [30, 90], bat: [0, 0] }, look: { hair: 2 }, cfg: { mouseCam: true }, money: 999999, admin: 1 } });
 expect(r.ok, "a save is stored", r);
 r = await W.call("/api/load", { token: a.token });
 const s = r.save || {};
@@ -26,6 +29,7 @@ expect(s.hp === 100 && s.armor === 0 && s.stars === 5, "numbers are clamped (hea
 expect(s.pos && s.pos.x === 12.5 && s.mode === "drive" && s.at > 0, "position, mode and the server's time are kept", s);
 expect(!("money" in s) && !("admin" in s), "unknown keys are dropped (no money or admin from a browser)", s);
 expect(s.weapons && s.weapons.pistol[0] === 12 && !s.weapons["../x"] && s.weapons.smg[0] === 0, "weapon ids checked, bad numbers zeroed", s.weapons);
+expect(s.weapons && !s.weapons.rifle && s.weapons.bat && r.guns && r.guns.join() === "pistol,shotgun,smg", "36.1: a gun not owned on the server isn't given back (melee is); the load lists the owned guns", r);
 expect(s.look && s.look.hair === 2 && s.cfg && s.cfg.mouseCam === true, "look and settings kept", s);
 W.clock.t += 2000;
 r = await W.call("/api/save", { token: a.token, data: { hp: 50 } });
