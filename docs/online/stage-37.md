@@ -66,6 +66,16 @@ the fence. Runs in parallel with stage 38 once 36 is live (38 needs 37.1). Stage
   (10-25% of the listed model's value, delivered undamaged to the docks). Folds in the store part of co-op R64.
 - Checks: each completes and fails cleanly and pays inside its range.
 
+- Built (A-pack1, a/online-37-4): `src/game/missions/data/pack1.js` (three 24/7 stores on the Neon Mile from the gang
+  boss, Rep 1, $500 + the bag, $500-$2,500, one crew per store and its till back after 15 min; three contracts from the
+  broker, Rep 2, fee + a $1,000 briefcase, +25% for the client's method (melee / from a car / no alarm),
+  $5,000-$15,000; three export orders from Rosa, Rep 1-2, a sedan, an SUV and a muscle car at 25/20/15% of the 35.1
+  catalogue value, damage taking it down to a quarter), `holdup.js` (aim at the clerk to fill the bag; a clerk who
+  fights back by chance; the silent alarm's 1-2 stars), `assassination.js` (a target at a spot or on a route with 2-5
+  guards; the alarm makes it run and it can get away), `export.js` (three bays at the docks; the car is taken on
+  delivery). All through the 37.5 bridge (one token pays once, crew split); guests play for fun with no API call. No
+  server change. Gate `check:pack1`. Notes `docs/handoff/pack1.md`.
+
 ## 37.5 Hook finished minigames into missions
 - Depends on: 37.1.
 - Files: `src/game/missions/data/existing.js`, small hooks in `src/game/mg-bounty.js` (BOUNTY BOARD, co-op R69),

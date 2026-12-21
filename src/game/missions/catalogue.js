@@ -7,6 +7,7 @@
 // register it at the bottom (imports run before this file's body, so a data file can't call registerMissions itself).
 import { EXISTING_MISSIONS } from "./data/existing.js";
 import { ROBBERY_MISSIONS } from "./data/houses-1.js";
+import { PACK1_MISSIONS } from "./data/pack1.js";
 
 export const RISKS = Object.freeze(["Low", "Medium", "High", "Extreme"]);
 export const TAGS = Object.freeze(["Armed", "On the move", "Stealth", "Driving", "Boat", "Air"]);
@@ -125,3 +126,6 @@ registerMissions(EXISTING_MISSIONS);
 
 // 37.3: the first six robbery houses (data/houses-1.js)
 registerMissions(ROBBERY_MISSIONS);
+
+// 37.4: pack 1, store holdups, assassination contracts and car export orders (data/pack1.js)
+registerMissions(PACK1_MISSIONS);

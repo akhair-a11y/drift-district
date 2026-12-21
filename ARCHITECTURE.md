@@ -1062,3 +1062,19 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   `syncOwnedGuns` strips first, then hands back only into free slots; rows carry `swaps` (`GunShopMenu.jsx` SWAPS YOUR).
 - Wheel: `wheelState()` adds `slots` (`carrySlots()`), drawn by `WeaponWheel.jsx`; `items` stays by weapon number for
   the pause menu. Gate `check:carry`; notes `docs/handoff/guns-owned.md` (carry limit).
+
+### Online plan 37.4: store holdups, assassination contracts, car export orders (A-pack1)
+- `src/game/missions/data/pack1.js` (pure, shared with the server; one import, the 35.1 car catalogue): three 24/7
+  stores (`STORES`, the gang boss, Rep 1, $500 + the bag up to the till: $500-$2,500, `respawn` 15 min per store),
+  three contracts (`CONTRACTS`, the broker, Rep 2, fee + a $1,000 briefcase as loot, a +25% bonus flag for the
+  client's method: $5,000-$15,000), three export orders (`EXPORT_ORDERS`, Rosa, Rep 1-2: `payout.max` = the order's
+  10-25% share of the model's catalogue value, worked out here so the server pays from the same numbers; damage scales
+  the loot, `exportLoot`). `PACK1_MISSIONS` is registered by `catalogue.js`.
+- `src/game/missions/holdup.js`, `assassination.js`, `export.js`: one activity per job (the job's id), loaded by
+  `minigames.js` with a dynamic import after the robbery houses; the 37.5 bridge reserves and pays each. Holdup: a box
+  shop inside high over each store's lot (like the houses), the clerk an mg-npc ped who fills the bag while covered by a
+  gun, fights back by chance; the silent alarm's stars on the way out. Contract: the target and 2-5 guards (mg-npc peds
+  with this file's own step) at a spot or walking street corners; the alarm makes the target run (it can get away);
+  the method checked when the target goes down. Export: three bays at the docks; a street car of the model stopped in
+  its bay is delivered and taken off your hands. No server change: `respawn`, `bonuses`, `lootStep` and the caps
+  already do it. Gate `check:pack1`; notes `docs/handoff/pack1.md`.

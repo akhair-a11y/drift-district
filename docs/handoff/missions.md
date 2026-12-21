@@ -60,6 +60,8 @@ Guests can run missions for fun: no server call, no money ("No pay as a guest"),
   summed from the `rep` each finished job wrote into its `result`; `minRep` gate in `Missions.start`; `status().rep`.
 - 37.3: built (A-robbery, a/online-37-3): six robbery houses as real jobs, see `docs/handoff/robbery.md` (data fields
   `respawn` and `flagEvery`, the bridge's `missionFlags`, status `taken`).
+- 37.4: built (A-pack1, a/online-37-4): store holdups, assassination contracts and car export orders as real jobs, see
+  `docs/handoff/pack1.md` (data `data/pack1.js`; no new fields or server code).
 - 37.3 / 37.4 / 38: data files under `src/game/missions/data/`, imported at the bottom of `catalogue.js`; new step
   kinds with `registerStepKind`; loot with `missions.addLoot`, bonus flags (`scouted`, `night`) with `setFlag`.
   Night pay should be checked on the server's world clock before it's trusted.

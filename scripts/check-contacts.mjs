@@ -23,10 +23,11 @@ import { CONTACT_IDS, TEST_MISSION, checkMission, registerMissions } from "../sr
 import { CONTACTS, REP_XP, callsFor, levelsOf, repLevel, repProgress, boardSections } from "../src/game/missions/contacts.js";
 import { EXISTING_MISSIONS } from "../src/game/missions/data/existing.js";
 import { ROBBERY_MISSIONS } from "../src/game/missions/data/houses-1.js";
+import { PACK1_MISSIONS } from "../src/game/missions/data/pack1.js";
 // 37.5: the real jobs (the minigames) are on every board; the lists below compare this check's own jobs
 // 37.3: so are the robbery houses (the fixer's, Rep 1-3): their names are in the fixer's level-up calls too
 const MINI = new Set(EXISTING_MISSIONS.map((m) => m.id));
-const REAL = new Set([...MINI, ...ROBBERY_MISSIONS.map((m) => m.id)]);
+const REAL = new Set([...MINI, ...ROBBERY_MISSIONS.map((m) => m.id), ...PACK1_MISSIONS.map((m) => m.id)]);   // (37.3 houses, 37.4 pack 1: real jobs)
 const houseNames = (lv) => ROBBERY_MISSIONS.filter((m) => m.minRep === lv).map((m) => m.name);
 const sameSet = (a, b) => a.length === b.length && [...a].sort().join() === [...b].sort().join();
 
