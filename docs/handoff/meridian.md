@@ -7,3 +7,4 @@ The host alarm drives backup at 60 and 120 seconds on players still wanted. This
 Next R63.2 optional second pickup versus early cash-out and split payouts, then progression and higher difficulty unlocks. Keep payouts tied to one authoritative round result, preserve solo and avoid duplicating payouts on retry or disconnect. Follow the shared board and keep R63 taken until all parts are live.
 
 Local real-worker WebSocket trials at 65 ms latency plus 35 ms jitter. Two and four clients joined one round per group with matching role lists. Simulated host alarm at 60 s yielded four stars on each client. Solo and multiplayer headless heist checks passed.
+- R63.1 lock taken, backup pushed, rebased. Verify latest GitHub Checks and Freshness and local results before fast-forward. Watch Deploy before release.
