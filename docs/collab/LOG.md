@@ -732,3 +732,4 @@ Always add new lines at the very end.
 2026-12-21 05:32Z | A-online | HEADS-UP | merging online 31.1-31.2 a/online-31-1: core edits worker/index.js (export World, /api/ route) and wrangler.toml (WORLD binding, Durable Object migration v3, SQLite); no game code changes | rebase
 2026-12-21 05:33Z | A-signin | CLAIM | online 31.3 a/online-31-3* `src/game/account.js` `src/ui/AccountPanel.jsx` `src/DriftDistrict.jsx` `scripts/check-signin.mjs` | nothing
 2026-12-21 05:33Z | A-online | CLAIM | online 31.4 adds `worker/saves.js` `src/game/save.js` `scripts/check-save.mjs` to the A-online row | nothing
+2026-12-21 05:52Z | A-online | BACKUP | backup/2026-12-21-0552Z-before-online-31-1 = cff2514 before online 31.1-31.2 (World object, migration v3) | nothing
