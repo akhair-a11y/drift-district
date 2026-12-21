@@ -986,3 +986,13 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   `free-roam-cheats.js` menu codes call `cheatUsed()`. HUD: `TopBar.jsx` "Cheats on: no earnings" (from
   `DriftDistrict.jsx` `money.noEarn`). Guests: unchanged, no requests. Gate `check:money`; notes
   `docs/handoff/money.md`.
+### Online plan 36.1: gun prices, owned weapons on the server (A-guns)
+- `worker/prices.js`: `GUNS` (pistol $1,200 ... rocket launcher $50,000; melee free), kind `weapon` in `/api/buy`
+  (reason `weapon`, once per gun), `armory(sql)` over the new `owned_weapons` table (migration 10, `worker/db.js`),
+  `keepOwned`. `worker/world.js`: `/api/load` filters the save's weapons to owned guns plus melee and returns `guns`;
+  new `/api/guns`.
+- Game: `src/game/guns-owned.js` (new: the server's list), `save.js` hands it over on load, `shop-buy.js` after a
+  purchase. `gunshop.js`: `syncOwnedGuns` (first list after sign-in strips guns you don't own, hands back owned ones),
+  paid `buyGun`, TAKE · YOURS, no take-all signed in, `applyKit` (the respawn kit = your own guns), guests unchanged.
+  `GunShopMenu.jsx`: BUY · $price / TAKE · YOURS / ON YOU. Gate `check:gunsowned`; notes `docs/handoff/guns-owned.md`.
+
