@@ -67,6 +67,9 @@ Guests can run missions for fun: no server call, no money ("No pay as a guest"),
 - 38.5: built (A-sidejobs, a/online-38-5): two getaway driver jobs from the fixer as real jobs (data `data/jobs.js`,
   activities in `side-jobs.js`, through the 37.5 bridge); side jobs and AI races pay as prizes and player races from
   buy-in pots (`worker/race-pots.js`), see `docs/handoff/side-jobs.md`.
+- 38.4: built (A-rescues, a/online-38-4): the convoy ambush and the prison break (crew 2-4), two hostage rescues (crew
+  1-4) and the military base raid (crew 2-4) as real jobs (data `data/rescues.js`; activities in `convoy.js`, `rescue.js`,
+  `hostage.js`, `base-raid.js`; no server code; gate `check:rescues`), see `docs/handoff/rescues.md`.
 - 37.3 / 37.4 / 38: data files under `src/game/missions/data/`, imported at the bottom of `catalogue.js`; new step
   kinds with `registerStepKind`; loot with `missions.addLoot`, bonus flags (`scouted`, `night`) with `setFlag`.
   Night pay should be checked on the server's world clock before it's trusted.

@@ -1190,3 +1190,24 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   explosions), `18-combat-core.js` `ghostPeer` (hits, rays pass through, no lock-on), `19-melee-npc.js meleeHit`,
   `chain-boom.js peerBooms(bm, safe)`, `missions/engine.js blocked`. Toggle: MENU → ONLINE (`OnlinePanel.jsx`
   `PassiveRow`). Not inside minigames; guests have none. Gate `check:fairness`; notes `docs/handoff/passive.md`.
+
+### Online plan 38.4: convoy ambush, prison break, hostage rescue, military base raid (A-rescues)
+- `src/game/missions/data/rescues.js` (pure, no imports): `CONVOY` (the gang boss Rep 3, crew-only 2-4), `PRISON` (the
+  bondsman Rep 3, crew-only 2-4), both $15,000 + a speed top-up (`rescueLoot`, whole $2,500s) = $15,000-$35,000;
+  `HOSTAGES` (the bondsman Rep 2 and the broker Rep 3, crew 1-4, the fee + so much a hostage saved, $10,000-$25,000);
+  `BASE` (the gang boss Rep 4, crew-only 2-4, $25,000 + the tank's condition `tankLoot`, $25,000-$50,000).
+  `RESCUES_MISSIONS` is registered by `catalogue.js`. No server change.
+- `src/game/missions/rescue.js`: the prison break (the precinct's cells, a box room 520 m above it) and the shared kit:
+  followers (`S.fl`, moved by the host, shown as borrowed street peds everywhere, follow / board a car / come out of a
+  building with a player), `buildRoom` / `activateRoom` (interior-kit.js rooms with colliders off outside a run),
+  `postSquad` (mg-npc gunmen holding posts, shooting once armed), `crewOf` / `report` (each player's extra
+  `[inside, stars, in a tank, tank health]`).
+- `src/game/missions/convoy.js`: a van and two cruisers placed along an `armored-truck.js loopPath` loop (`motorHold`),
+  stopped by damage, an escort down or being boxed in; officers get out; the lock (E) or a blast frees the prisoner.
+- `src/game/missions/hostage.js`: two buildings on `block` lots; kidnappers shoot a tied hostage every 25 s while any
+  stands; free (E), out, to the safe zone.
+- `src/game/missions/base-raid.js`: soldiers at the tank yard (`tank-yard.js`), any tank taken gives its driver 5 stars
+  (`army-response.js` reacts as it is), the tank and the whole crew at the drop-off win.
+- `minigames.js` loads the four after 38.5 (one chained dynamic import, each exports `register`). Gate `check:rescues`
+  (in `check:all` after `check:missions2`); `check:contacts` counts the five as real jobs; notes
+  `docs/handoff/rescues.md`.
