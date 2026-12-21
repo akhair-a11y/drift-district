@@ -6,6 +6,7 @@
 // A data file with no imports of its own (like data/existing.js) can instead export its list: import it here and
 // register it at the bottom (imports run before this file's body, so a data file can't call registerMissions itself).
 import { EXISTING_MISSIONS } from "./data/existing.js";
+import { ROBBERY_MISSIONS } from "./data/houses-1.js";
 
 export const RISKS = Object.freeze(["Low", "Medium", "High", "Extreme"]);
 export const TAGS = Object.freeze(["Armed", "On the move", "Stealth", "Driving", "Boat", "Air"]);
@@ -60,6 +61,13 @@ export function checkMission(m) {
   }
   if (m.lootStep !== undefined && (!int(m.lootStep) || m.lootStep < 1)) bad.push("lootStep: whole dollars >= 1");
   if (m.minigame !== undefined && (typeof m.minigame !== "string" || !ID.test(m.minigame))) bad.push("minigame: an activity id");
+  // 37.3: respawn (real minutes): one crew at a time and the loot comes back this long after it was taken (a house);
+  // flagEvery: { flag: real minutes } the server takes that bonus flag at most once in that time per leader (night)
+  if (m.respawn !== undefined && (!int(m.respawn) || m.respawn < 5 || m.respawn > 180)) bad.push("respawn: 5-180 real minutes");
+  if (m.flagEvery !== undefined) {
+    if (!m.flagEvery || typeof m.flagEvery !== "object") bad.push("flagEvery: { flag: minutes }");
+    else for (const [k, v] of Object.entries(m.flagEvery)) if (!int(v) || v < 1 || v > 120) bad.push(`flagEvery.${k}: 1-120 real minutes`);
+  }
   if (m.tab !== undefined && !TABS.includes(m.tab)) bad.push("tab: " + TABS.join("/"));
   if (m.group !== undefined && !GROUPS.includes(m.group)) bad.push("group: " + GROUPS.join("/"));
   return bad;
@@ -114,3 +122,6 @@ registerMissions(TEST_MISSION);
 
 // 37.5: BOUNTY BOARD, LAST STAND and the Meridian Job as real jobs (data/existing.js)
 registerMissions(EXISTING_MISSIONS);
+
+// 37.3: the first six robbery houses (data/houses-1.js)
+registerMissions(ROBBERY_MISSIONS);
