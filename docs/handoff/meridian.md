@@ -7,3 +7,4 @@ The host alarm drives backup at 60 and 120 seconds on players still wanted. This
 Remaining R63 moves to Online 38.7 after the mission framework. Keep the optional pickup, early exit, crew split and unlocks there with server payouts. See 37.5 for hooking up existing rewards.
 
 Local real-worker WebSocket trials at 65 ms latency plus 35 ms jitter. Two and four clients joined one round per group with matching role lists. Simulated host alarm at 60 s yielded four stars on each client. Solo and multiplayer headless heist checks passed.
+- R63.1 lock taken, backup pushed, rebased. Verify latest GitHub Checks and Freshness and local results before fast-forward. Watch Deploy before release.
