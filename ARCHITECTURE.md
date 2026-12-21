@@ -1190,3 +1190,18 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   explosions), `18-combat-core.js` `ghostPeer` (hits, rays pass through, no lock-on), `19-melee-npc.js meleeHit`,
   `chain-boom.js peerBooms(bm, safe)`, `missions/engine.js blocked`. Toggle: MENU → ONLINE (`OnlinePanel.jsx`
   `PassiveRow`). Not inside minigames; guests have none. Gate `check:fairness`; notes `docs/handoff/passive.md`.
+
+### Online plan 38.2: courier run, boat smuggling, helicopter cargo drop (A-delivery)
+- `src/game/missions/data/delivery.js` (new, pure): `COURIERS`, `SMUGGLES`, `CARGOS` and their tuning, the courier
+  top-up maths, `DELIVERY_MISSIONS` (six real jobs, registered at the bottom of `catalogue.js`; no server change).
+- `src/game/missions/courier.js` (new): the courier activities (job van, rival cars on `v.motorInput` using
+  `15-services.js serviceInput`) and the helpers the other two share (`curbNear`, `gpsTo`, `makeBeacon`,
+  `dropVehicle`, `hostState` / `followHost` for crew jobs owned by the leader's game).
+- `src/game/missions/smuggle.js` (new): job boat, floating cargo, patrol boats (`boat.js buildBoat("patrol")` +
+  `fitGuard`, steered by `steerBoat` on `v.motorInput`, not `v.guard`, so `coast-guard.js` leaves them alone); a
+  sighting adds 2 stars, which brings the coast guard's own launches.
+- `src/game/missions/cargo-drop.js` (new): job helicopter, `flatRoof` / `roofAt` (open flat roofs from the colliders
+  and `landHeightAt`), hook / set-down by hovering low and slow.
+- `minigames.js`: one chained dynamic import after 38.5's side jobs. Gate `check:delivery` (in `check:all` after
+  `check:missions2`); notes `docs/handoff/delivery.md`.
+

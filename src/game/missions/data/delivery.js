@@ -61,7 +61,8 @@ export const courierTimer = (metres) => Math.round(Math.max(0, metres) / COURIER
 // start: the start circle on the quay near this point (a job boat waits in the water beside it); pickups: where the
 // cargo floats, one picked per run (open sea, well clear of the islands and the sea heists' spots: the Anchorage, the
 // Saltpan Rig, Kingfisher Island, Coral Key, Gull Rock and the wreck); cove: the drop (shallow water by the shore);
-// patrols: [x, z, radius] the patrol boats circle (one boat each).
+// patrols: [x, z, radius] the patrol boats circle (one boat each), across the straight line from the pickups to the cove
+// and at least 100 m from the pickups and the cove (so loading and landing aren't seen by default).
 export const SMUGGLE = Object.freeze({
   minTime: 120, maxTime: 1500, cooldown: 30, xp: 900,
   boat: "speed",
@@ -75,12 +76,12 @@ export const SMUGGLE = Object.freeze({
 });
 export const SMUGGLES = Object.freeze([
   { id: "smuggle-east", name: "Smuggling: the east reef run", contact: "smuggler", minRep: 2, fee: 10000, crates: 4, crate: 2500, xp: 900, risk: "High",
-    start: [306, 58], pickups: [[640, 230], [610, 150]], cove: [384, -430],
-    patrols: [[560, 60, 70], [520, -180, 80]],
+    start: [306, 58], pickups: [[640, 230], [680, 160]], cove: [384, -430],
+    patrols: [[540, 20, 60], [520, -180, 80]],
     desc: "Iko has crates floating off the east reef. Pick them up, slip past the patrol boats and land them at the north-east cove." },
   { id: "smuggle-south", name: "Smuggling: the long south run", contact: "smuggler", minRep: 3, fee: 10000, crates: 6, crate: 2500, xp: 1300, risk: "Extreme",
-    start: [70, 330], pickups: [[260, 600], [200, 520]], cove: [-330, 318],
-    patrols: [[400, 330, 80], [140, 470, 90], [-150, 420, 90]],
+    start: [70, 330], pickups: [[260, 600], [280, 560]], cove: [-330, 318],
+    patrols: [[400, 330, 80], [80, 430, 80], [-150, 420, 90]],
     desc: "The big one: six crates far out south, three patrol boats between you and the lighthouse cove. Bring friends." },
 ].map((s) => Object.freeze({ ...s, start: Object.freeze(s.start), cove: Object.freeze(s.cove),
   pickups: Object.freeze(s.pickups.map((p) => Object.freeze(p))), patrols: Object.freeze(s.patrols.map((p) => Object.freeze(p))) })));

@@ -190,6 +190,8 @@ await guard("map", async () => {
     }
     const cw = waterAt(s.cove[0], s.cove[1]), shore = [0, 1, 2, 3, 4, 5, 6, 7].some((k) => { const a = (k * Math.PI) / 4, w = waterAt(s.cove[0] + Math.cos(a) * 35, s.cove[1] + Math.sin(a) * 35); return !w || w.depth < 1; });
     expect(cw && cw.depth > 1.2 && cw.depth < 8 && [0, 1, 2, 3, 4, 5].some((k) => SMm.boatFits("speed", s.cove[0], s.cove[1], k)) && shore, `${s.id}: the cove (${s.cove.join(", ")}) is water a boat can reach, by the shore`, cw && cw.depth);
+    const ringGap = (x, z) => Math.min(...s.patrols.map(([px, pz, r]) => Math.abs(Math.hypot(x - px, z - pz) - r)));
+    expect([...s.pickups, s.cove].every(([x, z]) => ringGap(x, z) >= SMUGGLE.spotR + 20), `${s.id}: the pickups and the cove are out of the patrols' sight (${SMUGGLE.spotR + 20}+ m from every ring)`, [...s.pickups, s.cove].map(([x, z]) => Math.round(ringGap(x, z))));
     for (const [x, z, r] of s.patrols) expect([0, 1, 2, 3, 4, 5, 6, 7].filter((k) => SMm.openSea(x + Math.cos(k) * r, z + Math.sin(k) * r, 1.2)).length >= 6, `${s.id}: the patrol ring at (${x}, ${z}) is open sea`);
   }
   for (const c of CARGOS) {

@@ -219,7 +219,7 @@ function step(dt, ctx, c) {
     }
     for (const R of D.rivals) {
       if (R.out) continue;
-      if (!vehicles.includes(R.v) || R.v.wreck || R.v.health <= 15) { R.out = true; R.v.motorInput = null; continue; }
+      if (!vehicles.includes(R.v) || R.v.wreck || R.v.health <= 15 || car === R.v) { R.out = true; R.v.motorInput = null; continue; }   // (wrecked, or you took it)
       if (Math.hypot(R.v.pos.x - f.x, R.v.pos.z - f.z) > 420 && D.respawns < 6 && !inView(R.v.pos.x, R.v.pos.z, 420)) {   // left far behind: it comes round again
         const n = spawnRival(D, D.rnd);
         if (n) { dropVehicle(R.v); Object.assign(R, n); D.respawns++; continue; }

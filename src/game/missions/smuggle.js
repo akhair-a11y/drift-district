@@ -170,7 +170,8 @@ function step(dt, ctx, s) {
   let near = Infinity;
   for (const P of D.patrols) {
     const pv = P.v;
-    if (pv.wreck || pv.health <= 0 || !vehicles.includes(pv)) continue;
+    if (car === pv && pv.motorInput) pv.motorInput = null;   // (you took a patrol boat: it's yours to drive now)
+    if (pv.wreck || pv.health <= 0 || !vehicles.includes(pv) || car === pv) continue;
     const d = Math.hypot(pv.pos.x - v.pos.x, pv.pos.z - v.pos.z);
     near = Math.min(near, d);
     if (loaded && d < SMUGGLE.spotR) {
