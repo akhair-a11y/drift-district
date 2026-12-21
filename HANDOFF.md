@@ -4,7 +4,7 @@ Read this first if you are picking up work on Drift District (for example from a
 to work on the game safely, what state every stage is in, and where the detailed notes for unfinished stages are.
 It is kept up to date with every merge; anything that no longer matters is removed.
 
-Current goal: the online world in `docs/online/PLAN.md` (also `docs/specs/online-world.md`), stages 31-40, parts in
+Current goal: the online world in `docs/online/PLAN.md` (also `docs/specs/online-world.md`), stages 31-41, parts in
 `docs/online/stage-3X.md`.
 
 Four agents share this repo: **Claude A** (`A-*`, `a/*`), **Claude B** (`B-*`, `b/*`), **Codex** (`C-*`, `c/*`) and

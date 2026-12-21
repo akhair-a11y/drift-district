@@ -870,3 +870,29 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   localStorage `dd_session`, offline falls back to guest), `src/ui/AccountPanel.jsx` (sign-in screen and account
   chip), hook in `src/DriftDistrict.jsx` (username becomes the player name). Gate `check:signin`. Notes:
   `docs/handoff/online.md`.
+
+### Online plan 31.4: saves (A-online, Dec 21 2026)
+- `worker/saves.js` (clean and store one save per account; `/api/save`, `/api/load` in `worker/world.js`),
+  `src/game/save.js` (load on sign-in, save every 30 s, on close and before sign-out), `account.js` `beforeSignOut`,
+  `DriftDistrict.jsx` starts saves and exposes `ui.setLook`. Gate `check:save`.
+- 31.5: `scripts/check-secrets.mjs` (gate `check:secrets`): no secrets in the public repo.
+
+### Online plan 32.3: rejoin rules (A-online, Dec 21 2026)
+- `src/game/resume.js` decides where a returning player appears (back within 30 min, home, or arrested if they left
+  wanted); `save.js` applies it after a load; `/api/load` returns the server clock. Gate `check:resume`.
+### Online plan 34.1: home catalogue and ownership (A-property, Dec 21 2026)
+- `src/game/property-data.js` (18 homes, doors on built plots), `worker/property.js` (buy/sell, one owner per guarded
+  home, 2 per player; closed until stage 33 money), migration 2 `owned_properties`, `/api/homes`, `/api/home/buy|sell`.
+  Gate `check:property`. Notes: `docs/handoff/property.md`.
+### Online plan 41.1: the bigger sea (A-sea)
+- The sea grows south (+z) and east (+x) only: `SEA_FAR = { e: 700, s: 700 }` (`world-plan.js`) next to `SEA_MARGIN`
+  (150 m, still the west and north margin); `PLAY` (`01-city-layout.js`) is x -590..1120, z -590..1080 on the new map.
+  The edge (people clamped, `coastPush`, boats clamped) reads `PLAY`, so it moved out at sea only.
+- `src/game/sea-far.js` (new): `farBed` (past the ground grid the bed shelves from 7.5 m at 150 m out to about 32 m at
+  420 m; installed into `terrainAt` through `terrain.js` `setOutsideFn`), `SEA_BED` hooks for the islands, `farOut`,
+  `seaNearBox` / `seaBox`, `buildSeaLook` (world-build.js calls it: the depth-shaded water grid at its old size, the
+  deep ring carries the far sea) and a coarse far sea floor drawn only under water (built on the first dive).
+- Maps: `32-maps.js` `drawSeaBack` (the sea out to the edge under the map picture, full map and minimap via
+  `35e-step-hud.js`); the full map zooms out further on the new map.
+- Gate `check:bigsea`; perf `scripts/sea-perf.mjs` (mainland frame time, before/after in `docs/handoff/sea.md`: within
+  5%, same draw calls). Island spots for 41.2-41.5 in world coordinates: `docs/handoff/sea.md`.

@@ -95,9 +95,12 @@ export function terrainAt(x, z) {
     if (u + v <= 1) return g[i] + (g[i + 1] - g[i]) * u + (g[i + T.nx] - g[i]) * v;
     return g[i + T.nx + 1] + (g[i + T.nx] - g[i + T.nx + 1]) * (1 - u) + (g[i + 1] - g[i + T.nx + 1]) * (1 - v);
   }
-  return OUTSIDE;
+  return OUTSIDE_FN ? OUTSIDE_FN(x, z, OUTSIDE) : OUTSIDE;
 }
 // stage 28: past the new city's ground grid is open sea (its bed); 0 on the old map
-let OUTSIDE = 0;
+let OUTSIDE = 0, OUTSIDE_FN = null;
 export function setOutside(y) { OUTSIDE = y; }
+// online plan 41.1: the open sea's bed past the grid can vary (sea-far.js: deeper further out south and east);
+// fn(x, z, base) gets the flat bed set above and returns the bed there. Only points off the ground grid ask it.
+export function setOutsideFn(fn) { OUTSIDE_FN = fn; }
 export const terrainCell = CELL;

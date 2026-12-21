@@ -15,6 +15,8 @@ the home half of co-op item R74. Stage gate: `check:homes`.
   refused, not enough money refused).
 
 ## 34.2 Private interior copies
+
+Branch preparation uses an injected admission service until the property API is live. The membership stub exists only in check-homes. No door is enabled in the city.
 - Depends on: 34.1. Beside: 34.3.
 - Files: `src/game/home-interior.js` (one template per tier on `interior-kit.js` / `interiors.js`, furniture swaps),
   `scripts/check-homes.mjs`.
@@ -24,12 +26,16 @@ the home half of co-op item R74. Stage gate: `check:homes`.
   The owner can invite friends in. Inside, PvP is off and police can't follow.
 - Checks: two players own the same apartment and each sees only their own interior; PvP off and police blocked inside.
 
+- Built (folded in by A-merge3, a/batch-online-3): `src/game/home-interior.js` (five private room templates, admission rules against a mock), gate `check:homes`. Hidden: no game import yet. Notes `docs/handoff/home-interior.md`.
+
 ## 34.3 Inside a home: bed, wardrobe, laptop, vault, garage door
 - Depends on: 34.2, 33.3 (vault API).
 - Files: `src/game/home-actions.js`, `src/ui/LaptopMenu.jsx`, the garage interior (one per tier, same kit).
 - Build: bed (set spawn point and save), wardrobe (saved look), laptop (jobs placeholder for 37, garage list for 35,
   security for 39), vault (per-tier cap, owner only), door to the garage.
 - Checks: spawn at home after a long absence (with 32.3); vault cap; only the owner opens the vault.
+
+- Built (folded in by A-merge3, a/batch-online-3): `src/game/home-actions.js` (bed, wardrobe, laptop, vault, garage door; per-tier garages) and `src/ui/LaptopMenu.jsx`, gate `check:homeactions`. Hidden: not mounted; the server routes it calls (spawn, vault) aren't built. Notes `docs/handoff/home-actions.md`.
 
 ## 34.4 Guarded house purchase rules and signs
 - Depends on: 34.1. Beside: 34.2.
@@ -49,3 +55,5 @@ the home half of co-op item R74. Stage gate: `check:homes`.
   $1,000 / $10,000 / All, carried weapons (the one in your hand locked). Every move is a server request.
 - Checks: `check:vault` (put in / take out move the right amounts and respect the cap and slots; the raid limit shows
   only on guarded homes; a faked move from the console is refused).
+
+- Built (folded in by A-merge3, a/batch-online-3): `src/game/vault-room.js` and `src/ui/VaultScreen.jsx`, gate `check:vault`. Hidden: not mounted; waits for a vault route on the server (33.3's `applyVaultOp` math is ready). Notes `docs/handoff/vault.md`.

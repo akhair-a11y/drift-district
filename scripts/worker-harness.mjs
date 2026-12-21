@@ -23,7 +23,7 @@ export async function makeWorld(opts = {}) {
   const db = opts.db || new DatabaseSync(":memory:");
   const clock = { t: opts.t ?? 1_800_000_000_000 };
   const { World } = await import("../worker/world.js");
-  const ctx = { storage: { sql: fakeSql(db) }, waitUntil() {} };
+  const ctx = { storage: { sql: fakeSql(db), transactionSync(fn) { db.exec("BEGIN"); try { const r = fn(); db.exec("COMMIT"); return r; } catch (e) { db.exec("ROLLBACK"); throw e; } } }, waitUntil() {} };
   const world = new World(ctx, {}, () => clock.t);
   const worker = (await import("../worker/index.js")).default;
   const env = { WORLD: { idFromName: (n) => n, get: () => world }, ASSETS: { fetch: () => new Response("asset") } };

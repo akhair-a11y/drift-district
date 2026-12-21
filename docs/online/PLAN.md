@@ -573,6 +573,69 @@ for bounties. Each has a map icon and calls you when a new job unlocks.
 holdup, assassination and car export. Stage 38 adds the rest. Each later
 stage can add missions as data files only.
 
+## Playing missions with friends (added by Abdallah, Dec 20, 11:18 PM)
+
+Any mission can be played with friends: the leader starts it, everyone in their crew gets an invite to accept or decline, and the mission doesn't launch until everyone who accepted is there. This builds on the crew system already in the game (crew.js, request R60: invites, party membership, crew HUD, shared GPS).
+
+(Abdallah's plan doc has a drawing of the whole join flow.)
+
+### Forming a crew (already live, kept as is)
+- Invite a player from the interaction menu, the phone's player list, or by walking up to them. They get an Accept / Decline card; it expires after 45 seconds.
+- A crew lasts until you leave it or sign out, across missions. Crew members see each other's health and position on the map, and can't hurt each other.
+
+### Starting a mission together
+1. The leader starts a mission (contact, job board or map marker) and picks who to invite: the whole crew or chosen members, or nearby players not in the crew.
+2. Each invited player gets a card: mission name, player count, their payout share, and Accept / Decline. It expires after 30 seconds (counts as a decline). Declining is fine: you stay in the crew and in free roam.
+3. Everyone who accepted gets a GPS route to the start point and a 2-minute timer. Players more than 400 m away can choose Quick travel: a short fade, then they appear at the start point (not during a wanted level or another mission).
+4. The mission launches only when every accepted player is in the start circle. If someone is still missing when the timer runs out, the leader chooses Wait 1 more minute or Start without them.
+5. A crew member who missed the start, or reconnects after a drop, can still join until the first objective is complete, through a Join card on their phone.
+
+### Rules during a mission
+- Payout is split evenly by default; the leader can change the split before the start, with at least 15% for each player. Each player's share is paid by the server to their own account.
+- Enemies, guard numbers and police response scale with crew size, and so does the payout (+25% for each extra player, capped at 4 players).
+- Each mission says Solo or crew or Crew only (2+). Every heist is crew only.
+- A downed player can be revived by a teammate within 30 seconds (the co-op rescue system, request R61); the mission fails only if the whole crew is down.
+- Leaving the mission or disconnecting for more than 2 minutes removes you from it with no share; the rest carry on with your role taken over (the remaining player can do both parts of a two-person action, at a slower pace).
+
+## Sea heists and islands (added by Abdallah, Dec 20, 11:18 PM)
+
+The sea grows from a 150 m strip around the city to open water up to about 700 m out, with six new places to rob: four islands, an offshore rig and an anchorage where big ships moor. Each sea heist is built for 2 players working different jobs at the same time, with a scout, one or two preps and a finale.
+
+### The bigger sea
+- Today the land runs about 860 m across (BOUNDS in world-plan.js) and the sea reaches 150 m past it (SEA_MARGIN). The sea is south and east of the land, so that is where it grows: to about 700 m out, with deeper water further out.
+- This waits for stage 28.1 (connected water, swimming, diving, oxygen) and 28.2 (boats), which are in progress. It reuses their water, boats, Coast Guard and boat combat.
+- To keep it light: far islands are drawn as simple shapes until you are within about 300 m; guards and boats on them only exist during a heist or when a player lands; no new traffic at sea apart from a few drifting boats. None of this adds Cloudflare cost: it all runs in the browser.
+
+| Place | Size | Where | What's there | Guards |
+|---|---|---|---|---|
+| Gull Rock | ~60 m | ~300 m off Lantern Point (south-west) | Lighthouse, smugglers' dock, a sea cave | 4–6 smugglers, 1 boat |
+| Coral Key | ~180 m | ~450 m south | Resort, beach bar, helipad, one guarded villa for sale | Resort security during heists only |
+| Kingfisher Island | ~350 m | ~650 m south-east | A drug lord's compound: mansion and vault, docks, helipad, guard towers, generator, radio mast | 16–24, towers with searchlights, 2 patrol boats, a helicopter if the alarm goes off |
+| Saltpan Rig | ~80 m platform | ~500 m east | Offshore platform: crane, cargo deck, server room | 8–12 |
+| The Anchorage | open water | ~350 m south-east | Mooring for the yacht, the freighter and the casino boat when their heist is on | Per vessel |
+| The wreck | 15–25 m deep | Between Gull Rock and Coral Key | A sunken cargo ship | Rival divers and their salvage boat |
+
+Island guards use the stage 39 house-guard AI, adapted for open ground: patrol routes, towers with searchlight cones, a detection meter (dim light and crouching slow it), radios (a guard who sees a body or a cut fence calls it in), and an alarm that brings patrol boats and, on Kingfisher Island, a helicopter. Killing the guard at the radio desk or cutting the radio mast delays the alarm.
+
+### How every sea heist works for 2 players
+1. Scout (together): look over the target from a boat, a helicopter or a hill with binoculars. Tagging guards, cameras and the loot reveals them in the finale and adds 10% to the payout.
+2. Preps (1–2, together): get what the finale needs, such as a fast boat, diving gear, a keycard, a disguise or an access code. Each prep is a short mission of its own.
+3. Finale: pick an approach (stealth at night by swimming in, fast assault by boat, or a helicopter drop) and an escape (boat, helicopter, or a hidden sub-dock).
+4. Two jobs at once: every finale has moments only two players can do, such as two keycards turned within 1 second, one player hacking while the other holds off guards, or one driving the boat while the other shoots. With 3–4 players the extra players take support jobs (sniper on overwatch, second boat).
+5. Loot and cooldown: the main prize is random each time, with extra loot to grab if you have time and space. Each heist then has a 2-hour cooldown per player. Payouts below are for the crew, split by the crew rules.
+
+### Sea heist ideas
+- **Gull Rock Cache** (first sea heist, $20,000 – $35,000). Smugglers stash cargo in the lighthouse cave. One player swims into the cave and carries the crates out; the other holds the boat at the cave mouth, keeps the lighthouse lamp off by sniping the guard at its switch, and fights off the smugglers' boat on the way out.
+- **Deep Ledger** ($30,000 – $50,000). Gold is still in the strongroom of the wreck. The diver cuts the strongroom open while their oxygen runs down; the partner on the boat sends down fresh air tanks on a line and fights off the rival salvage crew, whose divers come down to stop the diver. Heavier loot means the boat partner must winch it up.
+- **The Anchorage Job** ($50,000 – $80,000). A rich collector throws a party on a superyacht. One player boards in a waiter's disguise (from a prep) and finds the safe; the other climbs the anchor chain at the stern, cuts the yacht's cameras and power, and opens the safe room door from the engine room at the same moment the first player reaches it. Escape by jet ski or the yacht's own tender.
+- **Iron Tide** ($60,000 – $90,000). A freighter at anchor carries one valuable container among hundreds. One player reads the ship's manifest at the bridge computer and calls out the container's code; the other searches the deck rows and runs the ship's crane to lower it onto a waiting barge, while guards close in from both ends.
+- **Saltpan Rig** ($60,000 – $100,000). A black-market data server sits on the offshore rig. Both land by helicopter; one runs the server download (a hold-out timer) while the other defends the stairs and helipad from guard waves arriving by boat. Then one flies the helicopter out while the other mans the door gun.
+- **Westwater Cut barge** ($35,000 – $60,000). A cash barge moves through the city channel. One player drops from the bridge onto the barge as it passes under; the other follows in a speedboat, picks up the cash bags thrown overboard, and blocks the police boats. Uses the channel and bridges from stage 28.
+- **The Lucky Current** ($70,000 – $110,000). A floating casino cruises a loop offshore at night. One player plays inside and gets the manager's keycard; the other boards from below. They open the cash cage with two keycards turned at once, then fight through casino security to a boat.
+- **Kingfisher Island** (the big one, $120,000 – $200,000; needs 3 preps). A drug lord's compound with a vault under the mansion. Preps: steal a quiet submarine-style boat, get the guard rotation from the radio mast, and plant a charge on the island's generator. Finale at night: one player blacks out the compound at the generator and goes up a tower as a sniper while the other crosses the compound to the vault; they swap jobs at the vault door, which needs one player at the panel inside and one at the breaker outside. Escape by sea or by stealing the island's helicopter.
+
+Optional extra: Coral Key's villa is a guarded house that can only be reached by boat or helicopter, which makes it a strong place to defend in raids.
+
 ## Death, arrest and fairness
 
 Death costs a hospital bill, arrest costs bail plus your guns; both only
@@ -676,12 +739,12 @@ weapon lockers and a safe. Opening the safe shows the vault screen:
   for the one in your hand.
 - The server makes every move (33.3, 36.3); the screen only asks.
 
-## Build stages 31–40
+## Build stages 31–41
 
 Ten stages, in order; each must pass its checks and be playable live
 before the next one that depends on it starts. Stages 34 and 35 can run
 in parallel, as can 37 and 38 once 36 is done. Stage 26 (final pass)
-moves to after stage 40.
+moves to after stage 41.
 
 1.  **Stage 31: Accounts and saving.** worker: SQLite tables users,
     sessions, saves; routes sign-up, sign-in, sign-out, recovery; PBKDF2
@@ -739,7 +802,8 @@ moves to after stage 40.
     - Checks: buy → store → die → locker still full; arrest removes
       carried guns; cheat loadout can’t be stored.
 
-7.  **Stage 37: Mission framework + pack 1.** Mission data format,
+7.  **Stage 37: Mission framework + pack 1.** (Dec 20: also mission invites and joining, see Playing missions with
+    friends.) Mission data format,
     server reservation and tokens, crew split, cooldowns, reputation,
     contacts, job board. Pack 1: house robbery (6 houses first), store
     holdup, assassination, car export, plus the fence.
@@ -781,9 +845,18 @@ moves to after stage 40.
       guests, cheats and admins; the weekly reset pays the right
       winners.
 
+11. **Stage 41: Islands and sea heists.** Grow the sea to about 700 m south and east; build Gull Rock, Coral Key,
+    Kingfisher Island, Saltpan Rig, the Anchorage and the wreck; island guards (towers, searchlights, radios, patrol
+    boats, a helicopter on alarm); the scout, prep and finale chain with two-person actions; the eight sea heists,
+    starting with Gull Rock Cache and Deep Ledger. Waits for 28.1, 28.2, 37.1 and 39.1.
+
+    - Checks: two players finish each sea heist both stealthy and loud; every two-person action needs two players
+      (or the slower fallback after a disconnect); frame rate on the mainland is unchanged with the bigger sea
+      (measured before and after); payouts land in range and split by the crew rules.
+
 ## Decisions for Abdallah
 
-Abdallah answered these on 2026-12-20, and AI workers follow them. Open
+Abdallah answered these on 2026-12-20 (confirmed again with the 11:18 PM update), and AI workers follow them. Open
 items use their default until he says otherwise.
 
 - **Cloudflare:** stay on the free plan. Check usage after the first

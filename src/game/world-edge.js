@@ -1,7 +1,8 @@
 // The new map's edge (stage 27, stage 28). Stage 27 stopped cars, bikes and people at the coast (the LAND outline of
 // world-plan.js). Stage 28 opened the water: you can wade, swim and drive (or sink) into the sea, the lake and the
 // channel, so the coast no longer stops anything. What's left is the outer ocean boundary: the PLAY box
-// (01-city-layout.js: the city's BOUNDS plus SEA_MARGIN of open sea on every side).
+// (01-city-layout.js: the city's BOUNDS plus SEA_MARGIN of open sea on the west and north, and since online plan 41.1
+// SEA_FAR, about 700 m, on the south and east where the sea is: sea-far.js).
 // coastPush(x, z, r) says how to move a body of radius r at (x, z) back so it stays r inside that boundary, or null.
 // (People are also clamped to PLAY directly; cars and bikes use this for a soft barrier, 34-vehicle-physics.js.)
 import { PLAY } from "./01-city-layout.js";

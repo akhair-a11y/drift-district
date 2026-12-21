@@ -58,6 +58,9 @@ unchanged. Old localStorage saves are **not** imported (Decisions, PLAN.md). Sta
 - Checks: `check:save` (save, new session loads the same values; a save from a stale token is refused; guest makes
   no save calls; payload size stays small).
 
+- Built (A-online, Dec 21): as planned. Position and wanted level are stored and left for 32.3 to apply (where you
+  spawn). Sign-out saves first. Details: `docs/handoff/online.md`.
+
 ## 31.5 Security sweep and stage gate
 - Depends on: 31.2-31.4.
 - Files: `scripts/check-secrets.mjs`, `scripts/check-accounts.mjs` (stage gate pulls the parts together),
@@ -65,3 +68,6 @@ unchanged. Old localStorage saves are **not** imported (Decisions, PLAN.md). Sta
 - Build: a check that greps the repo for keys, tokens and hashes and fails on any; confirm no password or hash ever
   reaches the browser (scan every API response in the harness).
 - Checks: `check:secrets`, `check:accounts` as the stage gate.
+- Built (A-online, Dec 21): `check:secrets` scans every tracked file for private keys, cloud/API tokens, tracked env
+  files and literal secrets; the no-hash/no-password checks on every API answer live in `check:accounts` and
+  `check:save`. Stage 31 gate: `check:worlddb`, `check:accounts`, `check:signin`, `check:save`, `check:secrets`.

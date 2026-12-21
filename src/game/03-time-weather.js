@@ -29,6 +29,41 @@ export function set_wet(v) { return (wet = v); }
 export function set_envBakeT(v) { return (envBakeT = v); }
 export function set_lastBakeTod(v) { return (lastBakeTod = v); }
 
+// Online plan 32.2: deterministic world clock and weather derived from the wall clock.
+// Matches normal time flow (1 game hour every 40 real seconds -> 960 s per 24-hour day).
+export const WORLD_EPOCH_MS = Date.UTC(2026, 0, 1, 0, 0, 0);
+export const WORLD_DAY_SECONDS = 24 * 40;
+function weatherHash(n) {
+  let x = Math.imul((n | 0) ^ 0x9e3779b9, 0x85ebca6b);
+  x = Math.imul(x ^ (x >>> 13), 0xc2b2ae35);
+  return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
+}
+export function worldClockAt(ms = Date.now(), epochMs = WORLD_EPOCH_MS, daySeconds = WORLD_DAY_SECONDS) {
+  const safeDaySec = daySeconds > 0 ? daySeconds : WORLD_DAY_SECONDS;
+  const totalDays = (ms - epochMs) / 1000 / safeDaySec;
+  let dayIndex = Math.floor(totalDays);
+  let phase = totalDays - dayIndex;
+  if (phase >= 1) { dayIndex += 1; phase = 0; }
+  const todNow = phase * 24;
+  // Two deterministic smooth showers per game day (one per half-day), averaging ~15% rain.
+  const halfTotal = totalDays * 2;
+  let halfIndex = Math.floor(halfTotal);
+  let halfPhase = halfTotal - halfIndex;
+  if (halfPhase >= 1) { halfIndex += 1; halfPhase = 0; }
+  const dur = 0.12 + weatherHash(halfIndex * 2 + 2) * 0.06;
+  const start = 0.04 + weatherHash(halfIndex * 2 + 1) * (0.92 - dur);
+  const rain = halfPhase >= start && halfPhase < start + dur;
+  return { tod: todNow, rain, dayIndex, phase };
+}
+export function syncFromWallClock(ms = Date.now(), epochMs = WORLD_EPOCH_MS, daySeconds = WORLD_DAY_SECONDS) {
+  const s = worldClockAt(ms, epochMs, daySeconds);
+  tod = s.tod;
+  rainOn = s.rain;
+  wet = s.rain ? 1 : 0;
+  envBakeT = 0;
+  return s;
+}
+
 // day 05:30 → 19:30 maps to half a circle, night to the other half (continuous at midnight)
 export function sunDirAt(h, out) {
   const hh = (((h - 5.5) % 24) + 24) % 24;

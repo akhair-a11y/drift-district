@@ -8,12 +8,16 @@ crash, call it to you. Runs in parallel with stage 34. Folds in co-op item R66 (
 B holds it, write the exact change in REQUESTS.md for B instead. New files below avoid B's files where they can.
 
 ## 35.1 Car values and can't-register flags
+
+Prepared on c/values-35-1. The Worker imports the display catalogue directly to prevent price drift. Registration remains disabled until the server can supply trusted vehicle records. The ten values are initial tuning within the plan ranges.
 - Depends on: 33.1. Beside: 35.2.
 - Files: `src/game/vehicle-values.js` (every street model: tier and value, Beater / Everyday / Sport / Exotic),
   `worker/vehicles.js` (the same table on the server), `scripts/check-carvalue.mjs`.
 - Build: values per model; flags that refuse registration: cheat-spawned, mission and minigame vehicles,
   police/emergency/military, race event cars, another player's registered car, anything stolen with cheats on.
 - Checks: `check:carvalue` (every street model has a value; each refused kind is refused, with the shop's reason).
+
+- Built (folded in by A-merge3, a/batch-online-3): `src/game/vehicle-values.js` and `worker/vehicles.js` `registrationQuote`, gate `check:carvalue`. No route and nothing on screen until 35.2. Notes `docs/handoff/vehicle-values.md`.
 
 ## 35.2 Registration shops, chop shop, trackers
 - Depends on: 35.1, 34.1 (garage slots).

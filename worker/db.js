@@ -9,6 +9,10 @@
   sql.exec(query, ...bindings) -> cursor with toArray() / one().
 */
 
+import { walletSchema, bankFeeSchema } from "./money.js";
+import { USAGE_MIGRATION } from "./usage.js";
+import { ADMIN_LOG_SCHEMA } from "./admin.js";
+
 export const MIGRATIONS = [
   // 1: accounts, sessions, saves (stage 31)
   `CREATE TABLE IF NOT EXISTS users (
@@ -40,6 +44,24 @@ export const MIGRATIONS = [
      data TEXT NOT NULL,              -- JSON, see worker/saves.js
      updated INTEGER NOT NULL
    );`,
+  // 2: homes owned (stage 34.1). The catalogue is src/game/property-data.js; a guarded home has one owner (unique index)
+  `CREATE TABLE IF NOT EXISTS owned_properties (
+     user_id INTEGER NOT NULL,
+     prop_id TEXT NOT NULL,
+     guarded INTEGER NOT NULL DEFAULT 0,
+     price INTEGER NOT NULL,          -- what was paid (selling refunds part of it)
+     bought INTEGER NOT NULL,
+     PRIMARY KEY (user_id, prop_id)
+   );
+   CREATE UNIQUE INDEX IF NOT EXISTS owned_guarded_one ON owned_properties(prop_id) WHERE guarded = 1;`,
+  // 3: wallets and the ledger (stage 33.1, worker/money.js)
+  walletSchema,
+  // 4: requests and rows written per UTC day (stage 32.5, worker/usage.js); counts only, no names
+  USAGE_MIGRATION,
+  // 5: when each wallet's bank fee was last worked out (stage 33.3, worker/money.js)
+  bankFeeSchema,
+  // 6: what admins did (stage 40.3, worker/admin.js); never passwords, hashes, tokens or codes
+  ADMIN_LOG_SCHEMA,
 ];
 
 export function schemaVersion(sql) {

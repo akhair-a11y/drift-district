@@ -108,13 +108,13 @@ one else is changing; everything else is handed to its owner here. Mark an entry
 ## B8 invisible wall next to Sweeney Jeans (his report, Dec 14)
 - Four trees round the store were solid but never drawn (planted after the tree count was set). FIXED by QA lane on branch qa-heli-wedge, gate check:solid.
 
-## B9 (owner: vehicles / stage 12 thread) car grazes a box corner at 90 m/s, 30 fps
+## B9 (CLOSED C-bugs dc82026, no longer reproduces) car grazes a box corner at 90 m/s, 30 fps
 Found Dec 14 by QA while shipping B6/B8. Also on main 67f16f8 (same result there, so not from the QA branch).
 Replay: own car at 294.2, 90.8, heading 0.23, 90 m/s, 30 fps, full throttle: body sinks 0.42 m (police car 0.37 m) into
 the box 289.75..295.61 x 101.86..105.26 (h 2.9) on the way past it. Heading 0.20 or 0.26 is clean, so it's a corner
 graze at top speed in a slow frame. check:walls seed 7 hit it once the roof slabs changed which walls the seed picked;
 the wall hunter now aims only at standing walls (slabs were always skipped), so seed 7 is back to its old trials.
-Not fixed: car collision code is the vehicles lane's. Repro script idea: scripts/tmp/replay.mjs pattern (not committed).
+Seed 7 now rebuilds that missing wall and replays 31 headings for each car. All 62 passed with current physics.
 
 ## B10 (QA, FIXED on qa-peercar) walking through a friend's car online
 His report Dec 14 22:00Z. Friends' cars (remoteVehs) were missing from the on-foot push and roof test. Fixed in 05-player.js carsAround(); gate check:peercar.

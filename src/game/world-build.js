@@ -6,7 +6,7 @@
 // data and per-lot seeds, so every player gets the same city.
 import * as THREE from "three";
 import { scene } from "./00-scene.js";
-import { PLAY, addCollider, addTree, asphalt as oldAsphalt, buildings, colliders, lastCollider } from "./01-city-layout.js";
+import { addCollider, addTree, asphalt as oldAsphalt, buildings, colliders, lastCollider } from "./01-city-layout.js";
 import * as D from "./city-designs.js";
 import { LANDMARKS, seedCityRng } from "./city-districts.js";
 import { box, frameAt, kitLift, noFrame, setChunkAt } from "./city-kit.js";
@@ -21,7 +21,7 @@ import { BUILT_PLACES, buildDocks, buildPlaces } from "./world-places.js";
 import { DOCKS } from "./boat-docks.js";
 import { roadY } from "./road-surface.js";
 import { buildBridges } from "./world-bridges.js";
-import { buildWaterLook } from "./water-look.js";
+import { buildSeaLook } from "./sea-far.js";
 import { finishStreets } from "./dense-street.js";
 import { buildDistricts293 } from "./dense-districts.js";
 import { buildDowntown291 } from "./dense-downtown.js";
@@ -155,7 +155,7 @@ function groundMesh(W, plan) {
 }
 
 function waterMeshes(plan) {
-  if (plan.CHANNELS) { buildWaterLook(plan, PLAY); return; }   // stage 28: one water surface with depth, waves and foam (water-look.js)
+  if (plan.CHANNELS) { buildSeaLook(plan); return; }   // stage 28: one water surface with depth, waves and foam (water-look.js); 41.1: sized to the near sea, the far floor round it (sea-far.js)
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(5000, 5000).rotateX(-Math.PI / 2),
     new THREE.MeshStandardMaterial({ color: 0x2a6f9a, roughness: 0.15, metalness: 0.2 }));
   sea.position.y = plan.SEA_Y;

@@ -7,7 +7,7 @@ No agent can see the others' chats: **this repo is the only shared space**, so e
 
 ## Before you change anything
 1. Read, in this order: `COLLAB.md` (the protocol), `docs/ROADMAP.md`, `docs/online/README.md` and
-   `docs/online/PLAN.md` (the current goal: Drift District Online, stages 31-40, 54 parts), `docs/collab/BOARD.md`,
+   `docs/online/PLAN.md` (the current goal: Drift District Online, stages 31-41, 68 parts), `docs/collab/BOARD.md`,
    the last 30 lines of `docs/collab/LOG.md`, open items in `docs/collab/BUGS.md` and `docs/collab/REQUESTS.md`,
    `HANDOFF.md`, then skim `ARCHITECTURE.md` and the `docs/handoff/` note for the area you'll touch.
 2. Run `bash scripts/collab-status.sh` (board, log tail, open bugs and requests, running deploys). Run it again at

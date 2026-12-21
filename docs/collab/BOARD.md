@@ -4,7 +4,7 @@ Read `COLLAB.md` first. Edit only your own rows. Times are UTC. Push board chang
 If this board and anything else disagree, this board wins for "who has it"; `docs/ROADMAP.md` wins for "what's next".
 
 ## Merge lock
-**Merge lock: C-bugs merging c/bugs-b9 since 2026-12-21 06:00Z**
+**Merge lock: free**
 (When merging: replace `free` with `<agent-lane> merging <branch> since <YYYY-MM-DD HH:MMZ>`, then set it back to
 `free` after the deploy finishes. See COLLAB.md rule 4.)
 
@@ -24,22 +24,13 @@ Before adding a row: `node scripts/check-claims.mjs --who <path>` for each file,
 
 | Agent-lane | Working on | Branch | Files / systems it owns while active | Started | Last update | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| C-fleet | Stage 15.4 remaining luxury sedan and off-road SUV | `c/fleet-15-4` | `src/game/04-vehicles.js` `src/game/07-traffic.js` `src/game/car-model.js` `src/game/37-audio.js` `src/game/audio-synth.js` `src/game/models/luxury.glb.js` `src/game/models/trail.glb.js` `assets/models/luxury.glb` `assets/models/trail.glb` `assets/models/CREDITS-fleet.md` `docs/handoff/fleet.md` `scripts/check-fleet.mjs` `scripts/check-model.mjs` `scripts/check-seats.mjs` `scripts/check-traffic-glass.mjs` | 2026-12-21 06:16Z | 2026-12-21 06:16Z | R85 B-stage15 marked idle, separate files for remaining two models |
-| C-values | 35.1 street model data | `c/values-35-1` | `src/game/vehicle-values.js` `worker/vehicles.js` `scripts/check-carvalue.mjs` `docs/handoff/vehicle-values.md` `docs/online/stage-35.md` | 2026-12-21 06:10Z | 2026-12-21 06:10Z | Static table and server eligibility, hold for 33.1 |
-| C-jobs | 37.6 job menu UI | `c/jobs-37-6` | `src/ui/JobMenu.jsx` `scripts/check-jobmenu.mjs` `docs/handoff/job-menu.md` | 2026-12-21 06:08Z | 2026-12-21 06:10Z | 462ddc2 UI prepared, integration after 37.1 and 33.6 |
-| C-ui | 33.6 menu and HUD | `c/ui-33-6` | `src/ui/MainMenu.jsx` `src/ui/SideMenu.jsx` `src/ui/TopBar.jsx` `scripts/check-menu.mjs` `docs/handoff/online-menu.md` | 2026-12-21 06:05Z | 2026-12-21 06:08Z | c7bd3af tested with injected panels. Integrate after 33.2. |
-| C-homes | 34.2 private interiors | `c/homes-34-2` | `src/game/home-interior.js` `scripts/check-homes.mjs` `docs/handoff/home-interior.md` `docs/online/stage-34.md` | 2026-12-21 06:02Z | 2026-12-21 06:05Z | 1e6b92c mock tests pass, city integration after 34.1 |
-| C-money | 33.1 server wallets and ledger | `c/money-33-1` | `worker/money.js` `scripts/check-money.mjs` `docs/online/stage-33.md` `docs/handoff/money.md` | 2026-12-21 05:59Z | 2026-12-21 06:02Z | 0f244cb passes SQLite and local Worker, awaiting db.js release from A-online. |
-| C-bugs | B9 fast corner collision | `c/bugs-b9` | `src/game/34-vehicle-physics.js` `scripts/qa/wall-hunt.mjs` `docs/handoff/walls.md` | 2026-12-21 05:58Z | 2026-12-21 06:00Z | B9 verifying on latest main |
-| A-online | Online plan 31.4 saves + 31.5 secrets gate, then 32.3 rejoin rules (31.1-31.3 live) | `a/online-31-*` | `worker/accounts.js` `worker/blocklist.js` `scripts/worker-harness.mjs` `scripts/check-worlddb.mjs` `scripts/check-accounts.mjs` `docs/online/stage-31.md` `worker/saves.js` `src/game/save.js` `scripts/check-save.mjs` `scripts/check-secrets.mjs` `src/game/account.js` `src/DriftDistrict.jsx` `src/game/resume.js` `scripts/check-resume.mjs` | 2026-12-21 04:26Z | 2026-12-21 04:26Z | building (HEADS-UP edits, core files: `worker/index.js` one export + one route line, `wrangler.toml` WORLD binding + migration v3) |
-| A-property | Online plan 34.1 property catalogue, places and buy/sell (money hook stubbed until 33.1 is live) | `a/online-34-1*` | `src/game/property-data.js` `worker/property.js` `scripts/check-property.mjs` `docs/handoff/property.md` | 2026-12-21 06:11Z | 2026-12-21 06:11Z | building on a stub |
+| C-fleet | Stage 15.4 luxury sedan and off-road SUV | `c/fleet-15-4` | `src/game/04-vehicles.js` `src/game/07-traffic.js` `src/game/car-model.js` `src/game/37-audio.js` `src/game/models/luxury.glb.js` `src/game/models/trail.glb.js` `assets/models/luxury.glb` `assets/models/trail.glb` `assets/models/CREDITS-fleet.md` `docs/handoff/fleet.md` `scripts/check-fleet.mjs` `scripts/check-seats.mjs` `scripts/check-model.mjs` `scripts/check-traffic-glass.mjs` `src/game/vehicle-values.js` | 2026-12-21 10:41Z | 2026-12-21 10:41Z | Owner resumed. Fix cockpit and check 35.1 catalogue with latest main |
+| A-diet | Online plan 32.4 message diet (10 Hz, skip idle) | `a/online-32-4` | `src/game/31-online-sync.js` `scripts/check-netdiet.mjs` | 2026-12-21 09:09Z | 2026-12-21 09:09Z | building (also small edits in `src/game/23-online.js`, held by A-take, branch listed there) |
+| A-econ | Online plan 33.2 Cash and Bank on the HUD, client money module, prizes paid by the server; mount the 33.6 menu/top bar | `a/online-33-2*` | `src/game/economy.js` `src/ui/TopBar.jsx` `src/ui/SideMenu.jsx` `src/ui/MainMenu.jsx` `src/ui/HudParts.jsx` `src/game/38-wrestling.js` `src/game/mg-casino.js` `src/DriftDistrict.jsx` `scripts/check-economy.mjs` `scripts/check-menu.mjs` | 2026-12-21 09:47Z | 2026-12-21 09:47Z | building |
+| A-missions | Online plan 37.1 mission engine, server reservation, tokens, payouts, cooldowns (on a stub of 36) | `a/online-37-1*` | `src/game/missions/engine.js` `src/game/missions/format.md` `worker/missions.js` `scripts/check-missions.mjs` | 2026-12-21 09:47Z | 2026-12-21 09:47Z | building |
+| A-register | Online plan 35.2 registration shops, chop shop, trackers | `a/online-35-2*` | `src/game/car-register.js` `worker/vehicles.js` `scripts/check-register.mjs` | 2026-12-21 09:47Z | 2026-12-21 09:47Z | building |
 | B-stage15 | Stage 15.4 new vehicles: a muscle car and a pickup from a CC0 car pack (Rodin dropped by Sir), split into the car system's parts (dents, breakable windows), in traffic and drivable; then the windscreen fix (raked screens split in two panes) | `b/stage15-*` | `tools/cars/` `assets/models/muscle.glb` `assets/models/pickup.glb` `src/game/models/muscle.glb.js` `src/game/models/pickup.glb.js` `scripts/check-new-cars.mjs` `assets/models/CREDITS-cars.md` `docs/handoff/stage-15.md` `src/game/glass-break.js` `scripts/check-glass-break.mjs` | 2026-12-15 05:58Z | 2026-12-15 10:15Z | 15.4 muscle car + pickup LIVE (6669b5c); 15.5c one pane per curved windscreen LIVE (a04f71f), deploy green. Lane idle, files free for anyone. Small HEADS-UP edits earlier (not claimed): `car-model.js`, `04-vehicles.js`, `07-traffic.js`, `35c-step-world.js`, `scripts/check-bailout.mjs`, `scripts/check-seats.mjs` |
 | B-chars | Character base models (R6): cartoon male and female base bodies, 4 builds each (skinny, fat, muscular, fat and muscular), one seamless skinned skin on the game's rig, hair made to fit every build. Clothes come after | `b/chars-*` | `tools/blender/base_bodies.py` `tools/blender/base_sdf.py` `tools/blender/surface_nets.py` `tools/blender/base_hair.py` `src/game/models/base-hair.js` `tools/blender/base-bodies.sh` `tools/blender/pack-base.mjs` `assets/models/base-bodies.glb` `src/game/models/base-bodies.js` `src/game/base-body.js` `src/game/human-model.js` `src/game/player-model.js` `src/ui/CharacterPanel.jsx` `src/ui/SettingsMenu.jsx` `src/config.js` `scripts/check-base-body.mjs` `docs/handoff/base-bodies.md` | 2026-12-15 01:05Z | 2026-12-15 02:25Z | Bodies, builds and hair LIVE (55f6425, deployed 2026-12-15): Settings > Graphics > Character model > BASE, BUILD picker in Character and Sydney Sweeney Jeans. Clothes on the same mesh (tops, jacket, bottoms, shoes) in testing on `b/chars-base`, next merge. Small HEADS-UP edits to `05-player.js`, `35-step.js`, `23-online.js` (not claimed) |
-| G-32-1 | Online plan 32.1 join `world:main` with no room code (8 per live copy, overflow to copy 2+) | `g/32-1` | `worker/index.js` `worker/live-copy.js` `src/game/23-online.js` `src/game/22-game-api.js` `src/ui/OnlinePanel.jsx` `scripts/check-worldjoin.mjs` `docs/handoff/world-join.md` `docs/online/stage-32.md` | 2026-12-21 05:57Z | 2026-12-21 06:07Z | d871c9a local checks + build green; CI running; waiting on C-bugs lock |
-| G-34-5 | Online plan 34.5 vault room and vault screen (stub against refs docs/refs/online-ui/4..6) | `g/34-5` | `src/game/vault-room.js` `src/ui/VaultScreen.jsx` `scripts/check-vault.mjs` `docs/handoff/vault.md` | 2026-12-21 06:07Z | 2026-12-21 06:12Z | c94eb86 check:vault + check:uistyle + build green; CI running; ready to wire after 33.3/34.3/36.3 |
-| G-32-2 | Online plan 32.2 world clock and weather from wall clock (client + pure formula; server hook after world.js free) | `g/32-2` | `src/game/03-time-weather.js` `scripts/check-worldclock.mjs` `docs/handoff/world-clock.md` | 2026-12-21 06:14Z | 2026-12-21 06:14Z | building in parallel worktree (leaves worker/world.js to A-online) |
-| G-32-5 | Online plan 32.5 usage meter (SQLite counter module + admin-only check; world.js hook after A-online) | `g/32-5` | `worker/usage.js` `scripts/check-usage.mjs` `docs/handoff/usage.md` | 2026-12-21 06:14Z | 2026-12-21 06:14Z | building in parallel worktree (leaves worker/world.js to A-online) |
-| G-40-3 | Online plan 40.3 admin account and page (stub; refuses non-admins, ledger/usage hooks injected) | `g/40-3` | `worker/admin.js` `src/ui/AdminPage.jsx` `scripts/check-admin.mjs` `docs/handoff/admin.md` | 2026-12-21 06:14Z | 2026-12-21 06:14Z | building on stub in parallel worktree |
 
 
 ## Handed off (free to take over now)
@@ -47,6 +38,7 @@ A lane that stopped (credit ran out) moves its row here with its branch, last co
 The other Claude takes it over without waiting: move the row back to Active lanes under its own name and log a CLAIM.
 | Agent-lane | Stage / what | Branch | Last commit | Notes and next step | Handed off at (UTC) |
 | --- | --- | --- | --- | --- | --- |
+| G-41-8 | Online plan 41.8 Gull Rock Cache and Deep Ledger heist data (stub) | `g/41-8` | (pushed branch) | Owner paused this agent until Dec 22 morning (limit reached). Previous scope: `src/game/missions/data/sea-1.js` `scripts/check-seaheists.mjs` `docs/handoff/sea-heists.md`. Last status: building in parallel worktree | 2026-12-21 09:02Z |
 | B-dm | Cinder Yard R12/R16 live, R21 transferred to C-dm | `b/dm-style` | `a6f6b4d` | Inactive over 3h. Style live f41f709. Notes in `docs/handoff/deathmatch.md`. Previous scope: `src/game/mg-deathmatch.js` `src/game/dm-arena.js` `src/game/mg-npc.js` `src/game/climb.js` `src/game/minigames.js` `scripts/check-deathmatch.mjs` `docs/handoff/deathmatch.md` `src/game/models/dm-props.js` `tools/dm-props/` `assets/models/CREDITS-deathmatch.md` | 2026-12-17 04:58Z |
 | A-city | Stage 29 city density and 28 coast | `s29-downtown`, `s29-residential` | `b90aab1`, `0198b11` | 28.1 and 28.2 live. See `docs/handoff/city.md` for rail fix and stack. 29.1 paused for R28. Previous scope: `src/game/world-*.js` `src/game/map-mode.js` `src/game/map-edge.js` `src/game/01-city-layout.js` `src/game/02-city-build.js` `src/game/city-*.js` `src/game/road-*.js` `src/game/terrain.js` `src/game/nature.js` `src/game/parking-spots.js` `src/game/activity-places.js` `src/game/water*.js` `src/game/swim*.js` `src/game/boat*.js` `scripts/check-boat*.mjs` `scripts/check-world-*.mjs` `scripts/check-city.mjs` `scripts/check-map.mjs` `scripts/check-roads.mjs` `scripts/check-water*.mjs` `scripts/check-swim*.mjs` `scripts/map-shot.mjs` `scripts/place-shot.mjs` `scripts/plan-preview.*` `scripts/world-inventory.mjs` `docs/handoff/city.md` `docs/handoff/city-inventory.md` `docs/handoff/stage-28.md` `src/game/dense-*.js` `scripts/check-dense*.mjs` `docs/handoff/stage-29.md` | 2026-12-17 04:57Z |
 
@@ -56,7 +48,7 @@ The other Claude takes it over without waiting: move the row back to Active lane
 | (nobody yet) | Stage 26: final whole-game perfection pass | Runs last, after every other stage. Ask first (Abdallah, 2026-12-15): don't start it until Abdallah or his friend says yes; when it's the only stage left, each Claude asks its own human and waits |
 
 ## Online plan parts (free to claim, in order)
-Drift District Online, stages 31-40 (`docs/online/README.md`, plan `docs/online/PLAN.md`). Any agent (A, B, C) claims a part by adding its own row in Active lanes with the part's exact files (listed in its stage file) and writing its lane in "Taken by" here. Take parts in order once their "Depends on" parts are live; 34 and 35 run in parallel after 33, 37 and 38 after 36. **Stage 35 touches car files Claude B's stage 15 may hold: check `--who` and ask B through REQUESTS.md first.** Stage 26 runs after 40.
+Drift District Online, stages 31-41 (`docs/online/README.md`, plan `docs/online/PLAN.md`). Any agent (A, B, C) claims a part by adding its own row in Active lanes with the part's exact files (listed in its stage file) and writing its lane in "Taken by" here. Take parts in order once their "Depends on" parts are live; 34 and 35 run in parallel after 33, 37 and 38 after 36. **Stage 35 touches car files Claude B's stage 15 may hold: check `--who` and ask B through REQUESTS.md first.** Stage 26 runs after 41.
 
 Status words: **startable now** = every dependency is live; **can start on a stub** = client, visual or data work that can be built
 against a mock now and merged behind a flag (or kept on its branch until its dependencies are live). Update these marks when you
@@ -67,26 +59,26 @@ merge a part that unblocks others (COLLAB.md "Never idle").
 | 31.1 | Server database and modules | nothing | docs/online/stage-31.md | live 886cffc |
 | 31.2 | Accounts API | 31.1 | docs/online/stage-31.md | live 886cffc |
 | 31.3 | Sign-in screen and session on the client | 31.2 (API) | docs/online/stage-31.md | live 00016a3 |
-| 31.4 | Save and load the player | 31.2 | docs/online/stage-31.md | A-online |
-| 31.5 | Security sweep and stage gate | 31.2-31.4 | docs/online/stage-31.md | A-online |
-| 32.1 | Join world:main with no room code | 31.3 | docs/online/stage-32.md | G-32-1 |
-| 32.2 | World clock and weather from the wall clock | 32.1 | docs/online/stage-32.md | G-32-2 |
-| 32.3 | Rejoin rules | 31.4, 32.1 | docs/online/stage-32.md | A-online (branch `a/online-32-3`, merges after 31.4) |
-| 32.4 | Message diet | 32.1 | docs/online/stage-32.md | free |
-| 32.5 | Usage meter | 32.1 | docs/online/stage-32.md | G-32-5 |
-| 33.1 | Wallets and the ledger on the server | 31.2 | docs/online/stage-33.md | C-money |
-| 33.2 | Cash and Bank on the HUD; one client money module | 33.1 | docs/online/stage-33.md | free |
-| 33.3 | Bank, ATMs and home vault API | 33.1 | docs/online/stage-33.md | free |
+| 31.4 | Save and load the player | 31.2 | docs/online/stage-31.md | live cb65ef7 |
+| 31.5 | Security sweep and stage gate | 31.2-31.4 | docs/online/stage-31.md | live cb65ef7 |
+| 32.1 | Join world:main with no room code | 31.3 | docs/online/stage-32.md | live cb65ef7 |
+| 32.2 | World clock and weather from the wall clock | 32.1 | docs/online/stage-32.md | live 2fb0939 |
+| 32.3 | Rejoin rules | 31.4, 32.1 | docs/online/stage-32.md | live cb65ef7 |
+| 32.4 | Message diet | 32.1 | docs/online/stage-32.md | A-diet |
+| 32.5 | Usage meter | 32.1 | docs/online/stage-32.md | live 2fb0939 |
+| 33.1 | Wallets and the ledger on the server | 31.2 | docs/online/stage-33.md | live cb65ef7 |
+| 33.2 | Cash and Bank on the HUD; one client money module | 33.1 | docs/online/stage-33.md | A-econ |
+| 33.3 | Bank, ATMs and home vault API | 33.1 | docs/online/stage-33.md | live 2fb0939 |
 | 33.4 | Prices on everything | 33.2 | docs/online/stage-33.md | free |
 | 33.5 | Death and arrest losses, giving cash, cheats earn nothing | 33.2 | docs/online/stage-33.md | free |
-| 33.6 | Menu and HUD layout (refs docs/refs/online-ui/) | 33.2 | docs/online/stage-33.md | C-ui |
-| 34.1 | Property catalogue, places and buy/sell | 33.1 | docs/online/stage-34.md | A-property |
-| 34.2 | Private interior copies | 34.1 | docs/online/stage-34.md | C-homes |
-| 34.3 | Inside a home: bed, wardrobe, laptop, vault, garage door | 34.2, 33.3 (vault API) | docs/online/stage-34.md | free |
+| 33.6 | Menu and HUD layout (refs docs/refs/online-ui/) | 33.2 | docs/online/stage-33.md | live 2fb0939 |
+| 34.1 | Property catalogue, places and buy/sell | 33.1 | docs/online/stage-34.md | live cb65ef7 |
+| 34.2 | Private interior copies | 34.1 | docs/online/stage-34.md | live 2fb0939 |
+| 34.3 | Inside a home: bed, wardrobe, laptop, vault, garage door | 34.2, 33.3 (vault API) | docs/online/stage-34.md | live 2fb0939 |
 | 34.4 | Guarded house purchase rules and signs | 34.1 | docs/online/stage-34.md | free |
-| 34.5 | Vault room and vault screen (refs docs/refs/online-ui/) | 34.3, 33.3 (weapons after 36.3) | docs/online/stage-34.md | G-34-5 (stub) |
-| 35.1 | Car values and can't-register flags | 33.1 | docs/online/stage-35.md | C-values |
-| 35.2 | Registration shops, chop shop, trackers | 35.1, 34.1 (garage slots) | docs/online/stage-35.md | free |
+| 34.5 | Vault room and vault screen (refs docs/refs/online-ui/) | 34.3, 33.3 (weapons after 36.3) | docs/online/stage-34.md | live 2fb0939 |
+| 35.1 | Car values and can't-register flags | 33.1 | docs/online/stage-35.md | live 2fb0939 |
+| 35.2 | Registration shops, chop shop, trackers | 35.1, 34.1 (garage slots) | docs/online/stage-35.md | A-register |
 | 35.3 | Garage slots, one car out, insurance, impound | 35.2 | docs/online/stage-35.md | free |
 | 35.4 | Call your car (K) | 35.3 | docs/online/stage-35.md | free |
 | 35.5 | Mods and paint saved to the car | 35.3 | docs/online/stage-35.md | free |
@@ -95,12 +87,14 @@ merge a part that unblocks others (COLLAB.md "Never idle").
 | 36.2 | Carry limit | 36.1 | docs/online/stage-36.md | free |
 | 36.3 | Lockers | 34.3 (homes), 36.1 | docs/online/stage-36.md | free |
 | 36.4 | Death and arrest weapon rules | 36.2 | docs/online/stage-36.md | free |
-| 37.1 | Mission engine, tokens and payouts | 36 (stage), 33.1 | docs/online/stage-37.md | free |
+| 37.1 | Mission engine, tokens and payouts | 36 (stage), 33.1 | docs/online/stage-37.md | A-missions |
 | 37.2 | Contacts, reputation and the job board | 37.1 | docs/online/stage-37.md | free |
 | 37.3 | House robbery and the fence | 37.1, 34.1 (house interiors kit) | docs/online/stage-37.md | free |
 | 37.4 | Store holdup, assassination contract, car export order | 37.1, 35.1 (car values) | docs/online/stage-37.md | free |
 | 37.5 | Hook finished minigames into missions | 37.1 | docs/online/stage-37.md | free |
-| 37.6 | Job menu, XP and levels (refs docs/refs/online-ui/) | 37.1, 33.6 | docs/online/stage-37.md | C-jobs |
+| 37.7 | Mission invites and joining (crew.js R60) | 37.1 | docs/online/stage-37.md | live 2fb0939 |
+| 37.8 | Crew rules during a mission | 37.1, 37.7 | docs/online/stage-37.md | live 2fb0939 |
+| 37.6 | Job menu, XP and levels (refs docs/refs/online-ui/) | 37.1, 33.6 | docs/online/stage-37.md | live 2fb0939 |
 | 38.1 | Armored truck, jewelry shop, bank jobs (co-op R64) | 36, 37.1 | docs/online/stage-38.md | free |
 | 38.2 | Courier run, boat smuggling, helicopter cargo drop (co-op R72) | 36, 37.1 | docs/online/stage-38.md | free |
 | 38.3 | Drug-lab raid and turf war (co-op R71, R75) | 36, 37.1 | docs/online/stage-38.md | free |
@@ -115,14 +109,26 @@ merge a part that unblocks others (COLLAB.md "Never idle").
 | 39.5 | Cooldowns and protections | 39.4 | docs/online/stage-39.md | free |
 | 40.1 | Leaderboards | 39 (stage) for the landlord and raider boards; the rest after 37 | docs/online/stage-40.md | free |
 | 40.2 | Passive mode and griefing rules | 33.5 | docs/online/stage-40.md | free |
-| 40.3 | Admin account and page | 33.1 | docs/online/stage-40.md | G-40-3 (stub) |
-| 40.4 | Backups | 33.1 | docs/online/stage-40.md | free |
+| 40.3 | Admin account and page | 33.1 | docs/online/stage-40.md | live 2fb0939 |
+| 40.4 | Backups | 33.1 | docs/online/stage-40.md | live 2fb0939 |
 | 40.5 | Balance, tutorial and stats | 37, 38, 39 | docs/online/stage-40.md | free |
+| 41.1 | The bigger sea (and the frame-rate baseline) | 28.1, 28.2 (live) | docs/online/stage-41.md | live cb65ef7 |
+| 41.2 | Gull Rock and the wreck | 41.1. **Can start on a stub** (models and layout in their own files, placed once 41.1 lands) | docs/online/stage-41.md | live 2fb0939 |
+| 41.3 | Coral Key | 41.1, 34.1 (the villa is a guarded home) | docs/online/stage-41.md | live 2fb0939 |
+| 41.4 | Kingfisher Island | 41.1 | docs/online/stage-41.md | live 2fb0939 |
+| 41.5 | Saltpan Rig and the Anchorage | 41.1 | docs/online/stage-41.md | live 2fb0939 |
+| 41.6 | Island guard AI | 39.1 (house guards), 41.2-41.5 | docs/online/stage-41.md | live 2fb0939 |
+| 41.7 | Sea heist chain and two-person actions | 37.1, 37.7, 37.8. **Can start on a stub** (the engine against a fake mission token) | docs/online/stage-41.md | live 2fb0939 |
+| 41.8 | Gull Rock Cache and Deep Ledger (the first two) | 41.2, 41.6, 41.7 | docs/online/stage-41.md | G-41-8 (stub) |
+| 41.9 | The Anchorage Job, Iron Tide and The Lucky Current | 41.5, 41.6, 41.7 | docs/online/stage-41.md | free |
+| 41.10 | Saltpan Rig heist and the Westwater Cut barge | 41.5, 41.6, 41.7 | docs/online/stage-41.md | free |
+| 41.11 | Kingfisher Island (the big one) | 41.4, 41.6, 41.7 | docs/online/stage-41.md | free |
+| 41.12 | Stage gate and frame-rate check | 41.8-41.11 | docs/online/stage-41.md | free |
 
 ## Free to claim (in Abdallah's order)
 **R77–R81 racing live** (shared lobby, individual cars and three original tracks), R61 rescues live, R62 getaways live, R63 roles live, remaining R63–R76 folded into Online. Original queue in
 [the roadmap](../ROADMAP.md#shared-co-op-pve-queue). Codex, Claude A and Claude B can claim available items
-through REQUESTS and this board. Check dependencies and existing claims first. Follow the Online parts table above. Stage 26 runs after stage 40. Specs: `docs/specs/`. Auto-pick (Abdallah's rule, 2026-12-15): when a lane finishes,
+through REQUESTS and this board. Check dependencies and existing claims first. Follow the Online parts table above. Stage 26 runs after stage 41. Specs: `docs/specs/`. Auto-pick (Abdallah's rule, 2026-12-15): when a lane finishes,
 claim the next one here without waiting, unless a human set another priority; human-asked bug fixes go first. Check
 the files above so it doesn't collide with an active lane (for example stage 21 needs sites on the map: coordinate
 with A-city through REQUESTS.md first).
@@ -130,6 +136,9 @@ with A-city through REQUESTS.md first).
 ## Recently finished
 | Agent-lane | What | Finished | Main commit |
 | --- | --- | --- | --- |
+| C-bugs | B9 no longer reproduced, regression coverage | 2026-12-21 06:15Z | dc82026 |
+| A-merge3 | Online batch 3: 32.2, 32.5, 33.3, 33.6, 34.2, 34.3, 34.5, 35.1, 37.6, 37.7, 37.8, 40.3, 40.4, 41.2-41.7 folded in from Antigravity and Codex (server routes live; UI modules not mounted yet) | 2026-12-21 09:47Z | 2fb0939 |
+| A-online | Online batch 2: 32.1 shared world (from G), 31.4 saves, 31.5 secrets gate, 32.3 rejoin rules, 34.1 homes, 41.1 bigger sea, 33.1 wallets (from C) | 2026-12-21 09:44Z | cb65ef7 |
 | A-signin | Online 31.3 sign-in screen (check:signin) | 2026-12-21 05:55Z | 00016a3 |
 | A-online | Online 31.1-31.2 World database and accounts API | 2026-12-21 05:55Z | 886cffc |
 | C-city | R63.1 roles | 2026-12-21 04:43Z | 3c74913 |

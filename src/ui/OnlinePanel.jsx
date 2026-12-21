@@ -59,9 +59,14 @@ export function OnlinePanel({ net, api, name, setName, head, btn, initialRooms =
         style={{ ...inputStyle, width: 220, marginTop: 8, opacity: on ? 0.6 : 1 }} />
       {!on && (
         <>
+          <div style={head}>SHARED WORLD</div>
+          <div style={{ display: "flex", gap: 10, marginTop: 8, flexWrap: "wrap", alignItems: "center" }}>
+            <button data-join-world="1" style={btnStyle("primary")} onClick={() => api.current?.netJoinWorld?.(name)}>JOIN WORLD</button>
+            <span style={{ fontSize: 12, opacity: 0.65 }}>No room code needed · up to 8 players per live copy</span>
+          </div>
           <div style={head}>PLAY WITH FRIENDS</div>
           <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap", alignItems: "center" }}>
-            <button style={btnStyle("primary")} onClick={() => join(newRoomCode(), pub)}>CREATE A ROOM</button>
+            <button style={btn()} onClick={() => join(newRoomCode(), pub)}>CREATE A ROOM</button>
             <button data-pub-new={pub ? "1" : "0"} style={toggle(pub)} onClick={() => setPub(!pub)} title="Public rooms show in everyone's list below; private ones join by code only">
               {pub ? "PUBLIC" : "PRIVATE · CODE ONLY"}
             </button>
@@ -88,29 +93,43 @@ export function OnlinePanel({ net, api, name, setName, head, btn, initialRooms =
               </div>
             ))}
           </div>
-          {net.state === "connecting" && <div style={{ marginTop: 12, fontSize: 13, opacity: 0.8 }}>Connecting to room {net.room}…</div>}
+          {net.state === "connecting" && <div style={{ marginTop: 12, fontSize: 13, opacity: 0.8 }}>{net.room === "WORLD" ? "Connecting to the world…" : `Connecting to room ${net.room}…`}</div>}
           {net.state === "error" && net.err && <div style={{ marginTop: 12, fontSize: 13, color: "#ff9a8a" }}>{net.err}</div>}
           <div style={{ fontSize: 11.5, opacity: 0.55, marginTop: 14, lineHeight: 1.5 }}>
-            Public rooms show in everyone's Open rooms list; private ones only take the code or the invite link. No accounts needed. Up to 8 players.
+            Join World drops you into the shared city with no code (overflow players share copy 2+). Private and public rooms stay available for testing. Up to 8 players per live copy.
           </div>
         </>
       )}
       {on && (
         <>
-          <div style={head}>ROOM</div>
-          <div style={{ display: "flex", alignItems: "center", gap: 12, marginTop: 6, flexWrap: "wrap" }}>
-            <div style={{ fontSize: 28, fontWeight: 600, letterSpacing: 5, fontFamily: "ui-monospace, Menlo, monospace" }}>{net.room}</div>
-            <button style={btnStyle("primary")} onClick={copy}>{copied ? "LINK COPIED ✓" : "COPY INVITE LINK"}</button>
-          </div>
-          <div style={{ fontSize: 11, opacity: 0.5, marginTop: 6, wordBreak: "break-all" }}>{inviteLink(net.room)}</div>
-          <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 10 }}>
-            {isHost
-              ? <button data-pub-room={net.pub ? "1" : "0"} style={toggle(net.pub)} onClick={() => api.current && api.current.netSetPub && api.current.netSetPub(!net.pub)}>
-                  {net.pub ? "PUBLIC · LISTED" : "PRIVATE · CODE ONLY"}
-                </button>
-              : <span data-pub-room={net.pub ? "1" : "0"} style={{ fontSize: 11, fontWeight: 800, letterSpacing: 1.2, opacity: 0.7 }}>{net.pub ? "PUBLIC ROOM" : "PRIVATE ROOM · CODE ONLY"}</span>}
-            <span style={{ fontSize: 11, opacity: 0.5 }}>{isHost ? "tap to switch" : "the host picks"}</span>
-          </div>
+          {net.world ? (
+            <>
+              <div style={head}>WORLD</div>
+              <div data-world-copy={String(net.copy || 1)} style={{ fontSize: 22, fontWeight: 600, letterSpacing: 1.2, marginTop: 6 }}>
+                WORLD · COPY {net.copy || 1}
+              </div>
+              <div style={{ fontSize: 11.5, opacity: 0.55, marginTop: 4 }}>
+                Shared city · overflow players join copy 2+ with the same accounts and saves.
+              </div>
+            </>
+          ) : (
+            <>
+              <div style={head}>ROOM</div>
+              <div style={{ display: "flex", alignItems: "center", gap: 12, marginTop: 6, flexWrap: "wrap" }}>
+                <div style={{ fontSize: 28, fontWeight: 600, letterSpacing: 5, fontFamily: "ui-monospace, Menlo, monospace" }}>{net.room}</div>
+                <button style={btnStyle("primary")} onClick={copy}>{copied ? "LINK COPIED ✓" : "COPY INVITE LINK"}</button>
+              </div>
+              <div style={{ fontSize: 11, opacity: 0.5, marginTop: 6, wordBreak: "break-all" }}>{inviteLink(net.room)}</div>
+              <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 10 }}>
+                {isHost
+                  ? <button data-pub-room={net.pub ? "1" : "0"} style={toggle(net.pub)} onClick={() => api.current && api.current.netSetPub && api.current.netSetPub(!net.pub)}>
+                      {net.pub ? "PUBLIC · LISTED" : "PRIVATE · CODE ONLY"}
+                    </button>
+                  : <span data-pub-room={net.pub ? "1" : "0"} style={{ fontSize: 11, fontWeight: 800, letterSpacing: 1.2, opacity: 0.7 }}>{net.pub ? "PUBLIC ROOM" : "PRIVATE ROOM · CODE ONLY"}</span>}
+                <span style={{ fontSize: 11, opacity: 0.5 }}>{isHost ? "tap to switch" : "the host picks"}</span>
+              </div>
+            </>
+          )}
           <div style={head}>PLAYERS · {net.peers.length + 1}/8</div>
           <div style={{ fontSize: 12, color: "#adcae0", marginBottom: 8 }}>
             {captain ? "Your crew stays together between activities in this room." : "Invite friends in this room to a crew and share health."}
@@ -141,7 +160,7 @@ export function OnlinePanel({ net, api, name, setName, head, btn, initialRooms =
             Time of day, weather, traffic lights and traffic are shared: the host's game runs them for everyone.
             If the host leaves, someone else takes over automatically. Online, the menu doesn't pause the city.
           </div>
-          <button style={{ ...btn(), marginTop: 14 }} onClick={() => api.current && api.current.netLeave()}>LEAVE ROOM</button>
+          <button data-leave-world={net.world ? "1" : undefined} style={{ ...btn(), marginTop: 14 }} onClick={() => api.current && api.current.netLeave()}>{net.world ? "LEAVE WORLD" : "LEAVE ROOM"}</button>
         </>
       )}
     </>
