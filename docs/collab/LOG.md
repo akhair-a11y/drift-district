@@ -783,3 +783,4 @@ Always add new lines at the very end.
 2026-12-21 09:08Z | A-take | CLAIM | took over handed-off C-money (33.1, c/money-33-1 443416c); merging one batch a/batch-online-2: 32.1 + 31.4 + 31.5 + 32.3 + 34.1 + 41.1 + 33.1 (wallets now pay for homes). Migration order: 1 accounts/saves, 2 owned_properties, 3 wallets/ledger | rebase after
 2026-12-21 09:09Z | A-merge3 | CLAIM | took over the green handed-off branches of Antigravity (32.2, 32.5, 33.3, 34.3, 34.5, 37.7, 37.8, 40.3, 40.4, 41.2-41.7) and Codex (33.6, 34.2, 35.1, 37.6) to fold in as one reviewed batch a/batch-online-3 after a/batch-online-2 | nothing
 2026-12-21 09:09Z | A-diet | CLAIM | 32.4 a/online-32-4 `src/game/31-online-sync.js` `scripts/check-netdiet.mjs` (+ small 23-online.js edits, branch listed on A-take) | nothing
+2026-12-21 09:41Z | A-online | BACKUP | backup/2026-12-21-0940Z-before-online-batch-2 = 8f61baf before online batch 2 (32.1, 31.4, 31.5, 32.3, 34.1, 41.1, 33.1) | nothing
