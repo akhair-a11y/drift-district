@@ -1,3 +1,4 @@
+import { confirmSwap, swapMessage } from "./driver-swap.js";
 import { getawayMessage } from "./getaway.js";
 import { rescueSignal } from "./crew-rescue.js";
 import { createCrew } from "./crew.js";
@@ -300,6 +301,7 @@ export function directMsg(m) {
   if (m.k === "mg") { actDirect(m, from); return; }   // stage 23: a minigame host's enemy hit me (activity.js)
   if (m.k === "wr" || m.k === "wi" || m.k === "ws") { wrestleNet(m, from); return; }   // wrestling (38-wrestling.js)
   if (m.k === "kill") { actDirect(m, from); if (from) flash(`YOU TOOK DOWN ${from.name.toUpperCase()}`, "#9fe870", 2.4); return; }
+  if (m.k === "swap") { swapMessage(from, m); return; }
   if (m.k === "getaway") { getawayMessage(from, m); return; }
   if (m.k === "ride") { if (from) rideRequest(from); return; }
   if (m.k === "seat") { if (from) startRide(from, m.s, m.ticket); return; }
@@ -432,6 +434,7 @@ export function sendState() {
       lk: packLook(car),   // stage 15.3: finish, rims, neon, tint, spoiler in one number
     };
     if (car.isBoat) { m.v.berth = car.berth; m.v.pt = r2(car.body.rotation.x); m.v.rl = r2(car.body.rotation.z); }
+    if (car.airborne) m.v.inAir = 1;
     if (car.floatOn) m.v.fw = 1;
     // Optional pose hints on the existing 12 Hz packet. Older clients omit them.
     if (car.isHeli && car.airborne && car.vy) m.v.vy = r2(car.vy);
@@ -451,6 +454,10 @@ export function sendState() {
 export function peerState(m) {
   const p = net.peers.get(m.f);
   if (!p) return;
+  if (p.swapGrace) {
+    if (m.m === "d" && performance.now() < p.swapGrace) return;
+    p.swapGrace = 0;
+  }
   const first = !p.st;
   p.st = m; p.rt = performance.now() / 1000;
   if (m.sh) for (let i = 0; i + 5 < m.sh.length; i += 6) {   // their gunfire
@@ -482,6 +489,7 @@ export function peerState(m) {
     }
     if (p.veh && m.v.lk != null) applyCarLook(p.veh, m.v.lk);   // stage 15.3: only does work when their look changes
   }
+  if (p.waitingSwap) confirmSwap(p);
 }
 
 export function init() {

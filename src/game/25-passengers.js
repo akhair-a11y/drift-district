@@ -101,13 +101,27 @@ export function startRide(p, s, ticket) {
   if (p.veh.isBoat) boardCrew(riding, p.veh);
   player.seat = 1; player.vel.set(0, 0, 0); player.animSpeed = 0;
   pl.atk = null; pl.block = false;
-  flash(`RIDING WITH ${p.name.toUpperCase()} · ${keyLabel((ui.cfgRef.current.binds || DEFAULT_BINDS).enter)} TO GET OUT${ticket ? " · U SEND GPS" : ""}`, "#9fe870", 2);
+  flash(`RIDING WITH ${p.name.toUpperCase()} · ${keyLabel((ui.cfgRef.current.binds || DEFAULT_BINDS).enter)} TO GET OUT${ticket ? " · U GPS · I DRIVE" : ""}`, "#9fe870", 2);
+}
+export function leaveSeat() {
+  riding = null; player.seat = 0;
+  if (carSwap) { set_car(carSwap); carSwap = null; }
+}
+export function transferSeat(p, seat, ticket) {
+  leaveSeat();
+  riding = { id: p.id, seat, ticket, lost: 0, veh: p.veh, key: p.vehKey };
+  player.seat = 1; player.animSpeed = 0;
+  pl.atk = null; pl.block = false;
+  const d = p.st.v;
+  p.veh.pos.set(d.x, d.y, d.z);
+  p.veh.heading = d.h;
+  seatWorld(p.veh, seat, player.pos);
+  flash(p.name + " IS DRIVING · U GPS · I DRIVE", "#9fe870", 2);
 }
 export function endRide(jump) {
   if (!riding) return;
   const p = net.peers.get(riding.id), v = riding.veh || (p && p.veh);   // out of the one I was in, where it was
-  riding = null; player.seat = 0;
-  if (carSwap) { set_car(carSwap); carSwap = null; }
+  leaveSeat();
   if (v?.isBoat) {
     boatExitLocal(v, player, _seat);
     vLocalToWorld(v, _seat.x, _seat.z, player.pos);

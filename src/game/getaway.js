@@ -19,16 +19,17 @@ export function issueSeat(peer, seat) {
   return ticket;
 }
 
-function free() {
+export const seatTicket = p => tickets.get(p)?.ticket;
+export function free() {
   return online() && !race && !actCur() && overlayT <= 0;
 }
-function passenger(p, ticket) {
+export function passenger(p, ticket) {
   const grant = tickets.get(p), rd = p.st?.rd;
   return session.mode === "drive" && !car.racing && !car.wreck && grant?.vehicle === car &&
     grant.ticket === ticket && rd?.[0] === net.id && rd[1] === grant.seat && rd[2] === myVehKey(car) &&
     performance.now() - p.rt * 1000 < 1500;
 }
-function driver(p, ticket) {
+export function driver(p, ticket) {
   return riding && riding.id === p.id && riding.veh === p.veh && p.st?.m === "d" &&
     riding.ticket && riding.ticket === ticket && riding.key === p.vehKey && !riding.lost;
 }
