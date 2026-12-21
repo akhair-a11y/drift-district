@@ -39,8 +39,8 @@ export const HEISTS = Object.freeze([
     safeD: [420, 620], time: 900, minTime: 240, maxTime: 1500, cooldown: 60, respawn: 30, xp: 4000, risk: "Extreme", col: "#3fd0a0",
     desc: "Nadia's big one: the whole Meridian Trust vault. Turn the two time-lock keycards together, drill the door, take the bags, lose the police.",
     preps: [
-      { id: "prep-vault-van", kind: "steal", name: "Vault prep: the getaway van", vehicle: "van", at: "automall", to: "racehq", stars: 2, minTime: 45, xp: 400,
-        desc: "The crew needs a clean van with no history. One sits at the auto mall: take it and bring it to the lockup by Race HQ with no heat." },
+      { id: "prep-vault-van", kind: "steal", name: "Vault prep: the getaway van", vehicle: "van", at: "gas", to: "racehq", stars: 2, minTime: 45, xp: 400,
+        desc: "The crew needs a clean van with no history. One is filling up at the gas station: take it and bring it to the lockup by Race HQ with no heat." },
       { id: "prep-vault-card", kind: "grab", name: "Vault prep: the time-lock keycard", at: "plaza", to: "parking", guards: 2, stars: 2, minTime: 45, xp: 400,
         desc: "The bank's night manager hands a keycard case to two minders at the central plaza. Take it off them and get it to the car park clean." },
       { id: "prep-vault-scout", kind: "scout", name: "Vault prep: case the bank", at: "bank", from: "spire", points: 3, hold: 4, minTime: 30, xp: 300,

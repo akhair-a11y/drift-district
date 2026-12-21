@@ -154,7 +154,7 @@ function hostScout(ctx, p, dt) {
 function spawnMinders(ctx, p) {
   const D = ctx.data, it = D.sp.item;
   D.sq = newSquad({ targets: () => playerTargets(ctx, !ctx.done) });
-  D.sq.frozen = false;
+  D.sq.frozen = false; D.sq.T = D.sq.targets();   // (the peds may step before the squad's next tick)
   const n = Math.min(HP.guardsMax, p.guards + Math.max(0, ctx.members.length - 1));
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2, s = openNear(it.x + Math.cos(a) * 4, it.z + Math.sin(a) * 4, 0, 0.6) || it;

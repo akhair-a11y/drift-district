@@ -420,7 +420,7 @@ function finGuards(ctx, H, site) {
   const D = ctx.data;
   if (D.sq) return;
   D.sq = newSquad({ targets: () => playerTargets(ctx, !ctx.done) });
-  D.sq.frozen = false;
+  D.sq.frozen = false; D.sq.T = D.sq.targets();   // (the peds may step before the squad's next tick)
   const n = Math.min(H.guardsMax, H.guards + Math.max(0, ctx.members.length - 1)), posts = site.posts();
   for (let i = 0; i < n && posts.length; i++) {
     const [x, z] = posts[i % posts.length];

@@ -144,3 +144,7 @@ GPS to the minigame's start (engine dep `guide`); it's done when the bridge call
 **Not done.** The member flow is the bridge's own invite poll (the 37.7 invite card / `join.js` isn't mounted yet);
 when 37.7 mounts, its card can answer these invites the same way (`acceptInvite`). The crew split is even (no leader
 split from the activity lobby).
+
+**38.7 heists** (`docs/handoff/heists.md`): a finale job can carry `requires: { jobs, within }` (data/heists.js); `start`
+refuses it until the leader finished each of those jobs in the window and since their last finished finale of it
+(`Missions.preps`, `prepStatus`), and `status` adds `prep` to its row.
