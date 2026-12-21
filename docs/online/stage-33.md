@@ -5,6 +5,8 @@ prices on everything for signed-in players, losses on death and arrest, cheat mo
 item R65 (save cash and progression). Stage gate: `check:money`.
 
 ## 33.1 Wallets and the ledger on the server
+
+Preparation on c/money-33-1. Open wallets lazily on first server access so migration avoids writes for dormant players. A-online owns db.js during saves, so use the schema in isolation until that file is released.
 - Depends on: 31.2.
 - Files: `worker/money.js`, `worker/db.js` (tables `wallets`, `ledger` as a new migration), `scripts/check-money.mjs`.
 - Build: one function that changes money (account, amount, reason, source), refuses anything below zero, writes the
