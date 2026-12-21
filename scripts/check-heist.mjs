@@ -127,23 +127,41 @@ ON.addPeer("p2", "Sam");
 let fr = net.peers.get("p2");
 const frAt = (x, z) => { fr.st = { ...(fr.st || {}), m: "f", p: [x, 0, z], h: 0, sp: 0 }; fr.x = x; fr.z = z; fr.y = 0; };
 
+guard("role choices", () => {
+  const slots = ["a", "b", "c", "d"];
+  const { jobs } = HZ.heistRoles({ a: "gunner", b: "gunner", c: "invalid", d: "driver" }, slots);
+  if (jobs.join() !== "gunner,lookout,tech,driver" || new Set(jobs).size !== slots.length)
+    fail("duplicate picks should keep later unique preferences");
+  if (HZ.heistRoles({}, ["solo"]).jobs.length) fail("solo assigned a crew role");
+  else ok("host assigns distinct jobs with duplicate and missing picks");
+});
+
 guard("crew host", () => {
   const hp = AP.place("heist"), b = B();
   putAt(hp.x, hp.z); frAt(hp.x + 2, hp.z);
   A.actKey("race"); run(0.3);
-  fr.st.ac = [A.actCur().sid, 0, 0, 0, 0]; run(0.2);
+  A.actKey("use");
+  fr.st.ac = [A.actCur().sid, 0, 0, 0, "tech"]; run(0.2);
   A.actKey("race"); run(0.2);
   fr.st.ac = [A.actCur().sid, 1, 0, 0, 0];
   for (let i = 0; i < 400 && phase() === "count"; i++) run(1 / 60);
   fr.st.ac = [A.actCur().sid, 2, 0, 0, 0];
   if (phase() !== "run" || A.actCur().members.length !== 2) { fail(`crew didn't start (${phase()})`); return; }
   if (!A.actFriendly("p2")) fail("friendly fire is on in the crew");
-  frAt(b.vault.x, b.vault.z + 1.2); run(2.3); run(0.5);
+  if (D().job !== "driver" || !D().vehs[0].mods.nitro || A.actNet().ao[6].jobs.join() !== "driver,tech")
+    fail("host and countdown disagree on the driver and tech");
+  frAt(b.vault.x, b.vault.z + 1.2); run(1.5);
+  if (D().S.stage !== 2) fail("vault tech speed bonus missing");
+  run(0.5);
   if (D().S.stage !== 2) fail(`the friend at the door didn't drill it open (stage ${D().S.stage})`);
   frAt(b.loot[3].x, b.loot[3].z); run(0.2);
   if (D().S.bags[3] !== 1) fail(`the friend didn't take a bag: ${JSON.stringify(D().S.bags)}`);
   const hn = A.actNet().ao[7];
   if (!Array.isArray(hn) || hn.length !== 6 || JSON.stringify(hn).length > 60) fail(`host state ${JSON.stringify(hn)}`);
+  D().S.alarm = 60; run(0.1);
+  if (LW.law.stars !== 4) fail("first crew escalation");
+  D().S.alarm = 120; run(0.1);
+  if (LW.law.stars !== 5) fail("second crew escalation");
   fr.st.ac = null; ON.removePeer("p2"); run(0.3);
   if (D().S.bags[3] !== 101) fail(`the friend left and their bag wasn't lost: ${JSON.stringify(D().S.bags)}`);
   else ok(`crew: the friend drills the vault and takes a bag, the host state is short (${JSON.stringify(hn)}), a friend who leaves loses their bag`);
@@ -164,12 +182,13 @@ guard("member", () => {
   h.st = { m: "f", p: [hp.x + 2, 0, hp.z], h: 0, sp: 0, ao: [sid, "heist", A.PH.lobby, 10, ["h1"], 11, {}] }; h.x = hp.x + 2; h.z = hp.z; h.y = 0;
   run(0.5);
   if (!A.actCur() || A.actCur().def.id !== "heist") { fail(`didn't join (${A.actCur() && A.actCur().def.id})`); return; }
-  h.st.ao = [sid, "heist", A.PH.count, 1, ["h1", "me1"], 11, {}]; run(0.3);
+  h.st.ao = [sid, "heist", A.PH.count, 1, ["h1", "me1"], 11, { jobs: ["lookout", "gunner"] }]; run(0.3);
   h.st.ac = [sid, 1, 0, 0, 0];
   for (let i = 0; i < 200 && phase() === "count"; i++) run(1 / 60);
   h.st.ao = [sid, "heist", A.PH.run, 400, ["h1", "me1"], 11, {}, [0, 0, -1, [-1, -1, -1, -1, -1, -1], 0, 0]]; h.st.ac = [sid, 2, 0, 0, 0]; run(0.4);
   if (phase() !== "run" || !vaultCol()) fail(`member: ${phase()}, vault ${vaultCol() ? "shut" : "open"}`);
   h.st.ao = [sid, "heist", A.PH.run, 390, ["h1", "me1"], 11, {}, [2, 1, 1, [1, 1, 0, -1, -1, -1], 0, 0]]; run(3);
+  if (D().job !== "gunner" || m["18"].pl.inv.rifle.res < 360) fail("guest gunner missed the assigned kit");
   if (vaultCol() || LW.law.stars < 3) fail(`member: vault ${vaultCol() ? "shut" : "open"}, ${LW.law.stars} stars after the host opened it`);
   if (!/carrying 2/.test(card())) fail(`member hud: ${card()}`);
   h.st.ao = [sid, "heist", A.PH.run, 380, ["h1", "me1"], 11, {}, [2, 1, 20, [100, 100, 100, -1, -1, -1], 3, 1]]; run(0.3);
