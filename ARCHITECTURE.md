@@ -1199,3 +1199,14 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 - Gate `check:seaheists` (`scripts/check-seaheists.mjs`) validates both definitions directly against live `41.2`,
   `41.6`, `41.7`, `37.8`, and `contacts.js`, plus negative schema and brand hygiene tests. Notes
   `docs/handoff/sea-heists.md`.
+
+### Online plan 39.1 (pure module): house guards and security levels (G-39-1, 9dd91c0)
+- `src/game/house-guards.js` (new, pure JS): guard counts from `property-data.js` (`house` 4, `villa` 6, `mansion` 8),
+  `HOUSE_GUARD_TUNING` (150 hp armoured, 18 dmg = 2x street `gunman`, 0.72 acc, 5 s private-property warning, 28 m
+  call-for-help, 25% outside explosive multiplier), `SECURITY_LEVELS` (L1 Base, L2 Patrol +4 outside / 10% / 0.25%/day,
+  L3 Fortress +heavy gunner/cameras/owner alarm/armoured doors / 15% / 0.5%/day), `securityCosts`,
+  `effectiveSecurityLevel` and `computeUpkeepDue` (unpaid upkeep switches paid levels off), `houseGuardNpcKinds`
+  (`mg-npc.js` adapter), and immutable `createHouseGuardSystem` / `stepHouseGuards` / `applyGuardDamage` /
+  `resetHouseGuards`.
+- Gate `check:houseguards` (`scripts/check-houseguards.mjs`); notes `docs/handoff/house-guards.md`. Server routes in
+  `worker/property.js` wait on `A-income` releasing that file.
