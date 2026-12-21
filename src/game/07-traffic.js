@@ -630,6 +630,9 @@ export function syncTrafficModels(mode) {
 }
 // where a traffic car's driver sits (head centre height hy); scripts/check-seat-fit.mjs checks it stays inside
 export function driverSpot(ty) {
+  // The packed four-door cabins taper inward above the belt line.
+  if (ty.name === "luxury") return { dx: .36, dz: .08, hy: 1.19 };
+  if (ty.name === "trail") return { dx: .38, dz: .04, hy: 1.41 };
   const b = ty.body, u = ty.up, sy = b[3] + b[1] / 2;
   return { dx: u[0] * 0.24, dz: u[4] + u[2] * 0.08, hy: Math.min(sy + 0.56, u[3] + u[1] / 2 - (ty.name === "super" ? 0.27 : 0.19)) };   // head clear of the roof
 }
