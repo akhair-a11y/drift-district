@@ -28,6 +28,15 @@ Prepared on c/values-35-1. The Worker imports the display catalogue directly to 
   chop shop for 10-25%. Better cars park in richer areas; some carry a tracker (a star after 30 s unless you lose it).
 - Checks: `check:register` (each condition; fee math; chop sale; tracker star).
 
+- Built (A-register, a/online-35-2): `worker/vehicles.js` `Vehicles` (table `vehicles`, migration 7; routes `/api/cars`,
+  `/api/car/register`, `/api/car/park`, `/api/car/chop` in `worker/world.js`) and `src/game/car-register.js` (three
+  Clean Plates shops: West End -278,-150, Beach Lot -110,280, Harbour 280,40; the chop shop Rustbucket Salvage
+  234,-296; on a signed-in player's map; trackers on some Sport/Exotic street cars). Chop sales use the ledger reason
+  `sale` (source `chop:<key>`). The browser reports damage, wanted and the car's flags; the server refuses unknown
+  models and any can't-register flag and takes the value from the catalogue. Not done here: "better cars park in
+  richer areas" (needs `24-parked.js` type picks), plates on the car body, registering a parked car later (35.3).
+  Notes `docs/handoff/registration.md`.
+
 ## 35.3 Garage slots, one car out, insurance, impound
 - Depends on: 35.2.
 - Files: `src/game/owned-cars.js`, `worker/vehicles.js`, `scripts/check-ownedcar.mjs`.

@@ -15,6 +15,7 @@ import { overlayT } from "./14-law-loop.js";
 import { poseAir, poseTumble, updateAir, updateTumble } from "./16-onfoot-falls.js";
 import { nearStyleRing } from "./17-garage-style.js";
 import { gunOpen, nearGunRing } from "./gunshop.js";
+import { regHint } from "./car-register.js";
 import { arenaPrompt, hold as wrHold, match as wrMatch, stepHold } from "./38-wrestling.js";
 import { WI, _aimPt, aimPoint, curW, findAuto, godOn, gunGroup, gunModels, isThreat, pl } from "./18-combat-core.js";
 import { friendRideNear, rideVehicle, riding, seatLocal, updateRide } from "./25-passengers.js";
@@ -624,7 +625,8 @@ export function stepPeople(dt, now) {
     else if (session.mode === "foot") {
       if (nearestVehicle(2.8)) txt = kE + " — GET IN";
       else if (nearestTraffic(2.6)) txt = kE + " — STEAL CAR";
-    } else if (session.mode === "drive" && car.isHeli && car.airborne) txt = car.health <= 0 ? `ON FIRE — ${kE} TO JUMP!` : kE + " — JUMP OUT (PARACHUTE)";
+    } else if (session.mode === "drive" && regHint(kU)) txt = regHint(kU);   // 35.2 Clean Plates / chop shop (car-register.js)
+    else if (session.mode === "drive" && car.isHeli && car.airborne) txt = car.health <= 0 ? `ON FIRE — ${kE} TO JUMP!` : kE + " — JUMP OUT (PARACHUTE)";
     else if (session.mode === "drive") {
       if (!car.wreck && car.health <= 0) txt = `ENGINE ON FIRE — ${kE} TO BAIL OUT!`;
       else if (car.vel.length() < 3.5 && !car.racing) txt = kE + " — GET OUT";

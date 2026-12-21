@@ -17,6 +17,9 @@
     /api/bank     { token, type, amount }       -> { ok, cash, bank } (33.3; "deposit" Cash->Bank, "withdraw" Bank->Cash)
     /api/prize    { token, kind, id }           -> { ok, amount, cash, bank } (33.2, worker/prizes.js; the amount is the server's)
     /api/mission/start|accept|finish|fail|status -> missions (37.1, worker/missions.js; the server decides the pay)
+    /api/cars     { token }                     -> { ok, cars: [...], slots: { total, used } } (35.2, worker/vehicles.js)
+    /api/car/register, /api/car/park, /api/car/chop { token, car: { key, model, col, mods, damage, wanted, flags, regId? } }
+                                                -> { ok, ... } or { ok: false, code, error } (35.2: the server decides)
     /api/admin/*  { token, ... }                -> admins only (40.3, worker/admin.js; usage 32.5; JSON backup 40.4)
   The token can also come as "Authorization: Bearer <token>". Answers are never cached.
 */
@@ -30,6 +33,7 @@ import { UsageMeter } from "./usage.js";
 import { AdminService } from "./admin.js";
 import { exportDatabase } from "./backup.js";
 import { Missions } from "./missions.js";
+import { Vehicles } from "./vehicles.js";
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 
@@ -78,6 +82,7 @@ export class World {
     this.usage = new UsageMeter(this.sql, now || Date.now);   // 32.5
     // 37.1: missions pay through the wallets; test missions only on a dev world (env DEV_MISSIONS = "1"; the checks)
     this.missions = new Missions(this.sql, now || Date.now, this.wallet, { allowTest: !!(env && env.DEV_MISSIONS === "1") });
+    this.cars = new Vehicles(this.sql, now || Date.now, this.wallet, (uid) => this.prop.mine(uid).map((m) => m.id));   // 35.2
     this.store.written();   // waking up (migrations) isn't a request
     // 40.3: admin routes. No money route: an admin can read the ledger but not make money (the server decides money).
     this.admin = new AdminService(this.sql, {
@@ -142,6 +147,14 @@ export class World {
         const u = await this.acc.who(token);
         if (!u) return json({ ok: false, error: "signed out" }, 401);
         return json(await this.missions.handle(url.pathname, b, u));
+      }
+      case "/api/cars": case "/api/car/register": case "/api/car/park": case "/api/car/chop": {   // 35.2 (worker/vehicles.js)
+        const u = await this.acc.who(token);
+        if (!u) return json({ ok: false, error: "Sign in to register cars." }, 401);
+        if (url.pathname === "/api/cars") return json({ ok: true, ...this.cars.list(u.id) });
+        const c = b.car && typeof b.car === "object" ? b.car : null;
+        if (url.pathname === "/api/car/register") return json(this.cars.register(u.id, u.name, c));
+        return json(url.pathname === "/api/car/park" ? this.cars.park(u.id, c) : this.cars.chop(u.id, c));
       }
       case "/api/admin/backup": {   // 40.4: the whole database as checksummed JSON, admins only (sessions left out)
         const u = await this.acc.who(token);

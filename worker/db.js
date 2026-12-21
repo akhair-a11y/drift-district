@@ -13,6 +13,7 @@ import { walletSchema, bankFeeSchema } from "./money.js";
 import { USAGE_MIGRATION } from "./usage.js";
 import { ADMIN_LOG_SCHEMA } from "./admin.js";
 import { MISSIONS_SCHEMA } from "./missions.js";
+import { VEHICLES_SCHEMA } from "./vehicles.js";
 
 export const MIGRATIONS = [
   // 1: accounts, sessions, saves (stage 31)
@@ -65,6 +66,8 @@ export const MIGRATIONS = [
   ADMIN_LOG_SCHEMA,
   // 7: mission reservations, crews, cooldowns, XP and the log of impossible results (stage 37.1, worker/missions.js)
   MISSIONS_SCHEMA,
+  // 8: registered, temporarily parked and chopped cars (stage 35.2, worker/vehicles.js)
+  VEHICLES_SCHEMA,
 ];
 
 export function schemaVersion(sql) {

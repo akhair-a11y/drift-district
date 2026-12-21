@@ -929,3 +929,19 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   "mission:<ref>:<uid>")`, cooldowns, XP, a 2-minute hold past the max time. Gate `check:missions`; notes
   `docs/handoff/missions.md`.
 
+
+### Online plan 35.2: registration shops, chop shop, trackers (A-register)
+- `worker/vehicles.js`: `Vehicles` (table `vehicles`, migration 7 in `worker/db.js`, `VEHICLES_SCHEMA`): `register`
+  (15% of the catalogue value, min $1,000, through `wallets().change(uid, fee, "registration", "reg:<key>")`; plates
+  from the username; a free garage slot = the slots of the homes you own, the motel room counts 1), `park` (24 real
+  hours, no slot, at most 2), `chop` (10-25% by tier and damage, `chopShare`; reason `"sale"`, source `"chop:<key>"`;
+  2 min cooldown, 8 a day), `list`. Each refusal has a `code` and the shop's reason; one action per car key.
+  Routes in `worker/world.js`: `/api/cars`, `/api/car/register`, `/api/car/park`, `/api/car/chop`.
+- `src/game/car-register.js` (new): `SHOPS` (3 Clean Plates shops, Rustbucket Salvage chop shop, new map only; ring and
+  sign), `carReport` (key, model, colour, mods, damage, wanted, flags), `regHint` / `regKey` (E in a car on a ring),
+  trackers (`meetCar`, `stepTracker`: some Sport/Exotic street cars; a star after 30 s unless no police within 200 m),
+  `regGpsPlaces` (map uses `plates` and `chop`, signed-in players only). Guests: no shops on the map, no trackers,
+  no API call. One-line hooks: `35c-step-world.js` (step), `35b-step-people.js` (prompt), `33-input-handlers.js` (E),
+  `gps.js` (places, uses), `09-carjack.js` (`v.origin = "street"`).
+- Gate `check:register`; `check:mapuses` knows the two new uses; `check:worldwire` expects 7 migrations. Notes
+  `docs/handoff/registration.md`.
