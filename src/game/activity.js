@@ -30,6 +30,7 @@ import { inMatch } from "./38-wrestling.js";
 import { allPlaces, exitSpot, hasPlace, inZone, place } from "./activity-places.js";
 import { crew } from "./23-online.js";
 import { registerMinigames } from "./minigames.js";
+import { prizeId, requestPrize, serverMoney } from "./economy.js";   // 33.2: won runs pay a server prize
 
 export const ACT_DEFS = [];          // registered activities, in order
 export const PH = { lobby: 0, count: 1, run: 2, results: 3 };
@@ -338,7 +339,14 @@ function toResults() {
   const mine = cur.rows.findIndex((r) => r.me), won = cur.def.result ? cur.def.result(cur.ctx, cur.rows) : (cur.done === 1 && mine === 0);
   cur.res = { won, place: mine + 1 };
   if (cur.def.onEnd) cur.def.onEnd(cur.ctx, cur.res);
+  if (won) runPrize(cur);
   bigFlash(won ? (cur.def.winText || "YOU WIN") : cur.done === 1 ? (cur.def.finishText || "FINISHED") : cur.msg || "OUT", won ? "#ffd34d" : cur.done === 1 ? "#9fe870" : "#ff6b5c");
+}
+// 33.2: a won run asks the server for its prize (signed in only; worker/prizes.js decides the amount and pays a run
+// once). Nothing while iamgod is on, or if it was on when the run started (activities switch it off while they run).
+function runPrize(c) {
+  if (!serverMoney() || god || (c.snap && c.snap.god)) return;
+  requestPrize(c.def.id, prizeId(c.sid));
 }
 // tidy up and put everything back (cancel, leave, results over)
 function wrapUp(keepPlace) {

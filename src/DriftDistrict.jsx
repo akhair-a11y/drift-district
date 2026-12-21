@@ -60,6 +60,8 @@ import { CrewStatus, Icon, MeterRow } from "./ui/HudParts.jsx";
 import { AccountPanel, AccountChip } from "./ui/AccountPanel.jsx";
 import { account as accountState, loadSession, onAccount, signOut, showSignIn, nameFor } from "./game/account.js";
 import { startSaves, saveNow } from "./game/save.js";   // online 31.4: the signed-in player's save
+import { econ as econState, onEcon, startEconomy } from "./game/economy.js";   // online 33.2: Cash and Bank from the server
+import { MoneyHud, moneyPlace } from "./ui/MainMenu.jsx";
 
 export default function DriftDistrict() {
   const mountRef = useRef(null);
@@ -117,6 +119,22 @@ export default function DriftDistrict() {
     startSaves();   // online 31.4: load on sign-in, save every 30 s and on close (src/game/save.js)
     return off;
   }, []);
+  // online 33.2: the server's Cash and Bank for signed-in players (guests: null, nothing asked, nothing shown)
+  const [money, setMoney] = useState(null);
+  useEffect(() => {
+    const off = onEcon((e) => setMoney(e.on && e.loaded ? { cash: e.cash, bank: e.bank } : null));
+    startEconomy();
+    setMoney(econState.on && econState.loaded ? { cash: econState.cash, bank: econState.bank } : null);
+    return off;
+  }, []);
+  const [view, setView] = useState(() => ({ w: typeof window !== "undefined" ? window.innerWidth : 1920, h: typeof window !== "undefined" ? window.innerHeight : 1080 }));
+  useEffect(() => {
+    const fit = () => setView({ w: window.innerWidth, h: window.innerHeight });
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, []);
+  const touchUi = typeof document !== "undefined" && !!document.getElementById("touch-controls");
+  const moneyWhere = moneyPlace(view.w, view.h, touchUi);
   const [invite] = useState(() => { try { return (new URL(window.location.href).searchParams.get("room") || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8); } catch (e) { return ""; } });
   const [inviteOpen, setInviteOpen] = useState(true);
   const wheelSel = useRef(0);
@@ -225,6 +243,8 @@ export default function DriftDistrict() {
           </span>
           MENU <span style={{ ...kbd, marginRight: 0, fontSize: 10 }}>ESC</span>
         </div>
+        {/* online 33.2: Cash and Bank on small screens and phones (wide screens: the top bar, below) */}
+        {moneyWhere === "stack" && <MoneyHud wallet={money} place="stack" />}
         {netInfo.state !== "off" && (
           <div onClick={() => { lastTab.current = "online"; openMenu(); }} style={{ ...glassStyle, pointerEvents: "auto", cursor: "pointer",
             padding: "6px 12px", fontSize: 11.5, fontWeight: 700, letterSpacing: 1.2, display: "flex", alignItems: "center", gap: 8 }}>
@@ -252,6 +272,12 @@ export default function DriftDistrict() {
         <div ref={starsRef} style={{ ...glassStyle, display: "flex", gap: 2, padding: "5px 8px", opacity: 0, transition: "opacity 0.5s" }} />
         <div ref={wIconRef} className="keep" style={{ ...glassStyle, padding: "7px 12px", display: "none", alignItems: "center", gap: 10, minWidth: 160, justifyContent: "flex-end" }} />
       </div>
+
+      {/* online 33.2: the top bar (Cash, Bank, level) for signed-in players on wide screens; hidden under menus,
+          the map, the free camera and the account chip so nothing sits on top of anything */}
+      {moneyWhere === "top" && started && !menu && !mapOn && !freeCamOn && !acctOpen && !styleUI && (
+        <MoneyHud wallet={money} place="top" level={1} xp={0} next={100} />
+      )}
 
       {/* race controls + tyre lock reticle */}
       <div ref={raceCtlRef} className="keep" style={{ ...glassStyle, display: "none", position: "absolute", left: 16, top: 120, padding: "10px 14px", maxWidth: 300, zIndex: 4, pointerEvents: "none", transition: "opacity .4s" }} />

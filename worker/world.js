@@ -15,6 +15,7 @@
     /api/home/buy, /api/home/sell { token, id } -> { ok, ... } or { ok: false, error } (closed until money is live)
     /api/wallet   { token }                     -> { ok, cash, bank } (33.3; the bank fee is settled first)
     /api/bank     { token, type, amount }       -> { ok, cash, bank } (33.3; "deposit" Cash->Bank, "withdraw" Bank->Cash)
+    /api/prize    { token, kind, id }           -> { ok, amount, cash, bank } (33.2, worker/prizes.js; the amount is the server's)
     /api/admin/*  { token, ... }                -> admins only (40.3, worker/admin.js; usage 32.5; JSON backup 40.4)
   The token can also come as "Authorization: Bearer <token>". Answers are never cached.
 */
@@ -23,6 +24,7 @@ import { Accounts } from "./accounts.js";
 import { Saves } from "./saves.js";
 import { Property } from "./property.js";
 import { wallets } from "./money.js";
+import { prizes } from "./prizes.js";
 import { UsageMeter } from "./usage.js";
 import { AdminService } from "./admin.js";
 import { exportDatabase } from "./backup.js";
@@ -69,6 +71,7 @@ export class World {
     this.acc = new Accounts(this.sql, now);
     this.saves = new Saves(this.sql, now);
     this.wallet = wallets(this.store, now || Date.now);   // 33.1 (worker/money.js): the only place money changes
+    this.prizes = prizes(this.wallet, this.sql, now || Date.now);   // 33.2: minigame and DD Arena prizes
     this.prop = new Property(this.sql, now, moneyFor(this.wallet, now || Date.now));   // 34.1 homes pay through it
     this.usage = new UsageMeter(this.sql, now || Date.now);   // 32.5
     this.store.written();   // waking up (migrations) isn't a request
@@ -123,6 +126,12 @@ export class World {
             return json({ ok: false, error: "Enter a whole dollar amount." }, 400);
           return json({ ok: true, ...this.wallet.change(u.id, amount, b.type, `atm:${this.acc.now()}:${++bankSeq}`) });
         } catch (e) { return json({ ok: false, error: moneyError(e) }); }
+      }
+      case "/api/prize": {   // 33.2: the browser names the prize it won; the amount, once-only and pace are the server's
+        const u = await this.acc.who(token);
+        if (!u) return json({ ok: false, error: "signed out" }, 401);
+        const { status, ...r } = this.prizes.pay(u.id, b.kind, b.id);
+        return json(r, r.ok ? 200 : status || 400);
       }
       case "/api/admin/backup": {   // 40.4: the whole database as checksummed JSON, admins only (sessions left out)
         const u = await this.acc.who(token);

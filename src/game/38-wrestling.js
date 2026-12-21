@@ -12,10 +12,11 @@ import { keys } from "./06-skids-input.js";
 import { set_camShake, camShake } from "./10-damage-explosions.js";
 import { law } from "./11-wanted.js";
 import { flash } from "./14-law-loop.js";
-import { gunGroup, mouse, pl } from "./18-combat-core.js";
+import { god, gunGroup, mouse, pl } from "./18-combat-core.js";
 import { makeNameTag, netDirect } from "./23-online.js";
 import { sfxPunch as _sfxPunch, sfxRing as _sfxRing } from "./37-audio.js";
 import { RING, buildArena } from "./arena-model.js";
+import { configureEconomy, econ, onEcon, prizeId, requestPrize, serverMoney } from "./economy.js";   // 33.2
 import { FIN_MULT, MOVES, MOVE_NAMES, RISE_F, STYLES, STYLE_KEYS, grappleEnd, poseFighter } from "./wrestle-moves.js";
 
 // state owned by this file
@@ -628,10 +629,8 @@ function win(f) {
   setSt(f, "celebrate"); setSt(o, "down"); o.down = 99; o.hurt = true;
   f.x = clamp(f.x, arena.cx - RING.inner + 0.6, arena.cx + RING.inner - 0.6); f.z = clamp(f.z, arena.cz - RING.inner + 0.6, arena.cz + RING.inner - 0.6);
   const youWon = f === m.a;
-  const prize = youWon ? PRIZE.win : PRIZE.lose;
-  addMoney(prize);
   big(`${f.name} WINS!`, 4);
-  m.result = youWon ? `YOU WIN  +$${prize}` : `YOU LOSE  +$${prize} FOR SHOWING UP`;
+  m.result = payMatch(m, youWon);
   sfxRing("bell3", f.x, m.F, f.z);
   sfxRing("cheer", f.x, m.F + 2, f.z);
 }
@@ -1009,9 +1008,7 @@ function endFor(winner) {
   const m = match;
   m.winner = winner; m.endT = 0;
   if (!winner) { m.result = "NO CONTEST"; return; }
-  const youWon = winner === "a", prize = youWon ? PRIZE.win : PRIZE.lose;
-  addMoney(prize);
-  m.result = youWon ? `YOU WIN  +$${prize}` : `YOU LOSE  +$${prize} FOR SHOWING UP`;
+  m.result = payMatch(m, winner === "a");
 }
 // someone left or the connection dropped: nobody wins, nobody pays
 function noContest(why) {
@@ -1121,7 +1118,24 @@ export function loadMoney() {
     return m;
   } catch (e) { return START_CASH; }
 }
-export function addMoney(n) { wallet = (wallet || 0) + n; try { localStorage.setItem("dd_money", String(wallet)); } catch (e) { /* private mode */ } }
+// 33.2: one wallet for the whole game. Guests: the local wallet above, exactly as before. Signed in: the money is the
+// server's (src/game/economy.js), so a local amount means nothing: a prize goes to the server by kind and run id
+// (worker/prizes.js decides the amount), and a call with no kind (an old caller) changes nothing. `wallet` mirrors
+// the server's Cash while signed in (the gun shop shows it).
+export function addMoney(n, kind, id) {
+  if (serverMoney()) { if (kind) requestPrize(kind, id); return; }
+  wallet = (wallet || 0) + n; try { localStorage.setItem("dd_money", String(wallet)); } catch (e) { /* private mode */ }
+}
+// a match's prize (win, or a small fee for showing up): the result line under the ring
+function payMatch(m, youWon) {
+  const prize = youWon ? PRIZE.win : PRIZE.lose;
+  if (!serverMoney()) { addMoney(prize); return youWon ? `YOU WIN  +$${prize}` : `YOU LOSE  +$${prize} FOR SHOWING UP`; }
+  if (god) return youWon ? "YOU WIN  · CHEATS ON, NO PRIZE" : "YOU LOSE";
+  m.prizeId = m.prizeId || prizeId("m");
+  addMoney(0, youWon ? "arena-win" : "arena-lose", m.prizeId);
+  return youWon ? "YOU WIN" : "YOU LOSE  · PAID FOR SHOWING UP";
+}
+let econOff = null;
 
 /* =====================================================================================================
    HUD: names, health, stamina, finisher meters, reversal prompt, count, kick-out bar, result, controls
@@ -1248,6 +1262,10 @@ export function stepArena(dt, now = 0) {
 
 export function init() {
   hold = null; glow = 0; match = null; hud = null; wallet = loadMoney();
+  // 33.2: no prize asked for while iamgod is on; a paid prize shows as a note; signed in, `wallet` is the server's Cash
+  configureEconomy({ cheats: () => god, notify: (t) => flash(t, "#9fe870", 2.2) });
+  if (econOff) econOff();
+  econOff = onEcon((e) => { wallet = e.on ? (e.loaded ? e.cash : 0) : loadMoney(); });
   arena = buildArena(scene, site("arena").x, site("arena").z);
   wrestlers = makeWrestlers();
 }
