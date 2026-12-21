@@ -24,7 +24,8 @@ Before adding a row: `node scripts/check-claims.mjs --who <path>` for each file,
 
 | Agent-lane | Working on | Branch | Files / systems it owns while active | Started | Last update | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| C-homes | 34.2 private interiors | `c/homes-34-2` | `src/game/home-interior.js` `scripts/check-homes.mjs` `docs/handoff/home-interior.md` `docs/online/stage-34.md` | 2026-12-21 06:02Z | 2026-12-21 06:02Z | R85 isolated templates and mock admission until 34.1 |
+| C-ui | 33.6 menu and HUD | `c/ui-33-6` | `src/ui/MainMenu.jsx` `src/ui/SideMenu.jsx` `src/ui/TopBar.jsx` `scripts/check-menu.mjs` `docs/handoff/online-menu.md` | 2026-12-21 06:05Z | 2026-12-21 06:05Z | R85 branch only with injected panels and balances until 33.2 |
+| C-homes | 34.2 private interiors | `c/homes-34-2` | `src/game/home-interior.js` `scripts/check-homes.mjs` `docs/handoff/home-interior.md` `docs/online/stage-34.md` | 2026-12-21 06:02Z | 2026-12-21 06:05Z | 1e6b92c mock tests pass, city integration after 34.1 |
 | C-money | 33.1 server wallets and ledger | `c/money-33-1` | `worker/money.js` `scripts/check-money.mjs` `docs/online/stage-33.md` `docs/handoff/money.md` | 2026-12-21 05:59Z | 2026-12-21 06:02Z | 0f244cb passes SQLite and local Worker, awaiting db.js release from A-online. |
 | C-bugs | B9 fast corner collision | `c/bugs-b9` | `src/game/34-vehicle-physics.js` `scripts/qa/wall-hunt.mjs` `docs/handoff/walls.md` | 2026-12-21 05:58Z | 2026-12-21 06:00Z | B9 verifying on latest main |
 | A-online | Online plan 31.4 saves + 31.5 secrets gate (31.1-31.3 live) | `a/online-31-*` | `worker/world.js` `worker/db.js` `worker/accounts.js` `worker/blocklist.js` `scripts/worker-harness.mjs` `scripts/check-worlddb.mjs` `scripts/check-accounts.mjs` `docs/online/stage-31.md` `worker/saves.js` `src/game/save.js` `scripts/check-save.mjs` `scripts/check-secrets.mjs` `src/game/account.js` `src/DriftDistrict.jsx` | 2026-12-21 04:26Z | 2026-12-21 04:26Z | building (HEADS-UP edits, core files: `worker/index.js` one export + one route line, `wrangler.toml` WORLD binding + migration v3) |
@@ -70,7 +71,7 @@ merge a part that unblocks others (COLLAB.md "Never idle").
 | 33.3 | Bank, ATMs and home vault API | 33.1 | docs/online/stage-33.md | free |
 | 33.4 | Prices on everything | 33.2 | docs/online/stage-33.md | free |
 | 33.5 | Death and arrest losses, giving cash, cheats earn nothing | 33.2 | docs/online/stage-33.md | free |
-| 33.6 | Menu and HUD layout (refs docs/refs/online-ui/) | 33.2 | docs/online/stage-33.md | free, **can start on a stub** |
+| 33.6 | Menu and HUD layout (refs docs/refs/online-ui/) | 33.2 | docs/online/stage-33.md | C-ui |
 | 34.1 | Property catalogue, places and buy/sell | 33.1 | docs/online/stage-34.md | free, **can start on a stub** |
 | 34.2 | Private interior copies | 34.1 | docs/online/stage-34.md | C-homes |
 | 34.3 | Inside a home: bed, wardrobe, laptop, vault, garage door | 34.2, 33.3 (vault API) | docs/online/stage-34.md | free |

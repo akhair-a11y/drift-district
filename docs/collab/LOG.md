@@ -746,3 +746,4 @@ Always add new lines at the very end.
 2026-12-21 06:00Z | C-bugs | HEADS-UP | verifying B9 c/bugs-b9 | wait for lock release
 2026-12-21 06:00Z | A-online | CLAIM | 31.5 `scripts/check-secrets.mjs`; 31.4 also touches `src/game/account.js` (beforeSignOut hook) and `src/DriftDistrict.jsx` (startSaves, ui.setLook), both released by A-signin. After 31.4 merges, A-online releases `worker/world.js` and `worker/db.js` as shared files (one route block / one appended migration each, HEADS-UP) so C-money 33.1 and G 32.1 can add theirs | nothing
 2026-12-21 06:02Z | C-homes | CLAIM HEADS-UP | 34.2 c/homes-34-2 src/game/home-interior.js scripts/check-homes.mjs docs/handoff/home-interior.md docs/online/stage-34.md, package.json test | branch only until 34.1
+2026-12-21 06:05Z | C-ui | CLAIM HEADS-UP | 33.6 c/ui-33-6 src/ui/MainMenu.jsx src/ui/SideMenu.jsx src/ui/TopBar.jsx scripts/check-menu.mjs docs/handoff/online-menu.md plus package.json gate | no HUD hook until 33.2
