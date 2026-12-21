@@ -24,11 +24,12 @@ import { CONTACTS, REP_XP, callsFor, levelsOf, repLevel, repProgress, boardSecti
 import { EXISTING_MISSIONS } from "../src/game/missions/data/existing.js";
 import { ROBBERY_MISSIONS } from "../src/game/missions/data/houses-1.js";
 import { PACK1_MISSIONS } from "../src/game/missions/data/pack1.js";
+import { JOBS_MISSIONS } from "../src/game/missions/data/jobs.js";
 // 37.5: the real jobs (the minigames) are on every board; the lists below compare this check's own jobs
 // 37.3: so are the robbery houses (the fixer's, Rep 1-3): their names are in the fixer's level-up calls too
 const MINI = new Set(EXISTING_MISSIONS.map((m) => m.id));
-const REAL = new Set([...MINI, ...ROBBERY_MISSIONS.map((m) => m.id), ...PACK1_MISSIONS.map((m) => m.id)]);   // (37.3 houses, 37.4 pack 1: real jobs)
-const houseNames = (lv) => ROBBERY_MISSIONS.filter((m) => m.minRep === lv).map((m) => m.name);
+const REAL = new Set([...MINI, ...ROBBERY_MISSIONS.map((m) => m.id), ...PACK1_MISSIONS.map((m) => m.id), ...JOBS_MISSIONS.map((m) => m.id)]);   // (37.3 houses, 37.4 pack 1, 38.5 getaways: real jobs)
+const houseNames = (lv) => [...ROBBERY_MISSIONS, ...JOBS_MISSIONS].filter((m) => m.contact === "fixer" && m.minRep === lv).map((m) => m.name);   // (the fixer's real jobs at that level)
 const sameSet = (a, b) => a.length === b.length && [...a].sort().join() === [...b].sort().join();
 
 let fails = 0;

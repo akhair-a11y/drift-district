@@ -34,7 +34,7 @@ import { addStars, law } from "../11-wanted.js";
 import { buildPolice } from "../12-police.js";
 import { flash } from "../14-law-loop.js";
 import { hoseSpray, serviceInput } from "../15-services.js";
-import { ACT_DEFS, actFmt, dismountNow, registerActivity, seatNow } from "../activity.js";
+import { actFmt, dismountNow, registerActivity, seatNow } from "../activity.js";
 import { definePlace, place } from "../activity-places.js";
 import { prizeId, requestPrize, serverMoney } from "../economy.js";
 import { NEWMAP } from "../map-mode.js";
@@ -49,6 +49,7 @@ export const SJ = {
   col: { getaway: "#e0a43a", taxi: "#f2c12e", ambulance: "#e8f0ff", fire: "#ff5a3a", vigilante: "#4a8dff" },
   startR: 5, roadGap: [3, 14],
   site: { taxi: "hotel", ambulance: "mall", fire: "construction", vigilante: "pd" },
+  off: { taxi: [-45, -10], ambulance: [0, 0], fire: [0, 0], vigilante: [30, -10] },   // (clear of the bank heist and the bail bondsman)
   duration: { taxi: 300, ambulance: 300, fire: 300, vigilante: 240 },
   stopR: 10, stopSpeed: 2, hold: 1, load: 3,
   near: 70,                       // the fare / patient appears when you're this close
@@ -62,7 +63,6 @@ export const SJ = {
 };
 export function configureSideJobs(o = {}) { Object.assign(SJ, o); }
 const IDS = { taxi: "sj-taxi", ambulance: "sj-ambulance", fire: "sj-fire", vigilante: "sj-vigilante" };
-const MINE = new Set([...Object.values(IDS), ...GETAWAYS.map((g) => g.id)]);
 
 // ---------------------------------------------------------------- small helpers
 function rng(seed) {   // mulberry32: the run's own numbers (the scene, the fare), so a replay of a seed is the same job
@@ -82,19 +82,18 @@ function roadBeside(x, z) {
   const nx = x - q.x, nz = z - q.z, l = Math.hypot(nx, nz) || 1, lat = Math.min(e.w / 4, Math.max(0, q.d - 0.5));
   return { x: q.x + (nx / l) * lat, z: q.z + (nz / l) * lat, h: Math.atan2(p.tx, p.tz), gap: q.d - e.w / 2 };
 }
-// an open spot near a built place, 3-14 m off a road, facing it (start circles, the robbery's door, the safehouse);
-// away from the other activities' circles
+// an open spot near a built place, 3-14 m off a road, facing it (start circles, the robbery's door, the safehouse).
+// (It doesn't look at the other activities' places: resolving theirs from here could cache one half worked out, as a
+// contract's is while it looks at ours. check:sidejobs checks that none of ours overlaps another.)
 const SPOTS = new Map();
 function spotNear(key, at, pad = 2.5) {
   if (SPOTS.has(key)) return SPOTS.get(key);
   if (!at) return null;   // (the map isn't laid out yet: ask again later)
   let out = null;
   if (NEWMAP && at) {
-    const others = otherPlaces();
     for (let k = 0; k < 700 && !out; k++) {
       const a = k * 2.4, d = k ? 1 + k * 0.42 : 0, x = at[0] + Math.cos(a) * d, z = at[1] + Math.sin(a) * d;
       if (!openDry(x, z, pad)) continue;
-      if (others.some((p) => Math.hypot(p.x - x, p.z - z) < (p.r || 6) + SJ.startR + 8)) continue;
       const R = roadBeside(x, z);
       if (!R || R.gap < SJ.roadGap[0] || R.gap > SJ.roadGap[1] || wetStep(R.x, R.z) || Math.abs(roadY(R.x, R.z) - landHeightAt(R.x, R.z, 0.5)) > 1.5) continue;
       out = { x, z, h: Math.atan2(R.x - x, R.z - z), road: R };
@@ -102,13 +101,6 @@ function spotNear(key, at, pad = 2.5) {
   }
   SPOTS.set(key, out);
   return out;
-}
-let resolving = false;
-function otherPlaces() {   // the other activities' start circles (theirs only: ours are being worked out)
-  if (resolving) return [];
-  resolving = true;
-  try { return ACT_DEFS.filter((d) => !MINE.has(d.id)).map((d) => place(d.place || d.id)).filter(Boolean); }
-  finally { resolving = false; }
 }
 // a curb spot lo-hi metres from (x, z), seeded: on a sidewalk beside a ground-level road, with its lane point
 function curbSpot(rnd, x, z, lo, hi, avoid = null) {
@@ -202,7 +194,8 @@ export async function payRun(kind, sid) {
 }
 
 // ---------------------------------------------------------------- the places
-export const startOf = (svc) => spotNear("start:" + svc, siteXZ(SJ.site[svc]));
+const anchorOf = (svc) => { const s = siteXZ(SJ.site[svc]), o = SJ.off[svc] || [0, 0]; return s ? [s[0] + o[0], s[1] + o[1]] : null; };
+export const startOf = (svc) => spotNear("start:" + svc, anchorOf(svc));
 export function getawaySpots(g) {
   const meet = spotNear("meet:" + g.id, siteXZ(g.meet)), pick = spotNear("pick:" + g.id, siteXZ(g.pickup), 1.2), safe = spotNear("safe:" + g.id, siteXZ(g.safe), 1.5);
   return meet && pick && safe ? { meet, pick, safe } : null;
@@ -465,7 +458,7 @@ export function registerSideJobs() {
     const id = IDS[svc], nm = SIDE_JOBS[svc].name, col = SJ.col[svc];
     const label = { taxi: "TAXI RANK", ambulance: "CLINIC (AMBULANCE)", fire: "STATION 7 (FIREFIGHTER)", vigilante: "POLICE SCANNER (VIGILANTE)" }[svc];
     definePlace({ id, name: label, r: SJ.startR, col,
-      at: () => { const S = startOf(svc); return S ? [S.x, S.z] : siteXZ(SJ.site[svc]) || [0, 0]; },
+      at: () => { const S = startOf(svc); return S ? [S.x, S.z] : anchorOf(svc) || [0, 0]; },
       h: () => { const S = startOf(svc); return S ? S.h : 0; } });
     SIDE_DEFS[svc] = registerActivity({
       id, name: nm, col, min: 1, max: 1, solo: true,
