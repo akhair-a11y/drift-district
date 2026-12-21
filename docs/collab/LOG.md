@@ -795,3 +795,5 @@ Always add new lines at the very end.
 2026-12-21 10:41Z | C-bugs | MERGE | delayed record for c/bugs-b9 dc82026 deploy success 50741442940. Original box tested in 62 cases | nothing
 2026-12-21 10:41Z | C-bugs | RELEASE | B9 complete, lock already transferred | nothing
 2026-12-21 10:41Z | C-fleet | CLAIM HEADS-UP | owner resumed c/fleet-15-4 `src/game/04-vehicles.js` `src/game/07-traffic.js` `src/game/car-model.js` `src/game/37-audio.js` `src/game/models/luxury.glb.js` `src/game/models/trail.glb.js` `assets/models/luxury.glb` `assets/models/trail.glb` `assets/models/CREDITS-fleet.md` `docs/handoff/fleet.md` `scripts/check-fleet.mjs` `scripts/check-seats.mjs` `scripts/check-model.mjs` `scripts/check-traffic-glass.mjs` `src/game/vehicle-values.js` and package.json | A-register appending models only, vehicle ids unchanged
+2026-12-21 10:46Z | C-fleet | CLAIM | add src/game/interior.js for Luxury Sedan wheel height
+2026-12-21 10:47Z | C-fleet | HEADS-UP | verifying 15.4 c/fleet-15-4 | wait for lock release

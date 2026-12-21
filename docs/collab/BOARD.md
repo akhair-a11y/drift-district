@@ -4,7 +4,7 @@ Read `COLLAB.md` first. Edit only your own rows. Times are UTC. Push board chang
 If this board and anything else disagree, this board wins for "who has it"; `docs/ROADMAP.md` wins for "what's next".
 
 ## Merge lock
-**Merge lock: free**
+**Merge lock: C-fleet merging c/fleet-15-4 since 2026-12-21 10:47Z**
 (When merging: replace `free` with `<agent-lane> merging <branch> since <YYYY-MM-DD HH:MMZ>`, then set it back to
 `free` after the deploy finishes. See COLLAB.md rule 4.)
 
@@ -24,7 +24,7 @@ Before adding a row: `node scripts/check-claims.mjs --who <path>` for each file,
 
 | Agent-lane | Working on | Branch | Files / systems it owns while active | Started | Last update | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| C-fleet | Stage 15.4 luxury sedan and off-road SUV | `c/fleet-15-4` | `src/game/04-vehicles.js` `src/game/07-traffic.js` `src/game/car-model.js` `src/game/37-audio.js` `src/game/models/luxury.glb.js` `src/game/models/trail.glb.js` `assets/models/luxury.glb` `assets/models/trail.glb` `assets/models/CREDITS-fleet.md` `docs/handoff/fleet.md` `scripts/check-fleet.mjs` `scripts/check-seats.mjs` `scripts/check-model.mjs` `scripts/check-traffic-glass.mjs` `src/game/vehicle-values.js` | 2026-12-21 10:41Z | 2026-12-21 10:41Z | Owner resumed. Fix cockpit and check 35.1 catalogue with latest main |
+| C-fleet | Stage 15.4 luxury sedan and off-road SUV | `c/fleet-15-4` | `src/game/04-vehicles.js` `src/game/07-traffic.js` `src/game/car-model.js` `src/game/37-audio.js` `src/game/models/luxury.glb.js` `src/game/models/trail.glb.js` `assets/models/luxury.glb` `assets/models/trail.glb` `assets/models/CREDITS-fleet.md` `docs/handoff/fleet.md` `scripts/check-fleet.mjs` `scripts/check-seats.mjs` `scripts/check-model.mjs` `scripts/check-traffic-glass.mjs` `src/game/vehicle-values.js` `src/game/interior.js` | 2026-12-21 10:41Z | 2026-12-21 10:47Z | 15.4 verifying on latest main |
 | A-diet | Online plan 32.4 message diet (10 Hz, skip idle) | `a/online-32-4` | `src/game/31-online-sync.js` `scripts/check-netdiet.mjs` | 2026-12-21 09:09Z | 2026-12-21 09:09Z | building (also small edits in `src/game/23-online.js`, held by A-take, branch listed there) |
 | A-econ | Online plan 33.2 Cash and Bank on the HUD, client money module, prizes paid by the server; mount the 33.6 menu/top bar | `a/online-33-2*` | `src/game/economy.js` `src/ui/TopBar.jsx` `src/ui/SideMenu.jsx` `src/ui/MainMenu.jsx` `src/ui/HudParts.jsx` `src/game/38-wrestling.js` `src/game/mg-casino.js` `src/DriftDistrict.jsx` `scripts/check-economy.mjs` `scripts/check-menu.mjs` | 2026-12-21 09:47Z | 2026-12-21 09:47Z | building |
 | A-missions | Online plan 37.1 mission engine, server reservation, tokens, payouts, cooldowns (on a stub of 36) | `a/online-37-1*` | `src/game/missions/engine.js` `src/game/missions/format.md` `worker/missions.js` `scripts/check-missions.mjs` | 2026-12-21 09:47Z | 2026-12-21 09:47Z | building |
