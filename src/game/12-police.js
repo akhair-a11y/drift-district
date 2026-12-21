@@ -4,9 +4,9 @@ import { CELL, N, ROAD, _wc, roadPos } from "./01-city-layout.js";
 import { routeBetween } from "./road-net.js";
 import { HANDLING, buildFromTraffic, car, darkTrim, vBox, vehicles } from "./04-vehicles.js";
 import { cV, player, session, vLocalToWorld } from "./05-player.js";
-import { TTYPES, focusPos, rr2 } from "./07-traffic.js";
+import { TTYPES, focusPos, inView, rr2 } from "./07-traffic.js";
 import { pdArm, pdHair, pdLeg, pdPelvis, pdTorso, peds, rejoinWalk, turnToward } from "./08-peds.js";
-import { hasLOS, law } from "./11-wanted.js";
+import { STAR_COPS, hasLOS, law } from "./11-wanted.js";
 import { interceptRoad } from "./police-dispatch.js";
 import { STATIONS } from "./13-police-heli-hq.js";
 import { liftWithRoof } from "./car-model.js";
@@ -208,20 +208,44 @@ export function policeInput(v, dt) {
   _pin.hb = Math.abs(e) > 0.9 && spd > 13;
   return _pin;
 }
+// B1: officers on foot are capped by stars (5 stars: 10). At the cap a car's officers come from the farthest officer
+// out of sight (sent back to the car), never from the last civilians; with none to spare, the car keeps them inside.
+export const footCap = (stars) => (STAR_COPS[Math.min(5, Math.max(1, stars))] || 1) * 2 + 2;
+const FREE_D2 = 60 * 60;
+function spareOfficer() {
+  let best = null, bd = FREE_D2;
+  for (const p of peds) {
+    if (!p.cop || p.seat > 0 || p.mg || p.remote) continue;
+    const d = p.pos.distanceToSquared(focusPos);
+    if (d > bd && !inView(p.pos.x, p.pos.z, 200)) { bd = d; best = p; }
+  }
+  return best;
+}
+// B1: a cleared police car takes its officers with it when they're far away and out of sight
+export function sendOfficersHome(v) {
+  for (const p of v.ai.crew || []) {
+    if (!p.cop || p.seat > 0 || p.mg || p.remote) continue;
+    if (p.pos.distanceToSquared(focusPos) > FREE_D2 && !inView(p.pos.x, p.pos.z, 200)) { p.cop = false; p.state = "init"; }
+  }
+  v.ai.crew = null;
+}
 export function deployOfficers(v, ft) {
   if (!patrolGround(v.pos)) return;
   for (const di of [0, Math.min(2, v.doors.length - 1)]) {
-    let best = null, bd = -1;
-    for (const p of peds) {
+    let best = null, bd = -1, cops = 0;
+    for (const p of peds) if (p.cop && p.seat === 0) cops++;
+    if (cops >= footCap(law.stars)) best = spareOfficer();
+    else for (const p of peds) {
       if (p.seat > 0 || p.cop || p.mg || p.state === "down" || p.state === "getup") continue;
       const d = p.pos.distanceToSquared(focusPos);
       if (d > bd) { bd = d; best = p; }
     }
-    if (!best) return;
+    if (!best) { v.ai.deployed = true; return; }
     const d = v.doors[di];
     vLocalToWorld(v, d.side * (v.halfW + 0.9), d.hingeZ - 0.45, cV);
     if (!patrolGround(cV) || (NEWMAP && Math.abs(roadY(cV.x, cV.z) - v.pos.y) > 0.8)) continue;
     v.ai.deployed = true;
+    (v.ai.crew ||= []).push(best);
     d.target = 1;
     setTimeout(() => { d.target = 0; }, 1600);
     best.pos.copy(cV);

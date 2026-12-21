@@ -13,7 +13,7 @@ import { PURSUIT, REPORT_CHANCE, STAR_COPS, STAR_HEAT, addHeat, law } from "./11
 import { hiddenDiver } from "./cop-targets.js";
 import { roadY, wetStep } from "./road-surface.js";
 import { NEWMAP } from "./map-mode.js";
-import { buildPolice, deployOfficers, spawnPolice } from "./12-police.js";
+import { buildPolice, deployOfficers, sendOfficersHome, spawnPolice } from "./12-police.js";
 import { PLIFE, noteSeen, roadblockSpot } from "./police-life.js";   // stage 20.3
 import { friendsCopsSee, refreshTargets } from "./cop-targets.js";
 import { STATIONS, RESPRAY, SPRAY_COLS, helis, hideHeli, updateHeli, updatePD } from "./13-police-heli-hq.js";
@@ -111,7 +111,7 @@ export function updateLaw(dt) {
     const d = Math.hypot(v.pos.x - focusPos.x, v.pos.z - focusPos.z);
     const done = v.ai.giveUp || (v.ai.block && (v.ai.blockNear || simNow - v.ai.blockT > 60));   // stage 20.3: gave up on walls / a passed roadblock
     const gone = (d > 280 && (law.stars === 0 || v.wreck || v.ai.deployed)) || d > 700 || ((law.stars === 0 || v.wreck || v.ai.deployed || done) && d > 70 && !inView(v.pos.x, v.pos.z, 200));
-    if (gone) { disposeVehicle(v); continue; }
+    if (gone) { sendOfficersHome(v); disposeVehicle(v); continue; }
     // light bar
     const on = law.stars > 0 && v.ai.active;
     const ph = Math.sin(simNow * 13 + v.ai.phase) > 0;
