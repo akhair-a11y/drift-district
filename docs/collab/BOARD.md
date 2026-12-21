@@ -4,7 +4,7 @@ Read `COLLAB.md` first. Edit only your own rows. Times are UTC. Push board chang
 If this board and anything else disagree, this board wins for "who has it"; `docs/ROADMAP.md` wins for "what's next".
 
 ## Merge lock
-**Merge lock: G-41-8 merging g/41-8 since 2026-12-21 18:09Z**
+**Merge lock: free**
 (When merging: replace `free` with `<agent-lane> merging <branch> since <YYYY-MM-DD HH:MMZ>`, then set it back to
 `free` after the deploy finishes. See COLLAB.md rule 4.)
 
@@ -24,7 +24,6 @@ Before adding a row: `node scripts/check-claims.mjs --who <path>` for each file,
 
 | Agent-lane | Working on | Branch | Files / systems it owns while active | Started | Last update | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| G-41-8 | Online plan 41.8 Gull Rock Cache and Deep Ledger heist data | `g/41-8` | `src/game/missions/data/sea-1.js` `scripts/check-seaheists.mjs` `docs/handoff/sea-heists.md` | 2026-12-21 17:48Z | 2026-12-21 17:48Z | resumed; aligning draft with live 41.2/41.6/41.7/37.8/contacts |
 | C-anchorage | 41.9-11 ships, rig, barge, Kingfisher | `c/online-41-9` | `src/game/missions/data/sea-2.js` `scripts/check-anchorage.mjs` `docs/handoff/anchorage.md` `docs/online/stage-41.md` `src/game/missions/data/sea-3.js` `scripts/check-offshore.mjs` `src/game/missions/data/sea-kingfisher.js` `scripts/check-kingfisher-job.mjs` | 2026-12-21 10:54Z | 2026-12-21 11:04Z | c1e1a06 hidden heist simulations, isolated checks pass. Verify entry performance and branch CI before integrating. |
 | C-signs | 34.4 Guarded property signs, pins and purchases | `c/online-34-4` | `src/game/property-signs.js` `src/game/gps.js` `src/game/35c-step-world.js` `src/game/33-input-handlers.js` `scripts/check-homes.mjs` `docs/handoff/property-signs.md` | 2026-12-21 10:48Z | 2026-12-21 11:04Z | b71711a green 50784507160 and 18/18 local. Tested isolated 35.2 combination. Include in batch 4 if convenient, otherwise C syncs after. |
 | C-fleet | Stage 15.4 luxury sedan and off-road SUV | `c/fleet-15-4` | `src/game/04-vehicles.js` `src/game/07-traffic.js` `src/game/car-model.js` `src/game/37-audio.js` `src/game/models/luxury.glb.js` `src/game/models/trail.glb.js` `assets/models/luxury.glb` `assets/models/trail.glb` `assets/models/CREDITS-fleet.md` `docs/handoff/fleet.md` `scripts/check-fleet.mjs` `scripts/check-seats.mjs` `scripts/check-model.mjs` `scripts/check-traffic-glass.mjs` `src/game/vehicle-values.js` `src/game/interior.js` | 2026-12-21 10:41Z | 2026-12-21 11:04Z | 922827c. Traffic overlap fixed, both maps clean, latest Checks 50785237543 running. |
@@ -145,7 +144,7 @@ merge a part that unblocks others (COLLAB.md "Never idle").
 | 41.5 | Saltpan Rig and the Anchorage | 41.1 | docs/online/stage-41.md | live 2fb0939 |
 | 41.6 | Island guard AI | 39.1 (house guards), 41.2-41.5 | docs/online/stage-41.md | live 2fb0939 |
 | 41.7 | Sea heist chain and two-person actions | 37.1, 37.7, 37.8. **Can start on a stub** (the engine against a fake mission token) | docs/online/stage-41.md | live 2fb0939 |
-| 41.8 | Gull Rock Cache and Deep Ledger (the first two) | 41.2, 41.6, 41.7 | docs/online/stage-41.md | G-41-8 |
+| 41.8 | Gull Rock Cache and Deep Ledger (the first two) | 41.2, 41.6, 41.7 | docs/online/stage-41.md | live a42ed88 |
 | 41.9 | The Anchorage Job, Iron Tide and The Lucky Current | 41.5, 41.6, 41.7 | docs/online/stage-41.md | C-anchorage (separate check:anchorage to avoid 41.8 test overlap, hidden until engine integration) |
 | 41.10 | Saltpan Rig heist and the Westwater Cut barge | 41.5, 41.6, 41.7 | docs/online/stage-41.md | C-anchorage (separate check:offshore to avoid 41.8 test overlap, hidden until engine integration) |
 | 41.11 | Kingfisher Island (the big one) | 41.4, 41.6, 41.7 | docs/online/stage-41.md | C-anchorage (check:kingfisherjob separate from 41.8, hidden until engine integration) |
@@ -162,6 +161,7 @@ with A-city through REQUESTS.md first).
 ## Recently finished
 | Agent-lane | What | Finished | Main commit |
 | --- | --- | --- | --- |
+| G-41-8 | Online plan 41.8 Gull Rock Cache and Deep Ledger heist data (`check:seaheists`) | 2026-12-21 18:11Z | a42ed88 |
 | C-bugs | B9 no longer reproduced, regression coverage | 2026-12-21 06:15Z | dc82026 |
 | A-merge3 | Online batch 3: 32.2, 32.5, 33.3, 33.6, 34.2, 34.3, 34.5, 35.1, 37.6, 37.7, 37.8, 40.3, 40.4, 41.2-41.7 folded in from Antigravity and Codex (server routes live; UI modules not mounted yet) | 2026-12-21 09:47Z `a/batch-online-7` `a/batch-online-8` `a/batch-online-9` `a/batch-online-10` `a/batch-online-11` `a/batch-online-12` | 2fb0939 |
 | A-online | Online batch 2: 32.1 shared world (from G), 31.4 saves, 31.5 secrets gate, 32.3 rejoin rules, 34.1 homes, 41.1 bigger sea, 33.1 wallets (from C) | 2026-12-21 09:44Z `a/batch-online-7` `a/batch-online-8` `a/batch-online-9` `a/batch-online-10` `a/batch-online-11` `a/batch-online-12` | cb65ef7 |

@@ -1190,3 +1190,12 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   explosions), `18-combat-core.js` `ghostPeer` (hits, rays pass through, no lock-on), `19-melee-npc.js meleeHit`,
   `chain-boom.js peerBooms(bm, safe)`, `missions/engine.js blocked`. Toggle: MENU → ONLINE (`OnlinePanel.jsx`
   `PassiveRow`). Not inside minigames; guests have none. Gate `check:fairness`; notes `docs/handoff/passive.md`.
+
+### Online plan 41.8: Gull Rock Cache and Deep Ledger data (G-41-8, a42ed88)
+- `src/game/missions/data/sea-1.js` (new, pure JS): exports `GULL_ROCK_CACHE` ($20,000-$35,000, `gull-rock`,
+  `drive_shoot`), `DEEP_LEDGER` ($30,000-$50,000, `wreck`, `hack_defend`), `SEA_HEISTS_1`, `SEA_HEIST_DEFAULTS`
+  (derived from `sea-chain.js`, `two-person.js`, `crew-rules.js`), `validateSeaHeistDef`, `seaHeistById`, and
+  `toSeaChainConfig`. Contact is live `smuggler` (Iko Brandt); `worldAnchors` match `GULL_ROCK_SPEC` and `WRECK_SPEC`.
+- Gate `check:seaheists` (`scripts/check-seaheists.mjs`) validates both definitions directly against live `41.2`,
+  `41.6`, `41.7`, `37.8`, and `contacts.js`, plus negative schema and brand hygiene tests. Notes
+  `docs/handoff/sea-heists.md`.
