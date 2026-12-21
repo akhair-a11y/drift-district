@@ -19,6 +19,7 @@ import { OWNED_WEAPONS_SCHEMA } from "./prices.js";
 import { LOCKERS_SCHEMA } from "./lockers.js";
 import { HOME_VAULTS_SCHEMA } from "./property.js";
 import { RACE_POTS_SCHEMA } from "./race-pots.js";
+import { PASSIVE_SCHEMA } from "./passive.js";
 
 export const MIGRATIONS = [
   // 1: accounts, sessions, saves (stage 31)
@@ -87,6 +88,8 @@ export const MIGRATIONS = [
   HOME_VAULTS_SCHEMA,
   // 15: street race buy-in pots and each racer's own finish report (stage 38.5, worker/race-pots.js)
   RACE_POTS_SCHEMA,
+  // 16: passive mode (switches, raid lock) and player kills for the repeat-kill rule (stage 40.2, worker/passive.js)
+  PASSIVE_SCHEMA,
 ];
 
 export function schemaVersion(sql) {

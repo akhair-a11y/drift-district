@@ -20,6 +20,8 @@
                 killer (a player's name, not yours): half the death's loss drops as a cash bag, as long as the dead
                 player's daily giving allowance covers it (a bag is money one player hands another, so it counts
                 against the same $10,000 a day; past it, nothing drops and the half is simply gone).
+                40.2 (worker/passive.js, setFair): a repeat kill of the same player by the same killer within 5
+                minutes, a passive victim or a passive killer: no bag (noBag: true in the answer).
     /api/give   { token, to, amount, id? } -> { ok, gave, to, cash, bank, left }
                 Cash to another signed-in player (an account with a live session in the last 5 minutes), whole
                 dollars, at most $10,000 a day per giver (rolling 24 hours, bags dropped included); never to yourself.
@@ -99,6 +101,8 @@ export class Losses {
   q(query, ...b) { return this.sql.exec(query, ...b).toArray(); }
   // 36.4: the armory (worker/prices.js, owned_weapons), what a locker holds (worker/lockers.js holds) and the price list
   setArms(arms, holds, guns) { this.arms = arms; this.holds = holds; this.gunList = guns; }
+  // 40.2: passive mode and the repeat-kill rule (worker/passive.js Passive): killed(victim, killerName) -> may it drop a bag
+  setFair(fair) { this.fair = fair; }
 
   // ---- the cheat flag
   cheating(uid) {
@@ -158,6 +162,11 @@ export class Losses {
     const w = this.wallet.balance(u.id);
     const done = this.q("SELECT -amount AS lost FROM ledger WHERE user_id = ? AND reason = ? AND source = ?", u.id, kind, id)[0];
     if (done) return { ok: true, again: true, lost: Number(done.lost), cash: w.cash, bank: w.bank, bag: null };
+    const byPlayer = kind === "death" && typeof killer === "string" && killer.trim() &&
+      killer.trim().toLowerCase() !== String(u.name || "").toLowerCase();
+    // 40.2 (worker/passive.js): every player kill counts; a repeat kill within 5 minutes, or one with a passive
+    // player in it, drops no bag
+    const bagOk = byPlayer && (!this.fair || this.fair.killed(u.id, killer));
     const lost = lossFor(kind, w.cash);
     if (lost <= 0) return { ok: true, lost: 0, cash: w.cash, bank: w.bank, bag: null };
     let after;
@@ -167,16 +176,14 @@ export class Losses {
       return { ok: false, error: "That didn't go through.", status: 400 };
     }
     let bag = null;
-    const byPlayer = kind === "death" && typeof killer === "string" && killer.trim() &&
-      killer.trim().toLowerCase() !== String(u.name || "").toLowerCase();
-    if (byPlayer) {
+    if (bagOk) {
       const amount = Math.min(Math.floor(lost * BAG.share), Math.max(0, GIVE.day - this.givenToday(u.id)));
       if (amount > 0) {
         bag = { id: hex(6), amount };
         this.q("INSERT INTO cash_bags (id, dropper, amount, made) VALUES (?, ?, ?, ?)", bag.id, u.id, amount, this.now());
       }
     }
-    return { ok: true, lost, cash: after.cash, bank: after.bank, bag };
+    return { ok: true, lost, cash: after.cash, bank: after.bank, bag, ...(byPlayer && !bagOk ? { noBag: true } : null) };
   }
 
   // ---- a cash bag: the first signed-in player to ask gets it

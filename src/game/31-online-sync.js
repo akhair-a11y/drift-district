@@ -24,6 +24,7 @@ import { crashDmg, damageTraffic, damageVehicle, killRider, massRatio, simNow, t
 import { crime } from "./11-wanted.js";
 import { BIKE_HIT_MASS, KNOCK_KILL, KNOCK_OFF, ploughShares } from "./bike-fall.js";
 import { COP_LOOK, buildPolice } from "./12-police.js";
+import { passiveBlocks } from "./passive-pvp.js";   // 40.2: a passive player isn't run over by a friend's car
 import { airLimbs, hipPivot, hitByVehicle, makeChute, tumbleLift, tumbleQuat } from "./16-onfoot-falls.js";
 import { paintChute } from "./chute-model.js";
 import { applyLook as applyCarLook } from "./car-style.js";
@@ -347,7 +348,7 @@ export function remoteVehContact(v, moving) {
   if (moving && v.vel.lengthSq() > 1 && v.pos.y - pedGround(v.pos.x, v.pos.z) < 1.5) vehicleVsPeds(v.pos.x, v.pos.z, v.heading, v.halfW, v.halfL, v.vel, v);
   if (moving && session.mode === "foot" && !riding && player.down <= 0 && v.vel.length() > 5 && Math.abs(v.pos.y - player.pos.y) < 1.5 &&
     player.pos.y < v.pos.y + vehTop(v) - 0.45 &&
-    boxDist(player.pos.x, player.pos.z, v.pos.x, v.pos.z, v.heading, v.halfW, v.halfL) < 0.35) hitByVehicle(v.vel.x, v.vel.z, v.vel.length());
+    boxDist(player.pos.x, player.pos.z, v.pos.x, v.pos.z, v.heading, v.halfW, v.halfL) < 0.35 && !passiveBlocks(v.peerId)) hitByVehicle(v.vel.x, v.vel.z, v.vel.length());
   return boxContact;
 }
 export function updateRemoteCops(p, s, dt, age, k) {

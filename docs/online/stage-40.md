@@ -20,6 +20,13 @@ backups, and tuning to the target pace (starter apartment in 1-2 hours, mansion 
   or within 5 minutes of a raid; killing a player pays only their dropped cash bag; repeat kills of one player within
   5 minutes drop nothing; offline players' cars are never in the world.
 - Checks: each rule.
+- **Built (a/online-40-2):** `worker/passive.js` (migration 16: `passive_mode`, `pvp_kills`), `/api/passive`, mission
+  start/accept refused while passive, `losses.js` asks it before a bag drops (repeat kill within 5 minutes, passive
+  victim or killer: none); `src/game/passive.js` (state, server calls) and `passive-pvp.js` (the gates, `ps` in my
+  state, ghost name tags); gates in `18-combat-core.js`, `19-melee-npc.js`, `23-online.js`, `chain-boom.js`; the
+  toggle is MENU → ONLINE → PASSIVE MODE (`OnlinePanel.jsx`). Guests have no passive mode. Passive doesn't apply
+  inside minigames. Raid hook ready for 39.3 (`Passive.raid`, `passiveRaid`). Gate `check:fairness`; notes
+  `docs/handoff/passive.md` (open: being run over by a friend's car, a line in `31-online-sync.js`).
 
 ## 40.3 Admin account and page
 - Depends on: 33.1.

@@ -91,7 +91,8 @@ gone), so two accounts can't farm money across with staged deaths. The dead play
 fell and tells everyone in the session (`{ k: "cash", c: "bag", id, x, y, z }`; 36.4 moved the kind from `t`, which
 netDirect overwrote, to `c`). Any signed-in player who walks
 (2.2 m) or drives (3.6 m) over it asks `/api/bag`; the first gets it (ledger reason `bag`, an earning), the others
-are told `{ c: "gone" }`. A bag lasts 5 minutes; then the money is gone. Guests don't see bags. Kept simple: the
+are told `{ c: "gone" }`. A bag lasts 5 minutes; then the money is gone. 40.2 (`docs/handoff/passive.md`): a repeat
+kill of the same player by the same killer within 5 minutes, or a death with a passive victim or killer, drops no bag. Guests don't see bags. Kept simple: the
 bag's position is only the players' games' (the server knows its id and amount, not where it lies), so a console
 script that learns a bag's id could claim it from anywhere; the money in it was already lost by the dead player.
 
