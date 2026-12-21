@@ -134,12 +134,14 @@ export function createMissionEngine(deps) {
       else if (cur && cur.phase !== "done" && cur.phase !== "failed") status = "locked";
       else if (s && s.status === "active") status = "active";
       else if ((s && s.status === "locked") || (!listed && minRepOf(d) > 1)) status = "rep";   // 37.2: reputation too low (guests: level 1)
+      else if (s && s.status === "taken") status = "taken";   // 37.3: another crew holds this house now
       else if (s && s.status === "cooldown" && s.until > now) { status = "cooldown"; until = s.until; }
-      const unlock = status === "rep" ? (listed ? repNeedText(d) : "Sign in: " + repNeedText(d)) : status === "locked" ? "Finish your current job first" : undefined;
+      const unlock = status === "rep" ? (listed ? repNeedText(d) : "Sign in: " + repNeedText(d)) : status === "locked" ? "Finish your current job first"
+        : status === "taken" ? "Another crew is on this job" : undefined;
       return { id: d.id, name: d.name, description: d.description, contact: d.contact, contactName: contactName(d.contact), minRep: minRepOf(d),
         tab: d.tab, group: d.group, risk: d.risk, tags: d.tags.slice(), payout: d.payout.max, payoutMin: d.payout.min, xp: d.xp,
         crew: d.crew.min === d.crew.max ? String(d.crew.min) : `${d.crew.min}-${d.crew.max}`, crewOnly: crewOnlyOf(d),
-        test: d.test, status: status === "rep" ? "locked" : status, until, cooldownSec: until ? Math.ceil((until - now) / 1000) : 0, unlock };
+        test: d.test, status: status === "rep" || status === "taken" ? "locked" : status, until, cooldownSec: until ? Math.ceil((until - now) / 1000) : 0, unlock };
     });
   }
 
@@ -414,7 +416,8 @@ export function createMinigameBridge(deps) {
     const c = E().current();
     if (r.role === "leader" || r.role === "guest") {
       if (!c || c.id !== r.job.id || c.phase !== "run") return;
-      if (won) { if (loot > 0) E().addLoot(loot); E().signal(def.id); }
+      // 37.3: bonus flags the run earned (scouted, night: def.missionFlags), sent with the loot; the server checks them
+      if (won) { if (loot > 0) E().addLoot(loot); if (def.missionFlags) for (const f of def.missionFlags(ctx) || []) E().setFlag(f); E().signal(def.id); }
       else await E().fail("lost", { quiet: true });   // the minigame already said how it ended
     } else if (r.role === "member") {
       if (won) B.flash("JOB DONE · YOUR SHARE IS PAID WITH THE LEADER'S", "#9fe870", 2.6);

@@ -26,6 +26,11 @@
   37.5: the real jobs BOUNTY BOARD, LAST STAND and the Meridian Job (src/game/missions/data/existing.js) start on the
   live world; their loot must also be a whole number of the job's `lootStep` (marks, waves, bags).
 
+  37.3 robbery houses (src/game/missions/data/houses-1.js): `respawn` (minutes): one crew at a time (start refuses
+  others, status "taken"), and after a paid finish nobody can start it for that long (the loot comes back);
+  `flagEvery: { night: 12 }`: the night bonus (the browser's game clock) counts once per 12 minutes per leader, a
+  repeat is dropped and logged as flag_capped.
+
   37.2 reputation (src/game/missions/contacts.js): each job names its contact and may need a reputation level
   (`minRep`, 1-5). A finished, paid job earns its contact reputation XP (`repXp`, default the job's XP) for every
   member in it; the amount and the contact are written into that job's `result` at the time it pays, so the XP a
@@ -130,6 +135,27 @@ export class Missions {
     return out;
   }
   levels(userId) { return levelsOf(this.repXp(userId)); }
+  // 37.3: a job with `respawn` (a robbery house) is one crew's at a time, and after it pays its loot is gone for
+  // `respawn` real minutes, for everyone: when it's back (0 = now), and who else holds it now (a running reservation)
+  respawnUntil(def) {
+    if (!def || !def.respawn) return 0;
+    const r = this.q("SELECT MAX(ended) AS t FROM missions WHERE mission_id = ? AND state = 'done'", def.id)[0];
+    const until = r && r.t ? r.t + def.respawn * 60000 : 0;
+    return until > this.now() ? until : 0;
+  }
+  heldBy(def) {
+    if (!def || !def.respawn) return null;
+    return this.q("SELECT ref, leader_id FROM missions WHERE mission_id = ? AND state = 'running' LIMIT 1", def.id)[0] || null;
+  }
+  // 37.3: did this leader already get `flag` paid on a job that ended in the last `mins` real minutes (flagEvery)
+  flagRecently(leaderId, flag, mins) {
+    for (const r of this.q("SELECT result FROM missions WHERE leader_id = ? AND state = 'done' AND ended > ?", leaderId, this.now() - mins * 60000)) {
+      let res = null;
+      try { res = JSON.parse(r.result || "null"); } catch { /* a bad row: no flags */ }
+      if (res && !res.cheats && Array.isArray(res.flags) && res.flags.includes(flag)) return true;
+    }
+    return false;
+  }
 
   async handle(path, b, u) {
     switch (path) {
@@ -151,6 +177,10 @@ export class Missions {
     if (this.busy(u.id)) return { ok: false, error: "You're already on a job." };
     const cd = this.cooldown(u.id, def.id);
     if (cd) return { ok: false, error: `You can do this job again in ${mmss(cd - this.now())}.`, cooldownUntil: cd };
+    // 37.3: a house is one crew's at a time, and once robbed its loot comes back after `respawn` minutes
+    if (this.heldBy(def)) return { ok: false, error: "Another crew is on this job right now.", taken: true };
+    const back = this.respawnUntil(def);
+    if (back) return { ok: false, error: `Nothing left to take there yet. Back in ${mmss(back - this.now())}.`, cooldownUntil: back };
     // 37.2: the leader needs the job's reputation level with its contact (the crew rides on the leader's standing)
     const need = minRepOf(def);
     if (need > 1 && this.levels(u.id)[def.contact] < need)
@@ -245,7 +275,12 @@ export class Missions {
       this.log(u.id, m.ref, def.id, "crew_short", { joined, min: def.crew.min });
       return { ok: false, error: `This job needs at least ${def.crew.min} players.` };
     }
-    const flags = Array.isArray(r.flags) ? [...new Set(r.flags.filter((f) => typeof f === "string" && Object.hasOwn(def.bonuses, f)))] : [];
+    let flags = Array.isArray(r.flags) ? [...new Set(r.flags.filter((f) => typeof f === "string" && Object.hasOwn(def.bonuses, f)))] : [];
+    // 37.3: a flag the server can't check (night: the game clock is the browser's) counts at most once every
+    // flagEvery[flag] real minutes per leader; a repeat inside that time is dropped (and logged), the rest still pays
+    for (const [f, mins] of Object.entries(def.flagEvery || {})) {
+      if (flags.includes(f) && this.flagRecently(m.leader_id, f, mins)) { flags = flags.filter((x) => x !== f); this.log(u.id, m.ref, def.id, "flag_capped", { flag: f, mins }); }
+    }
     const cheats = !!r.cheats;
     const crew = this.members(m.ref).filter((k) => IN.includes(k.status));
     const names = crew.map((k) => k.name);
@@ -318,9 +353,14 @@ export class Missions {
     const x = this.q("SELECT xp, jobs FROM mission_xp WHERE user_id = ?", u.id)[0] || { xp: 0, jobs: 0 };
     const repXp = this.repXp(u.id), levels = levelsOf(repXp);
     const rep = Object.fromEntries(CONTACT_IDS.map((id) => [id, repProgress(repXp[id])]));
-    const missions = allMissions().filter((d) => this.open(d)).map((d) => (active && active.id === d.id
-      ? { id: d.id, status: "active" } : levels[d.contact] < minRepOf(d) ? { id: d.id, status: "locked", need: minRepOf(d) }
-        : cooldowns[d.id] ? { id: d.id, status: "cooldown", until: cooldowns[d.id] } : { id: d.id, status: "ready" }));
+    // 37.3: a house another crew holds is "taken"; a robbed house waits for its loot (the later of that and my cooldown)
+    const missions = allMissions().filter((d) => this.open(d)).map((d) => {
+      if (active && active.id === d.id) return { id: d.id, status: "active" };
+      if (levels[d.contact] < minRepOf(d)) return { id: d.id, status: "locked", need: minRepOf(d) };
+      if (this.heldBy(d)) return { id: d.id, status: "taken" };
+      const until = Math.max(cooldowns[d.id] || 0, this.respawnUntil(d));
+      return until ? { id: d.id, status: "cooldown", until } : { id: d.id, status: "ready" };
+    });
     return { ok: true, now: t, name: u.name, active, invites, cooldowns, xp: x.xp, jobs: x.jobs, rep, missions };
   }
 }
