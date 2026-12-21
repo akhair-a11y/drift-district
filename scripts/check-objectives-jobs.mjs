@@ -395,6 +395,8 @@ await guard("board guide", async () => {
   eng.clear(); O.objClear();
   const r3 = await eng.start("obj-guide-test"); run(0.2);
   expect(r3.ok && st().title === "Guide test" && near(st().target, AP.place("hold-eastgate")) && !WPm.WP.on, "a job's own step with no target of its own points at the minigame's start (yellow), not the purple waypoint", { r3, t: st().target, title: st().title });
+  O.objBegin({ id: "table", title: "Table", steps: ["Play a hand"], card: false }); run(0.1); O.objClear(); run(0.1);
+  expect(st().on && st().title === "Guide test" && near(st().target, AP.place("hold-eastgate")), "after a table used the tracker, the job's steps come back still pointing at the start", { t: st().target, title: st().title });
   await eng.fail("quit"); eng.clear(); O.objClear(); run(0.1);
   const src = readFileSync("src/game/missions/engine.js", "utf8");
   expect(!/setWaypoint|from "\.\.\/waypoint\.js"/.test(src), "missions/engine.js never sets the purple waypoint");

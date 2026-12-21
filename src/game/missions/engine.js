@@ -360,13 +360,13 @@ function missionTracker() {
 // 40.6: the way to a step's place (a minigame job taken on the board: the minigame's start) is the tracker's yellow
 // route, never the player's own purple waypoint (that stays theirs). The tracker's step already points at its place;
 // a step of the job's own `objectives` with no target of its own is pointed there. The engine asks before the job's
-// tracker begins (begin -> enterStep), so the place waits for it.
-let guideAt = null;
+// tracker begins (begin -> enterStep), so the place waits for it (kept for the job: its steps come back after a
+// minigame or a table used the tracker, retrack).
+let guideAt = null;   // { id: the job, place }
 function guideNow() {
   const c = missions.current();
-  if (!guideAt || !c || !objActive("m:" + c.id)) return;
-  const p = place(guideAt);
-  guideAt = null;
+  if (!guideAt || !c || guideAt.id !== c.id || !objActive("m:" + c.id)) return;
+  const p = place(guideAt.place);
   if (p && !objTargetNow()) objTarget([p.x, p.z]);
 }
 registerObjSource("missions", () => {
@@ -397,7 +397,7 @@ export const missions = createMissionEngine({
   flash: (t, c, d) => { try { flash(t, c, d); } catch { /* HUD not ready */ } },
   storage: (() => { try { return globalThis.localStorage || null; } catch { return null; } })(),
   // 37.5: a minigame job taken on the board: the way to the minigame's start (40.6: on the objective tracker)
-  guide: (s) => { guideAt = s.place || null; try { guideNow(); } catch { /* no map yet */ } },
+  guide: (s) => { const c = missions.current(); guideAt = s.place && c ? { id: c.id, place: s.place } : null; try { guideNow(); } catch { /* no map yet */ } },
   track: missionTracker(),
 });
 onObjIdle(() => missions.retrack());   // 40.6
