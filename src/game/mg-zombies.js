@@ -19,6 +19,7 @@ import { actCur, actFmt, onActivityNetTick, onActivityTick, registerActivity } f
 import { landmarkPoint } from "./world-sites.js";
 import { definePlace, place, toWorld } from "./activity-places.js";
 import { ACT_FOG } from "./act-fog.js";
+import { objRun } from "./obj-run.js";   // 40.6: the objective tracker's steps
 import { NPC, clearHostEnemies, endSquad, hostRigCount, livingEnemies, makeArena, mgHurt, newSquad, playerTargets, showHostEnemies, spawnEnemy, spawnSpot, squadNet, stepHostEnemies, tickSquad } from "./mg-npc.js";
 
 export const ZB = {
@@ -183,9 +184,29 @@ function pickups() {
   }
 }
 
+// 40.6: the tracker's steps: ready in the yard, then one step a wave (endless: survive, breather, survive ...), with
+// the zombies down in the wave as its progress; the pickups still up are markers
+function zbSteps(endless) {
+  const mid = () => arenaCenter();
+  if (endless) return [{ id: "prep", text: "Get ready in the yard", at: mid }, { id: "wave", text: "Survive the wave", kind: "survive" },
+    { id: "rest", text: "Breather: grab health and ammo", kind: "collect" }];
+  return [{ id: "prep", text: "Get ready in the yard", at: mid }, ...ZB.waves.map((_, k) => ({ id: "w" + (k + 1), text: `Wave ${k + 1}: kill the zombies`, kind: "kill" }))];
+}
+function zbObj(ctx, sh, endless) {
+  const T = objRun(ctx, endless ? "zombies-endless" : ZB.id);
+  if (!T.on) return;
+  const n = ZB.waves.length;
+  if (endless) T.step(sh.st === "wave" ? 1 : sh.st === "rest" ? 2 : 0);
+  else T.step(sh.st === "wave" ? Math.min(n, sh.w) : sh.st === "rest" ? Math.min(n, sh.w + 1) : 0);
+  if (sh.st === "wave") { const size = waveSize(sh.w, ctx.members.length); T.progress(Math.max(0, size - (sh.left || 0)), size); }
+  const P = Y && Y.p, on = Y ? Y.pk.map((k) => (k.on ? 1 : 0)).join("") : "";
+  T.marks(on, () => (P ? Y.pk.filter((k) => k.on).map((k) => ({ at: yw(P, k.x, k.z), kind: "pickup", label: k.k ? "AMMO" : "HEALTH" })) : []));
+}
+
 function makeDef(endless) {
   const id = endless ? "zombies-endless" : ZB.id;
   return registerActivity({
+    objectives: zbSteps(endless),
     id, name: endless ? "ZOMBIE ENDLESS" : "ZOMBIE SURVIVAL", col: "#8fd16a", min: 1, max: 4, solo: true,
     blurb: endless ? "Waves that never stop. How long can you last?" : "Hold the freight yard through 5 waves.",
     scoreLabel: "SCORE", lowWins: false, noPolice: true, noCheats: true, noWeapons: false, noPvp: true, restore: true,
@@ -217,6 +238,7 @@ function makeDef(endless) {
       ctx.setScore(score); ctx.setExtra(`W${sh.w} · ${kills}K`);
       if (sh.won) { ctx.setScore(ZB.waves.length * ZB.waveScore + kills * ZB.killScore); flash("THE YARD IS YOURS", "#ffd34d", 2.6); ctx.finish(ZB.waves.length * ZB.waveScore + kills * ZB.killScore); return; }
       pickups();
+      zbObj(ctx, sh, endless);   // 40.6
       // stay in the yard
       const [cx, cz] = arenaCenter(), mp = myPos(), out = Math.hypot(mp.x - cx, mp.z - cz) > ZB.outR;
       D.outT = out ? D.outT + dt : 0;

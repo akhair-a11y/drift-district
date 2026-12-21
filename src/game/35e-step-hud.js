@@ -23,14 +23,17 @@ import { tyreWorld } from "./30-race-tyres.js";
 import { MH, MS, drawSeaBack, hintBinds, mmBg, mmZoom, set_hintBinds, set_mmZoom, set_zoneCheck, set_zoneHideAt, set_zoneName, zoneCheck, zoneHideAt, zoneName } from "./32-maps.js";
 import { fwd } from "./34-vehicle-physics.js";
 import { drawWaypointMini, drawWaypointTag, updateWaypoint } from "./waypoint.js";
+import { drawObjMini, stepObjectives } from "./objectives.js";   // 40.6: the mission objective tracker
 import { starsHtml, stepHudDom, weaponHtml } from "./hud-dom.js";
 import { airFire } from "./handed.js";
 import { drawPeerMarks, peerMarks } from "./minimap-peers.js";
+import { drawCallMini } from "./call-car.js";
 
 export function stepHud(dt, now, drifting, view) {
   const { onFoot, fpos, fvel, fhead, speed01 } = view;
   /* --- HUD (direct DOM, no React re-render) --- */
   updateWaypoint(dt, fpos);
+  stepObjectives(dt, fpos);   // 40.6: objective route, world markers, the checklist panel (written only on changes)
   const racing = race && (race.phase === "count" || race.phase === "run");   // a race has its own guide
   const mm = ui.minimapRef.current;
   if (mm) {
@@ -76,6 +79,7 @@ export function stepHud(dt, now, drifting, view) {
     }
     // friends online are drawn after the map, in screen space (minimap-peers.js, R25)
     if (!racing) drawWaypointMini(g, fpos.x, fpos.z, MS, mmZoom, (C - 9) / mmZoom);
+    if (!racing) drawObjMini(g, fpos.x, fpos.z, MS, mmZoom, (C - 9) / mmZoom);   // 40.6: objective (yellow), over your own waypoint
     for (const r of race ? race.rivals : []) { g.fillStyle = "#ff9a3a"; g.strokeStyle = "#fff"; g.lineWidth = 1.2 / mmZoom; g.beginPath(); g.arc((fpos.x - r.v.pos.x) * MS, (fpos.z - r.v.pos.z) * MS, 3.6 / mmZoom, 0, Math.PI * 2); g.fill(); g.stroke(); }
     // race: next checkpoint (pinned to the rim), or the start ring nearby
     {
@@ -93,6 +97,7 @@ export function stepHud(dt, now, drifting, view) {
       }
     }
     drawActMini(g, fpos.x, fpos.z, MS, mmZoom, (C - 9) / mmZoom);   // minigame starts (stage 22)
+    drawCallMini(g, fpos.x, fpos.z, MS, mmZoom, (C - 9) / mmZoom);   // 35.4: your car on its way to you (call-car.js)
     g.restore();
     // friends online: always shown, pinned to the rim pointing their way when they're off the map (R25)
     drawPeerMarks(g, peerMarks(net.peers.values(), fpos, fhead, MS, mmZoom, C, actHides), W);

@@ -8,6 +8,7 @@ import { registerActivity } from "./activity.js";
 import { cnv, glow, makeRoom, std, toTex } from "./interior-kit.js";
 import { NEWMAP } from "./map-mode.js";
 import { SITES } from "./world-plan.js";
+import { objRun } from "./obj-run.js";   // 40.6: the objective tracker's steps
 
 const { x: X, z: Z } = SITES.find(s => s.id === "casino");
 const tables = [-5, 5], machines = [-6, -4, -2, 2, 4, 6];
@@ -91,8 +92,15 @@ function card(c) {
   return '<span style="display:inline-block;background:#fff7df;border-radius:5px;padding:7px 5px;margin:2px;color:'+ink+'">'+
     (c==null ? "◆" : ranks[c%13]+suits[suit])+"</span>";
 }
+// 40.6: the tracker's steps at a table or a machine: bet, play the hand (or watch the reels), again or leave
+function casinoSteps(ctx) {
+  return ctx && ctx.data && ctx.data.slots
+    ? { subtitle: "SLOTS", steps: [{ text: "Spin the reels (ENTER, 10 chips)" }, { text: "Watch the reels", kind: "win" }, { text: "Spin again, or BACKSPACE to leave" }] }
+    : { subtitle: "BLACKJACK", steps: [{ text: "Deal a hand (ENTER, 10 chips)" }, { text: "E to hit, ENTER to stand", kind: "win" }, { text: "Deal again, or BACKSPACE to leave" }] };
+}
 function panel(dt,ctx) {
   const d = ctx.data;
+  objRun(ctx, "casino").step(d.playing ? 1 : d.message ? 2 : 0);
   let body = "", prompt = "ENTER · "+(d.slots ? "Spin" : "Deal")+" for 10";
   if (d.slots) {
     if (d.playing && (d.spin+=dt)>=1.45) {
@@ -125,7 +133,7 @@ export function registerCasino() {
   if (!NEWMAP) return;
   const id = "casino", name = "AURORA CASINO", col = "#ffc470";
   definePlace({id,name,col,at:()=>[X,Z],r:10});
-  registerActivity({id,name,col,near,privatePlay:true,noPolice:false,needs:"foot",noWeapons:true,restore:false,
+  registerActivity({id,name,col,near,privatePlay:true,objectives:casinoSteps,noPolice:false,needs:"foot",noWeapons:true,restore:false,
     setup(ctx) { ctx.data.slots = near(player.pos)==="SLOTS"; },
     onEnter(ctx) { play(ctx.data); return true; },
     onUse:ctx=>hit(ctx.data),panel,

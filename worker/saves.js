@@ -6,7 +6,8 @@
     out      true when outdoors (stage 32.3 uses it with `at` and `stars` to decide where you spawn)
     hp, armor          0-100
     stars              wanted level 0-5
-    weapons  { id: [mag, res] }  weapons carried (until stage 36 moves ownership fully to the server)
+    weapons  { id: [mag, res] }  weapons carried (36.1: on load, worker/world.js keeps only guns the player owns
+                                 on the server, worker/prices.js keepOwned, plus melee)
     look, cfg          the Style Studio look and the settings/controls, as the game keeps them (small JSON)
     at                 server time of the save (set here, never from the browser)
   Saves come every 30 s and when the page closes. Two saves closer than SAVE_GAP ms are answered "wait" and dropped,

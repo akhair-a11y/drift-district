@@ -10,6 +10,9 @@
 // drains it. Between waves: a breather (health back, ammo topped up, pickups back). Hold 8 waves to win, or ENDLESS.
 // 1 to 4 players, co-op, police and the cheat off, no PvP. Down and you're out; leaving the area puts you out.
 // Score: waves held x 500 + your kills x 100.
+// Signed in (37.5): LAST STAND is the gang boss's job "Last Stand" (src/game/missions/data/existing.js): the host
+// reserves it when the run starts, the crew accepts, and holding all 8 waves pays once through the server (the
+// waves held are the loot, missionLoot below). ENDLESS stays just for fun. Guests: no money, as before.
 // The host's game runs the enemies and the capture bar; friends see the enemies through mg-npc.js (showHostEnemies)
 // and the wave and bar through the host's compact state. Every piece is local to the place "holdout".
 import * as THREE from "three";
@@ -21,8 +24,10 @@ import { flash } from "./14-law-loop.js";
 import { WEAPONS, WI, pl } from "./18-combat-core.js";
 import { selectWeapon } from "./20-weapons.js";
 import { actCur, actFmt, onActivityNetTick, onActivityTick, registerActivity } from "./activity.js";
+import { objRun } from "./obj-run.js";   // 40.6: the objective tracker's steps
 import { definePlace, place, toWorld } from "./activity-places.js";
 import { NEWMAP } from "./map-mode.js";
+import { JOB_LOOT } from "./missions/data/existing.js";   // 37.5: waves held, as mission loot
 import { NPC, clearHostEnemies, endSquad, hostRigCount, livingEnemies, makeArena, mgHurt, newSquad, playerTargets, showHostEnemies, spawnEnemy, spawnSpot, squadNet, stepHostEnemies, tickSquad } from "./mg-npc.js";
 
 export const HD = {
@@ -114,6 +119,37 @@ const localOf = (P, x, z) => { const dx = x - P.x, dz = z - P.z, c = Math.cos(P.
 const myPos = () => (session.mode === "drive" ? car.pos : player.pos);
 const center = () => { const p = site(); return [p.x, p.z]; };
 
+// ---------------------------------------------------------------- the hold-the-point pieces (38.3: the turf wars,
+// missions/turf.js, hold a street corner the same way)
+// enemies in wave w (1-based) for a crew of n: the list's size, 3 more a wave past its end, +perExtra a player
+export function waveSizeOf(waves, w, n, perExtra) { const base = w <= waves.length ? waves[w - 1] : waves[waves.length - 1] + 3 * (w - waves.length); return Math.round(base * (1 + perExtra * (n - 1))); }
+// who goes for the point (hx, hz, ring R): brawlers always, unless a player is within pushNear (then they fight);
+// rivals push until they're in the ring, then fight from it; gunmen hang back and shoot
+export function steerToHold(S, hx, hz, R, pushNear) {
+  for (const p of S.peds) {
+    if (p.mgDead || !p.mgHostile) continue;
+    const dh = Math.hypot(p.pos.x - hx, p.pos.z - hz);
+    let near = false;
+    for (const t of S.T) if (t.alive && Math.hypot(t.x - p.pos.x, t.z - p.pos.z) < pushNear) { near = true; break; }
+    if (p.mgKind === "thug") p.mgGoal = near ? "players" : "vip";
+    else if (p.mgKind === "rival") p.mgGoal = !near && dh > R - 0.5 ? "vip" : dh < R - 1.5 || near ? "players" : p.mgGoal;
+    else p.mgGoal = "players";
+  }
+}
+// living enemies (foes) and living players (mates) in the ring
+export function ringCount(S, hx, hz, R) {
+  let foes = 0, mates = 0;
+  for (const p of S.peds) if (p.mgHostile && !p.mgDead && Math.hypot(p.pos.x - hx, p.pos.z - hz) < R) foes++;
+  for (const t of S.T || []) if (t.alive && Math.hypot(t.x - hx, t.z - hz) < R) mates++;
+  return { foes, mates };
+}
+// the capture bar (0-1): foes in the ring with no player there fill it in capT s; a player there drains it in drainT s
+export function holdBar(cap, foes, mates, dt, capT, drainT) {
+  if (mates) return Math.max(0, cap - dt / drainT);
+  if (foes) return Math.min(1, cap + dt / capT);
+  return cap;
+}
+
 export let HOLDOUT = null, HOLDOUT_ENDLESS = null;
 export const holdoutYard = () => Y;   // (for the check)
 export const holdoutSpawns = () => SPAWNS.map(([x, z]) => hw(site(), x, z));
@@ -124,7 +160,7 @@ definePlace({ id: HD.id, name: HD.name, at: () => [HD.at[0] + STARTS[0][0], HD.a
 definePlace({ id: HD.id + "-endless", name: HD.name, at: () => { const s = site(); return [s.x + STARTS[1][0], s.z + STARTS[1][1]]; }, h: 0, r: 4, col: "#2f8fc8" });
 
 // ---------------------------------------------------------------- host: the waves and the hold
-function waveSize(w, n) { const base = w <= HD.waves.length ? HD.waves[w - 1] : HD.waves[HD.waves.length - 1] + 3 * (w - HD.waves.length); return Math.round(base * (1 + HD.perExtra * (n - 1))); }
+function waveSize(w, n) { return waveSizeOf(HD.waves, w, n, HD.perExtra); }
 // the next enemy's kind: the first of a wave is always a gunman; then a rising share of guns, rivals from wave 3
 function kindFor(D) {
   if (D.spawned === 0) return "gunman";
@@ -151,26 +187,12 @@ function hostStart(ctx) {
 }
 // who goes for the point: brawlers always, unless a player is close (then they fight); rivals push until they're in
 // the ring, then fight from it; gunmen hang back and shoot
-function steer(S) {
-  for (const p of S.peds) {
-    if (p.mgDead || !p.mgHostile) continue;
-    const dh = Math.hypot(p.pos.x - holdPt.pos.x, p.pos.z - holdPt.pos.z);
-    let near = false;
-    for (const t of S.T) if (t.alive && Math.hypot(t.x - p.pos.x, t.z - p.pos.z) < HD.pushNear) { near = true; break; }
-    if (p.mgKind === "thug") p.mgGoal = near ? "players" : "vip";
-    else if (p.mgKind === "rival") p.mgGoal = !near && dh > HD.holdR - 0.5 ? "vip" : dh < HD.holdR - 1.5 || near ? "players" : p.mgGoal;
-    else p.mgGoal = "players";
-  }
-}
+function steer(S) { steerToHold(S, holdPt.pos.x, holdPt.pos.z, HD.holdR, HD.pushNear); }
 // the capture bar: enemies in the ring and no living player there fills it; a player there drains it
 function capture(D, dt) {
-  const S = D.S, R = HD.holdR, hx = holdPt.pos.x, hz = holdPt.pos.z;
-  let foes = 0, mates = 0;
-  for (const p of S.peds) if (p.mgHostile && !p.mgDead && Math.hypot(p.pos.x - hx, p.pos.z - hz) < R) foes++;
-  for (const t of S.T) if (t.alive && Math.hypot(t.x - hx, t.z - hz) < R) mates++;
+  const { foes, mates } = ringCount(D.S, holdPt.pos.x, holdPt.pos.z, HD.holdR);
   D.foesIn = foes; D.matesIn = mates;
-  if (mates) D.cap = Math.max(0, D.cap - dt / HD.drainT);
-  else if (foes) D.cap = Math.min(1, D.cap + dt / HD.capT);
+  D.cap = holdBar(D.cap, foes, mates, dt, HD.capT, HD.drainT);
   if (D.cap >= 1) { D.lost = true; D.over = true; }
 }
 function hostTick(dt, ctx) {
@@ -252,9 +274,30 @@ function pickups() {
 }
 const bar = (v) => `<span style="display:inline-block;vertical-align:middle;width:64px;height:8px;background:#222;border:1px solid #555"><span style="display:block;height:100%;width:${Math.round(v * 100)}%;background:${v > 0.6 ? "#ff6b5c" : "#ffb347"}"></span></span>`;
 
+// 40.6: the tracker's steps: get to the mast, then one step a wave (endless: hold, breather, hold ...), with the
+// enemies down in the wave as its progress; the mast is the target, the pickups still up are markers
+function holdSteps(endless) {
+  const mast = () => center();
+  if (endless) return [{ id: "prep", text: "Get ready at the mast", at: mast }, { id: "wave", text: "Hold the mast: stop the wave", kind: "defend", at: mast },
+    { id: "rest", text: "Breather: grab health and ammo", kind: "collect", at: mast }];
+  return [{ id: "prep", text: "Get ready at the mast", at: mast },
+    ...HD.waves.map((_, k) => ({ id: "w" + (k + 1), text: `Wave ${k + 1}: hold the mast`, kind: "defend", at: mast }))];
+}
+function holdObj(ctx, sh, endless) {
+  const T = objRun(ctx, endless ? HD.id + "-endless" : HD.id);
+  if (!T.on) return;
+  const n = HD.waves.length;
+  if (endless) T.step(sh.st === "wave" ? 1 : sh.st === "rest" ? 2 : 0);
+  else T.step(sh.st === "wave" ? Math.min(n, sh.w) : sh.st === "rest" ? Math.min(n, sh.w + 1) : 0);
+  if (sh.st === "wave") { const size = waveSize(sh.w, ctx.members.length); T.progress(Math.max(0, size - (sh.left || 0)), size); }
+  const P = Y && Y.p, on = Y ? Y.pk.map((k) => (k.on ? 1 : 0)).join("") : "";
+  T.marks(on, () => (P ? Y.pk.filter((k) => k.on).map((k) => ({ at: [P.x + k.x, P.z + k.z], kind: "pickup", label: k.k ? "AMMO" : "HEALTH" })) : []));
+}
+
 function makeDef(endless) {
   const id = endless ? HD.id + "-endless" : HD.id;
   return registerActivity({
+    objectives: holdSteps(endless),
     id, name: endless ? "LAST STAND ENDLESS" : "LAST STAND", col: "#5ad1ff", min: 1, max: 4, solo: true,
     blurb: endless ? "Armed waves that never stop. Hold the mast as long as you can." : `Hold Fort Halcyon through ${HD.waves.length} waves.`,
     scoreLabel: "SCORE", lowWins: false, noPolice: true, noCheats: true, noWeapons: false, noPvp: true, restore: true,
@@ -288,6 +331,7 @@ function makeDef(endless) {
       ctx.setScore(score); ctx.setExtra(`W${sh.w} · ${kills}K`);
       if (sh.won) { const s = HD.waves.length * HD.waveScore + kills * HD.killScore; ctx.setScore(s); flash("YOU HELD THE LINE", "#ffd34d", 2.6); ctx.finish(s); return; }
       pickups();
+      holdObj(ctx, sh, endless);   // 40.6
       // stay in the area
       const [cx, cz] = center(), mp = myPos(), out = Math.hypot(mp.x - cx, mp.z - cz) > HD.outR;
       D.outT = out ? D.outT + dt : 0;
@@ -305,6 +349,8 @@ function makeDef(endless) {
     },
     onDirect(m) { if (m.k === "mg") mgHurt(m); },
     result: (ctx) => ctx.done === 1,
+    // 37.5: the job's loot: the waves held (a win holds them all); the server caps and checks it
+    missionLoot: (ctx) => { const sh = shared(ctx); return sh && sh.won ? HD.waves.length * JOB_LOOT.holdout.perWave : 0; },
     winText: "YOU HELD THE LINE",
     finishText: "HELD",
     onEnd(ctx) { stopAll(ctx); },

@@ -12,10 +12,12 @@ import { keys } from "./06-skids-input.js";
 import { set_camShake, camShake } from "./10-damage-explosions.js";
 import { law } from "./11-wanted.js";
 import { flash } from "./14-law-loop.js";
-import { gunGroup, mouse, pl } from "./18-combat-core.js";
+import { god, gunGroup, mouse, pl } from "./18-combat-core.js";
 import { makeNameTag, netDirect } from "./23-online.js";
 import { sfxPunch as _sfxPunch, sfxRing as _sfxRing } from "./37-audio.js";
 import { RING, buildArena } from "./arena-model.js";
+import { configureEconomy, econ, onEcon, prizeId, requestPrize, serverMoney } from "./economy.js";   // 33.2
+import { objActive, objBegin, objEnd, objPaid, objProgress, objStep } from "./objectives.js";   // 40.6: the objective tracker
 import { FIN_MULT, MOVES, MOVE_NAMES, RISE_F, STYLES, STYLE_KEYS, grappleEnd, poseFighter } from "./wrestle-moves.js";
 
 // state owned by this file
@@ -217,6 +219,7 @@ export function pickStyle(k) {
 export function endMatch() {
   if (!match) return;
   const m = match;
+  if (m.objId && objActive(m.objId)) objEnd({ pass: m.winner === "a", headline: m.winner === "a" ? "YOU WIN" : undefined, reason: m.winner === "b" ? "Pinned" : "You left the ring" });   // 40.6
   const friend = m.mirror ? m.remote : m.b.peer;
   if (friend) {
     netDirect(friend, { k: "wr", a: "quit" });
@@ -628,10 +631,8 @@ function win(f) {
   setSt(f, "celebrate"); setSt(o, "down"); o.down = 99; o.hurt = true;
   f.x = clamp(f.x, arena.cx - RING.inner + 0.6, arena.cx + RING.inner - 0.6); f.z = clamp(f.z, arena.cz - RING.inner + 0.6, arena.cz + RING.inner - 0.6);
   const youWon = f === m.a;
-  const prize = youWon ? PRIZE.win : PRIZE.lose;
-  addMoney(prize);
   big(`${f.name} WINS!`, 4);
-  m.result = youWon ? `YOU WIN  +$${prize}` : `YOU LOSE  +$${prize} FOR SHOWING UP`;
+  m.result = payMatch(m, youWon);
   sfxRing("bell3", f.x, m.F, f.z);
   sfxRing("cheer", f.x, m.F + 2, f.z);
 }
@@ -651,11 +652,35 @@ function separate(a, b) {
   else if (d <= 1e-4) { a.x -= 0.2; }
 }
 
-// ---------------- the frame ----------------
+// ---------------- 40.6: the match on the objective tracker (not an activity: begun here) ----------------
+// your style, wear them down, the pin and its count; the end card: you win, or pinned / no contest. A friend's
+// mirrored match (m.mirror: they challenged you, their game runs it) shows the same from your side: "a" is you there
+// too (the snapshots swap the sides), your style was picked before you accepted (ticked), the phase, the pin and the
+// count come with their snapshots.
+let wrObjN = 0;
+function wrObj(m) {
+  if (!m.objId) {
+    m.objId = "wr:" + (++wrObjN);
+    try {
+      objBegin({ id: m.objId, title: "DD ARENA", subtitle: m.mirror ? ("WRESTLING · VS " + String(m.b.name || "A FRIEND")).slice(0, 40) : "WRESTLING · ONE FALL", steps: [{ id: "style", text: "Pick your style (1-4)" },
+        { id: "wear", text: "Wear your opponent down", kind: "kill" }, { id: "pin", text: "Pin them (X) for the 3-count", kind: "win", count: 3 }] });
+    } catch (e) { console.error(e); return; }
+  }
+  if (!objActive(m.objId)) return;
+  if (m.phase === "end") {
+    if (m.winner === "a") objEnd({ pass: true, headline: "YOU WIN", payout: m.objPay || null });   // (a guest's prize; signed in: objPaid when the server pays)
+    else objEnd({ pass: false, reason: m.winner === "b" ? "Pinned" : "No contest" });
+    return;
+  }
+  const mine = m.phase === "pin" && m.a.st === "pin", i = m.phase === "pick" ? 0 : mine || m.b.st === "down" ? 2 : 1;
+  if (m.objI !== i) { m.objI = i; objStep(i); }
+  if (i === 2) objProgress(null, mine ? m.count : 0, 3);
+}
 export function stepMatch(dt, now) {
   const m = match;
   if (!m) return;
   if (session.mode !== "foot") { endMatch(); return; }
+  wrObj(m);
   m.t += dt; m.wall = performance.now();
   readInput();
   if (m.mirror) return stepMirror(dt, now);
@@ -1009,9 +1034,7 @@ function endFor(winner) {
   const m = match;
   m.winner = winner; m.endT = 0;
   if (!winner) { m.result = "NO CONTEST"; return; }
-  const youWon = winner === "a", prize = youWon ? PRIZE.win : PRIZE.lose;
-  addMoney(prize);
-  m.result = youWon ? `YOU WIN  +$${prize}` : `YOU LOSE  +$${prize} FOR SHOWING UP`;
+  m.result = payMatch(m, winner === "a");
 }
 // someone left or the connection dropped: nobody wins, nobody pays
 function noContest(why) {
@@ -1121,7 +1144,26 @@ export function loadMoney() {
     return m;
   } catch (e) { return START_CASH; }
 }
-export function addMoney(n) { wallet = (wallet || 0) + n; try { localStorage.setItem("dd_money", String(wallet)); } catch (e) { /* private mode */ } }
+// 33.2: one wallet for the whole game. Guests: the local wallet above, exactly as before. Signed in: the money is the
+// server's (src/game/economy.js), so a local amount means nothing: a prize goes to the server by kind and run id
+// (worker/prizes.js decides the amount), and a call with no kind (an old caller) changes nothing. `wallet` mirrors
+// the server's Cash while signed in (the gun shop shows it).
+export function addMoney(n, kind, id) {
+  if (serverMoney()) { if (kind) requestPrize(kind, id); return; }
+  wallet = (wallet || 0) + n; try { localStorage.setItem("dd_money", String(wallet)); } catch (e) { /* private mode */ }
+}
+// a match's prize (win, or a small fee for showing up): the result line under the ring
+function payMatch(m, youWon) {
+  const prize = youWon ? PRIZE.win : PRIZE.lose;
+  if (!serverMoney()) { addMoney(prize); m.objPay = youWon ? prize : 0; return youWon ? `YOU WIN  +$${prize}` : `YOU LOSE  +$${prize} FOR SHOWING UP`; }
+  if (god) return youWon ? "YOU WIN  · CHEATS ON, NO PRIZE" : "YOU LOSE";
+  m.prizeId = m.prizeId || prizeId("m");
+  // 40.6: the server's prize on the match's end card when it answers (late too)
+  const p = youWon ? requestPrize("arena-win", m.prizeId) : (addMoney(0, "arena-lose", m.prizeId), null), oid = m.objId;
+  if (p && p.then) p.then((r) => { if (oid && r && r.ok && r.amount > 0) objPaid(oid, r.amount); }).catch(() => {});
+  return youWon ? "YOU WIN" : "YOU LOSE  · PAID FOR SHOWING UP";
+}
+let econOff = null;
 
 /* =====================================================================================================
    HUD: names, health, stamina, finisher meters, reversal prompt, count, kick-out bar, result, controls
@@ -1248,6 +1290,10 @@ export function stepArena(dt, now = 0) {
 
 export function init() {
   hold = null; glow = 0; match = null; hud = null; wallet = loadMoney();
+  // 33.2: no prize asked for while iamgod is on; a paid prize shows as a note; signed in, `wallet` is the server's Cash
+  configureEconomy({ cheats: () => god, notify: (t, c) => flash(t, c || "#9fe870", 2.2) });
+  if (econOff) econOff();
+  econOff = onEcon((e) => { wallet = e.on ? (e.loaded ? e.cash : 0) : loadMoney(); });
   arena = buildArena(scene, site("arena").x, site("arena").z);
   wrestlers = makeWrestlers();
 }

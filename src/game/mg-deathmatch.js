@@ -28,6 +28,7 @@ import { netDirect } from "./23-online.js";
 import { safe, scoreboard } from "./dm-score.js";
 import { uiBeep } from "./37-audio.js";
 import { yardNav } from "./dm-nav.js";
+import { objRun } from "./obj-run.js";   // 40.6: the objective tracker's steps
 
 export const DMC = {
   id: "deathmatch", rounds: 5, fighters: 4, roundT: 120, breakT: 5, aiHold: 1.5, duration: 740, hostStale: 3.5, pickR: 1.1,
@@ -136,6 +137,28 @@ function teamWon(ctx) {
 }
 const wasted = () => overlayT > 0 && lastFate === "wasted";
 
+// 40.6: the tracker's steps: one per round (last one standing, or the other team wiped out), then the match; the
+// live pickups as markers (fighters aren't marked: no seeing through the yard's walls)
+function dmSteps(ctx) {
+  const n = ctx && ctx.params ? rounds(ctx) : 5, team = ctx && ctx.params ? side(ctx, ctx.me) : 0;
+  const steps = [];
+  for (let r = 1; r <= n; r++) steps.push({ id: "r" + r, text: team ? `Round ${r}: wipe out the other team` : `Round ${r}: be the last one standing`, kind: "kill" });
+  steps.push({ id: "match", text: team ? "Win the most rounds as a team" : "Win the most rounds", kind: "win" });
+  return { subtitle: "DEATHMATCH", steps };
+}
+function dmObj(ctx, st, list) {
+  const T = objRun(ctx, DMC.id);
+  if (!T.on) return;
+  const D = ctx.data, n = rounds(ctx);
+  T.step(st.ph === "over" ? n : Math.min(n, Math.max(1, D.r)) - 1);
+  if (st.ph === "fight") {
+    const mine = side(ctx, ctx.me), foes = list.filter((f) => f.id !== ctx.me && !(mine && side(ctx, f.id) === mine));
+    T.progress(foes.filter((f) => !f.alive).length, foes.length);
+  }
+  const up = st.ph === "fight" && !D.dead;
+  T.marks(up ? D.picks.map((p) => (p ? 1 : 0)).join("") : "", () => (up ? PICKUPS.map((p, k) => (D.picks[k] ? { at: toWorld(p.x, p.z), kind: "pickup", label: p.k.toUpperCase() } : null)).filter(Boolean) : []));
+}
+
 export let DEATHMATCH = null;
 export function registerDeathmatch() {
   if (!NEWMAP) return;   // the arena stands on the redeveloped map's open ground (the old grid city has no room)
@@ -148,6 +171,7 @@ DEATHMATCH = registerActivity({
   ...lobby, friendly,
   nextParams: params => ({ ...params, sides: [] }),
   blurb: "Cinder Yard · Elimination rounds",
+  objectives: dmSteps,
   duration: ctx => rounds(ctx) * (seconds(ctx) + DMC.breakT) + 15, scoreLabel: "WINS", lowWins: false, noPolice: true, noCheats: true, restore: true,
   noWeapons: (ctx) => !ctx.data.started || ctx.data.dead || ctx.data.ph !== "fight" || !!ctx.done,
   rules: (ctx) => [
@@ -208,6 +232,7 @@ DEATHMATCH = registerActivity({
       if (f.id === ctx.me) f.kills = kills;
     }
     D.board = list;
+    dmObj(ctx, st, list);   // 40.6
     if (st.ph === "over") { ctx.setExtra(`${wins}W ${kills}K`); flash("MATCH OVER", TC.accent, 2.4); ctx.finish(score); return; }
     // pickups (only while you're in the round)
     if (!D.dead && session.mode === "foot" && st.ph === "fight") PICKUPS.forEach((p, k) => {

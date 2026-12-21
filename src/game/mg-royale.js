@@ -19,6 +19,7 @@ import { selectWeapon } from "./20-weapons.js";
 import { actCur, actFmt, dismountNow, onActivityNetTick, onActivityTick, registerActivity } from "./activity.js";
 import { landmarkPoint } from "./world-sites.js";
 import { definePlace } from "./activity-places.js";
+import { objRun } from "./obj-run.js";   // 40.6: the objective tracker's steps
 import { clearHostEnemies, endSquad, hostRigCount, mgHurt, newSquad, plainBlock, playerTargets, roadSpot, showHostEnemies, spawnEnemy, squadNet, stepHostEnemies, tickSquad } from "./mg-npc.js";
 
 export const BR = {
@@ -123,7 +124,24 @@ function takeCrate(c) {
 }
 function aiCount(n) { return Math.max(0, Math.min(BR.aiMax, BR.aiTotal - n)); }
 
+// 40.6: the tracker's steps: gear up from the crates (marked) while the first circle holds, back inside the circle
+// whenever you're out of it (its middle the target), then last one standing (eliminations as progress)
+function brSteps(ctx) {
+  const zc = () => { const D = ctx && ctx.data; if (!D || !D.plan) return null; const Z = zoneAt(D.plan, ctx.t); return [Z.nx, Z.nz]; };
+  return [{ id: "loot", text: "Loot the crates and gear up", kind: "collect" }, { id: "zone", text: "Get inside the circle", kind: "go", at: zc },
+    { id: "last", text: "Be the last one standing", kind: "kill", at: zc }];
+}
+function brObj(ctx, out, left) {
+  const T = objRun(ctx, BR.id), D = ctx.data;
+  if (!T.on) return;
+  T.step(out ? 1 : ctx.t < D.plan[0].t1 ? 0 : 2);
+  const all = ctx.members.length - 1 + (D.ai || 0);
+  if (!out && ctx.t >= D.plan[0].t1) T.progress(Math.max(0, all - left), all);
+  T.marks(D.crates.map((c) => (c.on ? 1 : 0)).join(""), () => D.crates.filter((c) => c.on).map((c) => ({ at: [c.x, c.z], kind: "pickup", label: "" })));
+}
+
 ROYALE = registerActivity({
+  objectives: brSteps,
   id: BR.id, name: "BATTLE ROYALE", col: "#3d8bff", min: 1, max: 4, solo: true,
   blurb: "Last one standing in a shrinking circle.",
   duration: BR.duration, scoreLabel: "KILLS", lowWins: false, noPolice: true, noCheats: true, noWeapons: false, restore: true,
@@ -178,6 +196,7 @@ ROYALE = registerActivity({
       const c = D.crates[k];
       if (c.on && Math.hypot(player.pos.x - c.x, player.pos.z - c.z) < BR.pickR) { c.on = false; takeCrate(c); if (V) V.crates[k].visible = false; }
     }
+    brObj(ctx, out, left);   // 40.6
     const zt = Z.shrinking ? `circle shrinking ${Math.ceil(Z.until)}s` : Z.until > 0 ? `circle shrinks in ${Math.ceil(Z.until)}s` : "final circle";
     ctx.hud(`ALIVE ${left + 1} · ${zt} · ${kills} kills · ${actFmt(ctx.t - D.t0)}${out ? ` · <b style="color:#3d8bff">OUTSIDE THE CIRCLE</b>` : ""}`);
   },

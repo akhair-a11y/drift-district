@@ -7,8 +7,15 @@
 //  - the bat (and the axe) are held only: no holster, no number key; holding one, Q and the number keys do nothing
 //    until you drop it.
 //  - friends see what you dropped, lying where it fell, and see you crouch and reach for it.
+//  - 36.2 (signed in, carry-limit.js): one weapon per slot. E on a gun whose slot is taken swaps: yours goes down
+//    (dropToGround) and this one comes up; the prompt says so. E also takes the swap a street pickup offers.
+//  - 36.4 (death-weapons.js): the gun in your hand when you die (signed in, free roam) drops where you fell with a 60 s
+//    life (then it's gone) and a number friends can ask for: their E near it sends { k: "cash", c: "gun", op: "ask" }
+//    (the cash message kind, give-cash.js cashMsg passes it here); the dropper's game hands it to the first friend who
+//    asks while it's still there ({ op: "give", w, mag, res }) or says it's gone. It's a street pickup for them: never
+//    recorded as theirs.
 import * as THREE from "three";
-import { scene } from "./00-scene.js";
+import { scene, net, online } from "./00-scene.js";
 import { player, session } from "./05-player.js";
 import { flash, overlayT } from "./14-law-loop.js";
 import { WEAPONS, WI, buildWeapon, curW, godOn, gunMat, gunModels, pl, woodMat } from "./18-combat-core.js";
@@ -18,6 +25,7 @@ import { reachArm } from "./gun-hold.js";
 import { finishSwap, loadout, slotOf, swapping, syncLoadout } from "./holsters.js";
 import { simNow } from "./10-damage-explosions.js";
 import { placeGun } from "./grip-hands.js";
+import { CARRY_NAME, carryBlocker, carryOffer, carrySlot, setCarryOffer } from "./carry-limit.js";   // 36.2 one weapon per slot
 
 // carried in the hands only: no place on the body, so to use anything else you drop it
 export const HELD_ONLY = new Set(["bat", "axe"]);
@@ -65,17 +73,7 @@ export function dropHeld() {
   // where it leaves the hand (the hand model's world place this frame)
   if (model) { model.updateWorldMatrix(true, false); model.matrixWorld.decompose(mesh.position, mesh.quaternion, _v); }
   else mesh.position.set(player.pos.x, player.pos.y + 1, player.pos.z);
-  scene.add(mesh);
-  const h = player.heading, fx = Math.sin(h), fz = Math.cos(h);
-  const it = {
-    id: w.id, mag: w.melee ? 0 : inv.mag, res: w.melee ? 0 : inv.res, mesh,
-    pos: mesh.position, q: mesh.quaternion, qRest: restQuat(h + 1.2 + (Math.random() - 0.5) * 0.8, new THREE.Quaternion()),
-    vel: new THREE.Vector3(fx * 0.4 + (player.vel ? player.vel.x * 0.6 : 0), 0.2, fz * 0.4 + (player.vel ? player.vel.z * 0.6 : 0)),
-    spin: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize().multiplyScalar(5 + Math.random() * 3),
-    rest: false, age: 0, bounced: false, ...halfThick(mesh),
-  };
-  DROPS.push(it);
-  while (DROPS.length > MAX) removeItem(DROPS[0]);
+  layDown(w, inv, mesh, 0.4);
   // the hand lets go: empty hand, no holster motion
   inv.owned = false; inv.mag = 0; inv.res = 0;
   pl.prevWi = WI.fists; pl.wi = WI.fists; pl.reloadT = 0; pl.atk = null; pl.lock = null; pl.cool = Math.max(pl.cool || 0, 0.25);
@@ -85,6 +83,46 @@ export function dropHeld() {
   flash("DROPPED " + w.name, "#c9f6ff", 1.1);
   return true;
 }
+// a new thing on the ground: it falls from where the mesh is, tumbling, and lies down by your feet
+function layDown(w, inv, mesh, push) {
+  scene.add(mesh);
+  const h = player.heading, fx = Math.sin(h), fz = Math.cos(h);
+  const it = {
+    id: w.id, mag: w.melee ? 0 : inv.mag, res: w.melee ? 0 : inv.res, mesh,
+    pos: mesh.position, q: mesh.quaternion, qRest: restQuat(h + 1.2 + (Math.random() - 0.5) * 0.8, new THREE.Quaternion()),
+    vel: new THREE.Vector3(fx * push + (player.vel ? player.vel.x * 0.6 : 0), 0.2, fz * push + (player.vel ? player.vel.z * 0.6 : 0)),
+    spin: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize().multiplyScalar(5 + Math.random() * 3),
+    rest: false, age: 0, bounced: false, ...halfThick(mesh),
+  };
+  DROPS.push(it);
+  while (DROPS.length > MAX) removeItem(DROPS[0]);
+  return it;
+}
+/** 36.2: put a weapon you carry on the ground at your feet, with its rounds (a swap gives it up; 36.4 can drop the one
+ *  in your hand on death the same way). Off you at once; the hand empties if it held it. Returns the thing dropped. */
+export function dropToGround(id, at = null) {   // at (36.4): where, when you aren't standing there (in a car)
+  const w = WEAPONS[WI[id]], inv = pl.inv[id];
+  if (!w || id === "fists" || !inv || !inv.owned) return null;
+  const mesh = modelFor(id), h = player.heading + 0.9, p = at || player.pos;
+  mesh.position.set(p.x + Math.sin(h) * 0.35, p.y + 0.9, p.z + Math.cos(h) * 0.35);
+  mesh.quaternion.setFromEuler(new THREE.Euler(Math.PI / 2, h, 0));
+  const it = layDown(w, inv, mesh, 0.25);
+  inv.owned = false; inv.mag = 0; inv.res = 0;
+  if (WEAPONS[pl.wi].id === id) { pl.prevWi = WI.fists; pl.wi = WI.fists; pl.reloadT = 0; pl.atk = null; pl.lock = null; finishSwap(); }
+  else if (pl.prevWi != null && WEAPONS[pl.prevWi] && WEAPONS[pl.prevWi].id === id) pl.prevWi = WI.fists;
+  syncLoadout(pl, WEAPONS[pl.wi].id, simNow);
+  return it;
+}
+/** 36.4: the gun in your hand when you die: down where you fell for `life` seconds (then gone), with a number friends
+ *  can ask for it by (death-weapons.js). Returns the thing dropped, or null. */
+let nidSeq = 0;
+export function dropOnDeath(id, at = null, life = 60) {
+  const it = dropToGround(id, at);
+  if (it) { it.dieAt = simNow + life; it.nid = (nidSeq = (nidSeq % 1e6) + 1); }
+  return it;
+}
+// seconds a death drop has left (game time, so the wasted screen counts too); Infinity for anything else
+export const dropLeft = (it) => (it && it.dieAt != null ? it.dieAt - simNow : Infinity);
 function removeItem(it) {
   const i = DROPS.indexOf(it);
   if (i >= 0) DROPS.splice(i, 1);
@@ -102,13 +140,63 @@ export function nearDrop() {
   }
   return best;
 }
+// ---- 36.4: a gun a friend dropped when they died (their game keeps it; we ask, the first to ask gets it)
+export const gunLink = { send: null };   // give-cash.js: (to, o) -> a direct message of the cash kind
+const ASK = { peer: null, n: 0, id: null, at: -1e9 };
+const ASK_MS = 3000;
+export function nearPeerDrop() {
+  if (!online() || session.mode !== "foot" || PU.on || player.air || player.climb || player.down > 0 || overlayT > 0) return null;
+  let best = null, bd = REACH;
+  for (const p of net.peers.values()) for (const d of p.drops || []) {
+    if (!d || !d.nid || !d.mesh || d.taken) continue;
+    const q = d.mesh.position, dist = Math.hypot(q.x - player.pos.x, q.z - player.pos.z);
+    if (dist < bd && Math.abs(q.y - player.pos.y) < 1.4) { bd = dist; best = { peer: p, d }; }
+  }
+  return best;
+}
+function askPeer(pd) {
+  const now = performance.now();
+  if (ASK.peer === pd.peer.id && ASK.n === pd.d.nid && now - ASK.at < ASK_MS) return true;   // asked already: wait for them
+  if (!gunLink.send) return false;
+  ASK.peer = pd.peer.id; ASK.n = pd.d.nid; ASK.id = pd.d.id; ASK.at = now;
+  gunLink.send(pd.peer.id, { op: "ask", n: pd.d.nid, w: pd.d.id });
+  return true;
+}
+const finiteXZ = (p) => p && Number.isFinite(p.x) && Number.isFinite(p.z);
+/** a direct message about a gun dropped on death (give-cash.js cashMsg passes { c: "gun" } here) */
+export function gunMsg(m, from) {
+  if (!m || !from) return;
+  if (m.op === "ask") {   // a friend wants the gun I dropped when I died: the first one still next to it gets it
+    const it = DROPS.find((x) => x.nid && x.nid === m.n && x.id === m.w && dropLeft(x) > 0 && !(PU.on && PU.item === x));
+    const near = it && finiteXZ(from) && Math.hypot(from.x - it.pos.x, from.z - it.pos.z) < REACH * 2.5;
+    if (!near) { if (gunLink.send) gunLink.send(from.id, { op: "gone", n: m.n }); return; }
+    removeItem(it);
+    if (gunLink.send) gunLink.send(from.id, { op: "give", n: m.n, w: it.id, mag: it.mag, res: it.res });
+  } else if (m.op === "give" || m.op === "gone") {   // the answer to my ask
+    if (ASK.peer !== from.id || ASK.n !== m.n) return;
+    const id = ASK.id;
+    ASK.peer = null; ASK.n = 0;
+    const d = (from.drops || []).find((x) => x && x.nid === m.n);
+    if (d) { d.taken = true; if (d.mesh) d.mesh.visible = false; }   // (their next update drops it from the list)
+    if (m.op === "gone" || m.w !== id || WI[id] == null || id === "fists") { flash("SOMEONE GOT THERE FIRST", "#c9f6ff", 1.2); return; }
+    const w = WEAPONS[WI[id]];
+    const n = (v, hi) => Math.max(0, Math.min(hi, Number.isFinite(v) ? Math.floor(v) : 0));
+    receive({ id, mag: w.melee ? 0 : n(m.mag, w.mag || 0), res: w.melee ? 0 : n(m.res, 2000) });   // a street pickup: never yours on the server
+  }
+}
 export function dropPrompt(kU) {
-  const it = nearDrop();
-  return it ? `${kU} — PICK UP ${WEAPONS[WI[it.id]].name}` : "";
+  // 36.2: a street pickup whose slot is taken asks first (20-weapons.js updatePickups sets the offer)
+  if (carryOffer && session.mode === "foot") return `${kU} — SWAP YOUR ${WEAPONS[WI[carryOffer.old]].name} FOR THE ${WEAPONS[WI[carryOffer.id]].name} · WALK AWAY TO KEEP IT`;
+  const it = nearDrop() || (nearPeerDrop() || {}).d;   // 36.4: or one a friend dropped when they died
+  if (!it) return "";
+  const old = carryBlocker(it.id);   // 36.2: one weapon per slot (signed in): taking it leaves yours here
+  return old ? `${kU} — SWAP YOUR ${WEAPONS[WI[old]].name} FOR THE ${WEAPONS[WI[it.id]].name} (${CARRY_NAME[carrySlot(it.id)]} SLOT)` : `${kU} — PICK UP ${WEAPONS[WI[it.id]].name}`;
 }
 /** E: pick up the nearest thing on the ground. Returns true if a pick-up started. */
 export function pickupKey() {
+  if (carryOffer && session.mode === "foot" && !PU.on && !swapping()) { const o = carryOffer; setCarryOffer(null); return o.accept() !== false; }   // 36.2 swap at a street pickup
   const it = nearDrop();
+  if (!it && !swapping()) { const pd = nearPeerDrop(); if (pd) return askPeer(pd); }   // 36.4: a friend's death drop
   if (!it || swapping()) return false;
   PU.on = true; PU.t = 0; PU.item = it; PU.grabbed = false; PU.want0 = STANCE.want;
   if (STANCE.want === "stand") STANCE.want = "crouch";
@@ -119,9 +207,14 @@ export function pickupKey() {
 }
 export const pickingUp = () => PU.on;
 
-function take(it) {   // into your inventory, and into your hand if it is held-only or your hand is empty
-  removeItem(it);
+function take(it) { removeItem(it); receive(it); }
+// into your inventory, and into your hand if it is held-only or your hand is empty ({ id, mag, res }: from the ground
+// here, or 36.4 from a friend's game)
+function receive(it) {
   const w = WEAPONS[WI[it.id]], inv = pl.inv[it.id];
+  // 36.2: its slot is taken (signed in): yours goes down where this one lay, this one comes up
+  const old = carryBlocker(it.id), oldName = old && WEAPONS[WI[old]].name;
+  if (old) dropToGround(old);
   const had = inv.owned;
   inv.owned = true;
   if (!w.melee) { if (had) inv.res += it.mag + it.res; else { inv.mag = it.mag; inv.res = it.res; } }
@@ -134,11 +227,14 @@ function take(it) {   // into your inventory, and into your hand if it is held-o
     if (!w.melee && inv.mag <= 0 && inv.res > 0) pl.reloadT = w.reload;
   } else syncLoadout(pl, hand, simNow);
   const s = slotOf(loadout(pl), it.id);
-  flash((had ? "+ AMMO: " : "PICKED UP ") + w.name + (s && !HELD_ONLY.has(it.id) && WI[it.id] !== pl.wi ? "  ·  ON YOUR BODY" : ""), "#c9f6ff", 1.2);
+  if (old) flash(`SWAPPED: ${w.name} IN, ${oldName} LEFT ON THE GROUND`, "#c9f6ff", 1.4);
+  else flash((had ? "+ AMMO: " : "PICKED UP ") + w.name + (s && !HELD_ONLY.has(it.id) && WI[it.id] !== pl.wi ? "  ·  ON YOUR BODY" : ""), "#c9f6ff", 1.2);
 }
 
 // each frame: things in the air fall, things on the ground stay; the pick-up runs
 export function stepDrops(dt) {
+  // 36.4: a gun dropped on death lies there 60 s, then it's gone
+  for (let i = DROPS.length - 1; i >= 0; i--) if (dropLeft(DROPS[i]) <= 0) removeItem(DROPS[i]);
   for (const it of DROPS) {
     it.age += dt;
     if (it.rest) continue;
@@ -212,7 +308,11 @@ const r2 = (v) => Math.round(v * 100) / 100, r3 = (v) => Math.round(v * 1000) / 
 export function dropNet() {
   if (!DROPS.length) return 0;
   const near = DROPS.filter((it) => !(PU.on && PU.grabbed && PU.item === it)).slice(-6);
-  return near.map((it) => [WI[it.id], r2(it.pos.x), r2(it.pos.y), r2(it.pos.z), r3(it.q.x), r3(it.q.y), r3(it.q.z), r3(it.q.w)]);
+  return near.map((it) => {
+    const a = [WI[it.id], r2(it.pos.x), r2(it.pos.y), r2(it.pos.z), r3(it.q.x), r3(it.q.y), r3(it.q.z), r3(it.q.w)];
+    if (it.nid && dropLeft(it) > 0) a.push(it.nid);   // 36.4: friends may ask for this one (dropped on death)
+    return a;
+  });
 }
 // a friend picking something up: where their hand goes, and how far into the reach
 export function pickupNet() { return PU.on && PU.item ? [r2(PU.item.pos.x), r2(PU.item.pos.y), r2(PU.item.pos.z), r2(PU.t)] : 0; }
@@ -227,6 +327,9 @@ export function peerDrops(p, a) {
     if (!cur || cur.id !== w.id) { if (cur) scene.remove(cur.mesh); p.drops[i] = { id: w.id, mesh: modelFor(w.id) }; scene.add(p.drops[i].mesh); }
     const m = p.drops[i].mesh;
     m.position.set(d[1], d[2], d[3]); m.quaternion.set(d[4], d[5], d[6], d[7]).normalize();
+    const nid = Number.isSafeInteger(d[8]) && d[8] > 0 ? d[8] : 0;   // 36.4: one friends can ask for
+    if (p.drops[i].nid !== nid) { p.drops[i].nid = nid; p.drops[i].taken = false; }
+    m.visible = !p.drops[i].taken;
   }
   p.drops.length = list.length;
 }

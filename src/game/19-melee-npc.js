@@ -26,6 +26,7 @@ import { DB, clampDriver, driveGunUp, leanKick, yawIn } from "./driveby.js";
 import { groundDecal } from "./ground-order.js";
 import { shootGlass } from "./glass-break.js";
 import { AXE, AXE_ATK, AXE_COOL, axeSound, axeWarm } from "./axe.js";
+import { passiveBlocks } from "./passive-pvp.js";
 
 // state owned by this file
 export let pickups;
@@ -57,6 +58,7 @@ function impactPuff(p, dx, dz, big) {
 }
 export function meleeHit(p, a, dx, dz) {
   if (p.mg?.canDamage && !p.mg.canDamage(p)) return;
+  if (p.remote && p.pvp && p.peer && passiveBlocks(p.peer.id)) return;   // 40.2: passive (passive.js)
   if (p.pos) sfxPunch(p.pos.x, (p.pos.y || 0) + 1.2, p.pos.z, a.dmg >= 20, !!a.wide);
   if (a.axe && p.pos) axeSound("hit", Math.hypot(p.pos.x - player.pos.x, p.pos.z - player.pos.z));
   if (godOn()) a = { ...a, dmg: a.dmg * 2 };

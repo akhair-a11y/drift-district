@@ -18,6 +18,7 @@ import { flash, overlayT, reloadGun } from "./14-law-loop.js";
 import { heliBail, jumpOut } from "./16-onfoot-falls.js";
 import { closeStyle, nearStyleRing, openStyle, styleOpen } from "./17-garage-style.js";
 import { closeGunShop, gunOpen, nearGunRing, openGunShop } from "./gunshop.js";
+import { regKey } from "./car-register.js";
 import { HELI_W, WEAPONS, buzzer, camDist, camPitch, camYaw, carCamOff, cheatBuf, curW, freeCam, god, mouse, mouseLocked, mousePitchIn, mouseSteer, pl, scopeFov, scoped, set_camDist, set_camPitch, set_camYaw, set_carCamOff, set_cheatBuf, set_god, set_lastMouseLook, set_lastSteerT, set_lookBack, set_mouseLocked, set_mousePitchIn, set_mouseSteer, set_scopeFov, set_unlockQuiet, toggleFreeCam, unlockQuiet, wheelHeli, wheelVec } from "./18-combat-core.js";
 import { closeWheel, cycleWeapon, heliGun, openWheel, selectKey, selectWeapon, wheelOpen } from "./20-weapons.js";
 import { tankGun } from "./tank.js";
@@ -128,6 +129,7 @@ export function init() {
       case "KeyE":   // use: the look shop, the gun shop, rooftop lifts (wrestlers are handled by arenaKey above)
         if (!e.repeat && actKey("use")) break;   // stage 24: a role pick in a lobby, or the running activity's use key
         if (!e.repeat && pickupKey()) break;     // R15.7 something dropped at your feet (weapon-drop.js)
+        if (!e.repeat && regKey()) break;        // 35.2 Clean Plates shops and the chop shop, in a car (car-register.js)
         if (!e.repeat && nearStyleRing()) { openStyle(); break; }
         if (!e.repeat && nearGunRing()) { openGunShop(); break; }
         if (!e.repeat) { const lf = nearLift(player, session); if (lf) { useLift(lf, player, camState); break; } }

@@ -16,7 +16,9 @@ const expect = (c, m, info) => (c ? ok(m) : fail(m + (info !== undefined ? ": " 
 const count = (k) => PROPERTIES.filter((p) => p.kind === k).length;
 expect(count("motel") === 1 && count("apartment") === 6 && count("house") === 6 && count("villa") === 3 && count("mansion") === 2, "1 motel, 6 apartments, 6 houses, 3 villas, 2 mansions");
 const inRange = (k, lo, hi) => PROPERTIES.filter((p) => p.kind === k).every((p) => p.price >= lo && p.price <= hi);
-expect(inRange("apartment", 40000, 90000) && inRange("house", 150000, 350000) && inRange("villa", 500000, 900000) && inRange("mansion", 1500000, 1500000) && PROPERTY.motel.price === 0, "prices inside the plan's ranges");
+// the starter apartment is the plan's $40,000 (Abdallah, Dec 21: "Go back to $40,000"); the other five stay in the plan's $40,000-$90,000
+const aptRest = PROPERTIES.filter((p) => p.kind === "apartment" && p.id !== "apt-ridge-1");
+expect(PROPERTY["apt-ridge-1"].price === 40000 && aptRest.length === 5 && aptRest.every((p) => p.price >= 40000 && p.price <= 90000) && inRange("house", 150000, 350000) && inRange("villa", 500000, 900000) && inRange("mansion", 1500000, 1500000) && PROPERTY.motel.price === 0, "prices inside the plan's ranges (the starter apartment $40,000, the owner's price)");
 const slots = { motel: [1, 2, 0], apartment: [2, 4, 20000], house: [4, 6, 250000], villa: [6, 8, 1000000], mansion: [10, 12, null] };
 expect(PROPERTIES.every((p) => { const s = slots[p.kind]; return p.garage === s[0] && p.locker === s[1] && p.vault === s[2]; }), "garage, locker and vault per kind as in the plan");
 expect(new Set(PROPERTIES.map((p) => p.id)).size === PROPERTIES.length && PROPERTIES.every((p) => !/gta|rockstar|los santos|vinewood/i.test(p.name)), "ids unique, names original");

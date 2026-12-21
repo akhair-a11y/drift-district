@@ -2,7 +2,13 @@
 // in the general direction"). Every friend is always drawn: a dot with their name when they're on the map, and a
 // small arrow pinned to the rim pointing their way, with their name and distance, when they're farther out.
 // Drawn in screen space after the rotated map (35e-step-hud.js), so the rim pin works at every zoom.
+// 40.1: the net-worth leader wears a crown (src/game/plaza-screen.js sets it from /api/boards while they're online).
 import { T } from "../ui/hudTheme.js";
+
+let crownKey = "";   // lower-case name of the #1 net-worth player while online ("" = nobody)
+export function setCrown(name) { crownKey = typeof name === "string" ? name.trim().toLowerCase() : ""; }
+export const crownHolder = () => crownKey;
+export const CROWN_COL = "#E9C46A";
 
 // friends -> marks in minimap pixels. fhead is the minimap's rotation, zoom its scale, C its centre (= radius).
 export function peerMarks(peers, fpos, fhead, MS, zoom, C, hides) {
@@ -16,10 +22,22 @@ export function peerMarks(peers, fpos, fhead, MS, zoom, C, hides) {
     let x = mx * cs - my * sn, y = mx * sn + my * cs;
     const L = Math.hypot(x, y), edge = L > R;
     if (edge) { x *= R / L; y *= R / L; }
-    out.push({ id: p.id, name: String(p.name || "Friend").slice(0, 12), x: C + x, y: C + y, edge,
+    const crown = !!crownKey && String(p.name || "").trim().toLowerCase() === crownKey;
+    out.push({ id: p.id, name: String(p.name || "Friend").slice(0, 12), x: C + x, y: C + y, edge, crown,
       ang: Math.atan2(y, x), dist: Math.hypot(fpos.x - px, fpos.z - pz) });
   }
   return out;
+}
+
+// a small three-point crown centred on (x, y)
+export function drawCrown(g, x, y) {
+  g.save();
+  g.fillStyle = CROWN_COL; g.strokeStyle = "rgba(12,13,16,0.9)"; g.lineWidth = 1.5;
+  g.beginPath();
+  g.moveTo(x - 7, y + 4); g.lineTo(x - 7, y - 3); g.lineTo(x - 3.5, y + 0.5); g.lineTo(x, y - 5);
+  g.lineTo(x + 3.5, y + 0.5); g.lineTo(x + 7, y - 3); g.lineTo(x + 7, y + 4); g.closePath();
+  g.stroke(); g.fill();
+  g.restore();
 }
 
 const fmtDist = (m) => m >= 1000 ? (m / 1000).toFixed(m >= 10000 ? 0 : 1) + " km" : Math.round(m / 10) * 10 + " m";
@@ -39,6 +57,7 @@ export function drawPeerMarks(g, marks, W) {
     } else {
       g.beginPath(); g.arc(m.x, m.y, 5, 0, Math.PI * 2); g.stroke(); g.fill();
     }
+    if (m.crown) drawCrown(g, m.edge ? m.x - Math.cos(m.ang) * 12 : m.x, m.edge ? m.y - Math.sin(m.ang) * 12 : m.y - 25);
     // label: name (and distance when pinned), placed towards the centre so it stays inside the circle
     const lx = m.edge ? m.x - Math.cos(m.ang) * 26 : m.x, ly = m.edge ? m.y - Math.sin(m.ang) * 18 : m.y - 13;
     const txt = m.edge ? `${m.name} · ${fmtDist(m.dist)}` : m.name;

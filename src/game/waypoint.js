@@ -24,6 +24,9 @@ const clampI = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 // Returns { pts: [[x,z]...], cost, direct }. Straight line when either end is outside the city or they're very close.
 export function planRoute(px, pz, tx, tz, hx = null, hz = null) {
   WP.plans++;
+  return planRaw(px, pz, tx, tz, hx, hz);
+}
+function planRaw(px, pz, tx, tz, hx, hz) {
   if (!inCity(px, pz, 2) || !inCity(tx, tz, 2) || (hx === null && Math.hypot(tx - px, tz - pz) < 24))
     return { pts: [[px, pz], [tx, tz]], cost: Math.hypot(tx - px, tz - pz), direct: true };
   // along the road network (road-net.js, stage 27.1): grid roads and curved roads alike
@@ -67,12 +70,37 @@ function you() {
   return { drive: !!drive, heli: !!(drive && car.isHeli), heading: drive ? car.heading : 0, pos: p };
 }
 
-function replan(x, z) {
+// G: a guide ({ x, z, route, direct, vehicle, check, left, plans }): the player's own waypoint (WP) or the mission
+// objective's (objectives.js, 40.6), each with its own route and plan counter
+function replanFor(G, x, z) {
   const y = you();
-  const r = y.heli ? { pts: [[x, z], [WP.x, WP.z]], direct: true } : planRoute(x, z, WP.x, WP.z, y.drive ? Math.sin(y.heading) : null, y.drive ? Math.cos(y.heading) : null);
-  WP.vehicle = y.drive ? car : null;
-  WP.route = r.pts; WP.direct = r.direct;
+  G.plans = (G.plans || 0) + 1;
+  const r = y.heli ? { pts: [[x, z], [G.x, G.z]], direct: true } : planRaw(x, z, G.x, G.z, y.drive ? Math.sin(y.heading) : null, y.drive ? Math.cos(y.heading) : null);
+  G.vehicle = y.drive ? car : null;
+  G.route = r.pts; G.direct = r.direct;
 }
+const replan = (x, z) => replanFor(WP, x, z);
+// keep a guide's route current, cheaply (a check every CHECK_EVERY s: trim what you've passed, re-plan when you left
+// it or the vehicle changed), and its distance left. Used by the waypoint below and by objectives.js (40.6).
+export function followRoute(G, dt, x, z) {
+  const y = you();
+  G.check = (G.check || 0) - dt;
+  if (!G.route || !G.route.length || G.vehicle !== (y.drive ? car : null)) { replanFor(G, x, z); G.check = CHECK_EVERY; }
+  else if (G.check <= 0) {
+    G.check = CHECK_EVERY;
+    const wantDirect = y.heli || !inCity(x, z, 2) || !inCity(G.x, G.z, 2);
+    if (G.direct || wantDirect) replanFor(G, x, z);   // straight line: just follow you
+    else {
+      const n = nearestOnRoute(G.route, x, z);
+      if (n.d > OFF_ROUTE) replanFor(G, x, z);         // you left it: new route from here
+      else G.route = [[n.x, n.z], ...G.route.slice(n.k + 1)];   // trim what you've passed
+    }
+  }
+  G.left = Math.hypot(G.route[0][0] - x, G.route[0][1] - z) + routeLength(G.route);
+}
+// a fresh route for a guide right now (a new target)
+export function planGuide(G, x, z) { replanFor(G, x, z); G.check = CHECK_EVERY; G.left = routeLength(G.route); }
+export const guideArrive = () => { const y = you(); return y.heli ? 22 : y.drive ? 12 : 8; };
 
 export function setWaypoint(x, z) {
   // a spot outside the wall goes to the nearest point inside it (the raceway, far away, stays as it is)
@@ -101,19 +129,7 @@ export function updateWaypoint(dt, fpos) {
     flash(WP.name ? "ARRIVED · " + WP.name : "DESTINATION REACHED", WP_COL, 2.2);
     return;
   }
-  WP.check -= dt;
-  if (!WP.route.length || WP.vehicle !== (y.drive ? car : null)) { replan(x, z); WP.check = CHECK_EVERY; }
-  else if (WP.check <= 0) {
-    WP.check = CHECK_EVERY;
-    const wantDirect = y.heli || !inCity(x, z, 2) || !inCity(WP.x, WP.z, 2);
-    if (WP.direct || wantDirect) replan(x, z);   // straight line: just follow you
-    else {
-      const n = nearestOnRoute(WP.route, x, z);
-      if (n.d > OFF_ROUTE) replan(x, z);         // you left it: new route from here
-      else WP.route = [[n.x, n.z], ...WP.route.slice(n.k + 1)];   // trim what you've passed
-    }
-  }
-  WP.left = Math.hypot(WP.route[0][0] - x, WP.route[0][1] - z) + routeLength(WP.route);
+  followRoute(WP, dt, x, z);
   updateBeacon(x, z);
 }
 
@@ -141,18 +157,23 @@ function updateBeacon(x, z) {
 // minimap: g is already turned and scaled so the world point (x,z) sits at ((fx-x)*MS, (fz-z)*MS); R = rim radius in those units
 export function drawWaypointMini(g, fx, fz, MS, zoom, R) {
   if (!WP.on || !WP.route.length) return;
+  drawRouteMini(g, WP.route, WP.x, WP.z, fx, fz, MS, zoom, R, WP_COL, "rgba(16,10,30,0.8)");
+}
+// a guide's route and an end dot pinned to the rim (the waypoint's, or 40.6's objective in its own colour)
+export function drawRouteMini(g, route, tx, tz, fx, fz, MS, zoom, R, col, under, dot = true) {
   const P = (p) => [(fx - p[0]) * MS, (fz - p[1]) * MS];
   g.lineJoin = "round"; g.lineCap = "round";
-  for (const [w, col] of [[5.5, "rgba(16,10,30,0.8)"], [3.2, WP_COL]]) {
-    g.strokeStyle = col; g.lineWidth = w / zoom;
+  if (route && route.length) for (const [w, c] of [[5.5, under], [3.2, col]]) {
+    g.strokeStyle = c; g.lineWidth = w / zoom;
     g.beginPath(); g.moveTo(0, 0);
-    for (const p of WP.route) { const [a, b] = P(p); g.lineTo(a, b); }
+    for (const p of route) { const [a, b] = P(p); g.lineTo(a, b); }
     g.stroke();
   }
-  let [dx, dy] = P([WP.x, WP.z]);
+  if (!dot) return;
+  let [dx, dy] = P([tx, tz]);
   const L = Math.hypot(dx, dy);
   if (L > R) { dx *= R / L; dy *= R / L; }
-  g.fillStyle = WP_COL; g.strokeStyle = "#ffffff"; g.lineWidth = 1.6 / zoom;
+  g.fillStyle = col; g.strokeStyle = "#ffffff"; g.lineWidth = 1.6 / zoom;
   g.beginPath(); g.arc(dx, dy, 5.2 / zoom, 0, Math.PI * 2); g.fill(); g.stroke();
   g.fillStyle = "#ffffff"; g.beginPath(); g.arc(dx, dy, 1.6 / zoom, 0, Math.PI * 2); g.fill();
 }
@@ -170,22 +191,27 @@ export function drawWaypointTag(g, W) {
 // full map: X/Y turn world x/z into screen pixels
 export function drawWaypointBig(g, X, Y, fx, fz) {
   if (!WP.on) return;
-  const pts = WP.route.length ? WP.route : [[WP.x, WP.z]];
+  const txt = (WP.name || "WAYPOINT") + (WP.route.length ? " · " + (WP.left >= 1000 ? (WP.left / 1000).toFixed(1) + " km" : Math.round(WP.left) + " m") : "");
+  drawRouteBig(g, X, Y, fx, fz, WP.route, WP.x, WP.z, WP_COL, "rgba(16,10,30,0.75)", txt, "#e2ccff");
+}
+// a guide's route and pin on the full map (the waypoint's, or 40.6's objective in its own colour)
+export function drawRouteBig(g, X, Y, fx, fz, route, tx, tz, col, under, txt, txtCol) {
+  const pts = route && route.length ? route : [[tx, tz]];
   g.lineJoin = "round"; g.lineCap = "round";
-  for (const [w, col] of [[7, "rgba(16,10,30,0.75)"], [4, WP_COL]]) {
-    g.strokeStyle = col; g.lineWidth = w;
+  for (const [w, c] of [[7, under], [4, col]]) {
+    g.strokeStyle = c; g.lineWidth = w;
     g.beginPath(); g.moveTo(X(fx), Y(fz));
     for (const p of pts) g.lineTo(X(p[0]), Y(p[1]));
     g.stroke();
   }
   // pin
-  const px = X(WP.x), py = Y(WP.z);
-  g.fillStyle = WP_COL; g.strokeStyle = "#ffffff"; g.lineWidth = 2;
+  const px = X(tx), py = Y(tz);
+  g.fillStyle = col; g.strokeStyle = "#ffffff"; g.lineWidth = 2;
   g.beginPath(); g.moveTo(px, py); g.bezierCurveTo(px - 11, py - 14, px - 9, py - 26, px, py - 26); g.bezierCurveTo(px + 9, py - 26, px + 11, py - 14, px, py); g.closePath(); g.fill(); g.stroke();
   g.fillStyle = "#ffffff"; g.beginPath(); g.arc(px, py - 17, 3.4, 0, Math.PI * 2); g.fill();
-  const txt = (WP.name || "WAYPOINT") + (WP.route.length ? " · " + (WP.left >= 1000 ? (WP.left / 1000).toFixed(1) + " km" : Math.round(WP.left) + " m") : "");
+  if (!txt) return;
   g.font = "700 11px ui-sans-serif, system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
-  g.lineWidth = 3; g.strokeStyle = "rgba(10,10,18,0.85)"; g.strokeText(txt, px, py - 36); g.fillStyle = "#e2ccff"; g.fillText(txt, px, py - 36);
+  g.lineWidth = 3; g.strokeStyle = "rgba(10,10,18,0.85)"; g.strokeText(txt, px, py - 36); g.fillStyle = txtCol || "#ffffff"; g.fillText(txt, px, py - 36);
 }
 // is a click (screen px) on the waypoint pin?
 export function hitsWaypoint(X, Y, mx, my) { return WP.on && Math.hypot(X(WP.x) - mx, Y(WP.z) - 14 - my) < 16; }

@@ -25,6 +25,7 @@ import { netTick } from "./31-online-sync.js";
 
 import { inMatch } from "./38-wrestling.js";
 import { actCur, stepActivity } from "./activity.js";
+import { stepCarRegister } from "./car-register.js";
 
 import { detail } from "./perf-hud.js";
 export function stepWorld(dt, now) {
@@ -45,6 +46,7 @@ export function stepWorld(dt, now) {
   updateHelipads(dt);
   updateParked(dt);
   updateTanks(dt);   // stage 25: turrets, cannon, treads, the tank yard (tank.js, tank-yard.js)
+  stepCarRegister(dt);   // 35.2: Clean Plates shops, the chop shop, trackers (car-register.js)
   const netStart = detail && performance.now();
   netTick(dt, now);
   if (detail) detail.network += performance.now() - netStart;
