@@ -76,10 +76,10 @@ export const JOBS_MISSIONS = Object.freeze(GETAWAY_MISSIONS.map((m) => Object.fr
 // fast the suspect's car is) and asks the server for that tier's prize; the server never takes an amount.
 export const SIDE_GROUP = "sidejob";
 export const SIDE_JOBS = Object.freeze({
-  taxi: Object.freeze({ name: "TAXI", tiers: [[250, 35], [500, 50], [800, 70]], by: [450, 750] }),        // fare distance (m)
-  ambulance: Object.freeze({ name: "AMBULANCE", tiers: [[300, 35], [600, 50], [1000, 70]], by: [300, 500] }),   // patient's distance from the clinic (m)
-  fire: Object.freeze({ name: "FIREFIGHTER", tiers: [[350, 30], [650, 40], [900, 50]], by: [2, 3] }),         // fires to put out
-  vigilante: Object.freeze({ name: "VIGILANTE", tiers: [[300, 25], [600, 35], [1000, 45]], by: [2, 3] }),     // suspect level
+  taxi: Object.freeze({ name: "TAXI", tiers: [[500, 35], [750, 50], [1000, 70]], by: [450, 750] }),        // fare distance (m)
+  ambulance: Object.freeze({ name: "AMBULANCE", tiers: [[500, 35], [750, 50], [1000, 70]], by: [300, 500] }),   // patient's distance from the clinic (m)
+  fire: Object.freeze({ name: "FIREFIGHTER", tiers: [[500, 30], [750, 40], [1000, 50]], by: [2, 3] }),         // fires to put out
+  vigilante: Object.freeze({ name: "VIGILANTE", tiers: [[500, 25], [750, 35], [1000, 45]], by: [2, 3] }),     // suspect level
 });
 export const SIDE_IDS = Object.freeze(Object.keys(SIDE_JOBS));
 export const sideKind = (svc, tier) => `sj-${svc}-${tier}`;
