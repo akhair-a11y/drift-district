@@ -7,11 +7,12 @@ export const sections = [
   ["settings","Settings",Settings]
 ];
 
-export function menuLayout(width,height,touch=false) {
+export function menuLayout(width,height,touch=false,payday=false) {
   // Reserve the GPS strip above the circular map, plus vitals below it.
   const mapTop = height - Math.min(340,height*.4,width*.46) - 122;
-  const compact = touch || width < 920 || mapTop < 415;
-  return {compact,mapTop,top:compact ? 12 : 82, height:compact ? 44 : 328};
+  const railHeight = (sections.length + Number(payday)) * 41 - 5;
+  const compact = touch || width < 920 || mapTop < 82 + railHeight + 18;
+  return {compact,mapTop,top:compact ? 12 : 82, height:compact ? 44 : railHeight};
 }
 
 export function SideMenu({layout, open, payday}) {

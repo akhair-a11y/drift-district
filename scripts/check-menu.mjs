@@ -12,7 +12,12 @@ try {
   const props = { panels, width:1920,height:1080,wallet:{cash:1860,bank:21311},level:8,xp:25,next:100,
     payday:"Collect income",events:[1,2,3].map(id=>({id,label:"Event "+id})),suggestion:{name:"Night run"} };
   const render = options => renderToStaticMarkup(React.createElement(MainMenu,{...props,...options}));
-  const hud = render({});
+  for (let h=390; h<=1150; h++) for (const payday of [false,true]) {
+    const l=menuLayout(1366,h,false,payday);
+    if (!l.compact) assert.ok(l.top+l.height+18<=l.mapTop);
+  }
+  const hud = render({account:"Player chip"});
+  assert.match(hud,/Player chip/);
   for (const text of ["$1,860","$21,311","Collect income","Event 1","Event 2","Night run","Ignore"])
     assert.ok(hud.includes(text),text);
   assert.ok(!hud.includes("Event 3"));
