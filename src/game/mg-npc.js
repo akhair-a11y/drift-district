@@ -41,6 +41,9 @@ export const KINDS = {
   gunman: { id: 4, hp: 80, spd: 3.3, dmg: 9, gun: true, range: 30, keep: 10, rate: [0.9, 1.5], acc: 0.42, sc: [0.95, 1.08], look: "thug", hostile: true },
   vip: { id: 5, hp: 400, spd: 2.4, sc: [1, 1], look: "vip", hostile: false },
   rival: { id: 6, hp: 100, spd: 4.2, dmg: 12, gun: true, range: 34, keep: 12, rate: [0.7, 1.2], acc: 0.4, sc: [0.95, 1.08], look: "rival", hostile: true, roam: true },
+  // R69 (mg-bounty.js): a bounty's target. Runs from the players along the streets, fires back when cornered, and gives
+  // up (p.mgSurr: on its knees, hands up) instead of dying when the squad's activity says so; cuffed: p.mgCuffed
+  mark: { id: 7, hp: 150, spd: 4.4, dmg: 8, gun: true, range: 24, keep: 8, rate: [1.1, 1.8], acc: 0.3, sc: [1.04, 1.1], look: "mark", hostile: true, mark: true },
 };
 const KIND_BY_ID = Object.values(KINDS).reduce((a, k) => ((a[k.id] = k), a), []);
 export const kindName = (k) => Object.keys(KINDS).find((n) => KINDS[n] === k) || "?";
@@ -52,6 +55,7 @@ const LOOKS = {
   thug: { skin: [0xf1c8a4, 0xe0ac7e, 0xc68642, 0x8d5524, 0x5c3a1e], top: [0x1d1d22, 0x2a2a30, 0x6b1c1c, 0x1c2a4a], bot: [0x1d1f26, 0x2b3a55], hair: [0x1a1a1f, 0x2a1a12] },
   vip: { skin: [0xe0ac7e, 0xf1c8a4, 0x8d5524], top: [0xe8e2d6], bot: [0x2e2f36], hair: [0x8a8a8a, 0x1a1a1f] },
   rival: { skin: [0xf1c8a4, 0xe0ac7e, 0xc68642, 0x8d5524], top: [0x3d7a4f, 0x7a4fa8, 0xd9a03a, 0x2f5fa8, 0xc23b3b], bot: [0x2b3a55, 0x3f3f46, 0x5a4a3a], hair: [0x1a1a1f, 0x2a1a12, 0x6b4a2a, 0xc8a060, 0x8a8a8a] },
+  mark: { skin: [0xf1c8a4, 0xe0ac7e, 0xc68642, 0x8d5524], top: [0xd8742a], bot: [0x1d1f26], hair: [0x1a1a1f, 0x6b4a2b, 0xc9a35a] },   // a loud orange jacket: easy to pick out
 };
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const _c = new THREE.Color();
@@ -227,6 +231,7 @@ export function spawnEnemy(S, kindName, x, z, extra = {}) {
   p.fs = "approach"; p.fsT = 0; p.fsDur = 1; p.atkKind = "jab"; p.mgCd = rr2(0.3, 1.2); p.mgTg = null; p.mgTgT = 0;
   p.mgGoal = extra.goal || "players"; p.mgR = Math.random(); p.mgGroanT = rr2(...NPC.groan) * Math.random();
   p.mgHome = extra.home || null; p.mgName = extra.name || ""; p.mgFired = 0;
+  p.mgSurr = false; p.mgSurrT = 0; p.mgCuffed = false; p.mgWp = null; p.mgFleeT = 0; p.mgTire = 1;   // (R69 the bounty's target)
   p.heading = extra.h ?? Math.atan2(S.arena ? S.arena.cx - x : 0, S.arena ? S.arena.cz - z : 1);
   const lk = paint(p, extra.look || LOOKS[K.look] || LOOKS.zombie);
   p.mgLook = lk;
@@ -242,7 +247,14 @@ export function spawnSpot(spots, avoid) {
 }
 function release(p) {
   p.mg = null; p.mgK = null; p.mgHostile = false; p.mgAim = false; p.mgBrawl = false; p.reachA = 0; p.hunch = 0; p.headTilt = 0;
+  p.mgSurr = false; p.mgCuffed = false;
   p.state = "init";   // the ped loop respawns it somewhere out of sight, in its own clothes
+}
+// R69: give one enemy back to the city now (a bounty taken away in cuffs), without counting it as a kill
+export function releaseEnemy(S, p) {
+  const k = S.peds.indexOf(p);
+  if (k >= 0) S.peds.splice(k, 1);
+  if (p.mg === S) release(p);
 }
 export function endSquad(S) {
   for (const p of S.peds) release(p);
@@ -301,6 +313,7 @@ function pedStep(S, p, dt) {
   if (S.frozen) { p.mgAim = false; return 0; }
   if (S.rivalStep) return S.rivalStep(S, p, dt, t => hitTarget(S, p, t, S.brains.get(p)?.sniper ? 46 : K.dmg, 0, 0, 2, 0));
   if (K === KINDS.vip) return vipStep(S, p, dt);
+  if (K.mark) return markStep(S, p, dt);
   const t = chooseTarget(S, p, dt);
   p.mgCd -= dt;
   p.mgAim = !!K.gun && !!t;
@@ -399,6 +412,24 @@ function gunStep(S, p, K, t, d, dx, dz, dt) {
   }
   return spd;
 }
+// R69 a bounty's target: given up, it kneels where it is; otherwise it runs from the nearest player along the streets
+// (S.fleeTo(p, t) -> [x, z] picks where, else straight away from them), tiring as it goes, and fires back up close
+function markStep(S, p, dt) {
+  const K = p.mgK;
+  p.mgCd -= dt;
+  if (p.mgSurr) { p.mgAim = false; p.fs = "approach"; p.mgSurrT += dt; return 0; }
+  const t = chooseTarget(S, p, dt);
+  if (!t) { p.mgAim = false; return 0; }
+  const dx = t.x - p.pos.x, dz = t.z - p.pos.z, d = Math.hypot(dx, dz);
+  if (d < 9) { p.mgAim = true; return gunStep(S, p, K, t, d, dx, dz, dt); }
+  p.mgAim = false;
+  p.mgFleeT -= dt;
+  if (!p.mgWp || p.mgFleeT <= 0 || Math.hypot(p.mgWp[0] - p.pos.x, p.mgWp[1] - p.pos.z) < 4) {
+    p.mgFleeT = 4;
+    p.mgWp = S.fleeTo ? S.fleeTo(p, t) : [p.pos.x - (dx / (d || 1)) * 45, p.pos.z - (dz / (d || 1)) * 45];
+  }
+  return moveTo(S, p, p.mgWp[0], p.mgWp[1], K.spd * (p.mgTire || 1), dt, p.mgGoal);
+}
 // the VIP: stays inside the protected area, keeps behind its cover spot, ducks (crouches) when enemies are near
 function vipStep(S, p, dt) {
   const h = p.mgHome;
@@ -443,12 +474,12 @@ export function tickSquad(S, dt) {
   }
 }
 // compact enemies for friends: [ped, x, z, heading, speed, kind, flags], flags: 1 down, 2 winding up, 4 striking,
-// 8 aiming, 16+ shot counter (so a friend draws each shot once), 128 ducking (the VIP)
+// 8 aiming, 16+ shot counter (so a friend draws each shot once), 128 ducking (the VIP), 256 given up, 512 cuffed (R69)
 export function squadNet(S) {
   const out = [];
   const r1 = (v) => Math.round(v * 10) / 10;
   for (const p of S.peds) {
-    const f = (p.state === "down" || p.mgDead ? 1 : 0) | (p.fs === "windup" ? 2 : 0) | (p.fs === "strike" ? 4 : 0) | (p.mgAim ? 8 : 0) | ((p.mgFired & 7) << 4) | (p.hunch > 0.4 && p.mgK === KINDS.vip ? 128 : 0);
+    const f = (p.state === "down" || p.mgDead ? 1 : 0) | (p.fs === "windup" ? 2 : 0) | (p.fs === "strike" ? 4 : 0) | (p.mgAim ? 8 : 0) | ((p.mgFired & 7) << 4) | (p.hunch > 0.4 && p.mgK === KINDS.vip ? 128 : 0) | (p.mgSurr ? 256 : 0) | (p.mgCuffed ? 512 : 0);
     const row = [p.idx, r1(p.pos.x), r1(p.pos.z), Math.round(p.heading * 100) / 100, r1(p.animSpeed), p.mgK ? p.mgK.id : 0, f];
     if (S.nav) row.push(r1(p.pos.y), p.mgLook.top, p.mgLook.bot, r1(p.mgReload), r1(p.mgPitch));
     out.push(row);
@@ -470,6 +501,7 @@ const RIG_LOOK = {
   3: () => ({ skin: pick(LOOKS.thug.skin), hair: pick(LOOKS.thug.hair), top: pick(LOOKS.thug.top), bottom: pick(LOOKS.thug.bot), shoe: 0x111111 }),
   5: () => ({ skin: pick(LOOKS.vip.skin), hair: pick(LOOKS.vip.hair), top: 0xe8e2d6, bottom: 0x2e2f36, shoe: 0x111111, jacket: 0x2e2f36 }),
   6: () => ({ skin: pick(LOOKS.rival.skin), hair: pick(LOOKS.rival.hair), top: pick(LOOKS.rival.top), bottom: pick(LOOKS.rival.bot), shoe: 0x222222 }),
+  7: () => ({ skin: pick(LOOKS.mark.skin), hair: pick(LOOKS.mark.hair), top: LOOKS.mark.top[0], bottom: LOOKS.mark.bot[0], shoe: 0x111111 }),
 };
 RIG_LOOK[1] = RIG_LOOK[0]; RIG_LOOK[4] = RIG_LOOK[3];
 export function stepHostEnemies(dt) {
@@ -507,7 +539,12 @@ export function stepHostEnemies(dt) {
     r.legL.rotation.x = sw * amp; r.legR.rotation.x = -sw * amp; bendKnees(r, e.walkT, amp, down);
     r.hips.position.y = 0.94 + Math.abs(Math.cos(e.walkT)) * 0.05 * amp - (duck ? 0.3 : 0);
     r.hips.rotation.x = down ? 0 : zomb ? K.hunch + (f & 4 ? 0.25 : 0) : duck ? 0.5 : 0;
-    if (down) { r.armL.rotation.set(-2.4, 0, 0.2); r.armR.rotation.set(-2.4, 0, -0.2); }
+    const kneel = !down && !!(f & 256);   // R69: a bounty given up (on its knees, hands up; cuffed: hands behind)
+    if (kneel) {
+      r.hips.position.y = 0.52; r.hips.rotation.x = 0; r.legL.rotation.x = r.legR.rotation.x = 1.05;
+      if (f & 512) { r.armL.rotation.set(0.55, 0, 0.25); r.armR.rotation.set(0.55, 0, -0.25); r.foreL.rotation.set(-1.2, 0, 0); r.foreR.rotation.set(-1.2, 0, 0); }
+      else { r.armL.rotation.set(-2.85, 0, 0.3); r.armR.rotation.set(-2.85, 0, -0.3); r.foreL.rotation.set(-0.5, 0, 0); r.foreR.rotation.set(-0.5, 0, 0); }
+    } else if (down) { r.armL.rotation.set(-2.4, 0, 0.2); r.armR.rotation.set(-2.4, 0, -0.2); }
     else if (zomb) {
       const cl = Math.sin(simNow * 7 + i) * 0.16, wu = f & 2 ? 0.9 : 0, st = f & 4 ? -0.6 : 0;
       r.armL.rotation.set(-1.35 * K.reachA + cl - wu - st, 0, 0.14); r.armR.rotation.set(-1.25 * K.reachA - cl - wu - st, 0, -0.14);
@@ -519,7 +556,7 @@ export function stepHostEnemies(dt) {
     } else if (f & 8) { r.armL.rotation.set(-1.52 - pitch, 0, 0.25); r.foreL.rotation.set(0, 0, 0); r.armR.rotation.set(-1.15, 0, -0.55); r.foreR.rotation.set(-0.7, 0, 0); }
     else if (K.brawl) { const s2 = f & 4 ? -1.5 : f & 2 ? -0.3 : -0.5; r.armL.rotation.set(-0.5, 0, 0.3); r.armR.rotation.set(s2, 0, -0.3); r.foreL.rotation.set(-2.0, 0, 0); r.foreR.rotation.set(f & 4 ? -0.1 : -2.0, 0, 0); }
     else { r.armL.rotation.set(-sw * amp * 0.75, 0, 0.05); r.armR.rotation.set(sw * amp * 0.75, 0, -0.05); r.foreL.rotation.set(-0.25, 0, 0); r.foreR.rotation.set(-0.25, 0, 0); }
-    if (e.gun) e.gun.visible = (!!(f & 8) || reload > 0) && !down;
+    if (e.gun) e.gun.visible = (!!(f & 8) || reload > 0) && !down && !kneel;
     const shots = (f >> 4) & 7;
     if (top == null && shots !== e.shots) {   // it fired: a flash and a tracer out ahead of it
       e.shots = shots;

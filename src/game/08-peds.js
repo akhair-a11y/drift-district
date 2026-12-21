@@ -520,6 +520,10 @@ export function renderPeds(dt) {
     if (down && p.pos.y - pedGround(p.pos.x, p.pos.z) > 0.04) {   // mid-fall: arms thrown up, flailing
       const f = Math.sin(simNow * 17 + i) * 0.5;
       _aL[0] = -2.5 + f; _aL[2] = -0.5; _aR[0] = -2.5 - f; _aR[2] = 0.5; _aL[3] = _aR[3] = -0.5;
+    } else if (mgp && p.mgSurr) {   // R69: a bounty's target that gave up (mg-npc.js): on its knees, hands up (cuffed: behind it)
+      if (p.mgCuffed) { _aL[0] = 0.55; _aL[2] = 0.25; _aL[3] = -1.2; _aR[0] = 0.55; _aR[2] = -0.25; _aR[3] = -1.2; }
+      else { _aL[0] = -2.85; _aL[2] = 0.3; _aL[3] = -0.5; _aR[0] = -2.85; _aR[2] = -0.3; _aR[3] = -0.5; }
+      hipY = 0.52; headX = 0.2;
     } else if (mgp && p.mgReload > 0) {
       const bend = Math.sin(p.mgReload * Math.PI / 1.65);
       _aL[0] = -.8; _aL[2] = .2; _aL[3] = -.8;
@@ -598,6 +602,7 @@ export function renderPeds(dt) {
     for (let s2 = 0; s2 < 2; s2++) {
       let leg = (s2 ? -sw : sw) * amp - sprawl * 0.15 - p.seat * (p.seatLeg ?? 1.5) - Math.max(0, sit - p.seat) * 1.5 + rec;
       if (brawl && p.animSpeed < 1.5) leg += s2 ? -0.22 : 0.28;   // lead foot forward
+      if (mgp && p.mgSurr) leg = 1.05;   // R69: kneeling (mg-npc.js)
       pedPart(pdLeg, i * 2 + s2, hips, (s2 ? 1 : -1) * 0.12, -0.05, 0, leg - (brawl ? 0.06 : 0), -0.44, 0.15, 0.88, 0.15);
     }
   }
