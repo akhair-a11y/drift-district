@@ -9,6 +9,13 @@ keep today's free gunshop. Stage gate: `check:locker`.
 - Build: pistol $800-2,500, SMG $4,000-8,000, shotgun $3,000-6,000, rifle $9,000-15,000, sniper $20,000, launchers
   and heavy $40,000-60,000; ammo sold separately; body armour $1,000. Weapons owned are saved on the server (31.4).
 - Checks: buying charges the right price and saves ownership; guest still free.
+- Built (A-guns, `a/online-36-1`): prices in `worker/prices.js` `GUNS` (pistol $1,200, revolver $2,200, SMG $5,500,
+  shotgun $4,000, assault rifle $12,000, sniper $20,000, rocket launcher $50,000; melee free). Bought once (reason
+  `weapon`), recorded in `owned_weapons` (migration 11, `armory()`); `/api/load` gives back only owned guns (plus
+  melee), `/api/guns` lists them. Signed in: a new account carries no guns, no take-all, the respawn kit is only your
+  own guns; pickups, police drops, minigame loaners and iamgod guns are session only. Guests unchanged. 36.2-36.4 can
+  use `armory().grant/revoke` (mission pickups, confiscation). Gate `check:gunsowned`; notes
+  `docs/handoff/guns-owned.md`.
 
 ## 36.2 Carry limit
 - Depends on: 36.1. Beside: 36.3.

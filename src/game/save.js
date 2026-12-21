@@ -15,6 +15,7 @@ import { car } from "./04-vehicles.js";
 import { WEAPONS, pl } from "./18-combat-core.js";
 import { law } from "./11-wanted.js";
 import { applySpawn } from "./resume.js";   // 32.3: where you appear
+import { setOwnedGuns } from "./guns-owned.js";   // 36.1: owned guns, from the server
 
 export const SAVES = { every: 30, timeoutMs: 8000 };
 const env = {
@@ -80,6 +81,7 @@ export async function loadSave() {
   const r = await post("/api/load", { token });
   if (!r || !r.ok) return null;
   saveState.loaded = true;
+  if (Array.isArray(r.guns)) setOwnedGuns(r.guns);   // 36.1: the guns you own (the server already left others out of the save)
   if (r.save) applySave(r.save);
   placeOnLoad(r.save || null, typeof r.now === "number" ? r.now : env.now());
   return r.save || null;

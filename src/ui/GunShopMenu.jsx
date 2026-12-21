@@ -4,7 +4,9 @@ import { usd } from "../game/shop-buy.js";
 // P7: the "3INCH PUNISHER" gun shop menu (state from gunshop.js gunShopState(), actions through gunApi)
 // R14: everything is free: TAKE a gun, top up its ammo, or TAKE EVERYTHING (every gun, ammo filled to the cap)
 // 33.4: signed in (ui.paid), ammo boxes, grenade refills and body armour show their price and are paid before you get
-// them (gunshop.js paidBuy); guns stay free until 36.1. Guests see exactly the free shop above.
+// them (gunshop.js paidBuy). Guests see exactly the free shop above.
+// 36.1: signed in, each gun shows BUY · $price (bought once, then yours on the server); a gun that's yours but not on
+// you shows TAKE · YOURS; melee stays TAKE · FREE. No TAKE ALL GUNS when signed in.
 export function GunShopMenu({ ui, api, glass, kbd }) {
   const call = (fn, arg) => () => api.current && api.current[fn] && api.current[fn](arg);
   const head = { marginTop: 14, fontSize: 10, letterSpacing: 2.5, opacity: 0.6, fontWeight: 700 };
@@ -20,8 +22,7 @@ export function GunShopMenu({ ui, api, glass, kbd }) {
   const ammo = ui.items.filter((it) => !it.melee && it.owned);
   const belt = ui.belt;   // R20: the Tactical Belt (grenades.js beltShopItem)
   const paid = !!ui.paid, busy = !!ui.busy, armour = paid ? ui.armour : null;
-  const allDone = paid ? ui.items.every((it) => it.owned) && (!belt || belt.owned)
-    : ui.items.every((it) => it.owned && (it.melee || it.full)) && (!belt || belt.full);
+  const allDone = ui.items.every((it) => it.owned && (it.melee || it.full)) && (!belt || belt.full);
   const handLabel = (it) => (it.melee ? "MELEE" : it.hands === 1 ? "ONE-HANDED · DRIVER CAN USE" : "TWO-HANDED");
   return (
     <div style={{ ...glass, pointerEvents: "auto", position: "absolute", top: "50%", right: 22, transform: "translateY(-50%)", zIndex: 20,
@@ -34,8 +35,8 @@ export function GunShopMenu({ ui, api, glass, kbd }) {
         {paid ? <div style={{ fontWeight: 900, fontSize: 16, color: "#8dff9a", letterSpacing: 1.2 }}>CASH {usd(ui.cash || 0)}</div>
           : <div style={{ fontWeight: 900, fontSize: 18, color: "#8dff9a", letterSpacing: 1.5 }}>ALL FREE</div>}
       </div>
-      <div style={{ ...btn(!allDone), width: "100%", marginTop: 12, padding: "11px 0", fontSize: 14, letterSpacing: 1.6, boxSizing: "border-box" }}
-        onClick={allDone ? undefined : call("takeAll")}>{paid ? (allDone ? "EVERY GUN TAKEN" : "TAKE ALL GUNS · FREE") : allDone ? "FULLY LOADED" : "TAKE EVERYTHING · FREE"}</div>
+      {!paid && <div style={{ ...btn(!allDone), width: "100%", marginTop: 12, padding: "11px 0", fontSize: 14, letterSpacing: 1.6, boxSizing: "border-box" }}
+        onClick={allDone ? undefined : call("takeAll")}>{allDone ? "FULLY LOADED" : "TAKE EVERYTHING · FREE"}</div>}
       {(belt || armour) && <div style={head}>GEAR</div>}
       {belt && (<>
         <div style={row}>
@@ -64,11 +65,15 @@ export function GunShopMenu({ ui, api, glass, kbd }) {
         <div key={it.id} style={row}>
           <div style={{ flex: 1 }}>
             <div style={{ fontWeight: 800, fontSize: 13, letterSpacing: 0.8 }}>{it.name}</div>
-            <div style={tag}>{handLabel(it)}</div>
+            <div style={tag}>{handLabel(it)}{paid && it.yours ? " · YOURS" : ""}</div>
           </div>
           {it.owned
-            ? <div style={{ ...btn(false), background: "transparent" }}>OWNED</div>
-            : <div style={btn(true)} onClick={call("buyGun", it.id)}>TAKE · FREE</div>}
+            ? <div style={{ ...btn(false), background: "transparent" }}>{paid && !it.melee && !it.yours ? "ON YOU" : "OWNED"}</div>
+            : !paid || !it.price
+              ? <div style={btn(!busy)} onClick={busy ? undefined : call("buyGun", it.id)}>TAKE · FREE</div>
+              : it.yours
+                ? <div style={btn(!busy)} onClick={busy ? undefined : call("buyGun", it.id)}>TAKE · YOURS</div>
+                : <div style={btn(!busy)} onClick={busy ? undefined : call("buyGun", it.id)}>BUY · {usd(it.price)}</div>}
         </div>
       ))}
       <div style={head}>AMMO</div>
