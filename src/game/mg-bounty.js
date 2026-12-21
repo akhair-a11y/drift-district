@@ -73,7 +73,7 @@ const compass = (dx, dz) => COMPASS[(Math.round(Math.atan2(dx, -dz) / (Math.PI /
 // open dry ground: not in water, above the sea, nothing solid within pad metres
 export function openDry(x, z, pad = 1.5) {
   if (wetStep(x, z) || landHeightAt(x, z, 60) < SEA_Y + 0.6) return false;
-  return !nearColliders(x, z, pad + 6).some((c) => !c.off && c.h > 0.4 && c.y0 < 1.7 && x > c.x0 - pad && x < c.x1 + pad && z > c.z0 - pad && z < c.z1 + pad);
+  return !nearColliders(x, z, pad + 6).some((c) => !c.off && c.h > 0.4 && (c.y0 || 0) < 1.7 && x > c.x0 - pad && x < c.x1 + pad && z > c.z0 - pad && z < c.z1 + pad);
 }
 // the start: on the open plaza in front of the police HQ (it faces -z), to one side of the doors; the first open dry
 // spot on a little spiral round that if something was built there
