@@ -33,6 +33,8 @@ broken one (so a bad data file fails `check:missions` instead of shipping). Put 
 | `test` | boolean | A test job: the live server never starts it (so it can't make money); dev worlds and the checks do. |
 | `minigame` | string | 37.5: the activity id this job runs (BOUNTY BOARD `bounty`, LAST STAND `holdout`, the Meridian Job `heist`). Starting that minigame reserves the job for a signed-in player; its win pays (see `docs/handoff/missions.md`). |
 | `lootStep` | number | 37.5: loot comes in whole numbers of this many dollars (a mark, a wave, a bag); the server refuses anything else. |
+| `respawn` | number | 37.3: real minutes, 5-180. One crew at a time (others get "Another crew is on this job", board status `taken`), and after it pays nobody can take it again for this long (a robbed house's loot comes back). |
+| `flagEvery` | `{ flag: minutes }` | 37.3: a bonus flag the server can't check (`night`: the game clock is the browser's) counts at most once in this many real minutes per leader; a repeat is dropped (logged `flag_capped`). |
 
 ## Steps
 
@@ -47,7 +49,8 @@ Each step is `{ kind, text, ... }`; `text` is shown when the step begins. Kinds 
 
 Later parts add kinds with `registerStepKind(kind, { begin(ctx), tick(ctx, dt) })` (`tick` returns `true` when the
 step is done; `ctx` has `step`, `mission`, `t` seconds in the step, `state`). A kind the build doesn't know is skipped.
-Loot is reported with `missions.addLoot(dollars)` and bonus flags with `missions.setFlag(flag)`.
+Loot is reported with `missions.addLoot(dollars)` and bonus flags with `missions.setFlag(flag)`. A minigame job's activity can give its
+bonus flags as `missionFlags(ctx) -> [flag, ...]` (37.3), read by the bridge with the loot when the run is won.
 
 ## What the server pays
 

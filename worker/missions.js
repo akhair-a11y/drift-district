@@ -26,6 +26,11 @@
   37.5: the real jobs BOUNTY BOARD, LAST STAND and the Meridian Job (src/game/missions/data/existing.js) start on the
   live world; their loot must also be a whole number of the job's `lootStep` (marks, waves, bags).
 
+  37.3 robbery houses (src/game/missions/data/houses-1.js): `respawn` (minutes): one crew at a time (start refuses
+  others, status "taken"), and after a paid finish nobody can start it for that long (the loot comes back);
+  `flagEvery: { night: 12 }`: the night bonus (the browser's game clock) counts once per 12 minutes per leader, a
+  repeat is dropped and logged as flag_capped.
+
   37.2 reputation (src/game/missions/contacts.js): each job names its contact and may need a reputation level
   (`minRep`, 1-5). A finished, paid job earns its contact reputation XP (`repXp`, default the job's XP) for every
   member in it; the amount and the contact are written into that job's `result` at the time it pays, so the XP a

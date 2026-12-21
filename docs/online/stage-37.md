@@ -48,6 +48,16 @@ the fence. Runs in parallel with stage 38 once 36 is live (38 needs 37.1). Stage
   crew and its loot respawns after about an hour.
 - Checks: one full robbery played stealth and loud by two players together; payout inside $3,000-$25,000 by tier.
 
+- Built (A-robbery, a/online-37-3): `src/game/missions/data/houses-1.js` (six houses on Sunset Heights plots no
+  buyable home uses: two cottages $3,000-$6,000 Rep 1, two houses $6,000-$12,000 Rep 2 with 2 guards, two houses
+  $12,000-$19,000 Rep 3 with 3 guards; +10% scouted, +20% night: the top is $24,700), `src/game/missions/robbery.js`
+  (one activity per house through the 37.5 bridge: window scouting, lock / window / kicked door, the 30 s alarm
+  panel, guards with view cones, drawers, lockers, valuables with weight, the safe by code or drill, police 60-90 s
+  after it goes loud with 2 stars; interiors built lazily as box houses above their plots), `src/game/fence.js` (a
+  pawn back room near the Neon Mile; valuables sold there; one mission token pays cash + fenced). Server
+  (`worker/missions.js`): one crew per house, loot back after an hour, the night bonus at most once per 12 minutes per
+  leader. Guests play for fun (no pay, no API call). Gate `check:robbery`. Notes `docs/handoff/robbery.md`.
+
 ## 37.4 Store holdup, assassination contract, car export order
 - Depends on: 37.1, 35.1 (car values). Beside: 37.2, 37.3.
 - Files: `src/game/missions/data/pack1.js`, `src/game/missions/holdup.js`, `assassination.js`, `export.js`,

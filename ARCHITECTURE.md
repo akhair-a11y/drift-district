@@ -1020,4 +1020,14 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   purchase. `gunshop.js`: `syncOwnedGuns` (first list after sign-in strips guns you don't own, hands back owned ones),
   paid `buyGun`, TAKE · YOURS, no take-all signed in, `applyKit` (the respawn kit = your own guns), guests unchanged.
   `GunShopMenu.jsx`: BUY · $price / TAKE · YOURS / ON YOU. Gate `check:gunsowned`; notes `docs/handoff/guns-owned.md`.
-
+### Online plan 37.3: house robbery and the fence (A-robbery)
+- `src/game/missions/data/houses-1.js` (pure): six houses as real fixer jobs (low/mid/high, Rep 1/2/3, $3,000-$19,000
+  plus +10% scouted, +20% night), what each tier's house holds. `catalogue.js` registers them (new fields `respawn`,
+  `flagEvery`). `worker/missions.js`: one crew per house while it runs, its loot back an hour after it pays, the night
+  flag at most once per 12 minutes per leader (`flag_capped` in the log); status `taken`.
+- `src/game/missions/robbery.js`: one activity per house at its front door (registered from `minigames.js`), run
+  through the 37.5 bridge (`engine.js` now also sends the activity's `missionFlags`). Interiors are box houses built
+  once with `interior-kit.js`, high above their plots (decks for floor and ceiling, colliders switched on only during
+  a run); guards are `mg-npc.js` peds with their own step (`nav`, view cones, a grid to chase on). Police stars wait
+  while you're inside. `src/game/fence.js`: the fence (place `fence`) where valuables are sold. Gate `check:robbery`;
+  notes `docs/handoff/robbery.md`.
