@@ -10,10 +10,19 @@
 //    the garage door's reach), E opens it, Store / Take / Swap with the carry limit (36.2), rounds go in and come back,
 //    cheats and pickups refused, the gun shop says IN YOUR LOCKER and won't hand a stored gun back, the respawn kit
 //    leaves it there, sign-out and sign-in keep it in the locker; a guest sees nothing and makes no locker call.
+//  36.4 stage gate (death and arrest weapon rules, worker/losses.js weaponLoss, src/game/death-weapons.js):
+//    server: a death revokes the gun that dropped from your hand, an arrest the guns you carried (not melee, not guns
+//    in a locker, not guns you don't own), once per event id (a second report of the same event is refused);
+//    client: buy, store, die: the locker is still full, the gun in your hand lies on the ground for 60 s (you or a
+//    friend can take it; a street pickup, never yours) then it's gone, every carried gun loses half its rounds, the
+//    respawn gives no free kit or top-up; arrest: the police take every carried gun but melee (server ownership
+//    revoked once), locker guns stay; iamgod: only the guns you had before it are reported; the cheat loadout can't be
+//    stored; a minigame death changes nothing; a guest dies and is busted as before with zero API calls.
 // Exit code 1 on any failure.   npm run check:locker
 import { makeWorld } from "./worker-harness.mjs";
 import { bootGame } from "./headless.mjs";
-import { LOCKER_AMMO, slotsOf } from "../worker/lockers.js";
+import { LOCKER_AMMO, LOCKERS_SCHEMA, slotsOf } from "../worker/lockers.js";
+import { MIGRATIONS } from "../worker/db.js";
 import { GUNS } from "../worker/prices.js";
 import { PROPERTIES } from "../src/game/property-data.js";
 
@@ -155,7 +164,47 @@ await guard("server: homes, swaps, load", async () => {
   const C = await call("/api/signup", { name: "Locker_C", password: "long enough 2" });
   r = await call("/api/lockers", { token: C.token });
   expect(r.ok && !homeIn(r, "motel").items.length && !r.stored.length, "another player's motel locker is empty: lockers are per player", r);
-  expect(db.prepare("SELECT v FROM meta WHERE k = 'schema_version'").get().v === "12", "the lockers table is migration 12");
+  expect(MIGRATIONS[11] === LOCKERS_SCHEMA && db.prepare("SELECT v FROM meta WHERE k = 'schema_version'").get().v === String(MIGRATIONS.length), "the lockers table is migration 12 (and the database is at the latest version)");
+});
+
+
+/* ---------------- 36.4: death and arrest (server) ---------------- */
+await guard("server: death and arrest weapons", async () => {
+  const D = await call("/api/signup", { name: "Death_Srv", password: "long enough 9" });
+  const uid = idOf("Death_Srv");
+  W.world.wallet.change(uid, 500000, "prize", "test:deathsrv");
+  for (const g of ["pistol", "smg", "rifle", "shotgun", "sniper"]) {
+    const r = await call("/api/buy", { token: D.token, kind: "weapon", item: g, id: "dw-buy-" + g });
+    if (!r.ok) fail("couldn't buy the " + g + ": " + JSON.stringify(r));
+  }
+  await call("/api/locker/store", { token: D.token, home: "motel", weapon: "shotgun", ammo: 12 });
+  await call("/api/locker/store", { token: D.token, home: "motel", weapon: "sniper", ammo: 10 });
+  const owns = () => W.world.arms.list(uid).join();
+  let r = await call("/api/loss", { token: D.token, kind: "death", id: "dw-death-1", hand: "pistol" });
+  expect(r.ok && r.lost > 0 && r.revoked.join() === "pistol" && !r.guns.includes("pistol") && owns() === "rifle,shotgun,smg,sniper",
+    "death: the hospital bill and the gun that dropped from your hand (pistol) is no longer yours", r);
+  r = await call("/api/loss", { token: D.token, kind: "death", id: "dw-death-1", hand: "smg" });
+  expect(r.ok && r.again && r.armsAgain && !r.revoked.length && owns() === "rifle,shotgun,smg,sniper", "  the same death reported again (another gun named): refused, nothing more taken", r);
+  r = await call("/api/loss", { token: D.token, kind: "death", id: "dw-death-2", hand: "shotgun" });
+  expect(r.ok && !r.revoked.length && owns().includes("shotgun"), "  a gun in your locker can't be lost on a death (a carried copy is a pickup)", r);
+  r = await call("/api/loss", { token: D.token, kind: "arrest", id: "dw-arrest-1", guns: ["smg", "rifle", "shotgun", "bat", "rpg", "__proto__", 7, null, "smg"] });
+  expect(r.ok && r.lost > 0 && r.revoked.sort().join() === "rifle,smg" && owns() === "shotgun,sniper",
+    "arrest: the carried guns you own are taken (SMG, rifle); the locker's shotgun, melee, guns you don't own and junk aren't", r);
+  await call("/api/buy", { token: D.token, kind: "weapon", item: "smg", id: "dw-buy-smg-2" });
+  r = await call("/api/loss", { token: D.token, kind: "arrest", id: "dw-arrest-1", guns: ["smg"] });
+  expect(r.ok && r.armsAgain && !r.revoked.length && owns() === "shotgun,smg,sniper", "  the same arrest reported again after buying the SMG back: refused, the SMG stays yours", r);
+  r = await call("/api/lockers", { token: D.token });
+  expect(r.ok && items(r, "motel") === "shotgun,sniper" && homeIn(r, "motel").items.length === 2, "  the locker is still full (shotgun, sniper)", r.homes);
+  const rows = db.prepare("SELECT kind, event_id, revoked FROM weapon_losses WHERE user_id = ? ORDER BY rowid").all(uid);
+  expect(rows.length === 3 && rows.map((x) => x.revoked.split(",").sort().join()).join("|") === "pistol||rifle,smg", "one weapon_losses row per event (what was taken)", rows);
+  // no Cash to lose: the event is still recorded once and the guns still taken
+  const cash = W.world.wallet.balance(uid).cash;
+  W.world.wallet.change(uid, cash, "death", "test:deathsrv-empty");
+  r = await call("/api/loss", { token: D.token, kind: "arrest", id: "dw-arrest-2", guns: ["smg"] });
+  const r2 = await call("/api/loss", { token: D.token, kind: "arrest", id: "dw-arrest-2", guns: ["sniper"] });
+  expect(r.ok && r.lost === 0 && r.revoked.join() === "smg" && r2.armsAgain && owns() === "shotgun,sniper", "with $0 Cash the arrest still takes the guns, once", [r, r2]);
+  const res = await W.raw("/api/loss", { kind: "arrest", id: "dw-arrest-3", guns: ["sniper"] });
+  expect(res.status === 401 && owns() === "shotgun,sniper", "no token: refused, nothing taken", res.text);
 });
 
 /* ---------------- client, in the real game ---------------- */
@@ -335,6 +384,166 @@ await guard("client: separate homes, respawn, sign-out and sign-in", async () =>
   LK.closeLocker();
 });
 
+
+/* ---------------- 36.4: death and arrest (client) ---------------- */
+const WD = await import("../src/game/weapon-drop.js");
+const DW = await import("../src/game/death-weapons.js");
+const WP = m["20"];
+const lossCalls = (n0) => calls.slice(n0).filter((p) => p === "/api/loss").length;
+const sentBodies = [];
+const fetchSpy = async (url, o) => { const path = String(url).replace(/^https?:\/\/[^/]+/, ""); if (path === "/api/loss" && o && o.body) sentBodies.push(JSON.parse(o.body)); return fetchFake(url, o); };
+E.configureEconomy({ fetch: fetchSpy });
+const hold = (id) => { if (WP && WP.selectWeapon) WP.selectWeapon(C.WI[id]); pl.wi = C.WI[id]; pl.reloadT = 0; };
+const rounds = (id) => pl.inv[id].mag + pl.inv[id].res;
+let duid = 0;
+
+await guard("client: death (buy, store, die)", async () => {
+  await ACC.signOut(); await settle();
+  const su = await ACC.signUp("Death_Owner", "long enough 8");
+  if (!su.ok) throw new Error("sign up failed: " + JSON.stringify(su));
+  await waitLoaded();
+  duid = idOf("Death_Owner");
+  W.world.wallet.change(duid, 400000, "prize", "test:deathowner");
+  await E.refreshEcon(); await settle();
+  for (const g of ["pistol", "smg", "shotgun", "rifle"]) { const r = await G.buyGun(g); await settle(); step(1); if (!r) fail("couldn't buy the " + g); }
+  standAt(spotOf("motel")); step(1);
+  await LK.storeGun("motel", "smg"); await LK.storeGun("motel", "shotgun");
+  expect(LK.homeOf("motel").items.length === 2 && ids().join() === "pistol,rifle", "bought a pistol, SMG, shotgun and rifle; the SMG and shotgun fill the motel locker", ids());
+  pl.inv.pistol.mag = 12; pl.inv.pistol.res = 49;   // 61
+  pl.inv.rifle.mag = 30; pl.inv.rifle.res = 91;     // 121
+  hold("rifle"); step(1);
+  const n0 = calls.length, b0 = sentBodies.length, d0 = WD.DROPS.length;
+  LAW.wasted(); await settle();
+  const it = WD.DROPS[WD.DROPS.length - 1];
+  expect(WD.DROPS.length === d0 + 1 && it.id === "rifle" && WD.dropLeft(it) > 59 && it.nid > 0 && !pl.inv.rifle.owned && C.curW().id === "fists",
+    "wasted: the rifle in your hand drops where you fell (60 s), your hand is empty", it && { id: it.id, left: WD.dropLeft(it) });
+  expect(rounds("pistol") === 30 && it.mag + it.res === 60, "  every carried gun loses half its rounds (pistol 61 -> 30; the dropped rifle 121 -> 60)", [pl.inv.pistol, it.mag, it.res]);
+  expect(lossCalls(n0) === 1 && sentBodies.length === b0 + 1 && sentBodies[b0].hand === "rifle" && !("guns" in sentBodies[b0]), "  one report: the hospital bill and the dropped gun (hand: rifle)", sentBodies.slice(b0));
+  expect(!W.world.arms.owns(duid, "rifle") && !GO.ownsGun("rifle") && GO.ownsGun("pistol"), "  the server no longer has the rifle as yours (the game's list follows); the pistol stays yours", W.world.arms.list(duid));
+  expect(LK.homeOf("motel").items.length === 2 && GO.inLocker("smg") && GO.inLocker("shotgun") && W.world.arms.owns(duid, "smg"), "  the locker is still full (SMG, shotgun)", LK.lk.homes);
+  step(60 * 4); LAW.respawnPlayer(); step(2);
+  expect(ids().join() === "pistol" && rounds("pistol") === 30, "respawn: no free kit or top-up (the pistol keeps its 30 rounds; the rifle isn't handed back)", [ids(), pl.inv.pistol]);
+  const row = G.gunShopState().items.find((x) => x.id === "rifle");
+  expect(row && !row.yours && row.price > 0, "  the gun shop sells you the rifle again (not TAKE · YOURS)", row);
+  // the dropped rifle: still there at 50 s, picked up by walking to it; a pickup, never yours
+  for (let i = 0; i < 46 * 60; i++) step(1);
+  expect(WD.DROPS.includes(it) && WD.dropLeft(it) > 0 && WD.dropLeft(it) < 15, "  50 s later the rifle still lies there", WD.dropLeft(it));
+  standAt({ x: it.pos.x, z: it.pos.z }); me.pos.y = it.pos.y; step(1);
+  const prompt = WD.dropPrompt("E");
+  const got = WD.pickupKey(); step(60);
+  expect(/PICK UP ASSAULT RIFLE/.test(prompt) && got && pl.inv.rifle.owned && rounds("rifle") === 60 && !GO.ownsGun("rifle"), "  you can pick it up again (with its 60 rounds), as a street pickup", [prompt, pl.inv.rifle]);
+  // gone after 60 s
+  hold("rifle"); step(1);
+  LAW.wasted(); await settle();
+  const it2 = WD.DROPS[WD.DROPS.length - 1];
+  expect(it2 && it2.id === "rifle" && WD.dropLeft(it2) > 59, "dying again with the picked-up rifle: it drops again", it2.id);
+  expect(sentBodies[sentBodies.length - 1].hand === "rifle" && !W.world.arms.owns(duid, "rifle"), "  (the server is told; it wasn't yours, nothing to take)");
+  step(60 * 4); LAW.respawnPlayer();
+  for (let i = 0; i < 55 * 60; i++) step(1);
+  expect(WD.DROPS.includes(it2), "  still there just before 60 s");
+  for (let i = 0; i < 2 * 60; i++) step(1);
+  expect(!WD.DROPS.includes(it2), "  gone after 60 s");
+});
+
+await guard("client: a friend takes the gun you dropped", async () => {
+  const SC = await import("../src/game/00-scene.js");
+  const net = SC.net, sent = [];
+  const send0 = WD.gunLink.send;
+  WD.gunLink.send = (to, o) => sent.push({ to, ...o });
+  net.state = "on"; net.id = "me";
+  try {
+    // my death drop, asked for by a friend standing at it
+    pl.inv.pistol.owned = true; pl.inv.pistol.mag = 12; pl.inv.pistol.res = 20; hold("pistol"); step(1);
+    LAW.wasted(); await settle();
+    const it = WD.DROPS[WD.DROPS.length - 1];
+    const near = { id: "f1", name: "Friend_F", x: it.pos.x + 0.5, y: it.pos.y, z: it.pos.z, drops: [] };
+    const far = { id: "f2", name: "Friend_G", x: it.pos.x + 40, y: it.pos.y, z: it.pos.z, drops: [] };
+    WD.gunMsg({ op: "ask", n: it.nid, w: "pistol" }, far);
+    expect(WD.DROPS.includes(it) && sent.at(-1).op === "gone" && sent.at(-1).to === "f2", "a friend 40 m away asking for it: refused (it stays)", sent.at(-1));
+    WD.gunMsg({ op: "ask", n: it.nid, w: "pistol" }, near);
+    expect(!WD.DROPS.includes(it) && sent.at(-1).op === "give" && sent.at(-1).w === "pistol" && sent.at(-1).mag + sent.at(-1).res === 16, "the friend next to it gets it, with its rounds (half of 32)", sent.at(-1));
+    WD.gunMsg({ op: "ask", n: it.nid, w: "pistol" }, near);
+    expect(sent.at(-1).op === "gone", "  asked again: gone");
+    step(60 * 4); LAW.respawnPlayer(); step(1);
+    // a friend's death drop next to me: E asks their game, their answer hands it over
+    const peer = { id: "p9", name: "Dropper_P", x: 0, y: 0, z: 0, st: { m: "f" }, copCars: new Map(), copPeds: new Map() };
+    standAt({ x: 10, z: 10 }); step(1);
+    net.peers.set("p9", peer);   // (no stepping while this stand-in friend, who has no rig, is in the room)
+    const gx = me.pos.x, gy = me.pos.y, gz = me.pos.z;
+    WD.peerDrops(peer, [[C.WI.smg, gx + 0.6, gy, gz, 0, 0, 0, 1, 77]]);
+    const n0 = calls.length;
+    const prompt = WD.dropPrompt("E");
+    const asked = WD.pickupKey();
+    expect(/PICK UP SMG/.test(prompt) && asked && sent.at(-1).op === "ask" && sent.at(-1).to === "p9" && sent.at(-1).n === 77 && sent.at(-1).w === "smg", "a friend's dropped SMG: the prompt, E asks their game for it", [prompt, sent.at(-1)]);
+    WD.gunMsg({ op: "give", n: 77, w: "smg", mag: 999, res: 45 }, peer);
+    expect(pl.inv.smg.owned && pl.inv.smg.mag === 30 && pl.inv.smg.res === 45 && peer.drops[0].taken && !calls.slice(n0).some((p) => p === "/api/buy"),
+      "  their answer hands it over (rounds kept sane: 30 in the magazine), no purchase", pl.inv.smg);
+    expect(GO.inLocker("smg") && !LK.canStore("smg").ok, "  a pickup: your own SMG is still in your locker, this copy can't be stored", LK.canStore("smg"));
+    WD.peerDrops(peer, [[C.WI.revolver, gx + 0.6, gy, gz, 0, 0, 0, 1]]);
+    expect(!WD.nearPeerDrop() && !/REVOLVER/.test(WD.dropPrompt("E")), "  something a friend dropped by hand (not on death) can't be asked for", WD.dropPrompt("E"));
+    net.peers.delete("p9");
+    pl.inv.smg.owned = false; pl.inv.smg.mag = 0; pl.inv.smg.res = 0;
+  } finally { WD.gunLink.send = send0; net.state = "off"; }
+});
+
+await guard("client: arrest", async () => {
+  await G.buyGun("rifle"); await settle(); step(1);
+  await G.buyGun("pistol"); await settle(); step(1);
+  pl.inv.bat.owned = true;
+  expect(GO.ownsGun("rifle") && GO.ownsGun("pistol") && pl.inv.rifle.owned && pl.inv.pistol.owned && pl.inv.bat.owned, "bought the rifle and pistol (again); a bat picked up", ids());
+  hold("rifle"); step(1);
+  const n0 = calls.length, b0 = sentBodies.length;
+  LAW.busted(); await settle();
+  const body = sentBodies[b0];
+  expect(!pl.inv.rifle.owned && !pl.inv.pistol.owned && pl.inv.bat.owned && C.curW().id === "fists", "busted: the police take every gun you carry; the bat stays", ids());
+  expect(lossCalls(n0) === 1 && body && body.kind === "arrest" && (body.guns || []).sort().join() === "pistol,rifle", "  one report: bail and the guns you carried", body);
+  expect(!W.world.arms.owns(duid, "rifle") && !W.world.arms.owns(duid, "pistol") && !GO.ownsGun("pistol"), "  the server takes them off you (buy them again)", W.world.arms.list(duid));
+  expect(W.world.arms.owns(duid, "smg") && W.world.arms.owns(duid, "shotgun") && LK.homeOf("motel").items.length === 2, "  the locker guns (SMG, shotgun) stay yours, in the locker", W.world.arms.list(duid));
+  const again = await E.reportLoss("arrest", null, body.id, { guns: ["smg", "shotgun"] });
+  expect(again.ok && again.armsAgain && !again.revoked.length && W.world.arms.owns(duid, "smg"), "  a second report of the same arrest is refused", again);
+  step(60 * 4); LAW.respawnPlayer(); step(2);
+  expect(!ids().length && pl.inv.bat.owned, "respawn at the station: no guns handed back, the bat still yours", ids());
+  pl.inv.bat.owned = false;
+});
+
+await guard("client: iamgod, arrest", async () => {
+  await G.buyGun("pistol"); await settle(); step(2);
+  C.set_god(true); step(2);
+  const b0 = sentBodies.length;
+  expect(pl.inv.rpg.owned && !LK.canStore("rpg").ok && !LK.canStore("pistol").ok, "iamgod on: every gun; none can be stored");
+  LAW.busted(); await settle();
+  const body = sentBodies[b0];
+  expect(body && (body.guns || []).join() === "pistol" && !W.world.arms.owns(duid, "pistol") && W.world.arms.owns(duid, "smg"), "busted with iamgod on: only the gun you had before it (pistol) is reported and taken; the cheat loadout is not", body);
+  step(60 * 4); LAW.respawnPlayer();
+  C.set_god(false); step(3);
+  for (let i = 0; i < 60 && W.world.losses.flag(duid).on; i++) { await settle(); step(1); }
+  expect(!ids().some((g) => GO.ownsGun(g) && !GO.inLocker(g)), "iamgod off: nothing of its loadout is yours", ids());
+  for (const g of ids()) { pl.inv[g].owned = false; pl.inv[g].mag = 0; pl.inv[g].res = 0; }
+  step(1);
+});
+
+await guard("client: a minigame death changes nothing", async () => {
+  const AP = await import("../src/game/activity-places.js");
+  const A = await import("../src/game/activity.js");
+  await G.buyGun("pistol"); await settle(); step(2);
+  const X0 = 46, Z0 = 60;
+  AP.definePlace({ id: "t-dw", name: "DW TEST", at: () => [X0, Z0], h: 0, r: 6, col: "#7ad7ff", exit: [0, -4] });
+  A.registerActivity({ id: "t-dw-act", place: "t-dw", name: "DW TEST", col: "#7ad7ff", rules: ["Go."], duration: 60,
+    setup(ctx) { A.dismountNow(ctx.place.x, ctx.place.z + 10, 0); }, step() {} });
+  A.dismountNow(X0 + 1, Z0 + 1, 0); step(18);
+  if (!A.actKey("race")) throw new Error("the test activity didn't open");
+  for (let i = 0; i < 60 * 10 && !A.actBusy(); i++) step(1);
+  pl.inv.pistol.owned = true; pl.inv.pistol.mag = 12; pl.inv.pistol.res = 40; hold("pistol"); step(1);
+  const n0 = calls.length, d0 = WD.DROPS.length, r0 = rounds("pistol");
+  LAW.wasted(); await settle();
+  expect(A.actBusy() && WD.DROPS.length === d0 && rounds("pistol") === r0 && W.world.arms.owns(duid, "pistol") && !lossCalls(n0),
+    "wasted inside a minigame: nothing dropped, no rounds lost, nothing reported", { busy: A.actBusy(), drops: WD.DROPS.length - d0, r: rounds("pistol"), calls: calls.slice(n0) });
+  step(60 * 5);
+  if (A.actCur()) A.actKey("leave");
+  for (let i = 0; i < 60 * 15 && A.actCur(); i++) { step(1); if (A.actCur() && A.actCur().phase === "results") A.actKey("leave"); }
+  LAW.respawnPlayer(); step(1);
+});
+
 await guard("client: guest after sign-out", async () => {
   await ACC.signOut(); await settle();
   ACC.playAsGuest(); await settle();
@@ -343,6 +552,20 @@ await guard("client: guest after sign-out", async () => {
   expect(!LK.lockerHint("E") && !LK.lockerKey("KeyE") && !LK.lk.homes.length, "a guest again: no locker prompt or panel");
   await settle();
   expect(!calls.slice(n0).some((p) => p.startsWith("/api/locker")), "  no locker call", calls.slice(n0));
+});
+
+
+await guard("client: guest death and arrest", async () => {
+  const n0 = calls.length, d0 = WD.DROPS.length;
+  for (const g of ["pistol", "smg"]) { pl.inv[g].owned = true; pl.inv[g].mag = 10; pl.inv[g].res = 40; }
+  hold("smg"); step(1);
+  LAW.wasted(); await settle();
+  expect(WD.DROPS.length === d0 && pl.inv.smg.owned && rounds("smg") === 50 && rounds("pistol") === 50, "a guest dies: nothing drops, no rounds lost (as before)", [pl.inv.smg, pl.inv.pistol]);
+  step(60 * 4); LAW.respawnPlayer(); step(1);
+  LAW.busted(); await settle();
+  expect(pl.inv.smg.owned && pl.inv.pistol.owned, "a guest is busted: the police take nothing (as before)", ids());
+  step(60 * 4); LAW.respawnPlayer(); step(1);
+  expect(!calls.slice(n0).length, "  and no API call at all", calls.slice(n0));
 });
 
 console.log(fails ? `\n${fails} of ${n} locker check(s) FAILED` : `\nall ${n} locker checks passed`);

@@ -32,6 +32,7 @@
                                                 -> 35.3 garage, one car out, insurance, impound, sell back, friends
     /api/lockers, /api/locker/store, /api/locker/take -> weapon lockers in your homes (36.3, worker/lockers.js)
     /api/loss, /api/give, /api/bag, /api/cheats -> death/arrest losses, giving cash, cash bags, the cheat flag (33.5, worker/losses.js)
+                  36.4: /api/loss also takes hand (death) / guns (arrest): those guns stop being yours, once per event
     /api/admin/*  { token, ... }                -> admins only (40.3, worker/admin.js; usage 32.5; JSON backup 40.4)
   The token can also come as "Authorization: Bearer <token>". Answers are never cached.
 */
@@ -103,6 +104,8 @@ export class World {
     this.arms = armory(this.sql, now || Date.now);   // 36.1: the guns each player owns (bought at the gun shop)
     // 36.3: a weapon locker in each home you own; only your own guns go in, none while iamgod is on
     this.lockers = new Lockers(this.sql, now || Date.now, { homesOf: (uid) => this.prop.mine(uid).map((m) => m.id), arms: this.arms, cheatsOn: (uid) => this.losses.flag(uid).on });
+    // 36.4: a death drops the gun in your hand, an arrest takes the guns you carry (not melee, not locker guns), once per event
+    this.losses.setArms(this.arms, (uid, w) => this.lockers.holds(uid, w), GUNS);
     this.store.written();   // waking up (migrations) isn't a request
     // 40.3: admin routes. No money route: an admin can read the ledger but not make money (the server decides money).
     this.admin = new AdminService(this.sql, {

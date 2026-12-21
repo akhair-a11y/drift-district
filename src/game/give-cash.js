@@ -27,6 +27,7 @@ import { remapEv } from "./32-maps.js";
 import { actBusy } from "./activity.js";
 import { ui } from "./ctx.js";
 import { set_unlockQuiet } from "./18-combat-core.js";
+import { gunLink, gunMsg } from "./weapon-drop.js";   // 36.4: death drops friends can pick up ride this message kind
 import { cheatsOn, econ, giveCash, pickBag, prizeId, refreshEcon, reportLoss, serverMoney, syncCheats } from "./economy.js";
 
 export const CASH = { giveRange: 4, keepRange: 6, killerSec: 2, bagLifeMs: 5 * 60000, pickFoot: 2.2, pickCar: 3.6, maxBags: 24,
@@ -49,17 +50,18 @@ export function recentKiller() {
   return best ? best.name : null;
 }
 export const fates = [];   // the last few losses reported (the checks read it): { kind, killer, at, r }
-export function cashFate(kind) {
+// 36.4 arms: what the weapon rules took on this event (death-weapons.js weaponFate), sent with the same report
+export function cashFate(kind, arms) {
   if (!serverMoney() || !freeRoam()) return null;
   const killer = kind === "death" ? recentKiller() : null;
   const p = me(), spot = { x: p.x, y: p.y, z: p.z };
   const entry = { kind, killer, at: spot, r: null };
   fates.push(entry); if (fates.length > 8) fates.shift();
-  return reportLoss(kind, killer, prizeId(kind)).then((r) => {
+  return reportLoss(kind, killer, prizeId(kind), arms).then((r) => {
     entry.r = r;
     if (r && r.ok && r.bag && BAG_ID.test(r.bag.id)) {
       addBag(r.bag.id, spot.x, spot.y, spot.z, true);
-      tellAll({ k: "cash", t: "bag", id: r.bag.id, x: spot.x, y: spot.y, z: spot.z });
+      tellAll({ k: "cash", c: "bag", id: r.bag.id, x: spot.x, y: spot.y, z: spot.z });
     }
     return r;
   });
@@ -93,12 +95,13 @@ function dropBagLocal(id) {
   if (b.mesh && scene) scene.remove(b.mesh);
   bags.delete(id);
 }
+gunLink.send = (to, o) => netDirect(to, { k: "cash", c: "gun", ...o });   // 36.4 (weapon-drop.js doesn't import 23-online.js)
 function tellAll(o) { if (online()) for (const p of net.peers.values()) netDirect(p.id, o); }
 function tryPick(b) {
   b.asking = true;
   return pickBag(b.id).then((r) => {
     b.asking = false;
-    if (r && r.ok) { dropBagLocal(b.id); tellAll({ k: "cash", t: "gone", id: b.id }); }
+    if (r && r.ok) { dropBagLocal(b.id); tellAll({ k: "cash", c: "gone", id: b.id }); }
     else if (r && r.gone) dropBagLocal(b.id);
     else if (r && r.cheats) { if (!b.refused) flash("CHEATS ON · NO EARNINGS", "#ffd38a", 2.2); b.refused = true; }
     else b.retryAt = nowMs() + 3000;
@@ -108,13 +111,17 @@ function tryPick(b) {
 
 /* ---------------- messages from other players (23-online.js directMsg) ---------------- */
 const finite = (n) => Number.isFinite(n) && Math.abs(n) <= 20000;
+// (36.4 fix: what kind of cash message it is goes in c, not t: netDirect sends { t: "d", to, ...o }, so a t of our own
+// replaced the "d" and the room server dropped it. m.t still works for a message handed in directly.)
 export function cashMsg(m, from) {
   if (!from || !m || typeof m !== "object") return;
-  if (m.t === "bag") {
+  const t = m.c || m.t;
+  if (t === "gun") { gunMsg(m, from); return; }   // 36.4: a friend asking for (or handing over) a gun dropped on death
+  if (t === "bag") {
     if (serverMoney() && typeof m.id === "string" && BAG_ID.test(m.id) && finite(m.x) && finite(m.y) && finite(m.z)) addBag(m.id, m.x, m.y, m.z, false);
-  } else if (m.t === "gone") {
+  } else if (t === "gone") {
     if (typeof m.id === "string") dropBagLocal(m.id);
-  } else if (m.t === "gift") {
+  } else if (t === "gift") {
     if (!serverMoney()) return;
     const before = econ.cash, who = String(from.name || "A friend").toUpperCase().slice(0, 16);
     refreshEcon().then(() => {
@@ -202,7 +209,7 @@ export async function sendGive(amount) {
   give.busy = false;
   give.last = r;
   if (r && r.ok) {
-    if (r.gave > 0) { netDirect(peer.id, { k: "cash", t: "gift" }); flash(`GAVE ${dollars(r.gave)} TO ${String(r.to || peer.name).toUpperCase()}`, "#9fe870", 2.4); }
+    if (r.gave > 0) { netDirect(peer.id, { k: "cash", c: "gift" }); flash(`GAVE ${dollars(r.gave)} TO ${String(r.to || peer.name).toUpperCase()}`, "#9fe870", 2.4); }
     closeGive();
   } else if (give.status) give.status.textContent = (r && r.error) || "That didn't go through.";
   return r;

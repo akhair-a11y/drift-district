@@ -141,13 +141,17 @@ export function cheatUsed() {
 
 // a death ("death") or an arrest ("arrest") in free roam, signed in: the server takes its share of Cash (once per
 // event id; Bank is safe). killer: the player who killed you (half of the loss drops as a cash bag), else omitted.
+// 36.4 arms (death-weapons.js): { hand } on a death (the gun that dropped from your hand), { guns } on an arrest (the
+// guns the police took); the server stops counting those as yours (revoked, guns in the answer), once per event.
 // Resolves { ok, lost, cash, bank, bag } | { ok: false, skipped: "guest" | "bad" } | { ok: false, error }
-export async function reportLoss(kind, killer, id) {
+export async function reportLoss(kind, killer, id, arms) {
   if (!serverMoney()) return { ok: false, skipped: "guest" };
   if (kind !== "death" && kind !== "arrest") return { ok: false, skipped: "bad" };
   const token = sessionToken();
   const body = { token, kind, id: id || prizeId(kind) };
   if (typeof killer === "string" && killer) body.killer = killer.slice(0, 24);
+  if (arms && kind === "death" && typeof arms.hand === "string") body.hand = arms.hand;
+  if (arms && kind === "arrest" && Array.isArray(arms.guns)) body.guns = arms.guns.filter((g) => typeof g === "string").slice(0, 16);
   const r = await post("/api/loss", body);
   if (take(r) && r.lost > 0 && !r.again)
     note(`-${dollars(r.lost)} CASH · ${kind === "arrest" ? "BAIL" : "HOSPITAL"}${r.bag ? " · HALF DROPPED" : ""}`, "#ff8a7a");

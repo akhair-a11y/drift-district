@@ -8,6 +8,15 @@
                 Death: 10% of Cash (min $100, max $10,000); arrest: 20% (min $500, max $25,000); never more than the
                 Cash you carry, Bank untouched. Taken once per event id (the ledger's UNIQUE(user, reason, source)):
                 the same death reported twice answers again: true and takes nothing more.
+                36.4 weapons (when world.js hands this class the armory and the lockers, setArms):
+                  death: hand (the gun in your hand when you died; it drops as a street pickup): the server no longer
+                    has it as yours (revoked), if it was yours and not in one of your lockers.
+                  arrest: guns (every gun you carried; melee is never sent and never owned): the police take each one
+                    the server has as yours and that isn't in a locker (Lockers.holds: a carried copy of a locker gun
+                    is a pickup, the locker gun stays).
+                  Once per event: the first report of an event id records it (table weapon_losses) and revokes; the
+                  same event again answers armsAgain: true and revokes nothing (even if you've bought the gun since).
+                  Answers revoked: [...] and guns: [...] (what you own now). With cheats on, the same rules.
                 killer (a player's name, not yours): half the death's loss drops as a cash bag, as long as the dead
                 player's daily giving allowance covers it (a bag is money one player hands another, so it counts
                 against the same $10,000 a day; past it, nothing drops and the half is simply gone).
@@ -27,7 +36,8 @@
                 prizes, mission pay, cash bags and car sales pay $0 (worker/money.js EARNINGS / noEarn).
 
   Tables (migration 9 in db.js, LOSSES_SCHEMA): cheat_flags (user_id, on_now, until),
-    cash_bags (id, dropper, amount, made, taken_by, taken_at)
+    cash_bags (id, dropper, amount, made, taken_by, taken_at); 36.4: migration 13, WEAPON_LOSSES_SCHEMA:
+    weapon_losses (user_id, kind, event_id, at, revoked)
 */
 import { NO_EARN } from "./money.js";
 
@@ -38,6 +48,7 @@ export const LOSS = {
 export const GIVE = { day: 10000, onlineMs: 5 * 60000 };
 export const BAG = { lifeMs: 5 * 60000, share: 0.5 };
 export const CHEAT = { onMs: 6 * 3600e3, offMs: 10 * 60000 };
+export const ARMS_MAX = 16;   // the most gun ids one arrest report can name (there are fewer guns than that)
 const ID = /^[A-Za-z0-9._-]{4,48}$/;
 const DAY = 86400000;
 
@@ -58,6 +69,18 @@ export const LOSSES_SCHEMA = `
   CREATE INDEX IF NOT EXISTS cash_bags_dropper ON cash_bags(dropper, made);
 `;
 
+// 36.4: each death or arrest whose weapons were dealt with, once (migration 13 in db.js)
+export const WEAPON_LOSSES_SCHEMA = `
+  CREATE TABLE IF NOT EXISTS weapon_losses (
+    user_id INTEGER NOT NULL,
+    kind TEXT NOT NULL,               -- death | arrest
+    event_id TEXT NOT NULL,           -- the same id the cash loss went by (/api/loss id)
+    at INTEGER NOT NULL,
+    revoked TEXT NOT NULL,            -- the gun ids taken, comma separated ('' for none)
+    PRIMARY KEY (user_id, kind, event_id)
+  );
+`;
+
 // what a death or an arrest costs on this much Cash (never more than the Cash itself)
 export function lossFor(kind, cash) {
   const r = LOSS[kind];
@@ -74,6 +97,8 @@ export class Losses {
     this.sql = sql; this.wallet = wallet; this.now = now;
   }
   q(query, ...b) { return this.sql.exec(query, ...b).toArray(); }
+  // 36.4: the armory (worker/prices.js, owned_weapons), what a locker holds (worker/lockers.js holds) and the price list
+  setArms(arms, holds, guns) { this.arms = arms; this.holds = holds; this.gunList = guns; }
 
   // ---- the cheat flag
   cheating(uid) {
@@ -111,7 +136,23 @@ export class Losses {
   }
 
   // ---- death and arrest
-  loss(u, kind, id, killer) {
+  loss(u, kind, id, killer, b) {
+    const r = this.cashLoss(u, kind, id, killer);
+    return r.ok ? this.weaponLoss(u, kind, id, b || {}, r) : r;
+  }
+  // 36.4: the weapons part of the same event (death: the gun in your hand; arrest: every gun you carried)
+  weaponLoss(u, kind, id, b, r) {
+    if (!this.arms) return r;
+    if (this.q("SELECT 1 AS y FROM weapon_losses WHERE user_id = ? AND kind = ? AND event_id = ?", u.id, kind, id).length)
+      return { ...r, armsAgain: true, revoked: [], guns: this.arms.list(u.id) };
+    const asked = kind === "death" ? [b.hand] : Array.isArray(b.guns) ? b.guns.slice(0, ARMS_MAX) : [];
+    const take = [...new Set(asked.filter((g) => typeof g === "string" && this.gunList && Object.prototype.hasOwnProperty.call(this.gunList, g)))]
+      .filter((g) => this.arms.owns(u.id, g) && !(this.holds && this.holds(u.id, g)));
+    this.q("INSERT INTO weapon_losses (user_id, kind, event_id, at, revoked) VALUES (?, ?, ?, ?, ?)", u.id, kind, id, this.now(), take.join(","));
+    for (const g of take) this.arms.revoke(u.id, g);
+    return { ...r, revoked: take, guns: this.arms.list(u.id) };
+  }
+  cashLoss(u, kind, id, killer) {
     if (!Object.prototype.hasOwnProperty.call(LOSS, kind)) return { ok: false, error: "Unknown loss.", status: 400 };
     if (typeof id !== "string" || !ID.test(id)) return { ok: false, error: "Bad event id.", status: 400 };
     const w = this.wallet.balance(u.id);
@@ -180,7 +221,7 @@ export class Losses {
 
   // one entry point for world.js
   handle(path, b, u) {
-    if (path === "/api/loss") return this.loss(u, b.kind, b.id, b.killer);
+    if (path === "/api/loss") return this.loss(u, b.kind, b.id, b.killer, b);
     if (path === "/api/give") return this.give(u, b.to, b.amount, b.id);
     if (path === "/api/bag") return this.pick(u, b.id);
     if (path === "/api/cheats") return this.cheats(u.id, b.on === true ? true : b.on === false ? false : undefined, b.used === true);
