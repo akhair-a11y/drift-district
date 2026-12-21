@@ -61,7 +61,16 @@ const fmt$ = (n) => "$" + Math.round(n).toLocaleString("en-US");
 /* ---------------- the car as the game reports it ---------------- */
 let jackN = 0;
 const keyChars = "abcdefghijklmnopqrstuvwxyz0123456789";
-function newKey() { let s = "c"; for (let i = 0; i < 15; i++) s += keyChars[Math.floor(Math.random() * keyChars.length)]; return s; }
+// (not Math.random: the headless checks seed it, and a key must not shift what they roll)
+let keyN = 0;
+function newKey() {
+  const b = new Uint8Array(15);
+  if (globalThis.crypto && globalThis.crypto.getRandomValues) globalThis.crypto.getRandomValues(b);
+  else { const t = Date.now() + ++keyN * 7919; for (let i = 0; i < 15; i++) b[i] = (t / (i + 1) + keyN * 31 + i * 17) & 255; }
+  let s = "c";
+  for (const x of b) s += keyChars[x % keyChars.length];
+  return s;
+}
 export const isStreet = (v) => !!v && v.kind === "jacked" && !!v.type && (v.origin === "street" || !!v.parkSpot) && !v.cheatRacer && !v.remote;
 export const modelOf = (v) => (v && v.type ? v.type.name : v ? v.kind : "");
 // the first time you drive a car: its key, whether cheats were on when you took it, and maybe a tracker
