@@ -875,3 +875,4 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 - `worker/saves.js` (clean and store one save per account; `/api/save`, `/api/load` in `worker/world.js`),
   `src/game/save.js` (load on sign-in, save every 30 s, on close and before sign-out), `account.js` `beforeSignOut`,
   `DriftDistrict.jsx` starts saves and exposes `ui.setLook`. Gate `check:save`.
+- 31.5: `scripts/check-secrets.mjs` (gate `check:secrets`): no secrets in the public repo.
