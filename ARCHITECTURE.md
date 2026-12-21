@@ -1285,3 +1285,21 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   time lock (`two-person.js`), the drill, the alarm and host-owned guards, bags to a safe spot, whole-bag loot.
 - Gate `check:heists` (in `check:all` after `check:missions2`); notes `docs/handoff/heists.md`.
 
+### Online plan 38.6: more target houses, daily challenges, random street events (A-daily)
+- `src/game/missions/data/houses-2.js` (pure; imports `houses-1.js`): 18 more robbery houses (`HOUSES_2`,
+  `HOUSES2_MISSIONS`, registered by `catalogue.js`), the fixer's and the broker's, Rep 1-3 by tier; `robbery.js` builds
+  and registers `houses-1.js` then `houses-2.js` (24 in all; the first six keep their plots and interior heights).
+- `src/game/missions/daily.js` (pure, shared): the Arizona day (UTC-7), `DAILY` (15 challenges, $2,000-$5,000),
+  `pickDaily` (seeded by account and day, reputation at the day's start, one per family), `dailyHave` (counts the
+  server's records), and the street events' table (`STREET_EVENTS`, `EVENT_PRIZES`: $300-$3,000, group `street`).
+- `worker/missions.js`: `daily(userId, pay)`; `status` carries `daily` (counts only); `/api/mission/daily` pays the done
+  ones once (`mission`, `daily:<day>:<id>`); `repXp(userId, before)`. `worker/world.js`: the route added to the
+  missions case. `worker/prizes.js`: `...EVENT_PRIZES`. No migration.
+- `src/game/missions/street-events.js`: six events as activities `sev-<kind>` whose place exists only while an event
+  is live (`place: "sev-none"` otherwise); spawned every 3-6 min of free roam (`SE.auto`, off headless), E in the
+  circle opens the lobby, friends see the host's event at its spot and join by walking in; the host runs the enemies
+  (mg-npc), each winner asks for the `ev-<kind>` prize (`side-jobs.js payRun`). It also asks `/api/mission/daily`
+  when a status shows a done daily (`engine.js claimDaily`) and flashes "DAILY DONE". Loaded by `minigames.js` with one
+  chained dynamic import after 38.4.
+- `src/ui/job-board.jsx`: `boardData().daily` and the "Today" box (`TodayList`). Gate `check:daily` (after
+  `check:missions2`); `check:robbery` counts every house on the map; `check:contacts` counts the new houses.

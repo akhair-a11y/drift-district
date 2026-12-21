@@ -303,13 +303,21 @@ export function createMissionEngine(deps) {
     await refresh();
     return r;
   }
+  // 38.6: the server pays the day's challenges that are done (it counts them; the browser only asks), then a fresh status
+  async function claimDaily() {
+    const token = D.token();
+    if (!token) return { ok: false, guest: true };
+    const r = await D.post("/api/mission/daily", { token });
+    await refresh();
+    return r;
+  }
   function clear() { if (cur && (cur.phase === "done" || cur.phase === "failed")) { cur = null; changed(); } }
   const onChange = (f) => { subs.add(f); return () => subs.delete(f); };
   const status = () => server;
   function configure(o = {}) { Object.assign(D, o); }
   function reset() { cur = null; server = null; busy = false; sending = null; calls = []; }
 
-  return { start, finish, fail, tick, signal, addLoot, setFlag, cheat, leaveJob, clear, refresh, missionList, current, status, acceptInvite,
+  return { start, finish, fail, tick, signal, addLoot, setFlag, cheat, leaveJob, clear, refresh, missionList, current, status, acceptInvite, claimDaily,
     onChange, configure, reset, serverNow, resume, rep, takeCalls, waitSend: () => sending || Promise.resolve() };
 }
 

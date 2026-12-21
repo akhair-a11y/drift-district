@@ -43,12 +43,21 @@
   leader finished each of those prep jobs (as leader or accepted crew, no cheats) in the last `within` minutes and
   since their own last finished finale of it (data/heists.js prepStatus); status adds `prep: { done, missing, of,
   until }` to its row. No new table: the finished preps are mission rows.
+  38.6 daily challenges (src/game/missions/daily.js): three a day per player, picked by a seeded shuffle of the account
+  and the Arizona day (UTC-7) among the challenges the player's reputation at the day's start opens. Progress is
+  counted here from this server's own records of that day: finished, paid, not cheated missions the player was in
+  (leader or accepted; the checked loot and flags, the crew size) and the ledger's prizes and race pots. Complete:
+  paid once, wallets().change(uid, reward, "mission", "daily:<day>:<id>"). status returns { daily: { day, resetAt,
+  list: [{ id, text, reward, need, have, done, paid }] } } (counts only); /api/mission/daily { token } pays every one
+  that's done and not yet paid (the game asks as soon as a status shows one done) and answers the same with `paidNow`.
+  No table: the set is worked out again on each call, the ledger keeps what was paid.
 */
 import { sha256 } from "./accounts.js";
 import { CONTACT_IDS, MISSION_LIMITS, allMissions, crewOnlyOf, missionById } from "../src/game/missions/catalogue.js";
 import { callsFor, contactName, levelsOf, minRepOf, repProgress, repXpOf } from "../src/game/missions/contacts.js";
 import { prepStatus } from "../src/game/missions/data/heists.js";
 import { computeEligiblePayoutSplit, computePayoutSplit, scaleForCrew, validateMissionStart } from "../src/game/missions/crew-rules.js";
+import { dailyById, dailyDay, dailyHave, dayStartMs, nextResetMs, pickDaily } from "../src/game/missions/daily.js";
 
 export const MISSIONS_SCHEMA = `
   CREATE TABLE IF NOT EXISTS missions (
@@ -125,10 +134,11 @@ export class Missions {
   }
   members(ref) { return this.q("SELECT user_id, name, status, share FROM mission_members WHERE ref = ? ORDER BY rowid", ref); }
   // 37.2: reputation XP per contact, from the jobs this account finished in ({ fixer: 1200, ... }, every contact)
-  repXp(userId) {
+  // (38.6: `before`, a server time: only jobs that ended before it, for the daily set's reputation at the day's start)
+  repXp(userId, before = 0) {
     const out = Object.fromEntries(CONTACT_IDS.map((id) => [id, 0]));
     const rows = this.q(`SELECT m.mission_id, m.result FROM missions m JOIN mission_members k ON k.ref = m.ref
-      WHERE k.user_id = ? AND k.status IN ('leader', 'accepted') AND m.state = 'done'`, userId);
+      WHERE k.user_id = ? AND k.status IN ('leader', 'accepted') AND m.state = 'done'${before ? " AND m.ended < ?" : ""}`, ...(before ? [userId, before] : [userId]));
     for (const r of rows) {
       let res = null;
       try { res = JSON.parse(r.result || "null"); } catch { /* a bad row earns nothing */ }
@@ -180,6 +190,39 @@ export class Missions {
     }
     return prepStatus(def, at, at[def.id] || 0, this.now());
   }
+  // 38.6: the day's three challenges for this account, counted from this server's records; pay: each one done and
+  // not yet paid is paid now, once. Returns { day, resetAt, list: [{ id, text, reward, need, have, done, paid }],
+  // paidNow: [{ id, text, reward }] }
+  daily(userId, pay = false) {
+    const t = this.now(), day = dailyDay(t), from = dayStartMs(t), to = nextResetMs(t);
+    const picks = pickDaily(userId, day, levelsOf(this.repXp(userId, from))).map(dailyById).filter(Boolean);
+    const runs = [];
+    for (const r of this.q(`SELECT m.ref, m.mission_id, m.result FROM missions m JOIN mission_members k ON k.ref = m.ref
+      WHERE k.user_id = ? AND k.status IN ('leader', 'accepted') AND m.state = 'done' AND m.ended >= ? AND m.ended < ?`, userId, from, to)) {
+      let res = null;
+      try { res = JSON.parse(r.result || "null"); } catch { /* a bad row counts for nothing */ }
+      if (!res || res.cheats) continue;
+      const crew = this.q("SELECT COUNT(*) AS n FROM mission_members WHERE ref = ? AND status IN ('leader', 'accepted')", r.ref)[0].n;
+      runs.push({ id: r.mission_id, loot: Number(res.loot) || 0, flags: Array.isArray(res.flags) ? res.flags : [], crew });
+    }
+    let prizes = [], paidSet = new Set();
+    try {   // (the ledger is the wallets' table: none without money)
+      prizes = this.q("SELECT reason, source FROM ledger WHERE user_id = ? AND reason IN ('prize', 'racepot') AND at >= ? AND at < ?", userId, from, to)
+        .map((p) => ({ reason: p.reason, kind: String(p.source).split(":")[0] }));
+      paidSet = new Set(this.q("SELECT source FROM ledger WHERE user_id = ? AND reason = 'mission' AND source LIKE ?", userId, `daily:${day}:%`).map((p) => p.source));
+    } catch { /* no ledger yet */ }
+    const records = { runs, prizes }, paidNow = [];
+    const list = picks.map((c) => {
+      const have = dailyHave(c, records), done = have >= c.need, src = `daily:${day}:${c.id}`;
+      let paid = paidSet.has(src), held = false;
+      if (pay && done && !paid && this.wallet) {
+        try { this.wallet.change(userId, c.reward, "mission", src); paid = true; paidNow.push({ id: c.id, text: c.text, reward: c.reward }); }
+        catch (e) { if (/already/i.test(String(e.message || e))) paid = true; else held = true; }   // (33.5 cheat flag on: paid once it's off)
+      }
+      return { id: c.id, text: c.text, reward: c.reward, need: c.need, have: Math.min(have, c.need), done, paid, ...(held ? { held } : {}) };
+    });
+    return { day, resetAt: to, list, paidNow };
+  }
 
   async handle(path, b, u) {
     switch (path) {
@@ -188,6 +231,7 @@ export class Missions {
       case "/api/mission/finish": return this.finish(u, b);
       case "/api/mission/fail": return this.fail(u, b);
       case "/api/mission/status": return this.status(u);
+      case "/api/mission/daily": { this.sweep(); const d = this.daily(u.id, true); return { ok: true, ...d }; }   // 38.6: pay what's done
       default: return { ok: false, error: "unknown" };
     }
   }
@@ -392,5 +436,7 @@ export class Missions {
     // 38.7: a heist finale's row says how far the preps are
     const missions = allMissions().filter((d) => this.open(d)).map((d) => (d.requires ? { ...row(d), prep: this.preps(d, u.id) } : row(d)));
     return { ok: true, now: t, name: u.name, active, invites, cooldowns, xp: x.xp, jobs: x.jobs, rep, missions };
+    });
+    return { ok: true, now: t, name: u.name, active, invites, cooldowns, xp: x.xp, jobs: x.jobs, rep, missions, daily: this.daily(u.id) };
   }
 }

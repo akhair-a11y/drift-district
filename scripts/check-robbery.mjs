@@ -19,6 +19,7 @@ import { makeWorld } from "./worker-harness.mjs";
 import { checkMission, missionById, missionByMinigame } from "../src/game/missions/catalogue.js";
 import { CARRY_KG, HOUSES, HOUSE_RESPAWN, LOOT_STEP, NIGHT_EVERY, ROBBERY_BONUS, ROBBERY_MISSIONS, ROBBERY_PAY_RANGE, ROBBERY_TIERS, houseLoot } from "../src/game/missions/data/houses-1.js";
 import { scaleForCrew } from "../src/game/missions/crew-rules.js";
+import { HOUSES_2 } from "../src/game/missions/data/houses-2.js";
 
 let fails = 0;
 const fail = (m) => { fails++; console.log("FAIL " + m); };
@@ -192,10 +193,13 @@ const T_ = R.__test;
 await guard("map", async () => {
   const hs = R.robberyHouses();
   const homes = new Set([...PD.resolveDoors(PD.plotsFrom(RS.RES)).values()].map((d) => d.plot));
-  expect(hs.length === 6 && new Set(hs.map((h) => h.plot)).size === 6 && hs.every((h) => !homes.has(h.plot)), "six houses on six built plots, none of them a buyable home's", hs.map((h) => [h.def.id, h.plot.type, Math.round(h.plot.x), Math.round(h.plot.z)]));
+  const NH = HOUSES.length + HOUSES_2.length;   // (38.6: houses-2.js adds its houses after these six; check:daily checks those)
+  expect(hs.length === NH && new Set(hs.map((h) => h.plot)).size === NH && hs.every((h) => !homes.has(h.plot)) && hs.slice(0, 6).every((h, i) => h.def === HOUSES[i]),
+    `every house (these six first, ${NH} in all) on its own built plot, none of them a buyable home's`, hs.map((h) => [h.def.id, h.plot.type, Math.round(h.plot.x), Math.round(h.plot.z)]));
   const clear = (x, z) => !CL.nearColliders(x, z, 1.5).some((c) => !c.off && c.h > 0.5 && !(c.y0 > 1.7) && x > c.x0 - 0.3 && x < c.x1 + 0.3 && z > c.z0 - 0.3 && z < c.z1 + 0.3);
-  expect(hs.every((h) => clear(h.door.x, h.door.z) && clear(h.win.x, h.win.z) && clear(h.start.x, h.start.z)), "every door, window and start spot is on open ground");
-  expect(R.ROB_DEFS.length === 6 && hs.every((h) => { const p = A.actDef(h.def.id); return p && p.needs === "foot"; }), "each house is an activity (start on foot at its door)");
+  expect(hs.every((h) => clear(h.door.x, h.door.z) && clear(h.win.x, h.win.z) && clear(h.start.x, h.start.z)), "every door, window and start spot is on open ground",
+    hs.filter((h) => !(clear(h.door.x, h.door.z) && clear(h.win.x, h.win.z) && clear(h.start.x, h.start.z))).map((h) => [h.def.id, clear(h.door.x, h.door.z), clear(h.win.x, h.win.z), clear(h.start.x, h.start.z)]));
+  expect(R.ROB_DEFS.length === NH && hs.every((h) => { const p = A.actDef(h.def.id); return p && p.needs === "foot"; }), "each house is an activity (start on foot at its door)");
   const fs = F.fenceSpot();
   expect(fs.wall && clear(fs.x, fs.z) && Math.hypot(fs.x - F.FENCE.near[0], fs.z - F.FENCE.near[1]) < 61, "the fence: open ground by a building near the Neon Mile", fs);
   F.stepFence(fs.x, fs.z);

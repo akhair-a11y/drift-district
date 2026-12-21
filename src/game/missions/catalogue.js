@@ -14,6 +14,7 @@ import { DELIVERY_MISSIONS } from "./data/delivery.js";
 import { GANG_MISSIONS } from "./data/gangs.js";
 import { RESCUES_MISSIONS } from "./data/rescues.js";
 import { HEISTS_MISSIONS } from "./data/heists.js";
+import { HOUSES2_MISSIONS } from "./data/houses-2.js";
 
 export const RISKS = Object.freeze(["Low", "Medium", "High", "Extreme"]);
 export const TAGS = Object.freeze(["Armed", "On the move", "Stealth", "Driving", "Boat", "Air"]);
@@ -148,3 +149,5 @@ registerMissions(GANG_MISSIONS);
 registerMissions(RESCUES_MISSIONS);
 // 38.7: the reworked heists, their prep jobs and finales (data/heists.js)
 registerMissions(HEISTS_MISSIONS);
+// 38.6: eighteen more robbery houses, from the fixer and the broker (data/houses-2.js)
+registerMissions(HOUSES2_MISSIONS);

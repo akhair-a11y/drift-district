@@ -60,7 +60,8 @@ export function boardData(engine, account) {
   const levels = Object.fromEntries(contacts.map((c) => [c.id, c.level]));
   const jobs = boardSections(engine.missionList(), levels).flatMap((s) => s.jobs);
   const offline = !guest && !engine.status();
-  return { guest, contacts, jobs, serverNow: engine.serverNow(),
+  const daily = guest ? null : ((engine.status() || {}).daily || null);   // 38.6: today's three challenges (the server's)
+  return { guest, contacts, jobs, daily, serverNow: engine.serverNow(),
     note: guest ? GUEST_NOTE : offline ? "Can't reach the server right now. Jobs and reputation show once it answers." : "" };
 }
 
@@ -69,8 +70,21 @@ export function JobBoardPanel({ engine, account, onStarted }) {
   const [, bump] = useReducer((n) => n + 1, 0);
   useEffect(() => engine.onChange(() => bump()), [engine]);
   const d = boardData(engine, account);
-  return <JobMenu groupBy="contact" jobs={d.jobs} contacts={d.contacts} note={d.note} serverNow={d.serverNow}
-    reserve={(id) => engine.start(id)} refresh={() => engine.refresh()} onStarted={onStarted} />;
+  return <>{d.daily && d.daily.list && d.daily.list.length > 0 && <TodayList daily={d.daily} serverNow={d.serverNow} />}<JobMenu groupBy="contact" jobs={d.jobs} contacts={d.contacts} note={d.note} serverNow={d.serverNow}
+    reserve={(id) => engine.start(id)} refresh={() => engine.refresh()} onStarted={onStarted} /></>;
+}
+// 38.6: "Today", the day's three challenges (display only: the server counts and pays them, src/game/missions/daily.js)
+const money = (n) => "$" + Math.round(n).toLocaleString("en-US");
+export function TodayList({ daily, serverNow }) {
+  const left = Math.max(0, (daily.resetAt || 0) - (serverNow || 0)), h = Math.floor(left / 3600000), m = Math.floor((left % 3600000) / 60000);
+  return <section data-daily aria-label="Today's challenges" style={{ marginBottom: 16, padding: "10px 14px", border: `1px solid ${T.line}`, borderRadius: T.radius, fontSize: 13 }}>
+    <div style={{ display: "flex", alignItems: "baseline", gap: 10, fontWeight: 600 }}>Today<small style={{ color: T.dim, fontWeight: 400 }}>new challenges in {h} h {m} min</small></div>
+    {daily.list.map((c) => <div key={c.id} data-daily-row={c.id} style={{ display: "flex", gap: 10, marginTop: 6, color: c.paid ? T.dim : T.text }}>
+      <span style={{ flex: 1 }}>{c.text}</span>
+      <span>{c.paid ? "Paid" : c.done ? "Done" : `${c.have}/${c.need}`}</span>
+      <span style={{ minWidth: 64, textAlign: "right", fontWeight: 600 }}>{money(c.reward)}</span>
+    </div>)}
+  </section>;
 }
 
 const screenCss = `

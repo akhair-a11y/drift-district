@@ -77,6 +77,10 @@ Guests can run missions for fun: no server call, no money ("No pay as a guest"),
 - 38.4: built (A-rescues, a/online-38-4): the convoy ambush and the prison break (crew 2-4), two hostage rescues (crew
   1-4) and the military base raid (crew 2-4) as real jobs (data `data/rescues.js`; activities in `convoy.js`, `rescue.js`,
   `hostage.js`, `base-raid.js`; no server code; gate `check:rescues`), see `docs/handoff/rescues.md`.
+- 38.6: built (A-daily, a/online-38-6): eighteen more robbery houses from the fixer and the broker (data
+  `data/houses-2.js`, 24 houses in all, built by `robbery.js`), daily challenges (three a day, counted from the server's
+  own records, paid once on `/api/mission/daily`; `status().daily`; the board's "Today" list) and random street events
+  (`street-events.js`, prize kinds `ev-<kind>`); gate `check:daily`, see `docs/handoff/daily.md`.
 - 37.3 / 37.4 / 38: data files under `src/game/missions/data/`, imported at the bottom of `catalogue.js`; new step
   kinds with `registerStepKind`; loot with `missions.addLoot`, bonus flags (`scouted`, `night`) with `setFlag`.
   Night pay should be checked on the server's world clock before it's trusted.

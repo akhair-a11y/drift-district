@@ -11,6 +11,7 @@
 // 38.5 (src/game/missions/data/jobs.js): side jobs (taxi, ambulance, firefighter, vigilante: one prize per finished
 // run, by tier, one shared "sidejob" group) and street races won against the AI rivals (by length).
 import { RACE_AI_PRIZES, SIDE_PRIZES } from "../src/game/missions/data/jobs.js";
+import { EVENT_PRIZES } from "../src/game/missions/daily.js";   // 38.6: street events (ev-<kind>, $300-$3,000, one shared group)
 
 export const PRIZES = {
   // DD Arena (src/game/38-wrestling.js): win, or a small fee for showing up. A match takes 40 s or more.
@@ -37,6 +38,7 @@ export const PRIZES = {
   // src/game/missions/data/existing.js), so a claim for them here is refused as an unknown prize.
   ...SIDE_PRIZES,      // 38.5: sj-<service>-<tier>, $250-$1,000 a run
   ...RACE_AI_PRIZES,   // 38.5: race-ai-1 / -3 / -5, a street race won against the AI rivals
+  ...EVENT_PRIZES,     // 38.6: ev-<kind>, a street event stepped into and won (src/game/missions/street-events.js)
 };
 export const MIN_GAP = 20;          // seconds between any two prizes (no two games end that close)
 export const DAY_CAP = 75000;       // most prize money in any 24 hours

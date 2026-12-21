@@ -71,6 +71,15 @@ Stage gate: `check:missions2` (every mission completes and fails cleanly and pay
   `src/game/missions/street-events.js`, `worker/missions.js` (daily set).
 - Build: 3 daily challenges ($2,000-$5,000); random events (a mugging, a crashed armored van, a car being stolen,
   police chases, gang shootouts, rare vehicle deliveries) that crews can opt into together ($200-$3,000).
+- **Built** (A-daily, `a/online-38-6`, gate `check:daily`, notes `docs/handoff/daily.md`): 18 more target houses (24 in
+  all) from the fixer and the broker, each tier from both, Rep 1-3, on free Sunset Heights plots (`houses-2.js`, built
+  and run by 37.3's `robbery.js`); daily challenges (`daily.js`: 15 kinds, three a day per player picked by the server
+  from the account and the Arizona day among what the player's reputation opens, one per family; progress only from
+  the server's finished missions and prize ledger; paid once, reason `mission`, source `daily:<day>:<id>`, when the game
+  asks `/api/mission/daily`; a "Today" box on the job board); six street events (`street-events.js`: mugging $300,
+  gang shootout $2,000, crashed armored van $3,000 (crews 1-4), car thief $800, police chase $1,500, rare car delivery
+  $2,500 (one player)), every 3-6 minutes of free roam near you, never during a job or an activity, E in the circle to
+  step in, friends join by walking in, each player paid once by the server (`ev-<kind>` prizes, one shared group).
 
 ## 38.7 Reworked heists with prep and crew payouts (co-op R63)
 - Files: `src/game/mg-heist.js` (claim it; coordinate with whoever finished R63), `src/game/missions/data/heists.js`.
