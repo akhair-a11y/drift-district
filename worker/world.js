@@ -27,6 +27,7 @@
     /api/car/out { token, id, at }  /api/car/ping { token, id, trip, near }  /api/car/event { token, id, trip, kind }
     /api/car/home { token }  /api/car/claim { token, id }  /api/car/release { token, id }  /api/car/sell { token, id, trip }
     /api/car/regparked { token, id }  /api/car/friends { token, op, name? }  /api/car/call { token, id? } (35.4)
+    /api/car/mods { token, id, trip, look: { col, mods } } (35.5: free changes only; paid ones ride on /api/buy's car tag)
                                                 -> 35.3 garage, one car out, insurance, impound, sell back, friends
     /api/loss, /api/give, /api/bag, /api/cheats -> death/arrest losses, giving cash, cash bags, the cheat flag (33.5, worker/losses.js)
     /api/admin/*  { token, ... }                -> admins only (40.3, worker/admin.js; usage 32.5; JSON backup 40.4)
@@ -162,8 +163,27 @@ export class World {
       case "/api/buy": {   // 33.4: the browser names what it buys; the price comes from worker/prices.js, charged once per id
         const u = await this.acc.who(token);
         if (!u) return json({ ok: false, error: "signed out" }, 401);
+        // 35.5: Ayan Autos work on your registered car out names it (b.car { id, trip, val }): checked before the
+        // charge, written to the car's row once paid (worker/vehicles.js modTag / saveMod), all in this one step
+        let tag = null;
+        if (b.kind === "mod" && b.car != null) {
+          tag = this.cars.modTag(u.id, b.car, b.item);
+          if (tag.err) return json(tag.err, 400);
+        }
         const { status, ...r } = shop(this.wallet, this.arms).buy(u.id, b);
+        if (r.ok && tag) {
+          try { r.look = this.cars.saveMod(tag.r, tag.change); r.saved = true; }
+          catch (e) {   // paid but not written: the money goes back
+            try { this.wallet.change(u.id, r.price, "refund", `mod-refund:${b.item}:${b.id}`); } catch (e2) { /* the ledger shows both */ }
+            return json({ ok: false, error: "That didn't go through." }, 400);
+          }
+        }
         return json(r, r.ok ? 200 : status || 400);
+      }
+      case "/api/car/mods": {   // 35.5: the whole look after a free change at Ayan Autos (worker/vehicles.js saveFree)
+        const u = await this.acc.who(token);
+        if (!u) return json({ ok: false, error: "Sign in to use your garage." }, 401);
+        return json(this.cars.saveFree(u.id, b.id, b.trip, b.look));
       }
       case "/api/guns": {   // 36.1: the guns you own (the shop and the respawn kit go by it)
         const u = await this.acc.who(token);

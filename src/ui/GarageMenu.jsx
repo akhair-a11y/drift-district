@@ -22,7 +22,7 @@ export function GarageMenu({ ui, api, glass, kbd }) {
     const p = garagePrice(ui, fn, arg);
     if (p) { setBusy(true); setMsg(""); }
     garagePress(ui, fn, arg, () => api.current && api.current[fn](arg)).then((r) => {   // pays first, then the change
-      if (live.current && p) { setBusy(false); setMsg(r.ok ? `PAID ${usd(r.price || 0)}` : String(r.error || "That didn't go through.").toUpperCase()); }
+      if (live.current && p) { setBusy(false); setMsg(r.ok ? `PAID ${usd(r.price || 0)}${r.saved ? " · SAVED TO YOUR CAR" : ""}` : String(r.error || "That didn't go through.").toUpperCase()); }
     });
   };
   // a small price line under an option (signed in, and only when picking it costs money)

@@ -44,17 +44,19 @@ let seq = 0;
 const buyId = () => (env.now().toString(36) + "." + (++seq).toString(36) + Math.random().toString(36).slice(2, 6)).slice(0, 40);
 
 // resolves { ok: true, free: true } (guest) | { ok: true, price, cash, bank } | { ok: false, error }
-export async function buy(kind, item, qty = 1) {
+// 35.5: car = { id, trip, val } names your registered car out for Ayan Autos work: the server writes the mod to that
+// car's row in the same step as the charge (answer: saved, look). Refused when it isn't your car out (code, home).
+export async function buy(kind, item, qty = 1, car = null) {
   if (!serverMoney()) return { ok: true, free: true, price: 0 };
   const price = priceFor(kind, item, qty);
   if (price === null) return { ok: false, error: "That isn't for sale." };
   const token = sessionToken();
   if (!token) return { ok: false, error: "Sign in again to buy." };
-  const r = await post("/api/buy", { token, kind, item, qty, id: buyId() });
+  const r = await post("/api/buy", car ? { token, kind, item, qty, id: buyId(), car } : { token, kind, item, qty, id: buyId() });
   if (r && Array.isArray(r.guns)) setOwnedGuns(r.guns);   // 36.1: a gun bought (or already yours): the server's list
   try { await refreshEcon(); } catch (e) { /* the HUD catches up on its next read */ }   // the HUD shows what the server holds now
   if (r && r.ok) return r;
-  return { ok: false, error: r && r.error ? String(r.error) : "The shop is offline. Try again.", owned: !!(r && r.owned) };
+  return { ok: false, error: r && r.error ? String(r.error) : "The shop is offline. Try again.", owned: !!(r && r.owned), code: r && r.code, home: !!(r && r.home) };
 }
 // 36.1: the guns the server says you own (signed in); resolves the list or null (guest, offline)
 export async function fetchOwnedGuns() {
@@ -82,12 +84,18 @@ export function garageCost(ui, fn, arg) {
   }
 }
 export const garagePrice = (ui, fn, arg) => { const c = garageCost(ui, fn, arg); return c ? priceFor(c[0], c[1], c[2]) : 0; };
+// 35.5 (car-mods-save.js sets these): tag(fn, arg) -> { id, trip, val } when the car being worked on is your registered
+// car out (else null); free(fn, arg) after a change that cost nothing; refused(r) when a tagged purchase was refused
+const hooks = { tag: null, free: null, refused: null };
+export function setGarageHooks(h = {}) { for (const k of Object.keys(hooks)) if (k in h) hooks[k] = h[k]; }
 // a press: signed in and it costs money, pay first and run(): only when paid; otherwise run() at once (guests: always)
 export async function garagePress(ui, fn, arg, run) {
   const c = paying() ? garageCost(ui, fn, arg) : null;
-  if (!c) { run(); return { ok: true, free: true, price: 0 }; }
-  const r = await buy(c[0], c[1], c[2]);
+  if (!c) { run(); if (paying() && hooks.free) hooks.free(fn, arg); return { ok: true, free: true, price: 0 }; }
+  const tag = c[0] === "mod" && hooks.tag ? hooks.tag(fn, arg) : null;
+  const r = await buy(c[0], c[1], c[2], tag);
   if (r.ok) run();
+  else if (tag && hooks.refused) hooks.refused(r);
   return r;
 }
 

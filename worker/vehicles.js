@@ -11,6 +11,7 @@
 //   - Each car the browser saw gets a key; one key is registered, parked or sold once (UNIQUE(owner, car_key)).
 import { streetValue } from "../src/game/vehicle-values.js";
 import { PROPERTY } from "../src/game/property-data.js";
+import { PAINTS } from "../src/config.js";
 
 const blocked = [
   ["cheatSpawned", "Cheat vehicles cannot be registered."],
@@ -78,11 +79,16 @@ export const regFee = (value) => Math.max(FEE_MIN, Math.round(value * FEE_RATE))
 
 const KEY = /^[A-Za-z0-9_-]{6,40}$/;
 const int = (v, lo, hi) => (v !== null && v !== "" && Number.isFinite(Number(v)) ? Math.max(lo, Math.min(hi, Math.round(Number(v)))) : null);
-// colour and mods as the game keeps them (04-vehicles.js v.col, v.mods), capped
+// colour and mods as the game keeps them (04-vehicles.js v.col, v.mods; car-style.js finish, tint, spoiler,
+// handling), capped. 35.5: every Ayan Autos mod is kept, so a car comes back exactly as it was customized.
+// Levels are 0..3 (STOCK, L1-L3; finish STOCK/GLOSS/METALLIC/MATTE, tint STOCK/LIGHT/DARK/LIMO, spoiler NONE/LIP/WING/GT).
+export const MOD_LEVELS = ["engine", "brakes", "handling", "finish", "tint", "spoiler"];
 function cleanLook(c) {
   const m = (c && typeof c.mods === "object" && c.mods) || {};
-  const tag = (v) => (v == null ? null : typeof v === "number" ? int(v, 0, 0xffffff) : String(v).slice(0, 24));
-  return { col: int(c && c.col, 0, 0xffffff) ?? 0, mods: { engine: int(m.engine, 0, 5) ?? 0, brakes: int(m.brakes, 0, 5) ?? 0, nitro: !!m.nitro, rim: tag(m.rim), neon: tag(m.neon) } };
+  const tag = (v) => (v == null ? null : typeof v === "number" ? int(v, 0, 0xffffff) : null);
+  const mods = { nitro: !!m.nitro, rim: tag(m.rim), neon: tag(m.neon) };
+  for (const k of MOD_LEVELS) mods[k] = int(m[k], 0, 3) ?? 0;
+  return { col: int(c && c.col, 0, 0xffffff) ?? 0, mods };
 }
 const plateBase = (name) => String(name || "DRIVER").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6) || "DRIVER";
 const money$ = (n) => "$" + Number(n).toLocaleString("en-US");
@@ -116,6 +122,22 @@ export const FRIENDS_MAX = 12;
 export const CALL_COOLDOWN_MS = 60 * 1000;   // 35.4: one call to your car a minute
 // the insurance claim after a wreck: 2% of the value, in $50 steps, $500-$5,000
 export const insuranceFee = (value) => Math.max(500, Math.min(5000, Math.round((Number(value) || 0) * 0.02 / 50) * 50));
+// 35.5: the shop's rim and neon colours (src/game/car-style.js RIMS / NEONS; check:carmods keeps them the same) and
+// paints (src/config.js PAINTS): a paid colour must be one of these
+export const MOD_RIMS = [0xb9bdc6, 0x1a1a1e, 0xd4a537, 0x2ee6d0, 0xc81e1e, 0xf2f2f0, 0x4a4f57, 0x8c5a2b, 0x2f6fe0, 0xff4fd8, 0x9cff3a];
+export const MOD_NEONS = [null, 0xff3fd2, 0x2ee6d0, 0x3a7bff, 0x7cff3a, 0xffb020, 0xff2a2a, 0x9a4dff, 0xf4f4ff, 0xff7a1a, 0x5ff2ff];
+export const MOD_PAINTS = PAINTS;
+// a paid Ayan Autos item (worker/prices.js MODS) as the change it makes to the stored look, or null
+export function modChange(item, val) {
+  if (typeof item !== "string") return null;
+  if (item === "paint") return Number.isSafeInteger(val) && MOD_PAINTS.includes(val) ? { col: val } : null;
+  if (item === "rim") return Number.isSafeInteger(val) && MOD_RIMS.includes(val) ? { rim: val } : null;
+  if (item === "neon") return Number.isSafeInteger(val) && MOD_NEONS.includes(val) ? { neon: val } : null;
+  if (item === "nitro") return { nitro: true };
+  const m = /^(engine|brakes|handling|finish|tint|spoiler):([1-3])$/.exec(item);
+  return m ? { [m[1]]: Number(m[2]) } : null;
+}
+function readLook(json) { let x = null; try { x = JSON.parse(json); } catch (e) { x = null; } return cleanLook(x || {}); }
 export const sellPrice = (value) => Math.max(1, Math.round((Number(value) || 0) * SELL_RATE));
 
 export class Vehicles {
@@ -413,6 +435,49 @@ export class Vehicles {
       return { ok: true, called: true, already: true, car: this.carOut(r), sentHome: [] };
     }
     return { ...this.bringOut(uid, r), called: true, already: false };
+  }
+
+  /* ---------------- 35.5: mods and paint saved to the registered car ---------------- */
+  // Paid work: the Ayan Autos purchase itself names the car (/api/buy { kind: "mod", item, car: { id, trip, val } }).
+  // modTag checks it BEFORE the charge (yours, registered, out, this trip; the item a known mod; a colour one of the
+  // shop's own); worker/world.js then charges through prices.js and, once paid, saveMod writes it to the row. So a
+  // paid level only ever lands on the row through its own purchase, in the same step as the charge.
+  modTag(uid, tag, item) {
+    if (!tag || typeof tag !== "object") return { err: { ok: false, code: "car", error: "That isn't one of your cars." } };
+    const { r, err } = this.outTrip(uid, tag.id, tag.trip);
+    if (err) return { err };
+    const change = modChange(item, tag.val);
+    if (!change) return { err: { ok: false, code: "mod", error: "That isn't for sale." } };
+    return { r, change };
+  }
+  saveMod(r, change) {
+    const look = readLook(r.look);
+    if ("col" in change) look.col = change.col; else Object.assign(look.mods, change);
+    this.q("UPDATE vehicles SET look = ? WHERE id = ?", JSON.stringify(look), r.id);
+    return look;
+  }
+  // Free work (/api/car/mods { id, trip, look: { col, mods } }): after a change that cost nothing the browser sends the
+  // car's whole look. Each difference from the row must be one the shop gives for free: the same value, neon OFF,
+  // nitro off, finish / tint / spoiler back to STOCK, or a LOWER engine / brakes / handling level. Anything else
+  // (a new colour, rims, neon, a higher level...) needs its purchase: the whole save is refused and the row stays.
+  saveFree(uid, id, trip, sent) {
+    const { r, err } = this.outTrip(uid, id, trip);
+    if (err) return err;
+    if (!sent || typeof sent !== "object") return { ok: false, code: "bad", error: "Nothing to save." };
+    // (a key the browser left out stays as stored: a short save never takes anything off)
+    const was = readLook(r.look), sm = sent.mods && typeof sent.mods === "object" ? sent.mods : {};
+    const now = cleanLook({ col: sent.col ?? was.col, mods: { ...was.mods, ...sm } }), unpaid = [];
+    const rimOf = (x) => (x == null ? MOD_RIMS[0] : x);
+    if (now.col !== was.col) unpaid.push("paint");
+    if (rimOf(now.mods.rim) !== rimOf(was.mods.rim)) unpaid.push("rim");
+    if (now.mods.neon !== was.mods.neon && now.mods.neon != null) unpaid.push("neon");
+    if (now.mods.nitro && !was.mods.nitro) unpaid.push("nitro");
+    for (const k of ["finish", "tint", "spoiler"]) if (now.mods[k] !== was.mods[k] && now.mods[k] !== 0) unpaid.push(k);
+    for (const k of ["engine", "brakes", "handling"]) if (now.mods[k] > was.mods[k]) unpaid.push(k);
+    if (unpaid.length) return { ok: false, code: "unpaid", unpaid, look: was, error: "Pay for that at Ayan Autos first." };
+    const look = { col: was.col, mods: { ...was.mods, ...now.mods, rim: was.mods.rim } };   // (rim: STOCK stays as it was stored)
+    this.q("UPDATE vehicles SET look = ? WHERE id = ?", JSON.stringify(look), r.id);
+    return { ok: true, look };
   }
 
   // friends who may drive your cars (online: they can take it from you; anyone else is refused)

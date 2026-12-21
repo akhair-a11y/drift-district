@@ -41,6 +41,7 @@ import { streetValue } from "./vehicle-values.js";
 import { isMine, ownedHint, ownedKey, registeredNow, sellBack, sellQuote, stepOwnedCars } from "./owned-cars.js";   // 35.3
 import { refreshEcon } from "./economy.js";
 import { callGpsPlaces, startCallCar, stepCallCar } from "./call-car.js";   // 35.4
+import { startCarMods } from "./car-mods-save.js";   // 35.5
 
 // the shops: drive-in rings beside a road, on dry, level, open ground (check:register proves it)
 export const SHOP_R = 5;
@@ -233,6 +234,7 @@ export function stepCarRegister(dt) {
   buildShops();
   stepOwnedCars(dt);   // 35.3: your car out, garage doors, insurance, impound (owned-cars.js)
   startCallCar(); stepCallCar(dt);   // 35.4: Shift+K calls your car; it drives itself to you (call-car.js)
+  startCarMods();   // 35.5: Ayan Autos work on your registered car is saved to it (car-mods-save.js)
   if (session.mode === "drive" && car && car !== ownCar) { meetCar(car); stepTracker(car, dt); }
   if (regState.offer && regState.offer.v !== car) regState.offer = null;
   // a parked or sold car goes once you're out of it
