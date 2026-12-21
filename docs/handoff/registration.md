@@ -42,11 +42,9 @@ it doesn't have; the chop shop's cooldown and daily cap limit what that's worth.
 server (35.1's note) and check damage/wanted there.
 
 ## Left for 35.3+
-- The registered car stays with you on the street; taking it out of the garage, "returns home", one car out, insurance
-  and selling back (50%) are 35.3. A temporarily parked car can't be registered later yet (35.3 can add that from the
-  garage list: rows with `status = 'parked'`).
+- Done in 35.3 (`docs/handoff/owned-cars.md`): the garage, one car out, returns home, insurance, impound, selling back
+  (50%), registering a parked car later from the garage.
 - Plates aren't drawn on the car body (the plate text is on the server row and `v.plate`).
 - "Better cars park in richer areas" (stage-35.md) isn't done: it needs `24-parked.js`'s type pick by area.
-- The Cash/Bank HUD (33.2) doesn't refresh after a fee or sale here; when `economy.js` lands, call its refresh from
-  `applyAnswer` in `car-register.js`.
+- (35.3) `applyAnswer` now refreshes the Cash/Bank HUD (`economy.js` `refreshEcon`).
 - Admin "reset player" (40.3) doesn't clear `vehicles` rows yet.

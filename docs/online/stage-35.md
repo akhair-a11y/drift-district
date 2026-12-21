@@ -45,6 +45,15 @@ Prepared on c/values-35-1. The Worker imports the display catalogue directly to 
   impounds it ($500 at the station); sell back at a shop for 50%.
 - Checks: `check:ownedcar` (register, log out, log in, car in garage; destroyed returns after a claim; impound fee).
 
+- Built (A-owncar, a/online-35-3): `src/game/owned-cars.js` and `worker/vehicles.js` (migration 10: car `state`
+  home/out/wrecked/impound, `trip`, pings, `car_friends`; routes `/api/car/out|ping|event|home|claim|release|sell|
+  regparked|friends`). Garage list at your homes' doors (E), take out at the drive/kerb, one car out, locked to friends
+  you allow (online take refused), home when destroyed (claim 2% of value, $500-$5,000, reason `insurance`), busted
+  (impound, $500 at a station's lot, reason `fee`), abandoned 10 min, log-off/sign-out; sell back at Clean Plates 50%
+  once (`carsale`); a car parked for the day registers later from the garage. Registering makes the car your car out.
+  Notes `docs/handoff/owned-cars.md`. For 35.4: `own.out` is the car out (`{ id, trip, v }`), `spawnOwned(info, at)`
+  builds it and `adoptOut` marks it; 35.5: `cleanLook` in `worker/vehicles.js` is what comes back.
+
 ## 35.4 Call your car (K)
 - Depends on: 35.3.
 - Files: `src/game/call-car.js`, `src/game/33-input-handlers.js` (one key line, HEADS-UP), `scripts/check-callcar.mjs`.
