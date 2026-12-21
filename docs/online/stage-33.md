@@ -59,6 +59,15 @@ Preparation on c/money-33-1. Open wallets lazily on first server access so migra
   says so.
 - Checks: `check:money` stage gate (death and arrest math, daily give cap, cheat payout = 0, console fake refused).
 
+- Built (A-losses, a/online-33-5): `worker/losses.js` + migration 8 (`cheat_flags`, `cash_bags`), routes `/api/loss`,
+  `/api/give`, `/api/bag`, `/api/cheats` in `worker/world.js`; `worker/money.js` reasons `death`, `arrest`, `give`,
+  `gift`, `bag`, `carsale` and the no-earnings gate (`EARNINGS`, `opts.noEarn`), `transfer()`; `worker/prizes.js`
+  answers 403 while flagged. Game: `src/game/give-cash.js` (losses from `wasted()` / `busted()` in free roam, the
+  killer's cash bag, the O key give panel within 4 m), `economy.js` (`reportLoss`, `giveCash`, `pickBag`,
+  `syncCheats`, `cheatUsed`, `econ.noEarn`), the top bar's "Cheats on: no earnings". The bag is a real pickup (half
+  the death's loss, first signed-in player to walk or drive over it, 5 minutes), capped by the dead player's daily
+  giving allowance. Guests unchanged. Gate `check:money`; notes `docs/handoff/money.md`.
+
 ## 33.6 Menu and HUD layout (Abdallah's references, PLAN.md "UI and interiors")
 - Depends on: 33.2. Beside: 33.3-33.5.
 - Files: `src/ui/MainMenu.jsx` (one full-screen tabbed menu, key N), `src/ui/SideMenu.jsx` (left list above the

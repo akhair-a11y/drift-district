@@ -26,6 +26,7 @@ import { netDirect } from "./23-online.js";
 import { remapEv } from "./32-maps.js";
 import { actBusy } from "./activity.js";
 import { ui } from "./ctx.js";
+import { set_unlockQuiet } from "./18-combat-core.js";
 import { cheatsOn, econ, giveCash, pickBag, prizeId, refreshEcon, reportLoss, serverMoney, syncCheats } from "./economy.js";
 
 export const CASH = { giveRange: 4, keepRange: 6, killerSec: 2, bagLifeMs: 5 * 60000, pickFoot: 2.2, pickCar: 3.6, maxBags: 24,
@@ -182,7 +183,8 @@ export function openGive(peer) {
     give.el.style.display = "block";
   }
   try { ui.gameApi && ui.gameApi.current && ui.gameApi.current.releaseInputs(); } catch (e) { /* not ready */ }
-  try { if (doc() && document.pointerLockElement && document.exitPointerLock) document.exitPointerLock(); } catch (e) { /* no lock */ }
+  // free the mouse for the panel without opening the pause menu (33-input-handlers.js onLockChange)
+  try { if (doc() && document.pointerLockElement && document.exitPointerLock) { set_unlockQuiet(true); document.exitPointerLock(); } } catch (e) { /* no lock */ }
   return true;
 }
 export function closeGive() {

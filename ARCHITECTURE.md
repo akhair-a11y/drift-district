@@ -929,3 +929,20 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   "mission:<ref>:<uid>")`, cooldowns, XP, a 2-minute hold past the max time. Gate `check:missions`; notes
   `docs/handoff/missions.md`.
 
+### Online plan 33.5: death and arrest losses, giving cash, cash bags, cheats earn nothing (A-losses)
+- `worker/losses.js` (new) + migration 8 (`cheat_flags`, `cash_bags`): `/api/loss` (death 10% of Cash, min $100, max
+  $10,000; arrest 20%, min $500, max $25,000; Cash only, once per event id; a player kill drops half as a cash bag,
+  within the dead player's daily giving allowance), `/api/give` (Cash to a signed-in player by name, $10,000 a day per
+  giver, never yourself), `/api/bag` (first to ask gets it, 5 minutes), `/api/cheats` (iamgod on: no earnings for 6
+  hours, refreshed while on; off: 10-minute cool-down; a menu code: 10 minutes). All routed from one block in
+  `worker/world.js`; a flagged leader's mission finishes with `cheats: true`.
+- `worker/money.js`: reasons `death`, `arrest`, `give` (Cash only), `gift`, `bag`, `carsale` (credits); `EARNINGS`
+  (prize, mission, bag, carsale) refused while `opts.noEarn(id)` (the cheat flag); `transfer()` for gives (two rows,
+  one transaction). `worker/prizes.js` answers a flagged claim 403 "Cheats on: no earnings."
+- Game: `src/game/give-cash.js` (new): `cashFate` from `14-law-loop.js` `wasted()` / `busted()` (signed in, free roam
+  only), the killer from `hitMeT` (2 s), cash bags (meshes, `{ k: "cash" }` direct messages via `23-online.js`
+  `directMsg`, pick up by walking or driving over), the O key give panel (4 m, on foot), `updateCash` each frame from
+  `updateLaw`. `economy.js`: `reportLoss`, `giveCash`, `pickBag`, `syncCheats`, `cheatUsed`, `econ.noEarn`;
+  `free-roam-cheats.js` menu codes call `cheatUsed()`. HUD: `TopBar.jsx` "Cheats on: no earnings" (from
+  `DriftDistrict.jsx` `money.noEarn`). Guests: unchanged, no requests. Gate `check:money`; notes
+  `docs/handoff/money.md`.
