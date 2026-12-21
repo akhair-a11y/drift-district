@@ -986,3 +986,17 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   `free-roam-cheats.js` menu codes call `cheatUsed()`. HUD: `TopBar.jsx` "Cheats on: no earnings" (from
   `DriftDistrict.jsx` `money.noEarn`). Guests: unchanged, no requests. Gate `check:money`; notes
   `docs/handoff/money.md`.
+### Online plan 37.5: the finished minigames as missions (A-mghook)
+- `src/game/missions/data/existing.js` (new, no imports): `EXISTING_MISSIONS` (Bounty Board / bail bondsman,
+  Last Stand / gang boss, the Meridian Job / fixer: real jobs, Rep 1, solo or crew), `JOB_LOOT` and `bountyLoot`.
+  `catalogue.js` imports it and registers it at the bottom; new optional fields `minigame` and `lootStep`,
+  `missionByMinigame(actId)`; step kind `minigame`.
+- `src/game/missions/engine.js`: the `minigame` step kind (board: GPS to the start via dep `guide`; done on
+  `signal(<activity id>)`), `start(id, { fromActivity, cheated })`, quiet `fail`, `cheat()`, `leaveJob()`, and
+  `createMinigameBridge` / `minigameJobs` (registered with `activity.js setMissionBridge`).
+- `src/game/activity.js`: calls the bridge at run start (`go`) and end (`toResults`, `wrapUp`) for activities that
+  run as missions, with `def.missionLoot(ctx)`; `runPrize` skips them. `mg-bounty.js`, `mg-holdout.js`,
+  `mg-heist.js`: `missionLoot` (marks, waves, bags). `worker/prizes.js`: `bounty`, `holdout`, `holdout-endless`,
+  `heist` removed. `worker/missions.js`: loot must be a whole number of `lootStep`. Guests unchanged, no API calls.
+  Gate `check:mghook`; notes `docs/handoff/missions.md`.
+

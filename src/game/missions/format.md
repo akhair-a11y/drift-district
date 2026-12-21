@@ -31,6 +31,8 @@ broken one (so a bad data file fails `check:missions` instead of shipping). Put 
 | `group` | `Heists` / `Robberies` / `Street jobs` / `Racing` / `Bounties` / `Turf` | Job menu section (default `Street jobs`). |
 | `description` | string | The card's longer text. |
 | `test` | boolean | A test job: the live server never starts it (so it can't make money); dev worlds and the checks do. |
+| `minigame` | string | 37.5: the activity id this job runs (BOUNTY BOARD `bounty`, LAST STAND `holdout`, the Meridian Job `heist`). Starting that minigame reserves the job for a signed-in player; its win pays (see `docs/handoff/missions.md`). |
+| `lootStep` | number | 37.5: loot comes in whole numbers of this many dollars (a mark, a wave, a bag); the server refuses anything else. |
 
 ## Steps
 
@@ -40,6 +42,8 @@ Each step is `{ kind, text, ... }`; `text` is shown when the step begins. Kinds 
   the player (on foot or in a vehicle) is inside the place's radius.
 - `hold`: wait `{ seconds }` (a timed hack, holding a spot).
 - `signal`: done when game code calls `missions.signal(name)`: `{ kind: "signal", name: "safe-open" }`.
+- `minigame` (37.5): a whole minigame, `{ kind: "minigame", name: "<activity id>", place: "<its place id>" }`. Taken
+  on the job board, the GPS shows the way to `place`; done when the minigame bridge (engine.js) signals the win.
 
 Later parts add kinds with `registerStepKind(kind, { begin(ctx), tick(ctx, dt) })` (`tick` returns `true` when the
 step is done; `ctx` has `step`, `mission`, `t` seconds in the step, `state`). A kind the build doesn't know is skipped.

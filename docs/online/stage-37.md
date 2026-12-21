@@ -64,6 +64,14 @@ the fence. Runs in parallel with stage 38 once 36 is live (38 needs 37.1). Stage
   contact); gameplay stays as built; guests keep playing them for fun with no money.
 - Checks: each pays once through the server; guest play unchanged.
 
+- Built (A-mghook, a/online-37-5): `src/game/missions/data/existing.js` (Bounty Board from the bail bondsman,
+  $3,000-$10,000 by marks; Last Stand from the gang boss, $2,000-$4,000 by waves; the Meridian Job from the fixer,
+  $2,000-$5,000 by bags; all Rep 1, solo or crew), the minigame bridge in `engine.js` (`minigameJobs`, called from
+  `activity.js` go / results / wrap-up; leader reserves, crew members accept, a win reports the measured loot, a loss
+  fails), `missionLoot` in `mg-bounty.js`, `mg-holdout.js`, `mg-heist.js`, the three (and `holdout-endless`) removed
+  from `worker/prizes.js`, `lootStep` checked by `worker/missions.js`. Gate `check:mghook`. Notes
+  `docs/handoff/missions.md` ("Minigames as jobs").
+
 ## 37.6 Job menu, XP and levels (Abdallah's references)
 - Depends on: 37.1, 33.6 (the menu). Beside: 37.2-37.5.
 - Files: `src/ui/JobMenu.jsx` (the Jobs tab of the 33.6 menu; replaces the plain `JobBoard.jsx` list of 37.2 or wraps

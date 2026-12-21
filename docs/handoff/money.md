@@ -31,7 +31,9 @@ shows it). A paid prize flashes "+$1,000 CASH" (38-wrestling.js wires `notify` a
 **Who asks.** `activity.js` `runPrize`: a won run of any activity in the table asks once (kind = the activity id,
 id = its session id plus time). Not if iamgod is on now or was on when the run started (activities switch it off
 while they run). DD Arena (`38-wrestling.js` `payMatch`): `arena-win`, or `arena-lose` for showing up. The heist and
-the bounty board show their guest amounts on screen only for guests; signed in, the activity's prize is paid.
+the bounty board show their guest amounts on screen only for guests. 37.5: BOUNTY BOARD, LAST STAND and the Meridian
+Job ask no prize any more: signed in they're real missions (`src/game/missions/data/existing.js`, paid once through
+`/api/mission/finish`; see `docs/handoff/missions.md`), and `runPrize` skips any activity that runs as a mission.
 Casino chips stay practice chips (no money in or out; `mg-casino.js` unchanged).
 
 **Server** `/api/prize { token, kind, id }` -> `{ ok, amount, cash, bank }` or `{ ok: false, error, wait? }`
@@ -49,9 +51,13 @@ within `MIN_GAP` (20 s) of the last, at most `DAY_CAP` ($75,000) in 24 hours. No
 | sumo | $1,500 | 30 | deathmatch | $4,000 | 120 |
 | range | $1,000 | 50 | vip | $3,000 | 120 |
 | heli-skyline, heli-hop, heli-ringroad | $2,000 | 60 | zombies, zombies-endless | $3,000 | 150 (zombies) |
-| obstacle | $2,000 | 60 | holdout, holdout-endless | $3,000 | 150 (holdout) |
-| tankbattle | $2,500 | 60 | bounty | $4,000 | 180 |
-| | | | heist | $5,000 | 180 |
+| obstacle | $2,000 | 60 | | | |
+| tankbattle | $2,500 | 60 | | | |
+
+Not prizes since 37.5 (an `/api/prize` claim for them is refused as unknown): `bounty` (was $4,000), `holdout` and
+`holdout-endless` (was $3,000; the endless mode never wins), `heist` (was $5,000). They pay as missions: Bounty Board
+$3,000-$10,000, Last Stand $2,000-$4,000, the Meridian Job $2,000-$5,000 (by marks, waves and bags; +25% per extra
+player, split across the crew).
 
 Old guest amounts (unchanged for guests): DD Arena $500 win / $50 lose, heist $750 a bag, bounty its price split.
 

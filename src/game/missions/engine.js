@@ -365,7 +365,7 @@ export function createMinigameBridge(deps) {
     const c = E().current(), mine = !!(c && c.id === job.id && c.phase === "run");
     if (mine && c.guest) { r.role = "guest"; if (cheated) E().cheat(); return r; }   // a guest's board job: local only
     if (!B.signedIn()) return r;                                                   // a guest: the minigame as it was
-    if (live(c) && !mine) { note(`NO PAY THIS RUN · FINISH ${String(c.name).toUpperCase()} FIRST`); return r; }
+    if (live(c) && !mine) { note(c.phase === "finishing" ? "NO PAY THIS RUN · YOUR LAST JOB IS STILL PAYING OUT" : `NO PAY THIS RUN · FINISH ${String(c.name).toUpperCase()} FIRST`); return r; }
     r.pending = (ctx.owner ? lead(r, ctx, mine, cheated) : join(r, ctx, mine)).catch(() => {});
     return r;
   }

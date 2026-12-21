@@ -61,8 +61,7 @@ Guests can run missions for fun: no server call, no money ("No pay as a guest"),
 - 37.3 / 37.4 / 38: data files under `src/game/missions/data/`, imported at the bottom of `catalogue.js`; new step
   kinds with `registerStepKind`; loot with `missions.addLoot`, bonus flags (`scouted`, `night`) with `setFlag`.
   Night pay should be checked on the server's world clock before it's trusted.
-- 37.5: wrap BOUNTY BOARD / LAST STAND / the Meridian Job as missions whose one step is `signal`; their prize becomes
-  `limits.maxLoot`-bounded loot paid by the server.
+- 37.5: built (A-mghook, a/online-37-5): the three minigames are real jobs, see "Minigames as jobs (37.5)" below.
 - 37.6 job menu: `missionList()` rows match `JobMenu.jsx` (`id name description crew tab group risk tags payout xp
   status until`, plus `cooldownSec`); `reserve(id)` = `missions.start(id)`; `refresh()` = `missions.refresh()`;
   `serverNow` = `missions.serverNow()`. XP comes from `status().xp`; levels are 37.6's.
@@ -80,3 +79,49 @@ Guests can run missions for fun: no server call, no money ("No pay as a guest"),
 - No UI: the job menu (37.6) and invite card (37.7) mount it.
 - Missions don't yet switch off police or weapons the way an activity can (`activity.js` `actBlocks`); a mission
   kind that needs it should ask the activity owner for a `missions` hook in `cantStart` / `actBlocks`.
+
+## Minigames as jobs (37.5)
+Branch `a/online-37-5` (A-mghook). Gate `check:mghook` (in `check:all` after `check:contacts`).
+
+The three finished co-op minigames are real jobs on the live world (not `test`), data in
+`src/game/missions/data/existing.js` (no imports; `catalogue.js` imports `EXISTING_MISSIONS` at the top and registers
+it at the bottom). Gameplay is as built; only who pays changed.
+
+| Job (id) | Minigame | Contact | Pay (crew, before +25%/player) | Loot the game measures | Min / max time | Cooldown | XP |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Bounty Board (`bounty-board`) | `bounty` | bail bondsman (Walt Pruitt) | $3,000-$10,000 | marks: alive $1,000 / $2,500 / $3,500, dead half, got away $0 (step $250) | 120 s / 30 min | 15 min | 300 |
+| Last Stand (`last-stand`) | `holdout` | gang boss (Dez Holloway) | $2,000-$4,000 | $250 a wave held (a win holds all 8) | 180 s / 40 min | 10 min | 250 |
+| The Meridian Job (`meridian-job`) | `heist` | fixer (Nadia Voss) | $2,000-$5,000 | $500 a bag delivered (6 in the vault) | 90 s / 20 min | 20 min | 400 |
+
+All Rep 1, solo or crew of up to 4 (the Meridian Job isn't flagged `heist`, so it stays playable solo; the crew-only
+heist with prep is 38.7). `limits.maxLoot` is exactly the most each minigame can measure; new optional field
+`lootStep`: the server refuses loot that isn't a whole number of marks, waves or bags (`bad_result`).
+LAST STAND ENDLESS stays a free-roam minigame (no job, no prize: it never wins).
+
+**Data fields (new).** `minigame`: the activity id the job runs (`missionByMinigame(actId)` in catalogue.js);
+`lootStep`; step kind `minigame` (`{ kind: "minigame", name: <activity id>, place }`): taken on the board it sets the
+GPS to the minigame's start (engine dep `guide`); it's done when the bridge calls `signal(<activity id>)`.
+
+**The bridge** (`createMinigameBridge` / `minigameJobs` at the bottom of `engine.js`; `activity.js` calls it through
+`setMissionBridge`, which engine.js sets when it loads; if it isn't loaded yet a signed-in run loads it):
+- `go` (the run starts, `activity.js go()`): a signed-in run owner is the leader. A job of this minigame taken on the
+  board is picked up (no second reservation); otherwise `start(id, { fromActivity: true, crew, cheated })` reserves it
+  now (`fromActivity` skips the "Finish your activity first" block). The crew = the other players in the run, by
+  their account names (`net.peers` names); a name the server refuses (no such player, busy, on cooldown) is dropped
+  and the rest tried again. A solo board job is swapped for one with the crew (quiet `fail`, which sets no cooldown).
+  On cooldown or on another job: the minigame plays for no pay (a HUD note).
+- A signed-in crew member's game looks for the leader's invite (status every 2 s, up to 12 times) and accepts it.
+- `end` (`activity.js toResults` / `wrapUp`): a won run reports `def.missionLoot(ctx)` (each minigame's own measure,
+  read before its `onEnd` tidies up) with `addLoot` and signals the step; the engine waits out `minTime` and sends
+  the finish; the server pays every accepted member their share once. A lost or left run fails the job (no pay, no
+  cooldown); a member whose own run is lost or left leaves it (`leaveJob`, no share), as the old prize was per player.
+- The cheat on when the minigame started (`snap.god`; activities switch it off while they run): the job is marked
+  cheated and pays $0.
+- Guests: nothing (their minigames, local pay and wallet as before, no API call), unless they took the job on the board,
+  which then plays out locally ("no pay as a guest").
+- `worker/prizes.js` no longer lists `bounty`, `holdout`, `holdout-endless`, `heist`; `activity.js runPrize` also skips
+  any activity that runs as a mission.
+
+**Not done.** The member flow is the bridge's own invite poll (the 37.7 invite card / `join.js` isn't mounted yet);
+when 37.7 mounts, its card can answer these invites the same way (`acceptInvite`). The crew split is even (no leader
+split from the activity lobby).
