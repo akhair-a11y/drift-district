@@ -20,7 +20,7 @@ import { RACE, race, raceCam, raceLock } from "./26-race-core.js";
 import { TO, TRK, onTrackPos } from "./27-race-track.js";
 import { _lkp } from "./28-race-flow.js";
 import { tyreWorld } from "./30-race-tyres.js";
-import { MH, MS, hintBinds, mmBg, mmZoom, set_hintBinds, set_mmZoom, set_zoneCheck, set_zoneHideAt, set_zoneName, zoneCheck, zoneHideAt, zoneName } from "./32-maps.js";
+import { MH, MS, drawSeaBack, hintBinds, mmBg, mmZoom, set_hintBinds, set_mmZoom, set_zoneCheck, set_zoneHideAt, set_zoneName, zoneCheck, zoneHideAt, zoneName } from "./32-maps.js";
 import { fwd } from "./34-vehicle-physics.js";
 import { drawWaypointMini, drawWaypointTag, updateWaypoint } from "./waypoint.js";
 import { starsHtml, stepHudDom, weaponHtml } from "./hud-dom.js";
@@ -46,7 +46,7 @@ export function stepHud(dt, now, drifting, view) {
     g.rotate(fhead);
     g.scale(mmZoom, mmZoom);
     if (TRK.bg && onTrackPos(fpos.x, fpos.z)) g.drawImage(TRK.bg, -(TRK.BGH - (fpos.x - TO.x)) * MS, -(TRK.BGH - (fpos.z - TO.z)) * MS);
-    else g.drawImage(mmBg, -(MH - fpos.x) * MS, -(MH - fpos.z) * MS);
+    else { if (NEWMAP) drawSeaBack(g, (x) => (fpos.x - x) * MS, (z) => (fpos.z - z) * MS); g.drawImage(mmBg, -(MH - fpos.x) * MS, -(MH - fpos.z) * MS); }   // 41.1: the far sea
     for (const pk of pickups) {
       if (!pk.g.visible) continue;
       g.fillStyle = hexCss(pk.col);

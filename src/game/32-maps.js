@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { buildRemap, hexCss } from "../config.js";
 import { ui } from "./ctx.js";
 import { net } from "./00-scene.js";
-import { bcen, BLOCK, buildings, bx0, HALF, N, ROAD, STYLE_NAME, zoneOf } from "./01-city-layout.js";
+import { bcen, BLOCK, buildings, bx0, HALF, N, PLAY, ROAD, STYLE_NAME, zoneOf } from "./01-city-layout.js";
 import { site } from "./world-sites.js";
 import { HELIPADS, car, ownCar, vehicles } from "./04-vehicles.js";
 import { player, session } from "./05-player.js";
@@ -81,7 +81,7 @@ export function drawBigMap() {
   g.imageSmoothingEnabled = true;
   const atTrack = onTrack() && TRK.bg;
   if (atTrack) g.drawImage(TRK.bg, X(TO.x + TRK.BGH), Y(TO.z + TRK.BGH), TRK.BGH * 2 * S, TRK.BGH * 2 * S);
-  else g.drawImage(mmBg, X(MH), Y(MH), (MH * 2) * S, (MH * 2) * S);
+  else { if (NEWMAP) drawSeaBack(g, X, Y); g.drawImage(mmBg, X(MH), Y(MH), (MH * 2) * S, (MH * 2) * S); }
   const dot = (x, z, r, col, ring) => { g.fillStyle = col; g.beginPath(); g.arc(X(x), Y(z), r, 0, Math.PI * 2); g.fill(); if (ring) { g.strokeStyle = ring; g.lineWidth = 1.5; g.stroke(); } };
   const label = (txt, x, z, col, dy = -12) => {
     g.font = "700 11px ui-sans-serif, system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
@@ -178,7 +178,7 @@ export function init() {
   onMapWheel = (e) => {
     e.preventDefault(); e.stopPropagation();
     const k = e.deltaY > 0 ? 1 / 1.2 : 1.2;
-    mapView.s = THREE.MathUtils.clamp(mapView.s * k, mapView.s0 * 0.8, mapView.s0 * 8);
+    mapView.s = THREE.MathUtils.clamp(mapView.s * k, mapView.s0 * (NEWMAP ? 0.42 : 0.8), mapView.s0 * 8);   // 41.1: out far enough to see the whole sea
   };
   onMapDown = (e) => {
     e.stopPropagation();
@@ -215,6 +215,14 @@ export function init() {
   };
 }
 
+// online plan 41.1: the open sea past the map picture (it grew to about 700 m south and east): the play area's box in
+// the sea's colour under the picture, its edge a thin dashed line. X, Y: world -> canvas (full map or minimap frame).
+export function drawSeaBack(g, X, Y) {
+  const xa = X(PLAY.x0), xb = X(PLAY.x1), ya = Y(PLAY.z0), yb = Y(PLAY.z1);
+  const x = Math.min(xa, xb), y = Math.min(ya, yb), w = Math.abs(xb - xa), h = Math.abs(yb - ya);
+  g.fillStyle = "#244360"; g.fillRect(x, y, w, h);
+  g.save(); g.strokeStyle = "rgba(220,235,255,0.35)"; g.lineWidth = 1.5; g.setLineDash && g.setLineDash([6, 6]); g.strokeRect(x, y, w, h); g.restore();
+}
 // the new island's map picture (stage 27, the map since R4): sea, land by district, the lake, then every road at its width
 const KIND_COL = { downtown: "#5d6275", midtown: "#646a7e", apartments: "#626878", entertainment: "#6e5a78", waterfront: "#5f7182",
   beach: "#b8a57a", industrial: "#5d5f66", luxury: "#6a7266", park: "#4f7a45", suburb: "#6e7280", countryside: "#7a7450", coast: "#6f7a5c" };
