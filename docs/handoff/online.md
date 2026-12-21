@@ -21,6 +21,8 @@ the work stands. Update it with every merge.
 | `/api/signin` | `{ name, password }` | `{ ok, token, name }` or `{ ok: false, error, locked? }` (`locked` = seconds) |
 | `/api/signout` | `{ token }` | `{ ok }` |
 | `/api/recover` | `{ name, code, password }` | `{ ok, token, name, recovery }` (new password, new code, old sessions out) |
+| `/api/save` | `{ token, data, final? }` | `{ ok, at }`, `{ ok: false, wait }` within 5 s (a final save always goes), 401 signed out |
+| `/api/load` | `{ token }` | `{ ok, save }` (`null` for a new account) |
 | `/api/me` | `{ token }` or `Authorization: Bearer` | `{ ok, name, admin }` or `{ ok: false }` |
 
 Rules: usernames 3-16 `[A-Za-z0-9_]`, not case-sensitive, blocklist (`worker/blocklist.js`); passwords 8-128;
@@ -46,3 +48,9 @@ only ever set by hand in the database.
     Online tab and invite box already pass to `netJoin`; while signed in the name can't be edited. Sign out gives a
     fresh `PlayerNN`.
 - Next: 31.4 saves (`worker/saves.js`, `src/game/save.js`; use `sessionToken()` and `onAccount`), 31.5 secrets sweep.
+- 31.4 saves (A-online): `worker/saves.js` cleans every save (clamps numbers, drops unknown keys such as money, checks
+  weapon ids, drops a look or cfg over 4 KB) and keeps one row per account. `src/game/save.js` loads on sign-in and
+  applies health, armour, weapons, settings (merged) and look (through `ui.setLook`, exposed by the shell); saves every
+  30 s when something changed, on page hide/close (sendBeacon, final) and before sign-out (`beforeSignOut` hook in
+  `account.js`). Position, mode, wanted level and `out` are stored for 32.3 (where you spawn); they aren't applied yet.
+  Guests make no save call. Gate `check:save`.

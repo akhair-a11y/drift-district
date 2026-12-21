@@ -59,6 +59,7 @@ import { glass, HC, HUD_FONT, HUD_MONO, HUD_CSS, capLabel, MM_PX, MM_SIZE, T, bt
 import { CrewStatus, Icon, MeterRow } from "./ui/HudParts.jsx";
 import { AccountPanel, AccountChip } from "./ui/AccountPanel.jsx";
 import { account as accountState, loadSession, onAccount, signOut, showSignIn, nameFor } from "./game/account.js";
+import { startSaves, saveNow } from "./game/save.js";   // online 31.4: the signed-in player's save
 
 export default function DriftDistrict() {
   const mountRef = useRef(null);
@@ -113,6 +114,7 @@ export default function DriftDistrict() {
   useEffect(() => {
     const off = onAccount((a) => { setAcct(a); setPlayerName((cur) => nameFor(a, cur)); });
     loadSession().then((a) => setAcctOpen(a.state === "none" || a.state === "offline"));
+    startSaves();   // online 31.4: load on sign-in, save every 30 s and on close (src/game/save.js)
     return off;
   }, []);
   const [invite] = useState(() => { try { return (new URL(window.location.href).searchParams.get("room") || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8); } catch (e) { return ""; } });
@@ -159,7 +161,7 @@ export default function DriftDistrict() {
   // the game: every file in ./game/ is a module; each one sets itself up in order (see ARCHITECTURE.md)
   useEffect(() => {
     if (!mountRef.current) return;
-    Object.assign(ui, { mountRef, speedRef, driftRef, airRef, vignetteRef, promptRef, minimapRef, zoneRef, clockRef, perfRef, starsRef, healthRef, healthWrapRef, msgRef, bigRef, fadeRef, setMode, setFreeCamOn, setStarted, setLoad, setGarageUI, garageApi, nitroRef, crossRef, hitRef, weapRef, hpRef, godRef, setStyleUI, styleApi, setGunUI, gunApi, armRef, hurtRef, nitroWrapRef, hintRef, stamRef, scopeRef, raceHudRef, raceBigRef, raceResRef, actHudRef, actBigRef, actResRef, mapRef, raceDashRef, raceCtlRef, raceLockRef, wIconRef, driveRef, gearRef, revRef, hpTxtRef, armRowRef, stamRowRef, promptViewRef, gpsRef, setMapOn, setWheel, setNetInfo, wheelSel, setCfg, lookRef, menuTabRef, cfgRef, menuOpenRef, gameApi, menuCtl });
+    Object.assign(ui, { mountRef, speedRef, driftRef, airRef, vignetteRef, promptRef, minimapRef, zoneRef, clockRef, perfRef, starsRef, healthRef, healthWrapRef, msgRef, bigRef, fadeRef, setMode, setFreeCamOn, setStarted, setLoad, setGarageUI, garageApi, nitroRef, crossRef, hitRef, weapRef, hpRef, godRef, setStyleUI, styleApi, setGunUI, gunApi, armRef, hurtRef, nitroWrapRef, hintRef, stamRef, scopeRef, raceHudRef, raceBigRef, raceResRef, actHudRef, actBigRef, actResRef, mapRef, raceDashRef, raceCtlRef, raceLockRef, wIconRef, driveRef, gearRef, revRef, hpTxtRef, armRowRef, stamRowRef, promptViewRef, gpsRef, setMapOn, setWheel, setNetInfo, wheelSel, setCfg, lookRef, setLook, menuTabRef, cfgRef, menuOpenRef, gameApi, menuCtl });
     let cleanup;
     for (const init of GAME_INITS) { const r = init(); if (typeof r === "function") cleanup = r; }
     return cleanup;

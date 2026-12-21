@@ -106,7 +106,11 @@ export async function signIn(name, password) { guestChosen = false; return finis
 export async function recover(name, code, password) { guestChosen = false; return finish(await post("/api/recover", { name: String(name || "").trim(), code, password })); }
 
 // sign out: the server forgets the token, this browser forgets it too, back to the sign-in screen
+// 31.4: work to finish while the session still exists (the last save); each hook gets up to 3 s
+const beforeOut = new Set();
+export function beforeSignOut(fn) { beforeOut.add(fn); return () => beforeOut.delete(fn); }
 export async function signOut() {
+  if (account.state === "signed") for (const fn of beforeOut) { try { await Promise.race([fn(), new Promise((r) => setTimeout(r, 3000))]); } catch (e) { /* signing out goes on */ } }
   const saved = readStore();
   clearStore();
   set({ state: "none" });
