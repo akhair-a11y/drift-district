@@ -24,6 +24,7 @@ Before adding a row: `node scripts/check-claims.mjs --who <path>` for each file,
 
 | Agent-lane | Working on | Branch | Files / systems it owns while active | Started | Last update | Status |
 | --- | --- | --- | --- | --- | --- | --- |
+| C-fleet | Stage 15.4 remaining luxury sedan and off-road SUV | `c/fleet-15-4` | `src/game/04-vehicles.js` `src/game/07-traffic.js` `src/game/car-model.js` `src/game/37-audio.js` `src/game/audio-synth.js` `src/game/models/luxury.glb.js` `src/game/models/trail.glb.js` `assets/models/luxury.glb` `assets/models/trail.glb` `assets/models/CREDITS-fleet.md` `docs/handoff/fleet.md` `scripts/check-fleet.mjs` | 2026-12-21 06:16Z | 2026-12-21 06:16Z | R85 B-stage15 marked idle, separate files for remaining two models |
 | C-values | 35.1 street model data | `c/values-35-1` | `src/game/vehicle-values.js` `worker/vehicles.js` `scripts/check-carvalue.mjs` `docs/handoff/vehicle-values.md` `docs/online/stage-35.md` | 2026-12-21 06:10Z | 2026-12-21 06:10Z | Static table and server eligibility, hold for 33.1 |
 | C-jobs | 37.6 job menu UI | `c/jobs-37-6` | `src/ui/JobMenu.jsx` `scripts/check-jobmenu.mjs` `docs/handoff/job-menu.md` | 2026-12-21 06:08Z | 2026-12-21 06:10Z | 462ddc2 UI prepared, integration after 37.1 and 33.6 |
 | C-ui | 33.6 menu and HUD | `c/ui-33-6` | `src/ui/MainMenu.jsx` `src/ui/SideMenu.jsx` `src/ui/TopBar.jsx` `scripts/check-menu.mjs` `docs/handoff/online-menu.md` | 2026-12-21 06:05Z | 2026-12-21 06:08Z | c7bd3af tested with injected panels. Integrate after 33.2. |
