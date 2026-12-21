@@ -52,7 +52,7 @@ const env = {
 export function configureOwned(o = {}) { for (const k of Object.keys(o)) if (o[k] !== undefined) env[k] = o[k]; }
 
 // out: { id, trip, v } while one of your cars is in the world
-export const own = { cars: [], slots: null, homes: [], friends: [], loaded: false, out: null, busy: false, calls: 0, last: null, menu: null, lastNear: 0, pingAt: 0, fate: false, started: false };
+export const own = { cars: [], craft: [], slots: null, homes: [], friends: [], loaded: false, out: null, busy: false, calls: 0, last: null, menu: null, lastNear: 0, pingAt: 0, fate: false, started: false };
 
 const signed = () => account.state === "signed" && !account.guest;
 const fmt$ = (n) => "$" + Math.round(n).toLocaleString("en-US");
@@ -76,13 +76,16 @@ function call(path, body = {}) {
 export const ownedCall = (path, body) => call(path, body);
 export const ownedNow = () => env.now();
 export const ownedSigned = () => signed();
+// 35.6 (owned-craft.js, which imports this file): its on-foot prompt and its online lock, and a closing-tab call
+export const ownedHooks = { hint: null, refuse: null };
+export const ownedBeacon = (path, body) => env.beacon(env.base + path, JSON.stringify(body));
 const money = () => { try { refreshEcon(); } catch (e) { /* the HUD catches up on its own */ } };
 
 /* ---------------- the garage list ---------------- */
 export async function refreshCars() {
   const r = await call("/api/cars");
   if (!r.ok) return r;
-  own.cars = r.cars || []; own.slots = r.slots || null; own.homes = r.homes || []; own.friends = r.friends || []; own.loaded = true;
+  own.cars = r.cars || []; own.craft = r.craft || []; own.slots = r.slots || null; own.homes = r.homes || []; own.friends = r.friends || []; own.loaded = true;
   // the server sent it home (abandoned, or no word from us): it leaves the street
   if (own.out && (r.back || []).some((b) => b.id === own.out.id)) dropOut(true);
   renderMenu();
@@ -247,7 +250,7 @@ export function ownedHint(kU) {
   if (!signed()) return "";
   if (nearImpound()) { const c = own.cars.find((x) => x.state === "impound"); return `${kU} — GET YOUR ${nameOf(c.model).toUpperCase()} BACK ($500)`; }
   const D = nearDoor();
-  if (!D) return "";
+  if (!D) return ownedHooks.hint ? ownedHooks.hint(kU) : "";   // 35.6 the marina / helipad desks, calling a boat or helicopter
   if (own.menu) return `${kU} — CLOSE THE GARAGE`;
   const n = own.cars.filter((c) => c.status === "registered" && c.home === D.id).length;
   return `${kU} — GARAGE` + (own.loaded ? ` (${n} CAR${n === 1 ? "" : "S"})` : "");
@@ -342,6 +345,7 @@ export function registeredNow(v, r) {
 }
 // 25-passengers.js yankRequest: true = a friend may not take this car from you (they're told no)
 export function ownedRefuse(v, from) {
+  if (v && v.craftId && ownedHooks.refuse) return ownedHooks.refuse(v, from);   // 35.6 your boat or helicopter
   if (!v || !v.ownedId || !isMine(v)) return false;
   const name = String((from && from.name) || "").toLowerCase();
   if (own.friends.some((f) => String(f).toLowerCase() === name)) { release(v); return false; }   // allowed: it leaves your world with them
@@ -419,7 +423,7 @@ export function startOwnedCars() {
   // signing in: nothing of yours is on this street yet, so any car the server still has out goes home first
   onAccount((a) => {
     if (a.state === "signed") call("/api/car/home").then(() => refreshCars());
-    else { own.cars = []; own.friends = []; own.homes = []; own.loaded = false; }
+    else { own.cars = []; own.craft = []; own.friends = []; own.homes = []; own.loaded = false; }
   });
   if (signed()) call("/api/car/home").then(() => refreshCars());
   // signing out: the car out goes home (31.4's hook, while the session still exists)

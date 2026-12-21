@@ -60,7 +60,7 @@ Branch `a/online-35-3`. Gate `check:ownedcar`. PLAN.md "Cars you own", "Owning i
 ## Left for later
 - 35.4 call your car is built (Shift+K, "Call it": `docs/handoff/call-car.md`). 35.5 mods saved from the
   customization shop is built: every Ayan Autos mod is saved to the car and comes back (`docs/handoff/car-mods.md`).
-  35.6 boats and helicopters.
+  35.6 boats and helicopters is built (the marina office and helipad desk: `docs/handoff/owned-craft.md`).
 - Garage doors are on the new map only (the old map `?map=old` has no plots); the station works on both but the
   feature is new-map only like 35.2.
 - Admin "reset player" doesn't clear `vehicles` or `car_friends` rows.
