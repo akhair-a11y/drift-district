@@ -733,3 +733,5 @@ Always add new lines at the very end.
 2026-12-21 05:33Z | A-signin | CLAIM | online 31.3 a/online-31-3* `src/game/account.js` `src/ui/AccountPanel.jsx` `src/DriftDistrict.jsx` `scripts/check-signin.mjs` | nothing
 2026-12-21 05:33Z | A-online | CLAIM | online 31.4 adds `worker/saves.js` `src/game/save.js` `scripts/check-save.mjs` to the A-online row | nothing
 2026-12-21 05:52Z | A-online | BACKUP | backup/2026-12-21-0552Z-before-online-31-1 = cff2514 before online 31.1-31.2 (World object, migration v3) | nothing
+2026-12-21 05:53Z | A-online | MERGE | a/online-31-1 886cffc deployed: World Durable Object (world:main, SQLite, migration v3), /api/ accounts (signup, signin, signout, recover, me); gates check:worlddb, check:accounts | rebase; new core files worker/world.js, worker/db.js
+2026-12-21 05:53Z | A-signin | HEADS-UP | merge lock passed straight to a/online-31-3 (31.3 sign-in screen; small hook in src/DriftDistrict.jsx) | rebase after

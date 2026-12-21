@@ -208,8 +208,8 @@ Test each multiplayer item with two clients under latency, then check a larger c
 The plan is `docs/online/PLAN.md`; every stage is split into parts in `docs/online/stage-3X.md` (index: `docs/online/README.md`). Any agent claims parts on `docs/collab/BOARD.md` ("Online plan parts"). Auto-pick order (COLLAB.md): open bugs, then the stage a worker is on, then these parts in order. 34 and 35 run in parallel after 33; 37 and 38 run in parallel after 36 (38 needs 37.1). Stage 26 runs after stage 40. The co-op queue items R64-R76 are folded into these stages (table in PLAN.md, Decisions).
 
 ### Stage 31: Accounts and saving ([parts](online/stage-31.md))
-- [ ] 31.1 Server database and modules (depends on nothing)
-- [ ] 31.2 Accounts API (depends on 31.1)
+- [x] 31.1 (886cffc) Server database and modules (depends on nothing)
+- [x] 31.2 (886cffc) Accounts API (depends on 31.1)
 - [ ] 31.3 Sign-in screen and session on the client (depends on 31.2 (API))
 - [ ] 31.4 Save and load the player (depends on 31.2)
 - [ ] 31.5 Security sweep and stage gate (depends on 31.2-31.4)

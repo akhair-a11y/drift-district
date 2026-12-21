@@ -4,7 +4,7 @@ Read `COLLAB.md` first. Edit only your own rows. Times are UTC. Push board chang
 If this board and anything else disagree, this board wins for "who has it"; `docs/ROADMAP.md` wins for "what's next".
 
 ## Merge lock
-**Merge lock: A-online merging a/online-31-1 since 2026-12-21 05:32Z**
+**Merge lock: A-signin merging a/online-31-3 since 2026-12-21 05:53Z**
 (When merging: replace `free` with `<agent-lane> merging <branch> since <YYYY-MM-DD HH:MMZ>`, then set it back to
 `free` after the deploy finishes. See COLLAB.md rule 4.)
 
@@ -48,8 +48,8 @@ Drift District Online, stages 31-40 (`docs/online/README.md`, plan `docs/online/
 
 | Part | What | Depends on | Stage file | Taken by |
 | --- | --- | --- | --- | --- |
-| 31.1 | Server database and modules | nothing | docs/online/stage-31.md | A-online |
-| 31.2 | Accounts API | 31.1 | docs/online/stage-31.md | A-online |
+| 31.1 | Server database and modules | nothing | docs/online/stage-31.md | live 886cffc |
+| 31.2 | Accounts API | 31.1 | docs/online/stage-31.md | live 886cffc |
 | 31.3 | Sign-in screen and session on the client | 31.2 (API) | docs/online/stage-31.md | A-signin |
 | 31.4 | Save and load the player | 31.2 | docs/online/stage-31.md | A-online |
 | 31.5 | Security sweep and stage gate | 31.2-31.4 | docs/online/stage-31.md | free |
