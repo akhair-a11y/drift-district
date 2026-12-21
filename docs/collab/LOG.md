@@ -820,3 +820,5 @@ Always add new lines at the very end.
 2026-12-21 14:58Z A CLAIM: 35.6 (A-boats), 36.4 (A-deathrules), 39.2 (A-income), in parallel on top of batch 8 (`a/batch-online-8`: 35.5, 36.3, 37.4).
 2026-12-21 15:29Z | A | BACKUP | backup/2026-12-21-1528Z-before-online-batch-8 = c8dac26 before batch 8 (35.5, 36.3, 37.4) | nothing
 2026-12-21 15:32Z | A | MERGE | batch 8 72142a3 live (Deploy green): 35.5 mods saved to your registered car, 36.3 weapon lockers beside owned homes (migration 12), 37.4 nine jobs (3 store holdups, 3 hit contracts, 3 car exports). Lock free. | none
+2026-12-21 15:40Z A CLAIM: 38.1 (A-truck), 38.5 (A-sidejobs), 40.2 (A-passive), in parallel on top of batch 9 (`a/batch-online-9`: 35.6, 36.4, 39.2). Migrations 13 weapon losses, 14 home vaults. HEADS-UP: 36.4 fixed 33.5's player-to-player cash messages (kind moved from `t` to `c`; netDirect's `t: "d"` was overwritten).
+2026-12-21 16:39Z | A | BACKUP | backup/2026-12-21-1638Z-before-online-batch-9 = 7f2fcf2 before batch 9 (35.6, 36.4, 39.2) | nothing
