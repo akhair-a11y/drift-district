@@ -1401,3 +1401,16 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 - `src/game/tutorial.js` (new, imported by `src/main.jsx`): `createTutorial` (queue, once per account in localStorage
   `dd_tutorial_v1`, held while an objective title/end card, the pause menu or the title screen is up), `tipHtml`, and
   a small DOM card on the left in the browser.
+### Online plan 34.4 guarded property signs, and the job map (C-signs, then A-signs, a/takeover-34-4)
+- `src/game/property-signs.js` (C-signs): boards by the 11 guarded doors (FOR SALE / PRIVATE RESIDENCE / YOUR HOME),
+  E twice within 5 s buys through `/api/home/buy` (the Worker decides), map pins under Homes ("Yours" on your own),
+  `guardedLine(id)` and `guardArea(id)` (stage 39's property lines and guard circles, from the map's plots).
+  Wired in `gps.js` (use `home`), `35c-step-world.js` (`updateSigns`), `33-input-handlers.js` (E: `useSign`).
+- `src/game/gps.js` job map (A-signs): job starts (mission activities and side-job circles) are places with the use
+  `job` and per-group icons (`Jobs · Robberies / Heists / Street / Turf / Contracts / Side jobs`), the fence (use
+  `fence`) and the plaza leaderboard screen (use `boards`). `mapPlaces()` shows only jobs you can take now (the board's
+  `missionList` status, loaded lazily; level 1 before that) and only while the JOBS layer is on (`jobLayer`,
+  `setJobLayer`, `jobCount`, `placesVersion`); a routed job stays pinned. `src/ui/GpsPanel.jsx`: the JOBS toggle.
+  `src/game/32-maps.js`: re-reads its pins when `placesVersion` changes.
+- Gates: `check:homes` (signs), `check:jobmap` (new, after `check:mapuses`), `check:mapuses` (verifies `job`, `fence`,
+  `home`, `boards`). Notes `docs/handoff/property-signs.md`, `docs/handoff/job-map.md`.

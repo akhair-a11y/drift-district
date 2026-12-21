@@ -45,6 +45,14 @@ Branch preparation uses an injected admission service until the property API is 
   for stage 39's guards and raids.
 - Checks: `check:homes` stage gate (all of the above).
 
+- Built (C-signs started it on `c/online-34-4`; A-signs finished it on `a/takeover-34-4`, Dec 21): `src/game/property-signs.js`
+  (boards by the 11 guarded doors: FOR SALE / PRIVATE RESIDENCE with the owner / YOUR HOME; E twice within 5 s buys
+  through `/api/home/buy`, the Worker decides; map pins under Homes with the price, the owner or "Yours"; property
+  lines `guardedLine(id)` and guard circles `guardArea(id)` for stage 39 from the map's plots), wired in `gps.js`,
+  `35c-step-world.js`, `33-input-handlers.js`. Gate `check:homes` (and `check:jobmap` for the property lines). Notes
+  `docs/handoff/property-signs.md`. The same branch adds the job map (job starts on the full map and the GPS list):
+  `docs/handoff/job-map.md`.
+
 ## 34.5 Vault room and vault screen (Abdallah's references)
 - Depends on: 34.3, 33.3 (vault API); the Weapons section needs 36.3 (build Cash first, add sections as they land).
 - Files: `src/game/vault-room.js` (the room behind a heavy door, weapon lockers, a safe; per tier on `interior-kit.js`),
