@@ -1,4 +1,5 @@
 import React, {useEffect, useRef, useState} from "react";
+import {T,HC} from "./hudTheme.js";
 import {Vault, Store, Package, Flag, Crosshair, MapPin, Users} from "lucide-react";
 
 const tabs = ["Jobs","Side jobs","Contracts"];
@@ -6,7 +7,7 @@ const groups = [
   ["Heists",Vault], ["Robberies",Store], ["Street jobs",Package],
   ["Racing",Flag], ["Bounties",Crosshair], ["Turf",MapPin]
 ];
-const riskColors = {Low:"#8ae6b7",Medium:"#ffda82",High:"#ff9969",Extreme:"#ff777c"};
+const riskColors = {Low:HC.good,Medium:HC.gold,High:HC.warn,Extreme:HC.bad};
 const number = new Intl.NumberFormat("en-US");
 
 // Status comes from the server. Reaching zero requests a fresh listing,
@@ -33,21 +34,21 @@ export function requestJob(job,reserve) {
 }
 
 const css = `
-.dd37-tabs{display:flex;gap:14px;border-bottom:1px solid #ffffff24;margin-bottom:22px}
+.dd37-tabs{display:flex;gap:14px;border-bottom:1px solid ${T.lineStrong};margin-bottom:22px}
 .dd37-tabs button,.dd37-card button{color:inherit;font:inherit;cursor:pointer}
 .dd37-tabs button{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;min-height:44px;padding:0 8px}
-.dd37-tabs [aria-current]{border-color:#98ebbd}
+.dd37-tabs [aria-current]{border-color:${T.accent}}
 .dd37-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:24px}
 @media(max-width:1000px){.dd37-list{grid-template-columns:minmax(0,1fr)}}
-.dd37-card{border:1px solid #ffffff14;background:#080a0cbd;border-radius:10px;overflow:hidden}
-.dd37-card:hover,.dd37-card:focus-within{background:#262a31}
+.dd37-card{border:1px solid ${T.line};background:${T.panel};border-radius:10px;overflow:hidden}
+.dd37-card:hover,.dd37-card:focus-within{background:${T.sel}}
 .dd37-card .dd37-summary{display:grid;width:100%;align-items:center;grid-template-columns:auto minmax(0,1fr) auto;text-align:left;gap:14px;padding:18px;border:none;background:transparent}
 .dd37-summary strong{display:block;font-size:16px;overflow-wrap:anywhere}
-.dd37-summary small{display:block;margin-top:6px;color:#c8cbd1;line-height:1.5}
+.dd37-summary small{display:block;margin-top:6px;color:${T.dim};line-height:1.5}
 .dd37-status{text-align:right;font-variant-numeric:tabular-nums;max-width:170px}
 .dd37-details{padding:0 18px 16px;line-height:1.5}
 .dd37-details span{display:inline-flex;gap:6px;align-items:center}
-.dd37-details button{margin-top:12px;min-height:44px;padding:0 20px;border:0;border-radius:8px;background:#98ebbd;color:#101218}
+.dd37-details button{margin-top:12px;min-height:44px;padding:0 20px;border:0;border-radius:8px;background:${T.accent};color:${T.onAccent}}
 .dd37-details button:disabled{opacity:.5;cursor:default}
 @media(max-width:600px){.dd37-card .dd37-summary{grid-template-columns:auto 1fr;padding:12px;gap:10px}.dd37-status{grid-column:2;text-align:left;max-width:none}.dd37-tabs{gap:4px}}
 `;
