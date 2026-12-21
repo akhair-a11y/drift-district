@@ -29,6 +29,10 @@ the world feels continuous without running all night; the message diet keeps us 
   were driving goes home (hook for stage 35).
 - Checks: `check:resume` (each rule above).
 
+- Built (A-online, Dec 21): `src/game/resume.js` (`decideSpawn` pure, `applySpawn` moves you; hooks for homes 34,
+  safe places, missions 37 and cars 35), called by `save.js` after a load with the server's clock from `/api/load`.
+  An arrest on return runs the normal busted flow. Gate `check:resume`.
+
 ## 32.4 Message diet
 - Depends on: 32.1. Beside: 32.2, 32.3.
 - Files: `src/game/31-online-sync.js`, `src/game/23-online.js`, `scripts/check-netdiet.mjs`.

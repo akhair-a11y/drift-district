@@ -1,19 +1,20 @@
 /*
   Online plan 31.4: the signed-in player's save, kept on the server (worker/saves.js). Guests save nothing here.
 
-  - On sign-in the save is loaded and applied: health, armour, weapons carried, look and settings. Position and
-    wanted level are stored now and used by stage 32.3 (rejoin rules: where you spawn).
+  - On sign-in the save is loaded and applied: health, armour, weapons carried, look and settings. Position, wanted
+    level and age then decide where you appear (32.3, resume.js); a new account starts at the normal spawn.
   - While signed in: a save every 30 s (only when something changed), and a closing save when the page is hidden
     or closed (sendBeacon, so it survives the tab closing). The server also refuses saves closer than 5 s apart.
   - Settings carry over from this browser for a new account (nothing else is imported: PLAN.md decisions).
   startSaves() once from the React shell; configure() swaps the network for the headless check (check:save).
 */
-import { ui } from "./ctx.js";
+import { boot, ui } from "./ctx.js";
 import { account, beforeSignOut, onAccount, sessionToken } from "./account.js";
 import { player, session } from "./05-player.js";
 import { car } from "./04-vehicles.js";
 import { WEAPONS, pl } from "./18-combat-core.js";
 import { law } from "./11-wanted.js";
+import { applySpawn } from "./resume.js";   // 32.3: where you appear
 
 export const SAVES = { every: 30, timeoutMs: 8000 };
 const env = {
@@ -68,6 +69,11 @@ async function post(path, body) {
   } catch (e) { return { ok: false, offline: true }; } finally { clearTimeout(timer); }
 }
 
+// 32.3: once the world is built, put the player where the rejoin rules say (resume.js); the server's clock decides age
+function placeOnLoad(save, now, tries = 0) {
+  if (!boot.ready && tries < 240) { setTimeout(() => placeOnLoad(save, now + 250, tries + 1), 250); return; }
+  if (save) applySpawn(save, now);
+}
 export async function loadSave() {
   const token = sessionToken();
   if (!token) return null;
@@ -75,6 +81,7 @@ export async function loadSave() {
   if (!r || !r.ok) return null;
   saveState.loaded = true;
   if (r.save) applySave(r.save);
+  placeOnLoad(r.save || null, typeof r.now === "number" ? r.now : env.now());
   return r.save || null;
 }
 // a save now (skipped when nothing changed since the last one, unless final)

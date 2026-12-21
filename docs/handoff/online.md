@@ -54,3 +54,5 @@ only ever set by hand in the database.
   30 s when something changed, on page hide/close (sendBeacon, final) and before sign-out (`beforeSignOut` hook in
   `account.js`). Position, mode, wanted level and `out` are stored for 32.3 (where you spawn); they aren't applied yet.
   Guests make no save call. Gate `check:save`.
+- 32.3 rejoin rules (A-online): `src/game/resume.js`. `resumeHooks` (homeSpawn, inSafePlace, missionHold, carHome) are
+  where stages 34, 35 and 37 plug in. `/api/load` also returns `now` (server clock). Gate `check:resume`.

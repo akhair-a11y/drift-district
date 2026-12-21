@@ -876,3 +876,7 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   `src/game/save.js` (load on sign-in, save every 30 s, on close and before sign-out), `account.js` `beforeSignOut`,
   `DriftDistrict.jsx` starts saves and exposes `ui.setLook`. Gate `check:save`.
 - 31.5: `scripts/check-secrets.mjs` (gate `check:secrets`): no secrets in the public repo.
+
+### Online plan 32.3: rejoin rules (A-online, Dec 21 2026)
+- `src/game/resume.js` decides where a returning player appears (back within 30 min, home, or arrested if they left
+  wanted); `save.js` applies it after a load; `/api/load` returns the server clock. Gate `check:resume`.
