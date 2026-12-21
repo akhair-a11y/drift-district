@@ -221,6 +221,28 @@ await guard("pace: the higher tiers", async () => {
   }
 });
 
+// the chop shop fast path (docs/handoff/pace.md): a player who only steals and chops street cars, one every 2 minutes
+// for 25 minutes, gets at most 4 sales a day (4 minutes apart) at 10-20% of the value, and it's an earning: the Earners
+// board and the stats count it, and the cheat flag pays nothing for it (check:register)
+await guard("pace: the chop shop fast path", async () => {
+  const W = await makeWorld({ t: 1_800_000_000_000 + 9 * 3600e3 }), { call, clock, db } = W;
+  const su = await call("/api/signup", { name: "Pace_Chop", password: "long enough 9" });
+  const uid = db.prepare("SELECT id FROM users WHERE name = ?").get("Pace_Chop").id;
+  let sold = 0, got = 0, k = 0;
+  for (let t = 0; t < 25 * 60; t += 120) {
+    const r = await call("/api/car/chop", { token: su.token, car: { key: "chopfast" + String(++k).padStart(3, "0"), model: "suv", col: 1, mods: {}, damage: 0, wanted: 0, flags: { street: true } } });
+    if (r.ok) { sold++; got += r.paid; }
+    clock.t += 120 * 1000;
+  }
+  const most = 4 * Math.round(28000 * 0.2);
+  if (REPORT) console.log(`  chop-only, 25 min: ${sold} sales, $${got}`);
+  expect(sold === 4 && got > 0 && got <= most, `chop-only for 25 minutes: ${sold} sales, $${got.toLocaleString("en-US")} (at most 4 a day, 10-20% of an SUV's $28,000: <= $${most.toLocaleString("en-US")})`);
+  const rows = db.prepare("SELECT reason, source, amount FROM ledger WHERE user_id = ? AND source LIKE 'chop:%'").all(uid);
+  expect(rows.length === 4 && rows.every((x) => x.reason === "carsale" && EARNER_REASONS.includes(x.reason)), "each chop sale is a carsale earning in the ledger", rows);
+  const st = await call("/api/stats", { token: su.token });
+  expect(st && st.ok && st.earned.total === got && st.biggest && st.biggest.what === "Chop shop", `the stats count it: earned $${st && st.earned.total}, biggest "${st && st.biggest && st.biggest.what}"`, st && st.earned);
+});
+
 // ---------------------------------------------------------------- 2. stats
 async function statsMatch(r, label) {
   const { W, uid, tok } = r, { db, call } = W;

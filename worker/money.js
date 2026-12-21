@@ -39,7 +39,7 @@ const order = new Map([
   ["sale", "credit"], ["refund", "credit"],   // 34.1: selling a home back, giving back a payment that a race lost
   ["fee", "bank"],   // 33.3: the bank's daily fee on the balance above $25,000 (always <= Bank)
   // 33.5 (worker/losses.js): death and arrest take Cash only (Bank is safe); giving moves Cash to Cash; a cash bag
-  // dropped by a player killed by another pays whoever picks it up; carsale is for the car sales to come (35.x)
+  // dropped by a player killed by another pays whoever picks it up; carsale: a car sold back (35.3) or to the chop shop (35.2)
   ["death", "cashonly"], ["arrest", "cashonly"], ["give", "cashonly"],
   ["gift", "credit"], ["bag", "credit"], ["carsale", "credit"],
   ["vault_deposit", "cashonly"], ["vault_withdraw", "credit"],   // 39.2: Cash into / out of your own home vault

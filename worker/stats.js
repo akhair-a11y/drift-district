@@ -8,7 +8,7 @@
 
     jobs      jobs you finished and were paid for, as leader or crew (mission_xp.jobs: cheated jobs don't count)
     earned    money earned from play: ledger rows with a reason in leaderboards.js EARNER_REASONS (prize, mission,
-              carsale), this week (from Monday 00:00 Arizona, the boards' week) and in all. The same rule as the Earners
+              carsale: a sell-back or a chop shop sale), this week (from Monday 00:00 Arizona, the boards' week) and in all. The same rule as the Earners
               board, so the two never disagree. Not transfers, sales, refunds or house income.
     biggest   the largest single earning row: { amount, what, at } (what: the job's name or the prize kind)
     homes     the homes you own now (owned_properties; the motel room everyone has isn't listed)
@@ -48,7 +48,7 @@ export class Stats {
       const m = this.q("SELECT mission_id FROM missions WHERE ref = ?", ref)[0], d = m && missionById(m.mission_id);
       return d ? d.name : "A job";
     }
-    if (row.reason === "carsale") return "Car sale";
+    if (row.reason === "carsale") return head === "chop" ? "Chop shop" : "Car sale";   // a chop shop sale or a sell-back
     return head || row.reason;
   }
 

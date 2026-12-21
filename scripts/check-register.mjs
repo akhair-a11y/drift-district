@@ -2,7 +2,7 @@
 //  server (worker/vehicles.js through worker/world.js, real wallets): registering charges 15% of the catalogue value
 //    (min $1,000) and adds the car with plates; refused when damaged >= 50%, wanted, no free slot, not enough money,
 //    a can't-register model or flag, an unknown model, someone else's (or your own) registered car; buying a home adds
-//    slots; parking lasts 24 h and then expires; the chop shop pays 10-25% once, with a cooldown; every money move
+//    slots; parking lasts 24 h and then expires; the chop shop pays 10-20% once (reason carsale, an earning: $0 with the cheat flag), 4 minutes apart, 4 a day; every money move
 //    has a ledger row; signed out is refused.
 //  client (the real game): the shops stand on dry, level, open ground by a road on the new map and are on a
 //    signed-in player's map only; a guest at a shop gets "sign in" and makes no API call (and no trackers);
@@ -11,7 +11,9 @@
 // Exit code 1 on any failure.   npm run check:register
 import { makeWorld } from "./worker-harness.mjs";
 import { streetValues, streetValue } from "../src/game/vehicle-values.js";
-import { chopShare, regFee, PARK_MS, CHOP_COOLDOWN_MS } from "../worker/vehicles.js";
+import { chopShare, regFee, PARK_MS, CHOP_COOLDOWN_MS, CHOP_DAILY } from "../worker/vehicles.js";
+import { EARNINGS } from "../worker/money.js";
+import { EARNER_REASONS } from "../worker/leaderboards.js";
 
 let fails = 0;
 const fail = (m) => { fails++; console.log("FAIL " + m); };
@@ -23,7 +25,9 @@ expect(Object.entries(streetValues).every(([, q]) => regFee(q.value) === Math.ma
 expect(regFee(6000) === 1000 && regFee(16000) === 2400 && regFee(360000) === 54000, "fee examples: van $1,000 (minimum), sedan $2,400, supercar $54,000");
 const shares = [];
 for (const t of ["Beater", "Everyday", "Sport", "Exotic"]) for (const d of [0, 25, 49, 80, 99]) shares.push(chopShare(t, d));
-expect(shares.every((p) => p >= 0.1 && p <= 0.25), "chop share always 10-25%", shares);
+expect(shares.every((p) => p >= 0.1 && p <= 0.2), "chop share always 10-20%", shares);
+expect(CHOP_COOLDOWN_MS >= 240 * 1000 && CHOP_DAILY <= 4, "chop pace: a sale at most every 4 minutes, at most 4 a day", [CHOP_COOLDOWN_MS, CHOP_DAILY]);
+expect(EARNINGS.has("carsale") && EARNER_REASONS.includes("carsale"), "a chop sale's reason (carsale) is an earning (cheat flag) and counted by the Earners board and stats");
 expect(chopShare("Sport", 10) === chopShare("Sport", 10) && chopShare("Beater", 0) > chopShare("Exotic", 0), "chop share is deterministic (by tier and damage)");
 
 // ---------- server ----------
@@ -113,15 +117,18 @@ before = total(C);
 const hot = carOf("muscle", { damage: 30 });
 r = await W.call("/api/car/chop", { token: C.token, car: hot });
 const want = Math.round(85000 * chopShare("Sport", 30));
-expect(r.ok && r.paid === want && r.pct >= 0.1 && r.pct <= 0.25 && total(C) === before + want, `the chop shop pays ${r.pct * 100}% ($${want})`, r);
+expect(r.ok && r.paid === want && r.pct >= 0.1 && r.pct <= 0.2 && total(C) === before + want, `the chop shop pays ${r.pct * 100}% ($${want})`, r);
 before = total(C);
 r = await W.call("/api/car/chop", { token: C.token, car: hot });
 expect(!r.ok && total(C) === before, "the same car pays once", r);
 r = await W.call("/api/car/chop", { token: C.token, car: carOf("sedan") });
-expect(!r.ok && r.code === "cooldown" && total(C) === before, "a second sale within 2 minutes waits", r);
+expect(!r.ok && r.code === "cooldown" && total(C) === before, "a second sale right away waits", r);
+W.clock.t += 120 * 1000;
+r = await W.call("/api/car/chop", { token: C.token, car: carOf("sedan") });
+expect(!r.ok && r.code === "cooldown" && total(C) === before, "and still waits 2 minutes later (4-minute cooldown)", r);
 W.clock.t += CHOP_COOLDOWN_MS;
 r = await W.call("/api/car/chop", { token: C.token, car: carOf("van", { damage: 90 }) });
-expect(r.ok && r.paid >= 600 && r.paid <= 1500, "after the cooldown it buys again (a wrecked-ish van: 10-25% of $6,000)", r);
+expect(r.ok && r.paid >= 600 && r.paid <= 1200, "after the cooldown it buys again (a wrecked-ish van: 10-20% of $6,000)", r);
 r = await W.call("/api/car/chop", { token: C.token, car: carOf("sedan", { regId: sedanId }) });
 expect(!r.ok && /Another player/.test(r.error), "another player's registered car can't be chopped", r);
 r = await W.call("/api/car/chop", { token: C.token, car: carOf("sedan", { flags: { street: true, police: true } }) });
@@ -130,10 +137,31 @@ expect(!r.ok && r.code === "flag", "police cars can't be chopped", r);
 const led = (u) => W.db.prepare("SELECT reason, source, amount FROM ledger WHERE user_id = ? ORDER BY id").all(u.id);
 const la = led(A).filter((x) => x.reason === "registration"), lc = led(C);
 expect(la.length === 3 && la.every((x) => x.source.startsWith("reg:") && x.amount < 0), "a ledger row for each registration (3)", la);
-expect(lc.filter((x) => x.reason === "sale" && x.source.startsWith("chop:")).length === 2 && lc.filter((x) => x.reason === "registration").length === 1, "a ledger row for each chop sale (2) and C's registration", lc);
-expect(!led(B).some((x) => x.reason === "registration" || x.reason === "sale"), "refusals and parking leave no money rows");
+expect(lc.filter((x) => x.reason === "carsale" && x.source.startsWith("chop:")).length === 2 && !lc.some((x) => x.reason === "sale") && lc.filter((x) => x.reason === "registration").length === 1, "a ledger row for each chop sale (2, reason carsale) and C's registration", lc);
+expect(!led(B).some((x) => x.reason === "registration" || x.reason === "sale" || x.reason === "carsale"), "refusals and parking leave no money rows");
 r = await W.raw("/api/car/register", { token: "", car: carOf("sedan") });
 expect(r.status === 401, "signed out: refused", r.json);
+// the daily cap: C has sold 2 today; 2 more (a cooldown apart), then the shop says no until a day has passed
+for (let i = 0; i < CHOP_DAILY - 2; i++) {
+  W.clock.t += CHOP_COOLDOWN_MS;
+  r = await W.call("/api/car/chop", { token: C.token, car: carOf("sedan") });
+  expect(r.ok, `chop sale ${i + 3} of ${CHOP_DAILY} today`, r);
+}
+W.clock.t += CHOP_COOLDOWN_MS;
+before = total(C);
+r = await W.call("/api/car/chop", { token: C.token, car: carOf("sedan") });
+expect(!r.ok && r.code === "cooldown" && /enough/.test(r.error) && total(C) === before, `a ${CHOP_DAILY + 1}th chop sale in a day is refused`, r);
+W.clock.t += 24 * 3600 * 1000;
+r = await W.call("/api/car/chop", { token: C.token, car: carOf("sedan") });
+expect(r.ok, "a day later the chop shop buys again", r);
+// the cheat flag: a chop sale is an earning, so it pays $0 and the car isn't taken
+const E = await sign("Plates_E");
+await W.raw("/api/cheats", { token: E.token, on: true });
+before = total(E);
+const hotE = carOf("sedan");
+r = await W.call("/api/car/chop", { token: E.token, car: hotE });
+expect(!r.ok && r.code === "cheats" && total(E) === before, "with the cheat flag on, the chop shop pays nothing", r);
+expect(!W.db.prepare("SELECT COUNT(*) AS n FROM vehicles WHERE owner = ?").get(E.id).n && !led(E).some((x) => x.reason === "carsale"), "and leaves no sold car or money row");
 
 // ---------- client ----------
 const { bootGame } = await import("./headless.mjs");
@@ -231,7 +259,7 @@ expect(/SELL TO THE CHOP SHOP/.test(RG.regHint("E")), "the chop shop's prompt", 
 before = total(D);
 RG.regKey(); await settle();
 const paid = RG.regState.last && RG.regState.last.paid;
-expect(RG.regState.last && RG.regState.last.ok && paid >= 8500 && paid <= 21250 && total(D) === before + paid && s4.regGone, "E at Rustbucket Salvage sells it for 10-25% of $85,000", RG.regState.last);
+expect(RG.regState.last && RG.regState.last.ok && paid >= 8500 && paid <= 17000 && total(D) === before + paid && s4.regGone, "E at Rustbucket Salvage sells it for 10-20% of $85,000", RG.regState.last);
 P.session.mode = "foot"; RG.stepCarRegister(0.016);
 // trackers
 const quiet = { x: chopShop.x, z: chopShop.z };

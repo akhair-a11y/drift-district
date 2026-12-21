@@ -55,8 +55,8 @@ await guard("server: boards and exclusions", async () => {
   const car = db.prepare("INSERT INTO vehicles (owner, car_key, model, value, look, damage, status, created) VALUES (?, ?, 'x', ?, '{}', 0, ?, ?)");
   car.run(A.id, "k-reg-1", 30000, "registered", clock.t); car.run(A.id, "k-sold-1", 90000, "sold", clock.t); car.run(A.id, "k-park-1", 50000, "parked", clock.t);
   pay(A, 500, "deposit", S());   // Cash to Bank: net worth unchanged
-  // earners: B prizes and a mission; gifts, a bag, a race pot and a sale don't count
-  pay(B, 3000, "prize", S()); pay(B, 5000, "mission", S()); pay(B, 9000, "gift", S()); pay(B, 9000, "bag", S()); pay(B, 9000, "racepot", S()); pay(B, 9000, "sale", S());
+  // earners: B prizes, a mission and a chop shop sale (carsale); gifts, a bag, a race pot and a home sale don't count
+  pay(B, 3000, "prize", S()); pay(B, 4000, "mission", S()); pay(B, 1000, "carsale", "chop:" + S()); pay(B, 9000, "gift", S()); pay(B, 9000, "bag", S()); pay(B, 9000, "racepot", S()); pay(B, 9000, "sale", S());
   // most wanted: C two paid jobs, one full-bail arrest, one cheap arrest (not counted)
   pay(C, 1000, "mission", S()); pay(C, 1000, "mission", S()); pay(C, 5000, "prize", S());
   pay(C, 500, "arrest", S()); pay(C, 100, "arrest", S());
@@ -83,7 +83,7 @@ await guard("server: boards and exclusions", async () => {
   expect(nw.top.length === 4 && nw.top.every((x) => x.value === worth(idByName.get(x.name))), "net worth: each row = Cash + Bank + vaults + homes + registered cars (database)", nw.top);
   expect(nw.top[0].name === "Rich_A" && nw.top[0].value === 1000 + 7000 + 150000 + 25000 + 30000, "Rich_A leads at $213,000 (apartment at list price $25,000 since 40.5, sold and parked cars left out)", nw.top[0]);
   expect(ea.top.length === 2 && ea.top[0].name === "Earn_B" && ea.top[0].value === 8000 && ea.top[1].name === "Heat_C" && ea.top[1].value === 7000,
-    "earners: prizes and missions only (B $8,000; gifts, bags, race pots and sales left out)", ea.top);
+    "earners: prizes, missions and car sales only (B $8,000 with a chop shop sale; gifts, bags, race pots and home sales left out)", ea.top);
   expect(wa.top.length === 2 && wa.top[0].name === "Heat_C" && wa.top[0].value === 2 * HEAT.job + HEAT.arrest && wa.top[1].name === "Earn_B" && wa.top[1].value === HEAT.job,
     "most wanted: 2 per paid job + 1 per full-bail arrest (C: 5 heat; B's one job: 2; the $100 arrest doesn't count)", wa.top);
   const everyName = r.boards.flatMap(names);

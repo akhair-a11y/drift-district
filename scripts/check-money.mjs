@@ -257,8 +257,8 @@ await guard("cheat flag", async () => {
   const r2 = await wcall("/api/bag", { token: tC, id: bag });
   expect(bag && !r.ok && r.cheats && r2.ok, "a cash bag: refused with cheats on, and still there for someone else", [r, r2]);
   let threw = "";
-  try { WW.wallet.change(uidOf("Loss_B"), 500, "carsale", "car:test1"); } catch (e) { threw = e.message; }
-  expect(/Cheats on/.test(threw), "a car sale pays $0 with the flag on (wallet refuses the earning)", threw);
+  try { WW.wallet.change(uidOf("Loss_B"), 500, "carsale", "chop:test1"); } catch (e) { threw = e.message; }
+  expect(/Cheats on/.test(threw), "a car sale (a chop shop sale, like a sell-back) pays $0 with the flag on (wallet refuses the earning)", threw);
   WW.wallet.change(uidOf("Loss_B"), 300, "sale", "home:test1");
   ok("a home sold back still refunds (your own purchase, not earnings)");
   tickS(CHEAT.offMs / 1000 + 1);

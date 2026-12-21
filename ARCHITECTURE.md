@@ -934,8 +934,8 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 - `worker/vehicles.js`: `Vehicles` (table `vehicles`, migration 7 in `worker/db.js`, `VEHICLES_SCHEMA`): `register`
   (15% of the catalogue value, min $1,000, through `wallets().change(uid, fee, "registration", "reg:<key>")`; plates
   from the username; a free garage slot = the slots of the homes you own, the motel room counts 1), `park` (24 real
-  hours, no slot, at most 2), `chop` (10-25% by tier and damage, `chopShare`; reason `"sale"`, source `"chop:<key>"`;
-  2 min cooldown, 8 a day), `list`. Each refusal has a `code` and the shop's reason; one action per car key.
+  hours, no slot, at most 2), `chop` (10-20% by tier and damage, `chopShare`; reason `"carsale"`, an earning, source `"chop:<key>"`;
+  4 min cooldown, 4 a day), `list`. Each refusal has a `code` and the shop's reason; one action per car key.
   Routes in `worker/world.js`: `/api/cars`, `/api/car/register`, `/api/car/park`, `/api/car/chop`.
 - `src/game/car-register.js` (new): `SHOPS` (3 Clean Plates shops, Rustbucket Salvage chop shop, new map only; ring and
   sign), `carReport` (key, model, colour, mods, damage, wanted, flags), `regHint` / `regKey` (E in a car on a ring),

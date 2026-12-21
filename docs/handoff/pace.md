@@ -53,11 +53,19 @@ Checks whose exact amounts moved with the numbers (updated to the new numbers, n
   purchase and its $12,500 sell-back through the real wallet (was $40,000 / $20,000).
 - `check:boards`: Rich_A's net worth counts the apartment at its list price, $25,000: **$213,000** (was $228,000).
 
-## Known fast paths (not changed here, for later)
-- The chop shop (`worker/vehicles.js`, Rustbucket Salvage) pays 20-25% of a street car's value (an SUV $5,600) up to 8
-  times a real day, 2 minutes apart, and its reason is `sale`, not `carsale`: the cheat flag (33.5) doesn't stop it and
-  the Earners board and the stats don't count it. A player who knows can chop 8 cars in ~25 minutes ($30,000-$45,000).
-  The simulation chops rarely (weight 2). Suggest: reason `carsale` and a smaller daily count, in A-register's lane.
+## Known fast paths
+- **Fixed Dec 21 (a/online-chopfix):** the chop shop (`worker/vehicles.js`, Rustbucket Salvage) paid 20-25% of a street
+  car's value (an SUV $5,600) up to 8 times a real day, 2 minutes apart, with reason `sale`: the cheat flag (33.5)
+  didn't stop it and the Earners board and the stats didn't count it ($30,000-$45,000 in ~25 minutes). Now: reason
+  `carsale` (an earning: the cheat flag pays $0, the Earners board and stats count it), 10-20% of the value (Beater 20%,
+  Everyday 16%, Sport 12%, Exotic 10%, minus up to 5 points for damage), one sale every 4 minutes, at most 4 a real day.
+  An SUV-only chopper gets 4 sales, $17,920, in a day (`check:pace` "the chop shop fast path" pins at most 4 sales and
+  <= $22,400, the ledger reason and the stats). The first-hour and long-run results above are unchanged (the
+  simulation chops rarely, weight 2; long seed 2's mansion 22.6 -> 22.9 h).
+- Still open: a street supercar ($360,000, Exotic) chops for $36,000 at 10%, 4 a day = $144,000 if a player finds four
+  (half carry a tracker). A bigger one: a registered car sold back at Clean Plates pays 50% of its value
+  (`sellBack`, 35.3), so a supercar registered for $54,000 sells back for $180,000 (each car once; it needs a garage
+  slot). Both for A-register's lane: an absolute cap per sale or a lower share for the Exotic tier.
 - A drag-race grinder (prize $1,000, gap 30 s) is faster than the mix; the day cap ($75,000) holds it.
 
 ## The tutorial (`src/game/tutorial.js`)

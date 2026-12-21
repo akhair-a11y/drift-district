@@ -8,7 +8,7 @@
                      damage, no wanted level, a free garage slot and enough money, takes the fee (15% of the
                      catalogue value, min $1,000) and gives plates with your username. Refused for no slot or not
                      enough money: press E again to park it at home for 24 real hours (/api/car/park).
-      Rustbucket     buys it for 10-25% of its value (/api/car/chop), once per car.
+      Rustbucket     buys it for 10-20% of its value (/api/car/chop), once per car, at most 4 a day.
     The shop says why it refuses. A parked or sold car leaves you (you step out, it goes).
   - The server decides money, value and ownership. The game reports the car: its key (one per stolen car), model id,
     colour and mods, damage (100 - health), the wanted level and its flags (street origin, cheat-spawned, police,
@@ -160,7 +160,7 @@ export function regHint(kU) {
     return s.kind === "chop" ? "YOUR OWN CAR: SELL IT BACK AT CLEAN PLATES" : `${kU} — SELL IT BACK` + (p ? ` (${fmt$(p)}, 50%)` : "");
   }
   const q = streetValue(modelOf(car));
-  if (s.kind === "chop") return `${kU} — SELL TO THE CHOP SHOP` + (q && isStreet(car) ? ` (ABOUT ${fmt$(q.value * 0.1)}-${fmt$(q.value * 0.25)})` : "");
+  if (s.kind === "chop") return `${kU} — SELL TO THE CHOP SHOP` + (q && isStreet(car) ? ` (ABOUT ${fmt$(q.value * 0.1)}-${fmt$(q.value * 0.2)})` : "");
   if (regState.offer && regState.offer.v === car) return `${kU} — PARK IT AT HOME FOR 24 H`;
   return `${kU} — REGISTER THIS CAR` + (q && isStreet(car) ? ` (${fmt$(q.fee)})` : "");
 }

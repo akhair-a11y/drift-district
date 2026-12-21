@@ -118,7 +118,8 @@ on or the server's flag runs. iamgod itself works exactly as before.
 
 **Not done / limits.** The browser decides when you died or were busted (as for every fight in the game); a modified
 browser could skip reporting a loss, never make money. The give panel is keyboard and mouse only (no touch button
-yet). Car sales (35.x) should pay with reason `carsale` so the flag covers them.
+yet). Car sales pay with reason `carsale`, so the flag covers them: a registered car sold back (35.3) and, since the
+Dec 21 pace fix, a stolen car sold to the chop shop (35.2, source `chop:<key>`; it was `sale` before).
 
 # Online 38.5 side jobs, street races for cash (A-sidejobs, a/online-38-5)
 

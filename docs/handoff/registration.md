@@ -11,9 +11,14 @@ Branch `a/online-35-2`. Gate `check:register`. PLAN.md "Cars you own", steps 1-4
   - Other refusals say why: damaged 50% or more, wanted, a car that isn't a street car (your starter car, police,
     emergency, tank, cheat-spawned, race, minigame, mission, stolen with cheats on), already registered (yours or
     someone else's), already parked or sold.
-- **Rustbucket Salvage** (chop shop): E sells the car for 10-25% of its value (`chopShare`: Beater 25%, Everyday 20%,
-  Sport 15%, Exotic 12%, minus up to 5 points for damage; never below 10%). Once per car, one sale every 2 minutes,
-  8 a real day. Ledger reason `sale`, source `chop:<key>` (no new reason in `worker/money.js`).
+- **Rustbucket Salvage** (chop shop): E sells the car for 10-20% of its value (`chopShare`: Beater 20%, Everyday 16%,
+  Sport 12%, Exotic 10%, minus up to 5 points for damage; never below 10% or above 20%, `CHOP_MIN`/`CHOP_MAX`). Once per
+  car, one sale every 4 minutes (`CHOP_COOLDOWN_MS`), at most 4 a real day (`CHOP_DAILY`). Ledger reason `carsale` (an
+  earning, like a sell-back), source `chop:<key>`: the cheat flag pays $0 for it (refused with code `cheats`, nothing
+  sold), and the Earners board and `/api/stats` count it (stats name it "Chop shop").
+  Dec 21 pace fix (`docs/handoff/pace.md` "Known fast paths"): was reason `sale` (not an earning, not counted), 12-25%,
+  2 minutes apart, 8 a day: $30,000-$45,000 in about 25 minutes. Now an SUV-only chopper gets 4 sales, about $18,000,
+  in a day (`check:pace` "the chop shop fast path").
 - **Trackers:** about half of the Sport (muscle) and Exotic (super) street cars a signed-in player drives carry one
   (decided the first time you drive it; parked cars by spot id). After 30 s of driving it, if any police car or officer
   is within 200 m (`copsNear`) a wanted star comes; otherwise "TRACKER LOST". Out of the car it waits; registering

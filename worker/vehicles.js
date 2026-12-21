@@ -7,7 +7,8 @@
 //   - Registering pays 15% of the value (min $1,000) through wallets().change(uid, fee, "registration", ...), takes
 //     a garage slot (sum of the slots of the homes you own, the motel room counts 1) and gives new plates.
 //   - No slot or not enough money: park it for 24 real hours (no slot used, at most PARK_MAX at once) or sell it
-//     to the chop shop for 10-25% of its value (reason "sale", source "chop:<key>"), with a cooldown and a daily cap.
+//     to the chop shop for 10-20% of its value (reason "carsale", an earning, source "chop:<key>"), with a 4-minute
+//     cooldown and at most 4 a real day (Dec 21: was "sale", 12-25%, 2 minutes apart, 8 a day, not counted by the cheat flag or boards).
 //   - Each car the browser saw gets a key; one key is registered, parked or sold once (UNIQUE(owner, car_key)).
 import { streetValue } from "../src/game/vehicle-values.js";
 import { PROPERTY } from "../src/game/property-data.js";
@@ -66,15 +67,16 @@ export const VEHICLES_SCHEMA = `
 export const FEE_RATE = 0.15, FEE_MIN = 1000;
 export const PARK_MS = 24 * 3600 * 1000;    // temporary parking: 24 real hours
 export const PARK_MAX = 2;                  // temporarily parked cars at once
-export const CHOP_COOLDOWN_MS = 120 * 1000; // one chop sale every 2 minutes
-export const CHOP_DAILY = 8;                // and at most 8 a real day
+export const CHOP_COOLDOWN_MS = 240 * 1000; // one chop sale every 4 minutes
+export const CHOP_DAILY = 4;                // and at most 4 a real day
 export const MAX_DAMAGE = 50;               // registering needs the car below 50% damage
-// chop shop: a share of the value by tier, a little less for a battered car, always 10-25%
-const CHOP_TIER = { Beater: 0.25, Everyday: 0.2, Sport: 0.15, Exotic: 0.12 };
+// chop shop: a share of the value by tier, a little less for a battered car, always 10-20% (PLAN.md: inside 10-25%)
+export const CHOP_MIN = 0.1, CHOP_MAX = 0.2;
+const CHOP_TIER = { Beater: 0.2, Everyday: 0.16, Sport: 0.12, Exotic: 0.1 };
 export function chopShare(tier, damage) {
   const base = CHOP_TIER[tier] ?? 0.1;
   const d = Math.max(0, Math.min(100, Number(damage) || 0));
-  return Math.round(Math.max(0.1, Math.min(0.25, base - 0.05 * d / 100)) * 1000) / 1000;
+  return Math.round(Math.max(CHOP_MIN, Math.min(CHOP_MAX, base - 0.05 * d / 100)) * 1000) / 1000;
 }
 export const regFee = (value) => Math.max(FEE_MIN, Math.round(value * FEE_RATE));
 
@@ -228,22 +230,23 @@ export class Vehicles {
     return { ok: true, id, until };
   }
 
-  // the chop shop: 10-25% of the value, once per car, with a cooldown and a daily cap
+  // the chop shop: 10-20% of the value, once per car, with a cooldown and a daily cap. An earning ("carsale"): the
+  // cheat flag pays $0 for it and the Earners board and stats count it, like a sell-back
   chop(uid, c) {
     const k = this.check(uid, c, false);
     if (!k.ok) return k;
     if (!this.wallet) return { ok: false, code: "closed", error: "The chop shop opens soon." };
     const t = this.now();
     const recent = this.q("SELECT created FROM vehicles WHERE owner = ? AND status = 'sold' AND created > ? ORDER BY created DESC", uid, t - 24 * 3600 * 1000);
-    if (recent.length && t - Number(recent[0].created) < CHOP_COOLDOWN_MS) return { ok: false, code: "cooldown", error: "The chop shop is busy. Come back in a couple of minutes." };
+    if (recent.length && t - Number(recent[0].created) < CHOP_COOLDOWN_MS) return { ok: false, code: "cooldown", error: "The chop shop is busy. Come back in a few minutes." };
     if (recent.length >= CHOP_DAILY) return { ok: false, code: "cooldown", error: "The chop shop has had enough cars from you today." };
     const pct = chopShare(k.tier, k.damage), paid = Math.max(1, Math.round(k.value * pct));
     try {
       this.q("INSERT INTO vehicles (owner, car_key, model, value, look, damage, status, paid, created) VALUES (?, ?, ?, ?, ?, ?, 'sold', ?, ?)",
         uid, c.key, k.model, k.value, k.look, k.damage, paid, t);
     } catch (e) { return { ok: false, code: "done", error: "This car has already been dealt with." }; }
-    try { this.wallet.change(uid, paid, "sale", "chop:" + c.key); }
-    catch (e) { this.q("DELETE FROM vehicles WHERE owner = ? AND car_key = ? AND status = 'sold'", uid, c.key); return { ok: false, code: "pay", error: "The sale didn't go through." }; }
+    const bad = this.pay(uid, paid, "carsale", "chop:" + c.key, "");
+    if (bad) { this.q("DELETE FROM vehicles WHERE owner = ? AND car_key = ? AND status = 'sold'", uid, c.key); return bad.code === "pay" ? { ...bad, error: "The sale didn't go through." } : bad; }
     return { ok: true, paid, pct, value: k.value };
   }
 
