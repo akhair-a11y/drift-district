@@ -1364,3 +1364,18 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   (`guideNow`: only a step with no target of its own) and leaves the player's waypoint alone.
 - Gate `check:objectivesjobs` (after `check:objectives`); `check:pack1` and `check:mghook` now read the tracker's
   target where they read the waypoint.
+
+### Online plan 40.5: balance, the tutorial and stats (A-balance, a/online-40-5)
+- `scripts/check-pace.mjs` (new, gate `check:pace` after `check:boards`): a seeded economy simulation of fresh accounts
+  through the real World (`simulate()`, `CATS`, targets in `PACE`), the stats route against the database, the tutorial
+  controller, and a 4-player simulated hour in one booted game with no console errors.
+- Tuning (old -> new): starter apartment `apt-ridge-1` $40,000 -> $25,000 (`property-data.js`); `ROBBERY_TIERS.low`
+  $3,000-$6,000 -> $5,500-$8,500 (`houses-1.js`, loot unchanged); `SIDE_JOBS` tiers -> $500 / $750 / $1,000 (`jobs.js`).
+  Median minutes to the starter apartment 77.8 -> 52.2. Expectations moved in `check:robbery`, `check:property`,
+  `check:boards`. Table and reasons: `docs/handoff/pace.md`.
+- `worker/stats.js` (new): `Stats.read(u)`, every number a query (jobs, earned week/total by the Earners board's
+  reasons, biggest payout, homes, cars, guns, reputation, deaths, arrests); route `/api/stats` in `worker/world.js`.
+- `src/ui/StatsScreen.jsx` (new) in a STATS row of `OnlinePanel.jsx` (MENU > ONLINE > STATS).
+- `src/game/tutorial.js` (new, imported by `src/main.jsx`): `createTutorial` (queue, once per account in localStorage
+  `dd_tutorial_v1`, held while an objective title/end card, the pause menu or the title screen is up), `tipHtml`, and
+  a small DOM card on the left in the browser.

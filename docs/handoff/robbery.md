@@ -19,8 +19,8 @@ Branch `a/online-37-3` (A-robbery). Gate `check:robbery` (in `check:all` after `
 ## The houses
 | Job (id) | Tier | Plot | Pay (crew, before +25%/player) | Rep | Guards | Lock | Drill | Cooldown |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Linden Way cottage (`rob-linden`) | low | cottage near (-7, 196) | $3,000-$6,000 | 1 | 0 | 5 s | 14 s | 20 min |
-| Birch Row cottage (`rob-birch`) | low | cottage near (-143, 226) | $3,000-$6,000 | 1 | 0 | 5 s | 14 s | 20 min |
+| Linden Way cottage (`rob-linden`) | low | cottage near (-7, 196) | $5,500-$8,500 (40.5; was $3,000-$6,000) | 1 | 0 | 5 s | 14 s | 20 min |
+| Birch Row cottage (`rob-birch`) | low | cottage near (-143, 226) | $5,500-$8,500 (40.5) | 1 | 0 | 5 s | 14 s | 20 min |
 | Harlow Street house (`rob-harlow`) | mid | house near (-113, 205) | $6,000-$12,000 | 2 | 2 | 7 s | 18 s | 30 min |
 | Westbrook house (`rob-westbrook`) | mid | house near (-288, 105) | $6,000-$12,000 | 2 | 2 | 7 s | 18 s | 30 min |
 | Sable Court house (`rob-sable`) | high | the big "home" plot near (-248, 175) | $12,000-$19,000 | 3 | 3 | 9 s | 22 s | 45 min |

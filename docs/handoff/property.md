@@ -19,3 +19,5 @@
 - **Income and vault cash (39.2):** each owned home has a `home_vaults` row (migration 13); guarded homes earn 1% of
   their price a day into it, worked out from the server clock on read; `/api/vault`, `/api/vault/move`; selling pays
   the vault out. Notes `docs/handoff/house-income.md`.
+- **40.5 pace:** the starter apartment (`apt-ridge-1`, Eastridge Court 1A) is $25,000 (was the plan's $40,000) so a new
+  account can buy it in its first hour; the other homes keep the plan's prices. See `docs/handoff/pace.md`.

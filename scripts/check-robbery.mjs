@@ -93,7 +93,7 @@ await guard("server", async () => {
   expect(!r.ok && /add up/.test(r.error), "loot that isn't whole $50s is refused", r);
   const x0 = cash(X);
   r = await call("/api/mission/finish", { token: X.token, mtoken: s1.mtoken, result: { loot: 3000, flags: ["scouted", "night", "made-up"] } });
-  expect(r.ok && r.total === pay("low", 3000, 0.3) && r.total === 7800 && cash(X) === x0 + 7800, "everything taken, scouted, at night: ($3,000 + $3,000) x 1.3 = $7,800, paid once", r);
+  expect(r.ok && r.total === pay("low", 3000, 0.3) && r.total === 11050 && cash(X) === x0 + 11050, "everything taken, scouted, at night: ($5,500 + $3,000) x 1.3 = $11,050, paid once (40.5: low tier $5,500-$8,500)", r);
   // the loot is gone for an hour, for everyone
   const y2 = await call("/api/mission/start", { token: Y.token, id: "rob-linden" });
   st = await call("/api/mission/status", { token: Y.token });

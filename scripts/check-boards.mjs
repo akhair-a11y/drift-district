@@ -81,7 +81,7 @@ await guard("server: boards and exclusions", async () => {
   };
   const idByName = new Map([A, B, C, D, E, G].map((u) => [u.name, u.id]));
   expect(nw.top.length === 4 && nw.top.every((x) => x.value === worth(idByName.get(x.name))), "net worth: each row = Cash + Bank + vaults + homes + registered cars (database)", nw.top);
-  expect(nw.top[0].name === "Rich_A" && nw.top[0].value === 1000 + 7000 + 150000 + 40000 + 30000, "Rich_A leads at $228,000 (apartment at list price $40,000, sold and parked cars left out)", nw.top[0]);
+  expect(nw.top[0].name === "Rich_A" && nw.top[0].value === 1000 + 7000 + 150000 + 25000 + 30000, "Rich_A leads at $213,000 (apartment at list price $25,000 since 40.5, sold and parked cars left out)", nw.top[0]);
   expect(ea.top.length === 2 && ea.top[0].name === "Earn_B" && ea.top[0].value === 8000 && ea.top[1].name === "Heat_C" && ea.top[1].value === 7000,
     "earners: prizes and missions only (B $8,000; gifts, bags, race pots and sales left out)", ea.top);
   expect(wa.top.length === 2 && wa.top[0].name === "Heat_C" && wa.top[0].value === 2 * HEAT.job + HEAT.arrest && wa.top[1].name === "Earn_B" && wa.top[1].value === HEAT.job,
