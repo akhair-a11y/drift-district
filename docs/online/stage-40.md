@@ -12,6 +12,14 @@ backups, and tuning to the target pace (starter apartment in 1-2 hours, mansion 
   worked out by the server from its own database every 5 minutes; weekly #1 gets $25,000 and a title for a week;
   guests, cheat earnings and admin accounts left out.
 - Checks: numbers match the database; guests, cheats and admins excluded; the weekly reset pays the right winners.
+- **Built (a/online-40-1):** `worker/leaderboards.js` and `/api/boards` (anyone may read; signed in adds your rank).
+  Net worth, earners and most wanted are live; landlords and raiders answer their shape as "After raids" until raids
+  (39.3-39.5). Most wanted ranks "heat" the server records (2 per paid job, 1 per full-bail arrest), since the time
+  spent at 5 stars lives in the browser. Weekly #1s are paid $25,000 on the first read after Monday 00:00 Arizona
+  (ledger reason `board`, once per board and week) and get a title on the boards for a week (not on name tags yet).
+  MENU > ONLINE > LEADERBOARDS (`Leaderboards.jsx` in `OnlinePanel.jsx`; `SettingsMenu.jsx` is B-chars'), the CENTRAL
+  PLAZA screen (`plaza-screen.js`, lazy), the crown on the minimap (`minimap-peers.js`; the full map has none yet).
+  No migration. Gate `check:boards`; notes `docs/handoff/leaderboards.md`.
 
 ## 40.2 Passive mode and griefing rules
 - Depends on: 33.5.

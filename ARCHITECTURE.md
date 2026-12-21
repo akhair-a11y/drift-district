@@ -1238,3 +1238,18 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 - `minigames.js` loads the four after 38.5 (one chained dynamic import, each exports `register`). Gate `check:rescues`
   (in `check:all` after `check:missions2`); `check:contacts` counts the five as real jobs; notes
   `docs/handoff/rescues.md`.
+
+### Online plan 40.1: leaderboards (A-boards)
+- `worker/leaderboards.js` (`Leaderboards`, wired in `worker/world.js` as `this.boards`, route `/api/boards { token? }`):
+  net worth (Cash + Bank + vault cash + homes at list price + registered vehicles; never resets), earners (weekly:
+  ledger `prize`/`mission`/`carsale`), most wanted (weekly: 2 heat per paid job + 1 per full-bail arrest, from the
+  ledger), landlords and raiders (shape only, "After raids" until 39.3-39.5). Admin and banned accounts left out; cheat
+  earnings never reach the ledger. Worked out on a read when the copy is 5 minutes old or from an earlier week.
+- Weekly reset Monday 00:00 Arizona (UTC-7): the first read after it pays each live weekly board's #1 $25,000 once
+  (new ledger reason `board` in `worker/money.js`, credit, not an earning; source `board:<board>:<week>`), and the
+  winners carry a title ("Top Earner", "Most Wanted") on the boards for the next week. No migration.
+- Client: `src/game/plaza-screen.js` (polls `/api/boards` every 2 minutes when signed in or online, called from
+  `14-law-loop.js` next to `updateCash`; builds the CENTRAL PLAZA screen lazily within 220 m: top 3 of each board on a
+  canvas texture), `src/game/minimap-peers.js` (`setCrown`: a gold crown on the #1 net-worth player's minimap mark while
+  they're online), `src/ui/Leaderboards.jsx` (top 10 and your rank), mounted as MENU > ONLINE > LEADERBOARDS
+  (`OnlinePanel.jsx`). Gate `check:boards` (in `check:all` after `check:fairness`); notes `docs/handoff/leaderboards.md`.
