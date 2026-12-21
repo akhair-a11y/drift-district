@@ -812,3 +812,4 @@ Always add new lines at the very end.
 2026-12-21 12:34Z | A | BACKUP | backup/2026-12-21-1234Z-before-online-batch-5 = 12167cc before batch 5 (32.4, 33.2, 33.4, 33.5, 35.2, 37.1, 37.2) | nothing
 2026-12-21 12:40Z | A | MERGE | batch 5 ec38da5 live (Deploy green): 32.4 message diet, 33.2 Cash/Bank bar + server prizes, 33.4 prices, 33.5 death/arrest losses + give cash (H) + cheats earn nothing, 35.2 Clean Plates registration + chop shop + trackers, 37.1 mission engine, 37.2 contacts + job board (O). Migrations now 1-9. Lock free. | C-fleet: sync c/fleet-15-4 with main before merging
 2026-12-21 12:55Z A CLAIM: 35.4 (A-callcar), 36.2 (A-carry), 37.3 (A-robbery), in parallel on top of batch 6 (`a/batch-online-6`: 35.3, 36.1, 37.5).
+2026-12-21 13:49Z | A | BACKUP | backup/2026-12-21-1347Z-before-online-batch-6 = d169c35 before batch 6 (35.3, 36.1, 37.5) | nothing
