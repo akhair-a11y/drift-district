@@ -55,9 +55,9 @@ export const HUD_CSS = `
   /* phones with touch controls (src/ui/touch-controls.js): the move stick sits bottom left, so the
      minimap, GPS strip and vitals move just right of it instead of under the player's thumb */
   body:has(#touch-controls) .ddmmstack { left: calc(160px + env(safe-area-inset-left)) !important; }
-  /* 40.6: phones: the objective panel stays narrow and shows the last tick and the current step only (the touch
-     buttons sit under it, bottom right); short screens drop the done rows too */
-  body:has(#touch-controls) .ddobj { width: min(200px, 40vw) !important; font-size: 11px; }
+  /* 40.6: phones: the objective panel stays narrow and shows the last tick and the current step only, never taller
+     than a third of the screen (the touch buttons sit under it, bottom right); short screens drop the done rows too */
+  body:has(#touch-controls) .ddobj { width: min(200px, 40vw) !important; font-size: 11px; max-height: 34vh; overflow: hidden; }
   body:has(#touch-controls) .ddobj .ddobj-next, body:has(#touch-controls) .ddobj .ddobj-old { display: none !important; }
   @media (max-height: 420px) { .ddobj .ddobj-next, .ddobj .ddobj-old, .ddobj .ddobj-done { display: none !important; } .ddobj-card { top: 52% !important; } }
   @media (max-width: 640px), (max-height: 420px) {

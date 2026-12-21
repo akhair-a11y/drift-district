@@ -38,7 +38,7 @@ import { openDry } from "../mg-bounty.js";
 import { clearHostEnemies, endSquad, hostRigCount, mgHurt, newSquad, playerTargets, showHostEnemies, spawnEnemy, squadNet, stepHostEnemies, tickSquad } from "../mg-npc.js";
 import { WORLD } from "../world-net.js";
 import { CARRY_KG, LAB, LABS } from "./data/gangs.js";
-import { jobMarks, jobStep, xz } from "./job-steps.js";
+import { jobMarks, jobStep, xz, xzy } from "./job-steps.js";
 
 // tuning and the two rooms (local metres, the front wall +z; the checks read these)
 //  tables: [cx, cz, w, d] (cook tables, solid), crates: [x, z] on the tables (in order: data LABS crates), props:
@@ -454,7 +454,7 @@ function lbSteps(ctx, def) {
     { id: "in", text: "Go into the lab", at: xz(H && H.door) },
     { id: "gunmen", text: "Take out the gunmen", kind: "kill" },
     { id: "crates", text: "Take the crates off the tables", at: ctx && H ? () => lbNext(ctx) : null, kind: "collect" },
-    { id: "out", text: "Get out with the product", at: H ? () => xz(doorIn(H)) : null, kind: "escape" },
+    { id: "out", text: "Get out with the product", at: H ? () => xzy(doorIn(H), H.origin.y) : null, kind: "escape" },
     { id: "away", text: `Get ${LAB.clearR} m away, no stars`, kind: "escape" },
     { id: "call", text: "Go back for more, or call it (ENTER)", at: xz(H && H.door) },
   ];
@@ -465,7 +465,7 @@ function lbNext(ctx) {
   const mine = carryOf(sh, ctx.me);
   let best = null, bd = Infinity;
   itemsOf(H).forEach((it, i) => { if ((sh.tk || [])[i] || mine.kg + it.kg > CARRY_KG) return; const d = Math.hypot(it.use.x - player.pos.x, it.use.z - player.pos.z); if (d < bd) { bd = d; best = it.use; } });
-  return xz(best || doorIn(H));
+  return xzy(best || doorIn(H), H.origin.y);
 }
 function lbTrack(ctx, H, sh, mine) {
   const D = ctx.data, items = itemsOf(H), took = (sh.tk || []).filter(Boolean).length;
@@ -482,7 +482,7 @@ function lbTrack(ctx, H, sh, mine) {
   jobMarks(ctx, `${D.in ? 1 : 0}|${sh.left > 0 ? 1 : 0}|${(sh.tk || []).join("")}`, () => {
     if (!D.in || sh.left > 0) return [];
     const list = [];
-    items.forEach((it, i) => { if (!(sh.tk || [])[i]) list.push({ at: xz(it), kind: "pickup", label: "Crate" }); });
+    items.forEach((it, i) => { if (!(sh.tk || [])[i]) list.push({ at: xzy(it, H.origin.y), kind: "pickup", label: "Crate" }); });
     return list;
   });
 }

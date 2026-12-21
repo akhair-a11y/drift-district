@@ -21,7 +21,7 @@ import { KERB, TO, TRK, buildTrack, selectCourse, nearestOn, onTrackPos } from "
 import { buyIn, canStake, configureRacePot, leavePot, npcRacePrize, pot, potStatus, reportPot, startPot } from "./race-pot.js";
 import { RACE_POT, potKey } from "./missions/data/jobs.js";
 import { serverMoney } from "./economy.js";
-import { objActive, objBegin, objEnd, objProgress, objStep } from "./objectives.js";   // 40.6: the objective tracker
+import { objActive, objBegin, objEnd, objPaid, objProgress, objStep } from "./objectives.js";   // 40.6: the objective tracker
 
 // state owned by this file
 export let onTrack, archNext, archAfter, myRaceId, newRR, gridSpot, raceCtlMode, _seatW;
@@ -651,8 +651,10 @@ export function raceUpdate(dt) {
     if (race.objId && objActive(race.objId)) objEnd({ pass: false, reason: "The race ended before you finished" });   // 40.6 (out of time)
     if (!raceCam) {
       // 38.5: a solo grid won against the AI rivals asks its set prize; a race with a pot reports who this game saw win
-      if (race.rivals.length) npcRacePrize(race, rows);
-      if (myPot()) reportPot(rows, race.finishT);
+      // (40.6: what the server pays lands on the race's end card, also when it answers late)
+      const oid = race.objId;
+      if (race.rivals.length) Promise.resolve(npcRacePrize(race, rows)).then((r) => { if (oid && r && r.ok && r.amount > 0) objPaid(oid, r.amount); }).catch(() => {});
+      if (myPot()) Promise.resolve(reportPot(rows, race.finishT)).then(() => { if (oid && pot.state === "paid" && pot.me === "won" && pot.total > 0) objPaid(oid, pot.total); }).catch(() => {});
       set_raceCam({ id: win.id, ai: win.ai ? win.v : null, ang: car.heading + Math.PI, t0: t });
       const solo = rows.length === 1;
       raceBig(win && win.fin ? (win.me ? (solo ? "FINISH!" : "YOU WIN!") : `${win.name} WINS`) : "RACE OVER", "#ffd34d", 96);

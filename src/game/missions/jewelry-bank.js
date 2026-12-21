@@ -45,7 +45,7 @@ import { clearHostEnemies, endSquad, hostRigCount, mgHurt, newSquad, playerTarge
 import { nearestRoad } from "../road-net.js";
 import { WORLD } from "../world-net.js";
 import { BANK, CARRY_KG, JEWEL, SHOP, SHOPS } from "./data/robberies-2.js";
-import { jobMarks, jobStep, xz } from "./job-steps.js";
+import { jobMarks, jobStep, xz, xzy } from "./job-steps.js";
 
 // tuning (the checks read these)
 export const JB = {
@@ -524,7 +524,7 @@ function hudLine(ctx, H, sh, mine) {
 function jbSteps(ctx, def) {
   const H = (ctx && ctx.data.H) || shopOf(def.id), B = JB.bank;
   if (!H) return [{ text: def === BANK ? "Rob the bank" : "Rob the jewelry shop" }];
-  const E = H.escape, inner = () => xz(doorIn(H));
+  const E = H.escape, inner = () => xzy(doorIn(H), H.origin.y);
   const out = [
     { id: "out", text: "Get out with the loot", at: inner, kind: "escape" },
     { id: "getaway", text: "Get to the getaway spot", at: xz(E), kind: "deliver" },
@@ -534,7 +534,7 @@ function jbSteps(ctx, def) {
     { id: "cases", text: "Smash the display cases", at: ctx ? () => jbNext(ctx, "case") : null, kind: "collect" }, ...out];
   return [{ id: "in", text: "Go into the bank", at: xz(H.door) },
     { id: "tellers", text: "Empty the tellers' drawers", at: ctx ? () => jbNext(ctx, "teller") : null, kind: "collect" },
-    { id: "vault", text: "Open the vault: keycard or drill", at: () => { const sh = ctx && shared(ctx); return xz(sh && sh.card ? W(H, B.reader[0], B.reader[1]) : W(H, B.drawer[0], B.drawer[1])); }, kind: "hack" },
+    { id: "vault", text: "Open the vault: keycard or drill", at: () => { const sh = ctx && shared(ctx); return xzy(sh && sh.card ? W(H, B.reader[0], B.reader[1]) : W(H, B.drawer[0], B.drawer[1]), H.origin.y); }, kind: "hack" },
     { id: "bags", text: "Take the vault's cash bags", at: ctx ? () => jbNext(ctx, "bag") : null, kind: "collect" }, ...out];
 }
 // what's left of a kind that I can still carry: indexes
@@ -548,7 +548,7 @@ function jbNext(ctx, kind) {
   if (!sh || !D.in) return xz(H.door);
   let best = null, bd = Infinity;
   for (const i of jbLeft(ctx, H, sh, kind)) { const u = itemsOf(H)[i].use, d = Math.hypot(u.x - player.pos.x, u.z - player.pos.z); if (d < bd) { bd = d; best = u; } }
-  return xz(best || doorIn(H));
+  return xzy(best || doorIn(H), H.origin.y);
 }
 function jbTrack(ctx, H, sh, mine) {
   const D = ctx.data, def = H.def, items = itemsOf(H), bank = def === BANK, o = bank ? 4 : 2;   // o: the first of the shared tail (out)
@@ -568,11 +568,11 @@ function jbTrack(ctx, H, sh, mine) {
     if (mine.v && !D.in) return [{ at: xz(H.escape), kind: "dropoff", label: "Getaway" }];
     if (!D.in || sh.here) return [];
     const list = [];
-    items.forEach((it, i) => { if (!(sh.tk || [])[i] && (it.kind !== "bag" || sh.vault)) list.push({ at: xz(it), kind: "pickup", label: it.kind === "case" ? "Case" : it.kind === "teller" ? "Drawer" : "Bag" }); });
+    items.forEach((it, i) => { if (!(sh.tk || [])[i] && (it.kind !== "bag" || sh.vault)) list.push({ at: xzy(it, H.origin.y), kind: "pickup", label: it.kind === "case" ? "Case" : it.kind === "teller" ? "Drawer" : "Bag" }); });
     if (bank && !sh.vault) {
       const B = JB.bank;
-      if (!sh.card) list.push({ at: xz(W(H, B.drawer[0], B.drawer[1])), kind: "pickup", label: "Keycard" });
-      list.push({ at: xz(W(H, sh.card ? B.reader[0] : B.drill[0], sh.card ? B.reader[1] : B.drill[1])), kind: "target", label: "Vault door" });
+      if (!sh.card) list.push({ at: xzy(W(H, B.drawer[0], B.drawer[1]), H.origin.y), kind: "pickup", label: "Keycard" });
+      list.push({ at: xzy(W(H, sh.card ? B.reader[0] : B.drill[0], sh.card ? B.reader[1] : B.drill[1]), H.origin.y), kind: "target", label: "Vault door" });
     }
     return list;
   });

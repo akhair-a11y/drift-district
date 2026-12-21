@@ -38,12 +38,36 @@ objAudit()                    // which activities and jobs still have only a mad
 
 - `at` is `[x, z]`, `{ x, z }`, a function returning either (a moving target, read every frame: a car, a ped), or
   `null` (no marker, no route). The route re-plans only when the target moves more than 6 m or you leave the route.
+- **Height (optional)**: `[x, z, y]` or `{ x, y, z }`. The jobs' insides are built high above their lots (robbery
+  280 m+, holdup 400 m+, jewelry and bank 440 m+, labs 500 m+, rescues 520 m+). A `y` more than `SKY_Y` (150 m) over
+  the ground is such a floor: the light column (short, under the ceiling) and the diamonds stand on it while you're on
+  foot on that floor (within 6 m), on the street otherwise. A target with no height within 40 m of you while you're
+  up on such a floor uses your floor too (a fallback for an inside nobody marked). The maps and the route use only x
+  and z. Job files: `xzy(point, H.origin.y)` from `missions/job-steps.js`. `objState()`: `beaconY`, `indoor`,
+  `markerYs` (checks).
 - `kind`: `go` (default), `kill`, `collect`, `hold`, `escape`, `deliver`, `defend`, `talk`, `drive`, `steal`,
   `hack`, `survive`, `win` (a label for now; marker colours come from the marker's `kind`: `kill`/`target`,
   `collect`/`pickup`, `deliver`/`dropoff`, `escape`, `defend`, else yellow).
 - One tracker at a time: `objBegin` replaces whatever was showing. `objBegin` throws on a list with no title or no
   step text. Each player's own; nothing goes online (a crew member running the same activity gets the same steps
-  from the activity's own `objectives`).
+  from the activity's own `objectives`, see "Crews" below).
+- `objPaid(id, amount)` also reaches the last run's card after it went (up to 90 s, even if another tracker began
+  since): the card comes back for ~2.6 s with the amount. Only a passed run's card takes a payout. Wired: activity
+  prizes (`runPrize`), minigame jobs (`missions/engine.js` `end`), board jobs (the end card waits for the server),
+  the street race (an AI grid's prize, a won pot), the DD Arena prize.
+
+## Crews (a friend in the leader's run)
+
+The leader's game runs the job and sends its shared state (`hostNet`, read with `ctx.host()`); every activity works
+out its current step, progress and targets from that state each frame (`shared(ctx)` / `hostState(ctx)` in each
+file), on the leader's game and on each friend's alike, so the checklists match. No extra netcode. What stays
+per-player on purpose: the nearest drawer / crate / case *I* can still carry (each one's own load), each one's own way
+in ("Go into the store" while you're still outside and the leader is in), the courier (everyone runs their own
+package), PvP roles (pvr, manhunt, tank battle: each side's own list). Wave sizes use the run's member count, the same
+list on every game. `check:objectivescrew` plays a leader's run (with the friend in the crew) at checkpoints and the
+same shared state back on a friend's game for six kinds: house robbery, store holdup, armored truck, turf war, the
+Meridian finale, Last Stand. The DD Arena: the challenger's game runs the match; the friend's mirrored match shows its
+own tracker from their side (`WRESTLING · VS <name>`, their style ticked, the pin and count from the snapshots).
 
 ## Automatic (nothing to do for it to show)
 
@@ -84,9 +108,10 @@ registerActivity({
 });
 ```
 
-Where a mission file sets the purple waypoint as its guide today (`setWaypoint(...)` in courier, rescue, export,
-assassination, bounty, robbery), switch it to the step's `at` or `objTarget(...)` so the yellow route shows instead
-and the player's own waypoint stays theirs. `objEnd` is called for you at results; call it yourself only for an end
+No mission, job or minigame file sets or clears the player's own purple waypoint any more (the guide is the step's
+`at` or `objTarget(...)`, the yellow route); `check:objectivescrew` greps them all. The only callers left are the
+player's own picks: the map (`32-maps.js`), the GPS places (`gps.js`), the game API (`22-game-api.js`) and a
+passenger's route the driver accepts (`getaway.js`). A new job: give its step an `at`, never `setWaypoint`. `objEnd` is called for you at results; call it yourself only for an end
 the activity manager doesn't see.
 
 For a mission's data (board guidance before the run starts):

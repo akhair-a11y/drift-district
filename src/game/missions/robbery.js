@@ -47,7 +47,7 @@ import { plotsFrom, resolveDoors } from "../property-data.js";
 import { stanceLow } from "../stance.js";
 import { CARRY_KG, HOUSES as HOUSES_1, ROBBERY_TIERS, houseLoot } from "./data/houses-1.js";
 import { HOUSES_2, HOUSE_CONTACT_NAME } from "./data/houses-2.js";
-import { jobMarks, jobStep, xz } from "./job-steps.js";
+import { jobMarks, jobStep, xz, xzy } from "./job-steps.js";
 // 38.6: every house, 37.3's six first (their plots and interiors stay where they were), then houses-2.js's
 const HOUSES = [...HOUSES_1, ...HOUSES_2];
 
@@ -827,10 +827,10 @@ function robSteps(ctx, def) {
   return [
     { id: "scout", text: "Look in the side window (optional)", at: xz(H && H.win) },
     { id: "in", text: "Pick the lock or kick the door in", at: xz(H && H.door), kind: "steal" },
-    { id: "panel", text: "Cut the alarm panel", at: H ? xz(panelAt(H)) : null, kind: "hack" },
+    { id: "panel", text: "Cut the alarm panel", at: H ? xzy(panelAt(H), H.origin.y) : null, kind: "hack" },
     { id: "search", text: "Search the house", at: run(() => robNext(ctx)), kind: "collect" },
-    { id: "safe", text: "Open the safe", at: run(() => xz(itemsOf(H).find((it) => it.kind === "safe"))), kind: "steal" },
-    { id: "out", text: "Get out of the house", at: run(() => xz(ctx.data.via === "win" ? winIn(H) : doorIn(H))), kind: "escape" },
+    { id: "safe", text: "Open the safe", at: run(() => xzy(itemsOf(H).find((it) => it.kind === "safe"), H.origin.y)), kind: "steal" },
+    { id: "out", text: "Get out of the house", at: run(() => xzy(ctx.data.via === "win" ? winIn(H) : doorIn(H), H.origin.y)), kind: "escape" },
     { id: "cops", text: "Lose the cops", kind: "escape" },
     { id: "fence", text: "Sell the valuables at the fence", at: () => xz(fenceSpot()), kind: "deliver" },
   ];
@@ -847,7 +847,7 @@ function robNext(ctx) {
   if (!D.in || !sh) return xz(H.door);
   let best = null, bd = Infinity;
   for (const i of robLeft(ctx, H, sh)) { const it = itemsOf(H)[i], d = Math.hypot(it.x - player.pos.x, it.z - player.pos.z); if (d < bd) { bd = d; best = it; } }
-  return xz(best || H.door);
+  return best ? xzy(best, H.origin.y) : xz(H.door);
 }
 function robTrack(ctx, H, sh) {
   const D = ctx.data, items = itemsOf(H), si = items.findIndex((it) => it.kind === "safe");
@@ -868,8 +868,8 @@ function robTrack(ctx, H, sh) {
     if (!sh.entered) return [{ at: xz(H.win), kind: "go", label: "Window" }, { at: xz(H.door), kind: "go", label: "Door" }];
     if (!D.in) return [];
     const list = [];
-    items.forEach((it, i) => { if (sh.tk[i] !== "1") list.push({ at: xz(it), kind: it.kind === "safe" ? "target" : "pickup", label: it.kind === "safe" ? "Safe" : it.kind === "cash" ? "Cash" : it.name }); });
-    if (sh.al === 1) list.push({ at: xz(panelAt(H)), kind: "target", label: "Alarm panel" });
+    items.forEach((it, i) => { if (sh.tk[i] !== "1") list.push({ at: xzy(it, H.origin.y), kind: it.kind === "safe" ? "target" : "pickup", label: it.kind === "safe" ? "Safe" : it.kind === "cash" ? "Cash" : it.name }); });
+    if (sh.al === 1) list.push({ at: xzy(panelAt(H), H.origin.y), kind: "target", label: "Alarm panel" });
     return list;
   });
 }

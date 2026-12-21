@@ -37,7 +37,7 @@ import { openDry } from "../mg-bounty.js";
 import { clearHostEnemies, endSquad, hostRigCount, mgHurt, newSquad, playerTargets, showHostEnemies, spawnEnemy, squadNet, stepHostEnemies, tickSquad } from "../mg-npc.js";
 import { WORLD } from "../world-net.js";
 import { HOLDUP, PACK1_STEP, STORES } from "./data/pack1.js";
-import { jobMarks, jobStep, xz } from "./job-steps.js";
+import { jobMarks, jobStep, xz, xzy } from "./job-steps.js";
 
 // tuning (the checks read these)
 export const HU = {
@@ -400,12 +400,12 @@ function huSteps(ctx, def) {
   return [
     { id: "in", text: "Go into the store", at: xz(H && H.door) },
     { id: "cover", text: "Hold up the clerk: keep them covered", at: ctx && H ? () => huClerk(ctx) : null, kind: "hold" },
-    { id: "till", text: "Grab the cash at the counter", at: H ? xz(counterUse(H)) : null, kind: "collect" },
-    { id: "out", text: "Get out of the store", at: H ? xz(doorIn(H)) : null, kind: "escape" },
+    { id: "till", text: "Grab the cash at the counter", at: H ? xzy(counterUse(H), H.origin.y) : null, kind: "collect" },
+    { id: "out", text: "Get out of the store", at: H ? xzy(doorIn(H), H.origin.y) : null, kind: "escape" },
     { id: "cops", text: "Lose the cops", kind: "escape" },
   ];
 }
-const huClerk = (ctx) => { const p = ctx.owner ? clerkPed(ctx) : null; return p && !p.mgDead ? [p.pos.x, p.pos.z] : xz(clerkAt(ctx.data.H)); };
+const huClerk = (ctx) => { const H = ctx.data.H, p = ctx.owner ? clerkPed(ctx) : null; return p && !p.mgDead ? [p.pos.x, p.pos.z, H.origin.y] : xzy(clerkAt(H), H.origin.y); };
 function huTrack(ctx, H, sh) {
   const D = ctx.data;
   const k = sh.st === "escape" ? 4 : !sh.entered || (!D.in && !sh.got) ? 0 : sh.got ? 3 : sh.ck === 4 ? 2 : 1;
@@ -413,7 +413,7 @@ function huTrack(ctx, H, sh) {
   jobMarks(ctx, `${k}|${sh.ck}|${sh.bag >= PACK1_STEP ? 1 : 0}`, () => {
     if (k === 1 || k === 2) {
       const list = sh.ck === 4 ? [] : [{ at: () => huClerk(ctx), kind: "target", label: "Clerk" }];
-      if (sh.ck === 4 || sh.bag >= PACK1_STEP) list.push({ at: xz(counterUse(H)), kind: "pickup", label: "Bag" });
+      if (sh.ck === 4 || sh.bag >= PACK1_STEP) list.push({ at: xzy(counterUse(H), H.origin.y), kind: "pickup", label: "Bag" });
       return list;
     }
     return [];

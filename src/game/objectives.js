@@ -9,13 +9,17 @@
 //   objBegin({ id, title, subtitle?, steps: [{ id?, text, at?, kind?, count? }], timer?, payout?, markers? })
 //   objStep(i | id)  objProgress(i, have, need)  objTarget(posOrFn)  objMarkers([{ at, kind, label }])  objTimer(sec)
 //   objEnd({ pass, headline?, reason?, payout?, lines? })  objPaid(id, amount)  objClear()  objState()  objAudit()
-// `at` is [x, z], a function returning [x, z] (a moving target: read every frame), or null (no map marker).
+// `at` is [x, z] or [x, z, y], { x, z } or { x, y, z }, a function returning one of those (a moving target: read every
+// frame), or null (no map marker). y (optional) is the floor to draw the world markers on: the jobs' insides are built
+// high above their lots, so a target in there gives the room's floor (shown there while you're on that floor; the
+// maps only use x and z).
 // Automatic: activity.js begins one for every activity (its `objectives`, else a default step from its blurb) and
 // ends it with the result; missions/engine.js begins one for a job taken on the board (its steps) and ticks it.
 // Never sent online: each player's own tracker (a crew member's activity gives them the same steps locally).
 import * as THREE from "three";
 import { scene } from "./00-scene.js";
 import { landHeightAt } from "./02-city-build.js";
+import { player, session } from "./05-player.js";
 import { ui } from "./ctx.js";
 import { groundDecal } from "./ground-order.js";
 import { drawRouteBig, drawRouteMini, followRoute, guideArrive, planGuide } from "./waypoint.js";
@@ -27,6 +31,8 @@ const KIND_COL = { kill: "#EF6461", target: "#EF6461", collect: "#7BD389", picku
 export const CARD_SEC = 3.2;    // title card on begin
 export const END_SEC = 4.2;     // pass / fail card
 const MAX_MARKERS = 24;
+export const SKY_Y = 150;   // a floor this far over the ground is one of the insides built high above a lot (robbery, holdup, ...)
+const ON_FLOOR = 6;         // you're on such a floor when your feet are this close to it
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const money = (n) => "$" + Math.round(n).toLocaleString("en-US");
 const fmtT = (s) => { s = Math.max(0, Math.ceil(s)); const m = Math.floor(s / 60), r = s % 60; return m + ":" + (r < 10 ? "0" : "") + r; };
@@ -36,7 +42,7 @@ const fmtD = (m) => (m >= 1000 ? (m / 1000).toFixed(1) + " km" : Math.max(10, Ma
 const S = { on: false, id: "", title: "", subtitle: "", steps: [], cur: 0, timer: null, payout: null, markers: [], over: null,
   ver: 0, t: 0, card: 0, end: null, job: "", src: "", defaults: false, begun: 0 };
 // its route (a guide for waypoint.js's followRoute): target, route, distance left
-const G = { x: 0, z: 0, route: [], direct: false, vehicle: null, check: 0, left: 0, plans: 0, has: false, near: false, y: 0 };
+const G = { x: 0, z: 0, route: [], direct: false, vehicle: null, check: 0, left: 0, plans: 0, has: false, near: false, y: 0, gy: 0, in: false };
 let fx = 0, fz = 0;   // where you were last frame
 
 const bump = () => { S.ver++; };
@@ -114,15 +120,21 @@ export function objEnd(o = {}) {
   const pay = Number.isFinite(o.payout) ? o.payout : pass && Number.isFinite(S.payout) ? S.payout : null;
   S.end = { pass, headline: o.headline ? String(o.headline).slice(0, 30) : pass ? (S.src === "mission" || S.job ? "JOB DONE" : "COMPLETE") : "FAILED",
     reason: o.reason ? String(o.reason).slice(0, 60) : "", payout: pay, lines: (o.lines || []).slice(0, 3).map((l) => String(l).slice(0, 60)),
-    t: END_SEC, id: S.id, job: S.job, title: S.title, tone: o.tone || (pass ? "good" : "bad") };
+    t: END_SEC, id: S.id, job: S.job, title: S.title, tone: o.tone || (pass ? "good" : "bad"), at: S.t };
+  S.lastEnd = S.end;
   S.on = false; S.card = 0; S.markers = []; G.has = false; idleSent = true;
   bump();
 }
-// the server paid (a prize, a job's finish): show the amount on the end card if it's still up for that run or job
+// the server paid (a prize, a job's finish): the amount on that run's or job's end card. The answer can come late
+// (a slow connection, the server's minimum time): the card comes back for a moment with the amount if it's already
+// gone, even if another tracker began since (within PAID_LATE seconds of the end)
+const PAID_LATE = 90;
+const paidFor = (e, id) => !!(e && (e.id === id || (e.job && e.job === id)));
 export function objPaid(id, amount) {
-  const e = S.end;
-  if (!e || !(amount > 0) || (e.id !== id && e.job !== id)) return false;
-  e.payout = amount; e.t = Math.max(e.t, 2.6); bump();
+  if (!(amount > 0)) return false;
+  const e = paidFor(S.end, id) ? S.end : paidFor(S.lastEnd, id) && S.t - S.lastEnd.at < PAID_LATE ? S.lastEnd : null;
+  if (!e || !e.pass) return false;
+  e.payout = amount; e.t = Math.max(e.t, 2.6); S.end = e; bump();
   return true;
 }
 export function objClear() { S.on = false; S.end = null; S.card = 0; S.markers = []; S.steps = []; S.id = ""; G.has = false; idleSent = false; bump(); }
@@ -139,9 +151,25 @@ function at(a) {
   let p;
   try { p = typeof a === "function" ? a() : a; } catch { p = null; }
   if (!p) return null;
-  if (Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1])) return [p[0], p[1]];
-  if (Number.isFinite(p.x) && Number.isFinite(p.z)) return [p.x, p.z];
+  if (Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1])) return Number.isFinite(p[2]) ? [p[0], p[1], p[2]] : [p[0], p[1]];
+  if (Number.isFinite(p.x) && Number.isFinite(p.z)) return Number.isFinite(p.y) ? [p.x, p.z, p.y] : [p.x, p.z];
   return null;
+}
+// the floor high above the city you're standing on (one of the insides), or null (each frame, stepObjectives)
+let sky = null;
+function skyNow() {
+  if (!session || session.mode !== "foot" || !player || !player.pos) return null;
+  const y = player.pos.y;
+  return Number.isFinite(y) && y > SKY_Y && y - landHeightAt(player.pos.x, player.pos.z, 60) > SKY_Y ? y : null;
+}
+// the height to draw a target or marker at (p from at(), g: the ground under it): its own floor when that's one high
+// above its lot and you're on it; a target with no height close to you while you're up on such a floor (an inside a
+// job didn't give a height for): your floor; else the ground under it
+function floorAt(p, g) {
+  const y = p[2];
+  if (Number.isFinite(y) && y - g > SKY_Y) return sky != null && Math.abs(sky - y) < ON_FLOOR ? y : g;
+  if (!Number.isFinite(y) && sky != null && Math.hypot(p[0] - player.pos.x, p[1] - player.pos.z) < 40) return sky;
+  return g;
 }
 const curStep = () => (S.on ? S.steps[S.cur] || null : null);
 export function objTargetNow() { const s = curStep(); if (!s) return null; return at(S.over != null ? S.over : s.at); }
@@ -159,7 +187,9 @@ export function objState() {
     steps: S.steps.map((s) => ({ id: s.id, text: s.text, kind: s.kind, done: s.done, current: S.on && s.i === S.cur, have: s.have, count: s.count, at: at(s.at) })),
     target: tg, route: G.has ? G.route.map((p) => p.slice()) : [], left: G.has ? G.left : null, near: G.near, plans: G.plans,
     timer: S.on ? timerLeft() : null, markers: S.markers.map((m) => ({ kind: m.kind, label: m.label, at: at(m.at) })),
-    card: S.card > 0, end: S.end && S.end.t > 0 ? { ...S.end } : null, beacon: !!(beacon && beacon.visible) };
+    card: S.card > 0, end: S.end && S.end.t > 0 ? { ...S.end } : null, beacon: !!(beacon && beacon.visible),
+    beaconY: beacon && beacon.visible ? beacon.position.y : null, indoor: !!(beacon && beacon.visible && G.in),
+    markerYs: inst && inst.visible ? markYs.slice(0, instN) : [] };
 }
 
 /* ---------------------------------------------------------------- per frame (35e-step-hud.js) */
@@ -169,12 +199,17 @@ export function stepObjectives(dt, fpos) {
   if (S.end && S.end.t > 0) { S.end.t -= dt; if (S.end.t <= 0) { bump(); idleSent = false; } }
   if (!idleSent && !S.on && !(S.end && S.end.t > 0)) { idleSent = true; for (const f of IDLE) { try { f(); } catch (e) { console.error(e); } } }
   if (fpos) { fx = fpos.x; fz = fpos.z; }
+  sky = S.on ? skyNow() : null;
   const tg = S.on ? objTargetNow() : null;
   if (tg && fpos) {
     if (!G.has || Math.hypot(tg[0] - G.x, tg[1] - G.z) > 6) {   // a new or moved target: a fresh route
-      G.x = tg[0]; G.z = tg[1]; G.y = landHeightAt(tg[0], tg[1], 60); G.has = true;
+      G.x = tg[0]; G.z = tg[1]; G.gy = landHeightAt(tg[0], tg[1], 60); G.has = true;
       planGuide(G, fx, fz);
     } else followRoute(G, dt, fx, fz);
+    // the light column's floor: the ground, or the room's floor high above it (an inside: a target with a height, or
+    // close to you while you're up there)
+    const fy = floorAt(tg, G.gy);
+    G.y = fy; G.in = fy - G.gy > SKY_Y;
     G.near = Math.hypot(G.x - fx, G.z - fz) < guideArrive() + 2;
   } else if (G.has && !tg) { G.has = false; G.route = []; }
   try { updateWorld(dt); } catch (e) { if (!worldErr) { worldErr = true; console.error(e); } }   // never take the frame down
@@ -184,6 +219,8 @@ let worldErr = false;
 
 /* ---------------------------------------------------------------- the world: beacon and markers (built lazily) */
 let beacon = null, inst = null, instN = 0;
+const INDOOR_COL = 2.8;   // the light column's height inside a room (the insides are 3-3.8 m tall)
+const markYs = [];        // each drawn marker's floor (checks)
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), _c = new THREE.Color(), _up = new THREE.Vector3(0, 1, 0);
 function buildBeacon() {
   const mat = new THREE.MeshBasicMaterial({ color: 0xe9c46a, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide });
@@ -212,9 +249,12 @@ function updateWorld() {
     if (show) {
       const d = Math.hypot(G.x - fx, G.z - fz), pulse = 0.5 + 0.5 * Math.sin(S.t * 3);
       beacon.position.set(G.x, G.y, G.z);
-      beacon.userData.col.material.opacity = (0.14 + 0.1 * pulse) * THREE.MathUtils.clamp(d / 25, 0.3, 1);
+      // inside a room: a short column under its ceiling and the gem at head height; outside: the tall column
+      const col = beacon.userData.col;
+      if (G.in) { col.scale.y = INDOOR_COL / 60; col.position.y = INDOOR_COL / 2; } else { col.scale.y = 1; col.position.y = 30; }
+      col.material.opacity = (0.14 + 0.1 * pulse) * THREE.MathUtils.clamp(d / 25, 0.3, 1);
       beacon.userData.ring.material.opacity = 0.3 + 0.3 * pulse;
-      const gem = beacon.userData.gem; gem.position.y = 4.2 + 0.35 * Math.sin(S.t * 2.2); gem.rotation.y = S.t * 1.6;
+      const gem = beacon.userData.gem; gem.position.y = (G.in ? 2.1 : 4.2) + (G.in ? 0.12 : 0.35) * Math.sin(S.t * 2.2); gem.rotation.y = S.t * 1.6;
     }
   }
   const n = S.on ? S.markers.length : 0;
@@ -224,9 +264,11 @@ function updateWorld() {
   for (let i = 0; i < n; i++) {
     const m = S.markers[i], p = at(m.at);
     if (!p) continue;
-    if (m.y == null || m.px !== p[0] || m.pz !== p[1]) { m.y = landHeightAt(p[0], p[1], 60); m.px = p[0]; m.pz = p[1]; }
+    if (m.g == null || m.px !== p[0] || m.pz !== p[1]) { m.g = landHeightAt(p[0], p[1], 60); m.px = p[0]; m.pz = p[1]; }
+    const y = floorAt(p, m.g), inside = y - m.g > SKY_Y;   // (inside a room: lower, under its ceiling)
+    markYs[k] = y;
     _q.setFromAxisAngle(_up, S.t * 1.8 + i);
-    _p.set(p[0], m.y + 2.6 + 0.25 * Math.sin(S.t * 2.4 + i), p[1]); _s.set(1, 1.4, 1);
+    _p.set(p[0], y + (inside ? 1.7 : 2.6) + (inside ? 0.1 : 0.25) * Math.sin(S.t * 2.4 + i), p[1]); if (inside) _s.set(0.7, 1, 0.7); else _s.set(1, 1.4, 1);
     inst.setMatrixAt(k, _m.compose(_p, _q, _s));
     inst.setColorAt(k, _c.set(KIND_COL[m.kind] || OBJ_COL));
     k++;
@@ -354,4 +396,4 @@ export function objAudit() {
   return out;
 }
 // a fresh game (new session): no tracker
-export function resetObjectives() { objClear(); S.end = null; G.has = false; G.route = []; if (beacon) beacon.visible = false; if (inst) inst.visible = false; }
+export function resetObjectives() { objClear(); S.end = null; S.lastEnd = null; G.has = false; G.route = []; if (beacon) beacon.visible = false; if (inst) inst.visible = false; }
