@@ -10,11 +10,16 @@ import {
   applyRaidDamage,
   breachKitCost,
   canStartRaid,
+  computeBuyoutSplit,
+  computeVaultSplit,
   createRaidFightState,
+  planLockerTransfer,
+  stepCaptureTerminal,
   stepRaidEmptyReset,
   useDefendButton,
 } from "../src/game/raids.js";
 import { RAIDS_SCHEMA, Raids } from "../worker/raids.js";
+import { GUNS } from "../worker/prices.js";
 
 // 1. Pure client/shared rules (outside rockets 25%, guards rush, one-time defend, 2-min reset)
 const house = PROPERTY["house-orchard"]; // $150,000
@@ -206,8 +211,152 @@ assert.equal(raids.noteActivity(house.id, 0).didReset, false);
 W.clock.t += 1;
 assert.equal(raids.noteActivity(house.id, 0).didReset, true);
 assert.equal(raids.isRaided(house.id), false);
-assert.equal(W.world.prop.sell(owner.id, house.id).ok, true);
+
+// 3. Stage 39.4 pure splits & 60s capture terminal checks
+assert.deepEqual(computeBuyoutSplit(150000), { total: 150000, ownerBank: 120000, removed: 30000 });
+assert.deepEqual(computeVaultSplit(50000), { total: 50000, raiderCut: 5000, ownerCash: 45000 });
+assert.deepEqual(computeVaultSplit(105), { total: 105, raiderCut: 10, ownerCash: 95 });
+const lPlan = planLockerTransfer(["pistol", "smg", "shotgun", "rifle", "sniper"], {
+  motelSlots: 2,
+  weaponPrice: (w) => GUNS[w] || 0,
+  rng: () => 0.4,
+});
+assert.equal(lPlan.toRaider.length, 2);
+assert.equal(lPlan.toMotel.length, 2);
+assert.equal(lPlan.overflow.length, 1);
+assert.equal(lPlan.overflowPayout, Math.floor((GUNS[lPlan.overflow[0].weapon] || 0) * 0.5));
+
+const cap0 = createRaidFightState({
+  raidId: "cap-test",
+  propertyId: house.id,
+  ownerId: owner.id,
+  raiderId: raider.id,
+  guardSystem: guardSys,
+  nowMs: t0,
+});
+const c1 = stepCaptureTerminal(cap0, { raiderInRoom: true, defenderInRoom: false, dtMs: 30000 });
+assert.equal(c1.captured, false);
+assert.equal(c1.progressPct, 50);
+// Defender in room contests and pauses capture
+const cContested = stepCaptureTerminal(c1.state, { raiderInRoom: true, defenderInRoom: true, dtMs: 40000 });
+assert.equal(cContested.contested, true);
+assert.equal(cContested.captured, false);
+assert.equal(cContested.state.captureMs, 30000);
+// Raider leaves room — progress pauses
+const cAway = stepCaptureTerminal(cContested.state, { raiderInRoom: false, defenderInRoom: false, dtMs: 20000 });
+assert.equal(cAway.state.captureMs, 30000);
+// Uncontested 30s finishes the 60s capture
+const cDone = stepCaptureTerminal(cAway.state, { raiderInRoom: true, defenderInRoom: false, dtMs: 30000 });
+assert.equal(cDone.captured, true);
+assert.equal(cDone.progressPct, 100);
+
+// 4. Full 39.4 takeover on real World DB (80/20 buyout, 10/90 vault, locker 2+motel+50%, garage->free impound)
+W.clock.t += 10000;
+W.sql.exec(
+  `INSERT INTO home_vaults (user_id, prop_id, cash, accrued, earned)
+   VALUES (?, ?, 50000, ?, 50000)
+   ON CONFLICT(user_id, prop_id) DO UPDATE SET cash = 50000, accrued = excluded.accrued`,
+  owner.id,
+  house.id,
+  W.clock.t
+);
+const seededGuns = ["pistol", "smg", "shotgun", "rifle", "sniper"];
+seededGuns.forEach((w, idx) => {
+  W.sql.exec(
+    "INSERT INTO lockers (user_id, home, slot, weapon, ammo, at) VALUES (?, ?, ?, ?, 60, ?)",
+    owner.id,
+    house.id,
+    idx,
+    w,
+    W.clock.t
+  );
+});
+W.sql.exec(
+  `INSERT INTO vehicles (owner, car_key, model, value, look, damage, plate, home, status, state, due, created)
+   VALUES (?, 'ck-1', 'sedan', 20000, '{}', 0, 'OWN1', ?, 'registered', 'home', 500, ?),
+          (?, 'ck-2', 'coupe', 35000, '{}', 0, 'OWN2', ?, 'registered', 'home', 500, ?)`,
+  owner.id,
+  house.id,
+  W.clock.t,
+  owner.id,
+  house.id,
+  W.clock.t
+);
+
+// Fund raider for 2% breach kit + full list price buyout, start raid
+W.world.wallet.change(raider.id, breachKitCost(house), "prize", "kit-2");
+assert.equal(raids.buyBreachKit(raider.id, house.id).ok, true);
+assert.equal(raids.startRaid(raider.id, house.id).ok, true);
+
+const ownerBalBefore = W.world.wallet.balance(owner.id);
+const raiderBalBefore = W.world.wallet.balance(raider.id);
+
+// Contested capture does not advance; uncontested 25s + 35s completes takeover
+assert.equal(raids.recordCapture(house.id, { raiderInRoom: true, defenderInRoom: true, dtMs: 30000 }).contested, true);
+assert.equal(raids.recordCapture(house.id, { raiderInRoom: true, defenderInRoom: false, dtMs: 25000 }).captured, false);
+const took = raids.recordCapture(house.id, { raiderInRoom: true, defenderInRoom: false, dtMs: 35000, rng: () => 0.25 });
+assert.equal(took.ok, true);
+assert.equal(took.captured, true);
+assert.equal(took.securityResetTo, 1);
+
+// Deed transferred to raider; old owner can no longer sell
+assert.equal(W.world.prop.ownerOf(house.id).user_id, raider.id);
+assert.equal(W.world.prop.sell(owner.id, house.id).ok, false);
+assert.equal(raids.isRaided(house.id), false);
+
+// Exact 80/20 buyout & 10/90 vault checks
+assert.deepEqual(took.buyout, { total: 150000, ownerBank: 120000, removed: 30000 });
+assert.deepEqual(took.vault, { total: 50000, raiderCut: 5000, ownerCash: 45000 });
+
+const ownerBalAfter = W.world.wallet.balance(owner.id);
+const raiderBalAfter = W.world.wallet.balance(raider.id);
+// Raider paid $150,000 list price and gained $5,000 cash vault cut -> net -145,000
+assert.equal(
+  raiderBalAfter.cash + raiderBalAfter.bank,
+  raiderBalBefore.cash + raiderBalBefore.bank - 150000 + 5000
+);
+// Old owner got $120,000 in bank + 50% overflow gun sale in bank
+assert.equal(ownerBalAfter.bank, ownerBalBefore.bank + 120000 + took.locker.overflowPayout);
+assert.equal(ownerBalAfter.cash, ownerBalBefore.cash);
+
+// Pending 90% vault cash ($45,000) paid once at next spawn
+const claimed = raids.claimSpawnCash(owner.id);
+assert.equal(claimed.claimed, 45000);
+assert.equal(W.world.wallet.balance(owner.id).cash, ownerBalBefore.cash + 45000);
+assert.equal(raids.claimSpawnCash(owner.id).claimed, 0);
+
+// Locker: 2 to raider owned_weapons, 2 to owner motel locker, 1 sold at 50%, 0 left at house
+assert.equal(took.locker.toRaider.length, 2);
+assert.equal(took.locker.toMotel.length, 2);
+assert.equal(took.locker.overflow.length, 1);
+assert.equal(
+  W.sql.exec("SELECT COUNT(*) AS n FROM lockers WHERE user_id = ? AND home = ?", owner.id, house.id).toArray()[0].n,
+  0
+);
+assert.equal(
+  W.sql.exec("SELECT COUNT(*) AS n FROM lockers WHERE user_id = ? AND home = 'motel'", owner.id).toArray()[0].n,
+  2
+);
+assert.equal(
+  W.sql.exec("SELECT COUNT(*) AS n FROM owned_weapons WHERE user_id = ? AND how = 'raid'", raider.id).toArray()[0].n,
+  2
+);
+
+// Garage cars moved to impound free to collect (due = 0)
+assert.equal(took.impoundedCars.length, 2);
+const impounded = W.sql.exec("SELECT state, home, due FROM vehicles WHERE owner = ? ORDER BY id", owner.id).toArray();
+assert.equal(impounded.length, 2);
+assert.equal(impounded.every((c) => c.state === "impound" && c.home === "impound" && Number(c.due) === 0), true);
+
+// Ledger audit rows exact
+const ledgerReasons = W.sql
+  .exec("SELECT user_id, reason, cash_delta, bank_delta, amount FROM ledger WHERE reason IN ('raid_buyout','raid_vault','raid_vault_owner','raid_locker_sale')")
+  .toArray();
+assert.ok(ledgerReasons.some((r) => r.user_id === owner.id && r.reason === "raid_buyout" && r.bank_delta === 120000 && r.cash_delta === 0));
+assert.ok(ledgerReasons.some((r) => r.user_id === raider.id && r.reason === "raid_vault" && r.cash_delta === 5000 && r.bank_delta === 0));
+assert.ok(ledgerReasons.some((r) => r.user_id === owner.id && r.reason === "raid_vault_owner" && r.cash_delta === 45000 && r.bank_delta === 0));
+assert.ok(ledgerReasons.some((r) => r.user_id === owner.id && r.reason === "raid_locker_sale" && r.bank_delta === took.locker.overflowPayout && r.cash_delta === 0));
 
 console.log(
-  "check:raidflow passed (offline refusal, full-price check, 2% kit, outside guards rush, 25% outside blast, one-time Defend, passive/raidLock hooks, 2-min reset)"
+  "check:raidflow passed (39.3 start/kit/defend/blast/reset + 39.4 60s capture, 80/20 buyout, 10/90 vault, locker 2+motel+50%, garage->free impound)"
 );

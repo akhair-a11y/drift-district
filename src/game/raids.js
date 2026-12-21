@@ -15,6 +15,14 @@ export const RAID_RULES = Object.freeze({
   emptyResetMs: 2 * 60 * 1000, // 2 minutes with nobody on the property resets guards
   outsideExplosiveMult: HOUSE_GUARD_TUNING.outsideExplosiveMult, // 0.25x from outside property line
   defendUses: 1, // owner gets a one-time Defend button
+  // Stage 39.4 takeover rules
+  captureHoldMs: 60 * 1000, // hold the deed terminal 60 s with no defender in the room
+  buyoutOwnerPct: 0.8, // 80% of list price to old owner's bank
+  buyoutBurnPct: 0.2, // 20% removed from economy
+  vaultRaiderPct: 0.1, // 10% of vault cash to raider
+  vaultOwnerPct: 0.9, // 90% of vault cash to old owner at next spawn
+  lockerRaiderTake: 2, // 2 random weapons go to the raider
+  lockerOverflowSellPct: 0.5, // overflow sold at 50% of gun price
 });
 
 function resolveProp(propertyOrId) {
@@ -102,6 +110,7 @@ export function createRaidFightState({
     raiderId,
     guards: nextGuardSys,
     defendUsed: false,
+    captureMs: 0,
     emptySinceMs: null,
     resetCount: 0,
     status: "active", // "active" | "reset" | "ended"
@@ -185,4 +194,91 @@ export function stepRaidEmptyReset(state, { playersInside = 0, nowMs = state.now
     state: Object.freeze({ ...state, emptySinceMs, nowMs: t }),
     didReset: false,
   };
+}
+
+/**
+ * Exact integer 80/20 buy-out split (80% to old owner's bank, 20% removed).
+ */
+export function computeBuyoutSplit(price) {
+  const total = Math.max(0, Math.round(Number(price) || 0));
+  const ownerBank = Math.round(total * RAID_RULES.buyoutOwnerPct);
+  const removed = total - ownerBank;
+  return { total, ownerBank, removed };
+}
+
+/**
+ * Exact integer 10/90 vault split (10% to raider, 90% to old owner at next spawn).
+ */
+export function computeVaultSplit(vaultCash) {
+  const total = Math.max(0, Math.round(Number(vaultCash) || 0));
+  const raiderCut = Math.floor(total * RAID_RULES.vaultRaiderPct);
+  const ownerCash = total - raiderCut;
+  return { total, raiderCut, ownerCash };
+}
+
+/**
+ * Advances the 60-second deed terminal capture timer.
+ * Only advances while the raider is in the office with NO defender inside.
+ */
+export function stepCaptureTerminal(
+  state,
+  { raiderInRoom = false, defenderInRoom = false, dtMs = 0 } = {}
+) {
+  if (!state || state.status !== "active") {
+    const pct = state ? Math.min(100, Math.round(((state.captureMs || 0) / RAID_RULES.captureHoldMs) * 100)) : 0;
+    return { state, captured: false, contested: false, progressPct: pct };
+  }
+  const safeDt = Number.isFinite(dtMs) && dtMs > 0 ? dtMs : 0;
+  const contested = Boolean(raiderInRoom && defenderInRoom);
+  const prevMs = Number.isFinite(state.captureMs) ? state.captureMs : 0;
+  const nextMs =
+    raiderInRoom && !defenderInRoom
+      ? Math.min(RAID_RULES.captureHoldMs, prevMs + safeDt)
+      : prevMs;
+  const captured = nextMs >= RAID_RULES.captureHoldMs;
+  const nextState = Object.freeze({
+    ...state,
+    captureMs: nextMs,
+    status: captured ? "captured" : state.status,
+  });
+  return {
+    state: nextState,
+    captured,
+    contested,
+    progressPct: Math.min(100, Math.round((nextMs / RAID_RULES.captureHoldMs) * 100)),
+  };
+}
+
+/**
+ * Plans the 39.4 weapon locker transfer on takeover:
+ * - Up to 2 random guns go to the raider
+ * - Remaining guns go to the old owner's motel locker (up to `motelSlots`)
+ * - Overflow guns are sold at 50% of their catalogue price
+ */
+export function planLockerTransfer(
+  weapons = [],
+  { motelSlots = 2, weaponPrice = () => 0, rng = Math.random } = {}
+) {
+  const pool = [...weapons];
+  for (let i = pool.length - 1; i > 0; i--) {
+    const r = Math.min(0.999999, Math.max(0, Number(rng()) || 0));
+    const j = Math.floor(r * (i + 1));
+    const tmp = pool[i];
+    pool[i] = pool[j];
+    pool[j] = tmp;
+  }
+  const toRaider = pool.slice(0, RAID_RULES.lockerRaiderTake);
+  const rest = pool.slice(RAID_RULES.lockerRaiderTake);
+  const freeMotel = Math.max(0, Math.floor(Number(motelSlots) || 0));
+  const toMotel = rest.slice(0, freeMotel);
+  const overflow = rest.slice(freeMotel);
+  let overflowPayout = 0;
+  const sold = overflow.map((item) => {
+    const id = typeof item === "string" ? item : item.weapon;
+    const price = Math.max(0, Number(weaponPrice(id)) || 0);
+    const value = Math.floor(price * RAID_RULES.lockerOverflowSellPct);
+    overflowPayout += value;
+    return { weapon: id, value };
+  });
+  return { toRaider, toMotel, overflow: sold, overflowPayout };
 }
