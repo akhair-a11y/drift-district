@@ -91,6 +91,9 @@ export const CHANNELS = [
 export const BRIDGE = { CLEAR: 5.6, WALKCLEAR: 2.8, DECK: 0.55 };   // clearance over SEA_Y to the deck's underside; deck thickness
 // the play area reaches this far past the land on every side, all of it sea: boats and swimmers can go round the city
 export const SEA_MARGIN = 150;
+// online plan 41.1 (the bigger sea): the sea is south (+z) and east (+x) of the land, so that is where it grows: open
+// water to about 700 m past BOUNDS there, deeper further out (sea-far.js). West and north keep SEA_MARGIN.
+export const SEA_FAR = { e: 700, s: 700 };
 
 // ---- roads: each is a chain of points; a string is a named junction (shared with other roads), an [x, z] pair is a
 // shape point (the road bends there). Curves are smoothed through the points. ----
