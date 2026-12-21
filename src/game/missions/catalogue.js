@@ -8,6 +8,7 @@
 import { EXISTING_MISSIONS } from "./data/existing.js";
 import { ROBBERY_MISSIONS } from "./data/houses-1.js";
 import { PACK1_MISSIONS } from "./data/pack1.js";
+import { JOBS_MISSIONS } from "./data/jobs.js";
 
 export const RISKS = Object.freeze(["Low", "Medium", "High", "Extreme"]);
 export const TAGS = Object.freeze(["Armed", "On the move", "Stealth", "Driving", "Boat", "Air"]);
@@ -129,3 +130,6 @@ registerMissions(ROBBERY_MISSIONS);
 
 // 37.4: pack 1, store holdups, assassination contracts and car export orders (data/pack1.js)
 registerMissions(PACK1_MISSIONS);
+
+// 38.5: getaway driver jobs (data/jobs.js; side jobs and races pay as prizes, not missions)
+registerMissions(JOBS_MISSIONS);

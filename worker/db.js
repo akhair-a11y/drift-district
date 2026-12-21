@@ -18,6 +18,7 @@ import { LOSSES_SCHEMA, WEAPON_LOSSES_SCHEMA } from "./losses.js";
 import { OWNED_WEAPONS_SCHEMA } from "./prices.js";
 import { LOCKERS_SCHEMA } from "./lockers.js";
 import { HOME_VAULTS_SCHEMA } from "./property.js";
+import { RACE_POTS_SCHEMA } from "./race-pots.js";
 
 export const MIGRATIONS = [
   // 1: accounts, sessions, saves (stage 31)
@@ -84,6 +85,8 @@ export const MIGRATIONS = [
   WEAPON_LOSSES_SCHEMA,
   // 14: cash in each home's vault and when its daily income was last worked out (stage 39.2, worker/property.js)
   HOME_VAULTS_SCHEMA,
+  // 15: street race buy-in pots and each racer's own finish report (stage 38.5, worker/race-pots.js)
+  RACE_POTS_SCHEMA,
 ];
 
 export function schemaVersion(sql) {

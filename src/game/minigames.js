@@ -41,5 +41,6 @@ export function registerMinigames() {
   import("./missions/robbery.js").then((m) => m.registerRobbery()).catch((e) => console.error(e))
     // 37.4 pack 1: store holdups, assassination contracts, car export orders (loaded the same way, after the houses)
     .then(() => Promise.all([import("./missions/holdup.js"), import("./missions/assassination.js"), import("./missions/export.js")]))
-    .then(([h, a, x]) => { h.registerHoldups(); a.registerContracts(); x.registerExports(); }).catch((e) => console.error(e));
+    .then(([h, a, x]) => { h.registerHoldups(); a.registerContracts(); x.registerExports(); }).catch((e) => console.error(e))
+    .then(() => import("./missions/side-jobs.js")).then((j) => j.registerSideJobs()).catch((e) => console.error(e));   // 38.5 getaway + side jobs
 }

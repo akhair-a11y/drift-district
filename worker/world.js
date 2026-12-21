@@ -39,6 +39,8 @@
     /api/lockers, /api/locker/store, /api/locker/take -> weapon lockers in your homes (36.3, worker/lockers.js)
     /api/loss, /api/give, /api/bag, /api/cheats -> death/arrest losses, giving cash, cash bags, the cheat flag (33.5, worker/losses.js)
                   36.4: /api/loss also takes hand (death) / guns (arrest): those guns stop being yours, once per event
+    /api/race/buyin|leave|start|finish|pot { token, pot, ... } -> street race buy-in pots (38.5, worker/race-pots.js; the buy-in is
+                                                   in the pot's key, the winner is paid only when every racer's own report agrees)
     /api/admin/*  { token, ... }                -> admins only (40.3, worker/admin.js; usage 32.5; JSON backup 40.4)
   The token can also come as "Authorization: Bearer <token>". Answers are never cached.
 */
@@ -56,6 +58,7 @@ import { Missions } from "./missions.js";
 import { Vehicles } from "./vehicles.js";
 import { Losses } from "./losses.js";
 import { Lockers } from "./lockers.js";
+import { RacePots } from "./race-pots.js";
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 
@@ -116,6 +119,7 @@ export class World {
     this.lockers = new Lockers(this.sql, now || Date.now, { homesOf: (uid) => this.prop.mine(uid).map((m) => m.id), arms: this.arms, cheatsOn: (uid) => this.losses.flag(uid).on });
     // 36.4: a death drops the gun in your hand, an arrest takes the guns you carry (not melee, not locker guns), once per event
     this.losses.setArms(this.arms, (uid, w) => this.lockers.holds(uid, w), GUNS);
+    this.racePots = new RacePots(this.sql, now || Date.now, this.wallet);   // 38.5: street race buy-ins and pots
     this.store.written();   // waking up (migrations) isn't a request
     // 40.3: admin routes. No money route: an admin can read the ledger but not make money (the server decides money).
     this.admin = new AdminService(this.sql, {
@@ -258,6 +262,11 @@ export class World {
         if (url.pathname === "/api/craft/register") return json(this.cars.registerCraft(u.id, b.craft && typeof b.craft === "object" ? b.craft : null));
         if (url.pathname === "/api/craft/out") return json(this.cars.craftOut(u.id, b.id));
         return json(this.cars.callCraft(u.id, String(b.kind || ""), b.id));
+      }
+      case "/api/race/buyin": case "/api/race/leave": case "/api/race/start": case "/api/race/finish": case "/api/race/pot": {   // 38.5 (worker/race-pots.js)
+        const u = await this.acc.who(token);
+        if (!u) return json({ ok: false, error: "Sign in to race for cash." }, 401);
+        return json(this.racePots.handle(url.pathname, b, u));
       }
       case "/api/loss": case "/api/give": case "/api/bag": case "/api/cheats": {   // 33.5 (worker/losses.js)
         const u = await this.acc.who(token);

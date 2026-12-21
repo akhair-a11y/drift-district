@@ -8,6 +8,9 @@
 // (worker/losses.js) makes wallets().change refuse the prize, answered here as 403 "Cheats on: no earnings."
 // Plan range (PLAN.md "Money"): street race win, minigame win $1,000 - $5,000. Balance pass in stage 40.
 // Minigames that became missions (37.5) aren't in this table: the mission pays them (see the note in PRIZES).
+// 38.5 (src/game/missions/data/jobs.js): side jobs (taxi, ambulance, firefighter, vigilante: one prize per finished
+// run, by tier, one shared "sidejob" group) and street races won against the AI rivals (by length).
+import { RACE_AI_PRIZES, SIDE_PRIZES } from "../src/game/missions/data/jobs.js";
 
 export const PRIZES = {
   // DD Arena (src/game/38-wrestling.js): win, or a small fee for showing up. A match takes 40 s or more.
@@ -32,6 +35,8 @@ export const PRIZES = {
   // 37.5: BOUNTY BOARD (bounty), LAST STAND (holdout; its endless mode never wins, so never paid) and the Meridian Job
   // (heist) are no longer prizes: they're real missions paid once through /api/mission/finish (worker/missions.js,
   // src/game/missions/data/existing.js), so a claim for them here is refused as an unknown prize.
+  ...SIDE_PRIZES,      // 38.5: sj-<service>-<tier>, $250-$1,000 a run
+  ...RACE_AI_PRIZES,   // 38.5: race-ai-1 / -3 / -5, a street race won against the AI rivals
 };
 export const MIN_GAP = 20;          // seconds between any two prizes (no two games end that close)
 export const DAY_CAP = 75000;       // most prize money in any 24 hours

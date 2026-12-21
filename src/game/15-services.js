@@ -1,4 +1,6 @@
 // ambulance + fire truck AI
+// (38.5: the side jobs, src/game/missions/side-jobs.js, reuse reachable(), hoseSpray() and serviceInput(): the vigilante
+// job's suspect drives the road grid the way an ambulance does)
 import * as THREE from "three";
 import { N, _wc, roadPos } from "./01-city-layout.js";
 import { NET } from "./road-net.js";
@@ -16,8 +18,8 @@ import { flash } from "./14-law-loop.js";
 // state owned by this file
 export let svc, _sin, _fp;
 
-// Match incidents to their actual surface, including bridge decks.
-function reachable(p) {
+// Match incidents to their actual surface, including bridge decks. (38.5: the side jobs pick their scenes with it too)
+export function reachable(p) {
   return !NEWMAP || (!wetStep(p.x, p.z) && Math.abs(roadY(p.x, p.z) - p.y) < 1.6);
 }
 function dryLine(a, b) {
@@ -166,14 +168,18 @@ export function updateWorker(p, dt) {
       finishJob(v, p);
     }
   } else {
-    // hose: a stream of spray arcing onto the flames
-    const k = Math.random(), r = d || 1;
-    spawnP(p.pos.x + (dx / r) * 0.6, p.pos.y + 1.2, p.pos.z + (dz / r) * 0.6,
-      (dx / r) * 8 + rr2(-0.6, 0.6), 2 + rr2(-0.5, 0.5), (dz / r) * 8 + rr2(-0.6, 0.6),
-      rr2(0.12, 0.25), 0.7, k < 0.5 ? 0xd8ecff : 0xffffff);
+    hoseSpray(p.pos, dx, dz, d);   // a stream of spray arcing onto the flames
     if (p.workT > 4) { extinguish(ai.subject); flash("FIRE OUT", "#9fd8ff", 1.4); finishJob(v, p); }
   }
   return 0;
+}
+// a hose's spray from `from` ({ x, y, z }: the nozzle's feet) towards a fire dx, dz away (d = their length): one drop a
+// call (38.5: the firefighter side job's truck sprays with it too, src/game/missions/side-jobs.js)
+export function hoseSpray(from, dx, dz, d) {
+  const k = Math.random(), r = d || 1;
+  spawnP(from.x + (dx / r) * 0.6, from.y + 1.2, from.z + (dz / r) * 0.6,
+    (dx / r) * 8 + rr2(-0.6, 0.6), 2 + rr2(-0.5, 0.5), (dz / r) * 8 + rr2(-0.6, 0.6),
+    rr2(0.12, 0.25), 0.7, k < 0.5 ? 0xd8ecff : 0xffffff);
 }
 export function finishJob(v, p) {
   if (p?.worker === v) {
