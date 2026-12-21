@@ -4,7 +4,7 @@ Read `COLLAB.md` first. Edit only your own rows. Times are UTC. Push board chang
 If this board and anything else disagree, this board wins for "who has it"; `docs/ROADMAP.md` wins for "what's next".
 
 ## Merge lock
-**Merge lock: A merging a/batch-online-5 since 2026-12-21 12:36Z**
+**Merge lock: free**
 (When merging: replace `free` with `<agent-lane> merging <branch> since <YYYY-MM-DD HH:MMZ>`, then set it back to
 `free` after the deploy finishes. See COLLAB.md rule 4.)
 
@@ -30,13 +30,13 @@ Before adding a row: `node scripts/check-claims.mjs --who <path>` for each file,
 | A-owncar | Online plan 35.3 garage slots, one car out, insurance, impound (also `worker/vehicles.js` `src/game/car-register.js` via A-register's row) | `a/online-35-3*` `a/batch-online-5` `a/batch-online-6` | `src/game/owned-cars.js` `scripts/check-ownedcar.mjs` `docs/handoff/owned-cars.md` | 2026-12-21 11:50Z | 2026-12-21 11:50Z | building (on batch 5) |
 | A-guns | Online plan 36.1 gun prices and owned weapons (also `worker/prices.js` `src/game/gunshop.js` `src/ui/GunShopMenu.jsx` via A-prices' row) | `a/online-36-1*` `a/batch-online-5` `a/batch-online-6` | `scripts/check-guns-owned.mjs` `docs/handoff/guns-owned.md` | 2026-12-21 11:50Z | 2026-12-21 11:50Z | building (on batch 5) |
 | A-mghook | Online plan 37.5 finished minigames paid as missions | `a/online-37-5*` `a/batch-online-5` `a/batch-online-6` | `src/game/missions/data/existing.js` `src/game/mg-bounty.js` `src/game/mg-holdout.js` `src/game/mg-heist.js` `worker/prizes.js` `scripts/check-mghook.mjs` | 2026-12-21 11:50Z | 2026-12-21 11:50Z | building (on batch 5) |
-| A-prices | Online plan 33.4 prices on everything (clothes, ammo, armour, repairs, mods); guests free | `a/online-33-4*` `a/batch-online-5` `a/online-36-1*` `a/batch-online-6` | `worker/prices.js` `src/game/gunshop.js` `src/ui/GunShopMenu.jsx` `src/ui/StyleMenu.jsx` `src/game/look-studio.js` `src/ui/GarageMenu.jsx` `scripts/check-prices.mjs` `docs/handoff/prices.md` `src/game/shop-buy.js` | 2026-12-21 11:15Z | 2026-12-21 11:45Z | built, checks green; merging in batch 5 (`a/batch-online-5`) |
-| A-losses | Online plan 33.5 death and arrest losses, giving cash, cheats earn nothing | `a/online-33-5*` `a/batch-online-5` `a/batch-online-6` | `src/game/14-law-loop.js` `src/game/free-roam-cheats.js` `src/game/give-cash.js` `worker/money.js` `scripts/check-money.mjs` `worker/losses.js` | 2026-12-21 11:15Z | 2026-12-21 11:45Z | built, checks green; merging in batch 5 (`a/batch-online-5`) |
-| A-jobs | Online plan 37.2 contacts, reputation and the job board | `a/online-37-2*` `a/batch-online-5` `a/batch-online-6` | `src/game/missions/contacts.js` `src/ui/JobMenu.jsx` `src/ui/LaptopMenu.jsx` `scripts/check-contacts.mjs` `src/ui/job-board.jsx` `docs/handoff/contacts.md` | 2026-12-21 11:15Z | 2026-12-21 11:45Z | built, checks green; merging in batch 5 (`a/batch-online-5`) |
-| A-diet | Online plan 32.4 message diet (10 Hz, skip idle) | `a/online-32-4` `a/batch-online-4` `a/batch-online-5` `a/batch-online-6` | `src/game/31-online-sync.js` `scripts/check-netdiet.mjs` | 2026-12-21 09:09Z | 2026-12-21 11:45Z | built, checks green; merging in batch 5 (`a/batch-online-5`) |
-| A-econ | Online plan 33.2 Cash and Bank on the HUD, client money module, prizes paid by the server; mount the 33.6 menu/top bar | `a/online-33-2*` `a/batch-online-4` `a/online-33-4*` `a/online-33-5*` `a/batch-online-5` `a/batch-online-6` | `src/game/economy.js` `src/ui/TopBar.jsx` `src/ui/SideMenu.jsx` `src/ui/MainMenu.jsx` `src/ui/HudParts.jsx` `src/game/38-wrestling.js` `src/game/mg-casino.js` `src/DriftDistrict.jsx` `scripts/check-economy.mjs` `scripts/check-menu.mjs` | 2026-12-21 09:47Z | 2026-12-21 11:45Z | built, checks green; merging in batch 5 (`a/batch-online-5`) |
-| A-missions | Online plan 37.1 mission engine, server reservation, tokens, payouts, cooldowns (on a stub of 36) | `a/online-37-1*` `a/batch-online-4` `a/online-37-2*` `a/batch-online-5` `a/online-37-5*` `a/batch-online-6` | `src/game/missions/engine.js` `src/game/missions/format.md` `worker/missions.js` `scripts/check-missions.mjs` | 2026-12-21 09:47Z | 2026-12-21 11:45Z | built, checks green; merging in batch 5 (`a/batch-online-5`) |
-| A-register | Online plan 35.2 registration shops, chop shop, trackers | `a/online-35-2*` `a/batch-online-5` `a/online-35-3*` `a/batch-online-6` | `src/game/car-register.js` `worker/vehicles.js` `scripts/check-register.mjs` | 2026-12-21 09:47Z | 2026-12-21 11:45Z | built, checks green; merging in batch 5 (`a/batch-online-5`) |
+| A-prices | Online plan 33.4 prices on everything (clothes, ammo, armour, repairs, mods); guests free | `a/online-33-4*` `a/batch-online-5` `a/online-36-1*` `a/batch-online-6` | `worker/prices.js` `src/game/gunshop.js` `src/ui/GunShopMenu.jsx` `src/ui/StyleMenu.jsx` `src/game/look-studio.js` `src/ui/GarageMenu.jsx` `scripts/check-prices.mjs` `docs/handoff/prices.md` `src/game/shop-buy.js` | 2026-12-21 11:15Z | 2026-12-21 12:40Z | LIVE ec38da5; files stay claimed for follow-ups (35.3, 36.1, 37.5 in batch 6) |
+| A-losses | Online plan 33.5 death and arrest losses, giving cash, cheats earn nothing | `a/online-33-5*` `a/batch-online-5` `a/batch-online-6` | `src/game/14-law-loop.js` `src/game/free-roam-cheats.js` `src/game/give-cash.js` `worker/money.js` `scripts/check-money.mjs` `worker/losses.js` | 2026-12-21 11:15Z | 2026-12-21 12:40Z | LIVE ec38da5; files stay claimed for follow-ups (35.3, 36.1, 37.5 in batch 6) |
+| A-jobs | Online plan 37.2 contacts, reputation and the job board | `a/online-37-2*` `a/batch-online-5` `a/batch-online-6` | `src/game/missions/contacts.js` `src/ui/JobMenu.jsx` `src/ui/LaptopMenu.jsx` `scripts/check-contacts.mjs` `src/ui/job-board.jsx` `docs/handoff/contacts.md` | 2026-12-21 11:15Z | 2026-12-21 12:40Z | LIVE ec38da5; files stay claimed for follow-ups (35.3, 36.1, 37.5 in batch 6) |
+| A-diet | Online plan 32.4 message diet (10 Hz, skip idle) | `a/online-32-4` `a/batch-online-4` `a/batch-online-5` `a/batch-online-6` | `src/game/31-online-sync.js` `scripts/check-netdiet.mjs` | 2026-12-21 09:09Z | 2026-12-21 12:40Z | LIVE ec38da5; files stay claimed for follow-ups (35.3, 36.1, 37.5 in batch 6) |
+| A-econ | Online plan 33.2 Cash and Bank on the HUD, client money module, prizes paid by the server; mount the 33.6 menu/top bar | `a/online-33-2*` `a/batch-online-4` `a/online-33-4*` `a/online-33-5*` `a/batch-online-5` `a/batch-online-6` | `src/game/economy.js` `src/ui/TopBar.jsx` `src/ui/SideMenu.jsx` `src/ui/MainMenu.jsx` `src/ui/HudParts.jsx` `src/game/38-wrestling.js` `src/game/mg-casino.js` `src/DriftDistrict.jsx` `scripts/check-economy.mjs` `scripts/check-menu.mjs` | 2026-12-21 09:47Z | 2026-12-21 12:40Z | LIVE ec38da5; files stay claimed for follow-ups (35.3, 36.1, 37.5 in batch 6) |
+| A-missions | Online plan 37.1 mission engine, server reservation, tokens, payouts, cooldowns (on a stub of 36) | `a/online-37-1*` `a/batch-online-4` `a/online-37-2*` `a/batch-online-5` `a/online-37-5*` `a/batch-online-6` | `src/game/missions/engine.js` `src/game/missions/format.md` `worker/missions.js` `scripts/check-missions.mjs` | 2026-12-21 09:47Z | 2026-12-21 12:40Z | LIVE ec38da5; files stay claimed for follow-ups (35.3, 36.1, 37.5 in batch 6) |
+| A-register | Online plan 35.2 registration shops, chop shop, trackers | `a/online-35-2*` `a/batch-online-5` `a/online-35-3*` `a/batch-online-6` | `src/game/car-register.js` `worker/vehicles.js` `scripts/check-register.mjs` | 2026-12-21 09:47Z | 2026-12-21 12:40Z | LIVE ec38da5; files stay claimed for follow-ups (35.3, 36.1, 37.5 in batch 6) |
 | B-stage15 | Stage 15.4 new vehicles: a muscle car and a pickup from a CC0 car pack (Rodin dropped by Sir), split into the car system's parts (dents, breakable windows), in traffic and drivable; then the windscreen fix (raked screens split in two panes) | `b/stage15-*` | `tools/cars/` `assets/models/muscle.glb` `assets/models/pickup.glb` `src/game/models/muscle.glb.js` `src/game/models/pickup.glb.js` `scripts/check-new-cars.mjs` `assets/models/CREDITS-cars.md` `docs/handoff/stage-15.md` `src/game/glass-break.js` `scripts/check-glass-break.mjs` | 2026-12-15 05:58Z | 2026-12-15 10:15Z | 15.4 muscle car + pickup LIVE (6669b5c); 15.5c one pane per curved windscreen LIVE (a04f71f), deploy green. Lane idle, files free for anyone. Small HEADS-UP edits earlier (not claimed): `car-model.js`, `04-vehicles.js`, `07-traffic.js`, `35c-step-world.js`, `scripts/check-bailout.mjs`, `scripts/check-seats.mjs` |
 | B-chars | Character base models (R6): cartoon male and female base bodies, 4 builds each (skinny, fat, muscular, fat and muscular), one seamless skinned skin on the game's rig, hair made to fit every build. Clothes come after | `b/chars-*` | `tools/blender/base_bodies.py` `tools/blender/base_sdf.py` `tools/blender/surface_nets.py` `tools/blender/base_hair.py` `src/game/models/base-hair.js` `tools/blender/base-bodies.sh` `tools/blender/pack-base.mjs` `assets/models/base-bodies.glb` `src/game/models/base-bodies.js` `src/game/base-body.js` `src/game/human-model.js` `src/game/player-model.js` `src/ui/CharacterPanel.jsx` `src/ui/SettingsMenu.jsx` `src/config.js` `scripts/check-base-body.mjs` `docs/handoff/base-bodies.md` | 2026-12-15 01:05Z | 2026-12-15 02:25Z | Bodies, builds and hair LIVE (55f6425, deployed 2026-12-15): Settings > Graphics > Character model > BASE, BUILD picker in Character and Sydney Sweeney Jeans. Clothes on the same mesh (tops, jacket, bottoms, shoes) in testing on `b/chars-base`, next merge. Small HEADS-UP edits to `05-player.js`, `35-step.js`, `23-online.js` (not claimed) |
 
@@ -72,13 +72,13 @@ merge a part that unblocks others (COLLAB.md "Never idle").
 | 32.1 | Join world:main with no room code | 31.3 | docs/online/stage-32.md | live cb65ef7 |
 | 32.2 | World clock and weather from the wall clock | 32.1 | docs/online/stage-32.md | live 2fb0939 |
 | 32.3 | Rejoin rules | 31.4, 32.1 | docs/online/stage-32.md | live cb65ef7 |
-| 32.4 | Message diet | 32.1 | docs/online/stage-32.md | A-diet |
+| 32.4 | Message diet | 32.1 | docs/online/stage-32.md | live ec38da5 |
 | 32.5 | Usage meter | 32.1 | docs/online/stage-32.md | live 2fb0939 |
 | 33.1 | Wallets and the ledger on the server | 31.2 | docs/online/stage-33.md | live cb65ef7 |
-| 33.2 | Cash and Bank on the HUD; one client money module | 33.1 | docs/online/stage-33.md | A-econ |
+| 33.2 | Cash and Bank on the HUD; one client money module | 33.1 | docs/online/stage-33.md | live ec38da5 |
 | 33.3 | Bank, ATMs and home vault API | 33.1 | docs/online/stage-33.md | live 2fb0939 |
-| 33.4 | Prices on everything | 33.2 | docs/online/stage-33.md | A-prices |
-| 33.5 | Death and arrest losses, giving cash, cheats earn nothing | 33.2 | docs/online/stage-33.md | A-losses |
+| 33.4 | Prices on everything | 33.2 | docs/online/stage-33.md | live ec38da5 |
+| 33.5 | Death and arrest losses, giving cash, cheats earn nothing | 33.2 | docs/online/stage-33.md | live ec38da5 |
 | 33.6 | Menu and HUD layout (refs docs/refs/online-ui/) | 33.2 | docs/online/stage-33.md | live 2fb0939 |
 | 34.1 | Property catalogue, places and buy/sell | 33.1 | docs/online/stage-34.md | live cb65ef7 |
 | 34.2 | Private interior copies | 34.1 | docs/online/stage-34.md | live 2fb0939 |
@@ -86,7 +86,7 @@ merge a part that unblocks others (COLLAB.md "Never idle").
 | 34.4 | Guarded house purchase rules and signs | 34.1 | docs/online/stage-34.md | C-signs |
 | 34.5 | Vault room and vault screen (refs docs/refs/online-ui/) | 34.3, 33.3 (weapons after 36.3) | docs/online/stage-34.md | live 2fb0939 |
 | 35.1 | Car values and can't-register flags | 33.1 | docs/online/stage-35.md | live 2fb0939 |
-| 35.2 | Registration shops, chop shop, trackers | 35.1, 34.1 (garage slots) | docs/online/stage-35.md | A-register |
+| 35.2 | Registration shops, chop shop, trackers | 35.1, 34.1 (garage slots) | docs/online/stage-35.md | live ec38da5 |
 | 35.3 | Garage slots, one car out, insurance, impound | 35.2 | docs/online/stage-35.md | A-owncar |
 | 35.4 | Call your car (K) | 35.3 | docs/online/stage-35.md | free |
 | 35.5 | Mods and paint saved to the car | 35.3 | docs/online/stage-35.md | free |
@@ -95,8 +95,8 @@ merge a part that unblocks others (COLLAB.md "Never idle").
 | 36.2 | Carry limit | 36.1 | docs/online/stage-36.md | free |
 | 36.3 | Lockers | 34.3 (homes), 36.1 | docs/online/stage-36.md | free |
 | 36.4 | Death and arrest weapon rules | 36.2 | docs/online/stage-36.md | free |
-| 37.1 | Mission engine, tokens and payouts | 36 (stage), 33.1 | docs/online/stage-37.md | A-missions |
-| 37.2 | Contacts, reputation and the job board | 37.1 | docs/online/stage-37.md | A-jobs |
+| 37.1 | Mission engine, tokens and payouts | 36 (stage), 33.1 | docs/online/stage-37.md | live ec38da5 |
+| 37.2 | Contacts, reputation and the job board | 37.1 | docs/online/stage-37.md | live ec38da5 |
 | 37.3 | House robbery and the fence | 37.1, 34.1 (house interiors kit) | docs/online/stage-37.md | free |
 | 37.4 | Store holdup, assassination contract, car export order | 37.1, 35.1 (car values) | docs/online/stage-37.md | free |
 | 37.5 | Hook finished minigames into missions | 37.1 | docs/online/stage-37.md | A-mghook |
