@@ -845,3 +845,8 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 
 ### R82 map shows only playable places (A-map)
 - `gps.js` gives each named place a `use`; `mapPlaces()` (full map pins and the GPS panel) lists only places with one; docks with boats added; police stations, food counters, landmarks and plain sites left off. Gate `check:mapuses`. Notes: `docs/handoff/map-markers.md`.
+
+### B1 officers on foot capped (A-bugs, Dec 21 2026)
+- `12-police.js`: `footCap`, `spareOfficer`, `sendOfficersHome`; `deployOfficers` reuses far officers at the cap and
+  records `v.ai.crew`. `14-law-loop.js`: cleared police cars send their far officers home. Gate `check:copcap`.
+  Notes: `docs/handoff/police.md`.
