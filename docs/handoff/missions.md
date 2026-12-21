@@ -62,6 +62,9 @@ Guests can run missions for fun: no server call, no money ("No pay as a guest"),
   `respawn` and `flagEvery`, the bridge's `missionFlags`, status `taken`).
 - 37.4: built (A-pack1, a/online-37-4): store holdups, assassination contracts and car export orders as real jobs, see
   `docs/handoff/pack1.md` (data `data/pack1.js`; no new fields or server code).
+- 38.5: built (A-sidejobs, a/online-38-5): two getaway driver jobs from the fixer as real jobs (data `data/jobs.js`,
+  activities in `side-jobs.js`, through the 37.5 bridge); side jobs and AI races pay as prizes and player races from
+  buy-in pots (`worker/race-pots.js`), see `docs/handoff/side-jobs.md`.
 - 37.3 / 37.4 / 38: data files under `src/game/missions/data/`, imported at the bottom of `catalogue.js`; new step
   kinds with `registerStepKind`; loot with `missions.addLoot`, bonus flags (`scouted`, `night`) with `setFlag`.
   Night pay should be checked on the server's world clock before it's trusted.

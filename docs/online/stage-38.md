@@ -31,6 +31,11 @@ Stage gate: `check:missions2` (every mission completes and fails cleanly and pay
   (claim it; races are Race HQ's) for buy-in pots.
 - Build: getaway driver ($2,000-$6,000); buy-in races, winner takes the pot (players) or a set prize (NPCs);
   taxi, ambulance, firefighter, vigilante ($200-$1,000 a run, reuse `15-services.js`).
+- **Built** (A-sidejobs, `a/online-38-5`, gate `check:sidejobs`, notes `docs/handoff/side-jobs.md`): two getaway jobs
+  from the fixer ($2,000-$4,500 and $2,500-$6,000, real jobs through the 37.5 bridge); side jobs at four start
+  circles, one server prize per run by tier ($250-$1,000); a solo race won against the AI pays $1,500-$4,000; buy-in
+  races ($250-$1,250, Shift + up/down in the Race HQ lobby) put the buy-ins in a server pot (`worker/race-pots.js`)
+  that the first paid racer takes when every paid racer's report agrees, and is refunded otherwise.
 
 ## 38.6 Remaining target houses, daily challenges, random street events (co-op R76)
 - Files: `src/game/missions/data/houses-2.js` (to 20-30 houses), `src/game/missions/daily.js`,

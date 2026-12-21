@@ -118,3 +118,12 @@ on or the server's flag runs. iamgod itself works exactly as before.
 **Not done / limits.** The browser decides when you died or were busted (as for every fight in the game); a modified
 browser could skip reporting a loss, never make money. The give panel is keyboard and mouse only (no touch button
 yet). Car sales (35.x) should pay with reason `carsale` so the flag covers them.
+
+# Online 38.5 side jobs, street races for cash (A-sidejobs, a/online-38-5)
+
+New prize kinds in `worker/prizes.js` (from `src/game/missions/data/jobs.js`): `sj-taxi-1..3`, `sj-ambulance-1..3`,
+`sj-fire-1..3`, `sj-vigilante-1..3` ($250-$1,000, one shared `sidejob` group: gaps 25-70 s by tier) and `race-ai-1`
+/ `-3` / `-5` ($1,500 / $2,500 / $4,000, a street race won against the AI rivals). New reasons in `worker/money.js`:
+`race` (a street race's buy-in, Cash only) and `racepot` (the pot to its winner, earnings: refused with the cheat
+flag on, then everyone's refunded). `worker/race-pots.js` (migration 15) holds the pots; the browser never names an
+amount (the buy-in is in the pot's key). Getaways pay as missions. Details: `docs/handoff/side-jobs.md`.

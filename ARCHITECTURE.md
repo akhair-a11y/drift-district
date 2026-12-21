@@ -1145,3 +1145,18 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   `cashOf`, `stash`, `unstash`. `worker/money.js`: reasons `vault_deposit` (Cash only), `vault_withdraw` (credit).
   The cheat flag doesn't stop the income (the house's money, like `sale`). Server only: the vault screen isn't
   mounted yet. Gate `check:raids` (stage 39); notes `docs/handoff/house-income.md`.
+
+### Online plan 38.5: getaway driver, street races for cash, side jobs (A-sidejobs)
+- `src/game/missions/data/jobs.js` (pure): two getaway jobs from the fixer (real jobs, `JOBS_MISSIONS`, registered in
+  `catalogue.js`), the side jobs' prize tiers (`SIDE_PRIZES`), the AI-race prizes and the buy-in pot rules.
+- `src/game/missions/side-jobs.js` (loaded by `minigames.js` after pack 1, redeveloped map only): activities
+  `getaway-casino`, `getaway-bank` (37.5 bridge pays base + top-up for time and condition), `sj-taxi`,
+  `sj-ambulance`, `sj-fire`, `sj-vigilante` (one `/api/prize` per won run, kind `sj-<svc>-<tier>`; a "too soon"
+  waits the server's word). Reuses `15-services.js` (`reachable`, `hoseSpray`, `serviceInput` for the suspect).
+- Street races: `race-lobby.js` `grid.buyIn` (organizer: Shift + up/down); `src/game/race-pot.js` pays the buy-in on
+  ready, starts / reports / leaves the pot, asks the AI-race prize; `28-race-flow.js` calls it.
+- `worker/race-pots.js` (migration 15): `/api/race/buyin|leave|start|finish|pot`. The pot pays the racer every paid
+  racer's report names (still in, self-confirmed, a possible time); anything else refunds every buy-in. Reasons
+  `race` (Cash only) and `racepot` (earnings) in `worker/money.js`. Gate `check:sidejobs`; notes
+  `docs/handoff/side-jobs.md`.
+
