@@ -42,11 +42,12 @@ const order = new Map([
   // dropped by a player killed by another pays whoever picks it up; carsale is for the car sales to come (35.x)
   ["death", "cashonly"], ["arrest", "cashonly"], ["give", "cashonly"],
   ["gift", "credit"], ["bag", "credit"], ["carsale", "credit"],
-  ["vault_deposit", "cashonly"], ["vault_withdraw", "credit"]   // 39.2: Cash into / out of your own home vault
+  ["vault_deposit", "cashonly"], ["vault_withdraw", "credit"],   // 39.2: Cash into / out of your own home vault
+  ["race", "cashonly"], ["racepot", "credit"]   // 38.5 (worker/race-pots.js): a street race's buy-in from Cash; the pot to its winner
 ]);
 // 33.5: money earned (not moved, given or refunded). While the account's cheat flag is on these pay nothing:
 // change() refuses them (opts.noEarn). A home sold back ("sale") is your own purchase coming back, not earnings.
-export const EARNINGS = new Set(["prize", "mission", "bag", "carsale"]);
+export const EARNINGS = new Set(["prize", "mission", "bag", "carsale", "racepot"]);
 export const NO_EARN = "Cheats on: no earnings";
 
 // storage is the World Durable Object's storage. Never await between the

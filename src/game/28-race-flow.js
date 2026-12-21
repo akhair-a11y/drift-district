@@ -8,7 +8,7 @@ import { ui } from "./ctx.js";
 import { net, online, scene } from "./00-scene.js";
 import { buildFromTraffic, car, disposeVehicle, vehicles } from "./04-vehicles.js";
 import { player, session, spawnP } from "./05-player.js";
-import { camState, set_blendStart } from "./06-skids-input.js";
+import { camState, keys, set_blendStart } from "./06-skids-input.js";
 import { TTYPES, rr2 } from "./07-traffic.js";
 import { seatNow } from "./activity.js";
 import { law } from "./11-wanted.js";
@@ -18,6 +18,9 @@ import { selectWeapon } from "./20-weapons.js";
 import { RACE, RHQ, fmtT, ordinal, race, raceBest, raceCam, raceClock, raceInviteSeen, raceReal, ringFloor, ringSign, ringTex, ringWall, rtNow, setFlats, setRaceSkin, set_race, set_raceBest, set_raceCam, set_raceClock, set_raceHint, set_raceInviteSeen, set_raceLock, set_raceReal, wrapA } from "./26-race-core.js";
 import { layouts, previewPath } from "./race-courses.js";
 import { KERB, TO, TRK, buildTrack, selectCourse, nearestOn, onTrackPos } from "./27-race-track.js";
+import { buyIn, canStake, configureRacePot, leavePot, npcRacePrize, pot, potStatus, reportPot, startPot } from "./race-pot.js";
+import { RACE_POT, potKey } from "./missions/data/jobs.js";
+import { serverMoney } from "./economy.js";
 
 // state owned by this file
 export let onTrack, archNext, archAfter, myRaceId, newRR, gridSpot, raceCtlMode, _seatW;
@@ -123,6 +126,7 @@ export function raceReturn(slot = 0) {
 export function raceLeave(msg) {
   if (!race || race.phase === "post" || race.phase === "left") return;
   leaveGrid();
+  if (myPot()) leavePot();   // 38.5: before the start your buy-in comes back; after it you're out of the pot
   if (race.phase === "lobby") {
     set_race(null); raceHud(""); raceBig("");
     if (msg) flash(msg, "#ffd38a", 1.8);
@@ -134,6 +138,9 @@ export function raceLeave(msg) {
   if (msg) flash(msg, "#ffd38a", 1.8);
 }
 const bestTimes = new Map();
+// 38.5: the pot this browser paid into is this race's (at its current buy-in)
+const myPot = () => !!(race && race.id && pot.key && pot.me === "in" && pot.key === potKey(race.id, race.buyIn || 0));
+const usd = (n) => "$" + Math.round(n).toLocaleString("en-US");
 let racewayPreview;
 function gridCommand(op, extra = {}) {
   netSend({ t: "grid", op, id: race?.id, ...extra });
@@ -169,6 +176,8 @@ export function gridMessage({ grid, denied }) {
   race.laps = grid.laps;
   race.course = grid.course;
   race.ride = grid.rides[me] || 0;
+  race.buyIn = grid.buyIn || 0;   // 38.5: the organizer's stake (a new one is a new pot: leave the old one)
+  if (pot.key && pot.me === "in" && pot.key !== potKey(grid.id, race.buyIn)) leavePot();
   race.startRequest = rtNow() + 1.65;
   if (grid.started) {
     if (TRK.course !== grid.course || !TRK.built) { raceLeave("COURSE NOT READY"); return; }
@@ -176,6 +185,7 @@ export function gridMessage({ grid, denied }) {
     race.phase = "count";
     race.goAt = rtNow() + 6 - Math.min(.5, (PERF.ping || 0) / 2000);
     raceGrid();
+    if (myPot()) startPot();   // 38.5: no more buy-ins; fewer than two paid racers and it's refunded
   }
 }
 export function gridArrow(code, repeat) {
@@ -190,7 +200,14 @@ export function gridArrow(code, repeat) {
   if (race.owner !== myRaceId()) return true;
   const delta = code === "BracketLeft" || code === "ArrowUp" ? -1 : 1;
   const laps = [1, 2, 3, 5];
-  const setup = { course: race.course, laps: race.laps };
+  const setup = { course: race.course, laps: race.laps, buyIn: race.buyIn || 0 };
+  if (keys.nitro && (code === "ArrowUp" || code === "ArrowDown")) {   // 38.5: SHIFT + up/down: the buy-in (players only)
+    if (!race.shared) return true;
+    const B = RACE_POT.buyIns, k = B.indexOf(race.buyIn || 0);
+    setup.buyIn = B[(k + (code === "ArrowUp" ? 1 : -1) + B.length) % B.length];
+    gridCommand("setup", setup);
+    return true;
+  }
   if (code.startsWith("Bracket")) {
     const next = COURSES[(COURSES.findIndex(c => c.id === race.course) + delta + COURSES.length) % COURSES.length];
     setup.course = next.id;
@@ -210,7 +227,23 @@ export function raceKey(action) {
     // Course previews are cheap. Load geometry only when committing to the
     // selection, before notifying the room that this driver is ready.
     selectCourse(race.course);
-    if (race.shared) gridCommand("ready", { ride: race.ride, course: race.course, laps: race.laps, on: !race.grid.ready.includes(myRaceId()) });
+    if (race.shared) {
+      const on = !race.grid.ready.includes(myRaceId()), ready = () => gridCommand("ready", { ride: race.ride, course: race.course, laps: race.laps, buyIn: race.buyIn || 0, on });
+      // 38.5: readying for a race with a buy-in pays it (signed in); if it can't, you race for fun
+      if (on && race.buyIn > 0 && canStake() && !myPot()) {
+        if (race.paying) return;
+        race.paying = true;
+        const r0 = race;
+        buyIn(race.id, race.buyIn, race.laps).then((r) => {
+          r0.paying = false;
+          if (r && r.ok) flash(`BUY-IN PAID · ${usd(r0.buyIn)} · POT ${usd(pot.total)}`, "#ffd34d", 2);
+          else flash(`${String((r && r.error) || "the buy-in didn't go through").toUpperCase()} · RACING FOR FUN`, "#ffd38a", 2.6);
+          if (race === r0 && r0.phase === "lobby" && r0.grid && !r0.grid.ready.includes(myRaceId())) ready();
+        });
+        return;
+      }
+      ready();
+    }
     else race.lobbyEnd = rtNow();
     return;
   }
@@ -242,6 +275,19 @@ function coursePreview(path) {
   return `<svg width="104" height="68" viewBox="${x-24} ${z-24} ${w+48} ${h+48}" style="flex-shrink:0">
     <${shape} points="${points.join(" ")}" fill="none" stroke="#bceaff" stroke-width="17" stroke-linejoin="round"/>
     <circle cx="${path.px[0]}" cy="${path.pz[0]}" r="23" fill="#ffd34d"/></svg>`;
+}
+// 38.5: the buy-in under the lobby card: the stake, the pot so far and whether you're in it (the organizer picks it)
+function stakeLine(me) {
+  if (!race.shared || !race.grid) return "";
+  const b = race.buyIn || 0, org = race.owner === me ? ' · <span style="opacity:.7">SHIFT ↑ ↓ BUY-IN</span>' : "";
+  if (!b) return '<div style="font-size:11px;opacity:.8;margin-top:2px">NO STAKES' + org + "</div>";
+  let s = `<b style="color:#ffd34d">BUY-IN ${usd(b)}</b>`;
+  if (!serverMoney()) s += " · guests race for fun";
+  else if (myPot()) {
+    if (Date.now() - pot.statusAt > 3000) potStatus();
+    s += ` · POT ${usd(pot.total)} (${pot.racers.length} in) · <span style="color:#9fe870">YOU'RE IN</span>`;
+  } else s += canStake() ? " · ready up to pay in" : " · no stakes with cheats on";
+  return '<div style="font-size:11px;margin-top:2px">' + s + org + "</div>";
 }
 function lobbyTick(t, me, key) {
   if (!staged() || (race.shared && !online())) {
@@ -284,7 +330,7 @@ function lobbyTick(t, me, key) {
       (grid && grid.members.length > 3 ? 2 : 1) + ',1fr);gap:4px 14px;font-size:11px;border-top:1px solid #ffffff28;margin-top:5px;padding:7px 0">' +
       roster + '</div>' + (all ? 'STARTING…' : (race.owner === me ? '[ ] TRACK &nbsp; · &nbsp; ' : '') + key + ' · ' + prompt);
   }
-  raceHud(race.card);
+  raceHud(race.card + stakeLine(me));
   if (!grid && t >= race.lobbyEnd) { race.phase = "count"; race.goAt = t + 6; raceGrid(); }
 }
 export function placeOnGrid(v, slot) {
@@ -562,6 +608,9 @@ export function raceUpdate(dt) {
   if (race.phase === "post") {
     const rows = race.rows, win = rows.find((r) => !r.out && r.fin > 0) || rows[0];
     if (!raceCam) {
+      // 38.5: a solo grid won against the AI rivals asks its set prize; a race with a pot reports who this game saw win
+      if (race.rivals.length) npcRacePrize(race, rows);
+      if (myPot()) reportPot(rows, race.finishT);
       set_raceCam({ id: win.id, ai: win.ai ? win.v : null, ang: car.heading + Math.PI, t0: t });
       const solo = rows.length === 1;
       raceBig(win && win.fin ? (win.me ? (solo ? "FINISH!" : "YOU WIN!") : `${win.name} WINS`) : "RACE OVER", "#ffd34d", 96);
@@ -616,6 +665,7 @@ export function raceWinnerPos() {
 }
 
 export function init() {
+  configureRacePot({ note: (text, col) => flash(text, col || "#ffd34d", 2.6) });   // 38.5
   onTrack = () => TRK.built && (session.mode === "drive" ? onTrackPos(car.pos.x, car.pos.z) : onTrackPos(player.pos.x, player.pos.z));
   archNext = makeArch(0xffd34d, 0.85), archAfter = makeArch(0x7ad7ff, 0.3);
   myRaceId = () => net.id || "me";

@@ -1,4 +1,7 @@
 // Shared by the Room and client. The server accepts only known course versions.
+// 38.5: the organizer's buy-in (grid.buyIn, one of RACE_POT.buyIns; 0 = no stakes) rides on setup; readying needs the
+// same buy-in (a stake change resets readiness, like a course change). The money itself is the World's (race-pots.js).
+import { RACE_POT } from "./missions/data/jobs.js";
 // Clients choose a definition by key, never by a local array index.
 export const COURSES = [
   { id: "raceway-1", name: "District Raceway", detail: "River jump · tunnel · dirt shortcut", km: 2.96 },
@@ -34,13 +37,14 @@ export function editGrid(previous, id, msg, now, newId) {
   }
   if (g.started) return undefined;
   if (msg.op === "setup" && id === g.members[0] && courseById(msg.course) && [1, 2, 3, 5].includes(msg.laps)) {
-    return { ...g, course: msg.course, laps: courseById(msg.course).sprint ? 1 : msg.laps, ready: [], rev: g.rev + 1, startAfter: now + 1500 };
+    const buyIn = RACE_POT.buyIns.includes(msg.buyIn) ? msg.buyIn : g.buyIn || 0;
+    return { ...g, course: msg.course, laps: courseById(msg.course).sprint ? 1 : msg.laps, buyIn, ready: [], rev: g.rev + 1, startAfter: now + 1500 };
   }
   if (msg.op === "car" && Number.isInteger(msg.ride) && RIDES[msg.ride]) {
     return { ...g, rides: { ...g.rides, [id]: msg.ride }, ready: g.ready.filter(x => x !== id),
       rev: g.rev + 1, startAfter: now + 1500 };
   }
-  if (msg.op === "ready" && (msg.ride || 0) === (g.rides[id] || 0) && msg.course === g.course && msg.laps === g.laps) {
+  if (msg.op === "ready" && (msg.ride || 0) === (g.rides[id] || 0) && msg.course === g.course && msg.laps === g.laps && (msg.buyIn || 0) === (g.buyIn || 0)) {
     const ready = g.ready.filter(x => x !== id);
     if (msg.on === true) ready.push(id);
     return { ...g, ready, rev: g.rev + 1, startAfter: now + 1500 };

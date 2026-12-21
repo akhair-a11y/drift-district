@@ -43,5 +43,6 @@ export function registerMinigames() {
     .then(() => Promise.all([import("./missions/holdup.js"), import("./missions/assassination.js"), import("./missions/export.js")]))
     .then(([h, a, x]) => { h.registerHoldups(); a.registerContracts(); x.registerExports(); }).catch((e) => console.error(e))
     // 38.1: armored trucks, the jewelry shop and the bank branch (the same way, after pack 1)
-    .then(() => Promise.all([import("./missions/armored-truck.js"), import("./missions/jewelry-bank.js")])).then(([t, j]) => { t.registerTrucks(); j.registerShops(); }).catch((e) => console.error(e));
+    .then(() => Promise.all([import("./missions/armored-truck.js"), import("./missions/jewelry-bank.js")])).then(([t, j]) => { t.registerTrucks(); j.registerShops(); }).catch((e) => console.error(e))
+    .then(() => import("./missions/side-jobs.js")).then((j) => j.registerSideJobs()).catch((e) => console.error(e));   // 38.5 getaway + side jobs
 }

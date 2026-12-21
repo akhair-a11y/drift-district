@@ -64,6 +64,9 @@ Guests can run missions for fun: no server call, no money ("No pay as a guest"),
   `docs/handoff/pack1.md` (data `data/pack1.js`; no new fields or server code).
 - 38.1: built (A-rob2, a/online-38-1): armored trucks (crew 2-4), the jewelry shop and the bank branch as real jobs,
   see `docs/handoff/robberies-2.md` (data `data/robberies-2.js`; no new fields or server code; gate `check:missions2`).
+- 38.5: built (A-sidejobs, a/online-38-5): two getaway driver jobs from the fixer as real jobs (data `data/jobs.js`,
+  activities in `side-jobs.js`, through the 37.5 bridge); side jobs and AI races pay as prizes and player races from
+  buy-in pots (`worker/race-pots.js`), see `docs/handoff/side-jobs.md`.
 - 37.3 / 37.4 / 38: data files under `src/game/missions/data/`, imported at the bottom of `catalogue.js`; new step
   kinds with `registerStepKind`; loot with `missions.addLoot`, bonus flags (`scouted`, `night`) with `setFlag`.
   Night pay should be checked on the server's world clock before it's trusted.
