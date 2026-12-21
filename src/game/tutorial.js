@@ -58,7 +58,7 @@ function writeMap(storage, o) { try { if (storage) storage.setItem(TUT_KEY, JSON
 // title screen), stats(name) -> Promise<{ ok, jobs }> (the account's /api/stats), onChange(state)
 export function createTutorial(deps = {}) {
   const D = { storage: null, cardsUp: () => false, blocked: () => false, stats: async () => ({ ok: false }), onChange: () => {}, ...deps };
-  const st = { name: null, queue: [], cur: null, left: 0, wait: 0, shown: [], deferred: 0, ver: 0 };
+  const st = { name: null, queue: [], cur: null, left: 0, wait: 0, shown: [], deferred: 0, ver: 0, asking: false };
   const bump = () => { st.ver++; D.onChange(state()); };
   const progress = (name) => { const n = Number(readMap(D.storage)[lc(name)]); return Number.isInteger(n) && n > 0 ? Math.min(n, TIPS.length) : 0; };
   const mark = (name, n) => { const o = readMap(D.storage); o[lc(name)] = Math.max(progress(name), Math.min(n, TIPS.length)); writeMap(D.storage, o); };
@@ -67,14 +67,15 @@ export function createTutorial(deps = {}) {
   // a signed-in account is in play: queue what it hasn't seen (asks the server only if this browser never saw it)
   async function begin(name) {
     if (!name) return { ok: false };
-    if (st.name && lc(st.name) === lc(name) && (st.cur || st.queue.length)) return { ok: true, already: true };
+    if (st.name && lc(st.name) === lc(name) && (st.cur || st.queue.length || st.asking)) return { ok: true, already: true };
     stop();
     st.name = name;
     if (seen(name)) return { ok: true, seen: true };
     const from = progress(name);
     if (from === 0) {
       let s = null;
-      try { s = await D.stats(name); } catch { s = null; }
+      st.asking = true;   // one server ask at a time (the account can change state while it's out)
+      try { s = await D.stats(name); } catch { s = null; } finally { st.asking = false; }
       if (lc(st.name) !== lc(name)) return { ok: false, switched: true };   // signed out or switched meanwhile
       if (s && s.ok && Number(s.jobs) >= NEW_JOBS) { mark(name, TIPS.length); return { ok: true, veteran: true }; }
     }

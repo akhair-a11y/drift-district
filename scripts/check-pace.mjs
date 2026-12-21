@@ -345,6 +345,10 @@ await guard("tutorial: once per account, behind the objective cards", async () =
   jobs = NEW_JOBS;
   b = await T1.begin("Vet");
   expect(b.veteran && T1.seen("Vet") && !T1.state().queue.length, `an account with ${NEW_JOBS}+ paid jobs (the server says): marked as seen, nothing shown`, b);
+  let asks3 = 0;
+  const T3 = createTutorial({ storage: memStore(), stats: async () => { asks3++; await new Promise((r) => setTimeout(r, 5)); return { ok: true, jobs: 0 }; } });
+  const [x1, x2] = await Promise.all([T3.begin("Cy"), T3.begin("Cy")]);
+  expect(asks3 === 1 && [x1, x2].filter((x) => x.queued === 6).length === 1 && T3.state().queue.length === 6, "two sign-in events at once: one server ask, one queue", [x1, x2]);
   expect(/MESSAGE/.test(TU.tipHtml(TIPS[0], 5)) && /TIP 1 OF 5/.test(TU.tipHtml(TIPS[1], 5)) && !/#ff4fd8|#7a5cff/i.test(TU.tipHtml(TIPS[2], 1)), "the cards draw (a phone message, numbered tips, the HUD's muted colours)");
 });
 
