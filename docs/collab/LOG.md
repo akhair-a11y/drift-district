@@ -815,4 +815,5 @@ Always add new lines at the very end.
 2026-12-21 13:49Z | A | BACKUP | backup/2026-12-21-1347Z-before-online-batch-6 = d169c35 before batch 6 (35.3, 36.1, 37.5) | nothing
 2026-12-21 13:53Z | A | MERGE | batch 6 c8132a7 live (Deploy green): 35.3 owned cars (garage, one out, insurance, impound, sell-back), 36.1 gun prices and owned guns on the server, 37.5 BOUNTY BOARD / LAST STAND / Meridian Job paid as missions. Migrations now 1-11 (10 car states, 11 owned weapons). Lock free. | signed-in players now start with no guns (guests unchanged)
 2026-12-21 14:05Z A CLAIM: 35.5 (A-mods), 36.3 (A-locker), 37.4 (A-pack1), in parallel on top of batch 7 (`a/batch-online-7`: 35.4, 36.2, 37.3).
-2026-12-21 14:50Z | A | BACKUP | backup/2026-12-21-1449Z-before-online-batch-7' = b986858 before batch 7 (35.4, 36.2, 37.3) | nothing
+2026-12-21 14:50Z | A | BACKUP | backup/2026-12-21-1449Z-before-online-batch-7 = b986858 before batch 7 (35.4, 36.2, 37.3) | nothing
+2026-12-21 14:53Z | A | MERGE | batch 7 3f4e3c1 live (Deploy green): 35.4 call your car (Shift+K, or Call it in the garage list), 36.2 carry limit (6 slots, signed-in only; swaps drop the old gun), 37.3 house robbery (6 Sunset Heights houses, fixer jobs, the fence by the Neon Mile). Lock free. | none
