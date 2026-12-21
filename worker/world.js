@@ -9,10 +9,13 @@
     /api/signout  { token }                     -> { ok }
     /api/recover  { name, code, password }      -> { ok, token, name, recovery }   new password, new code
     /api/me       { token }                     -> { ok, name, admin } or { ok: false }
+    /api/save     { token, data, final? }       -> { ok, at } or { ok: false, wait } (31.4, worker/saves.js)
+    /api/load     { token }                     -> { ok, save }  (save is null for a new account)
   The token can also come as "Authorization: Bearer <token>". Answers are never cached.
 */
 import { migrate } from "./db.js";
 import { Accounts } from "./accounts.js";
+import { Saves } from "./saves.js";
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 
@@ -23,13 +26,14 @@ export class World {
     this.sql = ctx.storage.sql;
     migrate(this.sql);   // runs once per wake; a no-op when already current
     this.acc = new Accounts(this.sql, now);
+    this.saves = new Saves(this.sql, now);
   }
 
   async fetch(req) {
     const url = new URL(req.url);
     if (req.method !== "POST") return json({ ok: false, error: "POST only" }, 405);
     let b = {};
-    try { const t = await req.text(); if (t.length > 4096) return json({ ok: false, error: "too big" }, 413); b = t ? JSON.parse(t) : {}; } catch { return json({ ok: false, error: "bad request" }, 400); }
+    try { const t = await req.text(); if (t.length > 16384) return json({ ok: false, error: "too big" }, 413); b = t ? JSON.parse(t) : {}; } catch { return json({ ok: false, error: "bad request" }, 400); }
     if (!b || typeof b !== "object") b = {};
     const auth = req.headers.get("authorization") || "";
     const token = typeof b.token === "string" ? b.token : auth.startsWith("Bearer ") ? auth.slice(7) : "";
@@ -38,6 +42,12 @@ export class World {
       case "/api/signin": return json(await this.acc.signIn(b.name, b.password));
       case "/api/signout": return json(await this.acc.signOut(token));
       case "/api/recover": return json(await this.acc.recover(b.name, b.code, b.password));
+      case "/api/save": case "/api/load": {   // 31.4: the signed-in player's save (worker/saves.js)
+        const u = await this.acc.who(token);
+        if (!u) return json({ ok: false, error: "signed out" }, 401);
+        if (url.pathname === "/api/load") return json({ ok: true, save: this.saves.load(u.id) });
+        return json(this.saves.save(u.id, b.data, !!b.final));
+      }
       case "/api/me": { const u = await this.acc.who(token); return json(u ? { ok: true, name: u.name, admin: u.admin } : { ok: false }); }
       default: return json({ ok: false, error: "unknown" }, 404);
     }

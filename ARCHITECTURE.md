@@ -870,3 +870,8 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   localStorage `dd_session`, offline falls back to guest), `src/ui/AccountPanel.jsx` (sign-in screen and account
   chip), hook in `src/DriftDistrict.jsx` (username becomes the player name). Gate `check:signin`. Notes:
   `docs/handoff/online.md`.
+
+### Online plan 31.4: saves (A-online, Dec 21 2026)
+- `worker/saves.js` (clean and store one save per account; `/api/save`, `/api/load` in `worker/world.js`),
+  `src/game/save.js` (load on sign-in, save every 30 s, on close and before sign-out), `account.js` `beforeSignOut`,
+  `DriftDistrict.jsx` starts saves and exposes `ui.setLook`. Gate `check:save`.

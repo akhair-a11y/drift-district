@@ -58,6 +58,9 @@ unchanged. Old localStorage saves are **not** imported (Decisions, PLAN.md). Sta
 - Checks: `check:save` (save, new session loads the same values; a save from a stale token is refused; guest makes
   no save calls; payload size stays small).
 
+- Built (A-online, Dec 21): as planned. Position and wanted level are stored and left for 32.3 to apply (where you
+  spawn). Sign-out saves first. Details: `docs/handoff/online.md`.
+
 ## 31.5 Security sweep and stage gate
 - Depends on: 31.2-31.4.
 - Files: `scripts/check-secrets.mjs`, `scripts/check-accounts.mjs` (stage gate pulls the parts together),

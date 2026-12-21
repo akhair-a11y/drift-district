@@ -41,7 +41,7 @@ r.status === 200 && r.json && r.json.ok === false ? ok("/api/me reaches the Worl
 (r.headers.get("cache-control") || "").includes("no-store") ? ok("API answers are not cached") : fail("API answer can be cached");
 const bad = await W.raw("/api/signin", undefined);
 bad.status === 200 || bad.status === 400 ? ok("an empty body doesn't crash the API") : fail(`empty body: ${bad.status}`);
-const big = await W.raw("/api/signin", { name: "x".repeat(5000) });
+const big = await W.raw("/api/signin", { name: "x".repeat(20000) });
 big.status === 413 ? ok("an oversized body is refused") : fail(`oversized body: ${big.status}`);
 const worker = (await import("../worker/index.js")).default;
 const asset = await worker.fetch(new Request("https://dd.test/index.html"), { ASSETS: { fetch: () => new Response("asset") } });
