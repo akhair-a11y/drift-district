@@ -19,6 +19,11 @@ raider's vault cut is 10% (defaults until Abdallah answers). Stage gate: `check:
 - Files: `worker/property.js`, `scripts/check-raids.mjs`.
 - Build: each guarded house adds 1% of its price per real day to its vault, worked out from the wall clock.
 - Checks: income over several days lands in the vault, capped by the vault limit.
+- Built (A-income, a/online-39-2): `worker/property.js` `accrue` (1% of the list price a day, from the World's clock on
+  every vault or homes read, fractional days in whole dollars, capped, no back pay while full), the vault's cash in
+  `home_vaults` (migration 13), `/api/vault` and `/api/vault/move` (cash in/out, reasons `vault_deposit` /
+  `vault_withdraw`); selling pays the vault out as `sale`; the cheat flag doesn't stop it. Server only until the vault
+  screen is mounted. Gate `check:raids`; notes `docs/handoff/house-income.md`.
 
 ## 39.3 Raid start, breach kit and the fight in
 - Depends on: 39.1.

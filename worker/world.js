@@ -16,6 +16,9 @@
     /api/guns     { token }                     -> { ok, guns: [...], prices } (36.1, worker/prices.js: the guns you own)
     /api/homes    { token? }                    -> { ok, open, homes: [{ id, name, kind, price, ..., owner, mine }] } (34.1)
     /api/home/buy, /api/home/sell { token, id } -> { ok, ... } or { ok: false, error } (closed until money is live)
+    /api/vault    { token, id }                 -> { ok, id, stored, cap, income, earned, full, guarded } (39.2: a guarded home's
+                                                   1% a day is added first, from the server clock; /api/homes adds stored)
+    /api/vault/move { token, id, move: { kind: "cash", dir: "in"|"out", amount: n|"all" } } -> { ok, moved, stored, cap, cash, bank }
     /api/wallet   { token }                     -> { ok, cash, bank } (33.3; the bank fee is settled first)
     /api/bank     { token, type, amount }       -> { ok, cash, bank } (33.3; "deposit" Cash->Bank, "withdraw" Bank->Cash)
     /api/prize    { token, kind, id }           -> { ok, amount, cash, bank } (33.2, worker/prizes.js; the amount is the server's)
@@ -60,6 +63,10 @@ export function moneyFor(w, now) {
   return {
     pay(uid, amount, why) { try { w.change(uid, amount, "home", src(why)); return { ok: true }; } catch (e) { return { ok: false, error: say(e) }; } },
     refund(uid, amount, why) { try { if (amount > 0) w.change(uid, amount, why.startsWith("sell") ? "sale" : "refund", src(why)); return { ok: true }; } catch (e) { return { ok: false, error: say(e) }; } },
+    // 39.2: Cash in and out of a home vault (worker/property.js move); the vault's own row holds what's inside
+    cashOf(uid) { return w.balance(uid).cash; },
+    stash(uid, amount, id) { try { return { ok: true, wallet: w.change(uid, amount, "vault_deposit", "vault:" + id) }; } catch (e) { return { ok: false, error: /insufficient/i.test(e.message) ? "Not enough cash on you." : say(e) }; } },
+    unstash(uid, amount, id) { try { return { ok: true, wallet: w.change(uid, amount, "vault_withdraw", "vault:" + id) }; } catch (e) { return { ok: false, error: say(e) }; } },
   };
 }
 
@@ -147,6 +154,12 @@ export class World {
         const u = await this.acc.who(token);
         if (!u) return json({ ok: false, error: "signed out" }, 401);
         return json(url.pathname.endsWith("/buy") ? this.prop.buy(u.id, String(b.id || "")) : this.prop.sell(u.id, String(b.id || "")));
+      }
+      case "/api/vault": case "/api/vault/move": {   // 39.2: a home's vault, its daily income worked out first (worker/property.js)
+        const u = await this.acc.who(token);
+        if (!u) return json({ ok: false, error: "Sign in to use your vault." }, 401);
+        const r = url.pathname === "/api/vault" ? this.prop.vault(u.id, b.id) : this.prop.move(u.id, b.id, b.move);
+        return json(r, r.ok ? 200 : 400);
       }
       case "/api/wallet": case "/api/bank": {   // 33.3: balances; moving your own money between Cash and Bank
         const u = await this.acc.who(token);

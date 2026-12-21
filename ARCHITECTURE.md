@@ -1104,3 +1104,13 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 - `guns-owned.js` `setStoredGuns` / `inLocker` / `ownedFree` (from `save.js`); `gunshop.js` hands back, gives in the
   respawn kit and puts away only `ownedFree` guns (`GunShopMenu.jsx` IN YOUR LOCKER); `carry-limit.js` stows only
   those. Gate `check:locker`; notes `docs/handoff/lockers.md`.
+### Online plan 39.2: daily house income (A-income)
+- `worker/property.js`: `home_vaults` (migration 13 in `worker/db.js`) holds each owned home's vault cash, `accrued`
+  (the World clock time income was worked out to) and `earned`. `accrue(user, id)` adds 1% of a guarded home's list
+  price per real day (`INCOME_RATE`, `incomePerDay`), in whole dollars with the part-dollar carried, capped by the
+  vault limit (time spent full earns nothing); called by `/api/homes` (answers `stored`, `earned`, `income`),
+  `vault`, `move` and `sell`. Buying starts a fresh row; selling pays the vault out (reason `sale`) and deletes it.
+- `worker/world.js`: `/api/vault`, `/api/vault/move` (cash only, the `VaultScreen.jsx` move shape); `moneyFor` adds
+  `cashOf`, `stash`, `unstash`. `worker/money.js`: reasons `vault_deposit` (Cash only), `vault_withdraw` (credit).
+  The cheat flag doesn't stop the income (the house's money, like `sale`). Server only: the vault screen isn't
+  mounted yet. Gate `check:raids` (stage 39); notes `docs/handoff/house-income.md`.

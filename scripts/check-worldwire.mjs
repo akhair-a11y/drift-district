@@ -17,8 +17,8 @@ const fail = (m) => { fails++; console.log("FAIL " + m); };
 const ok = (m) => console.log("ok   " + m);
 const expect = (c, m, info) => (c ? ok(m) : fail(m + (info !== undefined ? ": " + JSON.stringify(info) : "")));
 
-expect(MIGRATIONS.length === 12, "twelve migrations in order (saves, homes, wallets, usage, bank fees, admin log, missions, vehicles, cheat flags and cash bags, car states, owned weapons, lockers)", MIGRATIONS.length);
-expect(/daily_usage/.test(MIGRATIONS[3]) && /bank_fees/.test(MIGRATIONS[4]) && /admin_log/.test(MIGRATIONS[5]) && /mission_members/.test(MIGRATIONS[6]) && /CREATE TABLE IF NOT EXISTS vehicles/.test(MIGRATIONS[7]) && /cash_bags/.test(MIGRATIONS[8]) && /car_friends/.test(MIGRATIONS[9]) && /owned_weapons/.test(MIGRATIONS[10]) && /CREATE TABLE IF NOT EXISTS lockers/.test(MIGRATIONS[11]), "4 usage, 5 bank fees, 6 admin log, 7 missions (37.1), 8 vehicles (35.2), 9 cheat flags and cash bags (33.5), 10 car states and friends (35.3), 11 owned weapons (36.1), 12 lockers (36.3)");
+expect(MIGRATIONS.length === 13, "thirteen migrations in order (saves, homes, wallets, usage, bank fees, admin log, missions, vehicles, cheat flags and cash bags, car states, owned weapons, lockers, home vaults)", MIGRATIONS.length);
+expect(/daily_usage/.test(MIGRATIONS[3]) && /bank_fees/.test(MIGRATIONS[4]) && /admin_log/.test(MIGRATIONS[5]) && /mission_members/.test(MIGRATIONS[6]) && /CREATE TABLE IF NOT EXISTS vehicles/.test(MIGRATIONS[7]) && /cash_bags/.test(MIGRATIONS[8]) && /car_friends/.test(MIGRATIONS[9]) && /owned_weapons/.test(MIGRATIONS[10]) && /CREATE TABLE IF NOT EXISTS lockers/.test(MIGRATIONS[11]) && /CREATE TABLE IF NOT EXISTS home_vaults/.test(MIGRATIONS[12]), "4 usage, 5 bank fees, 6 admin log, 7 missions (37.1), 8 vehicles (35.2), 9 cheat flags and cash bags (33.5), 10 car states and friends (35.3), 11 owned weapons (36.1), 12 lockers (36.3), 13 home vaults (39.2)");
 
 const W = await makeWorld();
 const { call, raw, clock, db } = W;
