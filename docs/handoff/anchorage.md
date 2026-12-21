@@ -17,3 +17,12 @@ These are staged definitions and headless gameplay logic, outside the live regis
   one-time server settlement. Result is a preview, never use it from a client.
   Ranges apply to the base prize. Optional loot adds 2000 before scouting.
   No economy, spawn or frame-loop changes on this branch.
+
+## 41.10
+
+Run check:offshore. Saltpan uses the built rig points. Westwater follows
+CHANNELS.cut at 2.5 m/s. Both consume server-observed crew snapshots. The
+host must verify who boarded, defended, blocked patrols or landed a craft.
+Both use the scene-specific entry and escape types from the stage file.
+Connect these to real vehicle/guard events, role handovers, crew settlement,
+and the 41.12 performance pass before activating. No live route is registered.

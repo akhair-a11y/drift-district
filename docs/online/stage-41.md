@@ -104,6 +104,7 @@ Depends on 28.1 and 28.2 (water, swimming, boats: live, see `docs/handoff/city.m
   other boards from below; two keycards at once open the cash cage; fight out to a boat.
 
 ## 41.10 Saltpan Rig heist and the Westwater Cut barge
+- C-anchorage uses `check:offshore` alongside `check:anchorage` so 41.8 retains its own file. Both feed the eventual 41.12 suite. Simulations only until server, guard and vessel wiring.
 - Depends on: 41.5, 41.6, 41.7.
 - Files: `src/game/missions/data/sea-3.js`, `scripts/check-seaheists.mjs`.
 - Build: **Saltpan Rig** ($60,000-$100,000): land by helicopter; one runs the server download (hold-out timer), the
