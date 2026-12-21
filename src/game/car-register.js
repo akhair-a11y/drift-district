@@ -112,6 +112,14 @@ function signTex(text, col) {
 export function buildShops() {
   if (built || !NEWMAP || !scene) return;
   built = true;
+  // three.js ids its meshes, materials and textures with Math.random: build on a local generator so the shops never
+  // shift the seeded Math.random the headless checks replay (a no-op difference in the browser)
+  const rnd = Math.random;
+  let st = 0x35a2;
+  Math.random = () => { st = (st * 1664525 + 1013904223) >>> 0; return st / 4294967296; };
+  try { buildShopMeshes(); } finally { Math.random = rnd; }
+}
+function buildShopMeshes() {
   for (const s of SHOPS) {
     s.y = landHeightAt(s.x, s.z, 50);
     const col = s.kind === "chop" ? 0xff8a2a : 0x3ad17a;
