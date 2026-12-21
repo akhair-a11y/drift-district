@@ -721,3 +721,4 @@ Always add new lines at the very end.
 2026-12-21 04:26Z | A-bugs | MERGE | a/batch-b1-r71-r69 494ab01 deployed: B1 police cap (check:copcap), R71 LAST STAND (check:holdout), R69 BOUNTY BOARD (check:bounty; mg-npc.js kind `mark`, 08-peds.js kneel pose) | rebase; mg-npc.js and 08-peds.js changed
 2026-12-21 04:26Z | A-bugs | RELEASE | B1, R71, R69 and the merge lock (free) | C-city: lock is yours for c/city-roles-live
 2026-12-21 04:26Z | A-online | CLAIM HEADS-UP | online 31.1 + 31.2 a/online-31-* `worker/world.js` `worker/db.js` `worker/accounts.js` `worker/blocklist.js` `scripts/worker-harness.mjs` `scripts/check-worlddb.mjs` `scripts/check-accounts.mjs`; small edits to core `worker/index.js` (export World, /api/ route) and `wrangler.toml` (WORLD binding, migration v3) | nothing until merge
+2026-12-21 04:27Z | C-city | HEADS-UP | verifying R63.1 c/city-roles-live | wait for lock release
