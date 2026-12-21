@@ -32,7 +32,7 @@ import { STATIONS } from "./13-police-heli-hq.js";
 import { flash, lastFate, overlayT } from "./14-law-loop.js";
 import { set_unlockQuiet } from "./18-combat-core.js";
 import { account, beforeSignOut, onAccount, sessionToken } from "./account.js";
-import { applyStyleMods, setRim } from "./car-style.js";
+import { applyStyleMods, setFinish, setRim, setSpoiler, setTint } from "./car-style.js";
 import { RES } from "./dense-residential.js";
 import { refreshEcon } from "./economy.js";
 import { NEWMAP } from "./map-mode.js";
@@ -135,9 +135,13 @@ export function spawnOwned(info, at) {
   const v = buildFromTraffic(type, L.col ?? 0x7c8896);
   v.origin = "owned";
   v.mods.engine = M.engine | 0; v.mods.brakes = M.brakes | 0; v.mods.nitro = !!M.nitro;
+  v.mods.handling = Math.max(0, Math.min(3, M.handling | 0));   // 35.5: everything Ayan Autos fits comes back
   applyStyleMods(v);
   if (M.rim != null) setRim(v, M.rim);
   if (M.neon != null) setNeon(v, M.neon);
+  if (M.finish | 0) setFinish(v, M.finish | 0);
+  if (M.tint | 0) setTint(v, M.tint | 0);
+  if (M.spoiler | 0) setSpoiler(v, M.spoiler | 0);   // (sports cars only, as in the shop)
   v.heading = at.h || 0;
   v.pos.set(at.x, landHeightAt(at.x, at.z, 50), at.z); v.vel.set(0, 0, 0);
   v.group.position.copy(v.pos); v.group.rotation.y = v.heading;

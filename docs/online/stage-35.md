@@ -78,6 +78,17 @@ Prepared on c/values-35-1. The Worker imports the display catalogue directly to 
 - Build: work done at the customization shop is saved to the registered car and comes back when it is taken out.
 - Checks: mods survive log-out and log-in.
 
+- Built (A-owncar, a/online-35-5): signed in, in your registered car out, every Ayan Autos change is kept on the car's
+  row (`look = { col, mods }`, all ten: paint, rims, neon, finish, tint, spoiler, engine, brakes, handling, nitro).
+  Paid work goes through the purchase itself: `shop-buy.js` `garagePress` names the car on `/api/buy`
+  (`car: { id, trip, val }`); `worker/world.js` runs `Vehicles.modTag` BEFORE the charge (yours, registered, out, this
+  trip; a known item; a colour from the shop's own lists) and `saveMod` right after it, in the same step (a write that
+  fails refunds). Free changes (what's fitted, STOCK, neon off, no nitro, a lower level) send the whole look to
+  `/api/car/mods`; `saveFree` keeps it only if every difference is free, else refuses it whole. Taking it out (35.3)
+  and calling it (35.4) rebuild it with `spawnOwned`, which now restores finish, tint, spoiler and handling too.
+  The garage line reads "PAID $X · SAVED TO YOUR CAR". Street cars and guests unchanged. Gate `check:carmods`; notes
+  `docs/handoff/car-mods.md`.
+
 ## 35.6 Boats and helicopters (from co-op R66)
 - Depends on: 35.3.
 - Files: `src/game/owned-cars.js`, `worker/vehicles.js`, a marina berth and a helipad spot per qualifying home or a
