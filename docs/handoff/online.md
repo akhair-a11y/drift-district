@@ -80,3 +80,29 @@ only ever set by hand in the database.
     live; daily R2 copy waits for the owner's yes on an R2 binding in `wrangler.toml`.
   - 41.2-41.5 islands: placed at sea.md's spots in their files, not built into the world yet (no import, no
     `SEA_BED`); build them lazily when a player comes near.
+
+## 32.4 message diet (A-diet, Dec 21 2026)
+The owner's free-plan answer: "Send player state at 10 Hz instead of 12 and skip messages when nothing moved (parked, in
+menus, inside interiors). This alone saves roughly a third." All in `src/game/31-online-sync.js` (`DIET`, `dietGate`,
+`dietStats`, `resetDiet`); `sendState(gate)` in `23-online.js` builds the state as before and asks the gate whether to
+send it (called with no gate, as tests and `driver-swap.js` do, it always sends).
+- Rate: my state (`"s"`) goes out at `DIET.hz` = 10 Hz (was 12). The look refresh in it stays every 2 s.
+- Skip rule: a tick is skipped only when the new state is the same as the last one sent (every field, numbers to 0.015,
+  the look left out) and both have no movement (on-foot speed, move vector, car velocity all under 0.05 m/s; not in the
+  air, tumbling or mid-attack; treading water bobs, so it still sends). Shots, explosions, rockets, grenades in the air and the look are never held back; a
+  new peer in the room (or a rejoin) gets my state at once.
+- Keep-alive: `DIET.keep` = 1 s while idle. `DIET.close` = 0.5 s while anything checks a friend's state freshness:
+  in a crew (`crew-rescue.js` wants < 1.2 s, `driver-swap.js` and `getaway.js` < 1.5 s), riding with someone or
+  carrying a rider, in a race, a minigame or a wrestling match. Peers never time anyone out: leaving is the server's
+  `"leave"` on the socket closing, unchanged.
+- Receiver: unchanged. A friend's last state is extrapolated for `DIET.predict` = 0.2 s (two packets at 10 Hz); an
+  idle friend's last state has no speed, so they stay put between keep-alives. 0.25 s measured no smoother.
+- Unchanged: events (`"e"`), direct messages (`"d"`, crew health included), the race grid, and the host's world
+  snapshot (`"w"`, 8 Hz, already skipped when the socket is backed up; traffic moves all the time, so idle-skipping
+  it would save nothing).
+- Measured (`check:netdiet`, headless, real game code, per player): standing still, a menu open, parked, inside an
+  interior 720 -> 60 a minute (92% less); walking and driving 720 -> 600 (17% less); in a crew standing still 120;
+  a third each of standing, walking and driving 720 -> 420 (42% less). Friends' cars and bodies at 10 Hz with idle gaps
+  and 40-140 ms delay: worst frame jump past their real motion 0.08 m (12 Hz: 0.06-0.08), lag 2.18 m at 18 m/s
+  (12 Hz: 2.21), no drift while parked.
+- Gate `check:netdiet` (also replays the 12 Hz way for the "before" numbers: `DIET.on = false`, `DIET.hz = 12`).
