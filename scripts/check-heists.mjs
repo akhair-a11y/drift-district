@@ -218,7 +218,9 @@ const phase = () => (A.actCur() ? A.actCur().phase : "none");
 const D = () => A.actCur().ctx.data;
 const HS = () => D().S;
 const putAt = (x, z) => { A.dismountNow(x, z, 0); run(0.05); };
-const stand = (x, z, sec) => { for (let i = 0; i < Math.max(1, Math.round(sec * 60)); i++) { P.player.pos.x = x; P.player.pos.z = z; P.player.vel.set(0, 0, 0); t += 1 / 60; clock.t += 1000 / 60; S.step(1 / 60, t); if (i % 30 === 0) heal(); } };
+const { landHeightAt: LH } = await import("../src/game/02-city-build.js");
+// a jump of more than 4 m puts the player on the ground there (a safe spot on a hill otherwise drops them into the vault)
+const stand = (x, z, sec) => { if (Math.hypot(P.player.pos.x - x, P.player.pos.z - z) > 4) { P.player.pos.y = LH(x, z); P.player.vel.y = 0; } for (let i = 0; i < Math.max(1, Math.round(sec * 60)); i++) { P.player.pos.x = x; P.player.pos.z = z; P.player.vel.set(0, 0, 0); t += 1 / 60; clock.t += 1000 / 60; S.step(1 / 60, t); if (i % 30 === 0) heal(); } };
 const skip = async (sec) => { for (let i = 0; i < sec; i++) { clock.t += 1000; eng.tick(1); await eng.waitSend(); } await settle(); };
 const apiCalls = (p) => calls.filter((c) => c === p).length;
 const atStart = (id) => { const p = AP.place(id); putAt(p.x, p.z); };
