@@ -16,6 +16,7 @@ import { ui } from "./ctx.js";
 import { updateProps } from "./street-props.js";
 import { tickWorld } from "./01-city-layout.js";
 import { stepGrenades, stepPeerGrenades } from "./grenades.js";
+import { stepIsles } from "./isles/isle-world.js";
 
 export function step(dt0, now0) {
   const s = stepDrive(dt0, now0);
@@ -32,6 +33,7 @@ export function step(dt0, now0) {
   stepInteriors(dt);
   stepArena(dt, now);
   const view = stepCamera(dt, now);
+  stepIsles(dt);                        // online plan 41.2-41.5: the islands, built near, solid near (isles/isle-world.js)
   stepFpGun(dt);                        // R15.5 first person: the gun in view, right mouse to the sights (fp-aim.js)
   stepGrenades(dt);                     // R20 grenades and the tactical belt: after the body and camera, so the arms move on top
   stepPeerGrenades(dt);                 //   and friends' grenades in the air (grenades.js)

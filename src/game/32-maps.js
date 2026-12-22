@@ -1,4 +1,5 @@
 // minimap background, full map (M)
+import { drawIslesLabels, drawIslesMap } from "./isles/isle-world.js";
 import { T as UI_T } from "../ui/hudTheme.js";
 import { gpsTo, mapPlaces as playablePlaces, placesVersion } from "./gps.js";
 import { ACT_DEFS, actHides, drawActBig } from "./activity.js";
@@ -83,7 +84,7 @@ export function drawBigMap() {
   g.imageSmoothingEnabled = true;
   const atTrack = onTrack() && TRK.bg;
   if (atTrack) g.drawImage(TRK.bg, X(TO.x + TRK.BGH), Y(TO.z + TRK.BGH), TRK.BGH * 2 * S, TRK.BGH * 2 * S);
-  else { if (NEWMAP) drawSeaBack(g, X, Y); g.drawImage(mmBg, X(MH), Y(MH), (MH * 2) * S, (MH * 2) * S); }
+  else { if (NEWMAP) drawSeaBack(g, X, Y); g.drawImage(mmBg, X(MH), Y(MH), (MH * 2) * S, (MH * 2) * S); if (NEWMAP) drawIslesLabels(g, X, Y); }
   const dot = (x, z, r, col, ring) => { g.fillStyle = col; g.beginPath(); g.arc(X(x), Y(z), r, 0, Math.PI * 2); g.fill(); if (ring) { g.strokeStyle = ring; g.lineWidth = 1.5; g.stroke(); } };
   const label = (txt, x, z, col, dy = -12) => {
     g.font = "700 11px ui-sans-serif, system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
@@ -225,6 +226,7 @@ export function drawSeaBack(g, X, Y) {
   const x = Math.min(xa, xb), y = Math.min(ya, yb), w = Math.abs(xb - xa), h = Math.abs(yb - ya);
   g.fillStyle = "#244360"; g.fillRect(x, y, w, h);
   g.save(); g.strokeStyle = "rgba(220,235,255,0.35)"; g.lineWidth = 1.5; g.setLineDash && g.setLineDash([6, 6]); g.strokeRect(x, y, w, h); g.restore();
+  drawIslesMap(g, X, Y);   // 41.2-41.5: the islands, the wreck, the rig, the Anchorage's buoys (isles/isle-world.js)
 }
 // the new island's map picture (stage 27, the map since R4): sea, land by district, the lake, then every road at its width
 const KIND_COL = { downtown: "#5d6275", midtown: "#646a7e", apartments: "#626878", entertainment: "#6e5a78", waterfront: "#5f7182",
