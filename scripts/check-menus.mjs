@@ -153,6 +153,8 @@ try {
       [/bottom: 100, left: "50%",[\s\S]{0,400}maxWidth: 460/.test(shell), "key prompt at most 460 px"],
       [/minWidth: 220, maxWidth: 460/.test(shell) && /minWidth: 240, maxWidth: 460/.test(shell) && /textTransform: "uppercase", maxWidth: 460/.test(shell), "race card, minigame card and district name at most 460 px"],
       [/left: 20, bottom: `calc\(\$\{MM_SIZE\} \+ 68px\)`/.test(shell) && /left: 20, bottom: 60, width: MM_SIZE/.test(shell) && /left: 20, bottom: 14, width: 162/.test(shell), "GPS strip, minimap and vitals where the model has them"],
+      [/\.ddtr \{[^}]*max-width: max\(200px, min\(260px, max\(190px, 21vw\)\)\)/.test(L.edgeCss()) && /#touch-controls\) \.ddtr \{[^}]*max-width: max\(160px, min\(200px, 40vw\)\)/.test(L.edgeCss())
+        && /\.ddtl \{[^}]*max-width: min\(380px, calc\(100vw - 32px\)\)/.test(L.edgeCss()), "the columns' widths are held to the model's (top right 190-260 px, phones 160-200 px; top left 380 px)"],
       [/className="ddtl"/.test(shell) && /className="ddtr"/.test(shell) && /className="ddbr"/.test(shell) && /className="ddcam"/.test(shell) && /\$\{edgeCss\(\)\}/.test(shell), "the corner columns carry their budget classes and edgeCss() is in the page"],
       [!/position: "absolute", left: 16, top: 120/.test(shell), "the race controls moved into the top-left column (no fixed spot over the chips)"],
     ];

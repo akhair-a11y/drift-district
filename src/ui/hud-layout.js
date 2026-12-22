@@ -34,18 +34,19 @@ const portrait = (W, H) => H > W;
 
 // the CSS that holds the corner columns to their budgets (DriftDistrict.jsx). calc() keeps it live on resize.
 export function edgeCss() {
-  const E = EDGE, P = E.touch.pad, S = E.touch.stick;
+  const E = EDGE, P = E.touch.pad;
   const gpsTop = (bottom) => `(${MM_SIZE} + ${bottom + E.bl.gpsGap + E.bl.gpsH}px)`;
   const padTop = P.bottom + P.h + E.gap;   // 174: the touch buttons' top edge, from the bottom
   const tlPhone = 204;                     // portrait phones: the minimap sits above the stick (bottom 204)
   return `
-  .ddtl { max-height: calc(100vh - ${gpsTop(E.bl.mapBottom)} - ${E.tl.top + E.gap}px); overflow: clip; overflow-clip-margin: 24px; }
+  .ddtl { max-height: calc(100vh - ${gpsTop(E.bl.mapBottom)} - ${E.tl.top + E.gap}px); max-width: min(${E.tl.width}px, calc(100vw - ${2 * E.pad}px)); overflow: clip; overflow-clip-margin: 24px; }
   .ddtl > * { max-width: 100%; box-sizing: border-box; }
-  .ddtr { max-height: calc(100vh - ${E.tr.top + E.br.bottom + E.br.max + E.gap}px); overflow: clip; overflow-clip-margin: 24px; }
+  .ddtr { max-height: calc(100vh - ${E.tr.top + E.br.bottom + E.br.max + E.gap}px); max-width: max(200px, min(260px, max(190px, 21vw))); overflow: clip; overflow-clip-margin: 24px; }
+  .ddtr > * { max-width: 100%; box-sizing: border-box; }
   .ddbr { max-height: ${E.br.max}px; justify-content: flex-end; overflow: clip; overflow-clip-margin: 24px; }
   .ddcam { animation: chipPop 0.45s ease, ddfade 0.5s ease 2.5s forwards; }
-  @keyframes ddfade { to { opacity: 0; visibility: hidden; } }
-  body:has(#touch-controls) .ddtr { top: calc(${E.tr.touchTop}px + env(safe-area-inset-top)) !important; max-height: calc(100vh - ${E.tr.touchTop + padTop + E.gap}px); }
+  @keyframes ddfade { 85% { opacity: 0; } to { opacity: 0; visibility: hidden; height: 0; padding-top: 0; padding-bottom: 0; margin-top: -8px; border-width: 0; overflow: hidden; } }
+  body:has(#touch-controls) .ddtr { top: calc(${E.tr.touchTop}px + env(safe-area-inset-top)) !important; max-height: calc(100vh - ${E.tr.touchTop + padTop + E.gap}px); max-width: max(160px, min(200px, 40vw)); }
   body:has(#touch-controls) .ddbr { max-height: ${E.br.touchMax}px; }
   body:has(#touch-controls) .ddbr > * { max-width: ${E.br.touchWidth}px; }
   @media (orientation: landscape) {
