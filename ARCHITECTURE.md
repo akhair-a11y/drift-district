@@ -1652,3 +1652,23 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   `23-online.js`: the crew health message's downed clock up to 60 s. `objectives.js`: `objCrew`.
   `mission-invites.js`: the 30 s window for any crew job's run; the background heartbeat while leading any job.
 - Gate `npm run check:crewmg`. Handoff: `docs/handoff/crew-mg.md` (the per-job list of rules).
+## Changelog: the own-car entry frame (A-entryperf, Dec 22)
+
+- `src/game/holsters.js`: `fitKey` skips the rigid arm and head pieces that `measureBody` never reads (the grip fist
+  shown while a hand grips a car door or a gun). Showing or hiding one refitted every holster (`measureBody` + `place`,
+  10-20 ms) in the frame a car door opened; the fit is unchanged, it's just not redone. check:entry's own car: median
+  31 → 24 ms, max 52 → 36 ms (20 runs alone), the other cars 12-16 ms.
+- `src/game/07-traffic.js`: AI drivers also follow, along their way, a car on the same junction curve, on the road it
+  leads to and on that road's curve (`laneLen`): the straight-ahead cone missed them and cars piled into each other at
+  curves and very short roads between junctions (check:trafficlife's "stuck inside each other").
+- `scripts/check-entry.mjs`: asserts a hand piece doesn't refit the holsters and a hip piece does (limit unchanged).
+  Handoff: `docs/handoff/entry-perf.md` (cause, numbers, what's left: the start area's draw count).
+## Changelog: a remote call's first police unit (A-police, Dec 22)
+
+- `src/game/police-dispatch.js`: `patrolStart(pos, bay)` / `PATROL`. A remote call's first unit (no station within
+  450 m, no unit on you yet, no contact) comes from a cruiser already on patrol on the bay's route, 600 m by road from
+  you (up to 850 m back), on a straight bit of road that takes traffic, out of view and at least 150 m away, in its lane
+  heading your way at 10 m/s; the bay sends it when the route is short or no spot fits. New map only.
+  `src/game/12-police.js` `spawnPolice` tries it ahead of the bays (`v.ai.patrol`).
+- check:chase "1 star at 0,0" (1 km by road from the precinct): 44.3-47.6 s → 25.4-25.7 s on seeds 1-10 (limit 45 s,
+  unchanged); the other corners unchanged (22-34 s). Handoff: `docs/handoff/police-margin.md`.

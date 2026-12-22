@@ -45,3 +45,43 @@ export function interceptRoad(pos, vel, units, armor = false) {
   }
   return null;
 }
+
+// First response to a remote call (no station within 450 m): when the drive from the bay is long, the call goes to a
+// unit already out on patrol on that same route, a set road distance from you (PATROL.reach), so a far corner of the
+// city waits about as long as the rest of town instead of 45 s. It starts out of your sight and well away from you,
+// on its lane, heading your way; with no such spot on the route (all in view, wet or taken) the bay sends it.
+export const PATROL = { reach: 600, minGap: 150, view: 245, speed: 10, stats: { patrol: 0, bay: 0 } };
+export function patrolStart(pos, bay) {
+  if (!NEWMAP || !NET.built || !bay) return null;
+  const h0 = bay.h ?? Math.PI;
+  const r = routeBetween(bay.x, bay.z, pos.x, pos.z, Math.sin(h0), Math.cos(h0));
+  if (!r || r.pts.length < 3) return null;
+  const P = r.pts, cum = [0];
+  for (let k = 0; k + 1 < P.length; k++) cum.push(cum[k] + Math.hypot(P[k + 1][0] - P[k][0], P[k + 1][1] - P[k][1]));
+  const L = cum[cum.length - 1];
+  if (L <= PATROL.reach + 60) return null;   // the bay is near enough by road
+  // try spots from `reach` back towards the station, every 15 m
+  let k = P.length - 2;
+  for (let back = PATROL.reach; back < Math.min(L - 40, PATROL.reach + 250); back += 15) {
+    const s = L - back;
+    while (k > 0 && cum[k] > s) k--;
+    const sx = P[k + 1][0] - P[k][0], sz = P[k + 1][1] - P[k][1], sl = Math.hypot(sx, sz);
+    if (sl < 1e-3) continue;
+    const f = (s - cum[k]) / sl, px = P[k][0] + sx * f, pz = P[k][1] + sz * f;
+    // not in a bend or a junction: the route keeps its heading 10 m either side
+    const turn = (a, b) => { let d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return Math.abs(d); };
+    const h = Math.atan2(sx, sz), at = (d) => { let j = k; while (j > 0 && cum[j] > s + d) j--; while (j < P.length - 2 && cum[j + 1] < s + d) j++; return Math.atan2(P[j + 1][0] - P[j][0], P[j + 1][1] - P[j][1]); };
+    if (turn(at(-10), h) > 0.3 || turn(at(10), h) > 0.3) continue;
+    const q = nearestRoad(px, pz, 3, id => NET.edges[id].noTraffic || NET.edges[id].cls === "walk");
+    if (!q) continue;
+    const x = px - 1.65 * Math.cos(h), z = pz + 1.65 * Math.sin(h);   // its own lane (as interceptRoad)
+    if (Math.hypot(x - pos.x, z - pos.z) < PATROL.minGap || inView(x, z, PATROL.view) || wetStep(x, z) || wetStep(px, pz)) continue;
+    if (vehicles.some(v => Math.hypot(v.pos.x - x, v.pos.z - z) < 10) ||
+        traffic.some(t => t.mode !== "off" && Math.hypot(t.pos.x - x, t.pos.z - z) < 12)) continue;
+    let occupied = false;
+    for (const p of net.peers.values()) if (Math.hypot(p.x - x, p.z - z) < 85) { occupied = true; break; }
+    if (occupied) continue;
+    return { x, z, h, patrol: true };
+  }
+  return null;
+}

@@ -7,7 +7,7 @@ import { cV, player, session, vLocalToWorld } from "./05-player.js";
 import { TTYPES, focusPos, inView, rr2 } from "./07-traffic.js";
 import { pdArm, pdHair, pdLeg, pdPelvis, pdTorso, peds, rejoinWalk, turnToward } from "./08-peds.js";
 import { STAR_COPS, hasLOS, law } from "./11-wanted.js";
-import { interceptRoad } from "./police-dispatch.js";
+import { PATROL, interceptRoad, patrolStart } from "./police-dispatch.js";
 import { STATIONS } from "./13-police-heli-hq.js";
 import { liftWithRoof } from "./car-model.js";
 import { roadY, wetStep } from "./road-surface.js";
@@ -54,20 +54,29 @@ export function spawnPolice(units = []) {
     const spot = interceptRoad(focusPos, session.mode === "drive" ? car.vel : player.vel, units);
     if (spot) ex.push(spot);
   }
+  const bays = [];
   for (const S of STATIONS.slice().sort((a, b) => Math.hypot(a.x - focusPos.x, a.z - focusPos.z) - Math.hypot(b.x - focusPos.x, b.z - focusPos.z))) {
     // For cross-city calls prefer the east bay with a straighter departure.
     // If blocked the other bay is still available.
-    ex.push(...S.exits.slice().sort(Math.hypot(S.x - focusPos.x, S.z - focusPos.z) > 450
+    bays.push(...S.exits.slice().sort(Math.hypot(S.x - focusPos.x, S.z - focusPos.z) > 450
       ? (a, b) => b.x - a.x : () => Math.random() - .5));
   }
+  // a remote call's first unit: one already out on patrol along the long drive from the bay (police-dispatch.js)
+  if (!units.length && !law.contact && STATIONS.every((S) => Math.hypot(S.x - focusPos.x, S.z - focusPos.z) > 450)) {
+    const spot = patrolStart(focusPos, bays[0]);
+    if (spot) ex.push(spot);
+  }
+  ex.push(...bays);
   for (const e of ex) {
     if (vehicles.some((o) => Math.hypot(o.pos.x - e.x, o.pos.z - e.z) < 6)) continue;
     if (session.mode === "foot" && Math.hypot(player.pos.x - e.x, player.pos.z - e.z) < 4) continue;
     const v = buildPolice();
     v.pos.set(e.x, NEWMAP ? roadY(e.x, e.z) : 0, e.z); v.lastGH = v.pos.y;
     v.heading = e.h ?? Math.PI;
-    v.vel.set(8 * Math.sin(v.heading), 0, 8 * Math.cos(v.heading));
+    const v0 = e.patrol ? PATROL.speed : 8;   // a patrol car is already rolling
+    v.vel.set(v0 * Math.sin(v.heading), 0, v0 * Math.cos(v.heading));
     v.group.position.copy(v.pos); v.group.rotation.y = v.heading;
+    if (e.patrol) { v.ai.patrol = true; PATROL.stats.patrol++; }
     return v;
   }
   return null;

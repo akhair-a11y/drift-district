@@ -306,9 +306,13 @@ function bodyMeshes(rig) {
   walk(rig.g);
   return out;
 }
+// what measureBody reads: the meshes eachBodyPoint walks (a rigid arm or head piece, like the fist that shows while a
+// hand grips a car door or a gun, moves nothing under a holster, so showing or hiding it must not refit them: that
+// refit, 10-20 ms with the holsters rebuilt, landed in the frame you opened a car door)
 function fitKey(rig) {
   let k = rig.mode || "";
   for (const o of bodyMeshes(rig)) {
+    if (!o.isSkinnedMesh && isArmOrHead(rig, o)) continue;
     k += "|" + o.geometry.uuid;
     if (o.morphTargetInfluences) for (const f of o.morphTargetInfluences) k += "," + f.toFixed(2);
   }

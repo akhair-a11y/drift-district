@@ -81,6 +81,26 @@ function enter(v, label) {
   P.startExit(); let j = 0; while (P.session.mode !== "foot" && j++ < 600) frame();
 }
 enter(V.ownCar, "own car");
+// the holsters are refitted to the body (holsters.js measureBody + place, 10-20 ms) only when the body itself changes:
+// a hand piece shown or hidden (the fist that grips a car door or a gun) moves nothing under a holster. It did refit
+// them, and that landed in the frame the door opened (own car: 30-52 ms frames; entry-perf.md)
+{
+  const H = await import("../src/game/holsters.js");
+  const { Mesh, BoxGeometry, MeshStandardMaterial } = await import("three");
+  const rig = pl.rig, C = { holR: null, holL: null, sling: null, back: null };
+  const gen = () => { H.updateCarry(rig, C, null, false, 1); return rig.carryV.gen; };
+  const g0 = gen();
+  const piece = (parent) => { const o = new Mesh(new BoxGeometry(0.05, 0.05, 0.05), new MeshStandardMaterial()); parent.add(o); return o; };
+  const f0 = failed, fist = piece(rig.armR);
+  if (gen() !== g0) fail("a hand piece shown on the arm refitted the holsters (a 10-20 ms frame on every car door)");
+  fist.visible = false;
+  if (gen() !== g0) fail("a hand piece hidden on the arm refitted the holsters");
+  rig.armR.remove(fist);
+  const belt = piece(rig.hips);   // a change on the body itself still refits them
+  if (gen() === g0) fail("a new piece on the hips didn't refit the holsters");
+  rig.hips.remove(belt); gen();
+  if (failed === f0) ok("holsters refit for body changes only, not for a hand piece");
+}
 for (const v of V.vehicles.filter((v) => v !== V.ownCar && !v.isHeli && !v.ai?.active).slice(0, 3)) enter(v, `${v.name} nearby`);
 
 // A hidden root must cost no subtree updates. Waking it must position its
