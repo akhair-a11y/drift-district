@@ -16,9 +16,9 @@ duration from the browser.
 | `/api/raid/state` | `{}` | `{ ok, raids: [view], pendingCash }`: raids I'm in (as raider or owner) |
 | `/api/raid/kit` | `{ id }` | `{ ok, propertyId, cost, boughtAt, cash, bank }` (reason `breach_kit`, 2% of the price, Bank first). Refused (`ok: false`, `error`, `until?`): not guarded / no owner / your own / cheats on (403, `cheats`) / owner offline / under raid / 24 h shield / 1 h lock / 2 h ban / kit already held (`hasKit`: a retry never pays twice) / not enough money (402) |
 | `/api/raid/start` | `{ id }` | `{ ok, raid: { propertyId, ownerId, raiderId, owner, price, kitCost, startedAt, level, defendAvailable } }`; the same raider again while it's on: `{ ok, again: true, raid: view }`. Needs: the kit (used up), the owner online, the full price in Cash + Bank, no shield/lock/ban, cheats off, fewer than 2 guarded homes. Turns passive off for both players |
-| `/api/raid/alerts` | `{}` | `{ ok, alerts: [{ propertyId, raiderId, raider, price, startedAt, level, defendAvailable, captureMs }], pendingCash }`: the owner polls this (every ~5 s while online) |
+| `/api/raid/alerts` | `{}` | `{ ok, alerts: [{ propertyId, raiderId, raider, price, startedAt, level, defendAvailable, captureMs }], trespass: [{ propertyId, at, who }], pendingCash }`: the owner polls this (every ~5 s while online). `trespass`: Fortress alarms on homes you own now, from the last 2 minutes (follow-ups, below) |
 | `/api/raid/defend` | `{ id }` | `{ ok, propertyId, defendAvailable: false }` once; again: `409 { ok: false, used: true }`. Owner only. The game puts the owner inside |
-| `/api/raid/activity` | raider: `{ id, inside: true\|false }`; owner: `{ id, inRoom: true\|false }` | `{ ok, raid: view, ... }`; raider: also `didReset` (then `outcome: "reset"`, `raid: null`), `remainingMs`. Raider: send every ~5 s (whether you're on the property). Owner: send when entering/leaving the office and every ~2 s while in it (contests the capture for 5 s per report). Over: `404 { over: true }` |
+| `/api/raid/activity` | raider: `{ id, inside: true\|false }`; owner: `{ id, inRoom: true\|false }`; anyone: `{ id, trespass: true }` (the Fortress alarm: `{ ok, alarm, at?, why?, limited? }`, see follow-ups) | `{ ok, raid: view, ... }`; raider: also `didReset` (then `outcome: "reset"`, `raid: null`), `remainingMs`. Raider: send every ~5 s (whether you're on the property). Owner: send when entering/leaving the office and every ~2 s while in it (contests the capture for 5 s per report). Over: `404 { over: true }` |
 | `/api/raid/capture` | `{ id, inRoom: true\|false }` | raider only, about once a second while at the deed terminal: `{ ok, captured: false, contested, captureMs, progressPct, captureHoldMs }`; done: `{ ok, captured: true, propertyId, oldOwnerId, newOwnerId, securityResetTo: 1, newOwnerShieldUntil, buyout: { total, ownerBank, removed }, vault: { total, raiderCut, ownerCash }, locker: { toRaider, toMotel, overflow, overflowPayout }, impoundedCars }`; a retry after it: `{ ok, captured: true, already: true }`; failed at the end (money gone, 2 houses): `409 { ok: false, failed: true }` |
 | `/api/raid/end` | `{ id, why: "died" \| "left" }` | raider only: `{ ok, outcome ("failed" or "raider_killed"), failedLockUntil, raiderBannedUntil }` (`died`: 2 h ban for you on that house; both: 1 h lock on the house); already over: `{ ok, already: true, outcome }` |
 | `/api/raid/spawn-cash` | `{}` | `{ ok, claimed, items: [{ propertyId, amount, reason }], cash, bank }`: the old owner's 90% of the vault, paid once (call at spawn; a second call claims 0) |
@@ -37,9 +37,9 @@ it as killed (2 h ban); `/api/home/sell`, emptying the vault and `/api/security/
 
 | Route | Body | Answer |
 |---|---|---|
-| `/api/security` | `{ id }` | owner only: `{ ok, id, level, paidUntil, lapsed, dailyUpkeep, guards, raid, levels: [{ level, label, installCost, dailyUpkeep, outsideGuards, cameras, alarm, heavyGunner, armoredDoors }] }` |
+| `/api/security` | `{ id }` | owner only: `{ ok, id, level, paidUntil, lapsed, dailyUpkeep, guards, raid, levels: [{ level, label, installCost, dailyUpkeep, outsideGuards, cameras, alarm, heavyGunner, armoredDoors }], sale: { price, vault } }` (`sale`: what `/api/home/sell` pays now) |
 | `/api/security/buy` | `{ id, level: 1\|2\|3 }` | `{ ok, id, level, paid, paidUntil, dailyUpkeep, cash?, bank? }`; the level you have: `{ ok, already: true, paid: 0 }`; 1 switches off (nothing back). Refused during a raid and with cheats on |
-| `/api/homes` | | each owned guarded home also has `security` (1-3, the level whose guards to spawn) and `raid` (true while under raid) |
+| `/api/homes` | | `now` (World clock); each owned guarded home also has `security` (1-3, the level whose guards to spawn), `raid` (true while under raid) and, for this viewer, `friend`, `shieldUntil`, `lockUntil` (the later of the 1 h lock and the viewer's 2 h ban), `bannedUntil` (0 = none) |
 
 Level 2 Patrol: 10% of the price, then 0.25% a day; Level 3 Fortress: 15%, then 0.5% a day (reasons `security`,
 `security_upkeep`, Bank first). Upkeep is paid a day ahead, worked out on every read; a day the owner can't pay
@@ -103,3 +103,15 @@ switches the level off (back to 1). Selling or losing the house resets it to 1.
   but the server tracks that raider's reports. Client trust: where a player is (on the property, in the office) is the
   browser's word, as for every fight in the game; times, amounts and outcomes are the server's.
 - Gate: `npm run check:raids` (stage gate, 39.1-39.5 through the routes); `check:raidflow` keeps the engine checks.
+
+## Follow-ups (A-raidfollow, `a/raids-follow`, Dec 22)
+
+Details in `docs/handoff/raid-follow.md`.
+- `/api/homes`: `now`, and per owned guarded home for the viewer `friend` (the owner's `car_friends` list),
+  `shieldUntil`, `lockUntil`, `bannedUntil` (`Raids.boardInfo` through `Property.raidBoard`, set in the Raids
+  constructor). The game reads these instead of polling `/api/raid/state` for each board.
+- The Fortress alarm: `/api/raid/activity { id, trespass: true }` (Level 3, an owner, no raid, not the owner or a
+  friend) records an alarm within `TRESPASS` (1 a minute per house, 5 minutes per stranger, shown 2 minutes; kept in
+  `raid_cooldowns` scopes `trespass` / `trespass_house`); `/api/raid/alerts` gives the owner `trespass`.
+- `/api/security` quotes the sale (`sale: { price, vault }`); `/api/home/sell` still refuses during a raid.
+- A friend on the list is not kept from raiding (an owner can't make rivals raid-proof by adding them).

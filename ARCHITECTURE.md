@@ -1529,3 +1529,15 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 - `scripts/sea-perf.mjs`: CPU time per frame (`cpu-time.mjs`), `--islands off` (the baseline), `--pairs n`
   (interleaved off/on in child processes), `--busy` (Kingfisher's plateau with its guards, then their alarm). Numbers
   and how to run the gate: `docs/handoff/sea.md`; the two jobs: `docs/handoff/sea-heists.md`.
+## Changelog: stage 39 follow-ups (A-raidfollow, Dec 22)
+- `worker/raids.js`: `boardInfo` (per viewer: shield, lock, own ban, the owners whose `car_friends` list has them) wired
+  into `Property.raidBoard` by the Raids constructor; the Fortress alarm `trespass` / `trespassFor` (`TRESPASS`: one a
+  minute per house, 5 minutes per stranger, shown 2 minutes; `raid_cooldowns` scopes, no migration) on
+  `/api/raid/activity { trespass: true }` and `/api/raid/alerts` `trespass`. A friend isn't kept from raiding.
+- `worker/property.js`: `/api/homes` `now` and per owned guarded home `friend`, `shieldUntil`, `lockUntil`,
+  `bannedUntil`; `saleQuote`, `/api/security` `sale`. `worker/vehicles.js`: the impound refusal says free for `due = 0`.
+- Game: `property-signs.js` rows carry the times (no board polling in `raid-live.js`), YOU CAN'T RAID IT FOR;
+  `raid-live.js` Sell at the laptop (`askSell` / `confirmSell`, refused during a raid), the stranger's alarm report
+  (`LV.onEvent`) and the owner's "SOMEONE IS AT YOUR HOUSE"; `house-guards-live.js` a friend raiding is a raider;
+  `RaidHud.jsx` `SellHome`; `owned-cars.js` free raid-impound texts. Gates: `check:raids`, `check:raidlive`.
+  Handoff: `docs/handoff/raid-follow.md`.

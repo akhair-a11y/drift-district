@@ -52,8 +52,12 @@ money, the kit, the owner being online, the capture clock, the splits, the locks
   motel locker).
 - **Spawn cash.** On every sign-in and every respawn the game asks `/api/raid/spawn-cash` once; anything owed shows
   "CASH FROM YOUR OLD VAULT · +$X".
-- **Boards.** "UNDER RAID" (from `/api/homes` `raid`), "PROTECTED n H" (a new owner) and "NO RAIDS FOR n MIN" (a failed
-  raid's lock) on someone else's board you walk up to (read from `/api/raid/state` every 30 s within 45 m).
+- **Boards.** "UNDER RAID" (from `/api/homes` `raid`), "PROTECTED n H" (a new owner), "NO RAIDS FOR n MIN" (a failed
+  raid's lock) and "YOU CAN'T RAID IT FOR n MIN" (your own 2 h ban), all from `/api/homes` (follow-ups; the game reads
+  `/api/raid/state` for a board only on E, or every 30 s within 45 m from a server that doesn't send the times).
+- **Follow-ups** (`docs/handoff/raid-follow.md`): the server's `friend` flag; a friend can still raid (the guards turn
+  on them during their own raid); the Fortress alarm ("SOMEONE IS AT YOUR HOUSE" for the owner); Sell at the laptop
+  with a confirm (refused during a raid); raid-impounded cars free at the station.
 
 ## How it's built
 
@@ -88,12 +92,10 @@ lock); leaving (card, the lock); frame cost; the HUD's parts and the vault notic
 
 ## Not done / next
 
-- The friend flag: `/api/homes` has no `friend` yet (the game reads `h.friend`); until the server adds it, only the
-  owner and the owner's crew (online) count as friendly. The pure rules' `allowedIds` would take a list too.
+- The friend flag is live (`/api/homes` `friend`, from `car_friends`); the owner's crew (online) still counts too.
 - Guards aren't shared online (like the free-roam island guards): a second raider meets their own copies, and the
   owner defending sees their own guards standing friendly.
 - Only guarded homes have an inside here; apartments and the motel (34.2/34.3) still have none, so their vault and
   laptop aren't reachable in the game yet. The laptop's Jobs/Garage tabs (`LaptopMenu.jsx`) aren't mounted; the
   security menu is RaidHud's own.
-- Selling from inside (refused during a raid by the server) has no button yet.
-- A Level 3 owner alarm for a mere trespasser (no raid) isn't sent to the owner: the pure event is local only.
+- Selling from inside and the Level 3 trespass alarm: done in the follow-ups (`docs/handoff/raid-follow.md`).
