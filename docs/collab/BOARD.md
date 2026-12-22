@@ -4,7 +4,7 @@ Read `COLLAB.md` first. Edit only your own rows. Times are UTC. Push board chang
 If this board and anything else disagree, this board wins for "who has it"; `docs/ROADMAP.md` wins for "what's next".
 
 ## Merge lock
-**Merge lock: A merging a/batch-online-16 since 2026-12-22 02:16Z**
+**Merge lock: free**
 (When merging: replace `free` with `<agent-lane> merging <branch> since <YYYY-MM-DD HH:MMZ>`, then set it back to
 `free` after the deploy finishes. See COLLAB.md rule 4.)
 
@@ -152,7 +152,7 @@ merge a part that unblocks others (COLLAB.md "Never idle").
 | 41.8 | Gull Rock Cache and Deep Ledger (the first two) | 41.2, 41.6, 41.7 | docs/online/stage-41.md | live a42ed88 |
 | 41.9 | The Anchorage Job, Iron Tide and The Lucky Current | 41.5, 41.6, 41.7 | docs/online/stage-41.md | live f5268cd |
 | 41.10 | Saltpan Rig heist and the Westwater Cut barge | 41.5, 41.6, 41.7 | docs/online/stage-41.md | live f5268cd |
-| 41.11 | Kingfisher Island (the big one) | 41.4, 41.6, 41.7 | docs/online/stage-41.md | A-seajobs (from C-anchorage) |
+| 41.11 | Kingfisher Island (the big one) | 41.4, 41.6, 41.7 | docs/online/stage-41.md | live 857b083 |
 | 41.12 | Stage gate and frame-rate check | 41.8-41.11 | docs/online/stage-41.md | free |
 
 ## Free to claim (in Abdallah's order)

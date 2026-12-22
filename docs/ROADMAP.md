@@ -295,7 +295,7 @@ The plan is `docs/online/PLAN.md`; every stage is split into parts in `docs/onli
 - [x] 41.8 Gull Rock Cache and Deep Ledger (the first two) (depends on 41.2, 41.6, 41.7) (live a42ed88)
 - [x] 41.9 (f5268cd) The Anchorage Job, Iron Tide and The Lucky Current (depends on 41.5, 41.6, 41.7)
 - [x] 41.10 (f5268cd) Saltpan Rig heist and the Westwater Cut barge (depends on 41.5, 41.6, 41.7)
-- [ ] 41.11 Kingfisher Island (the big one) (depends on 41.4, 41.6, 41.7)
+- [x] 41.11 (857b083) Kingfisher Island (the big one) (depends on 41.4, 41.6, 41.7)
 - [ ] 41.12 Stage gate and frame-rate check (depends on 41.8-41.11)
 
 ### After stage 41
