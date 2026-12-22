@@ -239,6 +239,9 @@ export function nearDoor() {
   for (const x of doors()) { const d = Math.hypot(player.pos.x - x.d.x, player.pos.z - x.d.z); if (d < bd) { bd = d; best = x; } }
   return best;
 }
+// 39.4: a car impounded because its house was taken in a raid is free to collect (the server's due = 0); those first
+const freeImpound = (c) => !!c && c.state === "impound" && c.due === 0;
+const impounded = () => own.cars.find(freeImpound) || own.cars.find((x) => x.state === "impound");
 // the police station lot you're in (on foot or in a car) while one of your cars is impounded
 export function nearImpound() {
   if (!signed() || !own.cars.some((c) => c.state === "impound")) return null;
@@ -248,7 +251,7 @@ export function nearImpound() {
 }
 export function ownedHint(kU) {
   if (!signed()) return "";
-  if (nearImpound()) { const c = own.cars.find((x) => x.state === "impound"); return `${kU} — GET YOUR ${nameOf(c.model).toUpperCase()} BACK ($500)`; }
+  if (nearImpound()) { const c = impounded(); return `${kU} — GET YOUR ${nameOf(c.model).toUpperCase()} BACK (${freeImpound(c) ? "FREE" : "$500"})`; }
   const D = nearDoor();
   if (!D) return ownedHooks.hint ? ownedHooks.hint(kU) : "";   // 35.6 the marina / helipad desks, calling a boat or helicopter
   if (own.menu) return `${kU} — CLOSE THE GARAGE`;
@@ -259,7 +262,7 @@ export function ownedHint(kU) {
 export function ownedKey() {
   if (!signed()) return false;
   const S = nearImpound();
-  if (S) { const c = own.cars.find((x) => x.state === "impound"); releaseCar(c.id, S); return true; }
+  if (S) { const c = impounded(); releaseCar(c.id, S); return true; }
   const D = nearDoor();
   if (!D) return false;
   if (own.menu) closeMenu(); else openMenu(D.id);
@@ -300,7 +303,7 @@ export async function releaseCar(id, S) {
   const st = S || (STATIONS || [])[0];
   const v = st ? spawnOwned(r.car, stationSpots(st).car) : null;
   if (v) adoptOut(v, r.car);
-  flash(`PAID ${fmt$(r.paid)} · YOUR ${nameOf(r.car.model).toUpperCase()} IS IN THE LOT`, "#9fe870", 3);
+  flash(`${r.paid ? `PAID ${fmt$(r.paid)}` : "FREE"} · YOUR ${nameOf(r.car.model).toUpperCase()} IS IN THE LOT`, "#9fe870", 3);
   refreshCars();
   return r;
 }
@@ -381,7 +384,7 @@ export function menuRows(at) {
     const label = `${nameOf(c.model)}${c.plate ? " · " + c.plate : ""}`;
     if (c.status === "parked") rows.push({ c, label, note: `parked for the day (${Math.max(0, Math.ceil(((c.until || 0) - env.now()) / 3600000))} h left)`, act: own.slots && own.slots.free ? ["register", `Register ${fmt$(c.fee)}`] : null });
     else if (c.state === "wrecked") rows.push({ c, label, note: "destroyed", act: ["claim", `Claim insurance ${fmt$(c.due || c.claim)}`] });
-    else if (c.state === "impound") rows.push({ c, label, note: "impounded: $500 at a police station", act: null });
+    else if (c.state === "impound") rows.push({ c, label, note: freeImpound(c) ? "impounded after a raid: free at a police station" : "impounded: $500 at a police station", act: null });
     else if (c.state === "out") rows.push({ c, label, note: "out", act: ["call", "Call it"] });   // 35.4: it drives to you
     else if (c.home !== at && own.homes.includes(c.home)) rows.push({ c, label, note: `in the garage at ${homeName(c.home)}`, act: ["call", "Call it"] });
     else rows.push({ c, label, note: `sells back for ${fmt$(c.sell)}`, act: ["out", "Take out"] });

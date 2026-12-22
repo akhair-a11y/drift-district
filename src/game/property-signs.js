@@ -39,12 +39,17 @@ export function directory(doors, post = request, token = sessionToken) {
     const data = await post("homes", { token: key });
     if (seq !== version || key !== token()) return;
     if (!data.ok) throw new Error("Unavailable");
+    // stage 39: the server's shield / lock / ban times are World-clock ms; turned into this browser's clock with the
+    // list's own `now` (a server without them leaves 0 and raid-live.js reads /api/raid/state for the board instead)
+    const off = Number.isFinite(data.now) ? Date.now() - data.now : 0, local = (ms) => (Number(ms) > 0 ? Number(ms) + off : 0);
     rows = data.homes.filter(h => isGuarded(PROPERTY[h.id]) && doors.has(h.id)).map(h => {
       const door = doors.get(h.id);
       return { ...door, id: h.id, name: PROPERTY[h.id].name, line: propertyLine(door.plot),
         owner: h.owner, price: h.price, sale: data.open && !h.owner, mine: !!(h.mine && h.owner),
-        // stage 39 (raid-live.js): the owner's friend, a new owner's 24 h shield, a raid on it now, its security level
-        friend: !!h.friend, shieldUntil: 0, lockUntil: 0, raided: !!h.raid,
+        // stage 39 (raid-live.js): the owner's friend (the server's allowed list), a new owner's 24 h shield, a failed
+        // raid's 1 h lock (or my own 2 h ban), a raid on it now, its security level; `cool`: the server sent the times
+        friend: !!h.friend, shieldUntil: local(h.shieldUntil), lockUntil: local(h.lockUntil), bannedUntil: local(h.bannedUntil),
+        cool: Number.isFinite(data.now) && h.shieldUntil !== undefined, raided: !!h.raid,
         level: Number.isFinite(h.security) ? h.security : null, at: Date.now() };
     });
   }
@@ -79,12 +84,13 @@ export function directory(doors, post = request, token = sessionToken) {
   return { refresh, pins, use, rows: () => rows, cancel: () => { confirm = null; } };
 }
 
-// stage 39: the board's last line on someone else's home: a raid going on now, a new owner's 24 h shield, a failed
-// raid's 1 h lock (the shield and the lock come from raid-live.js's /api/raid/state reads; the rest from /api/homes)
+// stage 39: the board's last line: a raid going on now, a new owner's 24 h shield, a failed raid's 1 h lock, your own
+// 2 h ban after you were killed raiding it (all from /api/homes; raid-live.js's /api/raid/state read on E updates them)
 export function boardNote(row, now = Date.now()) {
   if (!row || row.sale) return "";
   if (row.raided) return "UNDER RAID";
   if (row.shieldUntil > now) return "PROTECTED " + Math.max(1, Math.ceil((row.shieldUntil - now) / 3600000)) + " H";
+  if (!row.mine && row.bannedUntil > now && row.bannedUntil >= row.lockUntil) return "YOU CAN'T RAID IT FOR " + Math.max(1, Math.ceil((row.bannedUntil - now) / 60000)) + " MIN";
   if (row.lockUntil > now) return "NO RAIDS FOR " + Math.max(1, Math.ceil((row.lockUntil - now) / 60000)) + " MIN";
   return "";
 }

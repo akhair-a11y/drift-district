@@ -7,7 +7,8 @@
 //  - the owner's alert ("Your house is being raided") with its one-time Defend button (click or ENTER);
 //  - the end cards (house taken and what changed; raid failed and the lock; your house kept or lost; cash back);
 //  - inside your home: the security menu (Level 1 base guards, Level 2 Patrol, Level 3 Fortress: price, daily upkeep,
-//    buy) and the vault screen (VaultScreen.jsx), locked with a clear note during a raid.
+//    buy), selling the home from there (Sell, then a confirm with the sale price and the vault payout; refused during a
+//    raid), and the vault screen (VaultScreen.jsx), locked with a clear note during a raid.
 // Minimal Drift District HUD language (hudTheme.js): smoked glass, hairlines, Inter, mono numbers, no neon.
 // Server-authoritative: every button asks raid-live.js, which asks the server; nothing here changes money.
 import React, { useEffect, useState } from "react";
@@ -17,7 +18,7 @@ import { HC, HUD_FONT, HUD_MONO, T, btnStyle, capLabel, menuHead } from "./hudTh
 import { VaultScreen } from "./VaultScreen.jsx";
 import { RAID_RULES } from "../game/raids.js";
 import { SECURITY_LEVELS } from "../game/house-guards.js";
-import { buySecurity, closeMenu, defend, onRaid, raidState, vaultMove, vaultView } from "../game/raid-live.js";
+import { SELL_RAID, askSell, buySecurity, cancelSell, closeMenu, confirmSell, defend, onRaid, raidState, vaultMove, vaultView } from "../game/raid-live.js";
 
 const money = (n) => "$" + Math.max(0, Math.round(Number(n) || 0)).toLocaleString("en-US");
 const panel = {
@@ -106,8 +107,35 @@ export function RaidCard({ card }) {
   );
 }
 
+// the laptop's Sell: a button, then the confirm with what the server says the sale pays now
+export function SellHome({ id, sell, raided, busy, onSell, onConfirm, onCancel }) {
+  if (raided) return <div data-sell-locked style={{ fontSize: 12, color: HC.warn, marginTop: 4 }}>{SELL_RAID}</div>;
+  if (!sell) {
+    return (
+      <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 0" }}>
+        <div style={{ flex: 1, fontSize: 12, color: T.dim }}>Sell back for half of what you paid, plus the vault's cash.</div>
+        <button type="button" data-sell-ask={id} disabled={busy} onClick={() => onSell(id)} style={{ ...btnStyle(), opacity: busy ? 0.5 : 1 }}>Sell…</button>
+      </div>
+    );
+  }
+  return (
+    <div data-sell-confirm={id} style={{ marginTop: 4 }}>
+      {[["Sale price (50%)", money(sell.price)], ["Vault payout", money(sell.vault)], ["To your cash", money(sell.total)]].map(([k, v]) => (
+        <div key={k} style={{ display: "flex", justifyContent: "space-between", fontSize: 12, padding: "5px 0", borderTop: `1px solid ${T.line}` }}>
+          <span style={{ color: T.dim }}>{k}</span><span style={{ fontFamily: HUD_MONO, fontWeight: 600 }}>{v}</span>
+        </div>
+      ))}
+      <div style={{ fontSize: 11.5, color: T.faint, marginTop: 4 }}>The guards and the security level go with the house.</div>
+      <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+        <button type="button" data-sell-go={id} disabled={busy} onClick={() => onConfirm(id)} style={{ ...btnStyle("primary"), flex: 1, opacity: busy ? 0.5 : 1 }}>Sell for {money(sell.total)}</button>
+        <button type="button" data-sell-cancel={id} disabled={busy} onClick={onCancel} style={{ ...btnStyle(), flex: 1 }}>Keep it</button>
+      </div>
+    </div>
+  );
+}
+
 // inside your home: the laptop's security menu
-export function SecurityMenu({ id, name, sec, note, busy, onBuy, onClose }) {
+export function SecurityMenu({ id, name, sec, note, busy, onBuy, onClose, sell = null, raided = false, onSell = () => {}, onConfirmSell = () => {}, onCancelSell = () => {} }) {
   const level = sec ? sec.level : 1, feats = SECURITY_LEVELS[level] || SECURITY_LEVELS[1];
   const has = [feats.extraOutsideGuards ? `+${feats.extraOutsideGuards} guards outside` : "Base guards only", feats.heavyGunner && "Heavy gunner", feats.cameras && "Cameras", feats.alarmToOwner && "Alarm to you", feats.armoredDoors && "Armoured doors"].filter(Boolean);
   return (
@@ -136,7 +164,9 @@ export function SecurityMenu({ id, name, sec, note, busy, onBuy, onClose }) {
             </div>
           );
         })}
-        {note && <div style={{ fontSize: 12, color: HC.bad, marginTop: 8 }}>{note}</div>}
+        <div style={menuHead}>Sell this home</div>
+        <SellHome id={id} sell={sell} raided={raided} busy={busy} onSell={onSell} onConfirm={onConfirmSell} onCancel={onCancelSell} />
+        {note && note !== (raided ? SELL_RAID : null) && <div data-security-note style={{ fontSize: 12, color: HC.bad, marginTop: 8 }}>{note}</div>}
         <div style={{ fontSize: 11.5, color: T.faint, marginTop: 10 }}>E or ESC to close</div>
       </div>
     </div>
@@ -161,7 +191,8 @@ export function RaidHud() {
       <RaidStatus raid={s.raid} task={s.task} />
       <RaidAlerts alerts={s.alerts} busy={s.busy} onDefend={(id) => defend(id)} />
       <RaidCard card={s.card} />
-      {m && m.kind === "security" && <SecurityMenu id={m.id} name={m.name} sec={s.security} note={m.note} busy={s.busy} onBuy={buySecurity} onClose={closeMenu} />}
+      {m && m.kind === "security" && <SecurityMenu id={m.id} name={m.name} sec={s.security} note={m.note} busy={s.busy} onBuy={buySecurity} onClose={closeMenu}
+        sell={m.sell} raided={m.raided} onSell={askSell} onConfirmSell={confirmSell} onCancelSell={cancelSell} />}
       {vault && <VaultScreen vault={vault} onMove={vaultMove} onClose={closeMenu}
         notice={vault.raided ? "Your house is being raided: the vault stays shut until the raid ends." : m.note || ""} />}
     </div>

@@ -1534,3 +1534,15 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 - `check:holdout`'s host part: the friend walks out to the wave's gunman (8 m, away from the middle) instead of
   waiting 17 m east for one to spawn on their side; a gunman locked on to me from past the 14 m drop stalled the wave.
   No game change. Handoff: `docs/handoff/flaky-checks.md`.
+## Changelog: stage 39 follow-ups (A-raidfollow, Dec 22)
+- `worker/raids.js`: `boardInfo` (per viewer: shield, lock, own ban, the owners whose `car_friends` list has them) wired
+  into `Property.raidBoard` by the Raids constructor; the Fortress alarm `trespass` / `trespassFor` (`TRESPASS`: one a
+  minute per house, 5 minutes per stranger, shown 2 minutes; `raid_cooldowns` scopes, no migration) on
+  `/api/raid/activity { trespass: true }` and `/api/raid/alerts` `trespass`. A friend isn't kept from raiding.
+- `worker/property.js`: `/api/homes` `now` and per owned guarded home `friend`, `shieldUntil`, `lockUntil`,
+  `bannedUntil`; `saleQuote`, `/api/security` `sale`. `worker/vehicles.js`: the impound refusal says free for `due = 0`.
+- Game: `property-signs.js` rows carry the times (no board polling in `raid-live.js`), YOU CAN'T RAID IT FOR;
+  `raid-live.js` Sell at the laptop (`askSell` / `confirmSell`, refused during a raid), the stranger's alarm report
+  (`LV.onEvent`) and the owner's "SOMEONE IS AT YOUR HOUSE"; `house-guards-live.js` a friend raiding is a raider;
+  `RaidHud.jsx` `SellHome`; `owned-cars.js` free raid-impound texts. Gates: `check:raids`, `check:raidlive`.
+  Handoff: `docs/handoff/raid-follow.md`.

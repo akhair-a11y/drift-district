@@ -12,6 +12,11 @@
 //  - The owner: the alert, Defend once (into the house by the office), a second press refused; the vault locked.
 //  - The old owner's 90%: claimed once at spawn (/api/raid/spawn-cash), a card; again: nothing.
 //  - Death in a raid: ended, the 2 h lock explained.
+//  - Raid follow-ups: the board's shield / lock and the friend flag come from /api/homes (no /api/raid/state polling at
+//    the board); the server's friend flag makes the guards friendly; a stranger a Fortress's camera spots trips the
+//    alarm and the owner's game shows "SOMEONE IS AT YOUR HOUSE" once; the old owner collects a raid-impounded car for
+//    free at the police station; selling from the laptop: refused during a raid (the game and the server), then the
+//    confirm with the server's quote and the sale.
 //  - RaidHud.jsx renders each state (server-side React).
 // Exit code 1 on any failure.   npm run check:raidlive
 import { bootGame } from "./headless.mjs";
@@ -40,6 +45,8 @@ const OBJ = await import("../src/game/objectives.js");
 const SC = await import("../src/game/00-scene.js");
 const { RES } = await import("../src/game/dense-residential.js");
 const { RAID_RULES } = await import("../src/game/raids.js");
+const OC = await import("../src/game/owned-cars.js");
+const HQ = await import("../src/game/13-police-heli-hq.js");
 
 // ---------------------------------------------------------------- nothing at import
 expect(NPC.activeSquads() === 0 && !KIT.INTERIORS.some((r) => /^home-/.test(r.name)) && !DK.DECKS.some((d) => d.top > HL.HG.skyY - 5) && !HL.LV.cur,
@@ -61,6 +68,7 @@ const mem = new Map();
 ACC.configure({ fetch: fetchFake, storage: { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) } });
 E.configureEconomy({ fetch: fetchFake });
 RLm.configureRaids({ fetch: fetchFake });
+OC.configureOwned({ fetch: fetchFake, beacon: () => false });
 const { ui } = await import("../src/game/ctx.js");
 const el = () => ({ style: {}, dataset: {}, innerHTML: "", textContent: "" });
 ui.actHudRef = ui.actHudRef || { current: el() }; ui.actBigRef = ui.actBigRef || { current: el() }; ui.actResRef = ui.actResRef || { current: el() };
@@ -131,6 +139,30 @@ await guard("guards: a stranger", async () => {
   expect(G.cur === HOUSE && !G.hostile, "80 m off for 14 s: they stand down (back on their posts)", G);
   await run(1.5, hold(far.x, far.z));
   expect(!HL.LV.cur && NPC.activeSquads() === 0, "far again: the guards are gone");
+});
+
+// ---------------------------------------------------------------- the board's times and the friend flag from /api/homes
+await guard("the board from /api/homes", async () => {
+  await reread();
+  let row = PS.signRows().find((r) => r.id === HOUSE);
+  const left = row ? row.shieldUntil - Date.now() : 0;
+  expect(row && row.cool && left > 23.9 * 3600e3 && left <= 24 * 3600e3 && PS.boardNote(row) === "PROTECTED 24 H" && row.lockUntil === 0,
+    "the stranger's row: the new owner's 24 h shield from /api/homes (World clock turned into the browser's), the board says PROTECTED 24 H", row && { left, note: PS.boardNote(row) });
+  const n0 = calls.filter((c) => c === "/api/raid/state").length;
+  await run(3, hold(road.x, road.z));
+  expect(calls.filter((c) => c === "/api/raid/state").length === n0, "3 s beside the board: no /api/raid/state polling (the list already has the times)");
+  const fa = await W.call("/api/car/friends", { token: ownerTok, op: "add", name: "Raider_One" });
+  await reread();
+  row = PS.signRows().find((r) => r.id === HOUSE);
+  expect(fa.ok && row.friend === true && HL.friendlyTo(row), "the owner adds the player to their allowed list: the server's friend flag on the row", row && row.friend);
+  await run(6.5, hold(lawn.x, lawn.z));
+  const G = HL.houseGuardState();
+  expect(G.friendly && !G.warned && !G.hostile, "a friend by the server's flag on the lawn 6.5 s: no warning, nobody hostile", G);
+  await W.call("/api/car/friends", { token: ownerTok, op: "remove", name: "Raider_One" });
+  await reread();
+  row = PS.signRows().find((r) => r.id === HOUSE);
+  expect(row.friend === false && !HL.friendlyTo(row), "taken off the list: a stranger again");
+  HL.resetHouseGuardsLive(); await run(1.5, hold(far.x, far.z));
 });
 
 // ---------------------------------------------------------------- a friend of the owner (the server's flag on the home)
@@ -217,15 +249,16 @@ await guard("the owner at home", async () => {
   expect(RLm.raidState().hint === "E — VAULT", "at the vault door: \"E — VAULT\"", RLm.raidState().hint);
   RLm.homeKey(); await settle(); step(1);
   let v = RLm.vaultView();
-  expect(v && v.tier === "house" && v.guarded && v.stored.cash === 0 && calls.includes("/api/vault"), "E: the vault screen, read from /api/vault (a house, guarded, $0 stored)", v);
+  const v0 = v ? v.stored.cash : 0;   // (only the house's own income since it was bought: a dollar or two of game time)
+  expect(v && v.tier === "house" && v.guarded && v0 === v.earned && v0 < 100 && calls.includes("/api/vault"), "E: the vault screen, read from /api/vault (a house, guarded, nothing put in yet)", v);
   W.world.wallet.change(idOf("House_Owner"), 60000, "prize", "test:cash");
   await E.refreshEcon(); await settle();
   r = await RLm.vaultMove({ kind: "cash", dir: "in", amount: 50000 }); await settle();
   v = RLm.vaultView();
-  expect(r.ok && v.stored.cash === 50000, "Put in $50,000: the vault holds $50,000", r);
+  expect(r.ok && v.stored.cash === v0 + 50000, "Put in $50,000: the vault holds $50,000 more", r);
   r = await RLm.vaultMove({ kind: "cash", dir: "out", amount: 1000 }); await settle();
   r = await RLm.vaultMove({ kind: "cash", dir: "in", amount: 1000 }); await settle();
-  expect(r.ok && RLm.vaultView().stored.cash === 50000, "Take out $1,000 and put it back (/api/vault/move both ways)", r);
+  expect(r.ok && RLm.vaultView().stored.cash === v0 + 50000, "Take out $1,000 and put it back (/api/vault/move both ways)", r);
   RLm.closeMenu();
   put(ex.x, ex.z, H.origin.y + 0.02); step(2);
   expect(RLm.raidState().hint === "E — LEAVE", "at the door inside: \"E — LEAVE\"");
@@ -237,9 +270,35 @@ await guard("the owner at home", async () => {
   expect(pat.length === 4 && pat.every((g) => line.contains(g.x, g.z)) && G.guards.length === 6, "outside again: the door pair and Fortress's 4 patrol guards, walking inside the property line", G.guards);
 });
 
+// ---------------------------------------------------------------- a Fortress's alarm: a stranger on the property
+await guard("a Fortress's alarm reaches the owner", async () => {
+  await signAs("Raider_One");
+  await run(1, hold(road.x, road.z));
+  const n0 = calls.length;
+  await run(1.5, hold(lawn.x, lawn.z));
+  const tr = RLm.RL.lastTrespass;
+  expect(HL.houseGuardState().level === 3 && calls.slice(n0).includes("/api/raid/activity") && tr && tr.ok && tr.alarm === true,
+    "a stranger on the Fortress's lawn: the camera has them, their game reports it and the server's alarm goes off", tr);
+  await run(1, hold(lawn.x, lawn.z));
+  expect(calls.slice(n0).filter((c) => c === "/api/raid/activity").length === 1, "  reported once (the game waits a minute per house; the server limits it too)");
+  await run(1.5, hold(far.x, far.z));
+  const srv = await W.call("/api/raid/alerts", { token: ownerTok });
+  expect(srv.ok && srv.trespass.length === 1 && srv.trespass[0].who === "Raider_One" && srv.trespass[0].propertyId === HOUSE, "on the server: the owner's alerts hold it (who, which house)", srv.trespass);
+  await signAs("House_Owner");
+  RLm.RL.alertT = 0; await run(0.5, hold(far.x, far.z));
+  const cd = RLm.RL.card;
+  expect(cd && cd.kind === "trespass" && cd.title === "SOMEONE IS AT YOUR HOUSE" && /Raider_One/.test(cd.lines.join(" ")) && /Orchard Lane/.test(cd.lines.join(" ")),
+    "the owner's game: \"SOMEONE IS AT YOUR HOUSE\" (Orchard Lane, Raider_One on the cameras)", cd);
+  RLm.RL.card = null; RLm.RL.alertT = 0; await run(0.5, hold(far.x, far.z));
+  expect(!RLm.RL.card, "  shown once (the next poll doesn't repeat it)", RLm.RL.card);
+});
+
 // ---------------------------------------------------------------- the raid
 let capture = null;
 await guard("a raid, start to finish", async () => {
+  // a registered car in the owner's garage at the house: the capture sends it to the impound lot (free to collect)
+  db.prepare(`INSERT INTO vehicles (owner, car_key, model, value, look, damage, plate, home, status, state, created)
+    VALUES (?, 'raidlive-car-1', 'sedan', 20000, '{}', 0, 'OWNER 1', ?, 'registered', 'home', ?)`).run(idOf("House_Owner"), HOUSE, W.clock.t);
   W.clock.t += 25 * 3600 * 1000;   // past the owner's 24 h new-owner shield (bought at the start)
   await W.call("/api/homes", { token: ownerTok });   // (the owner online: a session seen in the last 5 minutes)
   await signAs("Raider_One");
@@ -359,6 +418,26 @@ await guard("the owner: spawn cash, the alert and Defend", async () => {
   HL.leaveHouse();
 });
 
+// ---------------------------------------------------------------- the old owner's car, impounded by the raid: free
+await guard("a raid-impounded car collected free", async () => {
+  await OC.refreshCars(); await settle();
+  const c = OC.own.cars.find((x) => x.state === "impound");
+  expect(c && c.due === 0 && c.home === "impound", "the old owner's garage list: the sedan from the lost house is at the impound lot (free)", c);
+  const mr = OC.menuRows("motel").find((x) => x.c.id === (c && c.id));
+  expect(mr && /after a raid: free/.test(mr.note) && !/\$500/.test(mr.note), "  the garage says \"impounded after a raid: free at a police station\"", mr && mr.note);
+  const sp = OC.stationSpots(HQ.STATIONS[0]);
+  put(sp.pay.x, sp.pay.z); step(1);
+  expect(/GET YOUR SEDAN BACK \(FREE\)/.test(OC.ownedHint("E")), "at the police station: \"E — GET YOUR SEDAN BACK (FREE)\"", OC.ownedHint("E"));
+  const tot = () => { const b = W.world.wallet.balance(idOf("House_Owner")); return b.cash + b.bank; };
+  const before = tot();
+  expect(OC.ownedKey() === true, "E at the station");
+  await settle(); step(1); await settle();
+  const row = db.prepare("SELECT state, home, due FROM vehicles WHERE car_key = 'raidlive-car-1'").get();
+  expect(OC.own.out && OC.own.out.id === c.id && tot() === before && row.state === "out" && row.home !== "impound" && row.due === null,
+    "collected for $0: out in the station's lot, with a garage of the owner's again", { row, last: OC.own.last });
+  put(far.x, far.z); step(2); await settle();
+});
+
 // ---------------------------------------------------------------- killed in a raid
 const PINE = "house-pine";
 await guard("killed in a raid", async () => {
@@ -425,6 +504,58 @@ await guard("frame cost", async () => {
   expect(idle < 60 && busy < 400, `the guards' and the raid's step: ${idle.toFixed(1)} µs a frame away, ${busy.toFixed(1)} µs with guards out`);
 });
 
+// ---------------------------------------------------------------- selling from inside (the laptop)
+await guard("selling from inside", async () => {
+  await signAs("House_Owner");
+  W.clock.t += 2 * 3600e3;   // past Willow Bend's 1 h lock from the raid earlier
+  const sTok = (await W.call("/api/signin", { name: "Server_Raider", password: "long enough 3" })).token;
+  rich("Server_Raider", 400000);
+  const HW = HL.houseOf(WILLOW), dw = PD.doorOf(WILLOW);
+  await run(1, hold(dw.x, dw.z));
+  put(dw.x, dw.z); step(1);
+  RLm.homeKey(); step(2);
+  const lp = HL.worldAt(HW, HW.laptop);
+  put(lp.x, lp.z, HW.origin.y + 0.02); step(2);
+  RLm.homeKey(); await settle(); step(1);
+  expect(HL.insideHouse() === WILLOW && RLm.raidState().menu && RLm.raidState().menu.kind === "security", "the owner at Willow Bend's laptop: the security menu", RLm.raidState().menu);
+  const k = await W.call("/api/raid/kit", { token: sTok, id: WILLOW }), st = await W.call("/api/raid/start", { token: sTok, id: WILLOW });
+  RLm.RL.alertT = 0; await run(0.5, () => heal());
+  expect(k.ok && st.ok && RLm.raidState().alerts.length === 1, "a raid starts on it (the owner's alert is up)", [k, st]);
+  let r = await RLm.askSell(WILLOW);
+  let m = RLm.raidState().menu;
+  expect(!r.ok && r.error === RLm.SELL_RAID && m.note === RLm.SELL_RAID && !m.sell && m.raided, "Sell during the raid: refused, \"You can't sell a house while it's being raided.\"", [r, m]);
+  const alerts = RLm.RL.alerts; RLm.RL.alerts = [];   // (as if the game hadn't heard of the raid yet)
+  const wr = PS.signRows().find((x) => x.id === WILLOW), wasRaided = wr && wr.raided;
+  if (wr) wr.raided = false;
+  r = await RLm.askSell(WILLOW);
+  expect(!r.ok && r.error === RLm.SELL_RAID, "  the game not knowing yet: the server's read says raid, refused the same way", r);
+  const tot = () => { const b = W.world.wallet.balance(idOf("House_Owner")); return b.cash + b.bank; };
+  const t0 = tot();
+  RLm.RL.menu.sell = { price: 1, vault: 0, total: 1 };
+  const n1 = calls.length;
+  r = await RLm.confirmSell(WILLOW);
+  expect(!r.ok && calls.slice(n1).includes("/api/home/sell") && RLm.raidState().menu.note === RLm.SELL_RAID && tot() === t0 && (await W.call("/api/homes", { token: ownerTok })).homes.find((h) => h.id === WILLOW).owner === "House_Owner",
+    "  and the server itself refuses the sale (nothing paid, still the owner's)", r);
+  RLm.RL.alerts = alerts; if (wr) wr.raided = wasRaided;
+  await W.call("/api/raid/end", { token: sTok, id: WILLOW, why: "left" });
+  RLm.RL.alertT = 0; await run(1, () => heal());
+  expect(!RLm.raidState().alerts.length && RLm.raidState().menu, "the raid ends; the laptop is still open", RLm.raidState().alerts);
+  r = await RLm.askSell(WILLOW);
+  m = RLm.raidState().menu;
+  const half = Math.floor(PD.PROPERTY[WILLOW].price * 0.5);
+  expect(r.ok && m.sell && m.sell.price === half && m.sell.total === half + m.sell.vault && m.sell.vault > 0, `Sell: the confirm with the server's quote (sale price ${"$" + half.toLocaleString("en-US")} and the vault payout)`, m.sell);
+  RLm.cancelSell();
+  expect(!RLm.raidState().menu.sell, "Keep it: back to the menu, nothing sold");
+  await RLm.askSell(WILLOW);
+  const q = RLm.raidState().menu.sell, t1 = tot();
+  r = await RLm.confirmSell(WILLOW); await settle(); step(2);
+  const cd = RLm.RL.card;
+  expect(r.ok && r.paid === q.price && r.vault >= q.vault && tot() === t1 + r.paid + r.vault, "Sell for the total: the server pays the quote (the vault's cash included)", [r, q]);
+  expect(!HL.insideHouse() && !RLm.raidState().menu && cd && cd.kind === "sold" && cd.lines.join(" ").includes("$" + r.paid.toLocaleString("en-US")), "out at the front door with the \"SOLD\" card", cd);
+  const hw = (await W.call("/api/homes", { token: ownerTok })).homes.find((h) => h.id === WILLOW);
+  expect(hw && hw.owner === null, "on the server Willow Bend is for sale again", hw);
+});
+
 // ---------------------------------------------------------------- the HUD (React, rendered on the server side)
 await guard("RaidHud renders", async () => {
   const { createServer } = await import("vite");
@@ -447,6 +578,15 @@ await guard("RaidHud renders", async () => {
     const VS = await vite.ssrLoadModule("/src/ui/VaultScreen.jsx");
     const v = renderToStaticMarkup(h(VS.VaultScreen, { vault: { tier: "house", guarded: true, stored: { cash: 1000, weapons: [], armour: [], gear: [], loot: [] }, onYou: { cash: 50, weapons: [], armour: [], gear: [], loot: [] } }, onMove: () => {}, onClose: () => {}, notice: "Your house is being raided: the vault stays shut until the raid ends." }));
     expect(/data-vault-notice/.test(v) && /being raided/.test(v), "the vault screen with the raid lock notice");
+    const sec = { level: 1, upkeep: 0, offers: [{ level: 2, label: "Patrol", install: 15000, daily: 375 }, { level: 3, label: "Fortress", install: 22500, daily: 750 }] };
+    const f = renderToStaticMarkup(h(HUD.SecurityMenu, { id: HOUSE, name: "Orchard Lane house", sec, note: "", busy: false, onBuy: () => {}, onClose: () => {}, sell: { price: 75000, vault: 1200, total: 76200 } }));
+    const g = renderToStaticMarkup(h(HUD.SecurityMenu, { id: HOUSE, name: "Orchard Lane house", sec, note: RLm.SELL_RAID, busy: false, onBuy: () => {}, onClose: () => {}, raided: true }));
+    const g2 = renderToStaticMarkup(h(HUD.SecurityMenu, { id: HOUSE, name: "Orchard Lane house", sec, note: "", busy: false, onBuy: () => {}, onClose: () => {} }));
+    expect(/data-sell-confirm/.test(f) && /\$75,000/.test(f) && /\$1,200/.test(f) && /Sell for \$76,200/.test(f) && /Keep it/.test(f), "the laptop's sell confirm: the sale price, the vault payout, Sell for the total, Keep it");
+    expect(/data-sell-locked/.test(g) && /being raided/.test(g) && !/data-sell-ask/.test(g) && (g.match(/being raided/g) || []).length === 1, "  during a raid: the sell line says why, no Sell button (said once)");
+    expect(/data-sell-ask/.test(g2), "  otherwise: a Sell… button");
+    const tc = renderToStaticMarkup(h(HUD.RaidCard, { card: { kind: "trespass", title: "SOMEONE IS AT YOUR HOUSE", lines: ["Orchard Lane house: your cameras caught X on the property."], tone: "info" } }));
+    expect(/SOMEONE IS AT YOUR HOUSE/.test(tc), "the owner's trespass card");
   } finally { await vite.close(); }
 });
 

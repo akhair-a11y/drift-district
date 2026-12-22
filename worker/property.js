@@ -72,24 +72,50 @@ export class Property {
     this.raidLock = () => false;   // 39.3: set by world.js (Raids.isRaided)
     this.onGuardedBuy = () => {};   // 39.5: set by world.js (a new owner is safe from raids for 24 hours)
     this.cheating = () => false;   // 33.5: set by world.js (no security bought while the cheat flag is on)
+    // raid follow-ups: worker/raids.js sets this when it's built (Raids' constructor): (viewerId) -> { now, friendOf, cool(id) }
+    // for /api/homes' friend flag and the shield / lock / ban times; null before raids are mounted
+    this.raidBoard = () => null;
   }
   q(query, ...b) { return this.sql.exec(query, ...b).toArray(); }
   mine(userId) { return this.q("SELECT prop_id, price, bought FROM owned_properties WHERE user_id = ? ORDER BY bought", userId).map((r) => ({ id: r.prop_id, price: r.price, bought: r.bought })); }
   ownerOf(id) { return this.q("SELECT o.user_id, u.name FROM owned_properties o JOIN users u ON u.id = o.user_id WHERE o.prop_id = ? AND o.guarded = 1", id)[0] || null; }
 
-  // the list the game shows: every home, its price, whether it's open, who holds a guarded one, and what I own
+  // the list the game shows: every home, its price, whether it's open, who holds a guarded one, and what I own.
+  // Raid follow-ups: an owned guarded home also carries, for this viewer, `friend` (I'm on its owner's allowed list:
+  // car_friends), `shieldUntil` (a new owner's 24 h), `lockUntil` (a failed raid's 1 h, or my own 2 h ban after I was
+  // killed raiding it, whichever ends later) and `bannedUntil` (that ban alone); 0 = none. Times are the World's clock:
+  // compare with the list's `now`.
   list(userId) {
-    const owners = new Map(this.q("SELECT o.prop_id, u.name FROM owned_properties o JOIN users u ON u.id = o.user_id WHERE o.guarded = 1").map((r) => [r.prop_id, r.name]));
+    const held = this.q("SELECT o.prop_id, o.user_id, u.name FROM owned_properties o JOIN users u ON u.id = o.user_id WHERE o.guarded = 1");
+    const owners = new Map(held.map((r) => [r.prop_id, r.name])), ownerIds = new Map(held.map((r) => [r.prop_id, Number(r.user_id)]));
     const mine = new Set(userId ? this.mine(userId).map((m) => m.id) : []);
     const stored = new Map([...mine].map((id) => [id, this.accrue(userId, id)]));   // 39.2: income up to now
+    const board = held.length ? this.raidBoard(userId) : null;
+    const viewer = (id) => {
+      if (!board) return {};
+      const owner = ownerIds.get(id);
+      return { friend: !!userId && owner !== userId && board.friendOf.has(owner), ...board.cool(id) };
+    };
     return {
       open: !!this.money,
+      now: this.now(),
       homes: PROPERTIES.map((p) => ({ id: p.id, name: p.name, kind: p.kind, price: p.price, garage: p.garage, locker: p.locker, vault: p.vault,
         owner: isGuarded(p) ? owners.get(p.id) || null : null, mine: p.kind === "motel" || mine.has(p.id),
         income: incomePerDay(p), ...(stored.get(p.id) ? { stored: stored.get(p.id).cash, earned: stored.get(p.id).earned } : {}),
         // 39.1 / 39.3: an owned guarded home's security level (what guards the game spawns) and whether it's under raid
-        ...(isGuarded(p) && owners.has(p.id) ? { security: this.securityLevel(p.id), raid: !!this.raidLock(p.id) } : {}) })),
+        ...(isGuarded(p) && owners.has(p.id) ? { security: this.securityLevel(p.id), raid: !!this.raidLock(p.id), ...viewer(p.id) } : {}) })),
     };
+  }
+
+  // what selling a home now pays: the sell-back of what you paid and the vault's cash (its income worked out first);
+  // null when it isn't yours to sell
+  saleQuote(userId, id) {
+    const p = PROPERTY[id];
+    if (!p || p.kind === "motel") return null;
+    const row = this.q("SELECT price FROM owned_properties WHERE user_id = ? AND prop_id = ?", userId, id)[0];
+    if (!row) return null;
+    const v = this.accrue(userId, id);
+    return { price: Math.floor(Number(row.price) * SELL_BACK), vault: v ? v.cash : 0 };
   }
 
   buy(userId, id) {
@@ -184,7 +210,8 @@ export class Property {
     if (!own || Number(own.user_id) !== userId) return { ok: false, error: "You don't own this house." };
     const s = this.settleSecurity(p.id);
     return { ok: true, id: p.id, level: s.level, paidUntil: s.paidUntil || null, lapsed: s.lapsed || null, dailyUpkeep: s.dailyUpkeep,
-      guards: KINDS[p.kind].guards, raid: !!this.raidLock(p.id), levels: [1, 2, 3].map((lv) => levelInfo(p, lv)) };
+      guards: KINDS[p.kind].guards, raid: !!this.raidLock(p.id), levels: [1, 2, 3].map((lv) => levelInfo(p, lv)),
+      sale: this.saleQuote(userId, p.id) };   // raid follow-ups: the laptop's Sell confirm (what /api/home/sell would pay now)
   }
 
   // buy a level (/api/security/buy { id, level }): 2 Patrol or 3 Fortress pays that level's install price (10% / 15%),
