@@ -544,14 +544,16 @@ export class Missions {
   }
   // 37.7: the timer ran out and someone isn't there yet: one more minute (at most maxWaits, within the gather cap)
   async wait(u, b) {
-    const { m, err } = await this.lead(u, b);
+    const { m, def, err } = await this.lead(u, b);
     if (err) return err;
     if (m.gather_until == null) return { ok: false, error: "The job is already under way." };
     const t = this.now();
     if (t < m.gather_until) return { ok: false, error: "The timer is still running.", gatherUntil: m.gather_until };
     const next = t + INVITE_CONSTANTS.waitExtraMs;
-    if ((m.waits || 0) >= INVITE_CONSTANTS.maxWaits || next > m.started + GATHER_MAX) return { ok: false, error: "No more waiting: start without them or call the job off.", noMore: true };
-    this.q("UPDATE missions SET gather_until = ?, waits = waits + 1 WHERE ref = ? AND state = 'running' AND gather_until IS NOT NULL", next, m.ref);
+    if ((m.waits || 0) >= INVITE_CONSTANTS.maxWaits) return { ok: false, error: "No more waiting: start without them or call the job off.", noMore: true };
+    // the hold covers the extra minute and the whole job after it
+    const expires = Math.max(m.expires, next + Math.round(def.limits.maxTime * 1000) + MISSION_LIMITS.holdMs);
+    this.q("UPDATE missions SET gather_until = ?, waits = waits + 1, expires = ? WHERE ref = ? AND state = 'running' AND gather_until IS NOT NULL", next, expires, m.ref);
     return { ok: true, gatherUntil: next, waits: (m.waits || 0) + 1, maxWaits: INVITE_CONSTANTS.maxWaits };
   }
   // 37.8: the leader's split, before the start only: every listed player named, each >= 15%, summing to 100

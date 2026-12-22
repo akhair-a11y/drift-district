@@ -161,6 +161,27 @@ player.down = 0;
 pulse(null, "gamma");
 playerHurt(300, 0, 0);
 assert.ok(rescue.isDowned());
+assert.equal(rescue.rescueSignal("gamma").left, 20, "free roam: 20 s to revive");
+// 37.8: on a crew job (mission-invites.js sets the rules each frame) the window is 30 s: still down after 22 s, revivable
+help(rescue.rescueSignal("gamma").down, 55, "gamma");
+assert.equal(pl.hp, 40);
+player.down = 0;
+rescue.setRescueRules({ windowSec: 30, jobRun: true });
+pulse(null, "gamma");
+playerHurt(300, 0, 0);
+assert.ok(rescue.isDowned());
+const jobInjury = rescue.rescueSignal("gamma").down;
+assert.equal(rescue.rescueSignal("gamma").left, 30, "crew job: 30 s to revive");
+for (let i = 0; i < 440; i++) { pulse(null, "gamma"); rescue.stepRescue(0.05); }
+assert.ok(rescue.isDowned() && rescue.rescueSignal("gamma").left <= 9, "still down after 22 s on a crew job");
+help(jobInjury, 55, "gamma");
+assert.equal(pl.hp, 40, "revived by a crew mate inside the 30 s");
+rescue.setRescueRules({});
+assert.equal(rescue.rescueWindow(), 20);
+player.down = 0;
+pulse(null, "gamma");
+playerHurt(300, 0, 0);
+assert.ok(rescue.isDowned());
 N.netLeave(true);
 rescue.stepRescue(0.05);
 assert.ok(!rescue.isDowned() && m["14"].overlayT > 0, "disconnect returns to normal respawn");

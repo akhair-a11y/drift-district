@@ -12,6 +12,11 @@ import {
   markDisconnected,
   reconnectMember,
   pruneDisconnected,
+  PRESENCE,
+  presenceOf,
+  computeLiveSplit,
+  evenSplit,
+  adjustSplit,
 } from "../src/game/missions/crew-rules.js";
 
 const sumShares = shares => Object.values(shares).reduce((a, b) => a + b, 0);
@@ -258,3 +263,112 @@ assert.deepEqual(CREW_MISSION_RULES, {
 }
 
 console.log("PASS: crew-rules (validation, scaling, splits, 30s revive, 2m disconnect & role handover)");
+
+// ---------------------------------------------------------------- 37.8 live: the split the server pays, presence
+// 9. computeLiveSplit / evenSplit / adjustSplit / presenceOf (pure)
+{
+  const ev = evenSplit(["L", "A", "B"]);
+  assert.deepEqual(ev, { L: 34, A: 33, B: 33 });
+  assert.deepEqual(computeLiveSplit(1000, ["L", "A"], null).shares, { L: 500, A: 500 });
+  // the leader's split over the players still in: proportional, each keeps >= its pct, sums exactly
+  const sp = { L: 70, A: 15, B: 15 };
+  const two = computeLiveSplit(1001, ["L", "A"], sp);
+  assert.equal(two.custom, true);
+  assert.equal(two.shares.L + two.shares.A, 1001);
+  assert.ok(two.shares.A >= 0.15 * 1001 && two.shares.L > two.shares.A);
+  // a player the split doesn't name (joined late): an even split for everyone
+  const late = computeLiveSplit(900, ["L", "A", "C"], sp);
+  assert.equal(late.custom, false);
+  assert.deepEqual(late.shares, { L: 300, A: 300, C: 300 });
+  // a number under 15% in the stored split (a lie that got past nobody): even
+  assert.equal(computeLiveSplit(100, ["L", "A"], { L: 95, A: 5 }).custom, false);
+  // +/- keeps every share >= 15% and the sum at 100
+  let s = evenSplit(["L", "A", "B"]);
+  for (let i = 0; i < 20; i++) s = adjustSplit(s, ["L", "A", "B"], "L", 5);
+  assert.deepEqual(s, { L: 70, A: 15, B: 15 });
+  for (let i = 0; i < 20; i++) s = adjustSplit(s, ["L", "A", "B"], "L", -5);
+  assert.equal(s.L, 15);
+  assert.equal(s.L + s.A + s.B, 100);
+  assert.ok(s.A >= 15 && s.B >= 15);
+  assert.equal(computePayoutSplit(100, ["L", "A", "B"], s).ok, true);
+  assert.equal(presenceOf(null, 1000), "here");
+  assert.equal(presenceOf(1000, 1000 + PRESENCE.awayMs - 1), "here");
+  assert.equal(presenceOf(1000, 1000 + PRESENCE.awayMs + 1), "away");
+  assert.equal(presenceOf(1000, 1000 + CREW_MISSION_RULES.disconnectHoldMs + 1), "gone");
+  console.log("PASS: live split (proportional, >= 15%, even when it doesn't name everyone), +/- split, presence");
+}
+
+// 10. The real World (worker/missions.js through worker/index.js): split edits, the 15% floor the server enforces,
+// disconnect and return, a dropped share, replay pays once
+{
+  const { makeWorld } = await import("./worker-harness.mjs");
+  const { allMissions } = await import("../src/game/missions/catalogue.js");
+  const { minRepOf } = await import("../src/game/missions/contacts.js");
+  const { INVITE_CONSTANTS } = await import("../src/game/missions/join.js");
+  const W = await makeWorld();
+  const { call, db, clock } = W;
+  const jobs = allMissions().filter((d) => !d.test && d.crew.max >= 3 && minRepOf(d) <= 1 && !d.requires && !d.heist && !d.crewOnly);
+  assert.ok(jobs.length >= 3, "three 3-player jobs in the catalogue");
+  const tok = {};
+  for (const n of ["Cr_Lead", "Cr_Ann", "Cr_Bo", "Cr_Cy"]) tok[n] = (await call("/api/signup", { name: n, password: "long enough 9" })).token;
+  const uid = (n) => db.prepare("SELECT id FROM users WHERE name = ?").get(n).id;
+  const paid = (ref, n) => db.prepare("SELECT COALESCE(SUM(amount), 0) AS s FROM ledger WHERE source = ?").get(`mission:${ref}:${uid(n)}`).s;
+  const st = (n, ref) => (db.prepare("SELECT status FROM mission_members WHERE ref = ? AND user_id = ?").get(ref, uid(n)) || {}).status;
+  const S = (sec) => { clock.t += sec * 1000; };
+
+  // a. the split, before the start only; the server enforces the 15% floor whatever the browser sends
+  const d1 = jobs[0];
+  const m1 = await call("/api/mission/start", { token: tok.Cr_Lead, id: d1.id, crew: ["Cr_Ann", "Cr_Bo"], gather: true });
+  assert.ok(m1.ok && m1.gatherUntil === clock.t + INVITE_CONSTANTS.gatherMs, "a crew-flow start holds the gather deadline");
+  for (const [split, why] of [[{ Cr_Lead: 90, Cr_Ann: 5, Cr_Bo: 5 }, "under 15%"], [{ Cr_Lead: 70, Cr_Ann: 15, Cr_Bo: 14 }, "under 15% / not 100"],
+    [{ Cr_Lead: 70, Cr_Ann: 30 }, "a player left out"], [{ Cr_Lead: 50, Cr_Ann: 25, Cr_Cy: 25 }, "a name not in the crew"], [{ Cr_Lead: "70", Cr_Ann: 15, Cr_Bo: 15 }, "a string"],
+    [[70, 15, 15], "an array"]]) {
+    const r = await call("/api/mission/split", { token: tok.Cr_Lead, mtoken: m1.mtoken, split });
+    assert.equal(r.ok, false, `the server refuses a split with ${why}`);
+  }
+  const notLead = await call("/api/mission/split", { token: tok.Cr_Ann, mtoken: m1.mtoken, split: { Cr_Lead: 15, Cr_Ann: 70, Cr_Bo: 15 } });
+  assert.equal(notLead.ok, false, "only the leader (with the mission token) changes the split");
+  const okSplit = await call("/api/mission/split", { token: tok.Cr_Lead, mtoken: m1.mtoken, split: { cr_lead: 70, Cr_Ann: 15, CR_BO: 15 } });
+  assert.ok(okSplit.ok && okSplit.split.Cr_Lead === 70, "the leader's split (names not case-sensitive)");
+  const inv = (await call("/api/mission/status", { token: tok.Cr_Ann })).invites.find((v) => v.ref === m1.ref);
+  assert.equal(inv.sharePct, 15, "the invite card shows the member's share from the leader's split");
+  for (const n of ["Cr_Ann", "Cr_Bo"]) assert.ok((await call("/api/mission/accept", { token: tok[n], ref: m1.ref, accept: true })).ok);
+  assert.ok((await call("/api/mission/launch", { token: tok.Cr_Lead, mtoken: m1.mtoken })).ok, "launch with everyone (before the timer)");
+  const locked = await call("/api/mission/split", { token: tok.Cr_Lead, mtoken: m1.mtoken, split: { Cr_Lead: 40, Cr_Ann: 30, Cr_Bo: 30 } });
+  assert.equal(locked.ok, false, "the split is locked once the job is under way");
+
+  // b. Bo's game goes quiet for over 2 minutes (dropped: no share); Ann's goes quiet 90 s and comes back (keeps hers)
+  S(60); assert.ok((await call("/api/mission/ping", { token: tok.Cr_Ann })).ok);
+  S(90); const back = await call("/api/mission/ping", { token: tok.Cr_Ann });
+  assert.ok(back.ok && !back.dropped && st("Cr_Ann", m1.ref) === "accepted", "back within the 2-minute window: still in");
+  const view = back.active.crew.find((k) => k.name === "Cr_Bo");
+  assert.equal(view.status, "dropped", "Bo, quiet for 150 s, is dropped (the crew strip shows it)");
+  const late = await call("/api/mission/ping", { token: tok.Cr_Bo });
+  assert.ok(!late.active && st("Cr_Bo", m1.ref) === "dropped" && late.joinable.some((j) => j.ref === m1.ref), "Bo's game comes back: off the job, offered the Join card", late);
+  assert.ok((await call("/api/mission/progress", { token: tok.Cr_Lead, mtoken: m1.mtoken })).ok, "the leader's game: first objective done");
+  const rejoin = await call("/api/mission/accept", { token: tok.Cr_Bo, ref: m1.ref, accept: true });
+  assert.equal(rejoin.ok, false, "a dropped player can't come back after the first objective");
+  S(Math.max(1, d1.limits.minTime));
+  // the browser can't send a split with the finish: the stored one is the one paid
+  const fin = await call("/api/mission/finish", { token: tok.Cr_Lead, mtoken: m1.mtoken, result: { loot: 0, split: { Cr_Lead: 100 } } });
+  assert.ok(fin.ok, "the job pays", fin);
+  assert.equal(fin.shares.Cr_Bo, undefined, "the dropped player has no share");
+  assert.equal(fin.shares.Cr_Lead + fin.shares.Cr_Ann, fin.total, "the shares sum to the total");
+  assert.ok(Math.abs(fin.shares.Cr_Lead / fin.total - 70 / 85) < 0.01 && fin.shares.Cr_Ann >= 0.15 * fin.total, "the split over the players still in (70:15)", fin.shares);
+  assert.equal(paid(m1.ref, "Cr_Bo"), 0, "nothing in the ledger for the dropped player");
+  const again = await call("/api/mission/finish", { token: tok.Cr_Lead, mtoken: m1.mtoken, result: { loot: 0 } });
+  assert.equal(again.ok, false, "a replayed finish is refused");
+  assert.equal(paid(m1.ref, "Cr_Lead"), fin.shares.Cr_Lead, "paid once (leader)");
+  assert.equal(paid(m1.ref, "Cr_Ann"), fin.shares.Cr_Ann, "paid once (member)");
+
+  // c. an old-style start (the minigame bridge, no gather): no presence rule, nobody dropped however long
+  const d2 = jobs[1];
+  const m2 = await call("/api/mission/start", { token: tok.Cr_Lead, id: d2.id, crew: ["Cr_Cy"] });
+  assert.ok(m2.ok && m2.gatherUntil === undefined, "a start without gather is under way at once");
+  assert.ok((await call("/api/mission/accept", { token: tok.Cr_Cy, ref: m2.ref, accept: true })).ok);
+  S(Math.max(d2.limits.minTime, 200));
+  const f2 = await call("/api/mission/finish", { token: tok.Cr_Lead, mtoken: m2.mtoken, result: { loot: 0 } });
+  assert.ok(f2.ok && f2.shares.Cr_Cy > 0, "no presence rule outside the crew flow (the minigame bridge's crews)", f2);
+  console.log("PASS: the World: split edits and the 15% floor (server side), split locked at launch, disconnect within 2 min keeps the share, past it drops it, replay pays once");
+}
+
