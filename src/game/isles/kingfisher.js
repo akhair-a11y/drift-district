@@ -55,16 +55,17 @@ const LOCAL_POIS = {
   vaultBreakerOutside: {
     id: "vaultBreakerOutside",
     name: "Vault Outer Breaker",
-    x: 18.5,
+    x: 25.5,          // (41 isle-world: out of the mansion's walls, x -21..21, north of the east wing)
     y: TOP_Y,
-    z: -14.0,
+    z: -17.0,
     side: "outside",
     pair: "vaultPanelInside",
   },
+  // (41 isle-world: the berths reach from the beach's edge, r 169, out over the water; centres stay inside the radius)
   docks: [
-    { id: "dock-berth-1", name: "West Quiet Berth", x: -134, y: -0.8, z: 40, heading: Math.PI / 2, len: 28, w: 7, kind: "sub-berth" },
-    { id: "dock-berth-2", name: "West Main Berth", x: -134, y: -0.8, z: 72, heading: Math.PI / 2, len: 30, w: 8, kind: "main-berth" },
-    { id: "dock-berth-3", name: "South Escape Jetty", x: 48, y: -0.8, z: 128, heading: 0, len: 24, w: 6.5, kind: "escape-jetty" },
+    { id: "dock-berth-1", name: "West Quiet Berth", x: -170, y: -0.55, z: 40, heading: Math.PI / 2, len: 28, w: 7, kind: "sub-berth" },
+    { id: "dock-berth-2", name: "West Main Berth", x: -159, y: -0.55, z: 72, heading: Math.PI / 2, len: 30, w: 8, kind: "main-berth" },
+    { id: "dock-berth-3", name: "South Escape Jetty", x: 48, y: -0.55, z: 168, heading: 0, len: 24, w: 6.5, kind: "escape-jetty" },
   ],
   helipad: {
     id: "helipad",
@@ -484,7 +485,7 @@ function buildNearGroup(f, cx, cz, colliders) {
     const pw = isEastWest ? d.len : d.w;
     const pd = isEastWest ? d.w : d.len;
     f.addMesh(g, new THREE.BoxGeometry(pw, 0.9, pd), dockWoodMat, d.x, d.y, d.z, 0, 0, 0, `kf-${d.id}`);
-    colliders.push(makeCollider(cx, cz, d.id, d.x, SEA_Y, d.z, pw, 1.85, pd));
+    colliders.push(makeCollider(cx, cz, d.id, d.x, SEA_Y, d.z, pw, d.y + 0.45 - SEA_Y, pd));
 
     // Pilings & bollards
     for (const s of [-0.42, 0, 0.42]) {

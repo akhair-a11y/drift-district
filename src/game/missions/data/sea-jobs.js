@@ -1,4 +1,4 @@
-// Online plan 41.9 and 41.10 (PLAN.md "Sea heists and islands"): the sea heists as real jobs on the job board.
+// Online plan 41.9, 41.10 and 41.11 (PLAN.md "Sea heists and islands"): the sea heists as real jobs on the job board.
 // Pure data, shared by the game (missions/sea-jobs.js builds the runs) and the server (worker/missions.js checks and
 // pays through catalogue.js). No imports.
 //
@@ -14,6 +14,9 @@
 //    boards from below for the crew card; two keycards at once open the cash cage; fight off to the boats.
 //  - Saltpan Rig (the smuggler): land the job helicopter on the rig. One runs the server download while the other holds
 //    the helipad and the boat landing against guard waves; everyone back aboard and fly out.
+//  - Kingfisher Island (the smuggler, 41.11, night only): steal the quiet launch, copy the guard rotation at the radio
+//    mast and plant the charge on the generator; then one blacks the compound out and covers from a tower while the
+//    other crosses and goes down to the vault; the breaker outside and the panel inside together; out by sea or air.
 //  - Westwater Cut (the smuggler): the cash barge down the city channel. One drops onto it from a bridge and throws the
 //    bags overboard; the other follows in a speedboat and fishes them out; lose the police and meet at the drop.
 // Two people do different jobs at once (41.7 two-person.js): with one player (a guest, or a crew member gone) the same
@@ -56,6 +59,11 @@ export const SEA_JOBS = Object.freeze([
   { id: "westwater-cut", part: "41.10", name: "Westwater Cut", contact: "smuggler", minRep: 3, range: [35000, 60000], xp: 2000, risk: "High",
     barge: "cut", start: [-232, -84], ride: "speed", noScout: true, roles: ["Jumper", "Boat"], bags: 3, extraName: "the strongbox",
     desc: "A cash barge runs down the Westwater Cut to the sea. Drop onto it from a bridge, throw the bags over the side, fish them out, lose the police." },
+  // 41.11 (the big one): the island in the world (isles/isle-world.js); night only: the start circle opens 8 PM - 5:30 AM
+  // on the game's clock (the browser's: the server can't check it, so night is no pay flag here). Three preps in the run.
+  { id: "kingfisher-island", part: "41.11", name: "Kingfisher Island", contact: "smuggler", minRep: 5, range: [120000, 200000], xp: 5000, risk: "Extreme",
+    isle: "kingfisher", night: true, start: [352, 108], ride: "speed", roles: ["Sniper", "Runner"], extraName: "the gold-leaf ledger",
+    desc: "A compound on Kingfisher Island keeps a vault under the mansion. Steal a quiet launch, copy the guard rotation, rig the generator; at night one of you blacks it out and covers from a tower while the other goes down for the vault." },
 ].map((j) => Object.freeze({ ...j, range: Object.freeze(j.range), roles: Object.freeze(j.roles), start: j.start ? Object.freeze(j.start) : undefined,
   off: j.off ? Object.freeze(j.off) : undefined, boats: j.boats ? Object.freeze(j.boats) : undefined, fee: j.range[0],
   max: j.noScout ? j.range[1] : top(j.range[1]) })));   // (the barge has no scouting: its max is the range's top)
@@ -82,6 +90,9 @@ const STEPS = {
     "Lift the manager's card and the crew card", "Swipe both keycards at once", "Empty the cash cage", "Fight off and get 250 m clear"],
   "saltpan-rig": ["Scout the rig from the air (optional, +10%)", "Land on the rig's helipad", "Run the download and hold the rig",
     "Everyone back in the helicopter", "Fly 250 m clear of the rig"],
+  "kingfisher-island": ["Scout the compound from the water (optional, +10%)", "Steal the quiet launch at the boatyard",
+    "Copy the guard rotation and plant the charge on the generator", "Black out the compound", "Cover from a tower while the runner crosses",
+    "Throw the breaker and press the vault panel together", "Empty the vault", "Escape by sea or in the island's helicopter"],
   "westwater-cut": ["Get to the bridge over the cut", "Drop onto the cash barge", "Throw the bags overboard and fish them out",
     "Lose the police", "Meet at the drop point"],
 };
@@ -98,5 +109,5 @@ export const SEA_JOBS_MISSIONS = Object.freeze(SEA_JOBS.map((j) => Object.freeze
   limits: { minTime: SEA_JOB_RULES.minTime, maxTime: SEA_JOB_RULES.maxTime, maxLoot: seaMaxLoot(j) },
   lootStep: SEA_JOB_RULES.lootStep, bonuses: j.noScout ? {} : { scouted: SEA_JOB_RULES.scoutRate }, cooldown: SEA_JOB_RULES.cooldown,
   risk: j.risk, tags: j.rig ? ["Armed", "Air"] : ["Armed", "Boat"], xp: j.xp, tab: "Jobs", group: "Heists",
-  description: `${j.desc} Crew of 2-4. ${usd(j.range[0])}-${usd(j.range[1])}${j.noScout ? "" : " with the target scouted first"}.`,
+  description: `${j.desc} Crew of 2-4.${j.night ? " Night only (8 PM - 5:30 AM)." : ""} ${usd(j.range[0])}-${usd(j.range[1])}${j.noScout ? "" : " with the target scouted first"}.`,
 })));

@@ -9,6 +9,9 @@
 //  6. nothing new at sea: no traffic, people or parked cars out past the old margin; the far sea floor is drawn only
 //     under water (no draw call on the mainland), the water grid near the city is the size it was;
 //  7. the full map and the minimap draw the sea out to the new edge.
+// The islands (41.2-41.5, isles/isle-world.js) raise the bed under them: the routes, depths and "the far sea is wet"
+// samples here keep clear of their reach (ISLE_REACH); the islands are checked to be the only dry land out at sea
+// (and, in full, by check:isleworld).
 // Exit code 1 on any failure.   npm run check:bigsea
 import { bootGame } from "./headless.mjs";
 
@@ -25,6 +28,7 @@ const G = await import("../src/game/coast-guard.js");
 const SF = await import("../src/game/sea-far.js");
 const { terrainAt } = await import("../src/game/terrain.js");
 const MAPS = await import("../src/game/32-maps.js");
+const IW = await import("../src/game/isles/isle-world.js");
 const { BOUNDS, SEA_MARGIN, SEA_FAR, SEA_Y } = WPL;
 let bad = 0;
 const fail = (msg) => { bad++; console.log("FAIL " + msg); };
@@ -73,9 +77,10 @@ function sail(name, x, z, h, sec, until) {
   return { dry, sunk, stall, far, maxSp, x: boat.pos.x, z: boat.pos.z };
 }
 for (const [side, x, z, h, reach] of [
-  ["south", 60, BOUNDS.z1 + 170, 0, (b) => b.pos.z >= PLAY.z1 - 4.5],
+  ["south", 220, BOUNDS.z1 + 170, 0, (b) => b.pos.z >= PLAY.z1 - 4.5],   // (x 220: between Coral Key and Kingfisher Island)
   ["east", BOUNDS.x1 + 170, -40, Math.PI / 2, (b) => b.pos.x >= PLAY.x1 - 4.5],
-  ["south-east", BOUNDS.x1 + 150, BOUNDS.z1 + 150, Math.PI / 4, (b) => b.pos.x >= PLAY.x1 - 4.5 || b.pos.z >= PLAY.z1 - 4.5],
+  // (to the far south-east corner, south of Kingfisher Island: the plain diagonal crosses the island)
+  ["south-east", BOUNDS.x1 + 140, BOUNDS.z1 + 580, Math.atan2(PLAY.x1 - BOUNDS.x1 - 140, PLAY.z1 - BOUNDS.z1 - 580), (b) => b.pos.x >= PLAY.x1 - 4.5 || b.pos.z >= PLAY.z1 - 4.5],
 ]) {
   const r = sail(side, x, z, h, 70, reach);
   const out = side === "south" ? r.z - BOUNDS.z1 : side === "east" ? r.x - BOUNDS.x1 : Math.min(r.x - BOUNDS.x1, r.z - BOUNDS.z1);
@@ -103,8 +108,11 @@ for (const [side, x, z, h, edge] of [
 {
   const depth = (x, z) => SEA_Y - terrainAt(x, z);
   const near = [[0, BOUNDS.z1 + 100], [BOUNDS.x1 + 100, -100], [-560, 0], [0, -560], [-560, 300]].map(([x, z]) => depth(x, z));
-  const farS = [0, 200, 400, 600].map((x) => depth(x, BOUNDS.z1 + 450)), farE = [-300, 0, 300].map((z) => depth(BOUNDS.x1 + 450, z));
-  const ramp = [160, 250, 350, 450, 650].map((o) => depth(100, BOUNDS.z1 + o));
+  // (450 m out, clear of the islands' reach: Coral Key sits at x 40, Kingfisher Island at x 780)
+  const sx = [-300, -100, 200, 400].filter((x) => !IW.isleReachAt(x, BOUNDS.z1 + 450)), ez = [-300, 0, 300].filter((z) => !IW.isleReachAt(BOUNDS.x1 + 450, z));
+  if (sx.length < 3 || ez.length < 3) fail(`the depth samples ran into the islands (${sx.length} south, ${ez.length} east left)`);
+  const farS = sx.map((x) => depth(x, BOUNDS.z1 + 450)), farE = ez.map((z) => depth(BOUNDS.x1 + 450, z));
+  const ramp = [160, 250, 350, 450, 650].map((o) => depth(220, BOUNDS.z1 + o));
   if (near.some((d) => Math.abs(d - 7.5) > 0.05)) fail(`near the city (and west / north) the open sea's bed moved: depths ${near.map((d) => d.toFixed(1)).join(", ")} (want 7.5)`);
   else ok(`the bed near the city and on the west and north is as it was (7.5 m)`);
   if ([...farS, ...farE].some((d) => d < 25 || d > 45)) fail(`far out the sea is ${[...farS, ...farE].map((d) => d.toFixed(1)).join(", ")} m deep (want 25-45)`);
@@ -112,9 +120,15 @@ for (const [side, x, z, h, edge] of [
   // (the far bed rolls a little)
   if (ramp.some((d, i) => i && d < ramp[i - 1] - 2 * SF.FAR.roll - 0.1)) fail(`the bed doesn't deepen going out: ${ramp.map((d) => d.toFixed(1)).join(", ")}`);
   else ok(`going out south it deepens: ${ramp.map((d) => d.toFixed(1)).join(" > ")} m at 160 / 250 / 350 / 450 / 650 m`);
-  let dry = 0;
-  for (let x = PLAY.x0 + 5; x < PLAY.x1; x += 37) for (let z = PLAY.z0 + 5; z < PLAY.z1; z += 37) if (SF.farOut(x, z) > 60 && !W.waterAt(x, z)) dry++;
-  if (dry) fail(`${dry} points of the far sea are dry`); else ok("the whole far sea is water");
+  let dry = 0, isle = 0, isleDry = 0;
+  for (let x = PLAY.x0 + 5; x < PLAY.x1; x += 37) for (let z = PLAY.z0 + 5; z < PLAY.z1; z += 37) {
+    if (SF.farOut(x, z) <= 60) continue;
+    const q = IW.isleReachAt(x, z), wet = !!W.waterAt(x, z);
+    if (q) { isle++; if (!wet) isleDry++; } else if (!wet) dry++;
+  }
+  if (dry) fail(`${dry} points of the far sea (off the islands) are dry`);
+  else if (!isleDry) fail("no island stands out of the far sea");
+  else ok(`the whole far sea is water but the islands (${isleDry} of the ${isle} samples in their reach are dry land)`);
 }
 
 // 4. swimming far out
@@ -155,7 +169,8 @@ for (const [side, x, z, h, edge] of [
   const patrol = () => V.vehicles.filter((v) => v.guard);
   G.clearGuard();
   P.session.mode = "drive"; V.set_car(boat);
-  boat.wreck = false; boat.health = 100; boat.pos.set(BOUNDS.x1 + 380, W.WATER_Y, BOUNDS.z1 + 420); boat.vel.set(0, 0, 0);
+  // (560 m out east: well clear of Kingfisher Island, which stands where this used to be)
+  boat.wreck = false; boat.health = 100; boat.pos.set(BOUNDS.x1 + 560, W.WATER_Y, BOUNDS.z1 + 20); boat.vel.set(0, 0, 0);
   LAW.stars = 4;
   let closest = 1e9, offSea = 0, launched = 0;
   const dt = 1 / 30;

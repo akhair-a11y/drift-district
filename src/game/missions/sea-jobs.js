@@ -33,8 +33,9 @@ import { clearHostEnemies, endSquad, hostRigCount, newSquad, playerTargets, show
 import { foeMarks } from "../obj-run.js";
 import { stopSwim } from "../swim.js";
 import { WATER_Y } from "../water.js";
-import { ANCHORAGE_SPEC, createAnchorageManager } from "../isles/anchorage.js";
-import { buildSaltpanRig } from "../isles/saltpan-rig.js";
+import { ANCHORAGE_SPEC } from "../isles/anchorage.js";
+import { KF, LADDER, isleAnchorage, isleForce, isleObj, isleSet, kingPt } from "../isles/isle-world.js";
+import { tod } from "../03-time-weather.js";
 import { createTwoPersonAction, triggerHalf } from "./two-person.js";
 import { bargePosition } from "./data/sea-3.js";
 import { SEA_JOBS, SEA_JOB_RULES, seaLoot, seaMainPrize } from "./data/sea-jobs.js";
@@ -65,7 +66,9 @@ const SHIPS = {
     spots: { gangway: [5.8, -20], below: [0, -24.5], table: [0, -8], crewCard: [-5.6, 21], doorA: [-2.4, 11.4], doorB: [2.4, 11.4], cage: [0, 13.4], extra: [3, -12] },
     esc: [[0, 34], [-10, 30], [10, 30], [0, 40]] },
 };
-const site = { anch: null, rig: null, barge: null };
+// the places: the Anchorage (its buoys; the ships while their run is on) and the Saltpan Rig are in the world now
+// (isles/isle-world.js builds them near and keeps them solid near; a run holds its place with isleForce)
+const site = { get anch() { return isleObj("anchorage"); }, rig: null, barge: null, launch: null };
 // the ship frame: local (lx, lz) <-> world
 function shipFrame(kind) {
   const m = ANCHORAGE_SPEC.moorings.find((q) => q.kind === kind), c = ANCHORAGE_SPEC.defaultCenter;
@@ -96,9 +99,9 @@ function shipOn(kind, on) {
     }
   }
   if (on && !st.on) {
-    if (!site.anch) site.anch = createAnchorageManager(scene);
-    site.anch.setHeistActive(kind, true);
-  } else if (!on && st.on && site.anch) site.anch.setHeistActive(kind, false);
+    isleForce("anchorage", true);
+    isleAnchorage().setHeistActive(kind, true);
+  } else if (!on && st.on) { if (site.anch) site.anch.setHeistActive(kind, false); isleForce("anchorage", false); }
   st.on = !!on;
   for (const c of st.cols) { if (!colliders.includes(c)) addBack(c); c.off = !on; }
   if (on && (!st.deck || !DECKS.includes(st.deck))) {
@@ -115,29 +118,18 @@ const shipPt = (kind, name, i) => {
   return { x: w.x, z: w.z, y: st.y };
 };
 
-// the Saltpan Rig: axis aligned; its slabs ("deck" colliders of isles/saltpan-rig.js) become decks, the rest colliders
-const RIG = { at: { x: 830, z: -60 } };
+// the Saltpan Rig: axis aligned; its slabs are decks, the rest colliders (tagged seaJob "rig"), made by isle-world.js
+// (in the world near it); the run holds it (built, shown, solid) while it's on
+const RIG = { at: { x: 830, z: -60 }, L: { dock: WATER_Y + 1.4, deck: WATER_Y + 10.2, pad: WATER_Y + 16.0, up: WATER_Y + 15.2 } };
 function rigOn(on) {
-  if (!site.rig) {
-    const B = buildSaltpanRig(scene);
-    B.root.visible = false;
-    const L = { dock: WATER_Y + 1.4, deck: WATER_Y + 10.2, pad: WATER_Y + 16.0, up: WATER_Y + 15.2 };
-    const st = site.rig = { B, L, on: false, decks: [], deckDefs: [], cols: [] };
-    for (const c of B.colliders) {
-      if (c.kind === "deck") st.deckDefs.push(c);
-      else { addCollider(c.x0, c.x1, c.z0, c.z1, c.kind === "leg" ? c.h - 0.3 : c.h, c.y0); lastCollider.off = true; lastCollider.seaJob = "rig"; st.cols.push(lastCollider); }
-    }
-  }
+  if (!site.rig) site.rig = { L: RIG.L, on: false, get B() { return isleObj("saltpan-rig"); } };
   const st = site.rig;
-  st.on = !!on; st.B.root.visible = !!on;
-  for (const c of st.cols) { if (!colliders.includes(c)) addBack(c); c.off = !on; }
-  if (on) st.deckDefs.forEach((c, i) => {
-    if (st.decks[i] && DECKS.includes(st.decks[i])) return;
-    st.decks[i] = addShapedDeck([c.x0, c.z0, c.x1, c.z1], c.y0, c.h, (x, z) => (st.on && x >= c.x0 && x <= c.x1 && z >= c.z0 && z <= c.z1 ? c.h : -Infinity), () => c.y0);
-  });
+  if (on && !st.on) isleForce("saltpan-rig", true);
+  else if (!on && st.on) isleForce("saltpan-rig", false);
+  st.on = !!on;
   return st;
 }
-const rigPt = (lx, lz, lvl) => { const st = site.rig || rigOn(false); return { x: RIG.at.x + lx, z: RIG.at.z + lz, y: st.L[lvl] }; };
+const rigPt = (lx, lz, lvl) => ({ x: RIG.at.x + lx, z: RIG.at.z + lz, y: RIG.L[lvl] });
 // ladders: [from, to] both ways (local x, z, level)
 const LADDERS = [[[10.5, 10.5, "pad"], [7, 7, "deck"]], [[-27, -3, "deck"], [-33, -4, "dock"]]];
 const RIG_CLIMB = { c: [-43, 0], l: [-36, 0, "dock"] };
@@ -271,8 +263,41 @@ function cutScript() {
     { id: "meet", text: "Meet at the drop point", who: "all", type: "go", at: () => cutDrop(), r: 10, kind: "deliver" },
   ];
 }
+// Kingfisher Island (41.11): the three preps in the run (the launch, the rotation, the charge), then at night the
+// blackout, overwatch from a tower while the runner crosses, the breaker outside and the panel inside together (the
+// vault under the mansion: isle-world.js's stairs), the vault, out by sea or in the island's helicopter
+export const KFJ = { tower: "tower-sw", scout: [200, 420], escR: 430, cross: [32, -12], extra: [4, -13], heli: 0x2b2f36, launch: 0x1d2329 };
+const kfSpot = (lx, lz, y) => ({ x: kingPt("center").x + lx, z: kingPt("center").z + lz, y });
+const inVault = (e) => !!e && e.foot && e.y < KF.vaultY + 1.6 && e.x >= kingPt("center").x + KF.vault.x0 && e.x <= kingPt("center").x + KF.vault.x1 && e.z >= kingPt("center").z + KF.vault.z0 && e.z <= kingPt("center").z + KF.vault.z1;
+function isleScript() {
+  const P = (n) => () => kingPt(n), center = P("center"), tower = P(KFJ.tower);
+  return [
+    { id: "scout", text: "Scout the compound from the water (optional, +10%)", who: "any", type: "scout", at: center, band: KFJ.scout, kind: "go" },
+    { id: "launch", text: "Steal the quiet launch at the boatyard", who: "A", type: "custom", at: () => (site.launch ? { x: site.launch.pos.x, z: site.launch.pos.z, y: WATER_Y } : null), kind: "drive",
+      done: (S, M) => !!M.A && !M.A.foot && !!site.launch && Math.hypot(M.A.x - site.launch.pos.x, M.A.z - site.launch.pos.z) < 3 },
+    { par: [
+      [{ id: "berth", text: "Bring the launch in at the quiet berth", who: "A", type: "go", drive: true, at: P("berth"), r: 16, kind: "drive" },
+        { id: "charge", text: "Plant the charge on the generator", who: "A", type: "hold", sec: 4, at: P("generator"), r: 3, kind: "hack" }],
+      [{ id: "rotation", text: "Copy the guard rotation at the radio mast", who: "B", type: "hold", sec: 4, at: P("radioMast"), r: 3, kind: "hack" }],
+    ] },
+    { id: "blackout", text: "Black out the compound at the generator", textB: "Wait for the blackout", who: "A", type: "hold", sec: 3, at: P("generator"), r: 3, kind: "hack", blackout: true },
+    { par: [
+      [{ id: "tower", text: "Go up the south-west tower for overwatch", who: "A", type: "custom", at: tower, kind: "go", done: (S, M) => near(M.A, kingPt(KFJ.tower), 3.4) }],
+      [{ id: "approach", text: "Get onto the mansion plateau", who: "B", type: "go", at: () => kfSpot(KFJ.cross[0], KFJ.cross[1] + 12, KF.top), r: 8, kind: "go" }],
+    ] },
+    { id: "cross", textA: "Cover the runner from the tower", textB: "Cross to the vault stairs while you're covered", who: "duo", type: "duo", sec: 3, main: "B",
+      at: () => kfSpot(KFJ.cross[0], KFJ.cross[1], KF.top), r: 2.6, cover: tower, coverR: 3.4, kind: "go" },
+    { par: [
+      [{ id: "breaker", text: "Come down and take the breaker by the mansion", who: "A", type: "go", at: P("breaker"), r: 2.2, kind: "go" }],
+      [{ id: "down", text: "Go down the vault stairs", who: "B", type: "custom", at: P("vaultIn"), kind: "go", done: (S, M) => inVault(M.B) }],
+    ] },
+    { id: "pair", textA: "Throw the breaker as the panel's pressed", textB: "Press the vault panel as the breaker's thrown", who: "pair", type: "pair", at: [P("breaker"), P("panel")], r: 2.2, kind: "hack", alarm: true },
+    { id: "loot", text: "Empty the vault", who: "any", type: "hold", sec: 6, at: P("plinth"), r: 2.6, kind: "collect", loot: true },
+    { id: "escape", text: `Escape by sea or in the island's helicopter: everyone ${KFJ.escR} m out`, who: "all", type: "escape", at: center, escR: KFJ.escR, kind: "escape" },
+  ];
+}
 const SCRIPTS = {};
-function scriptOf(J) { return SCRIPTS[J.id] || (SCRIPTS[J.id] = J.vessel ? shipScript(J) : J.rig ? rigScript(J) : cutScript(J)); }
+function scriptOf(J) { return SCRIPTS[J.id] || (SCRIPTS[J.id] = J.vessel ? shipScript(J) : J.rig ? rigScript(J) : J.isle ? isleScript(J) : cutScript(J)); }
 // one player's own list of steps: the blocks flattened with that role's side of each par block (alone: A's then B's)
 function myBlocks(J, role, solo) {
   const out = [];
@@ -397,7 +422,7 @@ function localMoves(ctx, J, dt) {
     if (!onEnd) D.ladderLock = false;   // (off the ladder's end you came up or down to: it works again)
   } else if (J.barge && site.barge && site.barge.on) {
     if ((swim || boat) && Math.hypot(pos.x - site.barge.pos.x, pos.z - site.barge.pos.z) < BARGE.L / 2 + 3) { const l = bargeLocal(0, -5); to = { ...l, h: site.barge.pos.h }; why = "CLIMBING ONTO THE BARGE"; }
-  }
+  } else if (J.isle) return LADDER.t > 0 ? LADDER.hint : "";   // (the island's ladders are the world's: isle-world.js)
   D.climbT = to ? (D.climbT || 0) + dt : 0;
   if (to && D.climbT >= (to.ladder ? SJ.ladderSec : SJ.climbSec)) {
     D.climbT = -1.2;   // (a short pause before the next climb)
@@ -465,6 +490,10 @@ function guardsUp(ctx, J, n, spots) {
   }
 }
 function deckClamp(J) {
+  if (J.isle) {   // the plateau round the mansion (the guards keep to the top; the vault's under it)
+    const c = kingPt("center");
+    return (pos) => { const dx = pos.x - c.x, dz = pos.z - c.z, d = Math.hypot(dx, dz); if (d > 55) { pos.x = c.x + (dx / d) * 55; pos.z = c.z + (dz / d) * 55; } pos.y = KF.top; };
+  }
   if (J.vessel) {
     const st = SHIP_STATE[J.vessel];
     return (pos) => { const q = st.F.toL(pos.x, pos.z), lx = THREE.MathUtils.clamp(q.lx, -st.P.w + 0.5, st.P.w - 0.5), lz = THREE.MathUtils.clamp(q.lz, st.P.z0 + 0.5, st.P.z1 - 0.5), w = st.F.toW(lx, lz); pos.x = w.x; pos.z = w.z; pos.y = st.y; };
@@ -473,6 +502,7 @@ function deckClamp(J) {
   return (pos) => { pos.x = THREE.MathUtils.clamp(pos.x, RIG.at.x - 38.5, RIG.at.x + 38.5); pos.z = THREE.MathUtils.clamp(pos.z, RIG.at.z - 38.5, RIG.at.z + 38.5); pos.y = L.deck; };
 }
 function guardSpots(J) {
+  if (J.isle) return [[-24, 16], [24, 16], [30, -24], [-30, -24], [34, -6], [0, 30]].map(([lx, lz]) => kfSpot(lx, lz, KF.top));
   if (J.vessel) { const st = SHIP_STATE[J.vessel]; return [[0, st.P.z0 + 3], [0, st.P.z1 - 3], [st.P.w - 1, 0], [-st.P.w + 1, 0], [0, (st.P.z0 + st.P.z1) / 2]].map(([lx, lz]) => ({ ...st.F.toW(lx, lz), y: st.y })); }
   return [[-34, -12], [-34, 12], [-30, -24], [-30, 24], [0, 30]].map(([lx, lz]) => rigPt(lx, lz, "deck"));
 }
@@ -481,7 +511,7 @@ function guardSpots(J) {
 function setup(J, ctx) {
   const D = ctx.data;
   D.won = 0; D.rides = []; D.esc = null; D.sq = null; D.climbT = 0;
-  if (J.vessel) shipOn(J.vessel, true); else if (J.rig) rigOn(true); else { bargeOn(true); cutBridges(); }
+  if (J.vessel) shipOn(J.vessel, true); else if (J.rig) rigOn(true); else if (J.isle) { isleForce(J.isle, true); D.isleHeld = 1; isleSet(J.isle, { blackout: false }); } else { bargeOn(true); cutBridges(); }
   // my ride (each member's own game): k = my member index
   const k = Math.max(0, ctx.members.indexOf(ctx.me)), sp = rideSpot(J, k), cutJumper = J.barge && k === 0 && ctx.members.length > 1;
   if (sp && !cutJumper) {
@@ -494,11 +524,32 @@ function setup(J, ctx) {
     seatNow(v);
     D.rides.push(v);
   }
+  if (J.isle) islandRides(J, ctx, k);
   if (!ctx.owner) return;
   const rnd = rng((ctx.seed || 1) * 13 + 5);
   D.S = { b: 0, a: 0, bb: 0, p: 0, scout: 0, extra: 0, alarm: 0, won: 0, lost: 0, why: "", loot: 0, main: seaMainPrize(J, rnd()), row: Math.floor(rnd() * 3) % 3, read: 0, thrown: 0, got: 0, d: 0, wave: 0 };
   D.hold = 0; D.pair = createTwoPersonAction("keycards"); D.pairT = [0, 0]; D.scoutT = 0; D.extraT = 0; D.bags = [];
   flash(`${J.name.toUpperCase()} · ${usd(J.fee)}-${usd(J.range[1])}`, SJ.col, 2.4);
+}
+// Kingfisher: the island's helicopter on its helipad (every game its own copy: anyone can fly out in it) and, for
+// role A, the quiet launch moored a little along the quay from the start (the first prep: steal it)
+function islandRides(J, ctx, k) {
+  const D = ctx.data, hp = kingPt("helipad"), h = buildHeli(KFJ.heli);
+  h.mission = true; h.sideJob = "seajob";
+  h.pos.set(hp.x, hp.y, hp.z); h.heading = Math.PI; h.vel.set(0, 0, 0); h.vy = 0; h.spool = 0; h.airborne = false; h.coll = 0;
+  h.group.position.copy(h.pos); h.group.rotation.y = h.heading;
+  if (!vehicles.includes(h)) vehicles.push(h);
+  D.rides.push(h); D.heli = h;
+  site.launch = null;
+  if (k !== 0) return;
+  const st = startOf(J), sp = st && boatNear(st.boat.x, st.boat.z, 6, st.boat.h);
+  if (!sp) return;
+  const L = buildBoat("motor", KFJ.launch);
+  L.mission = true; L.sideJob = "seajob"; L.quiet = true;
+  L.pos.set(sp.x, WATER_Y, sp.z); L.heading = sp.h; L.vel.set(0, 0, 0);
+  L.group.position.copy(L.pos); L.group.rotation.y = L.heading;
+  if (!vehicles.includes(L)) vehicles.push(L);
+  D.rides.push(L); site.launch = L;
 }
 function tidy(ctx, J) {
   const D = ctx.data;
@@ -508,7 +559,7 @@ function tidy(ctx, J) {
   D.rides = []; D.esc = null;
   for (const m of D.bagMeshes || []) { if (m.parent) m.parent.remove(m); }
   D.bagMeshes = [];
-  if (J.vessel) shipOn(J.vessel, false); else if (J.rig) rigOn(false); else if (site.barge) bargeOn(false);
+  if (J.vessel) shipOn(J.vessel, false); else if (J.rig) rigOn(false); else if (J.isle) { if (D.isleHeld) { D.isleHeld = 0; isleForce(J.isle, false); } isleSet(J.isle, { blackout: false }); site.launch = null; } else if (site.barge) bargeOn(false);
 }
 function lose(ctx, why) { const S = ctx.data.S; S.lost = 1; S.why = why; ctx.lose(why); }
 // the current block's steps and who does them
@@ -535,14 +586,14 @@ function hostStep(dt, ctx, J) {
   const D = ctx.data, S = D.S, M = crewOf(ctx);
   if (D.sq) tickSquad(D.sq, dt);
   if (!M.active.length) return;
-  const target = J.vessel ? shipFrame(J.vessel) : J.rig ? { wx: RIG.at.x, wz: RIG.at.z } : null;
+  const target = J.vessel ? shipFrame(J.vessel) : J.rig ? { wx: RIG.at.x, wz: RIG.at.z } : J.isle ? { wx: kingPt("center").x, wz: kingPt("center").z } : null;
   // the barge (everyone's game moves its own copy from the run's clock; the leader's decides)
   if (J.barge) {
     if (site.barge.end && S.thrown < 3) { lose(ctx, "THE BARGE REACHED THE SEA"); return; }
   }
   // optional: the extra loot (stand at its spot for 2 s once the main prize is in reach)
-  if (!S.extra && S.alarm && J.vessel) {
-    const ex = shipPt(J.vessel, "extra");
+  if (!S.extra && S.alarm && (J.vessel || J.isle)) {
+    const ex = J.isle ? kfSpot(KFJ.extra[0], KFJ.extra[1], KF.vaultY) : shipPt(J.vessel, "extra");
     D.extraT = M.active.some((e) => near(e, ex, 2.2)) ? D.extraT + dt : 0;
     if (D.extraT >= 2) { S.extra = 1; flash(`${J.extraName.toUpperCase()} · +${usd(R.extra)}`, "#9fe870", 2); }
   }
@@ -554,11 +605,11 @@ function hostStep(dt, ctx, J) {
     let done = false;
     if (s.skipSolo && M.solo) done = true;   // (a partner's own approach: alone, you came the other way)
     else if (s.type === "scout") {
-      const c = at, inBand = M.active.some((e) => { const d = Math.hypot(e.x - c.x, e.z - c.z); return d >= R.scoutNear && d <= R.scoutFar; });
+      const c = at, b0 = s.band ? s.band[0] : R.scoutNear, b1 = s.band ? s.band[1] : R.scoutFar, inBand = M.active.some((e) => { const d = Math.hypot(e.x - c.x, e.z - c.z); return d >= b0 && d <= b1; });
       D.scoutT = inBand ? D.scoutT + dt : 0;
       S.p = Math.min(1, D.scoutT / R.scoutSec);
       if (D.scoutT >= R.scoutSec) { S.scout = 1; done = true; flash("TARGET SCOUTED · +10%", "#9fe870", 2); }
-      else if (M.active.some((e) => Math.hypot(e.x - c.x, e.z - c.z) < R.scoutNear)) done = true;   // (went in without scouting)
+      else if (M.active.some((e) => Math.hypot(e.x - c.x, e.z - c.z) < b0)) done = true;   // (went in without scouting)
     } else if (s.type === "go") {
       done = s.who === "all" ? M.active.every((e) => near(e, at, s.r || 4)) : s.drive ? !!who && !who.foot && Math.hypot(who.x - at.x, who.z - at.z) < (s.r || 4) : near(who, at, s.r || 4);
     } else if (s.type === "board") {
@@ -596,10 +647,10 @@ function hostStep(dt, ctx, J) {
       }
       done = D.hold >= s.sec;
     } else if (s.type === "escape") {
-      const c = J.vessel ? { x: target.wx, z: target.wz } : J.rig ? { x: RIG.at.x, z: RIG.at.z } : at;
+      const c = J.vessel || J.isle ? { x: target.wx, z: target.wz } : J.rig ? { x: RIG.at.x, z: RIG.at.z } : at, er = s.escR || R.escapeR;
       const far = M.active.map((e) => Math.hypot(e.x - c.x, e.z - c.z));
-      S.p = Math.min(1, Math.min(...far) / R.escapeR);
-      done = far.every((d) => d >= R.escapeR) && (!J.rig || (M.A && !M.A.foot));
+      S.p = Math.min(1, Math.min(...far) / er);
+      done = far.every((d) => d >= er) && (!J.rig || (M.A && !M.A.foot));
     } else if (s.type === "custom") done = !!s.done(S, M);
     if (J.barge && s.id === "bags") cutBags(ctx, J, M, dt);
     if (!done) continue;
@@ -607,9 +658,11 @@ function hostStep(dt, ctx, J) {
     if (s.alarm && !S.alarm) {
       S.alarm = 1;
       if (J.vessel) guardsUp(ctx, J, 2 + M.active.length, guardSpots(J));
-      flash(J.vessel === "freighter" ? "GUARDS AT BOTH ENDS" : J.rig ? "THE RIG'S GUARDS ARE COMING" : "ALARM · SECURITY'S UP", "#ff6b5c", 2);
+      if (J.isle) guardsUp(ctx, J, 3 + M.active.length, guardSpots(J));
+      flash(J.vessel === "freighter" ? "GUARDS AT BOTH ENDS" : J.rig ? "THE RIG'S GUARDS ARE COMING" : J.isle ? "THE VAULT ALARM · THE COMPOUND'S AWAKE" : "ALARM · SECURITY'S UP", "#ff6b5c", 2);
     }
     if (s.reveal) { S.read = 1; flash(`CONTAINER CODE · ROW ${"ABC"[S.row]}`, SJ.col, 2.4); }
+    if (s.blackout) { S.dark = 1; flash("THE COMPOUND'S DARK · SEARCHLIGHTS OUT", SJ.col, 2.2); }
     if (s.loot) flash(`MAIN PRIZE · ${usd(J.fee + S.main)}`, "#9fe870", 2.2);
     advance(J, S, side);
     break;   // (one step a frame)
@@ -656,12 +709,12 @@ function stepAll(dt, ctx, J) {
     for (let i = 0; i < 3; i++) site.barge.bags[i].visible = !S || S.thrown <= i;
     bagMeshes(ctx, S);
   }
-  if (J.rig && site.rig) site.rig.B.updateLod((session.mode === "drive" ? car.pos : player.pos).x, (session.mode === "drive" ? car.pos : player.pos).z, { heistActive: true });
+  if (J.isle) isleSet(J.isle, { blackout: !!(S && S.dark) });   // (the searchlights go out on every game)
   const climb = localMoves(ctx, J, dt);
   // alarm: each member's own stars once (the coast guard comes for whoever's near)
   if (S && S.alarm && !D.starred && !J.barge) {
     D.starred = 1;
-    const c = J.vessel ? shipFrame(J.vessel) : { wx: RIG.at.x, wz: RIG.at.z }, me = session.mode === "drive" ? car.pos : player.pos;
+    const c = J.vessel ? shipFrame(J.vessel) : J.isle ? { wx: kingPt("center").x, wz: kingPt("center").z } : { wx: RIG.at.x, wz: RIG.at.z }, me = session.mode === "drive" ? car.pos : player.pos;
     if (Math.hypot(me.x - c.wx, me.z - c.wz) < 300 && (law.stars | 0) < 2) addStars(2 - (law.stars | 0));
   }
   if (S && !S.won && !S.lost) track(ctx, J, S);
@@ -687,6 +740,7 @@ function track(ctx, J, S) {
     ...foes.list,
     ...((S.bagXZ || []).map((b) => ({ at: [b[0], b[1]], kind: "pickup", label: "Bag" }))),
     ...(S.alarm && J.vessel ? [{ at: (() => { const p = shipPt(J.vessel, "extra"); return [p.x, p.z]; })(), kind: "pickup", label: "Extra" }] : []),
+    ...(S.alarm && J.isle && !S.extra ? [{ at: (() => { const p = kfSpot(KFJ.extra[0], KFJ.extra[1], KF.vaultY); return [p.x, p.z]; })(), kind: "pickup", label: "Extra" }] : []),
     ...(S.b >= 1 && J.barge && !S.extra ? [{ at: () => { const p = bargeLocal(0, 4); return [p.x, p.z]; }, kind: "pickup", label: "Strongbox" }] : []),
   ]);
 }
@@ -744,10 +798,10 @@ export function registerSeaJobs() {
       duration: R.maxTime - 60, scoreLabel: "TAKE", lowWins: false,
       rules: () => [
         `Two roles: ${J.roles[0]} and ${J.roles[1]}, different jobs at the same time (3rd and 4th players back them up). Alone you do both, slower.`,
-        J.barge ? "Climb aboard from the water or a stopped boat. The barge doesn't wait: it reaches the sea in about two minutes." : J.rig ? "Ladders join the boat landing, the cargo deck and the helipad: stand at one end for a moment." : "Climb aboard from the water (or a stopped boat) at the climb points. Scout the target first for +10%.",
+        J.barge ? "Climb aboard from the water or a stopped boat. The barge doesn't wait: it reaches the sea in about two minutes." : J.rig ? "Ladders join the boat landing, the cargo deck and the helipad: stand at one end for a moment." : J.isle ? "Night only (8 PM - 5:30 AM). Up a tower or down the vault stairs: stand at the foot (or the top) for a moment. Scout the compound from the water first for +10%." : "Climb aboard from the water (or a stopped boat) at the climb points. Scout the target first for +10%.",
         `${usd(J.fee)}-${usd(J.range[1])} (crew only for pay; guests play for fun). The extra: ${J.extraName}, +${usd(R.extra)}.`,
       ],
-      canStart: () => (startOf(J) ? "" : "NOT ON THIS MAP"),
+      canStart: () => (!startOf(J) ? "NOT ON THIS MAP" : J.night && !isNight() ? `${J.name.toUpperCase()} OPENS AT NIGHT (8 PM - 5:30 AM)` : ""),
       objectives: (ctx) => objList(ctx, J),   // 40.6
       setup: (ctx) => setup(J, ctx),
       step: (dt, ctx) => { const S = ctx.data.S; if (!(S && (S.won || S.lost))) step(dt, ctx, J); },
@@ -776,4 +830,6 @@ export function registerSeaJobs() {
     stepHostEnemies(dt);
   });
 }
-export const __test = { guardsUp, guardSpots, SHIPS, SHIP_STATE, shipOn, shipPt, rigOn, rigPt, bargeOn, cutBridges, cutDrop, quaySpot, startOf, rideSpot, scriptOf, myBlocks, crewOf, site, LADDERS, RIG_CLIMB, BARGE, bargeLocal };
+// the game's clock (03-time-weather.js tod; online it follows the shared world clock): night is 8 PM to 5:30 AM
+export const isNight = (h = tod) => h >= 20 || h < 5.5;
+export const __test = { isleScript, kfSpot, inVault, KFJ, guardsUp, guardSpots, SHIPS, SHIP_STATE, shipOn, shipPt, rigOn, rigPt, bargeOn, cutBridges, cutDrop, quaySpot, startOf, rideSpot, scriptOf, myBlocks, crewOf, site, LADDERS, RIG_CLIMB, BARGE, bargeLocal };

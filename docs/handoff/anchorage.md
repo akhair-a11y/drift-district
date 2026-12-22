@@ -92,7 +92,14 @@ say so). Climbing aboard: swim to a climb point (or stop a boat at it) and you g
 - Entry frame time: unchanged (nothing at load). `check:entry` measured alone on the same machine: this branch's own
   car 25.6 ms (one run 45.8 ms), main 42.7 ms: the 45 ms line is noisy on main too (Codex saw 35-46 ms).
 
-## Not done yet / next
+## Since then (A-islands, `a/online-41-isles`)
+
+- The Anchorage's buoys and the Saltpan Rig are in the world now (`isles/isle-world.js`): `site.anch` is the world's
+  manager and `rigOn` holds the world's rig with `isleForce`; the ships still appear only while their run is on.
+- **41.11 Kingfisher Island is live** as `kingfisher-island` (night only; see `docs/handoff/isle-world.md`). The notes
+  below are kept as they were.
+
+## Not done yet / next (as of the takeover)
 
 - **41.11 Kingfisher Island is not live.** The island isn't placed in the world yet: its land needs the sea bed raised
   (`sea-far.js` `SEA_BED` hooks), its ground walkable and its colliders and LOD loaded lazily near it, which is

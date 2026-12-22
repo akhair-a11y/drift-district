@@ -7,6 +7,7 @@
   slots  garage: car slots (35) · locker: weapon slots (36) · vault: cash cap in $ (null = no limit; 0 = none)
   where  which built plots the door goes to (areas, plot types, which one largest-first; `shared` apartments share a
          building door; `wider` = types to fall back to anywhere). resolveDoors() places them once the world is built.
+         `fixed`: an island home (41.3): its door and plot are the island's own (FIXED_PLOTS), not a built plot.
   Names are original. Prices and slots are the plan's first pass (balanced in stage 40).
 */
 export const KINDS = {
@@ -39,6 +40,8 @@ export const PROPERTIES = [
   P("villa-cedar", "Cedar Terrace villa", "villa", 500000, 6, 8, 1000000, { areas: ["vista"], types: ["villa"], pick: 0, wider: ["house"] }),
   P("villa-halcyon", "Halcyon Point villa", "villa", 700000, 6, 8, 1000000, { areas: ["vista"], types: ["villa"], pick: 0, wider: ["house"] }),
   P("villa-summit", "Summit Drive villa", "villa", 900000, 6, 8, 1000000, { areas: ["vista"], types: ["villa"], pick: 0, wider: ["house"] }),
+  // online plan 41.3: the villa on Coral Key, reached only by boat or helicopter (its door on the island: isles/coral-key.js)
+  P("villa-coral", "Coral Key villa", "villa", 750000, 6, 8, 1000000, { areas: ["coralkey"], types: ["island"], pick: 0, fixed: "coral-key" }),
   P("mansion-vista", "Vista Ridge mansion", "mansion", 1500000, 10, 12, null, { areas: ["vista"], types: ["villa"], pick: 0, wider: ["house"] }),
   P("mansion-crown", "Crown Hill mansion", "mansion", 1500000, 10, 12, null, { areas: ["vista"], types: ["villa"], pick: 0, wider: ["house"] }),
 ];
@@ -47,6 +50,11 @@ export const isGuarded = (p) => !!(p && KINDS[p.kind] && KINDS[p.kind].guarded);
 
 /* ---------------- doors (client only: needs the built world) ---------------- */
 let doors = null;
+// island homes' plots (41.3): Coral Key's villa compound (isles/coral-key.js: centre (40, 780), the villa's walled
+// courtyard 34 x 30 m round local (-40, 12), its entry door on the east wall facing +x). Pure numbers: no import.
+export const FIXED_PLOTS = {
+  "coral-key": Object.freeze({ x: 0, z: 792, w: 30, d: 34, face: [1, 0], type: "island", area: "coralkey", island: "coral-key", door: Object.freeze({ x: 17.6, z: 792 }) }),
+};
 // Plots to put doors on, from what stage 29.2 built (dense-residential.js RES): `lots` (new plots: type home, homeL,
 // cottage, townrow, villa) and `wraps` (stage 27 houses with gardens: type "house"). Each has a centre, a depth and a
 // face vector toward its road. A door sits a step out from the front edge.
@@ -66,6 +74,11 @@ export function resolveDoors(plots) {
   const big = (a, b) => (b.w * b.d) - (a.w * a.d) || a.x - b.x || a.z - b.z;
   for (const p of order) {
     const W = p.where, key = W.areas.join() + "|" + W.types.join();
+    if (W.fixed) {   // an island home: the island's own door (on the island, reached by boat or helicopter)
+      const F = FIXED_PLOTS[W.fixed];
+      if (F) out.set(p.id, { x: F.door.x, z: F.door.z, h: Math.atan2(F.face[0], F.face[1]), plot: F });
+      continue;
+    }
     let P = W.shared ? sharedDoor.get(key) : null;
     if (!P) {
       const pool = plots.filter((q) => W.areas.includes(q.area) && W.types.includes(q.type) && !taken.has(q)).sort(big);

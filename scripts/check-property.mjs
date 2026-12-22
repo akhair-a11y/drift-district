@@ -1,5 +1,6 @@
 // check:property (online plan 34.1): the home catalogue and owning homes, headless.
-//  catalogue: 1 motel, 6 apartments, 6 houses, 3 villas, 2 mansions with the plan's prices, slots and vault caps;
+//  catalogue: 1 motel, 6 apartments, 6 houses, 4 villas (one on Coral Key, 41.3), 2 mansions with the plan's prices,
+//    slots and vault caps;
 //  server (fake wallet standing in for stage 33): closed while money isn't live; buy pays and owns; one owner per
 //    guarded home; at most 2 guarded per player; apartments owned by many; not enough money refused; selling
 //    refunds half and frees it; the list shows owners and mine; signed out refused;
@@ -14,7 +15,8 @@ const ok = (m) => console.log("ok   " + m);
 const expect = (c, m, info) => (c ? ok(m) : fail(m + (info !== undefined ? ": " + JSON.stringify(info) : "")));
 
 const count = (k) => PROPERTIES.filter((p) => p.kind === k).length;
-expect(count("motel") === 1 && count("apartment") === 6 && count("house") === 6 && count("villa") === 3 && count("mansion") === 2, "1 motel, 6 apartments, 6 houses, 3 villas, 2 mansions");
+expect(count("motel") === 1 && count("apartment") === 6 && count("house") === 6 && count("villa") === 4 && count("mansion") === 2, "1 motel, 6 apartments, 6 houses, 4 villas, 2 mansions");
+expect(PROPERTY["villa-coral"] && PROPERTY["villa-coral"].where.fixed === "coral-key", "41.3: the Coral Key villa is a home of its own on the island", PROPERTY["villa-coral"]);
 const inRange = (k, lo, hi) => PROPERTIES.filter((p) => p.kind === k).every((p) => p.price >= lo && p.price <= hi);
 // the starter apartment is the plan's $40,000 (Abdallah, Dec 21: "Go back to $40,000"); the other five stay in the plan's $40,000-$90,000
 const aptRest = PROPERTIES.filter((p) => p.kind === "apartment" && p.id !== "apt-ridge-1");
@@ -103,6 +105,11 @@ const guardedPlots = PROPERTIES.filter(isGuarded).map((p) => doors.get(p.id) && 
 expect(new Set(guardedPlots).size === guardedPlots.length, "each guarded home stands on a plot of its own");
 const wet = [...doors].filter(([, d]) => RS.wetStep && RS.wetStep(d.x, d.z));
 expect(!wet.length, "no door in the water", wet.map(([id]) => id));
+{
+  const cd = doors.get("villa-coral"), { terrainAt } = await import("../src/game/terrain.js"), { SEA_Y } = await import("../src/game/world-plan.js");
+  expect(cd && Math.hypot(cd.x - 17.6, cd.z - 792) < 0.01 && terrainAt(cd.x, cd.z) > SEA_Y + 2 && cd.plot && cd.plot.island === "coral-key",
+    `41.3: the Coral Key villa's door is on the island, on dry ground (${cd && Math.round(cd.x)}, ${cd && Math.round(cd.z)}, ${cd && (terrainAt(cd.x, cd.z) - SEA_Y).toFixed(1)} m over the sea)`, cd);
+}
 const inside = [...doors].filter(([, d]) => (CL.nearColliders ? CL.nearColliders(d.x, d.z, 0.3) : []).some((c) => !c.off && d.x > c.x0 && d.x < c.x1 && d.z > c.z0 && d.z < c.z1 && (c.y0 || 0) < 1.5));
 expect(!inside.length, "no door inside a wall", inside.map(([id, d]) => [id, Math.round(d.x), Math.round(d.z)]));
 

@@ -167,11 +167,11 @@ for (const h of houses) {
   assert.ok(useSign(t=>msg=t));
   assert.ok(msg.includes(h.name),msg);
 }
-assert.equal(filterPlaces(mapPlaces(),"guarded property","Homes").length,11);
+assert.equal(filterPlaces(mapPlaces(),"guarded property","Homes").length,12);   // (41.3: the Coral Key villa makes 12)
 Object.assign(account,{state:"guest",guest:true});
 updateSigns(view,RES,{},false,groundHeightAt,tick+=250);
 assert.equal(view.children.length,0);
 assert.deepEqual(homePins(),[]);
 globalThis.fetch = realFetch;
-console.log("11 guarded signs, GPS and guest cleanup OK");
+console.log("12 guarded signs (the Coral Key villa too), GPS and guest cleanup OK");
 process.exit(0);
