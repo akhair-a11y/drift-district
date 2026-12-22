@@ -14,6 +14,7 @@ import * as D from "./city-designs.js";
 import { NET } from "./road-net.js";
 import * as K from "./dense-kit.js";
 import { DENSE_ON, KEEP, PROFILES, PROFILE_OF, TYPES, districtAt, frontage, groundAt, hash2, makeClearMap, pickFromMix, rectCorners } from "./dense-plan.js";
+import { workMs } from "./work-clock.js";
 
 // what 29.1 built (read by check:dense and the later parts of stage 29)
 export const DENSE = { on: DENSE_ON, lots: [], alleys: [], pockets: [], map: null, area: null };
@@ -47,7 +48,7 @@ function profileAt(e, x, z) {
 
 export function buildDowntown291(W) {
   if (!DENSE_ON) return DENSE;
-  const t0 = performance.now();
+  const t0 = workMs();
   const M = makeClearMap(W, AREA_291);
   DENSE.map = M; DENSE.area = AREA_291;
   const lots = [];
@@ -129,7 +130,7 @@ export function buildDowntown291(W) {
     const k = M.idx(t.x, t.z);
     if (k >= 0 && (M.a[k] === KEEP.NEW || DENSE.lots.some((L) => insideRect(L, t.x, t.z, 1.2)))) W.trees.splice(i, 1);
   }
-  DENSE.stats = { ms: Math.round(performance.now() - t0), lots: DENSE.lots.length, alleys: DENSE.alleys.length, pockets: DENSE.pockets.length, byType: DENSE.lots.reduce((m, L) => ((m[L.type] = (m[L.type] || 0) + 1), m), {}) };
+  DENSE.stats = { ms: Math.round(workMs() - t0), lots: DENSE.lots.length, alleys: DENSE.alleys.length, pockets: DENSE.pockets.length, byType: DENSE.lots.reduce((m, L) => ((m[L.type] = (m[L.type] || 0) + 1), m), {}) };
   return DENSE;
 }
 function insideRect(R, x, z, m = 0) {

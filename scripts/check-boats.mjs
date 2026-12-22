@@ -12,6 +12,7 @@
 //  8. cost: a step with all the boats in the world costs about what one without them does.
 // Exit code 1 on any failure.   npm run check:boats
 import { bootGame } from "./headless.mjs";
+import { cpuMs } from "./cpu-time.mjs";
 
 const m = await bootGame();
 const { NEWMAP } = await import("../src/game/map-mode.js");
@@ -225,7 +226,8 @@ cruise("cruiser");
 // ---- 8. cost
 {
   toFoot(); tp(0, landHeightAt(0, 0, 50), 0); step(30);
-  const time = () => { const a = performance.now(); step(300); return (performance.now() - a) / 300; };
+  // the game thread's CPU time (cpu-time.mjs): beside other checks the wall clock also counted other processes' turns
+  const time = () => { const a = cpuMs(); step(300); return (cpuMs() - a) / 300; };
   const withB = time();
   const keep = B.BOATS.map((v) => [v, v.group.visible]);
   const all = V.vehicles.slice();

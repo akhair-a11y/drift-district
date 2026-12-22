@@ -3,6 +3,7 @@
 // be done by the start-up warm-up (src/game/39-warmup.js), so the first time you get into any vehicle is as
 // quick as the second.
 import { bootGame } from "./headless.mjs";
+import { cpuClock, cpuMs } from "./cpu-time.mjs";
 import { doorSeat } from "../src/game/seat-fit.js";
 
 const m = await bootGame();
@@ -50,7 +51,9 @@ ok(`seats ready for ${builds.length} designs`);
 
 // 3. a real first entry: no new shader programs, no long frame
 let t = 0;
-const frame = () => { t += 1 / 60; const a = performance.now(); S.step(1 / 60, t); G.renderFrame(1 / 60); return performance.now() - a; };
+// a frame's cost in the game thread's CPU time (cpu-time.mjs): beside other checks, the wall clock also counted the
+// time the machine spent on other processes mid-frame (6 ms frames read 60 to 170 ms)
+const frame = () => { t += 1 / 60; const a = cpuMs(); S.step(1 / 60, t); G.renderFrame(1 / 60); return cpuMs() - a; };
 for (let i = 0; i < 30; i++) frame();
 const pl = P.player;
 const progs = () => Z.renderer.info.programs.length;
@@ -69,7 +72,7 @@ function enter(v, label) {
   if (progs() !== p0) fail(`${label}: ${progs() - p0} shader program(s) compiled on first entry`);
   // a stall was 60-400 ms; a normal frame here is a few ms (CI machines are slower, so the bar is loose)
   if (worst > 45) fail(`${label}: a frame took ${worst.toFixed(0)} ms while getting in`);
-  ok(`${label}: in after ${k} frames, slowest frame ${worst.toFixed(1)} ms`);
+  ok(`${label}: in after ${k} frames, slowest frame ${worst.toFixed(1)} ms (${cpuClock})`);
   P.startExit(); let j = 0; while (P.session.mode !== "foot" && j++ < 600) frame();
 }
 enter(V.ownCar, "own car");

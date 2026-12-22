@@ -16,8 +16,12 @@
 import * as THREE from "three";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { cpuMs } from "./cpu-time.mjs";
 
 const DUMP = process.argv.includes("--dump");
+// the 29.1 / 29.2 build times count the game thread's CPU time (cpu-time.mjs, src/game/work-clock.js), not the wall
+// clock: beside other checks the wall clock read 800 to 3000 ms for builds of a few hundred
+globalThis.__ddWorkClock = cpuMs;
 const warn = console.warn; console.warn = (...a) => { if (!/power of two/.test(String(a[0]))) warn(...a); };   // (the headless renderer's texture notes)
 const { districtLots, AREAS_293 } = await import("../src/game/dense-districts.js");
 const VIEWS = {
