@@ -55,6 +55,8 @@ Branch `a/flake-crew`.
 - **Proof:** 20 runs each, 12 copies at once on 4 cores (below).
 
 ## Not changed
-- `check:start` compares first-10-s frames with steady frames on the wall clock (ratios, so load hits both); not
-  seen failing. `check:heists` ("five bags delivered", two CI runs today) was fixed on main by its `stand()` fix (a
+- `check:start` compares the first 10 s of frames with steady play (95th percentile and slowest, ~6 ms frames) on the
+  wall clock. It failed once here with 8 checks running at once ("95% 24.46 vs 12.41 ms") and passes alone; not seen
+  in CI. Left as is: the CPU clock's 1 to 4 ms ticks would blur a percentile of 6 ms frames. If it starts failing in
+  CI, measure each frame's CPU time over a batch of frames instead. `check:heists` ("five bags delivered", two CI runs today) was fixed on main by its `stand()` fix (a
   jump of more than 4 m puts the player on the ground first); not part of this sweep.
