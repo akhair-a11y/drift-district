@@ -39,7 +39,7 @@ import { xzy } from "./missions/job-steps.js";
 import { objBegin, objEnd, objProgress, objStep, objTarget } from "./objectives.js";
 import { passiveRaid } from "./passive.js";
 import { PROPERTY, isGuarded } from "./property-data.js";
-import { guardedLine, refreshSigns, signHooks, signRows } from "./property-signs.js";
+import { guardedLine, refreshSignBoards, refreshSigns, signHooks, signRows } from "./property-signs.js";
 import { RAID_RULES, breachKitCost } from "./raids.js";
 
 export const RAID_API = Object.freeze({
@@ -87,31 +87,29 @@ function card(kind, title, lines = [], tone = "info") { RL.card = { kind, title,
 
 // ---------------------------------------------------------------- security levels (the server's answer, else Level 1)
 export function securityOf(id) { return RL.security.get(id) || null; }
-setHouseLevel((id) => securityOf(id));
+// the guards' level: your own reading (the laptop), else the directory's (/api/homes: `security`, 1-3)
+setHouseLevel((id) => securityOf(id) || (() => { const r = signRows().find((x) => x.id === id); return r && Number.isFinite(r.level) ? { level: r.level } : null; })());
 export async function loadSecurity(id) {
   const r = await call(RAID_API.security, { id });
-  if (r.ok) RL.security.set(id, normSecurity(id, r));
+  if (r.ok) RL.security.set(id, normSecurity(id, r, securityOf(id)));
   emit();
   return r;
 }
-function normSecurity(id, r) {
-  const s = r.security || r;
-  const level = Number(s.level ?? s.activeLevel ?? s.active ?? 1) || 1;
+// /api/security: { level, paidUntil, lapsed, dailyUpkeep, raid, levels: [{ level, label, installCost, dailyUpkeep, ... }] }
+function normSecurity(id, s, old = null) {
+  const level = Number(s.level ?? 1) || 1;
   const offers = [2, 3].map((lv) => {
-    const c = securityCosts(id, lv), o = (s.offers || []).find((x) => Number(x.level) === lv) || {};
-    return { level: lv, label: SECURITY_LEVELS[lv].label, install: Number(o.install ?? o.installCost ?? c.installCost) || 0, daily: Number(o.daily ?? o.dailyUpkeep ?? c.dailyUpkeep) || 0 };
+    const c = securityCosts(id, lv), o = (s.levels || []).find((x) => Number(x.level) === lv) || (old && old.offers.find((x) => x.level === lv)) || {};
+    return { level: lv, label: o.label || SECURITY_LEVELS[lv].label, install: Number(o.installCost ?? o.install ?? c.installCost) || 0, daily: Number(o.dailyUpkeep ?? o.daily ?? c.dailyUpkeep) || 0 };
   });
-  return {
-    level, purchased: Number(s.purchased ?? s.purchasedLevel ?? level) || level, upkeep: Number(s.upkeep ?? s.dailyUpkeep ?? securityCosts(id, level).dailyUpkeep) || 0,
-    paidUntil: Number(s.paidUntil ?? s.paid_until ?? 0) || 0, switchedOff: !!(s.switchedOff || s.upkeepSwitchedOff), offers, at: env.now(),
-  };
+  return { level, upkeep: Number(s.dailyUpkeep ?? securityCosts(id, level).dailyUpkeep) || 0, paidUntil: Number(s.paidUntil ?? 0) || 0, switchedOff: !!s.lapsed, raid: !!s.raid, offers, at: env.now() };
 }
 export async function buySecurity(id, level) {
   if (RL.busy) return { ok: false, error: "One moment." };
   RL.busy = true; emit();
   const r = await call(RAID_API.securityBuy, { id, level });
   RL.busy = false;
-  if (r.ok) { RL.security.set(id, normSecurity(id, r.security ? r : { ...r, level: r.level ?? level })); flash(`${SECURITY_LEVELS[level].label.toUpperCase()} INSTALLED`, "#9fe870", 2); try { refreshEcon(); } catch { /* the HUD catches up */ } }
+  if (r.ok) { RL.security.set(id, normSecurity(id, { ...r, level: r.level ?? level }, securityOf(id))); flash(`${SECURITY_LEVELS[level].label.toUpperCase()} INSTALLED`, "#9fe870", 2); try { refreshEcon(); } catch { /* the HUD catches up */ } }
   if (RL.menu && RL.menu.kind === "security") RL.menu.note = r.ok ? "" : r.error || "Refused.";
   emit();
   return r;
@@ -155,26 +153,55 @@ signHooks.owned = (row, say, now) => {
   if (friendlyTo(row)) { say(`${row.owner}'s home: you're on the guest list`); return true; }
   if (RL.raid) { say(RL.raid.id === row.id ? "Your raid: get inside" : "Finish your raid first"); return true; }
   if (row.raided) { say("Under raid right now"); return true; }
-  if (row.shieldUntil > env.now()) { say(`New owner: protected for ${Math.ceil((row.shieldUntil - env.now()) / 3600000)} h`); return true; }
   if (actCur()) { say("Finish what you're doing first"); return true; }
-  const kit = breachKitCost(row.id), price = PROPERTY[row.id].price;
   const c = RL.confirm;
-  if (!c || c.id !== row.id || now >= c.until) {
-    RL.confirm = { id: row.id, until: now + RAIDCFG.confirmMs };
-    RL.prompt = { id: row.id, name: row.name, owner: row.owner, kit, price, until: env.now() + RAIDCFG.confirmMs };
-    say(`Raid ${row.name}? Breach kit ${money(kit)}. Needs ${money(price)} in cash and bank and ${row.owner} online. E again to start`);
-    emit();
+  if (c && c.id === row.id && now < c.until && c.ready) {
+    RL.confirm = null; RL.prompt = null;
+    void startRaid(row.id, say);
     return true;
   }
-  RL.confirm = null; RL.prompt = null;
-  void startRaid(row.id, say);
+  RL.confirm = { id: row.id, until: now + RAIDCFG.confirmMs, ready: false };
+  void loadState(row.id).then((st) => {
+    if (!RL.confirm || RL.confirm.id !== row.id) return;
+    const why = raidRefusal(st);
+    if (why) { RL.confirm = null; RL.prompt = null; say(why); emit(); return; }
+    const kit = Number(st.kitCost) || breachKitCost(row.id), price = Number(st.price) || PROPERTY[row.id].price;
+    RL.confirm.ready = true; RL.confirm.until = now + RAIDCFG.confirmMs;
+    RL.prompt = { id: row.id, name: row.name, owner: row.owner, kit, price, hasKit: !!st.hasKit, level: st.level || 1, until: env.now() + RAIDCFG.confirmMs };
+    say(`Raid ${row.name}? ${st.hasKit ? "Breach kit ready" : "Breach kit " + money(kit)}. Needs ${money(price)} in cash and bank. E again to start`);
+    emit();
+  });
   return true;
 };
+// /api/raid/state { id }: what stops a raid here (null: nothing; the kit is bought on the second E)
+export async function loadState(id) {
+  const st = await call(RAID_API.state, { id });
+  if (st.ok) noteState(id, st);
+  return st;
+}
+const KIT_ONLY = /breach kit/i;
+function raidRefusal(st) {
+  if (!st || !st.ok) return (st && st.error) || "Can't check this house right now";
+  if (!st.owner) return "Nobody owns this house";
+  if (st.mine) return "Your home";
+  if (!st.ownerOnline) return `${st.owner} isn't online: raids only while the owner is`;
+  if (!st.hasKit && !st.canBuyKit) return st.kitError || "You can't buy a breach kit for this house";
+  if (!st.canStart && st.startError && !(KIT_ONLY.test(st.startError) && !st.hasKit)) return st.startError;
+  return null;
+}
+// a board's shield / lock (World-clock times turned into this browser's clock) for its sign
+function noteState(id, st) {
+  const row = signRows().find((r) => r.id === id), off = Date.now() - (Number(st.now) || Date.now());
+  if (!row) return;
+  const sh = Number(st.shieldUntil) > 0 ? Number(st.shieldUntil) + off : 0, lk = Math.max(Number(st.lockUntil) || 0, 0) > 0 ? Number(st.lockUntil) + off : 0;
+  if (sh !== row.shieldUntil || lk !== row.lockUntil) { row.shieldUntil = sh; row.lockUntil = lk; refreshSignBoards(); }
+  if (Number.isFinite(st.level)) row.level = st.level;
+}
 export async function startRaid(id, say = (t) => flash(t, "#84edb3", 3)) {
   if (RL.busy) return { ok: false };
   RL.busy = true; emit();
   let r = await call(RAID_API.kit, { id });
-  if (!r.ok && !/already/i.test(r.error || "")) { RL.busy = false; say(r.error || "No breach kit"); emit(); return r; }
+  if (!r.ok && !r.hasKit && !/already/i.test(r.error || "")) { RL.busy = false; say(r.error || "No breach kit"); emit(); return r; }
   const kit = r.ok ? r.cost : null;
   r = await call(RAID_API.start, { id });
   RL.busy = false;
@@ -194,7 +221,7 @@ function raidSteps(id, armored) {
   ];
 }
 function beginRaid(id, info) {
-  const H = houseOf(id), lv = securityOf(id), armored = !!(lv && lv.level >= 3);
+  const H = houseOf(id), row = signRows().find((x) => x.id === id), level = Number(info.level) || (row && row.level) || 1, armored = level >= 3;
   RL.raid = { id, name: nameOf(id), phase: "in", armored, price: info.price ?? PROPERTY[id].price, kitCost: info.kitCost ?? breachKitCost(id),
     startedAt: info.startedAt ?? env.now(), captureMs: 0, localMs: 0, sendMs: 0, reportT: 0, actT: 0, outT: 0, contested: false, result: null, endSent: false, quitAt: 0 };
   setHouseRaid(id);
@@ -220,7 +247,7 @@ export async function endRaid(reason) {
   const R = RL.raid;
   if (!R || R.endSent) return null;
   R.endSent = true;
-  const r = await call(RAID_API.end, { id: R.id, reason });
+  const r = await call(RAID_API.end, { id: R.id, why: reason === "killed" ? "died" : "left" });
   const name = R.name;
   if (reason === "killed") {
     card("fail", "RAID FAILED · YOU WERE KILLED", [`You can't raid ${name} again for ${RAIDCFG.killedLockH} hours.`, `Nobody can raid it for the next ${RAIDCFG.failedLockH} hour.`, "Your breach kit is spent."], "bad");
@@ -252,18 +279,18 @@ function onCaptured(r) {
   refreshSigns();
   emit();
 }
-async function report(dtMs, raiderInRoom, defenderInRoom) {
+async function report(raiderInRoom) {
   const R = RL.raid;
   if (!R || R.reporting) return;
   R.reporting = true;
-  const r = await call(RAID_API.capture, { id: R.id, raiderInRoom, defenderInRoom, dtMs: Math.round(dtMs) });
+  const r = await call(RAID_API.capture, { id: R.id, inRoom: !!raiderInRoom });
   if (RL.raid !== R) return;
   R.reporting = false;
   if (r.ok && r.captured) { onCaptured(r); return; }
   if (r.ok) {
-    if (Number.isFinite(r.captureMs)) { R.captureMs = r.captureMs; R.localMs = r.captureMs; }
+    if (Number.isFinite(r.captureMs)) { R.captureMs = r.captureMs; R.localMs = Math.max(r.captureMs, Math.min(R.localMs, r.captureMs + 1500)); }
     R.contested = !!r.contested;
-  } else if (/no active raid/i.test(r.error || "")) {   // the server ended it (everyone gone 2 minutes, or the owner held)
+  } else if (r.over || r.failed || /no active raid/i.test(r.error || "")) {   // the server ended it (gone 2 minutes, the money gone at the end)
     card("fail", "RAID OVER", [r.error || "The raid ended.", `Nobody can raid ${R.name} for the next ${RAIDCFG.failedLockH} hour.`], "bad");
     finishRaid(false, "RAID OVER", [], r.error || "The raid ended");
   }
@@ -286,9 +313,11 @@ function nearInside() {
   const id = insideHouse();
   if (!id || session.mode !== "foot") return null;
   const H = houseOf(id), p = player.pos, row = signRows().find((r) => r.id === id) || { id, owner: null };
-  const d = (l) => { const w = worldAt(H, l); return Math.hypot(p.x - w.x, p.z - w.z); };
-  const what = d(H.exitIn) < RAIDCFG.termR ? "exit" : RL.raid && RL.raid.id === id && d(H.terminal) < RAIDCFG.termR ? "terminal"
-    : d(H.laptop) < RAIDCFG.termR ? "laptop" : d(H.vault) < RAIDCFG.termR ? "vault" : null;
+  const raiding = RL.raid && RL.raid.id === id;
+  // the nearest thing in reach: the door out, and the deed terminal for a raider, or the laptop and the vault for the rest
+  const list = raiding ? [["exit", H.exitIn], ["terminal", H.terminal]] : [["exit", H.exitIn], ["laptop", H.laptop], ["vault", H.vault]];
+  let what = null, bd = RAIDCFG.termR;
+  for (const [k, l] of list) { const w = worldAt(H, l), d = Math.hypot(p.x - w.x, p.z - w.z); if (d < bd) { bd = d; what = k; } }
   return what ? { what, H, row } : null;
 }
 function actionsFor(row) {
@@ -342,8 +371,8 @@ export function raidKey(code) {
 export async function pollAlerts() {
   const r = await call(RAID_API.alerts, {});
   if (!r.ok) return r;
-  const list = (r.alerts || []).map((a) => ({ propertyId: a.propertyId ?? a.property_id, name: nameOf(a.propertyId ?? a.property_id), raider: a.raiderName || a.raider || null,
-    defendAvailable: !!(a.defendAvailable ?? !a.defend_used), startedAt: a.startedAt }));
+  const list = (r.alerts || []).map((a) => ({ propertyId: a.propertyId, name: nameOf(a.propertyId), raider: a.raider || null,
+    defendAvailable: !!a.defendAvailable, startedAt: a.startedAt, captureMs: Number(a.captureMs) || 0, level: a.level || 1 }));
   const before = new Set(RL.alerts.map((a) => a.propertyId)), now = new Set(list.map((a) => a.propertyId));
   for (const a of list) if (!before.has(a.propertyId)) flash(`YOUR HOUSE IS BEING RAIDED · ${a.name.toUpperCase()}`, "#ff6b5c", 3);
   const ended = RL.alerts.filter((a) => !now.has(a.propertyId));
@@ -359,7 +388,7 @@ export async function defend(id = (RL.alerts.find((a) => a.defendAvailable) || {
   RL.busy = true; emit();
   const r = await call(RAID_API.defend, { id });
   RL.busy = false;
-  if (!r.ok) { flash(String(r.error || "Defend refused").toUpperCase(), "#ffb347", 2); emit(); return r; }
+  if (!r.ok) { if (r.used) a.defendAvailable = false; flash(String(r.error || "Defend refused").toUpperCase(), "#ffb347", 2); emit(); return r; }
   a.defendAvailable = false;
   if (session.mode !== "foot") { const p = me(); try { dismountNow(p.x, p.z, 0); } catch { /* already out */ } }
   enterHouse(id, { at: "office" });
@@ -423,7 +452,35 @@ export function stepRaidLive(dt) {
   const hint = RL.menu ? "" : IN ? { exit: "E — LEAVE", terminal: RL.raid && RL.raid.phase === "office" ? "E — PLUG INTO THE DEED TERMINAL" : "", laptop: "E — SECURITY", vault: "E — VAULT" }[IN.what]
     : D ? (RL.raid && RL.raid.id === D.row.id && RL.raid.phase === "in" ? (RL.raid.armored ? "E — PLANT A BREACH CHARGE" : "E — BREAK THE LOCK") : D.row.mine || friendlyTo(D.row) || (RL.raid && RL.raid.id === D.row.id) ? "E — GO INSIDE" : "") : "";
   if (hint !== RL.hint) { RL.hint = hint; emit(); }
+  stepDefence(dt);
+  stepBoards(dt, rows);
   if (RL.raid) stepRaid(dt);
+}
+// the owner in their own house during a raid: tell the server when you're in the office (it pauses the capture)
+function stepDefence(dt) {
+  const id = insideHouse(), a = id && RL.alerts.find((x) => x.propertyId === id);
+  if (!a) { RL.inRoom = null; return; }
+  const H = houseOf(id), p = me(), inRoom = !!H && alive() && inOffice(H, p.x, p.y, p.z);
+  RL.roomT = (RL.roomT || 0) - dt;
+  if (inRoom !== RL.inRoom || (inRoom && RL.roomT <= 0)) {
+    RL.inRoom = inRoom; RL.roomT = 2;
+    void call(RAID_API.activity, { id, inRoom });
+  }
+}
+// a board you walk up to (someone else's guarded home): its shield or lock, read now and then for the sign
+function stepBoards(dt, rows) {
+  RL.boardT = (RL.boardT || 0) - dt;
+  if (RL.boardT > 0) return;
+  RL.boardT = 1;
+  const p = me();
+  for (const r of rows) {
+    if (!r.owner || r.mine || !isGuarded(PROPERTY[r.id])) continue;
+    if (Math.hypot(p.x - r.x, p.z - r.z) > 45) continue;
+    const seen = RL.boardAt && RL.boardAt.get(r.id);
+    if (seen && env.now() - seen < 30000) continue;
+    (RL.boardAt || (RL.boardAt = new Map())).set(r.id, env.now());
+    void loadState(r.id);
+  }
 }
 function stepRaid(dt) {
   const R = RL.raid, H = houseOf(R.id), p = me();
@@ -460,10 +517,9 @@ function stepRaid(dt) {
     let defenderIn = false;
     for (const q of net && net.peers ? net.peers.values() : []) if (owner && String(q.name || "").toLowerCase() === owner && inOffice(H, q.x, q.y, q.z)) defenderIn = true;
     R.defenderIn = defenderIn; R.raiderIn = raiderIn;
-    if (raiderIn && !defenderIn) R.localMs = Math.min(RAID_RULES.captureHoldMs, R.localMs + dt * 1000);
-    R.sendMs += dt * 1000;
+    if (raiderIn && !defenderIn && !R.contested) R.localMs = Math.min(RAID_RULES.captureHoldMs, R.localMs + dt * 1000);
     R.reportT -= dt;
-    if (R.reportT <= 0 || (R.localMs >= RAID_RULES.captureHoldMs && !R.reporting)) { R.reportT = RAIDCFG.reportSec; const ms = R.sendMs; R.sendMs = 0; void report(ms, raiderIn, defenderIn); }
+    if (R.reportT <= 0 || (raiderIn !== R.wasIn)) { R.reportT = RAIDCFG.reportSec; R.wasIn = raiderIn; void report(raiderIn); }
     objProgress(null, Math.floor(Math.max(R.localMs, R.captureMs) / 1000), RAID_RULES.captureHoldMs / 1000);
     if (!raiderIn) objTarget(xzy(worldAt(H, H.terminal), H.origin.y));
   }
@@ -473,9 +529,9 @@ function stepRaid(dt) {
   R.actT -= dt;
   if (R.actT <= 0 && !R.result) {
     R.actT = RAIDCFG.activitySec;
-    void call(RAID_API.activity, { id: R.id, playersInside: on ? 1 : 0, inside: on ? 1 : 0 }).then((r) => {
-      if (RL.raid !== R || !r) return;
-      if (r.didReset || r.status === "reset" || (r.ok === false && /no active raid/i.test(r.error || ""))) void endRaid("left");
+    void call(RAID_API.activity, { id: R.id, inside: !!on }).then((r) => {
+      if (RL.raid !== R || !r || R.result) return;
+      if (r.didReset || r.over || (r.ok === false && /no active raid/i.test(r.error || ""))) void endRaid("left");
     });
   }
   if (!on && !R.result && R.outT > 0) {
@@ -497,7 +553,7 @@ export function raidState() {
 }
 export function resetRaidLive() {
   if (RL.raid) { setHouseRaid(null); RL.raid = null; }
-  Object.assign(RL, { confirm: null, alerts: [], alertT: 0, card: null, menu: null, task: null, hint: "", prompt: null, spawnFor: null, check: null, busy: false });
+  Object.assign(RL, { confirm: null, alerts: [], alertT: 0, card: null, menu: null, task: null, hint: "", prompt: null, spawnFor: null, check: null, busy: false, boardAt: null, inRoom: null });
   RL.security.clear();
   emit();
 }

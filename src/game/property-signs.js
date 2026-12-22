@@ -44,8 +44,8 @@ export function directory(doors, post = request, token = sessionToken) {
       return { ...door, id: h.id, name: PROPERTY[h.id].name, line: propertyLine(door.plot),
         owner: h.owner, price: h.price, sale: data.open && !h.owner, mine: !!(h.mine && h.owner),
         // stage 39 (raid-live.js): the owner's friend, a new owner's 24 h shield, a raid on it now, its security level
-        friend: !!h.friend, shieldUntil: Number(h.shieldUntil || h.shield_until || 0) || 0, raided: !!(h.raided || h.raid),
-        level: Number.isFinite(h.level) ? h.level : null, at: Date.now() };
+        friend: !!h.friend, shieldUntil: 0, lockUntil: 0, raided: !!h.raid,
+        level: Number.isFinite(h.security) ? h.security : null, at: Date.now() };
     });
   }
   function pins() {
@@ -79,11 +79,13 @@ export function directory(doors, post = request, token = sessionToken) {
   return { refresh, pins, use, rows: () => rows, cancel: () => { confirm = null; } };
 }
 
-// stage 39: the board's last line on someone else's home: a new owner's shield, or a raid going on now
+// stage 39: the board's last line on someone else's home: a raid going on now, a new owner's 24 h shield, a failed
+// raid's 1 h lock (the shield and the lock come from raid-live.js's /api/raid/state reads; the rest from /api/homes)
 export function boardNote(row, now = Date.now()) {
   if (!row || row.sale) return "";
   if (row.raided) return "UNDER RAID";
   if (row.shieldUntil > now) return "PROTECTED " + Math.max(1, Math.ceil((row.shieldUntil - now) / 3600000)) + " H";
+  if (row.lockUntil > now) return "NO RAIDS FOR " + Math.max(1, Math.ceil((row.lockUntil - now) / 60000)) + " MIN";
   return "";
 }
 function makeBoard(row, y) {
@@ -119,6 +121,7 @@ export const homePins = () => book?.pins() || [];
 export const signRows = () => book?.rows() || [];
 export const signHooks = { owned: null };
 export function refreshSigns() { poll = 0; next = 0; }
+export function refreshSignBoards() { next = 0; }
 // Stage 39's property lines: from the signed-in directory when it has the home, else from the map's own plots.
 function plotOf(id) {
   if (!isGuarded(PROPERTY[id])) return null;

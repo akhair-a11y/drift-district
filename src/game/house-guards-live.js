@@ -75,7 +75,7 @@ export function houseOf(id) {
   const office = study ? { x0: 12, x1: 16, desk: [14, -2.98], stand: [14, -1.75] } : { x0: -4, x1: 4, desk: [2.23, 2.98], stand: [2.23, 1.75] };
   const H = {
     id, prop, idx, origin, end, door, area, built: false, room: null, cols: [], floor: null, ceil: null,
-    office, terminal: office.stand, laptop: study ? [1.22, 2.24] : [0.9, 2.0], vault: [end - 0.83, 0], exitIn: [0, 2.55],
+    office, terminal: office.stand, laptop: [2.75, 1.9], vault: [end - 0.83, 0], exitIn: [0, 2.55],   // (the laptop: at the main desk)
   };
   HOUSES.set(id, H);
   return H;
