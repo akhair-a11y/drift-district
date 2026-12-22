@@ -135,8 +135,10 @@ export class Accounts {
     const ok = u ? same(await pbkdf2(normCode(code), u.rc_salt), u.rc_hash) : false;
     if (!ok) { this.q("INSERT INTO login_fails (name_key, at) VALUES (?, ?)", key, this.now()); return { ok: false, error: "That code doesn't match." }; }
     const pwSalt = randHex(16), rcSalt = randHex(16), fresh = recoveryCode();
-    this.q("UPDATE users SET pw_salt = ?, pw_hash = ?, rc_salt = ?, rc_hash = ? WHERE id = ?",
-      pwSalt, await pbkdf2(password, pwSalt), rcSalt, await pbkdf2(normCode(fresh), rcSalt), u.id);
+    // only the first of two submissions racing past the hash checks above may win: the code is single-use (R84)
+    const won = this.q("UPDATE users SET pw_salt = ?, pw_hash = ?, rc_salt = ?, rc_hash = ? WHERE id = ? AND rc_hash = ? RETURNING id",
+      pwSalt, await pbkdf2(password, pwSalt), rcSalt, await pbkdf2(normCode(fresh), rcSalt), u.id, u.rc_hash);
+    if (!won.length) return { ok: false, error: "That code doesn't match." };
     this.q("DELETE FROM sessions WHERE user_id = ?", u.id);
     this.q("DELETE FROM login_fails WHERE name_key = ?", key);
     return { ok: true, token: await this.newSession(u.id), name: u.name, recovery: fresh };
