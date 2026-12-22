@@ -384,5 +384,31 @@ const leak = sanitizedSource.match(leakRe);
 assert.equal(leak, null, `unexpected brand/AI name found in sea heist files: "${leak?.[0]}"`);
 
 console.log(
-  "check:seaheists passed (2 batch-1 heists, live 41.2/41.6/41.7/37.8/contacts integration, validator negative tests, brand scan)"
+  "check:seaheists pure part passed (2 batch-1 heists, live 41.2/41.6/41.7/37.8/contacts integration, validator negative tests, brand scan)"
 );
+
+// 7. 41.8 live (A-seagate): the two as real jobs on the board, the same data as above (the PLAN's ranges, the smuggler,
+// the two roles), registered through catalogue.js and paid by worker/missions.js like the other sea heists
+const SJD = await import("../src/game/missions/data/sea-jobs.js");
+const { missionById: liveMission } = await import("../src/game/missions/catalogue.js");
+for (const def of SEA_HEISTS_1) {
+  const J = SJD.seaJobById(def.id), d = liveMission(def.id);
+  assert.ok(J && d, `${def.id}: a live job`);
+  assert.deepEqual([...J.range], def.payoutRange, `${def.id}: the live job pays the stage file's range`);
+  assert.equal(J.contact, def.contact);
+  assert.deepEqual(J.roles.map((r) => r.toLowerCase()), def.roles.filter((r) => r.slot === "primary").map((r) => r.label.toLowerCase()), `${def.id}: the same two roles`);
+  assert.equal(J.cache || J.dive, def.island, `${def.id}: on ${def.island}`);
+  assert.ok(d.crewOnly && d.crew.min === def.minPlayers && d.crew.max === def.maxPlayers && d.payout.min === def.payoutRange[0] && Math.round(d.payout.max * (1 + def.scoutBonusPct)) <= def.payoutRange[1]);
+}
+console.log("ok   41.8 live data matches sea-1.js (ranges, contact, roles, island, crew 2-4, scouted max inside the range)");
+
+// 8. the live jobs (sea-jobs-harness.mjs: server, board, places, a guest alone, signed in with a crew, left mid-way),
+// then 41.12's stage gate over all eight sea heists: a crew of two finishes each stealthy and loud, the two-person
+// parts need two players or the slower fallback (the partner disconnecting), payouts in range and split by the crew
+// rules for crews of 3 and 4, paid once (the replay refused)
+const { runSeaJobsCheck } = await import("./sea-jobs-harness.mjs");
+const ALL_SEA = SJD.SEA_JOBS.map((j) => j.id);
+assert.equal(ALL_SEA.length, 8, "eight sea heists (41.8 two, 41.9 three, 41.10 two, 41.11 one)");
+const liveFails = await runSeaJobsCheck(["gull-rock-cache", "deep-ledger"], "41.8", { gate: ALL_SEA });
+console.log(liveFails ? `\n${liveFails} sea heist live/gate check(s) failed` : "\ncheck:seaheists passed: 41.8 live, the 41.12 stage gate over all eight sea heists");
+process.exit(liveFails ? 1 : 0);
