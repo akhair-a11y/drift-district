@@ -91,3 +91,9 @@ Preparation on c/money-33-1. Open wallets lazily on first server access so migra
   the touch stick at 3 screen sizes; guest layout has no money).
 
 - Built (folded in by A-merge3, a/batch-online-3): `src/ui/MainMenu.jsx`, `SideMenu.jsx`, `TopBar.jsx`, gate `check:menu`. Hidden: not mounted anywhere (waits for 33.2's balance mirror and a HUD claim). Notes `docs/handoff/online-menu.md`.
+- Built and mounted (A-menus, a/menus-n, Dec 22): N, the MENU button and the phone Menu button open `MainMenu`, one
+  full-screen tabbed menu (Map, Jobs, Online, Garage, Homes, Stats, Style, Settings) hosting the game's own panels
+  (`src/ui/menu-panels.jsx`); guests get no Garage, Homes or money. The radio moved from N to . and ,. Clean edge layout:
+  corner height budgets and phone rules in `src/ui/hud-layout.js`; the race controls joined the top-left column; FPS and
+  clock share a row; the camera chip fades after a change. `SideMenu.jsx` retired (the MENU button replaces the side
+  list). Gates `check:menus` (new), `check:menu` (updated). Notes `docs/handoff/menus.md`.

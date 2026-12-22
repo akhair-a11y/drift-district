@@ -23,7 +23,7 @@ own file and its gate, the World's `case` list, and a read of each stage file's 
 | 33.3 bank, ATMs | `/api/wallet`, `/api/bank` (world.js), atm.js (8 `ATM_SPOTS`, rules) | **route only** | nothing in the game calls `/api/bank`; no ATM in the world, no ATM screen |
 | 33.4 prices | worker/prices.js, `/api/buy`, shop-buy.js | live | shops |
 | 33.5 losses, giving | worker/losses.js, give-cash.js | live | death, arrest, give |
-| 33.6 side menu / N menu | MainMenu.jsx `SideMenu`, `TopBar` | top bar only | the side list and N menu are unmounted (the game keeps its own menus) |
+| 33.6 side menu / N menu | MainMenu.jsx `MainMenu`, `TopBar` | top bar, N menu | mounted by A-menus (a/menus-n): N / MENU open one tabbed menu hosting the game's own panels (no duplicates); the side list was retired for the MENU button (docs/handoff/menus.md) |
 | 34.1 property buy/sell | worker/property.js, `/api/homes`, `/api/home/buy|sell` | guarded homes only | the 11 guarded boards (property-signs.js); **apartments and the motel have no door, sign or buy** |
 | 34.2 private interiors | home-interior.js `buildHome` | guarded homes only | house-guards-live.js builds the inside; **motel and apartments have none** |
 | 34.3 home actions, laptop | home-actions.js, LaptopMenu.jsx | **partial** | guarded homes use home-actions for vault/laptop rights, but the laptop opens the security menu (RaidHud); **LaptopMenu.jsx is not mounted anywhere**; bed, wardrobe, garage door unreachable |
@@ -52,7 +52,8 @@ Not done here, and why:
 - 40.4 daily backups: the design writes to an R2 bucket on a cron (`runScheduledBackup`). Both need new bindings in
   wrangler.toml (an R2 bucket and a `[triggers] crons` line), which wait for the owner's yes. Admins can download the
   whole database now (`/api/admin/backup`).
-- 33.6 side list / N menu: a HUD rework that would duplicate the game's own menus (its handoff says not to mount it
+- 33.6 side list / N menu: since mounted by A-menus without duplicates (the tabs host the existing panels; see
+  docs/handoff/menus.md). Original note: a HUD rework that would duplicate the game's own menus (its handoff says not to mount it
   beside them); left for a HUD lane.
 - 37.8 revive / disconnect state in the browser and 37.7 gather circle / quick travel / late join: done since by
   A-crewjoin (below).

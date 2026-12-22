@@ -5,8 +5,9 @@ police, day/night and weather, a garage for tuning, weapons, and online rooms to
 
 ## Play
 
-Open the game link in any modern browser (Chrome, Edge, Firefox, Safari). Press **Esc** for settings and
-the full list of controls.
+Open the game link in any modern browser (Chrome, Edge, Firefox, Safari). Press **N** (or MENU, top left) for
+the menu: Map, Jobs, Online, Garage, Homes, Stats, Style and Settings. **Esc** pauses into the settings and the full
+list of controls. The car radio is on **.** (next station) and **,** (previous).
 
 **With friends:** Esc → **Online** → **Create a room** → **Copy invite link**, and send it. Friends open the
 link, type a name and press **Join**. No accounts needed; up to 8 players per room.

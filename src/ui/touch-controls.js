@@ -22,7 +22,7 @@ export function stickKeys(x, y, dead = 0.28) {
   return k;
 }
 
-const KEYNAME = { KeyW: "w", KeyS: "s", KeyA: "a", KeyD: "d", Space: " ", ShiftLeft: "Shift", KeyF: "f", KeyE: "e", Escape: "Escape" };
+const KEYNAME = { KeyW: "w", KeyS: "s", KeyA: "a", KeyD: "d", Space: " ", ShiftLeft: "Shift", KeyF: "f", KeyE: "e", KeyN: "n", Escape: "Escape" };
 const held = new Set();
 function key(code, down) {
   if (down === held.has(code)) return;
@@ -98,7 +98,8 @@ async function start() {
     padding: "8px 12px", borderRadius: "7px", background: PANEL, border: "1px solid " + LINE, color: TEXT, fontSize: "12px",
     fontWeight: "600", pointerEvents: "auto", touchAction: "none" }, root);
   menu.textContent = "Menu";
-  menu.addEventListener("touchstart", (e) => { e.preventDefault(); tap("Escape"); }, { passive: false });
+  // 33.6: Menu opens the N menu (every screen as a tab); while a menu is open it closes it (Escape)
+  menu.addEventListener("touchstart", (e) => { e.preventDefault(); tap(ui.menuOpenRef && ui.menuOpenRef.current ? "Escape" : "KeyN"); }, { passive: false });
 
   // look: drag on the game view (the stick and buttons sit above it)
   let lookId = null, lx = 0, ly = 0, mountEl = null;
@@ -138,9 +139,9 @@ async function start() {
       root.style.display = shown ? "" : "none";
       if (!shown) { endStick(); releaseAll(); running = false; runBtn.style.background = PANEL; runBtn.style.color = TEXT; }
     }
-    // the menu button stays reachable so the pause menu can be closed again
-    if (!shown && ui.menuOpenRef && ui.menuOpenRef.current) { root.style.display = ""; base.style.display = pad.style.display = "none"; }
-    else { base.style.display = ""; pad.style.display = "grid"; }
+    // the menu button stays reachable so the pause menu can be closed again (the N menu has its own close button)
+    if (!shown && ui.menuOpenRef && ui.menuOpenRef.current && ui.menuTabRef && ui.menuTabRef.current) { root.style.display = ""; base.style.display = pad.style.display = "none"; }
+    else { if (!shown) root.style.display = "none"; base.style.display = ""; pad.style.display = "grid"; }
   };
   setInterval(tick, 150);
   window.addEventListener("blur", releaseAll);

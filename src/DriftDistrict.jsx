@@ -62,7 +62,10 @@ import { AccountPanel, AccountChip } from "./ui/AccountPanel.jsx";
 import { account as accountState, loadSession, onAccount, signOut, showSignIn, nameFor } from "./game/account.js";
 import { startSaves, saveNow } from "./game/save.js";   // online 31.4: the signed-in player's save
 import { econ as econState, onEcon, startEconomy } from "./game/economy.js";   // online 33.2: Cash and Bank from the server
-import { MoneyHud, moneyPlace } from "./ui/MainMenu.jsx";
+import { MoneyHud, moneyPlace, MainMenu, menuKey } from "./ui/MainMenu.jsx";   // 33.6: the N menu
+import { menuPanels, gameBusy } from "./ui/menu-panels.jsx";
+import { toggleMap } from "./game/32-maps.js";
+import { edgeCss } from "./ui/hud-layout.js";   // 33.6: the clean edge layout (corner budgets, phone rules)
 
 export default function DriftDistrict() {
   const mountRef = useRef(null);
@@ -164,19 +167,47 @@ export default function DriftDistrict() {
   const cfgRef = useRef(cfg);
   cfgRef.current = cfg;
   const [menu, setMenu] = useState(null);          // null = playing, else the open tab
+  // 33.6: the N menu (MainMenu.jsx): null = shut, else its open tab. While it's open the game takes no input, like
+  // the pause menu (offline the world waits; online it keeps going).
+  const [dmenu, setDmenu] = useState(null);
+  const lastDTab = useRef("map");
+  const [setsTab, setSetsTab] = useState("graphics");   // the Settings tab's own tab (SettingsMenu inside the N menu)
   const menuOpenRef = useRef(false);
-  menuOpenRef.current = !!menu;
+  menuOpenRef.current = !!menu || !!dmenu;
   menuTabRef.current = menu;
   const lastTab = useRef("loadout");
   const [info, setInfo] = useState({ tod: 18, rain: false, ultraOk: true, items: [], cur: 0 });
   const gameApi = useRef(null);
+  const holdGame = () => { if (gameApi.current) { gameApi.current.releaseInputs(); gameApi.current.unlockMouse(); setInfo(gameApi.current.state()); } };
   const openMenu = () => {
-    if (gameApi.current) { gameApi.current.releaseInputs(); gameApi.current.unlockMouse(); setInfo(gameApi.current.state()); }
+    holdGame();
+    setDmenu(null);
     setMenu(lastTab.current);
   };
   const closeMenu = () => setMenu(null);
+  const openDist = (tab) => { holdGame(); setMenu(null); setDmenu(tab || lastDTab.current); };
+  const closeDist = () => setDmenu(null);
   const menuCtl = useRef(null);
-  menuCtl.current = { open: openMenu, close: closeMenu, isOpen: !!menu };
+  menuCtl.current = { open: openMenu, close: () => (dmenu ? closeDist() : closeMenu()), isOpen: !!menu || !!dmenu, openDist };
+  // N (and Esc while it's open): a window listener added before the game's own keys (effects run in order), so N
+  // opens the menu and Esc closes it before the game sees them. N stays with the game while something else has the
+  // screen (gameBusy) or when a custom key binding (Settings > Controls) uses N for another action.
+  const distRef = useRef(null);
+  distRef.current = { dmenu, menu, acctOpen, open: openDist, close: closeDist };
+  useEffect(() => {
+    const onKey = (ev) => {
+      const D = distRef.current;
+      const binds = (cfgRef.current && cfgRef.current.binds) || {};
+      const taken = Object.keys(binds).some((id) => id !== "radio" && binds[id] === "KeyN");
+      const a = menuKey(ev, !!D.dmenu, !!D.menu || D.acctOpen || taken || !!gameBusy());
+      if (!a) return;
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      if (a === "open") D.open(); else D.close();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   // the game: every file in ./game/ is a module; each one sets itself up in order (see ARCHITECTURE.md)
   useEffect(() => {
@@ -212,6 +243,7 @@ export default function DriftDistrict() {
           font-family: ui-monospace, SFMono-Regular, Menlo, monospace; background: rgba(14,15,18,0.55);
           border: 1px solid rgba(255,255,255,0.18); }
         ${HUD_CSS}
+        ${edgeCss()}
       `}</style>
 
       <div ref={mountRef} style={{ position: "absolute", inset: 0 }} />
@@ -237,18 +269,19 @@ export default function DriftDistrict() {
       }} />
 
       {/* menu button + context hints (full controls live in the pause menu) */}
-      <div style={{ position: "absolute", top: 16, left: 16, display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 8 }}>
-        <div onClick={openMenu} style={{ ...glassStyle, pointerEvents: "auto", cursor: "pointer", padding: "7px 12px 7px 10px",
+      <div className="ddtl" style={{ position: "absolute", top: 16, left: 16, display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 8 }}>
+        {/* 33.6: MENU opens the N menu (Map, Jobs, Online, Garage, Homes, Stats, Style, Settings); Esc still pauses */}
+        <div data-menu-button onClick={() => openDist()} style={{ ...glassStyle, pointerEvents: "auto", cursor: "pointer", padding: "7px 12px 7px 10px",
           display: "flex", alignItems: "center", gap: 9, fontSize: 12, fontWeight: 700, letterSpacing: 1.5 }}>
           <span style={{ display: "inline-flex", flexDirection: "column", gap: 3 }}>
             {[0, 1, 2].map((k) => <span key={k} style={{ width: 13, height: 2, borderRadius: 1, background: "rgba(255,255,255,0.85)" }} />)}
           </span>
-          MENU <span style={{ ...kbd, marginRight: 0, fontSize: 10 }}>ESC</span>
+          MENU <span style={{ ...kbd, marginRight: 0, fontSize: 10 }}>N</span>
         </div>
         {/* online 33.2: Cash and Bank on small screens and phones (wide screens: the top bar, below) */}
         {moneyWhere === "stack" && <MoneyHud wallet={money} place="stack" />}
         {netInfo.state !== "off" && (
-          <div onClick={() => { lastTab.current = "online"; openMenu(); }} style={{ ...glassStyle, pointerEvents: "auto", cursor: "pointer",
+          <div onClick={() => openDist("online")} style={{ ...glassStyle, pointerEvents: "auto", cursor: "pointer",
             padding: "6px 12px", fontSize: 11.5, fontWeight: 700, letterSpacing: 1.2, display: "flex", alignItems: "center", gap: 8 }}>
             <span style={{ width: 8, height: 8, borderRadius: 4, background: netInfo.state === "on" ? HC.good : netInfo.state === "connecting" ? HC.gold : HC.bad }} />
             {netInfo.state === "on" ? `ROOM ${netInfo.room} · ${netInfo.peers.length + 1} ONLINE` : netInfo.state === "connecting" ? "CONNECTING…" : "OFFLINE · TAP TO RETRY"}
@@ -257,20 +290,24 @@ export default function DriftDistrict() {
         <CrewStatus net={netInfo} />
         <div ref={hintRef} style={{ display: cfg.hints ? "flex" : "none", flexWrap: "wrap", gap: "4px 10px", maxWidth: 380,
           fontSize: 11.5, color: "rgba(255,255,255,0.88)", textShadow: "0 1px 3px rgba(0,0,0,0.8)", pointerEvents: "none" }} />
+        {/* race controls (28-race-flow.js raceCtl): in the column now (33.6), so they never sit on the chips above */}
+        <div ref={raceCtlRef} className="keep" style={{ ...glassStyle, display: "none", padding: "10px 14px", maxWidth: 300, pointerEvents: "none", transition: "opacity .4s" }} />
       </div>
 
       {/* top right: camera chip, clock, wanted stars, weapon card (stage 18.3: one stack, no fixed offsets) */}
-      <div style={{ position: "absolute", top: 16, right: 16, display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 8, pointerEvents: "none" }}>
-        {/* FPS and ping (perf-hud.js writes it 4 times a second; Settings > Camera & HUD > FPS & ping) */}
-        <div ref={perfRef} style={{ ...glassStyle, display: cfg.perfHud === false ? "none" : "block", padding: "3px 10px", fontSize: 12, fontWeight: 800,
-          fontFamily: HUD_MONO, color: HC.text, whiteSpace: "nowrap" }} />
-        <div key={mode} style={{ ...glassStyle, display: cfg.camChip ? "block" : "none", padding: "7px 14px", fontSize: 12.5, fontWeight: 700, letterSpacing: 1,
-          animation: "chipPop 0.45s ease" }}>
+      <div className="ddtr" style={{ position: "absolute", top: 16, right: 16, display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 8, pointerEvents: "none" }}>
+        {/* 33.6: FPS and the clock share one row; the camera chip shows for a moment after a change, then fades */}
+        <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", alignItems: "center", gap: 8 }}>
+          {/* FPS and ping (perf-hud.js writes it 4 times a second; Settings > Camera & HUD > FPS & ping) */}
+          <div ref={perfRef} style={{ ...glassStyle, display: cfg.perfHud === false ? "none" : "block", padding: "3px 10px", fontSize: 12, fontWeight: 800,
+            fontFamily: HUD_MONO, color: HC.text, whiteSpace: "nowrap" }} />
+          <div ref={clockRef} style={{ ...glassStyle, display: cfg.clock ? "block" : "none", padding: "6px 14px", fontSize: 13, fontWeight: 800, letterSpacing: 1.5,
+            fontFamily: HUD_MONO, color: HC.cream }}>18:18</div>
+        </div>
+        <div key={mode} className="ddcam" style={{ ...glassStyle, display: cfg.camChip ? "block" : "none", padding: "7px 14px", fontSize: 12.5, fontWeight: 700, letterSpacing: 1 }}>
           <span style={{ ...capLabel, marginRight: 8 }}>CAM</span>
           {MODES[mode].toUpperCase()}
         </div>
-        <div ref={clockRef} style={{ ...glassStyle, display: cfg.clock ? "block" : "none", padding: "6px 14px", fontSize: 13, fontWeight: 800, letterSpacing: 1.5,
-          fontFamily: HUD_MONO, color: HC.cream }}>18:18</div>
         <div ref={starsRef} style={{ ...glassStyle, display: "flex", gap: 2, padding: "5px 8px", opacity: 0, transition: "opacity 0.5s" }} />
         <div ref={wIconRef} className="keep" style={{ ...glassStyle, padding: "7px 12px", display: "none", alignItems: "center", gap: 10, minWidth: 160, justifyContent: "flex-end" }} />
         {/* 40.6: the objective checklist (current step, next steps, ticks, timer), last in the stack so nothing overlaps */}
@@ -279,19 +316,18 @@ export default function DriftDistrict() {
 
       {/* online 33.2: the top bar (Cash, Bank, level) for signed-in players on wide screens; hidden under menus,
           the map, the free camera and the account chip so nothing sits on top of anything */}
-      {moneyWhere === "top" && started && !menu && !mapOn && !freeCamOn && !acctOpen && !styleUI && (
+      {moneyWhere === "top" && started && !menu && !dmenu && !mapOn && !freeCamOn && !acctOpen && !styleUI && (
         <MoneyHud wallet={money} place="top" level={1} xp={0} next={100} />
       )}
 
-      {/* race controls + tyre lock reticle */}
-      <div ref={raceCtlRef} className="keep" style={{ ...glassStyle, display: "none", position: "absolute", left: 16, top: 120, padding: "10px 14px", maxWidth: 300, zIndex: 4, pointerEvents: "none", transition: "opacity .4s" }} />
+      {/* tyre lock reticle (the race controls are in the top-left column) */}
       <div ref={raceLockRef} style={{ display: "none", position: "absolute", width: 34, height: 34, marginLeft: -17, marginTop: -17, pointerEvents: "none", zIndex: 5,
         border: "2px solid #ff4f4f", borderRadius: 6, boxShadow: "0 0 12px rgba(255,79,79,0.7)" }}>
         <div style={{ position: "absolute", left: "50%", top: "50%", width: 6, height: 6, margin: -3, borderRadius: 3, background: "#ff4f4f" }} />
       </div>
 
       {/* bottom right (stage 18.3): radio, race dash and the speed cluster stack upwards, so nothing overlaps */}
-      <div style={{ position: "absolute", right: 20, bottom: 20, display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 8, pointerEvents: "none" }}>
+      <div className="ddbr" style={{ position: "absolute", right: 20, bottom: 20, display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 8, pointerEvents: "none" }}>
         {/* car radio: station and song for a few seconds after a change (stage 18.2) */}
         <RadioHud cfg={cfg} glassStyle={glassStyle} />
 
@@ -366,7 +402,8 @@ export default function DriftDistrict() {
         style={{
           position: "absolute", top: "26%", left: "50%", transform: "translateX(-50%)",
           pointerEvents: "none", opacity: 0, transition: "opacity 0.4s",
-          fontSize: 19, fontWeight: 700, letterSpacing: 6, whiteSpace: "nowrap", padding: "8px 34px",
+          fontSize: 19, fontWeight: 700, letterSpacing: 6, padding: "8px 34px", width: "max-content", maxWidth: "min(460px, calc(100vw - 32px))",
+          boxSizing: "border-box", textAlign: "center",
           background: "radial-gradient(ellipse at center, rgba(8,9,11,0.6) 0%, rgba(8,9,11,0.32) 55%, rgba(8,9,11,0) 78%)",
           textShadow: "0 2px 14px rgba(0,0,0,0.75)",
         }}
@@ -431,7 +468,7 @@ export default function DriftDistrict() {
           pointerEvents: "none", opacity: 0, transition: "opacity 0.8s ease",
           fontSize: 22, fontWeight: 500, letterSpacing: 9, color: "#F2F2EF",
           textShadow: "0 1px 12px rgba(0,0,0,0.6)",
-          whiteSpace: "nowrap", textTransform: "uppercase",
+          whiteSpace: "nowrap", textTransform: "uppercase", maxWidth: 460, overflow: "hidden", textOverflow: "ellipsis",
         }}
       />
 
@@ -443,7 +480,7 @@ export default function DriftDistrict() {
         style={{
           ...glassStyle, position: "absolute", bottom: 100, left: "50%",
           transform: "translateX(-50%)", padding: "7px 16px 7px 8px", display: "flex", alignItems: "center",
-          fontSize: 12.5, fontWeight: 800, letterSpacing: 1.6, whiteSpace: "nowrap",
+          fontSize: 12.5, fontWeight: 800, letterSpacing: 1.6, whiteSpace: "nowrap", maxWidth: 460, overflow: "hidden", boxSizing: "border-box",
           opacity: 0, transition: "opacity 0.2s", color: "#c9f6ff",
         }}
       />
@@ -465,7 +502,7 @@ export default function DriftDistrict() {
 
       {/* street race: live standings, countdown, results */}
       <div ref={raceHudRef} className="keep" style={{ ...glassStyle, display: "none", position: "absolute", top: 58, left: "50%", transform: "translateX(-50%)",
-        padding: "8px 18px", fontSize: 13, letterSpacing: 0.5, textAlign: "center", zIndex: 4, minWidth: 220, pointerEvents: "none" }} />
+        padding: "8px 18px", fontSize: 13, letterSpacing: 0.5, textAlign: "center", zIndex: 4, minWidth: 220, maxWidth: 460, boxSizing: "border-box", pointerEvents: "none" }} />
       <div ref={raceBigRef} style={{ position: "absolute", left: "50%", top: "38%", transform: "translate(-50%,-50%)", fontWeight: 900, fontSize: 120,
         letterSpacing: 4, opacity: 0, transition: "opacity .25s, transform .35s", pointerEvents: "none", zIndex: 6, whiteSpace: "nowrap",
         textShadow: "0 4px 24px rgba(0,0,0,0.55)" }} />
@@ -522,6 +559,15 @@ export default function DriftDistrict() {
       {/* weapon wheel */}
       {wheel && <WeaponWheel data={wheel} sel={wheelSel} onPick={(i) => gameApi.current && gameApi.current.closeWheel(i)} />}
 
+      {/* 33.6: the N menu, hosting the game's own panels (src/ui/menu-panels.jsx) */}
+      {dmenu && (
+        <MainMenu tab={dmenu} setTab={(t) => { lastDTab.current = t; setDmenu(t); }} onClose={closeDist}
+          guest={acct.state !== "signed"} wallet={money}
+          {...menuPanels({ net: netInfo, api: gameApi, name: playerName, setName: acct.state === "signed" ? () => {} : setPlayerName,
+            cfg, setCfg, look, setLook, info, setInfo, account: acct, settingsTab: setsTab, setSettingsTab: setSetsTab,
+            glass: glassStyle, kbd, close: closeDist, openMap: () => { closeDist(); toggleMap(true); } })} />
+      )}
+
       {/* pause / settings menu */}
       {menu && (
         <SettingsMenu cfg={cfg} setCfg={setCfg} tab={menu} setTab={(t) => { lastTab.current = t; setMenu(t); }}
@@ -539,7 +585,7 @@ export default function DriftDistrict() {
       {load >= 1 && acctOpen && <AccountPanel account={acct} onClose={() => setAcctOpen(false)} />}
 
       {/* invited via a room link: pick a name and jump in */}
-      {invite && inviteOpen && netInfo.state === "off" && !menu && !acctOpen && acct.state !== "loading" && (
+      {invite && inviteOpen && netInfo.state === "off" && !menu && !dmenu && !acctOpen && acct.state !== "loading" && (
         <div style={{ ...glassStyle, pointerEvents: "auto", position: "absolute", left: "50%", top: "38%", transform: "translate(-50%,-50%)",
           padding: "20px 24px", width: "min(360px, 88vw)", background: "rgba(18,16,38,0.82)", zIndex: 12, animation: "fadeIn 0.5s ease",
           boxShadow: "0 20px 60px rgba(0,0,0,0.5)" }}>
@@ -579,7 +625,7 @@ export default function DriftDistrict() {
             animation: "fadeIn 0.8s ease",
           }}
         >
-          Click to play — <span style={kbd}>W A S D</span> walk, <span style={kbd}>E</span> by the car to get in, <span style={kbd}>ESC</span> settings & all controls
+          Click to play — <span style={kbd}>W A S D</span> walk, <span style={kbd}>E</span> by the car to get in, <span style={kbd}>N</span> menu, <span style={kbd}>ESC</span> settings & all controls
         </div>
       )}
     </div>

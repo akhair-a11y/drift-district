@@ -68,7 +68,8 @@ level in the top bar (a "Level 1" placeholder now). 40: balance the table.
 **HUD.** `MainMenu.jsx` `MoneyHud` (the 33.6 `TopBar`): top centre in `TOP_BAR`'s box on screens 920 px and wider
 (Cash, Bank, level), hidden under the pause menu, the account chip, the full map, the free camera and the look
 studio; on phones and narrow windows one line in the top-left stack under MENU. Guests see nothing new.
-Not mounted yet: the 33.6 side list and the N menu. Why: N is the radio key (and a wrestling key), the gun shop,
+Update (33.6, A-menus, Dec 22): the N menu is mounted (docs/handoff/menus.md); the radio moved to . and ,; the side
+list was retired. Earlier note: not mounted yet: the 33.6 side list and the N menu. Why: N is the radio key (and a wrestling key), the gun shop,
 garage and look studio are menus you open at their place in the world, and Settings is its own full-screen menu.
 Mounting them needs: a new menu key or a radio rebind (owner's call), embedded modes for those panels, moving the
 top-left stack (MENU, room chip, crew, hints) for the rail, and the input lock. Gates: `check:economy`, `check:menu`.

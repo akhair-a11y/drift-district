@@ -91,6 +91,12 @@ Details of what each live stage did are in the `ARCHITECTURE.md` changelog.
 
 ## Follow-up fixes after the stages
 
+- Menu and HUD layout (online plan 33.6, Dec 22): **N** (or MENU top left, or Menu on a phone) opens one full-screen menu
+  with tabs Map, Jobs, Online, Garage, Homes, Stats, Style, Settings, each the game's own panel; N or Esc closes it.
+  Esc still pauses into the settings; M map, O job board, E use as before. The car radio moved from N to **.** (next)
+  and **,** (previous). The HUD corners have height budgets so they never overlap (`src/ui/hud-layout.js`). Gate
+  `check:menus`; handoff `docs/handoff/menus.md`.
+
 - 2026-12-17 21:44Z B22–26 live 28c66d9. Clear bridge approaches, bank grading, deck-aware street traffic and chase camera, shore guards, curb faces, local paving depth order and shared water map. Ordinary pedestrian routes stay ashore. Headless coverage in check:roadclear. Visual playtest pending. See docs/handoff/road-clearance.md.
 - Smooth start (roadmap P9, owner's report Dec 14): a loading screen covers the start-up warm-up and the game starts only when it's done, so the first seconds run like steady play. Gate `check:start`. If you add something that is built or first shown mid-play (models, effects, interiors), add a warm job in `39-warmup.js`. See `docs/handoff/smooth-start.md`.
 - Going through walls (P8, Dec 14, QA lane): walls are met along the path moved each frame (`sweepPush` in 01, used by `pushWorld`, the skydive and every vehicle), cars have corner circles (`bodyCircles` in 34); `check:walls`. See `docs/handoff/walls.md`.

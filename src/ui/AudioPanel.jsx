@@ -36,7 +36,7 @@ export function AudioPanel({ cfg, setCfg, head }) {
     <MRow title="Now playing" hint={info.title ? `${info.playing} · ${info.title}` : "Nothing"}>
       <div style={mSeg(false)} onClick={() => nextSong()}>NEXT SONG</div>
     </MRow>
-    <div style={{ fontSize: 11, opacity: 0.5, margin: "10px 0 6px" }}>Stations · in game press N for the next one, past the last one to turn the radio off (SHIFT + N: previous). Every song is composed by the game, so they never run out.</div>
+    <div style={{ fontSize: 11, opacity: 0.5, margin: "10px 0 6px" }}>Stations · in game press . (period) for the next one, past the last one to turn the radio off (, or SHIFT + .: previous). Every song is composed by the game, so they never run out.</div>
     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 8 }}>
       {STATIONS.map((s, i) => (
         <div key={s.id} onClick={() => setCfg((o) => ({ ...o, station: i, radioOff: false }))} style={{ padding: "10px 12px", borderRadius: T.radiusSm, cursor: "pointer",

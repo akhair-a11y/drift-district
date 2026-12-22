@@ -1,5 +1,5 @@
-// Layout and rendering with injected panel content. 33.2 mounts the money top bar (MoneyHud) on the live HUD; the side
-// list and the N menu stay unmounted until their panels are wired (docs/handoff/money.md), checked at the end.
+// Rendering with injected panel content. 33.2 mounts the money top bar (MoneyHud) on the live HUD; 33.6 mounts the
+// N menu (docs/handoff/menus.md, full gate check:menus). The side list (SideMenu.jsx) was retired for the MENU button.
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import React from "react";
@@ -9,40 +9,25 @@ import { createServer } from "vite";
 const vite = await createServer({ configFile:false, logLevel:"silent", appType:"custom",
   server:{middlewareMode:true,hmr:false,ws:false}, optimizeDeps:{noDiscovery:true,include:[]} });
 try {
-  const {MainMenu,menuLayout,menuKey,sections} = await vite.ssrLoadModule("/src/ui/MainMenu.jsx");
-  const panels = Object.fromEntries([...sections.map(([id])=>id),"gunshop","style"].map(id=>[id,"panel-"+id]));
-  const props = { panels, width:1920,height:1080,wallet:{cash:1860,bank:21311},level:8,xp:25,next:100,
-    payday:"Collect income",events:[1,2,3].map(id=>({id,label:"Event "+id})),suggestion:{name:"Night run"} };
-  const render = options => renderToStaticMarkup(React.createElement(MainMenu,{...props,...options}));
-  for (let h=390; h<=1150; h++) for (const payday of [false,true]) {
-    const l=menuLayout(1366,h,false,payday);
-    if (!l.compact) assert.ok(l.top+l.height+18<=l.mapTop);
-  }
-  const hud = render({account:"Player chip"});
-  assert.match(hud,/Player chip/);
-  for (const text of ["$1,860","$21,311","Collect income","Event 1","Event 2","Night run","Ignore"])
-    assert.ok(hud.includes(text),text);
-  assert.ok(!hud.includes("Event 3"));
-  assert.doesNotMatch(render({guest:true}),/\$|Collect income|aria-label="Cash"|aria-label="Bank"/);
-  for (const [initial,label] of sections) {
-    assert.ok(hud.includes(label));
-    const markup = render({initial});
-    assert.ok(markup.includes("panel-"+(initial==="shop"?"gunshop":initial)));
+  // 33.6: the N menu (full gate: check:menus). Tabs, keys and the guest view in the small.
+  const {MainMenu,menuKey,tabsFor,MENU_TABS} = await vite.ssrLoadModule("/src/ui/MainMenu.jsx");
+  const panels = Object.fromEntries(MENU_TABS.map(([id])=>[id,()=>"panel-"+id]));
+  const render = options => renderToStaticMarkup(React.createElement(MainMenu,{panels,setTab(){},onClose(){},wallet:{cash:1860,bank:21311},...options}));
+  for (const [id,label] of tabsFor(false)) {
+    const markup = render({tab:id});
+    assert.ok(markup.includes("panel-"+id) && markup.includes(">"+label+"<"),id);
     assert.match(markup,/aria-label="Close menu"/);
-    assert.equal(menuKey({key:"Escape"},initial),null);
-    assert.equal(menuKey({code:"KeyN"},initial),null);
+    assert.ok(markup.includes("$1,860") && markup.includes("$21,311"));
   }
-  assert.equal(menuKey({code:"KeyN"},null),"jobs");
-  assert.equal(menuKey({code:"KeyN",repeat:true},null),undefined);
-  assert.equal(menuKey({code:"KeyN",target:{closest:()=>true}},null),undefined);
-  for (const [width,height,touch] of [[1920,1080,false],[1366,768,false],[844,390,true],[390,844,true]]) {
-    const layout=menuLayout(width,height,touch);
-    assert.ok(layout.top+layout.height < layout.mapTop);
-    if (touch) {
-      assert.ok(layout.compact && layout.top+layout.height < height/2);
-      assert.match(render({width,height,touch}),/aria-label="Open menu"/);
-    }
-  }
+  const guest = render({tab:"garage",guest:true});
+  assert.doesNotMatch(guest,/\$|panel-garage|data-menu-tab="homes"/);
+  assert.equal(tabsFor(true).length,6);
+  assert.equal(menuKey({code:"KeyN"},false),"open");
+  assert.equal(menuKey({code:"KeyN"},true),"close");
+  assert.equal(menuKey({key:"Escape",code:"Escape"},true),"close");
+  assert.equal(menuKey({code:"KeyN",repeat:true},false),undefined);
+  assert.equal(menuKey({code:"KeyN",target:{closest:()=>true}},false),undefined);
+  assert.equal(menuKey({code:"KeyN"},false,true),undefined);
   // 33.2: what the live HUD mounts
   const {MoneyHud,moneyPlace,TOP_BAR} = await vite.ssrLoadModule("/src/ui/MainMenu.jsx");
   const money = place => renderToStaticMarkup(React.createElement(MoneyHud,{wallet:{cash:1860,bank:21311},place,level:1,xp:0,next:100}));
@@ -55,6 +40,7 @@ try {
   const shell = readFileSync("src/DriftDistrict.jsx","utf8");
   assert.match(shell,/<MoneyHud wallet=\{money\} place="top"/);
   assert.match(shell,/<MoneyHud wallet=\{money\} place="stack"/);
-  assert.doesNotMatch(shell,/<MainMenu[\s>]|<SideMenu[\s>]/);   // not mounted yet: N is the radio key and the panels are place-bound
-  console.log("Seven sections, N and Escape, input focus, guest HUD and four layout bounds OK; money top bar mounted, menu not yet");
+  assert.match(shell,/<MainMenu tab=\{dmenu\}/);   // 33.6: mounted (N, the MENU button), hosting the game's panels
+  assert.doesNotMatch(shell,/<SideMenu[\s>]/);
+  console.log("Eight tabs, N and Escape, input focus, guest menu OK; money top bar and the N menu mounted");
 } finally { await vite.close(); }
