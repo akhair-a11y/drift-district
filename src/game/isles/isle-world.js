@@ -145,7 +145,7 @@ const kw = (lx, y, lz) => ({ x: KC.x + lx, y, z: KC.z + lz });
 const towerDeckY = (t) => t.y + t.height + 0.225;
 export const KF_LADDERS = [
   ...KP.guardTowers.map((t) => { const d = Math.hypot(t.x, t.z), ux = -t.x / d, uz = -t.z / d; return { id: t.id, a: kw(t.x + ux * 4.2, t.y, t.z + uz * 4.2), b: kw(t.x + ux * 2, towerDeckY(t), t.z + uz * 2), up: "UP THE TOWER", down: "DOWN THE TOWER" }; }),
-  { id: "vault", a: kw(23, KF.top, -11), b: kw(9, KF.vaultY, -3), up: "UP THE VAULT STAIRS", down: "DOWN TO THE VAULT" },
+  { id: "vault", a: kw(22.5, KF.top, -20), b: kw(9, KF.vaultY, -3), up: "UP THE VAULT STAIRS", down: "DOWN TO THE VAULT" },   // (the mansion x -21..21, z -21..5; its east wing x 21..29, z -15..3)
 ];
 // the world spots the Kingfisher job and 41.8 use (world x, y, z)
 export function kingPt(name) {
@@ -180,6 +180,10 @@ const SITES = [
   { id: "anchorage", name: "THE ANCHORAGE", c: ANCHORAGE_SPEC.defaultCenter, r: 130, build: (host) => createAnchorageManager(host) },
 ].map((s) => ({ ...s, obj: null, host: null, cols: [], decks: [], made: false, solid: false, force: 0, state: {}, builds: 0 }));
 export const ISLE_SITES = SITES;
+// how far each island's ground reaches (its SEA_BED hook raises the bed within this of its centre): the checks of the
+// open sea leave these out
+export const ISLE_REACH = Object.freeze([{ id: "gull-rock", c: GC, r: 112 }, { id: "coral-key", c: CC, r: 152 }, { id: "kingfisher", c: KC, r: 252 }]);
+export const isleReachAt = (x, z, pad = 0) => ISLE_REACH.find((q) => Math.hypot(x - q.c.x, z - q.c.z) < q.r + pad) || null;
 export const isleSite = (id) => SITES.find((s) => s.id === id) || null;
 
 function col(s, x0, x1, z0, z1, y0, h, tag) {
@@ -255,10 +259,10 @@ function setSolid(s, on) {
   for (const c of s.cols) c.off = !on;
 }
 function buildSite(s) {
-  const host = new THREE.Group();
-  host.name = "isle-" + s.id;
-  host.matrixAutoUpdate = true;
+  let host = null;
   const obj = isolated(() => {
+    host = new THREE.Group();
+    host.name = "isle-" + s.id;
     const B = s.build(host);
     // merged static meshes: the far shapes and the near places (Kingfisher's searchlights stay their own)
     const keep = new Set(), near = B.nearGroup, far = B.farGroup;
@@ -305,7 +309,7 @@ function who() {
   ME.x = p.x; ME.y = p.y; ME.z = p.z; ME.foot = session.mode === "foot"; ME.swim = !!player.swim; ME.air = !!player.air; ME.move = moveMe;
   return ME;
 }
-export const LADDER = { t: 0, lock: false, hint: "" };
+export const LADDER = { t: 0, lockAt: null, hint: "" };
 export function stepIsles(dt = 1 / 60, P = null) {
   if (!NEWMAP || !scene) return;
   if (frame === 0) registerIsleGround();
@@ -330,19 +334,19 @@ export function stepIsles(dt = 1 / 60, P = null) {
   }
   if (me) ladders(dt, me);
 }
-// Kingfisher's ladders for the local player on foot (the tower platforms and the vault)
+// Kingfisher's ladders for the local player on foot (the tower platforms and the vault): stand at one end for a moment
+// and you're taken to the other; the end you arrive at doesn't send you back until you've stepped off it
 function ladders(dt, me) {
   const s = isleSite("kingfisher");
   LADDER.hint = "";
   if (!s.solid || !me.foot || me.swim || me.air) { LADDER.t = 0; return; }
-  let onEnd = false, to = null, hint = "";
-  for (const L of KF_LADDERS) for (const [p, q, h] of [[L.a, L.b, L.up], [L.b, L.a, L.down]]) {
-    if (Math.hypot(me.x - p.x, me.z - p.z) < ISLE.LADDER_R && Math.abs(me.y - p.y) < 1.2) { onEnd = true; if (!LADDER.lock) { to = q; hint = q.y > p.y ? L.up : L.down; } }
-  }
-  if (!onEnd) { LADDER.lock = false; LADDER.t = 0; return; }
-  if (!to) return;
+  const at = (p) => Math.hypot(me.x - p.x, me.z - p.z) < ISLE.LADDER_R && Math.abs(me.y - p.y) < 1.2;
+  if (LADDER.lockAt && !at(LADDER.lockAt)) LADDER.lockAt = null;
+  let to = null, hint = "";
+  for (const L of KF_LADDERS) for (const [p, q] of [[L.a, L.b], [L.b, L.a]]) if (p !== LADDER.lockAt && at(p)) { to = q; hint = q.y > p.y ? L.up : L.down; }
+  if (!to) { LADDER.t = 0; return; }
   LADDER.t += dt; LADDER.hint = hint;
-  if (LADDER.t >= ISLE.LADDER_SEC && me.move) { LADDER.t = 0; LADDER.lock = true; me.move(to.x, to.y, to.z); }
+  if (LADDER.t >= ISLE.LADDER_SEC && me.move) { LADDER.t = 0; LADDER.lockAt = to; me.move(to.x, to.y, to.z); }
 }
 
 // ---------------------------------------------------------------- for the jobs (missions/sea-jobs.js) and 41.8
@@ -365,8 +369,10 @@ export const CORAL_VILLA_DOOR = Object.freeze({ x: CORAL_KEY_PROPERTY_ENTRY.door
 // ---------------------------------------------------------------- the maps (no meshes: canvas shapes)
 const MAP_COL = { sand: "#b8a57a", grass: "#5f7d4a", rock: "#707478", deck: "#8a8f96", wreck: "rgba(230,200,140,0.55)", buoy: "#ffd166" };
 function circle(g, X, Y, x, z, r, fill) {
-  const s = Math.abs(X(1) - X(0));
-  g.fillStyle = fill; g.beginPath(); g.arc(X(x), Y(z), Math.max(1.2, r * s), 0, Math.PI * 2); g.fill();
+  const s = Math.abs(X(1) - X(0)), R = Math.max(1.2, r * s);
+  g.fillStyle = fill;
+  if (typeof g.arc !== "function") { g.fillRect(X(x) - R, Y(z) - R, R * 2, R * 2); return; }   // (a bare test canvas)
+  g.beginPath(); g.arc(X(x), Y(z), R, 0, Math.PI * 2); g.fill();
 }
 function rect(g, X, Y, x0, x1, z0, z1, fill) {
   const a = X(x0), b = X(x1), c = Y(z0), d = Y(z1);

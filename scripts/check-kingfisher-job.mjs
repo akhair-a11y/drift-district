@@ -53,3 +53,11 @@ for (const approach of ["stealth_swim","boat_assault"]) for (const escape of ["e
   console.log("Kingfisher",approach,escape,"and reconnect timeout fallback OK");
 }
 island.dispose();
+
+// 41.11 live (A-islands): Kingfisher Island as a real job on the board, on the island in the world (isle-world.js):
+// night only, the three preps in the run, the blackout, overwatch, the breaker and the panel together, the vault, out
+// by sea or air; guests for fun with no API call, a crew of two, the server pays once (sea-jobs-harness.mjs)
+const { runSeaJobsCheck } = await import("./sea-jobs-harness.mjs");
+const liveFails = await runSeaJobsCheck(["kingfisher-island"], "Kingfisher");
+console.log(liveFails ? `${liveFails} Kingfisher live check(s) failed` : "Kingfisher Island live checks passed");
+process.exit(liveFails ? 1 : 0);

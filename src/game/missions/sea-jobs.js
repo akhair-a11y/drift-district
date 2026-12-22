@@ -266,7 +266,7 @@ function cutScript() {
 // Kingfisher Island (41.11): the three preps in the run (the launch, the rotation, the charge), then at night the
 // blackout, overwatch from a tower while the runner crosses, the breaker outside and the panel inside together (the
 // vault under the mansion: isle-world.js's stairs), the vault, out by sea or in the island's helicopter
-export const KFJ = { tower: "tower-sw", scout: [200, 420], escR: 430, cross: [27, -10], extra: [4, -13], heli: 0x2b2f36, launch: 0x1d2329 };
+export const KFJ = { tower: "tower-sw", scout: [200, 420], escR: 430, cross: [32, -12], extra: [4, -13], heli: 0x2b2f36, launch: 0x1d2329 };
 const kfSpot = (lx, lz, y) => ({ x: kingPt("center").x + lx, z: kingPt("center").z + lz, y });
 const inVault = (e) => !!e && e.foot && e.y < KF.vaultY + 1.6 && e.x >= kingPt("center").x + KF.vault.x0 && e.x <= kingPt("center").x + KF.vault.x1 && e.z >= kingPt("center").z + KF.vault.z0 && e.z <= kingPt("center").z + KF.vault.z1;
 function isleScript() {
