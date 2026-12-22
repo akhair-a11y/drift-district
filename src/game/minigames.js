@@ -49,5 +49,6 @@ export function registerMinigames() {
     .then(() => Promise.all([import("./missions/lab-raid.js"), import("./missions/turf.js")])).then(([l, t]) => { l.registerLabs(); t.registerTurf(); }).catch((e) => console.error(e))   // 38.3 lab raids + turf wars
     .then(() => Promise.all([import("./missions/rescue.js"), import("./missions/convoy.js"), import("./missions/hostage.js"), import("./missions/base-raid.js")])).then((ms) => ms.forEach((x) => x.register())).catch((e) => console.error(e))   // 38.4 rescues
     .then(() => import("./missions/heist-prep.js")).then((h) => h.registerHeists()).catch((e) => console.error(e))   // 38.7 heists: preps + finales
-    .then(() => import("./missions/street-events.js")).then((s) => s.registerStreetEvents()).catch((e) => console.error(e));   // 38.6 street events
+    .then(() => import("./missions/street-events.js")).then((s) => s.registerStreetEvents()).catch((e) => console.error(e))   // 38.6 street events
+    .then(() => import("./missions/sea-jobs.js")).then((s) => s.registerSeaJobs()).catch((e) => console.error(e));   // 41.9-41.10 sea heists
 }
