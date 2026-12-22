@@ -194,7 +194,7 @@ export class Property {
     const p = PROPERTY[String(id)];
     if (!p) return { ok: false, error: "No such home." };
     if (!isGuarded(p)) return { ok: false, error: "Only guarded houses have security levels." };
-    const lv = Number(level);
+    const lv = level;   // a whole number 1-3 as sent (no strings, no fractions)
     if (lv !== 1 && lv !== 2 && lv !== 3) return { ok: false, error: "Pick level 1, 2 or 3." };
     const own = this.ownerOf(p.id);
     if (!own || Number(own.user_id) !== userId) return { ok: false, error: "You don't own this house." };

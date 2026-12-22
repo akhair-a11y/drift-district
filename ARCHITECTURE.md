@@ -1486,6 +1486,22 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   game thread's CPU time (`scripts/cpu-time.mjs`), same limits; in-game build stats use `src/game/work-clock.js`
   (wall clock in the browser). Handoff: `docs/handoff/flaky-checks.md`.
 
+## Changelog: raids and security on the server (online plan 39.1, 39.3-39.5; A-raidserver, Dec 22)
+- `worker/db.js`: migration 17 `RAIDS_SCHEMA` (`raid_kits`, `active_raids`, `raid_pending_cash`, `raid_cooldowns`),
+  migration 18 `SECURITY_SCHEMA` (`home_security`). `worker/world.js` mounts `Raids` (`/api/raid/state|kit|start|alerts|
+  defend|activity|capture|end|spawn-cash`) and the security routes (`/api/security`, `/api/security/buy`); the owner is
+  online when a session was seen in the last 5 minutes; a raider's own death report (`/api/loss`) ends their raid.
+- `worker/raids.js`: the 2-minute empty rule on every read, the 60 s capture on the World's clock between the raider's
+  pings (gaps and browser durations never count, the owner's office report contests), 39.5 (taken over from G-39-5):
+  2 h killed-raider ban, 1 h failed-raid lock, 24 h shield for a new owner (bought or captured); money through
+  `wallets().change` only.
+- `worker/property.js` (39.1): Level 2 Patrol / Level 3 Fortress (`house-guards.js` numbers), upkeep a day ahead from
+  the wall clock, unpaid upkeep switches the level off; `/api/homes` adds `security` and `raid`; no changes during a
+  raid or with cheats on. `worker/money.js`: `breach_kit`, `security`, `security_upkeep`, `raid_buyout`,
+  `raid_locker_sale` (new `bankcredit` mode), `raid_vault`, `raid_vault_owner`. `worker/vehicles.js`: a raid-impounded
+  car is free to collect and gets a garage back.
+- Gate: `check:raids` (stage gate through the routes); `check:raidflow`, `check:houseguards`, `check:worldwire` (18
+  migrations). API contract and notes: `docs/handoff/raids.md`, `docs/handoff/house-guards.md`.
 ## Changelog: stage 39 in the game (A-raidlive, Dec 22)
 - `house-guards-live.js`: an owned guarded home's guards on mg-npc squads (outside: the door pair and Level 2/3's patrol;
   inside: the rest and Level 3's heavy gunner), the 5 s warning and the fight from `house-guards.js`, raids from

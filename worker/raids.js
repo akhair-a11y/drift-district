@@ -205,7 +205,7 @@ export class Raids {
     return {
       ok: true,
       propertyId,
-      status: st,
+      outcome: st,
       raiderId: Number(row.raider_id),
       raiderKilled: Boolean(raiderKilled),
       failedLockUntil,
@@ -405,7 +405,7 @@ export class Raids {
     }
     if (t - emptySince >= RAID_RULES.emptyResetMs) {
       const f = this.failRaid(propertyId, { raiderKilled: false, status: "reset" });
-      return { ok: true, didReset: true, status: "reset", failedLockUntil: f.failedLockUntil };
+      return { ok: true, didReset: true, outcome: "reset", failedLockUntil: f.failedLockUntil };
     }
     return { ok: true, didReset: false, emptySince, remainingMs: RAID_RULES.emptyResetMs - (t - emptySince) };
   }
@@ -421,7 +421,7 @@ export class Raids {
       this.passive.raid(Number(row.raider_id), "end");
       this.passive.raid(Number(row.owner_id), "end");
     }
-    return { ok: true, propertyId, status };
+    return { ok: true, propertyId, outcome: status };
   }
 
   /**
@@ -490,13 +490,19 @@ export class Raids {
    * empty rule), the owner whether they're in the office (contests the capture).
    */
   activity(uid, propertyId, { inside = false, inRoom = false } = {}) {
-    const row = this.live(propertyId);
-    if (!row) return { ok: false, error: "No active raid.", status: 404, over: true };
+    const raw = this.activeRow(propertyId);
     const t = this.now();
-    if (Number(row.raider_id) === uid) {
+    if (raw && Number(raw.raider_id) === uid) {
+      // a raider who went silent for 2 minutes can't bring the raid back by reporting late: it resets
+      if (raw.empty_since == null && t - Number(raw.inside_at ?? raw.started_at) >= RAID_RULES.emptyResetMs) {
+        const f = this.failRaid(propertyId, { raiderKilled: false, status: "reset" });
+        return { ok: true, didReset: true, outcome: "reset", failedLockUntil: f.failedLockUntil, raid: null };
+      }
       const r = this.noteActivity(propertyId, inside ? 1 : 0);
       return { ...r, raid: r.didReset ? null : this.view(this.activeRow(propertyId), uid) };
     }
+    const row = this.live(propertyId);
+    if (!row) return { ok: false, error: "No active raid.", status: 404, over: true };
     if (Number(row.owner_id) === uid) {
       this.q("UPDATE active_raids SET owner_room_at = ? WHERE property_id = ?", inRoom ? t : null, propertyId);
       return { ok: true, raid: this.view(this.activeRow(propertyId), uid) };
@@ -512,7 +518,7 @@ export class Raids {
     const row = this.live(propertyId);
     if (!row) {
       const last = this.q("SELECT raider_id, status FROM active_raids WHERE property_id = ?", propertyId)[0];
-      if (last && Number(last.raider_id) === uid && ENDED.has(last.status)) return { ok: true, already: true, status: last.status };
+      if (last && Number(last.raider_id) === uid && ENDED.has(last.status)) return { ok: true, already: true, outcome: last.status };
       return { ok: false, error: "No active raid.", status: 404 };
     }
     if (Number(row.raider_id) !== uid) return { ok: false, error: "Only the raider can end the raid.", status: 403 };
