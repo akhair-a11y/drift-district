@@ -33,6 +33,7 @@ import {
   showFollowers, stepFollowers, usd,
 } from "./rescue.js";
 import { jobMarks, jobStep, xz, xzy } from "./job-steps.js";
+import { crewDown } from "./crew-run.js";   // crew-mg: a crew job fails only when the whole crew is down
 
 export const HS = {
   col: "#e86a5a", W: 14, D: 10, wallH: 3.2, door: [0, 4.3],
@@ -112,7 +113,7 @@ function hostTick(ctx, dt) {
   if (!S || S.won || S.lost) return;
   D.t += dt;
   if (D.sq) tickSquad(D.sq, dt);
-  if (ctx.done === 2) { S.lost = 1; S.why = "down"; return; }
+  if (crewDown(ctx)) { S.lost = 1; S.why = "down"; return; }
   const held = S.fl.filter((f) => f.st === "held");
   S.gl = guardsLeft(D.sq);
   if (S.entered && S.gl > 0 && held.length) {

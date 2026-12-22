@@ -46,7 +46,8 @@ import { SEA_JOBS, SEA_JOB_RULES, seaLoot, seaMainPrize } from "./data/sea-jobs.
 import { cargoStart } from "./cargo-drop.js";
 import { dropVehicle, followHost, hostState, rng, speedOf, usd } from "./courier.js";
 import { openSea, smuggleStart } from "./smuggle.js";
-import { jobMarks, jobStep } from "./job-steps.js";
+import { jobMarks, jobRetrack, jobStep } from "./job-steps.js";
+import { adoptSquad, hostCopy, soloNow } from "./crew-run.js";   // crew-mg: the last one left does both halves; the host hand-over
 
 export const SJ = { col: "#5fd0ff", startR: 4.5, climbR: 4.2, boatClimbR: 7.5, climbSec: 0.8, ladderSec: 0.9, guardMax: 6, bargeSpeed: 2.5, bargeDelay: 8 };
 export function configureSeaJobs(o = {}) { Object.assign(SJ, o); }
@@ -755,6 +756,22 @@ function tidy(ctx, J) {
   if (J.vessel) shipOn(J.vessel, false); else if (J.rig) rigOn(false); else if (J.cache || J.dive) { if (D.isleHeld) { D.isleHeld = 0; isleForce(J.cache || J.dive, false); } } else if (J.isle) { if (D.isleHeld) { D.isleHeld = 0; isleForce(J.isle, false); } isleSet(J.isle, { blackout: false }); site.launch = null; } else if (site.barge) bargeOn(false);
 }
 function lose(ctx, why) { const S = ctx.data.S; S.lost = 1; S.why = why; ctx.lose(why); }
+// crew-mg: the leader's game left the run: this game hosts it from the old host's last state (the script's place, the
+// alarm, the loot, the bags in the water); its enemies come back where they stood (the living ones, as plain guards)
+function adoptSea(J, ctx, last) {
+  const D = ctx.data, S = hostCopy(last);
+  if (!S) return;
+  D.S = S;
+  D.hold = 0; D.pair = createTwoPersonAction("keycards"); D.pairT = [0, 0]; D.scoutT = 0; D.extraT = 0;
+  D.bags = (Array.isArray(S.bagXZ) ? S.bagXZ : []).map(([x, z]) => ({ x, z, got: 0 }));
+  if (D.sq) { endSquad(D.sq); D.sq = null; }
+  clearHostEnemies();
+  if (Array.isArray(last.e) && last.e.length) {
+    ensureSq(ctx, J);
+    adoptSquad(D.sq, last.e, { extra: (row) => ({ name: J.cache ? "smuggler" : J.dive ? "salvager" : "guard", look: LOOK, home: [row[1], row[2]] }),
+      after: (p) => { p.mgCd = rr(0.8, 2); if (J.cache || J.dive) p.rival = true; } });
+  }
+}
 // the current block's steps and who does them
 function current(J, S, M) {
   const blocks = scriptOf(J), b = blocks[S.b];
@@ -969,8 +986,13 @@ function bagMeshes(ctx, S) {
 }
 // (no run yet, as the board or the audit asks: one player, role A)
 function roleOf(ctx) { const k = ctx && ctx.members ? ctx.members.indexOf(ctx.me) : 0; return k === 1 ? "B" : k <= 0 ? "A" : "S"; }
-function soloOf(ctx) { return !(ctx && ctx.members && ctx.members.length >= 2); }
+// (crew-mg: alone, or the partner gone or out for good: one player does both roles' steps, at the solo pace)
+function soloOf(ctx) { return !(ctx && ctx.members && ctx.members.length >= 2) || (Array.isArray(ctx.crewIn) && soloNow(ctx)); }
 function track(ctx, J, S) {
+  // crew-mg: the partner gone (or out for good) mid-run: my steps become both roles' (the tracker's list again)
+  const solo0 = soloOf(ctx), Dt = ctx.data;
+  if (Dt.objSolo === undefined) Dt.objSolo = solo0;
+  else if (Dt.objSolo !== solo0 && jobRetrack(ctx)) { Dt.objSolo = solo0; if (solo0) flash("YOUR PARTNER'S OUT · YOU DO BOTH JOBS NOW (SLOWER)", SJ.col, 2.6); }
   const role = roleOf(ctx), list = myBlocks(J, role === "S" ? "A" : role, soloOf(ctx));
   const i = myIndex(J, list, S, soloOf(ctx)), e = list[i], s = e && e.s;
   const need = s && (s.type === "hold" || s.type === "duo" || s.type === "pair" || s.type === "scout" || s.type === "escape");
@@ -1050,6 +1072,8 @@ export function registerSeaJobs() {
       objectives: (ctx) => objList(ctx, J),   // 40.6
       setup: (ctx) => setup(J, ctx),
       step: (dt, ctx) => { const S = ctx.data.S; if (!(S && (S.won || S.lost))) step(dt, ctx, J); },
+      hostWhileOut: true,   // crew-mg: the leader out for good still runs the job (its host side is in step) while the crew plays on
+      adoptHost: (ctx, last) => adoptSea(J, ctx, last),   // crew-mg: the host hand-over
       hostNet(ctx) {
         const S = ctx.data.S;
         return S ? { ...S, e: ctx.data.sq ? squadNet(ctx.data.sq) : undefined } : null;

@@ -43,6 +43,7 @@ import {
   openNear, paidRun, report, sendAct, sharedOf, showFollowers, stamp, stepFollowers, usd,
 } from "./rescue.js";
 import { jobMarks, jobStep, xz } from "./job-steps.js";
+import { crewDown } from "./crew-run.js";   // crew-mg: a crew job fails only when the whole crew is down
 
 export const CV = { col: "#e8b04a", startR: 2.6, look: 7, paint: 0xe8ecf0, stripe: 0x1d3a8a };
 
@@ -227,7 +228,7 @@ function hostTick(ctx, dt) {
   const D = ctx.data, S = D.S;
   if (!S || S.won || S.lost) return;
   D.t += dt;
-  if (ctx.done === 2) { S.lost = 1; S.why = "down"; return; }
+  if (crewDown(ctx)) { S.lost = 1; S.why = "down"; return; }
   if (!alive(D.v)) { S.lost = 1; S.why = "gone"; return; }
   // damage: the van's meter (it never burns), the escorts' own health
   const lost = D.hp - D.v.health;

@@ -32,7 +32,8 @@ import { crew } from "./23-online.js";
 import { registerMinigames } from "./minigames.js";
 import { prizeId, requestPrize, serverMoney } from "./economy.js";   // 33.2: won runs pay a server prize
 import { missionByMinigame } from "./missions/catalogue.js";   // 37.5: minigames that run as real missions
-import { objActive, objBegin, objClear, objEnd, objPaid, objProblems, registerObjSource } from "./objectives.js";   // 40.6: the objective tracker
+import { objActive, objBegin, objClear, objCrew, objEnd, objPaid, objProblems, registerObjSource } from "./objectives.js";   // 40.6: the objective tracker
+import { CREW_RUN, crewLineOf, successorOf } from "./missions/crew-run.js";   // crew-mg: crew rules inside the jobs' runs
 
 export const ACT_DEFS = [];          // registered activities, in order
 export const PH = { lobby: 0, count: 1, run: 2, results: 3 };
@@ -322,6 +323,10 @@ function ctxFor() {
     get sid() { return c.sid; }, get seed() { return c.seed; }, get params() { return c.params; }, get data() { return c.data; },
     get members() { return c.members; }, get slot() { return Math.max(0, c.members.indexOf(myId())); },
     get solo() { return c.members.length === 1; }, get done() { return c.done; }, get owner() { return c.owner === myId(); }, get me() { return myId(); },
+    // crew-mg (missions/crew-run.js): a job's run with a crew; the members still in (not out for good, not gone); the
+    // whole crew is out; one player left (they do both halves at the solo pace)
+    get crewJob() { return !!c.crewJob; }, get crewIn() { return crewInOf(c); }, crewOut() { return crewInOf(c).length === 0; },
+    get soloNow() { return crewInOf(c).length < 2; },
     get t() { return aT - c.startT; }, get left() { const du = durOf(c); return du ? du - (aT - c.startT) : Infinity; },
     place: placeOf(c.def),
     finish(score) { if (c.done) return; c.done = 1; c.score = score ?? aT - c.startT; c.finT = aT; },
@@ -335,7 +340,7 @@ function ctxFor() {
         const p = net.peers.get(id), ac = p && p.st && p.st.ac;
         if (ac && ac[0] === c.sid) c.seen[id] = ac;
         const a = c.seen[id];
-        out.push({ id, name: (p && p.name.toUpperCase()) || c.names[id] || "PLAYER", gone: !p || ((c.def.readyRoom || (c.def.trackDepartures && a)) && ac?.[0] !== c.sid), phase: a ? a[1] : 0, score: a ? a[2] : 0, done: a ? a[3] : 0, extra: a ? a[4] : null, p, hp: a?.[5], armor: a?.[6] });
+        out.push({ id, name: (p && p.name.toUpperCase()) || c.names[id] || "PLAYER", gone: !p || ((c.def.readyRoom || ((c.def.trackDepartures || c.crewJob) && a)) && ac?.[0] !== c.sid), phase: a ? a[1] : 0, score: a ? a[2] : 0, done: a ? a[3] : 0, extra: a ? a[4] : null, p, hp: a?.[5], armor: a?.[6] });
       }
       return out;
     },
@@ -351,6 +356,67 @@ function ctxFor() {
   };
 }
 
+// ---------------------------------------------------------------- crew-mg: the crew rules inside a job's run
+// the members still in a run: me unless I'm out for good; a friend while their game is still in this run (sending its
+// state for it) and not out for good. (Downed and waiting for a revive is still in.)
+function crewInOf(c) {
+  const me = myId(), out = [];
+  for (const id of c.members) {
+    if (id === me) { if (c.done !== 2) out.push(id); continue; }
+    const p = net.peers.get(id), ac = p && p.st && p.st.ac;
+    if (ac && ac[0] === c.sid) c.seen[id] = ac;
+    const a = c.seen[id];
+    if (!p || (a && ac?.[0] !== c.sid)) continue;   // gone, or left the run
+    if (a && a[3] === 2) continue;                   // out for good
+    out.push(id);
+  }
+  return out;
+}
+const inRun = (c, id) => id === myId() || (() => { const p = net.peers.get(id), ac = p && p.st && p.st.ac; return !!(ac && ac[0] === c.sid); })();
+const outOf = (c, id) => (id === myId() ? c.done === 2 : !!(c.seen[id] && c.seen[id][3] === 2));
+// the run's host is gone (left it, or their game went quiet) for CREW_RUN.handoverS: the next member still in the run
+// takes over. The job's adoptHost(ctx, the old host's last state) rebuilds the host's side on the new host's game; the
+// new host also takes the lead on the server (the minigame bridge: engine.js claimLead). A job without adoptHost keeps
+// its old rule (its own "HOST LEFT").
+function hostGone(c, dt) {
+  c.goneT = (c.goneT || 0) + dt;
+  if (c.goneT < CREW_RUN.handoverS) return false;
+  const old = c.owner, next = successorOf(c.members, old, (id) => inRun(c, id), (id) => outOf(c, id));
+  if (!next) return false;
+  const last = c.lastAo && c.lastAo[0] === c.sid ? c.lastAo[7] : null;
+  c.owner = next; c.goneT = 0; c.handovers = (c.handovers || 0) + 1;
+  c.params = { ...(c.params || {}), hv: ((c.params && c.params.hv) | 0) + 1 };   // (a host that comes back sees it and gives way)
+  c.hostAo = null; c.lastAo = null;   // (the old host stays on the roster, gone: slots and roles keep their numbers)
+  const nm = (id) => (net.peers.get(id) && net.peers.get(id).name) || c.names[id] || "A TEAMMATE";
+  if (next === myId()) {
+    try { c.def.adoptHost(c.ctx, last); } catch (e) { console.error(e); }
+    flash("THE LEADER LEFT · YOU LEAD THE JOB NOW", "#ffd34d", 2.6);
+    withJobs(c, (j) => { if (j.takeLead) j.takeLead(c.def, c.ctx); });
+  } else flash(`THE LEADER LEFT · ${String(nm(next)).toUpperCase()} LEADS THE JOB NOW`, "#ffd34d", 2.6);
+  return true;
+}
+// the tracker's crew line (missions/crew-run.js crewLineOf): each member in the run's order, who hosts (leads) it, and
+// who is in, down (waiting for a revive: crew-rescue.js signals), out for good or gone
+function crewRows(c) {
+  const me = myId();
+  return c.members.map((id) => {
+    if (id === me) return { name: "YOU", me: true, lead: c.owner === me, state: downedCheck() ? "down" : c.done === 2 ? "out" : c.done === 1 ? "done" : "in" };
+    const p = net.peers.get(id), ac = p && p.st && p.st.ac, a = c.seen[id];
+    const name = (p && p.name) || c.names[id] || "PLAYER", lead = c.owner === id;
+    if (!p || (a && ac?.[0] !== c.sid)) return { name, lead, state: "gone" };
+    if (a && a[3] === 2) return { name, lead, state: "out" };
+    if (p.rescue && p.rescue.down && p.crewHp === 0) return { name, lead, state: "down", left: p.rescue.left };
+    return { name, lead, state: a && a[3] === 1 ? "done" : "in" };
+  });
+}
+// the crew's result on a crew job: someone in the run finished it and the job's own shared state says it's won (the
+// job's result() asked as if I had finished too); a member out for good shares the crew's win
+function crewWon(c, rows) {
+  if (!rows.some((r) => r.done === 1)) return false;
+  if (!c.def.result) return true;
+  try { return !!c.def.result(Object.create(c.ctx, { done: { value: 1 } }), rows); } catch (e) { console.error(e); return false; }
+}
+
 // ---------------------------------------------------------------- phases
 function begin() {
   const d = cur.def;
@@ -358,6 +424,7 @@ function begin() {
   cur.snap = snapshot();
   cur.score = 0; cur.done = 0; cur.finT = 0; cur.msg = ""; cur.data = {}; cur.extra = null; cur.seen = {}; cur.keepPlace = false;
   cur.ctx = ctxFor();
+  cur.crewJob = !!missionByMinigame(d.id) && cur.members.length > 1;   // crew-mg
   if (flag(d, "noPolice")) clearPolice();
   switchOff(d);
   if (d.setup) d.setup(cur.ctx);
@@ -385,7 +452,9 @@ function toResults() {
   if (!cur.done) cur.ctx.lose(durOf(cur) && cur.ctx.left <= 0 ? "TIME UP" : "");
   cur.phase = "results"; cur.resT = aT;
   cur.rows = rowsNow();
-  const mine = cur.rows.findIndex((r) => r.me), won = cur.def.result ? cur.def.result(cur.ctx, cur.rows) : (cur.done === 1 && mine === 0);
+  const mine = cur.rows.findIndex((r) => r.me);
+  let won = cur.def.result ? cur.def.result(cur.ctx, cur.rows) : (cur.done === 1 && mine === 0);
+  if (cur.crewJob && !won && crewWon(cur, cur.rows)) { won = true; cur.crewWin = true; }   // crew-mg: the crew finished it
   cur.res = { won, place: mine + 1 };
   const loot = won && cur.def.missionLoot ? cur.def.missionLoot(cur.ctx) : 0;   // 37.5: what the game measured (before onEnd tidies up)
   if (cur.def.onEnd) cur.def.onEnd(cur.ctx, cur.res);
@@ -417,16 +486,18 @@ function withJobs(c, f) {
   if (!serverMoney()) return;   // a guest with no board job: nothing to do
   import("./missions/engine.js").then(() => { if (jobBridge) f(jobBridge); }).catch(() => { /* no missions this run */ });
 }
-function jobEnd(c, won, loot = 0) {
+function jobEnd(c, won, loot = 0, how = {}) {
   if (c.jobEnded) return;
   c.jobEnded = true;
-  withJobs(c, (j) => j.end(c.def, c.ctx, !!won, loot));
+  withJobs(c, (j) => j.end(c.def, c.ctx, !!won, loot, how));
 }
 // tidy up and put everything back (cancel, leave, results over)
 function wrapUp(keepPlace) {
   if (!cur) return;
   const d = cur.def;
-  if (cur.ctx && (cur.phase === "count" || cur.phase === "run")) jobEnd(cur, false);   // 37.5: left or cancelled mid-run
+  // 37.5: left or cancelled mid-run (crew-mg: on a job whose run can change hosts (adoptHost) the friends still in carry
+  // on and a leader hands the lead over; otherwise it ends for them too, as before)
+  if (cur.ctx && (cur.phase === "count" || cur.phase === "run")) jobEnd(cur, false, 0, { left: true, crewOn: cur.crewJob && !!d.adoptHost && crewInOf(cur).some((id) => id !== myId()) });
   if (cur.ctx && d.cleanup) { try { d.cleanup(cur.ctx); } catch (e) { console.error(e); } }
   // 40.6: a run that ends without results (left, cancelled, out in the countdown): fail card, or nothing for a table
   if (objActive("a:" + d.id + ":" + cur.sid)) {
@@ -615,13 +686,28 @@ export function stepActivity(dt, now) {
     }
     return;
   }
+  // crew-mg: a host whose game went quiet long enough for the crew to hand the run over gives way to the new host when
+  // it comes back (the new host's run has a higher hand-over count, params.hv); the job's yieldHost tidies its side
+  if (owner && cur.crewJob && cur.phase === "run") {
+    const hv = (cur.params && cur.params.hv) | 0;
+    for (const id of cur.members) {
+      const ao = id === me ? null : net.peers.get(id)?.st?.ao;
+      if (!ao || ao[0] !== cur.sid || !(((ao[6] && ao[6].hv) | 0) > hv)) continue;
+      cur.owner = id; cur.params = ao[6]; cur.lastAo = ao;
+      if (d.yieldHost) { try { d.yieldHost(cur.ctx); } catch (e) { console.error(e); } }
+      flash("YOUR GAME WENT QUIET · " + String(net.peers.get(id).name || "A TEAMMATE").toUpperCase() + " LEADS THE JOB NOW", "#ffd38a", 2.6);
+      return;
+    }
+  }
   if (!owner && cur.phase !== "results") {   // follow the host's clock and phase
     const p = net.peers.get(cur.owner), ao = p && p.st && p.st.ao;
     if (ao && ao[0] === cur.sid) {
+      cur.lastAo = ao; cur.goneT = 0;   // crew-mg: the host's last state (a new host starts from it)
       if (cur.phase === "count" && ao[2] === PH.count && Math.abs(aT + ao[3] - cur.goAt) > ACT_CFG.resync) cur.goAt = aT + ao[3];
       if (cur.phase === "count" && ao[2] >= PH.run) cur.goAt = aT;
       if (ao[2] === PH.results && cur.phase === "run") toResults();
     } else if (cur.phase === "count" || d.readyRoom) { cancel(d.name + " CANCELLED · HOST LEFT"); return; }
+    else if (cur.phase === "run" && cur.crewJob && d.adoptHost && online() && hostGone(cur, dt)) return;   // crew-mg
   }
   if (cur.phase === "count") {
     const left = cur.goAt - aT;
@@ -635,8 +721,11 @@ export function stepActivity(dt, now) {
   if (cur.phase === "run") {
     if (aT - cur.startT > 0.8) bigFlash("");
     cur.hudX = "";
-    if (!cur.done && d.step) d.step(dt, cur.ctx);
+    // (crew-mg: a host out for good keeps running a hostWhileOut job's shared side while the crew plays on)
+    if (d.step && (!cur.done || (owner && cur.crewJob && cur.done === 2 && d.hostWhileOut && !cur.ctx.crewOut()))) d.step(dt, cur.ctx);
     if (cur.phase !== "run") return;
+    // crew-mg: the crew line on the tracker, under the job's own steps
+    if (cur.crewJob && objActive("a:" + d.id + ":" + cur.sid) && (cur.lineT = (cur.lineT || 0) - dt) <= 0) { cur.lineT = CREW_RUN.lineEvery; objCrew(crewLineOf(crewRows(cur))); }
     const du = durOf(cur), tl = du ? du - (aT - cur.startT) : Infinity;
     if (tl <= 0 && !cur.done) cur.ctx.lose("TIME UP");
     const sc = cur.done === 1 && d.scoreLabel === "TIME" ? fmtS(cur.score) : d.scoreLabel === "TIME" ? fmtS(aT - cur.startT) : String(Math.round(cur.score));

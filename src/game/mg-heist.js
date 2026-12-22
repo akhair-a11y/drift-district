@@ -32,7 +32,8 @@ import { BANK, setVault, stepBank } from "./bank.js";
 import { seeded } from "./interior-kit.js";
 import { pickSpot } from "./mg-pvr.js";
 import { clearHostEnemies, endSquad, hostRigCount, newSquad, playerTargets, showHostEnemies, spawnEnemy, squadNet, stepHostEnemies, tickSquad } from "./mg-npc.js";   // 38.7 (the finales' guards)
-import { createTwoPersonAction, triggerHalf } from "./missions/two-person.js";   // 38.7 (the time lock's two keycards)
+import { SOLO_FALLBACK_SPEED_MULT, createTwoPersonAction, triggerHalf } from "./missions/two-person.js";
+import { adoptSquad, soloNow } from "./missions/crew-run.js";   // crew-mg: the host hand-over   // 38.7 (the time lock's two keycards)
 import { finaleLoot } from "./missions/data/heists.js";   // 38.7 (pure data)
 import { foeMarks, objRun } from "./obj-run.js";   // 40.6: the objective tracker's steps
 
@@ -286,6 +287,13 @@ export function registerHeist() {
       else ctx.hud(`MEET AT THE SAFE SPOT · ${Math.round(Math.hypot(D.safe.x - me.x, D.safe.z - me.z))} m · ${bags}`);
     },
     hostNet(ctx) { const S = ctx.data.S; return S ? [S.stage, Math.round(S.drill * 100) / 100, Math.round(S.alarm * 10) / 10, S.bags.slice(), S.delivered, S.end] : null; },
+    // crew-mg: the leader's game left: this game hosts the heist from the last state it sent (the drill, the alarm,
+    // the bags: the old host's own are lost, like anyone's who leaves)
+    adoptHost(ctx, d) {
+      if (!Array.isArray(d)) return;
+      ctx.data.S = { stage: d[0] | 0, drill: +d[1] || 0, alarm: Number.isFinite(d[2]) ? d[2] : -1, bags: Array.isArray(d[3]) ? d[3].slice() : BANK.loot.map(() => IN), delivered: d[4] | 0, end: d[5] | 0, why: "" };
+      Hctx = ctx;
+    },
     drawMini(g, fx, fz, MS, zoom, R, ctx) {
       const D = ctx.data, S = state(ctx);
       const pin = (P, col) => {
@@ -618,6 +626,22 @@ export function registerHeistFinale(H, site, deps = {}) {
       label(site.crate ? "THE CONTAINER" : "THE VAULT", d.x, d.z, H.col, -14);
     },
     result(ctx) { const S = finState(ctx); return !!S && S.end === 1; },
+    // crew-mg: the leader's game left: this game hosts the finale from the last state it sent; the time lock's half
+    // turns start again, the guards come back where they stood (the living ones)
+    adoptHost(ctx, d) {
+      if (!Array.isArray(d)) return;
+      const D = ctx.data;
+      D.S = { st: d[0] | 0, drill: +d[1] || 0, alarm: Number.isFinite(d[2]) ? d[2] : -1, bags: Array.isArray(d[3]) ? d[3].slice() : D.loot.map(() => IN), delivered: d[4] | 0,
+        end: d[5] | 0, why: typeof d[8] === "string" ? d[8] : "", ka: 0, kb: 0, speed: soloNow(ctx) && H.keycards ? SOLO_FALLBACK_SPEED_MULT : 1 };
+      D.kc = createTwoPersonAction("keycards", { roleA: "left reader", roleB: "right reader" });
+      if (D.sq) { endSquad(D.sq); D.sq = null; }
+      clearHostEnemies();
+      if (Array.isArray(d[9]) && d[9].length) {
+        D.sq = newSquad({ targets: () => playerTargets(ctx, !ctx.done) });
+        D.sq.frozen = false; D.sq.T = D.sq.targets();
+        adoptSquad(D.sq, d[9], { extra: () => ({ name: "guard", look: { skin: [0xf1c8a4, 0xc68642, 0x8d5524], top: [0x23324a], bot: [0x1d2026], hair: [0x1a1a1f] } }) });
+      }
+    },
     // the job's loot: whole bags delivered (the host's count); the server caps and checks it
     missionLoot(ctx) { const S = finState(ctx); return S ? finaleLoot(H, S.delivered) : 0; },
     onEnd(ctx, res) {

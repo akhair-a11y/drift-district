@@ -3,8 +3,8 @@
 // of its steps is current from its own state every frame (the host's shared state, so a crew sees the same steps) and
 // calls these. They move the tracker only when something changed, and only while the tracker shows this run (a table
 // or another tracker in between: nothing happens, and it picks up again after).
-import { actCur } from "../activity.js";
-import { objActive, objMarkers, objProgress, objStep, objTimer } from "../objectives.js";
+import { actCur, actObjectives } from "../activity.js";
+import { objActive, objBegin, objMarkers, objProgress, objState, objStep, objTimer } from "../objectives.js";
 
 // is the tracker showing this run (activity.js begins it as "a:<activity id>:<run id>")
 export function jobTracked(ctx) {
@@ -33,6 +33,20 @@ export function jobTimer(ctx, left) {
   if (D.objT || !jobTracked(ctx)) return;
   D.objT = 1;
   objTimer(left);
+}
+// crew-mg: the run's own step list changed mid-run (a sea job's partner gone: the one left does both roles' steps):
+// the tracker shows the activity's list again from now (the same tracker id, no title card); false: not tracked
+export function jobRetrack(ctx) {
+  const c = actCur();
+  if (!jobTracked(ctx)) return false;
+  const o = actObjectives(c.def, c.ctx), was = objState();
+  try {
+    objBegin({ id: "a:" + c.def.id + ":" + c.sid, title: o.title, subtitle: o.subtitle || was.subtitle, steps: o.steps, markers: o.markers, job: was.job, src: was.src || "activity",
+      defaults: o.defaults, card: false, timer: Number.isFinite(c.ctx.left) ? () => (actCur() === c && c.phase === "run" ? c.ctx.left : null) : null });
+  } catch (e) { console.error(e); return false; }
+  const D = ctx.data;
+  D.objK = undefined; D.objMk = undefined; D.objT = 0;
+  return true;
 }
 // small helpers for step targets
 export const xz = (p) => (p ? [p.x, p.z] : null);

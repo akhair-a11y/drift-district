@@ -39,7 +39,7 @@ const fmtT = (s) => { s = Math.max(0, Math.ceil(s)); const m = Math.floor(s / 60
 const fmtD = (m) => (m >= 1000 ? (m / 1000).toFixed(1) + " km" : Math.max(10, Math.round(m / 10) * 10) + " m");
 
 // the tracker (one at a time)
-const S = { on: false, id: "", title: "", subtitle: "", steps: [], cur: 0, timer: null, payout: null, markers: [], over: null,
+const S = { on: false, id: "", title: "", subtitle: "", crew: "", steps: [], cur: 0, timer: null, payout: null, markers: [], over: null,
   ver: 0, t: 0, card: 0, end: null, job: "", src: "", defaults: false, begun: 0 };
 // its route (a guide for waypoint.js's followRoute): target, route, distance left
 const G = { x: 0, z: 0, route: [], direct: false, vehicle: null, check: 0, left: 0, plans: 0, has: false, near: false, y: 0, gy: 0, in: false };
@@ -79,7 +79,7 @@ function normMarkers(list) {
 export function objBegin(o) {
   const bad = objProblems(o);
   if (bad.length) throw new Error(`objBegin ${o && o.id}: ${bad.join("; ")}`);
-  S.on = true; S.id = String(o.id || o.title); S.title = o.title.trim().slice(0, 40); S.subtitle = o.subtitle ? String(o.subtitle).slice(0, 60) : "";
+  S.on = true; S.id = String(o.id || o.title); S.title = o.title.trim().slice(0, 40); S.subtitle = o.subtitle ? String(o.subtitle).slice(0, 60) : ""; S.crew = "";
   S.steps = o.steps.map(normStep).filter((s) => s.text); S.cur = 0; S.timer = normTimer(o.timer); S.payout = Number.isFinite(o.payout) ? o.payout : null;
   S.markers = normMarkers(o.markers); S.over = null; S.end = null; S.card = o.card === false ? 0 : CARD_SEC; S.job = o.job ? String(o.job) : "";
   S.src = o.src || "api"; S.defaults = !!o.defaults; S.begun = S.t; idleSent = false;
@@ -137,7 +137,14 @@ export function objPaid(id, amount) {
   e.payout = amount; e.t = Math.max(e.t, 2.6); S.end = e; bump();
   return true;
 }
-export function objClear() { S.on = false; S.end = null; S.card = 0; S.markers = []; S.steps = []; S.id = ""; G.has = false; idleSent = false; bump(); }
+// crew-mg: a crew job's crew line under the title (who leads, who's down, out or gone; activity.js sets it each moment
+// during a crew job's run); "" hides it
+export function objCrew(line) {
+  if (!S.on) return;
+  const v = line ? String(line).slice(0, 96) : "";
+  if (v !== S.crew) { S.crew = v; bump(); }
+}
+export function objClear() { S.on = false; S.crew = ""; S.end = null; S.card = 0; S.markers = []; S.steps = []; S.id = ""; G.has = false; idleSent = false; bump(); }
 // called once each time the tracker goes quiet (ended and its card gone, or cleared): a job taken on the board that's
 // still running puts its own steps back after a minigame or a table took the tracker over (missions/engine.js)
 const IDLE = [];
@@ -183,7 +190,7 @@ function timerLeft() {
 // a snapshot (checks, the HUD, docs)
 export function objState() {
   const tg = objTargetNow();
-  return { on: S.on, id: S.id, title: S.title, subtitle: S.subtitle, src: S.src, job: S.job, defaults: S.defaults, cur: S.cur, ver: S.ver,
+  return { on: S.on, id: S.id, title: S.title, subtitle: S.subtitle, crew: S.on ? S.crew : "", src: S.src, job: S.job, defaults: S.defaults, cur: S.cur, ver: S.ver,
     steps: S.steps.map((s) => ({ id: s.id, text: s.text, kind: s.kind, done: s.done, current: S.on && s.i === S.cur, have: s.have, count: s.count, at: at(s.at) })),
     target: tg, route: G.has ? G.route.map((p) => p.slice()) : [], left: G.has ? G.left : null, near: G.near, plans: G.plans,
     timer: S.on ? timerLeft() : null, markers: S.markers.map((m) => ({ kind: m.kind, label: m.label, at: at(m.at) })),
@@ -333,6 +340,7 @@ export function objPanelHtml(st) {
   const timer = tl != null ? `<div style="display:flex;justify-content:space-between;margin-top:6px;padding-top:5px;border-top:1px solid rgba(255,255,255,0.09)"><span style="font-size:10px;letter-spacing:1.4px;color:${DIM}">TIME</span><span style="font-family:${MONO};font-weight:700;color:${tl <= 10 ? BAD : tl <= 30 ? WARN : TXT}">${fmtT(tl)}</span></div>` : "";
   return `<div style="font-size:10px;letter-spacing:1.6px;color:${OBJ_COL};font-weight:700">${esc((st.subtitle || "OBJECTIVE").toUpperCase())}</div>` +
     `<div style="font-size:13.5px;font-weight:750;letter-spacing:0.3px;margin:1px 0 6px;color:${TXT}">${esc(st.title)}</div>` +
+    (st.crew ? `<div class="ddobj-crew" style="font-size:10px;letter-spacing:0.8px;color:${DIM};margin:-3px 0 6px">${esc(st.crew)}</div>` : "") +
     `<div style="display:flex;flex-direction:column;gap:4px;font-size:12px;line-height:1.3">${rows.join("")}</div>${timer}`;
 }
 // the title card on begin

@@ -38,7 +38,17 @@ Pure, shared logic in `src/game/missions/crew-rules.js` with zero browser/three.
 - **Revive**: `crew-rescue.js setRescueRules({ windowSec, jobRun })`, set each frame by mission-invites.js: 30 s on a
   crew job, and a downed player in the job's own run stays in it (`activity.js setDownedCheck`) until revived or out.
 - New pure helpers: `PRESENCE`, `presenceOf`, `computeLiveSplit`, `evenSplit`, `adjustSplit`.
-- Not done: role hand-over and "one player does both halves" inside the minigames, and failing the job only when the
-  whole crew is down: each minigame keeps its own rules for these.
+- Not done here: role hand-over and "one player does both halves" inside the minigames, and failing the job only when
+  the whole crew is down. Done since by A-crewmg: see below.
 - Gates: `check:crewrules` (pure + the real World: split edits and the floor, lock at launch, disconnect and return,
   dropped share, replay pays once), `check:crew` (the 30 s window), `check:missionjoin`.
+
+## Inside the jobs (A-crewmg, `a/crew-mg`, Dec 22)
+
+Details and the per-job list: `docs/handoff/crew-mg.md`. In short: a crew job fails only when the whole crew is down
+(`crew-run.js crewDown`); the crew's win counts for a member who went down for good; when the leader's game leaves a
+run, the next member hosts it (`adoptHost` on the robberies, sea heists, the Meridian Job and the heist finales, the
+prison break, Last Stand) and takes the lead on the server (`/api/mission/lead`, a new mission token, the old one can't
+finish; `/api/mission/fail { handover: true }` when the leader leaves with the crew still in;
+`CREW_MISSION_RULES.leadHandoverMs` 45 s for a quiet leader); a partner gone on a two-role job: the one left does both
+at the solo pace; job mates picked from nearby revive like crew; the tracker shows a crew line. Gate `check:crewmg`.

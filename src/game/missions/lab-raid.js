@@ -39,6 +39,7 @@ import { clearHostEnemies, endSquad, hostRigCount, mgHurt, newSquad, playerTarge
 import { WORLD } from "../world-net.js";
 import { CARRY_KG, LAB, LABS } from "./data/gangs.js";
 import { jobMarks, jobStep, xz, xzy } from "./job-steps.js";
+import { crewDown } from "./crew-run.js";   // crew-mg: a crew job fails only when the whole crew is down
 
 // tuning and the two rooms (local metres, the front wall +z; the checks read these)
 //  tables: [cx, cz, w, d] (cook tables, solid), crates: [x, z] on the tables (in order: data LABS crates), props:
@@ -312,7 +313,7 @@ function hostTick(ctx, H, dt) {
   const D = ctx.data, S = D.S;
   if (!S || S.won || S.lost) return;
   if (D.sq) tickSquad(D.sq, dt);
-  if (ctx.done === 2) { S.lost = 1; S.st = "lost"; return; }   // the leader is down: the job is the leader's
+  if (crewDown(ctx)) { S.lost = 1; S.st = "lost"; return; }   // crew-mg: the whole crew is down (not the leader alone)
   const was = S.left;
   S.left = livingGunmen(D);
   if (was > 0 && S.left === 0) flash("THE LAB IS CLEAR · TAKE THE PRODUCT", "#9fe870", 2.4);

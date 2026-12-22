@@ -37,6 +37,7 @@ import { NET, nearestRoad } from "../road-net.js";
 import { WORLD } from "../world-net.js";
 import { CONTRACT, CONTRACTS, METHODS } from "./data/pack1.js";
 import { jobMarks, jobStep } from "./job-steps.js";
+import { crewDown } from "./crew-run.js";   // crew-mg: a crew job fails only when the whole crew is down
 
 // tuning (the checks read these)
 export const AS = {
@@ -241,7 +242,7 @@ function hostTick(ctx, c, dt) {
     if (t && !t.mgDead) { S.tx = Math.round(t.pos.x); S.tz = Math.round(t.pos.z); }
   }
   if (S.away && !S.dead) { S.lost = 1; S.st = "lost"; flash("THE TARGET GOT AWAY", "#ff6b5c", 2.4); return; }
-  if (ctx.done === 2) { S.lost = 1; S.st = "lost"; return; }
+  if (crewDown(ctx)) { S.lost = 1; S.st = "lost"; return; }
   if (!S.dead) { S.st = S.al ? "chase" : "hunt"; return; }
   let stars = law.stars | 0;
   for (const q of ctx.peers()) { if (q.gone || q.done === 2) continue; const x = Array.isArray(q.extra) ? q.extra : null; if (x) stars = Math.max(stars, x[0] | 0); }

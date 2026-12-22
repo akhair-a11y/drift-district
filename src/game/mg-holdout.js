@@ -29,6 +29,7 @@ import { definePlace, place, toWorld } from "./activity-places.js";
 import { NEWMAP } from "./map-mode.js";
 import { JOB_LOOT } from "./missions/data/existing.js";   // 37.5: waves held, as mission loot
 import { NPC, clearHostEnemies, endSquad, hostRigCount, livingEnemies, makeArena, mgHurt, newSquad, playerTargets, showHostEnemies, spawnEnemy, spawnSpot, squadNet, stepHostEnemies, tickSquad } from "./mg-npc.js";
+import { adoptSquad } from "./missions/crew-run.js";   // crew-mg: the host hand-over
 
 export const HD = {
   id: "holdout", name: "FORT HALCYON",
@@ -348,6 +349,19 @@ function makeDef(endless) {
       return { w: D.w, st: D.st, t: Math.round(D.t * 10) / 10, l: livingEnemies(D.S) + D.toSpawn, v: D.won ? 1 : 0, c: Math.round(D.cap * 100) / 100, x: D.lost ? 1 : 0, k, e: squadNet(D.S) };
     },
     onDirect(m) { if (m.k === "mg") mgHurt(m); },
+    // crew-mg: the leader's game left the run: this game holds the fort from the old host's last state (the wave, the
+    // breather's clock, the hold bar, what's left to come); the enemies still standing come back where they were
+    adoptHost(ctx, d) {
+      if (!d || typeof d !== "object") return;
+      const D = ctx.data;
+      if (D.S) { endSquad(D.S); D.S = null; }
+      clearHostEnemies();
+      hostStart(ctx);
+      const rows = Array.isArray(d.e) ? d.e : [];
+      const back = adoptSquad(D.S, rows).length;
+      D.w = d.w | 0; D.st = typeof d.st === "string" ? d.st : "prep"; D.t = Number(d.t) || 0; D.cap = Number(d.c) || 0;
+      D.toSpawn = Math.max(0, (d.l | 0) - back); D.spawned = Math.max(1, back); D.won = !!d.v; D.lost = !!d.x; D.over = D.won || D.lost;
+    },
     result: (ctx) => ctx.done === 1,
     // 37.5: the job's loot: the waves held (a win holds them all); the server caps and checks it
     missionLoot: (ctx) => { const sh = shared(ctx); return sh && sh.won ? HD.waves.length * JOB_LOOT.holdout.perWave : 0; },
