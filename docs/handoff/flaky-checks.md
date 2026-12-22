@@ -54,6 +54,29 @@ Branch `a/flake-crew`.
   (`process.cpuUsage`, every thread, was tried first: V8's helper threads made frames read up to 3 times their work.)
 - **Proof:** 20 runs each, 12 copies at once on 4 cores (below).
 
+## check:holdout: "no enemy hit reached the friend" (A-holdout, Dec 22, branch `a/flake-holdout`)
+- **Cause (the check):** the "with a friend: you host" part stood me in the ring (3 m from the mast) and the friend
+  out past the east wall (17 m east), dropped every enemy that came within 14 m of me and waited 60 s for an enemy's
+  hit to reach the friend. Each enemy goes for the nearest player, and gunmen hang back 10 to 30 m and shoot. When the
+  wave's gunmen spawned on my side of the ring (which of the 12 spawn spots is a random roll), they locked on to me
+  from 16 to 24 m out, outside the 14 m drop, and never came closer; brawlers walk to the mast and were dropped. Once
+  the wave's last enemy was out (8 for two players) and only such a gunman was left, nothing new spawned and the
+  friend, 30 m from it, was never anyone's nearest target. The hit then came only if the gunman's sidestepping
+  happened to carry it round to the friend's side: a long tail (9 of 58 passing runs needed 94 to 211 of the 240
+  quarter-seconds) and some rolls never got there. Not load as such: `Math.random` is seeded, but wall-clock pieces of
+  the game (route caches, frame budgets) use up rolls at different times under load, so the run gets another roll.
+  `HEADLESS_SEED=3` and `=15` failed under 6-way load with exactly CI's message (the gunman's trace: `tg me`, 16.6 m
+  from me, 30.1 m from the friend, firing at me for the whole 60 s).
+- **Not a game bug:** nearest-player targeting and gunmen keeping their distance are the design (the solo and hold
+  parts rely on both).
+- **Fix:** after the prep the friend walks out to meet the wave's gunman (8 m from it, on the side away from the
+  compound's middle, so no wall is between them; back to the east spot while no gunman is up). The gunman picks the
+  friend as the nearer target by itself (`chooseTarget`) and shoots; its hit still has to arrive as the direct `mg`
+  message. Same 60 s window, nothing else changed.
+- **Proof:** before, 2 of 24 seeded runs (`HEADLESS_SEED=1..24`) failed with 6 copies at once. After, 48 of 48 passed
+  with 6 at once (24 on the default seed, 24 on seeds 1 to 24); the hit came after 1 to 27 quarter-seconds (at most
+  6.75 s of the 60).
+
 ## Not changed
 - `check:start` compares the first 10 s of frames with steady play (95th percentile and slowest, ~6 ms frames) on the
   wall clock. It failed once here with 8 checks running at once ("95% 24.46 vs 12.41 ms") and passes alone; not seen

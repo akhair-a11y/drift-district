@@ -274,14 +274,25 @@ guard("host", () => {
   for (let i = 0; i < 400 && phase() === "count"; i++) run(1 / 60);
   fr.st.ac = [cur().sid, 2, 0, 0, 0];
   if (phase() !== "run" || cur().members.length !== 2) { fail(`not running with the friend (${phase()})`); return; }
-  // me inside, the friend out past the east wall near the spawns: enemies go for them too
+  // me inside, the friend out past the east wall near the spawns, then out to meet a gunman: enemies go for them too.
+  // (Each enemy goes for the nearest player. Gunmen hang back 10 to 30 m and shoot, so one that spawned on my side
+  // locked on to me from 16 to 24 m out, past the 14 m where I drop them; it was the wave's last, so nothing new
+  // spawned and the friend 30 m away was never anyone's nearest: no hit in 60 s for some rolls, e.g. HEADLESS_SEED=3.)
+  // The friend walks up to the gunman (8 m out from it, on the side away from the middle, so no wall between them):
+  // it picks them as the nearer target by itself and shoots them.
   putAt(CX - 3, CZ - 3); frAt(CX + 17, CZ + 3);
   run(HD.prep + 0.5);
   sent.length = 0;
-  let hitFr = null;
+  let hitFr = null, gm = null;
+  const meet = () => {
+    if (!gm || gm.mgDead || !live().includes(gm)) gm = live().find((p) => p.mgK.gun) || null;
+    if (!gm) { frAt(CX + 17, CZ + 3); return; }
+    const ox = gm.pos.x - CX, oz = gm.pos.z - CZ, L = Math.hypot(ox, oz) || 1;
+    frAt(gm.pos.x + (ox / L) * 8, gm.pos.z + (oz / L) * 8);
+  };
   for (let i = 0; i < 240 && !hitFr; i++) {
     for (const p of live()) if (p.mgTg && p.mgTg.me && Math.hypot(p.pos.x - pl.pos.x, p.pos.z - pl.pos.z) < 14) CB.hitPed(p, 9999, 0, 1, true);   // I drop the ones that come for me
-    godHp(); frAt(CX + 17, CZ + 3); putAt(CX - 3, CZ - 3); run(0.25); hitFr = sent.find((o) => o.t === "d" && o.to === "p2" && o.k === "mg"); }
+    godHp(); meet(); putAt(CX - 3, CZ - 3); run(0.25); hitFr = sent.find((o) => o.t === "d" && o.to === "p2" && o.k === "mg"); }
   if (!hitFr) fail("no enemy hit reached the friend");
   else ok(`an enemy hit the friend: direct message ${JSON.stringify(hitFr)}`);
   const z = live()[0];

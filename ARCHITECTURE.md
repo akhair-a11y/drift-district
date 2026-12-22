@@ -1529,3 +1529,8 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 - `scripts/sea-perf.mjs`: CPU time per frame (`cpu-time.mjs`), `--islands off` (the baseline), `--pairs n`
   (interleaved off/on in child processes), `--busy` (Kingfisher's plateau with its guards, then their alarm). Numbers
   and how to run the gate: `docs/handoff/sea.md`; the two jobs: `docs/handoff/sea-heists.md`.
+
+## Changelog: check:holdout flake (A-holdout, Dec 22)
+- `check:holdout`'s host part: the friend walks out to the wave's gunman (8 m, away from the middle) instead of
+  waiting 17 m east for one to spawn on their side; a gunman locked on to me from past the 14 m drop stalled the wave.
+  No game change. Handoff: `docs/handoff/flaky-checks.md`.
