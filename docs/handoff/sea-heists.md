@@ -6,6 +6,46 @@
 - `scripts/check-seaheists.mjs` — `npm run check:seaheists` gate checking schema validity, negative validator cases, live `contacts.js` (`smuggler` — Iko Brandt), live `41.2` island specs (`GULL_ROCK_SPEC`, `WRECK_SPEC`), live `41.6` guard AI (`createIsleGuardSystem`, night/crouch detection, radio-desk alarm delay), live `41.7` sea-chain flow and two-person actions (`createSeaHeistChain` -> `tagIntel` -> `completePrep` -> `choosePlan` -> `computeFinalPayout` -> `recordCooldowns`, `createTwoPersonAction` + disconnect fallback), live `37.8` crew rules (`validateMissionStart`, `computePayoutSplit`, `scaleForCrew`), `41.9`-`41.11` schema compatibility, and original-name hygiene.
 - Pure JS only (zero browser, Three.js, or DOM imports) so both client code and `worker/missions.js` can import `sea-1.js` safely.
 
+## Live (41.8 on the job board, lane A-seagate, branch `a/sea-gate`)
+
+`sea-1.js` stays the reference data (and its pure gate). The two are real jobs through the same path as 41.9-41.11:
+an entry each in `src/game/missions/data/sea-jobs.js` (pure, shared with the server: `catalogue.js` registers
+`SEA_JOBS_MISSIONS`, `worker/missions.js` pays it; neither file needed a change) and a script each in
+`src/game/missions/sea-jobs.js` (`cacheScript`, `diveScript`). `check:seaheists` checks the live data matches
+`sea-1.js` (the range, the smuggler, the two primary roles, the island, crew 2-4).
+
+What players see:
+
+| Job (id) | Contact, Rep | Pay (server, before the crew bonus) | Roles | Start |
+| --- | --- | --- | --- | --- |
+| Gull Rock Cache (`gull-rock-cache`) | smuggler (Iko Brandt), 3 | $20,000 + loot to $31,500; x1.1 scouted: up to $34,650 | Cave swimmer / Boat overwatch | the shore at Lantern Point (-400, 280) |
+| Deep Ledger (`deep-ledger`) | smuggler, 3 | $30,000 + loot to $45,000; scouted up to $49,500 | Strongroom diver / Surface tender | the shore east of it (-308, 296) |
+
+Crew 2-4 for pay (crew only; guests play for fun, no API call), then +25% per extra member and the crew split (37.8).
+Loot = the run's main prize (its seed, whole $500s) + the extra ($2,000: the brass compass case on the smugglers' dock,
+any time; the sealed deck chronometer in the strongroom once it's cut). Cooldown 60 min (the job format's cap).
+
+- **Gull Rock Cache.** Scout the rock from the water 60-200 m out for 4 s (optional, +10%). The boat comes round to the
+  cave mouth (role B). The swimmer swims into the cave; B takes out the lookout at the lamp switch (the lookout
+  works the lighthouse beam too: with them down, it stops spotting). Then the haul: the swimmer picks a crate up in the cave (2 s) and
+  hands it into the boat held at the mouth (within 6 m of it; the boat within 14 m of the mouth, B at the helm): three
+  crates. The first pickup is the alarm: the smugglers' skiff leaves their mooring by the dock with two gunmen and
+  comes round to the mouth; fight it off; everyone 250 m clear. Lookouts before that (41.6 `createWatch`): the lamp
+  lookout (the radio: down, their alarm is slower), the dock sentry, the bluff patrol on the top; nobody up top sees
+  into the cave; seen: the alarm early and the skiff with it.
+- **Deep Ledger.** Scout the wreck's buoy from a boat 45-200 m out (optional, +10%). B moors over the buoy. The diver
+  dives to the strongroom door (20 m down) while B rigs the air line (3 s). The cut (14 s) runs only while the tender's
+  on the line (in the boat by the buoy); every 6 s of it a fresh tank comes down: the diver near the drop gets full
+  breath back (`SWIM.o2`). A third of the way in, the rival salvage crew's divers come down to the wreck and their boat
+  comes over from its mooring 60 m off; fight them off. The tender winches the cage up (6 s) while the diver hooks it in
+  the strongroom; everyone 250 m clear. The rival boat's two lookouts watch before that (a diver deep down is out of
+  their sight); seen: the rivals come early.
+- **Alone** (a guest, or the partner gone): one player does A's steps, then B's; the haul's pickups and the holds at
+  0.55 pace (two-person.js); your own ride moored at the cave mouth counts as the boat; the tanks come down by
+  themselves. Members 3-4 back the crew up.
+- Nothing calls the police (smugglers and a rival crew): no stars. The skiff and the rival boat are drawn on every
+  game from the run's state (`S.fb`), not driven; their crews ride them.
+
 ## Batch 1 summary (`sea-1.js`)
 
 | ID | Name | Island | Contact | Payout range | Max extra loot | Two-person action | Primary roles |
@@ -46,4 +86,4 @@
 
 ## Wiring status
 
-Data definitions and schema/integration checks are complete and verified against live `41.2`, `41.6`, `41.7`, `37.8`, and `contacts.js`. `catalogue.js` (`A-robbery`) and `worker/missions.js` (`A-missions`) are untouched while those lanes hold them; runtime island placement and mission registry wiring happen together under `41.12`.
+Data definitions and schema/integration checks are complete and verified against live `41.2`, `41.6`, `41.7`, `37.8`, and `contacts.js`. Live since 41.12 (see "Live" above): registered through `data/sea-jobs.js`, so `catalogue.js` and `worker/missions.js` needed no edit. The 41.12 stage gate over all eight sea heists is in `check:seaheists`; how to run it: `docs/handoff/sea.md`.

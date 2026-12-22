@@ -114,6 +114,18 @@ Depends on 28.1 and 28.2 (water, swimming, boats: live, see `docs/handoff/city.m
   `two-person.js`), `37.8` (`crew-rules.js`), and `contacts.js` (`smuggler`). Gate `check:seaheists`; notes
   `docs/handoff/sea-heists.md`. Registry wiring (`catalogue.js`, `worker/missions.js`) deferred to `41.12` while
   `A-robbery`/`A-missions` hold those files.
+- **Live** (A-seagate, branch `a/sea-gate`): both are real jobs on the board, under Iko Brandt (smuggler), Rep 3,
+  crew 2-4 (crew only for pay; guests for fun), through `data/sea-jobs.js` (so `catalogue.js` and `worker/missions.js`
+  register and pay them with no change of their own) and `missions/sea-jobs.js` (`cacheScript`, `diveScript`). Gull
+  Rock Cache: $20,000 + loot to $31,500, x1.1 scouted (to $34,650); Deep Ledger: $30,000 + loot to $45,000 (to $49,500).
+  Roles Cave swimmer / Boat overwatch and Strongroom diver / Surface tender (sea-1.js's primary roles; the 3rd and 4th
+  back them up). Gull Rock: the lamp lookout, dock sentry and bluff patrol watch (41.6, the lighthouse beam manned by the
+  lookout), the swimmer hauls three crates out of the cave into the boat held at the mouth (alone: your own boat moored
+  there, the pickups at 0.55), the smugglers' skiff comes round at the first crate. Deep Ledger: the rival salvage boat's
+  lookouts, the cut (14 s) runs only while the tender's on the buoy's line, fresh air tanks come down it, a third of the
+  way in the rival divers come down and their boat comes over, the tender winches the cage up while the diver hooks it.
+  The places are Gull Rock and the wreck in the world (`isleForce` while a run is on). Gate `check:seaheists` (G's pure
+  part, then the live jobs). Notes `docs/handoff/sea-heists.md`.
 
 ## 41.9 The Anchorage Job, Iron Tide and The Lucky Current
 - C-anchorage uses `check:anchorage` for this slice so 41.8 can keep its own test file. Include it in the 41.12 gate. The scripts are hidden until the mission server and scene are connected. See `docs/handoff/anchorage.md`.
@@ -168,3 +180,14 @@ Depends on 28.1 and 28.2 (water, swimming, boats: live, see `docs/handoff/city.m
 - Checks: `check:seaheists` (two players finish each sea heist stealthy and loud; every two-person action needs two
   players or the slower fallback; payouts in range and split by the crew rules); mainland frame time against the 41.1
   baseline, before and after, written in `docs/handoff/sea.md`.
+- **Built** (A-seagate, branch `a/sea-gate`): `check:seaheists` (in `check:all`) runs G's 41.8 pure checks, the 41.8
+  live jobs, then the gate over all eight (`scripts/sea-jobs-harness.mjs` `runSeaJobsCheck(..., { gate })`): a crew of
+  two (the leader role A, a peer role B, each their own role's steps from the job's script) finishes each one stealthy
+  (every lookout down at once: no early alarm) and loud (spotted: the alarm early, the job goes on; the rig and the cut
+  have no lookouts: loud by design); the first paired press needs both players (one side alone does nothing; together,
+  no fallback) and the first covered hold waits while the partner's away (full pace with them); the partner
+  disconnecting at the first two-person part leaves the leader doing both halves on the slower fallback (the cut: the
+  barge slows to 0.55); crews of 3 (the leader's 50/30/20 split) and 4 (even) at the full scouted take: base inside the
+  PLAN's range, +25% per extra member, shares by the crew rules, paid once (the replay refused), and a share under 15%
+  refused. `scripts/sea-perf.mjs` (CPU time per frame; `--islands off` the baseline, `--pairs`, `--busy`): numbers in
+  `docs/handoff/sea.md`.

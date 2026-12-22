@@ -1,3 +1,52 @@
+# Stage 41: the sea, the islands and the sea heists (41.1-41.12)
+
+## Stage 41 in short (41.12, lane A-seagate)
+
+| Part | What's live | Notes | Gate |
+| --- | --- | --- | --- |
+| 41.1 the bigger sea | open water to 700 m south and east, deeper further out | this file, below | `check:bigsea` |
+| 41.2-41.5 the places | Gull Rock, the wreck, Coral Key (its villa for sale), Kingfisher Island, the Saltpan Rig, the Anchorage | `isle-world.md`, `isles.md`, `coral-key.md`, `kingfisher.md`, `saltpan.md` | `check:isleworld`, `check:isles`, `check:coralkey`, `check:kingfisher`, `check:saltpan` |
+| 41.6 island guards | Kingfisher's guards in free roam; every sea job's lookouts before its alarm | `isle-guards.md` | `check:isleguards` |
+| 41.7 the chain, two-person actions | `sea-chain.js`, `two-person.js` (the jobs use its keycards and its fallback) | `sea-chain.md` | `check:seachain` |
+| 41.8 Gull Rock Cache, Deep Ledger | real jobs (smuggler, Rep 3) | `sea-heists.md` | `check:seaheists` |
+| 41.9 the Anchorage ships | The Anchorage Job, Iron Tide, The Lucky Current | `anchorage.md` | `check:anchorage` |
+| 41.10 rig and barge | Saltpan Rig, Westwater Cut | `anchorage.md` | `check:offshore` |
+| 41.11 Kingfisher Island | the big one, night only | `isle-world.md` | `check:kingfisherjob` |
+| 41.12 the stage gate | all eight, crews of two to four, pay | below | `check:seaheists` |
+
+All eight jobs are one data list (`src/game/missions/data/sea-jobs.js`, shared with the server through
+`catalogue.js`) and one runner (`src/game/missions/sea-jobs.js`: a script of steps per job, per-role tracker lists, the
+leader's game runs it, every game draws it). Pay: the job's fee + the run's loot (capped), x1.1 scouted, +25% per extra
+member, the crew split, on the server, once.
+
+## The stage gate (41.12): `npm run check:seaheists`
+
+About 4.5 minutes here (`check:all` runs it; `scripts/check-times.json` counts it as 200 s for the CI shards). In order:
+
+1. G-41-8's pure checks of `data/sea-1.js` (unchanged), then the live 41.8 data matches it.
+2. The 41.8 live jobs (`scripts/sea-jobs-harness.mjs` `runSeaJobsCheck`, as for the other six): the data, the server
+   (crew only, Rep, refusals, the full take split, once), the board, the start circles and rides, a guest alone start
+   to finish (every step targeted on the tracker, the two-person parts on the slower fallback, zero API calls), signed
+   in with a crew (the bridge pays exactly what the server works out, once), left mid-way (no pay, no cooldown).
+3. The gate over all eight (`{ gate: [...] }`), each played by `crewPlay` straight from the job's script: the leader
+   (this game) is role A, the partner a peer as role B (on foot, swimming or at the helm of a boat, as the step needs):
+   - **stealthy**: every lookout of the job's watch taken out at once the moment they're out (nobody left to find a
+     body): no early alarm, the alarm only at the job's own moment; **loud**: the watch's alarm forced the moment it's
+     out: the alarm early (`S.early`), the job goes on. Both finish (`ctx.done`, `S.won`). The Saltpan Rig and the
+     Westwater Cut have no lookouts (the download brings the waves, the barge crew calls the police): loud by design.
+   - **two players**: the first paired press (two-person.js keycards) with one side alone does nothing; both, by two
+     players: open, no fallback. The first covered hold (`duo`, Gull Rock's haul) waits while the partner's away and
+     runs at full pace with them.
+   - **the fallback**: the partner disconnects at the first two-person part: the leader does both halves (the paired
+     press on two-person.js's fallback, the hold at 0.55 pace; the cut: the barge slows to 0.55).
+   - **pay**: crews of 3 (the leader's 50/30/20 split) and 4 (even) at the full scouted take for every job: the base
+     inside the PLAN's range, x1.5 / x1.75, the shares as `computePayoutSplit` works them out, into each wallet, once
+     (the same finish again refused); a split giving anyone under 15% refused at the start.
+4. `check:anchorage`, `check:offshore` and `check:kingfisherjob` keep running their own jobs' full suites on the same
+   harness.
+
+A quick look at the gate alone, for one or more jobs: `runSeaJobsCheck([id], "x", { gate: [ids], gateOnly: true })`.
+
 # The bigger sea (online plan 41.1, lane A-sea)
 
 Owner's words: "The sea grows from a 150 m strip around the city to open water up to about 700 m out ... The sea is
@@ -116,3 +165,35 @@ player comes within range) or expect to retune seed-sensitive checks.
   and check the islands are the only dry land out at sea. Still open: their own shallow water / shore foam.
 - If the owner wants the far sea to look rougher: the ring's shader already takes `wDepth` (fixed 9); a second, coarser
   depth grid past the near box would give shading out there for one more draw call.
+
+## Frame time, 41.12: the islands loaded vs the baseline
+
+`node scripts/sea-perf.mjs --pairs 3 --busy` (twice, so six pairs): each run a child process, islands **off** (the
+baseline: `isle-world.js` `ISLE.BUILD` below zero, nothing ever built, as before 41.2) then **on** (as they are),
+alternating, on the mainland routes above; plus, with the islands on, the busiest island scene. "cpu" is this
+thread's CPU time per frame (`scripts/cpu-time.mjs`; other programs on the machine don't count), summed over each route;
+median and p95 are the wall clock, as in 41.1. Same machine, nothing else running, Dec 22 (this branch on f40091b).
+
+| run | islands off: cpu / median / p95 ms, draw calls | islands on: cpu / median / p95 ms, draw calls |
+| --- | --- | --- |
+| 1 | 8.45 / 7.67 / 14.80, 677 | 8.90 / 8.32 / 13.87, 678 |
+| 2 | 10.36 / 9.05 / 20.25, 677 | 9.57 / 8.99 / 17.16, 678 |
+| 3 | 9.30 / 7.84 / 18.31, 677 | 9.33 / 8.01 / 17.02, 678 |
+| 4 | 8.17, 677 | 7.42, 678 |
+| 5 | 9.04, 677 | 10.06, 678 |
+| 6 | 9.39, 677 | 7.85, 678 |
+| **median of the six** | **9.17 ms cpu** | **9.12 ms cpu** (-0.5%) |
+
+- Draw calls per frame: 677 -> 678 over the mainland (the beach front +2, Sunset Heights +1, the sea view +3: the far
+  shapes in the haze); the start route, Downtown and the docks unchanged.
+- Per route the runs swing 10-30% either way (the shared machine), the totals by about 15%; off and on overlap
+  completely: the islands cost nothing measurable on the mainland. The 41.1 baseline (7.57 ms median, 628 draw calls,
+  `1ce019d`, a different machine day and a smaller city) isn't comparable as a number; the like-for-like baseline is the
+  islands-off run of the same code, interleaved.
+- **The busy island scene** (`--busy`): on Kingfisher's plateau at night, the island built near, its 10 guards and
+  the searchlights out: 9.98 / 9.56 ms cpu a frame (two runs), 548 draw calls; then their alarm (every guard fighting,
+  two boats and the helicopter out): 11.12 / 10.37 ms, 577 draw calls. About 1-2 ms over the mainland's average, with
+  fewer draw calls than the city: nothing here needed a fix.
+- The sea jobs add nothing while no run is on (their places, rides and guards are built only during a run; two more
+  start circles on the shore).
+
