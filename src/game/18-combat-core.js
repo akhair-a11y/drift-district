@@ -393,7 +393,7 @@ export function hitPed(p, dmg, dx, dz, byPlayer, gunshot = false) {
   if (p.remote) {   // one of a friend's officers: their game takes the hit
     netDirect(p.peer.id, { k: "cophit", i: p.idx, d: Math.round(dmg), dx: Math.round(dx * 100) / 100, dz: Math.round(dz * 100) / 100 });
     for (let i = 0; i < 3; i++) spawnP(p.pos.x, 1.2, p.pos.z, dx * 2 + rr2(-1, 1), rr2(0.5, 1.8), dz * 2 + rr2(-1, 1), rr2(0.08, 0.16), 0.35, 0x7a1414);
-    if (byPlayer) crime("ramcop", true);   // you attacked an officer right in front of them
+    if (byPlayer && !p.noCrime) crime("ramcop", true);   // you attacked an officer right in front of them (not a shared guard: guards-net.js)
     return;
   }
   if (p.state === "down" && p.ko) return;

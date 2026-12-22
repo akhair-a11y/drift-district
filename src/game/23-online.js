@@ -261,8 +261,13 @@ export function becomeHost(quiet) {
   if (!quiet && online()) flash("YOU'RE NOW HOSTING THE CITY", "#9fe8ff", 2);
 }
 // ---- a friend hit one of MY officers / police cars
+// direct messages other modules handle (guards-net.js: "gs" a guard group's state from the player running it, "gdh" one
+// of their guards hitting me): k -> fn(m, from)
+export const DIRECT_HANDLERS = new Map();
 export function directMsg(m) {
   const from = net.peers.get(m.f);
+  const own = DIRECT_HANDLERS.get(m.k);
+  if (own) { own(m, from); return; }
   if (m.k === "crew") { crew.receive(m); return; }
   if (m.k === "crewPin") {
     if (!from || !crew.includes(m.f) || ![m.x, m.z].every(n => Number.isFinite(n) && Math.abs(n) <= 20000)) return;

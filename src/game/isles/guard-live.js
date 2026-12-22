@@ -16,7 +16,9 @@
 //  - The sea jobs (missions/sea-jobs.js): createWatch() with the job's squad, on the leader's game, for the ships and
 //    the island before the alarm; being seen raises the alarm early (the job's own consequences: guards, stars); every
 //    member's game brings its own Kingfisher boats and helicopter at the alarm (startIsleResponse).
-//  - Each game runs its own free-roam guards for its own player (nothing is sent); a job's guards are the leader's and
+//  - Online, Kingfisher's free-roam guards are shared (guards-net.js, group "kf"): one player near the island runs them
+//    (the first there; handed over when they leave) for everyone near, and the others see the same guards, warnings,
+//    alarm, boats and helicopter; their hits count. Offline or alone: as before. A job's guards are the leader's and
 //    friends see them through the job's state (mg-npc.js showHostEnemies), as before.
 // Nothing is built at import; nothing runs while no guard is out. Gull Rock and Coral Key are public: no guards.
 // Gate: npm run check:isleguards. Handoff: docs/handoff/isle-guards.md.
@@ -34,14 +36,16 @@ import { actCur } from "../activity.js";
 import { BOAT_TYPES, buildBoat, clearAt } from "../boat.js";
 import { heliRotorFx } from "../heli-model.js";
 import { NEWMAP } from "../map-mode.js";
-import { endSquad, newSquad, spawnEnemy, tickSquad } from "../mg-npc.js";
+import { endSquad, newSquad, releaseEnemy, spawnEnemy, tickSquad } from "../mg-npc.js";
+import { net, netCopId, set_netCopId } from "../00-scene.js";
+import { dm, gnAdopt, gnOwnedElsewhere, gnHit, gnPeers, gnPublish, gnRole, gnShow, gnShowVehicles, gnSnap, guardRow, lookCode, lookOf, viewRows } from "../guards-net.js";
 import { stanceLow } from "../stance.js";
 import { WATER_Y, waterAt } from "../water.js";
 import { SEA_Y } from "../world-plan.js";
 import * as THREE from "three";
 import {
   calmDown, callIn, createIsleGuardSystem, disableRadioMast, forceAlarm, killGuard, maxDetection, placeGuard,
-  seeBodies, stepDetectionAll, stepPatrol, tickAlarm,
+  seeBodies, setAlarmRemaining, stepDetectionAll, stepPatrol, tickAlarm,
 } from "./isle-guards.js";
 import { KINGFISHER_SPEC } from "./kingfisher.js";
 import { KF, isleObj, isleSite } from "./isle-world.js";
@@ -145,7 +149,9 @@ export function createWatch(cfg) {
   // put the guards out (into the squad); returns how many
   W.spawn = () => {
     if (!W.sq) {
-      W.sq = newSquad({ targets: cfg.targets || (() => []), nav: true, brains: new Map(), rivalStep: (S, p, dt, hit) => (p.isleW ? p.isleW.pedStep(S, p, dt, hit) : 0) });
+      // (a shared group's other players are targets with a pid: a guard's hit on them goes to their game, guards-net.js)
+      W.sq = newSquad({ targets: cfg.targets || (() => []), nav: true, brains: new Map(),
+        rivalStep: (S, p, dt, hit) => (p.isleW ? p.isleW.pedStep(S, p, dt, (t) => (t && t.pid ? gnHit(t, GL.dmg, p.pos.x, p.pos.z) : hit(t))) : 0) });
       W.sq.frozen = false; W.sq.deadFor = GL.deadFor;
     }
     let n = 0;
@@ -309,7 +315,7 @@ export function islandFight(S, p, dt, hit) {
 // ---------------------------------------------------------------- the alarm's response: the island's boats and helicopter
 // Each game its own, for its own player (like the coast guard): two fast boats out of the docks and, on Kingfisher, the
 // helicopter (off the helipad in free roam; in from the sea during the job, whose own helicopter waits on the pad).
-const RESP = { on: false, id: "", c: null, boats: [], heli: null, t: 0, farT: 0, leaving: false };
+const RESP = { on: false, id: "", c: null, boats: [], heli: null, t: 0, farT: 0, leaving: false, peers: null };
 export const isleResponse = () => RESP;
 const tgt = new THREE.Vector3();
 function meAt() { return session.mode === "drive" && car ? car.pos : player.pos; }
@@ -322,9 +328,12 @@ function boatSpot(x, z, h) {
   }
   return null;
 }
-export function startIsleResponse(id = "kingfisher", { heli = true, fromSea = false } = {}) {
+// at: (guards-net.js, taking over from another player) the boats and the helicopter where theirs were:
+// [[key, kind (0 boat, 1 helicopter), x dm, y dm, z dm, heading cs, wreck, rotor]]
+export function startIsleResponse(id = "kingfisher", { heli = true, fromSea = false, at = null } = {}) {
   if (RESP.on || !NEWMAP) return RESP;
   Object.assign(RESP, { on: true, id, c: { x: KC.x, z: KC.z }, boats: [], heli: null, t: 0, farT: 0, leaving: false });
+  if (Array.isArray(at)) { adoptResponse(at); return RESP; }
   const docks = KP.docks.filter((d) => d.kind !== "sub-berth");
   for (let i = 0; i < GL.boats; i++) {
     const d = docks[i % docks.length];
@@ -335,22 +344,66 @@ export function startIsleResponse(id = "kingfisher", { heli = true, fromSea = fa
     const v = buildBoat("speed", 0x1d2329);
     v.pos.set(sp.x, WATER_Y, sp.z); v.heading = h; v.vel.set(0, 0, 0);
     v.group.position.copy(v.pos); v.group.rotation.y = h;
-    v.noEnter = true; v.isleResp = true;
-    v.motorInput = { f: false, b: false, hb: false, steer: 0, nitro: false, swing: 0, mthr: 0 };
-    v.isleAI = { course: h, think: 0, shot: 2 + i, side: i % 2 ? 1 : -1 };
-    vehicles.push(v); RESP.boats.push(v);
+    respBoat(v, h, i);
   }
   if (heli) {
-    const v = buildHeli(0x2b2f36), hp = KP.helipad;
-    v.noEnter = true; v.isleResp = true; v.motorHold = true;
-    if (fromSea) v.pos.set(KC.x + 380, 60, KC.z - 260);
-    else v.pos.set(KC.x + hp.x, hp.y + 0.9, KC.z + hp.z);
-    v.heading = Math.PI; v.vel.set(0, 0, 0);
-    v.isleAI = { yaw: Math.PI, gun: 3, t: 0, dead: false, landed: false, burnT: 0, gunner: { pos: new THREE.Vector3(), heading: 0 } };
-    v.group.position.copy(v.pos); v.group.rotation.y = v.heading;
-    vehicles.push(v); RESP.heli = v;
+    const hp = KP.helipad;
+    respHeli(fromSea ? [KC.x + 380, 60, KC.z - 260] : [KC.x + hp.x, hp.y + 0.9, KC.z + hp.z], Math.PI);
   }
   return RESP;
+}
+function respBoat(v, h, i) {
+  v.noEnter = true; v.isleResp = true; v.netId = set_netCopId(netCopId + 1);   // (netId: a friend's shot at it reaches it, "copcar")
+  v.motorInput = { f: false, b: false, hb: false, steer: 0, nitro: false, swing: 0, mthr: 0 };
+  v.isleAI = { course: h, think: 0, shot: 2 + i, side: i % 2 ? 1 : -1 };
+  vehicles.push(v); RESP.boats.push(v);
+}
+function respHeli(at, yaw) {
+  const v = buildHeli(0x2b2f36);
+  v.noEnter = true; v.isleResp = true; v.motorHold = true; v.netId = set_netCopId(netCopId + 1);
+  v.pos.set(at[0], at[1], at[2]);
+  v.heading = yaw; v.vel.set(0, 0, 0);
+  v.isleAI = { yaw, gun: 3, t: 0, dead: false, landed: false, burnT: 0, gunner: { pos: new THREE.Vector3(), heading: 0 } };
+  v.group.position.copy(v.pos); v.group.rotation.y = v.heading;
+  vehicles.push(v); RESP.heli = v;
+}
+function adoptResponse(at) {
+  let i = 0;
+  for (const r of at) {
+    if (!Array.isArray(r) || r[6]) continue;   // (a wreck stays gone)
+    const x = r[2] / 10, y = r[3] / 10, z = r[4] / 10, h = r[5] / 100;
+    if (r[1] === 1) { if (!RESP.heli) respHeli([x, y, z], h); continue; }
+    const v = buildBoat("speed", 0x1d2329);
+    v.pos.set(x, WATER_Y, z); v.heading = h; v.vel.set(0, 0, 0);
+    v.group.position.copy(v.pos); v.group.rotation.y = h;
+    respBoat(v, h, i++);
+  }
+}
+// the response's vehicles for the others (guards-net.js)
+function respRows() {
+  if (!RESP.on) return 0;
+  const out = [];
+  for (const v of RESP.boats) out.push([v.netId, 0, dm(v.pos.x), dm(v.pos.y), dm(v.pos.z), Math.round(v.heading * 100), v.wreck || v.health <= 0 ? 1 : 0, 0]);
+  const h = RESP.heli;
+  if (h) out.push([h.netId, 1, dm(h.pos.x), dm(h.pos.y), dm(h.pos.z), Math.round(h.heading * 100), h.isleAI.dead ? 1 : 0, h.isleAI.landed ? 0 : 1]);
+  return out;
+}
+// who the boats and the helicopter go after: me, and (running a shared group) the others near it
+function respTargets() {
+  const me = meAt(), out = [{ me: true, x: me.x, y: session.mode === "foot" ? player.pos.y : me.y, z: me.z, alive: overlayT <= 0 && pl.hp > 0 }];
+  if (RESP.peers) for (const t of RESP.peers()) if (t.alive) out.push(t);
+  return out;
+}
+function nearestOf(T, x, z) {
+  let best = T[0], bd = 1e18;
+  for (const t of T) { if (!t.alive) continue; const d = (t.x - x) ** 2 + (t.z - z) ** 2; if (d < bd) { bd = d; best = t; } }
+  return best;
+}
+// a shot from a boat or the helicopter: at me as before; at another player, their game takes the hit
+function respShot(gun, T, acc) {
+  if (T.me) { npcFire(gun, GL.dmg, acc); return; }
+  try { muzzleFlash(gun.pos, false); addTracer(gun.pos, new THREE.Vector3(T.x + rr(-1, 1), (T.y || 0) + 1.1, T.z + rr(-1, 1)), true); } catch { /* headless */ }
+  if (Math.random() < acc) gnHit(T, GL.dmg, gun.pos.x, gun.pos.z);
 }
 function dropResp(v) {
   const k = vehicles.indexOf(v);
@@ -382,12 +435,12 @@ function stepBoat(v, dt, me, active) {
   I.steer = THREE.MathUtils.clamp(2 * Math.atan2(Math.sin(turn), Math.cos(turn)), -1, 1);
   I.b = !I.f && v.vel.length() > 5;
   g.shot -= dt;
-  if (active && g.shot <= 0 && d < GL.boatFire && d > 5 && overlayT <= 0) {
+  if (active && g.shot <= 0 && d < GL.boatFire && d > 5 && (overlayT <= 0 || !me.me)) {
     g.shot = rr(1.3, 2.1);
-    const gy = (session.mode === "foot" ? player.pos.y : me.y) + 1.1;
+    const gy = (me.y || 0) + 1.1;
     if (clearSight(v.pos.x, v.pos.y + 1.6, v.pos.z, me.x, gy, me.z)) {
       const gun = { pos: new THREE.Vector3(v.pos.x, v.pos.y + 0.3, v.pos.z), heading: Math.atan2(dx, dz) };
-      npcFire(gun, GL.dmg, Math.max(0.16, 0.42 - d * 0.005));
+      respShot(gun, me, Math.max(0.16, 0.42 - d * 0.005));
     }
   }
 }
@@ -420,13 +473,13 @@ function stepHeli(v, dt, me, active) {
     const want = hs > 6 || !active ? Math.atan2(v.vel.x, v.vel.z) : Math.atan2(me.x - v.pos.x, me.z - v.pos.z) - Math.PI / 2;
     let dh = want - g.yaw; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); g.yaw += dh * Math.min(1, 1.4 * dt);
     g.gun -= dt;
-    const d = v.pos.distanceTo(me);
-    if (active && g.gun <= 0 && d < GL.heliFire && overlayT <= 0) {
+    const d = Math.hypot(v.pos.x - me.x, v.pos.y - me.y, v.pos.z - me.z);
+    if (active && g.gun <= 0 && d < GL.heliFire && (overlayT <= 0 || !me.me)) {
       g.gun = rr(1.2, 2.2);
       const s = Math.sin(g.yaw), c = Math.cos(g.yaw), side = (me.x - v.pos.x) * c - (me.z - v.pos.z) * s > 0 ? 1 : -1;
       g.gunner.pos.set(v.pos.x + c * side * 1.3, v.pos.y - 1.8, v.pos.z - s * side * 1.3);
       g.gunner.heading = Math.atan2(me.x - g.gunner.pos.x, me.z - g.gunner.pos.z);
-      if (clearSight(g.gunner.pos.x, g.gunner.pos.y + 1.4, g.gunner.pos.z, me.x, me.y + 1, me.z)) npcFire(g.gunner, GL.dmg, Math.max(0.18, 0.5 - d * 0.004));
+      if (clearSight(g.gunner.pos.x, g.gunner.pos.y + 1.4, g.gunner.pos.z, me.x, me.y + 1, me.z)) respShot(g.gunner, me, Math.max(0.18, 0.5 - d * 0.004));
     }
   }
   v.heading = g.yaw;
@@ -437,23 +490,25 @@ function stepHeli(v, dt, me, active) {
 export function stepIsleResponse(dt) {
   if (!RESP.on) return;
   RESP.t += dt;
-  const me = meAt(), dc = Math.hypot(me.x - RESP.c.x, me.z - RESP.c.z);
+  const T = respTargets(), alive = T.filter((t) => t.alive);
+  let dc = 1e9;
+  for (const t of alive) dc = Math.min(dc, Math.hypot(t.x - RESP.c.x, t.z - RESP.c.z));
   RESP.farT = dc > GL.alarmEndR ? RESP.farT + dt : 0;
-  if (RESP.farT > GL.alarmEndSec || overlayT > 0 || pl.hp <= 0) RESP.leaving = true;
-  const active = !RESP.leaving;
+  if (RESP.farT > GL.alarmEndSec || !alive.length) RESP.leaving = true;
+  const active = !RESP.leaving, me = T[0];
   for (let i = RESP.boats.length - 1; i >= 0; i--) {
     const v = RESP.boats[i];
     if (!vehicles.includes(v)) { RESP.boats.splice(i, 1); continue; }
     const d = Math.hypot(v.pos.x - me.x, v.pos.z - me.z);
     if ((v.wreck && v.burnT > 12) || (!active && (d > 220 || !inView(v.pos.x, v.pos.z, 300) || RESP.t > 600))) { dropResp(v); RESP.boats.splice(i, 1); continue; }
-    stepBoat(v, dt, me, active);
+    stepBoat(v, dt, active ? nearestOf(T, v.pos.x, v.pos.z) : me, active);
   }
   const h = RESP.heli;
   if (h) {
     if (!vehicles.includes(h)) RESP.heli = null;
     else {
-      stepHeli(h, dt, me, active);
-      const d = h.pos.distanceTo(me);
+      stepHeli(h, dt, active ? nearestOf(T, h.pos.x, h.pos.z) : me, active);
+      const d = Math.hypot(h.pos.x - me.x, h.pos.y - me.y, h.pos.z - me.z);
       if ((h.isleAI.landed && h.isleAI.burnT > 10) || (!active && (d > 300 || (!inView(h.pos.x, h.pos.z, 320) && d > 120)))) { dropResp(h); RESP.heli = null; }
     }
   }
@@ -461,7 +516,10 @@ export function stepIsleResponse(dt) {
 }
 
 // ---------------------------------------------------------------- free roam on Kingfisher (35-step.js, every frame)
-const FR = { W: null, warnT: 0, warned: false, cool: 0, shown: 0, alarm: false, me: { id: "me", me: true, x: 0, y: 0, z: 0, foot: true, alive: true, crouched: false } };
+// FR's own warned / warnT / shown / cool / st are mine; each other player near (a shared group) has the same in FR.tw.
+// st (what the others are told, guards-net.js): 0 nothing, 1..5 the warning's seconds left, 6 let go, 7 shooting.
+const FR = { W: null, warnT: 0, warned: false, cool: 0, shown: 0, st: 0, seq: 0, alarm: false, near: false, role: "off", tw: new Map(), bodyN: 0, adopting: false,
+  adoptResp: null, view: null, me: { id: "me", me: true, x: 0, y: 0, z: 0, foot: true, alive: true, crouched: false } };
 export const freeRoamWatch = () => FR;
 function meTarget() {
   const M = FR.me, drive = session.mode === "drive" && car, p = drive ? car.pos : player.pos;
@@ -470,50 +528,171 @@ function meTarget() {
   M.alive = overlayT <= 0 && pl.hp > 0;
   return M;
 }
+// me and (running the shared group) the other players near the island
+const kfTargets = () => (FR.role === "own" ? [meTarget(), ...gnPeers("kf")] : [meTarget()]);
 const onIsland = (t) => Math.hypot(t.x - KC.x, t.z - KC.z) < GL.leaveR;
-function endFree() { if (FR.W) FR.W.end(); FR.W = null; FR.warnT = 0; FR.warned = false; FR.alarm = false; }
+function warnOf(t) {
+  if (t.me) return FR;
+  let w = FR.tw.get(t.id);
+  if (!w) { w = { warnT: 0, warned: false, cool: 0, shown: 0, st: 0, seq: 0, pid: t.pid }; FR.tw.set(t.id, w); }
+  return w;
+}
+const setSt = (w, st) => { if (w.st !== st) { w.st = st; w.seq = (w.seq + 1) & 1023; } };
+function endFree() {
+  if (FR.W) FR.W.end();
+  FR.W = null; FR.warnT = 0; FR.warned = false; FR.alarm = false; FR.st = 0; FR.tw.clear(); RESP.peers = null;
+}
+const KF_LOOK = (k, c) => lookOf(LOOK, c);
+const TOWER_YAW = KINGFISHER_SPEC.pois.guardTowers.map((t) => ({ pivot: `kf-${t.id}-searchlight`, yaw: t.yaw }));
+let lightPivots = null, lightObj = null;
+// a viewer's searchlights follow the owner's (their headings, in the state)
+function applyLights(th) {
+  const B = isleObj("kingfisher");
+  if (!B || !B.nearGroup || !Array.isArray(th)) return;
+  if (lightObj !== B) { lightObj = B; lightPivots = TOWER_YAW.map((q) => B.nearGroup.getObjectByName(q.pivot)); }
+  th.forEach((h, i) => { const pv = lightPivots[i]; if (pv && Number.isFinite(h)) pv.rotation.y = h / 100 - TOWER_YAW[i].yaw; });
+}
+// the group's state for the others (guards-net.js): see docs/handoff/guards-net.md for the fields
+function kfSnap() {
+  const W = FR.W, sys = W.sys, p = [];
+  W.cfg.posts.forEach((q, k) => {
+    const g = W.guardOf(q.id), ped = W.peds.get(q.id), live = ped && ped.mg === W.sq;
+    p.push(guardRow(k, live ? ped : null, live && ped.isleHostile ? 2 : 0, live ? lookCode(LOOK, ped.mgLook) : 0, g ? g.waypointIdx : 0));
+  });
+  const w = [];
+  for (const t of FR.tw.values()) if (t.pid && t.seq) w.push([t.pid, t.st, t.seq]);
+  return {
+    p, a: sys.alarmActive ? 2 : sys.alarmState === "countdown" ? 1 : 0, c: Math.round((sys.alarmRemainingMs || 0) / 100), m: Math.round(W.meter * 100),
+    mc: W.mastCut ? 1 : 0, b: FR.bodyN, w, r: respRows(), rl: RESP.leaving ? 1 : 0, th: sys.towers.map((t) => Math.round(t.heading * 100)),
+  };
+}
+// taking the group over from the player who ran it: their guards where they were, as they were
+function adoptKf(W, S) {
+  const rows = Array.isArray(S.p) ? S.p : [];
+  W.cfg.posts.forEach((q, k) => {
+    const r = rows.find((x) => Array.isArray(x) && x[0] === k), p = W.peds.get(q.id);
+    if (!r || !p) return;
+    if (r[7] & 8) { releaseEnemy(W.sq, p); return; }   // dead, no body left: gone (W.step counts them dead)
+    const x = r[2] / 10, z = r[3] / 10, y = r[4] / 10, h = r[5] / 100;
+    if (![x, y, z, h].every(Number.isFinite)) return;
+    p.pos.set(x, y, z); p.heading = h;
+    W.sys = placeGuard(W.sys, q.id, x, z, h, r[10] | 0);
+    if (r[7] & 1) { p.hp = 0; return; }   // down: a body (W.step counts it)
+    if (Number.isFinite(r[8])) p.hp = Math.min(p.mgHp0, Math.max(1, r[8]));
+    if (r[7] & 2) W.makeHostile(p);
+  });
+  if (S.mc) { W.mastCut = true; W.sys = disableRadioMast(W.sys); }
+  FR.bodyN = S.b | 0;
+  if (S.a === 2) { FR.adoptResp = Array.isArray(S.r) ? S.r : []; W.forceAlarm(); FR.adoptResp = null; }
+  else if (S.a === 1) { W.callIn(null, null); W.sys = setAlarmRemaining(W.sys, (S.c | 0) * 100); }
+  for (const e of Array.isArray(S.w) ? S.w : []) {
+    if (!Array.isArray(e)) continue;
+    const w = e[0] === net.id ? FR : warnOf({ id: "p:" + e[0], pid: e[0] });
+    if (e[1] >= 1 && e[1] <= 5) { w.warned = true; w.warnT = e[1]; w.shown = e[1]; }
+    else if (e[1] === 6) w.cool = GL.coolSec;
+    w.st = e[1] | 0; w.seq = e[2] | 0;
+  }
+}
+// a guard group that isn't mine: what this screen shows (the owner's guards, lights, boats, my warnings)
+function viewKf(S, from, me) {
+  const V = FR.view || (FR.view = { st: 0, seq: -1, a: 0, b: -1, mc: 0, meter: 0, guards: 0, alarm: false });
+  gnShow("kf", viewRows(S.p, KF_LOOK, me), from);
+  gnShowVehicles("kf", Array.isArray(S.r) ? S.r.map((r) => [r[0], r[1], r[2] / 10, r[3] / 10, r[4] / 10, r[5] / 100, r[6], r[7]]) : [], from);
+  applyLights(S.th);
+  V.meter = (S.m | 0) / 100; V.guards = (S.p || []).filter((r) => r && !(r[7] & 9)).length;
+  const mine = (Array.isArray(S.w) ? S.w : []).find((e) => Array.isArray(e) && e[0] === net.id);
+  if (mine && mine[2] !== V.seq) {
+    V.seq = mine[2]; V.st = mine[1];
+    if (V.st >= 1 && V.st <= 5) flash(`PRIVATE ISLAND · LEAVE NOW (${V.st})`, "#ffb347", 1.1);
+    else if (V.st === 6) flash("THEY LET YOU GO · STAY OFF THE ISLAND", "#9fe870", 1.8);
+    else if (V.st === 7) flash("THEY'RE SHOOTING · THE RADIO CALL'S OUT", "#ff6b5c", 2);
+  }
+  if (V.b >= 0 && (S.b | 0) > V.b) flash("A GUARD FOUND A BODY · THEY'RE CALLING IT IN", "#ffb347", 2);
+  V.b = S.b | 0;
+  if (S.mc && !V.mc) flash("RADIO MAST CUT · THEIR ALARM WILL BE SLOW", "#9fe870", 2);
+  V.mc = S.mc ? 1 : 0;
+  if (S.a === 2 && V.a !== 2) flash("KINGFISHER ALARM · BOATS AND THE HELICOPTER ARE COMING", "#ff6b5c", 2.6);
+  V.a = S.a | 0; V.alarm = V.a === 2;
+}
+function startWatch(adopt) {
+  const cfg = kingfisherWatch();
+  FR.W = createWatch({ ...cfg, autoCall: false, targets: kfTargets,
+    onBody: () => { FR.bodyN++; flash("A GUARD FOUND A BODY · THEY'RE CALLING IT IN", "#ffb347", 2); },
+    onMast: () => flash("RADIO MAST CUT · THEIR ALARM WILL BE SLOW", "#9fe870", 2),
+    onAlarm: () => {
+      FR.alarm = true;
+      if (!FR.adopting) flash("KINGFISHER ALARM · BOATS AND THE HELICOPTER ARE COMING", "#ff6b5c", 2.6);
+      if (!RESP.on) startIsleResponse("kingfisher", { heli: true, at: FR.adoptResp });
+    } });
+  FR.W.spawn();
+  RESP.peers = () => (FR.role === "own" ? gnPeers("kf") : []);
+  if (adopt) { FR.adopting = true; try { adoptKf(FR.W, adopt); } finally { FR.adopting = false; } }
+  else if (RESP.on && !RESP.leaving) FR.W.forceAlarm();   // (back while their boats are still out: no warning this time)
+}
 export function stepIsleGuards(dt) {
   if (!NEWMAP) return;
   stepIsleResponse(dt);
   const s = isleSite("kingfisher");
   if (!s) return;
   const me = meTarget(), d = Math.hypot(me.x - KC.x, me.z - KC.z), busy = !!actCur();
-  if (!FR.W) {
-    FR.cool = Math.max(0, FR.cool - dt);
-    if (s.obj && s.solid && s.force === 0 && !busy && me.alive && d < GL.kfOn) {
-      const cfg = kingfisherWatch();
-      FR.W = createWatch({ ...cfg, autoCall: false, targets: () => [meTarget()],
-        onBody: () => flash("A GUARD FOUND A BODY · THEY'RE CALLING IT IN", "#ffb347", 2),
-        onMast: () => flash("RADIO MAST CUT · THEIR ALARM WILL BE SLOW", "#9fe870", 2),
-        onAlarm: () => { FR.alarm = true; flash("KINGFISHER ALARM · BOATS AND THE HELICOPTER ARE COMING", "#ff6b5c", 2.6); startIsleResponse("kingfisher", { heli: true }); } });
-      FR.W.spawn();
-      if (RESP.on && !RESP.leaving) FR.W.forceAlarm();   // (back while their boats are still out: no warning this time)
-    }
+  // near: the island solid, no job holding it, no activity, within kfOn (kfOff once there)
+  const near = !!s.obj && s.solid && s.force === 0 && !busy && (FR.near || FR.W ? d < GL.kfOff : d < GL.kfOn && me.alive);
+  FR.near = near;
+  const role = gnRole("kf", near), was = FR.role;
+  FR.role = role;
+  if (role !== "view") FR.view = null;
+  if (role === "view" || role === "wait") {
+    const snap = role === "view" ? gnSnap("kf") : null;
+    // handing over: my guards stay until the new owner's state arrives (no gap, at most 1.5 s), then they're theirs
+    if (was === "own" || was === "solo") FR.handT = 1.5;
+    FR.handT = Math.max(0, (FR.handT || 0) - dt);
+    if (FR.W && !snap && FR.handT > 0) { FR.role = "own"; ownStep(dt, s, me, false); FR.role = role; return; }
+    if (FR.W) endFree();
+    if (RESP.on && (snap || gnOwnedElsewhere("kf"))) endIsleResponse(true);
+    if (snap) viewKf(snap.s, snap.from, me);
     return;
   }
-  if (s.force > 0 || busy || d > GL.kfOff || !s.solid) { endFree(); return; }
-  const W = FR.W;
-  W.step(dt, [me], { isNight: isleNight(), blackout: !!s.state.blackout });
-  if (W.spotted && !FR.warned && !FR.alarm && FR.cool <= 0 && W.sys.alarmState === "idle" && me.alive) { FR.warned = true; FR.warnT = GL.warnSec; FR.shown = 0; }
-  // the warning: the spotter shouts; off the island in time and they let you go, otherwise they fire and radio it in
-  if (FR.warned && !FR.alarm && W.sys.alarmState === "idle") {
-    FR.warnT -= dt;
-    const left = Math.max(0, Math.ceil(FR.warnT));
-    if (left !== FR.shown) { FR.shown = left; flash(`PRIVATE ISLAND · LEAVE NOW (${left})`, "#ffb347", 1.1); }
-    if (!onIsland(me) || !me.alive) {
-      FR.warned = false; FR.cool = GL.coolSec;
-      W.sys = calmDown(W.sys, 0.4);
-      flash("THEY LET YOU GO · STAY OFF THE ISLAND", "#9fe870", 1.8);
-    } else if (FR.warnT <= 0) {
-      FR.warned = false;
-      const sp = W.spotted, p = sp && W.peds.get(sp.guardId);
-      for (const q of W.peds.values()) if (!q.mgDead && W.guardOf(q.isleId) && W.guardOf(q.isleId).detection > 0.3) W.makeHostile(q);
-      if (p) W.makeHostile(p);
-      W.callIn(sp ? sp.guardId : null, me);
-      flash("THEY'RE SHOOTING · THE RADIO CALL'S OUT", "#ff6b5c", 2);
-    }
+  if (role === "off") {
+    if (FR.W) endFree();
+    if (RESP.on && gnOwnedElsewhere("kf")) endIsleResponse(true);   // (someone near took the island over, the boats too)
+    FR.cool = Math.max(0, FR.cool - dt);
+    return;
   }
-  if (FR.cool > 0 && !FR.warned) FR.cool = Math.max(0, FR.cool - dt);
-  if (FR.alarm && Math.hypot(me.x - KC.x, me.z - KC.z) > GL.alarmEndR) endFree();
+  // solo or own: my game runs them
+  if (!FR.W) {
+    FR.cool = Math.max(0, FR.cool - dt);
+    startWatch(gnAdopt("kf"));
+  }
+  ownStep(dt, s, me, role === "own");
 }
-export function resetIsleGuards() { endFree(); endIsleResponse(true); FR.cool = 0; }
+function ownStep(dt, s, me, share) {
+  const W = FR.W, T = kfTargets();
+  W.step(dt, T, { isNight: isleNight(), blackout: !!s.state.blackout });
+  // the warning, for each one spotted: the spotter shouts; off the island in time and they let you go, otherwise they
+  // fire and radio it in
+  for (const t of T) {
+    const w = warnOf(t);
+    if (W.spotted && W.spotted.targetId === t.id && !w.warned && !FR.alarm && w.cool <= 0 && W.sys.alarmState === "idle" && t.alive) { w.warned = true; w.warnT = GL.warnSec; w.shown = 0; }
+    if (w.warned && !FR.alarm && W.sys.alarmState === "idle") {
+      w.warnT -= dt;
+      const left = Math.max(0, Math.ceil(w.warnT));
+      if (left !== w.shown) { w.shown = left; if (left > 0) setSt(w, left); if (t.me && left > 0) flash(`PRIVATE ISLAND · LEAVE NOW (${left})`, "#ffb347", 1.1); }
+      if (!onIsland(t) || !t.alive) {
+        w.warned = false; w.cool = GL.coolSec; setSt(w, 6);
+        W.sys = calmDown(W.sys, 0.4);
+        if (t.me) flash("THEY LET YOU GO · STAY OFF THE ISLAND", "#9fe870", 1.8);
+      } else if (w.warnT <= 0) {
+        w.warned = false; setSt(w, 7);
+        const sp = W.spotted, p = sp && W.peds.get(sp.guardId);
+        for (const q of W.peds.values()) if (!q.mgDead && W.guardOf(q.isleId) && W.guardOf(q.isleId).detection > 0.3) W.makeHostile(q);
+        if (p) W.makeHostile(p);
+        W.callIn(sp ? sp.guardId : null, t);
+        if (t.me) flash("THEY'RE SHOOTING · THE RADIO CALL'S OUT", "#ff6b5c", 2);
+      }
+    } else if (w.warned) w.warned = false;   // (the alarm's on: past warnings)
+    if (w.cool > 0 && !w.warned) w.cool = Math.max(0, w.cool - dt);
+  }
+  if (share) gnPublish("kf", dt, kfSnap);
+  if (FR.alarm && Math.hypot(me.x - KC.x, me.z - KC.z) > GL.alarmEndR && !T.some((t) => !t.me && t.alive && Math.hypot(t.x - KC.x, t.z - KC.z) < GL.alarmEndR)) endFree();
+}
+export function resetIsleGuards() { endFree(); endIsleResponse(true); FR.cool = 0; FR.near = false; FR.view = null; FR.bodyN = 0; gnRole("kf", false); FR.role = "off"; }

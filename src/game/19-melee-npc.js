@@ -73,7 +73,7 @@ export function meleeHit(p, a, dx, dz) {
   if (p.remote) {
     netDirect(p.peer.id, { k: "cophit", i: p.idx, d: a.dmg, dx: Math.round(dx * 100) / 100, dz: Math.round(dz * 100) / 100, kb: a.kb, kn: a.knock, r: a.react });
     pl.hitMark = 0.15; set_hitStop(0.05); set_camShake(Math.max(camShake, 0.05));
-    crime("ramcop", true);
+    if (!p.noCrime) crime("ramcop", true);   // (a shared guard isn't an officer: guards-net.js)
     return;
   }
   // facing you with a high guard: the punch lands on the gloves

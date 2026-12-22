@@ -461,14 +461,21 @@ export function killGuard(sys, id) {
 }
 
 // a live guard moved by something else (a fight): keep the system's copy where it is
-export function placeGuard(sys, id, x, z, heading) {
+// (waypointIdx: optional, the next point of its round; guards-net.js hands a guard over mid-round)
+export function placeGuard(sys, id, x, z, heading, waypointIdx) {
   let hit = false;
   const guards = sys.guards.map((g) => {
     if (g.id !== id) return g;
     hit = true;
-    return Object.freeze({ ...g, x: Number(x) || 0, z: Number(z) || 0, heading: heading === undefined ? g.heading : wrapAngle(Number(heading) || 0) });
+    const n = g.patrolPoints.length, wp = Number.isInteger(waypointIdx) && n ? ((waypointIdx % n) + n) % n : g.waypointIdx;
+    return Object.freeze({ ...g, x: Number(x) || 0, z: Number(z) || 0, heading: heading === undefined ? g.heading : wrapAngle(Number(heading) || 0), waypointIdx: wp });
   });
   return hit ? Object.freeze({ ...sys, guards: Object.freeze(guards) }) : sys;
+}
+// the radio call's countdown as it stood in another game (guards-net.js hand-over): ms left
+export function setAlarmRemaining(sys, ms) {
+  if (sys.alarmState !== "countdown" || !Number.isFinite(ms)) return sys;
+  return Object.freeze({ ...sys, alarmRemainingMs: Math.max(1, ms) });
 }
 
 // bodies: [{ id, x, z }]; the first living guard with one in its cone (canSee(guard, body) allowing) radios it in.
