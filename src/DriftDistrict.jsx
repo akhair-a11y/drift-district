@@ -171,7 +171,7 @@ export default function DriftDistrict() {
   // the pause menu (offline the world waits; online it keeps going).
   const [dmenu, setDmenu] = useState(null);
   const lastDTab = useRef("map");
-  const [setsTab, setSetsTab] = useState("online");   // the Settings tab's own tab (SettingsMenu inside the N menu)
+  const [setsTab, setSetsTab] = useState("graphics");   // the Settings tab's own tab (SettingsMenu inside the N menu)
   const menuOpenRef = useRef(false);
   menuOpenRef.current = !!menu || !!dmenu;
   menuTabRef.current = menu;

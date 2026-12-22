@@ -14,4 +14,7 @@ elements. Layout checks are headless and use injected content. Real panels, game
 focus and visual placement need verification after wiring.
 QA follow-up: place the account summary through the account slot rather than overlaying the existing centered chip. check:menu now budgets eight rail rows when payday is present. Startup spike 160.5 ms in local smoke, startup passed in isolation.
 
+33.6 (A-menus, Dec 22): the N menu is mounted, rewritten to host the game's own panels; the side list (SideMenu.jsx)
+was retired for the MENU button. See docs/handoff/menus.md.
+
 33.2 (A-econ): the top bar is mounted on the live HUD as `MoneyHud` (MainMenu.jsx, Cash/Bank from src/game/economy.js). The side list and N menu are still unmounted; what wiring them needs is in docs/handoff/money.md (HUD).

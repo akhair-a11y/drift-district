@@ -1562,3 +1562,17 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   `35c-step-world.js`. Each new HUD is its own React root, mounted in the browser only.
 - Not mounted (reasons in the audit): 40.4's daily R2 copy (needs a binding: owner's yes), 33.6's side list / N menu,
   37.7's gather circle / quick travel / late join.
+## Changelog: 33.6 the N menu and the clean edge layout (A-menus, Dec 22)
+- `src/ui/MainMenu.jsx`: `MainMenu` rewritten as the one-press menu (tabs `MENU_TABS`: map, jobs, online, garage, homes,
+  stats, style, settings; `tabsFor(guest)` drops garage and homes; `menuKey(event, active, blocked)`), `MoneyHud`
+  unchanged. `src/ui/menu-panels.jsx` (new): `menuPanels(ctx)` hosts the existing panels (GpsPanel `embedded`,
+  JobBoardPanel, OnlinePanel, StatsScreen + Leaderboards, CharacterPanel, SettingsMenu) plus Garage and Homes lists from
+  `owned-cars.js` / `owned-craft.js` / `safe-homes.js`; `gameBusy()` says when N stays with the game.
+- `src/DriftDistrict.jsx`: `dmenu` state (the open tab), `openDist` / `closeDist`, the N keydown listener (an effect
+  before the game's init), `menuOpenRef` true while it's open, MENU button and room chip open it. Edge layout: the
+  corner columns carry `ddtl` / `ddtr` / `ddbr`, `edgeCss()` from `src/ui/hud-layout.js` (new: `EDGE`, `edgeCss`,
+  `edgeBoxes`, `overlaps`), the race controls moved into the top-left column, FPS and clock on one row, the camera chip
+  fades (`ddcam`), centred cards at most 460 px.
+- `src/game/37-audio.js`: the radio is `.` / `,` (a bare N no longer changes station). `ControlsPanel.jsx`,
+  `AudioPanel.jsx`: the new keys. `touch-controls.js`: the Menu button opens the N menu. `SideMenu.jsx` retired.
+- Gates: `check:menus` (new, in `check:all`), `check:menu` (updated). Handoff: `docs/handoff/menus.md`.
