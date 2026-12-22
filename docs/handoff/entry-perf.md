@@ -26,6 +26,13 @@ Profile of that frame before the fix: `updateCombat` → `updateCarry` 14 ms (`m
 `fitKey` skips the same meshes `measureBody` skips (one line), so the key only changes when something the fit reads
 changes (an outfit, a body shape, a mode). No other behaviour changes: the fit is the same, it's just not redone.
 
+Second change, for the checks' seeded runs: three.js gives every new geometry, material and mesh a random uuid
+(`Math.random`), so each holster rebuild drew ~1,000 numbers from the game's shared seeded stream. Skipping the
+pointless refits moved that stream, and check:chase's default seed then had the police reach you at 0,0 after 45.7 s
+(limit 45; 44.3 s on main and on seeds 2-5 either way). `updateCarry` now builds the guns and holsters
+(`buildWeapon`, `place`) on a private stream (`ownDice` / `carryRand`, as `npc-crowd.js` does for the crowd), so the
+game's random sequence no longer depends on how often the holsters are rebuilt. check:chase: 44.3 s again.
+
 `check:entry` now also asserts it: a mesh shown or hidden on the arm doesn't refit the holsters (`carryV.gen` stays),
 a new mesh on the hips still does. It fails on the old `holsters.js`.
 
