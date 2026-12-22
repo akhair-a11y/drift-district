@@ -1,6 +1,9 @@
 import { updateSigns } from "./property-signs.js";
 import { stepHouseGuardsLive } from "./house-guards-live.js";
 import { mountRaidHud, stepRaidLive } from "./raid-live.js";
+import { stepSafeHomes } from "./safe-homes.js";
+import { stepAtms } from "./atm-live.js";
+import { stepMissionInvites } from "./mission-invites.js";
 import { RES } from "./dense-residential.js";
 // per-frame world: traffic, pedestrians, police, services, combat, races, online
 import { isGuest, scene } from "./00-scene.js";
@@ -37,6 +40,9 @@ export function stepWorld(dt, now) {
   stepHouseGuardsLive(dt);             // stage 39: an owned guarded home's guards near it, its inside (house-guards-live.js)
   stepRaidLive(dt);                    // stage 39: raids, the owner's alert and Defend, security, the vault (raid-live.js)
   mountRaidHud();                      // (its HUD, once, in the browser only)
+  stepSafeHomes(dt);                   // 34.x the motel room and the apartments: doors, insides, laptop, vault (safe-homes.js)
+  stepAtms();                          // 33.3 the ATMs (atm-live.js)
+  stepMissionInvites(dt);              // 37.7 crew job invites (mission-invites.js)
   const aiStart = detail && performance.now();
   updateTraffic(dt, now);
   updatePeds(dt, now);

@@ -11,6 +11,7 @@ import { hitFeel } from "./melee-feel.js";
 import { breakHydrant } from "./street-dress.js";
 import { onPong } from "./perf-hud.js";
 import { ui } from "./ctx.js";
+import { bumpTodEpoch, syncFromWallClock } from "./03-time-weather.js";   // 32.2: the world copy's sky from the wall clock
 import { hostFastReq, isGuest, net, netCopId, netShots, online, scene, set_netCopId } from "./00-scene.js";
 import { car, darkTrim, disposeVehicle, glassMat, headLampMat, lampGlowMat, ownCar, shapeGlassMat, vehicles } from "./04-vehicles.js";
 import { applyLook, makeHuman, player, session } from "./05-player.js";
@@ -168,6 +169,13 @@ function openNetSocket(path, name, { pub, world = "" } = {}) {
   };
   return true;
 }
+// 32.2 (03-time-weather.js syncFromWallClock): set time of day and rain from real time; bumping the clock's epoch
+// tells guests it was set on purpose (they jump to it rather than ease toward it)
+export function worldSkyFromClock(ms = Date.now()) {
+  const s = syncFromWallClock(ms);
+  bumpTodEpoch();
+  return s;
+}
 // join the shared persistent world (world:main) with no room code; the server routes to the first copy with room
 export function netJoinWorld(name) {
   netLeave(true);
@@ -203,6 +211,9 @@ export function netMsg(m) {
       resetWorldFollow();
       for (const p of m.peers) addPeer(p.id, p.name);
       if (isGuest()) becomeGuest();
+      // 32.2: the first player into a world copy sets its sky from the wall clock (time of day and rain), so every copy and
+      // every rejoin sees the same hour; guests then follow the host's clock as before (31-online-sync.js)
+      if (net.world && !m.peers.length) worldSkyFromClock();
       if (net.world) flash(m.peers.length ? `JOINED WORLD · COPY ${net.copy}` : `WORLD · COPY ${net.copy} · WAITING FOR PLAYERS`, "#9fe8ff", 2.2);
       else flash(m.peers.length ? `JOINED ROOM ${net.room}` : `ROOM ${net.room} · SHARE THE LINK`, "#9fe8ff", 2.2);
       netUI();

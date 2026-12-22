@@ -65,13 +65,17 @@ export function boardData(engine, account) {
     note: guest ? GUEST_NOTE : offline ? "Can't reach the server right now. Jobs and reputation show once it answers." : "" };
 }
 
+// 37.7: how a job starts from the board: with your crew invited when you're in one (mission-invites.js crewStart, set by
+// loadMods); engine.start alone until then (and in the checks)
+let startJob = null;
+export function setJobStart(fn) { startJob = typeof fn === "function" ? fn : null; }
 // the board's Jobs content (also for LaptopMenu's Jobs tab: <LaptopMenu jobBoard={<JobBoardPanel .../>} />)
 export function JobBoardPanel({ engine, account, onStarted }) {
   const [, bump] = useReducer((n) => n + 1, 0);
   useEffect(() => engine.onChange(() => bump()), [engine]);
   const d = boardData(engine, account);
   return <>{d.daily && d.daily.list && d.daily.list.length > 0 && <TodayList daily={d.daily} serverNow={d.serverNow} />}<JobMenu groupBy="contact" jobs={d.jobs} contacts={d.contacts} note={d.note} serverNow={d.serverNow}
-    reserve={(id) => engine.start(id)} refresh={() => engine.refresh()} onStarted={onStarted} /></>;
+    reserve={(id) => (startJob ? startJob(id) : engine.start(id))} refresh={() => engine.refresh()} onStarted={onStarted} /></>;
 }
 // 38.6: "Today", the day's three challenges (display only: the server counts and pays them, src/game/missions/daily.js)
 const money = (n) => "$" + Math.round(n).toLocaleString("en-US");
@@ -171,6 +175,7 @@ export async function loadMods() {
     import("../game/17-garage-style.js"), import("../game/carry-panel.js"), import("../game/05-player.js"), import("../game/18-combat-core.js"),
     import("../game/account.js"), import("../game/missions/engine.js"),
   ]);
+  import("../game/mission-invites.js").then((inv) => setJobStart((id) => inv.crewStart(id))).catch(() => {});   // 37.7
   return { ui: ctx.ui, inp, maps, gs, gst, carry, pl, cc, acct, engine: eng.missions };
 }
 

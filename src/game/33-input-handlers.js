@@ -1,5 +1,8 @@
 import { useSign } from "./property-signs.js";
 import { homeKey, raidKey } from "./raid-live.js";
+import { safeHomeKey } from "./safe-homes.js";   // 34.x the motel room and the apartments (A-mountaudit)
+import { atmKey } from "./atm-live.js";   // 33.3 the ATMs
+import { inviteKey } from "./mission-invites.js";   // 37.7 a crew job invite
 import { swapKey } from "./driver-swap.js";
 import { navigatorKey } from "./getaway.js";
 import { isDowned } from "./crew-rescue.js";
@@ -106,6 +109,7 @@ export function init() {
     }
     if ((e.code.startsWith("Arrow") || e.code.startsWith("Bracket")) && gridArrow(e.code, e.repeat)) { e.preventDefault(); return; }
     if (e.code.startsWith("Arrow") && actKey(e.code)) { e.preventDefault(); return; }
+    if ((e.code === "Enter" || e.code === "Backspace") && !e.repeat && inviteKey(e.code)) { e.preventDefault(); return; }   // 37.7 accept / decline a crew job invite (mission-invites.js)
     if ((e.code === "Enter" || e.code === "Backspace") && !e.repeat && raidKey(e.code)) { e.preventDefault(); return; }   // stage 39: Defend, call off a raid (raid-live.js)
     switch (e.code) {
       case "KeyI": if (!e.repeat) swapKey(); break;
@@ -131,6 +135,7 @@ export function init() {
       case "KeyE":   // use: the look shop, the gun shop, rooftop lifts (wrestlers are handled by arenaKey above)
         if (!e.repeat && actKey("use")) break;   // stage 24: a role pick in a lobby, or the running activity's use key
         if (!e.repeat && pickupKey()) break;     // R15.7 something dropped at your feet (weapon-drop.js)
+        if (!e.repeat && session.mode === "foot" && !riding && player.down <= 0 && (safeHomeKey() || atmKey())) break;   // 34.x motel room / apartments (safe-homes.js), 33.3 ATMs (atm-live.js)
         if (!e.repeat && regKey()) break;        // 35.2 Clean Plates shops and the chop shop, in a car (car-register.js)
         if (!e.repeat && nearStyleRing()) { openStyle(); break; }
         if (!e.repeat && nearGunRing()) { openGunShop(); break; }

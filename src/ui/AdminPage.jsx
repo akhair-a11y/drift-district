@@ -124,6 +124,7 @@ export function AdminPage({
   ledger = [],
   onAction,
   onClose,
+  money = true,   // false: no money adjustment form (the live World has no admin money route: /api/admin/money answers 501)
 }) {
   const isAdmin = !!(account && account.admin === true);
 
@@ -524,7 +525,7 @@ export function AdminPage({
         </section>
 
         {/* Money adjustment */}
-        <section data-admin-section="money" style={sectionBox}>
+        {money ? (<section data-admin-section="money" style={sectionBox}>
           <SectionHeading icon={Wallet} title="Money adjustment" />
           <form onSubmit={handleMoney}>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10 }}>
@@ -576,7 +577,7 @@ export function AdminPage({
               </button>
             </div>
           </form>
-        </section>
+        </section>) : <div data-admin-nomoney style={{ ...sectionBox, fontSize: 12.5, color: T.faint }}>No money controls: only the server changes money (every change is a ledger row you can read below).</div>}
 
         {/* Ledger */}
         <section data-admin-section="ledger" style={sectionBox}>
