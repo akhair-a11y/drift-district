@@ -98,6 +98,7 @@ export function VaultScreen({
   vault,
   onMove,
   onClose,
+  notice = "",   // stage 39 (RaidHud.jsx): a line under the header, e.g. the raid lock
   initialOpen = { cash: true, weapons: false, armour: false, gear: false, loot: true, carryCash: true, carryWeapons: true },
 }) {
   const [open, setOpen] = useState(initialOpen);
@@ -186,6 +187,12 @@ export function VaultScreen({
             <X size={16} strokeWidth={1.75} aria-hidden="true" />
           </button>
         </div>
+
+        {notice && (
+          <div data-vault-notice="1" style={{ padding: "9px 20px", borderBottom: `1px solid ${T.line}`, fontSize: 12.5, color: HC.bad, background: "rgba(239,100,97,0.08)" }}>
+            {notice}
+          </div>
+        )}
 
         {/* Two-column body: Stored (left) and On you (right) */}
         <div

@@ -42,7 +42,10 @@ export function directory(doors, post = request, token = sessionToken) {
     rows = data.homes.filter(h => isGuarded(PROPERTY[h.id]) && doors.has(h.id)).map(h => {
       const door = doors.get(h.id);
       return { ...door, id: h.id, name: PROPERTY[h.id].name, line: propertyLine(door.plot),
-        owner: h.owner, price: h.price, sale: data.open && !h.owner, mine: !!(h.mine && h.owner) };
+        owner: h.owner, price: h.price, sale: data.open && !h.owner, mine: !!(h.mine && h.owner),
+        // stage 39 (raid-live.js): the owner's friend, a new owner's 24 h shield, a raid on it now, its security level
+        friend: !!h.friend, shieldUntil: Number(h.shieldUntil || h.shield_until || 0) || 0, raided: !!(h.raided || h.raid),
+        level: Number.isFinite(h.level) ? h.level : null, at: Date.now() };
     });
   }
   function pins() {
@@ -54,6 +57,7 @@ export function directory(doors, post = request, token = sessionToken) {
   async function use(id, now, say) {
     const r = rows.find(row => row.id === id), key = token();
     if (!key || !r || pending) return;
+    if (!r.sale && r.owner && !r.mine && signHooks.owned && signHooks.owned(r, say, now)) return;   // stage 39: a raid starts here
     if (!r.sale) return say(r.mine ? "Your home: " + r.name : r.owner ? "Owned by " + r.owner : "Sales closed");
     if (confirm?.id !== id || confirm.price !== r.price || now >= confirm.until) {
       confirm = { id, price: r.price, until: now + 5000 };
@@ -75,6 +79,13 @@ export function directory(doors, post = request, token = sessionToken) {
   return { refresh, pins, use, rows: () => rows, cancel: () => { confirm = null; } };
 }
 
+// stage 39: the board's last line on someone else's home: a new owner's shield, or a raid going on now
+export function boardNote(row, now = Date.now()) {
+  if (!row || row.sale) return "";
+  if (row.raided) return "UNDER RAID";
+  if (row.shieldUntil > now) return "PROTECTED " + Math.max(1, Math.ceil((row.shieldUntil - now) / 3600000)) + " H";
+  return "";
+}
 function makeBoard(row, y) {
   const canvas = document.createElement("canvas");
   canvas.width = 512; canvas.height = 512;
@@ -88,7 +99,9 @@ function makeBoard(row, y) {
   g.fillStyle = "#ffffff"; g.font = "bold 54px sans-serif";
   g.fillText(row.owner || money(row.price),256,144,462);
   g.font = "bold 24px sans-serif";
-  g.fillText(row.sale ? "[ E ]   VIEW PURCHASE" : row.name,256,212,462);
+  const note = boardNote(row);
+  if (note) { g.fillStyle = row.raided ? "#ffb08a" : "#84edb3"; g.font = "bold 22px sans-serif"; g.fillText(note,256,236,462); g.fillStyle = "#ffffff"; g.font = "bold 24px sans-serif"; }
+  g.fillText(row.sale ? "[ E ]   VIEW PURCHASE" : row.name,256,note ? 196 : 212,462);
   const texture = new THREE.CanvasTexture(canvas);
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.8,1.8),
     new THREE.MeshBasicMaterial({map:texture, alphaTest:0.5, side:THREE.DoubleSide}));
@@ -101,6 +114,11 @@ function makeBoard(row, y) {
 let book, world, identity, next = 0, poll = 0, near;
 const boards = new Map();
 export const homePins = () => book?.pins() || [];
+// stage 39 (raid-live.js, house-guards-live.js): the signed-in directory's rows, a hook for E at someone else's board,
+// and a way to re-read the list now (after a raid or a takeover)
+export const signRows = () => book?.rows() || [];
+export const signHooks = { owned: null };
+export function refreshSigns() { poll = 0; next = 0; }
 // Stage 39's property lines: from the signed-in directory when it has the home, else from the map's own plots.
 function plotOf(id) {
   if (!isGuarded(PROPERTY[id])) return null;
@@ -150,7 +168,7 @@ export function updateSigns(scene, res, pos, canUse, ground, now = performance.n
     const d = Math.hypot(pos.x-r.x,pos.z-r.z);
     if (d > 55) continue;
     visible.add(r.id);
-    const label = (r.mine ? "*" : "") + (r.owner || r.price);
+    const label = (r.mine ? "*" : "") + (r.owner || r.price) + "|" + boardNote(r);
     if (boards.has(r.id) && boards.get(r.id).label !== label) remove(r.id);
     if (!boards.has(r.id)) {
       const mesh = makeBoard(r,ground(r.x,r.z));

@@ -1,4 +1,5 @@
 import { useSign } from "./property-signs.js";
+import { homeKey, raidKey } from "./raid-live.js";
 import { swapKey } from "./driver-swap.js";
 import { navigatorKey } from "./getaway.js";
 import { isDowned } from "./crew-rescue.js";
@@ -105,6 +106,7 @@ export function init() {
     }
     if ((e.code.startsWith("Arrow") || e.code.startsWith("Bracket")) && gridArrow(e.code, e.repeat)) { e.preventDefault(); return; }
     if (e.code.startsWith("Arrow") && actKey(e.code)) { e.preventDefault(); return; }
+    if ((e.code === "Enter" || e.code === "Backspace") && !e.repeat && raidKey(e.code)) { e.preventDefault(); return; }   // stage 39: Defend, call off a raid (raid-live.js)
     switch (e.code) {
       case "KeyI": if (!e.repeat) swapKey(); break;
       case "KeyU": if (!e.repeat) navigatorKey(); break;
@@ -133,6 +135,7 @@ export function init() {
         if (!e.repeat && nearStyleRing()) { openStyle(); break; }
         if (!e.repeat && nearGunRing()) { openGunShop(); break; }
         if (!e.repeat) { const lf = nearLift(player, session); if (lf) { useLift(lf, player, camState); break; } }
+        if (!e.repeat && session.mode === "foot" && !riding && player.down <= 0 && homeKey()) break;   // stage 39: a guarded home's door and the things inside (raid-live.js)
         if (!e.repeat && session.mode === "foot" && !riding && player.down <= 0) useSign(text => flash(text, "#84edb3", 4));
         break;
       case "KeyF":   // vehicles: get in / out, steal, jump out; next to a friend tap takes their car, hold rides along

@@ -1,4 +1,6 @@
 import { updateSigns } from "./property-signs.js";
+import { stepHouseGuardsLive } from "./house-guards-live.js";
+import { mountRaidHud, stepRaidLive } from "./raid-live.js";
 import { RES } from "./dense-residential.js";
 // per-frame world: traffic, pedestrians, police, services, combat, races, online
 import { isGuest, scene } from "./00-scene.js";
@@ -32,6 +34,9 @@ export function stepWorld(dt, now) {
   /* --- world simulation: traffic, pedestrians, police, signals --- */
   stepActivity(dt, now);               // minigames (stage 22): before the law and combat so it can switch them off
   updateSigns(scene, RES, session.mode === "foot" ? player.pos : car.pos, session.mode === "foot" && !riding && player.down <= 0 && !actCur(), groundHeightAt);
+  stepHouseGuardsLive(dt);             // stage 39: an owned guarded home's guards near it, its inside (house-guards-live.js)
+  stepRaidLive(dt);                    // stage 39: raids, the owner's alert and Defend, security, the vault (raid-live.js)
+  mountRaidHud();                      // (its HUD, once, in the browser only)
   const aiStart = detail && performance.now();
   updateTraffic(dt, now);
   updatePeds(dt, now);
