@@ -425,11 +425,16 @@ function guardStep(S, p, dt, hit) {
     if (d < 46 && d < bd && (!t.foot || Math.abs((t.y || 0) - p.pos.y) < 7)) { bd = d; best = t; }
   }
   p.mgAim = !!best;
-  let spd = 0;
-  const goal = best && bd > 12 ? best : !best && p.mgHome ? { x: p.mgHome[0], z: p.mgHome[1] } : null;
+  let spd = 0, hunt = null;
+  if (!best) {   // nobody in sight: close in on the nearest crew member on this level (the rig, a long deck), else the post
+    let hd = 120;
+    for (const t of S.T || []) if (t.alive && t.foot && Math.abs((t.y || 0) - p.pos.y) < 3) { const d = Math.hypot(t.x - p.pos.x, t.z - p.pos.z); if (d < hd) { hd = d; hunt = t; } }
+  }
+  const goal = best && bd > 12 ? best : hunt || (!best && p.mgHome ? { x: p.mgHome[0], z: p.mgHome[1] } : null);
   if (goal) {
     const dx = goal.x - p.pos.x, dz = goal.z - p.pos.z, d = Math.hypot(dx, dz);
-    if (d > 0.6) { const s = Math.min(d, (best ? 2.8 : 1.4) * dt); p.pos.x += (dx / d) * s; p.pos.z += (dz / d) * s; spd = best ? 2.8 : 1.4; if (!best) turn(p, dx, dz, dt); }
+    const v = best || hunt ? 2.8 : 1.4;
+    if (d > 0.6) { const s = Math.min(d, v * dt); p.pos.x += (dx / d) * s; p.pos.z += (dz / d) * s; spd = v; if (!best) turn(p, dx, dz, dt); }
   }
   if (best) {
     turn(p, best.x - p.pos.x, best.z - p.pos.z, dt);
@@ -584,7 +589,11 @@ function hostStep(dt, ctx, J) {
       if (here && covered) D.hold += dt * (M.solo ? R.soloSlow : 1);
       S.p = Math.min(1, D.hold / s.sec);
       S.cov = covered ? 1 : 0;
-      if (s.waves && here && S.wave < s.waves && S.p >= S.wave / s.waves) { S.wave++; guardsUp(ctx, J, 1 + M.active.length, guardSpots(J)); flash(`GUARD BOATS · WAVE ${S.wave}`, "#ff6b5c", 1.8); }
+      if (s.waves && here && S.wave < s.waves && S.p >= S.wave / s.waves) {
+        S.wave++; S.alarm = 1;   // (the rig's alarm: the download trips it; each third of the way another wave)
+        guardsUp(ctx, J, 1 + M.active.length, guardSpots(J));
+        flash(S.wave === 1 ? "THE RIG'S GUARDS ARE COMING" : `GUARD BOAT · WAVE ${S.wave}`, "#ff6b5c", 1.8);
+      }
       done = D.hold >= s.sec;
     } else if (s.type === "escape") {
       const c = J.vessel ? { x: target.wx, z: target.wz } : J.rig ? { x: RIG.at.x, z: RIG.at.z } : at;

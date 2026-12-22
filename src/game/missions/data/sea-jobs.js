@@ -22,7 +22,7 @@
 // Pay (the server decides): base = the job's fee + the run's loot, capped at the job's max, x1.1 when the target was
 // scouted first (flag `scouted`), then +25% per extra crew member and the crew split (crew-rules.js). The loot is the
 // run's main prize (rolled from the run's own seed, in whole $500s) plus the optional extra ($2,000). The fee and max
-// are set so the scouted total stays inside the PLAN's range.
+// are set so the scouted total stays inside the PLAN's range (the barge has no scouting: its max is the range's top).
 
 export const SEA_JOB_RULES = Object.freeze({
   lootStep: 500,
@@ -54,10 +54,11 @@ export const SEA_JOBS = Object.freeze([
     rig: "saltpan", base: "hp-docks", off: [-26, 30], boats: [330, 40], roles: ["Hacker", "Defender"], extraName: "the drive in the crane cab",
     desc: "Iko wants what's on the rig's servers. Land on the helipad, run the download, hold off the guard boats, fly out with it." },
   { id: "westwater-cut", part: "41.10", name: "Westwater Cut", contact: "smuggler", minRep: 3, range: [35000, 60000], xp: 2000, risk: "High",
-    barge: "cut", start: [-232, -84], ride: "speed", roles: ["Jumper", "Boat"], bags: 3, extraName: "the strongbox",
+    barge: "cut", start: [-232, -84], ride: "speed", noScout: true, roles: ["Jumper", "Boat"], bags: 3, extraName: "the strongbox",
     desc: "A cash barge runs down the Westwater Cut to the sea. Drop onto it from a bridge, throw the bags over the side, fish them out, lose the police." },
 ].map((j) => Object.freeze({ ...j, range: Object.freeze(j.range), roles: Object.freeze(j.roles), start: j.start ? Object.freeze(j.start) : undefined,
-  off: j.off ? Object.freeze(j.off) : undefined, boats: j.boats ? Object.freeze(j.boats) : undefined, fee: j.range[0], max: top(j.range[1]) })));
+  off: j.off ? Object.freeze(j.off) : undefined, boats: j.boats ? Object.freeze(j.boats) : undefined, fee: j.range[0],
+  max: j.noScout ? j.range[1] : top(j.range[1]) })));   // (the barge has no scouting: its max is the range's top)
 export const seaJobById = (id) => SEA_JOBS.find((j) => j.id === id) || null;
 export const seaMaxLoot = (j) => j.max - j.fee;
 
@@ -95,7 +96,7 @@ export const SEA_JOBS_MISSIONS = Object.freeze(SEA_JOBS.map((j) => Object.freeze
   objectives: { title: j.name, steps: seaSteps(j.id).map((text, i) => (i ? { text } : { text, place: j.id })) },
   payout: { min: j.fee, max: j.max },
   limits: { minTime: SEA_JOB_RULES.minTime, maxTime: SEA_JOB_RULES.maxTime, maxLoot: seaMaxLoot(j) },
-  lootStep: SEA_JOB_RULES.lootStep, bonuses: { scouted: SEA_JOB_RULES.scoutRate }, cooldown: SEA_JOB_RULES.cooldown,
+  lootStep: SEA_JOB_RULES.lootStep, bonuses: j.noScout ? {} : { scouted: SEA_JOB_RULES.scoutRate }, cooldown: SEA_JOB_RULES.cooldown,
   risk: j.risk, tags: j.rig ? ["Armed", "Air"] : ["Armed", "Boat"], xp: j.xp, tab: "Jobs", group: "Heists",
-  description: `${j.desc} Crew of 2-4. ${usd(j.range[0])}-${usd(j.range[1])} with the target scouted first.`,
+  description: `${j.desc} Crew of 2-4. ${usd(j.range[0])}-${usd(j.range[1])}${j.noScout ? "" : " with the target scouted first"}.`,
 })));

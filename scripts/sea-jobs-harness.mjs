@@ -30,9 +30,9 @@ export async function runSeaJobsCheck(ids, label) {
   for (const J of JOBS) {
     const d = missionById(J.id);
     expect(d && !d.test && checkMission(d).length === 0 && missionByMinigame(J.id) === d && d.crewOnly && d.crew.min === 2 && d.crew.max === 4 && ["smuggler", "broker"].includes(d.contact) &&
-      d.lootStep === 500 && d.limits.maxLoot % 500 === 0 && d.payout.max === d.payout.min + d.limits.maxLoot && d.payout.min === J.range[0] && Math.round(d.payout.max * 1.1) <= J.range[1] &&
-      d.payout.max * 1.1 > J.range[1] - 1000 && d.bonuses.scouted === 0.1 && d.objectives.steps.length >= 5 && d.group === "Heists",
-    `${J.id} (${J.part}): a real crew-only job (2-4) of the ${d && d.contact}, ${usd(d.payout.min)}-${usd(d.payout.max)} (${usd(Math.round(d.payout.max * 1.1))} scouted, the PLAN's ${usd(J.range[0])}-${usd(J.range[1])}), ${d && d.objectives.steps.length} tracker steps`, d && checkMission(d));
+      d.lootStep === 500 && d.limits.maxLoot % 500 === 0 && d.payout.max === d.payout.min + d.limits.maxLoot && d.payout.min === J.range[0] &&
+      (J.noScout ? d.payout.max === J.range[1] && !d.bonuses.scouted : Math.round(d.payout.max * 1.1) <= J.range[1] && d.payout.max * 1.1 > J.range[1] - 1000 && d.bonuses.scouted === 0.1) && d.objectives.steps.length >= 5 && d.group === "Heists",
+    `${J.id} (${J.part}): a real crew-only job (2-4) of the ${d && d.contact}, ${usd(d.payout.min)}-${usd(d.payout.max)} (${J.noScout ? "no scouting" : usd(Math.round(d.payout.max * 1.1)) + " scouted"}, the PLAN's ${usd(J.range[0])}-${usd(J.range[1])}), ${d && d.objectives.steps.length} tracker steps`, d && checkMission(d));
     const mains = [0, 0.3, 0.999].map((r) => SD.seaMainPrize(J, r));
     expect(mains.every((v) => v % 500 === 0 && v >= 0 && v + SD.SEA_JOB_RULES.extra <= SD.seaMaxLoot(J)) && mains[0] === 0 && mains[2] > mains[1] && SD.seaLoot(J, mains[2], 1) <= SD.seaMaxLoot(J),
       `${J.id}: the main prize rolls in whole $500s, room left for the ${usd(SD.SEA_JOB_RULES.extra)} extra`, mains);
@@ -82,9 +82,9 @@ export async function runSeaJobsCheck(ids, label) {
       expect(!f.ok && /add up/.test(f.error), `${J.id}: loot off its $500 steps is refused`, f);
       const loot = d.limits.maxLoot, x0 = cash(X), y0 = cash(Y);
       f = await call("/api/mission/finish", { token: X.token, mtoken: s.mtoken, result: { loot, flags: ["scouted"] } });
-      const want = scaleForCrew(Math.round((d.payout.min + loot) * 1.1), 0, 2).payout;
-      expect(f.ok && Math.abs(f.total - want) <= 2 && Math.round((d.payout.min + loot) * 1.1) <= J.range[1] && cash(X) - x0 + cash(Y) - y0 === f.total && Math.abs((cash(X) - x0) - (cash(Y) - y0)) <= 1,
-        `${J.id}: the full take, scouted, a crew of two: (${usd(d.payout.min)} + ${usd(loot)}) x 1.1 x 1.25 = ${usd(f.total)}, split evenly`, { f, want, x: cash(X) - x0, y: cash(Y) - y0 });
+      const k = J.noScout ? 1 : 1.1, want = scaleForCrew(Math.round((d.payout.min + loot) * k), 0, 2).payout;
+      expect(f.ok && Math.abs(f.total - want) <= 2 && Math.round((d.payout.min + loot) * k) <= J.range[1] && cash(X) - x0 + cash(Y) - y0 === f.total && Math.abs((cash(X) - x0) - (cash(Y) - y0)) <= 1,
+        `${J.id}: the full take${J.noScout ? " (a scouted flag counts for nothing here)" : ", scouted"}, a crew of two: (${usd(d.payout.min)} + ${usd(loot)})${J.noScout ? "" : " x 1.1"} x 1.25 = ${usd(f.total)}, split evenly`, { f, want, x: cash(X) - x0, y: cash(Y) - y0 });
       const again = await call("/api/mission/finish", { token: X.token, mtoken: s.mtoken, result: { loot } });
       expect(!again.ok, `${J.id}: once`, again);
       S_(5);
@@ -177,7 +177,7 @@ export async function runSeaJobsCheck(ids, label) {
     const built = J.vessel ? T.SHIP_STATE[J.vessel] && T.SHIP_STATE[J.vessel].on : J.rig ? T.site.rig.on : T.site.barge.on;
     expect(built && colliders.some((c) => c.seaJob && !c.off) === !J.barge, `${J.id}: the target is out (decks${J.barge ? ", a moving barge" : ", colliders"})`);
     const seen = [];
-    guardsSeen = 0; shotAt = 0; firedSeen = false;
+    guardsSeen = 0; shotAt = 0; firedSeen = false; waveSeen = 0;
     for (let guardN = 0; guardN < 40; guardN++) {
       const S = HS();
       if (!S || S.won || S.lost || phase() !== "run") break;
@@ -185,7 +185,7 @@ export async function runSeaJobsCheck(ids, label) {
       const e = list[idx], s = e && e.s;
       if (!s) break;
       seen.push(s.id);
-      if (S.alarm && D().sq) {
+      if (S.alarm && D().sq && !J.rig) {   // (the rig's waves: checked in its download below)
         guardsSeen = Math.max(guardsSeen, D().sq.peds.length);
         if (!shotAt) { const hp0 = m["18"].pl.hp; run(4); shotAt = 1; firedSeen = D().sq.peds.some((q) => q.mgFired > 0) && m["18"].pl.hp < hp0; }
         killGuards();
@@ -204,7 +204,19 @@ export async function runSeaJobsCheck(ids, label) {
       if (s.type === "go" || s.type === "hold") { stand(at, (s.sec ? s.sec / (s.who === "any" || s.who === "A" || s.who === "B" ? 1 : 1) : 0) + 0.6); continue; }
       if (s.type === "board") { const st0 = T.SHIP_STATE[J.vessel], c = st0.P.climbs.find((q) => q.swimOnly) || st0.P.climbs[0], w = st0.F.toW(c.c[0], c.c[1]); swimTo(w, 1.4); run(0.3); continue; }
       if (s.type === "pair") { const [a, b] = at.map((f) => f(S)); stand(a, 1.3); stand(b, 1.3); run(0.1); continue; }
-      if (s.type === "duo") { for (let k = 0; k < Math.ceil(s.sec / R.soloSlow + 1); k++) { stand(at, 1); killGuards(); } continue; }
+      if (s.type === "duo") {
+        for (let k = 0; k < Math.ceil(s.sec / R.soloSlow + 1); k++) {
+          stand(at, 1);
+          const q = D().sq;
+          if (q && q.peds.length) {
+            if (!shotAt) { const hp0 = m["18"].pl.hp; stand(at, 9); shotAt = 1; firedSeen = q.peds.some((g) => g.mgFired > 0); }
+            waveSeen += q.peds.filter((g) => !g.mgDead).length;
+          }
+          killGuards();
+        }
+        guardsSeen = Math.max(guardsSeen, waveSeen);
+        continue;
+      }
       if (s.type === "escape") {
         if (J.vessel || J.rig) { const v = myRide(); const c = J.vessel ? { x: T.SHIP_STATE[J.vessel].F.wx, z: T.SHIP_STATE[J.vessel].F.wz } : { x: 830, z: -60 }; A.seatNow(v); run(0.2); boatOrHeli(v, c.x - R.escapeR - 20, c.z, 0.6); }
         continue;
@@ -214,7 +226,7 @@ export async function runSeaJobsCheck(ids, label) {
     }
     return { S: HS(), seen, guards: guardsSeen, fired: firedSeen };
   }
-  let guardsSeen = 0, shotAt = 0, firedSeen = false;
+  let guardsSeen = 0, shotAt = 0, firedSeen = false, waveSeen = 0;
   const killGuards = () => { const q = D().sq; if (!q) return; for (const g of q.peds) g.hp = 0; m["18"].pl.hp = 100; };
   const R = SD.SEA_JOB_RULES;
   function boatOrHeli(v, x, z, sec) {
@@ -249,7 +261,7 @@ export async function runSeaJobsCheck(ids, label) {
       if (J.vessel) expect(r && r.guards >= 3 && r.fired, `${J.id}: the alarm brought the guards out on deck (${r && r.guards}); they shoot`);
       if (J.rig) expect(r && r.guards >= 4 && r.fired && S.wave === 3, `${J.id}: three guard waves came up from the boat landing during the download (${r && r.guards} guards)`, S && S.wave);
       const loot = S && SD.seaLoot(J, S.main, S.extra);
-      expect(S && won() && S.won && S.scout === 1 && S.extra === 1 && S.loot === loot && loot > 0, `guest ${J.id}: played alone start to finish (${(r.seen || []).join(" > ")}): scouted, the extra, ${usd(J.fee + loot)} for fun`, S);
+      expect(S && won() && S.won && S.scout === (J.noScout ? 0 : 1) && S.extra === 1 && S.loot === loot && loot > 0, `guest ${J.id}: played alone start to finish (${(r.seen || []).join(" > ")}): ${J.noScout ? "" : "scouted, "}the extra, ${usd(J.fee + loot)} for fun`, S);
       endRun();
       expect(!V.vehicles.some((v) => v.sideJob === "seajob") && !colliders.some((c) => c.seaJob && !c.off) && !(T.site.anch && T.site.anch.getActiveVessels().length) && !(T.site.rig && T.site.rig.on) && !(T.site.barge && T.site.barge.on),
         `${J.id}: after the run the rides, the target and its colliders are gone`);

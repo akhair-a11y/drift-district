@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { breakHydrant } from "./street-dress.js";
 import { netDirect } from "./23-online.js";
 import { net, online, rr } from "./00-scene.js";
-import { HALF, _cnx, _cnz, circlePush, nearColliders, sweepPush } from "./01-city-layout.js";
+import { HALF, PLAY, _cnx, _cnz, circlePush, nearColliders, sweepPush } from "./01-city-layout.js";
 import { groundHeightAt, landHeightAt } from "./02-city-build.js";
 import { terrainAt } from "./terrain.js";
 import { groundTilt, heliRest } from "./ground-tilt.js";
@@ -87,8 +87,9 @@ export function simHeli(v, dt, inp) {
   if (v.pos.y > 170 && v.vy > 0) v.vy = 0;             // service ceiling
   const hx0 = v.pos.x, hz0 = v.pos.z, hy0 = v.pos.y;
   v.pos.x += v.vel.x * dt; v.pos.z += v.vel.z * dt; v.pos.y += v.vy * dt;
-  v.pos.x = THREE.MathUtils.clamp(v.pos.x, -HALF - 150, HALF + 150);
-  v.pos.z = THREE.MathUtils.clamp(v.pos.z, -HALF - 150, HALF + 150);
+  // (41.1: the sea grew 700 m south and east: a helicopter reaches it too, out to the play area's edge there)
+  v.pos.x = THREE.MathUtils.clamp(v.pos.x, -HALF - 150, Math.max(HALF + 150, PLAY.x1 - 10));
+  v.pos.z = THREE.MathUtils.clamp(v.pos.z, -HALF - 150, Math.max(HALF + 150, PLAY.z1 - 10));
   const hMove = Math.hypot(v.pos.x - hx0, v.pos.z - hz0);
   // sinking past the top of a wall the rotor circle is over: it stops there instead of dropping down around it
   // (going down between two rails or beside a low wall used to sink it into them)
