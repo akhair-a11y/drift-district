@@ -187,7 +187,7 @@ export async function runSeaJobsCheck(ids, label) {
       seen.push(s.id);
       if (S.alarm && D().sq && !J.rig) {   // (the rig's waves: checked in its download below)
         guardsSeen = Math.max(guardsSeen, D().sq.peds.length);
-        if (!shotAt) { const hp0 = m["18"].pl.hp; run(4); shotAt = 1; firedSeen = D().sq.peds.some((q) => q.mgFired > 0); }
+        if (!shotAt) { run(4); shotAt = 1; firedSeen = D().sq.peds.some((q) => q.mgFired > 0); }
         killGuards();
       }
       if (!o.noExtra && !S.extra && S.alarm && (s.type === "escape" || s.id === "heli")) {
@@ -209,7 +209,7 @@ export async function runSeaJobsCheck(ids, label) {
           stand(at, 1);
           const q = D().sq;
           if (q && q.peds.length) {
-            if (!shotAt) { const hp0 = m["18"].pl.hp; stand(at, 9); shotAt = 1; firedSeen = q.peds.some((g) => g.mgFired > 0); }
+            if (!shotAt) { stand(at, 9); shotAt = 1; firedSeen = q.peds.some((g) => g.mgFired > 0); }
             waveSeen += q.peds.filter((g) => !g.mgDead).length;
           }
           killGuards();

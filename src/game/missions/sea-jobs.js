@@ -673,8 +673,9 @@ function bagMeshes(ctx, S) {
   while (D.bagMeshes.length < list.length) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.7, 0.9), new THREE.MeshStandardMaterial({ color: 0x2f5f3a, roughness: 0.9 })); scene.add(m); D.bagMeshes.push(m); }
   D.bagMeshes.forEach((m, i) => { const b = list[i]; m.visible = !!b; if (b) m.position.set(b[0], WATER_Y + 0.15 + Math.sin(ctx.t * 2 + i) * 0.08, b[1]); });
 }
-function roleOf(ctx) { const k = ctx.members.indexOf(ctx.me); return k === 1 ? "B" : k === 0 ? "A" : "S"; }
-function soloOf(ctx) { return ctx.members.length < 2; }
+// (no run yet, as the board or the audit asks: one player, role A)
+function roleOf(ctx) { const k = ctx && ctx.members ? ctx.members.indexOf(ctx.me) : 0; return k === 1 ? "B" : k <= 0 ? "A" : "S"; }
+function soloOf(ctx) { return !(ctx && ctx.members && ctx.members.length >= 2); }
 function track(ctx, J, S) {
   const role = roleOf(ctx), list = myBlocks(J, role === "S" ? "A" : role, soloOf(ctx));
   const i = myIndex(J, list, S, soloOf(ctx)), e = list[i], s = e && e.s;
@@ -696,7 +697,7 @@ function objList(ctx, J) {
     subtitle: solo ? "JOB" : `JOB · ${role === "S" ? "SUPPORT" : J.roles[role === "B" ? 1 : 0].toUpperCase()}`,
     steps: list.map((e, i) => ({ id: "s" + i, text: (role === "S" && e.s.who !== "all" && e.s.who !== "any" ? "Back up the crew: " + textOf(e.s, "A").toLowerCase() : textOf(e.s, solo ? (e.side ? "B" : "A") : role)).slice(0, 90),
       kind: e.s.kind || "go", at: e.s.at ? () => {
-        const S = hostState(ctx) || S0, p = ptOf(e.s, S);
+        const S = (ctx && hostState(ctx)) || S0, p = ptOf(e.s, S);
         const side = role === "B" || (solo && S.pa && !S.pb) ? 1 : 0;   // (a pair's two spots: mine; alone, the one still to press)
         const f = Array.isArray(p) ? p[side] : p, q = typeof f === "function" ? f(S) : f;
         return q ? (q.y != null ? [q.x, q.z, q.y] : [q.x, q.z]) : null;
