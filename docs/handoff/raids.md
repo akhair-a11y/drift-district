@@ -18,9 +18,9 @@ duration from the browser.
 | `/api/raid/start` | `{ id }` | `{ ok, raid: { propertyId, ownerId, raiderId, owner, price, kitCost, startedAt, level, defendAvailable } }`; the same raider again while it's on: `{ ok, again: true, raid: view }`. Needs: the kit (used up), the owner online, the full price in Cash + Bank, no shield/lock/ban, cheats off, fewer than 2 guarded homes. Turns passive off for both players |
 | `/api/raid/alerts` | `{}` | `{ ok, alerts: [{ propertyId, raiderId, raider, price, startedAt, level, defendAvailable, captureMs }], pendingCash }`: the owner polls this (every ~5 s while online) |
 | `/api/raid/defend` | `{ id }` | `{ ok, propertyId, defendAvailable: false }` once; again: `409 { ok: false, used: true }`. Owner only. The game puts the owner inside |
-| `/api/raid/activity` | raider: `{ id, inside: true\|false }`; owner: `{ id, inRoom: true\|false }` | `{ ok, raid: view, ... }`; raider: also `didReset`, `remainingMs`. Raider: send every ~5 s (whether you're on the property). Owner: send when entering/leaving the office and every ~2 s while in it (contests the capture for 5 s per report). Over: `404 { over: true }` |
+| `/api/raid/activity` | raider: `{ id, inside: true\|false }`; owner: `{ id, inRoom: true\|false }` | `{ ok, raid: view, ... }`; raider: also `didReset` (then `outcome: "reset"`, `raid: null`), `remainingMs`. Raider: send every ~5 s (whether you're on the property). Owner: send when entering/leaving the office and every ~2 s while in it (contests the capture for 5 s per report). Over: `404 { over: true }` |
 | `/api/raid/capture` | `{ id, inRoom: true\|false }` | raider only, about once a second while at the deed terminal: `{ ok, captured: false, contested, captureMs, progressPct, captureHoldMs }`; done: `{ ok, captured: true, propertyId, oldOwnerId, newOwnerId, securityResetTo: 1, newOwnerShieldUntil, buyout: { total, ownerBank, removed }, vault: { total, raiderCut, ownerCash }, locker: { toRaider, toMotel, overflow, overflowPayout }, impoundedCars }`; a retry after it: `{ ok, captured: true, already: true }`; failed at the end (money gone, 2 houses): `409 { ok: false, failed: true }` |
-| `/api/raid/end` | `{ id, why: "died" \| "left" }` | raider only: `{ ok, status, failedLockUntil, raiderBannedUntil }` (`died`: 2 h ban for you on that house; both: 1 h lock on the house); already over: `{ ok, already: true, status }` |
+| `/api/raid/end` | `{ id, why: "died" \| "left" }` | raider only: `{ ok, outcome ("failed" or "raider_killed"), failedLockUntil, raiderBannedUntil }` (`died`: 2 h ban for you on that house; both: 1 h lock on the house); already over: `{ ok, already: true, outcome }` |
 | `/api/raid/spawn-cash` | `{}` | `{ ok, claimed, items: [{ propertyId, amount, reason }], cash, bank }`: the old owner's 90% of the vault, paid once (call at spawn; a second call claims 0) |
 
 **view** (`raid` above; the raider and the owner): `{ propertyId, role: "raider"|"owner", active, status, level, raider,
@@ -79,8 +79,27 @@ switches the level off (back to 1). Selling or losing the house resets it to 1.
 - A new owner is protected for **24 hours** (`86400000 ms`, `new_owner_shield`, set automatically on takeover and callable via `protectNewOwner` on purchase).
 - During an active raid the owner cannot sell the house or empty its vault (`prop.raidLock`).
 
-## Pending drop-in mount (after A's current batch lands)
+## Mounted (A-raidserver, `a/raids-server`, Dec 22)
 
-1. In `worker/db.js`: import `RAIDS_SCHEMA` from `./raids.js` and append it as the next migration (bumping `scripts/check-worldwire.mjs` migration count accordingly).
-2. In `worker/world.js`: instantiate `this.raids = new Raids(this.sql, now || Date.now, { prop: this.prop, wallet: this.wallet, passive: this.passive, isOnline })`, set `this.prop.raidLock = (id) => this.raids.isRaided(id)`, and mount `/api/raid/kit`, `/api/raid/start`, `/api/raid/alerts`, `/api/raid/defend`, `/api/raid/activity`, `/api/raid/capture`, `/api/raid/fail`, and `/api/raid/spawn-cash`.
-3. In `worker/property.js`: call `raids.protectNewOwner(id)` on purchase of a guarded property once `A-income` releases `worker/property.js`.
+- `worker/db.js`: `RAIDS_SCHEMA` is migration 17 (`active_raids` gained `level`, `inside_at`, `capture_at`,
+  `owner_room_at`, `ended_at` before it ever shipped), `SECURITY_SCHEMA` (`home_security`, worker/property.js) 18;
+  `check:worldwire` asserts 18 in order.
+- `worker/world.js`: `this.raids = new Raids(sql, clock, { prop, wallet, passive, cheating, isOnline })`, where online is
+  a session seen in the last 5 minutes (`ONLINE_MS`, as the leaderboards' crown); `prop.raidLock = isRaided`,
+  `prop.onGuardedBuy = protectNewOwner` (the 24 h shield on a purchase too), `prop.cheating`. Routes as in the contract
+  above; `/api/loss` with `kind: "death"` from a raider in a raid calls `raids.raiderDied` (the 2 h ban).
+- `worker/money.js`: reasons `breach_kit` (Bank first), `security`, `security_upkeep` (Bank first), `raid_buyout` and
+  `raid_locker_sale` (new `bankcredit` mode: straight into Bank), `raid_vault`, `raid_vault_owner` (Cash). `creditWallet`
+  now goes through `wallets().change` (no direct ledger writes; the source makes each payment once-only).
+- Server-side timers: the 2-minute empty rule is applied on every read of a raid (`Raids.live`), so a raider who closes
+  the game can't keep a house locked; the capture clock is the World's clock between capture pings (`RAID_NET`:
+  counted only when pings are at most 5 s apart; the owner's office report contests for 5 s).
+- Takeover extras: the vault's income is worked out up to the moment first (39.2 `accrue`); `owned_properties.price`
+  becomes the list price the raider paid; the guns that go to the raider or are sold stop being the old owner's in
+  `owned_weapons`; a raid-impounded car (`due = 0`, `home = 'impound'`) is free at `/api/car/release` and gets the
+  old owner's biggest garage with room (else the motel's). Before the first write it checks the raider's money and
+  2-house limit (`MAX_GUARDED`); either missing fails the raid (1 h lock).
+- One raider account per raid (the one who bought the kit and started it): friends can help in the fight in the game,
+  but the server tracks that raider's reports. Client trust: where a player is (on the property, in the office) is the
+  browser's word, as for every fight in the game; times, amounts and outcomes are the server's.
+- Gate: `npm run check:raids` (stage gate, 39.1-39.5 through the routes); `check:raidflow` keeps the engine checks.

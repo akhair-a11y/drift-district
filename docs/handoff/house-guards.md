@@ -12,12 +12,22 @@
   - Owner and allowed friends ignored; strangers get a `5000 ms` `"Private property — leave now."` warning (cleared on exit before expiry), then guards engage, call nearby guards (`alertRadius: 28 m`), and Level 3 fires `owner_alarm`.
   - Outside explosives deal `25%` damage (`outsideExplosiveMult: 0.25`, for `39.3`), and `resetHouseGuards` restores health and clears alerts.
 
-## Server integration pending (`A-income`)
+## Server part (A-raidserver, `a/raids-server`, Dec 22)
 
-`worker/property.js` and `scripts/check-raids.mjs` are currently claimed by `A-income`. Once released (asked via `LOG.md` `HEADS-UP` at `2026-12-21 18:12Z`):
-1. Import `securityCosts`, `effectiveSecurityLevel`, and `computeUpkeepDue` from `../src/game/house-guards.js`.
-2. Add security level + upkeep timestamp fields in a new migration and route (buy Level 2/3, pay upkeep from bank/vault, auto-switch off when unpaid).
-3. Fold `check:houseguards` checks into `scripts/check-raids.mjs` (or keep both in `check:all`).
+`worker/property.js` imports `SECURITY_LEVELS` and `securityCosts` from `src/game/house-guards.js` (pure, so the
+server and the game use the same numbers):
+- `home_security` (migration 18): `prop_id`, `user_id` (the buyer), `level` (2 / 3; 1 = off), `bought`, `paid_until`,
+  `lapsed`.
+- `/api/security { id }` (owner only) lists the three levels with install cost, daily upkeep and features;
+  `/api/security/buy { id, level }` pays the level's install price (reason `security`, Bank first), which covers the
+  first day; the level you already have costs nothing (a retry), level 1 switches off (nothing back).
+- Upkeep (`settleSecurity`) is worked out on every read (`/api/security`, `/api/homes`, a raid's start or state): each
+  whole day started since `paid_until` is charged in one ledger row (`security_upkeep`, source `sec:<home>:<from>`);
+  a day the wallet can't cover sets the level back to 1 from the end of the last paid day (`lapsed`).
+- `/api/homes` gives every owned guarded home `security` (1-3): the game spawns that level's guards
+  (`createHouseGuardSystem({ securityLevel })`). A raid records the level it started at.
+- Selling, or losing the house in a raid, resets it to Level 1. No changes during a raid; nothing bought with cheats on.
+- Gate: `check:raids`; `check:houseguards` stays the pure module's gate.
 
 ## Client `mg-npc.js` adapter notes
 

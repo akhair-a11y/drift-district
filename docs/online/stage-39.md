@@ -18,6 +18,10 @@ raider's vault cut is 10% (defaults until Abdallah answers). Stage gate: `check:
   ignore, call-for-help alerts, Level 2 Patrol / Level 3 Fortress costs and features, unpaid upkeep switch-off, outside
   explosive 25% damage, reset). Gate `check:houseguards`; notes `docs/handoff/house-guards.md`. Server routes in
   `worker/property.js` and `scripts/check-raids.mjs` wait on `A-income` releasing those files.
+- **Built (server, A-raidserver, `a/raids-server`)**: `worker/property.js` `home_security` (migration 18), Level 2/3
+  bought at 10% / 15%, upkeep 0.25% / 0.5% a day paid a day ahead from the World's clock, a day not covered switches
+  the level off; `/api/security`, `/api/security/buy`; `/api/homes` adds `security` (the guards to spawn) and `raid`.
+  Gate `check:raids`; contract `docs/handoff/raids.md`.
 
 ## 39.2 Daily house income
 - Depends on: 34.3 (vault). Beside: 39.1.
@@ -64,3 +68,8 @@ raider's vault cut is 10% (defaults until Abdallah answers). Stage gate: `check:
 - Build: a raider killed can't hit that house for 2 hours; a failed raid locks it for 1 hour; a new owner is safe for
   24 hours; during a raid the owner can't sell or empty the vault.
 - Checks: `check:raids` stage gate (all of the above).
+- **Built (A-raidserver, taken over from stale `g/39-5`; `a/raids-server`)**: `raid_cooldowns` in migration 17
+  (`RAIDS_SCHEMA` mounted with `/api/raid/*` in the World); the 2 h ban for a raider killed (their own death report or
+  `/api/raid/end` `why: "died"`), the 1 h lock after any failed raid (left, 2-minute reset, money gone at the end), the
+  24 h shield for a new owner (bought or captured); selling, emptying the vault and changing security refused during a
+  raid. Gate `check:raids` (39.1-39.5 through the routes); contract `docs/handoff/raids.md`.
