@@ -38,15 +38,15 @@ own file and its gate, the World's `case` list, and a read of each stage file's 
 | 40.4 backups | worker/backup.js, `/api/admin/backup` | manual JSON export only | no daily copy: needs an R2 bucket binding and a cron trigger in wrangler.toml (owner's yes) |
 | 40.5 stats | worker/stats.js, StatsScreen.jsx | live | MENU > ONLINE > STATS |
 
-## What this branch wires (plan; marked done as each lands)
+## What this branch wires (done, gate `check:mounts`)
 
 | Part | What players now see | Files |
 | --- | --- | --- |
 | 32.2 | joining world:main as the first player in a copy sets the sky (time of day and rain) from the wall clock; guests follow the host as before | 23-online.js |
 | 33.3 | an ATM (Meridian Trust) at each of the 8 spots; E at one opens the ATM screen: Cash and Bank, Deposit / Withdraw (amount or all) through `/api/bank`; the fee note above $25,000; guests see "Sign in to bank" | atm-live.js, AtmScreen.jsx, 33-input-handlers.js, 35c-step-world.js |
 | 34.1-34.5 (safe homes) | a board at the motel's door and each apartment building's door: the motel room is everyone's; apartments FOR SALE with the price (E twice buys through `/api/home/buy`). E at your door goes inside your private copy (home-interior.js, built high above, like the guarded homes). Inside: laptop (LaptopMenu: overview, Jobs = the job board, garage slots, "Safe home: no raids", sell), vault (VaultScreen, apartments only, `/api/vault`), bed (save here: your next spawn), wardrobe (the look studio), garage door (your cars), door out | safe-homes.js, SafeHomeHud.jsx |
-| 37.7 | an incoming crew job invite shows the invite card (MissionInviteCard: job, crew, your share, 30 s countdown, Accept / Decline through `/api/mission/accept`); a leader with a crew starts board jobs with the crew invited | mission-invites.js, job-board.jsx |
-| 40.3 / 32.5 | admins (the database flag only) get MENU > ONLINE > ADMIN: the admin page with players, bans, kick, password reset, save reset, ledger, today's usage meter. Everything goes through `/api/admin/*`, which checks the flag and writes `admin_log` | admin-mount.jsx, OnlinePanel.jsx |
+| 37.7 | a leader in a crew who takes a board job (O, or the laptop's Jobs tab) starts it with the crew invited (names the server refuses are dropped and the rest retried); a signed-in crew member's game asks for invites every 4 s while in a crew and not on a job, and shows the invite card (MissionInviteCard: job, leader, crew, your share, 30 s countdown). Accept / ENTER joins (`/api/mission/accept`), Decline / BACKSPACE or letting it run out declines | mission-invites.js, InviteHud.jsx, job-board.jsx, 33-input-handlers.js, 35c-step-world.js |
+| 40.3 / 32.5 | admins (the database flag only) get MENU > ONLINE > ADMIN: the admin page with players, bans, kick, password reset, save reset, the ledger (read only), today's usage meter and the last 7 days. Everything goes through `/api/admin/*`, which checks the flag and writes `admin_log`. The money form is hidden (`AdminPage money={false}`: the World has no admin money route, it answers 501) | admin-mount.jsx, OnlinePanel.jsx (AdminRow), AdminPage.jsx (`money` prop) |
 
 Not done here, and why:
 - 40.4 daily backups: the design writes to an R2 bucket on a cron (`runScheduledBackup`). Both need new bindings in
@@ -57,3 +57,13 @@ Not done here, and why:
 - 37.8 revive / disconnect state in the browser and 37.7 gather circle / quick travel / late join: the invite card
   is live; the gather circle and quick travel need the server to hold a gather deadline (worker/missions.js, A-missions).
 - Guarded homes keep their security-only laptop (raid-live.js, A-raidlive / A-raidfollow).
+
+Notes for whoever picks these up next:
+- The motel and the apartments keep their garage at the front door (owned-cars.js) and their weapon locker beside it
+  (locker.js); the entrance stands a few metres along the front on the other side (safe-homes.js SH_CFG.tries). The
+  laptop's "Enter garage" says so.
+- The bed's spawn choice is kept in the browser (localStorage `dd_spawn_home`, per account name) and only used while
+  the home is still yours; a server-side spawn would need a route and a column (worker/saves.js or property.js).
+- An admin who signs in on the sign-in screen sees the ADMIN row after the next page load (account.js finish() sets
+  `admin: false`; /api/me on load reads the flag). Left as is: changing finish() adds a call other checks count.
+- Remote players see someone inside a safe home standing high above its door (as with the guarded homes' insides).

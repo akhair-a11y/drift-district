@@ -22,3 +22,7 @@ Status: pure client state machine, UI components, and headless check landed on `
 
 ## Next step
 Wait for `worker/missions.js` (37.1) and a claimed slice on `src/game/crew.js` (or owner hook), then wire live relay messages and teleport fade onto these pure modules.
+
+## Mounted in the game (A-mountaudit, Dec 22)
+
+`src/game/mission-invites.js` + `src/ui/InviteHud.jsx`: a leader in a crew starts board jobs with the crew invited (`crewStart`, the board's start via `job-board.jsx setJobStart`); a member polls `/api/mission/status` every 4 s while in a crew and not on a job, and gets `MissionInviteCard` (Accept / ENTER, Decline / BACKSPACE; 30 s then declined, `INVITE_CONSTANTS.expireMs`). Not mounted yet: `MissionJoinBanner`, the gather circle, quick travel, late join (they need a gather deadline held by worker/missions.js). Gate `check:mounts`; the whole audit is `docs/handoff/mount-audit.md`.

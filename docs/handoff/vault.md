@@ -17,3 +17,7 @@ Built against `docs/refs/online-ui/4-home-vault-door.png`, `5-vault-room-lockers
 1. Add the server `POST /api/vault/move` route in `worker/property.js` (checking ownership, vault cap, slot caps, equipped/cheat weapon rules, and writing money changes through `worker/money.js` ledger).
 2. Place `buildVaultRoom(tier, ...)` behind the vault door in `src/game/home-actions.js` (34.3) and open `<VaultScreen vault={...} onMove={apiMove} onClose={...} />` when interacting with the safe/lockers.
 3. Add the Built note under `## 34.5` in `docs/online/stage-34.md` once `C-homes` releases it.
+
+## Mounted in the game (A-mountaudit, Dec 22)
+
+Apartments: E at the vault door in `src/game/safe-homes.js` opens `VaultScreen.jsx` (in `src/ui/SafeHomeHud.jsx`) on `/api/vault`, `/api/vault/move` (cap $20,000). Guarded homes: raid-live.js / RaidHud.jsx. The motel has no vault. Gate `check:mounts`; the whole audit is `docs/handoff/mount-audit.md`.

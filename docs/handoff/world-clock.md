@@ -44,3 +44,7 @@ CREATE TABLE IF NOT EXISTS world_state (
 
 - `npm run check:worldclock` — tests determinism across two clients, `40 s` / `1 min` / `1 h` progression and midnight wrap, custom `daySeconds`, per-day clear + rain coverage (~15% avg), `syncFromWallClock`, and zero browser globals.
 - `npm run check:nettime` — confirms existing host/guest/offline clock synchronization is unaffected.
+
+## Mounted in the game (A-mountaudit, Dec 22)
+
+`src/game/23-online.js`: on the world hello, the first player into a `world:main` copy (no peers) calls `worldSkyFromClock()` (`syncFromWallClock` + `bumpTodEpoch`), so the copy starts at the wall-clock hour and rain; guests follow the host as before. Rooms with a code are unchanged. Gate `check:mounts`; the whole audit is `docs/handoff/mount-audit.md`.

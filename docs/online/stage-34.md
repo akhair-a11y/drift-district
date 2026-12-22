@@ -27,6 +27,7 @@ Branch preparation uses an injected admission service until the property API is 
 - Checks: two players own the same apartment and each sees only their own interior; PvP off and police blocked inside.
 
 - Built (folded in by A-merge3, a/batch-online-3): `src/game/home-interior.js` (five private room templates, admission rules against a mock), gate `check:homes`. Hidden: no game import yet. Notes `docs/handoff/home-interior.md`.
+- Wired (A-mountaudit, `a/mount-audit`, Dec 22; gate `check:mounts`, notes `docs/handoff/mount-audit.md`): the motel room and the apartments: `src/game/safe-homes.js` builds your private copy (`buildHome`) high above its door the first time you go in.
 
 ## 34.3 Inside a home: bed, wardrobe, laptop, vault, garage door
 - Depends on: 34.2, 33.3 (vault API).
@@ -36,6 +37,7 @@ Branch preparation uses an injected admission service until the property API is 
 - Checks: spawn at home after a long absence (with 32.3); vault cap; only the owner opens the vault.
 
 - Built (folded in by A-merge3, a/batch-online-3): `src/game/home-actions.js` (bed, wardrobe, laptop, vault, garage door; per-tier garages) and `src/ui/LaptopMenu.jsx`, gate `check:homeactions`. Hidden: not mounted; the server routes it calls (spawn, vault) aren't built. Notes `docs/handoff/home-actions.md`.
+- Wired (A-mountaudit, `a/mount-audit`, Dec 22; gate `check:mounts`, notes `docs/handoff/mount-audit.md`): safe homes (motel, apartments): an entrance beside each door ("E — GO INSIDE · MOTEL ROOM" / "E — APARTMENTS": the building list, Buy asks twice through `/api/home/buy`); inside, E at the bed (your spawn after a long break, resume.js `homeSpawn`), the wardrobe (look studio), the laptop (`LaptopMenu.jsx` in `src/ui/SafeHomeHud.jsx`, Jobs tab = the job board, sell an apartment through `/api/home/sell`, asks twice), the door. Rights through `createHomeActions`. Guarded homes keep raid-live.js's security laptop.
 
 ## 34.4 Guarded house purchase rules and signs
 - Depends on: 34.1. Beside: 34.2.
@@ -65,3 +67,4 @@ Branch preparation uses an injected admission service until the property API is 
   only on guarded homes; a faked move from the console is refused).
 
 - Built (folded in by A-merge3, a/batch-online-3): `src/game/vault-room.js` and `src/ui/VaultScreen.jsx`, gate `check:vault`. Hidden: not mounted; waits for a vault route on the server (33.3's `applyVaultOp` math is ready). Notes `docs/handoff/vault.md`.
+- Wired (A-mountaudit, `a/mount-audit`, Dec 22; gate `check:mounts`, notes `docs/handoff/mount-audit.md`): apartments: E at the vault door opens `VaultScreen.jsx` (`/api/vault`, `/api/vault/move`, $20,000 cap); the motel has none. Guarded homes: raid-live.js.

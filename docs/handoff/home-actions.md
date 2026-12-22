@@ -22,3 +22,7 @@
 
 ## Gate
 - `npm run check:homeactions` (`scripts/check-home-actions.mjs`)
+
+## Mounted in the game (A-mountaudit, Dec 22)
+
+For the safe homes (motel, apartments): `src/game/safe-homes.js` runs every inside action through `createHomeActions` (bed = spawn after a long break, wardrobe = look studio, laptop, vault, exit; garage says it is at the front door) and `src/ui/SafeHomeHud.jsx` mounts `LaptopMenu` (Jobs tab = `JobBoardPanel`; sell asks twice through `/api/home/sell`). Guarded homes keep raid-live.js (security laptop, vault). Gate `check:mounts`; the whole audit is `docs/handoff/mount-audit.md`.

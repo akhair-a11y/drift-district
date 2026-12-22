@@ -44,6 +44,7 @@ backups, and tuning to the target pace (starter apartment in 1-2 hours, mansion 
 - Checks: the admin page and every admin route refuse non-admins.
 
 - Built (folded in by A-merge3, a/batch-online-3): `worker/admin.js` wired into `worker/world.js` (`/api/admin/overview`, `ban`, `kick`, `reset-password`, `ledger`, `usage`, `reset-player`; each checks `users.admin`), migration 6 `admin_log`. `/api/admin/money` deliberately answers 501 (no money from a browser) and kick has no live hook yet. `src/ui/AdminPage.jsx` is not mounted. Gates `check:admin`, `check:worldwire`. Notes `docs/handoff/admin.md`.
+- Wired (A-mountaudit, `a/mount-audit`, Dec 22; gate `check:mounts`, notes `docs/handoff/mount-audit.md`): MENU > ONLINE > ADMIN (`OnlinePanel.jsx` `AdminRow`, only for the database flag) opens `AdminPage.jsx` through `src/ui/admin-mount.jsx` (overview, bans, kick, password and save resets, the ledger, the usage meter). The money form is hidden (`money={false}`).
 
 ## 40.4 Backups
 - Depends on: 33.1.
@@ -54,6 +55,7 @@ backups, and tuning to the target pace (starter apartment in 1-2 hours, mansion 
 - Checks: a backup restores into a fresh database with every table intact.
 
 - Built (folded in by A-merge3, a/batch-online-3): `worker/backup.js` (export, checksummed restore, now ordered by foreign keys, 7-day pruning). Wired: `/api/admin/backup` gives an admin the whole database as a JSON download (sessions and sign-in failures left out). Not done: the daily R2 copy and cron; they need an R2 bucket binding in `wrangler.toml`, which waits for the owner's yes. Gates `check:backup`, `check:worldwire`. Notes `docs/handoff/backup.md`.
+- Checked (A-mountaudit, Dec 22): still needs the owner's yes for an R2 bucket binding and a `[triggers] crons` line in wrangler.toml; nothing added. Admins can download the database now (`/api/admin/backup`).
 
 ## 40.5 Balance, tutorial and stats
 - Depends on: 37, 38, 39.

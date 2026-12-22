@@ -41,6 +41,7 @@ Preparation on c/money-33-1. Open wallets lazily on first server access so migra
 - Checks: `check:bank` (deposit/withdraw math, the fee over several days, the cap on a safe-home vault).
 
 - Built (folded in by A-merge3, a/batch-online-3): `src/game/atm.js` (rules, 8 ATM spots, fee and vault math), gate `check:bank`. Wired: `/api/wallet` (balances) and `/api/bank` (`deposit` / `withdraw`, a player's own money only, through `wallets().change`), and the 0.5% daily fee above $25,000 settled from the wall clock before every wallet read or change (`worker/money.js` `settle`, migration 5 `bank_fees`, ledger reason `fee`). Gate `check:worldwire`. Not yet: ATM props in the world and the ATM screen (needs 33.2's HUD balances); the vault deposit/withdraw route waits for 34.3's server side.
+- Wired (A-mountaudit, `a/mount-audit`, Dec 22; gate `check:mounts`, notes `docs/handoff/mount-audit.md`): `src/game/atm-live.js` puts an ATM kiosk at each of the 8 spots (a spot the city built over is nudged to clear ground); on foot "E — ATM" opens `src/ui/AtmScreen.jsx`: Cash and Bank, Deposit / Withdraw an amount or all, through `/api/bank`; guests get a sign-in note and make no call.
 
 ## 33.4 Prices on everything
 - Depends on: 33.2. Beside: 33.3.

@@ -51,3 +51,7 @@ Status: standalone `AdminService` (`worker/admin.js`), `AdminPage` (`src/ui/Admi
 ## Verification
 - `npm run check:admin` (`scripts/check-admin.mjs`)
 - `npm run check:uistyle`
+
+## Mounted in the game (A-mountaudit, Dec 22)
+
+MENU > ONLINE shows an ADMIN row (`OnlinePanel.jsx` `AdminRow`) only when `account.admin` (the database flag via `/api/me`). It lazy-loads `src/ui/admin-mount.jsx`, which mounts `AdminPage` with the overview, the 7-day usage history and the ledger, all through `/api/admin/*`; `money={false}` hides the money form (the World answers `/api/admin/money` with 501). An admin who signs in on the sign-in screen sees the row after the next page load. Gate `check:mounts`; the whole audit is `docs/handoff/mount-audit.md`.
