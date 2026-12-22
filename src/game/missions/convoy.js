@@ -464,7 +464,7 @@ function adoptConvoy(ctx, last) {
   clearHostEnemies();
   if (S.stop && Array.isArray(last.e) && last.e.length) {
     D.sq = newSquad({ targets: () => playerTargets(ctx, !ctx.done) });
-    D.sq.frozen = false;
+    D.sq.frozen = false; D.sq.T = D.sq.targets();   // (the peds may step before the squad's next tick)
     adoptSquad(D.sq, last.e, { extra: () => ({ name: "officer", look: LOOKS.police }) });
   }
 }

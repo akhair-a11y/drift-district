@@ -650,7 +650,7 @@ function adoptTruck(ctx, last) {
   clearHostEnemies();
   if (S.stop) {   // (stopped: the guards are out; a squad even if none stands, so none come out again)
     D.sq = newSquad({ targets: () => playerTargets(ctx, !ctx.done) });
-    D.sq.frozen = false;
+    D.sq.frozen = false; D.sq.T = D.sq.targets();   // (the peds may step before the squad's next tick)
     adoptSquad(D.sq, last.e, { extra: () => ({ name: "truck guard", look: GUARD_LOOK }) });
   }
 }
