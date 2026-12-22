@@ -574,13 +574,6 @@ function place(rig, s, S, id, F) {
 // (not in its place); hideBack: the long guns stay off the body (seated in a car, a parachute pack on)
 // opts.seated: in a vehicle (nothing carried shows: long guns come off the back, holsters would be in the door);
 // opts.level: 0..1, lying prone (the holsters turn to the top of the thigh)
-// building the carry meshes draws random numbers (three.js gives every new geometry, material and mesh a random
-// uuid; a holster refit is ~1,000 of them): give that work its own stream, so the game's shared Math.random (seeded in
-// checks) runs the same however often the holsters are rebuilt (as npc-crowd.js does for the crowd's bodies)
-let _hs = 0x5eed40 >>> 0;
-function carryRand() { _hs = (_hs + 0x6d2b79f5) >>> 0; let t = _hs; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
-const SHARED = Math.random;   // the game's own generator (a body that already runs on its own stream, the crowd's, keeps it)
-function ownDice(fn) { const R = Math.random; if (R !== SHARED) return fn(); Math.random = carryRand; try { return fn(); } finally { Math.random = R; } }
 export function updateCarry(rig, C, hand, hideBack, dt, opts = {}) {
   const V = rig.carryV || (rig.carryV = { slots: {}, fit: null, key: "", t: 0 });
   V.t -= dt;
@@ -596,10 +589,10 @@ export function updateCarry(rig, C, hand, hideBack, dt, opts = {}) {
     if (S.id !== id) {
       if (S.gun) { S.g.remove(S.gun); S.gun.traverse((o) => { if (o.isMesh) o.geometry.dispose(); }); S.gun = null; }
       S.id = id; S.key = "";
-      if (id) { S.gun = ownDice(() => buildWeapon(WEAPONS[WI[id]], gunMat, woodMat)); S.gun.traverse((o) => { if (o.isMesh) o.castShadow = true; o.userData.noFit = true; }); S.g.add(S.gun); }
+      if (id) { S.gun = buildWeapon(WEAPONS[WI[id]], gunMat, woodMat); S.gun.traverse((o) => { if (o.isMesh) o.castShadow = true; o.userData.noFit = true; }); S.g.add(S.gun); }
     }
     const want = id ? V.gen + ":" + id + ":" + (s === "sling" && V.slots.back ? V.slots.back.key : "") : "";
-    if (S.key !== want) { S.key = want; if (id) ownDice(() => place(rig, s, S, id, V.fit)); else clearExtra(S); }
+    if (S.key !== want) { S.key = want; if (id) place(rig, s, S, id, V.fit); else clearExtra(S); }
     const back = s === "sling" || s === "back";
     const on = !!id && !(back && hideBack) && !opts.seated;
     const inPlace = on && hand !== id;

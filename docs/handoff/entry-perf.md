@@ -26,22 +26,28 @@ Profile of that frame before the fix: `updateCombat` → `updateCarry` 14 ms (`m
 `fitKey` skips the same meshes `measureBody` skips (one line), so the key only changes when something the fit reads
 changes (an outfit, a body shape, a mode). No other behaviour changes: the fit is the same, it's just not redone.
 
-Second change, for the checks' seeded runs: three.js gives every new geometry, material and mesh a random uuid
-(`Math.random`), so each holster rebuild drew ~1,000 numbers from the game's shared seeded stream. Skipping the
-pointless refits moved that stream, and check:chase's default seed then had the police reach you at 0,0 after 45.7 s
-(limit 45; 44.3 s on main and on seeds 2-5 either way). `updateCarry` now builds the guns and holsters
-(`buildWeapon`, `place`) on a private stream (`ownDice` / `carryRand`, as `npc-crowd.js` does for the crowd), so the
-game's random sequence no longer depends on how often the holsters are rebuilt. check:chase: 44.3 s again.
+## The seeded checks: why the branch also touches traffic
 
-That in turn moved check:trafficlife's default seed onto a real traffic bug (it showed on main too, at seed 5): AI
-cars piled into each other on junction curves. The straight-ahead obstacle cone (`obs` in `updateTrafficAI`) misses a
-car ahead on a curve, whose position the arc turns away from the follower's heading, and a car on the curve after a
-very short road between two junctions (edge e119 on the new map, about half a metre of lane): the follower reached it
-at 8-11 m/s with 4-5 m to go and drove into it. `updateTrafficAI` (07-traffic.js) now also follows, by distance along
-the way it will drive, a car on the same junction curve, on the road the curve leads to, and on that road's own curve
-(`laneLen` gives the road's lane length). check:trafficlife's "stuck inside each other" over seeds 1-16 on the new map:
-main 1 failing seed of 13 tried, this branch without the traffic change 5 of 13, with it 1 of 16 (seed 8: a turning car
-clipping one held at a crossing road's stop line, a different case, left as is); the old map passes seeds 1-4.
+three.js gives every new geometry, material and mesh a random uuid (`Math.random`), so each holster rebuild drew
+~1,000 numbers from the game's shared seeded stream (`scripts/headless.mjs`). Skipping the pointless refits moves that
+stream for everything after it, and a few checks whose default-seed result sits at their line flip:
+
+- check:chase, "1 star at 0,0": police reach you after 44.3 s on main (every seed 1-5 tried, limit 45 s); with only
+  the holster fix, 45.7 s on seed 1 (44.3-44.5 on seeds 2-5).
+- check:trafficlife, "AI cars stuck inside each other": a real traffic bug that main shows too (seed 5). The
+  straight-ahead obstacle cone (`obs` in `updateTrafficAI`) misses a car ahead on a junction curve (the arc turns it away
+  from the follower's heading) and one on the curve after a very short road between two junctions (edge e119 on the new
+  map, about half a metre of lane): followers reached it at 8-11 m/s with 4-5 m to go and drove into it. Fixed:
+  `updateTrafficAI` (07-traffic.js) also follows, by distance along its way, a car on the same junction curve, on the
+  road the curve leads to and on that road's curve (`laneLen`). Seeds 1-16 on the new map: main 1 failing of 13 tried,
+  with this 1 of 16 (seed 8: a turning car clipping one held at a crossing road's stop line, another case, left as is);
+  the old map passes seeds 1-4.
+- Tried and dropped: building the holsters on a private random stream (so rebuilds never move the shared one). It
+  moved the stream from the first build on and flipped check:services (old map: `spawnService` found no spot in its 30
+  random tries and returned null) and check:delivery (the late courier run ended early).
+
+With the holster fix and the traffic fix, check:chase's 0,0 case reads 45.1 s locally (limit 45, unchanged). See the
+report on the branch for the current GitHub result.
 
 `check:entry` now also asserts it: a mesh shown or hidden on the arm doesn't refit the holsters (`carryV.gen` stays),
 a new mesh on the hips still does. It fails on the old `holsters.js`.
