@@ -11,14 +11,18 @@
 //    raid), and the vault screen (VaultScreen.jsx), locked with a clear note during a raid.
 // Minimal Drift District HUD language (hudTheme.js): smoked glass, hairlines, Inter, mono numbers, no neon.
 // Server-authoritative: every button asks raid-live.js, which asks the server; nothing here changes money.
+// Where: the owner's alerts, your raid's status and the end cards are cards in the card lane (notify-lane.jsx; an
+// alert is the most urgent card there and takes ENTER for Defend while it has the keys), never over the HUD corners.
+// The hint, the board's prompt and the menus keep their own places.
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Shield, ShieldAlert, Swords, X } from "lucide-react";
 import { HC, HUD_FONT, HUD_MONO, T, btnStyle, capLabel, menuHead } from "./hudTheme.js";
 import { VaultScreen } from "./VaultScreen.jsx";
+import { LaneCard } from "./notify-lane.jsx";
 import { RAID_RULES } from "../game/raids.js";
 import { SECURITY_LEVELS } from "../game/house-guards.js";
-import { SELL_RAID, askSell, buySecurity, cancelSell, closeMenu, confirmSell, defend, onRaid, raidState, vaultMove, vaultView } from "../game/raid-live.js";
+import { SELL_RAID, askSell, buySecurity, cancelSell, closeMenu, confirmSell, defend, onRaid, raidKey, raidState, vaultMove, vaultView } from "../game/raid-live.js";
 
 const money = (n) => "$" + Math.max(0, Math.round(Number(n) || 0)).toLocaleString("en-US");
 const panel = {
@@ -47,7 +51,7 @@ export function RaidStatus({ raid, task }) {
   else if (raid.phase === "out") { line = "The deed is yours"; sub = "Get out of the house"; }
   const out = raid.outT > 0 && raid.phase !== "out";
   return (
-    <div data-raid-status={raid.phase} style={{ ...panel, position: "absolute", left: "50%", top: 74, transform: "translateX(-50%)", width: "min(320px, calc(100vw - 24px))", padding: "11px 14px", pointerEvents: "none" }}>
+    <div data-raid-status={raid.phase} style={{ ...panel, width: "min(320px, calc(100vw - 24px))", padding: "11px 14px", pointerEvents: "none" }}>
       <div style={{ ...capLabel, display: "flex", alignItems: "center", gap: 6 }}><Swords size={12} strokeWidth={2} aria-hidden="true" />Raid · {raid.name}</div>
       <div style={{ fontSize: 14, fontWeight: 600, marginTop: 5 }}>{line}</div>
       <div style={{ fontSize: 12, color: hold && (raid.contested || !raid.raiderIn) ? HC.warn : T.dim, marginTop: 2 }}>{sub}</div>
@@ -77,30 +81,32 @@ export function RaidPrompt({ prompt }) {
 }
 
 // the owner: your house is being raided
-export function RaidAlerts({ alerts, busy, onDefend }) {
-  if (!alerts || !alerts.length) return null;
+// one alert (a card in the lane); keyHint: this card has ENTER now
+export function RaidAlert({ a, busy, onDefend, keyHint = true }) {
   return (
-    <div style={{ position: "absolute", left: 16, top: 120, display: "flex", flexDirection: "column", gap: 8, pointerEvents: "auto" }}>
-      {alerts.map((a) => (
-        <div key={a.propertyId} data-raid-alert={a.propertyId} style={{ ...panel, width: "min(290px, calc(100vw - 24px))", padding: "12px 14px", borderColor: "rgba(239,100,97,0.45)" }}>
-          <div style={{ ...capLabel, color: HC.bad, display: "flex", alignItems: "center", gap: 6 }}><ShieldAlert size={12} strokeWidth={2} aria-hidden="true" />Your house is being raided</div>
-          <div style={{ fontSize: 14, fontWeight: 600, marginTop: 4 }}>{a.name}</div>
-          <div style={{ fontSize: 12, color: T.dim, marginTop: 2 }}>The vault and selling are locked until it ends.</div>
-          {a.defendAvailable ? (
-            <button type="button" data-defend={a.propertyId} disabled={busy} onClick={() => onDefend(a.propertyId)} style={{ ...btnStyle("primary"), marginTop: 10, width: "100%" }}>Defend · ENTER</button>
-          ) : (
-            <div style={{ fontSize: 12, color: T.faint, marginTop: 8 }}>Defend used</div>
-          )}
-        </div>
-      ))}
+    <div data-raid-alert={a.propertyId} style={{ ...panel, width: "min(290px, calc(100vw - 24px))", padding: "12px 14px", borderColor: "rgba(239,100,97,0.45)", pointerEvents: "auto" }}>
+      <div style={{ ...capLabel, color: HC.bad, display: "flex", alignItems: "center", gap: 6 }}><ShieldAlert size={12} strokeWidth={2} aria-hidden="true" />Your house is being raided</div>
+      <div style={{ fontSize: 14, fontWeight: 600, marginTop: 4 }}>{a.name}</div>
+      <div style={{ fontSize: 12, color: T.dim, marginTop: 2 }}>The vault and selling are locked until it ends.</div>
+      {a.defendAvailable ? (
+        <button type="button" data-defend={a.propertyId} disabled={busy} onClick={() => onDefend(a.propertyId)} style={{ ...btnStyle("primary"), marginTop: 10, width: "100%" }}>{keyHint ? "Defend · ENTER" : "Defend"}</button>
+      ) : (
+        <div style={{ fontSize: 12, color: T.faint, marginTop: 8 }}>Defend used</div>
+      )}
     </div>
   );
 }
+export function RaidAlerts({ alerts, busy, onDefend }) {
+  if (!alerts || !alerts.length) return null;
+  return <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>{alerts.map((a) => <RaidAlert key={a.propertyId} a={a} busy={busy} onDefend={onDefend} />)}</div>;
+}
+// ENTER on the top alert: Defend (raid-live.js raidKey); nothing else is the alert's
+const defendKey = (code) => code === "Enter" && raidKey("Enter");
 
 export function RaidCard({ card }) {
   if (!card) return null;
   return (
-    <div data-raid-card={card.kind} style={{ ...panel, position: "absolute", left: "50%", top: "22%", transform: "translateX(-50%)", width: "min(380px, calc(100vw - 24px))", padding: "14px 16px", pointerEvents: "none", borderColor: toneCol(card.tone) }}>
+    <div data-raid-card={card.kind} style={{ ...panel, width: "min(380px, calc(100vw - 24px))", padding: "14px 16px", pointerEvents: "none", borderColor: toneCol(card.tone) }}>
       <div style={{ fontSize: 15, fontWeight: 700, letterSpacing: 0.4, color: toneCol(card.tone) }}>{card.title}</div>
       {card.lines.map((l, i) => <div key={i} style={{ fontSize: 12.5, color: T.text, marginTop: i ? 4 : 8 }}>{l}</div>)}
     </div>
@@ -188,9 +194,13 @@ export function RaidHud() {
     <div style={{ position: "absolute", inset: 0, pointerEvents: "none", fontFamily: HUD_FONT, zIndex: 40 }}>
       {s.hint && !m && <div data-raid-hint style={{ ...panel, position: "absolute", left: "50%", bottom: 92, transform: "translateX(-50%)", padding: "7px 12px", fontSize: 12.5, fontWeight: 600, letterSpacing: 0.4 }}>{s.hint}</div>}
       <RaidPrompt prompt={s.raid ? null : s.prompt} />
-      <RaidStatus raid={s.raid} task={s.task} />
-      <RaidAlerts alerts={s.alerts} busy={s.busy} onDefend={(id) => defend(id)} />
-      <RaidCard card={s.card} />
+      {s.raid && <LaneCard id={`raid:status:${s.raid.id}`} kind="raidStatus"><RaidStatus raid={s.raid} task={s.task} /></LaneCard>}
+      {(s.alerts || []).map((a) => (
+        <LaneCard key={a.propertyId} id={`raid:alert:${a.propertyId}`} kind="raidAlert" keys={a.defendAvailable ? defendKey : null}>
+          {(k) => <RaidAlert a={a} busy={s.busy} onDefend={(id) => defend(id)} keyHint={k.keys} />}
+        </LaneCard>
+      ))}
+      {s.card && <LaneCard id={`raid:card:${s.card.kind}`} kind="raidCard"><RaidCard card={s.card} /></LaneCard>}
       {m && m.kind === "security" && <SecurityMenu id={m.id} name={m.name} sec={s.security} note={m.note} busy={s.busy} onBuy={buySecurity} onClose={closeMenu}
         sell={m.sell} raided={m.raided} onSell={askSell} onConfirmSell={confirmSell} onCancelSell={cancelSell} />}
       {vault && <VaultScreen vault={vault} onMove={vaultMove} onClose={closeMenu}

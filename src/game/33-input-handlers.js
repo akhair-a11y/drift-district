@@ -3,6 +3,7 @@ import { homeKey, raidKey } from "./raid-live.js";
 import { safeHomeKey } from "./safe-homes.js";   // 34.x the motel room and the apartments (A-mountaudit)
 import { atmKey } from "./atm-live.js";   // 33.3 the ATMs
 import { inviteKey } from "./mission-invites.js";   // 37.7 a crew job invite
+import { laneKey } from "../ui/notify-lane-core.js";   // the card lane: which pop-up card has ENTER / BACKSPACE
 import { swapKey } from "./driver-swap.js";
 import { navigatorKey } from "./getaway.js";
 import { isDowned } from "./crew-rescue.js";
@@ -109,8 +110,10 @@ export function init() {
     }
     if ((e.code.startsWith("Arrow") || e.code.startsWith("Bracket")) && gridArrow(e.code, e.repeat)) { e.preventDefault(); return; }
     if (e.code.startsWith("Arrow") && actKey(e.code)) { e.preventDefault(); return; }
-    if ((e.code === "Enter" || e.code === "Backspace") && !e.repeat && inviteKey(e.code)) { e.preventDefault(); return; }   // 37.7 accept / decline a crew job invite (mission-invites.js)
-    if ((e.code === "Enter" || e.code === "Backspace") && !e.repeat && raidKey(e.code)) { e.preventDefault(); return; }   // stage 39: Defend, call off a raid (raid-live.js)
+    // the pop-up cards' keys go to the top card in the card lane that takes keys (notify-lane.jsx: a raid alert's Defend, a
+    // crew job invite's accept / decline); with none there, the old order: 37.7 inviteKey (mission-invites.js), then
+    // stage 39 raidKey (Defend, call off your raid: raid-live.js)
+    if ((e.code === "Enter" || e.code === "Backspace") && !e.repeat && (laneKey(e.code) ?? (inviteKey(e.code) || raidKey(e.code)))) { e.preventDefault(); return; }
     switch (e.code) {
       case "KeyI": if (!e.repeat) swapKey(); break;
       case "KeyU": if (!e.repeat) navigatorKey(); break;

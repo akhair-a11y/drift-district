@@ -1,6 +1,7 @@
 // Online plan 37.2: the job board on screen. Press O (or tap Jobs on a phone) for a full-screen board of the jobs
 // your contacts offer (JobMenu.jsx in contact mode), with your reputation with each contact on top. Esc or O closes
-// it. Contacts "call" (a small card at the top right) when a reputation level goes up and new jobs unlock.
+// it. Contacts "call" (a small card in the card lane, notify-lane.jsx) when a reputation level goes up and new jobs
+// unlock; a call waiting in the lane's queue keeps its 8 s until it shows.
 //
 // Mounted from src/main.jsx like touch-controls.js: its own React root and its own key listener (capture phase,
 // added when this module loads, so it runs before the game's keys and the radio's N). While the board is open every
@@ -16,6 +17,7 @@ import { createRoot } from "react-dom/client";
 import { X, Phone } from "lucide-react";
 import { T, HUD_FONT, btnStyle } from "./hudTheme.js";
 import { JobMenu } from "./JobMenu.jsx";
+import { LaneCard, lane } from "./notify-lane.jsx";
 import { CONTACTS, boardSections, repProgress } from "../game/missions/contacts.js";
 
 export const BOARD_KEY = "KeyO";
@@ -118,7 +120,7 @@ export function JobBoardScreen({ engine, account, onClose, keyLabel = "O" }) {
 
 // a contact's call when your reputation goes up
 export function CallCard({ call, onOpen }) {
-  return <div data-call={call.contact} role="status" style={{ pointerEvents: "auto", width: 320, maxWidth: "calc(100vw - 32px)", padding: "12px 14px",
+  return <div data-call={call.contact} role="status" style={{ pointerEvents: "auto", width: 320, maxWidth: "calc(100vw - 32px)", padding: "12px 14px", boxSizing: "border-box",
     background: T.panelSolid, border: `1px solid ${T.line}`, borderRadius: T.radius, boxShadow: "0 8px 24px rgba(0,0,0,0.22)", color: T.text,
     fontFamily: HUD_FONT, fontSize: 13, lineHeight: 1.45 }}>
     <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 600 }}>
@@ -130,7 +132,10 @@ export function CallCard({ call, onOpen }) {
 
 // ---------------------------------------------------------------- the controller (keys, open/close, calls)
 // mods: the game modules; render(state): draws { open, calls }. Returns { onKey, open, close, isOpen, showCalls }.
-export function createJobBoard({ mods, render = () => {}, inBoard = () => false, focus = () => {}, now = () => Date.now() }) {
+// held(call): the call is waiting in the card lane's queue (not on screen yet): its time doesn't run.
+export const CALL_MS = 8000;
+export const callId = (c) => `call:${c.contact}:${c.level}:${c.at || 0}`;
+export function createJobBoard({ mods, render = () => {}, inBoard = () => false, focus = () => {}, now = () => Date.now(), held = () => false }) {
   const st = { open: false, calls: [] };
   const draw = () => render({ ...st, calls: st.calls.slice() });
   function open() {
@@ -157,11 +162,12 @@ export function createJobBoard({ mods, render = () => {}, inBoard = () => false,
   function showCalls(list) {
     if (!list || !list.length) return;
     const t = now();
-    for (const c of list) st.calls.push({ ...c, until: t + 8000 });
+    for (const c of list) st.calls.push({ ...c, at: t, until: t + CALL_MS });
     draw();
   }
   function tick() {
     const t = now(), n = st.calls.length;
+    for (const c of st.calls) if (held(c)) c.until = Math.max(c.until, t + CALL_MS);
     st.calls = st.calls.filter((c) => c.until > t);
     if (st.calls.length !== n) draw();
   }
@@ -183,10 +189,7 @@ function Layer({ state, mods, onClose, onOpen, dismiss }) {
   const [acct, setAcct] = useState(() => ({ ...mods.acct.account }));
   useEffect(() => mods.acct.onAccount((a) => setAcct({ ...a })), [mods]);
   return <>
-    {state.calls.length > 0 && !state.open && <div style={{ position: "fixed", top: "calc(64px + env(safe-area-inset-top))", right: "calc(16px + env(safe-area-inset-right))",
-      zIndex: 45, display: "flex", flexDirection: "column", gap: 8, pointerEvents: "none" }}>
-      {state.calls.map((c, i) => <CallCard key={c.contact + c.level + ":" + i} call={c} onOpen={() => { dismiss(); onOpen(); }} />)}
-    </div>}
+    {!state.open && state.calls.map((c) => <LaneCard key={callId(c)} id={callId(c)} kind="call"><CallCard call={c} onOpen={() => { dismiss(); onOpen(); }} /></LaneCard>)}
     {state.open && <JobBoardScreen engine={mods.engine} account={acct} onClose={onClose} />}
   </>;
 }
@@ -208,7 +211,7 @@ function install() {
   loadMods().then((m) => {
     mods = m;
     const draw = (state) => reactRoot.render(<Layer state={state} mods={mods} onClose={() => board.close()} onOpen={() => { if (canOpenBoard(mods, null)) board.open(); }} dismiss={() => board.dismissCalls()} />);
-    board = createJobBoard({ mods, render: draw, inBoard, focus });
+    board = createJobBoard({ mods, render: draw, inBoard, focus, held: (c) => lane.has(callId(c)) && !lane.isShown(callId(c)) });
     mods.engine.onChange(() => board.showCalls(mods.engine.takeCalls()));
     setInterval(() => board.tick(), 1000);
     // signed in: a status now and then (reputation, calls); guests never call the API

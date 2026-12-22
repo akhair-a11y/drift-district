@@ -477,6 +477,7 @@ export default function DriftDistrict() {
       <div ref={promptRef} style={{ display: "none", opacity: 0 }}>E — GET IN</div>
       <div
         ref={promptViewRef}
+        className="ddprompt"
         style={{
           ...glassStyle, position: "absolute", bottom: 100, left: "50%",
           transform: "translateX(-50%)", padding: "7px 16px 7px 8px", display: "flex", alignItems: "center",

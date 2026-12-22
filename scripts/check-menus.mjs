@@ -5,7 +5,8 @@
 //  4. The old shortcuts still open the right thing: Esc pauses (Settings), M opens the map, O the job board (not over
 //     the menu), the room chip and MENU open the menu, the radio moved from N to . and ,.
 //  5. The HUD edges: no two parts overlap at 1280x720, 1366x768, 1920x1080 and on phones (portrait and landscape),
-//     with the numbers read from the real components.
+//     with the numbers read from the real components, with and without a pop-up card in the card lane; the pop-up
+//     cards (invites, contact calls, raid alerts, tips) draw in that lane (notify-lane.jsx, check:notify).
 //  6. Nothing runs while the menu is shut: one key listener, no timers, nothing drawn.
 import { readFileSync } from "node:fs";
 import { bootGame } from "./headless.mjs";
@@ -137,11 +138,11 @@ try {
   await guard("layout", async () => {
     const L = await vite.ssrLoadModule("/src/ui/hud-layout.js");
     const sizes = [[1280, 720, false], [1366, 768, false], [1920, 1080, false], [2560, 1440, false], [390, 844, true], [844, 390, true], [412, 915, true], [915, 412, true]];
-    for (const [W, H, touch] of sizes) {
-      const b = L.edgeBoxes(W, H, touch), bad = L.overlaps(b);
+    for (const [W, H, touch] of sizes) for (const card of [false, true]) {   // card: a pop-up card in the lane (portrait phones make room then)
+      const b = L.edgeBoxes(W, H, touch, { card }), bad = L.overlaps(b);
       const tiny = Object.values(b).filter((x) => x.h < 0 || x.w <= 0).map((x) => x.id);
-      const room = b.topRight.h >= (touch ? 100 : 250) && b.topLeft.h >= (touch ? 90 : 220);
-      expect(!bad.length && !tiny.length && room, `${W}x${H}${touch ? " phone" : ""}: no overlaps (${Object.keys(b).length} parts)${bad.length ? " · " + bad.join(", ") : ""}${tiny.length ? " · empty " + tiny : ""}${room ? "" : " · a corner has no room"}`);
+      const room = b.topRight.h >= (touch ? 100 : 250) && b.topLeft.h >= (touch ? 90 : 220) && (!b.notify || b.notify.h >= (touch ? 140 : 300));
+      expect(!bad.length && !tiny.length && room && (!card || b.notify), `${W}x${H}${touch ? " phone" : ""}${card ? " with a card up" : ""}: no overlaps (${Object.keys(b).length} parts)${bad.length ? " · " + bad.join(", ") : ""}${tiny.length ? " · empty " + tiny : ""}${room ? "" : " · a corner or the lane has no room"}`);
     }
     // the numbers the model uses are the real ones
     const E = L.EDGE, op = read("src/ui/ObjectivePanel.jsx"), mm = read("src/ui/MainMenu.jsx"), th = read("src/ui/hudTheme.js"), rh = read("src/ui/RadioHud.jsx");
@@ -159,18 +160,17 @@ try {
       [!/position: "absolute", left: 16, top: 120/.test(shell), "the race controls moved into the top-left column (no fixed spot over the chips)"],
     ];
     for (const [ok, what] of real) expect(ok, "real numbers: " + what);
-    // parts other lanes own, where they sit now (not counted as failures here; follow-ups in docs/handoff/menus.md)
-    const W = 1280, H = 720, b = L.edgeBoxes(W, H, false);
-    const others = {
-      "invite card (InviteHud.jsx)": { x: W - 16 - 320, y: 96, w: 320, h: 150 },
-      "contact call cards (job-board.jsx)": { x: W - 16 - 320, y: 64, w: 320, h: 110 },
-      "raid alerts (RaidHud.jsx)": { x: 16, y: 120, w: 290, h: 130 },
-      "first-time tips (tutorial.js)": { x: 16, y: H * 0.38, w: 300, h: 170 },
-    };
-    for (const [name, o] of Object.entries(others)) {
-      const hit = Object.values(b).filter((x) => o.x < x.x + x.w && x.x < o.x + o.w && o.y < x.y + x.h && x.y < o.y + o.h).map((x) => x.id);
-      console.log(`note ${name} at 1280x720: ${hit.length ? "can sit over " + hit.join(", ") : "clear"}`);
-    }
+    // the pop-up cards other lanes own all draw in the card lane now (notify-lane.jsx; deep checks in check:notify):
+    // no fixed spot of their own over a corner, and the lane's box clears every corner at every size (above)
+    const src = { invite: read("src/ui/InviteHud.jsx"), calls: read("src/ui/job-board.jsx"), raid: read("src/ui/RaidHud.jsx"), tips: read("src/game/tutorial.js") };
+    const cards = [
+      ["invite card (InviteHud.jsx)", /<LaneCard /.test(src.invite) && !/right: 16, top: (96|150)/.test(src.invite) && !/position: "absolute"/.test(src.invite)],
+      ["contact call cards (job-board.jsx)", /<LaneCard key=\{callId\(c\)\} id=\{callId\(c\)\} kind="call">/.test(src.calls) && !/top: "calc\(64px/.test(src.calls)],
+      ["raid alerts and cards (RaidHud.jsx)", /kind="raidAlert"/.test(src.raid) && /kind="raidCard"/.test(src.raid) && /kind="raidStatus"/.test(src.raid) && !/left: 16, top: 120/.test(src.raid) && !/top: "22%"/.test(src.raid) && !/top: 74,/.test(src.raid)],
+      ["first-time tips (tutorial.js)", /laneSlot\("tip", "tip"\)/.test(src.tips) && !/top:38%/.test(src.tips) && !/position:fixed/.test(src.tips)],
+    ];
+    for (const [name, ok] of cards) expect(ok, `${name} draws in the card lane, never over a corner`);
+    expect(/className="ddprompt"/.test(shell) && /\.ddprompt \{ bottom: calc\(176px/.test(L.edgeCss()) && L.edgeBoxes(844, 390, true).prompt, "phones in landscape: the key prompt sits under the lane, clear of the speed display (ddprompt)");
   });
 
   /* 6. nothing runs while shut */

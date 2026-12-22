@@ -14,7 +14,9 @@
   itself (the mouse is usually locked in play); NEXT and SKIP work when the pointer is free (menu, phone).
 
   The pure controller (createTutorial) is what scripts/check-pace.mjs drives; the browser part (install, at the bottom)
-  draws one small card on the left and ticks the controller four times a second.
+  draws one small card in the card lane (src/ui/notify-lane.jsx, kind "tip": the last in line, after raid alerts,
+  invites and contact calls; never over the HUD corners) and ticks the controller four times a second. A tip waits,
+  like it does for the objective cards, while the lane has no room for it.
 */
 import { PROPERTIES } from "./property-data.js";
 import { LOSS } from "../../worker/losses.js";
@@ -130,18 +132,20 @@ export function tipHtml(tip, left = 0) {
 // ---------------------------------------------------------------- the browser
 export let tutorial = null;
 async function install() {
-  const [acc, obj, ctx, inp] = await Promise.all([import("./account.js"), import("./objectives.js"), import("./ctx.js"), import("./06-skids-input.js")]);
+  const [acc, obj, ctx, inp, nl] = await Promise.all([import("./account.js"), import("./objectives.js"), import("./ctx.js"), import("./06-skids-input.js"),
+    import("../ui/notify-lane-core.js")]);
   const el = document.createElement("div");
   el.id = "dd-tutorial";
-  el.style.cssText = `position:fixed;left:calc(16px + env(safe-area-inset-left));top:38%;width:300px;max-width:calc(100vw - 32px);z-index:44;` +
+  el.style.cssText = `width:300px;max-width:100%;box-sizing:border-box;` +
     `display:none;padding:11px 13px;background:${T.panel};backdrop-filter:${T.blur};-webkit-backdrop-filter:${T.blur};border:1px solid ${T.line};` +
     `border-radius:${T.radius}px;box-shadow:0 8px 24px rgba(0,0,0,0.22);color:${T.text};font-family:${HUD_FONT};font-size:12.5px;line-height:1.45;pointer-events:none`;   // only NEXT / SKIP take a click or a tap (the touch stick stays free)
-  document.body.appendChild(el);
-  const draw = (s) => { el.style.display = s.cur ? "" : "none"; el.innerHTML = s.cur ? tipHtml(s.cur, s.left) : ""; };
+  const slot = nl.laneSlot("tip", "tip");
+  (slot || document.body).appendChild(el);
+  const draw = (s) => { nl.laneShow("tip", "tip", !!s.cur); el.style.display = s.cur ? "" : "none"; el.innerHTML = s.cur ? tipHtml(s.cur, s.left) : ""; };
   tutorial = createTutorial({
     storage: globalThis.localStorage,
     cardsUp: () => { const s = obj.objState(); return !!(s.card || s.end); },
-    blocked: () => !inp.startedFlag || !!(ctx.ui.menuOpenRef && ctx.ui.menuOpenRef.current),
+    blocked: () => !inp.startedFlag || !!(ctx.ui.menuOpenRef && ctx.ui.menuOpenRef.current) || !nl.lane.fits("tip", "tip"),   // (no room in the card lane)
     stats: async () => {
       const token = acc.sessionToken();
       if (!token) return { ok: false };
