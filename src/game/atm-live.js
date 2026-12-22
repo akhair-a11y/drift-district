@@ -67,6 +67,14 @@ let built = false;
 function buildAtms() {
   if (built || !NEWMAP || !scene) return;
   built = true;
+  // three.js ids its objects with Math.random: build on a local generator so the kiosks never shift the seeded
+  // Math.random the headless checks replay (like car-register.js buildShops; no difference in the browser)
+  const rnd = Math.random;
+  let st = 0x3a7;
+  Math.random = () => { st = (st * 1664525 + 1013904223) >>> 0; return st / 4294967296; };
+  try { buildKiosks(); } finally { Math.random = rnd; }
+}
+function buildKiosks() {
   const body = new THREE.BoxGeometry(0.72, 1.7, 0.5), screen = new THREE.PlaneGeometry(0.46, 0.32);
   const shell = new THREE.MeshStandardMaterial({ color: 0x2b3440, roughness: 0.55, metalness: 0.35 });
   const lit = new THREE.MeshBasicMaterial({ color: 0x7fd3c8 });

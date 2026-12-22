@@ -134,7 +134,11 @@ export function roomOf(id) {
 }
 function build(R) {
   if (!R.built) {
-    const home = buildHome(scene, R.prop.kind);
+    const rnd = Math.random;   // three.js ids its objects with Math.random: a local generator keeps the seeded one as it was
+    let st = 0x5afe + SAFE_IDS.indexOf(R.id);
+    Math.random = () => { st = (st * 1664525 + 1013904223) >>> 0; return st / 4294967296; };
+    let home;
+    try { home = buildHome(scene, R.prop.kind); } finally { Math.random = rnd; }
     R.room = home.room; R.actions = { ...home.actions };
     const g = R.room.group;
     g.position.set(R.origin.x, R.origin.y, R.origin.z); g.updateMatrix();
