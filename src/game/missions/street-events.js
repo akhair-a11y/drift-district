@@ -24,7 +24,7 @@ import { law } from "../11-wanted.js";
 import { flash, overlayT } from "../14-law-loop.js";
 import { serviceInput } from "../15-services.js";
 import { actCur, actFmt, cantStart, dismountNow, onActivityNetTick, onActivityTick, open as openActivity, registerActivity, sharedActivity } from "../activity.js";
-import { definePlace, movePlace } from "../activity-places.js";
+import { allPlaces, definePlace, movePlace } from "../activity-places.js";
 import { serverMoney } from "../economy.js";
 import { NEWMAP } from "../map-mode.js";
 import { openDry } from "../mg-bounty.js";
@@ -69,13 +69,17 @@ function rng(seed) {   // mulberry32: an event's own numbers, so friends who joi
 export function curbSpot(rnd, x, z, lo, hi) {
   let best = null, bs = -1e9;
   const E = NET.edges;
+  // never on top of another activity's start circle (a robbery house, a job, a minigame): its E would start that instead
+  let circles = [];
+  try { circles = allPlaces().filter((q) => q && !String(q.id).startsWith("sev-")); } catch { circles = []; }
+  const onCircle = (px, pz) => circles.some((q) => Math.hypot(q.x - px, q.z - pz) < (q.r || 6) + 4);
   for (let k = 0; k < 160 && E.length; k++) {
     const e = E[(rnd() * E.length) | 0];
     if (!e || e.len < 24) continue;
     const p = pointAt(e, e.len * (0.2 + 0.6 * rnd())), side = rnd() < 0.5 ? -1 : 1;
     const nx = p.tz * side, nz = -p.tx * side, off = e.w / 2 + 1.6;
     const sx = p.x + nx * off, sz = p.z + nz * off;
-    if (wetStep(p.x, p.z) || !openDry(sx, sz, 0.5)) continue;
+    if (wetStep(p.x, p.z) || !openDry(sx, sz, 0.5) || onCircle(sx, sz)) continue;
     const gy = landHeightAt(p.x, p.z, 0.5);
     if (Math.abs(roadY(p.x, p.z) - gy) > 1.2 || Math.abs(landHeightAt(sx, sz, 0.5) - gy) > 1.2) continue;
     const d = Math.hypot(sx - x, sz - z), sc = d >= lo && d <= hi ? 100 : -Math.min(Math.abs(d - lo), Math.abs(d - hi));
