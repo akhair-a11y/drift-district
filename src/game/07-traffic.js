@@ -22,6 +22,7 @@ import { guestTraffic, netAnchors } from "./31-online-sync.js";
 import { NEWMAP } from "./map-mode.js";
 import { roadY } from "./road-surface.js";
 import { glassBegin, glassBoxGone, glassEnd, glassPut, initTrafficGlass } from "./traffic-glass.js";
+import { CZ, buildZones, curPath, indexCars, stepPath, yieldZones } from "./traffic-conflict.js";
 import { TLIFE, clearToPass, queued, follow, junctionBusy, junctionFull, slowForCrash, smoothSpeed, stuckForGood, tryRejoin } from "./traffic-life.js";
 
 // state owned by this file
@@ -54,6 +55,7 @@ function laneLen(e, dir) { const E = NET.edges[e]; return Math.max(0.5, E.len - 
 export function startRoad(t, e, dir) {
   const E = NET.edges[e], A = startNode(E, dir), B = endNode(E, dir);
   t.e = e; t.dir = dir; t.node = B.id;
+  t.czP1 = t.czP2 = null;   // put on a road: nothing of it is left on the paths before (traffic-conflict.js)
   t.gi = B.gi; t.gj = B.gj;
   const [ax, az] = arriveDir(E, dir);
   t.ax = Math.abs(ax) > Math.abs(az) ? 1 : 0;   // which way the lights at the end see us (grid axis)
@@ -128,7 +130,7 @@ export function inView(x, z, maxD) {
   if (d > maxD) return false;
   return (dx * camFwd.x + dz * camFwd.z) / Math.max(d, 1e-3) > 0.35;
 }
-export function spawnTraffic(t, minR, maxR, hideFromCam) {
+export function spawnTraffic(t, minR, maxR, hideFromCam, awayX, awayZ) {
   const A = spawnAnchors[Math.floor(Math.random() * spawnAnchors.length)];
   for (let tries = 0; tries < 50; tries++) {
     const E = NET.edges[Math.floor(Math.random() * NET.edges.length)];
@@ -141,6 +143,7 @@ export function spawnTraffic(t, minR, maxR, hideFromCam) {
     if (spawnAnchors.length > 1 && minAnchorDist(t.pos.x, t.pos.z) < minR) continue;
     if (hideFromCam && A === focusPos && tries < 40 && inView(t.pos.x, t.pos.z, 230)) continue;
     if (Math.hypot(t.pos.x - car.pos.x, t.pos.z - car.pos.z) < 12) continue;
+    if (awayX !== undefined && tries < 45 && Math.hypot(t.pos.x - awayX, t.pos.z - awayZ) < 60) continue;   // somewhere else
     let nearby = 0, crowded = false;
     for (const o of traffic) {
       if (o === t || o.mode === "off") continue;
@@ -234,8 +237,9 @@ export function updateTrafficAI(t, dt, now) {
   let desired = t.cruise * (1 - 0.18 * wet);   // drivers ease off in the rain
   if (t.stunT > 0) { t.stunT -= dt; desired = 0; }   // they hit someone: they stop
   const fx = Math.sin(t.heading), fz = Math.cos(t.heading);
-  // Keep the front bumper back from the crossing even at a red light.
-  const setback = Math.min(t.len*.45, Math.max(3.5, t.type.half + 1.5));
+  // Keep the front bumper back from the crossing even at a red light (a long body: its front, half + rad, 0.1 m short of
+  // the line; every car but the bus stops 3.5 m back anyway)
+  const setback = Math.min(t.len*.45, Math.max(3.5, t.type.half + t.type.rad + 0.1));
   let stopLine = Infinity;
   if (t.seg === 0) {
     const rem = t.len - t.s;
@@ -326,6 +330,16 @@ export function updateTrafficAI(t, dt, now) {
       blocked = true;
     }
   } else t.holdT = t.fullT = t.busyT = 0;
+  // B39: a crossing, a shallow merge or a turn clipping a lane on the way ahead (traffic-conflict.js): one car through
+  // at a time, never stopping inside one
+  const zs = yieldZones(t, dt, stopLine, setback);
+  if (zs < stopLine) {
+    stopLine = zs;
+    const rem = zs - t.s;
+    desired = Math.min(desired, Math.sqrt(Math.max(0, 7 * rem)));
+    if (rem < 0.05) desired = 0;
+    blocked = true;
+  }
   // pull over for a police car coming up behind with lights on
   t.yieldT = Math.max(0, (t.yieldT || 0) - dt);
   for (const v of vehicles) {
@@ -354,11 +368,11 @@ export function updateTrafficAI(t, dt, now) {
   if (t.s >= t.len) {
     if (t.seg === 0) {
       if (lightAhead(t, now) === 2 || t.holdT > 0) { t.s = t.len; t.speed = 0; t.acc = 0; t.brake = true; }
-      else { const over = t.s - t.len; startTurn(t); t.s = over; }
+      else { const over = t.s - t.len, was = curPath(t); startTurn(t); t.s = over; stepPath(t, was); }
     } else {
-      const over = t.s - t.len;
+      const over = t.s - t.len, was = curPath(t), p1 = t.czP1, l1 = t.czL1;
       startRoad(t, t.ne, t.ndir);
-      t.s = over;
+      t.s = over; t.czP1 = p1; t.czL1 = l1; stepPath(t, was);
     }
   }
   evalT(t);
@@ -430,13 +444,15 @@ export function updateTraffic(dt, now) {
   camFwd.set(camState.look.x - camState.pos.x, 0, camState.look.z - camState.pos.z).normalize();
   if (isGuest()) { guestTraffic(dt); return; }   // the host runs the traffic; we just draw it
   netAnchors(spawnAnchors);
+  if (!CZ.built && NET.built) buildZones(trimAt, LANE);
+  indexCars(traffic);
   for (const t of traffic) {
     if (t.mode === "off") { spawnTraffic(t, 90, 190, true); continue; }
     const far = minAnchorDist(t.pos.x, t.pos.z);
     const stale = t.mode === "free" && t.freeT > 30 && far > 70 && !inView(t.pos.x, t.pos.z, 200);
     if (far > 215 || stale) { spawnTraffic(t, 90, 190, true); continue; }
     t.stuckT = t.mode === "ai" && t.speed < 0.3 ? (t.stuckT || 0) + dt : 0;
-    if (stuckForGood(t, far, inView(t.pos.x, t.pos.z, 200))) { TLIFE.stats.recycle++; spawnTraffic(t, 90, 190, true); continue; }   // stage 20.2
+    if (stuckForGood(t, far, inView(t.pos.x, t.pos.z, 200))) { TLIFE.stats.recycle++; spawnTraffic(t, 90, 190, true, t.pos.x, t.pos.z); continue; }   // stage 20.2 (not back into the same jam: B39)
     if (t.mode === "free") rejoinRoad(t, dt);
     trafficFx(t, dt);
     if (t.mode === "ai") updateTrafficAI(t, dt, now);
@@ -833,6 +849,7 @@ export function init() {
       p0: new THREE.Vector3(), p1: new THREE.Vector3(), p2: new THREE.Vector3(),
       vel: new THREE.Vector3(), seg: 0, s: 0, len: 1, d: 0, nd: 0, i: 0, j: 0, pi: 0, pj: 0,
       wheel: 0, brake: false, waitT: 0, freeT: 0, ang: 0, type: TTYPES[0], col: 0xffffff,
+      czP1: null, czP2: null, czL1: 0, czL2: 0, czWaitT: 0,   // traffic-conflict.js (set up front: one object shape)
     });
   // two-circle car shapes: returns deepest overlap normal (from B to A)
   _hit = { nx: 0, nz: 0, pen: 0, cx: 0, cz: 0 };
