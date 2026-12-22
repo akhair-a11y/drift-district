@@ -15,6 +15,7 @@ import { tBody, tGlass, tUp } from "./07-traffic.js";
 import { camShake } from "./10-damage-explosions.js";
 import { whiteDoorMat } from "./12-police.js";
 import { flash } from "./14-law-loop.js";
+import { cullBegin, cullEnd, cullScene, cullShadowOf } from "./draw-cull.js";
 import { styleOpen } from "./17-garage-style.js";
 import { mouseLocked, set_unlockQuiet } from "./18-combat-core.js";
 
@@ -189,11 +190,16 @@ export function updateVisibleRoots(world) {
   world.updateWorldMatrix(false, false);
   for (const root of world.children) if (root.visible) root.updateMatrixWorld(true);
 }
+const _dbs = new THREE.Vector2();
 function drawWorld(view) {
   const auto = scene.autoUpdate;
   scene.autoUpdate = false;
+  // screen-size culling (draw-cull.js): parts under a pixel or two on screen aren't drawn or shadowed
+  const rt = renderer.getRenderTarget();
+  cullShadowOf(sun); cullScene(scene);
+  cullBegin(view, rt ? rt.height : renderer.getDrawingBufferSize(_dbs).y);
   try { renderer.render(scene, view); }
-  finally { scene.autoUpdate = auto; }
+  finally { scene.autoUpdate = auto; cullEnd(); }
 }
 // Auto mode can shed extra passes after sustained load. Keep the main
 // scene, shadows and HUD current even on a slow GPU. Hysteresis prevents
