@@ -1672,3 +1672,17 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   `src/game/12-police.js` `spawnPolice` tries it ahead of the bays (`v.ai.patrol`).
 - check:chase "1 star at 0,0" (1 km by road from the precinct): 44.3-47.6 s → 25.4-25.7 s on seeds 1-10 (limit 45 s,
   unchanged); the other corners unchanged (22-34 s). Handoff: `docs/handoff/police-margin.md`.
+## Changelog: crew rules for every job (A-crewmg2, Dec 22)
+
+- The host hand-over (`adoptHost`) and `yieldHost` for the jobs still on the old rule: armored trucks, the jewelry
+  shop and the bank, contracts, exports, store holdups, hostage rescues, the convoy ambush, the base raid, lab raids,
+  turf wars, heist preps; smuggling and cargo drops pass the cargo on (the new host's own boat / helicopter, or the old
+  leader's left where it was). `yieldHost` also on robbery, the prison break, the sea jobs, the heist finales, Last
+  Stand. Only the bounty board keeps its own rule.
+- Carried loot: a member who leaves or is out for good drops what they carried where they were last seen
+  (`activity.js` `ctx.spotOf`; `missions/crew-run.js` `sweepCarried`, `dropLoot`, `dropNear`, `showDrops`,
+  `dropMarks`), a pickup any crew member takes with E (truck bags, shop / bank cash, lab product, house valuables) or by
+  walking over it (heist bags: `[x, y, z]` in `S.bags`). The server is unchanged (pays once, splits, caps).
+- Sea jobs: `hostNet` sends each guard's role (`er`, `wx`, `wm`); a new host's watch has the same posts' guards
+  (`adoptWatch`), the foe boat's crew ride it, divers stay divers. `rescue.js` `adoptPosts`.
+- Gate `npm run check:crewmg2`. Handoff: `docs/handoff/crew-mg2.md`; the per-job table in `docs/handoff/crew-mg.md`.

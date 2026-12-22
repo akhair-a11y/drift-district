@@ -62,45 +62,50 @@ only around them. Branch `a/crew-mg`. Gate: `npm run check:crewmg` (`scripts/che
 ## Which rule each crew job follows
 
 Columns: **Down** = how the job ends when people go down; **Host** = when the leader's game leaves mid-run;
-**Halves** = two-role parts with a partner gone.
+**Halves** = two-role parts with a partner gone; **Carried** = what a member who leaves (or is out for good) had on
+them. crew-mg2 (`docs/handoff/crew-mg2.md`) gave every row below a hand-over and dropped loot.
 
-| Jobs (activity file) | Down | Host | Halves |
-| --- | --- | --- | --- |
-| House robberies, 25 houses `rob-*` (robbery.js) | whole crew (crewDown) | hand-over: state + guards | none (anyone does any step) |
-| Sea heists: Gull Rock, Deep Ledger, Anchorage, Iron Tide, Lucky Current, Saltpan Rig, Westwater Cut, Kingfisher (sea-jobs.js) | whole crew (the host counts active members; runs while the host is out: hostWhileOut) | hand-over: state + guards (Kingfisher's island watch and the 41.8 foe boat crews come back as plain guards) | one does both roles, solo pace, tracker shows both |
-| The Meridian Job `heist` (mg-heist.js) | whole crew ("EVERYONE'S OUT", host tick runs while out) | hand-over: state | none (roles are perks) |
-| Heist finales `vault-meridian`, `dock-consignment` (mg-heist.js) | whole crew | hand-over: state + guards (half-turned keycards start again) | keycards: one turns both within 15 s, drill at 55% |
-| Prison break (rescue.js) | whole crew (crewDown) | hand-over: state + officers | none |
-| Last Stand `holdout` / endless (mg-holdout.js) | whole crew (living targets) | hand-over: wave, clock, hold bar, enemies | none |
-| Armored trucks `truck-*` (armored-truck.js) | whole crew (crewDown) | old rule: HOST LEFT for the others | none |
-| Jewelry shop, bank branch (jewelry-bank.js) | whole crew (crewDown) | old rule | none |
-| Contracts `hit-*` (assassination.js) | whole crew (crewDown) | old rule | none |
-| Exports `export-*` (export.js) | whole crew (crewDown) | old rule | none |
-| Store holdups `hold-*` (holdup.js) | whole crew (crewDown) | old rule | none |
-| Hostage rescues (hostage.js), convoy ambush (convoy.js), base raid (base-raid.js) | whole crew (crewDown) | old rule | none |
-| Lab raids `lab-*` (lab-raid.js) | whole crew (crewDown) | old rule | none |
-| Turf wars `turf-*` (turf.js) | whole crew (living targets) | old rule | none |
-| Bounty board (mg-bounty.js) | each player's own run; the host's tick keeps going | old rule | none |
-| Heist preps `prep-*` (heist-prep.js) | whole crew (alive members) | old rule | none |
-| Boat smuggling `smuggle-*`, cargo drops `cargo-*` (smuggle.js, cargo-drop.js) | leader-carried: the cargo is in the leader's boat / helicopter, so the leader out ends it | old rule | none |
-| Courier, getaway (courier.js, side-jobs.js) | solo jobs (crew 1) | - | - |
+| Jobs (activity file) | Down | Host | Halves | Carried |
+| --- | --- | --- | --- | --- |
+| House robberies, 25 houses `rob-*` (robbery.js) | whole crew (crewDown) | hand-over: state + guards | none (anyone does any step) | valuables drop where they were (E to pick up) |
+| Sea heists: Gull Rock, Deep Ledger, Anchorage, Iron Tide, Lucky Current, Saltpan Rig, Westwater Cut, Kingfisher (sea-jobs.js) | whole crew (the host counts active members; runs while the host is out: hostWhileOut) | hand-over: state + guards with their roles (the watch posts, hostile or not, bodies; the foe boat's crew; the rival divers) | one does both roles, solo pace, tracker shows both | bags in the water stay in the state |
+| The Meridian Job `heist` (mg-heist.js) | whole crew ("EVERYONE'S OUT", host tick runs while out) | hand-over: state | none (roles are perks) | bags drop where they were (walk over) |
+| Heist finales `vault-meridian`, `dock-consignment` (mg-heist.js) | whole crew | hand-over: state + guards (half-turned keycards start again) | keycards: one turns both within 15 s, drill at 55% | bags / crates drop where they were |
+| Prison break (rescue.js) | whole crew (crewDown) | hand-over: state + officers | none | the client waits to be told to follow (E) |
+| Last Stand `holdout` / endless (mg-holdout.js) | whole crew (living targets) | hand-over: wave, clock, hold bar, enemies | none | - |
+| Armored trucks `truck-*` (armored-truck.js) | whole crew (crewDown) | hand-over: the truck (the copy becomes the real one: place, damage, stopped, doors, charge, clock to its drop), bags, guards | none | bags drop where they were (E) |
+| Jewelry shop, bank branch (jewelry-bank.js) | whole crew (crewDown) | hand-over: what's taken, carried, banked, alarm, police clock, keycard, vault, the bank's guards at their posts | none | cash and weight drop where they were (E) |
+| Contracts `hit-*` (assassination.js) | whole crew (crewDown) | hand-over: alarm, the target (alive, its walk or its run) and guards where they stood, kill spot, briefcase, method bonus | none | - (the briefcase is the crew's) |
+| Exports `export-*` (export.js) | whole crew (crewDown) | hand-over: the order's state | none | the car goes with them: the order opens again (find another) |
+| Store holdups `hold-*` (holdup.js) | whole crew (crewDown) | hand-over: the clerk's mood and the clerk, the bag so far, what's taken, the alarm | none | - (the bag is the crew's) |
+| Hostage rescues (hostage.js) | whole crew (crewDown) | hand-over: the hostages, the execution clock, the kidnappers at their posts | none | hostages who followed them wait to be told (E) |
+| Convoy ambush (convoy.js) | whole crew (crewDown) | hand-over: the van and escorts (the copies become the real ones), damage, clock, doors, officers | none | the prisoner waits to be told (E) |
+| Base raid (base-raid.js) | whole crew (crewDown) | hand-over: alarm, the tank taken, the soldiers at their posts | none | a tank that left with them: 45 s to take another |
+| Lab raids `lab-*` (lab-raid.js) | whole crew (crewDown) | hand-over: what's taken, carried, away, the alarm, the Kestrels (awake or asleep, at their posts) | none | product drops where they were (E) |
+| Turf wars `turf-*` (turf.js) | whole crew (living targets) | hand-over: take bar, wave, clock, hold bar, waves held, what's left, the Kestrels | none | - |
+| Bounty board (mg-bounty.js) | each player's own run; the host's tick keeps going | old rule (each player's own run) | none | - |
+| Heist preps `prep-*` (heist-prep.js) | whole crew (alive members) | hand-over: steal (the vehicle stays where it was), grab (minders, the case), scout (the photos) | none | the case drops where the carrier was (as before) |
+| Boat smuggling `smuggle-*`, cargo drops `cargo-*` (smuggle.js, cargo-drop.js) | leader-carried until a hand-over | hand-over: the cargo passes on (in my own boat / helicopter, or the old leader's stays where it was with the cargo; seated if I was right there, else 60 s to get to it) | none | - |
+| Courier, getaway (courier.js, side-jobs.js) | solo jobs (crew 1) | - | - | - |
 
-"Old rule": the job has no `adoptHost` yet; when the leader's game leaves, the others' runs end ("HOST LEFT"), the
-leader's leaving fails the job (no pay, no cooldown), as before. Every crew job (any row) gets the crew line, the
-revive for job mates, the 30 s window and the crew's win for a member who went down.
+"Old rule": the job has no `adoptHost`; when the leader's game leaves, the others' runs end ("HOST LEFT"), the
+leader's leaving fails the job (no pay, no cooldown), as before. Only the bounty board is left on it (each player runs
+their own target there). Every crew job (any row) gets the crew line, the revive for job mates, the 30 s window and the
+crew's win for a member who went down.
 
 ## Adding the hand-over to another job
 
 Give the activity `adoptHost(ctx, last)`: rebuild `ctx.data`'s host side from `last` (what its `hostNet` sent; drop
-the enemies' rows and respawn them with `adoptSquad`), as robbery.js `adoptRobbery`, rescue.js prison break or
-mg-holdout.js do. Use `crewDown(ctx)` (not `ctx.done === 2`) for "the job is lost when we're all down". If its host side
-lives in `step`, set `hostWhileOut: true`. Add the job to `check:crewmg`'s hand-over list.
+the enemies' rows and respawn them with `adoptSquad`, or rescue.js `adoptPosts` for guards at posts), as robbery.js
+`adoptRobbery`, rescue.js prison break or mg-holdout.js do, and `yieldHost(ctx)` (crew-run.js `yieldSquads`) so a
+returning old host gives its enemies back. Use `crewDown(ctx)` (not `ctx.done === 2`) for "the job is lost when
+we're all down". If its host side lives in `step`, set `hostWhileOut: true`. Carried loot: crew-run.js `sweepCarried`
++ `dropLoot` in the host's tick, a "pick" action, `dropNear` in its E target, `showDrops` and `dropMarks`. Add the job
+to `check:crewmg2`'s hand-over list.
 
 ## Not done
 
-- Hand-over (`adoptHost`) for the "old rule" rows above; smuggling and cargo drops stay leader-carried.
-- A run's host that went quiet and came back gives way, but its own enemies (if any) stand still until the run ends
-  (no job has `yieldHost` yet).
-- Carried loot (heist bags, robbery valuables) of a player who leaves or is out is lost, as before.
+- Done in crew-mg2 (`docs/handoff/crew-mg2.md`): the hand-over for the old-rule rows, smuggling and cargo drops,
+  carried loot that drops for the crew, the sea guard roles, `yieldHost` on every job with enemies.
 - The leader's lead on the server and the run's host can differ for up to 45 s when the leader's game goes quiet
   without leaving the run (the new host keeps asking; the server opens the lead after 45 s).
