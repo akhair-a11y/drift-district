@@ -188,6 +188,7 @@ export async function confirmSell(id) {
   }
   RL.security.delete(id);
   RL.menu = null;
+  if (RL.check) RL.check = RL.check.filter((c) => c.propertyId !== id);   // a raid that just ended there: the sale settles it
   if (insideHouse() === id) leaveHouse();
   const vault = Number(r.vault) || 0;
   card("sold", "SOLD · " + nameOf(id).toUpperCase(), [`+${money(r.paid)} cash for the house (half of what you paid).`,
@@ -459,7 +460,8 @@ export async function pollAlerts() {
     if (RL.trespassSeen.size > 200) RL.trespassSeen.delete(RL.trespassSeen.values().next().value);
     const nm = nameOf(a.propertyId);
     flash(`SOMEONE IS AT YOUR HOUSE · ${nm.toUpperCase()}`, "#ffb347", 3);
-    card("trespass", "SOMEONE IS AT YOUR HOUSE", [`${nm}: your cameras caught ${a.who || "a stranger"} on the property.`, "Your guards are warning them off. The alarm stays quiet for a minute."], "info");
+    if (!RL.card || RL.card.kind === "trespass")   // (a raid's or a sale's card stays up; the flash still tells)
+      card("trespass", "SOMEONE IS AT YOUR HOUSE", [`${nm}: your cameras caught ${a.who || "a stranger"} on the property.`, "Your guards are warning them off. The alarm stays quiet for a minute."], "info");
   }
   if (ended.length) { refreshSigns(); RL.check = ended.map((a) => ({ ...a, at: Date.now() })); }
   emit();
@@ -488,7 +490,7 @@ function settleChecks() {
     const c = RL.check[i], row = rows.find((r) => r.id === c.propertyId);
     if ((!row || !(row.at >= c.at)) && Date.now() - c.at < 20000) continue;   // wait for a fresh list (20 s at most)
     RL.check.splice(i, 1);
-    if (!row) continue;
+    if (!row || !row.owner) continue;   // gone from the list, or sold (nobody took it in the raid)
     const P = PROPERTY[c.propertyId];
     if (row && row.mine) card("held", "RAID OVER · YOU KEPT " + c.name.toUpperCase(), ["The raiders are gone. Your guards are back on their posts.", "The vault and selling are open again."], "good");
     else card("lost", "YOU LOST " + c.name.toUpperCase(), [
