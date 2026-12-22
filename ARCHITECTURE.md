@@ -1457,3 +1457,12 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 - Gates: `check:isleworld` (new, in `check:all` after `check:bigsea`); `check:kingfisherjob` runs the live job through
   `scripts/sea-jobs-harness.mjs`; `check:property` (4 villas), `check:homes` (12 guarded); `check:bigsea` and
   `check:boats` routes clear of the islands. Handoff: `docs/handoff/isle-world.md`.
+
+## Changelog: flaky checks (A-flake, Dec 22)
+- `check:crew` sends a fresh pose before each hurt (a friend counts for a revive only while their pose is under 1.2 s
+  old); `check:locker` waits for the server's iamgod flag to turn on before waiting for it to turn off.
+- `car-mods-save.js`: free saves go one at a time with the look at send time (`modsIdle`), and `shop-buy.js`
+  `garagePress` waits for them before a paid mod (an older look landing last could undo a paid level or nitro).
+- Timing checks (`check:entry`, `check:dense`, `check:activity`, `check:drive`, `check:chain`, `check:boats`) read the
+  game thread's CPU time (`scripts/cpu-time.mjs`), same limits; in-game build stats use `src/game/work-clock.js`
+  (wall clock in the browser). Handoff: `docs/handoff/flaky-checks.md`.
