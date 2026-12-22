@@ -470,7 +470,7 @@ export function tickSquad(S, dt) {
       if (S.onKill) S.onKill(p, by);
     }
     if (!p.mgDead && p.mgBy && p.hp > 0) p.mgBy = null;   // a friend's hit that didn't kill: forget it
-    if (p.mgDead) { p.mgDeadT += dt; if (p.mgDeadT > NPC.deadFor) { release(p); S.peds.splice(k, 1); } }
+    if (p.mgDead) { p.mgDeadT += dt; if (p.mgDeadT > (S.deadFor ?? NPC.deadFor)) { release(p); S.peds.splice(k, 1); } }   // (41.6: a squad may keep its bodies longer)
   }
 }
 // compact enemies for friends: [ped, x, z, heading, speed, kind, flags], flags: 1 down, 2 winding up, 4 striking,

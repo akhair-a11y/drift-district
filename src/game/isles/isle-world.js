@@ -19,7 +19,8 @@
 //  - Kingfisher's ladders: stand at a tower's foot (or on its platform's corner) for a moment and you go up (down);
 //    the same at the vault stairs by the mansion's east side (down to the vault, and back up).
 //  - Maps: drawIslesMap (32-maps.js drawSeaBack: the minimap and the full map), drawIslesLabels (the full map).
-// Nothing spawns: no guards, boats or traffic come with the places (the jobs bring their own).
+// Nothing spawns here: no boats or traffic come with the places (the jobs bring their own); Kingfisher's guards are
+// guard-live.js's (41.6: near it in free roam, the job's own watch during a run).
 // Gate: npm run check:isleworld.   Handoff: docs/handoff/isle-world.md.
 import * as THREE from "three";
 import { BufferGeometryUtils } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -365,6 +366,12 @@ export const isleObj = (id) => { const s = isleSite(id); return s ? s.obj : null
 export function isleAnchorage() { const s = isleSite("anchorage"); if (!s.obj) buildSite(s); return s.obj; }
 // Coral Key's villa door (property-data.js places the home there)
 export const CORAL_VILLA_DOOR = Object.freeze({ x: CORAL_KEY_PROPERTY_ENTRY.doorPos.x, z: CORAL_KEY_PROPERTY_ENTRY.doorPos.z, h: Math.PI / 2 });
+// 41.6: the boat berths out at the islands that owned boats can be called to (owned-craft.js callAnchors): Coral Key's
+// landing (the villa's dock: off its north end, in the deep water, bow out to sea)
+const CK_DOCK = CORAL_KEY_SPEC.pois.dock;
+export const ISLE_BERTHS = Object.freeze([
+  Object.freeze({ id: "coral-key", name: "CORAL KEY LANDING", x: CC.x + CK_DOCK.x + CK_DOCK.w / 2 - 1, z: CC.z + CK_DOCK.z - CK_DOCK.d / 2 - 8, h: Math.PI }),
+]);
 
 // ---------------------------------------------------------------- the maps (no meshes: canvas shapes)
 const MAP_COL = { sand: "#b8a57a", grass: "#5f7d4a", rock: "#707478", deck: "#8a8f96", wreck: "rgba(230,200,140,0.55)", buoy: "#ffd166" };

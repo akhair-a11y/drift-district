@@ -32,6 +32,8 @@ import { NEWMAP } from "../map-mode.js";
 import { clearHostEnemies, endSquad, hostRigCount, newSquad, playerTargets, showHostEnemies, spawnEnemy, squadNet, stepHostEnemies, tickSquad } from "../mg-npc.js";
 import { foeMarks } from "../obj-run.js";
 import { stopSwim } from "../swim.js";
+import { stanceLow } from "../stance.js";
+import { createWatch, endIsleResponse, isleNight, kingfisherWatch, startIsleResponse } from "../isles/guard-live.js";
 import { WATER_Y } from "../water.js";
 import { ANCHORAGE_SPEC } from "../isles/anchorage.js";
 import { KF, LADDER, isleAnchorage, isleForce, isleObj, isleSet, kingPt } from "../isles/isle-world.js";
@@ -56,14 +58,17 @@ const SHIPS = {
   superyacht: { deck: 2.875, w: 4.9, z0: -22, z1: 18.5, hull: [[-26, -16, 3.6], [-16, 19.5, 5.25]],
     climbs: [{ id: "stern", c: [0, 22], l: [0, 16.5] }, { id: "chain", c: [1.2, -27], l: [0, -19] }],
     spots: { stern: [0, 16.5], chain: [0, -19], cams: [0, 9.6], power: [1.8, 12.5], safe: [2.6, -3.5], relay: [-1.6, 12.2], extra: [1.8, 14.6], vault: [2.6, -3.5] },
+    posts: [{ id: "port", route: [[-3, -17], [-3, 14]] }, { id: "stbd", route: [[3, 14], [3, -17]] }],
     esc: [[0, 30], [-8, 27], [8, 27], [0, 36]] },
   freighter: { deck: 4.9, w: 7.1, z0: -36, z1: 36, hull: [[-37, 37, 7.5]],
     climbs: [{ id: "port", c: [-10.5, 0], l: [-5.5, 0] }, { id: "starboard", c: [10.5, 0], l: [5.5, 0] }],
     spots: { manifest: [0, 17.5], rows: [[6.2, -20], [6.2, -8], [6.2, 4]], crane: [-2.2, 13.5], cover: [-1, 9], extra: [3, 17.5], alongside: [-14, 0] },
+    posts: [{ id: "bow", route: [[-5, 30], [5, 30], [5, 22], [-5, 22]] }, { id: "stern", route: [[5, -30], [-5, -30], [-5, -22], [5, -22]] }, { id: "mid", route: [[-6, -12], [-6, 12]] }],
     esc: [[-16, 6], [16, 6], [-16, -6], [16, -6]] },
   casino_boat: { deck: 3.375, w: 6.6, z0: -27, z1: 27, hull: [[-28, 28, 7]],
     climbs: [{ id: "gangway", c: [8.8, -20], l: [5.8, -20] }, { id: "below", c: [0, -30.5], l: [0, -24.5], swimOnly: true }],
     spots: { gangway: [5.8, -20], below: [0, -24.5], table: [0, -8], crewCard: [-5.6, 21], doorA: [-2.4, 11.4], doorB: [2.4, 11.4], cage: [0, 13.4], extra: [3, -12] },
+    posts: [{ id: "aft", route: [[-4, 16], [4, 16], [4, 24], [-4, 24]] }, { id: "fore", route: [[-4, -14], [4, -14]] }],
     esc: [[0, 34], [-10, 30], [10, 30], [0, 40]] },
 };
 // the places: the Anchorage (its buoys; the ships while their run is on) and the Saltpan Rig are in the world now
@@ -198,7 +203,7 @@ function shipScript(J) {
   const esc = { id: "escape", text: `Escape: everyone ${R.escapeR} m clear`, who: "all", type: "escape", at: center, kind: "escape" };
   if (K === "superyacht") return [
     scout,
-    { id: "uniform", text: "Collect the waiter uniform from the caterer", who: "A", type: "go", at: () => quaySpot(J, "prep"), r: 3, kind: "collect" },
+    { id: "uniform", text: "Collect the waiter uniform from the caterer", who: "A", type: "go", at: () => quaySpot(J, "prep"), r: 3, kind: "collect", disguise: true },
     { par: [
       [{ id: "boardA", text: "Board the yacht at the stern", who: "A", type: "board", at: sp("stern"), kind: "go" }],
       [{ id: "boardB", text: "Climb the anchor chain", who: "B", type: "board", at: sp("chain"), kind: "go" },
@@ -223,7 +228,7 @@ function shipScript(J) {
   ];
   return [
     scout,
-    { id: "invite", text: "Pick up the invitation at the pier kiosk", who: "A", type: "go", at: () => quaySpot(J, "prep"), r: 3, kind: "collect" },
+    { id: "invite", text: "Pick up the invitation at the pier kiosk", who: "A", type: "go", at: () => quaySpot(J, "prep"), r: 3, kind: "collect", disguise: true },
     { par: [
       [{ id: "boardA", text: "Board the casino boat by the gangway", who: "A", type: "board", at: sp("gangway"), kind: "go" },
         { id: "table", text: "Play a hand at the manager's table", who: "A", type: "hold", sec: 6, at: sp("table"), r: 3.5, kind: "talk" }],
@@ -329,7 +334,8 @@ function crewOf(ctx) {
   const T = playerTargets(ctx, !ctx.done), mem = ctx.members, out = { A: null, B: null, all: [], active: [] };
   for (const t of T) {
     const id = t.me ? ctx.me : t.id, k = mem.indexOf(id);
-    const e = { id, k, x: t.x, y: t.y || 0, z: t.z, foot: !!t.foot, alive: !!t.alive, me: !!t.me };
+    const low = t.me ? !!t.foot && (stanceLow() || !!player.swim) : !!t.foot && ((!!t.peer && !!t.peer.stc && (t.peer.stc[0] > 0.5 || t.peer.stc[1] > 0.5)) || (t.y || 0) < WATER_Y + 0.4);
+    const e = { id, k, x: t.x, y: t.y || 0, z: t.z, foot: !!t.foot, alive: !!t.alive, me: !!t.me, low };
     out.all.push(e);
     if (e.alive) out.active.push(e);
   }
@@ -476,13 +482,21 @@ function guardStep(S, p, dt, hit) {
 }
 function turn(p, dx, dz, dt) { const want = Math.atan2(dx, dz); let d = want - p.heading; d = Math.atan2(Math.sin(d), Math.cos(d)); p.heading += d * Math.min(1, 6 * dt); }
 const LOOK = { skin: [0xf1c8a4, 0xc68642, 0x8d5524, 0xe0ac7e], top: [0x1f2a36, 0x232323], bot: [0x1d1f26], hair: [0x1a1a1f, 0x2a1a12] };
-function guardsUp(ctx, J, n, spots) {
+// the job's squad (the leader's game): 41.6's patrol guards (before the alarm, guard-live.js's watch moves them) and the
+// guards the alarm brings (guardStep)
+function ensureSq(ctx, J) {
   const D = ctx.data;
   if (!D.sq) {
-    D.sq = newSquad({ targets: () => playerTargets(ctx, !ctx.done), nav: true, brains: new Map(), rivalStep: guardStep });
+    D.sq = newSquad({ targets: () => playerTargets(ctx, !ctx.done), nav: true, brains: new Map(), rivalStep: (S, p, dt, hit) => (p.isleW ? p.isleW.pedStep(S, p, dt, hit) : guardStep(S, p, dt, hit)) });
     D.sq.frozen = false; D.sq.T = D.sq.targets();
     D.sq.deck = deckClamp(J);
+    D.sq.deadFor = 30;   // (bodies stay a while: a patrol that finds one radios it in)
   }
+  return D.sq;
+}
+function guardsUp(ctx, J, n, spots) {
+  const D = ctx.data;
+  ensureSq(ctx, J);
   for (let i = 0; i < n && D.sq.peds.filter((p) => !p.mgDead).length < SJ.guardMax; i++) {
     const s = spots[i % spots.length];
     const p = spawnEnemy(D.sq, "gunman", s.x + rr(-1, 1), s.z + rr(-1, 1), { name: "guard", look: LOOK, home: [s.x, s.z] });
@@ -501,6 +515,43 @@ function deckClamp(J) {
   const L = site.rig.L;
   return (pos) => { pos.x = THREE.MathUtils.clamp(pos.x, RIG.at.x - 38.5, RIG.at.x + 38.5); pos.z = THREE.MathUtils.clamp(pos.z, RIG.at.z - 38.5, RIG.at.z + 38.5); pos.y = L.deck; };
 }
+// 41.6: the guards on watch before the alarm (the ships' deck patrols; Kingfisher's posts, towers and searchlights):
+// seen long enough (guard-live.js's meter) and they radio it in; the alarm comes early, with all it brings
+export const WATCH = { shipNear: 160, view: 18 };
+function watchCfg(J) {
+  if (J.isle) return { ...kingfisherWatch() };
+  if (!J.vessel) return null;
+  const st = SHIP_STATE[J.vessel] || shipOn(J.vessel, false), P = st.P;
+  if (!P.posts) return null;
+  return { id: "ship-" + J.vessel, hasHeli: false, center: { x: st.F.wx, z: st.F.wz }, near: WATCH.shipNear, towers: [], fight: guardStep,
+    posts: P.posts.map((q) => ({ id: q.id, route: q.route.map(([lx, lz]) => st.F.toW(lx, lz)), y: st.y, view: WATCH.view, half: 0.8, speed: 1.3 })) };
+}
+function watchStep(ctx, J, M, dt) {
+  const D = ctx.data, S = D.S;
+  if (!D.watch) {
+    if (S.alarm || D.noWatch) return;
+    const cfg = watchCfg(J);
+    if (!cfg) { D.noWatch = 1; return; }
+    if (!M.active.some((e) => Math.hypot(e.x - cfg.center.x, e.z - cfg.center.z) < cfg.near)) return;
+    ensureSq(ctx, J);
+    D.watch = createWatch({ ...cfg, squad: D.sq, autoCall: true,
+      onBody: () => flash("A GUARD FOUND A BODY · RADIO CALL", "#ffb347", 1.8),
+      onMast: () => flash("RADIO MAST CUT · THEIR ALARM WILL BE SLOW", "#9fe870", 1.8) });
+    D.watch.spawn();
+  }
+  const W = D.watch;
+  const targets = M.active.map((e) => ({ id: e.id, x: e.x, y: e.y, z: e.z, foot: e.foot, crouched: e.low, ignore: !!S.disg && (M.solo || e.k === 0) }));
+  const was = W.sys.alarmState;
+  W.step(dt, targets, { isNight: isleNight(), blackout: !!S.dark });
+  if (was === "idle" && W.sys.alarmState === "countdown" && !S.alarm) flash(W.sys.radioCall && W.sys.radioCall.kind === "body" ? "A BODY'S BEEN FOUND · THEY'RE CALLING IT IN" : "SPOTTED · THEY'RE CALLING IT IN", "#ffb347", 1.8);
+  S.sn = S.alarm ? 0 : Math.round(W.meter * 100);
+  S.call = !S.alarm && W.sys.alarmState === "countdown" ? Math.ceil(W.sys.alarmRemainingMs / 1000) : 0;
+  if (W.alarmed && !S.alarm) {
+    S.alarm = 1; S.early = 1; S.call = 0; S.sn = 0;
+    guardsUp(ctx, J, (J.isle ? 3 : 2) + M.active.length, guardSpots(J));
+    flash(J.isle ? "THE ALARM'S UP · THE COMPOUND'S AWAKE" : "THE ALARM'S UP · SECURITY'S COMING", "#ff6b5c", 2);
+  }
+}
 function guardSpots(J) {
   if (J.isle) return [[-24, 16], [24, 16], [30, -24], [-30, -24], [34, -6], [0, 30]].map(([lx, lz]) => kfSpot(lx, lz, KF.top));
   if (J.vessel) { const st = SHIP_STATE[J.vessel]; return [[0, st.P.z0 + 3], [0, st.P.z1 - 3], [st.P.w - 1, 0], [-st.P.w + 1, 0], [0, (st.P.z0 + st.P.z1) / 2]].map(([lx, lz]) => ({ ...st.F.toW(lx, lz), y: st.y })); }
@@ -510,7 +561,7 @@ function guardSpots(J) {
 // ---------------------------------------------------------------- the run (the leader's game)
 function setup(J, ctx) {
   const D = ctx.data;
-  D.won = 0; D.rides = []; D.esc = null; D.sq = null; D.climbT = 0;
+  D.won = 0; D.rides = []; D.esc = null; D.sq = null; D.climbT = 0; D.watch = null; D.noWatch = 0;
   if (J.vessel) shipOn(J.vessel, true); else if (J.rig) rigOn(true); else if (J.isle) { isleForce(J.isle, true); D.isleHeld = 1; isleSet(J.isle, { blackout: false }); } else { bargeOn(true); cutBridges(); }
   // my ride (each member's own game): k = my member index
   const k = Math.max(0, ctx.members.indexOf(ctx.me)), sp = rideSpot(J, k), cutJumper = J.barge && k === 0 && ctx.members.length > 1;
@@ -553,6 +604,8 @@ function islandRides(J, ctx, k) {
 }
 function tidy(ctx, J) {
   const D = ctx.data;
+  if (D.watch) { D.watch.end(); D.watch = null; }
+  if (J.isle) endIsleResponse(true);
   if (D.sq) { endSquad(D.sq); D.sq = null; }
   for (const v of D.rides || []) dropVehicle(v);
   if (D.esc) dropVehicle(D.esc);
@@ -586,6 +639,7 @@ function hostStep(dt, ctx, J) {
   const D = ctx.data, S = D.S, M = crewOf(ctx);
   if (D.sq) tickSquad(D.sq, dt);
   if (!M.active.length) return;
+  watchStep(ctx, J, M, dt);
   const target = J.vessel ? shipFrame(J.vessel) : J.rig ? { wx: RIG.at.x, wz: RIG.at.z } : J.isle ? { wx: kingPt("center").x, wz: kingPt("center").z } : null;
   // the barge (everyone's game moves its own copy from the run's clock; the leader's decides)
   if (J.barge) {
@@ -655,6 +709,9 @@ function hostStep(dt, ctx, J) {
     if (J.barge && s.id === "bags") cutBags(ctx, J, M, dt);
     if (!done) continue;
     D.hold = 0; D.pairT = [0, 0]; S.p = 0;
+    if (s.disguise) S.disg = 1;   // (the waiter's uniform, the invitation: the deck guards take no notice of A)
+    if (s.id === "rotation") S.rot = 1;   // (Kingfisher: the guards' rounds are known: they show on the map)
+    if (s.alarm && D.watch) D.watch.forceAlarm();
     if (s.alarm && !S.alarm) {
       S.alarm = 1;
       if (J.vessel) guardsUp(ctx, J, 2 + M.active.length, guardSpots(J));
@@ -716,6 +773,7 @@ function stepAll(dt, ctx, J) {
     D.starred = 1;
     const c = J.vessel ? shipFrame(J.vessel) : J.isle ? { wx: kingPt("center").x, wz: kingPt("center").z } : { wx: RIG.at.x, wz: RIG.at.z }, me = session.mode === "drive" ? car.pos : player.pos;
     if (Math.hypot(me.x - c.wx, me.z - c.wz) < 300 && (law.stars | 0) < 2) addStars(2 - (law.stars | 0));
+    if (J.isle && Math.hypot(me.x - c.wx, me.z - c.wz) < 450) startIsleResponse("kingfisher", { heli: true, fromSea: true });   // (41.6: the compound's boats, a helicopter in from the sea)
   }
   if (S && !S.won && !S.lost) track(ctx, J, S);
   return climb;
@@ -735,7 +793,7 @@ function track(ctx, J, S) {
   const need = s && (s.type === "hold" || s.type === "duo" || s.type === "pair" || s.type === "scout" || s.type === "escape");
   jobStep(ctx, i, need ? Math.round((S.p || 0) * 100) : s && s.id === "bags" ? S.got : null, need ? 100 : 3);
   const D = ctx.data, hostRows = ctx.owner ? null : (ctx.host() && ctx.host().d && ctx.host().d.e) || null;
-  const foes = foeMarks(D, ctx.owner ? D.sq : null, hostRows, 8, "Guard");
+  const foes = J.isle && !S.rot && !S.alarm ? { key: "", list: [] } : foeMarks(D, ctx.owner ? D.sq : null, hostRows, 8, "Guard");   // (Kingfisher: the guards show once their rounds are copied)
   jobMarks(ctx, `${S.b}|${S.a}|${S.bb}|${S.alarm}|${(S.bagXZ || []).length}|${foes.key}`, () => [
     ...foes.list,
     ...((S.bagXZ || []).map((b) => ({ at: [b[0], b[1]], kind: "pickup", label: "Bag" }))),
@@ -770,7 +828,8 @@ function step(dt, ctx, J) {
     const extra = s && s.id === "row" && S.read ? ` · ROW ${"ABC"[S.row]}` : s && s.id === "manifest" ? "" : s && s.id === "bags" ? ` · ${S.thrown}/3 over, ${S.got}/3 in` : "";
     const pct = s && (s.type === "hold" || s.type === "duo" || s.type === "scout") && S.p > 0 ? ` · ${Math.round(S.p * 100)}%` : s && s.type === "pair" && S.p > 0 ? " · ONE SIDE IN" : "";
     const cov = s && s.type === "duo" && S.cov === 0 && S.p > 0 ? `<br><b style="color:#ffb347">PAUSED · ${s.main === "A" ? "THE DEFENDER" : "THE COVER"} ISN'T IN PLACE</b>` : "";
-    return `${clock(ctx)}${J.name.toLowerCase()}${solo ? "" : ` · ${role === "S" ? "support" : J.roles[role === "B" ? 1 : 0].toLowerCase()}`}${S.scout ? " · scouted" : ""}${S.extra ? " · extra" : ""}<br><b>${txt.toUpperCase()}${extra}${pct}</b>${S.d ? ` · ${S.d} m` : ""}${cov}${climb ? `<br><b style="color:${SJ.col}">${climb}…</b>` : ""}`;
+    const seen = !S.alarm && S.call ? `<br><b style="color:#ff6b5c">RADIO CALL · ALARM IN ${S.call} s</b>` : !S.alarm && S.sn > 0 ? `<br><b style="color:#ffb347">SEEN ${S.sn}%</b>` : "";
+    return `${clock(ctx)}${J.name.toLowerCase()}${solo ? "" : ` · ${role === "S" ? "support" : J.roles[role === "B" ? 1 : 0].toLowerCase()}`}${S.scout ? " · scouted" : ""}${S.extra ? " · extra" : ""}<br><b>${txt.toUpperCase()}${extra}${pct}</b>${S.d ? ` · ${S.d} m` : ""}${cov}${seen}${climb ? `<br><b style="color:${SJ.col}">${climb}…</b>` : ""}`;
   };
   if (!ctx.owner) { followHost(ctx, S0, line); return; }
   const S = D.S;
@@ -832,4 +891,4 @@ export function registerSeaJobs() {
 }
 // the game's clock (03-time-weather.js tod; online it follows the shared world clock): night is 8 PM to 5:30 AM
 export const isNight = (h = tod) => h >= 20 || h < 5.5;
-export const __test = { isleScript, kfSpot, inVault, KFJ, guardsUp, guardSpots, SHIPS, SHIP_STATE, shipOn, shipPt, rigOn, rigPt, bargeOn, cutBridges, cutDrop, quaySpot, startOf, rideSpot, scriptOf, myBlocks, crewOf, site, LADDERS, RIG_CLIMB, BARGE, bargeLocal };
+export const __test = { watchCfg, watchStep, isleScript, kfSpot, inVault, KFJ, guardsUp, guardSpots, SHIPS, SHIP_STATE, shipOn, shipPt, rigOn, rigPt, bargeOn, cutBridges, cutDrop, quaySpot, startOf, rideSpot, scriptOf, myBlocks, crewOf, site, LADDERS, RIG_CLIMB, BARGE, bargeLocal };

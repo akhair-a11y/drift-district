@@ -39,6 +39,7 @@ import { account, beforeSignOut, onAccount, sessionToken } from "./account.js";
 import { actBusy } from "./activity.js";
 import { BOATS, BOAT_TYPES, boatHome, buildBoat, clearAt as boatClear } from "./boat.js";
 import { BOAT_SPOTS } from "./boat-docks.js";
+import { ISLE_BERTHS } from "./isles/isle-world.js";
 import { inSight } from "./call-car.js";
 import { CRAFT_MAX, craftValue } from "./craft-values.js";
 import { refreshEcon } from "./economy.js";
@@ -169,10 +170,11 @@ export function pickSpot(kind, boatKind, at, skip) {
   const list = spotsNear(kind, { ...at, kind: boatKind }, skip, 10);
   return list.find((p) => !inSight(p.x, p.z)) || list[0] || null;
 }
-// the call anchors: every dock berth (boat-docks.js BOAT_SPOTS, not the Coast Patrol's) and every helipad on the ground
+// the call anchors: every dock berth (boat-docks.js BOAT_SPOTS, not the Coast Patrol's, and the islands' isle-world.js
+// ISLE_BERTHS: Coral Key's landing, the villa's dock) and every helipad on the ground
 export function callAnchors(kind) {
   if (!NEWMAP) return [];
-  if (kind === "boat") return BOAT_SPOTS.filter((s) => s.kind !== "patrol").map((s) => ({ x: s.x, z: s.z, h: s.h, r: CRAFT.berthR }));
+  if (kind === "boat") return [...BOAT_SPOTS.filter((s) => s.kind !== "patrol"), ...ISLE_BERTHS].map((s) => ({ x: s.x, z: s.z, h: s.h, r: CRAFT.berthR }));   // (41.6: and Coral Key's landing)
   return (HELIPADS || []).filter((p) => !p.roof).map((p) => ({ x: p.x, z: p.z, y: p.y || 0, h: 0, r: CRAFT.padR }));
 }
 

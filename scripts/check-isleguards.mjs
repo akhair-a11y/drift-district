@@ -7,11 +7,22 @@
 //  - disabling the radio mast or incapacitating the radio-desk guard strictly delays the alarm
 //    (both before and during countdown, stacking together, idempotent);
 //  - firing the alarm summons patrol boats on all islands and a helicopter ONLY on hasHeli: true islands;
-//  - state transitions are pure/immutable and deterministic.
+//  - state transitions are pure/immutable and deterministic;
+//  - 41.6 live (scripts/isle-guards-live.mjs, the real game headless): Kingfisher's guards only near it, the meter in
+//    the live world (dark, crouched, closer), the warning, the alarm with its boats and helicopter, a body found, the
+//    mast cut, frame cost; the sea jobs' watch before the alarm (spotted: the alarm early) and the job still done.
 // Exit code 1 on any failure.   npm run check:isleguards
 import assert from "node:assert/strict";
 import {
   ISLE_GUARD_TUNING,
+  calmDown,
+  callIn,
+  forceAlarm,
+  killGuard,
+  maxDetection,
+  proximityMult,
+  seeBodies,
+  stepDetectionAll,
   computeAlarmDelayMs,
   createIsleGuardSystem,
   disableRadioMast,
@@ -301,8 +312,45 @@ expect(ISLE_GUARD_TUNING.kingfisherHeliEnabled === true, "kingfisherHeliEnabled 
   ok("identical inputs produce deeply identical deterministic output");
 }
 
+// 7. 41.6 additions to the pure model: closer is faster; several targets; manned searchlights; bodies; a guard's death
+{
+  const one = (z) => createIsleGuardSystem({ islandId: "x", guards: [{ id: "g", patrolPoints: [{ x: 0, z: 0 }], heading: 0, viewRange: 24, viewHalfAngle: 0.8 }] });
+  const near = stepDetection(one(), { x: 0, z: 4 }, { dt: 0.25 }).guards[0].detection, far = stepDetection(one(), { x: 0, z: 20 }, { dt: 0.25 }).guards[0].detection;
+  expect(near > far * 1.8 && far > 0, "closer is faster: 4 m fills the meter much faster than 20 m", `${near} vs ${far}`);
+  expect(proximityMult(0, 24) === ISLE_GUARD_TUNING.closeMult && Math.abs(proximityMult(24, 24) - ISLE_GUARD_TUNING.farMult) < 1e-9, "proximity runs from closeMult (right in front) to farMult (the edge of view)");
+  const two = createIsleGuardSystem({ islandId: "x", guards: [{ id: "a", patrolPoints: [{ x: 0, z: 0 }], heading: 0, viewRange: 24, viewHalfAngle: 0.8 }, { id: "b", patrolPoints: [{ x: 50, z: 0 }], heading: 0, viewRange: 24, viewHalfAngle: 0.8 }] });
+  const all = stepDetectionAll(two, [{ id: "p1", x: 0, z: 6 }, { id: "p2", x: 50, z: 6, crouched: true }, { id: "p3", x: 50, z: 3, ignore: true }], { dt: 0.25 });
+  const da = all.guards[0].detection, db = all.guards[1].detection;
+  expect(da > 0 && db > 0 && db < da, "stepDetectionAll: each guard's meter follows the target it sees; crouched slower; an ignored target (a disguise) doesn't count", `${da} ${db}`);
+  const seen = stepDetectionAll(two, [{ id: "p1", x: 0, z: 6 }], { dt: 4 }), told = stepDetectionAll(two, [{ id: "p1", x: 0, z: 6 }], { dt: 4, autoCall: false });
+  expect(seen.alarmState === "countdown" && seen.spotted.targetId === "p1" && told.alarmState === "idle" && told.spotted.guardId === "a", "a full meter radios at once (autoCall), or only marks who was spotted (free roam's warning first)");
+  const blocked = stepDetectionAll(two, [{ id: "p1", x: 0, z: 6 }], { dt: 1, canSee: () => false });
+  expect(blocked.guards[0].detection === 0, "a blocked sight line (canSee false: a wall, the vault) sees nothing");
+  const manned = createIsleGuardSystem({ islandId: "x", guards: [{ id: "tw", patrolPoints: [{ x: 0, z: 0 }], heading: Math.PI, viewRange: 10, viewHalfAngle: 0.3, towerId: "t" }, { id: "o", patrolPoints: [{ x: 90, z: 90 }], heading: 0, viewRange: 5 }],
+    towers: [{ id: "t", x: 0, z: 0, heading: 0, sweepHalfAngle: 0, range: 40, coneHalfAngle: 0.3, guardId: "tw" }] });
+  const turned = stepPatrol(manned, 0.1);
+  const lit = stepDetectionAll(turned, [{ id: "p", x: 0, z: 30 }], { dt: 0.5 });
+  const deadTw = stepDetectionAll(killGuard(turned, "tw"), [{ id: "p", x: 0, z: 30 }], { dt: 0.5 });
+  expect(turned.guards[0].heading === turned.towers[0].heading && lit.guards[0].detection > 0 && lit.guards[1].detection === 0 && deadTw.guards.every((g) => g.detection === 0),
+    "a tower guard looks where the searchlight points; a manned light only spots for its guard, and not once that guard is dead");
+  const bodies = seeBodies(two, [{ id: "dead1", x: 0, z: 8 }]);
+  expect(bodies.alarmState === "countdown" && bodies.radioCall.kind === "body" && bodies.bodySeenBy === "a" && seeBodies(bodies, [{ id: "dead1", x: 0, z: 8 }]).reportedBodies.length === 1, "a body in a guard's view is radioed in (once)");
+  const desk = createIsleGuardSystem({ islandId: "x", radioDeskGuardId: "d", guards: [{ id: "d", patrolPoints: [{ x: 0, z: 0 }] }] });
+  expect(killGuard(desk, "d").radioDeskIntact === false && computeAlarmDelayMs(killGuard(desk, "d")) > computeAlarmDelayMs(desk), "the radio-desk guard killed: the alarm is slower");
+  const forced = forceAlarm(two);
+  expect(forced.alarmActive && forced.reinforcements.patrolBoats === ISLE_GUARD_TUNING.patrolBoatCount, "forceAlarm: the alarm now (a job's own alarm step)");
+  expect(maxDetection(all) === da && calmDown(seen, 0.4).guards.every((g) => g.detection <= 0.4) && callIn(two, "a").alarmState === "countdown", "maxDetection, calmDown, callIn");
+}
+
 if (fails > 0) {
-  console.log(`\ncheck:isleguards FAILED (${fails})`);
+  console.log(`\ncheck:isleguards FAILED (${fails}) in the pure model`);
+  process.exit(1);
+}
+console.log("\nthe pure model: PASS; now the live islands and jobs");
+const liveFails = await (await import("./isle-guards-live.mjs")).runIsleGuardsLive();
+if (liveFails > 0) {
+  console.log(`\ncheck:isleguards FAILED (${liveFails} live)`);
   process.exit(1);
 }
 console.log("\ncheck:isleguards PASS");
+process.exit(0);   // (the live part started the game's timers)

@@ -554,7 +554,8 @@ function buildNearGroup(f, cx, cz, colliders) {
     const lampPivot = new THREE.Group();
     lampPivot.name = `kf-${t.id}-searchlight`;
     lampPivot.position.set(0, t.height + 2.6, 2.6);
-    lampPivot.rotation.x = 1.18;
+    // (41.6: tipped down so the beam lands on the ground ~30 m out; YXZ so guard-live.js can sweep it with rotation.y)
+    lampPivot.rotation.set(Math.PI / 2 + 0.45, 0, 0, "YXZ");
     const coneRadius = Math.tan(t.lightFov * 0.5) * t.lightRange;
     f.addMesh(lampPivot, new THREE.BoxGeometry(0.9, 0.6, 0.7), steelMat, 0, 0, 0);
     const coneMesh = f.addMesh(
