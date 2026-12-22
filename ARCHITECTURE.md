@@ -1485,3 +1485,16 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 - Timing checks (`check:entry`, `check:dense`, `check:activity`, `check:drive`, `check:chain`, `check:boats`) read the
   game thread's CPU time (`scripts/cpu-time.mjs`), same limits; in-game build stats use `src/game/work-clock.js`
   (wall clock in the browser). Handoff: `docs/handoff/flaky-checks.md`.
+
+## Changelog: stage 39 in the game (A-raidlive, Dec 22)
+- `house-guards-live.js`: an owned guarded home's guards on mg-npc squads (outside: the door pair and Level 2/3's patrol;
+  inside: the rest and Level 3's heavy gunner), the 5 s warning and the fight from `house-guards.js`, raids from
+  `raids.js`, the 25% outside-blast rule; the home's inside (`home-interior.js` `buildHome`, built once 700 m+ above its
+  plot, colliders and decks, toggled off when unused) with `enterHouse` / `leaveHouse`.
+- `raid-live.js`: the raid flow against `/api/raid/*` (board prompt, kit and start, breach, office, capture pings, end
+  cards), the owner's alert / Defend / office reports, spawn cash, the security menu (`/api/security*`) and the vault
+  (`/api/vault*`); E / ENTER / BACKSPACE hooks in `33-input-handlers.js`, the step in `35c-step-world.js`.
+- `RaidHud.jsx` (its own React root, browser only); `VaultScreen.jsx` `notice` prop; `property-signs.js` `signRows`,
+  `signHooks`, `boardNote` (UNDER RAID / PROTECTED / NO RAIDS FOR), rows with `friend`, `level`, `raided`.
+- Gate: `check:raidlive` (the real game headless against the real World). Frame cost ~3 µs away, ~12 µs with guards out.
+  Handoff: `docs/handoff/raid-live.md`.

@@ -18,6 +18,11 @@ raider's vault cut is 10% (defaults until Abdallah answers). Stage gate: `check:
   ignore, call-for-help alerts, Level 2 Patrol / Level 3 Fortress costs and features, unpaid upkeep switch-off, outside
   explosive 25% damage, reset). Gate `check:houseguards`; notes `docs/handoff/house-guards.md`. Server routes in
   `worker/property.js` and `scripts/check-raids.mjs` wait on `A-income` releasing those files.
+- **Built in the game (A-raidlive, `a/raids-live`)**: `src/game/house-guards-live.js` puts the pure rules on mg-npc
+  gunmen near an owned guarded home (2 at the door, Level 2/3's 4 on the property line, the rest inside the home's
+  inside, Level 3's heavy gunner by the office), friendly to the owner and friends, the 5 s warning then fire, standing
+  down when you're clear, 25% from outside blasts; the security menu at the home's laptop (`/api/security*`,
+  `RaidHud.jsx`). Gate `check:raidlive`; notes `docs/handoff/raid-live.md`.
 
 ## 39.2 Daily house income
 - Depends on: 34.3 (vault). Beside: 39.1.
@@ -42,6 +47,9 @@ raider's vault cut is 10% (defaults until Abdallah answers). Stage gate: `check:
   2 min), `worker/raids.js` (`RAIDS_SCHEMA`, `class Raids` tested against real `World`/`Property`/`Wallet`/`Passive`).
   Gate `check:raidflow`; notes `docs/handoff/raids.md`. Mounting `RAIDS_SCHEMA` in `worker/db.js` and `/api/raid/*`
   in `worker/world.js` (plus `"breach_kit"` reason in `worker/money.js`) waits on A's in-flight batch.
+- **Built in the game (A-raidlive)**: E at someone else's board reads `/api/raid/state` and shows what a raid takes; E
+  again buys the kit and starts it; the tracker's steps; the breach (lock or a Level 3 breach charge); the owner's alert
+  with Defend (ENTER, once) into the house by the office (`src/game/raid-live.js`).
 
 ## 39.4 Office capture, buy-out, vault, locker and garage
 - Depends on: 39.3.
@@ -57,6 +65,9 @@ raider's vault cut is 10% (defaults until Abdallah answers). Stage gate: `check:
   garage cars moved to impound `due=0`). Gate `check:raidflow` verifies exact ledger rows on real
   `worker-harness.mjs` World; notes `docs/handoff/raids.md`. Mounting into `worker/db.js` / `worker/world.js` waits
   on A's batch.
+- **Built in the game (A-raidlive)**: the 60 s hold at the deed terminal with the server's capture pings (paused while
+  the owner reports being in the office), the capture card with the server's numbers, the old owner's lost-house card
+  and the 90% claimed once at every spawn; the vault screen mounted at the home's vault door (`/api/vault*`).
 
 ## 39.5 Cooldowns and protections
 - Depends on: 39.4.
@@ -64,3 +75,6 @@ raider's vault cut is 10% (defaults until Abdallah answers). Stage gate: `check:
 - Build: a raider killed can't hit that house for 2 hours; a failed raid locks it for 1 hour; a new owner is safe for
   24 hours; during a raid the owner can't sell or empty the vault.
 - Checks: `check:raids` stage gate (all of the above).
+- **Built in the game (A-raidlive)**: killed / left / called off end the raid (`/api/raid/end`) with a card explaining
+  the 2 h ban and the 1 h lock; boards show UNDER RAID, PROTECTED n H and NO RAIDS FOR n MIN; the vault screen says the
+  vault stays shut during a raid.
