@@ -1672,3 +1672,14 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   `src/game/12-police.js` `spawnPolice` tries it ahead of the bays (`v.ai.patrol`).
 - check:chase "1 star at 0,0" (1 km by road from the precinct): 44.3-47.6 s → 25.4-25.7 s on seeds 1-10 (limit 45 s,
   unchanged); the other corners unchanged (22-34 s). Handoff: `docs/handoff/police-margin.md`.
+## Changelog: draw calls where players start (A-drawperf, Dec 22)
+
+- New `src/game/draw-cull.js`: three's frustum test (`Frustum.prototype.intersectsObject`) also answers "would it
+  show?" while the world is drawn (`21-graphics.js drawWorld` brackets `renderer.render` with `cullBegin` / `cullEnd`;
+  other renders unchanged): parts under 2 px on a 1080-line view (fog-weighted) aren't drawn, shadow casters under 4 px
+  or one shadow texel, or whose shadow can't land in view, aren't drawn into the shadow map; empty and zero-instance
+  meshes skipped; instanced sets the game left unculled are culled by the sphere round all their instances; interiors
+  you're behind or beside (`ROOM_DOOR`) aren't drawn. Anything that can bloom, and anything with its own
+  `onBeforeRender`, is always drawn. Never touches `.visible`, creates no meshes. `CULL.on = false` turns it off.
+- Start spot (mean of 8 headings): main view 993 → 798 draws, with the shadow map 1,674 → 1,158; other spots -37 to
+  -44%; the draw's CPU ~1 ms less there. Gate `npm run check:drawcalls`. Handoff: `docs/handoff/draw-perf.md`.

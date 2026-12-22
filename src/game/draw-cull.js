@@ -10,11 +10,11 @@
 //               texels of the shadow map, casts no shadow (its shadow would be about as small as the part itself,
 //               and the shadow map's soft filter blurs it away)
 // The sphere is the conservative size (a thin long pole is as big as its length), so what is skipped is smaller still.
-// Never skipped: anything that can glow at night (unlit MeshBasic materials, additive blending, an emissive colour or
-// map: a far tail light or neon still blooms when sub-pixel), instanced meshes (three's sphere for those is one
-// instance's), multi-material meshes, lines, points and sprites, and anything with frustumCulled = false.
+// Never skipped by size: anything that can glow (a bright unlit or emissive colour, additive blending, shader
+// materials: a far tail light or neon still blooms when sub-pixel; glows() below), lines, points and sprites, and
+// anything with frustumCulled = false (instanced sets: see below).
 //
-// Two more kinds of draw are skipped the same way, while the world is drawn:
+// More draws are skipped in the same test, while the world is drawn:
 //   empty meshes   no vertices (or a draw range / instance count of 0): three still sets up the shader and state for
 //                  them, a zero-instance set even issues the draw
 //   instanced sets three can't frustum-cull them (its sphere is one instance's at the origin), so the game turns
@@ -26,6 +26,7 @@
 //   rooms          interiors (interior-kit.js) with one open side: a room you're outside of and behind or beside (not
 //                  in front of its door wall) can't be seen through its closed walls, so it isn't drawn (ROOM_DOOR
 //                  below; rooms not listed, or whose walls are part of the room itself, are always drawn)
+// Anything with its own onBeforeRender (game work that runs when it's drawn: glass shards, the water) is left alone.
 // Nothing here changes .visible or any game state: the checks and the game logic see the scene as before.
 import * as THREE from "three";
 import { INTERIORS } from "./interior-kit.js";
@@ -36,6 +37,7 @@ export const CULL = {
   MAIN_PX: 2,        // projected bounding-sphere diameter, in pixels of a 1080-line view (or the real view if taller)
   SHADOW_PX: 4,
   SHADOW_TEXELS: 1,  // a caster under this many shadow-map texels across casts nothing (its shadow is a filtered speck)
+  GLOW: 0.5,         // a colour this bright (of white) can bloom: such parts are always drawn
   REF_LINES: 1080,   // the smallest view height the test assumes: on a smaller window things are judged as on 1080p
   skipped: 0,        // main-view draws skipped since cullBegin (for the checks and the perf HUD)
   skippedShadow: 0,
@@ -54,20 +56,24 @@ export const ROOM_DOOR = { ayan: "+x", race: "-x", blonde: "+z", bank: "+z", gun
 const doorOf = (name) => ROOM_DOOR[name] || (/^guns\d+$/.test(name) ? ROOM_DOOR.guns : null);
 
 let view = null, pxPerUnit = 0, fogNear = 1e9, fogFar = 2e9;
-const shadowFrustums = new Map();   // a light's shadow frustum -> the light
 const hiddenRooms = new Set();   // room groups that can't be seen from this view
 const _s = new THREE.Sphere();
 const camPos = new THREE.Vector3();
 
-// is this material able to glow (bloom) even when tiny on screen?
-function glows(m) {
-  if (!m || Array.isArray(m)) return true;
-  if (m.isMeshBasicMaterial || m.isShaderMaterial || m.isRawShaderMaterial || m.isSpriteMaterial) return true;
+// is this material able to glow (bloom) even when tiny on screen? The bloom picks out what's brighter than its
+// threshold (0.82 of white without HDR, 2 with it): an unlit colour or an emissive one at half white or more counts
+// (a margin under the threshold), anything blended additively counts, and so do shader materials (not knowable here)
+const bright = (c, k = 1) => !!c && Math.max(c.r, c.g, c.b) * k >= CULL.GLOW;
+function glowsOne(m) {
+  if (!m) return true;
+  if (m.isShaderMaterial || m.isRawShaderMaterial || m.isSpriteMaterial || m.isPointsMaterial || m.isLineBasicMaterial) return true;
   if (m.blending !== THREE.NormalBlending) return true;
-  if (m.emissiveMap) return true;
-  const e = m.emissive;
-  if (e && (e.r + e.g + e.b) * (m.emissiveIntensity === undefined ? 1 : m.emissiveIntensity) > 0.03) return true;
-  return false;
+  if (m.isMeshBasicMaterial) return bright(m.color, m.transparent ? m.opacity : 1);
+  return bright(m.emissive, m.emissiveIntensity === undefined ? 1 : m.emissiveIntensity);
+}
+function glows(m) {
+  if (Array.isArray(m)) { for (const x of m) if (glowsOne(x)) return true; return false; }
+  return glowsOne(m);
 }
 
 const optedIn = new WeakSet();   // instanced sets this module culls (the game had culling off for them)
@@ -106,14 +112,8 @@ const empty = (g, o) => {
 // the camera's frustum, no shadow it casts lands in view (casters behind you, or far off to the side, are skipped)
 const _dir = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _pm = new THREE.Matrix4();
 const viewFrustum = new THREE.Frustum();
-let dirLight = null, dirFrame = -1;
-function shadowReaches(s, light) {
-  if (!CULL.shadowReach) return true;
-  if (dirLight !== light || dirFrame !== frameN) {
-    _dir.setFromMatrixPosition(light.target.matrixWorld).sub(_a.setFromMatrixPosition(light.matrixWorld)).normalize();
-    dirLight = light; dirFrame = frameN;
-  }
-  if (_dir.y > -0.05) return true;   // the sun on the horizon: shadows run on for ever
+function shadowReaches(s) {
+  if (!CULL.shadowReach || _dir.y > -0.05) return true;   // (the sun on the horizon: shadows run on for ever)
   const L = Math.min(CULL.REACH_MAX, Math.max(0, s.center.y - CULL.FLOOR_Y) / -_dir.y);
   _a.copy(s.center); _b.copy(_dir).multiplyScalar(L).add(s.center);
   const r = -s.radius;
@@ -122,46 +122,49 @@ function shadowReaches(s, light) {
 }
 
 const base = THREE.Frustum.prototype.intersectsObject;
+const OBR = THREE.Object3D.prototype.onBeforeRender;
+// (three calls this for every object it considers, twice a frame with the shadow map: kept lean, the cheap tests first)
 THREE.Frustum.prototype.intersectsObject = function (object) {
-  if (optedIn.has(object)) {
-    if (!view) return true;   // outside the world's draw: as before (culling was off for it)
+  if (view === null) {   // outside the world's draw: three's own test (the instanced sets taken here: drawn, as before)
+    return object.isInstancedMesh && optedIn.has(object) ? true : base.call(this, object);
+  }
+  const shadow = this === sunFrustum;
+  if (object.isInstancedMesh) {
+    if (!optedIn.has(object)) return base.call(this, object);
+    if (object.onBeforeRender !== OBR) return true;
     if (empty(object.geometry, object)) return false;
     if (!this.intersectsSphere(_s.copy(instSphere(object)).applyMatrix4(object.matrixWorld))) return false;
-    const light = shadowFrustums.get(this);
-    return !light || shadowReaches(_s, light);
+    return !shadow || shadowReaches(_s);
   }
-  if (!view || !object.isMesh) return base.call(this, object);
-  if (empty(object.geometry, object)) return false;
-  if (object.isInstancedMesh) return base.call(this, object);
-  if (object.parent && hiddenRooms.has(object.parent)) return false;
+  // (an object with its own onBeforeRender runs game work when drawn, e.g. glass shards stepping: never skipped here)
+  if (!object.isMesh || object.onBeforeRender !== OBR) return base.call(this, object);
   const g = object.geometry;
+  if (empty(g, object)) return false;
+  if (hiddenRooms.size !== 0 && object.userData.room !== undefined && hiddenRooms.has(object.parent)) return false;
   if (g.boundingSphere === null) g.computeBoundingSphere();
   _s.copy(g.boundingSphere).applyMatrix4(object.matrixWorld);
   if (!this.intersectsSphere(_s)) return false;
-  const light = shadowFrustums.get(this);
-  if (light) {   // a shadow caster: under a texel or so of the shadow map, or a few pixels on screen, it casts nothing
-    const sc = light.shadow.camera;   // (a glowing part's shadow is as small as any other's: no glow test here)
-    // (three shrinks mapSize to the device's largest texture; the game asks for 2048 or 4096: never judge by fewer
-    // texels than 2048, so a smaller map only makes this skip less)
-    if (2 * _s.radius < CULL.SHADOW_TEXELS * (sc.right - sc.left) / Math.max(light.shadow.mapSize.x, 2048)) { CULL.skippedShadow++; return false; }
-    if (!shadowReaches(_s, light)) { CULL.skippedShadow++; return false; }
+  const r = _s.radius;
+  if (shadow) {   // a shadow caster: under a texel or so of the shadow map, or casting out of view, it casts nothing
+    if (2 * r < texelCut || !shadowReaches(_s)) { CULL.skippedShadow++; return false; }
   }
-  const shadow = !!light;
-  const px = shadow ? CULL.SHADOW_PX : CULL.MAIN_PX;
-  const d = _s.center.distanceTo(camPos);
-  if (d <= _s.radius) return true;
+  const c = _s.center, dx = c.x - camPos.x, dy = c.y - camPos.y, dz = c.z - camPos.z;
+  const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+  if (d <= r) return true;
   // projected diameter (pixels) of a sphere of radius r at distance d: 2 r / d * pxPerUnit, times how much of it the
   // fog leaves (linear fog: all of it before fog.near, none past fog.far; past the fog it's the fog's colour)
-  const near = d - _s.radius;
+  const near = d - r;
   const seen = near <= fogNear ? 1 : near >= fogFar ? 0 : 1 - (near - fogNear) / (fogFar - fogNear);
-  if ((2 * _s.radius * pxPerUnit * seen) / d >= px) return true;
+  if ((2 * r * pxPerUnit * seen) / d >= (shadow ? CULL.SHADOW_PX : CULL.MAIN_PX)) return true;
+  // (a glowing part's shadow is as small as any other's: the glow only keeps it in the main view)
   if (!shadow && glows(object.material)) return true;
   if (shadow) CULL.skippedShadow++; else CULL.skipped++;
   return false;
 };
 
-// the sun's (or any light's) shadow frustum: casters are judged with the shadow threshold
-export function cullShadowOf(light) { if (light && light.shadow && light.isDirectionalLight) shadowFrustums.set(light.shadow.getFrustum(), light); }
+// the sun's shadow frustum: casters are judged with the shadow tests (one directional light: the game has the sun)
+let sunFrustum = null, sunLight = null, texelCut = 0;
+export function cullShadowOf(light) { if (light && light.shadow && light.isDirectionalLight) { sunLight = light; sunFrustum = light.shadow.getFrustum(); } }
 
 // heightPx: the view's height in pixels (the render target's); cam: the camera the frame is drawn from
 export function cullBegin(cam, heightPx) {
@@ -173,6 +176,13 @@ export function cullBegin(cam, heightPx) {
   // pixels per metre at 1 m: half the view's height over tan(fov / 2) (projectionMatrix[5] = 1 / tan(fov / 2))
   pxPerUnit = (lines / 2) * cam.projectionMatrix.elements[5];
   viewFrustum.setFromProjectionMatrix(_pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+  if (sunLight) {   // the light's direction, and the smallest caster that shows in its shadow map
+    _dir.setFromMatrixPosition(sunLight.target.matrixWorld).sub(_a.setFromMatrixPosition(sunLight.matrixWorld)).normalize();
+    const sc = sunLight.shadow.camera;
+    // (three shrinks mapSize to the device's largest texture; the game asks for 2048 or 4096: never judge by fewer
+    // texels than 2048, so a smaller map only makes this skip less)
+    texelCut = CULL.SHADOW_TEXELS * (sc.right - sc.left) / Math.max(sunLight.shadow.mapSize.x, 2048);
+  }
   CULL.skipped = 0; CULL.skippedShadow = 0;
   const fog = scene && scene.fog;
   if (CULL.fog && fog && fog.isFog && fog.far > fog.near) { fogNear = fog.near; fogFar = fog.far + CULL.FOG_PAST; } else { fogNear = 1e9; fogFar = 2e9; }
@@ -202,7 +212,7 @@ export function cullScene(s) { scene = s; }
 // instanced sets with culling off get this module's whole-set sphere instead (checked every 60 frames for new sets)
 function optIn(root) {
   root.traverse((o) => {
-    if (o.isInstancedMesh && !o.frustumCulled && !optedIn.has(o)) { optedIn.add(o); o.frustumCulled = true; }
+    if (o.isInstancedMesh && !o.frustumCulled && !optedIn.has(o) && o.onBeforeRender === OBR) { optedIn.add(o); o.frustumCulled = true; }
   });
 }
 export function cullEnd() { view = null; }
