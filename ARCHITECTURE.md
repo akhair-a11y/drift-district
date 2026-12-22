@@ -1624,5 +1624,8 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   10-20 ms) in the frame a car door opened; the fit is unchanged, it's just not redone. check:entry's own car: median
   31 → 24 ms, max 52 → 36 ms (20 runs alone), the other cars 12-16 ms. `updateCarry` builds guns and holsters on its
   own random stream (`carryRand`; three.js uuids drew ~1,000 numbers per rebuild from the shared seeded stream).
+- `src/game/07-traffic.js`: AI drivers also follow, along their way, a car on the same junction curve, on the road it
+  leads to and on that road's curve (`laneLen`): the straight-ahead cone missed them and cars piled into each other at
+  curves and very short roads between junctions (check:trafficlife's "stuck inside each other").
 - `scripts/check-entry.mjs`: asserts a hand piece doesn't refit the holsters and a hip piece does (limit unchanged).
   Handoff: `docs/handoff/entry-perf.md` (cause, numbers, what's left: the start area's draw count).

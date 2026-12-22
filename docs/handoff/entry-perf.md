@@ -33,6 +33,16 @@ pointless refits moved that stream, and check:chase's default seed then had the 
 (`buildWeapon`, `place`) on a private stream (`ownDice` / `carryRand`, as `npc-crowd.js` does for the crowd), so the
 game's random sequence no longer depends on how often the holsters are rebuilt. check:chase: 44.3 s again.
 
+That in turn moved check:trafficlife's default seed onto a real traffic bug (it showed on main too, at seed 5): AI
+cars piled into each other on junction curves. The straight-ahead obstacle cone (`obs` in `updateTrafficAI`) misses a
+car ahead on a curve, whose position the arc turns away from the follower's heading, and a car on the curve after a
+very short road between two junctions (edge e119 on the new map, about half a metre of lane): the follower reached it
+at 8-11 m/s with 4-5 m to go and drove into it. `updateTrafficAI` (07-traffic.js) now also follows, by distance along
+the way it will drive, a car on the same junction curve, on the road the curve leads to, and on that road's own curve
+(`laneLen` gives the road's lane length). check:trafficlife's "stuck inside each other" over seeds 1-16 on the new map:
+main 1 failing seed of 13 tried, this branch without the traffic change 5 of 13, with it 1 of 16 (seed 8: a turning car
+clipping one held at a crossing road's stop line, a different case, left as is); the old map passes seeds 1-4.
+
 `check:entry` now also asserts it: a mesh shown or hidden on the arm doesn't refit the holsters (`carryV.gen` stays),
 a new mesh on the hips still does. It fails on the old `holsters.js`.
 

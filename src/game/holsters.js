@@ -579,7 +579,8 @@ function place(rig, s, S, id, F) {
 // checks) runs the same however often the holsters are rebuilt (as npc-crowd.js does for the crowd's bodies)
 let _hs = 0x5eed40 >>> 0;
 function carryRand() { _hs = (_hs + 0x6d2b79f5) >>> 0; let t = _hs; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
-function ownDice(fn) { const R = Math.random; Math.random = carryRand; try { return fn(); } finally { Math.random = R; } }
+const SHARED = Math.random;   // the game's own generator (a body that already runs on its own stream, the crowd's, keeps it)
+function ownDice(fn) { const R = Math.random; if (R !== SHARED) return fn(); Math.random = carryRand; try { return fn(); } finally { Math.random = R; } }
 export function updateCarry(rig, C, hand, hideBack, dt, opts = {}) {
   const V = rig.carryV || (rig.carryV = { slots: {}, fit: null, key: "", t: 0 });
   V.t -= dt;

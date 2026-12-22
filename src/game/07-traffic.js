@@ -49,6 +49,8 @@ export function pickType() {
 // Grid roads drive exactly as before; curved roads follow their polyline; lights only at grid junctions.
 const trimAt = (n) => (n.gi >= 0 ? STOPD : n.trim || ROAD / 2 + 2.2);   // n.trim: the new map (world-net.js)   // stop line distance back from a junction centre
 const _lp = { x: 0, z: 0, h: 0 };
+// the driven length of a road's lane between its two stop lines (t.len on it, as startRoad sets)
+function laneLen(e, dir) { const E = NET.edges[e]; return Math.max(0.5, E.len - trimAt(startNode(E, dir)) - trimAt(endNode(E, dir))); }
 export function startRoad(t, e, dir) {
   const E = NET.edges[e], A = startNode(E, dir), B = endNode(E, dir);
   t.e = e; t.dir = dir; t.node = B.id;
@@ -277,6 +279,23 @@ export function updateTrafficAI(t, dt, now) {
   const knot = t.knotT > 8;
   for (const o of traffic)
     if (o !== t && o.mode !== "off" && !(knot && o.speed < 1.5 && (o.seg === 1 || (o.mode === "ai" && o.len - o.s < 3)) && (o.knotT || 0) < t.knotT)) obs(o.pos.x, o.pos.z, 1.8, 3 + o.type.half + t.type.half, Math.sin(o.heading), Math.cos(o.heading), o.mode !== "ai", o.vel.x * fx + o.vel.z * fz, o);
+  // on a junction's curve the car ahead can sit outside the straight-ahead cone (the arc turns it away from the
+  // follower's heading) until it's too late to stop, as can one on the next road or its own curve past a short road
+  // between two junctions: follow those along the way this car will drive, as along a lane
+  const rest = t.len - t.s;
+  for (const o of traffic) {
+    if (o === t || o.mode !== "ai") continue;
+    let ahead = -1;
+    if (o.seg === 1 && o.e === t.e && o.dir === t.dir && o.node === t.node && o.turn === t.turn) ahead = t.seg === 1 ? o.s - t.s : rest + o.s;   // the same curve
+    else if (t.seg === 1 && o.e === t.ne && o.dir === t.ndir) ahead = rest + (o.seg === 0 ? o.s : laneLen(t.ne, t.ndir) + o.s);   // the road after it
+    if (ahead <= 0) continue;
+    if (knot && o.speed < 1.5 && (o.knotT || 0) < t.knotT) continue;
+    const gap = 3 + o.type.half + t.type.half;
+    if (ahead > look + Math.max(0, gap - 6)) continue;
+    desired = Math.min(desired, follow(t.speed, ahead, gap, o.speed));
+    blocked = true;
+    if (o.speed < 0.3) stopLine = Math.min(stopLine, t.s + ahead - (t.type.half + o.type.half + t.type.rad + o.type.rad + 0.1));
+  }
   for (const v of vehicles) obs(v.pos.x, v.pos.z, v.halfW + 0.95, 4 + t.type.half, Math.sin(v.heading), Math.cos(v.heading), v.vel.length() < 0.5, v.vel.x * fx + v.vel.z * fz);
   if (session.mode === "foot") obs(player.pos.x, player.pos.z, 1.5, 2.2 + t.type.half);
   for (const p of peds) if (p.seat === 0) obs(p.pos.x, p.pos.z, 1.5, 2.2 + t.type.half, undefined, undefined, p.state === "down");
