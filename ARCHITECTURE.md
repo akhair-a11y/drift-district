@@ -1414,3 +1414,5 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   `src/game/32-maps.js`: re-reads its pins when `placesVersion` changes.
 - Gates: `check:homes` (signs), `check:jobmap` (new, after `check:mapuses`), `check:mapuses` (verifies `job`, `fence`,
   `home`, `boards`). Notes `docs/handoff/property-signs.md`, `docs/handoff/job-map.md`.
+- `src/game/missions/street-events.js` (`curbSpot`): a street event never spawns within 4 m of another activity's start
+  circle (a robbery house, a job, a minigame): pressing E there started that job instead (also made `check:daily` flaky).
