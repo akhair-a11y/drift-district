@@ -593,3 +593,62 @@ export function computeEligiblePayoutSplit(state, totalPayout, customSharesPct =
   }
   return { ok: true, shares, pcts, eligibleIds };
 }
+
+// ---------------------------------------------------------------- 37.7 / 37.8 live crew flow (worker/missions.js + the game)
+// Presence of a crew member on a job (the crew flow, worker/missions.js `watch`): their game pings every few seconds.
+// Quiet for awayMs: shown as away on the crew strip; quiet past CREW_MISSION_RULES.disconnectHoldMs: dropped (no share).
+export const PRESENCE = Object.freeze({ awayMs: 12000, pingMs: 4000 });
+export function presenceOf(seenMs, nowMs) {
+  if (!Number.isFinite(seenMs)) return "here";   // never pinged yet: just accepted
+  const gap = nowMs - seenMs;
+  return gap > CREW_MISSION_RULES.disconnectHoldMs ? "gone" : gap > PRESENCE.awayMs ? "away" : "here";
+}
+
+/**
+ * The pay split over the players still in a job (the server's finish, the cards' shares). `split` is the leader's
+ * { name: pct } (or null). Used only when every player still in has a share of at least 15% in it; else an even split.
+ * The shares are worked out proportionally over the players still in, so each keeps at least their 15% and the
+ * shares sum to `total` exactly (largest remainder).
+ */
+export function computeLiveSplit(totalPayout, names, split = null) {
+  const total = Math.max(0, Math.round(Number(totalPayout) || 0));
+  const ids = normalizeIds(names) || [];
+  if (!ids.length) return { ok: true, shares: {}, pcts: {}, custom: false };
+  const custom = isPlainObject(split) && ids.every((id) => typeof split[id] === "number" && Number.isFinite(split[id]) && split[id] >= CREW_MISSION_RULES.minSharePct);
+  const weights = ids.map((id) => (custom ? split[id] : 1));
+  return { ok: true, shares: allocateLargestRemainder(total, ids, weights), pcts: roundPctsToHundred(ids, weights), custom };
+}
+
+// whole-number percentages, as even as they go, summing to 100 (34/33/33)
+export function evenSplit(names) {
+  const ids = normalizeIds(names) || [];
+  if (!ids.length) return {};
+  return allocateLargestRemainder(100, ids, ids.map(() => 1));
+}
+
+/**
+ * The leader's +/- on one player's share (whole percent): `delta` moves to (or from) `name`, taken from (or given to)
+ * the others in turn, never under 15% for anyone; the sum stays 100. Returns the new split (the old one when no room).
+ */
+export function adjustSplit(split, names, name, delta) {
+  const ids = normalizeIds(names) || [];
+  const min = CREW_MISSION_RULES.minSharePct;
+  const base = isPlainObject(split) && ids.every((id) => Number.isFinite(split[id])) ? split : evenSplit(ids);
+  const out = Object.fromEntries(ids.map((id) => [id, Math.round(base[id])]));
+  if (!ids.includes(name) || ids.length < 2 || !Number.isFinite(delta) || !delta) return out;
+  let left = Math.round(Math.abs(delta));
+  const others = ids.filter((id) => id !== name);
+  if (delta > 0) {
+    for (let guard = 0; left > 0 && guard < 400; guard++) {
+      const giver = others.filter((id) => out[id] > min).sort((a, b) => out[b] - out[a])[0];
+      if (!giver) break;
+      out[giver]--; out[name]++; left--;
+    }
+  } else {
+    for (let guard = 0; left > 0 && out[name] > min && guard < 400; guard++) {
+      const taker = others.slice().sort((a, b) => out[a] - out[b])[0];
+      out[taker]++; out[name]--; left--;
+    }
+  }
+  return out;
+}

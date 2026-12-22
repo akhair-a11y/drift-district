@@ -25,6 +25,7 @@
     /api/buy      { token, kind, item, qty?, id } -> { ok, price, cash, bank } (33.4, worker/prices.js; the price is the server's;
                                                    36.1: kind "weapon" buys a gun once and records it, answer has guns)
     /api/mission/start|accept|finish|fail|status|daily -> missions (37.1, worker/missions.js; the server decides the pay; 38.6 daily)
+    /api/mission/launch|wait|split|invite|progress|ping -> missions (37.7 / 37.8 the crew flow: gather, split, late join, presence)
     /api/cars     { token }                     -> { ok, cars: [...], slots: { total, used } } (35.2, worker/vehicles.js)
     /api/car/register, /api/car/park, /api/car/chop { token, car: { key, model, col, mods, damage, wanted, flags, regId? } }
                                                 -> { ok, ... } or { ok: false, code, error } (35.2: the server decides)
@@ -258,7 +259,8 @@ export class World {
         return json(r, r.ok ? 200 : status || 400);
       }
       case "/api/mission/start": case "/api/mission/accept": case "/api/mission/finish": case "/api/mission/fail":
-      case "/api/mission/status": case "/api/mission/daily": {   // 37.1: reserve, join, finish (pays once), fail or leave, status; 38.6: daily challenges paid (worker/missions.js)
+      case "/api/mission/status": case "/api/mission/daily": case "/api/mission/launch": case "/api/mission/wait":
+      case "/api/mission/split": case "/api/mission/invite": case "/api/mission/progress": case "/api/mission/ping": {   // 37.7 / 37.8 the crew flow; 37.1: reserve, join, finish (pays once), fail or leave, status; 38.6: daily challenges paid (worker/missions.js)
         const u = await this.acc.who(token);
         if (!u) return json({ ok: false, error: "signed out" }, 401);
         // 40.2: no missions while passive (declining an invite still works)

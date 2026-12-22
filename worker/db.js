@@ -12,7 +12,7 @@
 import { walletSchema, bankFeeSchema } from "./money.js";
 import { USAGE_MIGRATION } from "./usage.js";
 import { ADMIN_LOG_SCHEMA } from "./admin.js";
-import { MISSIONS_SCHEMA } from "./missions.js";
+import { MISSIONS_SCHEMA, MISSIONS_CREW_SCHEMA } from "./missions.js";
 import { VEHICLES_SCHEMA, OWNED_SCHEMA } from "./vehicles.js";
 import { LOSSES_SCHEMA, WEAPON_LOSSES_SCHEMA } from "./losses.js";
 import { OWNED_WEAPONS_SCHEMA } from "./prices.js";
@@ -96,6 +96,9 @@ export const MIGRATIONS = [
   RAIDS_SCHEMA,
   // 18: each guarded home's security level and how far its daily upkeep is paid (stage 39.1, worker/property.js)
   SECURITY_SCHEMA,
+  // 19: the crew flow on missions: gather deadline, launch, first objective, waits, presence (stages 37.7 / 37.8,
+  //     worker/missions.js; new columns only)
+  MISSIONS_CREW_SCHEMA,
 ];
 
 export function schemaVersion(sql) {

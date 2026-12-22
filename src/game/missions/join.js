@@ -8,6 +8,7 @@ export const INVITE_CONSTANTS = Object.freeze({
   waitExtraMs: 60000,       // +1 min when leader picks "Wait 1 more minute"
   quickTravelMinDist: 400,  // must be > 400 m away to Quick travel
   startRadius: 12,          // metres from startPos to count as arrived in the start circle
+  maxWaits: 3,              // "Wait 1 more minute" at most this many times (the server holds the deadline)
 });
 
 const finite = (n) => typeof n === "number" && Number.isFinite(n);

@@ -51,12 +51,31 @@
   list: [{ id, text, reward, need, have, done, paid }] } } (counts only); /api/mission/daily { token } pays every one
   that's done and not yet paid (the game asks as soon as a status shows one done) and answers the same with `paidNow`.
   No table: the set is worked out again on each call, the ledger keeps what was paid.
+
+  37.7 / 37.8 the crew flow (migration 19, MISSIONS_CREW_SCHEMA; constants in src/game/missions/join.js and
+  crew-rules.js). A leader who starts with `gather: true` and invited players gets a gather phase: the job is held
+  (`gather_until`, 2 minutes) while the crew meets at the start; nothing can finish until the leader launches it.
+    /api/mission/launch   { token, mtoken, without?: [names] } the leader sets off; `without` (accepted players not in
+                          the start circle) only once the gather timer is over: they become `missed`. The job's clock
+                          (`started`, `expires`) starts now. A second launch is refused (replay-safe).
+    /api/mission/wait     { token, mtoken }  after the timer: one more minute (at most INVITE_CONSTANTS.maxWaits)
+    /api/mission/split    { token, mtoken, split: { name: pct } | null }  while gathering only; the names must be
+                          exactly the players still listed (leader, invited, accepted), each >= 15%, sum 100
+    /api/mission/invite   { token, mtoken, crew: [names] }  more players (crew, or anyone nearby) until the first
+                          objective is done; a changed roster puts the split back to even
+    /api/mission/progress { token, mtoken }  the leader's game: the first objective is done (late joining closes)
+    /api/mission/ping     { token }  a crew member's game says it's still here (every few seconds while on a job)
+  Late join: a player who declined, missed the start, left or was dropped can accept again (/api/mission/accept) while
+  the first objective isn't done. Presence (`watch` jobs only, the crew flow): a member whose game hasn't pinged for
+  CREW_MISSION_RULES.disconnectHoldMs (2 minutes) is `dropped`: no share, the rest share the pay (finish works the
+  split out over the players still in, crew-rules.js computeLiveSplit, so each keeps at least their 15%).
 */
 import { sha256 } from "./accounts.js";
 import { CONTACT_IDS, MISSION_LIMITS, allMissions, crewOnlyOf, missionById } from "../src/game/missions/catalogue.js";
 import { callsFor, contactName, levelsOf, minRepOf, repProgress, repXpOf } from "../src/game/missions/contacts.js";
 import { prepStatus } from "../src/game/missions/data/heists.js";
-import { computeEligiblePayoutSplit, computePayoutSplit, scaleForCrew, validateMissionStart } from "../src/game/missions/crew-rules.js";
+import { CREW_MISSION_RULES, computeLiveSplit, presenceOf, computePayoutSplit, scaleForCrew, validateMissionStart } from "../src/game/missions/crew-rules.js";
+import { INVITE_CONSTANTS } from "../src/game/missions/join.js";
 import { dailyById, dailyDay, dailyHave, dayStartMs, nextResetMs, pickDaily } from "../src/game/missions/daily.js";
 
 export const MISSIONS_SCHEMA = `
@@ -105,9 +124,21 @@ export const MISSIONS_SCHEMA = `
   );
   CREATE INDEX IF NOT EXISTS mission_log_at ON mission_log(at);
 `;
+// migration 19 (37.7 / 37.8): the gather phase, late joining and presence (worker/db.js)
+export const MISSIONS_CREW_SCHEMA = `
+  ALTER TABLE missions ADD COLUMN gather_until INTEGER;            -- the gather deadline while the crew meets; NULL once under way
+  ALTER TABLE missions ADD COLUMN launched INTEGER;                -- when the leader set off
+  ALTER TABLE missions ADD COLUMN first_done INTEGER;              -- when the first objective was done (late join closes)
+  ALTER TABLE missions ADD COLUMN waits INTEGER NOT NULL DEFAULT 0; -- "wait 1 more minute" used
+  ALTER TABLE missions ADD COLUMN watch INTEGER NOT NULL DEFAULT 0; -- 1: the crew flow (presence and late join apply)
+  ALTER TABLE mission_members ADD COLUMN seen INTEGER;             -- the member's game last said it's here
+`;
 
 const hex = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => b.toString(16).padStart(2, "0")).join("");
 const IN = ["leader", "accepted"];   // statuses that count as "in the mission"
+const LISTED = ["leader", "invited", "accepted"];   // 37.7: still on the roster (the split names these)
+const LATE = ["declined", "missed", "left", "dropped"];   // 37.7: may join late while the first objective isn't done
+const GATHER_MAX = INVITE_CONSTANTS.gatherMs + INVITE_CONSTANTS.maxWaits * INVITE_CONSTANTS.waitExtraMs;
 const mmss = (ms) => { const s = Math.ceil(ms / 1000); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
 
 export class Missions {
@@ -231,6 +262,12 @@ export class Missions {
       case "/api/mission/finish": return this.finish(u, b);
       case "/api/mission/fail": return this.fail(u, b);
       case "/api/mission/status": return this.status(u);
+      case "/api/mission/launch": return this.launch(u, b);     // 37.7
+      case "/api/mission/wait": return this.wait(u, b);         // 37.7
+      case "/api/mission/split": return this.setSplit(u, b);    // 37.8
+      case "/api/mission/invite": return this.invite(u, b);     // 37.7
+      case "/api/mission/progress": return this.progress(u, b); // 37.7
+      case "/api/mission/ping": return this.ping(u);            // 37.8
       case "/api/mission/daily": { this.sweep(); const d = this.daily(u.id, true); return { ok: true, ...d }; }   // 38.6: pay what's done
       default: return { ok: false, error: "unknown" };
     }
@@ -290,11 +327,15 @@ export class Missions {
       const s = computePayoutSplit(def.payout.max, names, split);
       if (!s.ok) return { ok: false, error: s.error };
     }
-    const t = this.now(), expires = t + Math.round(def.limits.maxTime * 1000) + MISSION_LIMITS.holdMs;
-    this.q("INSERT INTO missions (ref, token_hash, mission_id, leader_id, split, started, expires, state) VALUES (?, ?, ?, ?, ?, ?, ?, 'running')",
-      ref, th, def.id, u.id, split ? JSON.stringify(split) : null, t, expires);
-    ids.forEach((id, i) => this.q("INSERT INTO mission_members (ref, user_id, name, status) VALUES (?, ?, ?, ?)", ref, id, names[i], i ? "invited" : "leader"));
-    return { ok: true, mtoken, ref, id: def.id, started: t, expires, crew: names.map((n, i) => ({ name: n, status: i ? "invited" : "leader" })), now: t };
+    // 37.7: the crew flow (gather: true) holds the job while the crew meets at the start (with someone invited)
+    const watch = b.gather === true ? 1 : 0, gather = watch && ids.length > 1;
+    const t = this.now(), run = Math.round(def.limits.maxTime * 1000) + MISSION_LIMITS.holdMs;
+    const expires = t + (gather ? GATHER_MAX : 0) + run, gatherUntil = gather ? t + INVITE_CONSTANTS.gatherMs : null;
+    this.q(`INSERT INTO missions (ref, token_hash, mission_id, leader_id, split, started, expires, state, gather_until, launched, watch)
+      VALUES (?, ?, ?, ?, ?, ?, ?, 'running', ?, ?, ?)`, ref, th, def.id, u.id, split ? JSON.stringify(split) : null, t, expires, gatherUntil, gather ? null : t, watch);
+    ids.forEach((id, i) => this.q("INSERT INTO mission_members (ref, user_id, name, status, seen) VALUES (?, ?, ?, ?, ?)", ref, id, names[i], i ? "invited" : "leader", t));
+    return { ok: true, mtoken, ref, id: def.id, started: t, expires, crew: names.map((n, i) => ({ name: n, status: i ? "invited" : "leader" })), now: t,
+      ...(gather ? { gatherUntil } : {}) };
   }
 
   accept(u, b) {
@@ -304,12 +345,20 @@ export class Missions {
     const me = m && this.q("SELECT status FROM mission_members WHERE ref = ? AND user_id = ?", ref, u.id)[0];
     if (!m || !me) return { ok: false, error: "No such invite." };
     if (m.state !== "running") return { ok: false, error: "That job is over." };
-    if (me.status !== "invited") return { ok: false, error: me.status === "accepted" ? "You're already in." : "That invite is closed." };
-    if (!b.accept) { this.q("UPDATE mission_members SET status = 'declined' WHERE ref = ? AND user_id = ?", ref, u.id); return { ok: true, declined: true }; }
+    // 37.7 late join: a player who declined, missed the start, left or was dropped, in the crew flow, before the first objective
+    const late = !!m.watch && LATE.includes(me.status);
+    if (me.status !== "invited" && !late) return { ok: false, error: me.status === "accepted" ? "You're already in." : "That invite is closed." };
+    if (!b.accept) { if (!late) this.q("UPDATE mission_members SET status = 'declined' WHERE ref = ? AND user_id = ?", ref, u.id); return { ok: true, declined: true }; }
+    if (late && m.first_done) return { ok: false, error: "Too late to join: the crew is past the first objective.", closed: true };
     if (this.busy(u.id)) return { ok: false, error: "You're already on a job." };
     if (this.cooldown(u.id, m.mission_id)) return { ok: false, error: "You can't do this job again yet." };
-    this.q("UPDATE mission_members SET status = 'accepted' WHERE ref = ? AND user_id = ?", ref, u.id);
-    return { ok: true, ref, id: m.mission_id, started: m.started, expires: m.expires };
+    if (late) {
+      const def = missionById(m.mission_id), listed = this.members(ref).filter((k) => LISTED.includes(k.status)).length;
+      if (def && listed >= Math.min(def.crew.max, CREW_MISSION_RULES.maxCrewSize)) return { ok: false, error: "The crew is full." };
+    }
+    this.q("UPDATE mission_members SET status = 'accepted', seen = ? WHERE ref = ? AND user_id = ?", this.now(), ref, u.id);
+    return { ok: true, ref, id: m.mission_id, started: m.started, expires: m.expires, ...(late ? { late: true } : {}),
+      ...(m.gather_until != null ? { gatherUntil: m.gather_until } : {}) };
   }
 
   async finish(u, b) {
@@ -325,6 +374,8 @@ export class Missions {
       this.log(u.id, m.ref, m.mission_id, m.state === "expired" ? "expired" : "replay", { state: m.state });
       return { ok: false, error: m.state === "expired" ? "The job ran out of time." : "This job is already over.", state: m.state };
     }
+    if (m.gather_until != null) return { ok: false, error: "Your crew hasn't set off yet.", gathering: true };   // 37.7
+    this.dropStale(m);   // 37.8: a member quiet for over 2 minutes is out (no share)
     const def = missionById(m.mission_id);
     if (!def) return { ok: false, error: "No such job." };
     const r = b.result && typeof b.result === "object" ? b.result : {};
@@ -342,7 +393,7 @@ export class Missions {
     // 37.5: a job whose loot comes in fixed amounts (marks, waves, bags) only takes whole numbers of them
     if (def.lootStep && loot % def.lootStep) { this.log(u.id, m.ref, def.id, "bad_result", { loot, step: def.lootStep }); return { ok: false, error: "That result doesn't add up." }; }
     // a crew-only job needs its minimum crew to have joined at some point (members who later left count)
-    const joined = this.members(m.ref).filter((k) => k.status === "leader" || k.status === "accepted" || k.status === "left").length;
+    const joined = this.members(m.ref).filter((k) => k.status === "leader" || k.status === "accepted" || k.status === "left" || k.status === "dropped").length;
     if (crewOnlyOf(def) && joined < def.crew.min) {
       this.log(u.id, m.ref, def.id, "crew_short", { joined, min: def.crew.min });
       return { ok: false, error: `This job needs at least ${def.crew.min} players.` };
@@ -360,10 +411,8 @@ export class Missions {
     const rate = flags.reduce((s, f) => s + def.bonuses[f], 0);
     const base = Math.round(Math.min(def.payout.max, def.payout.min + loot) * (1 + rate));
     const total = cheats ? 0 : scaleForCrew(base, 0, names.length).payout;
-    const all = this.members(m.ref).map((k) => k.name);
-    const state = { memberIds: all, members: Object.fromEntries(this.members(m.ref).map((k) => [k.name, { eligible: IN.includes(k.status) }])) };
-    const split = computeEligiblePayoutSplit(state, total, m.split ? JSON.parse(m.split) : null);
-    if (!split.ok) return { ok: false, error: split.error };
+    // 37.8: the leader's split over the players still in (each keeps >= 15%; an even split when it doesn't name them all)
+    const split = computeLiveSplit(total, names, this.splitOf(m));
     const before = this.levels(m.leader_id);
     const rep = cheats ? 0 : repXpOf(def);   // 37.2: reputation with the contact, frozen into the result as it pays
     const got = this.q("UPDATE missions SET state = 'done', ended = ?, total = ?, result = ? WHERE ref = ? AND state = 'running' RETURNING ref",
@@ -403,23 +452,177 @@ export class Missions {
     return { ok: true, left: true, ref: m.ref };
   }
 
+  // ---------------------------------------------------------------- 37.7 / 37.8 the crew flow
+  splitOf(m) { try { const v = m.split ? JSON.parse(m.split) : null; return v && typeof v === "object" && !Array.isArray(v) ? v : null; } catch { return null; } }
+  // the leader's own running job, from their mission token (or an error reply)
+  async lead(u, b) {
+    const mtoken = typeof b.mtoken === "string" ? b.mtoken : "";
+    if (!/^[0-9a-f]{64}$/.test(mtoken)) return { err: { ok: false, error: "Mission token required." } };
+    const th = await sha256(mtoken);
+    this.sweep();
+    const m = this.q("SELECT * FROM missions WHERE token_hash = ?", th)[0];
+    if (!m) return { err: { ok: false, error: "Mission token required." } };
+    if (m.leader_id !== u.id) { this.log(u.id, m.ref, m.mission_id, "not_leader"); return { err: { ok: false, error: "Only the leader can do that." } }; }
+    if (m.state !== "running") return { err: { ok: false, error: "This job is already over.", state: m.state } };
+    return { m, def: missionById(m.mission_id) };
+  }
+  // 37.8: crew-flow members whose game hasn't pinged for the 2-minute hold are out (no share; they may join late)
+  dropStale(m) {
+    if (!m || !m.watch) return [];
+    const cut = this.now() - CREW_MISSION_RULES.disconnectHoldMs;
+    return this.q("UPDATE mission_members SET status = 'dropped' WHERE ref = ? AND status = 'accepted' AND seen IS NOT NULL AND seen < ? RETURNING name", m.ref, cut).map((r) => r.name);
+  }
+  // what a crew member's game shows about the running job: gather timer, crew with presence, the live split
+  activeView(m, u) {
+    const t = this.now(), def = missionById(m.mission_id);
+    const maxEnd = m.started + (def ? def.limits.maxTime * 1000 : 0);
+    const all = this.q("SELECT user_id, name, status, seen FROM mission_members WHERE ref = ? ORDER BY rowid", m.ref);
+    const listed = all.filter((k) => LISTED.includes(k.status)).map((k) => k.name), live = all.filter((k) => IN.includes(k.status)).map((k) => k.name);
+    const sp = computeLiveSplit(100, live, this.splitOf(m)), lp = computeLiveSplit(100, listed, this.splitOf(m));
+    return { ref: m.ref, id: m.mission_id, leader: m.leader_id === u.id, leaderName: (all.find((k) => k.status === "leader") || {}).name || "",
+      started: m.started, expires: m.expires, held: m.gather_until == null && t > maxEnd,
+      crewFlow: !!m.watch, gathering: m.gather_until != null, gatherUntil: m.gather_until, waits: m.waits || 0, maxWaits: INVITE_CONSTANTS.maxWaits,
+      firstDone: !!m.first_done, custom: lp.custom, split: lp.pcts, shares: sp.pcts,
+      crew: all.map((k) => ({ name: k.name, status: k.status, ...(m.watch && k.status === "accepted" ? { presence: presenceOf(k.seen, t) } : {}) })) };
+  }
+  // a crew member's game: still here (every PRESENCE.pingMs while on a job). Back after the hold: dropped (join late)
+  ping(u) {
+    this.sweep();
+    const t = this.now(), row = this.touch(u);
+    const m = this.busy(u.id);
+    if (m) this.dropStale(m);
+    const a = this.busy(u.id);
+    return { ok: true, now: t, active: a ? this.activeView(a, u) : null, joinable: this.joinable(u), ...(row && row.dropped ? { dropped: true } : {}) };
+  }
+  // the member's crew-flow job: note that their game is here (gone past the hold: dropped now). null: none
+  touch(u) {
+    const t = this.now();
+    const row = this.q(`SELECT m.*, k.seen AS my_seen, k.status AS my_status FROM missions m JOIN mission_members k ON k.ref = m.ref
+      WHERE k.user_id = ? AND k.status = 'accepted' AND m.state = 'running' AND m.watch = 1 LIMIT 1`, u.id)[0];
+    if (row) {
+      if (row.my_seen != null && t - row.my_seen > CREW_MISSION_RULES.disconnectHoldMs) {
+        this.q("UPDATE mission_members SET status = 'dropped' WHERE ref = ? AND user_id = ? AND status = 'accepted'", row.ref, u.id);
+        this.log(u.id, row.ref, row.mission_id, "dropped", { gone: t - row.my_seen });
+        return { dropped: true };
+      }
+      this.q("UPDATE mission_members SET seen = ? WHERE ref = ? AND user_id = ?", t, row.ref, u.id);
+    }
+    return row || null;
+  }
+  // 37.7: crew-flow jobs this player may still join (declined, missed, left or dropped; before the first objective)
+  joinable(u) {
+    return this.q(`SELECT m.ref, m.mission_id, m.split, l.name AS leader FROM mission_members k JOIN missions m ON m.ref = k.ref
+      JOIN mission_members l ON l.ref = m.ref AND l.status = 'leader'
+      WHERE k.user_id = ? AND k.status IN ('declined', 'missed', 'left', 'dropped') AND m.state = 'running' AND m.watch = 1 AND m.first_done IS NULL`, u.id)
+      .map((r) => {
+        const crew = this.members(r.ref).filter((k) => IN.includes(k.status)).map((k) => k.name);
+        return { ref: r.ref, id: r.mission_id, leader: r.leader, players: crew.length + 1, sharePct: computeLiveSplit(100, [...crew, u.name], null).pcts[u.name] };
+      });
+  }
+  // 37.7: the leader sets off. Before the timer runs out only with everyone (the leader's game launches once every
+  // accepted player is in the start circle); after it, `without` names the accepted players left behind (missed).
+  async launch(u, b) {
+    const { m, def, err } = await this.lead(u, b);
+    if (err) return err;
+    if (m.gather_until == null) return { ok: false, error: "The job is already under way.", started: m.started };
+    const raw = Array.isArray(b.without) ? b.without : [];
+    if (raw.length > 8 || raw.some((n) => typeof n !== "string")) return { ok: false, error: "Bad crew list." };
+    const crew = this.members(m.ref);
+    const without = [];
+    for (const n of raw) {
+      const k = crew.find((x) => x.name.toLowerCase() === n.toLowerCase());
+      if (!k || k.status !== "accepted") return { ok: false, error: `${n} isn't waiting to join.` };
+      if (!without.includes(k)) without.push(k);
+    }
+    const t = this.now();
+    if (without.length && t < m.gather_until) return { ok: false, error: "Wait for the timer before starting without them.", gatherUntil: m.gather_until };
+    for (const k of without) this.q("UPDATE mission_members SET status = 'missed' WHERE ref = ? AND user_id = ? AND status = 'accepted'", m.ref, k.user_id);
+    const expires = t + Math.round(def.limits.maxTime * 1000) + MISSION_LIMITS.holdMs;
+    const got = this.q("UPDATE missions SET gather_until = NULL, launched = ?, started = ?, expires = ? WHERE ref = ? AND state = 'running' AND gather_until IS NOT NULL RETURNING ref", t, t, expires, m.ref);
+    if (!got.length) return { ok: false, error: "The job is already under way." };
+    return { ok: true, ref: m.ref, started: t, expires, missed: without.map((k) => k.name), crew: this.members(m.ref).map((k) => ({ name: k.name, status: k.status })) };
+  }
+  // 37.7: the timer ran out and someone isn't there yet: one more minute (at most maxWaits, within the gather cap)
+  async wait(u, b) {
+    const { m, err } = await this.lead(u, b);
+    if (err) return err;
+    if (m.gather_until == null) return { ok: false, error: "The job is already under way." };
+    const t = this.now();
+    if (t < m.gather_until) return { ok: false, error: "The timer is still running.", gatherUntil: m.gather_until };
+    const next = t + INVITE_CONSTANTS.waitExtraMs;
+    if ((m.waits || 0) >= INVITE_CONSTANTS.maxWaits || next > m.started + GATHER_MAX) return { ok: false, error: "No more waiting: start without them or call the job off.", noMore: true };
+    this.q("UPDATE missions SET gather_until = ?, waits = waits + 1 WHERE ref = ? AND state = 'running' AND gather_until IS NOT NULL", next, m.ref);
+    return { ok: true, gatherUntil: next, waits: (m.waits || 0) + 1, maxWaits: INVITE_CONSTANTS.maxWaits };
+  }
+  // 37.8: the leader's split, before the start only: every listed player named, each >= 15%, summing to 100
+  async setSplit(u, b) {
+    const { m, err } = await this.lead(u, b);
+    if (err) return err;
+    if (m.gather_until == null) return { ok: false, error: "The split is locked once the job is under way." };
+    const listed = this.members(m.ref).filter((k) => LISTED.includes(k.status)).map((k) => k.name);
+    if (b.split == null) { this.q("UPDATE missions SET split = NULL WHERE ref = ?", m.ref); return { ok: true, split: computeLiveSplit(100, listed, null).pcts, custom: false }; }
+    if (typeof b.split !== "object" || Array.isArray(b.split)) return { ok: false, error: "Bad split." };
+    const split = {};
+    for (const [key, pct] of Object.entries(b.split)) {
+      const name = listed.find((n) => n.toLowerCase() === String(key).toLowerCase());
+      if (!name) return { ok: false, error: `${key} isn't in the crew.` };
+      split[name] = pct;
+    }
+    const s = computePayoutSplit(100, listed, split);
+    if (!s.ok) { this.log(u.id, m.ref, m.mission_id, "bad_split", { split: b.split }); return { ok: false, error: s.error }; }
+    this.q("UPDATE missions SET split = ? WHERE ref = ?", JSON.stringify(split), m.ref);
+    return { ok: true, split: s.pcts, custom: true };
+  }
+  // 37.7: invite more players (chosen crew members, or anyone nearby) until the first objective is done
+  async invite(u, b) {
+    const { m, def, err } = await this.lead(u, b);
+    if (err) return err;
+    if (m.first_done) return { ok: false, error: "Too late to add players: the crew is past the first objective." };
+    const raw = Array.isArray(b.crew) ? b.crew : [];
+    if (!raw.length || raw.length > 8 || raw.some((n) => typeof n !== "string")) return { ok: false, error: "Bad crew list." };
+    const cap = Math.min(def.crew.max, CREW_MISSION_RULES.maxCrewSize);
+    let changed = false;
+    for (const n of raw) {
+      const row = this.q("SELECT id, name, banned FROM users WHERE name_key = ?", n.toLowerCase())[0];
+      if (!row || row.banned) return { ok: false, error: `No player called ${n}.` };
+      if (row.id === u.id) continue;
+      const k = this.q("SELECT status FROM mission_members WHERE ref = ? AND user_id = ?", m.ref, row.id)[0];
+      if (k && LISTED.includes(k.status)) continue;
+      if (this.members(m.ref).filter((x) => LISTED.includes(x.status)).length >= cap) return { ok: false, error: `This job takes at most ${cap} players.` };
+      if (this.busy(row.id)) return { ok: false, error: `${row.name} is already on a job.` };
+      if (this.cooldown(row.id, m.mission_id)) return { ok: false, error: `${row.name} can't do this job again yet.` };
+      if (k) this.q("UPDATE mission_members SET status = 'invited', seen = ? WHERE ref = ? AND user_id = ?", this.now(), m.ref, row.id);
+      else this.q("INSERT INTO mission_members (ref, user_id, name, status, seen) VALUES (?, ?, ?, 'invited', ?)", m.ref, row.id, row.name, this.now());
+      changed = true;
+    }
+    const reset = changed && !!m.split;
+    if (reset) this.q("UPDATE missions SET split = NULL WHERE ref = ?", m.ref);
+    return { ok: true, crew: this.members(m.ref).map((k) => ({ name: k.name, status: k.status })), ...(reset ? { splitReset: true } : {}) };
+  }
+  // 37.7: the leader's game says the first objective is done (the job's run began): late joining closes. Once.
+  async progress(u, b) {
+    const { m, err } = await this.lead(u, b);
+    if (err) return err;
+    if (m.gather_until != null) return { ok: false, error: "Set off first." };
+    if (!m.first_done) this.q("UPDATE missions SET first_done = ? WHERE ref = ? AND first_done IS NULL", this.now(), m.ref);
+    return { ok: true, firstDone: true };
+  }
+
   status(u) {
     this.sweep();
     const t = this.now();
+    this.touch(u);   // 37.8: a status counts as a ping
     const m = this.busy(u.id);
-    let active = null;
-    if (m) {
-      const def = missionById(m.mission_id);
-      const maxEnd = m.started + (def ? def.limits.maxTime * 1000 : 0);
-      active = { ref: m.ref, id: m.mission_id, leader: m.leader_id === u.id, started: m.started, expires: m.expires,
-        held: t > maxEnd, crew: this.members(m.ref).map((k) => ({ name: k.name, status: k.status })) };
-    }
-    const invites = this.q(`SELECT m.ref, m.mission_id, m.started, m.expires, m.split, l.name AS leader FROM mission_members k
+    if (m) this.dropStale(m);   // 37.8
+    const active = m && this.busy(u.id) ? this.activeView(m, u) : null;
+    const invites = this.q(`SELECT m.ref, m.mission_id, m.started, m.expires, m.split, m.gather_until, l.name AS leader FROM mission_members k
       JOIN missions m ON m.ref = k.ref JOIN mission_members l ON l.ref = m.ref AND l.status = 'leader'
       WHERE k.user_id = ? AND k.status = 'invited' AND m.state = 'running'`, u.id).map((r) => {
-      const crew = this.members(r.ref).map((k) => k.name);
-      const s = computePayoutSplit(100, crew, r.split ? JSON.parse(r.split) : null);
-      return { ref: r.ref, id: r.mission_id, leader: r.leader, players: crew.length, sharePct: s.ok ? s.pcts[u.name] : null, expires: r.expires };
+      // 37.8: the share this player gets if everyone still listed comes (the leader's split, or even)
+      const crew = this.members(r.ref).filter((k) => LISTED.includes(k.status)).map((k) => k.name);
+      const s = computeLiveSplit(100, crew, this.splitOf(r));
+      return { ref: r.ref, id: r.mission_id, leader: r.leader, players: crew.length, sharePct: Number.isFinite(s.pcts[u.name]) ? s.pcts[u.name] : null, expires: r.expires,
+        ...(r.gather_until != null ? { gatherUntil: r.gather_until } : {}) };
     });
     const cooldowns = Object.fromEntries(this.q("SELECT mission_id, until FROM mission_cooldowns WHERE user_id = ? AND until > ?", u.id, t).map((r) => [r.mission_id, r.until]));
     const x = this.q("SELECT xp, jobs FROM mission_xp WHERE user_id = ?", u.id)[0] || { xp: 0, jobs: 0 };
@@ -435,6 +638,6 @@ export class Missions {
     };
     // 38.7: a heist finale's row says how far the preps are
     const missions = allMissions().filter((d) => this.open(d)).map((d) => (d.requires ? { ...row(d), prep: this.preps(d, u.id) } : row(d)));
-    return { ok: true, now: t, name: u.name, active, invites, cooldowns, xp: x.xp, jobs: x.jobs, rep, missions, daily: this.daily(u.id) };
+    return { ok: true, now: t, name: u.name, active, invites, joinable: this.joinable(u), cooldowns, xp: x.xp, jobs: x.jobs, rep, missions, daily: this.daily(u.id) };
   }
 }

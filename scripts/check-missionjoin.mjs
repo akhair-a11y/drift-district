@@ -43,6 +43,7 @@ test("constants match stage-37.md 37.7", () => {
     waitExtraMs: 60000,
     quickTravelMinDist: 400,
     startRadius: 12,
+    maxWaits: 3,
   });
   assert.equal(Object.isFrozen(INVITE_CONSTANTS), true);
 });
