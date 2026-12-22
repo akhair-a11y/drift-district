@@ -1672,3 +1672,18 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   `src/game/12-police.js` `spawnPolice` tries it ahead of the bays (`v.ai.patrol`).
 - check:chase "1 star at 0,0" (1 km by road from the precinct): 44.3-47.6 s → 25.4-25.7 s on seeds 1-10 (limit 45 s,
   unchanged); the other corners unchanged (22-34 s). Handoff: `docs/handoff/police-margin.md`.
+## Changelog: AI traffic conflict zones (A-traffic / A-fleet, B39, Dec 22)
+
+- `src/game/traffic-conflict.js` (new): every lane and junction move is a fixed path; where two come closer than two
+  car bodies (2.5 m: shallow road meetings, junctions a few metres apart, a loop crossing a road, turns clipping a
+  lane or a stop line) is a zone, found per path the first time a car drives it (`ensureZones`). Each frame
+  (`indexCars`) cars are listed per path, tails included; `yieldZones` claims the zones on a car's way and stops it
+  short of one claimed or occupied from the other side, one it can't get all the way through (never stop inside a
+  zone), or one the other side has waited 3 s for. New map 1442 zones, old map 4696.
+- `src/game/07-traffic.js`: `updateTrafficAI` runs it after lights and junction holds (a new `now` starts a frame,
+  so checks that drive cars directly work); paths built in `init`; car objects get the zone fields up front; a
+  stuck-for-good recycle respawns 60 m+ from the jam (`spawnTraffic(..., awayX, awayZ)`); a long body's stop-line
+  setback is its front 0.1 m short of the line (bus 5.98 m, was 6.1; other types keep 3.5 m).
+- check:trafficlife seeds 1-16: no pair stuck inside another on either map (main: 4 stuck pairs on the new map); new
+  map seeds 8 and 11 still fail "pulled away" on a respawn the check counts as a pull-away (measurement fix proposed,
+  not applied). Handoff: `docs/handoff/traffic-b39.md`.
