@@ -15,7 +15,7 @@ import { NET, endNode, lanePoint, startNode, waysIn, waysOut } from "./road-net.
 const THR = 2.5;      // centre lines closer than this: two bodies side by side touch (car-car 1.9-2.0, bus-bus 2.56 at worst)
 const STEP = 0.75;    // sample spacing along each path, m
 const MARGIN = 0.4;   // lengthwise room kept to a zone, m
-export const CZ = { built: false, lanes: [], moves: [], zones: 0, frame: 0, stats: { yields: 0, ms: 0, lazyMs: 0 } };
+export const CZ = { built: false, lanes: [], moves: [], zones: 0, frame: 0, now: -1, stats: { yields: 0, ms: 0, lazyMs: 0 } };
 
 const laneKey = (e, dir) => e * 2 + (dir > 0 ? 1 : 0);
 export const laneOf = (e, dir) => CZ.lanes[laneKey(e, dir)] || null;

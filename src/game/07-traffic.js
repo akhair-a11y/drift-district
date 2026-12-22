@@ -234,6 +234,8 @@ export function carHitsBike(v, t, h, relN) {
   return hs;
 }
 export function updateTrafficAI(t, dt, now) {
+  // a new frame (also when a check drives the cars directly): where every car is, for the conflict zones
+  if (CZ.now !== now) { CZ.now = now; if (!CZ.built && NET.built) buildZones(trimAt, LANE); indexCars(traffic); }
   let desired = t.cruise * (1 - 0.18 * wet);   // drivers ease off in the rain
   if (t.stunT > 0) { t.stunT -= dt; desired = 0; }   // they hit someone: they stop
   const fx = Math.sin(t.heading), fz = Math.cos(t.heading);
@@ -444,8 +446,6 @@ export function updateTraffic(dt, now) {
   camFwd.set(camState.look.x - camState.pos.x, 0, camState.look.z - camState.pos.z).normalize();
   if (isGuest()) { guestTraffic(dt); return; }   // the host runs the traffic; we just draw it
   netAnchors(spawnAnchors);
-  if (!CZ.built && NET.built) buildZones(trimAt, LANE);
-  indexCars(traffic);
   for (const t of traffic) {
     if (t.mode === "off") { spawnTraffic(t, 90, 190, true); continue; }
     const far = minAnchorDist(t.pos.x, t.pos.z);
@@ -858,4 +858,5 @@ export function init() {
   _te = new THREE.Euler(), _tp = new THREE.Vector3(), _ts = new THREE.Vector3();
   ONE = new THREE.Vector3(1, 1, 1);
   TAIL_ON = new THREE.Color(3.4, 0.18, 0.15), TAIL_OFF = new THREE.Color(0.85, 0.05, 0.07);
+  if (NET.built) buildZones(trimAt, LANE);   // B39 conflict zones: the paths now (a few ms), each one's zones when first driven
 }
