@@ -23,6 +23,8 @@ import EMS_GLB from "./models/ems.glb.js";
 import FIRE_GLB from "./models/fire.glb.js";
 import BIKE_GLB from "./models/bike.glb.js";
 import MUSCLE_GLB from "./models/muscle.glb.js";
+import LUXURY_GLB from "./models/luxury.glb.js";
+import TRAIL_GLB from "./models/trail.glb.js";
 import PICKUP_GLB from "./models/pickup.glb.js";
 import SEDAN_LOD from "./models/sedan-lod.glb.js";
 import SUV_LOD from "./models/suv-lod.glb.js";
@@ -166,10 +168,12 @@ export const MODELS = {
   // stage 15.4: two cars from the CC0 "Rally Cars Low Poly 3D Models" pack (Kayque Rotondo; assets/models/CREDITS-cars.md), split into
   // the parts above by tools/cars/pack-car.mjs: a rear-drive coupe as the muscle car and a sports pickup
   muscle: { glb: MUSCLE_GLB, name: "Muscle Car", wheels: "gt", wr: 0.336, tyreW: 0.95, wheelX: 0.795, plates: [0.5, 0.6] },
+  luxury: { glb: LUXURY_GLB, name: "Luxury Sedan", wheels: "gt", wr: .357, tyreW: .98, wheelX: .851, plates: [.55,.63] },
+  trail: { glb: TRAIL_GLB, name: "Off-road SUV", wheels: "gt", wr: .375, tyreW: 1.06, wheelX: .902, plates: [.62,.73] },
   pickup: { glb: PICKUP_GLB, name: "Pickup", wheels: "gt", wr: 0.334, tyreW: 0.95, wheelX: 0.753, plates: [0.52, 0.62] },
 };
 // which traffic types wear which model (per car: buildFromTraffic; instanced: 07-traffic.js)
-export const MODEL_OF = { sedan: "sedan", taxi: "sedan", suv: "suv", super: "super", van: "van", truck: "truck", bus: "bus", bike: "bike", muscle: "muscle", pickup: "pickup" };
+export const MODEL_OF = { sedan: "sedan", taxi: "sedan", suv: "suv", super: "super", van: "van", truck: "truck", bus: "bus", bike: "bike", muscle: "muscle", pickup: "pickup", luxury: "luxury", trail: "trail" };
 export const GT_WHEEL_X = MODELS.gt.wheelX;   // the GT's new body is the same width but its wheels tuck in under it (classic: 0.88)
 const CACHE = {};
 const _rc = new THREE.Raycaster(), _o = new THREE.Vector3(), _d = new THREE.Vector3(0, -1, 0);

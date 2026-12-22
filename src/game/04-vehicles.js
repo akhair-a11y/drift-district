@@ -435,8 +435,8 @@ export function buildFromTraffic(type, col) {
   } else if (shp) {   // doors fit between the wheel arches
     const span = 2 * (shp.wz - shp.ar) - 0.08, dl = span / 2 - 0.02, top = shp.yb + 0.04, bot = shp.yS + 0.02;
     for (const side of [1, -1]) {
-      addDoor(v, side, span / 2, dl, top - bot, (top + bot) / 2, false);
-      addDoor(v, side, -0.02, dl, top - bot, (top + bot) / 2, false);
+      addDoor(v, side, type.hinges?.[0] ?? span / 2, dl, top - bot, (top + bot) / 2, false);
+      addDoor(v, side, type.hinges?.[1] ?? -0.02, dl, top - bot, (top + bot) / 2, false);
     }
   } else {
     const dh = type.box ? 1.0 : b[1] * 0.9, dy = type.box ? b[3] + 0.32 : b[3];
@@ -714,13 +714,15 @@ export function init() {
     heli: { maxSpd: 46, engine: 0, brake: 0, grip: 0, hbGrip: 0, steer: 0, wb: 3, mass: 2.2, camD: 13, camH: 4.6, seatY: 0.6 },
     tank: { maxSpd: 17, engine: 4.2, brake: 9, grip: 13, hbGrip: 7, steer: 0.5, wb: 3.6, mass: 9, camD: 13.5, camH: 5.4, seatY: 0.3 },   // stage 25 (tank.js): slow, very heavy, turns on the spot
     muscle: { maxSpd: 74, engine: 10.5, brake: 10, grip: 8.4, hbGrip: 1.8, steer: 0.58, wb: 2.7, mass: 1.15, camD: 8.0, camH: 3.0, seatY: 0.02, sound: "muscle" },   // stage 15.4: big V8, loose rear
+    luxury: { sound: "luxury", maxSpd: 65, engine: 7.6, brake: 10.1, grip: 8.8, hbGrip: 2.6, steer: .54, wb: 2.99, mass: 1.24, camD: 8.4, camH: 3.2, seatY: .15 },
+    trail: { sound: "trail", maxSpd: 48, engine: 6.6, brake: 9.4, grip: 8.5, hbGrip: 2.7, steer: .59, wb: 2.78, mass: 1.48, camD: 8.7, camH: 3.5, seatY: .24 },
     pickup: { maxSpd: 52, engine: 6.2, brake: 9, grip: 7.8, hbGrip: 2.4, steer: 0.55, wb: 3.1, mass: 1.4, camD: 9.0, camH: 3.5, seatY: 0.25 },
     police: { maxSpd: 60, engine: 7.6, brake: 11, grip: 9.2, hbGrip: 2.3, steer: 0.6, wb: 2.7, mass: 1.15, camD: 7.8, camH: 3.0, seatY: 0.05 },
   };
   vehicles = [];
   trafficReady = false;
   tyreGeoV = null;
-  TYPE_NAMES = { sedan: "Sedan", suv: "SUV", truck: "Box Truck", taxi: "Taxi", super: "Supercar", van: "Van", bus: "City Bus", bike: "Motorcycle", muscle: "Muscle Car", pickup: "Pickup" };
+  TYPE_NAMES = { sedan: "Sedan", suv: "SUV", truck: "Box Truck", taxi: "Taxi", super: "Supercar", van: "Van", bus: "City Bus", bike: "Motorcycle", muscle: "Muscle Car", pickup: "Pickup", luxury: "Luxury Sedan", trail: "Off-road SUV" };
   shapeGlassMat = new THREE.MeshStandardMaterial({ color: 0x0f151d, metalness: 0.6, roughness: 0.04, envMapIntensity: 1.5, transparent: true, opacity: 0.8, depthWrite: false });   // smoky tint you can see the cabin through
   // lamp lenses: rounded, bevelled shapes instead of flat slabs
   const lens = (w, h, r) => { const sh = new THREE.Shape(), x = w / 2, y = h / 2; sh.moveTo(-x + r, -y); sh.lineTo(x - r, -y); sh.quadraticCurveTo(x, -y, x, -y + r); sh.lineTo(x, y - r); sh.quadraticCurveTo(x, y, x - r, y); sh.lineTo(-x + r, y); sh.quadraticCurveTo(-x, y, -x, y - r); sh.lineTo(-x, -y + r); sh.quadraticCurveTo(-x, -y, -x + r, -y); return new THREE.ExtrudeGeometry(sh, { depth: 0.02, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.01, bevelSegments: 2, curveSegments: 4 }).translate(0, 0, -0.02); };
@@ -731,7 +733,7 @@ export function init() {
   slimTailGeo = mergeGeos([lens(0.46, 0.022, 0.01).translate(0, 0.044, 0), lens(0.46, 0.022, 0.01).translate(0, -0.044, 0), lens(0.022, 0.11, 0.01).translate(-0.219, 0, 0), lens(0.022, 0.11, 0.01).translate(0.219, 0, 0), lens(0.12, 0.03, 0.012)]);
   lampGlowMat = new THREE.MeshBasicMaterial({ vertexColors: true });
   cabinMat = new THREE.MeshStandardMaterial({ color: 0x1b1d22, roughness: 0.75, metalness: 0.1 });
-  SHAPED = { sedan: "sedan", taxi: "sedan", suv: "suv", super: "super", van: "van", muscle: "muscle", pickup: "pickup" };
+  SHAPED = { sedan: "sedan", taxi: "sedan", suv: "suv", super: "super", van: "van", muscle: "muscle", pickup: "pickup", luxury: "luxury", trail: "trail" };
   // motorcycle: frame, tank, seat, forks, bars — wheels ride on the leaning body
   chromeMat = new THREE.MeshStandardMaterial({ color: 0xd8dce4, metalness: 1, roughness: 0.18 });
   // one pair of real headlights that rides on whichever car you're driving

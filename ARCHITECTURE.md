@@ -1430,3 +1430,15 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 - `scripts/sea-jobs-harness.mjs` (new): the live half of `check:anchorage` and `check:offshore`.
 - 41.11 (Kingfisher): Codex's `data/sea-kingfisher.js` + `check:kingfisherjob` only; not live (the island isn't placed).
 
+
+### Stage 15.4 second pair: Luxury Sedan and Off-road SUV (C-fleet, finished by A-fleet)
+- `src/game/models/luxury.glb.js`, `trail.glb.js` (new, CC0, `assets/models/CREDITS-fleet.md`); `car-model.js`
+  `MODELS.luxury` / `MODELS.trail`, `MODEL_OF`.
+- `07-traffic.js`: TTYPES `luxury` and `trail` appended (3% each; `hinges` = door pivot z), `driverSpot` cases,
+  TSHAPE / SEE_THRU; `updateTrafficAI` measures the obstacle window from the bumpers and keeps a stop line behind a
+  stopped car in the same lane (no queue overlap).
+- `04-vehicles.js`: `HANDLING.luxury` / `.trail` (`sound`), names, SHAPED, `type.hinges` in `buildFromTraffic`;
+  `37-audio.js` `ENGINE.luxury` / `.trail`; `interior.js` luxury column drop; `vehicle-values.js` Sport $72,000 and
+  Everyday $34,000.
+- Gate `check:fleet` (doors, glass breaking, damage stages, driving, catalogue); both cars in `check:model`,
+  `check:seats`, `check:trafficglass`. Handoff: `docs/handoff/fleet.md`.

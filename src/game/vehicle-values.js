@@ -13,6 +13,8 @@ export const streetValues = Object.freeze({
   pickup: entry("Everyday", 24000),
   truck:  entry("Everyday", 31000),
   bus:    entry("Everyday", 35000),
+  luxury: entry("Sport",    72000),
+  trail:  entry("Everyday", 34000),
   muscle: entry("Sport",    85000),
   super:  entry("Exotic",  360000)
 });

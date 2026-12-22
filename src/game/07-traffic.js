@@ -250,13 +250,23 @@ export function updateTrafficAI(t, dt, now) {
   // obstacles ahead: cars, the player, pedestrians
   const look = 7 + t.speed * 1.3;
   let blocked = false, blockStatic = false;
-  const obs = (ox, oz, latLim, gap, ohx, ohz, isStatic, vLead = 0) => {
+  const obs = (ox, oz, latLim, gap, ohx, ohz, isStatic, vLead = 0, other) => {
     const dx = ox - t.pos.x, dz = oz - t.pos.z;
-    if (Math.abs(dx) > look + 3 || Math.abs(dz) > look + 3) return;
+    // Measure the reaction window from the bumpers. At a crawl a bus
+    // and an SUV already touch before their centres get within 7 m.
+    const range = look + Math.max(0, gap - 6);
+    if (Math.abs(dx) > range + 3 || Math.abs(dz) > range + 3) return;
     const ahead = dx * fx + dz * fz;
-    if (ahead <= 0.5 || ahead > look) return;
+    if (ahead <= 0.5 || ahead > range) return;
     if (Math.abs(dx * fz - dz * fx) > latLim) return;
     if (ohx !== undefined && t.waitT > 3 && Math.abs(ohx * fx + ohz * fz) < 0.5) return;
+    // A suddenly stopped queue can leave less than a frame of braking
+    // room. Keep the follower behind the actual rear bumper on its lane.
+    if (other && other.mode === "ai" && other.speed < .3 && t.seg === 0 && other.seg === 0 &&
+        other.e === t.e && other.dir === t.dir && other.s > t.s) {
+      const clearance = t.type.half + other.type.half + t.type.rad + other.type.rad + .1;
+      stopLine = Math.min(stopLine, other.s - clearance);
+    }
     desired = Math.min(desired, follow(t.speed, ahead, gap, vLead));   // stage 20.2: a time gap, matching the car ahead
     blocked = true;
     if (isStatic) blockStatic = true;
@@ -266,7 +276,7 @@ export function updateTrafficAI(t, dt, now) {
   t.knotT = t.seg === 1 && t.speed < 1.5 ? (t.knotT || 0) + dt : 0;
   const knot = t.knotT > 8;
   for (const o of traffic)
-    if (o !== t && o.mode !== "off" && !(knot && o.speed < 1.5 && (o.seg === 1 || (o.mode === "ai" && o.len - o.s < 3)) && (o.knotT || 0) < t.knotT)) obs(o.pos.x, o.pos.z, 1.8, 3 + o.type.half + t.type.half, Math.sin(o.heading), Math.cos(o.heading), o.mode !== "ai", o.vel.x * fx + o.vel.z * fz);
+    if (o !== t && o.mode !== "off" && !(knot && o.speed < 1.5 && (o.seg === 1 || (o.mode === "ai" && o.len - o.s < 3)) && (o.knotT || 0) < t.knotT)) obs(o.pos.x, o.pos.z, 1.8, 3 + o.type.half + t.type.half, Math.sin(o.heading), Math.cos(o.heading), o.mode !== "ai", o.vel.x * fx + o.vel.z * fz, o);
   for (const v of vehicles) obs(v.pos.x, v.pos.z, v.halfW + 0.95, 4 + t.type.half, Math.sin(v.heading), Math.cos(v.heading), v.vel.length() < 0.5, v.vel.x * fx + v.vel.z * fz);
   if (session.mode === "foot") obs(player.pos.x, player.pos.z, 1.5, 2.2 + t.type.half);
   for (const p of peds) if (p.seat === 0) obs(p.pos.x, p.pos.z, 1.5, 2.2 + t.type.half, undefined, undefined, p.state === "down");
@@ -290,7 +300,7 @@ export function updateTrafficAI(t, dt, now) {
     const full = t.fullT > 0 && t.fullT < 20, busy = occupied || (t.busyT > 0 && t.busyT < 6);
     t.holdT = full || busy ? Math.max(t.fullT, t.busyT) : 0;
     if (full || busy) {
-      stopLine = t.len - setback;
+      stopLine = Math.min(stopLine, t.len - setback);
       const rem = stopLine - t.s;
       desired = Math.min(desired, Math.sqrt(Math.max(0, 10 * rem)));
       if (rem < 0.05) desired = 0;
@@ -630,6 +640,9 @@ export function syncTrafficModels(mode) {
 }
 // where a traffic car's driver sits (head centre height hy); scripts/check-seat-fit.mjs checks it stays inside
 export function driverSpot(ty) {
+  // The packed four-door cabins taper inward above the belt line.
+  if (ty.name === "luxury") return { dx: .36, dz: .08, hy: 1.19 };
+  if (ty.name === "trail") return { dx: .38, dz: .04, hy: 1.41 };
   const b = ty.body, u = ty.up, sy = b[3] + b[1] / 2;
   return { dx: u[0] * 0.24, dz: u[4] + u[2] * 0.08, hy: Math.min(sy + 0.56, u[3] + u[1] / 2 - (ty.name === "super" ? 0.27 : 0.19)) };   // head clear of the roof
 }
@@ -650,8 +663,8 @@ export function init() {
     0x9e1c22, 0x1f3d7a, 0x234c3a, 0xbfae92, 0x6a2a4a, 0x2c6f8a];
   // body [w,h,l,y], up [w,h,l,y,z]; glass = extra dark-glass boxes; wx/wz override axle placement
   TTYPES = [
-    { name: "sedan", body: [1.84, 0.55, 4.2, 0.56], up: [1.58, 0.5, 2.0, 1.07, -0.2], wr: 0.36, half: 1.2, mass: 1.0, weight: 0.27 },
-    { name: "suv", body: [1.96, 0.78, 4.6, 0.68], up: [1.82, 0.66, 2.7, 1.38, -0.45], wr: 0.42, half: 1.35, mass: 1.35, weight: 0.16 },
+    { name: "sedan", body: [1.84, 0.55, 4.2, 0.56], up: [1.58, 0.5, 2.0, 1.07, -0.2], wr: 0.36, half: 1.2, mass: 1.0, weight: 0.24 },
+    { name: "suv", body: [1.96, 0.78, 4.6, 0.68], up: [1.82, 0.66, 2.7, 1.38, -0.45], wr: 0.42, half: 1.35, mass: 1.35, weight: 0.13 },
     { name: "truck", body: [2.1, 0.72, 5.6, 0.62], up: [2.14, 1.9, 3.6, 1.95, -0.95], wr: 0.44, half: 1.8, mass: 2.3, weight: 0.07, box: true,
       glass: [[2.04, 0.5, 0.9, 1.9, 1.85], [1.8, 0.55, 0.05, 1.9, 2.56]] },
     { name: "taxi", body: [1.84, 0.55, 4.2, 0.56], up: [1.58, 0.5, 2.0, 1.07, -0.2], wr: 0.36, half: 1.2, mass: 1.0, weight: 0.09, taxi: true },
@@ -670,6 +683,11 @@ export function init() {
       cols: [0xd2461a, 0x16171b, 0x9e1c22, 0x1f3d7a, 0xf2c200, 0x234c3a, 0xe6e6e3, 0x5a5f68] },
     { name: "pickup", body: [1.82, 0.72, 5.5, 0.7], up: [1.7, 0.48, 1.5, 1.28, 0.15], wr: 0.334, half: 1.6, mass: 1.4, weight: 0.04, wz: 1.537, twoDoor: [0.817, 1.146, -0.02], seatX: 0.36,
       cols: [0x1c2a52, 0xe6e6e3, 0x8a1c1c, 0x16171b, 0x5a5f68, 0x3e5a3a, 0xbfae92, 0xa7abb2] },
+    // Append so existing traffic model indices stay stable for network peers.
+    { name: "luxury", body: [1.99, .68, 5.06, .64], up: [1.64,.57,2.48,1.23,-.2], wr: .357, half: 1.49, mass: 1.24, weight: .03, wz: 1.495,
+      hinges: [.874, -.107], cols: [0x142139,0x15161a,0x544e4b,0xd9d4cb,0x481f2b] },
+    { name: "trail", body: [2.09,.84,4.81,.75], up: [1.84,.65,2.76,1.47,-.33], wr: .375, half: 1.44, mass: 1.48, weight: .03, wz: 1.389,
+      hinges: [.762, -.096], cols: [0x344734,0x944723,0xbca17a,0x27272a,0x3d5267] },
   ];
   for (const ty of TTYPES) ty.rad = ty.body[0] / 2 + 0.03;
   JACKETS = [0x1a1a1f, 0x3a2a20, 0x2a3550, 0x5a1a1a, 0x2a2a2a];
@@ -704,14 +722,14 @@ export function init() {
     depthWrite: false, side: THREE.DoubleSide,
   }), TRAFFIC);
                                                           // night headlight beams
-  SEE_THRU = { sedan: 1, suv: 1, taxi: 1, super: 1, muscle: 1, pickup: 1 };
+  SEE_THRU = { sedan: 1, suv: 1, taxi: 1, super: 1, muscle: 1, pickup: 1, luxury: 1, trail: 1 };
   // shaped bodies for the common types (one instanced set per shape; index = traffic slot)
   tPaintMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, metalness: 0.55, roughness: 0.34, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.1 });
   tTrimMat = new THREE.MeshStandardMaterial({ color: 0x17191f, metalness: 0, roughness: 0.62 });
   TSHAPE = {};
-  for (const key of ["sedan", "suv", "super", "van", "muscle", "pickup"]) {
+  for (const key of ["sedan", "suv", "super", "van", "muscle", "pickup", "luxury", "trail"]) {
     const ty = TTYPES.find((t) => t.name === key);
-    const shp = carShape(key, { ...ty, wz: ty.wz ?? ty.body[2] / 2 - 0.85, oneBox: key === "van", rails: key === "suv", twinPipe: key === "super", rake: key === "super" ? 2.0 : key === "suv" ? 0.9 : key === "van" ? 0.5 : 1.25, rear: key === "suv" ? 0.25 : key === "super" ? 1.3 : 0.8 });
+    const shp = carShape(key, { ...ty, wz: ty.wz ?? ty.body[2] / 2 - 0.85, oneBox: key === "van", rails: key === "suv" || key === "trail", twinPipe: key === "super", rake: key === "super" ? 2.0 : key === "suv" ? 0.9 : key === "van" ? 0.5 : 1.25, rear: key === "suv" ? 0.25 : key === "super" ? 1.3 : 0.8 });
     ty.shape = shp;
     const mk = (geo, mat, colored) => { if (!geo) return null; const m = new THREE.InstancedMesh(geo, mat, TRAFFIC); m.frustumCulled = false; m.castShadow = true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); if (colored) m.setColorAt(0, _wc.setHex(0xffffff)); scene.add(m); return m; };
     TSHAPE[key] = { body: mk(shp.body, tPaintMat, true), roof: mk(shp.roof, tPaintMat, true), glass: mk(shp.glass, key === "van" ? tGlassMatV : tWinMatS, false), trim: mk(shp.liner ? mergeGeos([shp.trim, shp.liner]) : shp.trim, tTrimMat, false),
