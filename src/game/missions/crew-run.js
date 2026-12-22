@@ -10,7 +10,9 @@
 //  - adoptSquad: the new host's own enemies, standing where the old host's last state had them (living ones only);
 //  - the crew line on the objective tracker during the run (who leads, who's down, out or gone).
 // Nothing here decides money: the server pays (worker/missions.js), once, to the players still in.
-import { KINDS, spawnEnemy } from "../mg-npc.js";
+import * as THREE from "three";
+import { scene } from "../00-scene.js";
+import { KINDS, clearHostEnemies, endSquad, spawnEnemy } from "../mg-npc.js";
 
 export const CREW_RUN = Object.freeze({
   handoverS: 2.5,  // the run's host silent this long (no state for this run): the next member takes over
@@ -75,4 +77,71 @@ export function hostCopy(d, drop = ["e"]) {
   const o = JSON.parse(JSON.stringify(d));
   for (const k of drop) delete o[k];
   return o;
+}
+
+// ---------------------------------------------------------------- crew-mg2: what a member who's gone had on them
+// When a member leaves the run (or their game drops) or is out for good, the loot they carried isn't lost: the host
+// drops it where they were last seen (ctx.spotOf, activity.js) as a pickup any crew member can take (E there), in the
+// job's shared state as S.dr = [{ x, z, y, ...what }]. The job decides what "what" is (bags, cash and weight, items)
+// and still caps what one player carries; the server caps the job's loot as before.
+export const DROP = Object.freeze({ r: 2.2, dy: 2.5, sec: 0.6, max: 16 });
+const r1 = (v) => Math.round((Number(v) || 0) * 10) / 10;
+// a member's last place: activity.js's spotOf, else their peer's place now (null: nowhere known)
+export function spotOf(ctx, id, q) {
+  const s = ctx && typeof ctx.spotOf === "function" ? ctx.spotOf(id) : null;
+  if (s) return s;
+  const p = q && q.p;
+  return p && Number.isFinite(p.x) && Number.isFinite(p.z) ? { x: p.x, y: Number.isFinite(p.y) ? p.y : 0, z: p.z } : null;
+}
+// drop `what` at `at` into the shared state's list (the oldest goes past DROP.max)
+export function dropLoot(S, at, what = {}) {
+  if (!S || !at || !Number.isFinite(at.x) || !Number.isFinite(at.z)) return null;
+  if (!Array.isArray(S.dr)) S.dr = [];
+  if (S.dr.length >= DROP.max) S.dr.shift();
+  const d = { ...what, x: r1(at.x), z: r1(at.z), y: r1(at.y) };
+  S.dr.push(d);
+  return d;
+}
+// the nearest drop within reach of (x, y, z): its index, or -1
+export function dropNear(dr, x, y, z, r = DROP.r) {
+  let best = -1, bd = r;
+  (Array.isArray(dr) ? dr : []).forEach((d, i) => {
+    const h = Math.hypot(d.x - x, d.z - z);
+    if (h < bd && Math.abs((d.y || 0) - (y || 0)) < DROP.dy) { bd = h; best = i; }
+  });
+  return best;
+}
+// every member gone or out for good who still carries something (has(id)): drop(id, their last place or null, name);
+// me too when I'm the host and out for good (my friends play on)
+export function sweepCarried(ctx, has, drop) {
+  for (const q of ctx.peers()) if ((q.gone || q.done === 2) && has(q.id)) drop(q.id, spotOf(ctx, q.id, q), q.name);
+  if (ctx.owner && ctx.done === 2 && has(ctx.me)) drop(ctx.me, spotOf(ctx, ctx.me, null), "YOU");
+}
+// the tracker's markers for the drops, and a key that changes when they do
+export const dropMarks = (dr, label = "Dropped loot") => (Array.isArray(dr) ? dr.map((d) => ({ at: [d.x, d.z, d.y], kind: "pickup", label })) : []);
+export const dropKey = (dr) => (Array.isArray(dr) && dr.length ? "d" + dr.map((d) => d.x + "," + d.z).join(";") : "");
+// the drops in the world: a dark bag each (everyone draws them from the shared state)
+let dropGeo = null, dropMat = null;
+export function showDrops(D, dr) {
+  const list = Array.isArray(dr) ? dr : [];
+  if (!D.dropG) {
+    if (!list.length) return;
+    try {
+      dropGeo = dropGeo || new THREE.BoxGeometry(0.55, 0.4, 0.4);
+      dropMat = dropMat || new THREE.MeshStandardMaterial({ color: 0x3a3226, roughness: 0.9 });
+      D.dropG = new THREE.Group(); scene.add(D.dropG);
+    } catch { D.dropG = { children: [], add() {}, visible: false }; return; }
+  }
+  const G = D.dropG;
+  while (G.children.length < list.length) G.add(new THREE.Mesh(dropGeo, dropMat));
+  G.children.forEach((m, i) => { const d = list[i]; m.visible = !!d; if (d) m.position.set(d.x, (d.y || 0) + 0.2, d.z); });
+}
+export function hideDrops(D) {
+  if (D && D.dropG) { if (D.dropG.parent) D.dropG.parent.remove(D.dropG); D.dropG = null; }
+}
+// a returning old host gives the run back (activity.js yieldHost): its own enemies go (the new host's game runs them
+// now; this game draws the new host's from its state); keys: the job's squad fields on ctx.data
+export function yieldSquads(D, keys = ["sq"]) {
+  for (const k of keys) if (D && D[k]) { try { endSquad(D[k]); } catch { /* gone */ } D[k] = null; }
+  clearHostEnemies();
 }

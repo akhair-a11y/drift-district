@@ -16,7 +16,7 @@ import { scene } from "../00-scene.js";
 import { nearColliders } from "../01-city-layout.js";
 import { landHeightAt } from "../02-city-build.js";
 import { buildHeli, car, vehicles } from "../04-vehicles.js";
-import { session } from "../05-player.js";
+import { player, session } from "../05-player.js";
 import { flash } from "../14-law-loop.js";
 import { actFmt, registerActivity, seatNow } from "../activity.js";
 import { definePlace } from "../activity-places.js";
@@ -26,6 +26,7 @@ import { terrainAt } from "../terrain.js";
 import { CARGO, CARGOS } from "./data/delivery.js";
 import { dropVehicle, followHost, hostState, makeBeacon, siteXZ, usd } from "./courier.js";
 import { jobMarks, jobStep, xz } from "./job-steps.js";
+import { hostCopy } from "./crew-run.js";   // crew-mg2: the host hand-over (the cargo passes on)
 
 export const CD = { col: "#ffa94d", startR: 4, outFor: 45, minFromPad: 20 };
 export function configureCargo(o = {}) { Object.assign(CD, o); }
@@ -136,6 +137,40 @@ function setup(c, ctx) {
   flash(`${c.name.toUpperCase()} · ${c.drops.length} CRATES`, CD.col, 2.4);
 }
 function lose(ctx, why) { const S = ctx.data.S; S.lost = 1; S.why = why; ctx.lose(why); }
+// crew-mg2: the leader's game left the run: the job passes to this game. Flying a helicopter of your own: the crate on
+// the hook (if any) hangs under yours now. Otherwise the old leader's helicopter is set down below where it was, the
+// crate still on its hook (a job helicopter of this game's now): get in and go on (seated if you were right there).
+export const HANDOVER = { seatR: 14, grace: 60 };
+function adoptCargo(c, ctx, last) {
+  const D = ctx.data, S = hostCopy(last, ["b"]);
+  if (!S) return;
+  for (const m of D.meshes || []) { if (m.parent) m.parent.remove(m); if (m.userData.lineGeo) m.userData.lineGeo.dispose(); }
+  D.meshes = []; D.hook = null; D.stack = null;
+  const R = D.R = cargoRoofs(c);
+  D.S = S; D.hold = 0; D.outT = 0;
+  const b = Array.isArray(last.b) ? last.b : null;
+  if (session.mode === "drive" && car && car.isHeli && !car.wreck) D.heli = car;   // my own helicopter: the hook's mine
+  else if (b || cargoStart(c)) {
+    const st = cargoStart(c), x = b ? b[0] : st.x, z = b ? b[2] : st.z, y = b ? landHeightAt(x, z, b[1] + 1) : st.y;
+    const v = D.jobHeli = D.heli = buildHeli(0x2f5f46);
+    v.mission = true; v.sideJob = "cargo";
+    v.pos.set(x, y + 0.2, z); v.heading = b ? b[3] || 0 : st.h; v.vel.set(0, 0, 0); v.vy = 0; v.coll = 0;
+    v.group.position.copy(v.pos); v.group.rotation.y = v.heading;
+    if (b && Number.isFinite(b[4])) v.health = Math.max(1, b[4]);
+    if (!vehicles.includes(v)) vehicles.push(v);
+    const me = session.mode === "drive" && car ? car.pos : player.pos;
+    if (Math.hypot(me.x - x, me.z - z) < HANDOVER.seatR) seatNow(v);
+    else D.outT = -HANDOVER.grace;   // (time to get to it)
+  }
+  D.hp0 = D.heli ? D.heli.health : 100;
+  if (R.pick) {   // the crates still on the pickup roof
+    const g = D.stack = new THREE.Group();
+    c.drops.forEach((_, i) => { const m = crateMesh(); m.position.set((i % 2) * 1.9 - 0.95, 0.6, ((i / 2) | 0) * 1.9 - 0.95); m.visible = i > S.k || (i === S.k && !S.carry); g.add(m); });
+    g.position.set(R.pick.x + 4, R.pick.y, R.pick.z);
+    scene.add(g); D.meshes.push(g);
+  }
+  if (S.carry && D.heli) { D.hook = hookMesh(); D.hook.position.copy(D.heli.pos); scene.add(D.hook); D.meshes.push(D.hook); }
+}
 function nextCrate(ctx, c) {
   const D = ctx.data, S = D.S;
   S.carry = 0; S.k++; D.hold = 0;
@@ -239,8 +274,17 @@ export function registerCargoDrops() {
       },
       step: (dt, ctx) => { const S = ctx.data.S; if (!(S && (S.won || S.lost))) step(dt, ctx, c); },
       hostNet(ctx) {
-        const S = ctx.data.S;
-        return S ? { k: S.k, carry: S.carry, done: S.done, lostN: S.lostN, won: S.won, lost: S.lost, why: S.why, loot: S.loot, d: S.d } : null;
+        const S = ctx.data.S, v = ctx.data.heli, r1 = (x) => Math.round(x * 10) / 10;
+        return S ? { k: S.k, carry: S.carry, done: S.done, lostN: S.lostN, won: S.won, lost: S.lost, why: S.why, loot: S.loot, d: S.d,
+          b: v && vehicles.includes(v) && !v.wreck ? [r1(v.pos.x), r1(v.pos.y), r1(v.pos.z), Math.round(v.heading * 100) / 100, Math.round(v.health)] : undefined } : null;
+      },
+      adoptHost: (ctx, last) => adoptCargo(c, ctx, last),   // crew-mg2: the host hand-over (the cargo passes on)
+      yieldHost(ctx) {   // a returning old host: its job helicopter and the crates go (the new host's game has them)
+        const D = ctx.data;
+        for (const m of D.meshes || []) { if (m.parent) m.parent.remove(m); if (m.userData.lineGeo) m.userData.lineGeo.dispose(); }
+        D.meshes = []; D.hook = null; D.stack = null;
+        if (D.jobHeli) { dropVehicle(D.jobHeli); D.jobHeli = null; }
+        D.heli = null;
       },
       result: (ctx) => ctx.done === 1 && !!(hostState(ctx) && hostState(ctx).won),
       // 37.5 bridge: the crates delivered (the leader's game); the server caps and checks it (whole crates)

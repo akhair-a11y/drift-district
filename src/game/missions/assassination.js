@@ -32,12 +32,12 @@ import { ACT_DEFS, actCur, actFmt, onActivityNetTick, onActivityTick, registerAc
 import { definePlace, place } from "../activity-places.js";
 import { NEWMAP } from "../map-mode.js";
 import { openDry } from "../mg-bounty.js";
-import { clearHostEnemies, endSquad, hostRigCount, mgHurt, newSquad, playerTargets, showHostEnemies, spawnEnemy, squadNet, stepHostEnemies, streetStep, tickSquad } from "../mg-npc.js";
+import { KINDS, clearHostEnemies, endSquad, hostRigCount, mgHurt, newSquad, playerTargets, showHostEnemies, spawnEnemy, squadNet, stepHostEnemies, streetStep, tickSquad } from "../mg-npc.js";
 import { NET, nearestRoad } from "../road-net.js";
 import { WORLD } from "../world-net.js";
 import { CONTRACT, CONTRACTS, METHODS } from "./data/pack1.js";
 import { jobMarks, jobStep } from "./job-steps.js";
-import { crewDown } from "./crew-run.js";   // crew-mg: a crew job fails only when the whole crew is down
+import { adoptSquad, crewDown, hostCopy, yieldSquads } from "./crew-run.js";   // crew-mg: a crew job fails only when the whole crew is down; crew-mg2: the hand-over
 
 // tuning (the checks read these)
 export const AS = {
@@ -190,18 +190,49 @@ function nearestPlayer(S0, p) {
   return best;
 }
 
-function spawnCrew(ctx, c) {
+const TARGET_LOOK = { skin: [0xf1c8a4, 0xe0ac7e, 0x8d5524], top: [0x2a2a30, 0x3a2c4a], bot: [0x1d1f26], hair: [0x8a8a8a, 0x1a1a1f] };
+const GUARD_LOOK = { skin: [0xe0ac7e, 0xc68642, 0x5c3a1e], top: [0x1d1d22], bot: [0x1d1f26], hair: [0x1a1a1f] };
+function crewSquad(ctx, c) {
   const D = ctx.data, sp = D.spots, [hx, hz] = sp.route[0];
   D.home = { x: hx, z: hz, h: Math.atan2(sp.start[0] - hx, sp.start[1] - hz) };
   D.sq = newSquad({ nav: {}, brains: new Map(), targets: () => playerTargets(ctx, !ctx.done), rivalStep: (S, p, dt, hit) => pedStep(ctx, S, p, dt, hit) });
   D.sq.frozen = false;
   D.sq.onKill = (p, by) => onKill(ctx, c, p, by);
-  D.tg = spawnEnemy(D.sq, "thug", hx, hz, { hpMul: AS.tgtHp, name: "target", h: D.home.h, look: { skin: [0xf1c8a4, 0xe0ac7e, 0x8d5524], top: [0x2a2a30, 0x3a2c4a], bot: [0x1d1f26], hair: [0x8a8a8a, 0x1a1a1f] } });
+  return D.sq;
+}
+// crew-mg2: the leader's game left the run: this game hosts the contract from the old host's last state (the alarm,
+// the target alive or down and where, the briefcase, the method bonus); the target and the guards still standing are
+// back where they stood (the target goes on with its walk, or runs if it was running)
+function adoptContract(ctx, c, last) {
+  const D = ctx.data, S = hostCopy(last);
+  if (!S || !D.spots) return;
+  S.sus = Number(S.sus) || 0;
+  D.S = S;
+  yieldSquads(D);
+  D.tg = null; D.flee = null; D.wait = 0; D.dir = 1;
+  D.kill = S.dead ? [S.kx, S.kz] : null;
+  crewSquad(ctx, c);
+  let k = 0;
+  adoptSquad(D.sq, last.e, {
+    extra: (row) => (row[5] === KINDS.thug.id && !S.dead ? { hpMul: AS.tgtHp, name: "target", look: TARGET_LOOK } : { name: "guard", look: GUARD_LOOK }),
+    after: (p, row) => {
+      if (row[5] === KINDS.thug.id && !S.dead && !D.tg) { D.tg = p; return; }
+      p.mgSlot = k++; p.mgAim = false;
+    },
+  });
+  const R = D.spots.route;   // (the target's next stop: the nearest point of its walk)
+  if (D.tg && R.length > 1) { let bd = Infinity; R.forEach((w, i) => { const d = Math.hypot(w[0] - D.tg.pos.x, w[1] - D.tg.pos.z); if (d < bd) { bd = d; D.wp = i; } }); }
+  else D.wp = Math.min(1, R.length - 1);
+}
+function spawnCrew(ctx, c) {
+  const D = ctx.data, sp = D.spots, [hx, hz] = sp.route[0];
+  crewSquad(ctx, c);
+  D.tg = spawnEnemy(D.sq, "thug", hx, hz, { hpMul: AS.tgtHp, name: "target", h: D.home.h, look: TARGET_LOOK });
   D.wp = Math.min(1, sp.route.length - 1); D.dir = 1; D.wait = 0; D.flee = null;
   const n = Math.min(AS.maxGuards, c.guards + Math.max(0, ctx.members.length - 1));   // 37.8: more guards for a bigger crew
   for (let k = 0; k < n; k++) {
     const [ox, oz] = GUARD_AT[k];
-    const g = spawnEnemy(D.sq, "gunman", hx + ox, hz + oz, { name: "guard" + k, look: { skin: [0xe0ac7e, 0xc68642, 0x5c3a1e], top: [0x1d1d22], bot: [0x1d1f26], hair: [0x1a1a1f] } });
+    const g = spawnEnemy(D.sq, "gunman", hx + ox, hz + oz, { name: "guard" + k, look: GUARD_LOOK });
     if (!g) break;
     g.mgSlot = k; g.mgAim = false;
   }
@@ -379,6 +410,8 @@ export function registerContracts() {
         flash(c.name.toUpperCase(), AS.col, 2);
       },
       onGo(ctx) { if (ctx.owner && ctx.data.S) spawnCrew(ctx, c); },
+      adoptHost: (ctx, last) => adoptContract(ctx, c, last),   // crew-mg2: the host hand-over
+      yieldHost(ctx) { yieldSquads(ctx.data); ctx.data.tg = null; },
       step: (dt, ctx) => step(dt, ctx, c),
       onUse: (ctx) => onUse(ctx, c),
       hostNet(ctx) {

@@ -33,7 +33,7 @@ import { NET, nearestRoad } from "../road-net.js";
 import { landHeightAt } from "../02-city-build.js";
 import { EXPORT, EXPORT_ORDERS, exportCondition, exportLoot, exportPay } from "./data/pack1.js";
 import { jobMarks, jobStep, xz } from "./job-steps.js";
-import { crewDown } from "./crew-run.js";   // crew-mg: a crew job fails only when the whole crew is down
+import { crewDown, hostCopy } from "./crew-run.js";   // crew-mg: a crew job fails only when the whole crew is down; crew-mg2: the hand-over
 
 export const EX = { col: "#3ac0c8", roadGap: [3, 14] };
 
@@ -86,10 +86,10 @@ function parkedOf(o, x, z) {
   return best;
 }
 // host: an action from me or a friend
-export function apply(ctx, o, a, h) {
+export function apply(ctx, o, a, h, who) {
   const S = ctx.data.S;
   if (!S || S.won || S.lost) return false;
-  if (a === "got") { S.got = 1; return true; }
+  if (a === "got") { S.got = 1; S.gw = who || ""; return true; }   // (crew-mg2: who has it)
   if (a === "wreck") { if (S.got && !S.del) { S.lost = 1; S.st = "lost"; } return true; }
   if (a === "deliver") {
     if (S.del) return false;
@@ -101,7 +101,7 @@ export function apply(ctx, o, a, h) {
   return false;
 }
 function act(ctx, o, a, h) {
-  if (ctx.owner) return apply(ctx, o, a, h);
+  if (ctx.owner) return apply(ctx, o, a, h, ctx.me);
   const to = ownerId();
   if (to && online()) netDirect(to, { k: "mg", ex: 1, a, h });
   return true;
@@ -196,7 +196,15 @@ export function registerExports() {
       },
       step: (dt, ctx) => step(dt, ctx, o),
       hostNet(ctx) { const S = ctx.data.S; return S ? { ...S } : null; },
-      onDirect(m, ctx) { if (m.ex && ctx.owner) apply(ctx, o, m.a, m.h); },
+      onDirect(m, ctx, from) { if (m.ex && ctx.owner) apply(ctx, o, m.a, m.h, from); },
+      // crew-mg2: the leader's game left the run: this game keeps the order from the old host's last state. A car the
+      // old leader had goes with them: the order is open again (find another)
+      adoptHost(ctx, last) {
+        const S = hostCopy(last);
+        if (!S) return;
+        if (S.got && !S.del && (!S.gw || S.gw !== ctx.me) && !ctx.data.v) { S.got = 0; S.gw = ""; }
+        ctx.data.S = S;
+      },
       result: (ctx) => ctx.done === 1 && !!(shared(ctx) && shared(ctx).won),
       // 37.5 bridge: the delivered car's pay as loot; the server caps it at the order's share of the catalogue value
       missionLoot: (ctx) => { const S = ctx.data.S; return S && S.won ? S.loot : 0; },
@@ -212,6 +220,10 @@ export function registerExports() {
     if (!a || !EXPORT_DEFS.includes(myDef) || !a.ctx || !a.ctx.owner || myPhase !== "run") return;
     const S = a.ctx.data.S;
     if (S && !S.won && !S.lost && crewDown(a.ctx)) { S.lost = 1; S.st = "lost"; }   // crew-mg: the whole crew down
+    // crew-mg2: the one who had the order's car left the run or is out for good: it went with them, find another
+    if (S && S.got && !S.del && S.gw && S.gw !== a.ctx.me && a.ctx.peers().some((q) => q.id === S.gw && (q.gone || q.done === 2))) {
+      S.got = 0; S.gw = ""; flash("THE CAR WENT WITH THEM · FIND ANOTHER", "#ffd38a", 2.2);
+    }
   });
 }
 function tidy(ctx) {

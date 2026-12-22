@@ -29,11 +29,11 @@ import { tickSquad } from "../mg-npc.js";
 import { YARD, fillBay } from "../tank-yard.js";
 import { BASE, RESCUE, tankLoot } from "./data/rescues.js";
 import {
-  LOOKS, bar, beacon, clearStars, crewOf, endGuards, enemyNet, friendEnemies, guardsLeft, mgHurt, myPos, openNear, paidRun, postSquad,
+  LOOKS, adoptPosts, bar, beacon, clearStars, crewOf, endGuards, enemyNet, friendEnemies, guardsLeft, mgHurt, myPos, openNear, paidRun, postSquad,
   report, sharedOf, siteXZ, stamp, usd,
 } from "./rescue.js";
 import { jobMarks, jobStep, xz } from "./job-steps.js";
-import { crewDown } from "./crew-run.js";   // crew-mg: a crew job fails only when the whole crew is down
+import { crewDown, hostCopy } from "./crew-run.js";   // crew-mg: a crew job fails only when the whole crew is down; the hand-over
 
 export const BR = {
   col: "#8fb35a", startR: 2.6, zoneR: 40, range: 34, acc: 0.34, shot: [0.8, 1.3], lostTank: 45,
@@ -180,11 +180,21 @@ export function register() {
       const D = ctx.data;
       if (!ctx.owner || !D.S) return;
       const n = Math.min(BASE.soldiersMax, D.B.posts.length, BASE.soldiers + Math.max(0, ctx.members.length - 1));
-      postSquad(ctx, { posts: D.B.posts.map((p) => ({ ...p, y: pedGround(p.x, p.z) })), n, name: "soldier", look: LOOKS.army,
-        zone: (t) => Math.hypot(t.x - D.B.yard.x, t.z - D.B.yard.z) < BR.zoneR, armed: () => !!(D.S && D.S.al), spot: BASE.spotR,
-        onAlarm: (why) => { if (D.S) alarm(D.S, why); }, range: BR.range, acc: BR.acc, shot: BR.shot });
+      postSquad(ctx, { posts: D.B.posts.map((p) => ({ ...p, y: pedGround(p.x, p.z) })), n, ...soldiers(ctx) });
       D.S.gl = guardsLeft(D.sq);
     },
+    // crew-mg2: the leader's game left the run: this game hosts the raid from the old host's last state (the alarm, the
+    // tank taken, who drives it); the soldiers still standing stay where they stood. A tank that left with the leader
+    // is gone: the crew has the usual time to take another from the yard.
+    adoptHost(ctx, last) {
+      const D = ctx.data, S = hostCopy(last);
+      if (!S || !D.B) return;
+      D.t = ctx.t; D.noTank = 0; D.brought = true; S.why = S.why || "";
+      D.S = S;
+      endGuards(D);
+      S.gl = adoptPosts(ctx, last.e, 0, soldiers(ctx));
+    },
+    yieldHost(ctx) { endGuards(ctx.data); },
     step: (dt, ctx) => step(dt, ctx),
     hostNet(ctx) {
       const D = ctx.data, S = D.S;
@@ -205,6 +215,12 @@ export function register() {
     if (c.ctx.owner && myPhase === "run") hostTick(c.ctx, dt);
   });
   friendEnemies(BASE_DEFS);
+}
+// the soldiers' squad options (postSquad)
+function soldiers(ctx) {
+  const D = ctx.data;
+  return { name: "soldier", look: LOOKS.army, zone: (t) => Math.hypot(t.x - D.B.yard.x, t.z - D.B.yard.z) < BR.zoneR, armed: () => !!(D.S && D.S.al), spot: BASE.spotR,
+    onAlarm: (why) => { if (D.S) alarm(D.S, why); }, range: BR.range, acc: BR.acc, shot: BR.shot };
 }
 function tidy(ctx) {
   const D = ctx.data;

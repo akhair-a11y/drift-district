@@ -30,6 +30,7 @@ import { holdBar, ringCount, steerToHold, waveSizeOf } from "../mg-holdout.js";
 import { jobStep } from "./job-steps.js";
 import { NPC, arenaBlocked, clearHostEnemies, endSquad, hostRigCount, livingEnemies, makeArena, mgHurt, newSquad, playerTargets, showHostEnemies, spawnEnemy, spawnSpot, squadNet, stepHostEnemies, tickSquad } from "../mg-npc.js";
 import { CORNERS, TURF, turfUnits } from "./data/gangs.js";
+import { adoptSquad, yieldSquads } from "./crew-run.js";   // crew-mg2: the host hand-over
 
 // tuning (the checks read and shorten these)
 export const TW = {
@@ -321,6 +322,20 @@ function makeDef(C) {
         h: D.held, v: D.won ? 1 : 0, x: D.lost ? 1 : 0, k, e: squadNet(D.S) };
     },
     onDirect(m) { if (m.k === "mg") mgHurt(m); },
+    // crew-mg2: the leader's game left the run: this game holds the corner from the old host's last state (the take,
+    // the wave, the breather's clock, the hold bar, the waves held, what's left to come); the Kestrels still standing
+    // come back where they were
+    adoptHost(ctx, d) {
+      if (!d || typeof d !== "object") return;
+      const D = ctx.data;
+      yieldSquads(D, ["S"]);
+      hostStart(ctx, D.site);
+      const back = adoptSquad(D.S, Array.isArray(d.e) ? d.e : [], { extra: () => ({ look: TW.look }) }).length;
+      D.w = d.w | 0; D.st = typeof d.st === "string" ? d.st : D.st; D.t = Number(d.t) || 0; D.cap = Number(d.c) || 0; D.tk = Number(d.tk) || 0;
+      D.held = d.h | 0; D.toSpawn = D.st === "wave" ? Math.max(0, (d.l | 0) - back) : 0; D.spawned = Math.max(1, back);
+      D.g0 = back; D.won = !!d.v; D.lost = !!d.x; D.over = D.won || D.lost;
+    },
+    yieldHost(ctx) { yieldSquads(ctx.data, ["S"]); },
     result: (ctx) => ctx.done === 1,
     // 37.5 bridge: the job's loot (the leader's game): the waves held and the take, all of them on a win; the server
     // caps and checks it

@@ -17,7 +17,7 @@ import * as THREE from "three";
 import { scene } from "../00-scene.js";
 import { PLAY } from "../01-city-layout.js";
 import { car, vehicles } from "../04-vehicles.js";
-import { session } from "../05-player.js";
+import { player, session } from "../05-player.js";
 import { addStars, law } from "../11-wanted.js";
 import { flash } from "../14-law-loop.js";
 import { actFmt, registerActivity, seatNow } from "../activity.js";
@@ -29,6 +29,7 @@ import { WATER_Y, waterAt } from "../water.js";
 import { SMUGGLE, SMUGGLES, cratesLeft } from "./data/delivery.js";
 import { dropVehicle, followHost, hostState, makeBeacon, rng, speedOf, usd } from "./courier.js";
 import { jobMarks, jobStep } from "./job-steps.js";
+import { hostCopy } from "./crew-run.js";   // crew-mg2: the host hand-over (the cargo passes on)
 
 export const SM = { col: "#3fe0c0", startR: 4, outFor: 45 };
 export function configureSmuggle(o = {}) { Object.assign(SM, o); }
@@ -143,6 +144,47 @@ function setup(s, ctx) {
   flash(`${s.name.toUpperCase()} · ${s.crates} CRATES`, SM.col, 2.4);
 }
 function lose(ctx, why) { const S = ctx.data.S; S.lost = 1; S.why = why; ctx.lose(why); }
+// crew-mg2: the leader's game left the run: the cargo passes to this game. At the helm of a boat of your own: the cargo
+// is in it now (the crates the old boat still had). Otherwise the old leader's boat stays where it was with the cargo
+// aboard (a job boat of this game's now): get in and go on (you're seated if you were right there, riding along).
+// The patrols start again on their rings.
+export const HANDOVER = { seatR: 14, grace: 60 };
+function adoptSmuggle(s, ctx, last) {
+  const D = ctx.data, S = hostCopy(last, ["b"]);
+  if (!S) return;
+  for (const P of D.patrols || []) { P.v.motorInput = null; dropVehicle(P.v); }
+  D.patrols = [];
+  freeMesh(meshes.crates); freeMesh(meshes.deck); meshes.crates = meshes.deck = null;
+  S.dmg = Number(S.dmg) || 0;
+  D.S = S;
+  D.pick = smugglePickup(s, ctx.seed);
+  D.rnd = rng((ctx.seed || 1) * 7 + 5);
+  D.hold = 0; D.board = 0; D.outT = 0; D.won = 0;
+  const b = Array.isArray(last.b) ? last.b : null;
+  if (session.mode === "drive" && car && car.isBoat && !car.wreck) D.boat = car;   // my own boat: the cargo's in it
+  else if (b || smuggleStart(s)) {
+    const st = smuggleStart(s), at = b ? { x: b[0], z: b[1], h: b[2] || 0 } : st.boat;
+    const v = D.jobBoat = D.boat = buildBoat(SMUGGLE.boat);
+    v.mission = true; v.sideJob = "smuggle";
+    v.pos.set(at.x, WATER_Y, at.z); v.heading = at.h; v.vel.set(0, 0, 0);
+    v.group.position.copy(v.pos); v.group.rotation.y = v.heading;
+    if (b && Number.isFinite(b[3])) v.health = Math.max(1, b[3]);
+    if (!vehicles.includes(v)) vehicles.push(v);
+    const me = session.mode === "drive" && car ? car.pos : player.pos;
+    if (Math.hypot(me.x - at.x, me.z - at.z) < HANDOVER.seatR) seatNow(v);
+    else D.outT = -HANDOVER.grace;   // (time to get to it)
+  }
+  D.hp = D.boat ? D.boat.health : 100;
+  for (const ring of s.patrols) { const P = spawnPatrol(ring, D.rnd); if (P) D.patrols.push(P); }
+  if (S.ph === "pick") {
+    meshes.crates = crateBox(Math.min(6, s.crates));
+    meshes.crates.position.set(D.pick[0], WATER_Y - 0.25, D.pick[1]);
+    scene.add(meshes.crates);
+  } else if (D.boat && D.boat.body) {
+    meshes.deck = crateBox(Math.min(3, s.crates)); meshes.deck.scale.setScalar(0.55); meshes.deck.position.set(0, 0.55, -D.boat.bt.L * 0.22);
+    D.boat.body.add(meshes.deck);
+  }
+}
 // 40.6: the tracker: out to the crates (the run's pickup spot, the same for the crew: seeded), load them, run them to
 // the cove (crates left as its progress), land them with no stars. The patrol boats are marked once they've seen you.
 function smSteps(ctx, s) {
@@ -271,8 +313,18 @@ export function registerSmuggling() {
       setup: (ctx) => setup(s, ctx),
       step: (dt, ctx) => { const S = ctx.data.S; if (!(S && (S.won || S.lost))) step(dt, ctx, s); },
       hostNet(ctx) {
-        const S = ctx.data.S;
-        return S ? { ph: S.ph, c: S.c, spot: S.spot, won: S.won, lost: S.lost, why: S.why, loot: S.loot, d: S.d } : null;
+        const S = ctx.data.S, v = ctx.data.boat, r1 = (x) => Math.round(x * 10) / 10;
+        return S ? { ph: S.ph, c: S.c, dmg: Math.round(S.dmg * 10) / 10, spot: S.spot, won: S.won, lost: S.lost, why: S.why, loot: S.loot, d: S.d,
+          b: v && vehicles.includes(v) && !v.wreck ? [r1(v.pos.x), r1(v.pos.z), Math.round(v.heading * 100) / 100, Math.round(v.health)] : undefined } : null;
+      },
+      adoptHost: (ctx, last) => adoptSmuggle(s, ctx, last),   // crew-mg2: the host hand-over (the cargo passes on)
+      yieldHost(ctx) {   // a returning old host: the patrols and its own job boat go (the new host's game runs them)
+        const D = ctx.data;
+        for (const P of D.patrols || []) { P.v.motorInput = null; dropVehicle(P.v); }
+        D.patrols = [];
+        freeMesh(meshes.crates); freeMesh(meshes.deck); meshes.crates = meshes.deck = null;
+        if (D.jobBoat) { dropVehicle(D.jobBoat); D.jobBoat = null; }
+        D.boat = null;
       },
       result: (ctx) => ctx.done === 1 && !!(hostState(ctx) && hostState(ctx).won),
       // 37.5 bridge: the crates landed (the leader's game); the server caps and checks it (whole crates)

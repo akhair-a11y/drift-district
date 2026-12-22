@@ -38,7 +38,7 @@ import { clearHostEnemies, endSquad, hostRigCount, mgHurt, newSquad, playerTarge
 import { WORLD } from "../world-net.js";
 import { HOLDUP, PACK1_STEP, STORES } from "./data/pack1.js";
 import { jobMarks, jobStep, xz, xzy } from "./job-steps.js";
-import { crewDown } from "./crew-run.js";   // crew-mg: a crew job fails only when the whole crew is down
+import { adoptSquad, crewDown, hostCopy, yieldSquads } from "./crew-run.js";   // crew-mg: a crew job fails only when the whole crew is down
 
 // tuning (the checks read these)
 export const HU = {
@@ -261,12 +261,28 @@ function clerkStep(ctx, H, S0, p, dt, hit) {
   }
   return 0;
 }
+const CLERK_LOOK = { skin: [0xf1c8a4, 0xc68642, 0x8d5524], top: [0x2f8a4a], bot: [0x2b3a55], hair: [0x1a1a1f, 0x6b4a2b] };
+function clerkSquad(ctx, H) {
+  const sq = newSquad({ nav: {}, brains: new Map(), targets: () => playerTargets(ctx, !ctx.done), rivalStep: (S, p, dt, hit) => clerkStep(ctx, H, S, p, dt, hit) });
+  sq.frozen = false;
+  return sq;
+}
 function spawnClerk(ctx, H) {
   const D = ctx.data, c = clerkAt(H);
-  D.sq = newSquad({ nav: {}, brains: new Map(), targets: () => playerTargets(ctx, !ctx.done), rivalStep: (S, p, dt, hit) => clerkStep(ctx, H, S, p, dt, hit) });
-  D.sq.frozen = false;
-  const p = spawnEnemy(D.sq, "gunman", c.x, c.z, { name: "clerk", h: 0, look: { skin: [0xf1c8a4, 0xc68642, 0x8d5524], top: [0x2f8a4a], bot: [0x2b3a55], hair: [0x1a1a1f, 0x6b4a2b] } });
+  D.sq = clerkSquad(ctx, H);
+  const p = spawnEnemy(D.sq, "gunman", c.x, c.z, { name: "clerk", h: 0, look: CLERK_LOOK });
   if (p) { p.pos.y = H.origin.y; p.mgAim = false; }
+}
+// crew-mg2: the leader's game left the run: this game hosts the holdup from the old host's last state (the clerk's
+// mood, the bag so far, what's taken, the alarm); the clerk, if still standing, stays behind the counter
+function adoptHoldup(ctx, last) {
+  const D = ctx.data, H = D.H, S = hostCopy(last, ["e", "fa"]);
+  if (!S || !H) return;
+  S.aimT = 99; S.fightAt = Number(last.fa) || 0;
+  D.S = S;
+  yieldSquads(D);
+  D.sq = clerkSquad(ctx, H);
+  adoptSquad(D.sq, last.e, { extra: () => ({ name: "clerk", h: 0, look: CLERK_LOOK }), after: (p) => { p.pos.y = H.origin.y; p.mgAim = false; } });
 }
 
 // host: once a frame while the run is on
@@ -479,8 +495,10 @@ export function registerHoldups() {
       hostNet(ctx) {
         const S = ctx.data.S;
         if (!S) return null;
-        return { st: S.st, entered: S.entered, ck: S.ck, bag: Math.round(S.bag), got: S.got, al: S.al, won: S.won, lost: S.lost, loot: S.loot, e: ctx.data.sq ? squadNet(ctx.data.sq) : [] };
+        return { st: S.st, entered: S.entered, ck: S.ck, bag: Math.round(S.bag), got: S.got, al: S.al, won: S.won, lost: S.lost, loot: S.loot, fa: S.fightAt, e: ctx.data.sq ? squadNet(ctx.data.sq) : [] };
       },
+      adoptHost: (ctx, last) => adoptHoldup(ctx, last),   // crew-mg2: the host hand-over
+      yieldHost(ctx) { yieldSquads(ctx.data); },
       onDirect(m, ctx, from) {
         if (m.hu) { if (ctx.owner) apply(ctx, ctx.data.H, m.a, from); return; }
         if (m.k === "mg") mgHurt(m);

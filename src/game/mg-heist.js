@@ -33,13 +33,26 @@ import { seeded } from "./interior-kit.js";
 import { pickSpot } from "./mg-pvr.js";
 import { clearHostEnemies, endSquad, hostRigCount, newSquad, playerTargets, showHostEnemies, spawnEnemy, squadNet, stepHostEnemies, tickSquad } from "./mg-npc.js";   // 38.7 (the finales' guards)
 import { SOLO_FALLBACK_SPEED_MULT, createTwoPersonAction, triggerHalf } from "./missions/two-person.js";
-import { adoptSquad, soloNow } from "./missions/crew-run.js";   // crew-mg: the host hand-over   // 38.7 (the time lock's two keycards)
+import { adoptSquad, soloNow, spotOf, yieldSquads } from "./missions/crew-run.js";   // crew-mg: the host hand-over   // 38.7 (the time lock's two keycards)
 import { finaleLoot } from "./missions/data/heists.js";   // 38.7 (pure data)
 import { foeMarks, objRun } from "./obj-run.js";   // 40.6: the objective tracker's steps
 
 export const HEIST = { drill: 15, doorR: 2.6, grabR: 1.3, carry: 2, safeR: 10, safeD: [320, 480], wrapT: 5, alarmStars: 3, pay: 750, time: 480,
   guns: { pistol: [12, 60], smg: [30, 120] } };
 const IN = -1, DONE = 100, LOST = 101;
+// crew-mg2: a bag a carrier who's gone (left the run, or out for good) had: dropped where they were, [x, y, z] in its
+// slot of S.bags, for anyone in the crew to walk over and take (nowhere known: lost, as before)
+const dropped = (b) => Array.isArray(b);
+const loose = (b) => b === IN || dropped(b);
+const carried = (b) => typeof b === "number" && b >= 0 && b < DONE;
+const bagAt = (b, L) => (dropped(b) ? { x: b[0], y: b[1], z: b[2] } : L);
+function dropBags(ctx, S, alive) {
+  S.bags.forEach((b, k) => {
+    if (!carried(b) || alive.includes(ctx.members[b])) return;
+    const at = spotOf(ctx, ctx.members[b], ctx.peers().find((q) => q.id === ctx.members[b]));
+    S.bags[k] = at ? [Math.round(at.x * 10) / 10, Math.round((at.y || 0) * 10) / 10, Math.round(at.z * 10) / 10] : LOST;
+  });
+}
 const ST = { arrive: 0, drill: 1, open: 2 };
 
 const ROLES = ["driver", "lookout", "gunner", "tech"];
@@ -122,8 +135,8 @@ function hostTick(dt, ctx) {
     const q = ctx.peers().find((r) => r.id === id);
     return q && !q.gone && q.done !== 2;
   });
-  // carriers who went down or left lose their bags
-  S.bags.forEach((b, k) => { if (b >= 0 && b < DONE && !alive.includes(ctx.members[b])) S.bags[k] = LOST; });
+  // carriers who went down or left drop their bags where they were (crew-mg2)
+  dropBags(ctx, S, alive);
   if (!alive.length) { S.end = 2; S.why = "EVERYONE'S OUT"; return; }
   const door = { x: B.vault.x, z: B.vault.z + 1.3 };
   if (S.stage < ST.open) {
@@ -140,12 +153,12 @@ function hostTick(dt, ctx) {
   if (S.stage === ST.open) {
     // grabs: walk over a bag in the vault
     for (let k = 0; k < S.bags.length; k++) {
-      if (S.bags[k] !== IN) continue;
-      const L = B.loot[k];
+      if (!loose(S.bags[k])) continue;
+      const L = bagAt(S.bags[k], B.loot[k]), ly = dropped(S.bags[k]) ? L.y : 0;
       for (const id of alive) {
         const p = posOf(ctx, id), slot = ctx.members.indexOf(id);
         if (!p || S.bags.filter((b) => b === slot).length >= HEIST.carry) continue;
-        if (Math.hypot(p.x - L.x, p.z - L.z) < HEIST.grabR && Math.abs((p.y || 0) - 0) < 2) { S.bags[k] = slot; break; }
+        if (Math.hypot(p.x - L.x, p.z - L.z) < HEIST.grabR && Math.abs((p.y || 0) - ly) < 2) { S.bags[k] = slot; break; }
       }
     }
     // deliveries: a carrier at the safe spot hands their bags in
@@ -156,12 +169,12 @@ function hostTick(dt, ctx) {
     }
   }
   S.delivered = S.bags.filter((b) => b === DONE).length;
-  const carried = S.bags.some((b) => b >= 0 && b < DONE), inVault = S.bags.some((b) => b === IN);
+  const onUs = S.bags.some(carried), inVault = S.bags.some(loose);
   const allSafe = alive.every((id) => { const p = posOf(ctx, id); return p && Math.hypot(p.x - ctx.data.safe.x, p.z - ctx.data.safe.z) < HEIST.safeR; });
   // done: every bag in, or the whole crew waiting at the safe spot (no bags on anyone) for a few seconds
-  S.safeT = S.delivered > 0 && !carried && allSafe ? (S.safeT || 0) + dt : 0;
+  S.safeT = S.delivered > 0 && !onUs && allSafe ? (S.safeT || 0) + dt : 0;
   if (S.delivered === S.bags.length || S.safeT >= HEIST.wrapT) { S.end = 1; return; }
-  if (S.stage === ST.open && !carried && !inVault && !S.delivered) { S.end = 2; S.why = "THE LOOT IS GONE"; }
+  if (S.stage === ST.open && !onUs && !inVault && !S.delivered) { S.end = 2; S.why = "THE LOOT IS GONE"; }
 }
 
 // 40.6: the tracker's steps: to the vault door, the drill, the bags (markers on the ones still in the vault), the
@@ -187,9 +200,9 @@ function heistObj(ctx, S, carry, inVault, carryMax, loot, safe, stage, foes) {
   if (i === HS.drill) T.progress(Math.round(S.drill * 100), 100);
   else if (i === HS.grab) T.progress(S.bags.length - inVault, S.bags.length);
   else if (i === HS.go) T.progress(S.delivered, S.bags.length);
-  const open = stage.open, mask = open ? S.bags.map((b) => (b === IN ? 1 : 0)).join("") : "", f = foes || { key: "", list: [] };
+  const open = stage.open, mask = open ? S.bags.map((b) => (dropped(b) ? b.join(",") : b === IN ? 1 : 0)).join("") : "", f = foes || { key: "", list: [] };
   T.marks(mask + "|" + f.key, () => [
-    ...(open ? S.bags.map((b, k) => (b === IN ? { at: [loot[k].x, loot[k].z], kind: "pickup", label: "" } : null)).filter(Boolean) : []),
+    ...(open ? S.bags.map((b, k) => (loose(b) ? { at: dropped(b) ? [b[0], b[2], b[1]] : [loot[k].x, loot[k].z], kind: "pickup", label: dropped(b) ? "DROPPED" : "" } : null)).filter(Boolean) : []),
     ...(open ? [{ at: [safe.x, safe.z], kind: "dropoff", label: "SAFE SPOT" }] : []),
     ...f.list,
   ].slice(0, 24));
@@ -259,6 +272,7 @@ export function registerHeist() {
       bagM.forEach((g, k) => {
         const b = S.bags[k];
         if (b === IN) { const L = B.loot[k]; g.position.set(L.x, 0.27, L.z); g.visible = true; return; }
+        if (dropped(b)) { g.position.set(b[0], b[1] + 0.27, b[2]); g.visible = true; return; }   // (crew-mg2)
         if (b === DONE || b === LOST || b == null) { g.visible = false; return; }
         const id = ctx.members[b], p = posOf(ctx, id);
         if (!p) { g.visible = false; return; }
@@ -269,12 +283,12 @@ export function registerHeist() {
       const carry = S.bags.filter((b) => b === mine).length;
       if (carry > D.lastBags) flash(`LOOT BAG ${carry}/${HEIST.carry}`, "#3fd0a0", 1.2);
       D.lastBags = carry;
-      heistObj(ctx, S, carry, S.bags.filter((b) => b === IN).length, HEIST.carry, B.loot, D.safe, { open: S.stage >= ST.open, drill: S.stage === ST.drill });   // 40.6
+      heistObj(ctx, S, carry, S.bags.filter(loose).length, HEIST.carry, B.loot, D.safe, { open: S.stage >= ST.open, drill: S.stage === ST.drill });   // 40.6
       ctx.setScore(S.delivered * HEIST.pay);
       if (S.end === 1) { ctx.finish(S.delivered * HEIST.pay); return; }
       if (S.end === 2) { ctx.lose(S.why || "FAILED"); return; }
       if (ctx.left <= 0) { ctx.lose("TIME UP"); return; }
-      const me = myPos(), inVault = S.bags.filter((b) => b === IN).length;
+      const me = myPos(), inVault = S.bags.filter(loose).length;
       const until = D.wave === 0 ? 60 : 120;
       const clock = D.job && D.wave < 2 && law.stars > 0 ? " · backup " + Math.ceil(until - S.alarm) + "s" : "";
       const bags = (D.job ? NAMES[D.job] + " · " : "") + `bags: carrying ${carry} · delivered ${S.delivered}/${S.bags.length}${clock}`;
@@ -288,10 +302,10 @@ export function registerHeist() {
     },
     hostNet(ctx) { const S = ctx.data.S; return S ? [S.stage, Math.round(S.drill * 100) / 100, Math.round(S.alarm * 10) / 10, S.bags.slice(), S.delivered, S.end] : null; },
     // crew-mg: the leader's game left: this game hosts the heist from the last state it sent (the drill, the alarm,
-    // the bags: the old host's own are lost, like anyone's who leaves)
+    // the bags: crew-mg2: the old host's own drop where they were, like anyone's who leaves)
     adoptHost(ctx, d) {
       if (!Array.isArray(d)) return;
-      ctx.data.S = { stage: d[0] | 0, drill: +d[1] || 0, alarm: Number.isFinite(d[2]) ? d[2] : -1, bags: Array.isArray(d[3]) ? d[3].slice() : BANK.loot.map(() => IN), delivered: d[4] | 0, end: d[5] | 0, why: "" };
+      ctx.data.S = { stage: d[0] | 0, drill: +d[1] || 0, alarm: Number.isFinite(d[2]) ? d[2] : -1, bags: Array.isArray(d[3]) ? d[3].map((b) => (Array.isArray(b) ? b.slice() : b)) : BANK.loot.map(() => IN), delivered: d[4] | 0, end: d[5] | 0, why: "" };
       Hctx = ctx;
     },
     drawMini(g, fx, fz, MS, zoom, R, ctx) {
@@ -410,7 +424,7 @@ function finHostTick(dt, ctx, H, site) {
   if (!S || S.end) return;
   if (D.sq) tickSquad(D.sq, dt);
   const alive = finAlive(ctx);
-  S.bags.forEach((b, k) => { if (b >= 0 && b < DONE && !alive.includes(ctx.members[b])) S.bags[k] = LOST; });
+  dropBags(ctx, S, alive);   // (crew-mg2: a leaver's bags drop where they were)
   if (!alive.length) { S.end = 2; S.why = "EVERYONE'S OUT"; return; }
   // 1. the time lock: two keycards turned together (a crew of one turns both within 15 s, then drills slower)
   if (S.st <= FS.cards && H.keycards) {
@@ -438,11 +452,12 @@ function finHostTick(dt, ctx, H, site) {
   S.alarm += dt;
   const L = D.loot;
   for (let k = 0; k < S.bags.length; k++) {
-    if (S.bags[k] !== IN) continue;
+    if (!loose(S.bags[k])) continue;
+    const Lk = bagAt(S.bags[k], L[k]);
     for (const id of alive) {
       const p = posOf(ctx, id), slot = ctx.members.indexOf(id);
       if (!p || S.bags.filter((b) => b === slot).length >= H.carry) continue;
-      if (nearXZ(p, L[k], FIN.grabR) && Math.abs((p.y || 0) - L[k].y) < 2) { S.bags[k] = slot; break; }
+      if (nearXZ(p, Lk, FIN.grabR) && Math.abs((p.y || 0) - Lk.y) < 2) { S.bags[k] = slot; break; }
     }
   }
   const sp = D.safe;
@@ -451,11 +466,11 @@ function finHostTick(dt, ctx, H, site) {
     if (nearXZ(p, sp, FIN.safeR)) S.bags.forEach((b, k) => { if (b === slot) S.bags[k] = DONE; });
   }
   S.delivered = S.bags.filter((b) => b === DONE).length;
-  const carried = S.bags.some((b) => b >= 0 && b < DONE), inside = S.bags.some((b) => b === IN);
+  const onUs = S.bags.some(carried), inside = S.bags.some(loose);
   const allSafe = alive.every((id) => nearXZ(posOf(ctx, id), sp, FIN.safeR));
-  S.safeT = S.delivered > 0 && !carried && allSafe ? (S.safeT || 0) + dt : 0;
+  S.safeT = S.delivered > 0 && !onUs && allSafe ? (S.safeT || 0) + dt : 0;
   if (S.delivered === S.bags.length || S.safeT >= FIN.wrapT) { S.end = 1; return; }
-  if (!carried && !inside && !S.delivered) { S.end = 2; S.why = "THE LOOT IS GONE"; }
+  if (!onUs && !inside && !S.delivered) { S.end = 2; S.why = "THE LOOT IS GONE"; }
 }
 // the guards come once it's open (the host's game owns them; friends see the host's copies)
 function finGuards(ctx, H, site) {
@@ -565,6 +580,7 @@ export function registerHeistFinale(H, site, deps = {}) {
       M.forEach((g, k) => {
         const b = S.bags[k];
         if (b === IN) { const L = D.loot[k]; g.position.set(L.x, L.y + 0.27, L.z); g.visible = true; return; }
+        if (dropped(b)) { g.position.set(b[0], b[1] + 0.27, b[2]); g.visible = true; return; }   // (crew-mg2)
         if (b === DONE || b === LOST || b == null) { g.visible = false; return; }
         const id = ctx.members[b], p = posOf(ctx, id);
         if (!p) { g.visible = false; return; }
@@ -576,7 +592,7 @@ export function registerHeistFinale(H, site, deps = {}) {
       if (carry > D.lastBags) flash(`${site.crate ? "CRATE" : "BAG"} ${carry}/${H.carry}`, H.col, 1.2);
       D.lastBags = carry;
       {   // 40.6: the tracker (the readers as markers while the time lock waits; the guards once they come)
-        const left = S.bags.filter((b) => b === IN).length, h = !ctx.owner && ctx.host();
+        const left = S.bags.filter(loose).length, h = !ctx.owner && ctx.host();
         let extra = null;
         if (S.st >= FS.open) extra = foeMarks(D, ctx.owner ? D.sq : null, h && Array.isArray(h.d) ? h.d[9] : null, 12, "GUARD");
         else if (H.keycards) {
@@ -591,7 +607,7 @@ export function registerHeistFinale(H, site, deps = {}) {
       if (S.end === 2) { ctx.lose(S.why || "FAILED"); return; }
       if (ctx.left <= 0) { ctx.lose("TIME UP"); return; }
       const me = myPos(), m = (P) => Math.round(Math.hypot(P.x - me.x, P.z - me.z));
-      const left = S.bags.filter((b) => b === IN).length, what = site.crate ? "crates" : "bags";
+      const left = S.bags.filter(loose).length, what = site.crate ? "crates" : "bags";
       const tally = `${what}: carrying ${carry} · delivered ${S.delivered}/${S.bags.length}`;
       if (S.st === FS.arrive || S.st === FS.cards) {
         if (H.keycards) {
@@ -631,7 +647,7 @@ export function registerHeistFinale(H, site, deps = {}) {
     adoptHost(ctx, d) {
       if (!Array.isArray(d)) return;
       const D = ctx.data;
-      D.S = { st: d[0] | 0, drill: +d[1] || 0, alarm: Number.isFinite(d[2]) ? d[2] : -1, bags: Array.isArray(d[3]) ? d[3].slice() : D.loot.map(() => IN), delivered: d[4] | 0,
+      D.S = { st: d[0] | 0, drill: +d[1] || 0, alarm: Number.isFinite(d[2]) ? d[2] : -1, bags: Array.isArray(d[3]) ? d[3].map((b) => (Array.isArray(b) ? b.slice() : b)) : D.loot.map(() => IN), delivered: d[4] | 0,
         end: d[5] | 0, why: typeof d[8] === "string" ? d[8] : "", ka: 0, kb: 0, speed: soloNow(ctx) && H.keycards ? SOLO_FALLBACK_SPEED_MULT : 1 };
       D.kc = createTwoPersonAction("keycards", { roleA: "left reader", roleB: "right reader" });
       if (D.sq) { endSquad(D.sq); D.sq = null; }
@@ -642,6 +658,7 @@ export function registerHeistFinale(H, site, deps = {}) {
         adoptSquad(D.sq, d[9], { extra: () => ({ name: "guard", look: { skin: [0xf1c8a4, 0xc68642, 0x8d5524], top: [0x23324a], bot: [0x1d2026], hair: [0x1a1a1f] } }) });
       }
     },
+    yieldHost(ctx) { yieldSquads(ctx.data); },   // crew-mg2: a returning old host gives its guards back
     // the job's loot: whole bags delivered (the host's count); the server caps and checks it
     missionLoot(ctx) { const S = finState(ctx); return S ? finaleLoot(H, S.delivered) : 0; },
     onEnd(ctx, res) {

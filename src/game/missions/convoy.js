@@ -34,7 +34,7 @@ import { inSight } from "../call-car.js";
 import { actCur, actFmt, onActivityTick, registerActivity } from "../activity.js";
 import { definePlace, place } from "../activity-places.js";
 import { NEWMAP } from "../map-mode.js";
-import { newSquad, playerTargets, spawnEnemy, tickSquad } from "../mg-npc.js";
+import { clearHostEnemies, newSquad, playerTargets, spawnEnemy, tickSquad } from "../mg-npc.js";
 import { roadY } from "../road-surface.js";
 import { CONVOY, RESCUE, rescueLoot } from "./data/rescues.js";
 import { backOf, loopPath, meetSpot } from "./armored-truck.js";
@@ -43,7 +43,7 @@ import {
   openNear, paidRun, report, sendAct, sharedOf, showFollowers, stamp, stepFollowers, usd,
 } from "./rescue.js";
 import { jobMarks, jobStep, xz } from "./job-steps.js";
-import { crewDown } from "./crew-run.js";   // crew-mg: a crew job fails only when the whole crew is down
+import { adoptSquad, crewDown, hostCopy } from "./crew-run.js";   // crew-mg: a crew job fails only when the whole crew is down; the hand-over
 
 export const CV = { col: "#e8b04a", startR: 2.6, look: 7, paint: 0xe8ecf0, stripe: 0x1d3a8a };
 
@@ -392,6 +392,16 @@ export function register() {
       place3(D, 0);
       D.hp = D.v.health = 100; D.ehp = D.e.map((v) => v.health);
     },
+    // crew-mg2: the leader's game left the run: this game drives the convoy from the old host's last state (where the
+    // van and the escorts were, their damage, the clock to the lockup, the doors, the prisoner and who he follows);
+    // its copies of the vehicles become the real ones; the officers still standing stay where they stood. The
+    // prisoner, if he followed the leader who left, waits for someone to tell him to follow (E).
+    adoptHost: (ctx, last) => adoptConvoy(ctx, last),
+    yieldHost(ctx) {
+      const D = ctx.data;
+      endGuards(D);
+      for (const v of [D.v, ...(D.e || [])]) if (v) v.copy = true;
+    },
     step: (dt, ctx) => step(dt, ctx),
     onUse(ctx) {
       const D = ctx.data;
@@ -428,6 +438,35 @@ export function register() {
     if (c.ctx.owner && myPhase === "run") hostTick(c.ctx, dt);
   });
   friendEnemies(CONVOY_DEFS);
+}
+function adoptConvoy(ctx, last) {
+  const D = ctx.data, S = hostCopy(last, ["e", "el", "c", "es", "sp", "hp", "drop"]);
+  if (!S || !D.lp) return;
+  D.t = ctx.t;
+  S.ht = Math.max(0, CONVOY.dropSec - (Number(last.drop) || 0));
+  S.rel = last.rel != null ? D.t - (Number(last.el) || 0) : null;
+  S.esc = [0, 1].map((k) => (Array.isArray(last.es) && last.es[k] ? Number(last.es[k][3]) || 0 : 0));
+  S.why = S.why || ""; S.li = D.li;
+  const c = Array.isArray(last.c) ? last.c : null;
+  if (c) { S.sx = c[0]; S.sz = c[1]; }
+  D.S = S;
+  // the vehicles: my copies (or new ones where the old host's last state had them), now driven from here
+  if (!alive(D.v) && c) { D.v = makeVan(false); put(D.v, c[0], c[1], c[2], 0); }
+  if (D.v) D.v.copy = false;
+  (Array.isArray(last.es) ? last.es : []).forEach((q, k) => {
+    if (!q) { if (alive(D.e[k])) { try { disposeVehicle(D.e[k]); } catch { /* gone */ } } return; }
+    if (!alive(D.e[k])) { D.e[k] = makeEscort(); put(D.e[k], q[0], q[1], q[2], 0); }
+    D.ehp[k] = D.e[k].health = q[3];
+  });
+  if (alive(D.v)) { D.hp = D.v.health = Math.max(CONVOY.floor, 100 - S.eng); D.s = nearestS(D.lp, D.v.pos.x, D.v.pos.z); }
+  D.spd = S.stop ? 0 : Number(last.sp) || 0; D.blockT = 0; D.jamT = 0; D.shoveT = 0;
+  endGuards(D);
+  clearHostEnemies();
+  if (S.stop && Array.isArray(last.e) && last.e.length) {
+    D.sq = newSquad({ targets: () => playerTargets(ctx, !ctx.done) });
+    D.sq.frozen = false;
+    adoptSquad(D.sq, last.e, { extra: () => ({ name: "officer", look: LOOKS.police }) });
+  }
 }
 function tidy(ctx) {
   const D = ctx.data;

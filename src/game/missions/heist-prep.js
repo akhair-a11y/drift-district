@@ -35,6 +35,7 @@ import { curbNear, dropVehicle, makeBeacon, rng, roadBeside, siteXZ } from "./co
 import { foeMarks, objRun } from "../obj-run.js";   // 40.6: the objective tracker's steps (its target is the prep's GPS)
 import { missions } from "./engine.js";
 import { HEISTS, HEIST_RULES, PREPS, heistById, prepStatus } from "./data/heists.js";
+import { adoptSquad, hostCopy, spotOf, yieldSquads } from "./crew-run.js";   // crew-mg2: the host hand-over
 
 export const HP = {
   col: "#c9a0ff", startR: 5, dropR: 9, stopSpeed: 3, grabR: 1.6, grabSec: 1.5, starR: 150, guardsMax: 5,
@@ -152,6 +153,7 @@ function hostScout(ctx, p, dt) {
   });
   if (S.h.every((h) => h >= p.hold)) S.won = 1;
 }
+const MINDER_LOOK = { skin: [0xf1c8a4, 0xc68642, 0x8d5524], top: [0x3a2b2b], bot: [0x22252c], hair: [0x1a1a1f] };
 function spawnMinders(ctx, p) {
   const D = ctx.data, it = D.sp.item;
   D.sq = newSquad({ targets: () => playerTargets(ctx, !ctx.done) });
@@ -159,7 +161,7 @@ function spawnMinders(ctx, p) {
   const n = Math.min(HP.guardsMax, p.guards + Math.max(0, ctx.members.length - 1));
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2, s = openNear(it.x + Math.cos(a) * 4, it.z + Math.sin(a) * 4, 0, 0.6) || it;
-    spawnEnemy(D.sq, "gunman", s.x, s.z, { name: "minder", h: a + Math.PI, look: { skin: [0xf1c8a4, 0xc68642, 0x8d5524], top: [0x3a2b2b], bot: [0x22252c], hair: [0x1a1a1f] } });
+    spawnEnemy(D.sq, "gunman", s.x, s.z, { name: "minder", h: a + Math.PI, look: MINDER_LOOK });
   }
 }
 
@@ -211,6 +213,41 @@ function tidy(ctx) {
   caseAt(null);
   beacon(null);
 }
+// the steal prep's vehicle (the leader's game), at x, z facing h
+function stealVehicle(p, x, z, h) {
+  const ty = TTYPES.find((t) => t.name === p.vehicle) || TTYPES[0];
+  const v = buildFromTraffic(ty, 0x2a2d33);
+  v.mission = true; v.heistPrep = p.id;   // (not a street car: it can't be registered, chopped or sold)
+  v.pos.set(x, roadY(x, z), z); v.heading = h; v.vel.set(0, 0, 0); v.vy = 0; v.airborne = false; v.lastGH = v.pos.y;
+  v.group.position.copy(v.pos); v.group.rotation.set(0, h, 0);
+  if (!vehicles.includes(v)) vehicles.push(v);
+  return v;
+}
+// crew-mg2: the leader's game left the run: this game hosts the prep from the old host's last state. Steal: the vehicle
+// stays where it was (the old leader's ride is left behind for the crew to take: it's this game's now). Grab: the case
+// a leaver carried drops where they were; the minders still standing stay where they stood. Scout: the photos so far.
+function adoptPrep(p, ctx, last) {
+  const D = ctx.data, sp = D.sp, S = hostCopy(last, ["e", "vp"]);
+  if (!S || !sp) return;
+  D.S = S;
+  yieldSquads(D);
+  if (p.kind === "steal") {
+    const vp = Array.isArray(last.vp) ? last.vp : null, R = sp.from.road;
+    if (D.v) dropVehicle(D.v);
+    D.v = vp ? stealVehicle(p, vp[0], vp[1], vp[2] || 0) : stealVehicle(p, R.x + Math.sin(R.h) * 12, R.z + Math.cos(R.h) * 12, R.h);
+    S.at = 0;
+  } else if (p.kind === "grab") {
+    if (Array.isArray(last.e) && last.e.length) {
+      D.sq = newSquad({ targets: () => playerTargets(ctx, !ctx.done) });
+      D.sq.frozen = false; D.sq.T = D.sq.targets();
+      adoptSquad(D.sq, last.e, { extra: () => ({ name: "minder", look: MINDER_LOOK }) });
+    }
+    if (S.holder >= 0) {   // (where the carrier is: hostGrab drops the case there if they're gone)
+      const at = spotOf(ctx, ctx.members[S.holder], null);
+      D.last = at ? { x: at.x, z: at.z } : { x: S.ix, z: S.iz };
+    }
+  }
+}
 function setup(p, ctx) {
   const D = ctx.data, sp = prepSpots(p);
   D.sp = sp; D.v = null; D.sq = null; D.gpsAt = null; D.tookSeen = 0;
@@ -220,14 +257,10 @@ function setup(p, ctx) {
     : p.kind === "grab" ? { took: 0, holder: -1, ix: sp.item.x, iz: sp.item.z, ht: 0, won: 0, lost: 0, why: "" }
     : { h: sp.points.map(() => 0), won: 0, lost: 0, why: "" };
   if (p.kind === "steal" && ctx.owner) {   // the vehicle at the curb, 12 m along the road from the start circle
-    const R = sp.from.road, ty = TTYPES.find((t) => t.name === p.vehicle) || TTYPES[0];
-    const v = D.v = buildFromTraffic(ty, 0x2a2d33);
-    v.mission = true; v.heistPrep = p.id;   // (not a street car: it can't be registered, chopped or sold)
+    const R = sp.from.road;
     let x = R.x + Math.sin(R.h) * 12, z = R.z + Math.cos(R.h) * 12;
-    for (let k = 0; k < 6 && vehicles.some((o) => o !== v && Math.hypot(o.pos.x - x, o.pos.z - z) < 7); k++) { x += Math.sin(R.h) * 8; z += Math.cos(R.h) * 8; }
-    v.pos.set(x, roadY(x, z), z); v.heading = R.h; v.vel.set(0, 0, 0); v.vy = 0; v.airborne = false; v.lastGH = v.pos.y;
-    v.group.position.copy(v.pos); v.group.rotation.set(0, R.h, 0);
-    if (!vehicles.includes(v)) vehicles.push(v);
+    for (let k = 0; k < 6 && vehicles.some((o) => Math.hypot(o.pos.x - x, o.pos.z - z) < 7); k++) { x += Math.sin(R.h) * 8; z += Math.cos(R.h) * 8; }
+    D.v = stealVehicle(p, x, z, R.h);
   }
   flash(p.name.toUpperCase(), HP.col, 2.4);
 }
@@ -292,7 +325,12 @@ export function registerPrep(p) {
     setup: (ctx) => setup(p, ctx),
     onGo: (ctx) => { if (p.kind === "grab" && ctx.owner && ctx.data.sp) spawnMinders(ctx, p); },
     step: (dt, ctx) => step(p, dt, ctx),
-    hostNet: (ctx) => { const S = ctx.data.S; return S ? { ...S, e: ctx.data.sq ? squadNet(ctx.data.sq) : undefined } : null; },
+    hostNet: (ctx) => {
+      const S = ctx.data.S, v = ctx.data.v, r1 = (x) => Math.round(x * 10) / 10;
+      return S ? { ...S, e: ctx.data.sq ? squadNet(ctx.data.sq) : undefined, vp: v && vehicles.includes(v) ? [r1(v.pos.x), r1(v.pos.z), Math.round(v.heading * 100) / 100] : undefined } : null;
+    },
+    adoptHost: (ctx, last) => adoptPrep(p, ctx, last),   // crew-mg2: the host hand-over
+    yieldHost(ctx) { const D = ctx.data; yieldSquads(D); if (D.v) { dropVehicle(D.v); D.v = null; } },
     result: (ctx) => ctx.done === 1,
     missionLoot: () => 0,   // the prep pays its flat fee (data: no loot)
     winText: "PREP DONE",

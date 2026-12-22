@@ -362,6 +362,7 @@ function makeDef(endless) {
       D.w = d.w | 0; D.st = typeof d.st === "string" ? d.st : "prep"; D.t = Number(d.t) || 0; D.cap = Number(d.c) || 0;
       D.toSpawn = Math.max(0, (d.l | 0) - back); D.spawned = Math.max(1, back); D.won = !!d.v; D.lost = !!d.x; D.over = D.won || D.lost;
     },
+    yieldHost(ctx) { const D = ctx.data; if (D.S) { endSquad(D.S); D.S = null; } clearHostEnemies(); },   // crew-mg2: a returning old host gives its enemies back
     result: (ctx) => ctx.done === 1,
     // 37.5: the job's loot: the waves held (a win holds them all); the server caps and checks it
     missionLoot: (ctx) => { const sh = shared(ctx); return sh && sh.won ? HD.waves.length * JOB_LOOT.holdout.perWave : 0; },

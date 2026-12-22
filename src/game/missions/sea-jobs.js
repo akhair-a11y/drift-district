@@ -29,7 +29,8 @@ import { definePlace } from "../activity-places.js";
 import { BOAT_TYPES, buildBoat, clearAt } from "../boat.js";
 import { DECKS, addShapedDeck } from "../decks.js";
 import { NEWMAP } from "../map-mode.js";
-import { clearHostEnemies, endSquad, hostRigCount, newSquad, playerTargets, showHostEnemies, spawnEnemy, squadNet, stepHostEnemies, tickSquad } from "../mg-npc.js";
+import { clearHostEnemies, endSquad, hostRigCount, newSquad, playerTargets, releaseEnemy, showHostEnemies, spawnEnemy, squadNet, stepHostEnemies, tickSquad } from "../mg-npc.js";
+import { killGuard, placeGuard } from "../isles/isle-guards.js";   // crew-mg2: a new host's watch from the old host's
 import { foeMarks } from "../obj-run.js";
 import { SWIM, stopSwim } from "../swim.js";
 import { stanceLow } from "../stance.js";
@@ -758,19 +759,70 @@ function tidy(ctx, J) {
 function lose(ctx, why) { const S = ctx.data.S; S.lost = 1; S.why = why; ctx.lose(why); }
 // crew-mg: the leader's game left the run: this game hosts it from the old host's last state (the script's place, the
 // alarm, the loot, the bags in the water); its enemies come back where they stood (the living ones, as plain guards)
+// crew-mg2: with each guard's role (hostNet's er, a row per squadNet row): on the watch (41.6: Kingfisher's posts,
+// towers and searchlights, the ships' deck patrols, Gull Rock's lookouts, the rival boat's lookouts) they go back on
+// the same watch post, hostile or not; the foe boat's crew ride the boat again; the rival divers stay divers
 function adoptSea(J, ctx, last) {
-  const D = ctx.data, S = hostCopy(last);
+  const D = ctx.data, S = hostCopy(last, ["e", "er", "wx", "wm"]);
   if (!S) return;
   D.S = S;
   D.hold = 0; D.pair = createTwoPersonAction("keycards"); D.pairT = [0, 0]; D.scoutT = 0; D.extraT = 0;
   D.bags = (Array.isArray(S.bagXZ) ? S.bagXZ : []).map(([x, z]) => ({ x, z, got: 0 }));
+  if (D.watch) { D.watch.end(); D.watch = null; }
+  D.noWatch = 0;
   if (D.sq) { endSquad(D.sq); D.sq = null; }
   clearHostEnemies();
-  if (Array.isArray(last.e) && last.e.length) {
+  const rows = Array.isArray(last.e) ? last.e : [], roles = Array.isArray(last.er) ? last.er : null;
+  const plain = [], prole = [];
+  rows.forEach((r, i) => { const ro = roles && roles[i]; if (Array.isArray(ro) && ro[0] === "w") return; plain.push(r); prole.push(ro); });
+  if (plain.length) {
     ensureSq(ctx, J);
-    adoptSquad(D.sq, last.e, { extra: (row) => ({ name: J.cache ? "smuggler" : J.dive ? "salvager" : "guard", look: LOOK, home: [row[1], row[2]] }),
-      after: (p) => { p.mgCd = rr(0.8, 2); if (J.cache || J.dive) p.rival = true; } });
+    adoptSquad(D.sq, plain, { extra: (row) => ({ name: J.cache ? "smuggler" : J.dive ? "salvager" : "guard", look: LOOK, home: [row[1], row[2]] }),
+      after: (p, row, i) => {
+        p.mgCd = rr(0.8, 2);
+        const ro = prole[i];
+        if (!roles) { if (J.cache || J.dive) p.rival = true; return; }   // (an old host with no roles in its state)
+        if (!Array.isArray(ro)) return;
+        p.rival = true;
+        if (ro[0] === "b") p.onBoat = [Number(ro[1]) || 0, Number(ro[2]) || 0];
+        else if (ro[0] === "d") p.diver = true;
+      } });
   }
+  if (last.wx) adoptWatch(J, ctx, rows, roles || [], S, !!last.wm);
+}
+// the old host's watch, on this game: every post's guard where the old host's last state had them (hostile or still
+// on watch), the ones down there down here too (their bodies where they fell, for the patrols to find)
+function adoptWatch(J, ctx, rows, roles, S, mast) {
+  const D = ctx.data, cfg = watchCfg(J);
+  if (!cfg) { D.noWatch = 1; return; }
+  ensureSq(ctx, J);
+  const W = D.watch = createWatch({ ...cfg, squad: D.sq, autoCall: true,
+    onBody: () => flash("A GUARD FOUND A BODY · RADIO CALL", "#ffb347", 1.8),
+    onMast: () => { if (!D.adopting) flash("RADIO MAST CUT · THEIR ALARM WILL BE SLOW", "#9fe870", 1.8); } });
+  W.spawn();
+  if (cfg.tag) for (const [id, p] of W.peds) cfg.tag(p, W.posts.get(id));
+  for (const [id, p] of [...W.peds]) {
+    const k = roles.findIndex((ro) => Array.isArray(ro) && ro[0] === "w" && ro[1] === id), row = k >= 0 ? rows[k] : null;
+    if (row && !(row[6] & 1) && Number.isFinite(row[1]) && Number.isFinite(row[2])) {
+      p.pos.x = row[1]; p.pos.z = row[2]; if (Number.isFinite(row[7])) p.pos.y = row[7];
+      if (Number.isFinite(row[3])) p.heading = row[3];
+      W.sys = placeGuard(W.sys, id, row[1], row[2], Number.isFinite(row[3]) ? row[3] : undefined);
+      if (roles[k][2]) W.makeHostile(p);
+      continue;
+    }
+    W.sys = killGuard(W.sys, id); W.peds.delete(id); releaseEnemy(D.sq, p);
+    if (row) W.bodies.push({ id, x: row[1], z: row[2], y: Number.isFinite(row[7]) ? row[7] : p.pos.y, t: W.t, body: true });
+  }
+  D.adopting = 1;
+  if (mast) W.cutMast();
+  D.adopting = 0;
+  if (S.alarm) W.forceAlarm();
+}
+// each guard's role for a new host (crew-mg2): ["w", watch post id, hostile] | ["b", on-boat x, z] | ["d"] (a rival
+// diver) | ["r"] (a rival) | 0 (a plain guard); one per squadNet row
+function rolesNet(D) {
+  if (!D.sq) return undefined;
+  return D.sq.peds.map((p) => (p.isleW && p.isleId != null ? ["w", p.isleId, p.isleHostile ? 1 : 0] : p.onBoat ? ["b", p.onBoat[0], p.onBoat[1]] : p.diver ? ["d"] : p.rival ? ["r"] : 0));
 }
 // the current block's steps and who does them
 function current(J, S, M) {
@@ -1075,8 +1127,15 @@ export function registerSeaJobs() {
       hostWhileOut: true,   // crew-mg: the leader out for good still runs the job (its host side is in step) while the crew plays on
       adoptHost: (ctx, last) => adoptSea(J, ctx, last),   // crew-mg: the host hand-over
       hostNet(ctx) {
-        const S = ctx.data.S;
-        return S ? { ...S, e: ctx.data.sq ? squadNet(ctx.data.sq) : undefined } : null;
+        const D = ctx.data, S = D.S;
+        return S ? { ...S, e: D.sq ? squadNet(D.sq) : undefined, er: rolesNet(D), wx: D.watch ? 1 : undefined, wm: D.watch && D.watch.mastCut ? 1 : undefined } : null;
+      },
+      // crew-mg2: a returning old host gives the run back: its watch and guards go (the new host's game runs them now)
+      yieldHost(ctx) {
+        const D = ctx.data;
+        if (D.watch) { D.watch.end(); D.watch = null; }
+        if (D.sq) { endSquad(D.sq); D.sq = null; }
+        clearHostEnemies();
       },
       result: (ctx) => ctx.done === 1 && !!(hostState(ctx) && hostState(ctx).won),
       // 37.5 bridge: the main prize + the extra (the leader's game); the server caps and checks it (whole $500s)

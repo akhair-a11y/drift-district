@@ -48,7 +48,7 @@ import { stanceLow } from "../stance.js";
 import { CARRY_KG, HOUSES as HOUSES_1, ROBBERY_TIERS, houseLoot } from "./data/houses-1.js";
 import { HOUSES_2, HOUSE_CONTACT_NAME } from "./data/houses-2.js";
 import { jobMarks, jobStep, xz, xzy } from "./job-steps.js";
-import { adoptSquad, crewDown, hostCopy } from "./crew-run.js";   // crew-mg: a crew job fails only when the whole crew is down
+import { DROP, adoptSquad, crewDown, dropKey, dropLoot, dropMarks, dropNear, hideDrops, hostCopy, showDrops, sweepCarried, yieldSquads } from "./crew-run.js";   // crew-mg: a crew job fails only when the whole crew is down; crew-mg2: dropped valuables
 // 38.6: every house, 37.3's six first (their plots and interiors stay where they were), then houses-2.js's
 const HOUSES = [...HOUSES_1, ...HOUSES_2];
 
@@ -389,6 +389,13 @@ export function apply(ctx, H, a, i, who) {
       return true;
     }
     case "cashout": if (who !== ctx.me || S.st !== "fence") return false; win(ctx, H); return true;
+    case "pickup": {   // crew-mg2: the valuables a crew member who's gone dropped (all of them, if I can carry them)
+      const d = Array.isArray(S.dr) ? S.dr[i | 0] : null, mine = S.cy[who] || [];
+      if (!d || !Array.isArray(d.l) || carriedKg(H, mine) + carriedKg(H, d.l) > CARRY_KG) return false;
+      S.cy[who] = mine.concat(d.l);
+      S.dr.splice(i | 0, 1);
+      return true;
+    }
   }
   return false;
 }
@@ -557,7 +564,15 @@ function hostTick(ctx, H, dt) {
     const x = Array.isArray(q.extra) ? q.extra : null;
     if (x) { inside += x[0] ? 1 : 0; stars = Math.max(stars, x[1] | 0); }
   }
-  const carried = Object.values(S.cy).reduce((s, l) => s + l.length, 0);
+  // (crew-mg2: a carrier gone or out for good drops their valuables where they were: any of the crew can pick them up;
+  // nowhere known: they go back where they were taken from)
+  sweepCarried(ctx, (id) => Array.isArray(S.cy[id]) && S.cy[id].length > 0, (id, at, name) => {
+    const l = S.cy[id];
+    S.cy[id] = [];
+    if (dropLoot(S, at, { l })) flash(`${name} IS DOWN · THEY DROPPED THE VALUABLES · PICK THEM UP`, "#ffd34d", 2.2);
+    else { let tk = S.tk; for (const i of l) tk = tk.slice(0, i) + "0" + tk.slice(i + 1); S.tk = tk; }
+  });
+  const carried = Object.values(S.cy).reduce((s, l) => s + l.length, 0) + (Array.isArray(S.dr) ? S.dr.length : 0);
   if (!S.entered) S.st = "case";
   else if (inside) S.st = "in";
   else if (!S.c && !carried && !S.s) S.st = "case";   // out with nothing: go back in
@@ -606,6 +621,12 @@ const near = (a, r = ROB.near) => a && Math.hypot(myPos().x - a.x, myPos().z - a
 function useTarget(ctx, H) {
   const D = ctx.data, sh = shared(ctx);
   if (!sh || sh.won || sh.lost) return null;
+  const dk = session.mode === "foot" ? dropNear(sh.dr, myPos().x, myPos().y, myPos().z) : -1;   // crew-mg2: dropped valuables
+  if (dk >= 0) {
+    const d = sh.dr[dk], mine = (sh.cy && sh.cy[ctx.me]) || [], kg = carriedKg(H, d.l);
+    if (carriedKg(H, mine) + kg > CARRY_KG) return { kind: "heavy", sec: 0, x: d.x, z: d.z, text: `TOO HEAVY · YOU CARRY ${carriedKg(H, mine)} OF ${CARRY_KG} kg` };
+    return { kind: "pickup", i: dk, sec: DROP.sec, x: d.x, z: d.z, text: `PICK UP THE DROPPED VALUABLES (${money(carriedVal(H, d.l))}, ${kg} kg)` };
+  }
   if (!D.in) {
     if (session.mode !== "foot") return null;
     const dW = Math.hypot(myPos().x - H.win.x, myPos().z - H.win.z), dD = Math.hypot(myPos().x - H.door.x, myPos().z - H.door.z);
@@ -645,6 +666,7 @@ function onUse(ctx, H) {
   if (D.task) return true;
   const u = useTarget(ctx, H);
   if (!u) return false;
+  if (u.kind === "heavy") { flash(u.text, "#ff6b5c", 2); return true; }
   if (u.kind === "grab") {   // too heavy: say so before trying
     const sh = shared(ctx), mine = (sh.cy && sh.cy[ctx.me]) || [], it = itemsOf(H)[u.i];
     if (carriedKg(H, mine) + it.kg > CARRY_KG) { flash(`TOO HEAVY · YOU CARRY ${carriedKg(H, mine)} OF ${CARRY_KG} kg`, "#ff6b5c", 2); return true; }
@@ -663,6 +685,7 @@ function done(ctx, H, u) {
     case "out": goOut(ctx, H); break;
     case "panel": act(ctx, H, "panel"); break;
     case "search": case "grab": case "keypad": case "drill": act(ctx, H, "take", u.i); break;
+    case "pickup": act(ctx, H, "pickup", u.i); break;
   }
 }
 function onEnter(ctx, H) {
@@ -690,7 +713,7 @@ function step(dt, ctx, H) {
   // a timed job (lock, window, search, safe, panel): stand still by it
   if (D.task) {
     const T = D.task;
-    if (!near(T, ROB.near + 0.6) || session.mode !== "foot" || (T.i != null && sh.tk[T.i] === "1")) { D.task = null; flash("STOPPED", "#ffd38a", 1); }
+    if (!near(T, ROB.near + 0.6) || session.mode !== "foot" || (T.kind !== "pickup" && T.i != null && sh.tk[T.i] === "1") || (T.kind === "pickup" && !(sh.dr && sh.dr[T.i]))) { D.task = null; flash("STOPPED", "#ffd38a", 1); }
     else { T.t += dt; if (T.t >= T.sec) { D.task = null; done(ctx, H, T); } }
   }
   // carrying slows you
@@ -706,6 +729,7 @@ function step(dt, ctx, H) {
   }
   if (!mine.length) D.sold = 0;
   robTrack(ctx, H, sh);   // 40.6: the tracker's step (the fence is its last step's target: the yellow route)
+  showDrops(D, sh.dr);   // crew-mg2
   ctx.setExtra([D.in ? 1 : 0, law.stars | 0]);
   ctx.setScore(sh.c + sh.s);
   ctx.hud(hudLine(ctx, H, sh, kg, cv));
@@ -774,6 +798,7 @@ export function registerRobbery() {
       },
       step: (dt, ctx) => step(dt, ctx, ctx.data.H),
       adoptHost: adoptRobbery,   // crew-mg: the host hand-over
+      yieldHost(ctx) { yieldSquads(ctx.data); },   // crew-mg2: a returning old host gives its guards back
       onUse: (ctx) => onUse(ctx, ctx.data.H),
       onEnter: (ctx) => onEnter(ctx, ctx.data.H),
       hostNet(ctx) {
@@ -833,6 +858,7 @@ function showMarks(ctx, H) {
 }
 function tidy(ctx) {
   const D = ctx.data, H = D.H;
+  hideDrops(D);
   if (D.in) goOut(ctx, H, true);
   if (D.sq) { endSquad(D.sq); D.sq = null; }
   clearHostEnemies();
@@ -885,15 +911,17 @@ function robTrack(ctx, H, sh) {
   jobStep(ctx, k, k === 3 ? took : null, all);
   // markers: inside, what's left (the safe as a target), the alarm panel while it counts; out front, the window and
   // the door; on the way to the fence, the fence
-  jobMarks(ctx, `${D.in ? 1 : 0}|${sh.tk}|${sh.al}|${sh.st}|${sh.entered}`, () => {
-    if (sh.st === "fence") return [{ at: xz(fenceSpot()), kind: "dropoff", label: "Fence" }];
-    if (!sh.entered) return [{ at: xz(H.win), kind: "go", label: "Window" }, { at: xz(H.door), kind: "go", label: "Door" }];
-    if (!D.in) return [];
-    const list = [];
-    items.forEach((it, i) => { if (sh.tk[i] !== "1") list.push({ at: xzy(it, H.origin.y), kind: it.kind === "safe" ? "target" : "pickup", label: it.kind === "safe" ? "Safe" : it.kind === "cash" ? "Cash" : it.name }); });
-    if (sh.al === 1) list.push({ at: xzy(panelAt(H), H.origin.y), kind: "target", label: "Alarm panel" });
-    return list;
-  });
+  jobMarks(ctx, `${D.in ? 1 : 0}|${sh.tk}|${sh.al}|${sh.st}|${sh.entered}|${dropKey(sh.dr)}`, () => robMarks(ctx, H, sh, items).concat(dropMarks(sh.dr, "Dropped valuables")));
+}
+function robMarks(ctx, H, sh, items) {
+  const D = ctx.data;
+  if (sh.st === "fence") return [{ at: xz(fenceSpot()), kind: "dropoff", label: "Fence" }];
+  if (!sh.entered) return [{ at: xz(H.win), kind: "go", label: "Window" }, { at: xz(H.door), kind: "go", label: "Door" }];
+  if (!D.in) return [];
+  const list = [];
+  items.forEach((it, i) => { if (sh.tk[i] !== "1") list.push({ at: xzy(it, H.origin.y), kind: it.kind === "safe" ? "target" : "pickup", label: it.kind === "safe" ? "Safe" : it.kind === "cash" ? "Cash" : it.name }); });
+  if (sh.al === 1) list.push({ at: xzy(panelAt(H), H.origin.y), kind: "target", label: "Alarm panel" });
+  return list;
 }
 export const robberyPlace = (id) => place(id);
 // for the checks

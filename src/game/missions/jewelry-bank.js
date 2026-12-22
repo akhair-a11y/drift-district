@@ -46,7 +46,7 @@ import { nearestRoad } from "../road-net.js";
 import { WORLD } from "../world-net.js";
 import { BANK, CARRY_KG, JEWEL, SHOP, SHOPS } from "./data/robberies-2.js";
 import { jobMarks, jobStep, xz, xzy } from "./job-steps.js";
-import { crewDown } from "./crew-run.js";   // crew-mg: a crew job fails only when the whole crew is down
+import { DROP, adoptSquad, crewDown, dropKey, dropLoot, dropMarks, dropNear, hideDrops, hostCopy, showDrops, sweepCarried, yieldSquads } from "./crew-run.js";   // crew-mg: a crew job fails only when the whole crew is down; crew-mg2: the hand-over, dropped loot
 
 // tuning (the checks read these)
 export const JB = {
@@ -299,6 +299,13 @@ export function apply(ctx, H, m, who) {
       return true;
     }
     case "wrap": if (who === ctx.me) S.wrap = 1; return true;
+    case "pick": {   // crew-mg2: what a crew member who's gone dropped (all of it, if I can carry it)
+      const d = Array.isArray(S.dr) ? S.dr[m.i | 0] : null, c = carryOf(S, who);
+      if (!d || c.kg + (d.kg || 0) > CARRY_KG) return false;
+      S.cy[who] = { v: c.v + (d.v || 0), kg: c.kg + (d.kg || 0) };
+      S.dr.splice(m.i | 0, 1);
+      return true;
+    }
   }
   return false;
 }
@@ -334,14 +341,19 @@ function guardStep(ctx, H, S0, p, dt, hit) {
   }
   return 0;
 }
+const GUARD_LOOK = { skin: [0xf1c8a4, 0xc68642, 0x8d5524], top: [0x2d3a52], bot: [0x22252c], hair: [0x1a1a1f] };
+function guardSquad(ctx, H) {
+  const sq = newSquad({ nav: {}, brains: new Map(), targets: () => playerTargets(ctx, !ctx.done), rivalStep: (S, p, dt, hit) => guardStep(ctx, H, S, p, dt, hit) });
+  sq.frozen = false;
+  return sq;
+}
 function spawnGuards(ctx, H) {
   const D = ctx.data, n = H.def === BANK ? Math.min(JB.bank.posts.length, BANK.guards + Math.max(0, ctx.members.length - 1)) : 0;
   if (!n) return;
-  D.sq = newSquad({ nav: {}, brains: new Map(), targets: () => playerTargets(ctx, !ctx.done), rivalStep: (S, p, dt, hit) => guardStep(ctx, H, S, p, dt, hit) });
-  D.sq.frozen = false;
+  D.sq = guardSquad(ctx, H);
   for (let i = 0; i < n; i++) {
     const at = W(H, JB.bank.posts[i][0], JB.bank.posts[i][1]);
-    const p = spawnEnemy(D.sq, "gunman", at.x, at.z, { name: "bank guard", h: Math.PI, look: { skin: [0xf1c8a4, 0xc68642, 0x8d5524], top: [0x2d3a52], bot: [0x22252c], hair: [0x1a1a1f] } });
+    const p = spawnEnemy(D.sq, "gunman", at.x, at.z, { name: "bank guard", h: Math.PI, look: GUARD_LOOK });
     if (p) { p.pos.y = H.origin.y; p.post = at; p.mgAim = false; }
   }
 }
@@ -353,14 +365,21 @@ function hostTick(ctx, H, dt) {
   if (D.sq) tickSquad(D.sq, dt);
   if (crewDown(ctx)) { S.lost = 1; S.st = "lost"; return; }   // crew-mg: the whole crew is down (not the leader alone)
   if (S.al && !S.here) { S.pt = Math.max(0, S.pt - dt); if (S.pt === 0) { S.here = 1; flash(def === JEWEL ? "THE POLICE ARE HERE · THE SHUTTERS ARE DOWN" : "THE POLICE ARE HERE", "#ff6b5c", 2.4); } }
+  // (crew-mg2: a carrier gone or out for good drops what they carried where they were: any of the crew can pick it up)
+  sweepCarried(ctx, (id) => !!(S.cy[id] && S.cy[id].v), (id, at, name) => {
+    const c = S.cy[id];
+    S.cy[id] = { v: 0, kg: 0 };
+    dropLoot(S, at || { x: H.door.x, y: landHeightAt(H.door.x, H.door.z, 0.5), z: H.door.z }, { v: c.v, kg: c.kg });
+    flash(`${name} IS DOWN · THEY DROPPED ${money(c.v)} · PICK IT UP`, "#ffd34d", 2.2);
+  });
   let inside = D.in ? 1 : 0;
   for (const q of ctx.peers()) {
-    if (q.gone || q.done === 2) { if (S.cy[q.id] && S.cy[q.id].v) { S.cy[q.id] = { v: 0, kg: 0 }; flash(`${q.name} IS DOWN · WHAT THEY CARRIED IS LOST`, "#ff6b5c", 2); } continue; }
+    if (q.gone || q.done === 2) continue;
     const x = Array.isArray(q.extra) ? q.extra : null;
     if (x && x[0]) inside++;
   }
   const carried = Object.values(S.cy).reduce((s, c) => s + c.v, 0);
-  const empty = S.tk.every(Boolean);
+  const empty = S.tk.every(Boolean) && !(S.dr && S.dr.length);
   if (!S.entered) S.st = "case";
   else if (inside) S.st = "in";
   else if (carried) S.st = "escape";
@@ -413,6 +432,12 @@ const near = (a, r = SHOP.near) => a && Math.hypot(player.pos.x - a.x, player.po
 function useTarget(ctx, H) {
   const D = ctx.data, sh = shared(ctx), def = H.def;
   if (!sh || sh.won || sh.lost || session.mode !== "foot") return null;
+  const di0 = dropNear(sh.dr, player.pos.x, player.pos.y, player.pos.z);   // crew-mg2: what a crew member dropped
+  if (di0 >= 0) {
+    const d = sh.dr[di0], mine = carryOf(sh, ctx.me);
+    if (mine.kg + (d.kg || 0) > CARRY_KG) return { kind: "full", sec: 0, x: d.x, z: d.z, text: `TOO HEAVY · YOU CARRY ${mine.kg} OF ${CARRY_KG} kg` };
+    return { kind: "pick", i: di0, sec: DROP.sec, x: d.x, z: d.z, text: `PICK UP WHAT THEY DROPPED (${money(d.v || 0)})` };
+  }
   if (!D.in) return near(H.door, 2.4) ? { kind: "in", sec: 0, ...H.door, text: "GO IN" } : null;
   const di = doorIn(H);
   if (near(di, 1.4)) return { kind: "out", sec: 0, ...di, text: "GO OUT" };
@@ -498,6 +523,7 @@ function step(dt, ctx, H) {
     else { T.t += dt; if (T.t >= T.sec) { D.task = null; done(ctx, H, T); } }
   }
   jbTrack(ctx, H, sh, mine);   // 40.6: the tracker (the getaway spot is a step's target: the yellow route)
+  showDrops(D, sh.dr);   // crew-mg2
   // a marker over the nearest thing to take
   if (H.mk) { const u = D.in && !D.task ? useTarget(ctx, H) : null; H.mk.visible = !!(u && u.kind !== "out"); if (u) H.mk.position.set(u.x, H.origin.y + 1.9, u.z); }
   ctx.setExtra([D.in ? 1 : 0, law.stars | 0]);
@@ -565,18 +591,20 @@ function jbTrack(ctx, H, sh, mine) {
   else if (jbLeft(ctx, H, sh, "bag").length) { k = 3; have = took("bag"); need = of("bag"); }
   else k = o;
   jobStep(ctx, k, have, need);
-  jobMarks(ctx, `${D.in ? 1 : 0}|${(sh.tk || []).join("")}|${sh.card}|${sh.vault}|${mine.v ? 1 : 0}|${sh.here}`, () => {
-    if (mine.v && !D.in) return [{ at: xz(H.escape), kind: "dropoff", label: "Getaway" }];
-    if (!D.in || sh.here) return [];
-    const list = [];
-    items.forEach((it, i) => { if (!(sh.tk || [])[i] && (it.kind !== "bag" || sh.vault)) list.push({ at: xzy(it, H.origin.y), kind: "pickup", label: it.kind === "case" ? "Case" : it.kind === "teller" ? "Drawer" : "Bag" }); });
-    if (bank && !sh.vault) {
-      const B = JB.bank;
-      if (!sh.card) list.push({ at: xzy(W(H, B.drawer[0], B.drawer[1]), H.origin.y), kind: "pickup", label: "Keycard" });
-      list.push({ at: xzy(W(H, sh.card ? B.reader[0] : B.drill[0], sh.card ? B.reader[1] : B.drill[1]), H.origin.y), kind: "target", label: "Vault door" });
-    }
-    return list;
-  });
+  jobMarks(ctx, `${D.in ? 1 : 0}|${(sh.tk || []).join("")}|${sh.card}|${sh.vault}|${mine.v ? 1 : 0}|${sh.here}|${dropKey(sh.dr)}`, () => jbMarks(ctx, H, sh, mine).concat(dropMarks(sh.dr)));
+}
+function jbMarks(ctx, H, sh, mine) {
+  const D = ctx.data, items = itemsOf(H), bank = H.def === BANK;
+  if (mine.v && !D.in) return [{ at: xz(H.escape), kind: "dropoff", label: "Getaway" }];
+  if (!D.in || sh.here) return [];
+  const list = [];
+  items.forEach((it, i) => { if (!(sh.tk || [])[i] && (it.kind !== "bag" || sh.vault)) list.push({ at: xzy(it, H.origin.y), kind: "pickup", label: it.kind === "case" ? "Case" : it.kind === "teller" ? "Drawer" : "Bag" }); });
+  if (bank && !sh.vault) {
+    const B = JB.bank;
+    if (!sh.card) list.push({ at: xzy(W(H, B.drawer[0], B.drawer[1]), H.origin.y), kind: "pickup", label: "Keycard" });
+    list.push({ at: xzy(W(H, sh.card ? B.reader[0] : B.drill[0], sh.card ? B.reader[1] : B.drill[1]), H.origin.y), kind: "target", label: "Vault door" });
+  }
+  return list;
 }
 
 // ---------------------------------------------------------------- the activities (one per place)
@@ -627,8 +655,24 @@ export function registerShops() {
         const S = ctx.data.S;
         if (!S) return null;
         return { st: S.st, entered: S.entered, tk: S.tk, cy: S.cy, dl: S.dl, al: S.al, pt: Math.round(S.pt * 10) / 10, here: S.here, card: S.card, vault: S.vault,
-          won: S.won, lost: S.lost, loot: S.loot, e: ctx.data.sq ? squadNet(ctx.data.sq) : [] };
+          wrap: S.wrap, won: S.won, lost: S.lost, loot: S.loot, dr: S.dr || [], e: ctx.data.sq ? squadNet(ctx.data.sq) : [] };
       },
+      // crew-mg2: the leader's game left the run: this game hosts it from the old host's last state (what's taken, who
+      // carries what, banked, the alarm and the police clock, the keycard, the vault); the guards still standing stay
+      // at their posts. What the old leader carried drops where they were (any of the crew picks it up).
+      adoptHost(ctx, last) {
+        const D = ctx.data, H = D.H, S = hostCopy(last);
+        if (!S || !H) return;
+        S.cy = S.cy && typeof S.cy === "object" ? S.cy : {}; S.dr = Array.isArray(S.dr) ? S.dr : []; S.wrap = S.wrap | 0;
+        D.S = S;
+        yieldSquads(D);
+        if (Array.isArray(last.e) && last.e.length && H.def === BANK) {
+          D.sq = guardSquad(ctx, H);
+          adoptSquad(D.sq, last.e, { extra: () => ({ name: "bank guard", h: Math.PI, look: GUARD_LOOK }),
+            after: (p, row, i) => { p.pos.y = H.origin.y; const q = JB.bank.posts[i]; p.post = q ? W(H, q[0], q[1]) : { x: p.pos.x, z: p.pos.z }; p.mgAim = false; } });
+        }
+      },
+      yieldHost(ctx) { yieldSquads(ctx.data); },
       onDirect(m, ctx, from) {
         if (m.jb) { if (ctx.owner) apply(ctx, ctx.data.H, m, from); return; }
         if (m.k === "mg") mgHurt(m);
@@ -659,6 +703,7 @@ export function registerShops() {
 }
 function tidy(ctx) {
   const D = ctx.data, H = D.H;
+  hideDrops(D);
   if (D.in) goOut(ctx, H, true);
   if (D.sq) { endSquad(D.sq); D.sq = null; }
   clearHostEnemies();

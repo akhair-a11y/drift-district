@@ -44,7 +44,7 @@ import { roadY } from "../road-surface.js";
 import { CARRY_KG, TRUCK, TRUCKS } from "./data/robberies-2.js";
 import { jobMarks, jobStep, xz } from "./job-steps.js";
 import { minigameJobs } from "./engine.js";
-import { crewDown } from "./crew-run.js";   // crew-mg: a crew job fails only when the whole crew is down
+import { DROP, adoptSquad, crewDown, dropKey, dropLoot, dropMarks, dropNear, hideDrops, hostCopy, showDrops, sweepCarried, yieldSquads } from "./crew-run.js";   // crew-mg: a crew job fails only when the whole crew is down; crew-mg2: the hand-over, dropped bags
 
 export const TK = { startR: 2.6, col: "#4fb3a8", dropSec: 360, look: 6, guardsMax: 5, paint: 0x2f3a40 };
 const PER = Math.floor(CARRY_KG / TRUCK.kg);   // bags a player can carry (3)
@@ -327,6 +327,14 @@ export function apply(ctx, m, who) {
       S.left--; S.cy[who] = n + 1;
       return true;
     }
+    case "pick": {   // crew-mg2: bags a crew member who's gone dropped (as many as I can carry)
+      const d = Array.isArray(S.dr) ? S.dr[m.i | 0] : null, n = S.cy[who] || 0;
+      if (!d || n >= PER) return false;
+      const k = Math.min(PER - n, d.n | 0);
+      S.cy[who] = n + k; d.n -= k;
+      if (d.n <= 0) S.dr.splice(m.i | 0, 1);
+      return true;
+    }
   }
   return false;
 }
@@ -357,8 +365,14 @@ function hostTick(ctx, dt) {
     }
   }
   // the crew: who carries what, who's down (their bags are lost), who's clear with no stars
-  for (const q of ctx.peers()) if ((q.gone || q.done === 2) && S.cy[q.id]) { S.cy[q.id] = 0; flash(`${q.name} IS DOWN · THEIR BAGS ARE LOST`, "#ff6b5c", 2); }
-  const carried = Object.values(S.cy).reduce((s, n) => s + n, 0);
+  // (crew-mg2: a carrier gone or out for good drops their bags where they were: any of the crew can pick them up)
+  sweepCarried(ctx, (id) => (S.cy[id] | 0) > 0, (id, at, name) => {
+    const n = S.cy[id] | 0;
+    S.cy[id] = 0;
+    if (dropLoot(S, at, { n })) flash(`${name} IS DOWN · ${n} BAG${n > 1 ? "S" : ""} DROPPED · PICK THEM UP`, "#ffd34d", 2.2);
+    else { S.left += n; flash(`${name} IS GONE · THEIR BAGS ARE BACK IN THE TRUCK`, "#ffd34d", 2); }
+  });
+  const carried = Object.values(S.cy).reduce((s, n) => s + n, 0), dropped = Array.isArray(S.dr) && S.dr.length > 0;
   if (!S.stop) S.st = "hunt";
   else if (!S.doors) S.st = "doors";
   else if (S.left > 0 && !carried) S.st = "grab";
@@ -373,10 +387,10 @@ function hostTick(ctx, dt) {
       if (Math.hypot(px - S.sx, pz - S.sz) < TRUCK.clearR || (x && (x[0] | 0) > 0)) clear = false;
     }
     S.st = carried ? "escape" : "grab";
-    if (carried && clear) {
+    if (carried && clear && !dropped) {
       S.won = 1; S.st = "won"; S.loot = carried * D.def.bag; S.bags = carried;
       flash(`CLEAN GETAWAY · ${carried} BAG${carried > 1 ? "S" : ""} · $${S.loot.toLocaleString("en-US")}`, "#9fe870", 2.6);
-    } else if (!carried && S.left <= 0) { S.lost = 1; S.st = "lost"; S.why = "bags"; }
+    } else if (!carried && S.left <= 0 && !dropped) { S.lost = 1; S.st = "lost"; S.why = "bags"; }
   }
 }
 
@@ -405,7 +419,10 @@ function friendTruck(ctx, sh, dt) {
 const myPos = () => (session.mode === "drive" ? car.pos : player.pos);
 function useTarget(ctx, sh) {
   const D = ctx.data, v = D.v;
-  if (!sh || sh.won || sh.lost || session.mode !== "foot" || !v) return null;
+  if (!sh || sh.won || sh.lost || session.mode !== "foot") return null;
+  const di = dropNear(sh.dr, player.pos.x, player.pos.y, player.pos.z);   // crew-mg2: bags a crew member dropped
+  if (di >= 0 && ((sh.cy && sh.cy[ctx.me]) || 0) < PER) { const d = sh.dr[di]; return { kind: "pick", i: di, sec: DROP.sec, x: d.x, z: d.z, text: `PICK UP ${d.n} DROPPED BAG${d.n > 1 ? "S" : ""}` }; }
+  if (!v) return null;
   const b = backOf(v), d = Math.hypot(player.pos.x - b.x, player.pos.z - b.z);
   if (sh.stop && !sh.doors && !sh.charge && d < TRUCK.backR) return { kind: "plant", sec: TRUCK.chargeSec, x: b.x, z: b.z, text: "PLANT THE CHARGE ON THE DOORS" };
   if (sh.doors && sh.left > 0 && d < TRUCK.grabR + 0.6) {
@@ -452,10 +469,11 @@ function step(dt, ctx) {
   if (D.task) {
     const T = D.task;
     if (Math.hypot(player.pos.x - T.x, player.pos.z - T.z) > TRUCK.backR + 0.8 || session.mode !== "foot" || !useTarget(ctx, sh)) { D.task = null; flash("STOPPED", "#ffd38a", 1); }
-    else { T.t += dt; if (T.t >= T.sec) { D.task = null; act(ctx, T.kind); } }
+    else { T.t += dt; if (T.t >= T.sec) { D.task = null; act(ctx, T.kind, T.kind === "pick" ? { i: T.i } : {}); } }
   }
   tkTrack(ctx, sh, mine, mp);   // 40.6: the tracker follows the truck (its first steps' targets move with it)
   showBags(ctx, sh);
+  showDrops(D, sh.dr);   // crew-mg2
   ctx.setExtra([law.stars | 0]);
   ctx.setScore((sh.cy ? Object.values(sh.cy).reduce((s, n) => s + n, 0) : 0) * D.def.bag);
   ctx.hud(hudLine(ctx, sh, mine));
@@ -493,10 +511,9 @@ function tkTrack(ctx, sh, mine, mp) {
   const k = !sh.stop ? 0 : !sh.doors ? 1 : sh.st === "grab" || (sh.left > 0 && !mine) ? 2 : !far ? 3 : 4;
   jobStep(ctx, k, k === 2 ? D.def.bags - sh.left : null, D.def.bags);
   const live = () => D.v && vehicles.indexOf(D.v) >= 0;
-  jobMarks(ctx, `${k}|${sh.left > 0 ? 1 : 0}|${live() ? 1 : 0}`, () => (!live() ? []
-    : k === 0 ? [{ at: () => (live() ? [D.v.pos.x, D.v.pos.z] : null), kind: "kill", label: "Truck" }]
-      : k === 1 ? [{ at: () => (live() ? xz(backOf(D.v)) : null), kind: "target", label: "Doors" }]
-        : sh.left > 0 ? [{ at: () => (live() ? xz(backOf(D.v)) : null), kind: "pickup", label: "Bags" }] : []));
+  jobMarks(ctx, `${k}|${sh.left > 0 ? 1 : 0}|${live() ? 1 : 0}|${dropKey(sh.dr)}`, () => (!live() ? [] : (k === 0 ? [{ at: () => (live() ? [D.v.pos.x, D.v.pos.z] : null), kind: "kill", label: "Truck" }]
+    : k === 1 ? [{ at: () => (live() ? xz(backOf(D.v)) : null), kind: "target", label: "Doors" }]
+      : sh.left > 0 ? [{ at: () => (live() ? xz(backOf(D.v)) : null), kind: "pickup", label: "Bags" }] : []).concat(dropMarks(sh.dr, "Dropped bags"))));
 }
 // the bags at the back of the open truck (one mesh each, on the road behind it)
 let bagGeo = null, bagMat = null;
@@ -573,7 +590,16 @@ export function registerTrucks() {
         const r1 = (x) => Math.round(x * 10) / 10;
         return { st: S.st, x: v ? r1(v.pos.x) : NaN, z: v ? r1(v.pos.z) : NaN, h: v ? Math.round(v.heading * 100) / 100 : 0, sp: v ? r1(v.vel.length()) : 0, hp: v ? Math.round(v.health) : 100,
           eng: Math.round(S.eng), stop: S.stop, doors: S.doors, blown: S.blown, charge: r1(S.charge), left: S.left, cy: S.cy, al: S.al, sx: r1(S.sx), sz: r1(S.sz),
-          won: S.won, lost: S.lost, why: S.why, loot: S.loot, drop: Math.round(TK.dropSec - S.ht), e: D.sq ? squadNet(D.sq) : [] };
+          won: S.won, lost: S.lost, why: S.why, loot: S.loot, drop: Math.round(TK.dropSec - S.ht), dr: S.dr || [], e: D.sq ? squadNet(D.sq) : [] };
+      },
+      // crew-mg2: the leader's game left the run: this game drives the truck from the old host's last state (where it
+      // was, its damage, stopped or not, the doors, the charge, the bags left and carried, the clock to its drop); its
+      // copy of the truck becomes the real one; the guards still standing stay where they stood
+      adoptHost: (ctx, last) => adoptTruck(ctx, last),
+      yieldHost(ctx) {
+        const D = ctx.data;
+        yieldSquads(D);
+        if (D.v) { if (D.v.motorInput === D.inp) D.v.motorInput = null; D.v.motorHold = true; }
       },
       onDirect(m, ctx, from) {
         if (m.at) { if (ctx.owner) apply(ctx, m, from); return; }
@@ -603,9 +629,35 @@ export function registerTrucks() {
     stepHostEnemies(dt);
   });
 }
+const GUARD_LOOK = { skin: [0xf1c8a4, 0xc68642, 0x8d5524], top: [0x2d3a52], bot: [0x22252c], hair: [0x1a1a1f] };
+function adoptTruck(ctx, last) {
+  const D = ctx.data, S = hostCopy(last, ["e", "x", "z", "h", "sp", "hp", "drop"]);
+  if (!S || !D.lp) return;
+  S.ht = Math.max(0, TK.dropSec - (Number(last.drop) || 0)); S.run = 0; S.li = D.li; S.bags = 0;
+  S.cy = S.cy && typeof S.cy === "object" ? S.cy : {}; S.dr = Array.isArray(S.dr) ? S.dr : [];
+  D.S = S;
+  if ((!D.v || vehicles.indexOf(D.v) < 0) && Number.isFinite(last.x)) D.v = makeTruck(last.x, last.z, last.h || 0, false);
+  const v = D.v;
+  if (v) {
+    v.motorHold = false; v.motorInput = D.inp;
+    D.hp = v.health = Math.max(TRUCK.floor, 100 - (S.eng || 0));
+    D.s = nearestS(D.lp, v.pos.x, v.pos.z);
+    if (v.armorBits) v.armorBits.doors.visible = !S.doors;
+  }
+  D.blockT = 0; D.stuckT = 0; D.revT = 0; D.holdT = 0; D.passT = 0; D.shoveT = 0;
+  if (S.stop) { D.inp.f = false; D.inp.b = false; D.inp.hb = true; D.inp.steer = 0; }
+  if (D.sq) { endSquad(D.sq); D.sq = null; }
+  clearHostEnemies();
+  if (S.stop) {   // (stopped: the guards are out; a squad even if none stands, so none come out again)
+    D.sq = newSquad({ targets: () => playerTargets(ctx, !ctx.done) });
+    D.sq.frozen = false;
+    adoptSquad(D.sq, last.e, { extra: () => ({ name: "truck guard", look: GUARD_LOOK }) });
+  }
+}
 function tidy(ctx) {
   const D = ctx.data;
   D.task = null;
+  hideDrops(D);
   if (D.sq) { endSquad(D.sq); D.sq = null; }
   clearHostEnemies();
   if (D.bags && D.bags.parent) D.bags.parent.remove(D.bags);

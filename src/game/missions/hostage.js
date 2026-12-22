@@ -28,12 +28,12 @@ import { nearColliders } from "../01-city-layout.js";
 import { WORLD } from "../world-net.js";
 import { HOSTAGE, HOSTAGES, RESCUE, hostageLoot } from "./data/rescues.js";
 import {
-  LOOKS, activateRoom, applyFollow, bar, beacon, buildRoom, dropFollowers, endGuards, enemyNet, enterRoom, follower, followTarget, friendEnemies,
+  LOOKS, activateRoom, adoptPosts, applyFollow, bar, beacon, buildRoom, dropFollowers, endGuards, enemyNet, enterRoom, follower, followTarget, friendEnemies,
   guardsLeft, insideRoom, leaveRoom, mgHurt, myPos, openNear, postSquad, report, rng, roomDoorIn, roomUpkeep, roomW, sendAct, sharedOf,
   showFollowers, stepFollowers, usd,
 } from "./rescue.js";
 import { jobMarks, jobStep, xz, xzy } from "./job-steps.js";
-import { crewDown } from "./crew-run.js";   // crew-mg: a crew job fails only when the whole crew is down
+import { crewDown, hostCopy } from "./crew-run.js";   // crew-mg: a crew job fails only when the whole crew is down; the hand-over
 
 export const HS = {
   col: "#e86a5a", W: 14, D: 10, wallH: 3.2, door: [0, 4.3],
@@ -264,10 +264,21 @@ export function register() {
         const D = ctx.data, H = D.H;
         if (!ctx.owner || !D.S) return;
         const n = Math.min(HS.posts.length, def.guards + Math.max(0, ctx.members.length - 1));
-        postSquad(ctx, { posts: HS.posts.map(([x, z]) => ({ ...roomW(H.R, x, z), y: H.R.origin.y, h: 0 })), n, name: "kidnapper", look: LOOKS.gang,
-          zone: (t) => insideRoom(H.R, t.x, t.y || 0, t.z), armed: () => !!(D.S && D.S.entered), range: 16, acc: 0.4 });
+        postSquad(ctx, { posts: HS.posts.map(([x, z]) => ({ ...roomW(H.R, x, z), y: H.R.origin.y, h: 0 })), n, ...kidnappers(ctx) });
         D.S.gl = guardsLeft(D.sq);
       },
+      // crew-mg2: the leader's game left the run: this game hosts it from the old host's last state (the hostages, who
+      // they follow, the execution clock, saved and dead); the kidnappers still standing stay where they stood. A
+      // hostage who followed the leader who left waits for someone to tell them to follow (E).
+      adoptHost(ctx, last) {
+        const D = ctx.data, S = hostCopy(last);
+        if (!S || !D.H) return;
+        D.t = ctx.t; S.why = S.why || "";
+        D.S = S;
+        endGuards(D);
+        S.gl = adoptPosts(ctx, last.e, D.H.R.origin.y, kidnappers(ctx));
+      },
+      yieldHost(ctx) { endGuards(ctx.data); },
       step: (dt, ctx) => step(dt, ctx),
       onUse(ctx) {
         const D = ctx.data;
@@ -301,6 +312,11 @@ export function register() {
     if (c.ctx.owner && myPhase === "run") hostTick(c.ctx, dt);
   });
   friendEnemies(HOSTAGE_DEFS);
+}
+// the kidnappers' squad options (postSquad)
+function kidnappers(ctx) {
+  const D = ctx.data, H = D.H;
+  return { name: "kidnapper", look: LOOKS.gang, zone: (t) => insideRoom(H.R, t.x, t.y || 0, t.z), armed: () => !!(D.S && D.S.entered), range: 16, acc: 0.4 };
 }
 function tidy(ctx) {
   const D = ctx.data, H = D.H;

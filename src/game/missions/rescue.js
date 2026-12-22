@@ -408,6 +408,14 @@ export function friendEnemies(defs) {
   });
 }
 export const enemyNet = (D) => (D.sq ? squadNet(D.sq) : []);
+// crew-mg2: the old host's guards who hold their posts, back on a new host's game: the living ones of its last state's
+// rows (squadNet), each at the place it stood (o: postSquad's options without posts and n). 0 if none were standing.
+export function adoptPosts(ctx, rows, y0, o) {
+  const live = Array.isArray(rows) ? rows.filter((r) => Array.isArray(r) && r.length >= 7 && !(r[6] & 1) && Number.isFinite(r[1]) && Number.isFinite(r[2])) : [];
+  if (!live.length) return 0;
+  postSquad(ctx, { ...o, posts: live.map((r) => ({ x: r[1], z: r[2], y: Number.isFinite(r[7]) ? r[7] : y0, h: Number.isFinite(r[3]) ? r[3] : 0 })), n: live.length });
+  return guardsLeft(ctx.data.sq);
+}
 export { mgHurt };
 
 // ---------------------------------------------------------------- the prison break
@@ -629,6 +637,7 @@ export function register() {
       const R = D.P.R, rows = Array.isArray(last.e) ? last.e.filter((r) => Array.isArray(r) && !(r[6] & 1)) : [];
       if (rows.length) pbGuards(ctx, rows.map((r) => ({ x: r[1], z: r[2], y: Number.isFinite(r[7]) ? r[7] : R.origin.y, h: r[3] || 0 })), rows.length);
     },
+    yieldHost(ctx) { endGuards(ctx.data); },   // crew-mg2: a returning old host gives the officers back
     step: (dt, ctx) => pbStep(dt, ctx),
     onUse(ctx) {
       const D = ctx.data;

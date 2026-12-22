@@ -327,6 +327,9 @@ function ctxFor() {
     // whole crew is out; one player left (they do both halves at the solo pace)
     get crewJob() { return !!c.crewJob; }, get crewIn() { return crewInOf(c); }, crewOut() { return crewInOf(c).length === 0; },
     get soloNow() { return crewInOf(c).length < 2; },
+    // crew-mg2: where a member was last seen in this run ({ x, y, z }: their car's place if driving), kept after they
+    // leave or go quiet (a job drops what they carried there)
+    spotOf(id) { return (c.spots && c.spots[id]) || null; },
     get t() { return aT - c.startT; }, get left() { const du = durOf(c); return du ? du - (aT - c.startT) : Infinity; },
     place: placeOf(c.def),
     finish(score) { if (c.done) return; c.done = 1; c.score = score ?? aT - c.startT; c.finT = aT; },
@@ -394,6 +397,18 @@ function hostGone(c, dt) {
     withJobs(c, (j) => { if (j.takeLead) j.takeLead(c.def, c.ctx); });
   } else flash(`THE LEADER LEFT · ${String(nm(next)).toUpperCase()} LEADS THE JOB NOW`, "#ffd34d", 2.6);
   return true;
+}
+// crew-mg2: each member's last place in the run (ctx.spotOf), kept when they go: a job drops their loot there
+function trackSpots(c) {
+  const me = myId(), S = c.spots || (c.spots = {});
+  for (const id of c.members) {
+    if (id === me) { const p = session.mode === "drive" && car ? car.pos : player.pos; S[id] = { x: p.x, y: p.y || 0, z: p.z }; continue; }
+    const p = net.peers.get(id);
+    if (!p) continue;
+    const v = p.st && p.st.m === "d" && p.veh ? p.veh.pos : null;
+    if (v) S[id] = { x: v.x, y: v.y || 0, z: v.z };
+    else if (Number.isFinite(p.x) && Number.isFinite(p.z)) S[id] = { x: p.x, y: Number.isFinite(p.y) ? p.y : 0, z: p.z };
+  }
 }
 // the tracker's crew line (missions/crew-run.js crewLineOf): each member in the run's order, who hosts (leads) it, and
 // who is in, down (waiting for a revive: crew-rescue.js signals), out for good or gone
@@ -721,6 +736,7 @@ export function stepActivity(dt, now) {
   if (cur.phase === "run") {
     if (aT - cur.startT > 0.8) bigFlash("");
     cur.hudX = "";
+    if (cur.crewJob) trackSpots(cur);   // crew-mg2: where each member is (a job drops a leaver's loot there)
     // (crew-mg: a host out for good keeps running a hostWhileOut job's shared side while the crew plays on)
     if (d.step && (!cur.done || (owner && cur.crewJob && cur.done === 2 && d.hostWhileOut && !cur.ctx.crewOut()))) d.step(dt, cur.ctx);
     if (cur.phase !== "run") return;

@@ -39,7 +39,7 @@ import { clearHostEnemies, endSquad, hostRigCount, mgHurt, newSquad, playerTarge
 import { WORLD } from "../world-net.js";
 import { CARRY_KG, LAB, LABS } from "./data/gangs.js";
 import { jobMarks, jobStep, xz, xzy } from "./job-steps.js";
-import { crewDown } from "./crew-run.js";   // crew-mg: a crew job fails only when the whole crew is down
+import { DROP, adoptSquad, crewDown, dropKey, dropLoot, dropMarks, dropNear, hideDrops, hostCopy, showDrops, sweepCarried, yieldSquads } from "./crew-run.js";   // crew-mg: a crew job fails only when the whole crew is down; crew-mg2: the hand-over, dropped product
 
 // tuning and the two rooms (local metres, the front wall +z; the checks read these)
 //  tables: [cx, cz, w, d] (cook tables, solid), crates: [x, z] on the tables (in order: data LABS crates), props:
@@ -245,6 +245,13 @@ export function apply(ctx, H, m, who) {
       return true;
     }
     case "wrap": if (who === ctx.me) S.wrap = 1; return true;
+    case "pick": {   // crew-mg2: what a crew member who's gone dropped (all of it, if I can carry it)
+      const d = Array.isArray(S.dr) ? S.dr[m.i | 0] : null, c = carryOf(S, who);
+      if (!d || c.kg + (d.kg || 0) > CARRY_KG) return false;
+      S.cy[who] = { v: c.v + (d.v || 0), kg: c.kg + (d.kg || 0) };
+      S.dr.splice(m.i | 0, 1);
+      return true;
+    }
   }
   return false;
 }
@@ -295,11 +302,15 @@ function gunStep(ctx, H, S0, p, dt, hit) {
   }
   return spd;
 }
+function gunSquad(ctx, H) {
+  const sq = newSquad({ nav: {}, brains: new Map(), targets: () => playerTargets(ctx, !ctx.done), rivalStep: (S, p, dt, hit) => gunStep(ctx, H, S, p, dt, hit) });
+  sq.frozen = false;
+  return sq;
+}
 function spawnGunmen(ctx, H) {
   const D = ctx.data, L = LT(H.def), def = H.def;
   const n = Math.min(L.posts.length, def.maxGunmen, def.gunmen + Math.max(0, ctx.members.length - 1));
-  D.sq = newSquad({ nav: {}, brains: new Map(), targets: () => playerTargets(ctx, !ctx.done), rivalStep: (S, p, dt, hit) => gunStep(ctx, H, S, p, dt, hit) });
-  D.sq.frozen = false;
+  D.sq = gunSquad(ctx, H);
   for (let i = 0; i < n; i++) {
     const [lx, lz, h] = L.posts[i], at = W(H, lx, lz);
     const p = spawnEnemy(D.sq, "gunman", at.x, at.z, { name: "Kestrel", h, look: LR.look });
@@ -317,14 +328,21 @@ function hostTick(ctx, H, dt) {
   const was = S.left;
   S.left = livingGunmen(D);
   if (was > 0 && S.left === 0) flash("THE LAB IS CLEAR · TAKE THE PRODUCT", "#9fe870", 2.4);
+  // (crew-mg2: a carrier gone or out for good drops what they carried where they were: any of the crew can pick it up)
+  sweepCarried(ctx, (id) => !!(S.cy[id] && S.cy[id].v), (id, at, name) => {
+    const c = S.cy[id];
+    S.cy[id] = { v: 0, kg: 0 };
+    dropLoot(S, at || { x: H.door.x, y: landHeightAt(H.door.x, H.door.z, 0.5), z: H.door.z }, { v: c.v, kg: c.kg });
+    flash(`${name} IS DOWN · THEY DROPPED THE PRODUCT · PICK IT UP`, "#ffd34d", 2.2);
+  });
   let inside = D.in ? 1 : 0;
   for (const q of ctx.peers()) {
-    if (q.gone || q.done === 2) { if (S.cy[q.id] && S.cy[q.id].v) { S.cy[q.id] = { v: 0, kg: 0 }; flash(`${q.name} IS DOWN · WHAT THEY CARRIED IS LOST`, "#ff6b5c", 2); } continue; }
+    if (q.gone || q.done === 2) continue;
     const x = Array.isArray(q.extra) ? q.extra : null;
     if (x && x[0]) inside++;
   }
   const carried = Object.values(S.cy).reduce((s, c) => s + c.v, 0);
-  const empty = S.tk.every(Boolean);
+  const empty = S.tk.every(Boolean) && !(S.dr && S.dr.length);
   if (!S.entered) S.st = "door";
   else if (inside) S.st = S.left ? "fight" : "take";
   else if (carried) S.st = "away";
@@ -375,6 +393,12 @@ const near = (a, r = LAB.near) => a && Math.hypot(player.pos.x - a.x, player.pos
 function useTarget(ctx, H) {
   const D = ctx.data, sh = shared(ctx);
   if (!sh || sh.won || sh.lost || session.mode !== "foot") return null;
+  const di0 = dropNear(sh.dr, player.pos.x, player.pos.y, player.pos.z);   // crew-mg2: what a crew member dropped
+  if (di0 >= 0) {
+    const d = sh.dr[di0], mine = carryOf(sh, ctx.me);
+    if (mine.kg + (d.kg || 0) > CARRY_KG) return { kind: "full", sec: 0, x: d.x, z: d.z, text: `TOO HEAVY · YOU CARRY ${mine.kg} OF ${CARRY_KG} kg` };
+    return { kind: "pick", i: di0, sec: DROP.sec, x: d.x, z: d.z, text: `PICK UP THE DROPPED PRODUCT ($${(d.v || 0).toLocaleString("en-US")})` };
+  }
   if (!D.in) return near(H.door, 2.4) ? { kind: "in", sec: 0, ...H.door, text: "GO IN" } : null;
   const di = doorIn(H);
   if (near(di, 1.4)) return { kind: "out", sec: 0, ...di, text: "GO OUT" };
@@ -446,6 +470,7 @@ function step(dt, ctx, H) {
   ctx.setExtra([D.in ? 1 : 0, law.stars | 0]);
   ctx.setScore((sh.dl || 0) + mine.v);
   lbTrack(ctx, H, sh, mine, far);   // 40.6
+  showDrops(D, sh.dr);   // crew-mg2
   ctx.hud(hudLine(ctx, H, sh, mine, far));
 }
 // 40.6: the tracker: in, the gunmen (n/m down), the crates (n/m), out, get clear (no stars), then call it or go back in
@@ -480,9 +505,9 @@ function lbTrack(ctx, H, sh, mine) {
   else if (fits) { k = 2; have = took; need = items.length; }
   else k = 3;
   jobStep(ctx, k, have, need);
-  jobMarks(ctx, `${D.in ? 1 : 0}|${sh.left > 0 ? 1 : 0}|${(sh.tk || []).join("")}`, () => {
-    if (!D.in || sh.left > 0) return [];
-    const list = [];
+  jobMarks(ctx, `${D.in ? 1 : 0}|${sh.left > 0 ? 1 : 0}|${(sh.tk || []).join("")}|${dropKey(sh.dr)}`, () => {
+    const list = dropMarks(sh.dr, "Dropped product");
+    if (!D.in || sh.left > 0) return list;
     items.forEach((it, i) => { if (!(sh.tk || [])[i]) list.push({ at: xzy(it, H.origin.y), kind: "pickup", label: "Crate" }); });
     return list;
   });
@@ -550,9 +575,26 @@ export function registerLabs() {
       hostNet(ctx) {
         const S = ctx.data.S;
         if (!S) return null;
-        return { st: S.st, entered: S.entered, tk: S.tk, cy: S.cy, dl: S.dl, al: S.al, loud: S.loud, left: S.left, won: S.won, lost: S.lost, loot: S.loot,
-          e: ctx.data.sq ? squadNet(ctx.data.sq) : [] };
+        return { st: S.st, entered: S.entered, tk: S.tk, cy: S.cy, dl: S.dl, al: S.al, loud: S.loud, left: S.left, wrap: S.wrap, won: S.won, lost: S.lost, loot: S.loot,
+          dr: S.dr || [], n0: ctx.data.n0 || 0, e: ctx.data.sq ? squadNet(ctx.data.sq) : [] };
       },
+      // crew-mg2: the leader's game left the run: this game hosts the raid from the old host's last state (what's taken,
+      // who carries what, what's away, the alarm); the Kestrels still standing stay where they stood (awake if it's loud).
+      // What the old leader carried drops where they were (any of the crew picks it up).
+      adoptHost(ctx, last) {
+        const D = ctx.data, H = D.H, S = hostCopy(last, ["e", "n0"]);
+        if (!S || !H) return;
+        S.cy = S.cy && typeof S.cy === "object" ? S.cy : {}; S.dr = Array.isArray(S.dr) ? S.dr : []; S.wrap = S.wrap | 0;
+        D.S = S;
+        yieldSquads(D);
+        D.sq = gunSquad(ctx, H);
+        const L = LT(H.def);
+        adoptSquad(D.sq, last.e, { extra: () => ({ name: "Kestrel", look: LR.look }),
+          after: (p, row, i) => { p.pos.y = H.origin.y; const q = L.posts[i]; p.post = q ? W(H, q[0], q[1]) : { x: p.pos.x, z: p.pos.z }; p.mgAim = false; p.mgShots = 0; } });
+        D.n0 = Math.max(Number(last.n0) || 0, D.sq.peds.length);
+        S.left = livingGunmen(D);
+      },
+      yieldHost(ctx) { yieldSquads(ctx.data); },
       onDirect(m, ctx, from) {
         if (m.lb) { if (ctx.owner) apply(ctx, ctx.data.H, m, from); return; }
         if (m.k === "mg") mgHurt(m);
@@ -583,6 +625,7 @@ export function registerLabs() {
 }
 function tidy(ctx) {
   const D = ctx.data, H = D.H;
+  hideDrops(D);
   if (D.in) goOut(ctx, H, true);
   if (D.sq) { endSquad(D.sq); D.sq = null; }
   clearHostEnemies();
