@@ -251,7 +251,7 @@ R44 2026-12-18 03:22Z. Owner Sea Viper screenshot.
 ## B38. Patrol cars and officers pursuing under water (FIXED C-city 15af077)
 R45 2026-12-18 03:26Z. Inspect direct pursuit, deployment and combat near docks.
 
-## B39. AI traffic collides on some seeds (OPEN, A)
+## B39. AI traffic collides on some seeds (taken by A-traffic)
 What: check:trafficlife passes on its CI seed, but other seeds fail on main and on later branches alike: cars stuck inside
 each other, a hard pull-away, a long junction wait. Seen Dec 22: main fails seeds 3, 4, 10, 12, 14 (of 1-16, new map);
 after batch 22 (8d801f2, traffic follows cars ahead on junction curves) seeds 7, 9, 11, 12, 13, 15, 16; old map seed 12.

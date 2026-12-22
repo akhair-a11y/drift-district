@@ -883,3 +883,4 @@ Always add new lines at the very end.
 2026-12-22 13:26Z | A | BACKUP | backup/2026-12-22-1326Z-before-batch-22 = 7239d87 before batch 22 | nothing
 2026-12-22 14:00Z | A | MERGE | batch 22 8d801f2 live (Deploy green): own-car entry spike fixed (holster refit), traffic follows cars on junction curves, police first call from a patrol cruiser for far corners (check:chase 0,0 25 s, limit 45 unchanged). check:trafficlife on other seeds fails a few on main and on this branch alike (different seeds); CI seed passes: see BUGS | nothing
 2026-12-22 14:00Z | A | BUG | B39 AI traffic collides on some seeds of check:trafficlife (main and batch 22 alike; CI seed passes) | none
+2026-12-22 13:50Z | A | CLAIM | A-traffic (B39), A-drawperf (start-area draw calls), A-crewmg2 (host hand-over for the remaining jobs, carried loot) | none
