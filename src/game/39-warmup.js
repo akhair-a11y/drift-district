@@ -26,6 +26,7 @@ import { buildTrack } from "./27-race-track.js";
 import { doorSeat } from "./seat-fit.js";
 import { buildTank } from "./tank.js";
 import { reshade } from "./car-detail.js";
+import { workMs } from "./work-clock.js";
 
 // state owned by this file
 export let warm = { jobs: [], done: false, ms: {}, total: 0 };
@@ -125,9 +126,9 @@ function finish() {
 function runOne() {
   const job = warm.jobs.shift();
   if (!job) return false;
-  const t0 = performance.now();
+  const t0 = workMs();   // the job's cost for warm.ms (work-clock.js: the wall clock in the browser)
   try { job[1](); } catch (e) { console.warn(`[warmup] ${job[0]} failed:`, e); }
-  warm.ms[job[0]] = performance.now() - t0;
+  warm.ms[job[0]] = workMs() - t0;
   boot.progress = warm.total ? (1 - warm.jobs.length / warm.total) * JOBS_SHARE : JOBS_SHARE;
   return true;
 }

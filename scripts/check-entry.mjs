@@ -6,6 +6,9 @@ import { bootGame } from "./headless.mjs";
 import { cpuClock, cpuMs } from "./cpu-time.mjs";
 import { doorSeat } from "../src/game/seat-fit.js";
 
+// warm.ms (39-warmup.js) counts the game thread's CPU time too (work-clock.js): beside other checks the wall clock read
+// the raceway's job at 1.5 to 1.8 s
+globalThis.__ddWorkClock = cpuMs;
 const m = await bootGame();
 const V = m["04"], P = m["05"], S = m["35"], Z = m["00"], G = m["21"], T = m["07"], R = m["27"], W = m["39"];
 let failed = 0;
@@ -37,7 +40,9 @@ const entryDoors = (v) => {
   if (f > 0) out.push(f);
   return out;
 };
-const timeSeats = (v) => { let worst = 0; for (const d of entryDoors(v)) { const a = performance.now(); doorSeat(v, d); worst = Math.max(worst, performance.now() - a); } return worst; };
+// in the game thread's CPU time (cpu-time.mjs; it moves in scheduler ticks, so a cache hit of a few µs can read up to
+// one tick, 1 to 4 ms, still under the 5 ms bar): the wall clock also counted other processes' turns
+const timeSeats = (v) => { let worst = 0; for (const d of entryDoors(v)) { const a = cpuMs(); doorSeat(v, d); worst = Math.max(worst, cpuMs() - a); } return worst; };
 const builds = [["own car", () => V.ownCar, false]];
 for (const ty of T.TTYPES) if (!ty.bike) builds.push([ty.name, () => V.buildFromTraffic(ty, 0x3366aa), true]);
 builds.push(["police", () => m["12"].buildPolice(), true], ["ambulance", () => V.buildEmergency("ems"), true], ["fire truck", () => V.buildEmergency("fire"), true]);
