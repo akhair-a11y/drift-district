@@ -108,6 +108,12 @@ Depends on 28.1 and 28.2 (water, swimming, boats: live, see `docs/handoff/city.m
   code; the other searches the deck rows and runs the crane onto a barge while guards close from both ends.
   **The Lucky Current** ($70,000-$110,000): one plays inside the floating casino and gets the manager's keycard; the
   other boards from below; two keycards at once open the cash cage; fight out to a boat.
+- **Built** (A-seajobs on C-anchorage's scripts, branch `a/takeover-41-9`): the three are real jobs on the board
+  (`anchorage-job` smuggler Rep 4, `iron-tide` broker Rep 4, `lucky-current` broker Rep 5; crew only 2-4; the ranges
+  above with the +10% scouting inside them), data `src/game/missions/data/sea-jobs.js`, runs
+  `src/game/missions/sea-jobs.js` (the ship built only while its run is on: decks, hull colliders; per-role tracker
+  steps; guards on deck at the alarm; alone: both roles, the slower fallback). Gate `check:anchorage` (Codex's pure
+  part + the live jobs, `scripts/sea-jobs-harness.mjs`). Notes `docs/handoff/anchorage.md`.
 
 ## 41.10 Saltpan Rig heist and the Westwater Cut barge
 - C-anchorage uses `check:offshore` alongside `check:anchorage` so 41.8 retains its own file. Both feed the eventual 41.12 suite. Simulations only until server, guard and vessel wiring.
@@ -117,6 +123,11 @@ Depends on 28.1 and 28.2 (water, swimming, boats: live, see `docs/handoff/city.m
   other defends stairs and helipad from guard waves by boat; one flies out while the other mans the door gun.
   **Westwater Cut barge** ($35,000-$60,000): one drops from a bridge onto the cash barge in the city channel; the
   other follows in a speedboat, picks up the bags thrown overboard and blocks police boats.
+- **Built** (A-seajobs on C-anchorage's scripts): `saltpan-rig` (smuggler Rep 4: the hacker flies in and runs the
+  45 s download while the defender, by boat, holds the rig against three guard waves; helicopters now reach the far
+  sea) and `westwater-cut` (smuggler Rep 3: the barge on `bargePosition`, a moving deck that carries you, three bags
+  over the side, the police, the drop point; no scouting, so its max is $60,000). Gate `check:offshore`. Notes
+  `docs/handoff/anchorage.md`.
 
 ## 41.11 Kingfisher Island (the big one)
 - C-anchorage uses `check:kingfisherjob` for this job to avoid overlap with 41.8. Include it in 41.12. No live activation until the mission engine and real actors are connected.
@@ -126,6 +137,10 @@ Depends on 28.1 and 28.2 (water, swimming, boats: live, see `docs/handoff/city.m
   plant a charge on the generator). Night finale: one blacks out the compound and goes up a tower as a sniper while
   the other crosses to the vault; they swap at the vault door (one at the panel inside, one at the breaker outside);
   escape by sea or by stealing the island's helicopter.
+- **Not live yet** (A-seajobs): Codex's script (`data/sea-kingfisher.js`, `check:kingfisherjob`) is in, but the island
+  itself isn't placed in the world (sea bed, walkable ground, lazy colliders and LOD: runtime island placement, 41.12)
+  and the night-only start needs a decision; the job follows the 41.9-41.10 pattern once it is. See
+  `docs/handoff/anchorage.md`.
 
 ## 41.12 Stage gate and frame-rate check
 - Depends on: 41.8-41.11.

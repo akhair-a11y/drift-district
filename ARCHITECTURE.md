@@ -1401,3 +1401,17 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 - `src/game/tutorial.js` (new, imported by `src/main.jsx`): `createTutorial` (queue, once per account in localStorage
   `dd_tutorial_v1`, held while an objective title/end card, the pause menu or the title screen is up), `tipHtml`, and
   a small DOM card on the left in the browser.
+
+### Online plan 41.9-41.10: sea heists as real jobs (A-seajobs, on C-anchorage's 41.9-41.11 scripts)
+- `src/game/missions/data/sea-jobs.js` (new, pure, shared with the server): `SEA_JOBS`, `SEA_JOB_RULES`, `seaMainPrize`,
+  `seaLoot`, `SEA_JOBS_MISSIONS` (registered at the bottom of `catalogue.js`): The Anchorage Job, Iron Tide, The Lucky
+  Current, Saltpan Rig, Westwater Cut; crew only 2-4, `bonuses.scouted` 0.1, whole $500s.
+- `src/game/missions/sea-jobs.js` (new, loaded last in `minigames.js`'s chain): `registerSeaJobs` (one activity per
+  job), the places built while a run is on (`isles/anchorage.js` ships, `isles/saltpan-rig.js`, a moving barge on
+  `data/sea-3.js` `bargePosition`) as shaped decks and toggled colliders, each member's own ride, climbing aboard and
+  rig ladders (each game, its own player), the leader's `hostStep` over block scripts with per-role steps (two-person.js
+  pairs and fallback), deck guards (mg-npc squads with `nav` + `rivalStep`).
+- `src/game/34-vehicle-physics.js`: the helicopter's bound reaches the play area's edge south and east (41.1's far sea).
+- `scripts/sea-jobs-harness.mjs` (new): the live half of `check:anchorage` and `check:offshore`.
+- 41.11 (Kingfisher): Codex's `data/sea-kingfisher.js` + `check:kingfisherjob` only; not live (the island isn't placed).
+

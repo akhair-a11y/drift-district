@@ -152,3 +152,7 @@ split from the activity lobby).
 **38.7 heists** (`docs/handoff/heists.md`): a finale job can carry `requires: { jobs, within }` (data/heists.js); `start`
 refuses it until the leader finished each of those jobs in the window and since their last finished finale of it
 (`Missions.preps`, `prepStatus`), and `status` adds `prep` to its row.
+
+**41.9-41.10 sea heists** (`docs/handoff/anchorage.md`): five crew-only jobs of the smuggler and the broker (data
+`data/sea-jobs.js`, runs `sea-jobs.js`), through the 37.5 bridge with `missionFlags` `["scouted"]` (`bonuses.scouted`
+0.1); no new fields or server code. Gates `check:anchorage`, `check:offshore`.
