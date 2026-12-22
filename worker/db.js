@@ -17,9 +17,10 @@ import { VEHICLES_SCHEMA, OWNED_SCHEMA } from "./vehicles.js";
 import { LOSSES_SCHEMA, WEAPON_LOSSES_SCHEMA } from "./losses.js";
 import { OWNED_WEAPONS_SCHEMA } from "./prices.js";
 import { LOCKERS_SCHEMA } from "./lockers.js";
-import { HOME_VAULTS_SCHEMA } from "./property.js";
+import { HOME_VAULTS_SCHEMA, SECURITY_SCHEMA } from "./property.js";
 import { RACE_POTS_SCHEMA } from "./race-pots.js";
 import { PASSIVE_SCHEMA } from "./passive.js";
+import { RAIDS_SCHEMA } from "./raids.js";
 
 export const MIGRATIONS = [
   // 1: accounts, sessions, saves (stage 31)
@@ -90,6 +91,11 @@ export const MIGRATIONS = [
   RACE_POTS_SCHEMA,
   // 16: passive mode (switches, raid lock) and player kills for the repeat-kill rule (stage 40.2, worker/passive.js)
   PASSIVE_SCHEMA,
+  // 17: raids: breach kits, the raid on each house, the old owner's 90% of the vault waiting for their next spawn, and
+  //     the 2 h / 1 h / 24 h cooldowns (stages 39.3-39.5, worker/raids.js)
+  RAIDS_SCHEMA,
+  // 18: each guarded home's security level and how far its daily upkeep is paid (stage 39.1, worker/property.js)
+  SECURITY_SCHEMA,
 ];
 
 export function schemaVersion(sql) {

@@ -23,6 +23,10 @@ export const RAID_RULES = Object.freeze({
   vaultOwnerPct: 0.9, // 90% of vault cash to old owner at next spawn
   lockerRaiderTake: 2, // 2 random weapons go to the raider
   lockerOverflowSellPct: 0.5, // overflow sold at 50% of gun price
+  // Stage 39.5 cooldowns & protections
+  raiderKilledCooldownMs: 2 * 60 * 60 * 1000, // 2 hours before a killed raider can hit that house again
+  failedRaidCooldownMs: 60 * 60 * 1000, // 1 hour lock after a failed raid
+  newOwnerShieldMs: 24 * 60 * 60 * 1000, // 24 hours protection for a new owner
 });
 
 function resolveProp(propertyOrId) {
@@ -46,7 +50,7 @@ export function breachKitCost(propertyOrPrice) {
 }
 
 /**
- * Validates whether a raid may begin under 39.3 rules.
+ * Validates whether a raid may begin under 39.3 + 39.5 rules.
  */
 export function canStartRaid({
   property,
@@ -57,6 +61,8 @@ export function canStartRaid({
   raiderBank = 0,
   hasBreachKit = false,
   activeRaid = false,
+  cooldowns = null,
+  nowMs = 0,
 } = {}) {
   const prop = resolveProp(property);
   if (!prop || !isGuarded(prop)) return { ok: false, error: "Only guarded properties can be raided." };
@@ -65,6 +71,17 @@ export function canStartRaid({
   if (ownerId === raiderId) return { ok: false, error: "You can't raid your own property." };
   if (!ownerOnline) return { ok: false, error: "The owner must be online to raid this house." };
   if (activeRaid) return { ok: false, error: "This property is already under raid." };
+  if (cooldowns && Number.isFinite(nowMs)) {
+    if (cooldowns.newOwnerShieldUntil > nowMs) {
+      return { ok: false, error: "This new owner is protected for 24 hours." };
+    }
+    if (cooldowns.failedLockUntil > nowMs) {
+      return { ok: false, error: "This house is locked down after a failed raid." };
+    }
+    if (cooldowns.raiderBannedUntil > nowMs) {
+      return { ok: false, error: "You were killed here recently — wait 2 hours before raiding again." };
+    }
+  }
   const funds = Math.max(0, Number(raiderCash) || 0) + Math.max(0, Number(raiderBank) || 0);
   if (funds < prop.price) {
     return { ok: false, error: `You need $${prop.price.toLocaleString()} in cash and bank to start this raid.` };

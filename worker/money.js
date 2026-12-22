@@ -44,7 +44,12 @@ const order = new Map([
   ["gift", "credit"], ["bag", "credit"], ["carsale", "credit"],
   ["vault_deposit", "cashonly"], ["vault_withdraw", "credit"],   // 39.2: Cash into / out of your own home vault
   ["race", "cashonly"], ["racepot", "credit"],   // 38.5 (worker/race-pots.js): a street race's buy-in from Cash; the pot to its winner
-  ["board", "credit"]   // 40.1 (worker/leaderboards.js): a weekly board's $25,000 to its #1, source board:<board>:<week>
+  ["board", "credit"],   // 40.1 (worker/leaderboards.js): a weekly board's $25,000 to its #1, source board:<board>:<week>
+  // stage 39 (worker/raids.js, worker/property.js): the fixer's breach kit (2% of the house), a security level bought
+  // and its daily upkeep (Bank first); on a takeover the old owner's 80% and the 50% sale of locker overflow go to
+  // their Bank (bankcredit), the raider's 10% of the vault to Cash, the old owner's 90% to Cash at their next spawn
+  ["breach_kit", "bank"], ["security", "bank"], ["security_upkeep", "bank"],
+  ["raid_buyout", "bankcredit"], ["raid_locker_sale", "bankcredit"], ["raid_vault", "credit"], ["raid_vault_owner", "credit"]
 ]);
 // 33.5: money earned (not moved, given or refunded). While the account's cheat flag is on these pay nothing:
 // change() refuses them (opts.noEarn). A home sold back ("sale") is your own purchase coming back, not earnings.
@@ -109,6 +114,7 @@ export function wallets(storage, now = Date.now, opts = {}) {
       else if (mode === "cashonly") cash -= amount;   // 33.5: never touches Bank; short of Cash -> Insufficient
       else if (mode === "deposit") { cash -= amount; bank += amount; }
       else if (mode === "withdraw") { bank -= amount; cash += amount; }
+      else if (mode === "bankcredit") bank += amount;   // stage 39: paid straight into Bank
       else {
         const fromCash = mode === "cash" ? Math.min(cash, amount) : Math.max(0, amount - bank);
         cash -= fromCash;

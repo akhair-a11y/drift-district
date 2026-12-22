@@ -46,6 +46,10 @@
                                                    arrests, since } (40.5, worker/stats.js; signed in only)
     /api/boards   { token? }                    -> { ok, at, week, resetsAt, boards, crown, titles } (40.1, worker/leaderboards.js:
                                                    worked out from the database at most every 5 minutes; anyone may read)
+    /api/raid/state|kit|start|alerts|defend|activity|capture|end|spawn-cash { token, id?, ... } -> raids on guarded houses
+                                                   (39.3-39.5, worker/raids.js; contract in docs/handoff/raids.md)
+    /api/security { token, id }  /api/security/buy { token, id, level } -> a guarded home's security level and upkeep
+                                                   (39.1, worker/property.js); /api/homes adds security and raid
     /api/admin/*  { token, ... }                -> admins only (40.3, worker/admin.js; usage 32.5; JSON backup 40.4)
   The token can also come as "Authorization: Bearer <token>". Answers are never cached.
 */
@@ -67,6 +71,8 @@ import { Lockers } from "./lockers.js";
 import { RacePots } from "./race-pots.js";
 import { Leaderboards } from "./leaderboards.js";
 import { Stats } from "./stats.js";   // 40.5
+import { Raids } from "./raids.js";   // 39.3-39.5
+import { ONLINE_MS } from "./leaderboards.js";
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 
@@ -82,6 +88,9 @@ export function moneyFor(w, now) {
     cashOf(uid) { return w.balance(uid).cash; },
     stash(uid, amount, id) { try { return { ok: true, wallet: w.change(uid, amount, "vault_deposit", "vault:" + id) }; } catch (e) { return { ok: false, error: /insufficient/i.test(e.message) ? "Not enough cash on you." : say(e) }; } },
     unstash(uid, amount, id) { try { return { ok: true, wallet: w.change(uid, amount, "vault_withdraw", "vault:" + id) }; } catch (e) { return { ok: false, error: say(e) }; } },
+    // 39.1: a security level and its upkeep (worker/property.js); the reason and the once-only source are the caller's
+    funds(uid) { const b = w.balance(uid); return b.cash + b.bank; },
+    charge(uid, amount, reason, source) { try { return { ok: true, wallet: w.change(uid, amount, reason, source) }; } catch (e) { return { ok: false, error: say(e) }; } },
   };
 }
 
@@ -134,6 +143,16 @@ export class World {
     // 40.1: the leaderboards (cached 5 minutes; the weekly #1 prizes are paid on the first read after Monday 00:00 Arizona)
     this.boards = new Leaderboards(this.sql, now || Date.now, this.wallet);
     this.stats = new Stats(this.sql, now || Date.now, this.missions);   // 40.5: your own stats, read from the tables above
+    // 39.3-39.5: raids on guarded houses (worker/raids.js). The owner must be online (a session seen in the last 5 minutes,
+    // like the leaderboards' crown); a house under raid can't be sold or its vault emptied; a new owner gets 24 hours.
+    const clock = now || Date.now;
+    this.raids = new Raids(this.sql, clock, {
+      prop: this.prop, wallet: this.wallet, passive: this.passive, cheating: (uid) => this.losses.cheating(uid),
+      isOnline: (uid) => !!this.sql.exec("SELECT 1 FROM sessions WHERE user_id = ? AND seen >= ? LIMIT 1", uid, clock() - ONLINE_MS).toArray().length,
+    });
+    this.prop.raidLock = (id) => this.raids.isRaided(id);
+    this.prop.onGuardedBuy = (id) => this.raids.protectNewOwner(id);
+    this.prop.cheating = (uid) => this.losses.cheating(uid);
     this.store.written();   // waking up (migrations) isn't a request
     // 40.3: admin routes. No money route: an admin can read the ledger but not make money (the server decides money).
     this.admin = new AdminService(this.sql, {
@@ -289,7 +308,22 @@ export class World {
         const u = await this.acc.who(token);
         if (!u) return json({ ok: false, error: "signed out" }, 401);
         const { status, ...r } = this.losses.handle(url.pathname, b, u);
+        // 39.5: a raider who reports their own death during a raid was killed there (2 h ban on that house)
+        if (url.pathname === "/api/loss" && b.kind === "death" && r.ok) { const f = this.raids.raiderDied(u.id); if (f.length) r.raidEnded = f.map((x) => x.propertyId); }
         return json(r, r.ok ? 200 : status || 400);
+      }
+      case "/api/raid/state": case "/api/raid/kit": case "/api/raid/start": case "/api/raid/alerts": case "/api/raid/defend":
+      case "/api/raid/activity": case "/api/raid/capture": case "/api/raid/end": case "/api/raid/spawn-cash": {   // 39.3-39.5 (worker/raids.js)
+        const u = await this.acc.who(token);
+        if (!u) return json({ ok: false, error: "Sign in to raid." }, 401);
+        const { status, ...r } = this.raids.handle(url.pathname, b, u);
+        return json(r, r.ok ? 200 : status || 400);
+      }
+      case "/api/security": case "/api/security/buy": {   // 39.1: a guarded home's security level and upkeep (worker/property.js)
+        const u = await this.acc.who(token);
+        if (!u) return json({ ok: false, error: "Sign in to manage security." }, 401);
+        const r = url.pathname === "/api/security" ? this.prop.security(u.id, b.id) : this.prop.buySecurity(u.id, b.id, b.level);
+        return json(r, r.ok ? 200 : 400);
       }
       case "/api/passive": {   // 40.2: passive mode, 2-minute cooldown, not during or within 5 minutes of a raid (worker/passive.js)
         const u = await this.acc.who(token);
