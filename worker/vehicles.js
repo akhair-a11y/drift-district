@@ -388,10 +388,17 @@ export class Vehicles {
     const r = this.mine(uid, id);
     if (!r || r.status !== "registered") return { ok: false, code: "car", error: "That isn't one of your cars." };
     if (r.state !== "impound") return { ok: false, code: "state", error: "That car isn't impounded." };
-    const bad = this.pay(uid, IMPOUND_FEE, "fee", `impound:${r.id}:${r.trip}`, "the impound fee");
+    // 39.4 (worker/raids.js): a car impounded because its house was taken in a raid (due = 0) is free to collect, and
+    // gets a garage again (the biggest one with room, else the motel room's)
+    const free = r.due != null && Number(r.due) === 0;
+    const bad = free ? null : this.pay(uid, IMPOUND_FEE, "fee", `impound:${r.id}:${r.trip}`, "the impound fee");
     if (bad) return bad;
-    this.q("UPDATE vehicles SET state = 'home' WHERE id = ?", r.id);
-    return { ...this.bringOut(uid, r), paid: IMPOUND_FEE };
+    if (free) {
+      const home = r.home === "impound" ? this.slots(uid).free || "motel" : r.home;
+      this.q("UPDATE vehicles SET state = 'home', due = NULL, home = ? WHERE id = ?", home, r.id);
+      r.home = home;
+    } else this.q("UPDATE vehicles SET state = 'home' WHERE id = ?", r.id);
+    return { ...this.bringOut(uid, r), paid: free ? 0 : IMPOUND_FEE };
   }
 
   // sell a registered car back at a Clean Plates shop for 50% of its value, once (you drive it in: it must be out)

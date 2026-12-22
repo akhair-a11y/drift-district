@@ -17,8 +17,18 @@
   stays for the next read). It stops at the vault's cap (time spent full earns nothing) and while nobody owns the house.
   Selling empties the vault into the seller's Cash (reason `sale`, like the house). With the cheat flag on it still
   earns: it's the house's money, not earnings from play (33.5's rule for `sale`).
+
+  39.1 (A-raidserver): each guarded home's security level lives in `home_security` (migration 18). Level 1 (base
+  guards: 4 / 6 / 8 by kind) comes with the house. Level 2 Patrol (+4 outside guards) costs 10% of the list price, then
+  0.25% a day; Level 3 Fortress (cameras, alarm to the owner, a heavy gunner, armoured doors) 15%, then 0.5% a day
+  (numbers from src/game/house-guards.js securityCosts, shared with the game). Upkeep is paid a whole day ahead from the
+  owner's wallet (Bank first, reason `security_upkeep`, source sec:<home>:<day start>, so a day is never charged twice),
+  worked out from the World's clock whenever the level is read: no timers. A day the wallet can't cover switches the
+  level off (back to Level 1) from the end of the last paid day; buying it again restarts it. No changes during a raid.
+  Selling or losing the house (a raid takeover) resets it to Level 1. With the cheat flag on nothing can be bought.
 */
 import { KINDS, MAX_GUARDED, PROPERTY, PROPERTIES, isGuarded } from "../src/game/property-data.js";
+import { SECURITY_LEVELS, securityCosts } from "../src/game/house-guards.js";
 
 export const SELL_BACK = 0.5;   // default until Abdallah says otherwise (the plan doesn't give a home sell-back)
 export const INCOME_RATE = 0.01;   // 39.2: a guarded home adds 1% of its price per real day to its vault (PLAN.md)
@@ -38,9 +48,31 @@ export const HOME_VAULTS_SCHEMA = `
 `;
 let vaultSeq = 0;
 
+// migration 18 (worker/db.js): a guarded home's security level above the base guards and how far its upkeep is paid
+export const SECURITY_SCHEMA = `
+  CREATE TABLE IF NOT EXISTS home_security (
+    prop_id TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL,          -- the owner who bought it (a new owner starts at Level 1)
+    level INTEGER NOT NULL DEFAULT 1,  -- 2 Patrol, 3 Fortress; 1 = switched off (base guards only)
+    bought INTEGER NOT NULL,           -- ms (World clock), when this level was bought
+    paid_until INTEGER NOT NULL,       -- ms: upkeep paid up to here
+    lapsed INTEGER                     -- ms: when unpaid upkeep switched it off (null while on)
+  );
+`;
+const levelInfo = (p, lv) => {
+  const c = securityCosts(p, lv), d = SECURITY_LEVELS[lv];
+  return { level: lv, label: d.label, installCost: c.installCost, dailyUpkeep: c.dailyUpkeep, outsideGuards: d.extraOutsideGuards,
+    cameras: d.cameras, alarm: d.alarmToOwner, heavyGunner: d.heavyGunner, armoredDoors: d.armoredDoors };
+};
+
 export class Property {
   // money: { pay(userId, amount, reason) -> { ok, error? }, refund(userId, amount, reason) } or null (not live yet)
-  constructor(sql, now = () => Date.now(), money = null) { this.sql = sql; this.now = now; this.money = money; this.raidLock = () => false; }
+  constructor(sql, now = () => Date.now(), money = null) {
+    this.sql = sql; this.now = now; this.money = money;
+    this.raidLock = () => false;   // 39.3: set by world.js (Raids.isRaided)
+    this.onGuardedBuy = () => {};   // 39.5: set by world.js (a new owner is safe from raids for 24 hours)
+    this.cheating = () => false;   // 33.5: set by world.js (no security bought while the cheat flag is on)
+  }
   q(query, ...b) { return this.sql.exec(query, ...b).toArray(); }
   mine(userId) { return this.q("SELECT prop_id, price, bought FROM owned_properties WHERE user_id = ? ORDER BY bought", userId).map((r) => ({ id: r.prop_id, price: r.price, bought: r.bought })); }
   ownerOf(id) { return this.q("SELECT o.user_id, u.name FROM owned_properties o JOIN users u ON u.id = o.user_id WHERE o.prop_id = ? AND o.guarded = 1", id)[0] || null; }
@@ -54,7 +86,9 @@ export class Property {
       open: !!this.money,
       homes: PROPERTIES.map((p) => ({ id: p.id, name: p.name, kind: p.kind, price: p.price, garage: p.garage, locker: p.locker, vault: p.vault,
         owner: isGuarded(p) ? owners.get(p.id) || null : null, mine: p.kind === "motel" || mine.has(p.id),
-        income: incomePerDay(p), ...(stored.get(p.id) ? { stored: stored.get(p.id).cash, earned: stored.get(p.id).earned } : {}) })),
+        income: incomePerDay(p), ...(stored.get(p.id) ? { stored: stored.get(p.id).cash, earned: stored.get(p.id).earned } : {}),
+        // 39.1 / 39.3: an owned guarded home's security level (what guards the game spawns) and whether it's under raid
+        ...(isGuarded(p) && owners.has(p.id) ? { security: this.securityLevel(p.id), raid: !!this.raidLock(p.id) } : {}) })),
     };
   }
 
@@ -80,7 +114,9 @@ export class Property {
     }
     // 39.2: a fresh vault, income counted from now (sell deletes the old row, so nothing carries over)
     this.q("INSERT OR REPLACE INTO home_vaults (user_id, prop_id, cash, accrued, earned) VALUES (?, ?, 0, ?, 0)", userId, id, this.now());
-    return { ok: true, id, price: p.price };
+    let shieldUntil;
+    if (isGuarded(p)) { this.resetSecurity(id); shieldUntil = this.onGuardedBuy(id); }   // 39.1 Level 1; 39.5 24 h shield
+    return { ok: true, id, price: p.price, ...(shieldUntil ? { shieldUntil } : {}) };
   }
 
   sell(userId, id) {
@@ -94,9 +130,91 @@ export class Property {
     const v = this.accrue(userId, id);   // 39.2: income up to the sale, then the vault goes to the seller's Cash
     this.q("DELETE FROM owned_properties WHERE user_id = ? AND prop_id = ?", userId, id);
     this.q("DELETE FROM home_vaults WHERE user_id = ? AND prop_id = ?", userId, id);
+    if (isGuarded(p)) this.resetSecurity(id);   // 39.1: the next owner starts at Level 1
     this.money.refund(userId, back, "sell home " + id);
     if (v && v.cash > 0) this.money.refund(userId, v.cash, "sell vault " + id);
     return { ok: true, id, paid: back, vault: v ? v.cash : 0 };
+  }
+
+  /* ---------------- 39.1: security levels and their upkeep ---------------- */
+  resetSecurity(id) { this.q("DELETE FROM home_security WHERE prop_id = ?", id); }
+
+  // the security level a guarded home has now (1..3), its upkeep worked out first from the World's clock
+  securityLevel(id) { return this.settleSecurity(id).level; }
+
+  // Bring a home's security up to now: charge each whole day of upkeep that has started (a day ahead) from the owner's
+  // wallet; a day the wallet can't cover switches the level off from the end of the last paid day.
+  // Answers { level, bought (the level paid for, 1 when none), paidUntil, lapsed, dailyUpkeep }.
+  settleSecurity(id) {
+    const p = PROPERTY[id];
+    const none = { level: 1, bought: 1, paidUntil: 0, lapsed: 0, dailyUpkeep: 0 };
+    if (!p || !isGuarded(p)) return none;
+    const r = this.q("SELECT user_id, level, paid_until, lapsed FROM home_security WHERE prop_id = ?", id)[0];
+    if (!r) return none;
+    const own = this.ownerOf(id);
+    if (!own || Number(own.user_id) !== Number(r.user_id)) { this.resetSecurity(id); return none; }   // not the buyer's any more
+    const level = Number(r.level);
+    let paid = Number(r.paid_until);
+    const lapsed = r.lapsed == null ? 0 : Number(r.lapsed);
+    if (level <= 1) return { ...none, lapsed };
+    const daily = securityCosts(p, level).dailyUpkeep, t = this.now(), uid = Number(r.user_id);
+    if (paid <= t && daily > 0) {
+      const owed = Math.floor((t - paid) / DAY_MS) + 1;   // whole days started since the last paid one (one ahead)
+      let days = 0;
+      if (this.money && this.money.charge) {
+        days = Math.min(owed, Math.floor(this.money.funds(uid) / daily));
+        if (days > 0 && !this.money.charge(uid, days * daily, "security_upkeep", `sec:${id}:${paid}`).ok) days = 0;
+      }
+      paid += days * DAY_MS;
+      if (paid <= t) {   // a day not covered: switched off from the end of the last paid day
+        this.q("UPDATE home_security SET level = 1, paid_until = ?, lapsed = ? WHERE prop_id = ?", paid, paid, id);
+        return { level: 1, bought: 1, paidUntil: paid, lapsed: paid, dailyUpkeep: 0, switchedOff: true };
+      }
+      this.q("UPDATE home_security SET paid_until = ? WHERE prop_id = ?", paid, id);
+    }
+    return { level, bought: level, paidUntil: paid, lapsed: 0, dailyUpkeep: daily };
+  }
+
+  // what the laptop's security page shows (/api/security { id }): the owner only
+  security(userId, id) {
+    const p = PROPERTY[String(id)];
+    if (!p) return { ok: false, error: "No such home." };
+    if (!isGuarded(p)) return { ok: false, error: "Only guarded houses have security levels." };
+    const own = this.ownerOf(p.id);
+    if (!own || Number(own.user_id) !== userId) return { ok: false, error: "You don't own this house." };
+    const s = this.settleSecurity(p.id);
+    return { ok: true, id: p.id, level: s.level, paidUntil: s.paidUntil || null, lapsed: s.lapsed || null, dailyUpkeep: s.dailyUpkeep,
+      guards: KINDS[p.kind].guards, raid: !!this.raidLock(p.id), levels: [1, 2, 3].map((lv) => levelInfo(p, lv)) };
+  }
+
+  // buy a level (/api/security/buy { id, level }): 2 Patrol or 3 Fortress pays that level's install price (10% / 15%),
+  // which covers the first day; 1 switches the paid level off (nothing back). The level you already have is free (a
+  // retry never pays twice).
+  buySecurity(userId, id, level) {
+    const p = PROPERTY[String(id)];
+    if (!p) return { ok: false, error: "No such home." };
+    if (!isGuarded(p)) return { ok: false, error: "Only guarded houses have security levels." };
+    const lv = Number(level);
+    if (lv !== 1 && lv !== 2 && lv !== 3) return { ok: false, error: "Pick level 1, 2 or 3." };
+    const own = this.ownerOf(p.id);
+    if (!own || Number(own.user_id) !== userId) return { ok: false, error: "You don't own this house." };
+    if (this.raidLock(p.id)) return { ok: false, error: "You can't change security during a raid." };
+    const cur = this.settleSecurity(p.id);
+    if (cur.level === lv) return { ok: true, id: p.id, level: lv, already: true, paid: 0, paidUntil: cur.paidUntil || null, dailyUpkeep: cur.dailyUpkeep };
+    const t = this.now();
+    if (lv === 1) {
+      this.q("UPDATE home_security SET level = 1, lapsed = NULL WHERE prop_id = ?", p.id);
+      return { ok: true, id: p.id, level: 1, paid: 0, paidUntil: null, dailyUpkeep: 0 };
+    }
+    if (!this.money || !this.money.charge) return { ok: false, error: "Security goes on sale soon." };
+    if (this.cheating(userId)) return { ok: false, error: "Cheats on: you can't buy anything.", cheats: true };
+    const c = securityCosts(p, lv);
+    const paid = this.money.charge(userId, c.installCost, "security", `secbuy:${p.id}:${lv}:${t}`);
+    if (!paid.ok) return { ok: false, error: paid.error || "Not enough money." };
+    this.q(`INSERT INTO home_security (prop_id, user_id, level, bought, paid_until, lapsed) VALUES (?, ?, ?, ?, ?, NULL)
+      ON CONFLICT(prop_id) DO UPDATE SET user_id = excluded.user_id, level = excluded.level, bought = excluded.bought,
+        paid_until = excluded.paid_until, lapsed = NULL`, p.id, userId, lv, t, t + DAY_MS);
+    return { ok: true, id: p.id, level: lv, paid: c.installCost, paidUntil: t + DAY_MS, dailyUpkeep: c.dailyUpkeep, ...(paid.wallet || {}) };
   }
 
   /* ---------------- 39.2: the vault and its daily income ---------------- */

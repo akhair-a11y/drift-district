@@ -1,12 +1,20 @@
 /*
-  Online plan 39.3: Raid start, breach kit (2% of price from fixer), owner alert &
-  one-time Defend button, passive/property lock hooks, and 2-minute empty-property reset.
+  Online plan stage 39 (docs/online/stage-39.md): raids on guarded houses, decided on the server.
+  39.3 start, breach kit (2% of the price from the fixer), owner alert and one-time Defend, passive and property locks,
+  the 2-minute empty reset; 39.4 the 60 s deed-terminal capture and the takeover (80/20 buy-out, 10/90 vault, locker,
+  garage); 39.5 cooldowns and protections (2 h killed-raider ban, 1 h failed-raid lock, 24 h new-owner shield).
 
-  Standalone server module: export RAIDS_SCHEMA + class Raids so worker/db.js and
-  worker/world.js can mount it cleanly once in-flight migrations settle (see docs/handoff/raids.md).
-  The server decides ownership, funds, kits, online status, and raid locks; the browser only asks.
+  Mounted in the World (worker/world.js): RAIDS_SCHEMA is migration 17 (worker/db.js), routes /api/raid/* go through
+  Raids.handle(path, body, user). The API contract is at the top of docs/handoff/raids.md.
+
+  The server decides ownership, money, kits, who is online, timers and locks; the browser only asks and reports
+  where its own player is (on the property, in the office). No amount, price, time or duration the browser sends is
+  ever used: the capture clock is the World's clock between the raider's own pings, and a gap never counts.
+  Every money change goes through worker/money.js (wallets().change: one ledger row per (user, reason, source), so a
+  replayed request can't pay twice). The Durable Object runs each request as one step (no await from a check to its
+  write), so two requests can't race between a check and the change it guards.
 */
-import { PROPERTY, isGuarded } from "../src/game/property-data.js";
+import { MAX_GUARDED, PROPERTY, isGuarded } from "../src/game/property-data.js";
 import {
   RAID_RULES,
   breachKitCost,
@@ -17,6 +25,10 @@ import {
 } from "../src/game/raids.js";
 import { GUNS } from "./prices.js";
 
+// how fresh a report must be: the raider's capture pings (about 1 a second) count only while they come at most this
+// far apart; the owner's "I'm in the office" report contests the capture for this long after it was sent
+export const RAID_NET = Object.freeze({ captureGapMs: 5000, contestMs: 5000 });
+
 export const RAIDS_SCHEMA = `
   CREATE TABLE IF NOT EXISTS raid_kits (
     user_id INTEGER NOT NULL,
@@ -26,17 +38,24 @@ export const RAIDS_SCHEMA = `
     PRIMARY KEY (user_id, property_id)
   );
   CREATE TABLE IF NOT EXISTS active_raids (
-    property_id TEXT PRIMARY KEY,
+    property_id TEXT PRIMARY KEY,       -- one row per house: its last raid (status says whether it's still on)
     owner_id INTEGER NOT NULL,
     raider_id INTEGER NOT NULL,
     price INTEGER NOT NULL,
     kit_cost INTEGER NOT NULL,
     started_at INTEGER NOT NULL,
     defend_used INTEGER NOT NULL DEFAULT 0,
-    capture_ms INTEGER NOT NULL DEFAULT 0,
-    empty_since INTEGER,
-    status TEXT NOT NULL DEFAULT 'active'
+    capture_ms INTEGER NOT NULL DEFAULT 0,  -- deed terminal held so far (World clock)
+    empty_since INTEGER,                    -- ms: the raider said they left the property
+    status TEXT NOT NULL DEFAULT 'active',  -- active | reset | failed | raider_killed | captured | ended
+    level INTEGER NOT NULL DEFAULT 1,       -- the house's security level when the raid started (39.1)
+    inside_at INTEGER,                      -- ms: the raider's last report from the property
+    capture_at INTEGER,                     -- ms: the raider's last capture ping from the office
+    owner_room_at INTEGER,                  -- ms: the owner's last "I'm in the office" report
+    ended_at INTEGER
   );
+  CREATE INDEX IF NOT EXISTS active_raids_owner ON active_raids(owner_id, status);
+  CREATE INDEX IF NOT EXISTS active_raids_raider ON active_raids(raider_id, status);
   CREATE TABLE IF NOT EXISTS raid_pending_cash (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL,
@@ -54,19 +73,25 @@ export const RAIDS_SCHEMA = `
   );
 `;
 
+const COLS = `property_id, owner_id, raider_id, price, kit_cost, started_at, defend_used, capture_ms, empty_since, status,
+  level, inside_at, capture_at, owner_room_at, ended_at`;
+const ENDED = new Set(["reset", "failed", "raider_killed", "captured", "ended"]);
+
 export class Raids {
   /**
    * @param {object} sql - Durable Object SQL storage (`sql.exec(q, ...args)`).
    * @param {() => number} now - Server clock (ms).
-   * @param {{ prop: object, wallet: object, passive?: object, isOnline?: (uid: number) => boolean }} deps
+   * @param {{ prop: object, wallet: object, passive?: object, isOnline?: (uid: number) => boolean,
+   *           cheating?: (uid: number) => boolean }} deps
    */
-  constructor(sql, now = () => Date.now(), { prop, wallet, passive = null, isOnline = () => false } = {}) {
+  constructor(sql, now = () => Date.now(), { prop, wallet, passive = null, isOnline = () => false, cheating = () => false } = {}) {
     this.sql = sql;
     this.now = now;
     this.prop = prop;
     this.wallet = wallet;
     this.passive = passive;
     this.isOnline = isOnline;
+    this.cheating = cheating;
   }
 
   q(query, ...args) {
@@ -85,12 +110,31 @@ export class Raids {
     return r ? Number(r.user_id) : null;
   }
 
+  nameOf(uid) {
+    const r = uid ? this.q("SELECT name FROM users WHERE id = ?", uid)[0] : null;
+    return r ? r.name : null;
+  }
+
+  guardedHeld(uid) {
+    return Number(this.q("SELECT COUNT(*) AS n FROM owned_properties WHERE user_id = ? AND guarded = 1", uid)[0].n);
+  }
+
+  // the raw row of the raid on this house that is still on (no timers checked)
   activeRow(propertyId) {
-    return this.q(
-      `SELECT property_id, owner_id, raider_id, price, kit_cost, started_at, defend_used, capture_ms, empty_since, status
-       FROM active_raids WHERE property_id = ? AND status = 'active'`,
-      propertyId
-    )[0] || null;
+    return this.q(`SELECT ${COLS} FROM active_raids WHERE property_id = ? AND status = 'active'`, propertyId)[0] || null;
+  }
+
+  // the raid on this house, after the 2-minute empty rule is applied from the World's clock: when the raider has said
+  // they left, or hasn't reported from the property, for 2 minutes, the raid resets (a failed raid: 1 h lock)
+  live(propertyId) {
+    const row = this.activeRow(propertyId);
+    if (!row) return null;
+    const from = row.empty_since != null ? Number(row.empty_since) : Number(row.inside_at ?? row.started_at);
+    if (this.now() - from >= RAID_RULES.emptyResetMs) {
+      this.failRaid(propertyId, { raiderKilled: false, status: "reset" });
+      return null;
+    }
+    return row;
   }
 
   hasKit(uid, propertyId) {
@@ -98,7 +142,7 @@ export class Raids {
   }
 
   isRaided(propertyId) {
-    return !!this.activeRow(propertyId);
+    return !!this.live(propertyId);
   }
 
   setCooldown(scope, propertyId, userId, until) {
@@ -133,7 +177,7 @@ export class Raids {
   }
 
   /**
-   * Grants 24-hour raid protection to a new owner (called on capture or property purchase).
+   * Grants 24-hour raid protection to a new owner (called on capture, and on purchase through Property.onGuardedBuy).
    */
   protectNewOwner(propertyId, nowMs = this.now()) {
     const until = nowMs + RAID_RULES.newOwnerShieldMs;
@@ -145,7 +189,7 @@ export class Raids {
    * Marks an active raid failed: sets a 1-hour lock on the house, and if the raider
    * was killed, bans that raider from hitting this house for 2 hours.
    */
-  failRaid(propertyId, { raiderKilled = false } = {}) {
+  failRaid(propertyId, { raiderKilled = false, status = null } = {}) {
     const row = this.activeRow(propertyId);
     if (!row) return { ok: false, error: "No active raid." };
     const t = this.now();
@@ -156,10 +200,12 @@ export class Raids {
       raiderBannedUntil = t + RAID_RULES.raiderKilledCooldownMs;
       this.setCooldown("raider_killed", propertyId, Number(row.raider_id), raiderBannedUntil);
     }
-    this.endRaid(propertyId, raiderKilled ? "raider_killed" : "failed");
+    const st = status || (raiderKilled ? "raider_killed" : "failed");
+    this.endRaid(propertyId, st);
     return {
       ok: true,
       propertyId,
+      status: st,
       raiderId: Number(row.raider_id),
       raiderKilled: Boolean(raiderKilled),
       failedLockUntil,
@@ -167,27 +213,40 @@ export class Raids {
     };
   }
 
-  /**
-   * Buys a breach kit from the fixer for a guarded property (2% of list price).
-   * Refuses non-guarded properties, unowned/own properties, offline owners, active cooldowns, and duplicate kits.
-   */
-  buyBreachKit(uid, propertyId) {
+  // why this player can't buy a breach kit for this house now (null: they can). Spends and writes nothing
+  // (apart from the 2-minute empty rule, which may end a stale raid).
+  kitBlock(uid, propertyId) {
     const prop = PROPERTY[propertyId];
-    if (!prop || !isGuarded(prop)) return { ok: false, error: "Only guarded properties need a breach kit.", status: 400 };
+    if (!prop || !isGuarded(prop)) return { error: "Only guarded properties need a breach kit.", status: 400 };
     const ownerId = this.ownerOf(propertyId);
-    if (!ownerId) return { ok: false, error: "Nobody owns this property.", status: 404 };
-    if (ownerId === uid) return { ok: false, error: "You can't buy a breach kit for your own house.", status: 400 };
-    if (!this.isOnline(ownerId)) return { ok: false, error: "The owner must be online.", status: 409 };
+    if (!ownerId) return { error: "Nobody owns this property.", status: 404 };
+    if (ownerId === uid) return { error: "You can't buy a breach kit for your own house.", status: 400 };
+    if (this.cheating(uid)) return { error: "Cheats on: you can't buy anything.", status: 403, cheats: true };
+    if (!this.isOnline(ownerId)) return { error: "The owner must be online.", status: 409 };
+    if (this.isRaided(propertyId)) return { error: "This property is already under raid.", status: 409 };
     const t = this.now();
     const cd = this.cooldownsFor(uid, propertyId);
-    if (cd.newOwnerShieldUntil > t) return { ok: false, error: "This new owner is protected for 24 hours.", status: 409 };
-    if (cd.failedLockUntil > t) return { ok: false, error: "This house is locked down after a failed raid.", status: 409 };
-    if (cd.raiderBannedUntil > t) return { ok: false, error: "You were killed here recently — wait 2 hours before raiding again.", status: 409 };
-    if (this.hasKit(uid, propertyId)) return { ok: false, error: "You already have a breach kit for this house.", status: 409 };
+    if (cd.newOwnerShieldUntil > t) return { error: "This new owner is protected for 24 hours.", status: 409, until: cd.newOwnerShieldUntil };
+    if (cd.failedLockUntil > t) return { error: "This house is locked down after a failed raid.", status: 409, until: cd.failedLockUntil };
+    if (cd.raiderBannedUntil > t) return { error: "You were killed here recently — wait 2 hours before raiding again.", status: 409, until: cd.raiderBannedUntil };
+    if (this.hasKit(uid, propertyId)) return { error: "You already have a breach kit for this house.", status: 409, hasKit: true };
+    return null;
+  }
 
+  /**
+   * Buys a breach kit from the fixer for a guarded property (2% of list price, reason `breach_kit`).
+   * Refuses non-guarded properties, unowned/own properties, offline owners, active cooldowns, and duplicate kits
+   * (so a replayed request never pays twice: the second one finds the kit).
+   */
+  buyBreachKit(uid, propertyId) {
+    const block = this.kitBlock(uid, propertyId);
+    if (block) return { ok: false, ...block };
+    const prop = PROPERTY[propertyId];
     const cost = breachKitCost(prop);
+    const t = this.now();
+    let wallet;
     try {
-      this.wallet.change(uid, cost, "fee", "raid_kit:" + propertyId + ":" + t);
+      wallet = this.wallet.change(uid, cost, "breach_kit", "raid_kit:" + propertyId + ":" + t);
     } catch {
       return { ok: false, error: `Not enough money for a breach kit ($${cost.toLocaleString()}).`, status: 402 };
     }
@@ -199,18 +258,23 @@ export class Raids {
       cost,
       t
     );
-    return { ok: true, propertyId, cost, boughtAt: t };
+    return { ok: true, propertyId, cost, boughtAt: t, ...(wallet || {}) };
   }
 
-  /**
-   * Starts a raid if the owner is online, no cooldown/protection blocks it, the raider
-   * holds the full list price in cash + bank, and the raider owns a breach kit (consumed on start).
-   */
-  startRaid(uid, propertyId) {
+  // the security level the house has now (39.1: upkeep worked out first); 1 when Property has no security
+  levelOf(propertyId) {
+    if (this.prop && typeof this.prop.securityLevel === "function") return this.prop.securityLevel(propertyId);
+    return 1;
+  }
+
+  // why this player can't start a raid on this house now (null: they can); `active` is the live raid row, if any
+  startBlock(uid, propertyId, active = this.live(propertyId)) {
     const prop = PROPERTY[propertyId];
+    if (prop && this.cheating(uid)) return { error: "Cheats on: you can't raid.", status: 403, cheats: true };
     const ownerId = prop ? this.ownerOf(propertyId) : null;
+    if (prop && ownerId && ownerId !== uid && isGuarded(prop) && this.guardedHeld(uid) >= MAX_GUARDED)
+      return { error: `You can hold at most ${MAX_GUARDED} guarded homes.`, status: 409 };
     const w = this.wallet.balance(uid);
-    const t = this.now();
     const check = canStartRaid({
       property: prop,
       ownerId,
@@ -219,18 +283,36 @@ export class Raids {
       raiderCash: w?.cash ?? 0,
       raiderBank: w?.bank ?? 0,
       hasBreachKit: this.hasKit(uid, propertyId),
-      activeRaid: this.isRaided(propertyId),
+      activeRaid: !!active,
       cooldowns: this.cooldownsFor(uid, propertyId),
-      nowMs: t,
+      nowMs: this.now(),
     });
-    if (!check.ok) return { ok: false, error: check.error, status: 409 };
+    return check.ok ? null : { error: check.error, status: 409 };
+  }
+
+  /**
+   * Starts a raid if the owner is online, no cooldown/protection blocks it, the raider
+   * holds the full list price in cash + bank, and the raider owns a breach kit (consumed on start).
+   * A retry by the same raider while their raid is on answers it again (again: true).
+   */
+  startRaid(uid, propertyId) {
+    const prop = PROPERTY[propertyId];
+    const active = this.live(propertyId);
+    if (active && Number(active.raider_id) === uid) return { ok: true, again: true, raid: this.view(active, uid) };
+    const block = this.startBlock(uid, propertyId, active);
+    if (block) return { ok: false, ...block };
+    const ownerId = this.ownerOf(propertyId);
+    const t = this.now();
 
     const kit = this.q("SELECT cost FROM raid_kits WHERE user_id = ? AND property_id = ?", uid, propertyId)[0];
     this.q("DELETE FROM raid_kits WHERE user_id = ? AND property_id = ?", uid, propertyId);
+    const kitCost = kit ? Number(kit.cost) : breachKitCost(prop);
+    const level = this.levelOf(propertyId);
 
     this.q(
-      `INSERT INTO active_raids (property_id, owner_id, raider_id, price, kit_cost, started_at, defend_used, capture_ms, empty_since, status)
-       VALUES (?, ?, ?, ?, ?, ?, 0, 0, NULL, 'active')
+      `INSERT INTO active_raids (property_id, owner_id, raider_id, price, kit_cost, started_at, defend_used, capture_ms,
+         empty_since, status, level, inside_at, capture_at, owner_room_at, ended_at)
+       VALUES (?, ?, ?, ?, ?, ?, 0, 0, NULL, 'active', ?, ?, NULL, NULL, NULL)
        ON CONFLICT(property_id) DO UPDATE SET
          owner_id = excluded.owner_id,
          raider_id = excluded.raider_id,
@@ -240,12 +322,19 @@ export class Raids {
          defend_used = 0,
          capture_ms = 0,
          empty_since = NULL,
-         status = 'active'`,
+         status = 'active',
+         level = excluded.level,
+         inside_at = excluded.inside_at,
+         capture_at = NULL,
+         owner_room_at = NULL,
+         ended_at = NULL`,
       propertyId,
       ownerId,
       uid,
       prop.price,
-      kit ? Number(kit.cost) : check.breachKitCost,
+      kitCost,
+      t,
+      level,
       t
     );
 
@@ -260,9 +349,11 @@ export class Raids {
         propertyId,
         ownerId,
         raiderId: uid,
+        owner: this.nameOf(ownerId),
         price: prop.price,
-        kitCost: kit ? Number(kit.cost) : check.breachKitCost,
+        kitCost,
         startedAt: t,
+        level,
         defendAvailable: true,
       },
     };
@@ -272,16 +363,16 @@ export class Raids {
    * Returns active raid alerts for a defending owner.
    */
   alertsForOwner(ownerId) {
-    return this.q(
-      `SELECT property_id, raider_id, price, started_at, defend_used
-       FROM active_raids WHERE owner_id = ? AND status = 'active'`,
-      ownerId
-    ).map((r) => ({
+    const ids = this.q("SELECT property_id FROM active_raids WHERE owner_id = ? AND status = 'active'", ownerId).map((r) => r.property_id);
+    return ids.map((id) => this.live(id)).filter(Boolean).map((r) => ({
       propertyId: r.property_id,
       raiderId: Number(r.raider_id),
+      raider: this.nameOf(Number(r.raider_id)),
       price: Number(r.price),
       startedAt: Number(r.started_at),
+      level: Number(r.level) || 1,
       defendAvailable: !r.defend_used,
+      captureMs: Number(r.capture_ms) || 0,
     }));
   }
 
@@ -289,10 +380,10 @@ export class Raids {
    * Consumes the owner's one-time Defend button during an active raid.
    */
   useDefend(uid, propertyId) {
-    const row = this.activeRow(propertyId);
+    const row = this.live(propertyId);
     if (!row) return { ok: false, error: "No active raid on this property.", status: 404 };
     if (Number(row.owner_id) !== uid) return { ok: false, error: "Only the owner can use Defend.", status: 403 };
-    if (row.defend_used) return { ok: false, error: "Defend button already used.", status: 409 };
+    if (row.defend_used) return { ok: false, error: "Defend button already used.", status: 409, used: true };
     this.q("UPDATE active_raids SET defend_used = 1 WHERE property_id = ?", propertyId);
     return { ok: true, propertyId, defendAvailable: false };
   }
@@ -305,9 +396,7 @@ export class Raids {
     if (!row) return { ok: false, error: "No active raid.", didReset: false };
     const t = this.now();
     if (playersInside > 0) {
-      if (row.empty_since != null) {
-        this.q("UPDATE active_raids SET empty_since = NULL WHERE property_id = ?", propertyId);
-      }
+      this.q("UPDATE active_raids SET empty_since = NULL, inside_at = ? WHERE property_id = ?", t, propertyId);
       return { ok: true, didReset: false, emptySince: null };
     }
     const emptySince = row.empty_since != null ? Number(row.empty_since) : t;
@@ -315,7 +404,7 @@ export class Raids {
       this.q("UPDATE active_raids SET empty_since = ? WHERE property_id = ?", emptySince, propertyId);
     }
     if (t - emptySince >= RAID_RULES.emptyResetMs) {
-      const f = this.failRaid(propertyId, { raiderKilled: false });
+      const f = this.failRaid(propertyId, { raiderKilled: false, status: "reset" });
       return { ok: true, didReset: true, status: "reset", failedLockUntil: f.failedLockUntil };
     }
     return { ok: true, didReset: false, emptySince, remainingMs: RAID_RULES.emptyResetMs - (t - emptySince) };
@@ -327,7 +416,7 @@ export class Raids {
   endRaid(propertyId, status = "ended") {
     const row = this.activeRow(propertyId);
     if (!row) return { ok: false, error: "No active raid." };
-    this.q("UPDATE active_raids SET status = ?, empty_since = NULL WHERE property_id = ?", status, propertyId);
+    this.q("UPDATE active_raids SET status = ?, empty_since = NULL, ended_at = ? WHERE property_id = ?", status, this.now(), propertyId);
     if (this.passive) {
       this.passive.raid(Number(row.raider_id), "end");
       this.passive.raid(Number(row.owner_id), "end");
@@ -336,35 +425,17 @@ export class Raids {
   }
 
   /**
-   * Direct ledger-audited credit into cash or bank (ensures exact CHECK amount = cash_delta + bank_delta).
+   * Ledger-audited credit through the wallets (worker/money.js): `bank` for reasons paid into Bank (raid_buyout,
+   * raid_locker_sale), `cash` for reasons paid into Cash (raid_vault, raid_vault_owner). The source makes it once-only.
    */
   creditWallet(uid, { cash = 0, bank = 0, reason, source }) {
-    const c = Math.max(0, Math.round(Number(cash) || 0));
-    const b = Math.max(0, Math.round(Number(bank) || 0));
-    const amt = c + b;
+    const amt = Math.max(0, Math.round(Number(cash) || 0)) + Math.max(0, Math.round(Number(bank) || 0));
     if (amt <= 0) return this.wallet.balance(uid);
-    const cur = this.wallet.balance(uid);
-    const nextCash = cur.cash + c;
-    const nextBank = cur.bank + b;
-    this.q("UPDATE wallets SET cash = ?, bank = ? WHERE user_id = ?", nextCash, nextBank, uid);
-    this.q(
-      `INSERT INTO ledger (user_id, reason, source, at, amount, cash_delta, bank_delta, cash_after, bank_after)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      uid,
-      reason,
-      source,
-      this.now(),
-      amt,
-      c,
-      b,
-      nextCash,
-      nextBank
-    );
-    return { cash: nextCash, bank: nextBank };
+    return this.wallet.change(uid, amt, reason, source);
   }
 
   /**
-   * Advances the 60-second deed terminal capture timer.
+   * Advances the 60-second deed terminal capture timer by `dtMs` (an amount the server worked out: captureTick).
    * Only progresses while the raider holds the office with NO defender in the room.
    */
   recordCapture(propertyId, { raiderInRoom = false, defenderInRoom = false, dtMs = 0, rng = Math.random } = {}) {
@@ -390,12 +461,78 @@ export class Raids {
   }
 
   /**
+   * The raider's capture ping (/api/raid/capture, about once a second while in the office). The time held is the
+   * World's clock since the raider's previous ping from the office, and only when that came at most
+   * RAID_NET.captureGapMs before (a gap, or leaving the room, pauses the hold; progress is kept). The owner's own
+   * "in the office" report in the last RAID_NET.contestMs contests it (no progress).
+   */
+  captureTick(uid, propertyId, inRoom, { rng = Math.random } = {}) {
+    const last = this.q("SELECT raider_id, status FROM active_raids WHERE property_id = ?", propertyId)[0];
+    const row = this.live(propertyId);
+    if (!row) {
+      if (last && last.status === "captured" && Number(last.raider_id) === uid && this.ownerOf(propertyId) === uid)
+        return { ok: true, captured: true, already: true, propertyId };   // a retry after the takeover
+      return { ok: false, error: "No active raid.", status: 404, captured: false, over: true };
+    }
+    if (Number(row.raider_id) !== uid) return { ok: false, error: "Only the raider can take the deed terminal.", status: 403 };
+    const t = this.now();
+    const prev = row.capture_at != null ? Number(row.capture_at) : null;
+    const dt = inRoom && prev != null && t - prev >= 0 && t - prev <= RAID_NET.captureGapMs ? t - prev : 0;
+    const contested = !!inRoom && row.owner_room_at != null && t - Number(row.owner_room_at) <= RAID_NET.contestMs;
+    this.q("UPDATE active_raids SET capture_at = ?, inside_at = ?, empty_since = NULL WHERE property_id = ?", inRoom ? t : null, t, propertyId);
+    const res = this.recordCapture(propertyId, { raiderInRoom: !!inRoom, defenderInRoom: contested, dtMs: dt, rng });
+    if (!res.ok) return { ...res, status: 409 };
+    return res.captured ? res : { ...res, contested, captureHoldMs: RAID_RULES.captureHoldMs };
+  }
+
+  /**
+   * Where a player in the raid is (/api/raid/activity): the raider says whether they're on the property (the 2-minute
+   * empty rule), the owner whether they're in the office (contests the capture).
+   */
+  activity(uid, propertyId, { inside = false, inRoom = false } = {}) {
+    const row = this.live(propertyId);
+    if (!row) return { ok: false, error: "No active raid.", status: 404, over: true };
+    const t = this.now();
+    if (Number(row.raider_id) === uid) {
+      const r = this.noteActivity(propertyId, inside ? 1 : 0);
+      return { ...r, raid: r.didReset ? null : this.view(this.activeRow(propertyId), uid) };
+    }
+    if (Number(row.owner_id) === uid) {
+      this.q("UPDATE active_raids SET owner_room_at = ? WHERE property_id = ?", inRoom ? t : null, propertyId);
+      return { ok: true, raid: this.view(this.activeRow(propertyId), uid) };
+    }
+    return { ok: false, error: "You're not in this raid.", status: 403 };
+  }
+
+  /**
+   * The raider ends their raid (/api/raid/end): "died" (killed: 2 h ban on this house plus the 1 h lock), anything
+   * else ("left", "quit") a failed raid (1 h lock). Only the raider can end it; the owner wins by holding out.
+   */
+  endByRaider(uid, propertyId, why) {
+    const row = this.live(propertyId);
+    if (!row) {
+      const last = this.q("SELECT raider_id, status FROM active_raids WHERE property_id = ?", propertyId)[0];
+      if (last && Number(last.raider_id) === uid && ENDED.has(last.status)) return { ok: true, already: true, status: last.status };
+      return { ok: false, error: "No active raid.", status: 404 };
+    }
+    if (Number(row.raider_id) !== uid) return { ok: false, error: "Only the raider can end the raid.", status: 403 };
+    return this.failRaid(propertyId, { raiderKilled: why === "died" });
+  }
+
+  // 33.5's /api/loss: a raider who reports their own death while in a raid was killed (39.5: the 2 h ban)
+  raiderDied(uid) {
+    const ids = this.q("SELECT property_id FROM active_raids WHERE raider_id = ? AND status = 'active'", uid).map((r) => r.property_id);
+    return ids.map((id) => this.failRaid(id, { raiderKilled: true })).filter((r) => r.ok);
+  }
+
+  /**
    * Completes the 39.4 takeover:
    * - Raider pays list price (80% to old owner's bank, 20% removed)
    * - Security resets to level 1
    * - Vault splits 10% to raider cash, 90% to old owner as cash at next spawn
    * - Locker: 2 random weapons to raider, rest to old owner's motel locker (overflow sold at 50%)
    * - Registered garage cars at this home move to impound free (due = 0)
+   * Everything that could refuse (the raider's money, their 2-house limit) is checked before the first write.
    */
   completeTakeover(propertyId, { rng = Math.random } = {}) {
     const row = this.activeRow(propertyId);
@@ -406,9 +543,18 @@ export class Raids {
     const t = this.now();
     const tag = `raid:${propertyId}:${t}`;
 
+    if (this.ownerOf(propertyId) !== ownerId) {   // changed hands some other way: nothing to take
+      this.endRaid(propertyId, "ended");
+      return { ok: false, error: "The house changed hands.", captured: false, failed: true };
+    }
     const bal = this.wallet.balance(raiderId);
     if (bal.cash + bal.bank < price) {
-      return { ok: false, error: "Raider no longer has the full buyout price.", captured: false };
+      this.failRaid(propertyId, { raiderKilled: false });
+      return { ok: false, error: "Raider no longer has the full buyout price.", captured: false, failed: true };
+    }
+    if (this.guardedHeld(raiderId) >= MAX_GUARDED) {
+      this.failRaid(propertyId, { raiderKilled: false });
+      return { ok: false, error: `You can hold at most ${MAX_GUARDED} guarded homes.`, captured: false, failed: true };
     }
 
     // 1. Charge raider full list price (20% removed from the economy)
@@ -417,7 +563,8 @@ export class Raids {
     // 2. Credit 80% strictly to old owner's bank
     this.creditWallet(ownerId, { bank: buyout.ownerBank, reason: "raid_buyout", source: tag });
 
-    // 3. Vault 10/90 split
+    // 3. Vault 10/90 split (the vault's income worked out up to now first: 39.2)
+    if (this.prop && typeof this.prop.accrue === "function") this.prop.accrue(ownerId, propertyId);
     const vRow = this.q(
       "SELECT cash FROM home_vaults WHERE user_id = ? AND prop_id = ?",
       ownerId,
@@ -439,11 +586,12 @@ export class Raids {
       );
     }
 
-    // 4. Transfer deed and reset vault row (security resets to 1)
+    // 4. Transfer deed (the new owner paid the list price) and reset vault row; security resets to 1 (39.1)
     this.q(
-      "UPDATE owned_properties SET user_id = ?, bought = ? WHERE prop_id = ? AND user_id = ?",
+      "UPDATE owned_properties SET user_id = ?, bought = ?, price = ? WHERE prop_id = ? AND user_id = ?",
       raiderId,
       t,
+      price,
       propertyId,
       ownerId
     );
@@ -456,6 +604,7 @@ export class Raids {
       propertyId,
       t
     );
+    if (this.prop && typeof this.prop.resetSecurity === "function") this.prop.resetSecurity(propertyId);
 
     // 5. Transfer locker weapons (2 random -> raider; rest -> owner motel locker; overflow sold at 50%)
     const stored = this.q(
@@ -485,6 +634,10 @@ export class Raids {
         t
       );
     }
+    // the guns that leave the old owner (to the raider, or sold) stop being theirs (36.1's owned list)
+    for (const g of [...lockerPlan.toRaider, ...lockerPlan.overflow]) {
+      this.q("DELETE FROM owned_weapons WHERE user_id = ? AND weapon = ?", ownerId, g.weapon);
+    }
     lockerPlan.toMotel.forEach((g, idx) => {
       const slot = motelFreeSlots[idx];
       this.q(
@@ -504,7 +657,7 @@ export class Raids {
       });
     }
 
-    // 6. Registered garage cars move to impound free to collect
+    // 6. Registered garage cars move to impound free to collect (due = 0 marks it free: worker/vehicles.js release)
     const carsBefore = this.q(
       "SELECT id FROM vehicles WHERE owner = ? AND home = ? AND status = 'registered'",
       ownerId,
@@ -555,13 +708,17 @@ export class Raids {
     let total = 0;
     for (const r of rows) {
       const amt = Math.max(0, Number(r.amount) || 0);
-      total += amt;
       if (amt > 0) {
-        this.creditWallet(uid, {
-          cash: amt,
-          reason: "raid_vault_owner",
-          source: `pending:${r.id}:${r.property_id}`,
-        });
+        try {
+          this.creditWallet(uid, {
+            cash: amt,
+            reason: "raid_vault_owner",
+            source: `pending:${r.id}:${r.property_id}`,
+          });
+        } catch (e) {
+          if (!/already processed/i.test(e.message)) throw e;   // paid before: just drop the row
+        }
+        total += amt;
       }
       this.q("DELETE FROM raid_pending_cash WHERE id = ?", r.id);
     }
@@ -569,6 +726,99 @@ export class Raids {
       ok: true,
       claimed: total,
       items: rows.map((r) => ({ propertyId: r.property_id, amount: Number(r.amount), reason: r.reason })),
+      ...this.wallet.balance(uid),
     };
+  }
+
+  pendingCash(uid) {
+    return Number(this.q("SELECT COALESCE(SUM(amount), 0) AS s FROM raid_pending_cash WHERE user_id = ?", uid)[0].s) || 0;
+  }
+
+  // what the raider and the owner see of a raid (anyone else: only that it's on)
+  view(row, uid) {
+    if (!row) return null;
+    const raiderId = Number(row.raider_id), ownerId = Number(row.owner_id);
+    const role = uid === raiderId ? "raider" : uid === ownerId ? "owner" : "other";
+    const t = this.now();
+    const captureMs = Number(row.capture_ms) || 0;
+    const base = { propertyId: row.property_id, role, active: row.status === "active", status: row.status, level: Number(row.level) || 1 };
+    if (role === "other") return base;
+    const emptyFrom = row.empty_since != null ? Number(row.empty_since) : Number(row.inside_at ?? row.started_at);
+    const ownerInRoom = row.owner_room_at != null && t - Number(row.owner_room_at) <= RAID_NET.contestMs;
+    return {
+      ...base,
+      raider: this.nameOf(raiderId),
+      owner: this.nameOf(ownerId),
+      price: Number(row.price),
+      startedAt: Number(row.started_at),
+      defendAvailable: !row.defend_used,
+      captureMs,
+      captureHoldMs: RAID_RULES.captureHoldMs,
+      progressPct: Math.min(100, Math.round((captureMs / RAID_RULES.captureHoldMs) * 100)),
+      ownerInRoom,
+      contested: ownerInRoom && row.capture_at != null && t - Number(row.capture_at) <= RAID_NET.captureGapMs,
+      empty: row.empty_since != null,
+      resetInMs: row.status === "active" ? Math.max(0, RAID_RULES.emptyResetMs - (t - emptyFrom)) : 0,
+    };
+  }
+
+  /**
+   * /api/raid/state: with an id, what the For sale sign and the raid HUD need for that house (kit price, can I buy a
+   * kit / start, cooldowns, security level, the raid if I'm in it); without, my raids (as raider or owner) and the
+   * cash waiting for my next spawn.
+   */
+  state(uid, propertyId) {
+    if (propertyId == null || propertyId === "") {
+      const ids = this.q("SELECT property_id FROM active_raids WHERE (raider_id = ? OR owner_id = ?) AND status = 'active'", uid, uid).map((r) => r.property_id);
+      const raids = ids.map((id) => this.live(id)).filter(Boolean).map((r) => this.view(r, uid));
+      return { ok: true, raids, pendingCash: this.pendingCash(uid) };
+    }
+    const prop = PROPERTY[String(propertyId)];
+    if (!prop) return { ok: false, error: "No such home.", status: 404 };
+    if (!isGuarded(prop)) return { ok: true, id: prop.id, guarded: false };
+    const row = this.live(prop.id);
+    const ownerId = this.ownerOf(prop.id);
+    const cd = this.cooldownsFor(uid, prop.id);
+    const t = this.now();
+    const kit = this.kitBlock(uid, prop.id);
+    const start = row ? { error: "This property is already under raid." } : this.startBlock(uid, prop.id, row);
+    return {
+      ok: true,
+      id: prop.id,
+      guarded: true,
+      price: prop.price,
+      owner: ownerId ? this.nameOf(ownerId) : null,
+      mine: ownerId === uid,
+      ownerOnline: ownerId ? !!this.isOnline(ownerId) : false,
+      level: this.levelOf(prop.id),
+      kitCost: breachKitCost(prop),
+      hasKit: this.hasKit(uid, prop.id),
+      canBuyKit: !kit,
+      kitError: kit ? kit.error : null,
+      canStart: !start,
+      startError: start ? start.error : null,
+      shieldUntil: cd.newOwnerShieldUntil > t ? cd.newOwnerShieldUntil : 0,
+      lockUntil: cd.failedLockUntil > t ? cd.failedLockUntil : 0,
+      bannedUntil: cd.raiderBannedUntil > t ? cd.raiderBannedUntil : 0,
+      raid: row ? this.view(row, uid) : null,
+      now: t,
+    };
+  }
+
+  // one entry point for world.js (a signed-in user u = { id, name }); the answer's status, if any, is the HTTP status
+  handle(path, b, u) {
+    const id = typeof b.id === "string" ? b.id : "";
+    switch (path) {
+      case "/api/raid/state": return this.state(u.id, id || null);
+      case "/api/raid/kit": return this.buyBreachKit(u.id, id);
+      case "/api/raid/start": return this.startRaid(u.id, id);
+      case "/api/raid/alerts": return { ok: true, alerts: this.alertsForOwner(u.id), pendingCash: this.pendingCash(u.id) };
+      case "/api/raid/defend": return this.useDefend(u.id, id);
+      case "/api/raid/activity": return this.activity(u.id, id, { inside: b.inside === true, inRoom: b.inRoom === true });
+      case "/api/raid/capture": return this.captureTick(u.id, id, b.inRoom === true);
+      case "/api/raid/end": return this.endByRaider(u.id, id, b.why === "died" ? "died" : "left");
+      case "/api/raid/spawn-cash": return this.claimSpawnCash(u.id);
+      default: return { ok: false, error: "unknown", status: 404 };
+    }
   }
 }

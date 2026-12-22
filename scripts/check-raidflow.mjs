@@ -156,6 +156,8 @@ const owner = await sign("RaidOwner");
 const raider = await sign("RaidAttacker");
 W.world.wallet.change(owner.id, 300000, "prize", "seed-owner");
 assert.equal(W.world.prop.buy(owner.id, house.id).ok, true);
+// 39.5: a fresh purchase gives the new owner 24 hours of protection (mounted in the World); let it run out first
+W.clock.t += RAID_RULES.newOwnerShieldMs;
 
 // Offline owner refuses both kit purchase and raid start
 assert.equal(raids.buyBreachKit(raider.id, house.id).ok, false);
@@ -411,7 +413,10 @@ assert.equal(raids.buyBreachKit(owner.id, house.id).ok, false);
 W.clock.t += 1;
 assert.equal(raids.buyBreachKit(owner.id, house.id).ok, true);
 
-// Killed-raider ban on `house` does NOT block raiding a different house (`otherHouse`)
+// Killed-raider ban on `house` does NOT block raiding a different house (`otherHouse`) once its owner's 24 h
+// purchase shield (39.5, set by the mounted World when `owner` bought it 2 h ago) runs out
+assert.equal(raids.buyBreachKit(raider.id, otherHouse.id).ok, false);
+W.clock.t += RAID_RULES.newOwnerShieldMs - 2 * RAID_RULES.failedRaidCooldownMs;
 assert.equal(raids.buyBreachKit(raider.id, otherHouse.id).ok, true);
 
 console.log(
