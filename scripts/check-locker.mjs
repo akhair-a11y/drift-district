@@ -340,6 +340,11 @@ await guard("client: cheats", async () => {
   step(1);
   expect(!r.ok && lockerCalls() === n0 && !LK.lk.open, "  (refused before any call; the open panel closes)", r);
   expect(LK.lockerKey("KeyE") === true && !LK.lk.open, "  E at the locker only says to turn cheats off");
+  // The game tells the server on the next frames, in the background (economy.js syncCheats, one call at a time).
+  // Wait for the server to hear "on" first: turning iamgod off before that left the "on" call in flight, the wait
+  // below saw the flag still off and moved on, and the late "on" then closed the lockers for the next store.
+  for (let i = 0; i < 60 && !W.world.losses.flag(uid).on; i++) { await settle(); step(1); }
+  expect(W.world.losses.flag(uid).on, "  the server's flag says iamgod is on");
   C.set_god(false); step(3);
   for (let i = 0; i < 60 && W.world.losses.flag(uid).on; i++) { await settle(); step(1); }   // the game tells the server iamgod is off
   expect(!W.world.losses.flag(uid).on, "iamgod off: the server's flag follows (lockers open again)");
@@ -360,7 +365,7 @@ await guard("client: separate homes, respawn, sign-out and sign-in", async () =>
   expect(LK.lockerHint("E") === "E — WEAPON LOCKER (0 OF 4)", "the apartment has its own locker: 0 of 4", LK.lockerHint("E"));
   LK.lockerKey("KeyE");
   r = await LK.storeGun("apt-ridge-2", "shotgun");
-  expect(r.ok && items(r, "apt-ridge-2") === "shotgun" && items(r, "motel") === "revolver,smg", "the shotgun goes in the apartment's locker; the motel's is untouched", r.homes);
+  expect(r.ok && items(r, "apt-ridge-2") === "shotgun" && items(r, "motel") === "revolver,smg", "the shotgun goes in the apartment's locker; the motel's is untouched", r.homes || r);
   LK.lockerKey("KeyE");
   expect(!LK.lk.open, "E closes the panel");
   LAW.respawnPlayer(); step(2);

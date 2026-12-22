@@ -130,14 +130,18 @@ const ECO = await import("../src/game/economy.js");
 const PD = await import("../src/game/property-data.js");
 const { ui } = await import("../src/game/ctx.js");
 const V = m["04"], P = m["05"], T = m["07"], LAW = m["11"];
-const settle = async (k = 4) => { for (let i = 0; i < k; i++) await new Promise((res) => setTimeout(res, 15)); };
+// waits for the free saves still on their way (car-mods-save.js sends them one at a time), then lets other calls land
+const settle = async (k = 4) => { await MS.modsIdle(); for (let i = 0; i < k; i++) await new Promise((res) => setTimeout(res, 15)); };
 const D = await sign("Mods_D");
 WL.change(D.id, 400000, "prize", "chk:fundD");
-const paths = [], bodies = [];
+const paths = [], bodies = [], order = [];
 const worldFetch = async (path, init) => {
   const p = String(path).replace(/^https?:\/\/[^/]+/, "");
   paths.push(p); try { bodies.push([p, JSON.parse(init && init.body)]); } catch (e) { bodies.push([p, null]); }
-  return W.world.fetch(new Request("https://dd.test" + p, init));
+  order.push("send " + p);
+  const res = await W.world.fetch(new Request("https://dd.test" + p, init));
+  order.push("done " + p);
+  return res;
 };
 let clientNow = 2_000_000_000_000;
 const store = { v: null, getItem() { return this.v; }, setItem(k, v) { this.v = v; }, removeItem() { this.v = null; } };
@@ -201,6 +205,14 @@ sup.mods.engine = 3;
 r = await MS.modFree("engine");
 expect(r && !r.ok && r.code === "unpaid" && look(oid).mods.engine === 2, "a modified browser saves engine L3 without paying: refused, the row keeps L2", r);
 sup.mods.engine = 2;
+// nitro off (free) and straight back on (paid) with no wait between the presses: the purchase waits for the free
+// save, so the older look can't land after it and take the nitro just paid for off the row
+order.length = 0;
+const b3 = total(D), both = await Promise.all([press("nitro", false), press("nitro", true)]);
+await settle();
+const seq = order.filter((x) => /\/api\/(car\/mods|buy)$/.test(x)).join();
+expect(both[0].free && both[1].ok && both[1].price > 0 && seq === "send /api/car/mods,done /api/car/mods,send /api/buy,done /api/buy" && look(oid).mods.nitro === true && total(D) === b3 - both[1].price,
+  "nitro off, then straight back on: the free save lands first, the paid nitro stays on the row", [seq, look(oid).mods.nitro, both]);
 const final = look(oid);
 // sign out, sign in, take it out: the same car
 P.session.mode = "foot";

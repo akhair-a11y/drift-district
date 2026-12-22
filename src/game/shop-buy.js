@@ -85,13 +85,16 @@ export function garageCost(ui, fn, arg) {
 }
 export const garagePrice = (ui, fn, arg) => { const c = garageCost(ui, fn, arg); return c ? priceFor(c[0], c[1], c[2]) : 0; };
 // 35.5 (car-mods-save.js sets these): tag(fn, arg) -> { id, trip, val } when the car being worked on is your registered
-// car out (else null); free(fn, arg) after a change that cost nothing; refused(r) when a tagged purchase was refused
-const hooks = { tag: null, free: null, refused: null };
+// car out (else null); free(fn, arg) after a change that cost nothing; refused(r) when a tagged purchase was refused;
+// idle() -> a promise for the free saves still on their way (a paid press waits for it, so it lands after them)
+const hooks = { tag: null, free: null, refused: null, idle: null };
 export function setGarageHooks(h = {}) { for (const k of Object.keys(hooks)) if (k in h) hooks[k] = h[k]; }
 // a press: signed in and it costs money, pay first and run(): only when paid; otherwise run() at once (guests: always)
 export async function garagePress(ui, fn, arg, run) {
   const c = paying() ? garageCost(ui, fn, arg) : null;
   if (!c) { run(); if (paying() && hooks.free) hooks.free(fn, arg); return { ok: true, free: true, price: 0 }; }
+  // a free save still on its way goes first: landing after this purchase, its older look would undo it (a level, nitro)
+  if (c[0] === "mod" && hooks.idle) await hooks.idle();
   const tag = c[0] === "mod" && hooks.tag ? hooks.tag(fn, arg) : null;
   const r = await buy(c[0], c[1], c[2], tag);
   if (r.ok) run();
