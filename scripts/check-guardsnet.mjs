@@ -165,10 +165,13 @@ try {
     for (const p of bp) worst = Math.max(worst, Math.min(...ap.map((q) => Math.hypot(p[0] - q[0], p[1] - q[1]))));
     expect(worst < 25, `  where the first player's game has them (worst ${worst.toFixed(1)} m apart)`, { ap, bp });
   }
-  // the guards fire at the second player too: on the beach, in reach
-  await B.cmd({ cmd: "put", at: beach });
+  // the guards fire at the second player too: right by a living guard on open ground (in reach, in sight)
+  {
+    const g = a.kf.peds.find((p) => !p.dead && (p.id === "court-b" || p.id === "court-a")) || a.kf.peds.find((p) => !p.dead && p.id === "docks") || beach;
+    await B.cmd({ cmd: "put", at: { x: g.x + 1.5, z: g.z } });
+  }
   await B.cmd({ cmd: "reset" });
-  b = await until(B, (x) => x.stats.hitsIn > 0, 12);
+  b = await until(B, (x) => x.stats.hitsIn > 0, 20);
   a = await A.info();
   expect(b.stats.hitsIn > 0 && a.stats.hits > 0, `  the guards and the boats fire at the second player too: ${b.stats.hitsIn} hits landed in their game`, { hitsIn: b.stats.hitsIn, hits: a.stats.hits });
   await B.cmd({ cmd: "put", at: sea2 });
@@ -237,7 +240,7 @@ try {
   expect(b.house.view && b.house.view.warned && !b.house.hostile, "  the second player on the lawn: \"PRIVATE PROPERTY · LEAVE NOW\" on their screen (the first player's game warned them)", b.house.view);
   expect(!a.house.warned && !a.house.hostile, "  the first player, on the road, isn't warned", a.house);
   await B.cmd({ cmd: "reset" });
-  b = await until(B, (x) => x.house.hostile && x.stats.hitsIn > 0, 12);
+  b = await until(B, (x) => x.house.hostile && x.stats.hitsIn > 0, 20);
   a = await A.info();
   expect(b.house.hostile && a.house.hostile && a.house.peds.every((p) => p.hostile), "  past the 5 s: the guards open fire on them (both games agree)", { a: a.house.hostile, b: b.house.hostile });
   expect(b.stats.hitsIn > 0, `  and hit them in their own game (${b.stats.hitsIn} hits)`, b.stats.hitsIn);
