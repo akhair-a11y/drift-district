@@ -1457,3 +1457,23 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 - Gates: `check:isleworld` (new, in `check:all` after `check:bigsea`); `check:kingfisherjob` runs the live job through
   `scripts/sea-jobs-harness.mjs`; `check:property` (4 villas), `check:homes` (12 guarded); `check:bigsea` and
   `check:boats` routes clear of the islands. Handoff: `docs/handoff/isle-world.md`.
+
+## Changelog: island guards live (online plan 41.6; A-isleguards, Dec 22)
+
+- `src/game/isles/guard-live.js` (new): `createWatch(cfg)` runs one guarded place's `isle-guards.js` system on mg-npc
+  gunmen (posts, sweeping towers, the radio desk and mast, bodies, the radio countdown, the alarm; `islandFight` once
+  they're hostile; `clearSight` height-aware sight lines). `stepIsleGuards(dt)` (35-step.js, after `stepIsles`): Kingfisher
+  in free roam only while you're near it (the warning, then fire, radio, alarm). `startIsleResponse`: the alarm's two
+  speedboats (`motorInput`) and the island's helicopter (`motorHold`, flown by hand), each game its own, local.
+- `isle-guards.js`: closer is faster (`proximityMult`), manned towers, `stepDetectionAll` (several targets, sight lines,
+  disguises, `autoCall`), `seeBodies`, `killGuard`, `callIn`, `forceAlarm`, `placeGuard`, `calmDown`, `maxDetection`.
+- `missions/sea-jobs.js`: the ships' deck patrols and Kingfisher's posts watch before the alarm (`watchCfg`,
+  `watchStep`, the job's squad via `ensureSq`); seen: the alarm early (`S.early`); `S.sn` / `S.call` on the HUD;
+  `disguise` steps (`S.disg`); Kingfisher's guards on the map after the rotation (`S.rot`); each member's boats and
+  helicopter at Kingfisher's alarm.
+- `kingfisher.js`: the searchlights tipped down at the ground (YXZ, swept by guard-live). `mg-npc.js`: a squad may keep
+  its bodies longer (`S.deadFor`). `isle-world.js` `ISLE_BERTHS` + `owned-craft.js` `callAnchors`: Coral Key's landing is
+  a call point for an owned boat.
+- Gate: `check:isleguards` (the pure model, then `scripts/isle-guards-live.mjs` in the real game headless); frame cost
+  ~14 µs a frame with Kingfisher's 10 guards out, nothing when nobody's near. Handoff: `docs/handoff/isle-guards.md`.
+

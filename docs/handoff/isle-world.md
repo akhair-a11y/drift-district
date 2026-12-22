@@ -104,8 +104,8 @@ pushed out of the room). Note the spec's local `y` values are relative to the se
 
 ## Not done / next
 
-- Island guards and patrol boats outside a job (41.6's `isle-guards.js` detection, searchlight cones that spot you) are
-  not wired: the Kingfisher job's guards come out at the alarm, like 41.9's.
-- The Coral Key villa has no boat berth for its garage (its cars come out on the sand).
+- (41.6 done, `a/online-41-6`: Kingfisher's guards near it in free roam and before the job's alarm, the searchlights
+  sweep and point at the ground, the alarm's boats and helicopter; Coral Key's landing is a call point for owned boats.
+  See `docs/handoff/isle-guards.md`.) The villa's garage cars still come out on the sand.
 - No shore foam or shallow-water shading round the islands (the far sea's surface is the plain deep ring).
 - 41.12's stage gate (`check:seaheists` across all eight) is still open.

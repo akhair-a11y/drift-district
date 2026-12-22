@@ -111,7 +111,10 @@ say so). Climbing aboard: swim to a climb point (or stop a boat at it) and you g
 - Preps are in-run first steps (the uniform, the barge, the invitation), not separate prep jobs (38.7's `requires`
   would work for them: data plus one small activity each).
 - The 2-hour sea cooldown is capped at the format's 60 minutes.
-- The ship guards don't spot you before the alarm (no stealth detection yet: isle-guards.js could drive it).
+- (41.6, `a/online-41-6`) The ships are watched before the alarm now: deck patrols (`SHIPS[kind].posts`, guard-live.js
+  `createWatch` in `watchStep`): seen long enough, the radio call, the alarm early (`S.early`; its guards and stars), the
+  job goes on. The uniform / invitation (`disguise: true` steps, `S.disg`) keep them off role A. The rig and the cut have
+  no watch (loud by design). See `docs/handoff/isle-guards.md`.
 - A friend out at sea uses their own ride; nobody gets into the leader's escape boat automatically.
 
 ## Codex's original notes (c833a98)

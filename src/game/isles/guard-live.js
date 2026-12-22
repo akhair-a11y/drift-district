@@ -314,11 +314,11 @@ export const isleResponse = () => RESP;
 const tgt = new THREE.Vector3();
 function meAt() { return session.mode === "drive" && car ? car.pos : player.pos; }
 function openWater(x, z) { const w = waterAt(x, z); return !!w && w.kind === "sea" && w.depth > 1.2; }
-const PROBE = { bt: BOAT_TYPES.speed, pos: { y: WATER_Y } };
+let PROBE = null;   // (made on first use: boat.js may still be loading when this module is)
 function boatSpot(x, z, h) {
   for (let k = 0; k < 40; k++) {
     const a = k * 2.4, d = k * 1.6, bx = x + Math.cos(a) * d, bz = z + Math.sin(a) * d;
-    if (openWater(bx, bz) && !vehicles.some((v) => Math.hypot(v.pos.x - bx, v.pos.z - bz) < 10) && clearAt(PROBE, bx, bz, h)) return { x: bx, z: bz };
+    if (openWater(bx, bz) && !vehicles.some((v) => Math.hypot(v.pos.x - bx, v.pos.z - bz) < 10) && clearAt(PROBE || (PROBE = { bt: BOAT_TYPES.speed, pos: { y: WATER_Y } }), bx, bz, h)) return { x: bx, z: bz };
   }
   return null;
 }

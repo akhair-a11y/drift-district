@@ -212,8 +212,11 @@ const pubPads = V.HELIPADS.filter((p) => Math.hypot(p.x - DH.zone.x, p.z - DH.zo
 const hs = OK.spotsNear("heli", DH.at);
 expect(pubPads.length === 2 && hs.length >= 3 && hs.every((p) => Math.hypot(p.x - DH.desk.x, p.z - DH.desk.z) < 40 && pubPads.every((q) => Math.hypot(q.x - p.x, q.z - p.z) > 12)),
   "the main helipads lie inside the helipad desk's zone; room for your helicopters beside them (rotor clear)", hs.slice(0, 3));
-expect(OK.callAnchors("boat").length >= 6 && !OK.callAnchors("boat").some((a) => BD.BOAT_SPOTS.find((s) => s.x === a.x && s.z === a.z).kind === "patrol") && OK.callAnchors("heli").length >= 6,
-  "calls: every dock berth but the Coast Patrol's, every helipad on the ground", [OK.callAnchors("boat").length, OK.callAnchors("heli").length]);
+// (41.6: the islands' berths too: Coral Key's landing, the villa's dock, isle-world.js ISLE_BERTHS)
+const IWB = (await import("../src/game/isles/isle-world.js")).ISLE_BERTHS;
+const anchorOf = (a) => BD.BOAT_SPOTS.find((s) => s.x === a.x && s.z === a.z) || IWB.find((s) => s.x === a.x && s.z === a.z);
+expect(OK.callAnchors("boat").length >= 6 && OK.callAnchors("boat").every((a) => anchorOf(a) && anchorOf(a).kind !== "patrol") && IWB.every((b) => OK.callAnchors("boat").some((a) => a.x === b.x && a.z === b.z)) && OK.callAnchors("heli").length >= 6,
+  "calls: every dock berth but the Coast Patrol's, Coral Key's landing, every helipad on the ground", [OK.callAnchors("boat").length, OK.callAnchors("heli").length]);
 
 // a guest: nothing new, no API call
 ACC.playAsGuest();

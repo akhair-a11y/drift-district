@@ -74,6 +74,19 @@ Depends on 28.1 and 28.2 (water, swimming, boats: live, see `docs/handoff/city.m
 - Checks: detection slower in the dark and crouched; a body seen raises the alarm; cutting the mast delays it.
 
 - Built (folded in by A-merge3, a/batch-online-3): `src/game/isles/isle-guards.js` (pure), gate `check:isleguards`. Guards are created only by a heist or a landing; not wired yet.
+- **Built live** (A-isleguards, branch `a/online-41-6`): `src/game/isles/guard-live.js` puts the model on mg-npc gunmen.
+  Kingfisher in free roam: 10 guards out only within ~285 m of the island (gone past ~345 m): patrols on open ground,
+  three tower guards with sweeping searchlights (the fourth light unmanned), the radio desk; the meter (night, crouched,
+  swimming and distance slow it; up close and a searchlight speed it); spotted: a 5 s warning (leave and they let you
+  go), then they fire and radio it in; a wounded guard or a body found calls at once; the radio mast's cable (3 s at its
+  foot) and the desk guard delay the alarm (5 s -> 11 s -> 15 s); the alarm: every guard fights, two of the compound's
+  boats and the island's helicopter (no police stars). The sea jobs' ships and the Kingfisher job are watched before
+  the alarm (seen: the alarm early, with its guards, stars and on Kingfisher the boats and a helicopter; the job goes
+  on); the uniform / invitation keep the deck guards off role A; Kingfisher's guards show on the map after the rotation.
+  Coral Key's landing is a call point for owned boats (the villa's dock). Pure additions: `proximityMult`,
+  `stepDetectionAll`, manned towers, `seeBodies`, `killGuard`, `callIn`, `forceAlarm`, `placeGuard`, `calmDown`. Gate
+  `check:isleguards` (pure + `scripts/isle-guards-live.mjs`). Notes `docs/handoff/isle-guards.md`. Not shared online in
+  free roam (each game its own guards); no fence to cut; no gunshot hearing.
 
 ## 41.7 Sea heist chain and two-person actions
 - Depends on: 37.1, 37.7, 37.8. **Can start on a stub** (the engine against a fake mission token).
