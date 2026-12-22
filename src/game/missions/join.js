@@ -373,3 +373,39 @@ export function lateJoinCheck(lobby, playerId, { isCrewMember = false, firstObje
 export function canLateJoin(lobby, playerId, opts = {}) {
   return lateJoinCheck(lobby, playerId, opts).allowed;
 }
+
+// ---------------------------------------------------------------- 37.7 live: the gather circle from the server's roster
+// crew: the server's roster [{ name, status, presence? }] (activeView in worker/missions.js); positions: { lower-case
+// name: { x, z } } (yours and your friends' from the room); startPos: the job's start; startedAt: when the job was
+// reserved (an invite counts as pending for its 30 s card, then it's ignored); crewMin: the job's minimum crew when
+// it is crew only (else 1). The leader's game launches once canLaunch; when timeUp with someone missing it offers
+// Wait 1 more minute / Start without them.
+export function gatherRoster({ crew = [], positions = {}, startPos, nowMs = Date.now(), startedAt = 0, gatherUntil = null, crewMin = 1 } = {}) {
+  const rows = [], accepted = [], here = [], missing = [], pending = [];
+  for (const k of Array.isArray(crew) ? crew : []) {
+    if (!k || typeof k.name !== "string") continue;
+    const pos = positions[k.name.toLowerCase()];
+    const dist = distXZ(pos, startPos);
+    const inCircle = dist <= INVITE_CONSTANTS.startRadius;
+    const row = { name: k.name, status: k.status, presence: k.presence || null, dist, here: false };
+    if (k.status === "leader" || k.status === "accepted") {
+      accepted.push(k.name);
+      row.here = inCircle;
+      (inCircle ? here : missing).push(k.name);
+    } else if (k.status === "invited" && nowMs < startedAt + INVITE_CONSTANTS.expireMs + 5000) pending.push(k.name);
+    rows.push(row);
+  }
+  const short = accepted.length < Math.max(1, crewMin | 0);
+  const timeUp = Number.isFinite(gatherUntil) ? nowMs >= gatherUntil : false;
+  return { rows, accepted, here, missing, pending, short, timeUp, leftMs: Number.isFinite(gatherUntil) ? Math.max(0, gatherUntil - nowMs) : 0,
+    canLaunch: accepted.length > 0 && missing.length === 0 && pending.length === 0 && !short };
+}
+
+// where a quick-travelling player lands: around the start, a few metres out, each name on its own side
+export function quickTravelSpot(startPos, name = "") {
+  let h = 0;
+  for (const ch of String(name)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const a = (h % 360) * Math.PI / 180, r = 4 + (h % 3);
+  const s = normPos(startPos);
+  return { x: s.x + Math.cos(a) * r, z: s.z + Math.sin(a) * r, heading: a + Math.PI };
+}

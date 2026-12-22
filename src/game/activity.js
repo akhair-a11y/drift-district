@@ -408,6 +408,9 @@ function runPrize(c) {
 // no API call either way), so their play and their local wallet stay as they were.
 let jobBridge = null;
 export function setMissionBridge(b) { jobBridge = b || null; }
+// 37.8: crew-rescue.js says when you're downed (waiting for a teammate's revive) rather than out
+let downedCheck = () => false;
+export function setDownedCheck(f) { downedCheck = typeof f === "function" ? f : () => false; }
 function withJobs(c, f) {
   if (!missionByMinigame(c.def.id)) return;
   if (jobBridge) { f(jobBridge); return; }
@@ -518,8 +521,9 @@ export function stepActivity(dt, now) {
     if (!cur) return;
   }
   const d = cur.def, owner = isOwner();
-  // wasted or busted while playing: out, and the respawn takes over (no teleport back)
-  if ((cur.phase === "count" || cur.phase === "run") && overlayT > 0) {
+  // wasted or busted while playing: out, and the respawn takes over (no teleport back). 37.8: downed on a crew job's
+  // run (crew-rescue.js, set through setDownedCheck) isn't out yet: a teammate has 30 s to revive you
+  if ((cur.phase === "count" || cur.phase === "run") && overlayT > 0 && !downedCheck()) {
     cur.keepPlace = true;   // the respawn takes you; nothing teleports you back after
     if (cur.phase === "count") { cur.done = 2; flash("OUT OF " + d.name, "#ff6b5c", 2); wrapUp(true); return; }
     if (!cur.done) { cur.ctx.lose(lastFate === "busted" ? "BUSTED" : "WASTED"); if (d.onOut) d.onOut(cur.ctx); }

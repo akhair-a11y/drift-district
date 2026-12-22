@@ -307,8 +307,13 @@ await guard("37.7 crew invites", async () => {
     SC.net.peers.set("p1", { name: "Gone" }); SC.net.peers.set("p2", { name: "Pal" });
     const realSnap = ON.crew.snapshot;
     ON.crew.snapshot = () => ({ members: ["me", "p1", "p2"], incoming: [], outgoing: [] });
-    const r = await MI.crewStart(def.id);
-    expect(r.ok && eng.calls.length === 2 && eng.calls[0].crew.join() === "Gone,Pal" && eng.calls[1].crew.join() === "Pal", "crewStart: the crew's names; a name the server refuses is dropped and the rest tried again", eng.calls);
+    const pk = await MI.crewStart(def.id);   // 37.7: the board's start opens the crew picker (the crew ticked)
+    expect(pk.ok && pk.picking && MI.MI.pick && MI.MI.pick.rows.map((x) => x.name).join() === "Gone,Pal" && MI.MI.pick.rows[0].on && !eng.calls.length,
+      "crewStart from the board: the crew picker card with the crew's names (nothing reserved yet)", MI.MI.pick);
+    MI.pickCancel();
+    const r = await MI.crewStart(def.id, { crew: MI.crewNames() });
+    expect(r.ok && eng.calls.length === 2 && eng.calls[0].crew.join() === "Gone,Pal" && eng.calls[1].crew.join() === "Pal" && eng.calls[0].gather === true,
+      "crewStart: the crew's names (gather on); a name the server refuses is dropped and the rest tried again", eng.calls);
     ON.crew.snapshot = realSnap;
     SC.net.peers.delete("p1"); SC.net.peers.delete("p2");
     MI.configureInvites({ engine: () => ENG.missions });

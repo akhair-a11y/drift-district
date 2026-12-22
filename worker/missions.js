@@ -492,7 +492,7 @@ export class Missions {
     const m = this.busy(u.id);
     if (m) this.dropStale(m);
     const a = this.busy(u.id);
-    return { ok: true, now: t, active: a ? this.activeView(a, u) : null, joinable: this.joinable(u), ...(row && row.dropped ? { dropped: true } : {}) };
+    return { ok: true, now: t, active: a ? this.activeView(a, u) : null, invites: this.invitesOf(u), joinable: this.joinable(u), ...(row && row.dropped ? { dropped: true } : {}) };
   }
   // the member's crew-flow job: note that their game is here (gone past the hold: dropped now). null: none
   touch(u) {
@@ -608,14 +608,9 @@ export class Missions {
     return { ok: true, firstDone: true };
   }
 
-  status(u) {
-    this.sweep();
-    const t = this.now();
-    this.touch(u);   // 37.8: a status counts as a ping
-    const m = this.busy(u.id);
-    if (m) this.dropStale(m);   // 37.8
-    const active = m && this.busy(u.id) ? this.activeView(m, u) : null;
-    const invites = this.q(`SELECT m.ref, m.mission_id, m.started, m.expires, m.split, m.gather_until, l.name AS leader FROM mission_members k
+  // the open invites for this player (the invite card): job, leader, players listed, their share if all come
+  invitesOf(u) {
+    return this.q(`SELECT m.ref, m.mission_id, m.started, m.expires, m.split, m.gather_until, l.name AS leader FROM mission_members k
       JOIN missions m ON m.ref = k.ref JOIN mission_members l ON l.ref = m.ref AND l.status = 'leader'
       WHERE k.user_id = ? AND k.status = 'invited' AND m.state = 'running'`, u.id).map((r) => {
       // 37.8: the share this player gets if everyone still listed comes (the leader's split, or even)
@@ -624,6 +619,16 @@ export class Missions {
       return { ref: r.ref, id: r.mission_id, leader: r.leader, players: crew.length, sharePct: Number.isFinite(s.pcts[u.name]) ? s.pcts[u.name] : null, expires: r.expires,
         ...(r.gather_until != null ? { gatherUntil: r.gather_until } : {}) };
     });
+  }
+
+  status(u) {
+    this.sweep();
+    const t = this.now();
+    this.touch(u);   // 37.8: a status counts as a ping
+    const m = this.busy(u.id);
+    if (m) this.dropStale(m);   // 37.8
+    const active = m && this.busy(u.id) ? this.activeView(m, u) : null;
+    const invites = this.invitesOf(u);
     const cooldowns = Object.fromEntries(this.q("SELECT mission_id, until FROM mission_cooldowns WHERE user_id = ? AND until > ?", u.id, t).map((r) => [r.mission_id, r.until]));
     const x = this.q("SELECT xp, jobs FROM mission_xp WHERE user_id = ?", u.id)[0] || { xp: 0, jobs: 0 };
     const repXp = this.repXp(u.id), levels = levelsOf(repXp);

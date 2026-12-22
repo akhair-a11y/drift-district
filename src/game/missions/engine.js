@@ -93,7 +93,8 @@ export function createMissionEngine(deps) {
     return { id: cur.def.id, name: cur.def.name, phase: cur.phase, guest: cur.guest, ref: cur.ref, mtoken: cur.mtoken,
       crew: cur.crew.slice(), step: cur.step, steps: cur.def.steps.length, text: s ? s.text || "" : "", elapsed: cur.elapsed,
       timeLeft: Math.max(0, cur.def.limits.maxTime - cur.elapsed), loot: cur.loot, flags: [...cur.flags], cheated: cur.cheated,
-      firstObjectiveDone: cur.step > 0 || cur.phase === "finishing" || cur.phase === "done", result: cur.result, error: cur.error };
+      firstObjectiveDone: cur.step > 0 || cur.phase === "finishing" || cur.phase === "done" || !!cur.firstDone, result: cur.result, error: cur.error,
+      gathering: !!cur.gathering, gatherUntil: cur.gatherUntil || null };
   }
 
   // fresh status from the server (signed in only); keeps the cooldowns, XP, invites and a running job
@@ -189,9 +190,10 @@ export function createMissionEngine(deps) {
     busy = true;
     cur = null;
     try {
-      const r = await D.post("/api/mission/start", { token, id, crew, split: opts.split || undefined });
-      if (!r || !r.ok) return { ok: false, error: msg(r, "Couldn't start the job.") };
-      begin(def, { ...extra0, guest: false, ref: r.ref, mtoken: r.mtoken, crew: r.crew.map((c) => c.name) });
+      const r = await D.post("/api/mission/start", { token, id, crew, split: opts.split || undefined, gather: opts.gather === true || undefined });
+      if (!r || !r.ok) return { ok: false, error: msg(r, "Couldn't start the job."), ...(r && r.cooldownUntil ? { cooldownUntil: r.cooldownUntil } : {}) };
+      // 37.7: the crew flow holds the job while the crew meets at the start (the clock starts at launch)
+      begin(def, { ...extra0, guest: false, ref: r.ref, mtoken: r.mtoken, crew: r.crew.map((c) => c.name), gathering: Number.isFinite(r.gatherUntil), gatherUntil: r.gatherUntil || null });
       stash({ ref: r.ref, mtoken: r.mtoken, id: def.id, step: 0 });
       await refresh();
       return { ok: true, ref: r.ref };
@@ -205,7 +207,8 @@ export function createMissionEngine(deps) {
     const s = unstash(), def = missionById(a.id);
     if (!s || s.ref !== a.ref || !def) return false;
     begin(def, { guest: false, ref: a.ref, mtoken: s.mtoken, crew: a.crew.filter((c) => c.status === "leader" || c.status === "accepted").map((c) => c.name),
-      step: Math.min(def.steps.length - 1, Math.max(0, s.step | 0)), elapsed: Math.max(0, (server.now - a.started) / 1000) });
+      step: Math.min(def.steps.length - 1, Math.max(0, s.step | 0)), elapsed: a.gathering ? 0 : Math.max(0, (server.now - a.started) / 1000),
+      gathering: !!a.gathering, gatherUntil: a.gatherUntil || null, firstDone: !!a.firstDone });
     return true;
   }
 
@@ -233,6 +236,7 @@ export function createMissionEngine(deps) {
   function tick(dt) {
     if (!cur || !(dt > 0)) return;
     if (cur.phase !== "run" && cur.phase !== "finishing") return;
+    if (cur.gathering) return;   // 37.7: the crew is still meeting at the start; the job's clock starts at launch
     cur.elapsed += dt;
     if (D.cheats()) cur.cheated = true;
     if (cur.elapsed > cur.def.limits.maxTime) { fail("time"); return; }
@@ -310,6 +314,38 @@ export function createMissionEngine(deps) {
     await refresh();
     return r;
   }
+  // ---- 37.7 / 37.8 the crew flow (the leader's calls carry the mission token; the server checks everything)
+  async function lead(path, body = {}) {
+    const c = cur, token = D.token();
+    if (!c || c.guest || !c.mtoken || !token) return { ok: false, error: "You're not leading a job." };
+    const r = await D.post(path, { token, mtoken: c.mtoken, ...body });
+    return r || { ok: false, error: "No answer." };
+  }
+  // set off (without: the accepted players not in the start circle, only once the gather timer is over)
+  async function launch(without = []) {
+    const c = cur;
+    const r = await lead("/api/mission/launch", { without });
+    if (cur === c && c && (r.ok || /already under way/i.test(String(r.error || "")))) {
+      c.gathering = false; c.gatherUntil = null; c.elapsed = 0;
+      if (r.ok && Array.isArray(r.crew)) c.crew = r.crew.filter((k) => k.status === "leader" || k.status === "accepted").map((k) => k.name);
+      changed();
+    }
+    await refresh();
+    return r;
+  }
+  async function waitMore() { const r = await lead("/api/mission/wait"); if (r.ok && cur) { cur.gatherUntil = r.gatherUntil; changed(); } await refresh(); return r; }
+  async function setSplit(split) { const r = await lead("/api/mission/split", { split: split || null }); await refresh(); return r; }
+  async function inviteMore(names) { const r = await lead("/api/mission/invite", { crew: names }); await refresh(); return r; }
+  // the first objective is done (the job's run began): late joining closes on the server
+  async function progress() { if (!cur || cur.firstDone) return { ok: true }; const c = cur; const r = await lead("/api/mission/progress"); if (r.ok && c) c.firstDone = true; return r; }
+  // a crew member's game: still here (the server drops a member quiet for 2 minutes); keeps active / joinable fresh
+  async function ping() {
+    const token = D.token();
+    if (!token) return null;
+    const r = await D.post("/api/mission/ping", { token });
+    if (r && r.ok && server) { server = { ...server, active: r.active, invites: r.invites || [], joinable: r.joinable || [], now: r.now, at: D.wall() }; changed(); }
+    return r;
+  }
   // 38.6: the server pays the day's challenges that are done (it counts them; the browser only asks), then a fresh status
   async function claimDaily() {
     const token = D.token();
@@ -327,6 +363,7 @@ export function createMissionEngine(deps) {
   function reset() { cur = null; server = null; busy = false; sending = null; calls = []; }
 
   return { start, finish, fail, tick, signal, addLoot, setFlag, cheat, leaveJob, clear, refresh, missionList, current, status, acceptInvite, claimDaily,
+    launch, waitMore, setSplit, inviteMore, progress, ping,
     onChange, configure, reset, serverNow, resume, rep, takeCalls, retrack, waitSend: () => sending || Promise.resolve() };
 }
 
@@ -443,7 +480,17 @@ export function createMinigameBridge(deps) {
     const me = ctx.me, crew = [];
     for (const id of ctx.members) { const n = id === me ? null : B.peerName(id); if (n && !crew.includes(n)) crew.push(n); }
     if (mine) {
-      if (!crew.length) { r.role = "leader"; if (cheated) E().cheat(); return; }
+      // 37.7: a crew job taken on the board (the crew flow): keep it. Set off now if the crew is still gathering (the
+      // leader started the run), invite the friends in the run who aren't on it yet, then close late joining.
+      if (c0crew(r) || !crew.length) {
+        r.role = "leader"; if (cheated) E().cheat();
+        const c = E().current();
+        if (c && c.gathering && E().launch) await E().launch([]);
+        const extra = crew.filter((n) => !(c && c.crew.some((x) => x.toLowerCase() === n.toLowerCase())));
+        if (extra.length && E().inviteMore) await E().inviteMore(extra);
+        if (E().progress) await E().progress();
+        return;
+      }
       await E().fail("crew", { quiet: true });   // swap the solo board job for one with the crew (no cooldown for a fail)
     }
     let names = crew.slice();
@@ -457,8 +504,14 @@ export function createMinigameBridge(deps) {
     }
   }
 
+  // a board job taken with a crew (the crew flow): more than the leader on its roster
+  function c0crew() { const c = E().current(); const a = (E().status() || {}).active; return !!(c && ((c.crew && c.crew.length > 1) || (a && a.crewFlow))); }
+
   async function join(r, ctx, mine) {
     if (mine) await E().fail("joined a crew", { quiet: true });   // my own board job gives way to the leader's
+    // 37.7: already on this job through the crew flow (accepted the invite card or joined late): a member at once
+    const a0 = (E().status() || {}).active;
+    if (a0 && a0.id === r.job.id && !a0.leader) { r.role = "member"; r.ref = a0.ref; return; }
     const h = ctx.host ? ctx.host() : null, leader = h && h.p && typeof h.p.name === "string" ? h.p.name.toLowerCase() : null;
     for (let i = 0; i < B.pollTries; i++) {
       await B.sleep(B.pollMs);

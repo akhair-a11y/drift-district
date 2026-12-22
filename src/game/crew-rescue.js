@@ -11,14 +11,23 @@ import { riding } from "./25-passengers.js";
 import { race } from "./26-race-core.js";
 import { mapOpen } from "./32-maps.js";
 import { hold, match } from "./38-wrestling.js";
-import { actCur } from "./activity.js";
+import { actCur, setDownedCheck } from "./activity.js";
 import { ui } from "./ctx.js";
 import { GETUP } from "./falls.js";
 import { dropHeld, pickingUp } from "./weapon-drop.js";
 
-const WINDOW = 20, HOLD = 2.5, REACH = 2.6;
+const FREE_WINDOW = 20, HOLD = 2.5, REACH = 2.6;
+let WINDOW = FREE_WINDOW;
 let down = null, helping = null, serial = 0, nextHint = 0;
-const eligible = () => session.mode === "foot" && !actCur() && !race && !match && !hold &&
+// 37.8 (src/game/mission-invites.js, each frame): on a crew job the revive window is CREW_MISSION_RULES.reviveWindowMs
+// (30 s), and a crew job's own run (its minigame) lets a teammate revive you instead of putting you out at once
+let inJobRun = false;
+export function setRescueRules({ windowSec = FREE_WINDOW, jobRun = false } = {}) {
+  WINDOW = Number.isFinite(windowSec) && windowSec > 0 ? windowSec : FREE_WINDOW;
+  inJobRun = !!jobRun;
+}
+export const rescueWindow = () => WINDOW;
+const eligible = () => session.mode === "foot" && (!actCur() || inJobRun) && !race && !match && !hold &&
   !riding && !player.swim && !player.air && !player.tumble && !player.climb && !player.attached;
 const fresh = (p, now) => crew.includes(p.id) && p.st && now - p.rt * 1000 < 1200;
 function canReach(p) {
@@ -38,6 +47,7 @@ function distance(p) {
 }
 
 export const isDowned = () => !!down;
+let hooked = false;   // (registered on the first frame: activity.js and this file import each other's modules)
 
 export function rescueSignal(id) {
   if (down) return { down: down.id, left: Math.ceil(down.left), progress: Math.floor(down.progress * 100 / HOLD) };
@@ -53,7 +63,7 @@ export function tryRescue() {
   // Use the regular street item so ammo stays with the gun and only one copy exists.
   player.vel?.set(0, 0, 0);
   const dropped = !godOn() && curW().id !== "fists" && dropHeld();
-  down = { id: ++serial, left: WINDOW, progress: 0, medic: null, dropped, skip: 0 };
+  down = { id: ++serial, left: WINDOW, win: WINDOW, progress: 0, medic: null, dropped, skip: 0 };
   helping = null;
   player.dvel.set(0, 0, 0);
   player.down = 2;
@@ -79,6 +89,7 @@ function finish(saved) {
 }
 
 export function stepRescue(dt) {
+  if (!hooked) { hooked = true; setDownedCheck(() => !!down); }
   helping = null;
   if (!down && !crew.active()) return;
   const now = performance.now();
@@ -101,7 +112,7 @@ export function stepRescue(dt) {
       medic = p;
       if (p.id === down.medic) break;
     }
-    if (!alive && down.left < WINDOW - 1.5) { finish(false); return; }
+    if (!alive && down.left < down.win - 1.5) { finish(false); return; }
     if (!medic || medic.id !== down.medic) down.progress = 0;
     down.medic = medic?.id;
     if (medic) down.progress += Math.min(dt, 0.1);
