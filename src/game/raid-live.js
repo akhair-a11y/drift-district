@@ -18,7 +18,12 @@
 //  - Inside your own home (house-guards-live.js builds it): E at the laptop opens the security menu (your level, Level 2
 //    Patrol and Level 3 Fortress with their price and daily upkeep: /api/security, /api/security/buy); E at the vault
 //    door opens the vault screen (src/ui/VaultScreen.jsx: cash in and out through /api/vault, /api/vault/move). The
-//    rights (owner only) go through home-actions.js.
+//    rights (owner only) go through home-actions.js. The laptop also sells the home (raid follow-ups): Sell, then a
+//    confirm with what /api/security's `sale` says it pays (half of what you paid, plus the vault's cash), then
+//    /api/home/sell; during a raid it's refused with a clear line (the server refuses too).
+//  - Raid follow-ups: the board's shield / lock / ban and the friend flag come with /api/homes (property-signs.js), so
+//    the boards aren't polled; a stranger a Level 3 Fortress's camera spots reports it (/api/raid/activity
+//    { trespass: true }) and the owner's alerts poll shows "SOMEONE IS AT YOUR HOUSE" (rate-limited on the server).
 // The HUD (src/ui/RaidHud.jsx) reads RL through onRaid(); it's mounted in the browser only. Gate: npm run check:raidlive.
 import { net } from "./00-scene.js";
 import { landHeightAt } from "./02-city-build.js";
@@ -46,12 +51,14 @@ export const RAID_API = Object.freeze({
   security: "/api/security", securityBuy: "/api/security/buy",
   kit: "/api/raid/kit", start: "/api/raid/start", alerts: "/api/raid/alerts", defend: "/api/raid/defend",
   activity: "/api/raid/activity", capture: "/api/raid/capture", end: "/api/raid/end", state: "/api/raid/state",
-  spawnCash: "/api/raid/spawn-cash", vault: "/api/vault", vaultMove: "/api/vault/move",
+  spawnCash: "/api/raid/spawn-cash", vault: "/api/vault", vaultMove: "/api/vault/move", sell: "/api/home/sell",
 });
 export const RAIDCFG = {
   confirmMs: 5000, breachSec: 1.5, chargeSec: 4, termR: 1.6, reportSec: 1, activitySec: 5, alertSec: 5,
   outSec: RAID_RULES.emptyResetMs / 1000, cardSec: 9, killedLockH: 2, failedLockH: 1, shieldH: 24,
+  trespassSec: 60,   // a stranger's game reports a Fortress camera spotting them at most once a minute per house
 };
+export const SELL_RAID = "You can't sell a house while it's being raided.";
 
 // the outside world, swappable for the headless check
 const env = { fetch: (...a) => globalThis.fetch(...a), base: "", now: () => Date.now() };
@@ -60,6 +67,7 @@ export function configureRaids(o = {}) { for (const k of Object.keys(o)) if (o[k
 export const RL = {
   security: new Map(), confirm: null, raid: null, alerts: [], alertT: 0, card: null, menu: null, task: null, hint: "", prompt: null,
   spawnFor: null, spawnBusy: false, wasDown: false, busy: false, calls: 0, last: null, lastPaths: [], ver: 0, mine: new Set(),
+  trespassSeen: new Set(), trespassSent: new Map(), lastTrespass: null,
 };
 const subs = new Set();
 export function onRaid(fn) { subs.add(fn); return () => subs.delete(fn); }
@@ -147,10 +155,74 @@ export async function vaultMove(move) {
 export function closeMenu() { if (RL.menu) { RL.menu = null; emit(); } }
 const isRaided = (id) => RL.alerts.some((a) => a.propertyId === id) || !!signRows().find((r) => r.id === id && r.raided);
 
+// ---------------------------------------------------------------- selling from inside (the laptop, owner only)
+// Sell: read what it pays now (/api/security `sale`: half of what you paid, plus the vault's cash) and ask to confirm
+export async function askSell(id) {
+  const m = RL.menu;
+  if (!m || m.kind !== "security" || m.id !== id) return { ok: false, error: "Open the laptop first." };
+  if (isRaided(id)) { m.sell = null; m.note = SELL_RAID; emit(); return { ok: false, error: SELL_RAID }; }
+  const r = await call(RAID_API.security, { id });
+  if (RL.menu !== m) return r;
+  if (r.ok) RL.security.set(id, normSecurity(id, r, securityOf(id)));
+  if (r.ok && r.raid) { m.sell = null; m.note = SELL_RAID; emit(); return { ok: false, error: SELL_RAID }; }
+  if (!r.ok || !r.sale) { m.sell = null; m.note = r.error || "This home can't be sold right now."; emit(); return { ok: false, error: m.note }; }
+  const price = Math.max(0, Number(r.sale.price) || 0), vault = Math.max(0, Number(r.sale.vault) || 0);
+  m.sell = { price, vault, total: price + vault }; m.note = "";
+  emit();
+  return { ok: true, ...m.sell };
+}
+export function cancelSell() { if (RL.menu && RL.menu.sell) { RL.menu.sell = null; emit(); } }
+// Confirm: the server sells it (/api/home/sell; it refuses during a raid) and pays what it says; you're put out front
+export async function confirmSell(id) {
+  const m = RL.menu;
+  if (!m || m.kind !== "security" || m.id !== id || !m.sell) return { ok: false, error: "Press Sell first." };
+  if (RL.busy) return { ok: false, error: "One moment." };
+  if (isRaided(id)) { m.sell = null; m.note = SELL_RAID; emit(); return { ok: false, error: SELL_RAID }; }
+  RL.busy = true; emit();
+  const r = await call(RAID_API.sell, { id });
+  RL.busy = false;
+  if (!r.ok) {
+    if (RL.menu === m) { m.sell = null; m.note = /raid/i.test(r.error || "") ? SELL_RAID : r.error || "The sale didn't go through."; }
+    emit();
+    return r;
+  }
+  RL.security.delete(id);
+  RL.menu = null;
+  if (insideHouse() === id) leaveHouse();
+  const vault = Number(r.vault) || 0;
+  card("sold", "SOLD · " + nameOf(id).toUpperCase(), [`+${money(r.paid)} cash for the house (half of what you paid).`,
+    vault > 0 ? `+${money(vault)} cash from the vault.` : "The vault was empty.", "The guards and the security level go with it."], "good");
+  flash(`SOLD · +${money((Number(r.paid) || 0) + vault)}`, "#9fe870", 2.4);
+  try { refreshEcon(); } catch { /* the HUD catches up */ }
+  refreshSigns();
+  emit();
+  return r;
+}
+
+// ---------------------------------------------------------------- a stranger on a Fortress's property: the alarm
+// house-guards-live.js hands us the pure rules' events; a camera spotting you (or the alarm when they open fire) on a
+// Level 3 home that isn't yours or a friend's, with no raid of yours on it, tells the server (rate-limited there too)
+function guardEvent(ev) {
+  if (!ev || (ev.type !== "camera_spot" && ev.type !== "owner_alarm")) return;
+  const id = LV.cur, row = LV.row;
+  if (!id || !row || !row.owner || row.mine || friendlyTo(row) || (LV.level || 1) < 3) return;
+  if (LV.raid === id || (RL.raid && RL.raid.id === id) || !signed()) return;
+  const t = env.now(), last = RL.trespassSent.get(id) || -Infinity;
+  if (t - last < RAIDCFG.trespassSec * 1000) return;
+  RL.trespassSent.set(id, t);
+  void call(RAID_API.activity, { id, trespass: true }).then((r) => {
+    RL.lastTrespass = r;
+    if (r && r.ok && r.alarm) flash("THE ALARM WENT OFF · THE OWNER KNOWS YOU'RE HERE", "#ff6b5c", 2);
+  });
+}
+LV.onEvent = guardEvent;
+
 // ---------------------------------------------------------------- at someone else's board: the raid's price, then go
 signHooks.owned = (row, say, now) => {
   if (!isGuarded(PROPERTY[row.id])) return false;
-  if (friendlyTo(row)) { say(`${row.owner}'s home: you're on the guest list`); return true; }
+  // the owner's friends can still raid it (an owner can't make rivals raid-proof by adding them to the list); the
+  // guards turn on a friend only during that friend's own raid (house-guards-live.js friendlyTo)
+  const guest = !!row.friend;
   if (RL.raid) { say(RL.raid.id === row.id ? "Your raid: get inside" : "Finish your raid first"); return true; }
   if (row.raided) { say("Under raid right now"); return true; }
   if (actCur()) { say("Finish what you're doing first"); return true; }
@@ -168,7 +240,7 @@ signHooks.owned = (row, say, now) => {
     const kit = Number(st.kitCost) || breachKitCost(row.id), price = Number(st.price) || PROPERTY[row.id].price;
     RL.confirm.ready = true; RL.confirm.until = now + RAIDCFG.confirmMs;
     RL.prompt = { id: row.id, name: row.name, owner: row.owner, kit, price, hasKit: !!st.hasKit, level: st.level || 1, until: env.now() + RAIDCFG.confirmMs };
-    say(`Raid ${row.name}? ${st.hasKit ? "Breach kit ready" : "Breach kit " + money(kit)}. Needs ${money(price)} in cash and bank. E again to start`);
+    say(`${guest ? `You're on ${row.owner}'s guest list. ` : ""}Raid ${row.name}? ${st.hasKit ? "Breach kit ready" : "Breach kit " + money(kit)}. Needs ${money(price)} in cash and bank. E again to start`);
     emit();
   });
   return true;
@@ -189,12 +261,14 @@ function raidRefusal(st) {
   if (!st.canStart && st.startError && !(KIT_ONLY.test(st.startError) && !st.hasKit)) return st.startError;
   return null;
 }
-// a board's shield / lock (World-clock times turned into this browser's clock) for its sign
+// a board's shield / lock / ban (World-clock times turned into this browser's clock) for its sign, as /api/homes gives
+// them (lockUntil: the house's lock or my own ban, whichever ends later)
 function noteState(id, st) {
   const row = signRows().find((r) => r.id === id), off = Date.now() - (Number(st.now) || Date.now());
   if (!row) return;
-  const sh = Number(st.shieldUntil) > 0 ? Number(st.shieldUntil) + off : 0, lk = Math.max(Number(st.lockUntil) || 0, 0) > 0 ? Number(st.lockUntil) + off : 0;
-  if (sh !== row.shieldUntil || lk !== row.lockUntil) { row.shieldUntil = sh; row.lockUntil = lk; refreshSignBoards(); }
+  const loc = (v) => (Number(v) > 0 ? Number(v) + off : 0);
+  const sh = loc(st.shieldUntil), bn = loc(st.bannedUntil), lk = Math.max(loc(st.lockUntil), bn);
+  if (sh !== row.shieldUntil || lk !== row.lockUntil || bn !== (row.bannedUntil || 0)) { row.shieldUntil = sh; row.lockUntil = lk; row.bannedUntil = bn; refreshSignBoards(); }
   if (Number.isFinite(st.level)) row.level = st.level;
 }
 export async function startRaid(id, say = (t) => flash(t, "#84edb3", 3)) {
@@ -377,6 +451,16 @@ export async function pollAlerts() {
   for (const a of list) if (!before.has(a.propertyId)) flash(`YOUR HOUSE IS BEING RAIDED · ${a.name.toUpperCase()}`, "#ff6b5c", 3);
   const ended = RL.alerts.filter((a) => !now.has(a.propertyId));
   RL.alerts = list;
+  // raid follow-ups: a stranger on a Fortress's property (the server's alarm, rate-limited there): once per alarm
+  for (const a of r.trespass || []) {
+    const k = a.propertyId + ":" + a.at;
+    if (RL.trespassSeen.has(k) || now.has(a.propertyId)) continue;
+    RL.trespassSeen.add(k);
+    if (RL.trespassSeen.size > 200) RL.trespassSeen.delete(RL.trespassSeen.values().next().value);
+    const nm = nameOf(a.propertyId);
+    flash(`SOMEONE IS AT YOUR HOUSE · ${nm.toUpperCase()}`, "#ffb347", 3);
+    card("trespass", "SOMEONE IS AT YOUR HOUSE", [`${nm}: your cameras caught ${a.who || "a stranger"} on the property.`, "Your guards are warning them off. The alarm stays quiet for a minute."], "info");
+  }
   if (ended.length) { refreshSigns(); RL.check = ended.map((a) => ({ ...a, at: Date.now() })); }
   emit();
   return r;
@@ -467,14 +551,15 @@ function stepDefence(dt) {
     void call(RAID_API.activity, { id, inRoom });
   }
 }
-// a board you walk up to (someone else's guarded home): its shield or lock, read now and then for the sign
+// a board you walk up to (someone else's guarded home): its shield or lock, read now and then for the sign, only when
+// the server's /api/homes didn't send them (an older server)
 function stepBoards(dt, rows) {
   RL.boardT = (RL.boardT || 0) - dt;
   if (RL.boardT > 0) return;
   RL.boardT = 1;
   const p = me();
   for (const r of rows) {
-    if (!r.owner || r.mine || !isGuarded(PROPERTY[r.id])) continue;
+    if (!r.owner || r.mine || r.cool || !isGuarded(PROPERTY[r.id])) continue;   // r.cool: /api/homes already has the times
     if (Math.hypot(p.x - r.x, p.z - r.z) > 45) continue;
     const seen = RL.boardAt && RL.boardAt.get(r.id);
     if (seen && env.now() - seen < 30000) continue;
@@ -546,14 +631,16 @@ export function raidState() {
   const R = RL.raid;
   return {
     raid: R ? { id: R.id, name: R.name, phase: R.phase, armored: R.armored, captureMs: Math.max(R.captureMs, R.localMs), contested: R.contested || !!R.defenderIn, raiderIn: !!R.raiderIn, outT: R.outT, result: R.result } : null,
-    alerts: RL.alerts.slice(), card: RL.card, menu: RL.menu ? { kind: RL.menu.kind, id: RL.menu.id, name: nameOf(RL.menu.id), note: RL.menu.note || "" } : null, hint: RL.hint, prompt: RL.prompt,
+    alerts: RL.alerts.slice(), card: RL.card,
+    menu: RL.menu ? { kind: RL.menu.kind, id: RL.menu.id, name: nameOf(RL.menu.id), note: RL.menu.note || "", sell: RL.menu.sell || null, raided: isRaided(RL.menu.id) } : null, hint: RL.hint, prompt: RL.prompt,
     task: RL.task ? { kind: RL.task.kind, t: RL.task.t, need: RL.task.need } : null, security: RL.menu && RL.menu.kind === "security" ? securityOf(RL.menu.id) : null,
     guards: houseGuardState(), busy: RL.busy,
   };
 }
 export function resetRaidLive() {
   if (RL.raid) { setHouseRaid(null); RL.raid = null; }
-  Object.assign(RL, { confirm: null, alerts: [], alertT: 0, card: null, menu: null, task: null, hint: "", prompt: null, spawnFor: null, check: null, busy: false, boardAt: null, inRoom: null });
+  Object.assign(RL, { confirm: null, alerts: [], alertT: 0, card: null, menu: null, task: null, hint: "", prompt: null, spawnFor: null, check: null, busy: false, boardAt: null, inRoom: null, lastTrespass: null });
+  RL.trespassSeen.clear(); RL.trespassSent.clear();
   RL.security.clear();
   emit();
 }

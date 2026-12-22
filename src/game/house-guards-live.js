@@ -150,10 +150,13 @@ export const insideHouse = () => LV.inside;
 
 // ---------------------------------------------------------------- who's friendly
 const keyOf = (name) => String(name || "").trim().toLowerCase();
-// the owner and the owner's friends: the server's flag on the home (h.friend), or the owner is in your crew right now
+// the owner and the owner's friends: the server's flag on the home (h.friend: you're on the owner's allowed list), or
+// the owner is in your crew right now. A friend raiding the house (your own raid on it) is a raider like any other.
 export function friendlyTo(row) {
   if (!row || !row.owner) return true;
-  if (row.mine || row.friend) return true;
+  if (row.mine) return true;
+  if (LV.raid && LV.raid === row.id) return false;
+  if (row.friend) return true;
   const ok = keyOf(row.owner);
   for (const p of net && net.peers ? net.peers.values() : []) if (keyOf(p.name) === ok && crew.includes(p.id)) return true;
   return false;

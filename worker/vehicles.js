@@ -120,6 +120,8 @@ export const OWNED_SCHEMA = `
 export const ABANDON_MS = 10 * 60 * 1000;   // not driven and no owner within ~100 m for 10 minutes: home
 export const OFF_MS = 3 * 60 * 1000;        // no word from the browser for 3 minutes: logged off, home
 export const IMPOUND_FEE = 500;             // to get it back at a police station
+// 39.4: a car impounded because its house was taken in a raid (due = 0) is free to collect (release below)
+const impoundCost = (r) => (r.due != null && Number(r.due) === 0 ? "free: its house was taken in a raid" : money$(IMPOUND_FEE));
 export const SELL_RATE = 0.5;               // selling a registered car back at a Clean Plates shop
 export const FRIENDS_MAX = 12;
 export const CALL_COOLDOWN_MS = 60 * 1000;   // 35.4: one call to your car a minute
@@ -302,7 +304,7 @@ export class Vehicles {
     if (!homes.includes(String(at || ""))) return { ok: false, code: "door", error: "You don't own this garage." };
     if (homes.includes(r.home) && r.home !== at) return { ok: false, code: "door", error: `It's in the garage at ${PROPERTY[r.home] ? PROPERTY[r.home].name : "another home"}.` };
     if (r.state === "wrecked") return { ok: false, code: "wrecked", due: r.due, error: `It was destroyed: claim the insurance (${money$(r.due || insuranceFee(r.value))}) first.` };
-    if (r.state === "impound") return { ok: false, code: "impound", error: "It's impounded: get it back at a police station ($500)." };
+    if (r.state === "impound") return { ok: false, code: "impound", error: `It's impounded: get it back at a police station (${impoundCost(r)}).` };
     if (r.state === "out") return { ok: false, code: "out", error: "It's already out." };
     return this.bringOut(uid, r);
   }
@@ -446,7 +448,7 @@ export class Vehicles {
       r = this.mine(uid, rows[0].id);
     }
     if (r.state === "wrecked") return { ok: false, code: "wrecked", due: r.due, error: `Your ${r.model} was destroyed: claim the insurance (${money$(r.due || insuranceFee(r.value))}) at your garage first.` };
-    if (r.state === "impound") return { ok: false, code: "impound", error: `Your ${r.model} is impounded: get it back at a police station ($500).` };
+    if (r.state === "impound") return { ok: false, code: "impound", error: `Your ${r.model} is impounded: get it back at a police station (${impoundCost(r)}).` };
     this.calls.set(uid, t);
     if (this.calls.size > 5000) for (const [k, at] of this.calls) if (t - at >= CALL_COOLDOWN_MS) this.calls.delete(k);
     if (r.state === "out") {   // already out: the same trip, it just drives over

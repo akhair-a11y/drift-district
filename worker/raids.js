@@ -29,6 +29,13 @@ import { GUNS } from "./prices.js";
 // far apart; the owner's "I'm in the office" report contests the capture for this long after it was sent
 export const RAID_NET = Object.freeze({ captureGapMs: 5000, contestMs: 5000 });
 
+// raid follow-ups: a stranger on a Level 3 Fortress property (no raid) trips the alarm and the owner hears of it on
+// /api/raid/alerts (`trespass`). Rate limits: one alarm a minute per house, the same stranger once per 5 minutes per
+// house; an alarm stays in the owner's alerts for 2 minutes. Kept in raid_cooldowns (scopes `trespass`, user = the
+// stranger, until = alarm + repeatMs; `trespass_house`, user 0, until = alarm + houseGapMs): no new table.
+export const TRESPASS = Object.freeze({ houseGapMs: 60000, repeatMs: 300000, showMs: 120000 });
+const COOL_SCOPES = "('new_owner_shield', 'failed_raid', 'raider_killed')";
+
 export const RAIDS_SCHEMA = `
   CREATE TABLE IF NOT EXISTS raid_kits (
     user_id INTEGER NOT NULL,
@@ -92,6 +99,8 @@ export class Raids {
     this.passive = passive;
     this.isOnline = isOnline;
     this.cheating = cheating;
+    // raid follow-ups: /api/homes (Property.list) asks this for each viewer's friend flags and shield / lock / ban times
+    if (prop && typeof prop === "object") prop.raidBoard = (uid) => this.boardInfo(uid);
   }
 
   q(query, ...args) {
@@ -174,6 +183,72 @@ export class Raids {
       if (r.scope === "new_owner_shield" && Number(r.user_id) === 0) newOwnerShieldUntil = Math.max(newOwnerShieldUntil, u);
     }
     return { raiderBannedUntil, failedLockUntil, newOwnerShieldUntil };
+  }
+
+  // on the owner's allowed list (worker/vehicles.js car_friends: friends who may drive the owner's cars and are welcome at
+  // their homes). The guards stand down for them; it never stops a raid (an owner can't make rivals unable to raid by
+  // adding them).
+  isFriend(ownerId, uid) {
+    if (!ownerId || !uid || ownerId === uid) return false;
+    try { return !!this.q("SELECT 1 FROM car_friends WHERE owner = ? AND friend = ?", ownerId, uid)[0]; } catch { return false; }
+  }
+
+  // what /api/homes adds for this viewer (one read of the cooldowns and one of the friend list for the whole list):
+  // { now, friendOf: Set(owner ids whose list has me), cool(id) -> { shieldUntil, lockUntil, bannedUntil } (0 = none) }.
+  // lockUntil is the later of the house's failed-raid lock and my own killed-raider ban: either way I can't raid it.
+  boardInfo(uid) {
+    const t = this.now(), byId = new Map();
+    for (const r of this.q(`SELECT scope, property_id, user_id, until FROM raid_cooldowns
+        WHERE until > ? AND scope IN ${COOL_SCOPES} AND (user_id = 0 OR user_id = ?)`, t, uid || -1)) {
+      const c = byId.get(r.property_id) || { shield: 0, lock: 0, ban: 0 }, u = Number(r.until) || 0;
+      if (r.scope === "new_owner_shield" && Number(r.user_id) === 0) c.shield = Math.max(c.shield, u);
+      else if (r.scope === "failed_raid" && Number(r.user_id) === 0) c.lock = Math.max(c.lock, u);
+      else if (r.scope === "raider_killed" && uid && Number(r.user_id) === uid) c.ban = Math.max(c.ban, u);
+      byId.set(r.property_id, c);
+    }
+    let friendOf = new Set();
+    if (uid) try { friendOf = new Set(this.q("SELECT owner FROM car_friends WHERE friend = ?", uid).map((r) => Number(r.owner))); } catch { /* no garages yet */ }
+    return {
+      now: t, friendOf,
+      cool: (id) => { const c = byId.get(id); return c ? { shieldUntil: c.shield, lockUntil: Math.max(c.lock, c.ban), bannedUntil: c.ban } : { shieldUntil: 0, lockUntil: 0, bannedUntil: 0 }; },
+    };
+  }
+
+  /**
+   * A stranger reports they're on a guarded house's property (/api/raid/activity { id, trespass: true }, sent by their
+   * game when a Level 3 camera spots them). When the house is a Fortress (Level 3, upkeep paid), has an owner, isn't
+   * under raid, and the reporter isn't the owner or on the owner's allowed list, it records an alarm for the owner,
+   * within TRESPASS's rate limits. Where the player is is the browser's word (as for every fight); the limits keep a
+   * false report from flooding the owner. Answers { ok, alarm: true|false, limited?, why? }.
+   */
+  trespass(uid, propertyId) {
+    const prop = PROPERTY[propertyId];
+    if (!prop || !isGuarded(prop)) return { ok: false, error: "Only guarded houses have alarms.", status: 400 };
+    const ownerId = this.ownerOf(propertyId);
+    if (!ownerId) return { ok: true, alarm: false, why: "unowned" };
+    if (ownerId === uid) return { ok: true, alarm: false, why: "owner" };
+    if (this.isFriend(ownerId, uid)) return { ok: true, alarm: false, why: "friend" };
+    if (this.isRaided(propertyId)) return { ok: true, alarm: false, why: "raid" };
+    if (this.levelOf(propertyId) < 3) return { ok: true, alarm: false, why: "level" };
+    const t = this.now();
+    this.q("DELETE FROM raid_cooldowns WHERE scope IN ('trespass', 'trespass_house') AND until <= ?", t);
+    if (this.q("SELECT 1 FROM raid_cooldowns WHERE scope = 'trespass' AND property_id = ? AND user_id = ?", propertyId, uid)[0])
+      return { ok: true, alarm: false, limited: true, why: "repeat" };
+    if (this.q("SELECT 1 FROM raid_cooldowns WHERE scope = 'trespass_house' AND property_id = ? AND user_id = 0", propertyId)[0])
+      return { ok: true, alarm: false, limited: true, why: "house" };
+    this.setCooldown("trespass", propertyId, uid, t + TRESPASS.repeatMs);
+    this.setCooldown("trespass_house", propertyId, 0, t + TRESPASS.houseGapMs);
+    return { ok: true, alarm: true, at: t };
+  }
+
+  // the owner's trespass alarms from the last TRESPASS.showMs, on homes they still own (and only from after they bought it)
+  trespassFor(ownerId) {
+    const t = this.now();
+    return this.q(`SELECT c.property_id, c.user_id, c.until FROM raid_cooldowns c
+        JOIN owned_properties o ON o.prop_id = c.property_id AND o.user_id = ? AND o.guarded = 1
+        WHERE c.scope = 'trespass' AND c.until >= ? AND c.until - ? >= o.bought ORDER BY c.until`,
+      ownerId, t + TRESPASS.repeatMs - TRESPASS.showMs, TRESPASS.repeatMs)
+      .map((r) => ({ propertyId: r.property_id, at: Number(r.until) - TRESPASS.repeatMs, who: this.nameOf(Number(r.user_id)) }));
   }
 
   /**
@@ -818,9 +893,9 @@ export class Raids {
       case "/api/raid/state": return this.state(u.id, id || null);
       case "/api/raid/kit": return this.buyBreachKit(u.id, id);
       case "/api/raid/start": return this.startRaid(u.id, id);
-      case "/api/raid/alerts": return { ok: true, alerts: this.alertsForOwner(u.id), pendingCash: this.pendingCash(u.id) };
+      case "/api/raid/alerts": return { ok: true, alerts: this.alertsForOwner(u.id), trespass: this.trespassFor(u.id), pendingCash: this.pendingCash(u.id) };
       case "/api/raid/defend": return this.useDefend(u.id, id);
-      case "/api/raid/activity": return this.activity(u.id, id, { inside: b.inside === true, inRoom: b.inRoom === true });
+      case "/api/raid/activity": return b.trespass === true ? this.trespass(u.id, id) : this.activity(u.id, id, { inside: b.inside === true, inRoom: b.inRoom === true });
       case "/api/raid/capture": return this.captureTick(u.id, id, b.inRoom === true);
       case "/api/raid/end": return this.endByRaider(u.id, id, b.why === "died" ? "died" : "left");
       case "/api/raid/spawn-cash": return this.claimSpawnCash(u.id);

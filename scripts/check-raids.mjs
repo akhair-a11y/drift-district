@@ -14,6 +14,10 @@
 //    sale); a new World on the same database (a restart) keeps the accrual time; the cheat flag doesn't stop it;
 //  vault moves: cash in/out of your own vault only, the cap and your Cash respected, ledger reasons
 //    vault_deposit / vault_withdraw, a faked move refused, no emptying during a raid.
+//  follow-ups: /api/homes rows carry the viewer's friend flag (car_friends) and shield / lock / ban times (World clock,
+//    with the list's now); the Level 3 trespass alarm reaches the owner (/api/raid/alerts trespass), rate-limited (a
+//    minute per house, 5 minutes per stranger, shown 2 minutes), never for the owner, a friend, a lower level or during
+//    a raid; /api/security quotes the sale; selling is refused during a raid and pays the quote after it.
 // Exit code 1 on any failure.   npm run check:raids
 import { makeWorld } from "./worker-harness.mjs";
 import { PROPERTY } from "../src/game/property-data.js";
@@ -463,6 +467,126 @@ expect(r.ok && r.stored === Math.floor(((W2.clock.t - bought) * 1500) / DAY_MS),
   const paidOut = sum.reduce((a, x) => a + x.s, 0);
   expect(paidOut === 120000 + 5000 + 45000 + took.locker.overflowPayout, "everything raids paid out adds up to exactly one takeover (no replay paid twice)", sum);
   expect(rows(X, "home").filter((x) => x.source.startsWith("raid:")).length === 1, "the raider was charged the list price once");
+}
+
+// =====================================================================================================================
+// Raid follow-ups (A-raidfollow): /api/homes carries the viewer's friend flag and shield / lock / ban times; the Level 3
+// trespass alarm reaches the owner through /api/raid/alerts, rate-limited; /api/security quotes the sale and selling is
+// refused during a raid.
+// =====================================================================================================================
+{
+  const F = await makeWorld();
+  const fc = F.call, MIN = 60e3;
+  const fsign = async (n) => { const x = await fc("/api/signup", { name: n, password: "long enough 1" }); return { name: n, token: x.token, id: F.sql.exec("SELECT id FROM users WHERE name = ?", n).toArray()[0].id }; };
+  const O = await fsign("Follow_Owner"), V = await fsign("Follow_Viewer"), Fr = await fsign("Follow_Friend"), Z = await fsign("Follow_Third");
+  const FW = F.world.wallet, all = [O, V, Fr, Z];
+  for (const u of all) FW.change(u.id, 2_000_000, "prize", "follow:" + u.name);
+  const seen = (u) => fc("/api/me", { token: u.token });
+  const tick = async (ms) => { F.clock.t += ms; for (const u of all) await seen(u); };
+  const raid = (path, u, body = {}) => fc("/api/raid/" + path, { token: u.token, ...body });
+  const row = async (u, id = "house-orchard") => { const l = await fc("/api/homes", u ? { token: u.token } : {}); return { now: l.now, h: l.homes.find((x) => x.id === id), list: l }; };
+  const H = "house-orchard";
+
+  // --- the friend flag and the times on /api/homes
+  let r = await fc("/api/home/buy", { token: O.token, id: H });
+  const shield = F.clock.t + 24 * HOUR;
+  let v = await row(V);
+  expect(r.ok && v.now === F.clock.t && v.h.shieldUntil === shield && v.h.lockUntil === 0 && v.h.bannedUntil === 0 && v.h.friend === false,
+    "/api/homes: the list's now (World clock) and the new owner's 24 h shield on the row; no lock, no ban, not a friend", v.h);
+  expect(v.list.homes.filter((x) => x.shieldUntil !== undefined).every((x) => x.owner) && v.list.homes.find((x) => x.id === "house-willow").friend === undefined,
+    "  only owned guarded homes carry the fields (a house for sale has none)");
+  r = await fc("/api/car/friends", { token: O.token, op: "add", name: Fr.name });
+  expect(r.ok, "the owner adds a friend to their allowed list (/api/car/friends)", r);
+  const fr = await row(Fr), me = await row(O), anon = await row(null);
+  v = await row(V);
+  expect(fr.h.friend === true && v.h.friend === false && me.h.friend === false && me.h.mine && anon.h.friend === false,
+    "friend: true for the friend only (not for a stranger, the owner or someone signed out)", [fr.h.friend, v.h.friend, me.h.friend, anon.h.friend]);
+  r = await fc("/api/homes", { token: Fr.token, friend: true, shieldUntil: 0 });
+  expect(r.homes.find((x) => x.id === H).shieldUntil === shield, "nothing the browser sends changes them", r.homes.find((x) => x.id === H));
+
+  // --- a killed raider: their 2 h ban on their own row, the 1 h lock for everyone
+  await tick(24 * HOUR + 1000);
+  v = await row(V);
+  expect(v.h.shieldUntil === 0, "after 24 h the shield is gone from the row", v.h);
+  r = await raid("kit", V, { id: H }); const st = await raid("start", V, { id: H });
+  expect(r.ok && st.ok, "the stranger raids it", [r, st]);
+  r = await fc("/api/loss", { token: V.token, kind: "death", id: "follow-death-1", killer: O.name });
+  expect(r.ok && r.raidEnded, "and is killed", r);
+  const t0 = F.clock.t;
+  v = await row(V); const z = await row(Z);
+  expect(v.h.bannedUntil === t0 + 2 * HOUR && v.h.lockUntil === t0 + 2 * HOUR, "the killed raider's row: banned 2 h (lockUntil the later of the lock and the ban)", v.h);
+  expect(z.h.bannedUntil === 0 && z.h.lockUntil === t0 + HOUR && z.h.shieldUntil === 0, "anyone else's row: the house's 1 h lock, no ban", z.h);
+  await tick(HOUR);
+  v = await row(V); const z2 = await row(Z);
+  expect(z2.h.lockUntil === 0 && v.h.lockUntil === t0 + 2 * HOUR && v.h.bannedUntil === t0 + 2 * HOUR, "an hour on: the lock is over for everyone, the ban still on the raider's row", [z2.h, v.h]);
+  r = await raid("state", Fr, { id: H });
+  expect(r.ok && r.canBuyKit, "the owner's friend isn't kept from raiding (adding someone doesn't make a house raid-proof)", r);
+
+  // --- the Level 3 trespass alarm, rate-limited
+  r = await raid("activity", V, { id: H, trespass: true });
+  expect(r.ok && r.alarm === false && r.why === "level", "a stranger on a Level 1 property: no alarm (no cameras)", r);
+  r = await fc("/api/security/buy", { token: O.token, id: H, level: 3 });
+  expect(r.ok && r.level === 3, "the owner installs Level 3 Fortress", r);
+  const moneyBefore = all.map((u) => FW.balance(u.id));
+  r = await raid("activity", V, { id: H, trespass: true });
+  const at1 = F.clock.t;
+  expect(r.ok && r.alarm === true, "a stranger on the Fortress's property: the alarm goes off", r);
+  r = await raid("alerts", O);
+  expect(r.ok && r.trespass.length === 1 && r.trespass[0].propertyId === H && r.trespass[0].who === V.name && r.trespass[0].at === at1 && r.alerts.length === 0,
+    "the owner's alerts: \"someone is at your house\" (who, when), no raid", r);
+  expect((await raid("alerts", V)).trespass.length === 0, "nobody else hears it");
+  r = await raid("activity", V, { id: H, trespass: true });
+  expect(r.ok && !r.alarm && r.limited && r.why === "repeat", "the same stranger again at once: rate-limited", r);
+  F.clock.t += 30e3;
+  r = await raid("activity", Z, { id: H, trespass: true });
+  expect(r.ok && !r.alarm && r.limited && r.why === "house", "another stranger 30 s later: rate-limited (one alarm a minute per house)", r);
+  r = await raid("activity", Fr, { id: H, trespass: true });
+  expect(r.ok && !r.alarm && r.why === "friend", "the owner's friend: no alarm", r);
+  r = await raid("activity", O, { id: H, trespass: true });
+  expect(r.ok && !r.alarm && r.why === "owner", "the owner: no alarm", r);
+  F.clock.t += 31e3;
+  r = await raid("activity", Z, { id: H, trespass: true });
+  const at2 = F.clock.t;
+  expect(r.ok && r.alarm, "another stranger a minute after the first alarm: a new alarm", r);
+  r = await raid("alerts", O);
+  expect(r.trespass.length === 2 && r.trespass.map((a) => a.at).join() === [at1, at2].join(), "the owner sees both (oldest first)", r.trespass);
+  for (let i = 0; i < 20; i++) { F.clock.t += 5e3; r = await raid("activity", V, { id: H, trespass: true }); }
+  r = await raid("alerts", O);
+  expect(r.trespass.length === 1 && r.trespass[0].at === at2, "100 s of the same stranger reporting every 5 s: no new alarm; the first one has left the owner's list (2 minutes)", r.trespass);
+  F.clock.t += 5 * MIN;
+  expect((await raid("alerts", O)).trespass.length === 0, "5 minutes on: the list is empty");
+  r = await raid("activity", V, { id: H, trespass: true });
+  expect(r.ok && r.alarm, "and the first stranger can trip it again", r);
+  expect(F.db.prepare("SELECT COUNT(*) AS n FROM raid_cooldowns WHERE scope IN ('trespass', 'trespass_house')").get().n <= 4, "old alarm rows are cleared as new ones come");
+  r = await raid("activity", V, { id: "apt-ridge-1", trespass: true });
+  expect(!r.ok, "an apartment has no alarm", r);
+  expect(all.every((u, i) => { const b = FW.balance(u.id); return b.cash === moneyBefore[i].cash && b.bank === moneyBefore[i].bank; }), "alarms never touch anyone's money");
+
+  // --- selling from inside: the quote, refused during a raid
+  await tick(2 * HOUR);
+  r = await fc("/api/security", { token: O.token, id: H });
+  const quote = r.sale;
+  expect(r.ok && quote && quote.price === 75000 && Number.isSafeInteger(quote.vault) && quote.vault > 0, "/api/security quotes the sale: half of what was paid ($75,000) and the vault's cash", quote);
+  expect((await fc("/api/security", { token: V.token, id: H })).sale === undefined, "nobody else gets a quote");
+  await raid("kit", Z, { id: H });
+  r = await raid("start", Z, { id: H });
+  expect(r.ok, "a raid starts on it", r);
+  r = await raid("activity", Fr, { id: H, trespass: true });
+  r = await raid("activity", V, { id: H, trespass: true });
+  expect(r.ok && !r.alarm && r.why === "raid", "during a raid the trespass alarm stays quiet (the raid alert covers it)", r);
+  r = await fc("/api/security", { token: O.token, id: H });
+  expect(r.ok && r.raid === true, "the laptop's read says it's under raid", r);
+  const ob = FW.balance(O.id);
+  r = await fc("/api/home/sell", { token: O.token, id: H });
+  expect(!r.ok && /raid/.test(r.error) && FW.balance(O.id).cash === ob.cash, "selling during the raid: refused with a clear message, nothing paid", r);
+  r = await raid("end", Z, { id: H, why: "left" });
+  r = await fc("/api/security", { token: O.token, id: H });
+  const q2 = r.sale;
+  r = await fc("/api/home/sell", { token: O.token, id: H, price: 9_999_999 });
+  const oa = FW.balance(O.id);
+  expect(r.ok && r.paid === q2.price && r.vault === q2.vault && oa.cash === ob.cash + q2.price + q2.vault, "after the raid: the sale pays exactly the quote (a price sent by the browser is ignored)", [r, q2]);
+  v = await row(V);
+  expect(v.h.owner === null && v.h.shieldUntil === undefined && v.h.friend === undefined, "sold: the row has no owner and no raid fields", v.h);
 }
 
 console.log(fails ? `${fails} failure(s)` : "raids checks passed (39.1 security + 39.2 income + 39.3-39.5 raids on the real World)");
