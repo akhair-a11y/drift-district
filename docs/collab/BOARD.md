@@ -4,7 +4,7 @@ Read `COLLAB.md` first. Edit only your own rows. Times are UTC. Push board chang
 If this board and anything else disagree, this board wins for "who has it"; `docs/ROADMAP.md` wins for "what's next".
 
 ## Merge lock
-**Merge lock: A merging a/batch-online-15 since 2026-12-22 02:08Z**
+**Merge lock: free**
 (When merging: replace `free` with `<agent-lane> merging <branch> since <YYYY-MM-DD HH:MMZ>`, then set it back to
 `free` after the deploy finishes. See COLLAB.md rule 4.)
 
@@ -104,7 +104,7 @@ merge a part that unblocks others (COLLAB.md "Never idle").
 | 34.1 | Property catalogue, places and buy/sell | 33.1 | docs/online/stage-34.md | live cb65ef7 |
 | 34.2 | Private interior copies | 34.1 | docs/online/stage-34.md | live 2fb0939 |
 | 34.3 | Inside a home: bed, wardrobe, laptop, vault, garage door | 34.2, 33.3 (vault API) | docs/online/stage-34.md | live 2fb0939 |
-| 34.4 | Guarded house purchase rules and signs | 34.1 | docs/online/stage-34.md | A-signs (from C-signs) |
+| 34.4 | Guarded house purchase rules and signs | 34.1 | docs/online/stage-34.md | live f5268cd |
 | 34.5 | Vault room and vault screen (refs docs/refs/online-ui/) | 34.3, 33.3 (weapons after 36.3) | docs/online/stage-34.md | live 2fb0939 |
 | 35.1 | Car values and can't-register flags | 33.1 | docs/online/stage-35.md | live 2fb0939 |
 | 35.2 | Registration shops, chop shop, trackers | 35.1, 34.1 (garage slots) | docs/online/stage-35.md | live ec38da5 |
@@ -150,8 +150,8 @@ merge a part that unblocks others (COLLAB.md "Never idle").
 | 41.6 | Island guard AI | 39.1 (house guards), 41.2-41.5 | docs/online/stage-41.md | live 2fb0939 |
 | 41.7 | Sea heist chain and two-person actions | 37.1, 37.7, 37.8. **Can start on a stub** (the engine against a fake mission token) | docs/online/stage-41.md | live 2fb0939 |
 | 41.8 | Gull Rock Cache and Deep Ledger (the first two) | 41.2, 41.6, 41.7 | docs/online/stage-41.md | live a42ed88 |
-| 41.9 | The Anchorage Job, Iron Tide and The Lucky Current | 41.5, 41.6, 41.7 | docs/online/stage-41.md | A-seajobs (from C-anchorage) |
-| 41.10 | Saltpan Rig heist and the Westwater Cut barge | 41.5, 41.6, 41.7 | docs/online/stage-41.md | A-seajobs (from C-anchorage) |
+| 41.9 | The Anchorage Job, Iron Tide and The Lucky Current | 41.5, 41.6, 41.7 | docs/online/stage-41.md | live f5268cd |
+| 41.10 | Saltpan Rig heist and the Westwater Cut barge | 41.5, 41.6, 41.7 | docs/online/stage-41.md | live f5268cd |
 | 41.11 | Kingfisher Island (the big one) | 41.4, 41.6, 41.7 | docs/online/stage-41.md | A-seajobs (from C-anchorage) |
 | 41.12 | Stage gate and frame-rate check | 41.8-41.11 | docs/online/stage-41.md | free |
 

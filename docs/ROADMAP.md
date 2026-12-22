@@ -233,7 +233,7 @@ The plan is `docs/online/PLAN.md`; every stage is split into parts in `docs/onli
 - [x] 34.1 (cb65ef7) Property catalogue, places and buy/sell (depends on 33.1)
 - [x] 34.2 (2fb0939) Private interior copies (depends on 34.1)
 - [x] 34.3 (2fb0939) Inside a home: bed, wardrobe, laptop, vault, garage door (depends on 34.2, 33.3 (vault API))
-- [ ] 34.4 Guarded house purchase rules and signs (depends on 34.1)
+- [x] 34.4 (f5268cd) Guarded house purchase rules and signs (depends on 34.1)
 - [x] 34.5 (2fb0939) Vault room and vault screen (depends on 34.3, 33.3; weapons section after 36.3)
 
 ### Stage 35: Cars you own ([parts](online/stage-35.md))
@@ -293,8 +293,8 @@ The plan is `docs/online/PLAN.md`; every stage is split into parts in `docs/onli
 - [x] 41.6 (2fb0939) Island guard AI (depends on 39.1 (house guards), 41.2-41.5)
 - [x] 41.7 (2fb0939) Sea heist chain and two-person actions (depends on 37.1, 37.7, 37.8. **Can start on a stub** (the engine against a fake mission token))
 - [x] 41.8 Gull Rock Cache and Deep Ledger (the first two) (depends on 41.2, 41.6, 41.7) (live a42ed88)
-- [ ] 41.9 The Anchorage Job, Iron Tide and The Lucky Current (depends on 41.5, 41.6, 41.7)
-- [ ] 41.10 Saltpan Rig heist and the Westwater Cut barge (depends on 41.5, 41.6, 41.7)
+- [x] 41.9 (f5268cd) The Anchorage Job, Iron Tide and The Lucky Current (depends on 41.5, 41.6, 41.7)
+- [x] 41.10 (f5268cd) Saltpan Rig heist and the Westwater Cut barge (depends on 41.5, 41.6, 41.7)
 - [ ] 41.11 Kingfisher Island (the big one) (depends on 41.4, 41.6, 41.7)
 - [ ] 41.12 Stage gate and frame-rate check (depends on 41.8-41.11)
 
