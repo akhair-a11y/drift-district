@@ -629,8 +629,14 @@ function startWatch(adopt) {
   if (adopt) { FR.adopting = true; try { adoptKf(FR.W, adopt); } finally { FR.adopting = false; } }
   else if (RESP.on && !RESP.leaving) FR.W.forceAlarm();   // (back while their boats are still out: no warning this time)
 }
+// (cost: ms spent here while running or viewing the island's guards, for the checks)
 export function stepIsleGuards(dt) {
   if (!NEWMAP) return;
+  const a = FR.role === "off" ? 0 : performance.now();
+  stepFree(dt);
+  if (a) { const c = FR.cost || (FR.cost = { own: 0, ownN: 0, view: 0, viewN: 0 }), d = performance.now() - a; if (FR.role === "view") { c.view += d; c.viewN++; } else if (FR.role === "own" || FR.role === "solo") { c.own += d; c.ownN++; } }
+}
+function stepFree(dt) {
   stepIsleResponse(dt);
   const s = isleSite("kingfisher");
   if (!s) return;

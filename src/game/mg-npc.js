@@ -503,7 +503,7 @@ RIG_LOOK[1] = RIG_LOOK[0]; RIG_LOOK[4] = RIG_LOOK[3];
 // One view of someone else's enemies (rows in squadNet's format). The activities share the default one below; the
 // shared free-roam guards (guards-net.js) keep one per guarded place. opts: { shots: draw each shot's flash and tracer
 // even for nav rows (with colours), proxy: extra fields for each stand-in (e.g. noCrime: hitting it isn't a crime),
-// stale: ms without news before it clears itself }
+// stale: ms without news before it clears itself, hostileBit: flag 1024 says whether each one counts as a threat }
 export function enemyView(opts = {}) {
   const RIGS = new Map();   // ped idx -> entry
   let rigSrc = null, rigPeer = null, rigSeen = 0;
@@ -572,6 +572,7 @@ export function enemyView(opts = {}) {
       if (zomb && !down) { e.groanT -= dt; if (e.groanT <= 0) { e.groanT = rr2(...NPC.groan); sfxGroan(e.x, 1.5, e.z, K.groan || 0); } }
       if (!r.g.parent) scene.add(r.g);
       e.proxy.pos.set(e.x, y, e.z); e.proxy.heading = e.h; e.proxy.state = down ? "down" : "mg";
+    if (opts.hostileBit) e.proxy.mgHostile = !!(f & 1024);   // (shared guards: a threat only once they're after someone)
       if (K.hostile) remoteTargets.push(e.proxy);
     }
     for (const [i, e] of RIGS) if (!seen.has(i)) { disposeRig(e); RIGS.delete(i); }

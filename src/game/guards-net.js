@@ -32,11 +32,11 @@ export const GN = {
   stale: 2.5,     // s: a player's "I'm near" older than this doesn't count (they left or went quiet)
   grace: 0.5,     // s near before taking a group alone online (to hear who's already running it)
   keep: 10,       // s: the last state from an owner who left is good for a hand-over this long
-  viewR: 260,     // m: guards further than this from me aren't drawn
+  viewR: 600,     // m: guards further than this from me (or 60 m above or below: a home's inside, up high) aren't drawn
   vehDraw: 400,
 };
-export const gnStats = { sent: 0, bytes: 0, rx: 0, rxBytes: 0, hits: 0, hitsIn: 0, maxBytes: 0, since: 0 };
-export function resetGnStats() { Object.assign(gnStats, { sent: 0, bytes: 0, rx: 0, rxBytes: 0, hits: 0, hitsIn: 0, maxBytes: 0, since: performance.now() / 1000 }); }
+export const gnStats = { size: 0, sent: 0, bytes: 0, rx: 0, rxBytes: 0, hits: 0, hitsIn: 0, maxBytes: 0, since: 0, viewMs: 0, viewN: 0 };
+export function resetGnStats() { Object.assign(gnStats, { sent: 0, bytes: 0, rx: 0, rxBytes: 0, hits: 0, hitsIn: 0, maxBytes: 0, since: performance.now() / 1000, viewMs: 0, viewN: 0 }); }
 
 const now = () => performance.now() / 1000;
 const groups = new Map();   // group id -> G
@@ -177,11 +177,11 @@ export function gnPublish(gid, dt, build) {
   G.sendT = Math.max(0, G.sendT + 1 / GN.hz);
   const s = build();
   if (!s) return false;
+  const msg = { k: "gs", g: gid, s };
+  if (gnStats.sent % 8 === 0) gnStats.size = JSON.stringify({ t: "d", to: to[0], ...msg, f: net.id }).length;   // (the size, now and then: it barely changes)
   for (const id of to) {
-    const msg = { k: "gs", g: gid, s };
     netDirect(id, msg);
-    const n = JSON.stringify({ t: "d", to: id, ...msg, f: net.id }).length;
-    gnStats.sent++; gnStats.bytes += n; gnStats.maxBytes = Math.max(gnStats.maxBytes, n);
+    gnStats.sent++; gnStats.bytes += gnStats.size; gnStats.maxBytes = Math.max(gnStats.maxBytes, gnStats.size);
   }
   return true;
 }
@@ -219,7 +219,7 @@ function onHit(m, from) {
 // ped index, which their "cophit" handler uses); called every frame while viewing
 export function gnShow(gid, rows, ownerPeer) {
   const G = grp(gid);
-  if (!G.view) G.view = enemyView({ shots: true, stale: 1500, proxy: { noCrime: true, guardNet: gid } });
+  if (!G.view) G.view = enemyView({ shots: true, stale: 1500, hostileBit: true, proxy: { noCrime: true, guardNet: gid } });
   G.viewRows = rows; G.viewPeer = ownerPeer; G.viewAt = now();
   G.view.show(rows, ownerPeer);
 }
@@ -265,12 +265,14 @@ function drawVehicles(G, dt) {
 }
 // every frame, right after the online tick clears the shared target lists (activity.js onActivityNetTick)
 function tickViews(dt) {
-  const t = now();
+  const t = now(), a = groups.size ? performance.now() : 0;
   for (const G of groups.values()) {
     if (G.role !== "view" || t - G.viewAt > 1.5) { if (G.view && G.view.count()) dropView(G); if (G.vehs.size) dropView(G); continue; }
     if (G.view) G.view.step(dt);
     drawVehicles(G, dt);
+    gnStats.viewN++;
   }
+  if (a) gnStats.viewMs += performance.now() - a;
 }
 // everything off (a reset, leaving the world)
 export function gnReset() {
@@ -297,9 +299,9 @@ export function viewRows(rows, look, me, R = GN.viewR) {
     if (!Array.isArray(r) || r.length < 9 || r[1] < 0 || (r[7] & 8)) continue;
     const x = r[2] / 10, z = r[3] / 10, y = r[4] / 10;
     if (!num(x, 1e5) || !num(z, 1e5) || !num(y, 1e4)) continue;
-    if (me && Math.hypot(x - me.x, z - me.z) > R) continue;
+    if (me && (Math.hypot(x - me.x, z - me.z) > R || Math.abs(y - (me.y || 0)) > 60)) continue;
     const L = look(r[0], r[9] | 0) || {};
-    out.push([r[1], x, z, r[5] / 100, r[6] / 10, 4, ((r[7] & 1) ? 1 : 0) | ((r[7] & 4) ? 8 : 0) | (r[7] & 0x70), y, L.top ?? 0x1f2329, L.bot ?? 0x15171b, 0, 0]);
+    out.push([r[1], x, z, r[5] / 100, r[6] / 10, 4, ((r[7] & 1) ? 1 : 0) | ((r[7] & 4) ? 8 : 0) | (r[7] & 0x70) | ((r[7] & 2) ? 1024 : 0), y, L.top ?? 0x1f2329, L.bot ?? 0x15171b, 0, 0]);
   }
   return out;
 }
