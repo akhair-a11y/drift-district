@@ -163,8 +163,10 @@ guard("crew host", () => {
   D().S.alarm = 120; run(0.1);
   if (LW.law.stars !== 5) fail("second crew escalation");
   fr.st.ac = null; ON.removePeer("p2"); run(0.3);
-  if (D().S.bags[3] !== 101) fail(`the friend left and their bag wasn't lost: ${JSON.stringify(D().S.bags)}`);
-  else ok(`crew: the friend drills the vault and takes a bag, the host state is short (${JSON.stringify(hn)}), a friend who leaves loses their bag`);
+  // (crew-mg2: a friend who leaves drops their bag where they were, for the crew to take; not lost)
+  const lb = D().S.bags[3];
+  if (!Array.isArray(lb) || Math.hypot(lb[0] - b.loot[3].x, lb[2] - b.loot[3].z) > 0.5) fail(`the friend left and their bag didn't drop where they were: ${JSON.stringify(D().S.bags)}`);
+  else ok(`crew: the friend drills the vault and takes a bag, the host state is short (${JSON.stringify(hn)}), a friend who leaves drops their bag where they were`);
   // nothing left anywhere: fail
   D().S.bags = D().S.bags.map(() => 101); run(0.3);
   const c = A.actCur();
