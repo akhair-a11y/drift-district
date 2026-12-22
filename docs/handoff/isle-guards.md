@@ -52,7 +52,7 @@ Branch `a/online-41-6`. Gate `npm run check:isleguards` (in `check:all`): the pu
 | `isles/isle-guards.js` (pure) | The model, immutable and deterministic. 41.6 added: `proximityMult` (closer is faster, x1.6 up close to x0.5 at the edge), manned towers (`guardId`), tower guards facing their light (`towerId`), `stepDetectionAll` (several targets; `canSee` for sight lines; `ignore` for a disguise; `autoCall` false records `spotted` without the call), `maxDetection`, `callIn`, `forceAlarm`, `killGuard` (the desk guard's death = `incapacitateRadioDesk`), `placeGuard`, `seeBodies` (once per body), `calmDown`. The old exports work as before. |
 | `isles/guard-live.js` `createWatch(cfg)` | One guarded place on mg-npc gunmen: its posts (routes on one level, a fixed height for tower platforms and ship decks), towers (sweeping; Kingfisher's lamp pivots turned to match), the desk guard, the mast's cut point, a `hidden(t)` (Kingfisher's vault). Each step: deaths (a body; the desk), wounds (shout + call), patrol, detection, bodies, the mast hold, the radio countdown, the alarm (`onAlarm`). Gunmen not yet hostile stand where the model's patrol says (`pedStep`); hostile ones fight (`cfg.fight`, else `islandFight`: nearest target in range and in sight, ground-following, out of buildings, out of the sea; tower guards stay up). Bodies stay 40 s (mg-npc.js `S.deadFor`). |
 | Sight lines | `clearSight` (height-aware): samples along the line every 3 m against the ground (`groundHeightAt`) and colliders whose top is above the line; cached per guard and target for 0.3 s. No `rayHit` (cheap, works headless). |
-| Free roam | `stepIsleGuards(dt)` from 35-step.js after `stepIsles`: Kingfisher's watch (`kingfisherWatch()`, `autoCall: false`) only while the island is solid, no job holds it (`force` 0), no activity is running and you're within `GL.kfOn`. Each game runs its own for its own player (nothing is sent). |
+| Free roam | `stepIsleGuards(dt)` from 35-step.js after `stepIsles`: Kingfisher's watch (`kingfisherWatch()`, `autoCall: false`) only while the island is solid, no job holds it (`force` 0), no activity is running and you're within `GL.kfOn`. Online: group `kf` in guards-net.js (one player runs it for everyone near; `kfSnap` / `adoptKf` / `viewKf`). |
 | The response | `startIsleResponse` / `stepIsleResponse` / `endIsleResponse`: two speedboats (`buildBoat("speed")`, `motorInput` driving: a fan of safe headings like coast-guard.js, `npcFire` from the hull) and a helicopter (`buildHeli`, `motorHold`: flown by hand like the police helicopter, rotors by `heliRotorFx`; shot down it falls and explodes). `noEnter`, tagged `isleResp`. Each game its own, for its own player. |
 | The jobs | `missions/sea-jobs.js`: `watchCfg(J)` (ships: `SHIPS[kind].posts` in the ship's frame; Kingfisher: `kingfisherWatch()`), `watchStep` in `hostStep` (the leader's game; the watch's gunmen are in the job's squad, `ensureSq`; the squad's `rivalStep` hands them to the watch, the alarm's own guards to `guardStep`). `S.sn` (meter %), `S.call` (seconds), `S.early`, `S.disg` (the uniform / invitation steps' `disguise: true`), `S.rot` (the rotation step). The job's alarm step calls `forceAlarm`. Members see the guards as before (`squadNet`). |
 | Coral Key's berth | `isle-world.js` `ISLE_BERTHS` (Coral Key's landing, off the dock's north end, bow out); `owned-craft.js` `callAnchors("boat")` includes it. |
@@ -80,10 +80,12 @@ berth. The sea jobs' own checks (`check:anchorage`, `check:offshore`, `check:kin
 
 ## Not done / next
 
-- Free-roam guards aren't shared online: two players landing together each meet their own guards (the jobs' guards
-  are the leader's, as before). Sharing them would need a host for the island (as `activity.js` has for jobs).
+- Free-roam guards are shared online now (Dec 22, `docs/handoff/guards-net.md`): one player near runs them, the others
+  see the same guards, warnings, alarm, boats and helicopter, and their hits count; hand-over when that player leaves.
+  (The jobs' guards are the leader's, as before.)
 - No "cut fence": Kingfisher has walls, not a fence (the pure `reportSuspicious("cut_fence")` is there for one).
 - No gunshot hearing (there is no hook for "the player fired" yet): a shot that misses alerts nobody; one that wounds
   does.
 - Coral Key's resort security during a heist (PLAN: "Resort security during heists only") waits for a Coral Key heist.
-- The response boats and helicopter are local only (like the coast guard's launches); friends don't see yours.
+- The response boats and helicopter are shared with the guards (guards-net.md); during a sea job each member's game still
+  brings its own (as before).
