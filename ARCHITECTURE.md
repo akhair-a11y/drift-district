@@ -1617,3 +1617,11 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   a factory). `23-online.js`: `DIRECT_HANDLERS`. `31-online-sync.js`: the gate adds `gd`. `18-combat-core.js`,
   `19-melee-npc.js`: a `noCrime` stand-in isn't an officer.
 - Gate `npm run check:guardsnet` (two real clients on the room server). Handoff: `docs/handoff/guards-net.md`.
+## Changelog: the own-car entry frame (A-entryperf, Dec 22)
+
+- `src/game/holsters.js`: `fitKey` skips the rigid arm and head pieces that `measureBody` never reads (the grip fist
+  shown while a hand grips a car door or a gun). Showing or hiding one refitted every holster (`measureBody` + `place`,
+  10-20 ms) in the frame a car door opened; the fit is unchanged, it's just not redone. check:entry's own car: median
+  31 → 24 ms, max 52 → 36 ms (20 runs alone), the other cars 12-16 ms.
+- `scripts/check-entry.mjs`: asserts a hand piece doesn't refit the holsters and a hip piece does (limit unchanged).
+  Handoff: `docs/handoff/entry-perf.md` (cause, numbers, what's left: the start area's draw count).
