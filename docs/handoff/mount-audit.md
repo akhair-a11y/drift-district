@@ -54,8 +54,8 @@ Not done here, and why:
   whole database now (`/api/admin/backup`).
 - 33.6 side list / N menu: a HUD rework that would duplicate the game's own menus (its handoff says not to mount it
   beside them); left for a HUD lane.
-- 37.8 revive / disconnect state in the browser and 37.7 gather circle / quick travel / late join: the invite card
-  is live; the gather circle and quick travel need the server to hold a gather deadline (worker/missions.js, A-missions).
+- 37.8 revive / disconnect state in the browser and 37.7 gather circle / quick travel / late join: done since by
+  A-crewjoin (below).
 - Guarded homes keep their security-only laptop (raid-live.js, A-raidlive / A-raidfollow).
 
 Notes for whoever picks these up next:
@@ -67,3 +67,10 @@ Notes for whoever picks these up next:
 - An admin who signs in on the sign-in screen sees the ADMIN row after the next page load (account.js finish() sets
   `admin: false`; /api/me on load reads the flag). Left as is: changing finish() adds a call other checks count.
 - Remote players see someone inside a safe home standing high above its door (as with the guarded homes' insides).
+
+## 37.7 / 37.8 finished (A-crewjoin, `a/crew-join`, Dec 22)
+
+| Part | What players now see | Files |
+| --- | --- | --- |
+| 37.7 | the board's start opens a crew picker (crew ticked, nearby players not, the split); the server holds a 2-minute gather; a gather card and the tracker's route to the start; launch once everyone accepted is in the circle; Wait 1 more minute / Start without them / Call it off; quick travel; the Join card until the first objective | mission-invites.js, InviteHud.jsx, MissionInviteCard.jsx, missions/join.js, missions/engine.js, worker/missions.js (migration 19) |
+| 37.8 | the leader's split before the launch (>= 15% each, server-checked); shares on every card; presence pings: away / dropped after 2 minutes (no share); revive 30 s on a crew job, also inside the job's run; crew status on the tracker and the crew strip | crew-rules.js, crew-rescue.js, activity.js (setDownedCheck), worker/missions.js |

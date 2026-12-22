@@ -1,4 +1,4 @@
-# Online 37.7 · Mission invites and joining (stub)
+# Online 37.7 · Mission invites and joining (live)
 
 Status: pure client state machine, UI components, and headless check landed on `g/37-7` ahead of `worker/missions.js` (37.1). Not yet wired into the live room relay, HUD mount, or `src/game/crew.js`.
 
@@ -26,3 +26,47 @@ Wait for `worker/missions.js` (37.1) and a claimed slice on `src/game/crew.js` (
 ## Mounted in the game (A-mountaudit, Dec 22)
 
 `src/game/mission-invites.js` + `src/ui/InviteHud.jsx`: a leader in a crew starts board jobs with the crew invited (`crewStart`, the board's start via `job-board.jsx setJobStart`); a member polls `/api/mission/status` every 4 s while in a crew and not on a job, and gets `MissionInviteCard` (Accept / ENTER, Decline / BACKSPACE; 30 s then declined, `INVITE_CONSTANTS.expireMs`). Not mounted yet: `MissionJoinBanner`, the gather circle, quick travel, late join (they need a gather deadline held by worker/missions.js). Gate `check:mounts`; the whole audit is `docs/handoff/mount-audit.md`.
+
+## Live: the whole crew flow (A-crewjoin, `a/crew-join`, Dec 22)
+
+What a player sees:
+1. **Leader, the board.** Taking a job (O, or the laptop's Jobs tab) with someone to ask (the crew, or players within
+   80 m who aren't in it) opens the **crew picker**: tick who to invite (the crew ticked up to the job's size, nearby
+   players not), set the split (+/- 5% per player, never under 15%, Even), then Invite and start (ENTER) or Cancel
+   (BACKSPACE). Nobody to ask, or a guest: the job starts solo as before.
+2. **Invitees** get the invite card (30 s; running out is a decline; they stay in the crew and free roam).
+3. **Gather (2 min, held by the server).** Everyone accepted (leader too) gets the gather card (the start, the
+   timer, who's at the start / on the way / deciding, each share; the leader's +/- and Even) and the objective
+   tracker: "Meet the crew at <start>" with the yellow route, the 2:00 timer and an n/m count; the subtitle says
+   "CREW · n/m AT THE START" and who is away or down.
+4. **Launch.** The leader's game launches once every accepted player is in the 12 m circle and no invite card is still
+   up. At time-up with someone missing: Start without them (ENTER: they become `missed`), Wait 1 more minute
+   (BACKSPACE, 3 times), then Call it off. A crew-only job short of players can only wait or be called off. A leader who
+   starts the job's run during the gather launches it with everyone accepted still in.
+5. **Quick travel** (ENTER on the gather card): accepted, before the launch, over 400 m from the start, on foot, not
+   wanted, not in a minigame: a short fade, then inside the circle (a spot per name).
+6. **Late join.** A player who declined, let the card run out, missed the start, left or was dropped gets the **Join
+   card** (ENTER join, BACKSPACE not now) until the first objective is done (the leader's game reports it when the
+   job's run starts: `/api/mission/progress`).
+7. **On the job**, the crew strip (right) lists each player: In, Away, Down, Dropped, Missed, with their share.
+
+Server (`worker/missions.js`, migration 19): `start { gather: true }` (only then: `watch`, the gather deadline);
+`launch { without }`, `wait`, `split`, `invite`, `progress` (leader, mission token), `ping` (members), `accept` (late
+join), `status.joinable`, `status.active` (`crewFlow`, `gathering`, `gatherUntil`, `waits`, `firstDone`, `split`,
+`shares`, crew with `presence`). Starts without `gather` (the minigame bridge, older clients) work as before: no
+gather, no presence rule, no late join.
+
+Code: `src/game/mission-invites.js` (all of the above; `configureInvites` for the checks), `src/ui/InviteHud.jsx`
+(one card at a time + the fade), `src/ui/MissionInviteCard.jsx` (`MissionCrewPicker`, `MissionGatherCard`,
+`MissionCrewStrip`, plus the original two), `src/game/missions/join.js` (`gatherRoster`, `quickTravelSpot`,
+`INVITE_CONSTANTS.maxWaits`), engine calls in `src/game/missions/engine.js`.
+
+Polling: a signed-in player online asks `/api/mission/ping` every 4 s while in a crew, on a job, with a Join card up,
+or with another player within 80 m (2 s while gathering); the first ask is a full status. A tab in the background
+pings every 30 s while on a crew job (frames stop there).
+
+Not done / limits:
+- Players picked from nearby who aren't in the R60 crew can't be revived by the crew (revive signals are crew-only).
+- The members' own tracker during the job's run is the minigame's (A-objpolish); before the run it is "Join <leader> at <start>".
+- `33-input-handlers.js` and `35c-step-world.js` weren't changed: the existing ENTER / BACKSPACE and frame hooks drive
+  every card.

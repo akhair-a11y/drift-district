@@ -1562,3 +1562,29 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   `35c-step-world.js`. Each new HUD is its own React root, mounted in the browser only.
 - Not mounted (reasons in the audit): 40.4's daily R2 copy (needs a binding: owner's yes), 33.6's side list / N menu,
   37.7's gather circle / quick travel / late join.
+
+## Changelog: crew jobs with friends, live (online plan 37.7 / 37.8; A-crewjoin, Dec 22)
+- Server (`worker/missions.js`, migration 19 `MISSIONS_CREW_SCHEMA`: new columns only): a start with `gather: true`
+  and invited players holds a gather phase (`gather_until`, 2 min; finish refused until launch). New routes, all
+  leader-only through the mission token except ping: `/api/mission/launch` (`without` only after the timer: those
+  players become `missed`; the job's clock starts at launch; replay refused), `/wait` (+1 min, 3 times),
+  `/split` (before the launch only; every listed player >= 15%, sum 100), `/invite` (more players until the first
+  objective; a changed roster resets the split), `/progress` (first objective done: late join closes), `/ping` (a
+  member's game: presence). `accept` takes late joiners (declined, missed, left, dropped) before the first
+  objective. Crew-flow members quiet for 2 minutes are `dropped` (no share). Finish pays the split over the players
+  still in (`crew-rules.js computeLiveSplit`: proportional, each >= its 15%, sums exactly; even when the split doesn't
+  name everyone). `status` adds `joinable` and a richer `active` (gather timer, crew presence, live shares).
+- Game: `src/game/mission-invites.js` (the crew picker from the board's start, the gather card with the leader's
+  split, auto-launch once every accepted player is in the 12 m circle, Wait / Start without / Call off when time runs
+  out, quick travel with a fade, the Join card, the crew strip, the tracker "Meet the crew at ..." with the yellow
+  route and the crew count, presence pings incl. a background-tab heartbeat), `src/ui/InviteHud.jsx` (one card at a
+  time), `src/ui/MissionInviteCard.jsx` (`MissionCrewPicker`, `MissionGatherCard`, `MissionCrewStrip`),
+  `missions/join.js` (`gatherRoster`, `quickTravelSpot`, `maxWaits`), `missions/crew-rules.js` (`computeLiveSplit`,
+  `evenSplit`, `adjustSplit`, `presenceOf`, `PRESENCE`). Engine (`missions/engine.js`): `launch`, `waitMore`,
+  `setSplit`, `inviteMore`, `progress`, `ping`; no clock while gathering; the minigame bridge keeps a crew-flow job
+  (launches it if the leader starts the run early, invites run friends not on it, then closes late join) and makes a
+  member who already accepted a member at once.
+- Revive: `crew-rescue.js setRescueRules` (30 s on a crew job, and inside the job's own run); `activity.js
+  setDownedCheck` keeps a downed player in the run while a teammate can still revive them.
+- Gates: `check:missionjoin` (pure, the real World, the headless game, SSR), `check:crewrules` (pure + World),
+  `check:crew` (30 s window), `check:mounts`, `check:worldwire` (19 migrations).

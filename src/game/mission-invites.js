@@ -357,8 +357,9 @@ export function crewLine(v) {
   return (v.gathering ? `CREW · ${v.here}/${v.total} AT THE START` : `CREW JOB · ${v.leader ? "YOU LEAD" : v.leaderName}`) + (bits.length ? " · " + bits.join(" · ") : "");
 }
 // the objective tracker while I meet the crew (leader and members) and, for a member, until the job's run begins
+// (the leader's game reports it: firstDone); the run's own tracker and its end card are never replaced
 function track(v) {
-  const want = v && v.start && (v.gathering || (!v.leader && !actBusy()));
+  const want = v && v.start && (v.gathering || (!v.leader && !v.firstDone && !actBusy()));
   if (!want) {
     const had = !!MI.track;
     if (had && objActive(MI.track)) objClear();

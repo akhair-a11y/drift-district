@@ -1,4 +1,4 @@
-# Stage 37.8 — Crew rules during a mission (stub)
+# Stage 37.8 — Crew rules during a mission (live)
 
 Pure, shared logic in `src/game/missions/crew-rules.js` with zero browser/three.js dependencies so it can be imported directly by both the client and `worker/missions.js` once 37.1 lands.
 
@@ -22,3 +22,23 @@ Pure, shared logic in `src/game/missions/crew-rules.js` with zero browser/three.
 ## Check
 
 `npm run check:crewrules` (`scripts/check-crewrules.mjs`).
+
+## Live (A-crewjoin, `a/crew-join`, Dec 22)
+
+- **Split.** The leader sets it on the crew picker and, until the launch, on the gather card (+/- 5%, Even).
+  `/api/mission/split` takes `{ name: pct }` for exactly the players still listed (leader, invited, accepted), each
+  >= 15%, summing to 100 (`computePayoutSplit`), or `null` (even); a member's token, a launched job, an array or a
+  string number are refused. A changed roster (`/api/mission/invite`) resets it to even. Finish ignores anything the
+  browser sends about shares: it pays `computeLiveSplit(total, players still in, stored split)`: proportional over
+  the players still in (each keeps at least their 15%), even when the split doesn't name them all, sums exactly.
+- **Shares shown**: invite card (`invites[].sharePct`), Join card, gather card rows, crew strip (`active.shares`).
+- **Presence** (crew-flow jobs only, `watch`): each member's game pings (`/api/mission/ping`, also any status); quiet
+  over `CREW_MISSION_RULES.disconnectHoldMs` (2 min): `dropped` (no share; they may join late before the first
+  objective); back sooner: still in. `presenceOf` gives here / away (12 s) / gone for the crew strip.
+- **Revive**: `crew-rescue.js setRescueRules({ windowSec, jobRun })`, set each frame by mission-invites.js: 30 s on a
+  crew job, and a downed player in the job's own run stays in it (`activity.js setDownedCheck`) until revived or out.
+- New pure helpers: `PRESENCE`, `presenceOf`, `computeLiveSplit`, `evenSplit`, `adjustSplit`.
+- Not done: role hand-over and "one player does both halves" inside the minigames, and failing the job only when the
+  whole crew is down: each minigame keeps its own rules for these.
+- Gates: `check:crewrules` (pure + the real World: split edits and the floor, lock at launch, disconnect and return,
+  dropped share, replay pays once), `check:crew` (the 30 s window), `check:missionjoin`.
