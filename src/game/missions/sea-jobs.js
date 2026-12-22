@@ -46,7 +46,7 @@ import { SEA_JOBS, SEA_JOB_RULES, seaLoot, seaMainPrize } from "./data/sea-jobs.
 import { cargoStart } from "./cargo-drop.js";
 import { dropVehicle, followHost, hostState, rng, speedOf, usd } from "./courier.js";
 import { openSea, smuggleStart } from "./smuggle.js";
-import { jobMarks, jobStep } from "./job-steps.js";
+import { jobMarks, jobRetrack, jobStep } from "./job-steps.js";
 import { adoptSquad, hostCopy, soloNow } from "./crew-run.js";   // crew-mg: the last one left does both halves; the host hand-over
 
 export const SJ = { col: "#5fd0ff", startR: 4.5, climbR: 4.2, boatClimbR: 7.5, climbSec: 0.8, ladderSec: 0.9, guardMax: 6, bargeSpeed: 2.5, bargeDelay: 8 };
@@ -989,6 +989,10 @@ function roleOf(ctx) { const k = ctx && ctx.members ? ctx.members.indexOf(ctx.me
 // (crew-mg: alone, or the partner gone or out for good: one player does both roles' steps, at the solo pace)
 function soloOf(ctx) { return !(ctx && ctx.members && ctx.members.length >= 2) || (Array.isArray(ctx.crewIn) && soloNow(ctx)); }
 function track(ctx, J, S) {
+  // crew-mg: the partner gone (or out for good) mid-run: my steps become both roles' (the tracker's list again)
+  const solo0 = soloOf(ctx), Dt = ctx.data;
+  if (Dt.objSolo === undefined) Dt.objSolo = solo0;
+  else if (Dt.objSolo !== solo0 && jobRetrack(ctx)) { Dt.objSolo = solo0; if (solo0) flash("YOUR PARTNER'S OUT · YOU DO BOTH JOBS NOW (SLOWER)", SJ.col, 2.6); }
   const role = roleOf(ctx), list = myBlocks(J, role === "S" ? "A" : role, soloOf(ctx));
   const i = myIndex(J, list, S, soloOf(ctx)), e = list[i], s = e && e.s;
   const need = s && (s.type === "hold" || s.type === "duo" || s.type === "pair" || s.type === "scout" || s.type === "escape");

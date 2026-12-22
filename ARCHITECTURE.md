@@ -1617,3 +1617,21 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   a factory). `23-online.js`: `DIRECT_HANDLERS`. `31-online-sync.js`: the gate adds `gd`. `18-combat-core.js`,
   `19-melee-npc.js`: a `noCrime` stand-in isn't an officer.
 - Gate `npm run check:guardsnet` (two real clients on the room server). Handoff: `docs/handoff/guards-net.md`.
+
+## Changelog: crew rules inside the jobs (A-crewmg, Dec 22)
+
+- New `src/game/missions/crew-run.js`: `crewDown`, `soloNow`, `successorOf`, `crewLineOf`, `adoptSquad`, `hostCopy`,
+  `CREW_RUN`. `activity.js`: `ctx.crewJob` / `crewIn` / `crewOut()` / `soloNow`; the run's host hand-over
+  (`def.adoptHost(ctx, last)`, `params.hv`, `def.yieldHost`), `def.hostWhileOut`, the crew's win for a member who went
+  down, `jobEnd(..., { left, crewOn })`, the tracker's crew line. `adoptHost` on robbery.js, sea-jobs.js, mg-heist.js
+  (the Meridian Job and both finales), rescue.js (prison break), mg-holdout.js. `crewDown` replaces "the leader is
+  down" in armored-truck, assassination, base-raid, convoy, export, holdup, hostage, jewelry-bank, lab-raid, rescue,
+  robbery. Sea jobs: the one left gets both roles' steps (`job-steps.js jobRetrack`).
+- Server (`worker/missions.js`, no migration): `/api/mission/lead`, `fail { handover }`, leader calls need the member
+  row to still lead, the leader's `seen` kept fresh, `active.leadOpen`, the last one in leaving fails the job.
+  `crew-rules.js`: `CREW_MISSION_RULES.leadHandoverMs` (45 s). `engine.js`: `stepDown`, `claimLead`, bridge
+  `takeLead` and `end(..., how)`.
+- `crew-rescue.js`: job mates (not in the crew) on `jobHp` direct messages; helpers in my own run count.
+  `23-online.js`: the crew health message's downed clock up to 60 s. `objectives.js`: `objCrew`.
+  `mission-invites.js`: the 30 s window for any crew job's run; the background heartbeat while leading any job.
+- Gate `npm run check:crewmg`. Handoff: `docs/handoff/crew-mg.md` (the per-job list of rules).

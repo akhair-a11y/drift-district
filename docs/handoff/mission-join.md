@@ -66,7 +66,14 @@ or with another player within 80 m (2 s while gathering); the first ask is a ful
 pings every 30 s while on a crew job (frames stop there).
 
 Not done / limits:
-- Players picked from nearby who aren't in the R60 crew can't be revived by the crew (revive signals are crew-only).
-- The members' own tracker during the job's run is the minigame's (A-objpolish); before the run it is "Join <leader> at <start>".
+- ~~Players picked from nearby who aren't in the R60 crew can't be revived by the crew (revive signals are crew-only).~~
+  Done (A-crewmg): job mates revive on `jobHp` messages (`crew-rescue.js`), see `crew-mg.md`.
+- The members' own tracker during the job's run is the minigame's (A-objpolish); before the run it is "Join <leader> at
+  <start>". (A-crewmg: during the run the tracker also shows a crew line under the title, `objCrew`.)
 - `33-input-handlers.js` and `35c-step-world.js` weren't changed: the existing ENTER / BACKSPACE and frame hooks drive
   every card.
+
+## Inside the run (A-crewmg, Dec 22)
+
+The leader leaving a launched job the crew plays on hands the lead over instead of failing it (`fail { handover }`,
+then a member's `/api/mission/lead`), and the run's host moves to the next member: `docs/handoff/crew-mg.md`.

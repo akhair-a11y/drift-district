@@ -391,8 +391,10 @@ export function stepMissionInvites(dt) {
   stepFade(dt);
   const v = jobView();
   // 37.8: on a crew job the revive window is 30 s and holds inside the job's own run
-  const run = actCur(), jobRun = !!(v && run && run.def && missionByMinigame(run.def.id));
-  setRescueRules({ windowSec: v ? CREW_MISSION_RULES.reviveWindowMs / 1000 : undefined, jobRun });
+  // (crew-mg: any crew job's run, a crew-flow job or not: the 30 s window, and a downed member stays in the run)
+  const run = actCur(), crewRun = !!(run && run.crewJob && (run.phase === "count" || run.phase === "run"));
+  const jobRun = crewRun || !!(v && run && run.def && missionByMinigame(run.def.id));
+  setRescueRules({ windowSec: v || crewRun ? CREW_MISSION_RULES.reviveWindowMs / 1000 : undefined, jobRun });
   if (v) {
     if (MI.lastJob !== v.ref) { MI.lastJob = v.ref; mountInviteHud(); emit(); }
     if (MI.join) { MI.join = null; emit(); }

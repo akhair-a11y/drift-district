@@ -495,8 +495,9 @@ function jobEnd(c, won, loot = 0, how = {}) {
 function wrapUp(keepPlace) {
   if (!cur) return;
   const d = cur.def;
-  // 37.5: left or cancelled mid-run (crew-mg: the friends still in carry on; a leader hands the lead over)
-  if (cur.ctx && (cur.phase === "count" || cur.phase === "run")) jobEnd(cur, false, 0, { left: true, crewOn: cur.crewJob && crewInOf(cur).some((id) => id !== myId()) });
+  // 37.5: left or cancelled mid-run (crew-mg: on a job whose run can change hosts (adoptHost) the friends still in carry
+  // on and a leader hands the lead over; otherwise it ends for them too, as before)
+  if (cur.ctx && (cur.phase === "count" || cur.phase === "run")) jobEnd(cur, false, 0, { left: true, crewOn: cur.crewJob && !!d.adoptHost && crewInOf(cur).some((id) => id !== myId()) });
   if (cur.ctx && d.cleanup) { try { d.cleanup(cur.ctx); } catch (e) { console.error(e); } }
   // 40.6: a run that ends without results (left, cancelled, out in the countdown): fail card, or nothing for a table
   if (objActive("a:" + d.id + ":" + cur.sid)) {

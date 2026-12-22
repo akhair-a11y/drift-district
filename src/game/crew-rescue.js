@@ -71,7 +71,7 @@ export function tryRescue() {
   if (!team() || !eligible() || player.down > 0 || pickingUp()) return false;
   const now = performance.now();
   if (![...net.peers.values()].some(p => fresh(p, now) && p.canRescue && p.crewHp > 0 &&
-      !p.st.rc && !p.st.ac && distance(p) < 100)) return false;
+      !p.st.rc && (!p.st.ac || inMyRun(p)) && distance(p) < 100)) return false;
   // Use the regular street item so ammo stays with the gun and only one copy exists.
   player.vel?.set(0, 0, 0);
   const dropped = !godOn() && curW().id !== "fists" && dropHeld();
@@ -102,9 +102,14 @@ function finish(saved) {
 
 export function stepRescue(dt) {
   if (!hooked) { hooked = true; setDownedCheck(() => !!down); DIRECT_HANDLERS.set("jobHp", jobHpMsg); }
-  helping = null;
   refreshMates();
-  if (mates.size) sendMates();
+  stepInner(dt);
+  if (mates.size) sendMates();   // (after this frame's help: the signal says who I'm reviving now)
+}
+// crew-mg: a helper or casualty in the same crew job's run counts (their game is in my run: its "ac" is my run's)
+const inMyRun = (p) => { const c = actCur(), ac = p && p.st && p.st.ac; return !!(c && ac && ac[0] === c.sid); };
+function stepInner(dt) {
+  helping = null;
   if (!down && !team()) return;
   const now = performance.now();
   const held = keys.rescue && !mapOpen && !ui.menuOpenRef.current;
@@ -121,7 +126,7 @@ export function stepRescue(dt) {
     for (const p of net.peers.values()) {
       if (!fresh(p, now) || !p.canRescue || !(p.crewHp > 0)) continue;
       alive = true;
-      if (p.st.m !== "f" || p.st.rc || p.st.ac || p.st.ai || p.st.rd || p.rescue?.aid !== down.id ||
+      if (p.st.m !== "f" || p.st.rc || (p.st.ac && !inMyRun(p)) || p.st.ai || p.st.rd || p.rescue?.aid !== down.id ||
           now - p.rescueAt > 750 || !canReach(p)) continue;
       medic = p;
       if (p.id === down.medic) break;

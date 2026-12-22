@@ -469,6 +469,8 @@ export class Missions {
     const me = this.q("SELECT status FROM mission_members WHERE ref = ? AND user_id = ?", m.ref, u.id)[0];
     if (!me || !IN.includes(me.status)) return { ok: false, error: "You're not on a job." };
     this.q("UPDATE mission_members SET status = 'left' WHERE ref = ? AND user_id = ?", m.ref, u.id);
+    // crew-mg: the last one in leaves a job whose leader already left: nobody is on it any more, it fails (no pay)
+    if (!this.members(m.ref).some((k) => IN.includes(k.status))) { this.q("UPDATE missions SET state = 'failed', ended = ? WHERE ref = ? AND state = 'running'", this.now(), m.ref); return { ok: true, left: true, failed: true, ref: m.ref }; }
     return { ok: true, left: true, ref: m.ref };
   }
 
