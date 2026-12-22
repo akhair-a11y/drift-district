@@ -205,6 +205,13 @@ const view = (x, z, me = null) => { Z.camera.position.set(x, 40, z); IW.stepIsle
     `Gull Rock: the stair climbs from the dock (${(g1 - SEA_Y).toFixed(1)} m half way), the cave's roof holds you (9 m) with the cave open under it (its roof at 4.2 m)`, { g0, g1, cr, c1, cu, c2, cc2 });
   const lh = CL.nearColliders(-400, 590 - 18, 1).some((c) => c.isle === "gull-rock" && !c.off && c.h > SEA_Y + 20);
   expect(lh, "Gull Rock: the lighthouse is solid near");
+  // swim to the smugglers' dock and SPACE climbs out onto it
+  onFoot(-400 + 33, SEA_Y - 1.2, 590 + 3.55); pl.heading = Math.PI;
+  for (let i = 0; i < 60; i++) { cam(); step(); }
+  const sw = !!pl.swim;
+  K.hb = true; cam(); step(2); K.hb = false;
+  for (let i = 0; i < 120; i++) { cam(); step(); }
+  expect(sw && !pl.swim && Math.abs(pl.pos.y - (SEA_Y + 1.1)) < 0.1, `Gull Rock: swim to the smugglers' dock and SPACE climbs you out onto it (${(pl.pos.y - SEA_Y).toFixed(2)} m over the sea)`, { sw, y: pl.pos.y });
   for (const s of IW.ISLE_SITES) IW.__isleTest.dropSite(s);
   view(-200, -500); view(-200, -500);
 }

@@ -99,7 +99,7 @@ function launch(kind, x, z, h) {
   return v;
 }
 for (const kind of B.BOAT_KINDS) {
-  const v = launch(kind, 60, 520, 0), T = v.bt;
+  const v = launch(kind, 60, 520, Math.PI / 2), T = v.bt;   // (east along the coast: due south, Coral Key's beach is 170 m off since 41.3)
   if (P.session.mode !== "drive") { fail(`${T.name}: couldn't get in from the water`); continue; }
   K.f = true; let pitchMin = 0, ymax = -9, ymin = 9;
   for (let i = 0; i < 60 * 9; i++) { step(); if (i > 120) { pitchMin = Math.min(pitchMin, v.pitch); ymax = Math.max(ymax, v.pos.y); ymin = Math.min(ymin, v.pos.y); } }

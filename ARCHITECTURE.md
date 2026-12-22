@@ -1442,3 +1442,18 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   Everyday $34,000.
 - Gate `check:fleet` (doors, glass breaking, damage stages, driving, catalogue); both cars in `check:model`,
   `check:seats`, `check:trafficglass`. Handoff: `docs/handoff/fleet.md`.
+
+## Changelog: the islands in the world, the Coral Key villa, Kingfisher Island live (online plan 41.2-41.5, 41.11; A-islands, Dec 22)
+- `src/game/isles/isle-world.js` (new): the islands' ground on `sea-far.js` `SEA_BED` (pure hooks), lazy building
+  within 600 m (`isolated`: Math.random swapped so no seeded check moves), merged static meshes, far shapes past 300 m,
+  hidden past the fog, colliders and decks only within 120 m (`isleForce` for jobs), Kingfisher's tower and vault
+  ladders, `drawIslesMap` / `drawIslesLabels`. Called from `35-step.js` (`stepIsles`, after the camera) and
+  `32-maps.js` (`drawSeaBack`, the full map's labels).
+- `isles/kingfisher.js`: dock berths at the beach's edge, the outer breaker out of the mansion's walls.
+- `property-data.js`: `villa-coral` (Coral Key villa, $750,000) with `FIXED_PLOTS` (an island home's door).
+- `missions/data/sea-jobs.js` + `missions/sea-jobs.js`: `kingfisher-island` (night-only start, `isleScript`, the quiet
+  launch and the island's helicopter, guards on the plateau at the alarm); the Anchorage and the rig taken from
+  `isle-world.js`.
+- Gates: `check:isleworld` (new, in `check:all` after `check:bigsea`); `check:kingfisherjob` runs the live job through
+  `scripts/sea-jobs-harness.mjs`; `check:property` (4 villas), `check:homes` (12 guarded); `check:bigsea` and
+  `check:boats` routes clear of the islands. Handoff: `docs/handoff/isle-world.md`.

@@ -110,6 +110,9 @@ player comes within range) or expect to retune seed-sensitive checks.
 
 ## Next steps
 
-- 41.2-41.5: the islands at the spots above, each with a `SEA_BED` shelf, a far simple shape, its own shallow water.
+- 41.2-41.5: **done** (A-islands): `src/game/isles/isle-world.js` puts every island at the spots above (`SEA_BED`
+  hooks, lazy build within 600 m with the shared random numbers untouched, far shapes past 300 m, solid near, the maps).
+  See `docs/handoff/isle-world.md`. `check:bigsea`'s routes and samples now keep clear of the islands (`ISLE_REACH`)
+  and check the islands are the only dry land out at sea. Still open: their own shallow water / shore foam.
 - If the owner wants the far sea to look rougher: the ring's shader already takes `wDepth` (fixed 9); a second, coarser
   depth grid past the near box would give shading out there for one more draw call.
