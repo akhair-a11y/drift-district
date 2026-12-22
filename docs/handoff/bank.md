@@ -27,3 +27,7 @@ Pure, zero-dependency module [`src/game/atm.js`](../../src/game/atm.js), gated b
 - **Home vault room (34.3) and vault screen (34.5):**
   - Server (`34.3`) looks up the player's owned home `tier` in the database (never trusting a browser-sent tier), passes `{ cash, vault, tier }` to `applyVaultOp`, and writes the resulting cash/vault change + ledger row (`vault_deposit` / `vault_withdraw`) atomically.
   - Client vault UI (`34.5`) imports `VAULT_CAPS` to render `stored / cap` (or unlimited for `mansion`) and uses `applyVaultOp` only to pre-validate buttons before sending the request to the server.
+
+## Mounted in the game (A-mountaudit, Dec 22)
+
+`src/game/atm-live.js` (kiosks at the 8 `ATM_SPOTS`, nudged off any wall; `atmKey` / `atmHint` / `stepAtms` hooks in 33-input-handlers.js, 35b-step-people.js, 35c-step-world.js) and `src/ui/AtmScreen.jsx` (Cash, Bank, Deposit / Withdraw an amount or all through `/api/bank`; the fee note). Guests: a sign-in note, no call. Gate `check:mounts`; the whole audit is `docs/handoff/mount-audit.md`.

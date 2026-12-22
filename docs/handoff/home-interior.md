@@ -14,3 +14,7 @@ and the real property IDs. Keep owner checks, invitation grants and revocations 
 the Worker. Hook visibility, entry/exit, collision, police and PvP into the city and
 test with multiple clients. The safe flag alone cannot enforce safety. Combine the
 34.1 property tests into check:homes before the stage gate. Hold on branch until ready.
+
+## Mounted in the game (A-mountaudit, Dec 22)
+
+`src/game/safe-homes.js` builds the motel room and each apartment with `buildHome` the first time you go in, 1000 m + 14 m per home above its door (the guarded homes use 700 m +), with colliders and decks; the room is hidden when you leave. Gate `check:mounts`; the whole audit is `docs/handoff/mount-audit.md`.

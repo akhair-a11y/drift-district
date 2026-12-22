@@ -20,3 +20,7 @@
 
 - `wrangler.toml` R2 bucket binding and daily cron trigger are **not** added yet: wait for Abdallah's yes before creating the R2 bucket.
 - Once approved and created, wire the cron `scheduled()` handler in `worker/index.js` (and an admin-only download/trigger route in `worker/admin.js` / `worker/world.js`) to call `runScheduledBackup` / `exportDatabase`.
+
+## Mounted in the game (A-mountaudit, Dec 22)
+
+Still not scheduled: the daily copy needs an R2 bucket binding and a `[triggers] crons` entry in wrangler.toml (the owner's yes). Admins can download the whole database now through `/api/admin/backup`. Gate `check:mounts`; the whole audit is `docs/handoff/mount-audit.md`.

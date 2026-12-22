@@ -60,3 +60,7 @@ return json({ ok: true, status, history });
 - `ratios`: `{ requests, dbWrites }`
 - `warnings`: array of `{ metric, count, limit, ratio, overLimit, message }` for each metric at `>= 80%` (`>= 80,000`)
 - `overLimit`: `true` when either counter exceeds `100,000`
+
+## Mounted in the game (A-mountaudit, Dec 22)
+
+Visible to admins on the admin page (MENU > ONLINE > ADMIN): today's meter (`/api/admin/overview` `usage`) and the last 7 days (`/api/admin/usage` `entries`), mapped by `admin-mount.jsx usageFor`. Gate `check:mounts`; the whole audit is `docs/handoff/mount-audit.md`.

@@ -1546,3 +1546,19 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   (`LV.onEvent`) and the owner's "SOMEONE IS AT YOUR HOUSE"; `house-guards-live.js` a friend raiding is a raider;
   `RaidHud.jsx` `SellHome`; `owned-cars.js` free raid-impound texts. Gates: `check:raids`, `check:raidlive`.
   Handoff: `docs/handoff/raid-follow.md`.
+## Changelog: stub parts mounted in the game (A-mountaudit, Dec 22)
+- Audit of the online parts merged as stubs and what each player can reach: `docs/handoff/mount-audit.md`. Gate
+  `check:mounts` (scripts/check-mounts.mjs, in `check:all`): the browser's import graph from `src/main.jsx` reaches
+  every audited module, the hooks are called, the World answers every route, and the real game (headless, signed in
+  against the real World) uses each part.
+- 32.2: `23-online.js` `worldSkyFromClock()` on the world hello (first player in a copy). 33.3: `atm-live.js` (kiosks,
+  `atmKey` / `atmHint` / `stepAtms`) + `ui/AtmScreen.jsx` (`/api/bank`). 34.1-34.5 for the motel and apartments:
+  `safe-homes.js` (entrances beside the doors, the building list and buying, private insides from `home-interior.js`
+  at 1000 m +, bed spawn through `resume.js resumeHooks.homeSpawn`, wardrobe, laptop, vault, selling; rights through
+  `home-actions.js`) + `ui/SafeHomeHud.jsx` (building list, `LaptopMenu`, `VaultScreen`). 37.7: `mission-invites.js`
+  (`crewStart` as the job board's start via `job-board.jsx setJobStart`; invite polling; ENTER / BACKSPACE) +
+  `ui/InviteHud.jsx` (`MissionInviteCard`). 40.3: `OnlinePanel.jsx AdminRow` (database flag) + `ui/admin-mount.jsx`
+  (`AdminPage money={false}`). Hooks: E in `33-input-handlers.js`, prompts in `35b-step-people.js`, steps in
+  `35c-step-world.js`. Each new HUD is its own React root, mounted in the browser only.
+- Not mounted (reasons in the audit): 40.4's daily R2 copy (needs a binding: owner's yes), 33.6's side list / N menu,
+  37.7's gather circle / quick travel / late join.

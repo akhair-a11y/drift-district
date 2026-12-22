@@ -4,6 +4,7 @@ import { newRoomCode, inviteLink, cleanName, inputStyle } from "../config.js";
 import { onPassive, passiveUi, togglePassive } from "../game/passive.js";   // 40.2
 import { Leaderboards } from "./Leaderboards.jsx";   // 40.1
 import { StatsScreen } from "./StatsScreen.jsx";   // 40.5
+import { account as accountState, onAccount } from "../game/account.js";   // 40.3: the admin row (the database's admin flag)
 
 // the open (public) rooms, from the game server's lobby: asked for only while this panel is open and you're not in a
 // room, every LOBBY_POLL_MS (the menu is the only place that asks, so playing costs the server nothing)
@@ -51,6 +52,23 @@ function BoardsRow({ head, btn, initialOpen = false }) {
         <button data-boards-toggle={open ? "1" : "0"} style={{ ...btn(), padding: "4px 10px", fontSize: 10.5 }} onClick={() => setOpen(!open)}>{open ? "HIDE" : "SHOW"}</button>
       </div>
       {open ? <Leaderboards btn={btn} /> : <div style={{ fontSize: 11.5, opacity: 0.55, marginTop: 6 }}>Net worth, this week's top earners and most wanted. Weekly #1s win $25,000.</div>}
+    </>
+  );
+}
+
+// 40.3 the admin page (admin-mount.jsx): only for an account the server flags as admin; the server checks again on
+// every /api/admin/* call. Loaded on the first press, so players never download it.
+export function AdminRow({ head, btn, admin }) {
+  const [on, setOn] = useState(() => !!accountState.admin);
+  useEffect(() => onAccount((a) => setOn(!!a.admin)), []);
+  if (!(admin ?? on)) return null;
+  return (
+    <>
+      <div style={head}>ADMIN</div>
+      <div style={{ display: "flex", gap: 10, marginTop: 8, alignItems: "center", flexWrap: "wrap" }}>
+        <button data-admin-open="1" style={btn()} onClick={() => { import("./admin-mount.jsx").then((m) => m.openAdmin()).catch(() => {}); }}>OPEN ADMIN PAGE</button>
+        <span style={{ fontSize: 12, opacity: 0.65 }}>Players, bans, password resets, the ledger and today's server usage.</span>
+      </div>
     </>
   );
 }
@@ -223,6 +241,7 @@ export function OnlinePanel({ net, api, name, setName, head, btn, initialRooms =
       )}
       <StatsRow head={head} btn={btn} initialOpen={statsOpen} />
       <BoardsRow head={head} btn={btn} initialOpen={boardsOpen} />
+      <AdminRow head={head} btn={btn} />
     </>
   );
 }

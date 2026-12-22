@@ -123,6 +123,7 @@ the fence. Runs in parallel with stage 38 once 36 is live (38 needs 37.1). Stage
   and refused after).
 
 - Built (folded in by A-merge3, a/batch-online-3): `src/game/missions/join.js` and `src/ui/MissionInviteCard.jsx`, gate `check:missionjoin`. Hidden: not mounted (waits for 37.1). Notes `docs/handoff/mission-join.md`.
+- Wired (A-mountaudit, `a/mount-audit`, Dec 22; gate `check:mounts`, notes `docs/handoff/mount-audit.md`): `src/game/mission-invites.js`: a leader in a crew starts board jobs with the crew invited (`crewStart`, set as the board's start in `job-board.jsx`); a member's game polls its invites every 4 s while in a crew and shows `MissionInviteCard` (`src/ui/InviteHud.jsx`): Accept / ENTER, Decline / BACKSPACE, 30 s then declined. Not yet: the gather circle, quick travel and late join (need a gather deadline on the server).
 
 ## 37.8 Crew rules during a mission
 - Depends on: 37.1, 37.7. Beside: 37.2-37.6.
@@ -138,3 +139,4 @@ the fence. Runs in parallel with stage 38 once 36 is live (38 needs 37.1). Stage
   revive within 30 s; a 2-minute disconnect drops the share and hands the role over.
 
 - Built (folded in by A-merge3, a/batch-online-3): `src/game/missions/crew-rules.js` (pure; payouts are worked out for the server to use, never paid from the browser), gate `check:crewrules`. Not wired (waits for 37.1). Notes `docs/handoff/crew-rules.md`.
+- Wired (A-mountaudit, `a/mount-audit`, Dec 22; gate `check:mounts`, notes `docs/handoff/mount-audit.md`): the split and crew bonus are the server's (worker/missions.js) and the invite card shows the share; the browser-side revive / disconnect state is still unused.
