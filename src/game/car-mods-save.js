@@ -12,7 +12,8 @@
   - Free changes (what's fitted, STOCK, neon OFF, no nitro, a lower level): the car's whole look goes to
     /api/car/mods; the server keeps it only if every difference is one the shop gives for free.
   - Any other car (a street car, a car you stole) changes only that car, as before. Guests: nothing new, no call.
-  Hooks: startCarMods from car-register.js stepCarRegister; garagePress in shop-buy.js calls tag / free / refused.
+  Hooks: startCarMods from car-register.js stepCarRegister; garagePress in shop-buy.js calls tag / free / refused, and
+  waits for idle (free saves still on their way) before a paid press, so saves and purchases reach the server in order.
   Gate: check:carmods.
 */
 import { car } from "./04-vehicles.js";
@@ -47,16 +48,25 @@ export function modTag(fn, arg) {
   return COLOUR_FNS.includes(fn) ? { id: o.id, trip: o.trip, val: arg } : { id: o.id, trip: o.trip };
 }
 // a free press: send the whole look (the server keeps it only if nothing in it needs paying for)
+// Saves go one at a time, in press order, each with the car's look as it is when it's sent. Two in flight at once can
+// reach the server in either order (each waits on its own token check), and an older look landing last is refused
+// (a tint or finish put back looks unpaid) or, worse, undoes what came after it (a lower level, nitro off).
+let queue = Promise.resolve();
+export const modsIdle = () => queue;
 export function modFree(fn) {
-  if (!MOD_FNS.includes(fn)) return Promise.resolve(null);
-  const o = outHere();
-  if (!o) return Promise.resolve(null);
-  return ownedCall("/api/car/mods", { id: o.id, trip: o.trip, look: lookOf(o.v) }).then((r) => {
-    modsSt.last = r;
-    if (r && r.ok) modsSt.saves++;
-    else if (r && r.home && own.out === o) { dropOut(true); refreshCars(); }   // the server has it somewhere else
-    return r;
+  if (!MOD_FNS.includes(fn) || !outHere()) return Promise.resolve(null);
+  const p = queue.then(() => {
+    const o = outHere();
+    if (!o) return null;
+    return ownedCall("/api/car/mods", { id: o.id, trip: o.trip, look: lookOf(o.v) }).then((r) => {
+      modsSt.last = r;
+      if (r && r.ok) modsSt.saves++;
+      else if (r && r.home && own.out === o) { dropOut(true); refreshCars(); }   // the server has it somewhere else
+      return r;
+    });
   });
+  queue = p.catch(() => null);
+  return p;
 }
 // a tagged purchase the server refused because that car isn't your car out any more: from now on it's a plain car
 export function modRefused(r) {
@@ -66,5 +76,5 @@ export function modRefused(r) {
 export function startCarMods() {
   if (modsSt.started) return;
   modsSt.started = true;
-  setGarageHooks({ tag: modTag, free: modFree, refused: modRefused });
+  setGarageHooks({ tag: modTag, free: modFree, refused: modRefused, idle: modsIdle });
 }

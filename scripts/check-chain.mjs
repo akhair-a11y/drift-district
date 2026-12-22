@@ -11,6 +11,7 @@
 import { bootGame } from "./headless.mjs";
 import * as THREE from "three";
 import { readFileSync } from "node:fs";
+import { cpuMs } from "./cpu-time.mjs";
 
 const m = await bootGame();
 const C = m["18"], P = m["05"], V = m["04"], D = m["10"], B = m["01"], T = m["07"], N = m["08"];
@@ -49,7 +50,9 @@ if (barrels.length < 6) fail(`only ${barrels.length} explosive barrels in the ci
 if (SP.HAZARDS.filter((h) => h.kind === "pump").length !== 4) fail(`${SP.HAZARDS.length} gas pumps (want the station's 4)`);
 console.log(`city: ${barrels.length} barrels, ${SP.HAZARDS.length} gas pumps`);
 let t = 0;
-const run = (sec, watch) => { for (let i = 0; i < Math.round(sec * 60); i++) { t += dt; const a = performance.now(); D.updateRockets(dt); watch && watch(performance.now() - a); for (const v of V.vehicles) if (v.wreck) { v.vy = 0; v.pos.y = 0; v.airborne = false; } } };
+// a frame's cost in the game thread's CPU time (cpu-time.mjs): beside other checks the wall clock also counted other
+// processes' turns mid-frame
+const run = (sec, watch) => { for (let i = 0; i < Math.round(sec * 60); i++) { t += dt; const a = cpuMs(); D.updateRockets(dt); watch && watch(cpuMs() - a); for (const v of V.vehicles) if (v.wreck) { v.vy = 0; v.pos.y = 0; v.airborne = false; } } };
 const quiet = () => { CB.resetChain(); run(0.5); CB.resetChain(); };
 
 /* 2. a chain along a row */

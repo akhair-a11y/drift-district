@@ -14,6 +14,7 @@
 // Exit code 1 on any failure.   npm run check:activity
 import { readFileSync } from "node:fs";
 import { bootGame } from "./headless.mjs";
+import { cpuMs } from "./cpu-time.mjs";
 
 const m = await bootGame();
 const { ui } = await import("../src/game/ctx.js");
@@ -314,9 +315,10 @@ guard("move", () => {
 guard("cost", () => {
   for (let k = 0; k < 6; k++) { AP.definePlace({ id: "c" + k, name: "C" + k, at: () => [-200 + k * 30, -200], r: 6 }); A.registerActivity({ id: "c" + k, name: "C" + k }); }
   putAt(0, 0);
-  const n = 20000, t0 = process.hrtime.bigint();
+  // the game thread's CPU time (cpu-time.mjs): beside other checks the wall clock also counted other processes' turns
+  const n = 20000, t0 = cpuMs();
   for (let i = 0; i < n; i++) A.stepActivity(1 / 60);
-  const us = Number(process.hrtime.bigint() - t0) / 1000 / n;
+  const us = (cpuMs() - t0) * 1000 / n;
   if (us > 5) fail(`idle cost ${us.toFixed(2)} µs per frame`);
   else ok(`idle cost ${us.toFixed(2)} µs per frame with 8 activities`);
 });

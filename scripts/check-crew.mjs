@@ -139,6 +139,9 @@ assert.ok(drops.pickupKey());
 for (let i = 0; i < 90; i++) drops.stepDrops(1 / 60);
 assert.deepEqual([pl.inv.pistol.owned, pl.inv.pistol.mag, pl.inv.pistol.res], [true, 7, 31]);
 assert.ok(!drops.DROPS.includes(weapon));
+// The 190 frames above take real time; a friend only counts while their pose is under
+// 1.2 s old, as in a live room where poses keep arriving. Send a fresh one first.
+pulse(null);
 playerHurt(300, 0, 0);
 assert.ok(rescue.isDowned());
 help(injury, 55);
@@ -155,6 +158,7 @@ assert.ok(rescue.isDowned());
 help(current, 25, "gamma");
 assert.equal(pl.hp, 40);
 player.down = 0;
+pulse(null, "gamma");
 playerHurt(300, 0, 0);
 assert.ok(rescue.isDowned());
 N.netLeave(true);

@@ -18,6 +18,7 @@ import * as D from "./city-designs.js";
 import { NET, nearestRoad } from "./road-net.js";
 import { DENSE } from "./dense-downtown.js";
 import { DENSE_ON, KEEP, PROFILES, PROFILE_OF, TYPES, districtAt, frontage, groundAt, hash2, makeClearMap, markParcels, rectCorners, rectsNear } from "./dense-plan.js";
+import { workMs } from "./work-clock.js";
 
 // R27. Reserve the original parcels while the plot planner finds room
 // for gardens. Only the selected houses change, including on a second boot.
@@ -49,7 +50,7 @@ const profileAt = (x, z) => { const Dd = districtAt(x, z), p = Dd && PROFILE_OF[
 
 export function buildResidential292(W) {
   if (!DENSE_ON) return RES;
-  const t0 = performance.now();
+  const t0 = workMs();
   const lots = [];
   oldGrid();
   for (const A of AREAS_292) {
@@ -165,7 +166,7 @@ export function buildResidential292(W) {
     if (RES.lots.some((L) => Math.abs(L.x - t.x) < 60 && Math.abs(L.z - t.z) < 60 && (insideRect(L, t.x, t.z, 1.2) || (L.drive && insideRect(L.drive.rect, t.x, t.z, 1.0)))) ||
       RES.wraps.some((Q) => Math.abs(Q.x - t.x) < 40 && Math.abs(Q.z - t.z) < 40 && insideRect(Q, t.x, t.z, 1.0))) W.trees.splice(i, 1);
   }
-  RES.stats = { ms: Math.round(performance.now() - t0), lots: RES.lots.length, alleys: RES.alleys.length, wraps: RES.wraps.length, trees: RES.trees, byType: RES.lots.reduce((m, L) => ((m[L.type] = (m[L.type] || 0) + 1), m), {}) };
+  RES.stats = { ms: Math.round(workMs() - t0), lots: RES.lots.length, alleys: RES.alleys.length, wraps: RES.wraps.length, trees: RES.trees, byType: RES.lots.reduce((m, L) => ((m[L.type] = (m[L.type] || 0) + 1), m), {}) };
   return RES;
 }
 // a second-row house's drive: a strip from its garage (single, at one side) straight out to the sidewalk, free of

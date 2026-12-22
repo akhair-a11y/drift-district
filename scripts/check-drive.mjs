@@ -5,6 +5,7 @@
 //   the low-speed turning circle, how long the brake pedal takes to engage reverse, and how fast the wheel recentres.
 // Usage: node scripts/check-drive.mjs [--table]   (--table prints every number; the checks below are the gate)
 import { bootGame } from "./headless.mjs";
+import { cpuMs } from "./cpu-time.mjs";
 
 const m = await bootGame();
 const V = m["04"], P = m["34"], L = m["01"], T = m["07"];
@@ -106,8 +107,9 @@ function measure(label, make) {
   r.center = ct;
   // cost of one physics step
   v = fresh(make); getTo(v, 20); i = inp(); i.f = true; i.steer = 0.4;
-  const t0 = performance.now(); for (let k = 0; k < 3000; k++) { P.simVehicle(v, DT, i); if (k % 600 === 0) { v.pos.set(SPOT.x, 0, SPOT.z); v.heading = 0; } }
-  r.us = ((performance.now() - t0) / 3000) * 1000;
+  // the game thread's CPU time (cpu-time.mjs): beside other checks the wall clock also counted other processes' turns
+  const t0 = cpuMs(); for (let k = 0; k < 3000; k++) { P.simVehicle(v, DT, i); if (k % 600 === 0) { v.pos.set(SPOT.x, 0, SPOT.z); v.heading = 0; } }
+  r.us = ((cpuMs() - t0) / 3000) * 1000;
   V.disposeVehicle(v);
   return r;
 }

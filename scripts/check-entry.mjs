@@ -3,8 +3,12 @@
 // be done by the start-up warm-up (src/game/39-warmup.js), so the first time you get into any vehicle is as
 // quick as the second.
 import { bootGame } from "./headless.mjs";
+import { cpuClock, cpuMs } from "./cpu-time.mjs";
 import { doorSeat } from "../src/game/seat-fit.js";
 
+// warm.ms (39-warmup.js) counts the game thread's CPU time too (work-clock.js): beside other checks the wall clock read
+// the raceway's job at 1.5 to 1.8 s
+globalThis.__ddWorkClock = cpuMs;
 const m = await bootGame();
 const V = m["04"], P = m["05"], S = m["35"], Z = m["00"], G = m["21"], T = m["07"], R = m["27"], W = m["39"];
 let failed = 0;
@@ -36,7 +40,9 @@ const entryDoors = (v) => {
   if (f > 0) out.push(f);
   return out;
 };
-const timeSeats = (v) => { let worst = 0; for (const d of entryDoors(v)) { const a = performance.now(); doorSeat(v, d); worst = Math.max(worst, performance.now() - a); } return worst; };
+// in the game thread's CPU time (cpu-time.mjs; it moves in scheduler ticks, so a cache hit of a few µs can read up to
+// one tick, 1 to 4 ms, still under the 5 ms bar): the wall clock also counted other processes' turns
+const timeSeats = (v) => { let worst = 0; for (const d of entryDoors(v)) { const a = cpuMs(); doorSeat(v, d); worst = Math.max(worst, cpuMs() - a); } return worst; };
 const builds = [["own car", () => V.ownCar, false]];
 for (const ty of T.TTYPES) if (!ty.bike) builds.push([ty.name, () => V.buildFromTraffic(ty, 0x3366aa), true]);
 builds.push(["police", () => m["12"].buildPolice(), true], ["ambulance", () => V.buildEmergency("ems"), true], ["fire truck", () => V.buildEmergency("fire"), true]);
@@ -50,7 +56,9 @@ ok(`seats ready for ${builds.length} designs`);
 
 // 3. a real first entry: no new shader programs, no long frame
 let t = 0;
-const frame = () => { t += 1 / 60; const a = performance.now(); S.step(1 / 60, t); G.renderFrame(1 / 60); return performance.now() - a; };
+// a frame's cost in the game thread's CPU time (cpu-time.mjs): beside other checks, the wall clock also counted the
+// time the machine spent on other processes mid-frame (6 ms frames read 60 to 170 ms)
+const frame = () => { t += 1 / 60; const a = cpuMs(); S.step(1 / 60, t); G.renderFrame(1 / 60); return cpuMs() - a; };
 for (let i = 0; i < 30; i++) frame();
 const pl = P.player;
 const progs = () => Z.renderer.info.programs.length;
@@ -69,7 +77,7 @@ function enter(v, label) {
   if (progs() !== p0) fail(`${label}: ${progs() - p0} shader program(s) compiled on first entry`);
   // a stall was 60-400 ms; a normal frame here is a few ms (CI machines are slower, so the bar is loose)
   if (worst > 45) fail(`${label}: a frame took ${worst.toFixed(0)} ms while getting in`);
-  ok(`${label}: in after ${k} frames, slowest frame ${worst.toFixed(1)} ms`);
+  ok(`${label}: in after ${k} frames, slowest frame ${worst.toFixed(1)} ms (${cpuClock})`);
   P.startExit(); let j = 0; while (P.session.mode !== "foot" && j++ < 600) frame();
 }
 enter(V.ownCar, "own car");

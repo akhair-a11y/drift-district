@@ -1477,3 +1477,11 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 - Gate: `check:isleguards` (the pure model, then `scripts/isle-guards-live.mjs` in the real game headless); frame cost
   ~14 µs a frame with Kingfisher's 10 guards out, nothing when nobody's near. Handoff: `docs/handoff/isle-guards.md`.
 
+## Changelog: flaky checks (A-flake, Dec 22)
+- `check:crew` sends a fresh pose before each hurt (a friend counts for a revive only while their pose is under 1.2 s
+  old); `check:locker` waits for the server's iamgod flag to turn on before waiting for it to turn off.
+- `car-mods-save.js`: free saves go one at a time with the look at send time (`modsIdle`), and `shop-buy.js`
+  `garagePress` waits for them before a paid mod (an older look landing last could undo a paid level or nitro).
+- Timing checks (`check:entry`, `check:dense`, `check:activity`, `check:drive`, `check:chain`, `check:boats`) read the
+  game thread's CPU time (`scripts/cpu-time.mjs`), same limits; in-game build stats use `src/game/work-clock.js`
+  (wall clock in the browser). Handoff: `docs/handoff/flaky-checks.md`.
