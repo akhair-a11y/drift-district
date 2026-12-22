@@ -270,11 +270,11 @@ The plan is `docs/online/PLAN.md`; every stage is split into parts in `docs/onli
 - [x] 38.7 (73c34ee) Reworked heists with prep and crew payouts (co-op R63) (depends on 36, 37.1)
 
 ### Stage 39: Guarded houses and raids ([parts](online/stage-39.md))
-- [ ] 39.1 House guards and security levels (depends on 34.4, 36 (stage))
+- [x] 39.1 (6536699) House guards and security levels (depends on 34.4, 36 (stage))
 - [x] 39.2 (f055f33) Daily house income (depends on 34.3 (vault))
-- [ ] 39.3 Raid start, breach kit and the fight in (depends on 39.1)
-- [ ] 39.4 Office capture, buy-out, vault, locker and garage (depends on 39.3)
-- [ ] 39.5 Cooldowns and protections (depends on 39.4)
+- [x] 39.3 (6536699) Raid start, breach kit and the fight in (depends on 39.1)
+- [x] 39.4 (6536699) Office capture, buy-out, vault, locker and garage (depends on 39.3)
+- [x] 39.5 (6536699) Cooldowns and protections (depends on 39.4)
 
 ### Stage 40: Fairness, admin, balance and polish ([parts](online/stage-40.md))
 - [x] 40.1 (73c34ee) Leaderboards (depends on 39 (stage) for the landlord and raider boards; the rest after 37)
@@ -296,7 +296,7 @@ The plan is `docs/online/PLAN.md`; every stage is split into parts in `docs/onli
 - [x] 41.9 (f5268cd) The Anchorage Job, Iron Tide and The Lucky Current (depends on 41.5, 41.6, 41.7)
 - [x] 41.10 (f5268cd) Saltpan Rig heist and the Westwater Cut barge (depends on 41.5, 41.6, 41.7)
 - [x] 41.11 (857b083) Kingfisher Island (the big one) (depends on 41.4, 41.6, 41.7)
-- [ ] 41.12 Stage gate and frame-rate check (depends on 41.8-41.11)
+- [x] 41.12 (6536699) Stage gate and frame-rate check (depends on 41.8-41.11)
 
 ### After stage 41
 - [ ] Stage 26 final perfection pass (ask first: Abdallah's or his friend's yes).

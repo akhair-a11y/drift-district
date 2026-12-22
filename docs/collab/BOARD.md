@@ -4,7 +4,7 @@ Read `COLLAB.md` first. Edit only your own rows. Times are UTC. Push board chang
 If this board and anything else disagree, this board wins for "who has it"; `docs/ROADMAP.md` wins for "what's next".
 
 ## Merge lock
-**Merge lock: A-raidserver merging a/batch-online-18 since 2026-12-22 05:06Z**
+**Merge lock: free**
 (When merging: replace `free` with `<agent-lane> merging <branch> since <YYYY-MM-DD HH:MMZ>`, then set it back to
 `free` after the deploy finishes. See COLLAB.md rule 4.)
 
@@ -24,9 +24,9 @@ Before adding a row: `node scripts/check-claims.mjs --who <path>` for each file,
 
 | Agent-lane | Working on | Branch | Files / systems it owns while active | Started | Last update | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| A-raidserver | Stage 39 server live: 39.5 cooldowns (taken over from G-39-5, stale: last push 2026-12-21 19:11Z), raids schema and /api/raid/* mounted in the World, 39.1 security levels and upkeep routes (worker/property.js, check-raids via A-income; money.js via A-losses) | `g/39-5` `a/raids-*` `a/batch-online-18` | `src/game/raids.js` `worker/raids.js` `scripts/check-raidflow.mjs` `docs/handoff/raids.md` `src/game/house-guards.js` `scripts/check-houseguards.mjs` `docs/handoff/house-guards.md` | 2026-12-21 19:08Z | 2026-12-22 03:45Z | taken over by Claude A 2026-12-22 03:45Z; building |
-| A-raidlive | Stage 39 in the game: house guards live in owned homes, security level menu, breach kit and raid start at the sign, owner alert and Defend, deed terminal capture, vault screen (property-signs via A-signs, LaptopMenu via A-jobs) | `a/raids-*` `a/batch-online-18` | `src/game/raid-live.js` `src/game/house-guards-live.js` `src/ui/RaidHud.jsx` `src/ui/VaultScreen.jsx` `src/game/home-actions.js` `scripts/check-raidlive.mjs` `docs/handoff/raid-live.md` | 2026-12-22 03:45Z | 2026-12-22 03:45Z | building |
-| A-seagate | Online plan 41.12 sea stage gate and frame-rate check; 41.8 Gull Rock Cache and Deep Ledger onto the job board as live jobs (catalogue/missions/sea-jobs via A-robbery, A-missions, A-seajobs rows) | `a/sea-gate*` `a/batch-online-18` | `scripts/check-seaheists.mjs` `scripts/sea-perf.mjs` `docs/handoff/sea.md` `src/game/missions/data/sea-1.js` `docs/handoff/sea-heists.md` | 2026-12-22 03:45Z | 2026-12-22 03:45Z | building |
+| A-raidserver | Stage 39 server live: 39.5 cooldowns (taken over from G-39-5, stale: last push 2026-12-21 19:11Z), raids schema and /api/raid/* mounted in the World, 39.1 security levels and upkeep routes (worker/property.js, check-raids via A-income; money.js via A-losses) | `g/39-5` `a/raids-*` `a/batch-online-18` | `src/game/raids.js` `worker/raids.js` `scripts/check-raidflow.mjs` `docs/handoff/raids.md` `src/game/house-guards.js` `scripts/check-houseguards.mjs` `docs/handoff/house-guards.md` | 2026-12-21 19:08Z | 2026-12-22 03:45Z | live 6536699 |
+| A-raidlive | Stage 39 in the game: house guards live in owned homes, security level menu, breach kit and raid start at the sign, owner alert and Defend, deed terminal capture, vault screen (property-signs via A-signs, LaptopMenu via A-jobs) | `a/raids-*` `a/batch-online-18` | `src/game/raid-live.js` `src/game/house-guards-live.js` `src/ui/RaidHud.jsx` `src/ui/VaultScreen.jsx` `src/game/home-actions.js` `scripts/check-raidlive.mjs` `docs/handoff/raid-live.md` | 2026-12-22 03:45Z | 2026-12-22 03:45Z | live 6536699 |
+| A-seagate | Online plan 41.12 sea stage gate and frame-rate check; 41.8 Gull Rock Cache and Deep Ledger onto the job board as live jobs (catalogue/missions/sea-jobs via A-robbery, A-missions, A-seajobs rows) | `a/sea-gate*` `a/batch-online-18` | `scripts/check-seaheists.mjs` `scripts/sea-perf.mjs` `docs/handoff/sea.md` `src/game/missions/data/sea-1.js` `docs/handoff/sea-heists.md` | 2026-12-22 03:45Z | 2026-12-22 03:45Z | live 6536699 |
 | A-isleguards | Online plan 41.6 island guards wired into the live islands and the sea jobs (patrols, towers and searchlights, detection, radios, alarm with patrol boats and the Kingfisher helicopter); Coral Key villa boat berth (isles and sea-jobs files via A-islands/A-seajobs rows) | `a/online-41-6*` `a/batch-online-17` | `src/game/isles/isle-guards.js` `scripts/check-isleguards.mjs` `src/game/isles/guard-live.js` `docs/handoff/isle-guards.md` | 2026-12-22 02:25Z | 2026-12-22 02:25Z | live 53c13b4 |
 | A-flake | Test reliability: check:crew `rescue.isDowned()` assert that fails under parallel load and in CI now and then, check:locker and check:carmods flakes | `a/flake-*` `a/batch-online-17` | `scripts/check-crew.mjs` `src/game/crew-rescue.js` | 2026-12-22 02:25Z | 2026-12-22 02:25Z | live 53c13b4 |
 | A-islands | Online plan 41.2-41.5 islands into the live world (lazy build near the player, sea bed, walkable ground, colliders, far LOD), Coral Key villa, then 41.11 Kingfisher job (sea-jobs files via A-seajobs' row) | `a/online-41-isles*` `a/batch-online-16` `a/online-41-6*` `a/flake-*` `a/batch-online-17` `a/sea-gate*` `a/batch-online-18` | `src/game/isles/gull-rock.js` `src/game/isles/wreck.js` `src/game/isles/coral-key.js` `src/game/isles/kingfisher.js` `src/game/isles/saltpan-rig.js` `src/game/isles/anchorage.js` `src/game/isles/far-lod.js` `src/game/isles/isle-world.js` `src/game/sea-far.js` `scripts/check-isleworld.mjs` `docs/handoff/isle-world.md` | 2026-12-22 01:00Z | 2026-12-22 01:00Z | building (on batch 15) |
@@ -135,11 +135,11 @@ merge a part that unblocks others (COLLAB.md "Never idle").
 | 38.5 | Getaway driver, street races for cash, side jobs | 36, 37.1 | docs/online/stage-38.md | live fa9c192 |
 | 38.6 | Remaining target houses, daily challenges, random street events (co-op R76) | 36, 37.1 | docs/online/stage-38.md | live 73c34ee |
 | 38.7 | Reworked heists with prep and crew payouts (co-op R63) | 36, 37.1 | docs/online/stage-38.md | live 73c34ee |
-| 39.1 | House guards and security levels | 34.4, 36 (stage) | docs/online/stage-39.md | pure module live 9dd91c0 (server waits on A-income) |
+| 39.1 | House guards and security levels | 34.4, 36 (stage) | docs/online/stage-39.md | live 6536699 |
 | 39.2 | Daily house income | 34.3 (vault) | docs/online/stage-39.md | live f055f33 |
-| 39.3 | Raid start, breach kit and the fight in | 39.1 | docs/online/stage-39.md | standalone modules live 37ff5ec (db.js/world.js mount waits on A batch) |
-| 39.4 | Office capture, buy-out, vault, locker and garage | 39.3 | docs/online/stage-39.md | standalone takeover live 77c2e13 (db.js/world.js mount waits on A batch) |
-| 39.5 | Cooldowns and protections | 39.4 | docs/online/stage-39.md | A-raidserver (taken over from G-39-5) |
+| 39.3 | Raid start, breach kit and the fight in | 39.1 | docs/online/stage-39.md | live 6536699 |
+| 39.4 | Office capture, buy-out, vault, locker and garage | 39.3 | docs/online/stage-39.md | live 6536699 |
+| 39.5 | Cooldowns and protections | 39.4 | docs/online/stage-39.md | live 6536699 |
 | 40.1 | Leaderboards | 39 (stage) for the landlord and raider boards; the rest after 37 | docs/online/stage-40.md | live 73c34ee |
 | 40.2 | Passive mode and griefing rules | 33.5 | docs/online/stage-40.md | live fa9c192 |
 | 40.3 | Admin account and page | 33.1 | docs/online/stage-40.md | live 2fb0939 |
@@ -157,7 +157,7 @@ merge a part that unblocks others (COLLAB.md "Never idle").
 | 41.9 | The Anchorage Job, Iron Tide and The Lucky Current | 41.5, 41.6, 41.7 | docs/online/stage-41.md | live f5268cd |
 | 41.10 | Saltpan Rig heist and the Westwater Cut barge | 41.5, 41.6, 41.7 | docs/online/stage-41.md | live f5268cd |
 | 41.11 | Kingfisher Island (the big one) | 41.4, 41.6, 41.7 | docs/online/stage-41.md | live 857b083 |
-| 41.12 | Stage gate and frame-rate check | 41.8-41.11 | docs/online/stage-41.md | A-seagate |
+| 41.12 | Stage gate and frame-rate check | 41.8-41.11 | docs/online/stage-41.md | live 6536699 |
 
 ## Free to claim (in Abdallah's order)
 **R77–R81 racing live** (shared lobby, individual cars and three original tracks), R61 rescues live, R62 getaways live, R63 roles live, remaining R63–R76 folded into Online. Original queue in
