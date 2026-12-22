@@ -490,10 +490,6 @@ export function squadNet(S) {
 // ---------------------------------------------------------------- a member's view of the host's enemies
 // full character rigs (made once per ped, kept while the activity runs), eased toward the host's positions;
 // a stand-in per enemy goes into remoteTargets so my bullets, punches and auto-aim find them (hits -> the host)
-const RIGS = new Map();   // ped idx -> entry
-let rigSrc = null, rigPeer = null, rigSeen = 0;
-export function showHostEnemies(list, hostPeer) { rigSrc = list; rigPeer = hostPeer; rigSeen = performance.now(); }
-export function clearHostEnemies() { rigSrc = null; rigPeer = null; for (const e of RIGS.values()) disposeRig(e); RIGS.clear(); }
 function disposeRig(e) { scene.remove(e.rig.g); disposeGroup(e.rig.g); }
 const RIG_LOOK = {
   0: () => ({ skin: pick(LOOKS.zombie.skin), hair: pick(LOOKS.zombie.hair), top: pick(LOOKS.zombie.top), bottom: pick(LOOKS.zombie.bot), shoe: 0x1a1815 }),
@@ -504,73 +500,90 @@ const RIG_LOOK = {
   7: () => ({ skin: pick(LOOKS.mark.skin), hair: pick(LOOKS.mark.hair), top: LOOKS.mark.top[0], bottom: LOOKS.mark.bot[0], shoe: 0x111111 }),
 };
 RIG_LOOK[1] = RIG_LOOK[0]; RIG_LOOK[4] = RIG_LOOK[3];
-export function stepHostEnemies(dt) {
-  if (!rigSrc) return;
-  if (performance.now() - rigSeen > 4000 || !rigPeer) { clearHostEnemies(); return; }
-  const seen = new Set();
-  const k = Math.min(1, 10 * dt);
-  for (const a of rigSrc) {
-    const [i, x, z, h, sp, kid, f, y = 0, top, bottom, reload = 0, pitch = 0] = a;
-    seen.add(i);
-    let e = RIGS.get(i);
-    const K = KIND_BY_ID[kid] || KINDS.walker;
-    if (!e || e.kid !== kid || e.top !== top) {
-      if (e) disposeRig(e);
-      const look = (RIG_LOOK[kid] || RIG_LOOK[0])();
-      if (top != null) Object.assign(look, { top, bottom });
-      const rig = makeHuman(look);
-      const sc = K.sc[0]; rig.g.scale.setScalar(sc);
-      let gun = null;
-      if (K.gun) { gun = buildWeapon(WEAPONS[WI.pistol], gunMat, woodMat); gun.position.y = -0.25; rig.foreL.add(gun); }
-      e = { rig, gun, kid, K, x, z, h, top, walkT: Math.random() * 6, tilt: 0, shots: f >> 4 & 7, groanT: rr2(...NPC.groan) * Math.random(),
-        proxy: { pos: new THREE.Vector3(x, 0, z), seat: 0, state: "mg", mgHostile: K.hostile, remote: true, peer: rigPeer, idx: i, ko: false, heading: h, mad: 0, cop: false } };
-      RIGS.set(i, e);
+// One view of someone else's enemies (rows in squadNet's format). The activities share the default one below; the
+// shared free-roam guards (guards-net.js) keep one per guarded place. opts: { shots: draw each shot's flash and tracer
+// even for nav rows (with colours), proxy: extra fields for each stand-in (e.g. noCrime: hitting it isn't a crime),
+// stale: ms without news before it clears itself, hostileBit: flag 1024 says whether each one counts as a threat }
+export function enemyView(opts = {}) {
+  const RIGS = new Map();   // ped idx -> entry
+  let rigSrc = null, rigPeer = null, rigSeen = 0;
+  const stale = opts.stale ?? 4000;
+  const show = (list, hostPeer) => { rigSrc = list; rigPeer = hostPeer; rigSeen = performance.now(); };
+  const clear = () => { rigSrc = null; rigPeer = null; for (const e of RIGS.values()) disposeRig(e); RIGS.clear(); };
+  const step = (dt) => {
+    if (!rigSrc) return;
+    if (performance.now() - rigSeen > stale || !rigPeer) { clear(); return; }
+    const seen = new Set();
+    const k = Math.min(1, 10 * dt);
+    for (const a of rigSrc) {
+      const [i, x, z, h, sp, kid, f, y = 0, top, bottom, reload = 0, pitch = 0] = a;
+      seen.add(i);
+      let e = RIGS.get(i);
+      const K = KIND_BY_ID[kid] || KINDS.walker;
+      if (!e || e.kid !== kid || e.top !== top) {
+        if (e) disposeRig(e);
+        const look = (RIG_LOOK[kid] || RIG_LOOK[0])();
+        if (top != null) Object.assign(look, { top, bottom });
+        const rig = makeHuman(look);
+        const sc = K.sc[0]; rig.g.scale.setScalar(sc);
+        let gun = null;
+        if (K.gun) { gun = buildWeapon(WEAPONS[WI.pistol], gunMat, woodMat); gun.position.y = -0.25; rig.foreL.add(gun); }
+        e = { rig, gun, kid, K, x, z, h, top, walkT: Math.random() * 6, tilt: 0, shots: f >> 4 & 7, groanT: rr2(...NPC.groan) * Math.random(),
+          proxy: { pos: new THREE.Vector3(x, 0, z), seat: 0, state: "mg", mgHostile: K.hostile, remote: true, peer: rigPeer, idx: i, ko: false, heading: h, mad: 0, cop: false, ...opts.proxy } };
+        RIGS.set(i, e);
+      }
+      e.proxy.peer = rigPeer;
+      if (Math.hypot(x - e.x, z - e.z) > 6) { e.x = x; e.z = z; }
+      e.x += (x - e.x) * k; e.z += (z - e.z) * k;
+      let dh = h - e.h; while (dh > Math.PI) dh -= Math.PI * 2; while (dh < -Math.PI) dh += Math.PI * 2; e.h += dh * k;
+      const down = !!(f & 1), r = e.rig;
+      e.tilt += ((down ? -Math.PI / 2 : 0) - e.tilt) * Math.min(1, 8 * dt);
+      const zomb = K.look === "zombie" || K.look === "brute", duck = !!(f & 128);
+      r.g.position.set(e.x, y + (down ? 0.13 : 0), e.z); r.g.rotation.set(e.tilt, e.h, 0, "YXZ");
+      e.walkT += sp * (sp > 3 ? 2.4 : 3.1) * dt;
+      const amp = Math.min(sp / 4.6, 1) * 0.62, sw = Math.sin(e.walkT);
+      r.legL.rotation.x = sw * amp; r.legR.rotation.x = -sw * amp; bendKnees(r, e.walkT, amp, down);
+      r.hips.position.y = 0.94 + Math.abs(Math.cos(e.walkT)) * 0.05 * amp - (duck ? 0.3 : 0);
+      r.hips.rotation.x = down ? 0 : zomb ? K.hunch + (f & 4 ? 0.25 : 0) : duck ? 0.5 : 0;
+      const kneel = !down && !!(f & 256);   // R69: a bounty given up (on its knees, hands up; cuffed: hands behind)
+      if (kneel) {
+        r.hips.position.y = 0.52; r.hips.rotation.x = 0; r.legL.rotation.x = r.legR.rotation.x = 1.05;
+        if (f & 512) { r.armL.rotation.set(0.55, 0, 0.25); r.armR.rotation.set(0.55, 0, -0.25); r.foreL.rotation.set(-1.2, 0, 0); r.foreR.rotation.set(-1.2, 0, 0); }
+        else { r.armL.rotation.set(-2.85, 0, 0.3); r.armR.rotation.set(-2.85, 0, -0.3); r.foreL.rotation.set(-0.5, 0, 0); r.foreR.rotation.set(-0.5, 0, 0); }
+      } else if (down) { r.armL.rotation.set(-2.4, 0, 0.2); r.armR.rotation.set(-2.4, 0, -0.2); }
+      else if (zomb) {
+        const cl = Math.sin(simNow * 7 + i) * 0.16, wu = f & 2 ? 0.9 : 0, st = f & 4 ? -0.6 : 0;
+        r.armL.rotation.set(-1.35 * K.reachA + cl - wu - st, 0, 0.14); r.armR.rotation.set(-1.25 * K.reachA - cl - wu - st, 0, -0.14);
+        r.foreL.rotation.set(-0.25, 0, 0); r.foreR.rotation.set(-0.3, 0, 0);
+      } else if (reload > 0) {
+        const bend = Math.sin(reload * Math.PI / 1.65);
+        r.armL.rotation.set(-.8, 0, .2); r.foreL.rotation.set(-.8, 0, 0);
+        r.armR.rotation.set(-.8 + .4 * bend, 0, -.4); r.foreR.rotation.set(-1.5 + bend, 0, 0);
+      } else if (f & 8) { r.armL.rotation.set(-1.52 - pitch, 0, 0.25); r.foreL.rotation.set(0, 0, 0); r.armR.rotation.set(-1.15, 0, -0.55); r.foreR.rotation.set(-0.7, 0, 0); }
+      else if (K.brawl) { const s2 = f & 4 ? -1.5 : f & 2 ? -0.3 : -0.5; r.armL.rotation.set(-0.5, 0, 0.3); r.armR.rotation.set(s2, 0, -0.3); r.foreL.rotation.set(-2.0, 0, 0); r.foreR.rotation.set(f & 4 ? -0.1 : -2.0, 0, 0); }
+      else { r.armL.rotation.set(-sw * amp * 0.75, 0, 0.05); r.armR.rotation.set(sw * amp * 0.75, 0, -0.05); r.foreL.rotation.set(-0.25, 0, 0); r.foreR.rotation.set(-0.25, 0, 0); }
+      if (e.gun) e.gun.visible = (!!(f & 8) || reload > 0) && !down && !kneel;
+      const shots = (f >> 4) & 7;
+      if ((top == null || opts.shots) && shots !== e.shots) {   // it fired: a flash and a tracer out ahead of it
+        e.shots = shots;
+        _o.set(e.x + Math.sin(e.h) * 0.5, (opts.shots ? y : 0) + 1.4, e.z + Math.cos(e.h) * 0.5); _d.set(Math.sin(e.h) * 24 + rr2(-1, 1), rr2(-0.5, 0.3), Math.cos(e.h) * 24 + rr2(-1, 1)).add(_o);
+        muzzleFlash(_o, false); addTracer(_o, _d, true);
+      }
+      if (zomb && !down) { e.groanT -= dt; if (e.groanT <= 0) { e.groanT = rr2(...NPC.groan); sfxGroan(e.x, 1.5, e.z, K.groan || 0); } }
+      if (!r.g.parent) scene.add(r.g);
+      e.proxy.pos.set(e.x, y, e.z); e.proxy.heading = e.h; e.proxy.state = down ? "down" : "mg";
+    if (opts.hostileBit) e.proxy.mgHostile = !!(f & 1024);   // (shared guards: a threat only once they're after someone)
+      if (K.hostile) remoteTargets.push(e.proxy);
     }
-    e.proxy.peer = rigPeer;
-    if (Math.hypot(x - e.x, z - e.z) > 6) { e.x = x; e.z = z; }
-    e.x += (x - e.x) * k; e.z += (z - e.z) * k;
-    let dh = h - e.h; while (dh > Math.PI) dh -= Math.PI * 2; while (dh < -Math.PI) dh += Math.PI * 2; e.h += dh * k;
-    const down = !!(f & 1), r = e.rig;
-    e.tilt += ((down ? -Math.PI / 2 : 0) - e.tilt) * Math.min(1, 8 * dt);
-    const zomb = K.look === "zombie" || K.look === "brute", duck = !!(f & 128);
-    r.g.position.set(e.x, y + (down ? 0.13 : 0), e.z); r.g.rotation.set(e.tilt, e.h, 0, "YXZ");
-    e.walkT += sp * (sp > 3 ? 2.4 : 3.1) * dt;
-    const amp = Math.min(sp / 4.6, 1) * 0.62, sw = Math.sin(e.walkT);
-    r.legL.rotation.x = sw * amp; r.legR.rotation.x = -sw * amp; bendKnees(r, e.walkT, amp, down);
-    r.hips.position.y = 0.94 + Math.abs(Math.cos(e.walkT)) * 0.05 * amp - (duck ? 0.3 : 0);
-    r.hips.rotation.x = down ? 0 : zomb ? K.hunch + (f & 4 ? 0.25 : 0) : duck ? 0.5 : 0;
-    const kneel = !down && !!(f & 256);   // R69: a bounty given up (on its knees, hands up; cuffed: hands behind)
-    if (kneel) {
-      r.hips.position.y = 0.52; r.hips.rotation.x = 0; r.legL.rotation.x = r.legR.rotation.x = 1.05;
-      if (f & 512) { r.armL.rotation.set(0.55, 0, 0.25); r.armR.rotation.set(0.55, 0, -0.25); r.foreL.rotation.set(-1.2, 0, 0); r.foreR.rotation.set(-1.2, 0, 0); }
-      else { r.armL.rotation.set(-2.85, 0, 0.3); r.armR.rotation.set(-2.85, 0, -0.3); r.foreL.rotation.set(-0.5, 0, 0); r.foreR.rotation.set(-0.5, 0, 0); }
-    } else if (down) { r.armL.rotation.set(-2.4, 0, 0.2); r.armR.rotation.set(-2.4, 0, -0.2); }
-    else if (zomb) {
-      const cl = Math.sin(simNow * 7 + i) * 0.16, wu = f & 2 ? 0.9 : 0, st = f & 4 ? -0.6 : 0;
-      r.armL.rotation.set(-1.35 * K.reachA + cl - wu - st, 0, 0.14); r.armR.rotation.set(-1.25 * K.reachA - cl - wu - st, 0, -0.14);
-      r.foreL.rotation.set(-0.25, 0, 0); r.foreR.rotation.set(-0.3, 0, 0);
-    } else if (reload > 0) {
-      const bend = Math.sin(reload * Math.PI / 1.65);
-      r.armL.rotation.set(-.8, 0, .2); r.foreL.rotation.set(-.8, 0, 0);
-      r.armR.rotation.set(-.8 + .4 * bend, 0, -.4); r.foreR.rotation.set(-1.5 + bend, 0, 0);
-    } else if (f & 8) { r.armL.rotation.set(-1.52 - pitch, 0, 0.25); r.foreL.rotation.set(0, 0, 0); r.armR.rotation.set(-1.15, 0, -0.55); r.foreR.rotation.set(-0.7, 0, 0); }
-    else if (K.brawl) { const s2 = f & 4 ? -1.5 : f & 2 ? -0.3 : -0.5; r.armL.rotation.set(-0.5, 0, 0.3); r.armR.rotation.set(s2, 0, -0.3); r.foreL.rotation.set(-2.0, 0, 0); r.foreR.rotation.set(f & 4 ? -0.1 : -2.0, 0, 0); }
-    else { r.armL.rotation.set(-sw * amp * 0.75, 0, 0.05); r.armR.rotation.set(sw * amp * 0.75, 0, -0.05); r.foreL.rotation.set(-0.25, 0, 0); r.foreR.rotation.set(-0.25, 0, 0); }
-    if (e.gun) e.gun.visible = (!!(f & 8) || reload > 0) && !down && !kneel;
-    const shots = (f >> 4) & 7;
-    if (top == null && shots !== e.shots) {   // it fired: a flash and a tracer out ahead of it
-      e.shots = shots;
-      _o.set(e.x + Math.sin(e.h) * 0.5, 1.4, e.z + Math.cos(e.h) * 0.5); _d.set(Math.sin(e.h) * 24 + rr2(-1, 1), rr2(-0.5, 0.3), Math.cos(e.h) * 24 + rr2(-1, 1)).add(_o);
-      muzzleFlash(_o, false); addTracer(_o, _d, true);
-    }
-    if (zomb && !down) { e.groanT -= dt; if (e.groanT <= 0) { e.groanT = rr2(...NPC.groan); sfxGroan(e.x, 1.5, e.z, K.groan || 0); } }
-    if (!r.g.parent) scene.add(r.g);
-    e.proxy.pos.set(e.x, y, e.z); e.proxy.heading = e.h; e.proxy.state = down ? "down" : "mg";
-    if (K.hostile) remoteTargets.push(e.proxy);
-  }
-  for (const [i, e] of RIGS) if (!seen.has(i)) { disposeRig(e); RIGS.delete(i); }
+    for (const [i, e] of RIGS) if (!seen.has(i)) { disposeRig(e); RIGS.delete(i); }
+  };
+  return { show, clear, step, count: () => RIGS.size, rigs: RIGS };
 }
-export const hostRigCount = () => RIGS.size;
+const HOST_VIEW = enemyView();
+export const showHostEnemies = HOST_VIEW.show;
+export const clearHostEnemies = HOST_VIEW.clear;
+export const stepHostEnemies = HOST_VIEW.step;
+export const hostRigCount = HOST_VIEW.count;
 
 // the players this frame (for a squad's targets): me plus the members still in it
 const TG = new Map();

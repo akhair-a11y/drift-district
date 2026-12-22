@@ -16,7 +16,11 @@
 //    crew); a stranger on the property gets "PRIVATE PROPERTY · LEAVE NOW (5)", then they open fire and call each
 //    other. A raider (raid-live.js setHouseRaid) is shot on sight, inside and out; the outside guards rush them.
 //  - Explosives from outside the property line do 25% to the guards (house-guards.js outsideExplosiveMult).
-// Each game runs the guards for its own player (nothing is sent; the server decides raids and ownership).
+// Online the guards are shared (guards-net.js, group "h:<home id>"): one player near runs them for everyone near (the
+// home's owner when they're there, else the first to arrive; handed over when that player leaves), each player's own
+// rules apply to them (friendly to the owner and friends, a warning for each stranger, a raider shot on sight), and the
+// others see the same guards, warnings and fire; their hits count. Offline or alone: as before. The server still
+// decides raids and ownership.
 // Nothing is built at import; nothing runs while no owned guarded home is near. Gate: npm run check:raidlive.
 // Handoff: docs/handoff/raid-live.md.
 import * as THREE from "three";
@@ -39,6 +43,7 @@ import {
 import { clearSight } from "./isles/guard-live.js";
 import { NEWMAP } from "./map-mode.js";
 import { endSquad, newSquad, spawnEnemy, tickSquad } from "./mg-npc.js";
+import { gnAdopt, gnHit, gnPeers, gnPublish, gnRole, gnShow, gnSnap, lookCode, lookOf, viewRows } from "./guards-net.js";
 import { PROPERTIES, PROPERTY, doorOf, isGuarded } from "./property-data.js";
 import { guardArea, guardedLine, signRows } from "./property-signs.js";
 import { createRaidFightState } from "./raids.js";
@@ -166,8 +171,12 @@ export function friendlyTo(row) {
 export const LV = {
   cur: null, row: null, H: null, sys: null, raid: null, level: 1, inside: null, held: 0,
   out: null, ins: null, warned: false, warnShown: -1, hostile: false, calmT: 0, cam: false, t: 0, checkT: 0,
-  boom: 0, me: { id: "me", me: true, x: 0, y: 0, z: 0, foot: true, alive: true },
+  boom: 0, me: { id: "me", me: true, x: 0, y: 0, z: 0, foot: true, alive: true, inside: false, friendly: true, raider: false },
   levelOf: () => null, onEvent: null, frame: 0,
+  // shared online (guards-net.js): my role for this home's group, the targets this frame (me and the others near),
+  // each other player's warning state (tw: id -> { st, seq, shown, cam }; st 1..5 the warning's seconds left, 6 let
+  // go, 7 shooting), a viewer's own state (view), whether a raid's on (raidOn: me or another player near raiding it)
+  role: "off", gid: null, T: [], tw: new Map(), view: null, raidOn: false, handT: 0, rows: null,
 };
 // raid-live.js tells us the level it read from /api/security (null: not known, Level 1)
 export function setHouseLevel(fn) { LV.levelOf = fn; }
@@ -185,7 +194,16 @@ function meTarget() {
   const M = LV.me, drive = session.mode === "drive" && car, p = drive ? car.pos : player.pos;
   M.x = p.x; M.z = p.z; M.y = p.y; M.foot = !drive;
   M.alive = overlayT <= 0 && pl.hp > 0;
+  M.inside = !!LV.cur && LV.inside === LV.cur;
+  M.raider = !!LV.cur && LV.raid === LV.cur;
+  M.friendly = !LV.row || (friendlyTo(LV.row) && !M.raider);
   return M;
+}
+// the others near this home (a shared group): their own flags say friendly (1), raiding it (2), inside (4)
+function peerTargets() {
+  const out = gnPeers(LV.gid);
+  for (const t of out) { t.friendly = !!(t.flags & 1) && !(t.flags & 2); t.raider = !!(t.flags & 2); t.inside = !!(t.flags & 4); }
+  return out;
 }
 
 // the guards' places: [{ gid, at: "door"|"patrol"|"in"|"heavy", x, z, route? }]
@@ -213,7 +231,7 @@ function posts(H, sys) {
 }
 
 function newSq() {
-  const sq = newSquad({ targets: () => [meTarget()], nav: true, brains: new Map(), rivalStep: (S, p, dt) => guardStep(p, dt) });
+  const sq = newSquad({ targets: () => (LV.T.length ? LV.T : [meTarget()]), nav: true, brains: new Map(), rivalStep: (S, p, dt) => guardStep(p, dt) });
   sq.frozen = false; sq.deadFor = 20;
   return sq;
 }
@@ -231,6 +249,12 @@ function spawnGroup(which) {
     p.pos.y = q.lx != null ? H.origin.y : at.y;
     Object.assign(p, { hgId: g.id, hgPost: q, hgDef: g, hgIn: q.lx != null, hgWp: 1, hgLos: 0, hgSee: false, hgHp: p.hp, mgCd: rr(0.5, 1.4), hgHostile: false });
     if (q.heavy) p.scale *= 1.12;
+    // taken over from another player (guards-net.js): where theirs stood, as hurt as theirs
+    const r = LV.adoptRows && LV.adoptRows.find((x) => Array.isArray(x) && x[0] === sys.guards.indexOf(g) && x[1] >= 0);
+    if (r && [r[2], r[3], r[4], r[5]].every(Number.isFinite)) {
+      p.pos.set(r[2] / 10, r[4] / 10, r[3] / 10); p.heading = r[5] / 100;
+      if (q.at === "patrol") { let bi = 0, bd = 1e9; q.route.forEach((w, j) => { const d = Math.hypot(w.x - p.pos.x, w.z - p.pos.z); if (d < bd) { bd = d; bi = j; } }); p.hgWp = bi + 1; }
+    }
     G.peds.set(g.id, p);
   }
   return G;
@@ -240,6 +264,7 @@ function endCur() {
   dropGroup(LV.out); dropGroup(LV.ins);
   LV.out = LV.ins = null; LV.cur = null; LV.row = null; LV.H = null; LV.sys = null;
   LV.warned = false; LV.warnShown = -1; LV.hostile = false; LV.calmT = 0; LV.cam = false;
+  LV.tw.clear(); LV.T = []; LV.raidOn = false; LV.adoptRows = null; LV.view = null;
 }
 function startCur(row) {
   endCur();
@@ -282,10 +307,20 @@ function guardStep(p, dt) {
     let dh = q.h - p.heading; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); p.heading += dh * Math.min(1, 4 * dt);
     return 0;
   }
-  // hostile: you, if you're on their side of the door (inside guards fight inside, outside guards outside)
-  const me = LV.me, here = p.hgIn ? inHouse(LV.H, me.x, me.y, me.z) : !LV.inside;
-  const g = p.hgDef, rushing = !!LV.raid && q.at === "patrol";
-  const dx = me.x - p.pos.x, dz = me.z - p.pos.z, d = Math.hypot(dx, dz);
+  // hostile: the nearest hostile target on their side of the door (inside guards fight inside, outside guards outside)
+  let me = null, bd = 1e9;
+  for (const t of LV.T) {
+    if (!t.hostile || !t.alive) continue;
+    const side = p.hgIn ? t.inside && inHouse(LV.H, t.x, t.y, t.z) : !t.inside;
+    if (!side) continue;
+    const dd = Math.hypot(t.x - p.pos.x, t.z - p.pos.z);
+    if (dd < bd) { bd = dd; me = t; }
+  }
+  const here = !!me;
+  if (!me) me = LV.me;
+  if (p.hgSeeId !== me.id) { p.hgSeeId = me.id; p.hgLos = 0; }
+  const g = p.hgDef, rushing = LV.raidOn && q.at === "patrol";
+  const dx = me.x - p.pos.x, dz = me.z - p.pos.z, d = Math.hypot(dx, dz) || 1e-6;
   p.hgLos -= dt;
   if (here && me.alive && p.hgLos <= 0) {
     p.hgLos = HG.seeEvery + Math.random() * 0.2;
@@ -304,10 +339,13 @@ function guardStep(p, dt) {
   if (here && me.alive) turnTo(p, dx, dz, 8, dt);
   if (see) {
     p.mgCd -= dt;
-    if (p.mgCd <= 0 && overlayT <= 0) {
+    if (p.mgCd <= 0 && (overlayT <= 0 || !me.me)) {
       p.mgCd = g.heavy ? rr(0.35, 0.55) : rr(0.65, 1.05); p.mgFired = ((p.mgFired | 0) + 1) & 7; p.shootT = 0.4;
       const acc = THREE.MathUtils.clamp(g.acc - d * 0.009 - (me.foot ? 0 : 0.12), 0.08, 0.7);
-      try { npcFire(p, g.dmg, acc); }
+      if (!me.me) {   // another player (a shared group): the shot here, the hit in their game
+        try { const o = new THREE.Vector3(p.pos.x, p.pos.y + 1.4, p.pos.z); muzzleFlash(o, false); addTracer(o, new THREE.Vector3(me.x, me.y + 1.1, me.z), true); } catch { /* no fx */ }
+        if (Math.random() < acc) gnHit(me, g.dmg, p.pos.x, p.pos.z);
+      } else try { npcFire(p, g.dmg, acc); }
       catch {   // (headless: the shot as the street gunmen do it, hit or miss)
         try { const o = new THREE.Vector3(p.pos.x, p.pos.y + 1.4, p.pos.z); muzzleFlash(o, false); addTracer(o, new THREE.Vector3(me.x, me.y + 1.1, me.z), true); } catch { /* no fx */ }
       }
@@ -334,7 +372,7 @@ export function stepHouseGuardsLive(dt) {
   LV.checkT -= dt;
   if (LV.checkT <= 0 || (LV.cur && LV.inside && LV.inside !== LV.cur)) {   // which home (a few times a second): the nearest owned one
     LV.checkT = 0.25;
-    const rows = signRows().filter((r) => r.owner && isGuarded(PROPERTY[r.id]));
+    const rows = (LV.rowsOf ? LV.rowsOf() : signRows()).filter((r) => r.owner && isGuarded(PROPERTY[r.id]));
     let best = null, bd = 1e9;
     for (const r of rows) { const d = near(r, me); if (d < bd) { bd = d; best = r; } }
     const inRange = best && (LV.inside === best.id || (bd < (LV.cur === best.id ? HG.offR : HG.onR) && Math.abs(me.y - landHeightAt(me.x, me.z, me.y + 1)) < 30));
@@ -343,55 +381,185 @@ export function stepHouseGuardsLive(dt) {
     else {   // the same home: owner, friend flag or level may have changed
       LV.row = best;
       const lv = LV.levelOf(best.id), want = lv && Number.isFinite(lv.level) ? lv.level : 1;
-      if (want !== LV.level) startCur(best);
+      if (want !== LV.level && LV.role !== "view") startCur(best);
     }
   }
+  // shared online: who runs this home's guards (guards-net.js)
+  const gid = LV.cur ? "h:" + LV.cur : null;
+  if (LV.gid && LV.gid !== gid) { gnRole(LV.gid, false); LV.role = "off"; LV.tw.clear(); LV.view = null; }
+  LV.gid = gid;
   if (!LV.cur) return;
-  const H = LV.H, row = LV.row, friendly = friendlyTo(row);
-  const inside = LV.inside === LV.cur;
-  // spawn / drop: outside guards while you're out here, inside guards while you're in
-  if (!inside && !LV.out) { if (LV.ins) { dropGroup(LV.ins); LV.ins = null; } LV.out = spawnGroup("out"); }
-  if (inside && !LV.ins) { if (LV.out) { dropGroup(LV.out); LV.out = null; } LV.ins = spawnGroup("in"); }
+  meTarget();
+  const role = gnRole(gid, true, { prio: LV.row.mine ? 1 : 0, flags: (me.friendly ? 1 : 0) | (me.raider ? 2 : 0) | (me.inside ? 4 : 0) }), was = LV.role;
+  LV.role = role;
+  if (role !== "view") LV.view = null;
+  if (role === "view" || role === "wait") {
+    const snap = role === "view" ? gnSnap(gid) : null;
+    if (was === "own" || was === "solo") LV.handT = 1.5;
+    LV.handT = Math.max(0, LV.handT - dt);
+    if ((LV.out || LV.ins) && !snap && LV.handT > 0) { runGuards(dt, me, false); return; }   // handing over: mine until theirs arrive
+    if (LV.out || LV.ins) { dropGroup(LV.out); dropGroup(LV.ins); LV.out = LV.ins = null; }
+    if (snap) viewHouse(snap.s, snap.from, me);
+    return;
+  }
+  const adopt = was === "view" || was === "wait" || was === "off" ? gnAdopt(gid) : null;
+  if (adopt) adoptHouse(adopt);
+  runGuards(dt, me, role === "own");
+}
+// this home's guards in my game (solo, or running the shared group)
+function runGuards(dt, me, share) {
+  const H = LV.H;
+  const T = LV.role === "own" || share ? [me, ...peerTargets()] : [me];
+  LV.T = T;
+  const anyOut = T.some((t) => !t.inside), anyIn = T.some((t) => t.inside);
+  // spawn / drop: outside guards while anyone's out here, inside guards while anyone's in
+  if (anyIn && !H.built) build(H);
+  if (!anyOut && LV.out) { dropGroup(LV.out); LV.out = null; }
+  if (!anyIn && LV.ins) { dropGroup(LV.ins); LV.ins = null; }
+  if (anyOut && !LV.out) LV.out = spawnGroup("out");
+  if (anyIn && !LV.ins) LV.ins = spawnGroup("in");
+  LV.adoptRows = null;
   // explosives from outside the property line: 25% (put the rest back before the squad counts them down)
   if (boomT > LV.boom + 0.05) blast();
   LV.boom = boomT;
-  // shot by you and still up: they shout and call the rest
+  // a raid on it (mine, or another player's near): every guard hostile, the outside ones rushing the raider
+  const raid = T.some((t) => t.raider);
+  if (raid && !LV.raidOn) raidify();
+  LV.raidOn = raid;
+  // shot and still up: they shout and call the rest (whoever shot: me, or another player's hit through the network)
   let attackedBy = null;
   eachPed((p) => {
     if (p.mgDead) return;
-    if (p.hp < p.hgHp - 0.5 && !friendly) attackedBy = "me";
-    if (p.hp < p.hgHp - 0.5) { const r = applyGuardDamage(LV.sys, p.hgId, p.hgHp - p.hp); LV.sys = r.system; }
+    if (p.hp < p.hgHp - 0.5) {
+      const by = p.mgBy ? T.find((t) => t.pid === p.mgBy) : me;
+      if (by && !by.friendly) attackedBy = attackedBy || by.id;
+      const r = applyGuardDamage(LV.sys, p.hgId, p.hgHp - p.hp); LV.sys = r.system;
+    }
     p.hgHp = p.hp;
   });
-  // the warning, the engage and the call (house-guards.js): a stranger on the property, or the one who shot
-  if (!friendly && LV.raid !== LV.cur) {
-    const line = guardedLine(LV.cur), on = inside || (me.alive && me.foot !== undefined && line && line.contains(me.x, me.z) && Math.abs(me.y - landHeightAt(me.x, me.z, me.y + 1)) < 6);
-    const actor = { id: "me", x: on ? H.area.center.x : me.x + 1e4, z: on ? H.area.center.z : me.z };
+  // the warning, the engage and the call (house-guards.js), for each stranger on the property (or who shot)
+  const strangers = T.filter((t) => !t.friendly && !t.raider);
+  if (strangers.length || LV.hostile) {
+    const line = guardedLine(LV.cur), actors = [];
+    for (const t of strangers) {
+      if (!t.alive) continue;
+      const on = t.inside || (t.foot !== undefined && line && line.contains(t.x, t.z) && Math.abs(t.y - landHeightAt(t.x, t.z, t.y + 1)) < 6);
+      actors.push({ id: t.id, x: on ? H.area.center.x : t.x + 1e4, z: on ? H.area.center.z : t.z, on });
+    }
     const before = LV.hostile;
-    const r = stepHouseGuards(LV.sys, me.alive ? [actor] : [], { dtMs: dt * 1000, attackedBy });
+    const r = stepHouseGuards(LV.sys, actors, { dtMs: dt * 1000, attackedBy });
     LV.sys = r.system;
     for (const ev of r.events) {
+      const mine = ev.actorId === "me" || !ev.actorId, w = mine ? null : twOf(ev.actorId);
       if (ev.type === "warning") {
         const left = Math.ceil(ev.remainingMs / 1000);
-        if (left !== LV.warnShown) { LV.warnShown = left; LV.warned = true; flash(`PRIVATE PROPERTY · LEAVE NOW (${left})`, "#ffb347", 1.1); }
-      } else if (ev.type === "engage") { LV.hostile = true; }
-      else if (ev.type === "camera_spot" && !LV.cam) { LV.cam = true; flash("A SECURITY CAMERA HAS YOU", "#ffb347", 1.6); }
-      if (LV.onEvent) LV.onEvent(ev);
+        if (mine) { if (left !== LV.warnShown) { LV.warnShown = left; LV.warned = true; flash(`PRIVATE PROPERTY · LEAVE NOW (${left})`, "#ffb347", 1.1); } }
+        else if (w) { w.warned = true; setSt(w, Math.max(1, Math.min(5, left))); }
+      } else if (ev.type === "engage") { LV.hostile = true; if (w) setSt(w, 7); }
+      else if (ev.type === "camera_spot") {
+        if (mine && !LV.cam) { LV.cam = true; flash("A SECURITY CAMERA HAS YOU", "#ffb347", 1.6); }
+        else if (w && !w.cam) { w.cam = 1; w.seq = (w.seq + 1) & 1023; }
+      }
+      if (LV.onEvent && (mine || ev.type === "owner_alarm" && ev.actorId === "me")) LV.onEvent(ev);
     }
-    if (LV.warned && !on && !LV.hostile) { LV.warned = false; LV.warnShown = -1; flash("THEY LET YOU GO", "#9fe870", 1.4); }
-    if (LV.hostile && !before) flash(attackedBy ? "THE GUARDS ARE SHOOTING BACK" : "THE GUARDS OPENED FIRE", "#ff6b5c", 1.8);
-    // stand down once you're well clear for a while (they don't chase off the property)
-    if (LV.hostile && !LV.raid) {
-      const dc = Math.hypot(me.x - H.area.center.x, me.z - H.area.center.z);
-      LV.calmT = !inside && dc > H.area.propertyRadius + HG.calmR ? LV.calmT + dt : 0;
-      if (LV.calmT > HG.calmSec || !me.alive) { LV.sys = resetHouseGuards(LV.sys); LV.hostile = false; LV.calmT = 0; LV.warned = false; LV.cam = false; }
+    const meOn = actors.find((a) => a.id === "me");
+    if (LV.warned && !(meOn && meOn.on) && !engaged("me")) { LV.warned = false; LV.warnShown = -1; flash("THEY LET YOU GO", "#9fe870", 1.4); }
+    for (const t of strangers) {
+      if (t.me) continue;
+      const w = twOf(t.id), a = actors.find((x) => x.id === t.id);
+      if (w.warned && !(a && a.on) && !engaged(t.id)) { w.warned = false; setSt(w, 6); }
+    }
+    if (LV.hostile && !before) { if (engaged("me")) flash(attackedBy === "me" ? "THE GUARDS ARE SHOOTING BACK" : "THE GUARDS OPENED FIRE", "#ff6b5c", 1.8); }
+    // stand down once everyone they're after is well clear for a while (they don't chase off the property)
+    if (LV.hostile && !LV.raidOn) {
+      const clear = T.filter((t) => engaged(t.id)).every((t) => !t.alive || (!t.inside && Math.hypot(t.x - H.area.center.x, t.z - H.area.center.z) > H.area.propertyRadius + HG.calmR));
+      LV.calmT = clear ? LV.calmT + dt : 0;
+      if (LV.calmT > HG.calmSec || (!me.alive && T.length === 1)) {
+        LV.sys = resetHouseGuards(LV.sys); LV.hostile = false; LV.calmT = 0; LV.warned = false; LV.cam = false;
+        for (const w of LV.tw.values()) { w.warned = false; w.cam = 0; if (w.st) setSt(w, 0); }
+      }
     }
   }
-  // who fights: everyone the rules say is alerted (all of them in a raid); nobody for the owner and friends
+  // who fights: everyone the rules say is alerted (all of them in a raid), at whoever they're after
+  for (const t of T) t.hostile = !t.friendly && (t.raider || engaged(t.id));
+  const fight = T.some((t) => t.hostile);
   const alerted = new Set(LV.sys.guards.filter((g) => g.alerted).map((g) => g.id));
-  eachPed((p) => { p.hgHostile = !friendly && (LV.raid === LV.cur || (LV.hostile && alerted.has(p.hgId))); p.mgHostile = p.hgHostile; });
+  eachPed((p) => { p.hgHostile = fight && (LV.raidOn || (LV.hostile && alerted.has(p.hgId))); p.mgHostile = p.hgHostile; });
   if (LV.out && LV.out.sq) tickSquad(LV.out.sq, dt);
   if (LV.ins && LV.ins.sq) tickSquad(LV.ins.sq, dt);
+  if (share) gnPublish(LV.gid, dt, houseSnap);
+}
+const engaged = (id) => !!(LV.sys && LV.sys.trespassers[id] && LV.sys.trespassers[id].engaged);
+function twOf(id) {
+  let w = LV.tw.get(id);
+  if (!w) { w = { st: 0, seq: 0, warned: false, cam: 0 }; LV.tw.set(id, w); }
+  return w;
+}
+const setSt = (w, st) => { if (w.st !== st) { w.st = st; w.seq = (w.seq + 1) & 1023; } };
+// ---------------------------------------------------------------- shared online: the group's state, taking it over, viewing it
+const pidOf = (id) => (id === "me" ? net.id : String(id).slice(2));
+const idOf = (pid) => (pid === net.id ? "me" : "p:" + pid);
+function pedOf(gid) { let f = null; eachPed((p) => { if (p.hgId === gid && p.mg && (p.mg === (LV.out && LV.out.sq) || p.mg === (LV.ins && LV.ins.sq))) f = p; }); return f; }
+// [post index, ped, x, z, y, heading, speed, flags (1 down, 2 hostile, 4 aiming, 8 dead and gone, 128 heavy), hp, look]
+function houseSnap() {
+  const p = [];
+  LV.sys.guards.forEach((g, k) => {
+    const ped = pedOf(g.id), heavy = g.role === "heavy" ? 128 : 0;
+    if (ped) {
+      const f = (ped.mgDead || ped.hp <= 0 ? 1 : 0) | (ped.hgHostile ? 2 : 0) | (ped.mgAim ? 4 : 0) | ((ped.mgFired | 0) & 7) << 4 | heavy;
+      p.push([k, ped.idx, Math.round(ped.pos.x * 10), Math.round(ped.pos.z * 10), Math.round(ped.pos.y * 10), Math.round(ped.heading * 100), Math.round((ped.animSpeed || 0) * 10), f, Math.max(0, Math.round(ped.hp)), lookCode(heavy ? HEAVY_LOOK : LOOK, ped.mgLook), g.alerted ? 1 : 0]);
+    } else p.push([k, -1, 0, 0, 0, 0, 0, (g.alive ? 0 : 8) | heavy, Math.max(0, Math.round(g.hp)), 0, g.alerted ? 1 : 0]);
+  });
+  const t = [];
+  for (const [id, tr] of Object.entries(LV.sys.trespassers)) {
+    const w = id === "me" ? null : LV.tw.get(id);
+    t.push([pidOf(id), w ? w.st : LV.warned ? Math.max(1, LV.warnShown) : 0, w ? w.seq : 0, tr.engaged ? 1 : 0, Math.round(tr.warnedMs / 100), (w ? w.cam : LV.cam) ? 1 : 0]);
+  }
+  for (const [id, w] of LV.tw) if (!LV.sys.trespassers[id] && w.seq) t.push([pidOf(id), w.st, w.seq, 0, 0, w.cam ? 1 : 0]);
+  return { lv: LV.level, p, t, ho: LV.hostile ? 1 : 0 };
+}
+function adoptHouse(S) {
+  if (!LV.sys || !Array.isArray(S.p)) return;
+  const rows = S.p;
+  let guards = LV.sys.guards.map((g, k) => {
+    const r = rows.find((x) => Array.isArray(x) && x[0] === k);
+    if (!r) return g;
+    if (r[7] & 9) return Object.freeze({ ...g, hp: 0, alive: false, alerted: true });   // dead (a body or gone)
+    const hp = Number.isFinite(r[8]) ? Math.max(1, Math.min(g.hp, r[8])) : g.hp;
+    return Object.freeze({ ...g, hp, alerted: !!r[10] || g.alerted, x: r[1] >= 0 ? r[2] / 10 : g.x, z: r[1] >= 0 ? r[3] / 10 : g.z });
+  });
+  const tres = {};
+  for (const e of Array.isArray(S.t) ? S.t : []) {
+    if (!Array.isArray(e) || typeof e[0] !== "string") continue;
+    const id = idOf(e[0]);
+    if (e[3]) tres[id] = Object.freeze({ enteredAtMs: LV.t * 1000, warnedMs: 5000, engaged: true, spottedByCamera: !!e[5] });
+    else if (e[1] >= 1 && e[1] <= 5) tres[id] = Object.freeze({ enteredAtMs: LV.t * 1000, warnedMs: Math.max(0, (e[4] | 0) * 100), engaged: false, spottedByCamera: !!e[5] });
+    if (id === "me") { LV.warned = !e[3] && e[1] >= 1 && e[1] <= 5; LV.warnShown = LV.warned ? e[1] : -1; LV.cam = !!e[5]; }
+    else { const w = twOf(id); w.st = e[1] | 0; w.seq = e[2] | 0; w.warned = !e[3] && e[1] >= 1 && e[1] <= 5; w.cam = e[5] ? 1 : 0; }
+  }
+  LV.sys = Object.freeze({ ...LV.sys, guards: Object.freeze(guards), trespassers: Object.freeze(tres) });
+  LV.hostile = !!S.ho;
+  LV.adoptRows = rows;   // (spawnGroup puts each guard where theirs stood)
+}
+const HOUSE_LOOK = (k, c, heavy) => lookOf(heavy ? HEAVY_LOOK : LOOK, c);
+function viewHouse(S, from, me) {
+  const V = LV.view || (LV.view = { st: 0, seq: -1, cam: 0, hostile: false, warned: false, guards: 0 });
+  const rows = Array.isArray(S.p) ? S.p : [];
+  gnShow(LV.gid, viewRows(rows, (k, c) => HOUSE_LOOK(k, c, rows.some((r) => r && r[0] === k && r[7] & 128)), me), from);
+  V.guards = rows.filter((r) => r && r[1] >= 0 && !(r[7] & 9)).length;
+  V.alive = rows.filter((r) => r && !(r[7] & 9)).length;
+  const mine = (Array.isArray(S.t) ? S.t : []).find((e) => Array.isArray(e) && e[0] === net.id);
+  const st = mine ? mine[1] | 0 : 0, eng = !!(mine && mine[3]);
+  if (mine && (mine[2] !== V.seq || (mine[5] && !V.cam))) {
+    V.seq = mine[2];
+    if (st >= 1 && st <= 5) flash(`PRIVATE PROPERTY · LEAVE NOW (${st})`, "#ffb347", 1.1);
+    else if (st === 6) flash("THEY LET YOU GO", "#9fe870", 1.4);
+    else if (st === 7 && !V.hostile) flash("THE GUARDS OPENED FIRE", "#ff6b5c", 1.8);
+    if (mine[5] && !V.cam) { V.cam = 1; flash("A SECURITY CAMERA HAS YOU", "#ffb347", 1.6); if (LV.onEvent) LV.onEvent({ type: "camera_spot", actorId: "me", propertyId: LV.cur }); }
+    if (st === 7 && !V.hostile && LV.onEvent) LV.onEvent({ type: "owner_alarm", actorId: "me", propertyId: LV.cur });
+  }
+  V.warned = st >= 1 && st <= 5; V.hostile = eng || st === 7;
+  LV.warned = V.warned; LV.hostile = V.hostile;
 }
 // a blast this frame (boomFx sets boomT): guards it knocked down from outside the property line get back up with 25%
 function blast() {
@@ -420,12 +588,15 @@ export function houseGuardState() {
     cur: LV.cur, level: LV.level, inside: LV.inside, raid: LV.raid, hostile: LV.hostile, warned: LV.warned,
     friendly: LV.row ? friendlyTo(LV.row) : null, guards: list, cameras: !!(LV.sys && LV.sys.cameras), armoredDoors: !!(LV.sys && LV.sys.armoredDoors),
     total: LV.sys ? LV.sys.guards.length : 0, alive: LV.sys ? LV.sys.guards.filter((g) => g.alive).length : 0, shots: LV.shots | 0, refunds: LV.blastRefunds | 0,
+    role: LV.role, view: LV.view ? { ...LV.view } : null,
   };
 }
 export function securityFeatures(level) { return SECURITY_LEVELS[level] || SECURITY_LEVELS[1]; }
 export const GUARD_TUNING = HOUSE_GUARD_TUNING;
 export { isFriendly };
 export function resetHouseGuardsLive() {
+  if (LV.gid) gnRole(LV.gid, false);
+  LV.gid = null; LV.role = "off";
   endCur();
   if (LV.inside) leaveHouse();
   LV.raid = null; LV.held = 0; LV.shots = 0; LV.blastRefunds = 0;

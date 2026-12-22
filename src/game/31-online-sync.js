@@ -2,6 +2,7 @@ import { peerBoxHit, constrainPeerPush, clearFootGap } from "./peer-contact.js";
 import { roadY } from "./road-surface.js";
 // world snapshots host->guests, guest events, peer interpolation, remote cars
 import { actCur, actHides, actNetTick } from "./activity.js";
+import { gnAnnounce } from "./guards-net.js";
 import * as THREE from "three";
 import { ui } from "./ctx.js";
 import { camera, fastNow, hostFastReq, isGuest, net, netClockOff, online, remoteTargets, remoteVehs, set_guestFast, set_netClockOff } from "./00-scene.js";
@@ -518,6 +519,9 @@ function closeWatch() {
   for (const p of net.peers.values()) if (p.st?.rd && p.st.rd[0] === net.id) return true;   // someone riding with me
   return false;
 }
+// the 10 Hz send's gate: the guard groups I'm near go into my state first (guards-net.js gd: a few bytes, only while
+// near one), then the diet decides
+const guardGate = (m) => { gnAnnounce(m); return DIET.on ? dietGate(m) : true; };
 // sendState's gate: true = send this one
 export function dietGate(m) {
   const now = performance.now() / 1000;
@@ -763,7 +767,7 @@ export function netTick(dt, now) {
   }
   // send mine
   net.sendT -= dt;
-  if (net.sendT <= 0) { net.sendT = Math.max(0, net.sendT + 1 / DIET.hz); sendState(DIET.on ? dietGate : null); }   // 32.4: 10 Hz, idle skipped
+  if (net.sendT <= 0) { net.sendT = Math.max(0, net.sendT + 1 / DIET.hz); sendState(guardGate); }   // 32.4: 10 Hz, idle skipped
   if (!isGuest() && net.peers.size) {
     net.worldT -= dt;
     if (net.worldT <= 0) {

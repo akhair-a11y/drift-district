@@ -93,8 +93,9 @@ lock); leaving (card, the lock); frame cost; the HUD's parts and the vault notic
 ## Not done / next
 
 - The friend flag is live (`/api/homes` `friend`, from `car_friends`); the owner's crew (online) still counts too.
-- Guards aren't shared online (like the free-roam island guards): a second raider meets their own copies, and the
-  owner defending sees their own guards standing friendly.
+- Guards are shared online now (Dec 22, `docs/handoff/guards-net.md`): the home's owner (when there) or the first player
+  near runs them for everyone near; each player still gets their own warning and standing (friendly, stranger,
+  raider); hand-over when that player leaves. `LV.rowsOf` (tests) overrides the directory's rows.
 - Only guarded homes have an inside here; apartments and the motel (34.2/34.3) still have none, so their vault and
   laptop aren't reachable in the game yet. The laptop's Jobs/Garage tabs (`LaptopMenu.jsx`) aren't mounted; the
   security menu is RaidHud's own.

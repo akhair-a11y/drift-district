@@ -1602,3 +1602,18 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
 - `src/game/37-audio.js`: the radio is `.` / `,` (a bare N no longer changes station). `ControlsPanel.jsx`,
   `AudioPanel.jsx`: the new keys. `touch-controls.js`: the Menu button opens the N menu. `SideMenu.jsx` retired.
 - Gates: `check:menus` (new, in `check:all`), `check:menu` (updated). Handoff: `docs/handoff/menus.md`.
+## Changelog: guards shared online (A-guardsnet, Dec 22)
+
+- New `src/game/guards-net.js`: one player near runs each guard group (Kingfisher's free-roam guards, group `kf`; an
+  owned guarded home's, `h:<id>`, the home's owner first) and sends its state straight to the others near (`gs`, 5 Hz,
+  ~515 bytes for Kingfisher; nothing while nobody else is near); the others draw the same guards and boats and their
+  hits count (`cophit` / `copcar` to the owner); guards' hits on them are `gdh`. Who runs it: an "I'm near" note in
+  each state (`gd`, 17 bytes), ranked the same in every game; hand-over from the last state (guards, deaths, alarm,
+  boats and helicopter carry on). Offline or alone: unchanged.
+- `isles/guard-live.js`: several targets with their own warnings, the response chasing the nearest, `kfSnap` /
+  `adoptKf` / `viewKf`, `startIsleResponse({ at })`. `isle-guards.js`: `placeGuard(..., waypointIdx)`,
+  `setAlarmRemaining`. `house-guards-live.js`: `runGuards` with several targets (each stranger warned on their own
+  screen), `houseSnap` / `adoptHouse` / `viewHouse`, `LV.rowsOf`. `mg-npc.js`: `enemyView(opts)` (the host-enemy view as
+  a factory). `23-online.js`: `DIRECT_HANDLERS`. `31-online-sync.js`: the gate adds `gd`. `18-combat-core.js`,
+  `19-melee-npc.js`: a `noCrime` stand-in isn't an officer.
+- Gate `npm run check:guardsnet` (two real clients on the room server). Handoff: `docs/handoff/guards-net.md`.
