@@ -1,10 +1,14 @@
-// Online plan 41.9, 41.10 and 41.11 (PLAN.md "Sea heists and islands"): the sea heists as real jobs on the job board.
+// Online plan 41.8-41.11 (PLAN.md "Sea heists and islands"): the eight sea heists as real jobs on the job board.
 // Pure data, shared by the game (missions/sea-jobs.js builds the runs) and the server (worker/missions.js checks and
 // pays through catalogue.js). No imports.
 //
-// Five crew heists (2-4 players, crew only), each one activity of the job's own id, so the 37.5 minigame bridge
+// Eight crew heists (2-4 players, crew only), each one activity of the job's own id, so the 37.5 minigame bridge
 // (missions/engine.js) reserves it for a signed-in leader, invites the crew by account name and pays once through the
 // server when the run is won. Guests play every one for fun, solo or with friends: no pay and no API call.
+//  - Gull Rock Cache (the smuggler, 41.8): the sea cave under Gull Rock. One swims in and hauls three crates out to the
+//    boat the other holds at the cave mouth; the lookout at the lamp switch goes first; the smugglers' skiff comes.
+//  - Deep Ledger (the smuggler, 41.8): the wreck's strongroom 20 m down. The diver cuts it open while the tender keeps
+//    the air tanks coming down the line; the rival salvage crew's divers come down; the tender winches the cage up.
 //  - The Anchorage Job (the smuggler): the superyacht at the Anchorage. A waiter's uniform from the caterer gets one of
 //    you aboard at the stern; the other climbs the anchor chain, loops the cameras and cuts the power in the engine
 //    room; the safe-room door opens only with the handle and the relay at the same moment; escape by sea.
@@ -44,6 +48,14 @@ const top = (hi) => Math.floor(hi / (1 + SEA_JOB_RULES.scoutRate) / SEA_JOB_RULE
 // where: the start circle near `start` (on the quay, the job boat beside it; or by the heliport `base`), the target at
 // `at` (world x, z: the Anchorage's moorings, the Saltpan Rig, the Westwater Cut). roles: [A, B] for the tracker.
 export const SEA_JOBS = Object.freeze([
+  // 41.8 (the first two, G-41-8's data/sea-1.js: the same ranges, roles and contact; the gate checks they match): Gull
+  // Rock (isles/gull-rock.js) and the wreck (isles/wreck.js), in the world (isles/isle-world.js); the run holds its place
+  { id: "gull-rock-cache", part: "41.8", name: "Gull Rock Cache", contact: "smuggler", minRep: 3, range: [20000, 35000], xp: 1500, risk: "High",
+    cache: "gull-rock", start: [-400, 280], ride: "speed", roles: ["Cave swimmer", "Boat overwatch"], crates: 3, extraName: "the brass compass case",
+    desc: "Smugglers keep a cache in the sea cave under Gull Rock's lighthouse. One of you swims in and hauls the crates out; the other holds the boat at the cave mouth, takes out the lookout at the lamp switch and fights off their skiff." },
+  { id: "deep-ledger", part: "41.8", name: "Deep Ledger", contact: "smuggler", minRep: 3, range: [30000, 50000], xp: 1900, risk: "High",
+    dive: "wreck", start: [-300, 290], ride: "cruiser", roles: ["Strongroom diver", "Surface tender"], extraName: "the sealed deck chronometer",
+    desc: "A sunken freighter 20 m down still has its strongroom shut. The diver cuts it open while the air runs down; the tender sends tanks down the line, fights off the rival salvage crew and winches the heavy cage up." },
   { id: "anchorage-job", part: "41.9", name: "The Anchorage Job", contact: "smuggler", minRep: 4, range: [50000, 80000], xp: 2600, risk: "Extreme",
     vessel: "superyacht", start: [260, 260], ride: "speed", roles: ["Waiter", "Climber"], extraName: "the antique compass",
     desc: "A collector's superyacht sits at the Anchorage with a safe nobody's supposed to know about. One of you serves drinks, the other comes up the anchor chain." },
@@ -82,6 +94,11 @@ export const seaLoot = (j, main, extra) => Math.min(seaMaxLoot(j), Math.max(0, M
 // The steps every run shows on the objective tracker (40.6). The runs (sea-jobs.js) give each player their own role's
 // list and point each step at the place; these are the board's guidance before the run starts.
 const STEPS = {
+  "gull-rock-cache": ["Scout Gull Rock from the water (optional, +10%)", "Bring the boat round to the sea cave's mouth",
+    "Swim into the cave; take out the lookout at the lamp switch", "Haul the three crates out to the boat", "Fight off the smugglers' skiff",
+    "Escape: get 250 m clear of Gull Rock"],
+  "deep-ledger": ["Scout the wreck's buoy from a boat (optional, +10%)", "Moor the salvage boat over the wreck", "Dive to the strongroom; rig the air line",
+    "Cut the strongroom open while the tanks come down", "Fight off the rival salvage crew", "Winch the heavy cage up", "Escape: get 250 m clear of the wreck"],
   "anchorage-job": ["Scout the yacht from a boat (optional, +10%)", "Collect the waiter uniform from the caterer", "Get aboard the yacht",
     "Loop the cameras and cut the power", "Open the safe room together", "Empty the safe", "Escape: get 250 m clear of the yacht"],
   "iron-tide": ["Scout the freighter (optional, +10%)", "Bring the work barge alongside the freighter", "Get aboard the freighter",
@@ -108,6 +125,6 @@ export const SEA_JOBS_MISSIONS = Object.freeze(SEA_JOBS.map((j) => Object.freeze
   payout: { min: j.fee, max: j.max },
   limits: { minTime: SEA_JOB_RULES.minTime, maxTime: SEA_JOB_RULES.maxTime, maxLoot: seaMaxLoot(j) },
   lootStep: SEA_JOB_RULES.lootStep, bonuses: j.noScout ? {} : { scouted: SEA_JOB_RULES.scoutRate }, cooldown: SEA_JOB_RULES.cooldown,
-  risk: j.risk, tags: j.rig ? ["Armed", "Air"] : ["Armed", "Boat"], xp: j.xp, tab: "Jobs", group: "Heists",
+  risk: j.risk, tags: j.rig ? ["Armed", "Air"] : j.cache || j.dive ? ["Armed", "Boat", "Stealth"] : ["Armed", "Boat"], xp: j.xp, tab: "Jobs", group: "Heists",
   description: `${j.desc} Crew of 2-4.${j.night ? " Night only (8 PM - 5:30 AM)." : ""} ${usd(j.range[0])}-${usd(j.range[1])}${j.noScout ? "" : " with the target scouted first"}.`,
 })));

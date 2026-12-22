@@ -1,4 +1,4 @@
-// Online plan 41.9 and 41.10: the sea heists as real jobs (data: data/sea-jobs.js). Five activities of the jobs' own
+// Online plan 41.8-41.11: the sea heists as real jobs (data: data/sea-jobs.js). Eight activities of the jobs' own
 // ids, crew 1-4 (the jobs are crew only for pay: a signed-in player alone plays for no pay, the 37.5 bridge's rule),
 // guests for fun with no pay and no API call. Built on C-anchorage's staged scripts (data/sea-2.js, sea-3.js: the
 // roles, the paired actions, the barge's path) and the places of 41.5 (isles/anchorage.js, isles/saltpan-rig.js).
@@ -31,12 +31,14 @@ import { DECKS, addShapedDeck } from "../decks.js";
 import { NEWMAP } from "../map-mode.js";
 import { clearHostEnemies, endSquad, hostRigCount, newSquad, playerTargets, showHostEnemies, spawnEnemy, squadNet, stepHostEnemies, tickSquad } from "../mg-npc.js";
 import { foeMarks } from "../obj-run.js";
-import { stopSwim } from "../swim.js";
+import { SWIM, stopSwim } from "../swim.js";
 import { stanceLow } from "../stance.js";
 import { createWatch, endIsleResponse, isleNight, kingfisherWatch, startIsleResponse } from "../isles/guard-live.js";
 import { WATER_Y } from "../water.js";
 import { ANCHORAGE_SPEC } from "../isles/anchorage.js";
-import { KF, LADDER, isleAnchorage, isleForce, isleObj, isleSet, kingPt } from "../isles/isle-world.js";
+import { KF, LADDER, gullGround, isleAnchorage, isleForce, isleObj, isleSet, kingPt } from "../isles/isle-world.js";
+import { GULL_ROCK_SPEC } from "../isles/gull-rock.js";
+import { WRECK_SPEC } from "../isles/wreck.js";
 import { tod } from "../03-time-weather.js";
 import { createTwoPersonAction, triggerHalf } from "./two-person.js";
 import { bargePosition } from "./data/sea-3.js";
@@ -301,8 +303,64 @@ function isleScript() {
     { id: "escape", text: `Escape by sea or in the island's helicopter: everyone ${KFJ.escR} m out`, who: "all", type: "escape", at: center, escR: KFJ.escR, kind: "escape" },
   ];
 }
+// 41.8 Gull Rock Cache and Deep Ledger (G-41-8's data/sea-1.js: roles, the two-person actions): Gull Rock and the wreck
+// in the world (isle-world.js builds them at their spec spots; the run holds its place with isleForce). Spots from the
+// specs (local x, z from the centre; y over the sea, the wreck's from its deck 20 m down).
+const GC = GULL_ROCK_SPEC.defaultCenter, WC = WRECK_SPEC.defaultCenter, WRECK_Y = WATER_Y - WRECK_SPEC.depth;
+export const GRJ = { scout: [60, 200], mouth: [0, 36], mouthR: 14, handR: 6, crateR: 2.4, crateSec: 2, extraSec: 2, near: 230, view: 26 };
+export const DLJ = { scout: [45, 200], moorR: 10, cutSec: 14, rivalsAt: 1 / 3, tankEvery: 6, tankR: 10, winchSec: 6, deepY: WATER_Y - 8, near: 170, view: 30, extraSec: 2 };
+const grL = (lx, lz, ly = 0) => ({ x: GC.x + lx, y: WATER_Y + ly, z: GC.z + lz });
+const grPt = (name) => { const q = GULL_ROCK_SPEC.points[name]; return grL(q.x, q.z, q.y); };
+const crateAt = (i) => { const q = GULL_ROCK_SPEC.crateSpots[Math.min(i, GULL_ROCK_SPEC.crateSpots.length - 1)]; return grL(q.x, q.z, q.y); };
+const wrPt = (name) => { const q = WRECK_SPEC.points[name]; return { x: WC.x + q.x, y: (q.atSurface ? WATER_Y : WRECK_Y) + q.y, z: WC.z + q.z }; };
+const wrLoot = (i) => { const q = WRECK_SPEC.lootSpots[i]; return { x: WC.x + q.x, y: WRECK_Y + q.y, z: WC.z + q.z }; };
+// in the sea cave (swimming, under the rock: the chamber or the tunnel short of its mouth)
+const caveXZ = (x, z) => { const lx = x - GC.x, lz = z - GC.z, C = GULL_ROCK_SPEC.cave; return (lx >= C.chamber.x0 && lx <= C.chamber.x1 && lz >= C.chamber.z0 && lz <= C.chamber.z1) || (lx >= C.tunnel.x0 && lx <= C.tunnel.x1 && lz >= C.tunnel.z0 && lz <= 20); };
+const inCave = (e) => !!e && e.foot && e.y < WATER_Y + 1 && caveXZ(e.x, e.z);
+const deepNear = (e, p, r) => !!e && e.foot && e.y < DLJ.deepY && !!p && Math.hypot(e.x - p.x, e.z - p.z) <= r;
+// the foe boat (each game draws its own from the shared state S.fb): the smugglers' skiff at their mooring, out round to
+// the cave mouth at the alarm; the rival salvage boat moored off the wreck, over to the buoy at the alarm. Its crew
+// (local offsets) ride it.
+export const FOE = {
+  "gull-rock": { kind: "speed", col: 0x6b2a22, from: [40.5, 6], path: [[47, 22], [34, 45], [12, 45]], speed: 6, crew: [[0.6, 0.6], [-0.6, -0.9]] },
+  wreck: { kind: "cruiser", col: 0x5b4b2c, from: [40, 48], path: [[16, 20]], speed: 5, crew: [[0.8, 1.4], [-0.8, -1.8]] },
+};
+const foeOf = (J) => FOE[J.cache || J.dive];
+const foeC = (J) => (J.cache ? GC : WC);
+function cacheScript() {
+  const center = () => grL(0, 0), mouth = () => grL(GRJ.mouth[0], GRJ.mouth[1]);
+  return [
+    { id: "scout", text: "Scout Gull Rock from the water (optional, +10%)", who: "any", type: "scout", at: center, band: GRJ.scout, kind: "go" },
+    { id: "mouth", textA: "Head round to the sea cave's mouth", textB: "Bring the boat round to the cave mouth", who: "B", type: "go", drive: true, at: mouth, r: GRJ.mouthR, kind: "drive" },
+    { par: [
+      [{ id: "cave", text: "Swim into the sea cave", who: "A", type: "custom", swim: true, at: () => grL(0, -1, -1.2), kind: "go", done: (S, M) => inCave(M.A) }],
+      [{ id: "lamp", text: "Take out the lookout at the lamp switch", who: "B", type: "custom", at: () => grL(2.8, -13, 11), kind: "defend", done: (S) => !!S.lamp }],
+    ] },
+    { id: "haul", textA: "Haul the crates out to the boat at the cave mouth", textB: "Hold the boat at the cave mouth", who: "duo", type: "haul", main: "A", swim: true,
+      at: (S) => [S && S.carry ? mouth() : crateAt(S ? S.crates : 0), mouth()], kind: "collect", loot: true },
+    { id: "skiff", text: "Fight off the smugglers' skiff", who: "any", type: "custom", at: (S) => (S && S.fb ? { x: S.fb[0], z: S.fb[1], y: WATER_Y } : mouth()), kind: "defend", done: (S) => !!S.rvOut && !S.foes },
+    { id: "escape", text: `Escape: everyone ${R.escapeR} m clear of Gull Rock`, who: "all", type: "escape", at: center, kind: "escape" },
+  ];
+}
+function diveScript() {
+  const center = () => ({ x: WC.x, y: WATER_Y, z: WC.z }), buoy = () => wrPt("surfaceBuoy"), door = () => wrPt("strongroomDoor"), room = () => wrPt("strongroomCenter");
+  return [
+    { id: "scout", text: "Scout the wreck's buoy from a boat (optional, +10%)", who: "any", type: "scout", at: center, band: DLJ.scout, kind: "go" },
+    { id: "moor", textA: "Head out to the wreck's buoy", textB: "Moor the salvage boat over the wreck's buoy", who: "B", type: "go", drive: true, at: buoy, r: DLJ.moorR, kind: "drive" },
+    { par: [
+      [{ id: "dive", text: "Dive down to the strongroom door", who: "A", type: "custom", swim: true, at: door, kind: "go", done: (S, M) => deepNear(M.A, door(), 5) }],
+      [{ id: "line", text: "Rig the air line and the winch at the buoy", who: "B", type: "hold", sec: 3, at: buoy, r: DLJ.moorR, kind: "hack" }],
+    ] },
+    { id: "cut", textA: "Cut the strongroom open (fresh tanks come down the line)", textB: "Work the air line: keep the tanks going down", who: "duo", type: "duo", main: "A", swim: true,
+      sec: DLJ.cutSec, at: door, r: 3.5, cover: buoy, coverTest: (t) => !!t && (!t.foot || t.y > WATER_Y - 2.5) && Math.hypot(t.x - buoy().x, t.z - buoy().z) < DLJ.moorR + 2, kind: "hack", tanks: true, rivalsAt: DLJ.rivalsAt },
+    { id: "rivals", text: "Fight off the rival salvage crew", who: "any", type: "custom", at: (S) => (S && S.fb ? { x: S.fb[0], z: S.fb[1], y: WATER_Y } : buoy()), kind: "defend", done: (S) => !!S.rvOut && !S.foes },
+    { id: "winch", textA: "Hook the cage onto the winch line", textB: "Winch the heavy cage up", who: "duo", type: "duo", main: "B", sec: DLJ.winchSec, at: buoy, r: DLJ.moorR + 2,
+      cover: room, coverTest: (t) => deepNear(t, room(), 6), kind: "collect", loot: true },
+    { id: "escape", text: `Escape: everyone ${R.escapeR} m clear of the wreck`, who: "all", type: "escape", at: center, kind: "escape" },
+  ];
+}
 const SCRIPTS = {};
-function scriptOf(J) { return SCRIPTS[J.id] || (SCRIPTS[J.id] = J.vessel ? shipScript(J) : J.rig ? rigScript(J) : J.isle ? isleScript(J) : cutScript(J)); }
+function scriptOf(J) { return SCRIPTS[J.id] || (SCRIPTS[J.id] = J.vessel ? shipScript(J) : J.rig ? rigScript(J) : J.isle ? isleScript(J) : J.cache ? cacheScript(J) : J.dive ? diveScript(J) : cutScript(J)); }
 // one player's own list of steps: the blocks flattened with that role's side of each par block (alone: A's then B's)
 function myBlocks(J, role, solo) {
   const out = [];
@@ -477,7 +535,7 @@ function guardStep(S, p, dt, hit) {
       if (Math.random() < Math.max(0.08, 0.32 - bd / 150)) hit(best);
     }
   }
-  if (G) G(p.pos);
+  if (G) G(p.pos, p);
   return spd;
 }
 function turn(p, dx, dz, dt) { const want = Math.atan2(dx, dz); let d = want - p.heading; d = Math.atan2(Math.sin(d), Math.cos(d)); p.heading += d * Math.min(1, 6 * dt); }
@@ -489,7 +547,7 @@ function ensureSq(ctx, J) {
   if (!D.sq) {
     D.sq = newSquad({ targets: () => playerTargets(ctx, !ctx.done), nav: true, brains: new Map(), rivalStep: (S, p, dt, hit) => (p.isleW ? p.isleW.pedStep(S, p, dt, hit) : guardStep(S, p, dt, hit)) });
     D.sq.frozen = false; D.sq.T = D.sq.targets();
-    D.sq.deck = deckClamp(J);
+    D.sq.deck = deckClamp(J, D);
     D.sq.deadFor = 30;   // (bodies stay a while: a patrol that finds one radios it in)
   }
   return D.sq;
@@ -503,7 +561,17 @@ function guardsUp(ctx, J, n, spots) {
     if (p) { p.pos.y = s.y; p.mgCd = rr(0.8, 2); }
   }
 }
-function deckClamp(J) {
+function deckClamp(J, D) {
+  if (J.cache || J.dive) {   // 41.8: the foe boat's crew ride it; Gull Rock's guards keep to the rock (on the cave's roof over the cave); the rival divers to the wreck
+    const F = foeOf(J);
+    return (pos, p) => {
+      const S = D && D.S;
+      if (p && p.onBoat && S && S.fb) { const c = Math.cos(S.fb[2]), si = Math.sin(S.fb[2]); pos.x = S.fb[0] + p.onBoat[0] * c + p.onBoat[1] * si; pos.z = S.fb[1] - p.onBoat[0] * si + p.onBoat[1] * c; pos.y = WATER_Y + (F.kind === "cruiser" ? 1.1 : 0.8); return; }
+      if (J.dive) { pos.x = THREE.MathUtils.clamp(pos.x, WC.x - 24, WC.x + 24); pos.z = THREE.MathUtils.clamp(pos.z, WC.z - 18, WC.z + 18); pos.y = WRECK_Y + 1; return; }
+      pos.x = THREE.MathUtils.clamp(pos.x, GC.x - 28, GC.x + 33); pos.z = THREE.MathUtils.clamp(pos.z, GC.z - 28, GC.z + 24);
+      pos.y = caveXZ(pos.x, pos.z) ? WATER_Y + 9 : Math.max(WATER_Y + 1.1, gullGround(pos.x, pos.z, -Infinity));
+    };
+  }
   if (J.isle) {   // the plateau round the mansion (the guards keep to the top; the vault's under it)
     const c = kingPt("center");
     return (pos) => { const dx = pos.x - c.x, dz = pos.z - c.z, d = Math.hypot(dx, dz); if (d > 55) { pos.x = c.x + (dx / d) * 55; pos.z = c.z + (dz / d) * 55; } pos.y = KF.top; };
@@ -520,6 +588,24 @@ function deckClamp(J) {
 export const WATCH = { shipNear: 160, view: 18 };
 function watchCfg(J) {
   if (J.isle) return { ...kingfisherWatch() };
+  if (J.cache) {   // Gull Rock: the lamp lookout (the radio: down, their alarm is slow; and the lighthouse beam is his), the dock sentry, the bluff patrol
+    const L = GULL_ROCK_SPEC.guardSpawns, w = (q) => grL(q.x, q.z), lamp = L.find((q) => q.id === "lamp-lookout"), dock = L.find((q) => q.id === "dock-sentry"), lh = GULL_ROCK_SPEC.points.lighthouse;
+    return { id: "gull-rock", hasHeli: false, center: { x: GC.x, z: GC.z }, near: GRJ.near, deskId: "lamp", fight: guardStep,
+      posts: [
+        { id: "lamp", route: [w(lamp)], y: WATER_Y + lamp.y, h: 0, view: GRJ.view, half: 0.9, desk: true },
+        { id: "dock", route: [w(dock)], y: WATER_Y + dock.y, h: Math.PI / 2, view: GRJ.view - 4, half: 0.9 },
+        { id: "bluff", route: [grL(-14, -12), grL(-14, -25), grL(-6, -25)], y: WATER_Y + 11, view: GRJ.view - 4, speed: 1.2 },
+      ],
+      towers: [{ id: "gr-lamp", x: GC.x + lh.x, z: GC.z + lh.z, heading: 0, sweep: 1.3, range: 70, half: 0.2, speed: 0.4, guardId: "lamp" }],
+      hidden: (t) => t.foot && t.y < WATER_Y + 3 && caveXZ(t.x, t.z) };   // (in the cave, under the rock, nobody up top sees you)
+  }
+  if (J.dive) {   // the rival salvage boat's lookouts (a diver deep down is out of their sight)
+    const F = FOE.wreck, b = { x: WC.x + F.from[0], z: WC.z + F.from[1] };
+    return { id: "wreck", hasHeli: false, center: { x: WC.x, z: WC.z }, near: DLJ.near, fight: guardStep, towers: [],
+      posts: F.crew.map(([lx, lz], i) => ({ id: "rv-" + i, route: [{ x: b.x + lx, z: b.z + lz }], y: WATER_Y + 1.1, h: i ? Math.PI : 0, view: DLJ.view, half: 1.0, onBoat: [lx, lz] })),
+      tag: (p, q) => { p.rival = true; p.onBoat = q.onBoat; },
+      hidden: (t) => t.foot && t.y < WATER_Y - 4 };
+  }
   if (!J.vessel) return null;
   const st = SHIP_STATE[J.vessel] || shipOn(J.vessel, false), P = st.P;
   if (!P.posts) return null;
@@ -538,6 +624,7 @@ function watchStep(ctx, J, M, dt) {
       onBody: () => flash("A GUARD FOUND A BODY · RADIO CALL", "#ffb347", 1.8),
       onMast: () => flash("RADIO MAST CUT · THEIR ALARM WILL BE SLOW", "#9fe870", 1.8) });
     D.watch.spawn();
+    if (cfg.tag) for (const [id, p] of D.watch.peds) cfg.tag(p, D.watch.posts.get(id));
   }
   const W = D.watch;
   const targets = M.active.map((e) => ({ id: e.id, x: e.x, y: e.y, z: e.z, foot: e.foot, crouched: e.low, ignore: !!S.disg && (M.solo || e.k === 0) }));
@@ -546,11 +633,62 @@ function watchStep(ctx, J, M, dt) {
   if (was === "idle" && W.sys.alarmState === "countdown" && !S.alarm) flash(W.sys.radioCall && W.sys.radioCall.kind === "body" ? "A BODY'S BEEN FOUND · THEY'RE CALLING IT IN" : "SPOTTED · THEY'RE CALLING IT IN", "#ffb347", 1.8);
   S.sn = S.alarm ? 0 : Math.round(W.meter * 100);
   S.call = !S.alarm && W.sys.alarmState === "countdown" ? Math.ceil(W.sys.alarmRemainingMs / 1000) : 0;
+  if (J.cache && !S.lamp && W.guardOf("lamp") && !W.guardOf("lamp").alive) { S.lamp = 1; flash("THE LAMP LOOKOUT'S DOWN · THE BEAM'S OUT", "#9fe870", 1.8); }
   if (W.alarmed && !S.alarm) {
     S.alarm = 1; S.early = 1; S.call = 0; S.sn = 0;
-    guardsUp(ctx, J, (J.isle ? 3 : 2) + M.active.length, guardSpots(J));
-    flash(J.isle ? "THE ALARM'S UP · THE COMPOUND'S AWAKE" : "THE ALARM'S UP · SECURITY'S COMING", "#ff6b5c", 2);
+    if (J.cache || J.dive) alarmSpawns(ctx, J, M);
+    else guardsUp(ctx, J, (J.isle ? 3 : 2) + M.active.length, guardSpots(J));
+    flash(J.isle ? "THE ALARM'S UP · THE COMPOUND'S AWAKE" : J.cache ? "SPOTTED · THE SMUGGLERS' SKIFF IS COMING" : J.dive ? "SPOTTED · THE RIVAL SALVAGE CREW'S COMING" : "THE ALARM'S UP · SECURITY'S COMING", "#ff6b5c", 2);
   }
+}
+// 41.8: the alarm's own consequence (scripted: the first crate, a third of the cut; or early, when they're spotted):
+// the smugglers' skiff sets off with two gunmen; the rival salvage boat comes over and its divers come down
+function raiseAlarm(ctx, J, M, msg) {
+  const D = ctx.data, S = D.S;
+  if (S.alarm) return;
+  S.alarm = 1;
+  if (D.watch) D.watch.forceAlarm();
+  alarmSpawns(ctx, J, M);
+  flash(msg, "#ff6b5c", 2);
+}
+function alarmSpawns(ctx, J, M) {
+  const D = ctx.data, S = D.S, F = foeOf(J);
+  if (!F || S.rvOut) return;
+  S.rvOut = 1;
+  ensureSq(ctx, J);
+  const spawn = (x, y, z, o) => { const p = spawnEnemy(D.sq, "gunman", x, z, { name: J.cache ? "smuggler" : "salvager", look: LOOK, home: [x, z] }); if (p) { p.pos.y = y; p.mgCd = rr(0.8, 2); Object.assign(p, o); } return p; };
+  if (J.cache) for (const c of F.crew) spawn(S.fb[0] + c[0], WATER_Y + 0.8, S.fb[1] + c[1], { rival: true, onBoat: c });
+  if (J.dive) for (let i = 0; i < 1 + Math.min(3, M.active.length); i++) { const q = WRECK_SPEC.diverSpawns[i % WRECK_SPEC.diverSpawns.length]; spawn(WC.x + q.x + rr(-1, 1), WRECK_Y + 1, WC.z + q.z + rr(-1, 1), { rival: true, diver: true }); }
+}
+// the foe boat moves along its path once the alarm's up (the leader's game; S.fb = [x, z, heading] for every game)
+function foeBoatStep(J, S, dt) {
+  const F = foeOf(J), C = foeC(J);
+  if (!F || !S.fb || !S.alarm || (S.fbI | 0) >= F.path.length) return;
+  const q = F.path[S.fbI | 0], tx = C.x + q[0], tz = C.z + q[1], dx = tx - S.fb[0], dz = tz - S.fb[1], d = Math.hypot(dx, dz), st = F.speed * dt;
+  if (d <= st) { S.fb = [tx, tz, Math.atan2(dx, dz)]; S.fbI = (S.fbI | 0) + 1; }
+  else S.fb = [S.fb[0] + (dx / d) * st, S.fb[1] + (dz / d) * st, Math.atan2(dx, dz)];
+}
+// the crates: the swimmer picks one up in the cave (crateSec; alone at the slower pace) and hands it into the boat held
+// at the cave mouth (the partner's, at the helm; alone, your own ride moored there): three crates
+function haulStep(ctx, J, M, dt) {
+  const D = ctx.data, S = D.S, A = M.A, n = J.crates || 3, mouth = grL(GRJ.mouth[0], GRJ.mouth[1]);
+  const ride = D.rides && D.rides[0], boat = M.solo ? (ride && ride.pos ? { x: ride.pos.x, z: ride.pos.z } : null) : M.B && !M.B.foot ? M.B : null;
+  const held = !!boat && Math.hypot(boat.x - mouth.x, boat.z - mouth.z) < GRJ.mouthR;
+  S.cov = held ? 1 : 0;
+  if (!S.carry) {
+    const c = crateAt(S.crates);
+    if (A && A.foot && A.y < WATER_Y + 1.4 && Math.hypot(A.x - c.x, A.z - c.z) < GRJ.crateR) D.hold += dt * (M.solo ? R.soloSlow : 1);
+    S.p = Math.min(1, D.hold / GRJ.crateSec);
+    if (D.hold >= GRJ.crateSec) {
+      D.hold = 0; S.p = 0; S.carry = 1;
+      flash(`CRATE ${S.crates + 1}/${n} · SWIM IT OUT TO THE BOAT`, SJ.col, 1.6);
+      if (!S.alarm) raiseAlarm(ctx, J, M, "THE SMUGGLERS' SKIFF IS COMING ROUND");
+    }
+  } else if (held && A && Math.hypot(A.x - boat.x, A.z - boat.z) < GRJ.handR) {
+    S.carry = 0; S.crates++;
+    flash(`CRATE ${S.crates}/${n} · IN THE BOAT`, "#9fe870", 1.4);
+  }
+  return S.crates >= n;
 }
 function guardSpots(J) {
   if (J.isle) return [[-24, 16], [24, 16], [30, -24], [-30, -24], [34, -6], [0, 30]].map(([lx, lz]) => kfSpot(lx, lz, KF.top));
@@ -561,8 +699,8 @@ function guardSpots(J) {
 // ---------------------------------------------------------------- the run (the leader's game)
 function setup(J, ctx) {
   const D = ctx.data;
-  D.won = 0; D.rides = []; D.esc = null; D.sq = null; D.climbT = 0; D.watch = null; D.noWatch = 0;
-  if (J.vessel) shipOn(J.vessel, true); else if (J.rig) rigOn(true); else if (J.isle) { isleForce(J.isle, true); D.isleHeld = 1; isleSet(J.isle, { blackout: false }); } else { bargeOn(true); cutBridges(); }
+  D.won = 0; D.rides = []; D.esc = null; D.sq = null; D.climbT = 0; D.watch = null; D.noWatch = 0; D.bd = 0;
+  if (J.vessel) shipOn(J.vessel, true); else if (J.rig) rigOn(true); else if (J.cache || J.dive) { isleForce(J.cache || J.dive, true); D.isleHeld = 1; } else if (J.isle) { isleForce(J.isle, true); D.isleHeld = 1; isleSet(J.isle, { blackout: false }); } else { bargeOn(true); cutBridges(); }
   // my ride (each member's own game): k = my member index
   const k = Math.max(0, ctx.members.indexOf(ctx.me)), sp = rideSpot(J, k), cutJumper = J.barge && k === 0 && ctx.members.length > 1;
   if (sp && !cutJumper) {
@@ -579,6 +717,7 @@ function setup(J, ctx) {
   if (!ctx.owner) return;
   const rnd = rng((ctx.seed || 1) * 13 + 5);
   D.S = { b: 0, a: 0, bb: 0, p: 0, scout: 0, extra: 0, alarm: 0, won: 0, lost: 0, why: "", loot: 0, main: seaMainPrize(J, rnd()), row: Math.floor(rnd() * 3) % 3, read: 0, thrown: 0, got: 0, d: 0, wave: 0 };
+  if (J.cache || J.dive) { const F = foeOf(J), C = foeC(J); Object.assign(D.S, { crates: 0, carry: 0, lamp: 0, tank: 0, cut: 0, rvOut: 0, foes: 0, fb: [C.x + F.from[0], C.z + F.from[1], 0], fbI: 0 }); }
   D.hold = 0; D.pair = createTwoPersonAction("keycards"); D.pairT = [0, 0]; D.scoutT = 0; D.extraT = 0; D.bags = [];
   flash(`${J.name.toUpperCase()} · ${usd(J.fee)}-${usd(J.range[1])}`, SJ.col, 2.4);
 }
@@ -612,7 +751,8 @@ function tidy(ctx, J) {
   D.rides = []; D.esc = null;
   for (const m of D.bagMeshes || []) { if (m.parent) m.parent.remove(m); }
   D.bagMeshes = [];
-  if (J.vessel) shipOn(J.vessel, false); else if (J.rig) rigOn(false); else if (J.isle) { if (D.isleHeld) { D.isleHeld = 0; isleForce(J.isle, false); } isleSet(J.isle, { blackout: false }); site.launch = null; } else if (site.barge) bargeOn(false);
+  if (D.foeBoat) { dropVehicle(D.foeBoat); D.foeBoat = null; }
+  if (J.vessel) shipOn(J.vessel, false); else if (J.rig) rigOn(false); else if (J.cache || J.dive) { if (D.isleHeld) { D.isleHeld = 0; isleForce(J.cache || J.dive, false); } } else if (J.isle) { if (D.isleHeld) { D.isleHeld = 0; isleForce(J.isle, false); } isleSet(J.isle, { blackout: false }); site.launch = null; } else if (site.barge) bargeOn(false);
 }
 function lose(ctx, why) { const S = ctx.data.S; S.lost = 1; S.why = why; ctx.lose(why); }
 // the current block's steps and who does them
@@ -640,9 +780,19 @@ function hostStep(dt, ctx, J) {
   if (D.sq) tickSquad(D.sq, dt);
   if (!M.active.length) return;
   watchStep(ctx, J, M, dt);
-  const target = J.vessel ? shipFrame(J.vessel) : J.rig ? { wx: RIG.at.x, wz: RIG.at.z } : J.isle ? { wx: kingPt("center").x, wz: kingPt("center").z } : null;
+  const target = J.vessel ? shipFrame(J.vessel) : J.rig ? { wx: RIG.at.x, wz: RIG.at.z } : J.isle ? { wx: kingPt("center").x, wz: kingPt("center").z } : J.cache || J.dive ? { wx: foeC(J).x, wz: foeC(J).z } : null;
+  if (J.cache || J.dive) {   // 41.8: the foe boat, the foes left, the extra (no alarm needed: the compass case on the smugglers' dock; the chronometer in the strongroom once it's cut)
+    foeBoatStep(J, S, dt);
+    S.foes = D.sq ? D.sq.peds.filter((p) => p.rival && !p.mgDead && p.hp > 0).length : 0;
+    if (!S.extra && (J.cache || S.cut)) {
+      const ex = J.cache ? grPt("dock") : wrLoot(0);
+      D.extraT = M.active.some((e) => (J.dive ? deepNear(e, ex, 2.6) : near(e, ex, 2.4))) ? D.extraT + dt : 0;
+      if (D.extraT >= (J.cache ? GRJ.extraSec : DLJ.extraSec)) { S.extra = 1; flash(`${J.extraName.toUpperCase()} · +${usd(R.extra)}`, "#9fe870", 2); }
+    }
+  }
   // the barge (everyone's game moves its own copy from the run's clock; the leader's decides)
   if (J.barge) {
+    S.solo = M.solo ? 1 : 0;   // (the barge's pace on every game: one player left, the slower one)
     if (site.barge.end && S.thrown < 3) { lose(ctx, "THE BARGE REACHED THE SEA"); return; }
   }
   // optional: the extra loot (stand at its spot for 2 s once the main prize is in reach)
@@ -694,6 +844,8 @@ function hostStep(dt, ctx, J) {
       if (here && covered) D.hold += dt * (M.solo ? R.soloSlow : 1);
       S.p = Math.min(1, D.hold / s.sec);
       S.cov = covered ? 1 : 0;
+      if (s.tanks) S.tank = Math.floor(D.hold / DLJ.tankEvery);   // (a fresh tank down the line every few seconds of the cut)
+      if (s.rivalsAt && S.p >= s.rivalsAt && !S.alarm) raiseAlarm(ctx, J, M, "THE RIVAL SALVAGE CREW'S DIVERS ARE COMING DOWN");
       if (s.waves && here && S.wave < s.waves && S.p >= S.wave / s.waves) {
         S.wave++; S.alarm = 1;   // (the rig's alarm: the download trips it; each third of the way another wave)
         guardsUp(ctx, J, 1 + M.active.length, guardSpots(J));
@@ -701,16 +853,18 @@ function hostStep(dt, ctx, J) {
       }
       done = D.hold >= s.sec;
     } else if (s.type === "escape") {
-      const c = J.vessel || J.isle ? { x: target.wx, z: target.wz } : J.rig ? { x: RIG.at.x, z: RIG.at.z } : at, er = s.escR || R.escapeR;
+      const c = J.vessel || J.isle || J.cache || J.dive ? { x: target.wx, z: target.wz } : J.rig ? { x: RIG.at.x, z: RIG.at.z } : at, er = s.escR || R.escapeR;
       const far = M.active.map((e) => Math.hypot(e.x - c.x, e.z - c.z));
       S.p = Math.min(1, Math.min(...far) / er);
       done = far.every((d) => d >= er) && (!J.rig || (M.A && !M.A.foot));
-    } else if (s.type === "custom") done = !!s.done(S, M);
+    } else if (s.type === "haul") done = haulStep(ctx, J, M, dt);
+    else if (s.type === "custom") done = !!s.done(S, M);
     if (J.barge && s.id === "bags") cutBags(ctx, J, M, dt);
     if (!done) continue;
     D.hold = 0; D.pairT = [0, 0]; S.p = 0;
     if (s.disguise) S.disg = 1;   // (the waiter's uniform, the invitation: the deck guards take no notice of A)
-    if (s.id === "rotation") S.rot = 1;   // (Kingfisher: the guards' rounds are known: they show on the map)
+    if (s.id === "rotation") S.rot = 1;
+    if (s.id === "cut" && J.dive) { S.cut = 1; flash("THE STRONGROOM'S OPEN", "#9fe870", 1.8); }   // (Kingfisher: the guards' rounds are known: they show on the map)
     if (s.alarm && D.watch) D.watch.forceAlarm();
     if (s.alarm && !S.alarm) {
       S.alarm = 1;
@@ -759,7 +913,11 @@ function stepAll(dt, ctx, J) {
   const D = ctx.data, S = hostState(ctx);
   if (J.barge && site.barge && site.barge.on) {   // the barge's ride (each game, the same clock)
     const was = { x: site.barge.pos.x, z: site.barge.pos.z };
-    const mv = placeBarge(Math.max(0, ctx.t - SJ.bargeDelay) * SJ.bargeSpeed * (ctx.members.length > 1 ? 1 : R.soloSlow));
+    // (41.12: alone, or the partner gone, the barge runs at the slower pace: each game moves it on from its own clock;
+    // the leader's state says when the crew's down to one, so a dropped partner slows it from then on)
+    const slow = ctx.members.length < 2 || !!(S && S.solo);
+    if (ctx.t > SJ.bargeDelay) D.bd = (D.bd || 0) + Math.min(dt, ctx.t - SJ.bargeDelay) * SJ.bargeSpeed * (slow ? R.soloSlow : 1);
+    const mv = placeBarge(D.bd || 0);
     if (session.mode === "foot" && !player.swim && !player.air && site.barge.inside(player.pos.x, player.pos.z) && Math.abs(player.pos.y - (WATER_Y + BARGE.deck)) < 0.4 && Math.hypot(was.x - player.pos.x, was.z - player.pos.z) < 12) {
       player.pos.x += mv.dx; player.pos.z += mv.dz;
     }
@@ -767,9 +925,10 @@ function stepAll(dt, ctx, J) {
     bagMeshes(ctx, S);
   }
   if (J.isle) isleSet(J.isle, { blackout: !!(S && S.dark) });   // (the searchlights go out on every game)
+  if ((J.cache || J.dive) && S) seaStep41_8(ctx, J, S);
   const climb = localMoves(ctx, J, dt);
   // alarm: each member's own stars once (the coast guard comes for whoever's near)
-  if (S && S.alarm && !D.starred && !J.barge) {
+  if (S && S.alarm && !D.starred && !J.barge && !J.cache && !J.dive) {   // (41.8: smugglers and a rival salvage crew call nobody)
     D.starred = 1;
     const c = J.vessel ? shipFrame(J.vessel) : J.isle ? { wx: kingPt("center").x, wz: kingPt("center").z } : { wx: RIG.at.x, wz: RIG.at.z }, me = session.mode === "drive" ? car.pos : player.pos;
     if (Math.hypot(me.x - c.wx, me.z - c.wz) < 300 && (law.stars | 0) < 2) addStars(2 - (law.stars | 0));
@@ -777,6 +936,30 @@ function stepAll(dt, ctx, J) {
   }
   if (S && !S.won && !S.lost) track(ctx, J, S);
   return climb;
+}
+// 41.8, every member's game: the foe boat drawn where the leader's state has it; the air tanks down the line (the diver
+// near the drop, or alone: breath back to full; a tank waits on the line until the diver comes for it)
+function seaStep41_8(ctx, J, S) {
+  const D = ctx.data, F = foeOf(J);
+  if (S.fb && F) {
+    if (!D.foeBoat) {
+      const v = D.foeBoat = buildBoat(F.kind, F.col);
+      const i = vehicles.indexOf(v); if (i >= 0) vehicles.splice(i, 1);   // (drawn only: the leader's state moves it, nobody drives it)
+      v.mission = true; v.sideJob = "seajob";
+    }
+    const v = D.foeBoat;
+    v.pos.set(S.fb[0], WATER_Y, S.fb[1]); v.heading = S.fb[2];
+    v.group.position.copy(v.pos); v.group.rotation.y = v.heading;
+  }
+  if (J.dive && (S.tank | 0) > (D.tankSeen | 0)) {
+    const role = roleOf(ctx), dropAt = wrPt("airTankDrop");
+    if ((role === "A" || soloOf(ctx)) && session.mode === "foot" && player.swim) {
+      if (Math.hypot(player.pos.x - dropAt.x, player.pos.z - dropAt.z) < DLJ.tankR && player.pos.y < WATER_Y - 2) {
+        D.tankSeen = S.tank; D.tanks = (D.tanks | 0) + 1; SWIM.o2 = 1;
+        flash("FRESH AIR TANK · BREATH FULL", SJ.col, 1.4);
+      } else if (D.tankCall !== S.tank) { D.tankCall = S.tank; flash("A TANK'S COMING DOWN THE LINE · BY THE BUOY'S LINE", SJ.col, 1.4); }
+    } else if (role !== "A" && !soloOf(ctx)) D.tankSeen = S.tank;
+  }
 }
 function bagMeshes(ctx, S) {
   const D = ctx.data, list = (S && S.bagXZ) || [];
@@ -791,15 +974,18 @@ function track(ctx, J, S) {
   const role = roleOf(ctx), list = myBlocks(J, role === "S" ? "A" : role, soloOf(ctx));
   const i = myIndex(J, list, S, soloOf(ctx)), e = list[i], s = e && e.s;
   const need = s && (s.type === "hold" || s.type === "duo" || s.type === "pair" || s.type === "scout" || s.type === "escape");
-  jobStep(ctx, i, need ? Math.round((S.p || 0) * 100) : s && s.id === "bags" ? S.got : null, need ? 100 : 3);
+  jobStep(ctx, i, need ? Math.round((S.p || 0) * 100) : s && s.id === "bags" ? S.got : s && s.id === "haul" ? S.crates | 0 : null, need ? 100 : 3);
   const D = ctx.data, hostRows = ctx.owner ? null : (ctx.host() && ctx.host().d && ctx.host().d.e) || null;
   const foes = J.isle && !S.rot && !S.alarm ? { key: "", list: [] } : foeMarks(D, ctx.owner ? D.sq : null, hostRows, 8, "Guard");   // (Kingfisher: the guards show once their rounds are copied)
-  jobMarks(ctx, `${S.b}|${S.a}|${S.bb}|${S.alarm}|${(S.bagXZ || []).length}|${foes.key}`, () => [
+  jobMarks(ctx, `${S.b}|${S.a}|${S.bb}|${S.alarm}|${(S.bagXZ || []).length}|${S.crates | 0}|${S.carry | 0}|${S.extra | 0}|${S.cut | 0}|${foes.key}`, () => [
     ...foes.list,
     ...((S.bagXZ || []).map((b) => ({ at: [b[0], b[1]], kind: "pickup", label: "Bag" }))),
     ...(S.alarm && J.vessel ? [{ at: (() => { const p = shipPt(J.vessel, "extra"); return [p.x, p.z]; })(), kind: "pickup", label: "Extra" }] : []),
     ...(S.alarm && J.isle && !S.extra ? [{ at: (() => { const p = kfSpot(KFJ.extra[0], KFJ.extra[1], KF.vaultY); return [p.x, p.z]; })(), kind: "pickup", label: "Extra" }] : []),
     ...(S.b >= 1 && J.barge && !S.extra ? [{ at: () => { const p = bargeLocal(0, 4); return [p.x, p.z]; }, kind: "pickup", label: "Strongbox" }] : []),
+    ...(J.cache && !S.extra ? [{ at: (() => { const p = grPt("dock"); return [p.x, p.z]; })(), kind: "pickup", label: "Extra" }] : []),
+    ...(J.cache ? GULL_ROCK_SPEC.crateSpots.slice((S.crates | 0) + (S.carry ? 1 : 0)).map((q) => ({ at: [GC.x + q.x, GC.z + q.z], kind: "pickup", label: "Crate" })) : []),
+    ...(J.dive && S.cut && !S.extra ? [{ at: (() => { const p = wrLoot(0); return [p.x, p.z]; })(), kind: "pickup", label: "Extra" }] : []),
   ]);
 }
 function objList(ctx, J) {
@@ -825,9 +1011,9 @@ function step(dt, ctx, J) {
   const line = (S) => {
     const list = myBlocks(J, role === "S" ? "A" : role, solo), e = list[myIndex(J, list, S, solo)], s = e && e.s;
     const txt = s ? textOf(s, solo ? (e.side ? "B" : "A") : role) : "";
-    const extra = s && s.id === "row" && S.read ? ` · ROW ${"ABC"[S.row]}` : s && s.id === "manifest" ? "" : s && s.id === "bags" ? ` · ${S.thrown}/3 over, ${S.got}/3 in` : "";
-    const pct = s && (s.type === "hold" || s.type === "duo" || s.type === "scout") && S.p > 0 ? ` · ${Math.round(S.p * 100)}%` : s && s.type === "pair" && S.p > 0 ? " · ONE SIDE IN" : "";
-    const cov = s && s.type === "duo" && S.cov === 0 && S.p > 0 ? `<br><b style="color:#ffb347">PAUSED · ${s.main === "A" ? "THE DEFENDER" : "THE COVER"} ISN'T IN PLACE</b>` : "";
+    const extra = s && s.id === "row" && S.read ? ` · ROW ${"ABC"[S.row]}` : s && s.id === "manifest" ? "" : s && s.id === "bags" ? ` · ${S.thrown}/3 over, ${S.got}/3 in` : s && s.id === "haul" ? ` · ${S.crates | 0}/${J.crates || 3}${S.carry ? " · CARRYING ONE" : ""}${S.cov ? "" : " · NO BOAT AT THE MOUTH"}` : s && (s.id === "skiff" || s.id === "rivals") && S.rvOut ? ` · ${S.foes | 0} LEFT` : "";
+    const pct = s && (s.type === "hold" || s.type === "duo" || s.type === "scout" || s.type === "haul") && S.p > 0 ? ` · ${Math.round(S.p * 100)}%` : s && s.type === "pair" && S.p > 0 ? " · ONE SIDE IN" : "";
+    const cov = s && s.type === "duo" && S.cov === 0 && S.p > 0 ? `<br><b style="color:#ffb347">PAUSED · ${J.dive ? (s.main === "A" ? "THE TENDER ISN'T ON THE LINE" : "THE DIVER ISN'T AT THE CAGE") : s.main === "A" ? "THE DEFENDER" : "THE COVER"}${J.dive ? "" : " ISN'T IN PLACE"}</b>` : "";
     const seen = !S.alarm && S.call ? `<br><b style="color:#ff6b5c">RADIO CALL · ALARM IN ${S.call} s</b>` : !S.alarm && S.sn > 0 ? `<br><b style="color:#ffb347">SEEN ${S.sn}%</b>` : "";
     return `${clock(ctx)}${J.name.toLowerCase()}${solo ? "" : ` · ${role === "S" ? "support" : J.roles[role === "B" ? 1 : 0].toLowerCase()}`}${S.scout ? " · scouted" : ""}${S.extra ? " · extra" : ""}<br><b>${txt.toUpperCase()}${extra}${pct}</b>${S.d ? ` · ${S.d} m` : ""}${cov}${seen}${climb ? `<br><b style="color:${SJ.col}">${climb}…</b>` : ""}`;
   };
@@ -857,7 +1043,7 @@ export function registerSeaJobs() {
       duration: R.maxTime - 60, scoreLabel: "TAKE", lowWins: false,
       rules: () => [
         `Two roles: ${J.roles[0]} and ${J.roles[1]}, different jobs at the same time (3rd and 4th players back them up). Alone you do both, slower.`,
-        J.barge ? "Climb aboard from the water or a stopped boat. The barge doesn't wait: it reaches the sea in about two minutes." : J.rig ? "Ladders join the boat landing, the cargo deck and the helipad: stand at one end for a moment." : J.isle ? "Night only (8 PM - 5:30 AM). Up a tower or down the vault stairs: stand at the foot (or the top) for a moment. Scout the compound from the water first for +10%." : "Climb aboard from the water (or a stopped boat) at the climb points. Scout the target first for +10%.",
+        J.cache ? "Swim into the sea cave under the lighthouse; the crates go into the boat held at the cave mouth. Scout the rock from the water first for +10%." : J.dive ? "The strongroom is 20 m down: the air runs out, so the tender sends fresh tanks down the buoy's line during the cut. Scout the wreck first for +10%." : J.barge ? "Climb aboard from the water or a stopped boat. The barge doesn't wait: it reaches the sea in about two minutes." : J.rig ? "Ladders join the boat landing, the cargo deck and the helipad: stand at one end for a moment." : J.isle ? "Night only (8 PM - 5:30 AM). Up a tower or down the vault stairs: stand at the foot (or the top) for a moment. Scout the compound from the water first for +10%." : "Climb aboard from the water (or a stopped boat) at the climb points. Scout the target first for +10%.",
         `${usd(J.fee)}-${usd(J.range[1])} (crew only for pay; guests play for fun). The extra: ${J.extraName}, +${usd(R.extra)}.`,
       ],
       canStart: () => (!startOf(J) ? "NOT ON THIS MAP" : J.night && !isNight() ? `${J.name.toUpperCase()} OPENS AT NIGHT (8 PM - 5:30 AM)` : ""),
@@ -891,4 +1077,5 @@ export function registerSeaJobs() {
 }
 // the game's clock (03-time-weather.js tod; online it follows the shared world clock): night is 8 PM to 5:30 AM
 export const isNight = (h = tod) => h >= 20 || h < 5.5;
-export const __test = { watchCfg, watchStep, isleScript, kfSpot, inVault, KFJ, guardsUp, guardSpots, SHIPS, SHIP_STATE, shipOn, shipPt, rigOn, rigPt, bargeOn, cutBridges, cutDrop, quaySpot, startOf, rideSpot, scriptOf, myBlocks, crewOf, site, LADDERS, RIG_CLIMB, BARGE, bargeLocal };
+export const __test = { GRJ, DLJ, FOE, grL, grPt, crateAt, wrPt, wrLoot, inCave, caveXZ, WRECK_Y, raiseAlarm,
+  watchCfg, watchStep, isleScript, kfSpot, inVault, KFJ, guardsUp, guardSpots, SHIPS, SHIP_STATE, shipOn, shipPt, rigOn, rigPt, bargeOn, cutBridges, cutDrop, quaySpot, startOf, rideSpot, scriptOf, myBlocks, crewOf, site, LADDERS, RIG_CLIMB, BARGE, bargeLocal };

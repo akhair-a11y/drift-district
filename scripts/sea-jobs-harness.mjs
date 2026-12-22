@@ -1,4 +1,4 @@
-// Shared by check:anchorage (41.9), check:offshore (41.10) and check:kingfisherjob (41.11): the sea heists as real jobs, headless with the real game
+// Shared by check:seaheists (41.8 and the 41.12 stage gate), check:anchorage (41.9), check:offshore (41.10) and check:kingfisherjob (41.11): the sea heists as real jobs, headless with the real game
 // and the real worker World (worker-harness). runSeaJobsCheck(ids) checks those jobs:
 //  - the data: a real job of its own activity, crew only 2-4, the smuggler's or the broker's, in whole $500s, the PLAN's
 //    range with the +10% scouting bonus inside it, real objectives steps;
@@ -13,12 +13,12 @@
 import { bootGame } from "./headless.mjs";
 import { makeWorld } from "./worker-harness.mjs";
 
-export async function runSeaJobsCheck(ids, label) {
+export async function runSeaJobsCheck(ids, label, opts = {}) {
   let fails = 0;
   const fail = (msg) => { fails++; console.log("FAIL " + msg); };
   const ok = (msg) => console.log("ok   " + msg);
   const expect = (c, msg, info) => (c ? ok(msg) : fail(msg + (info !== undefined ? ": " + JSON.stringify(info) : "")));
-  const guard = async (name, fn) => { try { await fn(); } catch (e) { fail(`${name}: ${e.stack || e.message}`); } };
+  const guard = async (name, fn) => { if (opts.gateOnly && !name.startsWith("gate")) return; try { await fn(); } catch (e) { fail(`${name}: ${e.stack || e.message}`); } };   // (gateOnly: a quick look at the 41.12 gate alone)
   const usd = (n) => "$" + n.toLocaleString("en-US");
   const { checkMission, missionById, missionByMinigame } = await import("../src/game/missions/catalogue.js");
   const { boardSections, levelsOf } = await import("../src/game/missions/contacts.js");
@@ -127,7 +127,8 @@ export async function runSeaJobsCheck(ids, label) {
   eng.configure({ wall: () => clock.t, storage: null });
   const settle = async (n = 40) => { for (let i = 0; i < n; i++) await new Promise((res) => setTimeout(res, 0)); };
   let t = 0;
-  const run = (sec, each) => { for (let i = 0; i < Math.round(sec * 60); i++) { if (each) each(); t += 1 / 60; clock.t += 1000 / 60; S.step(1 / 60, t); } };
+  let frameHook = null;   // (the 41.12 crew runs: stealthy or loud, every frame)
+  const run = (sec, each) => { for (let i = 0; i < Math.round(sec * 60); i++) { if (each) each(); if (frameHook) frameHook(); t += 1 / 60; clock.t += 1000 / 60; S.step(1 / 60, t); } };
   const calm = () => { LW.law.stars = 0; LW.law.heat = 0; LW.law.reports.length = 0; LL.clearPolice(); };
   const phase = () => (A.actCur() ? A.actCur().phase : "none");
   const D = () => A.actCur().ctx.data;
@@ -143,11 +144,13 @@ export async function runSeaJobsCheck(ids, label) {
   const T = SJm.__test;
   const IW = await import("../src/game/isles/isle-world.js");
   const TW = await import("../src/game/03-time-weather.js");
-  const isleOn = (J) => !!J.isle && IW.isleSite(J.isle).force > 0 && IW.isleSite(J.isle).solid && colliders.some((c) => c.isle === J.isle && !c.off);
+  const siteOf = (J) => J.isle || J.cache || J.dive;
+  const isleOn = (J) => !!siteOf(J) && IW.isleSite(siteOf(J)).force > 0 && IW.isleSite(siteOf(J)).solid && colliders.some((c) => c.isle === siteOf(J) && !c.off);
   const night = (J) => { if (J.night) TW.set_tod(22); };
   // stand (on foot) at a point for sec seconds: y given (a deck) or the ground
   const stand = (p, sec, y) => { if (P.session.mode !== "foot") A.dismountNow(p.x, p.z, 0); run(sec, () => { P.player.pos.set(p.x, y ?? p.y ?? landHeightAt(p.x, p.z, 0.5), p.z); P.player.vel.set(0, 0, 0); P.player.air = null; if (P.player.swim) P.player.swim = null; }); };
-  const swimTo = (p, sec) => { if (P.session.mode !== "foot") A.dismountNow(p.x, p.z, 0); run(sec, () => { P.player.pos.set(p.x, -3.4, p.z); P.player.vel.set(0, 0, 0); P.player.air = null; if (!P.player.swim) P.player.swim = { vy: 0, t: 0 }; }); };
+  const swimTo = (p, sec) => { if (P.session.mode !== "foot") A.dismountNow(p.x, p.z, 0); const y = Math.min(p.y ?? -3.4, -3.4); run(sec, () => { P.player.pos.set(p.x, y, p.z); P.player.vel.set(0, 0, 0); P.player.air = null; if (!P.player.swim) P.player.swim = { vy: 0, t: 0 }; }); };
+  const place = (s, p, sec) => (s && s.swim ? swimTo(p, sec) : stand(p, sec));   // (41.8: the cave and the wreck are swum)
   const boatAt = (v, x, z, sec) => run(sec, () => { v.pos.set(x, v.pos.y, z); v.vel.set(0, 0, 0); v.group.position.copy(v.pos); });
   const st = () => O.objState();
   const ids0 = new Set(V.vehicles);
@@ -179,12 +182,14 @@ export async function runSeaJobsCheck(ids, label) {
     const s0 = st();
     expect(s0.on && s0.title === J.name.toUpperCase() && s0.steps.length >= 6 && s0.steps.every((q) => q.text) && s0.steps.filter((q) => q.at || q.target).length >= 4,
       `${J.id}: the tracker shows the job's ${s0.steps.length} steps (one player: both roles' steps)`, s0.steps.map((q) => q.text));
-    const built = J.isle ? isleOn(J) : J.vessel ? T.SHIP_STATE[J.vessel] && T.SHIP_STATE[J.vessel].on : J.rig ? T.site.rig.on : T.site.barge.on;
-    expect(built && (J.isle || colliders.some((c) => c.seaJob && !c.off) === !J.barge), `${J.id}: the target is out (${J.isle ? "the island held solid wherever you are, its helicopter on the helipad, the quiet launch at the boatyard" : "decks" + (J.barge ? ", a moving barge" : ", colliders")})`);
+    const built = siteOf(J) ? isleOn(J) : J.vessel ? T.SHIP_STATE[J.vessel] && T.SHIP_STATE[J.vessel].on : J.rig ? T.site.rig.on : T.site.barge.on;
+    expect(built && (siteOf(J) || colliders.some((c) => c.seaJob && !c.off) === !J.barge), `${J.id}: the target is out (${J.isle ? "the island held solid wherever you are, its helicopter on the helipad, the quiet launch at the boatyard" : J.cache ? "Gull Rock held solid wherever you are, the smugglers' skiff at their mooring" : J.dive ? "the wreck held, the rival salvage boat moored off it" : "decks" + (J.barge ? ", a moving barge" : ", colliders")})`);
+    if (J.cache || J.dive) expect(D().foeBoat && D().foeBoat.isBoat && !V.vehicles.includes(D().foeBoat) && Math.hypot(D().foeBoat.pos.x - HS().fb[0], D().foeBoat.pos.z - HS().fb[1]) < 0.5, `${J.id}: the ${J.cache ? "smugglers' skiff" : "rival salvage boat"} is drawn where the run's state has it (nobody drives it)`);
     if (J.isle) expect(D().heli && D().heli.isHeli && Math.hypot(D().heli.pos.x - IW.kingPt("helipad").x, D().heli.pos.z - IW.kingPt("helipad").z) < 1 && T.site.launch && T.site.launch.isBoat && T.site.launch !== myRide(),
       `${J.id}: the island's helicopter waits on its helipad; the quiet launch is moored by the start`);
     const seen = [];
     guardsSeen = 0; shotAt = 0; firedSeen = false; waveSeen = 0;
+    const fb = { pair: [], duo: [] };   // the two-person parts alone: the paired presses on the fallback, the holds at the slower pace
     for (let guardN = 0; guardN < 40; guardN++) {
       const S = HS();
       if (!S || S.won || S.lost || phase() !== "run") break;
@@ -192,7 +197,7 @@ export async function runSeaJobsCheck(ids, label) {
       const e = list[idx], s = e && e.s;
       if (!s) break;
       seen.push(s.id);
-      if (S.alarm && D().sq && !J.rig) {   // (the rig's waves: checked in its download below)
+      if (S.alarm && D().sq && !J.rig && !(J.dive && s.id === "cut")) {   // (the rig's waves: checked in its download below; the wreck's divers during the cut)
         guardsSeen = Math.max(guardsSeen, D().sq.peds.length);
         if (!shotAt) { run(4); shotAt = 1; firedSeen = D().sq.peds.some((q) => q.mgFired > 0); }
         killGuards();
@@ -201,6 +206,8 @@ export async function runSeaJobsCheck(ids, label) {
         if (J.vessel) stand(T.shipPt(J.vessel, "extra"), 2.5);
         if (J.rig) stand(T.rigPt(-16, 18, "deck"), 3.4);
         if (J.isle) stand(T.kfSpot(T.KFJ.extra[0], T.KFJ.extra[1], IW.KF.vaultY), 2.5);
+        if (J.cache) stand(T.grPt("dock"), 2.5);
+        if (J.dive) swimTo(T.wrLoot(0), 2.5);
         expect(HS().extra === 1, `${J.id}: ${J.extraName} taken (the extra)`);
       }
       const at = typeof s.at === "function" ? s.at(S) : s.at;
@@ -209,12 +216,16 @@ export async function runSeaJobsCheck(ids, label) {
       if (o.stopAt === s.id) return { S, stopped: true };
       if (s.type === "scout") { if (o.noScout) { boatOrHeli(myRide(), at.x + (s.band ? s.band[0] - 20 : 32), at.z + (s.band ? 0 : 32), 0.3); continue; } const v = myRide(); boatOrHeli(v, at.x + (s.band ? (s.band[0] + s.band[1]) / 2 : 110), at.z, R.scoutSec + 0.6); continue; }
       if (s.type === "go" && s.drive) { boatAt(V.car && V.car.isBoat && P.session.mode === "drive" ? V.car : myRide(), at.x, at.z, 0.5); continue; }
-      if (s.type === "go" || s.type === "hold") { stand(at, (s.sec ? s.sec / (s.who === "any" || s.who === "A" || s.who === "B" ? 1 : 1) : 0) + 0.6); continue; }
+      if (s.type === "go" || s.type === "hold") { place(s, at, (s.sec ? s.sec / (s.who === "any" || s.who === "A" || s.who === "B" ? 1 : 1) : 0) + 0.6); continue; }
       if (s.type === "board") { const st0 = T.SHIP_STATE[J.vessel], c = st0.P.climbs.find((q) => q.swimOnly) || st0.P.climbs[0], w = st0.F.toW(c.c[0], c.c[1]); swimTo(w, 1.4); run(0.3); continue; }
-      if (s.type === "pair") { const [a, b] = at.map((f) => f(S)); stand(a, 1.3); stand(b, 1.3); run(0.1); continue; }
+      if (s.type === "pair") { const [a, b] = at.map((f) => f(S)); stand(a, 1.3); stand(b, 1.3); run(0.1); fb.pair.push(!!D().pair.completed && !!D().pair.usedFallback); continue; }
+      if (s.type === "haul") { await haul(J); continue; }
       if (s.type === "duo") {
+        const p0 = HS().p || 0;
+        place(s, at, 2); fb.duo.push((HS().p - p0) * s.sec);   // (seconds of the hold done in 2 s alone: 2 x the slower pace)
         for (let k = 0; k < Math.ceil(s.sec / R.soloSlow + 1); k++) {
-          stand(at, 1);
+          if (HS().b !== S.b) break;
+          place(s, at, 1);
           const q = D().sq;
           if (q && q.peds.length) {
             if (!shotAt) { stand(at, 9); shotAt = 1; firedSeen = q.peds.some((g) => g.mgFired > 0); }
@@ -226,13 +237,13 @@ export async function runSeaJobsCheck(ids, label) {
         continue;
       }
       if (s.type === "escape") {
-        if (J.vessel || J.rig || J.isle) { const v = myRide(); const c = J.isle ? IW.kingPt("center") : J.vessel ? { x: T.SHIP_STATE[J.vessel].F.wx, z: T.SHIP_STATE[J.vessel].F.wz } : { x: 830, z: -60 }; A.seatNow(v); run(0.2); boatOrHeli(v, c.x - (s.escR || R.escapeR) - 20, c.z, 0.6); }
+        if (J.vessel || J.rig || J.isle || J.cache || J.dive) { const v = myRide(); const c = J.isle ? IW.kingPt("center") : J.cache || J.dive ? at : J.vessel ? { x: T.SHIP_STATE[J.vessel].F.wx, z: T.SHIP_STATE[J.vessel].F.wz } : { x: 830, z: -60 }; A.seatNow(v); run(0.2); boatOrHeli(v, c.x + (J.cache || J.dive ? 1 : -1) * ((s.escR || R.escapeR) + 20), c.z, 0.6); }   // (Gull Rock is near the west edge: out east)
         continue;
       }
       if (s.type === "custom") { await custom(J, s, o); continue; }
       fail(`${J.id}: no way to play step ${s.id}`); break;
     }
-    return { S: HS(), seen, guards: guardsSeen, fired: firedSeen };
+    return { S: HS(), seen, guards: guardsSeen, fired: firedSeen, fb, tanks: D().tanks | 0 };
   }
   let guardsSeen = 0, shotAt = 0, firedSeen = false, waveSeen = 0;
   const killGuards = () => { const q = D().sq; if (!q) return; for (const g of q.peds) g.hp = 0; m["18"].pl.hp = 100; };
@@ -245,6 +256,10 @@ export async function runSeaJobsCheck(ids, label) {
     const S = HS(), at = typeof s.at === "function" ? s.at(S) : null;
     if (s.id === "land") { stand(T.rigPt(20, 20, "pad"), 0.4); return; }
     if (s.id === "launch") { A.seatNow(T.site.launch); run(0.3); return; }
+    if (s.id === "cave") { swimTo(T.grL(0, -1), 0.4); return; }
+    if (s.id === "lamp") { const W = D().watch, g = W && W.peds.get("lamp"); if (g) g.hp = 0; run(0.4); return; }
+    if (s.id === "dive") { swimTo(T.wrPt("strongroomDoor"), 0.4); return; }
+    if (s.id === "skiff" || s.id === "rivals") { run(1.5); killGuards(); run(0.4); return; }
     if (s.id === "heli") { A.seatNow(myRide()); run(0.4); return; }
     if (s.id === "bridge") { const b = T.cutBridges()[0]; stand({ x: b.x, z: b.z }, 0.3, b.y); return; }
     if (s.id === "drop" || s.id === "follow") { onBarge(0.4); return; }
@@ -257,6 +272,17 @@ export async function runSeaJobsCheck(ids, label) {
     }
     if (s.id === "police") { calm(); run(0.3); return; }
     if (at) stand(at, 0.5);
+  }
+  // 41.8 the crates: pick each up in the cave, swim it out to the boat at the mouth (alone: your own ride, moored there)
+  async function haul(J, toBoat = () => myRide().pos) {
+    for (let i = 0; i < 3 && HS().crates < 3 && phase() === "run"; i++) {
+      const n0 = HS().crates;
+      swimTo(T.crateAt(n0), T.GRJ.crateSec / R.soloSlow + 0.5);
+      if (HS().carry !== 1) { fail(`${J.id}: crate ${n0 + 1} not picked up`, HS()); return; }
+      const b = toBoat(); swimTo({ x: b.x + 2, z: b.z + 1 }, 0.4);
+      if (HS().crates !== n0 + 1) { fail(`${J.id}: crate ${n0 + 1} not handed into the boat`, HS()); return; }
+      if (D().sq) killGuards();
+    }
   }
   // on the moving barge (each frame where it is now)
   function onBarge(sec, l = [0, 0]) { if (P.session.mode !== "foot") A.dismountNow(T.site.barge.pos.x, T.site.barge.pos.z, 0); run(sec, () => { const q = T.bargeLocal(l[0], l[1]); P.player.pos.set(q.x, q.y, q.z); P.player.vel.set(0, 0, 0); P.player.air = null; if (P.player.swim) P.player.swim = null; }); }
@@ -281,6 +307,9 @@ export async function runSeaJobsCheck(ids, label) {
       if (J.vessel) expect(r && r.guards >= 3 && r.fired, `${J.id}: the alarm brought the guards out on deck (${r && r.guards}); they shoot`);
       if (J.rig) expect(r && r.guards >= 4 && r.fired && S.wave === 3, `${J.id}: three guard waves came up from the boat landing during the download (${r && r.guards} guards)`, S && S.wave);
       if (J.isle) expect(r && r.guards >= 3 && S.dark === 1, `${J.id}: the blackout (searchlights out), the vault alarm brought the guards out on the plateau (${r && r.guards})`, S);
+      if (J.cache) expect(r && S.lamp === 1 && S.crates === 3 && S.rvOut === 1 && S.foes === 0 && r.guards >= 2, `${J.id}: the lamp lookout down, three crates hauled out to the moored boat, the smugglers' skiff came round (${r && r.guards} on it and the rock) and was fought off`, S);
+      if (J.dive) expect(r && S.cut === 1 && S.rvOut === 1 && S.foes === 0 && r.tanks >= 1 && r.guards >= 2, `${J.id}: the strongroom cut open on the slower pace with ${r && r.tanks} fresh tank(s) down the line, the rival salvage crew's divers came down (${r && r.guards}) and were fought off, the cage winched up`, { S, tanks: r && r.tanks });
+      if (r && r.fb) expect(r.fb.pair.every(Boolean) && r.fb.duo.every((x) => x > 0.6 && x < 1.5), `${J.id} alone: every two-person part on the slower fallback (paired presses ${r.fb.pair.length}: two-person.js fallback; holds ${r.fb.duo.length}: ${r.fb.duo.map((x) => x.toFixed(2) + " s in 2 s").join(", ") || "none"})`, r.fb);
       const loot = S && SD.seaLoot(J, S.main, S.extra);
       expect(S && won() && S.won && S.scout === (J.noScout ? 0 : 1) && S.extra === 1 && S.loot === loot && loot > 0, `guest ${J.id}: played alone start to finish (${(r.seen || []).join(" > ")}): ${J.noScout ? "" : "scouted, "}the extra, ${usd(J.fee + loot)} for fun`, S);
       endRun();
@@ -292,7 +321,7 @@ export async function runSeaJobsCheck(ids, label) {
 
   // ---------------------------------------------------------------- a crew of two (the leader's game; the partner a peer)
   // the partner's position comes in as a peer would (on foot at a spot, or driving out at sea); roles split the steps
-  const SC = await import("../src/game/00-scene.js"), ON = await import("../src/game/23-online.js");
+  const SC = await import("../src/game/00-scene.js"), ON = await import("../src/game/23-online.js"), BT = await import("../src/game/boat.js");
   async function crewRun(J) {
     const net = SC.net, sent = [];
     net.state = "on"; net.host = "h1"; net.id = "h1"; net.name = "Lead"; net.ws = { readyState: 1, send(x) { sent.push(x); } };
@@ -301,6 +330,13 @@ export async function runSeaJobsCheck(ids, label) {
     const mate = net.peers.get("me1");
     // (out at sea "in a boat": a peer's own boat needs the full net state; a swimmer at that spot counts the same here)
     const mateAt = (q, drive = false) => { mate.st = { ...(mate.st || {}), m: "f", p: [q.x, q.y ?? (drive ? -3.4 : 0), q.z], h: 0, sp: 0 }; mate.x = q.x; mate.z = q.z; mate.y = q.y ?? (drive ? -3.4 : 0); };
+    // (41.12: the partner at the helm of their own boat: a peer driving, as the net would show them)
+    const mateDrive = (q) => {
+      if (!mate.boat) { mate.boat = BT.buildBoat("speed"); const i = V.vehicles.indexOf(mate.boat); if (i >= 0) V.vehicles.splice(i, 1); }
+      mate.boat.pos.set(q.x, -2.2, q.z); mate.boat.group.position.copy(mate.boat.pos); mate.veh = mate.boat;
+      mate.st = { ...(mate.st || {}), m: "d", p: [q.x, -2.2, q.z], h: 0, sp: 0 }; mate.x = q.x; mate.z = q.z; mate.y = -2.2;
+    };
+    const mateSwim = (q) => mateAt({ x: q.x, z: q.z, y: Math.min(q.y ?? -3.4, -3.4) });
     calm();
     const p = AP.place(J.id);
     mateAt({ x: p.x + 1.5, z: p.z });
@@ -319,8 +355,150 @@ export async function runSeaJobsCheck(ids, label) {
     const s0 = st(), bTexts = T.myBlocks(J, "B", false).map((e) => e.s.textB || e.s.text);
     expect(s0.subtitle === `JOB · ${J.roles[0].toUpperCase()}` && s0.steps.length === T.myBlocks(J, "A", false).length && s0.steps.length < T.myBlocks(J, "A", true).length && !bTexts.every((x) => s0.steps.some((q) => q.text === x)),
       `crew ${J.id}: my tracker has my role's steps only (${J.roles[0]}: ${s0.steps.length}); the partner's list has theirs (${bTexts.length})`, { sub: s0.subtitle, mine: s0.steps.map((q) => q.text), b: bTexts });
-    return { ...out, mate, mateAt, end: () => { if (A.actCur()) { A.leave(""); run(0.2); } ON.removePeer("me1"); net.state = "off"; net.ws = null; calm(); run(0.2); } };
+    const drop = () => { mate.boat = null; ON.removePeer("me1"); run(0.3); };   // (the partner's connection gone mid-run)
+    return { ...out, mate, mateAt, mateDrive, mateSwim, drop, end: () => { if (A.actCur()) { A.leave(""); run(0.2); } if (mate.boat) { V.disposeVehicle(mate.boat); mate.boat = null; mate.veh = null; } ON.removePeer("me1"); net.state = "off"; net.ws = null; calm(); run(0.2); } };
   }
+  // ---------------------------------------------------------------- 41.12: a crew of two, any sea job, from its script
+  // The leader (me) plays role A, the partner (a peer) role B, each their own role's steps; the parallel parts one after
+  // the other (the partner's first), the two-person parts together. mode "stealth": every lookout is taken out the
+  // moment they're out (all at once: nobody's left to find a body), so no early alarm; "loud": spotted, the alarm forced
+  // the moment the watch is out, the job goes on. "drop": the partner disconnects at the first two-person part and the
+  // leader does both halves on the slower fallback (then stops). On the way, the first paired press and the first
+  // covered hold are checked: one side alone does nothing / the hold waits while the partner's away; together, by two
+  // players, no fallback, full pace.
+  function curSteps(J, S0) {
+    const b = T.scriptOf(J)[S0.b];
+    if (!b) return [];
+    if (!b.par) return [{ s: b, side: -1 }];
+    const out = [];
+    if (S0.bb < b.par[1].length) out.push({ s: b.par[1][S0.bb], side: 1 });
+    if (S0.a < b.par[0].length) out.push({ s: b.par[0][S0.a], side: 0 });
+    return out;
+  }
+  async function crewPlay(J, mode) {
+    night(J);
+    const c = await crewRun(J);
+    if (!c.ok) return null;
+    const out = { mode, pair: null, duo: null, drop: null, early: 0, alarm: 0, tanks: 0, steps: [] };
+    let healT = 0;
+    frameHook = () => {
+      const ctx = A.actCur() && A.actCur().ctx, Dd = ctx && ctx.data;
+      if (!Dd) return;
+      m["18"].pl.hp = 100;
+      const W = Dd.watch;
+      if (W && mode === "stealth" && !Dd.S.alarm) for (const g of W.peds.values()) if (!g.mgDead) g.hp = 0;
+      if (W && mode === "loud" && !Dd.S.alarm) W.forceAlarm();
+      if ((healT += 1 / 60) > 1.5 && Dd.S.alarm && Dd.sq) { healT = 0; for (const g of Dd.sq.peds) if (!g.mgDead && Math.random() < 0.5) g.hp = 0; }
+    };
+    const stopAt2p = mode === "drop";
+    const K = IW.kingPt, mateTo = (s, p, how) => (how === "drive" ? c.mateDrive(p) : how === "swim" || (s && s.swim) ? c.mateSwim(p) : c.mateAt(p));
+    const at0 = (s, S0) => { const a = typeof s.at === "function" ? s.at(S0) : s.at; return a; };
+    try {
+      for (let n = 0; n < 70; n++) {
+        const S0 = HS();
+        if (!S0 || S0.won || S0.lost || phase() !== "run") break;
+        out.early = S0.early | 0; out.alarm = S0.alarm | 0; out.watched = out.watched || !!D().watch;
+        const cur = curSteps(J, S0).filter((q) => !(q.s.needs && !S0[q.s.needs]));
+        const { s, side } = cur[0] || {};
+        if (!s) { run(0.5); continue; }
+        out.steps.push(s.id);
+        const at = s.at ? at0(s, S0) : null, v = myRide(), mine = side === 0 || (side === -1 && s.who !== "B");
+        // the two-person parts
+        if (s.type === "pair") {
+          const [pa, pb] = at.map((f) => (typeof f === "function" ? f(S0) : f));
+          if (stopAt2p) { c.drop(); stand(pa, 1.3); stand(pb, 1.3); run(0.1); out.drop = { kind: "pair", ok: !!D().pair.completed && !!D().pair.usedFallback }; break; }
+          if (!out.pair) { c.mateAt({ x: pb.x + 30, z: pb.z + 30, y: pb.y }); stand(pa, 3); out.pair = { alone: !D().pair.completed && HS().b === S0.b }; }
+          c.mateAt(pb); stand(pa, 2.6);
+          if (out.pair.together === undefined) out.pair.together = !!D().pair.completed && !D().pair.usedFallback && D().pair.sides.a.playerId !== D().pair.sides.b.playerId;
+          continue;
+        }
+        if (s.type === "duo") {
+          const mainB = s.main !== "A", cov = typeof s.cover === "function" ? s.cover(S0) : s.cover;
+          // who stands where: the wreck's cut (the diver down, the tender at the helm), its winch (the tender at the helm, the diver in the strongroom)
+          const mainHow = J.dive && s.id === "winch" ? "drive" : s.swim ? "swim" : "foot", covHow = J.dive && s.id === "cut" ? "drive" : J.dive && s.id === "winch" ? "swim" : "foot";
+          const meAt = (p, how, sec) => (how === "drive" ? boatOrHeli(v, p.x, p.z, sec) : how === "swim" ? swimTo(p, sec) : stand(p, sec));
+          const meMain = !mainB, mineAt = meMain ? at : cov, mineHow = meMain ? mainHow : covHow, theirAt = meMain ? cov : at, theirHow = meMain ? covHow : mainHow;
+          if (stopAt2p) { c.drop(); const p0 = HS().p || 0; meAt(at, mainHow, 2); out.drop = { kind: "duo", ok: HS().b === S0.b ? (HS().p - p0) * s.sec : -1 }; break; }
+          if (!out.duo) {   // the partner away: the hold waits
+            if (meMain) c.mateAt({ x: theirAt.x + 300, z: theirAt.z + 300 }); else mateTo(s, at, mainHow);
+            meAt(meMain ? at : { x: cov.x + 300, z: cov.z + 300 }, meMain ? mainHow : "foot", 1.5);
+            out.duo = { waits: (HS().p || 0) - (S0.p || 0) < 0.02 && HS().cov === 0 };
+          }
+          mateTo(s, theirAt, theirHow);
+          const p1 = HS().p || 0;
+          meAt(mineAt, mineHow, 1);
+          if (out.duo.rate === undefined) out.duo.rate = (HS().p - p1) * s.sec;
+          for (let k = 0; k < s.sec + 4 && HS().b === S0.b && phase() === "run"; k++) { mateTo(s, theirAt, theirHow); meAt(mineAt, mineHow, 1); }
+          continue;
+        }
+        if (s.type === "haul") {
+          if (stopAt2p) {
+            c.drop(); boatAt(v, T.grL(T.GRJ.mouth[0], T.GRJ.mouth[1]).x, T.grL(T.GRJ.mouth[0], T.GRJ.mouth[1]).z, 0.4);
+            const p0 = HS().p || 0; swimTo(T.crateAt(HS().crates), 2); out.drop = { kind: "haul", ok: (HS().p - p0) * T.GRJ.crateSec }; break;
+          }
+          const mouth = T.grL(T.GRJ.mouth[0], T.GRJ.mouth[1]);
+          if (!out.duo) {   // the partner's boat not at the mouth: the crate waits in the water
+            c.mateDrive({ x: mouth.x + 200, z: mouth.z + 100 });
+            swimTo(T.crateAt(HS().crates), T.GRJ.crateSec + 0.4); swimTo({ x: mouth.x + 2, z: mouth.z + 1 }, 0.6);
+            out.duo = { waits: HS().carry === 1 && HS().crates === 0 && HS().cov === 0 };
+          }
+          c.mateDrive(mouth);
+          if (HS().carry) swimTo({ x: mouth.x + 2, z: mouth.z + 1 }, 0.4);   // (the boat's there now: in it goes)
+          const p1 = HS().p || 0; swimTo(T.crateAt(HS().crates), 1); out.duo.rate = (HS().p - p1) * T.GRJ.crateSec;
+          await haul(J, () => mouth);
+          continue;
+        }
+        if (stopAt2p && J.barge && s.id === "bags") {   // the cut has no paired press: alone, the barge runs at the slower pace
+          for (let k = 0; k < 900 && !(D().bd > 0.5); k++) onBarge(1 / 60, [0, -3]);   // (it sets off a few seconds after the start)
+          const d0 = T.site.barge.dist; run(2); const full = (T.site.barge.dist - d0) / 2;
+          c.drop(); const d1 = T.site.barge.dist; run(2);
+          out.drop = { kind: "barge", ok: (T.site.barge.dist - d1) / 2 / full }; break;
+        }
+        // everything else: the partner's steps (side 1, or a shared step that's B's)
+        if (!mine) {
+          if (s.type === "go" || s.type === "hold") { mateTo(s, at, s.drive || J.dive ? "drive" : null); run((s.sec || 0) + 0.6); continue; }   // (the wreck's tender works from the boat)
+          if (s.type === "board") { c.mateAt(at); run(0.4); continue; }
+          if (s.type === "custom") {
+            if (s.id === "dock") c.mateAt(T.rigPt(-36, 0, "dock"));
+            else if (s.id === "down") c.mateAt(K("vaultIn"));
+            else if (s.id === "follow") c.mateDrive({ x: T.site.barge.pos.x + 8, z: T.site.barge.pos.z });
+            else if (s.id === "lamp") { const g = D().watch && D().watch.peds.get("lamp"); c.mateDrive(T.grL(T.GRJ.mouth[0], T.GRJ.mouth[1])); if (g) g.hp = 0; }
+            else if (at) mateTo(s, at);
+            run(0.5); continue;
+          }
+          fail(`crew ${J.id}: no way for the partner to play ${s.id}`); break;
+        }
+        if (s.type === "scout") { boatOrHeli(v, at.x + (s.band ? (s.band[0] + s.band[1]) / 2 : 110), at.z, R.scoutSec + 0.6); continue; }
+        if (s.type === "go" && s.drive) { boatAt(V.car && V.car.isBoat && P.session.mode === "drive" ? V.car : v, at.x, at.z, 0.5); continue; }
+        if (s.type === "go" && s.who === "all") { c.mateAt(at); place(s, at, 0.8); continue; }
+        if (s.type === "go" || s.type === "hold") { place(s, at, (s.sec || 0) + 0.6); continue; }
+        if (s.type === "board") { const st0 = T.SHIP_STATE[J.vessel], cl = st0.P.climbs.find((q) => !q.swimOnly) || st0.P.climbs[0], w = st0.F.toW(cl.c[0], cl.c[1]); swimTo(w, 1.4); run(0.3); continue; }
+        if (s.type === "escape") {
+          const cc = J.isle ? K("center") : J.vessel ? { x: T.SHIP_STATE[J.vessel].F.wx, z: T.SHIP_STATE[J.vessel].F.wz } : J.rig ? { x: 830, z: -60 } : at, er = (s.escR || R.escapeR) + 25, dir = J.cache || J.dive ? 1 : -1;
+          c.mateDrive({ x: cc.x + dir * er, z: cc.z + 12 });
+          if (J.barge) { stand(at, 0.5); continue; }
+          A.seatNow(v); run(0.2); boatOrHeli(v, cc.x + dir * er, cc.z, 0.8); continue;
+        }
+        if (s.type === "custom") {
+          if (s.id === "bags") {
+            for (let i = 0; i < 3 && HS().thrown < 3; i++) onBarge(1.7, [0, -3]);
+            onBarge(3.3, [0, 4]);
+            for (const b of (HS().bagXZ || []).slice()) { c.mateSwim({ x: b[0], z: b[1] }); onBarge(0.4, [0, 0]); }
+            continue;
+          }
+          if (s.id === "meet") { const dp = T.cutDrop(); c.mateAt(dp); stand(dp, 0.6); continue; }
+          await custom(J, s, {}); continue;
+        }
+        fail(`crew ${J.id}: no way to play ${s.id}`); break;
+      }
+      // the extra on the way out, if the run's still on
+      const S1 = HS();
+      out.S = S1; out.tanks = D().tanks | 0; out.done = !!(A.actCur() && A.actCur().ctx.done === 1 && S1 && S1.won);
+    } catch (e) { fail(`crew ${J.id} (${mode}): ${e.stack || e.message}`); }
+    finally { frameHook = null; c.end(); }
+    return out;
+  }
+
   await guard("crew of two", async () => {
     let c = null;
     try { for (const J of JOBS.filter((q) => q.id === "anchorage-job" || q.id === "saltpan-rig" || q.id === "kingfisher-island")) {
@@ -406,6 +584,13 @@ export async function runSeaJobsCheck(ids, label) {
     } } finally { if (c && c.end) c.end(); SC.net.state = "off"; SC.net.ws = null; for (const id of [...SC.net.peers.keys()]) ON.removePeer(id); }
   });
 
+  // the jobs without their own sequence above (41.8): the script-driven crew of two (41.12's driver), unless the gate runs them
+  for (const J of JOBS.filter((q) => !["anchorage-job", "saltpan-rig", "kingfisher-island"].includes(q.id) && !(opts.gate || []).includes(q.id))) await guard(`crew of two: ${J.id}`, async () => {
+    const r = await crewPlay(J, "stealth");
+    expect(r && r.done && r.S.won && (!r.pair || (r.pair.alone && r.pair.together)) && (!r.duo || (r.duo.waits && r.duo.rate > 0.8)),
+      `crew ${J.id}: done as a crew of two, each their own role's steps (${r && r.steps.join(" > ")}); the two-person parts wait for the partner`, r && { S: r.S, pair: r.pair, duo: r.duo });
+  });
+
   let LEAD = null, MATE = null;
   await guard("sign in", async () => {
     const su = await ACC.signUp(tag + "_Lead", "long enough 8");
@@ -449,5 +634,62 @@ export async function runSeaJobsCheck(ids, label) {
     expect(!stt.active && !(stt.cooldowns || {})[J.id] && cash(LEAD) === l0, "left mid-way: no pay, no cooldown", { active: stt.active, cd: stt.cooldowns });
     endRun(); eng.clear();
   });
+
+  // ---------------------------------------------------------------- 41.12, the stage gate (check:seaheists): all eight
+  if (opts.gate) await seaGate(opts.gate.map((id) => SD.seaJobById(id)));
+  async function seaGate(ALL) {
+    console.log(`\n-- 41.12 stage gate: ${ALL.length} sea heists --`);
+    // (a) two players finish each one stealthy and loud; (b) every two-person part needs two players, or alone (the
+    // partner gone) the slower fallback
+    for (const J of ALL) await guard(`gate ${J.id}`, async () => {
+      const watched = !!(J.vessel || J.isle || J.cache || J.dive), twoP = T.scriptOf(J).flatMap((b) => (b.par ? b.par.flat() : [b])).filter((q) => q.type === "pair" || q.type === "duo" || q.type === "haul");
+      for (const mode of ["stealth", "loud"]) {
+        const r = await crewPlay(J, mode);
+        expect(r && r.done && r.S.won, `gate ${J.id}: a crew of two finishes it ${mode === "stealth" ? "stealthy" : "loud"} (${r && r.steps.join(" > ")})`, r && { S: r.S, steps: r.steps });
+        if (!r) continue;
+        if (watched) expect(r.watched && r.early === (mode === "stealth" ? 0 : 1),
+          mode === "stealth" ? `gate ${J.id}: stealthy: the lookouts taken out, no early alarm (the alarm only at the job's own moment)` : `gate ${J.id}: loud: spotted, the alarm came early and the job went on`, { early: r.early, watched: r.watched });
+        else expect(r.alarm === 1 || J.barge, `gate ${J.id}: no lookouts here (loud by design in the PLAN: ${J.rig ? "the download brings the guard waves" : "the barge crew calls the police"}), the same run either way`);
+        if (mode === "stealth" && twoP.length) {
+          const pairs = twoP.filter((q) => q.type === "pair").length;
+          expect((!pairs || (r.pair && r.pair.alone && r.pair.together)) && (pairs === twoP.length || (r.duo && r.duo.waits && r.duo.rate > 0.8 && r.duo.rate < 1.3)),
+            `gate ${J.id}: the two-person parts need two players (${twoP.map((q) => q.id).join(", ")}: one side alone does nothing / waits; together, two players, full pace, no fallback)`, { pair: r.pair, duo: r.duo });
+        }
+        if (J.dive) expect(r.tanks >= 1, `gate ${J.id} (${mode}): the diver took ${r.tanks} fresh tank(s) off the line during the cut`);
+        if (J.cache || J.dive) expect(r.S && r.S.rvOut === 1 && r.S.foes === 0 && (!J.cache || (r.S.lamp === 1 && r.S.crates === 3)), `gate ${J.id} (${mode}): ${J.cache ? "the lamp lookout down, three crates in the boat, " : ""}the ${J.cache ? "smugglers' skiff" : "rival salvage crew"} came and was fought off`, r.S);
+      }
+      const d = await crewPlay(J, "drop");
+      const ok = d && d.drop && (d.drop.kind === "pair" ? d.drop.ok === true : d.drop.kind === "barge" ? Math.abs(d.drop.ok - R.soloSlow) < 0.08 : d.drop.ok > 0.6 && d.drop.ok < 1.5);
+      expect(ok, `gate ${J.id}: the partner disconnects at the first two-person part: the leader does both halves on the slower fallback (${d && d.drop ? d.drop.kind + ": " + (d.drop.kind === "pair" ? "two-person.js fallback" : d.drop.kind === "barge" ? "the barge at " + Math.round(d.drop.ok * 100) + "% pace" : d.drop.ok.toFixed(2) + " s of the hold in 2 s") : "no two-person part reached"})`, d && d.drop);
+    });
+    // (c) payouts in range and split by the crew rules (37.8), the server pays once: crews of 3 (the leader's split) and 4
+    await guard("gate: pay", async () => {
+      const { computePayoutSplit } = await import("../src/game/missions/crew-rules.js");
+      const U = [];
+      for (const n of ["A", "B", "C", "D"]) { const u = await account(tag + "_G" + n); giveRep(u, "smuggler", 8000); giveRep(u, "broker", 8000); U.push(u); }
+      let r = await call("/api/mission/start", { token: U[0].token, id: ALL[0].id, crew: [U[1].name, U[2].name], split: { [U[0].name]: 80, [U[1].name]: 10, [U[2].name]: 10 } });
+      expect(!r.ok && /15/.test(r.error || ""), "a split giving anyone under 15% is refused at the start (crew rules)", r);
+      const rows = [];
+      for (const J of ALL) {
+        const d = missionById(J.id);
+        for (const size of [3, 4]) {
+          const crew = U.slice(0, size), split = size === 3 ? { [U[0].name]: 50, [U[1].name]: 30, [U[2].name]: 20 } : null;
+          const s = await call("/api/mission/start", { token: U[0].token, id: J.id, crew: crew.slice(1).map((u) => u.name), ...(split ? { split } : {}) });
+          for (const u of crew.slice(1)) { const inv = ((await call("/api/mission/status", { token: u.token })).invites || []).find((q) => q.ref === s.ref); if (inv) await call("/api/mission/accept", { token: u.token, ref: s.ref, accept: true }); }
+          S_(d.limits.minTime + 2);
+          const before = crew.map(cash), loot = d.limits.maxLoot, flags = J.noScout ? [] : ["scouted"];
+          const f = await call("/api/mission/finish", { token: U[0].token, mtoken: s.mtoken, result: { loot, flags } });
+          const base = Math.round((d.payout.min + loot) * (J.noScout ? 1 : 1.1)), total = scaleForCrew(base, 0, size).payout, want = computePayoutSplit(total, crew.map((u) => u.name), split);
+          const got = crew.map((u, i) => cash(u) - before[i]);
+          const again = await call("/api/mission/finish", { token: U[0].token, mtoken: s.mtoken, result: { loot, flags } });
+          const fine = s.ok && f.ok && base >= J.range[0] && base <= J.range[1] && Math.abs(f.total - total) <= 2 && want.ok && got.every((g, i) => Math.abs(g - want.shares[crew[i].name]) <= 2) && got.reduce((a, b) => a + b, 0) === f.total && !again.ok && got.every((g, i) => cash(crew[i]) - before[i] === g);
+          rows.push(`${J.id} x${size}: ${usd(f.total || 0)} (${got.map(usd).join(" / ")})`);
+          expect(fine, `${J.id}, a crew of ${size}${split ? " (the leader's 50/30/20 split)" : " (even split)"}: base ${usd(base)} inside ${usd(J.range[0])}-${usd(J.range[1])}, x${(1 + 0.25 * (size - 1)).toFixed(2)} = ${usd(total)}, shares by the crew rules, paid once (the replay refused)`, { s, f, again: again.error, got, want });
+          S_(d.cooldown * 60 + 5);
+        }
+      }
+      console.log("     " + rows.join("\n     "));
+    });
+  }
   return fails;
 }

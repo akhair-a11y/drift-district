@@ -1514,3 +1514,18 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   `signHooks`, `boardNote` (UNDER RAID / PROTECTED / NO RAIDS FOR), rows with `friend`, `level`, `raided`.
 - Gate: `check:raidlive` (the real game headless against the real World). Frame cost ~3 µs away, ~12 µs with guards out.
   Handoff: `docs/handoff/raid-live.md`.
+## Changelog: 41.8 live and the 41.12 sea gate (A-seagate, Dec 22)
+- `missions/data/sea-jobs.js`: two more sea heists, `gull-rock-cache` and `deep-ledger` (the smuggler, Rep 3; the
+  stage file's ranges; `cache` / `dive` name their place), so `catalogue.js` and `worker/missions.js` register and pay
+  them as they do the other six. `missions/sea-jobs.js`: `cacheScript` (the cave, the lamp lookout, the `haul` step type:
+  crates into the boat held at the cave mouth), `diveScript` (the cut with air tanks down the line, `S.tank`; the
+  winch), Gull Rock's and the wreck's watches (`watchCfg`), the alarm's own consequence (`raiseAlarm`, `alarmSpawns`: the
+  smugglers' skiff, the rival salvage boat and divers), the foe boat (`FOE`, `S.fb`, drawn on every game, its crew riding
+  it via `deckClamp(J, D)` / `guardStep`'s `G(pos, p)`). The Westwater barge now integrates its distance (`D.bd`) and slows
+  to the solo pace once the leader's state says the crew's down to one (`S.solo`).
+- `scripts/sea-jobs-harness.mjs`: `crewPlay(J, mode)` plays any sea job as a crew of two from its script (stealth,
+  loud, drop); `runSeaJobsCheck(ids, label, { gate })` adds the stage gate (all eight: crew runs, the two-person parts,
+  pay for crews of 3 and 4). `check:seaheists` (now in `check:all`) = G's pure 41.8 checks + 41.8 live + the gate.
+- `scripts/sea-perf.mjs`: CPU time per frame (`cpu-time.mjs`), `--islands off` (the baseline), `--pairs n`
+  (interleaved off/on in child processes), `--busy` (Kingfisher's plateau with its guards, then their alarm). Numbers
+  and how to run the gate: `docs/handoff/sea.md`; the two jobs: `docs/handoff/sea-heists.md`.
