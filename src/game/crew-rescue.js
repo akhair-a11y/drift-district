@@ -6,7 +6,7 @@ import { player, session } from "./05-player.js";
 import { keys } from "./06-skids-input.js";
 import { bigText, flash, overlayT, set_overlayT, wasted } from "./14-law-loop.js";
 import { curW, godOn, maxHP, pl, rayBox } from "./18-combat-core.js";
-import { crew } from "./23-online.js";
+import { DIRECT_HANDLERS, crew, netDirect } from "./23-online.js";
 import { riding } from "./25-passengers.js";
 import { race } from "./26-race-core.js";
 import { mapOpen } from "./32-maps.js";
@@ -15,6 +15,7 @@ import { actCur, setDownedCheck } from "./activity.js";
 import { ui } from "./ctx.js";
 import { GETUP } from "./falls.js";
 import { dropHeld, pickingUp } from "./weapon-drop.js";
+import { missionByMinigame } from "./missions/catalogue.js";
 
 const FREE_WINDOW = 20, HOLD = 2.5, REACH = 2.6;
 let WINDOW = FREE_WINDOW;
@@ -29,7 +30,17 @@ export function setRescueRules({ windowSec = FREE_WINDOW, jobRun = false } = {})
 export const rescueWindow = () => WINDOW;
 const eligible = () => session.mode === "foot" && (!actCur() || inJobRun) && !race && !match && !hold &&
   !riding && !player.swim && !player.air && !player.tumble && !player.climb && !player.attached;
-const fresh = (p, now) => crew.includes(p.id) && p.st && now - p.rt * 1000 < 1200;
+// crew-mg: the players in my crew job's run who aren't in my crew (picked from nearby on the crew picker) revive and are
+// revived like crew: their health and rescue signals ride on "jobHp" direct messages (this file's own, below)
+let mates = new Set();
+export function jobMates() {
+  const c = actCur();
+  if (!c || !c.ctx || !(c.phase === "count" || c.phase === "run") || !missionByMinigame(c.def.id)) return [];
+  return c.members.filter((id) => id !== net.id && !crew.includes(id) && net.peers.has(id));
+}
+const refreshMates = () => { mates = new Set(jobMates()); return mates; };
+const team = () => crew.active() || mates.size > 0;
+const fresh = (p, now) => (crew.includes(p.id) || mates.has(p.id)) && p.st && now - p.rt * 1000 < 1200;
 function canReach(p) {
   if (!(distance(p) <= REACH)) return false;
   const b = player.pos, a = p.st.p;
@@ -56,7 +67,8 @@ export function rescueSignal(id) {
 }
 
 export function tryRescue() {
-  if (!crew.active() || !eligible() || player.down > 0 || pickingUp()) return false;
+  refreshMates();
+  if (!team() || !eligible() || player.down > 0 || pickingUp()) return false;
   const now = performance.now();
   if (![...net.peers.values()].some(p => fresh(p, now) && p.canRescue && p.crewHp > 0 &&
       !p.st.rc && !p.st.ac && distance(p) < 100)) return false;
@@ -89,15 +101,17 @@ function finish(saved) {
 }
 
 export function stepRescue(dt) {
-  if (!hooked) { hooked = true; setDownedCheck(() => !!down); }
+  if (!hooked) { hooked = true; setDownedCheck(() => !!down); DIRECT_HANDLERS.set("jobHp", jobHpMsg); }
   helping = null;
-  if (!down && !crew.active()) return;
+  refreshMates();
+  if (mates.size) sendMates();
+  if (!down && !team()) return;
   const now = performance.now();
   const held = keys.rescue && !mapOpen && !ui.menuOpenRef.current;
   if (down) {
     down.left -= dt;
     down.skip = held ? down.skip + dt : 0;
-    if (overlayT <= 0 || !eligible() || !crew.active() || down.left <= 0 || down.skip >= 1.5) {
+    if (overlayT <= 0 || !eligible() || !team() || down.left <= 0 || down.skip >= 1.5) {
       finish(false); return;
     }
     player.down = 2;
@@ -144,3 +158,31 @@ export function stepRescue(dt) {
     "DOWN · " + bearing + " " + Math.ceil(nearest) + " m";
   flash(target.name + " · " + hint + " · " + target.rescue.left + "s", "#ffd34d", 0.35);
 }
+
+// crew-mg: my health and rescue signal to the job mates who aren't in my crew (the crew gets them from 23-online.js),
+// at the same pace: 150 ms while a rescue is on, 250 ms after a change, every 5 s otherwise
+function sendMates() {
+  const hp = Math.max(0, Math.round(pl.hp)), now = performance.now();
+  for (const id of mates) {
+    const p = net.peers.get(id);
+    if (!p) continue;
+    const rescue = rescueSignal(id);
+    const interval = rescue ? 150 : hp === p.jobSentHp ? 5000 : 250;
+    if (p.jobSentHp !== undefined && !!rescue === p.jobSentRescue && now - p.jobSentAt < interval) continue;
+    netDirect(id, { k: "jobHp", hp, rescueVersion: 1, rescue });
+    p.jobSentRescue = !!rescue; p.jobSentHp = hp; p.jobSentAt = now;
+  }
+}
+// a job mate's health and rescue signal (only from a player in my crew job's run who isn't in my crew)
+export function jobHpMsg(m, from) {
+  if (!from || !m || crew.includes(m.f) || !jobMates().includes(m.f) || !Number.isFinite(m.hp)) return;
+  from.canRescue = m.rescueVersion === 1;
+  from.rescueAt = performance.now();
+  const r = m.rescue;
+  from.rescue = !from.canRescue ? null :
+    Number.isSafeInteger(r?.aid) && r.aid > 0 ? { aid: r.aid } :
+    Number.isSafeInteger(r?.down) && r.down > 0 && Number.isInteger(r.left) && r.left >= 0 && r.left <= 60 &&
+    Number.isInteger(r.progress) && r.progress >= 0 && r.progress <= 100 ? { down: r.down, left: r.left, progress: r.progress } : null;
+  from.crewHp = Math.max(0, Math.min(1000, Math.round(m.hp)));
+}
+// (registered on the first frame, with the downed check: 23-online.js and this file import each other)

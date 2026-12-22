@@ -38,6 +38,7 @@ import { clearHostEnemies, endSquad, hostRigCount, mgHurt, newSquad, playerTarge
 import { WORLD } from "../world-net.js";
 import { HOLDUP, PACK1_STEP, STORES } from "./data/pack1.js";
 import { jobMarks, jobStep, xz, xzy } from "./job-steps.js";
+import { crewDown } from "./crew-run.js";   // crew-mg: a crew job fails only when the whole crew is down
 
 // tuning (the checks read these)
 export const HU = {
@@ -287,7 +288,7 @@ function hostTick(ctx, H, dt) {
     }
   } else if (S.ck !== 4 && !S.got) { S.ck = 4; alarm(S); flash("THE CLERK IS DOWN · EMPTY THE TILL", "#ffd38a", 2); }
   else if (S.ck !== 4) S.ck = 4;
-  if (ctx.done === 2) { S.lost = 1; S.st = "lost"; return; }   // the leader is down: the job is the leader's
+  if (crewDown(ctx)) { S.lost = 1; S.st = "lost"; return; }   // crew-mg: the whole crew is down (not the leader alone)
   let inside = D.in ? 1 : 0, stars = law.stars | 0;
   for (const q of ctx.peers()) {
     if (q.gone || q.done === 2) continue;

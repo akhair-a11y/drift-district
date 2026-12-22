@@ -29,6 +29,7 @@ assert.deepEqual(CREW_MISSION_RULES, {
   reviveWindowMs: 30000,
   disconnectHoldMs: 120000,
   soloFallbackSpeedMult: 0.55,
+  leadHandoverMs: 45000,
 });
 
 // 2. Mission start validation (crew-only, heists, cap at 4).

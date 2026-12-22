@@ -33,6 +33,7 @@ import {
   report, sharedOf, siteXZ, stamp, usd,
 } from "./rescue.js";
 import { jobMarks, jobStep, xz } from "./job-steps.js";
+import { crewDown } from "./crew-run.js";   // crew-mg: a crew job fails only when the whole crew is down
 
 export const BR = {
   col: "#8fb35a", startR: 2.6, zoneR: 40, range: 34, acc: 0.34, shot: [0.8, 1.3], lostTank: 45,
@@ -67,7 +68,7 @@ function hostTick(ctx, dt) {
   if (!S || S.won || S.lost) return;
   D.t += dt;
   if (D.sq) tickSquad(D.sq, dt);
-  if (ctx.done === 2) { S.lost = 1; S.why = "down"; return; }
+  if (crewDown(ctx)) { S.lost = 1; S.why = "down"; return; }
   S.gl = guardsLeft(D.sq);
   // no tank left in the bays (taken earlier, still refilling): one is brought up
   if (!S.took && !D.brought && D.t > 2 && YARD && YARD.bays && !YARD.bays.some((b) => b.v && !b.v.wreck)) {

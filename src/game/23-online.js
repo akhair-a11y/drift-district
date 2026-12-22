@@ -291,7 +291,7 @@ export function directMsg(m) {
       const r = m.rescue;
       from.rescue = !from.canRescue ? null :
         Number.isSafeInteger(r?.aid) && r.aid > 0 ? { aid: r.aid } :
-        Number.isSafeInteger(r?.down) && r.down > 0 && Number.isInteger(r.left) && r.left >= 0 && r.left <= 20 &&
+        Number.isSafeInteger(r?.down) && r.down > 0 && Number.isInteger(r.left) && r.left >= 0 && r.left <= 60 &&   // (37.8: 30 s on a crew job)
         Number.isInteger(r.progress) && r.progress >= 0 && r.progress <= 100 ?
           { down: r.down, left: r.left, progress: r.progress } : null;
       if (from.crewHp === hp && from.crewGoal === goal) return;

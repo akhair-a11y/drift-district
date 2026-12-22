@@ -10,6 +10,9 @@ export const CREW_MISSION_RULES = Object.freeze({
   reviveWindowMs: 30000,
   disconnectHoldMs: 120000,
   soloFallbackSpeedMult: 0.55,
+  // crew-mg (docs/handoff/crew-mg.md): a leader whose game hasn't been heard for this long (or who left the run while
+  // the crew plays on) hands the lead to a member still in: the server gives that member a new mission token
+  leadHandoverMs: 45000,
 });
 
 const PCT_SUM_TOLERANCE = 0.01;

@@ -43,6 +43,7 @@ import { WORLD } from "../world-net.js";
 import { PRISON, RESCUE, rescueLoot } from "./data/rescues.js";
 import { minigameJobs } from "./engine.js";
 import { jobMarks, jobStep, xz, xzy } from "./job-steps.js";
+import { crewDown, hostCopy } from "./crew-run.js";   // crew-mg: a crew job fails only when the whole crew is down
 
 // ---------------------------------------------------------------- small helpers (shared by the 38.4 jobs)
 export function rng(seed) {   // mulberry32: the run's own numbers
@@ -468,7 +469,7 @@ function pbHost(ctx, dt) {
   if (!S || S.won || S.lost) return;
   D.t += dt;
   if (D.sq) tickSquad(D.sq, dt);
-  if (ctx.done === 2) { S.lost = 1; S.why = "down"; return; }
+  if (crewDown(ctx)) { S.lost = 1; S.why = "down"; return; }
   stepFollowers(ctx, S, dt, { outDoor: P.R.out });
   const f = S.fl[0];
   if (S.open && !f.in) S.out = 1;
@@ -613,8 +614,20 @@ export function register() {
       const D = ctx.data;
       if (!ctx.owner || !D.S) return;
       const R = D.P.R, n = Math.min(PRISON.officersMax, PRISON.officers + Math.max(0, ctx.members.length - 1));
-      postSquad(ctx, { posts: PB.posts.map(([x, z]) => ({ ...roomW(R, x, z), y: R.origin.y, h: 0 })), n, name: "officer", look: LOOKS.police,
-        zone: (t) => insideRoom(R, t.x, t.y || 0, t.z), armed: () => !!(D.S && D.S.al), onAlarm: (why) => { if (why === "hurt" && D.S) pbAlarm(D.S); } });
+      pbGuards(ctx, PB.posts.map(([x, z]) => ({ ...roomW(R, x, z), y: R.origin.y, h: 0 })), n);
+    },
+    // crew-mg: the leader's game left the run: this game hosts the break from the old host's last state (the cell, the
+    // keys, the alarm, the client and who they follow); the officers stay at their posts (the living ones)
+    adoptHost(ctx, last) {
+      const D = ctx.data, S = hostCopy(last, ["e", "el"]);
+      if (!S || !D.P) return;
+      D.t = ctx.t;
+      S.rel = last.rel != null ? D.t - (Number(last.el) || 0) : null;
+      S.why = S.why || "";
+      D.S = S;
+      endGuards(D);
+      const R = D.P.R, rows = Array.isArray(last.e) ? last.e.filter((r) => Array.isArray(r) && !(r[6] & 1)) : [];
+      if (rows.length) pbGuards(ctx, rows.map((r) => ({ x: r[1], z: r[2], y: Number.isFinite(r[7]) ? r[7] : R.origin.y, h: r[3] || 0 })), rows.length);
     },
     step: (dt, ctx) => pbStep(dt, ctx),
     onUse(ctx) {
@@ -651,6 +664,11 @@ export function register() {
     if (c.ctx.owner && myPhase === "run") pbHost(c.ctx, dt);
   });
   friendEnemies(RESCUE_DEFS);
+}
+function pbGuards(ctx, posts, n) {
+  const D = ctx.data, R = D.P.R;
+  return postSquad(ctx, { posts, n, name: "officer", look: LOOKS.police,
+    zone: (t) => insideRoom(R, t.x, t.y || 0, t.z), armed: () => !!(D.S && D.S.al), onAlarm: (why) => { if (why === "hurt" && D.S) pbAlarm(D.S); } });
 }
 function pbTidy(ctx) {
   const D = ctx.data, P = D.P;

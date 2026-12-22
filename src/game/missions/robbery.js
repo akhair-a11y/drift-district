@@ -48,6 +48,7 @@ import { stanceLow } from "../stance.js";
 import { CARRY_KG, HOUSES as HOUSES_1, ROBBERY_TIERS, houseLoot } from "./data/houses-1.js";
 import { HOUSES_2, HOUSE_CONTACT_NAME } from "./data/houses-2.js";
 import { jobMarks, jobStep, xz, xzy } from "./job-steps.js";
+import { adoptSquad, crewDown, hostCopy } from "./crew-run.js";   // crew-mg: a crew job fails only when the whole crew is down
 // 38.6: every house, 37.3's six first (their plots and interiors stay where they were), then houses-2.js's
 const HOUSES = [...HOUSES_1, ...HOUSES_2];
 
@@ -415,13 +416,33 @@ function spawnGuards(ctx, H) {
   if (D.S.n) n -= 1;                                        // fewer people home at night
   n = Math.max(1, Math.min(ROB.maxGuards, n));
   const pts = H.tpl.patrol, Y = H.origin.y;
-  D.sq = newSquad({ nav: {}, brains: new Map(), targets: () => playerTargets(ctx, !ctx.done), rivalStep: (S, p, dt, hit) => guardStep(ctx, H, S, p, dt, hit) });
-  D.sq.frozen = false;
+  D.sq = guardSquad(ctx, H);
   for (let k = 0; k < n; k++) {
     const a = pts[k % pts.length], w = W(H, a[0], a[1]);
-    const p = spawnEnemy(D.sq, "gunman", w.x, w.z, { name: "guard" + k, look: { skin: [0xe0ac7e, 0xc68642, 0x8d5524], top: [0x1f2a3a], bot: [0x1d1f26], hair: [0x1a1a1f] } });
+    const p = spawnEnemy(D.sq, "gunman", w.x, w.z, { name: "guard" + k, look: GUARD_LOOK });
     if (!p) break;
     p.pos.y = Y; p.mgWp = k % pts.length; p.mgWait = 0; p.mgAlert = false;
+  }
+}
+const GUARD_LOOK = { skin: [0xe0ac7e, 0xc68642, 0x8d5524], top: [0x1f2a3a], bot: [0x1d1f26], hair: [0x1a1a1f] };
+function guardSquad(ctx, H) {
+  const sq = newSquad({ nav: {}, brains: new Map(), targets: () => playerTargets(ctx, !ctx.done), rivalStep: (S, p, dt, hit) => guardStep(ctx, H, S, p, dt, hit) });
+  sq.frozen = false;
+  return sq;
+}
+// crew-mg: the leader's game left the run: this game hosts it now, from the old host's last state (the house's alarm,
+// what's taken and carried, the cash and sales) and its guards where they stood (the living ones; alert once loud)
+function adoptRobbery(ctx, last) {
+  const D = ctx.data, H = D.H, S = hostCopy(last);
+  if (!S || !H) return;
+  D.S = S;
+  if (D.sq) { endSquad(D.sq); D.sq = null; }
+  clearHostEnemies();
+  if (Array.isArray(last.e) && last.e.length) {
+    const pts = H.tpl.patrol;
+    D.sq = guardSquad(ctx, H);
+    adoptSquad(D.sq, last.e, { extra: (row, i) => ({ name: "guard" + i, look: GUARD_LOOK }),
+      after: (p, row, i) => { p.pos.y = H.origin.y; p.mgWp = i % pts.length; p.mgWait = 0; p.mgAlert = S.al === 3; } });
   }
 }
 const _o = new THREE.Vector3(), _d = new THREE.Vector3();
@@ -528,7 +549,7 @@ function hostTick(ctx, H, dt) {
     }
     watch(ctx, H, dt);
   }
-  if (ctx.done === 2) { S.lost = 1; S.st = "lost"; return; }   // the leader is down: the job is the leader's
+  if (crewDown(ctx)) { S.lost = 1; S.st = "lost"; return; }   // crew-mg: the whole crew is down (not the leader alone)
   // where everyone is: in the house, stars
   let inside = D.in ? 1 : 0, stars = law.stars | 0;
   for (const q of ctx.peers()) {
@@ -752,6 +773,7 @@ export function registerRobbery() {
         if (ctx.owner && D.S) { D.S.n = isNight() ? 1 : 0; spawnGuards(ctx, H); D.S.g = D.sq ? D.sq.peds.length : 0; }
       },
       step: (dt, ctx) => step(dt, ctx, ctx.data.H),
+      adoptHost: adoptRobbery,   // crew-mg: the host hand-over
       onUse: (ctx) => onUse(ctx, ctx.data.H),
       onEnter: (ctx) => onEnter(ctx, ctx.data.H),
       hostNet(ctx) {

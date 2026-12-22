@@ -44,6 +44,7 @@ import { roadY } from "../road-surface.js";
 import { CARRY_KG, TRUCK, TRUCKS } from "./data/robberies-2.js";
 import { jobMarks, jobStep, xz } from "./job-steps.js";
 import { minigameJobs } from "./engine.js";
+import { crewDown } from "./crew-run.js";   // crew-mg: a crew job fails only when the whole crew is down
 
 export const TK = { startR: 2.6, col: "#4fb3a8", dropSec: 360, look: 6, guardsMax: 5, paint: 0x2f3a40 };
 const PER = Math.floor(CARRY_KG / TRUCK.kg);   // bags a player can carry (3)
@@ -333,7 +334,7 @@ function hostTick(ctx, dt) {
   const D = ctx.data, S = D.S, v = D.v;
   if (!S || S.won || S.lost) return;
   D.t += dt;
-  if (ctx.done === 2) { S.lost = 1; S.st = "lost"; S.why = "down"; return; }   // the leader is down: the job is the leader's
+  if (crewDown(ctx)) { S.lost = 1; S.st = "lost"; S.why = "down"; return; }   // crew-mg: the whole crew is down (not the leader alone)
   if (!v || vehicles.indexOf(v) < 0) { S.lost = 1; S.st = "lost"; S.why = "gone"; return; }
   // its damage: what it lost since last frame (the armour already took its half), then held above the floor
   const lost = D.hp - v.health;

@@ -33,6 +33,7 @@ import { NET, nearestRoad } from "../road-net.js";
 import { landHeightAt } from "../02-city-build.js";
 import { EXPORT, EXPORT_ORDERS, exportCondition, exportLoot, exportPay } from "./data/pack1.js";
 import { jobMarks, jobStep, xz } from "./job-steps.js";
+import { crewDown } from "./crew-run.js";   // crew-mg: a crew job fails only when the whole crew is down
 
 export const EX = { col: "#3ac0c8", roadGap: [3, 14] };
 
@@ -210,7 +211,7 @@ export function registerExports() {
     const a = actCur();
     if (!a || !EXPORT_DEFS.includes(myDef) || !a.ctx || !a.ctx.owner || myPhase !== "run") return;
     const S = a.ctx.data.S;
-    if (S && !S.won && !S.lost && a.ctx.done === 2) { S.lost = 1; S.st = "lost"; }
+    if (S && !S.won && !S.lost && crewDown(a.ctx)) { S.lost = 1; S.st = "lost"; }   // crew-mg: the whole crew down
   });
 }
 function tidy(ctx) {

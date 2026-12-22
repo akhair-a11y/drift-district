@@ -458,7 +458,8 @@ export const fadeLevel = () => (MI.fade ? Math.max(0, 1 - Math.abs(MI.fade.t - M
 let beat = null;
 function heartbeat() {
   if (beat || globalThis.__DD_HEADLESS || typeof setInterval !== "function" || typeof document === "undefined") return;
-  beat = setInterval(() => { if (signed() && activeJob() && document.hidden) void env.engine().ping().catch(() => {}); }, 30000);
+  // (crew-mg: also while leading any job: a leader quiet for CREW_MISSION_RULES.leadHandoverMs loses the lead)
+  beat = setInterval(() => { if (signed() && (activeJob() || live(env.engine().current())) && document.hidden) void env.engine().ping().catch(() => {}); }, 20000);
 }
 export function resetInvites() {
   MI.card = null; MI.pick = null; MI.join = null; MI.seen.clear(); MI.dismissed.clear(); MI.pollT = 0; MI.busy = false; MI.fade = null; MI.launching = false; MI.choice = null;

@@ -46,6 +46,7 @@ import { nearestRoad } from "../road-net.js";
 import { WORLD } from "../world-net.js";
 import { BANK, CARRY_KG, JEWEL, SHOP, SHOPS } from "./data/robberies-2.js";
 import { jobMarks, jobStep, xz, xzy } from "./job-steps.js";
+import { crewDown } from "./crew-run.js";   // crew-mg: a crew job fails only when the whole crew is down
 
 // tuning (the checks read these)
 export const JB = {
@@ -350,7 +351,7 @@ function hostTick(ctx, H, dt) {
   const D = ctx.data, S = D.S, def = H.def;
   if (!S || S.won || S.lost) return;
   if (D.sq) tickSquad(D.sq, dt);
-  if (ctx.done === 2) { S.lost = 1; S.st = "lost"; return; }   // the leader is down: the job is the leader's
+  if (crewDown(ctx)) { S.lost = 1; S.st = "lost"; return; }   // crew-mg: the whole crew is down (not the leader alone)
   if (S.al && !S.here) { S.pt = Math.max(0, S.pt - dt); if (S.pt === 0) { S.here = 1; flash(def === JEWEL ? "THE POLICE ARE HERE · THE SHUTTERS ARE DOWN" : "THE POLICE ARE HERE", "#ff6b5c", 2.4); } }
   let inside = D.in ? 1 : 0;
   for (const q of ctx.peers()) {

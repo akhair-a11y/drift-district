@@ -38,6 +38,7 @@ import { sessionToken } from "../account.js";
 import { car } from "../04-vehicles.js";
 import { player, session } from "../05-player.js";
 import { flash } from "../14-law-loop.js";
+import { CREW_MISSION_RULES } from "./crew-rules.js";   // crew-mg: the lead hand-over's timing
 import { god } from "../18-combat-core.js";
 import { passiveOn } from "../passive.js";   // 40.2: no jobs while passive (the server refuses them too)
 import { objActive, objBegin, objEnd, objPaid, objStep, objTarget, objTargetNow, onObjIdle, registerObjSource } from "../objectives.js";   // 40.6: the objective tracker
@@ -346,6 +347,39 @@ export function createMissionEngine(deps) {
     if (r && r.ok && server) { server = { ...server, active: r.active, invites: r.invites || [], joinable: r.joinable || [], now: r.now, at: D.wall() }; changed(); }
     return r;
   }
+  // crew-mg: the leader leaves a launched job the crew plays on: the server takes the leader out (no share) and keeps the
+  // job running for the crew; a member takes the lead (claimLead). With nobody else in, the job fails as before.
+  async function stepDown() {
+    const c = cur, token = D.token();
+    if (!c || c.guest || !c.mtoken || !token) return { ok: false, error: "You're not leading a job." };
+    const r = (await D.post("/api/mission/fail", { token, mtoken: c.mtoken, handover: true })) || { ok: false };
+    if (cur === c && r.ok) {
+      if (r.handover) cur = null;
+      else { c.phase = "failed"; c.error = "quit"; }
+      stash(null); changed();
+    }
+    await refresh();
+    return r;
+  }
+  // crew-mg: take over the lead of the job I'm in (the leader left or went quiet: the server says when it's open). A new
+  // mission token comes back (the old leader's no longer works); the job carries on at its minigame step, its clock
+  // the server's (started), so the finish waits out the same minimum time and the same limit.
+  async function claimLead() {
+    const token = D.token();
+    if (!token) return { ok: false, guest: true };
+    if (cur && cur.mtoken && (cur.phase === "run" || cur.phase === "finishing")) return { ok: false, error: "You already lead a job.", leading: true };
+    const r = await D.post("/api/mission/lead", { token });
+    if (!r || !r.ok) return r || { ok: false, error: "No answer." };
+    const def = missionById(r.id);
+    if (!def) return { ok: false, error: "No such job." };
+    const k = Math.max(0, def.steps.findIndex((s) => s.kind === "minigame"));
+    const t = Number.isFinite(r.now) ? r.now : serverNow();
+    begin(def, { fromActivity: true, guest: false, ref: r.ref, mtoken: r.mtoken, step: k, firstDone: true, lead: true,
+      crew: (r.crew || []).filter((c) => c.status === "leader" || c.status === "accepted").map((c) => c.name), elapsed: Math.max(0, (t - r.started) / 1000) });
+    stash({ ref: r.ref, mtoken: r.mtoken, id: def.id, step: k });
+    await refresh();
+    return r;
+  }
   // 38.6: the server pays the day's challenges that are done (it counts them; the browser only asks), then a fresh status
   async function claimDaily() {
     const token = D.token();
@@ -363,7 +397,7 @@ export function createMissionEngine(deps) {
   function reset() { cur = null; server = null; busy = false; sending = null; calls = []; }
 
   return { start, finish, fail, tick, signal, addLoot, setFlag, cheat, leaveJob, clear, refresh, missionList, current, status, acceptInvite, claimDaily,
-    launch, waitMore, setSplit, inviteMore, progress, ping,
+    launch, waitMore, setSplit, inviteMore, progress, ping, stepDown, claimLead,
     onChange, configure, reset, serverNow, resume, rep, takeCalls, retrack, waitSend: () => sending || Promise.resolve() };
 }
 
@@ -457,7 +491,7 @@ export const missionList = (o) => missions.missionList(o);
 // deps: engine, signedIn(), peerName(peer id) -> account name | null, flash(text, color, sec), sleep(ms), pollMs, pollTries
 export function createMinigameBridge(deps) {
   const B = { signedIn: () => false, peerName: () => null, flash: () => {}, sleep: (ms) => new Promise((res) => setTimeout(res, ms)),
-    pollMs: 2000, pollTries: 12, ...deps };
+    pollMs: 2000, pollTries: 12, leadMs: 3000, leadTries: Math.ceil(CREW_MISSION_RULES.leadHandoverMs / 3000) + 6, ...deps };
   let run = null;   // this browser's run: { sid, job, role: none | leader | member | guest, ended, won, pending, ref }
   const E = () => B.engine;
   const live = (c) => c && (c.phase === "starting" || c.phase === "run" || c.phase === "finishing");
@@ -528,14 +562,41 @@ export function createMinigameBridge(deps) {
     }
   }
 
-  async function end(def, ctx, won, loot = 0) {
+  // crew-mg: the run's host left and this game took the run over (activity.js): take the lead on the server too. The
+  // server opens it at once when the old leader left the run, or once their game has been quiet for
+  // CREW_MISSION_RULES.leadHandoverMs; until then this asks every leadMs. The run's end waits for it.
+  function takeLead(def, ctx) {
+    const r = run;
+    if (!r || r.sid !== ctx.sid || r.ended || r.role === "leader" || r.role === "guest" || !B.signedIn()) return null;
+    r.claim = (async () => {
+      if (r.pending) await r.pending;
+      for (let i = 0; i < B.leadTries; i++) {
+        if (run !== r) return;
+        const s = await E().claimLead();
+        if (s && s.ok) { r.role = "leader"; B.flash("YOU LEAD THE JOB NOW · THE PAY GOES THROUGH YOU", "#9fe870", 2.6); return; }
+        if (s && s.leading) { r.role = "leader"; return; }
+        if (!s || s.guest || /not on a job|no such job/i.test(String(s.error || ""))) return;
+        await B.sleep(B.leadMs);
+      }
+    })().catch(() => {});
+    return r.claim;
+  }
+
+  async function end(def, ctx, won, loot = 0, how = {}) {
     const r = run;
     if (!r || r.sid !== ctx.sid || r.ended || r.job.minigame !== def.id) return;
     r.ended = true; r.won = !!won;
     if (r.pending) await r.pending;
+    if (r.claim) await r.claim;   // crew-mg: the lead this game was taking over
     const c = E().current();
     if (r.role === "leader" || r.role === "guest") {
       if (!c || c.id !== r.job.id || c.phase !== "run") return;
+      // crew-mg: the leader leaves while the crew plays on: hand the lead over (no share) instead of failing the job
+      if (!won && how && how.left && how.crewOn && r.role === "leader" && E().stepDown) {
+        const s = await E().stepDown();
+        if (s && s.handover) { B.flash("YOU LEFT THE JOB · YOUR CREW CARRIES ON", "#ffd38a", 2.6); return; }
+        if (s && s.ok) return;
+      }
       // 37.3: bonus flags the run earned (scouted, night: def.missionFlags), sent with the loot; the server checks them
       if (won) { if (loot > 0) E().addLoot(loot); if (def.missionFlags) for (const f of def.missionFlags(ctx) || []) E().setFlag(f); E().signal(def.id); }
       else await E().fail("lost", { quiet: true });   // the minigame already said how it ended
@@ -546,7 +607,7 @@ export function createMinigameBridge(deps) {
   }
 
   const configure = (o = {}) => { Object.assign(B, o); };
-  return { go, end, configure, run: () => run, reset: () => { run = null; } };
+  return { go, end, takeLead, configure, run: () => run, reset: () => { run = null; } };
 }
 export const minigameJobs = createMinigameBridge({
   engine: missions,

@@ -69,6 +69,17 @@
   the first objective isn't done. Presence (`watch` jobs only, the crew flow): a member whose game hasn't pinged for
   CREW_MISSION_RULES.disconnectHoldMs (2 minutes) is `dropped`: no share, the rest share the pay (finish works the
   split out over the players still in, crew-rules.js computeLiveSplit, so each keeps at least their 15%).
+
+  crew-mg (docs/handoff/crew-mg.md): the lead can change hands once a job is under way, so a crew whose leader left or
+  dropped can still finish and be paid (once).
+    /api/mission/fail     { token, mtoken, handover: true }  the leader leaves a launched job a member is still in: the
+                          leader is out (status left, no share); the job runs on with the lead open
+    /api/mission/lead     { token }  a member still in takes the lead when it's open (nobody holds it, or the leader's
+                          game hasn't been heard for CREW_MISSION_RULES.leadHandoverMs): a new mission token (shown once,
+                          to the new leader; the old token's hash is gone, so it can't finish, launch or invite), the
+                          job's ref, clock, roster and split unchanged; a quiet old leader is dropped (no share)
+  Every leader call (finish, launch, wait, split, invite, progress) needs the caller to hold the lead (status leader)
+  as well as the token. status / ping: active.leadOpen. The leader's own pings keep `seen` fresh. No new table.
 */
 import { sha256 } from "./accounts.js";
 import { CONTACT_IDS, MISSION_LIMITS, allMissions, crewOnlyOf, missionById } from "../src/game/missions/catalogue.js";
@@ -119,7 +130,7 @@ export const MISSIONS_SCHEMA = `
     user_id INTEGER NOT NULL,
     ref TEXT,
     mission_id TEXT,
-    kind TEXT NOT NULL,               -- too_fast | too_much_loot | bad_result | not_leader | replay | expired | crew_short | pay_failed
+    kind TEXT NOT NULL,               -- too_fast | too_much_loot | bad_result | not_leader | replay | expired | crew_short | pay_failed | lead_left | lead_handover
     detail TEXT                       -- JSON, never a token
   );
   CREATE INDEX IF NOT EXISTS mission_log_at ON mission_log(at);
@@ -268,6 +279,7 @@ export class Missions {
       case "/api/mission/invite": return this.invite(u, b);     // 37.7
       case "/api/mission/progress": return this.progress(u, b); // 37.7
       case "/api/mission/ping": return this.ping(u);            // 37.8
+      case "/api/mission/lead": return this.claimLead(u);       // 37.8 crew-mg: take over the lead
       case "/api/mission/daily": { this.sweep(); const d = this.daily(u.id, true); return { ok: true, ...d }; }   // 38.6: pay what's done
       default: return { ok: false, error: "unknown" };
     }
@@ -369,7 +381,7 @@ export class Missions {
     this.sweep();
     const m = this.q("SELECT * FROM missions WHERE token_hash = ?", th)[0];
     if (!m) return { ok: false, error: "Mission token required." };
-    if (m.leader_id !== u.id) { this.log(u.id, m.ref, m.mission_id, "not_leader"); return { ok: false, error: "Only the leader can finish the job." }; }
+    if (m.leader_id !== u.id || !this.leads(m.ref, u.id)) { this.log(u.id, m.ref, m.mission_id, "not_leader"); return { ok: false, error: "Only the leader can finish the job." }; }
     if (m.state !== "running") {
       this.log(u.id, m.ref, m.mission_id, m.state === "expired" ? "expired" : "replay", { state: m.state });
       return { ok: false, error: m.state === "expired" ? "The job ran out of time." : "This job is already over.", state: m.state };
@@ -442,7 +454,15 @@ export class Missions {
     this.sweep();
     const m = th ? this.q("SELECT * FROM missions WHERE token_hash = ?", th)[0] : this.busy(u.id);
     if (!m || m.state !== "running") return { ok: false, error: "You're not on a job." };
-    if (m.leader_id === u.id) {
+    if (m.leader_id === u.id && this.leads(m.ref, u.id)) {
+      // crew-mg: the leader leaves a launched job the crew plays on (handover: true, a member still in): the leader is
+      // out (no share) and the job runs on with nobody leading until a member takes the lead (/api/mission/lead)
+      const others = this.members(m.ref).filter((k) => k.status === "accepted").length;
+      if (b.handover === true && others && m.gather_until == null) {
+        this.q("UPDATE mission_members SET status = 'left' WHERE ref = ? AND user_id = ? AND status = 'leader'", m.ref, u.id);
+        this.log(u.id, m.ref, m.mission_id, "lead_left", { crew: others });
+        return { ok: true, left: true, handover: true, ref: m.ref };
+      }
       this.q("UPDATE missions SET state = 'failed', ended = ? WHERE ref = ? AND state = 'running'", this.now(), m.ref);
       return { ok: true, failed: true, ref: m.ref };
     }
@@ -453,6 +473,37 @@ export class Missions {
   }
 
   // ---------------------------------------------------------------- 37.7 / 37.8 the crew flow
+  // crew-mg: does this account still hold the lead (status 'leader'; a leader who left or was dropped doesn't)
+  leads(ref, userId) { const r = this.q("SELECT status FROM mission_members WHERE ref = ? AND user_id = ?", ref, userId)[0]; return !!r && r.status === "leader"; }
+  // crew-mg: the lead is open when nobody holds it (the leader left the run) or the leader's game hasn't been heard for
+  // CREW_MISSION_RULES.leadHandoverMs; never while the crew is still gathering
+  leadOpen(m, all = null) {
+    if (!m || m.state !== "running" || m.gather_until != null) return false;
+    const lead = (all || this.q("SELECT name, status, seen FROM mission_members WHERE ref = ?", m.ref)).find((k) => k.status === "leader");
+    return !lead || !Number.isFinite(lead.seen) || this.now() - lead.seen > CREW_MISSION_RULES.leadHandoverMs;
+  }
+  // crew-mg: a member still in a launched job takes over the lead when it's open. The job keeps its ref, roster, clock
+  // and split; the mission token is new (the old leader's token can no longer finish, launch or invite: its hash is
+  // gone) and is shown once, to the new leader. A quiet leader who loses the lead is dropped (no share).
+  async claimLead(u) {
+    const mtoken = hex(32), th = await sha256(mtoken);
+    // no await from here on
+    this.sweep();
+    const m = this.busy(u.id);
+    if (!m) return { ok: false, error: "You're not on a job." };
+    if (this.leads(m.ref, u.id)) return { ok: false, error: "You already lead this job.", leading: true };
+    if (m.gather_until != null) return { ok: false, error: "Your crew hasn't set off yet.", gathering: true };
+    const all = this.q("SELECT user_id, name, status, seen FROM mission_members WHERE ref = ? ORDER BY rowid", m.ref);
+    const lead = all.find((k) => k.status === "leader");
+    if (!this.leadOpen(m, all)) return { ok: false, error: `${lead.name} still leads the job.`, leader: lead.name };
+    const got = this.q("UPDATE missions SET token_hash = ?, leader_id = ? WHERE ref = ? AND state = 'running' AND leader_id = ? RETURNING ref", th, u.id, m.ref, m.leader_id);
+    if (!got.length) return { ok: false, error: "Someone else took the lead." };
+    if (lead) this.q("UPDATE mission_members SET status = 'dropped' WHERE ref = ? AND user_id = ? AND status = 'leader'", m.ref, lead.user_id);
+    this.q("UPDATE mission_members SET status = 'leader', seen = ? WHERE ref = ? AND user_id = ?", this.now(), m.ref, u.id);
+    this.log(u.id, m.ref, m.mission_id, "lead_handover", { from: lead ? lead.name : null, quiet: !!lead });
+    return { ok: true, mtoken, ref: m.ref, id: m.mission_id, started: m.started, expires: m.expires, now: this.now(), firstDone: !!m.first_done,
+      crew: this.members(m.ref).map((k) => ({ name: k.name, status: k.status })), ...(lead ? { dropped: lead.name } : {}) };
+  }
   splitOf(m) { try { const v = m.split ? JSON.parse(m.split) : null; return v && typeof v === "object" && !Array.isArray(v) ? v : null; } catch { return null; } }
   // the leader's own running job, from their mission token (or an error reply)
   async lead(u, b) {
@@ -462,7 +513,7 @@ export class Missions {
     this.sweep();
     const m = this.q("SELECT * FROM missions WHERE token_hash = ?", th)[0];
     if (!m) return { err: { ok: false, error: "Mission token required." } };
-    if (m.leader_id !== u.id) { this.log(u.id, m.ref, m.mission_id, "not_leader"); return { err: { ok: false, error: "Only the leader can do that." } }; }
+    if (m.leader_id !== u.id || !this.leads(m.ref, u.id)) { this.log(u.id, m.ref, m.mission_id, "not_leader"); return { err: { ok: false, error: "Only the leader can do that." } }; }
     if (m.state !== "running") return { err: { ok: false, error: "This job is already over.", state: m.state } };
     return { m, def: missionById(m.mission_id) };
   }
@@ -482,7 +533,7 @@ export class Missions {
     return { ref: m.ref, id: m.mission_id, leader: m.leader_id === u.id, leaderName: (all.find((k) => k.status === "leader") || {}).name || "",
       started: m.started, expires: m.expires, held: m.gather_until == null && t > maxEnd,
       crewFlow: !!m.watch, gathering: m.gather_until != null, gatherUntil: m.gather_until, waits: m.waits || 0, maxWaits: INVITE_CONSTANTS.maxWaits,
-      firstDone: !!m.first_done, custom: lp.custom, split: lp.pcts, shares: sp.pcts,
+      firstDone: !!m.first_done, custom: lp.custom, split: lp.pcts, shares: sp.pcts, leadOpen: this.leadOpen(m, all),
       crew: all.map((k) => ({ name: k.name, status: k.status, ...(m.watch && k.status === "accepted" ? { presence: presenceOf(k.seen, t) } : {}) })) };
   }
   // a crew member's game: still here (every PRESENCE.pingMs while on a job). Back after the hold: dropped (join late)
@@ -497,6 +548,8 @@ export class Missions {
   // the member's crew-flow job: note that their game is here (gone past the hold: dropped now). null: none
   touch(u) {
     const t = this.now();
+    // crew-mg: the leader's game is here too (the lead hands over when it goes quiet), on any running job
+    this.q("UPDATE mission_members SET seen = ? WHERE user_id = ? AND status = 'leader' AND ref IN (SELECT ref FROM missions WHERE state = 'running')", t, u.id);
     const row = this.q(`SELECT m.*, k.seen AS my_seen, k.status AS my_status FROM missions m JOIN mission_members k ON k.ref = m.ref
       WHERE k.user_id = ? AND k.status = 'accepted' AND m.state = 'running' AND m.watch = 1 LIMIT 1`, u.id)[0];
     if (row) {
