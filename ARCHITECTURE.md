@@ -1617,3 +1617,20 @@ Nobody sitting in any vehicle may poke out of it: no head or hair through the ro
   a factory). `23-online.js`: `DIRECT_HANDLERS`. `31-online-sync.js`: the gate adds `gd`. `18-combat-core.js`,
   `19-melee-npc.js`: a `noCrime` stand-in isn't an officer.
 - Gate `npm run check:guardsnet` (two real clients on the room server). Handoff: `docs/handoff/guards-net.md`.
+## Changelog: the card lane for pop-up cards (A-notify, Dec 22)
+- New `src/ui/notify-lane-core.js` (`createLane`, the `lane` singleton, `PRIORITY`, `MAX_SHOWN`, `laneSlot`, `laneShow`,
+  `releaseSlot`, `laneKey`; plain JS so game modules can import it) and `src/ui/notify-lane.jsx` (`LaneCard`, a portal
+  into the card's slot in `#dd-notify-lane`). Cards stack by priority (raid alert, raid card, raid status, invite, call,
+  crew strip, tip), 2 show on a desktop and 1 on a phone, the rest queue; only the top shown card that takes keys gets
+  ENTER / BACKSPACE.
+- `src/ui/hud-layout.js`: `EDGE.lane`, `EDGE.promptLand`, `laneBox()`, the lane's CSS in `edgeCss()` (desktop top centre
+  under the money bar; landscape phones between the GPS strip and the top-right column, the key prompt `.ddprompt`
+  under it, the top-left column narrowed to meet it; portrait phones a band under the top columns while a card shows),
+  `edgeBoxes(W, H, touch, { card })` with `notify` and the landscape `prompt`.
+- Lane cards now: `InviteHud.jsx` (picker, invite, late join, gather, crew strip), `RaidHud.jsx` (`RaidAlert` per alert,
+  status, end cards; no fixed spots), `job-board.jsx` (each call; `createJobBoard({ held })`, `CALL_MS`, `callId`),
+  `game/tutorial.js` (the tip's element sits in the lane's slot; waits while the lane has no room).
+  `33-input-handlers.js`: ENTER / BACKSPACE ask `laneKey` first, then the old inviteKey / raidKey order.
+  `DriftDistrict.jsx`: the prompt carries `className="ddprompt"`.
+- Gates: `check:notify` (new, in `check:all`), `check:menus` (the overlap notes became assertions). Handoff:
+  `docs/handoff/notify-lane.md`.

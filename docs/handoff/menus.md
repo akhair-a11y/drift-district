@@ -59,15 +59,13 @@ one row, camera chip, stars, weapon card, objective checklist), bottom right (ra
 - `check:menus` works out every box at 1280x720, 1366x768, 1920x1080, 2560x1440 and phones (390x844, 844x390,
   412x915, 915x412) and checks no two overlap, with the numbers read from the real components.
 
-## Open: parts owned by other lanes that can still sit over the corners
-`check:menus` prints these as notes (not failures). Each is its own React root or DOM element:
-- Invite card (`InviteHud.jsx`, right 16, top 96) and contact call cards (`job-board.jsx`, right 16, top 64): over the
-  top-right column (clock, stars, weapon, objective). Suggested: one notification lane, e.g. top centre under the
-  money bar (top 64, 320 px, stacked), or below the top-right column.
-- Raid alerts (`RaidHud.jsx RaidAlerts`, left 16, top 120): over the top-left column's chips. Suggested: the
-  top-centre lane, or join the top-left column.
-- First-time tips (`tutorial.js`, left 16, top 38%): on 720 px screens over the top-left column and the GPS strip.
-- On phone landscape the key prompt (bottom 100, centred) can sit over the speed column while driving.
+## Pop-up cards: the card lane (done, A-notify)
+The invite / gather / crew picker cards, contact calls, raid alerts and cards and the first-time tips used to sit over the
+corners (check:menus printed them as notes). They all draw in one card lane now (`notify-lane.jsx`, `laneBox()` and its
+CSS in `hud-layout.js`): desktop top centre under the money bar, phones in landscape between the GPS strip and the
+top-right column with the key prompt right under it (clear of the speed display), phones in portrait a band under the
+top columns while a card shows. `edgeBoxes(W, H, touch, { card })` has the lane (`notify`) and, on landscape phones, the
+prompt; check:menus asserts both states and that the cards are lane cards; details in `docs/handoff/notify-lane.md`.
 
 ## Retired
 - `SideMenu.jsx` (the C-ui side list, never mounted): the MENU button and N replace it (one entry instead of eight
