@@ -97,3 +97,9 @@ alone.step(pilot,{});
 alone.step({...pilot,x:pilot.x+150},{});
 assert.deepEqual(alone.result().split,{a:70000});
 console.log("Offshore disconnect fallback OK");
+
+// A-seajobs (41.9/41.10 live): the same jobs as real jobs in the game, through the 37.5 bridge (scripts/sea-jobs-harness.mjs)
+const { runSeaJobsCheck } = await import("./sea-jobs-harness.mjs");
+const liveFails = await runSeaJobsCheck(["saltpan-rig", "westwater-cut"], "41.10 offshore");
+console.log(liveFails ? `\n${liveFails} live sea-job check(s) failed` : "\nall live sea-job checks passed");
+process.exit(liveFails ? 1 : 0);

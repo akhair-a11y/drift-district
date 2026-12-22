@@ -84,3 +84,9 @@ for (const [id, job] of Object.entries(SHIP_JOBS)) {
   manager.setHeistActive(job.vessel,false);
 }
 manager.dispose();
+
+// A-seajobs (41.9/41.10 live): the same jobs as real jobs in the game, through the 37.5 bridge (scripts/sea-jobs-harness.mjs)
+const { runSeaJobsCheck } = await import("./sea-jobs-harness.mjs");
+const liveFails = await runSeaJobsCheck(["anchorage-job", "iron-tide", "lucky-current"], "41.9 ships");
+console.log(liveFails ? `\n${liveFails} live sea-job check(s) failed` : "\nall live sea-job checks passed");
+process.exit(liveFails ? 1 : 0);
