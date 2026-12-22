@@ -90,6 +90,24 @@ expect(r.ok, "the new password works", r);
 r = await call("/api/recover", { name: "Rider_1", code: code1, password: "another one 5" });
 expect(!r.ok, "the old recovery code is dead", r);
 
+// R84: the same valid recovery form sent twice at once: exactly one wins, the other changes nothing
+{
+  const nm = "Rider_r" + Math.floor(Math.random() * 1e6), pwA = "race pw " + Math.random().toString(36).slice(2, 10) + " 7";
+  const pwB = "race pw " + Math.random().toString(36).slice(2, 10) + " 8", pwC = "race pw " + Math.random().toString(36).slice(2, 10) + " 9";
+  const su = await call("/api/signup", { name: nm, password: pwA });
+  expect(su.ok && su.recovery, "a fresh account for the double-submit check", su);
+  const [x, y] = await Promise.all([
+    call("/api/recover", { name: nm, code: su.recovery, password: pwB }),
+    call("/api/recover", { name: nm, code: su.recovery, password: pwC }),
+  ]);
+  expect([x, y].filter((a) => a.ok).length === 1, "two recovery submissions at once: exactly one succeeds", [x.ok, y.ok]);
+  const win = x.ok ? x : y, winPw = x.ok ? pwB : pwC, losePw = x.ok ? pwC : pwB;
+  expect(!(await call("/api/me", { token: su.token })).ok, "the old session is signed out after the race");
+  expect((await call("/api/me", { token: win.token })).ok, "the winning session works");
+  expect((await call("/api/signin", { name: nm, password: winPw })).ok, "the winner's password works");
+  expect(!(await call("/api/signin", { name: nm, password: losePw })).ok, "the loser's password was never set");
+}
+
 // what leaves the server, and what is stored
 const leaked = answers.filter((a) => /pw_|rc_|salt|hash|correct horse|battery staple/i.test(a));
 expect(!leaked.length, "no answer holds a password, hash or salt", leaked.slice(0, 2));
