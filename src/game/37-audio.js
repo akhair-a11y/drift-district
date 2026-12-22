@@ -279,7 +279,7 @@ export function audioInfo() {
   const p = music && music.cur;
   return { ready: !!A, station: st.name, genre: st.genre, radioOff: !!c.radioOff, playing: p ? p.station.name : null, title: p ? p.title : null, chase: !!(p && p.chase), stations: stationList() };
 }
-// N steps through the stations and then RADIO OFF (SHIFT + N backwards), like a car radio
+// . (period) steps through the stations and then RADIO OFF (, or SHIFT + . backwards), like a car radio (N until 33.6)
 export function nextStation(dir = 1, announce = true) {
   const c = cfg(), n = STATIONS.length, at = c.radioOff ? n : (((c.station | 0) % n) + n) % n;
   const k = (((at + dir) % (n + 1)) + n + 1) % (n + 1), off = k === n, i = off ? (((c.station | 0) % n) + n) % n : k;
@@ -680,7 +680,10 @@ export function init() {
     unlock();
     if (e.repeat || isTyping(e.target) || (ui.menuOpenRef && ui.menuOpenRef.current)) return;
     const code = ((remapEv ? remapEv(e) : e) || {}).code;
-    if (code === "KeyN") nextStation(e.shiftKey ? -1 : 1);
+    // 33.6: N opens the menu now, so the radio is . (next) and , (previous; SHIFT + . too). A custom radio key from
+    // Settings > Controls still arrives as KeyN through the remap; a bare N press never changes the station.
+    if ((e.code === "Period" || e.code === "Comma") && code === e.code) nextStation(e.code === "Comma" || e.shiftKey ? -1 : 1);
+    else if (code === "KeyN" && e.code !== "KeyN") nextStation(e.shiftKey ? -1 : 1);
     if (code === "KeyH") E.horn = true;
   }, true);
   on(window, "keyup", (e) => { const code = ((remapEv ? remapEv(e) : e) || {}).code; if (code === "KeyH") E.horn = false; }, true);

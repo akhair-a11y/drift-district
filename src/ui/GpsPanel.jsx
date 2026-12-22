@@ -5,7 +5,8 @@ import { HC, capLabel } from "./hudTheme.js";
 
 // GPS list on the full map (stage 18.4): pick a named place to route there, or clear the route.
 // Clicking the map still drops a waypoint anywhere, as before.
-export function GpsPanel({ open, glassStyle }) {
+// 33.6: embedded = the N menu's Map tab (the same list, in the menu's flow instead of floating over the map).
+export function GpsPanel({ open, glassStyle, embedded = false }) {
   const [jobs, setJobs] = useState(jobLayer);   // the JOBS layer (gps.js job map): job starts on the map and in this list
   const places = useMemo(() => (open ? mapPlaces() : []), [open, jobs]);   // R82: only places where you can do something
   const jobsHere = useMemo(() => (open ? jobCount() : 0), [open, jobs]);
@@ -29,7 +30,8 @@ export function GpsPanel({ open, glassStyle }) {
     background: on ? "rgba(179,107,255,0.55)" : "rgba(255,255,255,0.05)", border: on ? "1px solid rgba(226,204,255,0.7)" : "1px solid rgba(255,255,255,0.08)",
   });
   return (
-    <div data-gps-panel="" style={{ ...glassStyle, pointerEvents: "auto", position: "absolute", top: 56, right: 14, width: "min(238px, 36vw)", maxHeight: "calc(100% - 150px)",
+    <div data-gps-panel="" style={embedded ? { ...glassStyle, pointerEvents: "auto", position: "relative", width: "100%", maxHeight: "100%", boxSizing: "border-box",
+      display: "flex", flexDirection: "column", padding: "10px 10px 8px", background: "rgba(255,255,255,0.02)", boxShadow: "none" } : { ...glassStyle, pointerEvents: "auto", position: "absolute", top: 56, right: 14, width: "min(238px, 36vw)", maxHeight: "calc(100% - 150px)",
       display: "flex", flexDirection: "column", padding: "10px 10px 8px", background: "rgba(16,14,34,0.78)" }}
       onMouseDown={(e) => e.stopPropagation()} onWheel={(e) => e.stopPropagation()}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>

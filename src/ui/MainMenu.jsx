@@ -1,13 +1,13 @@
-// 33.6. Render only after the caller supplies the in-game panels and input lock.
-// The component never mutates game state or requests balances on its own.
-// 33.2 mounts MoneyHud (below): the top bar alone (Cash, Bank, level) fed by src/game/economy.js. The side list and
-// the N menu (MainMenu) stay unmounted until their panels are wired: see docs/handoff/money.md.
-import React, { useEffect, useRef, useState } from "react";
-import { X } from "lucide-react";
-import { HUD_FONT, T, HC } from "./hudTheme.js";
-import { SideMenu, sections, menuLayout } from "./SideMenu.jsx";
+// Online plan 33.6: the one-press menu (N) and the money top bar.
+// MainMenu: one full-screen tabbed menu that hosts the game's existing panels (src/ui/menu-panels.jsx builds them):
+// Map, Jobs, Online, Garage, Homes, Stats, Style, Settings. It only draws the tabs and the frame; each panel does
+// its own work. DriftDistrict.jsx owns the open tab, the N key (menuKey below) and the input lock.
+// MoneyHud (33.2): the top bar alone (Cash, Bank, level) fed by src/game/economy.js.
+// docs/handoff/menus.md
+import React, { useEffect, useRef } from "react";
+import { X, Map as MapIcon, BriefcaseBusiness, Globe, Car, House, Trophy, Shirt, Settings, Banknote, Landmark } from "lucide-react";
+import { HUD_FONT, T, HC, btnStyle } from "./hudTheme.js";
 import { TopBar } from "./TopBar.jsx";
-export { menuLayout, sections };
 export const TOP_BAR = { top: 8, height: 46, maxWidth: 360 };   // 33.2 (MoneyHud below)
 
 const css = `
@@ -15,9 +15,6 @@ const css = `
 .dd33 button{pointer-events:auto;color:inherit;font:inherit;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;background:${T.panel};border:1px solid ${T.line};border-radius:9px;min-height:36px;padding:0 13px}
 .dd33 button:hover,.dd33 button:focus-visible{background:${T.panelSolid}}
 .dd33 button:focus-visible{outline:2px solid ${T.accent};outline-offset:-3px}
-.dd33-rail{position:absolute;left:18px;display:grid;gap:5px}
-.dd33-rail button{justify-content:flex-start;width:fit-content}
-.dd33-rail .dd33-pay{color:${HC.good}}
 .dd33-top{position:absolute;left:50%;transform:translateX(-50%);top:12px;display:flex;align-items:center;gap:16px;background:${T.panelSolid};padding:6px 14px;border:1px solid ${T.line};border-radius:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .dd33-top:empty{display:none}
 .dd33-wallet{display:grid;gap:2px;font-size:13px}
@@ -27,21 +24,6 @@ const css = `
 .dd33-level progress{display:block;height:6px;width:96px;accent-color:${T.accent};margin-top:4px}
 .dd33-top button{color:${T.onAccent};background:${T.accent}}
 .dd33-top button:hover,.dd33-top button:focus-visible{background:${HC.cyan}}
-.dd33-right{position:absolute;top:16%;right:18px;display:grid;justify-items:end;gap:6px;text-shadow:0 1px 3px #000}
-.dd33-right aside{background:${T.panelSolid};border-left:3px solid ${T.accent};padding:12px;max-width:230px;display:grid;gap:8px}
-.dd33-right small{color:${T.accent};text-transform:uppercase;letter-spacing:.09em}
-.dd33-dialog{position:absolute;inset:0;pointer-events:auto;background:${T.scrim};display:flex;flex-direction:column;padding:clamp(10px,3vw,54px);backdrop-filter:blur(9px)}
-.dd33-dialog header{display:flex;gap:8px;align-items:center;background:${T.panelSolid};padding-right:6px;border-bottom:1px solid ${T.lineStrong}}
-.dd33-tabs{display:flex;flex:1;overflow-x:auto}
-.dd33-tabs button{background:transparent;border:0;border-radius:0;border-bottom:3px solid transparent;color:${T.dim};min-height:54px;padding:0 18px;white-space:nowrap}
-.dd33-tabs [aria-current]{color:white;border-bottom-color:${T.accent};background:${T.hover}}
-.dd33-content{flex:1;overflow:auto;background:${T.panelSolid};padding:clamp(12px,2vw,32px)}
-.dd33-small .dd33-rail{left:10px}
-.dd33-small .dd33-rail button{height:44px;width:44px;padding:0}
-.dd33-small .dd33-top{left:64px;transform:none;max-width:calc(100% - 92px);overflow:auto;padding:5px 8px;gap:10px}
-.dd33-small .dd33-level progress{width:56px}
-.dd33-small .dd33-tabs button{padding:0 12px}
-.dd33-small .dd33-dialog header>button{min-height:44px}
 .dd33-hud .dd33-top{top:${TOP_BAR.top}px;max-width:${TOP_BAR.maxWidth}px;overflow:hidden}
 .dd33-hud .dd33-wallet{line-height:15px}
 .dd33-inline{position:static;inset:auto}
@@ -64,73 +46,98 @@ export function MoneyHud({width,height,touch,wallet,level,xp,next,place}) {
   </div>;
 }
 
-export function menuKey(event,active) {
-  if (event.defaultPrevented || event.repeat || event.isComposing || event.ctrlKey || event.altKey || event.metaKey)
+// ---------------------------------------------------------------- the N menu
+// [id, label, icon, signed-in only]. Guests (signed out) get no Garage or Homes tab: both need an account.
+export const MENU_TABS = [
+  ["map", "Map", MapIcon], ["jobs", "Jobs", BriefcaseBusiness], ["online", "Online", Globe], ["garage", "Garage", Car, true],
+  ["homes", "Homes", House, true], ["stats", "Stats", Trophy], ["style", "Style", Shirt], ["settings", "Settings", Settings],
+];
+export const tabsFor = (guest) => MENU_TABS.filter((t) => !(guest && t[3]));
+export const MENU_KEY = "KeyN";
+
+// What one keydown does to the menu: "open", "close" or undefined (not the menu's key; the game gets it).
+// blocked: something else has the screen (pause menu, map, a shop, the arena), so N stays with the game.
+export function menuKey(event, active, blocked = false) {
+  if (!event || event.defaultPrevented || event.repeat || event.isComposing || event.ctrlKey || event.altKey || event.metaKey)
     return undefined;
-  if (event.key === "Escape" && active) return null;
+  if (event.key === "Escape" || event.code === "Escape") return active ? "close" : undefined;
   if (event.target?.closest?.("input,textarea,select,[contenteditable=true]")) return undefined;
-  if (event.code === "KeyN") return active ? null : "jobs";
+  if (event.code !== MENU_KEY) return undefined;
+  if (active) return "close";
+  return blocked ? undefined : "open";
 }
 
-function Shop({panels}) {
-  const [page,setPage] = useState("gunshop");
-  return <>
-    <div className="dd33-tabs">
-      {["gunshop","style"].map(id=><button key={id} aria-current={page===id ? "page" : undefined}
-        onClick={()=>setPage(id)}>{id==="gunshop" ? "Weapons" : "Style"}</button>)}
-    </div>
-    {panels[page]}
-  </>;
+const mcss = `
+.ddn{position:absolute;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:${T.scrim};pointer-events:auto;
+  font-family:${HUD_FONT};color:${T.text};animation:fadeIn .2s ease;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+.ddn-panel{width:min(1180px,calc(100vw - 32px));height:min(820px,calc(100vh - 32px));display:flex;flex-direction:column;background:${T.panelSolid};
+  border:1px solid ${T.line};border-radius:${T.radius}px;box-shadow:0 8px 24px rgba(0,0,0,0.22);overflow:hidden;outline:none}
+.ddn-head{display:flex;align-items:stretch;gap:8px;border-bottom:1px solid ${T.lineStrong};padding:0 8px 0 4px;flex-shrink:0}
+.ddn-tabs{display:flex;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none}
+.ddn-tabs::-webkit-scrollbar{display:none}
+.ddn-tab{display:flex;align-items:center;gap:8px;background:transparent;border:0;border-bottom:2px solid transparent;color:${T.dim};font:500 14px ${HUD_FONT};
+  padding:0 16px;min-height:52px;white-space:nowrap;cursor:pointer}
+.ddn-tab:hover{color:${T.text};background:${T.hover}}
+.ddn-tab[aria-selected=true]{color:${T.text};font-weight:600;border-bottom-color:${T.accent}}
+.ddn-tab:focus-visible{outline:2px solid ${T.accent};outline-offset:-4px}
+.ddn-side{display:flex;align-items:center;gap:12px;flex-shrink:0}
+.ddn-wallet{display:grid;gap:1px;font:600 12px ${HUD_FONT};font-variant-numeric:tabular-nums}
+.ddn-wallet span{display:flex;align-items:center;gap:6px}
+.ddn-wallet span:first-child{color:${HC.good}}
+.ddn-key{font-size:11px;color:${T.faint};white-space:nowrap}
+.ddn-x{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;padding:0 !important}
+.ddn-body{flex:1;min-height:0;overflow:auto;padding:18px 22px 24px;position:relative}
+.ddn-body.ddn-fill{padding:0;overflow:hidden}
+@media (max-width:760px),(max-height:520px){
+  .ddn-panel{width:100vw;height:100vh;border-radius:0;border:0}
+  .ddn-tab{padding:0 12px;min-height:46px;font-size:13px}
+  .ddn-key,.ddn-wallet{display:none}
+  .ddn-body{padding:12px}
 }
+@media (max-width:480px){.ddn-tab span{display:none}.ddn-tab{padding:0 14px}}
+`;
+const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 
-export function MainMenu({width,height,touch,guest,wallet,payday,level,xp,next,events,
-  suggestion,hints,account,panels,onOpenChange,initial=null}) {
-  const [active,setActive] = useState(initial);
-  const dialog = useRef(null);
-  const layout = menuLayout(width,height,touch,!guest && !!payday);
-  function open(id) {
-    onOpenChange(!!id);
-    setActive(id);
-  }
-  useEffect(()=>{
-    const handle = event => {
-      const id = menuKey(event,active);
-      if (id === undefined) return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      open(id);
-    };
-    window.addEventListener("keydown",handle,true);
-    return ()=>window.removeEventListener("keydown",handle,true);
-  },[active,onOpenChange]);
-  useEffect(()=>{
-    if (!active) return;
-    const button = dialog.current.querySelector("header [aria-current]");
-    button?.focus();
-    button?.scrollIntoView({block:"nearest",inline:"nearest"});
-  },[active]);
-  return <div className={layout.compact?"dd33 dd33-small":"dd33"}>
-    <style>{css}</style>
-    {active ? <div role="dialog" aria-modal="true" aria-label="District menu" ref={dialog} className="dd33-dialog">
-      <header>
-        <nav className="dd33-tabs" aria-label="Sections">
-          {sections.map(([id,label,Icon])=><button key={id} aria-current={active===id?"page":undefined}
-            onClick={()=>open(id)}><Icon size={17}/>{label}</button>)}
-        </nav>
-        <button aria-label="Close menu" onClick={()=>open(null)}><X size={19}/></button>
-      </header>
-      <div className="dd33-content" key={active}>
-        {active==="shop" ? <Shop panels={panels}/> : panels[active]}
+// tab: the open tab; setTab(id); onClose(); panels: { id: () => node } (only the open tab's function runs);
+// guest: signed out (no Garage, Homes or money); wallet: { cash, bank } for signed-in players.
+export function MainMenu({ tab, setTab, onClose, panels = {}, guest = false, wallet = null, fill = {} }) {
+  const tabs = tabsFor(guest);
+  const cur = tabs.some((t) => t[0] === tab) ? tab : tabs[0][0];
+  const panel = useRef(null);
+  useEffect(() => {
+    const b = panel.current && panel.current.querySelector(".ddn-tab[aria-selected=true]");
+    if (b) { if (typeof b.scrollIntoView === "function") b.scrollIntoView({ block: "nearest", inline: "nearest" }); }
+  }, [cur]);
+  useEffect(() => { if (panel.current && typeof panel.current.focus === "function") panel.current.focus(); }, []);
+  // arrows on the tab strip move between tabs
+  const onTabKey = (e) => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    e.preventDefault();
+    const i = tabs.findIndex((t) => t[0] === cur), n = tabs.length;
+    setTab(tabs[(i + (e.key === "ArrowRight" ? 1 : n - 1)) % n][0]);
+  };
+  const body = panels[cur];
+  return <div className="ddn" data-menu={cur} onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <style>{mcss}</style>
+    <div className="ddn-panel ddmenu" role="dialog" aria-modal="true" aria-label="Menu" tabIndex={-1} ref={panel}>
+      <div className="ddn-head">
+        <div className="ddn-tabs" role="tablist" aria-label="Menu sections" onKeyDown={onTabKey}>
+          {tabs.map(([id, label, Icon]) => <button key={id} type="button" role="tab" className="ddn-tab" data-menu-tab={id}
+            aria-selected={cur === id} tabIndex={cur === id ? 0 : -1} onClick={() => setTab(id)}>
+            <Icon size={17} strokeWidth={1.75} aria-hidden="true" /><span>{label}</span></button>)}
+        </div>
+        <div className="ddn-side">
+          {!guest && wallet && <div className="ddn-wallet" data-menu-wallet>
+            <span aria-label="Cash"><Banknote size={14} aria-hidden="true" />{dollars.format(wallet.cash)}</span>
+            <span aria-label="Bank"><Landmark size={14} aria-hidden="true" />{dollars.format(wallet.bank)}</span>
+          </div>}
+          <span className="ddn-key">N or Esc to close</span>
+          <button type="button" className="ddn-x" style={btnStyle()} aria-label="Close menu" onClick={onClose}><X size={18} aria-hidden="true" /></button>
+        </div>
       </div>
-    </div> : <>
-      <SideMenu layout={layout} open={open} payday={!guest && payday}/>
-      <TopBar account={account} wallet={guest ? null : wallet} level={level} xp={xp} next={next}
-        events={events} compact={layout.compact}/>
-      {!layout.compact && <div className="dd33-right">
-        {hints}
-        {suggestion && <aside><small>Suggested job</small>{suggestion.name}
-          <button onClick={suggestion.ignore}>Ignore</button></aside>}
-      </div>}
-    </>}
+      <div className={fill[cur] ? "ddn-body ddn-fill" : "ddn-body"} role="tabpanel" data-menu-body={cur} key={cur}>
+        {typeof body === "function" ? body() : body || null}
+      </div>
+    </div>
   </div>;
 }

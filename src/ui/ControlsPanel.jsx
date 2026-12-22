@@ -31,7 +31,7 @@ export function ControlsPanel({ cfg, setCfg, head, btn, kbd }) {
         background: listen === id ? T.accent : binds[id] !== DEFAULT_BINDS[id] ? "rgba(233,196,106,0.16)" : kbd.background,
         color: listen === id ? T.onAccent : undefined,
         outline: listen === id ? "none" : "1px dashed rgba(255,255,255,0.28)", outlineOffset: 1 }}>
-      {listen === id ? "PRESS A KEY…" : keyLabel(binds[id])}
+      {listen === id ? "PRESS A KEY…" : id === "radio" && binds.radio === "KeyN" ? ". ," : keyLabel(binds[id])}
     </span>
   );
   const [group, list] = CONTROLS[sub];
@@ -42,6 +42,11 @@ export function ControlsPanel({ cfg, setCfg, head, btn, kbd }) {
         {CONTROLS.map(([g], i) => (
           <div key={g} style={mSeg(i === sub)} onClick={() => { setSub(i); setListen(null); }}>{g.toUpperCase()}</div>
         ))}
+      </div>
+      {/* 33.6: the menu key (fixed) and where the radio went */}
+      <div data-controls-menu style={{ display: "flex", gap: 14, padding: "6px 0 10px", fontSize: 13, alignItems: "center", borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
+        <div style={{ width: 170, flexShrink: 0 }}><span style={kbd}>N</span></div>
+        <div style={{ opacity: 0.85 }}>Menu: map, jobs, online, garage, homes, stats, style and settings (the radio moved to . and ,)</div>
       </div>
       <div style={{ ...head, marginTop: 2 }}>{group.toUpperCase()} · CLICK A KEY TO CHANGE IT</div>
       {list.map(([k, d], i) => (
